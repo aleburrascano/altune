@@ -10,6 +10,7 @@ import type { QueueTrack } from '@features/playback/core/track';
 import type { PlayerSnapshot } from '@features/playback/ports/player';
 import { useLyrics } from '@features/playback/view/useLyrics';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { useEffect, useRef } from 'react';
 
 interface LyricsPanelProps {
@@ -40,18 +41,18 @@ function SyncedLyrics({ lyrics, positionMs, onSeek }: SyncedLyricsProps) {
           key={`${String(line.milliseconds)}-${String(index)}`}
           ref={index === active ? activeRef : undefined}
         >
-          <button
-            type="button"
+          <ActionButton
+            action="player-ui.lyrics.seek-line"
             className={index === active ? 'lyrics-line lyrics-line-active' : 'lyrics-line'}
             aria-current={index === active ? 'true' : undefined}
             aria-label={lineLabel(line)}
             title={strings.playback.lyrics.line.seek.title}
-            onClick={() => {
+            onAct={() => {
               onSeek(line.milliseconds);
             }}
           >
             {lineText(line)}
-          </button>
+          </ActionButton>
         </li>
       ))}
     </ol>
@@ -102,9 +103,9 @@ export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelPr
       {view === 'error' && (
         <div role="alert" className="notice">
           <p className="alert">{strings.playback.lyrics.load.failed}</p>
-          <button type="button" className="button" onClick={retry}>
+          <ActionButton action="player-ui.lyrics.retry" className="button" onAct={retry}>
             {strings.common.retry.action}
-          </button>
+          </ActionButton>
         </div>
       )}
       {view === 'unavailable' && (
@@ -116,9 +117,9 @@ export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelPr
       {view === 'plain' && lyrics !== null && <p className="lyrics-plain">{lyrics.plain.trim()}</p>}
       {(view === 'synced' || view === 'plain') && lyrics !== null && <Credits lyrics={lyrics} />}
       <div className="dialog-actions">
-        <button type="button" className="button" onClick={onBack}>
+        <ActionButton action="player-ui.lyrics.back" className="button" onAct={onBack}>
           {strings.playback.lyrics.back.action}
-        </button>
+        </ActionButton>
       </div>
     </>
   );

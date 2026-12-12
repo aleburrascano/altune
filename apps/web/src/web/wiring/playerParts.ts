@@ -1,4 +1,4 @@
-import type { AudioCacheStorage, Player } from '@features/playback';
+import type { AudioCacheStorage, JourneyPort, Player } from '@features/playback';
 import {
   audioStreamUrl,
   bindMediaSession,
@@ -48,13 +48,19 @@ function seedOf(scope: Window): number {
   return seed[0] ?? 1;
 }
 
+export interface PlayerHost {
+  readonly origin: string;
+  readonly scope: Window;
+  readonly journeys: JourneyPort;
+}
+
 export function createAppPlayer(
-  origin: string,
+  host: PlayerHost,
   client: ApiClient,
   source: AuthSource,
   fetch: ApiFetch,
-  scope: Window,
 ): Player {
+  const { origin, scope, journeys } = host;
   const audio = new Audio();
   const player = createPlayer({
     engine: createHtmlAudioEngine(audio),
@@ -77,8 +83,13 @@ export function createAppPlayer(
     telemetry: createHttpTelemetryPort(client, wallNow, () => crypto.randomUUID()),
     connection: createPreconnectWarmer(scope.document.head),
     clock: { now: wallNow, monotonicNow, newSeed: () => seedOf(scope) },
-    probes: { launchedAt: monotonicNow(), isSessionRenewing: () => false },
+    probes: {
+      launchedAt: monotonicNow(),
+      isSessionRenewing: () => false,
+      isOnline: () => scope.navigator.onLine,
+    },
     timers: createBrowserTimers(),
+    journeys,
   });
   if ('mediaSession' in scope.navigator) {
     bindMediaSession(

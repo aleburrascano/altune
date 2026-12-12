@@ -18,9 +18,10 @@ export type {
 } from '@features/playback/adapters/storage/audioStore';
 export { createAudioStore } from '@features/playback/adapters/storage/audioStore';
 export type { Lyrics } from '@features/playback/core/lyrics';
+export { PLAYER_OVERLAY_ROUTES } from '@features/playback/core/overlayRoutes';
 export type { LibraryTrackInput, QueueTrack } from '@features/playback/core/track';
 export { libraryQueueTrack, previewQueueTrack } from '@features/playback/core/track';
-export type { LyricsPort } from '@features/playback/ports/playbackPorts';
+export type { JourneyPort, LyricsPort } from '@features/playback/ports/playbackPorts';
 export type { Player, PlayerPhase, PlayerSnapshot } from '@features/playback/ports/player';
 export { bindListenSignals } from '@features/playback/shell/listenSignals';
 export { createPlayer } from '@features/playback/shell/player';

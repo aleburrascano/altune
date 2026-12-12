@@ -33,7 +33,7 @@ import { useImpressions } from '@features/search/view/useImpressions';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
-import { ActionButton, usePerformAction } from '@shared/actions';
+import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -131,7 +131,6 @@ interface ResultsSectionProps {
 
 export function ResultsSection({ query }: ResultsSectionProps) {
   const { search } = useSearchPorts();
-  const perform = usePerformAction();
   const results = useInfiniteQuery(searchResultsOptions(search, query));
   const [filter, setFilter] = useState<ResultsFilter>('all');
   const pages = results.data?.pages ?? NO_PAGES;
@@ -159,8 +158,8 @@ export function ResultsSection({ query }: ResultsSectionProps) {
         text={strings.search.results.search.failed({
           reason: failureReason(failureKindOf(results.error)),
         })}
+        action="discover.retry"
         onRetry={() => {
-          perform('discover.retry');
           void results.refetch();
         }}
       />

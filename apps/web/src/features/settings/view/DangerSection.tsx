@@ -56,6 +56,8 @@ export function DangerSection({ signOut }: DangerSectionProps) {
           confirmLabel={strings.settings.clearHistory.confirm.action}
           busy={history.clearing}
           failure={history.failure}
+          confirmAction="settings.clear-history.confirm"
+          cancelAction="settings.clear-history.cancel"
           onConfirm={() => {
             history.clear(done);
           }}

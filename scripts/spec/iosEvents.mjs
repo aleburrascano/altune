@@ -394,6 +394,30 @@ function builderLines(event, journeys) {
       '    }',
     ]);
   }
+  if (ends !== undefined && starts) {
+    const maximum = event.fields.find((f) => f.name === ELAPSED_FIELD)?.maximum;
+    const supplied = suppliesElapsed(journeys, event);
+    const extra = supplied ? [`"${ELAPSED_FIELD}": min(elapsedMs, ${grouped(maximum)}).json`] : [];
+    const call = eventCall(event, 'next.correlationID', fields, extra, '            event: ');
+    const guard = supplied
+      ? 'guard let elapsedMs = journey.finish()'
+      : 'guard journey.finish() != nil';
+    forms.push([
+      ...signature(
+        'continue',
+        ['        journey: Journey<Start>', '        env: JourneyEnv'],
+        `<Start: ${name}Starts>`,
+        `StartedJourney<${name}Start>?`,
+      ),
+      `        ${guard} else { return nil }`,
+      `        let next = Journey<${name}Start>(env: env.continuing(journey))`,
+      '        return StartedJourney(',
+      '            journey: next,',
+      ...call,
+      '        )',
+      '    }',
+    ]);
+  }
   return forms.flatMap((form, index) => (index === 0 ? form : ['', ...form]));
 }
 

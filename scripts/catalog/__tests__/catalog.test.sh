@@ -47,6 +47,9 @@ shape '{"says": "x", "code": {}, "absent": {"web": "a", "ios": "b", "server": "c
 shape '{"says": "x", "code": {"mac": []}}' 1 "an unknown platform fails" 'unknown field "mac"'
 shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "write": "key"}]}' 1 "a write mode on a read fails" "a read has no write mode"
 shape '{"says": "x", "code": {}, "actions": [{"id": "other.a.b", "screen": "home", "event": "e"}]}' 1 "an action id outside the feature fails" 'must be "feat.<noun>.<verb>"'
+shape '{"says": "x", "code": {}, "actions": [{"id": "feat.a.b", "screen": "home", "event": "action_performed", "absent": {"web": "a", "ios": "b"}}]}' 1 "an action absent on both clients fails" "cannot be absent on both clients"
+shape '{"says": "x", "code": {}, "actions": [{"id": "feat.a.b", "screen": "home", "event": "action_performed", "absent": {"web": ""}}]}' 1 "an action absent without a reason fails" "a reason is required"
+shape '{"says": "x", "code": {}, "actions": [{"id": "feat.a.b", "screen": "home", "event": "action_performed", "absent": {"web": "iOS only"}}]}' 0 "an action absent on one client passes" ""
 shape '{"says": "x", "code": {}, "usecases": []}' 1 "the dropped usecases field fails as unknown" 'unknown field "usecases"'
 shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "absent": {"web": "iOS only"}}]}' 0 "a route absent on one client passes" ""
 shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "absent": {"web": "a", "ios": "b"}}]}' 1 "a route absent on both clients fails" "cannot be absent on both clients"

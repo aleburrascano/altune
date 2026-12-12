@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneStrings
+import AltuneTelemetry
 
 enum AppTab: CaseIterable, Hashable {
     case discover
@@ -11,6 +12,14 @@ enum AppTab: CaseIterable, Hashable {
         case .discover: Strings.Search.Discover.title
         case .library: Strings.Library.Screen.title
         case .settings: Strings.Settings.Screen.title
+        }
+    }
+
+    var route: String {
+        switch self {
+        case .discover: Screen.search.route
+        case .library: Screen.library.route
+        case .settings: Screen.settings.route
         }
     }
 

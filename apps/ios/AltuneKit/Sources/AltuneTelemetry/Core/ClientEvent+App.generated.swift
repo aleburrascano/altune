@@ -77,6 +77,22 @@ public enum NavTappedStep: String, Sendable {
     case tapToHighlightMs = "tap_to_highlight_ms"
 }
 
+public protocol ScreenContentVisibleStarts: JourneyStart {}
+
+extension NavTappedStart: ScreenContentVisibleStarts {}
+
+public enum TapReceivedStart: JourneyStart {
+    public typealias Step = TapReceivedStep
+    public static let eventType = EventType.tapReceived
+}
+
+public enum TapReceivedStep: String, Sendable {
+    case handlerTimeMs = "handler_time_ms"
+    case inputDelayMs = "input_delay_ms"
+    case nextPaintMs = "next_paint_ms"
+    case presentationDelayMs = "presentation_delay_ms"
+}
+
 extension ClientEvent {
     public static func beginProcessStarted(
         env: JourneyEnv,
@@ -94,41 +110,6 @@ extension ClientEvent {
                     "first_launch_of_update": EventPayload.field(firstLaunchOfUpdate),
                 ])
             )
-        )
-    }
-
-    public static func buildAppUsable(
-        usable: Bool?? = nil,
-        otaFailed: Bool?? = nil,
-        sameScreen: Bool?? = nil,
-        processToJsReadyMs: Int?? = nil,
-        fontsAndAssetsMs: Int?? = nil,
-        sessionReadMs: Int?? = nil,
-        sessionReadFromStorageMs: Int?? = nil,
-        cachedLibraryReadMs: Int?? = nil,
-        firstFrameMs: Int?? = nil,
-        firstContentMs: Int?? = nil,
-        tokenCheckMs: Int?? = nil,
-        staleDataRefetchMs: Int?? = nil,
-        repaintMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .appUsable,
-            payload: EventPayload.object([
-                "usable": EventPayload.field(usable),
-                "ota_failed": EventPayload.field(otaFailed),
-                "same_screen": EventPayload.field(sameScreen),
-                "process_to_js_ready_ms": EventPayload.field(processToJsReadyMs),
-                "fonts_and_assets_ms": EventPayload.field(fontsAndAssetsMs),
-                "session_read_ms": EventPayload.field(sessionReadMs),
-                "session_read_from_storage_ms": EventPayload.field(sessionReadFromStorageMs),
-                "cached_library_read_ms": EventPayload.field(cachedLibraryReadMs),
-                "first_frame_ms": EventPayload.field(firstFrameMs),
-                "first_content_ms": EventPayload.field(firstContentMs),
-                "token_check_ms": EventPayload.field(tokenCheckMs),
-                "stale_data_refetch_ms": EventPayload.field(staleDataRefetchMs),
-                "repaint_ms": EventPayload.field(repaintMs),
-            ])
         )
     }
 
@@ -183,23 +164,6 @@ extension ClientEvent {
             ])
         )
         return journey.withSteps(event, limits: Self.appUsableStepLimits)
-    }
-
-    public static func buildFirstFrame(
-        firstFrameMs: Int?? = nil,
-        systemSetupMs: Int?? = nil,
-        processToJsReadyMs: Int?? = nil,
-        firstRenderMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .firstFrame,
-            payload: EventPayload.object([
-                "first_frame_ms": EventPayload.field(firstFrameMs),
-                "system_setup_ms": EventPayload.field(systemSetupMs),
-                "process_to_js_ready_ms": EventPayload.field(processToJsReadyMs),
-                "first_render_ms": EventPayload.field(firstRenderMs),
-            ])
-        )
     }
 
     private static let firstFrameStepLimits: [String: Int] = [
@@ -270,6 +234,59 @@ extension ClientEvent {
                 payload: EventPayload.object([
                     "revisit": EventPayload.field(revisit)
                 ])
+            )
+        )
+    }
+
+    private static let screenContentVisibleStepLimits: [String: Int] = [
+        "tap_to_highlight_ms": 86_400_000,
+        "route_change_ms": 86_400_000,
+        "first_paint_ms": 86_400_000,
+        "data_ready_ms": 86_400_000,
+        "background_refetch_ms": 86_400_000,
+    ]
+
+    public static func endScreenContentVisible<Start: ScreenContentVisibleStarts>(
+        journey: Journey<Start>,
+        tapToHighlightMs: Int?? = nil,
+        routeChangeMs: Int?? = nil,
+        firstPaintMs: Int?? = nil,
+        dataReadyMs: Int?? = nil,
+        cacheHit: Bool?? = nil,
+        scrollRestored: Bool?? = nil,
+        backgroundRefetchMs: Int?? = nil,
+        duplicateRequests: Int?? = nil,
+        duplicateRoute: EventRouteID?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        let event = ClientEvent(
+            type: .screenContentVisible,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "tap_to_highlight_ms": EventPayload.field(tapToHighlightMs),
+                "route_change_ms": EventPayload.field(routeChangeMs),
+                "first_paint_ms": EventPayload.field(firstPaintMs),
+                "data_ready_ms": EventPayload.field(dataReadyMs),
+                "cache_hit": EventPayload.field(cacheHit),
+                "scroll_restored": EventPayload.field(scrollRestored),
+                "background_refetch_ms": EventPayload.field(backgroundRefetchMs),
+                "duplicate_requests": EventPayload.field(duplicateRequests),
+                "duplicate_route": EventPayload.field(duplicateRoute),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+        return journey.withSteps(event, limits: Self.screenContentVisibleStepLimits)
+    }
+
+    public static func beginTapReceived(
+        env: JourneyEnv
+    ) -> StartedJourney<TapReceivedStart> {
+        let journey = Journey<TapReceivedStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .tapReceived,
+                correlationID: journey.correlationID
             )
         )
     }

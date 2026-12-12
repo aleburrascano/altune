@@ -1,6 +1,6 @@
-import type { buildClientError } from '@generated/events.generated';
-import { optionalId } from '@generated/events.generated';
 import { ApiError, correlationIdOf, HTTP_UNAUTHORIZED, isAbort } from '@shared/failure';
+import type { ClientErrorFields } from '@shared/telemetry/core/events';
+import { optionalId } from '@shared/telemetry/core/events';
 
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_STACK_LENGTH = 4_000;
@@ -16,9 +16,6 @@ export type ClientErrorSource =
   | 'query'
   | 'mutation'
   | 'playback';
-
-export type ClientErrorPayload = NonNullable<Parameters<typeof buildClientError>[0]> &
-  Readonly<{ correlation_id?: string }>;
 
 export type ErrorKind = 'failure' | 'cancelled' | 'session_ended';
 
@@ -56,11 +53,15 @@ function trimmed(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
+export interface ClientErrorBody extends ClientErrorFields {
+  readonly correlation_id?: string;
+}
+
 export function clientErrorPayload(
   source: ClientErrorSource,
   facts: ErrorFacts,
   appVersion: string,
-): ClientErrorPayload {
+): ClientErrorBody {
   return {
     source,
     message: trimmed(facts.message, MAX_MESSAGE_LENGTH),

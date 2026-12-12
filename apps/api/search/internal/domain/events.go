@@ -102,6 +102,24 @@ const (
 	InteractionTypeSignoutConfirmed
 	InteractionTypeSignedOutScreenShown
 	InteractionTypeSignoutFinished
+	InteractionTypeProcessStarted
+	InteractionTypeAppUsable
+	InteractionTypeFirstFrame
+	InteractionTypeAppForegrounded
+	InteractionTypeAppBackgrounded
+	InteractionTypeNavTapped
+	InteractionTypeScreenContentVisible
+	InteractionTypePageHidden
+	InteractionTypeForegroundHourCounted
+	InteractionTypeAnimationSampled
+	InteractionTypeSessionStarted
+	InteractionTypeSessionEnded
+	InteractionTypeUserDayEnded
+	InteractionTypePlayRequested
+	InteractionTypeAudioAudible
+	InteractionTypeTrackEnded
+	InteractionTypeTrackLeft
+	InteractionTypeQueueRestored
 )
 
 var interactionTypeNames = map[InteractionType]string{
@@ -194,6 +212,24 @@ var interactionTypeNames = map[InteractionType]string{
 	InteractionTypeSignoutConfirmed:          "signout_confirmed",
 	InteractionTypeSignedOutScreenShown:      "signed_out_screen_shown",
 	InteractionTypeSignoutFinished:           "signout_finished",
+	InteractionTypeProcessStarted:            "process_started",
+	InteractionTypeAppUsable:                 "app_usable",
+	InteractionTypeFirstFrame:                "first_frame",
+	InteractionTypeAppForegrounded:           "app_foregrounded",
+	InteractionTypeAppBackgrounded:           "app_backgrounded",
+	InteractionTypeNavTapped:                 "nav_tapped",
+	InteractionTypeScreenContentVisible:      "screen_content_visible",
+	InteractionTypePageHidden:                "page_hidden",
+	InteractionTypeForegroundHourCounted:     "foreground_hour_counted",
+	InteractionTypeAnimationSampled:          "animation_sampled",
+	InteractionTypeSessionStarted:            "session_started",
+	InteractionTypeSessionEnded:              "session_ended",
+	InteractionTypeUserDayEnded:              "user_day_ended",
+	InteractionTypePlayRequested:             "play_requested",
+	InteractionTypeAudioAudible:              "audio_audible",
+	InteractionTypeTrackEnded:                "track_ended",
+	InteractionTypeTrackLeft:                 "track_left",
+	InteractionTypeQueueRestored:             "queue_restored",
 }
 
 func (e InteractionType) String() string {

@@ -36,6 +36,7 @@ struct FullPlayerView: View {
             }
         }
         .background(palette.canvas.ignoresSafeArea())
+        .screenView(.player)
         .sheet(item: $sheet) { sheet in
             sheetContent(sheet)
         }

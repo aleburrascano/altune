@@ -1,5 +1,6 @@
 import { seconds } from '@features/playback/core/display';
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
 import { formatDuration } from '@shared/ui';
 import { useState } from 'react';
 
@@ -10,12 +11,14 @@ interface ScrubberProps {
 }
 
 export function Scrubber({ positionMs, durationMs, onSeek }: ScrubberProps) {
+  const perform = usePerformAction();
   const [scrubbing, setScrubbing] = useState<number | null>(null);
   const shown = scrubbing ?? Math.min(positionMs, durationMs);
 
   function commit(): void {
     if (scrubbing === null) return;
     onSeek(scrubbing);
+    perform('player-ui.seek.set');
     setScrubbing(null);
   }
 

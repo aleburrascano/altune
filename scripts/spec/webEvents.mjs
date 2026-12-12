@@ -80,11 +80,19 @@ const FIXED_JOURNEY = [
   'readonly #startedAtMs: number;',
   '#ended = false;',
   'readonly #steps = new Map<string, number>();',
-  'constructor(start: S, env: JourneyEnv, correlationId: string = env.newCorrelationId()) {',
+  'constructor(',
+  'start: S,',
+  'env: JourneyEnv,',
+  'correlationId: string = env.newCorrelationId(),',
+  'startedAtMs: number = env.nowMs(),',
+  ') {',
   'this.start = start;',
   'this.correlationId = correlationId;',
   'this.#env = env;',
-  'this.#startedAtMs = env.nowMs();',
+  'this.#startedAtMs = startedAtMs;',
+  '}',
+  'fork(): Journey<S> {',
+  'return new Journey(this.start, this.#env, this.correlationId, this.#startedAtMs);',
   '}',
   'finish(): number | undefined {',
   'if (this.#ended) return undefined;',
@@ -199,8 +207,8 @@ function enumDeclarations(owner, ownerName, fields) {
   return lines;
 }
 
-function objectType(name, owner, fields) {
-  const lines = [`type ${name} = Readonly<{`];
+function objectType(name, owner, fields, keyword = 'type') {
+  const lines = [`${keyword} ${name} = Readonly<{`];
   for (const field of fields)
     lines.push(
       `${field.name}${field.required ? '' : '?'}: ${fieldType(owner, field)}${field.required ? '' : ' | null | undefined'};`,
@@ -219,7 +227,7 @@ function fieldTypes(event, fields) {
       ...objectType(row, row, field.fields),
     );
   }
-  if (fields.length > 0) lines.push(...objectType(`${base}Fields`, base, fields));
+  if (fields.length > 0) lines.push(...objectType(`${base}Fields`, base, fields, 'export type'));
   return lines;
 }
 

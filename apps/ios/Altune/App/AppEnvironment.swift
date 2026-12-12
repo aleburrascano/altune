@@ -13,5 +13,6 @@ extension View {
             .environment(\.downloads, services.downloads)
             .environment(\.libraryInvalidator, services.libraryInvalidator)
             .environment(\.offline, services.offline)
+            .environment(\.navTaps, services.navTaps)
     }
 }

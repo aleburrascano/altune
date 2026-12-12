@@ -24,19 +24,41 @@ struct AltuneApp: App {
                 )
             }
             .onOpenURL { url in Task { await services.authModel.handle(url: url) } }
+            .onAppear { services.lifecycle?.firstFrame() }
+            .task {
+                guard let lifecycle = services.lifecycle else { return }
+                await LifecycleLoops.run(lifecycle)
+            }
             .onChange(of: services.authModel.phase, initial: true) { _, phase in
                 services.session?.phaseChanged(to: phase)
                 services.offlineSession?.phaseChanged(to: phase)
+                reportLifecycle(phase)
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
-                case .background: services.session?.sceneEnteredBackground()
+                case .background:
+                    services.lifecycle?.sceneBackgrounded()
+                    services.session?.sceneEnteredBackground()
                 case .active:
+                    services.lifecycle?.sceneForegrounded()
                     services.session?.sceneBecameActive()
                     services.offlineSession?.sceneBecameActive()
                 default: break
                 }
             }
+        }
+    }
+
+    private func reportLifecycle(_ phase: AuthModel.Phase) {
+        guard let lifecycle = services.lifecycle else { return }
+        switch phase {
+        case .restoring: break
+        case .signedIn:
+            services.telemetry.afterOwnerChanges { lifecycle.signedIn(true) }
+            lifecycle.usable()
+        case .signedOut, .unavailable:
+            lifecycle.signedIn(false)
+            lifecycle.usable()
         }
     }
 }

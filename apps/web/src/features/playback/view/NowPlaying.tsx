@@ -4,14 +4,17 @@ import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { FailureNotice } from '@features/playback/view/FailureNotice';
 import { LyricsPanel } from '@features/playback/view/LyricsPanel';
 import type { PlayerOptionsActions } from '@features/playback/view/Options';
-import { PlayerOptions } from '@features/playback/view/Options';
+import { OptionsSheet } from '@features/playback/view/OptionsSheet';
 import type { QueueActions } from '@features/playback/view/QueueList';
-import { QueueList } from '@features/playback/view/QueueList';
+import { QueueSheet } from '@features/playback/view/QueueSheet';
 import { Scrubber } from '@features/playback/view/Scrubber';
 import type { TransportActions } from '@features/playback/view/TransportButtons';
 import { TransportButtons } from '@features/playback/view/TransportButtons';
+import { useScreenView } from '@features/playback/view/useScreenView';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
+import type { ScreenName } from '@shared/telemetry';
 import { Dialog, Thumb } from '@shared/ui';
 import { useState } from 'react';
 
@@ -20,29 +23,51 @@ type NowPlayingActions = TransportActions &
   PlayerOptionsActions &
   Pick<Player, 'seek' | 'toggleShuffle' | 'cycleRepeat' | 'retry'>;
 
+export type NowPlayingView = 'player' | 'queue' | 'options' | 'lyrics';
+
+const SCREEN_OF_VIEW: Readonly<Record<NowPlayingView, ScreenName>> = {
+  player: 'player',
+  lyrics: 'player',
+  queue: 'queue',
+  options: 'player_options',
+};
+
 interface NowPlayingProps {
   snapshot: PlayerSnapshot;
   actions: NowPlayingActions;
   shortcuts: ShortcutsPreference;
+  startOn: NowPlayingView;
   onClose: () => void;
 }
 
-export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlayingProps) {
+export function NowPlaying({ snapshot, actions, shortcuts, startOn, onClose }: NowPlayingProps) {
   const { current, failure } = snapshot;
-  const [showLyrics, setShowLyrics] = useState(false);
+  const [view, setView] = useState<NowPlayingView>(startOn);
+  useScreenView(SCREEN_OF_VIEW[view]);
   if (current === null) return null;
-  if (showLyrics) {
+  function backToPlayer(): void {
+    setView('player');
+  }
+  if (view === 'lyrics') {
     return (
       <Dialog title={strings.playback.lyrics.title} onClose={onClose}>
         <LyricsPanel
           track={current}
           positionMs={snapshot.positionMs}
           onSeek={actions.seek}
-          onBack={() => {
-            setShowLyrics(false);
-          }}
+          onBack={backToPlayer}
         />
       </Dialog>
+    );
+  }
+  if (view === 'queue') {
+    return (
+      <QueueSheet snapshot={snapshot} actions={actions} onBack={backToPlayer} onClose={onClose} />
+    );
+  }
+  if (view === 'options') {
+    return (
+      <OptionsSheet snapshot={snapshot} actions={actions} onBack={backToPlayer} onClose={onClose} />
     );
   }
   return (
@@ -62,39 +87,54 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
       />
       <TransportButtons snapshot={snapshot} actions={actions} />
       <div className="player-modes">
-        <button
-          type="button"
+        <ActionButton
+          action="player-ui.shuffle.toggle"
           className="chip"
           aria-pressed={snapshot.shuffled}
-          onClick={() => {
+          onAct={() => {
             actions.toggleShuffle();
           }}
         >
           {strings.playback.shuffle.action}
-        </button>
-        <button
-          type="button"
+        </ActionButton>
+        <ActionButton
+          action="player-ui.repeat.cycle"
           className="chip"
           aria-pressed={snapshot.repeat !== 'off'}
-          onClick={() => {
+          onAct={() => {
             actions.cycleRepeat();
           }}
         >
           {repeatLabel(snapshot.repeat)}
-        </button>
-        <button
-          type="button"
+        </ActionButton>
+        <ActionButton
+          action="player-ui.lyrics.open"
           className="chip"
-          onClick={() => {
-            setShowLyrics(true);
+          onAct={() => {
+            setView('lyrics');
           }}
         >
           {strings.playback.lyrics.title}
-        </button>
+        </ActionButton>
+        <ActionButton
+          action="player-ui.queue.open"
+          className="chip"
+          onAct={() => {
+            setView('queue');
+          }}
+        >
+          {strings.playback.queue.title}
+        </ActionButton>
+        <ActionButton
+          action="player-ui.options.open"
+          className="chip"
+          onAct={() => {
+            setView('options');
+          }}
+        >
+          {strings.playback.options.title}
+        </ActionButton>
       </div>
-      <PlayerOptions snapshot={snapshot} actions={actions} />
-      <h3 className="section-title">{strings.playback.queue.upNext.title}</h3>
-      <QueueList snapshot={snapshot} actions={actions} />
       <details>
         <summary>{strings.playback.shortcuts.title}</summary>
         {shortcuts === 'off' ? (
@@ -111,9 +151,9 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
         )}
       </details>
       <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <ActionButton action="player-ui.player.close" className="button" onAct={onClose}>
           {strings.playback.nowPlaying.close.action}
-        </button>
+        </ActionButton>
       </div>
     </Dialog>
   );

@@ -1,4 +1,6 @@
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
+import type { ActionName } from '@shared/telemetry';
 
 interface ActionMessagesProps {
   failure: string | null;
@@ -22,16 +24,17 @@ export function ActionMessages({ failure, notice }: ActionMessagesProps) {
 
 interface RetryNoticeProps {
   text: string;
+  action: ActionName;
   onRetry: () => void;
 }
 
-export function RetryNotice({ text, onRetry }: RetryNoticeProps) {
+export function RetryNotice({ text, action, onRetry }: RetryNoticeProps) {
   return (
     <div role="alert" className="notice">
       <p className="alert">{text}</p>
-      <button type="button" className="button" onClick={onRetry}>
+      <ActionButton action={action} className="button" onAct={onRetry}>
         {strings.common.retry.action}
-      </button>
+      </ActionButton>
     </div>
   );
 }

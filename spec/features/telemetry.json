@@ -15,6 +15,12 @@
   "routes": [
     {
       "id": "POST /v1/telemetry/events"
+    },
+    {
+      "id": "POST /v1/public/telemetry/events",
+      "absent": {
+        "ios": "the app posts open events with its own OpenEventPoster, which sends no token, so the generated client is not used for it"
+      }
     }
   ],
   "events": [

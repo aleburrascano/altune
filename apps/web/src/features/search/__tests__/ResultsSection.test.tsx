@@ -4,7 +4,12 @@ import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
 import type { FakeIntersection } from '@testing/telemetryFakes';
-import { installFakeIntersection, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
+import {
+  installFakeIntersection,
+  performedActions,
+  recordingTelemetry,
+  typesOf,
+} from '@testing/telemetryFakes';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -105,13 +110,15 @@ describe('the results', () => {
 
   it('[discover.retry] says what failed and searches again on request', async () => {
     const script = scriptedSearch([new Error('down'), fullPage()]);
-    const user = renderSearch(portsWith({ search: script.search }), PATH);
+    const recorded = recordingTelemetry();
+    const user = renderSearch(portsWith({ search: script.search }), PATH, recorded.telemetry);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(SEARCH_FAILED);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'Top result' })).toBeInTheDocument();
     expect(script.queries).toEqual(['first light', 'first light']);
+    expect(performedActions(recorded)).toContainEqual({ action: 'discover.retry' });
   });
 
   it('says there are no matches, and keeps the box so the person can edit', async () => {

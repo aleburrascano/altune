@@ -6,6 +6,7 @@ import AltunePlayback
 import AltunePlayerWiring
 import AltuneSearch
 import AltuneShared
+import AltuneTelemetry
 import Foundation
 import SwiftUI
 
@@ -24,6 +25,8 @@ struct AppServices {
     let nowPlaying: NowPlayingCenter?
     let offline: OfflineControls?
     let offlineSession: OfflineSession?
+    let navTaps: NavTaps
+    let lifecycle: AppLifecycle?
 }
 
 enum LaunchMode: Equatable {
@@ -91,7 +94,9 @@ enum AppComposition {
                     session: nil,
                     nowPlaying: nil,
                     offline: FixtureOffline.makeControls(environment: environment),
-                    offlineSession: nil
+                    offlineSession: nil,
+                    navTaps: NavTaps(recorder: .silent),
+                    lifecycle: nil
                 )
             }
         #endif
@@ -109,10 +114,7 @@ enum AppComposition {
         let invalidator = LibraryInvalidator()
         let authModel = AuthModel(service: service, clock: clock)
         let telemetry = AppTelemetry.live(baseURL: baseURL, tokens: service)
-        let recorder = telemetry.recorder
-        accountEvents.bind(
-            { recorder.record($0) }, flush: { await recorder.flush() },
-            owner: { recorder.setOwner($0) })
+        bindAccountEvents(accountEvents, recorder: telemetry.recorder)
         let servers = LivePlayback.servers(
             serverURL: baseURL, transport: transport, tokens: service,
             playStarts: TelemetryPlayStartSink(recorder: telemetry.recorder))
@@ -123,7 +125,8 @@ enum AppComposition {
             servers: servers, clock: clock, authModel: authModel,
             localAudio: offline?.controls.service)
         let player = playback.makePlayer(engine: AVPlayerEngine())
-        bindTelemetry(player: player, telemetry: telemetry)
+        let navTaps = NavTaps(recorder: telemetry.recorder)
+        bindPlayerTelemetry(player: player, telemetry: telemetry, authModel: authModel)
         return AppServices(
             authModel: authModel,
             search: LiveSearch.feature(
@@ -148,8 +151,19 @@ enum AppComposition {
             session: SessionCoordinator(player: player, telemetry: telemetry),
             nowPlaying: NowPlayingCenter(player: player),
             offline: offline?.controls,
-            offlineSession: offline?.session
+            offlineSession: offline?.session,
+            navTaps: navTaps,
+            lifecycle: telemetry.makeLifecycle(navTaps: navTaps)
         )
+    }
+
+    @MainActor
+    private static func bindAccountEvents(
+        _ accountEvents: AccountEventRelay, recorder: TelemetryRecorder
+    ) {
+        accountEvents.bind(
+            { recorder.record($0) }, flush: { await recorder.flush() },
+            owner: { recorder.setOwner($0) })
     }
 
     private static func makeAuthService(
@@ -169,8 +183,18 @@ enum AppComposition {
     }
 
     @MainActor
-    private static func bindTelemetry(player: PlayerController, telemetry: AppTelemetry) {
-        PlayerTelemetry.bindListenSignals(player: player, recorder: telemetry.recorder)
+    private static func bindPlayerTelemetry(
+        player: PlayerController, telemetry: AppTelemetry, authModel: AuthModel
+    ) {
+        let recorder = telemetry.recorder
+        if let listening = telemetry.makeListenJourneys() {
+            player.observe { listening.observe($0) }
+        }
+        player.onRestored = { restored in
+            guard let opened = authModel.openedForQueue else { return }
+            recorder.record(ListenJourneys.queueRestored(restored, opened: opened))
+        }
+        PlayerTelemetry.bindListenSignals(player: player, recorder: recorder)
         PlayerTelemetry.bindFailures(player: player) { facts in
             Task { @MainActor in telemetry.reportClientError(facts, source: .playback) }
         }

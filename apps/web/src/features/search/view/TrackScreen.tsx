@@ -22,7 +22,7 @@ import { useEnrichment } from '@features/search/view/useEnrichment';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { strings } from '@generated/strings';
-import { ActionLink } from '@shared/actions';
+import { ActionButton, ActionLink } from '@shared/actions';
 import { ActionMessages, formatDuration } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -123,16 +123,16 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         <p role="status">{ownershipText(saveStateOf(hit))}</p>
         {hit.album !== null && (
           <div className="hit-controls">
-            <button
-              type="button"
+            <ActionButton
+              action="artist-detail.wrong-album.report"
               className="button"
               disabled={wrongAlbum.state !== 'idle'}
-              onClick={wrongAlbum.report}
+              onAct={wrongAlbum.report}
             >
               {wrongAlbum.state === 'reported'
                 ? strings.search.wrongAlbum.thanks.status
                 : strings.search.wrongAlbum.action}
-            </button>
+            </ActionButton>
           </div>
         )}
         {wrongAlbum.failure !== null && (
@@ -156,6 +156,7 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         view={listViewOf({ status: related.status, list: related.data, error: related.error })}
         emptyText={strings.search.track.related.empty}
         actions={actions}
+        retryAction="track-detail.list.retry"
         onRetry={() => {
           void related.refetch();
         }}
@@ -167,7 +168,7 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
 export function TrackScreen() {
   const detail = useDetailHit('track');
   return (
-    <DetailGate detail={detail}>
+    <DetailGate detail={detail} retryAction="track-detail.load.retry">
       {(hit, source, backTo) => (
         <TrackBody
           key={`${source.provider}:${source.externalId}`}

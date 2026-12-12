@@ -17,7 +17,9 @@
   ],
   "actions": [
     {"id": "artist-unreleased.check-again", "screen": "artist_unreleased", "event": "action_performed"},
-    {"id": "artist-unreleased.versions.open", "screen": "artist_unreleased", "event": "action_performed"}
+    {"id": "artist-unreleased.versions.open", "screen": "artist_unreleased", "event": "action_performed"},
+    {"id": "artist-unreleased.load.retry", "screen": "artist_unreleased", "event": "action_performed"},
+    {"id": "artist-unreleased.list.retry", "screen": "artist_unreleased", "event": "action_performed"}
   ],
   "routes": [
     {

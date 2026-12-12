@@ -33,6 +33,7 @@ function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
   const { playlists } = useLibraryPorts();
   return {
     action: 'playlists.track.remove',
+    cancelAction: 'playlists.track-remove.cancel',
     label: strings.library.playlist.removeTrack.action,
     labelFor: (track) => strings.library.playlist.removeTrack.label({ title: track.title }),
     title: strings.library.playlist.removeTrack.title,
@@ -163,6 +164,8 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
           confirmLabel={strings.library.playlist.delete.action}
           busy={remove.busy}
           failure={remove.failure}
+          confirmAction="playlists.delete"
+          cancelAction="playlists.delete.cancel"
           onConfirm={() => {
             remove.run(playlist.id, () => {
               void navigate(LIBRARY_PATH, { replace: true });
@@ -199,6 +202,7 @@ export function PlaylistScreen() {
           text={strings.library.playlist.load.failed({
             reason: failureReason(failureKindOf(query.error)),
           })}
+          action="playlists.load.retry"
           onRetry={() => {
             void query.refetch();
           }}

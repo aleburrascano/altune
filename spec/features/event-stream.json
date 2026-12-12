@@ -4,13 +4,19 @@
     "web": [
       "apps/web/src/features/download"
     ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneDownload/Adapters"
+    ],
     "server": [
       "apps/api/platform/eventstream"
     ]
   },
   "routes": [
     {
-      "id": "GET /v1/events"
+      "id": "GET /v1/events",
+      "absent": {
+        "ios": "the app reads the stream with URLSession in URLSessionStreamOpener, because the generated client cannot read a text/event-stream body"
+      }
     }
   ],
   "events": [

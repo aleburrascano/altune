@@ -28,6 +28,7 @@ struct QueueSheet: View {
             .background(palette.canvas)
             .navigationTitle(Strings.Playback.Queue.Sheet.title)
             .navigationBarTitleDisplayMode(.inline)
+            .screenView(.queue)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if !snapshot.upNext.isEmpty {

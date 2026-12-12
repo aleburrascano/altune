@@ -21,7 +21,12 @@
     {"id": "playlists.delete", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.track.add", "screen": "library", "event": "action_performed"},
     {"id": "playlists.track.remove", "screen": "library_playlist", "event": "action_performed"},
-    {"id": "playlists.track.reorder", "screen": "library_playlist", "event": "action_performed"}
+    {"id": "playlists.track.reorder", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.delete.cancel", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.track-remove.cancel", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.load.retry", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.picker.retry", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.add-tracks.retry", "screen": "library_playlist", "event": "action_performed"}
   ],
   "routes": [
     {

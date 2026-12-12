@@ -43,6 +43,16 @@ public final class Journey<Start: JourneyStart>: @unchecked Sendable {
         startedAtMs = env.clock.nowMs()
     }
 
+    private init(correlationID: String, clock: any MonotonicClock, startedAtMs: Int) {
+        self.correlationID = correlationID
+        self.clock = clock
+        self.startedAtMs = startedAtMs
+    }
+
+    public func fork() -> Journey<Start> {
+        Journey(correlationID: correlationID, clock: clock, startedAtMs: startedAtMs)
+    }
+
     func finish() -> Int? {
         lock.lock()
         defer { lock.unlock() }

@@ -65,6 +65,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         })}
         emptyText={strings.search.artist.topTracks.empty}
         actions={actions}
+        retryAction="artist-detail.list.retry"
         onRetry={retry}
       />
       <HitListSection
@@ -76,6 +77,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         })}
         emptyText={strings.search.artist.albums.empty}
         actions={actions}
+        retryAction="artist-detail.list.retry"
         onRetry={retry}
       />
       <ArtistUnreleased source={source} artistName={hit.title} artistPath={detailPath(hit)} />
@@ -87,7 +89,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
 export function ArtistScreen() {
   const detail = useDetailHit('artist');
   return (
-    <DetailGate detail={detail}>
+    <DetailGate detail={detail} retryAction="artist-detail.load.retry">
       {(hit, source, backTo) => <ArtistBody hit={hit} source={source} backTo={backTo} />}
     </DetailGate>
   );

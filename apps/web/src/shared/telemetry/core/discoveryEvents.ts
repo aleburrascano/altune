@@ -1,4 +1,4 @@
-import type { buildWrongAlbum } from '@generated/events.generated';
+import type { WrongAlbumFields } from '@generated/events.generated';
 import {
   buildCompleted,
   buildLibraryAdd,
@@ -124,8 +124,6 @@ export function libraryAddEvent(searchId: string | null, added: LibraryAdd): Bui
     searchIdOf(searchId),
   );
 }
-
-export type WrongAlbumFields = NonNullable<Parameters<typeof buildWrongAlbum>[0]>;
 
 export function wrongAlbumPayload(report: RankedResult): WrongAlbumFields {
   return {

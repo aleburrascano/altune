@@ -104,6 +104,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
         view={listViewOf({ status: tracks.status, list: tracks.data, error: tracks.error })}
         emptyText={strings.search.album.tracks.empty}
         actions={actions}
+        retryAction="album-detail.list.retry"
         onRetry={() => {
           void tracks.refetch();
         }}
@@ -116,7 +117,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
 export function AlbumScreen() {
   const detail = useDetailHit('album');
   return (
-    <DetailGate detail={detail}>
+    <DetailGate detail={detail} retryAction="album-detail.load.retry">
       {(hit, source, backTo) => (
         <AlbumBody
           key={`${source.provider}:${source.externalId}`}

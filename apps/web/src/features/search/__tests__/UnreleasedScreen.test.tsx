@@ -3,7 +3,8 @@ import { portsResolving, renderDetail } from '@features/search/__tests__/detailH
 import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { flushPromises } from '@testing/flushPromises';
-import { hitOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
+import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -106,8 +107,9 @@ describe('UnreleasedScreen', () => {
     expect(await screen.findByText('No playable songs for this artist.')).toBeVisible();
   });
 
-  it('keeps the page and offers a retry when the list cannot be loaded', async () => {
+  it('[artist-unreleased.list.retry] keeps the page and offers a retry when the list cannot be loaded', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const user = renderDetail(
       PATH,
       portsResolving(ARTIST, {
@@ -120,12 +122,38 @@ describe('UnreleasedScreen', () => {
           },
         },
       }),
+      recorded.telemetry,
     );
 
     const alert = await screen.findByRole('alert');
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Lost Demo')).toBeVisible();
+    expect(performedActions(recorded)).toEqual([{ action: 'artist-unreleased.list.retry' }]);
+  });
+
+  it('[artist-unreleased.load.retry] keeps the page and offers a retry when finding the artist fails', async () => {
+    let attempts = 0;
+    const recorded = recordingTelemetry();
+    const user = renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        search: {
+          search: () => {
+            attempts += 1;
+            return attempts === 1
+              ? Promise.reject(new Error('down'))
+              : Promise.resolve(pageOf({ results: [ARTIST] }));
+          },
+        },
+      }),
+      recorded.telemetry,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'Not on streaming' })).toBeVisible();
+    expect(performedActions(recorded)).toEqual([{ action: 'artist-unreleased.load.retry' }]);
   });
 
   it('[artist-unreleased.versions.open] opens the versions of a track in a sheet and closes it again', async () => {

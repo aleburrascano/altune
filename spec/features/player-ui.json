@@ -14,6 +14,28 @@
       "apps/ios/Altune/Screens/Player"
     ]
   },
+  "screens": [
+    "player"
+  ],
+  "actions": [
+    {"id": "player-ui.player.open", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.player.close", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.transport.previous", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.transport.toggle", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.transport.next", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.playback.retry", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.seek.set", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.seek.back", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.seek.forward", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.shuffle.toggle", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.repeat.cycle", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.queue.open", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.options.open", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.lyrics.open", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.lyrics.back", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.lyrics.seek-line", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.lyrics.retry", "screen": "player", "event": "action_performed"}
+  ],
   "strings": [
     "playback.player",
     "playback.mini",

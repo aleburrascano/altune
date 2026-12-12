@@ -73,7 +73,11 @@ final class QueueSaver {
     private func saveOnce(owned: Int) async {
         guard let queue = provider(), queue != lastSaved else { return }
         do throws(RequestFailure) {
-            try await server.save(queue)
+            if let position = queue.positionUpdate(since: lastSaved) {
+                try await server.savePosition(position)
+            } else {
+                try await server.save(queue)
+            }
         } catch {
             if owned == generation, error != .cancelled { onResult(error) }
             return

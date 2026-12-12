@@ -17,7 +17,10 @@
       "id": "POST /v1/audio-urls"
     },
     {
-      "id": "GET /v1/tracks/{trackId}/audio"
+      "id": "GET /v1/tracks/{trackId}/audio",
+      "absent": {
+        "ios": "the app plays from the presigned address that POST /v1/audio-urls returns and keeps its own local copies, so it never opens the authenticated stream"
+      }
     },
     {
       "id": "POST /v1/tracks/{trackId}/audio/recover"
@@ -28,5 +31,8 @@
     "playback_health",
     "play_requested",
     "audio_audible"
+  ],
+  "strings": [
+    "playback.play"
   ]
 }

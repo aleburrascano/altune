@@ -292,6 +292,9 @@ const SCREEN_NAMES = [
   'library_playlist',
   'library_featuring',
   'settings',
+  'player',
+  'queue',
+  'player_options',
   'not_found',
   'sign_in',
   'sign_up',
@@ -316,6 +319,9 @@ const SCREEN_ROUTE: Readonly<Record<ScreenName, string>> = {
   library_playlist: '/library/playlists/:playlistId',
   library_featuring: '/library/featuring',
   settings: '/settings',
+  player: '/player',
+  queue: '/player/queue',
+  player_options: '/player/options',
   not_found: '*',
   sign_in: '/sign-in',
   sign_up: '/sign-up',
@@ -343,6 +349,9 @@ export const SCREEN_ROUTE_PATTERNS: readonly string[] = [
   '/library/playlists/:playlistId',
   '/library/featuring',
   '/settings',
+  '/player',
+  '/player/queue',
+  '/player/options',
   '/sign-in',
   '/sign-up',
   '/forgot-password',
@@ -365,6 +374,9 @@ export const WEB_SCREEN_ROUTES: readonly string[] = [
   '/library/playlists/:playlistId',
   '/library/featuring',
   '/settings',
+  '/player',
+  '/player/queue',
+  '/player/options',
   '*',
   '/sign-in',
   '/sign-up',
@@ -424,35 +436,50 @@ export function optionalId<K extends IdKind>(
 export type ActionName =
   | 'acquisition.list.open'
   | 'acquisition.track.retry'
+  | 'album-detail.list.retry'
+  | 'album-detail.load.retry'
   | 'album-detail.tracks.save-all'
   | 'app-shell.boundary.retry'
   | 'app-shell.not-found.go-home'
   | 'app-shell.password-notice.dismiss'
   | 'app-shell.tab.select'
+  | 'artist-detail.list.retry'
+  | 'artist-detail.load.retry'
   | 'artist-detail.unreleased.open'
   | 'artist-detail.wrong-album.report'
   | 'artist-unreleased.check-again'
+  | 'artist-unreleased.list.retry'
+  | 'artist-unreleased.load.retry'
   | 'artist-unreleased.versions.open'
   | 'auth-links.failure.leave'
   | 'discover.favorite.toggle'
   | 'discover.filter.select'
+  | 'discover.library.retry'
   | 'discover.more.load'
   | 'discover.query.submit'
   | 'discover.recent.clear'
   | 'discover.recent.pick'
+  | 'discover.recent.retry'
   | 'discover.result.add'
   | 'discover.retry'
   | 'discover.suggestion.pick'
   | 'featuring.explore'
+  | 'featuring.load.retry'
+  | 'library-browse.albums.retry'
+  | 'library-browse.artists.retry'
   | 'library-browse.filter.select'
   | 'library-browse.play-all'
+  | 'library-browse.playlists.retry'
   | 'library-browse.query.submit'
   | 'library-browse.shuffle'
+  | 'library-browse.track-delete.cancel'
   | 'library-browse.track-number.set'
   | 'library-browse.track.delete'
   | 'library-browse.track.reacquire'
+  | 'library-browse.tracks.retry'
   | 'library-selection.begin'
   | 'library-selection.cancel'
+  | 'library-selection.delete.cancel'
   | 'library-selection.delete.confirm'
   | 'library-selection.queue'
   | 'library-selection.select-all'
@@ -463,13 +490,46 @@ export type ActionName =
   | 'password-recovery.password.submit'
   | 'password-recovery.request.submit'
   | 'password-recovery.sign-in.open'
+  | 'player-ui.lyrics.back'
+  | 'player-ui.lyrics.open'
+  | 'player-ui.lyrics.retry'
+  | 'player-ui.lyrics.seek-line'
+  | 'player-ui.options.open'
+  | 'player-ui.playback.retry'
+  | 'player-ui.player.close'
+  | 'player-ui.player.open'
+  | 'player-ui.queue.open'
+  | 'player-ui.repeat.cycle'
+  | 'player-ui.seek.back'
+  | 'player-ui.seek.forward'
+  | 'player-ui.seek.set'
+  | 'player-ui.shuffle.toggle'
+  | 'player-ui.transport.next'
+  | 'player-ui.transport.previous'
+  | 'player-ui.transport.toggle'
+  | 'playlists.add-tracks.retry'
   | 'playlists.create'
   | 'playlists.delete'
+  | 'playlists.delete.cancel'
+  | 'playlists.load.retry'
+  | 'playlists.picker.retry'
   | 'playlists.rename'
+  | 'playlists.track-remove.cancel'
   | 'playlists.track.add'
   | 'playlists.track.remove'
   | 'playlists.track.reorder'
+  | 'queue.item.earlier'
+  | 'queue.item.later'
+  | 'queue.item.play'
+  | 'queue.item.remove'
+  | 'queue.sheet.close'
+  | 'rate-sleep-volume.rate.set'
+  | 'rate-sleep-volume.sheet.close'
+  | 'rate-sleep-volume.sleep.set'
+  | 'rate-sleep-volume.volume.set'
   | 'settings.backfill.run'
+  | 'settings.clear-history.cancel'
+  | 'settings.clear-history.confirm'
   | 'settings.history.clear'
   | 'settings.sign-out.tap'
   | 'settings.theme.pick'
@@ -482,6 +542,8 @@ export type ActionName =
   | 'sign-up.notice.leave'
   | 'sign-up.sign-in.open'
   | 'track-detail.featuring.open'
+  | 'track-detail.list.retry'
+  | 'track-detail.load.retry'
   | 'track-detail.result.open';
 
 export interface ClientEvent<T extends ClientEventType = ClientEventType> {
@@ -532,11 +594,19 @@ export class Journey<S extends ClientEventType> {
   readonly #startedAtMs: number;
   #ended = false;
   readonly #steps = new Map<string, number>();
-  constructor(start: S, env: JourneyEnv, correlationId: string = env.newCorrelationId()) {
+  constructor(
+    start: S,
+    env: JourneyEnv,
+    correlationId: string = env.newCorrelationId(),
+    startedAtMs: number = env.nowMs(),
+  ) {
     this.start = start;
     this.correlationId = correlationId;
     this.#env = env;
-    this.#startedAtMs = env.nowMs();
+    this.#startedAtMs = startedAtMs;
+  }
+  fork(): Journey<S> {
+    return new Journey(this.start, this.#env, this.correlationId, this.#startedAtMs);
   }
   finish(): number | undefined {
     if (this.#ended) return undefined;
@@ -816,7 +886,7 @@ type ResultsShownProvidersRow = Readonly<{
   provider?: Id<'provider'> | null | undefined;
   provider_status?: Id<'provider_status'> | null | undefined;
 }>;
-type ResultsShownFields = Readonly<{
+export type ResultsShownFields = Readonly<{
   results?: readonly ResultsShownResultsRow[] | null | undefined;
   tap_to_request_ms?: number | null | undefined;
   server_first_byte_ms?: number | null | undefined;
@@ -904,7 +974,7 @@ export const RESULT_CLICKED_KIND = [
 type ResultClickedKind = (typeof RESULT_CLICKED_KIND)[number];
 export const RESULT_CLICKED_CONFIDENCE = ['low', 'medium', 'high'] as const;
 type ResultClickedConfidence = (typeof RESULT_CLICKED_CONFIDENCE)[number];
-type ResultClickedFields = Readonly<{
+export type ResultClickedFields = Readonly<{
   kind?: ResultClickedKind | null | undefined;
   confidence?: ResultClickedConfidence | null | undefined;
   provider?: Id<'provider'> | null | undefined;
@@ -921,7 +991,7 @@ export function buildResultClicked(
 
 export const PLAY_SOURCE_KIND = ['library', 'preview'] as const;
 type PlaySourceKind = (typeof PLAY_SOURCE_KIND)[number];
-type PlayFields = Readonly<{
+export type PlayFields = Readonly<{
   source_kind?: PlaySourceKind | null | undefined;
   track_id?: Id<'track_id'> | null | undefined;
   surface?: Id<'surface'> | null | undefined;
@@ -934,7 +1004,7 @@ export function buildPlay(fields: PlayFields = {}, searchId?: string): BuiltEven
 
 export const SKIP_SOURCE_KIND = ['library', 'preview'] as const;
 type SkipSourceKind = (typeof SKIP_SOURCE_KIND)[number];
-type SkipFields = Readonly<{
+export type SkipFields = Readonly<{
   source_kind?: SkipSourceKind | null | undefined;
   track_id?: Id<'track_id'> | null | undefined;
   surface?: Id<'surface'> | null | undefined;
@@ -947,7 +1017,7 @@ export function buildSkip(fields: SkipFields = {}, searchId?: string): BuiltEven
 
 export const COMPLETED_SOURCE_KIND = ['library', 'preview'] as const;
 type CompletedSourceKind = (typeof COMPLETED_SOURCE_KIND)[number];
-type CompletedFields = Readonly<{
+export type CompletedFields = Readonly<{
   source_kind?: CompletedSourceKind | null | undefined;
   track_id?: Id<'track_id'> | null | undefined;
   surface?: Id<'surface'> | null | undefined;
@@ -961,7 +1031,7 @@ export function buildCompleted(
   return event('completed', fields, searchId);
 }
 
-type LibraryAddFields = Readonly<{
+export type LibraryAddFields = Readonly<{
   provider?: Id<'provider'> | null | undefined;
   external_id?: Id<'external_id'> | null | undefined;
   result_signature?: string | null | undefined;
@@ -983,7 +1053,7 @@ export const WRONG_ALBUM_KIND = [
   'other',
 ] as const;
 type WrongAlbumKind = (typeof WRONG_ALBUM_KIND)[number];
-type WrongAlbumFields = Readonly<{
+export type WrongAlbumFields = Readonly<{
   kind?: WrongAlbumKind | null | undefined;
   provider?: Id<'provider'> | null | undefined;
   external_id?: Id<'external_id'> | null | undefined;
@@ -1005,7 +1075,7 @@ export const SEARCH_FAILED_SOURCE = [
   'clear_history',
 ] as const;
 type SearchFailedSource = (typeof SEARCH_FAILED_SOURCE)[number];
-type SearchFailedFields = Readonly<{
+export type SearchFailedFields = Readonly<{
   source?: SearchFailedSource | null | undefined;
   status?: number | null | undefined;
 }>;
@@ -1020,7 +1090,7 @@ type SearchDegradedDegradedProvidersRow = Readonly<{
   provider?: Id<'provider'> | null | undefined;
   status?: Id<'provider_status'> | null | undefined;
 }>;
-type SearchDegradedFields = Readonly<{
+export type SearchDegradedFields = Readonly<{
   result_count?: number | null | undefined;
   degraded_providers?: readonly SearchDegradedDegradedProvidersRow[] | null | undefined;
 }>;
@@ -1040,7 +1110,7 @@ export const CLIENT_ERROR_SOURCE = [
   'playback',
 ] as const;
 type ClientErrorSource = (typeof CLIENT_ERROR_SOURCE)[number];
-type ClientErrorFields = Readonly<{
+export type ClientErrorFields = Readonly<{
   source?: ClientErrorSource | null | undefined;
   message?: string | null | undefined;
   stack?: string | null | undefined;
@@ -1070,7 +1140,7 @@ export const FAILURE_SHOWN_CAUSE = [
   'other',
 ] as const;
 type FailureShownCause = (typeof FAILURE_SHOWN_CAUSE)[number];
-type FailureShownFields = Readonly<{
+export type FailureShownFields = Readonly<{
   area?: FailureShownArea | null | undefined;
   cause?: FailureShownCause | null | undefined;
   reason_matches_cause?: boolean | null | undefined;
@@ -1092,6 +1162,9 @@ export const SCREEN_VIEW_SCREEN = [
   'library_playlist',
   'library_featuring',
   'settings',
+  'player',
+  'queue',
+  'player_options',
   'not_found',
   'sign_in',
   'sign_up',
@@ -1106,7 +1179,7 @@ export const SCREEN_VIEW_SCREEN = [
   'auth_recovery',
 ] as const;
 type ScreenViewScreen = (typeof SCREEN_VIEW_SCREEN)[number];
-type ScreenViewFields = Readonly<{
+export type ScreenViewFields = Readonly<{
   route?: Id<'route'> | null | undefined;
   screen?: ScreenViewScreen | null | undefined;
 }>;
@@ -1118,7 +1191,7 @@ export const PLAY_START_OUTCOME = ['playing', 'never_started'] as const;
 type PlayStartOutcome = (typeof PLAY_START_OUTCOME)[number];
 export const PLAY_START_TRIGGER = ['play', 'queue', 'resume', 'remote'] as const;
 type PlayStartTrigger = (typeof PLAY_START_TRIGGER)[number];
-type PlayStartFields = Readonly<{
+export type PlayStartFields = Readonly<{
   outcome?: PlayStartOutcome | null | undefined;
   trigger?: PlayStartTrigger | null | undefined;
   cold?: boolean | null | undefined;
@@ -1147,7 +1220,7 @@ export function beginSigninSubmitted(env: JourneyEnv): StartedJourney<'signin_su
   return { journey, event: event('signin_submitted', {}, undefined, journey.correlationId) };
 }
 
-type SessionEstablishedFields = Readonly<{
+export type SessionEstablishedFields = Readonly<{
   validate_form_ms?: number | null | undefined;
   token_request_ms?: number | null | undefined;
   server_check_password_ms?: number | null | undefined;
@@ -1212,7 +1285,7 @@ export const OAUTH_FINISHED_FAILURE_CAUSE = [
   'exchange_failed',
 ] as const;
 type OauthFinishedFailureCause = (typeof OAUTH_FINISHED_FAILURE_CAUSE)[number];
-type OauthFinishedFields = Readonly<{
+export type OauthFinishedFields = Readonly<{
   signed_in?: boolean | null | undefined;
   cancelled?: boolean | null | undefined;
   failure_cause?: OauthFinishedFailureCause | null | undefined;
@@ -1238,7 +1311,7 @@ export function beginSignupSubmitted(env: JourneyEnv): StartedJourney<'signup_su
   return { journey, event: event('signup_submitted', {}, undefined, journey.correlationId) };
 }
 
-type SignupResultFields = Readonly<{
+export type SignupResultFields = Readonly<{
   validate_form_ms?: number | null | undefined;
   signup_request_ms?: number | null | undefined;
   server_create_user_ms?: number | null | undefined;
@@ -1274,7 +1347,7 @@ export function beginMailRequestSent(env: JourneyEnv): StartedJourney<'mail_requ
   return { journey, event: event('mail_request_sent', {}, undefined, journey.correlationId) };
 }
 
-type MailHandoffReportedFields = Readonly<{
+export type MailHandoffReportedFields = Readonly<{
   accepted?: boolean | null | undefined;
   queue_wait_ms?: number | null | undefined;
   smtp_connect_ms?: number | null | undefined;
@@ -1310,7 +1383,7 @@ export function beginRecoverSubmitted(env: JourneyEnv): StartedJourney<'recover_
   return { journey, event: event('recover_submitted', {}, undefined, journey.correlationId) };
 }
 
-type CheckEmailNoticeShownFields = Readonly<{
+export type CheckEmailNoticeShownFields = Readonly<{
   validate_form_ms?: number | null | undefined;
   recover_request_ms?: number | null | undefined;
   server_answer_ms?: number | null | undefined;
@@ -1346,7 +1419,7 @@ export function beginAuthLinkOpened(env: JourneyEnv): StartedJourney<'auth_link_
 
 export const LINK_OUTCOME_SHOWN_OUTCOME = ['signed_in', 'reset_form', 'failed'] as const;
 type LinkOutcomeShownOutcome = (typeof LINK_OUTCOME_SHOWN_OUTCOME)[number];
-type LinkOutcomeShownFields = Readonly<{
+export type LinkOutcomeShownFields = Readonly<{
   outcome?: LinkOutcomeShownOutcome | null | undefined;
   signed_in_after?: boolean | null | undefined;
   failure_shown?: boolean | null | undefined;
@@ -1392,7 +1465,7 @@ export function beginPasswordUpdated(env: JourneyEnv): StartedJourney<'password_
   return { journey, event: event('password_updated', {}, undefined, journey.correlationId) };
 }
 
-type OthersRevokeFinishedFields = Readonly<{
+export type OthersRevokeFinishedFields = Readonly<{
   others_revoked?: boolean | null | undefined;
 }>;
 type OthersRevokeFinishedStart = 'password_updated';
@@ -1412,7 +1485,7 @@ export const APP_OPENED_CHANGE_EVENT = [
   'low_storage_cleanup',
 ] as const;
 type AppOpenedChangeEvent = (typeof APP_OPENED_CHANGE_EVENT)[number];
-type AppOpenedFields = Readonly<{
+export type AppOpenedFields = Readonly<{
   after_change?: boolean | null | undefined;
   change_event?: AppOpenedChangeEvent | null | undefined;
 }>;
@@ -1424,7 +1497,7 @@ export function beginAppOpened(
   return { journey, event: event('app_opened', fields, undefined, journey.correlationId) };
 }
 
-type SessionResolvedFields = Readonly<{
+export type SessionResolvedFields = Readonly<{
   signed_in?: boolean | null | undefined;
   read_stored_session_ms?: number | null | undefined;
   token_still_fresh_ms?: number | null | undefined;
@@ -1464,7 +1537,7 @@ export function beginRefreshStarted(env: JourneyEnv): StartedJourney<'refresh_st
 
 export const REFRESH_DONE_TRIGGER = ['timer', 'resume', 'unauthorized'] as const;
 type RefreshDoneTrigger = (typeof REFRESH_DONE_TRIGGER)[number];
-type RefreshDoneFields = Readonly<{
+export type RefreshDoneFields = Readonly<{
   refresh_request_ms?: number | null | undefined;
   server_rotate_token_ms?: number | null | undefined;
   persist_session_ms?: number | null | undefined;
@@ -1495,7 +1568,7 @@ export function endRefreshDone(
   );
 }
 
-type RefreshFailedFields = Readonly<{
+export type RefreshFailedFields = Readonly<{
   transient_failure?: boolean | null | undefined;
 }>;
 export function beginRefreshFailed(
@@ -1506,7 +1579,7 @@ export function beginRefreshFailed(
   return { journey, event: event('refresh_failed', fields, undefined, journey.correlationId) };
 }
 
-type SessionStateFields = Readonly<{
+export type SessionStateFields = Readonly<{
   session_kept?: boolean | null | undefined;
 }>;
 type SessionStateStart = 'refresh_failed';
@@ -1524,7 +1597,7 @@ export function beginSignoutConfirmed(env: JourneyEnv): StartedJourney<'signout_
   return { journey, event: event('signout_confirmed', {}, undefined, journey.correlationId) };
 }
 
-type SignedOutScreenShownFields = Readonly<{
+export type SignedOutScreenShownFields = Readonly<{
   server_logout_ms?: number | null | undefined;
   clear_local_data_ms?: number | null | undefined;
   route_to_sign_in_ms?: number | null | undefined;
@@ -1553,7 +1626,7 @@ export function endSignedOutScreenShown(
   );
 }
 
-type SignoutFinishedFields = Readonly<{
+export type SignoutFinishedFields = Readonly<{
   signed_out?: boolean | null | undefined;
 }>;
 type SignoutFinishedStart = 'signout_confirmed';
@@ -1566,7 +1639,7 @@ export function endSignoutFinished(
   return event('signout_finished', fields, undefined, journey.correlationId);
 }
 
-type ProcessStartedFields = Readonly<{
+export type ProcessStartedFields = Readonly<{
   offline?: boolean | null | undefined;
   first_launch_of_update?: boolean | null | undefined;
 }>;
@@ -1578,7 +1651,7 @@ export function beginProcessStarted(
   return { journey, event: event('process_started', fields, undefined, journey.correlationId) };
 }
 
-type AppUsableFields = Readonly<{
+export type AppUsableFields = Readonly<{
   usable?: boolean | null | undefined;
   ota_failed?: boolean | null | undefined;
   same_screen?: boolean | null | undefined;
@@ -1593,9 +1666,6 @@ type AppUsableFields = Readonly<{
   stale_data_refetch_ms?: number | null | undefined;
   repaint_ms?: number | null | undefined;
 }>;
-export function buildAppUsable(fields: AppUsableFields = {}): BuiltEvent<'app_usable'> {
-  return event('app_usable', fields, undefined);
-}
 type AppUsableStart = 'app_backgrounded' | 'app_foregrounded' | 'process_started';
 const APP_USABLE_ELAPSED_MAX_MS = 86400000;
 const APP_USABLE_STEP_LIMITS_MS = {
@@ -1628,15 +1698,12 @@ export function endAppUsable(
   );
 }
 
-type FirstFrameFields = Readonly<{
+export type FirstFrameFields = Readonly<{
   first_frame_ms?: number | null | undefined;
   system_setup_ms?: number | null | undefined;
   process_to_js_ready_ms?: number | null | undefined;
   first_render_ms?: number | null | undefined;
 }>;
-export function buildFirstFrame(fields: FirstFrameFields = {}): BuiltEvent<'first_frame'> {
-  return event('first_frame', fields, undefined);
-}
 type FirstFrameStart = 'process_started';
 const FIRST_FRAME_ELAPSED_MAX_MS = 86400000;
 const FIRST_FRAME_STEP_LIMITS_MS = {
@@ -1673,7 +1740,7 @@ export function beginAppBackgrounded(env: JourneyEnv): StartedJourney<'app_backg
   return { journey, event: event('app_backgrounded', {}, undefined, journey.correlationId) };
 }
 
-type NavTappedFields = Readonly<{
+export type NavTappedFields = Readonly<{
   revisit?: boolean | null | undefined;
 }>;
 export function beginNavTapped(
@@ -1684,7 +1751,7 @@ export function beginNavTapped(
   return { journey, event: event('nav_tapped', fields, undefined, journey.correlationId) };
 }
 
-type ScreenContentVisibleFields = Readonly<{
+export type ScreenContentVisibleFields = Readonly<{
   tap_to_highlight_ms?: number | null | undefined;
   route_change_ms?: number | null | undefined;
   first_paint_ms?: number | null | undefined;
@@ -1695,11 +1762,6 @@ type ScreenContentVisibleFields = Readonly<{
   duplicate_requests?: number | null | undefined;
   duplicate_route?: Id<'route'> | null | undefined;
 }>;
-export function buildScreenContentVisible(
-  fields: ScreenContentVisibleFields = {},
-): BuiltEvent<'screen_content_visible'> {
-  return event('screen_content_visible', fields, undefined);
-}
 type ScreenContentVisibleStart = 'nav_tapped';
 const SCREEN_CONTENT_VISIBLE_ELAPSED_MAX_MS = 86400000;
 const SCREEN_CONTENT_VISIBLE_STEP_LIMITS_MS = {
@@ -1732,7 +1794,7 @@ export function beginTapReceived(env: JourneyEnv): StartedJourney<'tap_received'
   return { journey, event: event('tap_received', {}, undefined, journey.correlationId) };
 }
 
-type NextFramePaintedFields = Readonly<{
+export type NextFramePaintedFields = Readonly<{
   next_paint_ms?: number | null | undefined;
   input_delay_ms?: number | null | undefined;
   handler_time_ms?: number | null | undefined;
@@ -1769,7 +1831,7 @@ export function endNextFramePainted(
   );
 }
 
-type PageHiddenFields = Readonly<{
+export type PageHiddenFields = Readonly<{
   elapsed_ms?: number | null | undefined;
   interacted?: boolean | null | undefined;
   inp_ms?: number | null | undefined;
@@ -1782,7 +1844,7 @@ export function buildPageHidden(fields: PageHiddenFields = {}): BuiltEvent<'page
   return event('page_hidden', fields, undefined);
 }
 
-type ForegroundHourCountedFields = Readonly<{
+export type ForegroundHourCountedFields = Readonly<{
   max_hang_ms?: number | null | undefined;
 }>;
 export function buildForegroundHourCounted(
@@ -1791,7 +1853,7 @@ export function buildForegroundHourCounted(
   return event('foreground_hour_counted', fields, undefined);
 }
 
-type AnimationSampledFields = Readonly<{
+export type AnimationSampledFields = Readonly<{
   hitch_ms_per_second?: number | null | undefined;
   commit_hitch_ms?: number | null | undefined;
   render_hitch_ms?: number | null | undefined;
@@ -1810,13 +1872,10 @@ export function beginSessionStarted(env: JourneyEnv): StartedJourney<'session_st
 
 export const SESSION_ENDED_CRASH_KIND = ['native', 'js_fatal', 'error_boundary', 'oom'] as const;
 type SessionEndedCrashKind = (typeof SESSION_ENDED_CRASH_KIND)[number];
-type SessionEndedFields = Readonly<{
+export type SessionEndedFields = Readonly<{
   crashed?: boolean | null | undefined;
   crash_kind?: SessionEndedCrashKind | null | undefined;
 }>;
-export function buildSessionEnded(fields: SessionEndedFields = {}): BuiltEvent<'session_ended'> {
-  return event('session_ended', fields, undefined);
-}
 type SessionEndedStart = 'session_started';
 export function endSessionEnded(
   journey: Journey<SessionEndedStart>,
@@ -1829,7 +1888,7 @@ export function endSessionEnded(
 
 export const USER_DAY_ENDED_CRASH_KIND = ['native', 'js_fatal', 'error_boundary', 'oom'] as const;
 type UserDayEndedCrashKind = (typeof USER_DAY_ENDED_CRASH_KIND)[number];
-type UserDayEndedFields = Readonly<{
+export type UserDayEndedFields = Readonly<{
   crashed?: boolean | null | undefined;
   crash_kind?: UserDayEndedCrashKind | null | undefined;
 }>;
@@ -1837,7 +1896,7 @@ export function buildUserDayEnded(fields: UserDayEndedFields = {}): BuiltEvent<'
   return event('user_day_ended', fields, undefined);
 }
 
-type PlayRequestedFields = Readonly<{
+export type PlayRequestedFields = Readonly<{
   saved_offline?: boolean | null | undefined;
   online?: boolean | null | undefined;
 }>;
@@ -1849,7 +1908,7 @@ export function beginPlayRequested(
   return { journey, event: event('play_requested', fields, undefined, journey.correlationId) };
 }
 
-type AudioAudibleFields = Readonly<{
+export type AudioAudibleFields = Readonly<{
   tap_to_request_ms?: number | null | undefined;
   server_first_byte_ms?: number | null | undefined;
   first_byte_to_audible_ms?: number | null | undefined;
@@ -1865,9 +1924,6 @@ type AudioAudibleFields = Readonly<{
   saved_offline?: boolean | null | undefined;
   online?: boolean | null | undefined;
 }>;
-export function buildAudioAudible(fields: AudioAudibleFields = {}): BuiltEvent<'audio_audible'> {
-  return event('audio_audible', fields, undefined);
-}
 type AudioAudibleStart = 'play_requested' | 'track_ended';
 const AUDIO_AUDIBLE_ELAPSED_MAX_MS = 86400000;
 const AUDIO_AUDIBLE_STEP_LIMITS_MS = {
@@ -1938,7 +1994,7 @@ export const TRACK_LEFT_STALL_CAUSE = [
   'other',
 ] as const;
 type TrackLeftStallCause = (typeof TRACK_LEFT_STALL_CAUSE)[number];
-type TrackLeftFields = Readonly<{
+export type TrackLeftFields = Readonly<{
   no_error?: boolean | null | undefined;
   stall_ms?: number | null | undefined;
   stall_cause?: TrackLeftStallCause | null | undefined;
@@ -1947,9 +2003,6 @@ type TrackLeftFields = Readonly<{
   bytes_from_network?: number | null | undefined;
   bytes_from_cache?: number | null | undefined;
 }>;
-export function buildTrackLeft(fields: TrackLeftFields = {}): BuiltEvent<'track_left'> {
-  return event('track_left', fields, undefined);
-}
 type TrackLeftStart = 'audio_audible';
 const TRACK_LEFT_ELAPSED_MAX_MS = 86400000;
 const TRACK_LEFT_STEP_LIMITS_MS = {
@@ -1973,7 +2026,7 @@ export function endTrackLeft(
   );
 }
 
-type QueueRestoredFields = Readonly<{
+export type QueueRestoredFields = Readonly<{
   same_track?: boolean | null | undefined;
   position_ms?: number | null | undefined;
   fetch_saved_queue_ms?: number | null | undefined;
@@ -2021,7 +2074,7 @@ export const HISTORY_CLEAR_FINISHED_FAILURE_CAUSE = [
   'session_expired',
 ] as const;
 type HistoryClearFinishedFailureCause = (typeof HISTORY_CLEAR_FINISHED_FAILURE_CAUSE)[number];
-type HistoryClearFinishedFields = Readonly<{
+export type HistoryClearFinishedFields = Readonly<{
   outcome?: HistoryClearFinishedOutcome | null | undefined;
   failure_cause?: HistoryClearFinishedFailureCause | null | undefined;
   server_delete_ms?: number | null | undefined;
@@ -2052,7 +2105,7 @@ export function endHistoryClearFinished(
   );
 }
 
-type SearchHistoryReadFields = Readonly<{
+export type SearchHistoryReadFields = Readonly<{
   reappeared?: number | null | undefined;
   after_clear?: boolean | null | undefined;
 }>;
@@ -2062,7 +2115,7 @@ export function buildSearchHistoryRead(
   return event('search_history_read', fields, undefined);
 }
 
-type BackfillTappedFields = Readonly<{
+export type BackfillTappedFields = Readonly<{
   rerun?: boolean | null | undefined;
 }>;
 export function beginBackfillTapped(
@@ -2075,7 +2128,7 @@ export function beginBackfillTapped(
 
 export const BACKFILL_FINISHED_OUTCOME = ['done', 'failed'] as const;
 type BackfillFinishedOutcome = (typeof BACKFILL_FINISHED_OUTCOME)[number];
-type BackfillFinishedFields = Readonly<{
+export type BackfillFinishedFields = Readonly<{
   outcome?: BackfillFinishedOutcome | null | undefined;
   updated?: number | null | undefined;
   scanned?: number | null | undefined;
@@ -2118,7 +2171,7 @@ export function beginRemoveDownloadsConfirmed(
   };
 }
 
-type RemoveResultShownFields = Readonly<{
+export type RemoveResultShownFields = Readonly<{
   result_matches_usage?: boolean | null | undefined;
   remove_offline_files_ms?: number | null | undefined;
   update_usage_stats_ms?: number | null | undefined;
@@ -2154,7 +2207,7 @@ export function beginTrackSaveRequested(env: JourneyEnv): StartedJourney<'track_
   return { journey, event: event('track_save_requested', {}, undefined, journey.correlationId) };
 }
 
-type TrackPlayableFields = Readonly<{
+export type TrackPlayableFields = Readonly<{
   queue_wait_ms?: number | null | undefined;
   search_ms?: number | null | undefined;
   select_ms?: number | null | undefined;
@@ -2243,7 +2296,7 @@ export const ACQUIRE_FINISHED_STAGE_WHEN_STUCK = [
   'update_track',
 ] as const;
 type AcquireFinishedStageWhenStuck = (typeof ACQUIRE_FINISHED_STAGE_WHEN_STUCK)[number];
-type AcquireFinishedFields = Readonly<{
+export type AcquireFinishedFields = Readonly<{
   playable?: boolean | null | undefined;
   failed?: boolean | null | undefined;
   failure_reason?: AcquireFinishedFailureReason | null | undefined;
@@ -2311,7 +2364,7 @@ export const RETRY_TAPPED_REASON_BEFORE = [
   'other',
 ] as const;
 type RetryTappedReasonBefore = (typeof RETRY_TAPPED_REASON_BEFORE)[number];
-type RetryTappedFields = Readonly<{
+export type RetryTappedFields = Readonly<{
   entry_point?: RetryTappedEntryPoint | null | undefined;
   reason_before?: RetryTappedReasonBefore | null | undefined;
 }>;
@@ -2323,7 +2376,7 @@ export function beginRetryTapped(
   return { journey, event: event('retry_tapped', fields, undefined, journey.correlationId) };
 }
 
-type DownloadBarShowsTrackNameFields = Readonly<{
+export type DownloadBarShowsTrackNameFields = Readonly<{
   first_progress_ms?: number | null | undefined;
   tap_to_optimistic_row_ms?: number | null | undefined;
   response_to_bar_ms?: number | null | undefined;
@@ -2355,7 +2408,7 @@ export function endDownloadBarShowsTrackName(
 
 export const SERVER_STATE_CHANGED_SOURCE = ['sse', 'poll', 'response'] as const;
 type ServerStateChangedSource = (typeof SERVER_STATE_CHANGED_SOURCE)[number];
-type ServerStateChangedFields = Readonly<{
+export type ServerStateChangedFields = Readonly<{
   source?: ServerStateChangedSource | null | undefined;
   lag_ms?: number | null | undefined;
 }>;
@@ -2370,7 +2423,7 @@ export function beginServerStateChanged(
   };
 }
 
-type StatusShownFields = Readonly<{
+export type StatusShownFields = Readonly<{
   shown_matches_server?: boolean | null | undefined;
 }>;
 type StatusShownStart = 'server_state_changed';
@@ -2395,7 +2448,7 @@ export const GRADE_WRITTEN_FINGERPRINT_RESULT = ['match', 'mismatch', 'unknown']
 type GradeWrittenFingerprintResult = (typeof GRADE_WRITTEN_FINGERPRINT_RESULT)[number];
 export const GRADE_WRITTEN_SOURCE_KIND = ['official_art_track', 'upload', 'other'] as const;
 type GradeWrittenSourceKind = (typeof GRADE_WRITTEN_SOURCE_KIND)[number];
-type GradeWrittenFields = Readonly<{
+export type GradeWrittenFields = Readonly<{
   grade?: GradeWrittenGrade | null | undefined;
   fingerprint_result?: GradeWrittenFingerprintResult | null | undefined;
   source_kind?: GradeWrittenSourceKind | null | undefined;
@@ -2430,7 +2483,7 @@ export const VERSION_CHECKED_TITLE_LABEL = [
   'slowed',
 ] as const;
 type VersionCheckedTitleLabel = (typeof VERSION_CHECKED_TITLE_LABEL)[number];
-type VersionCheckedFields = Readonly<{
+export type VersionCheckedFields = Readonly<{
   version_ok?: boolean | null | undefined;
   title_label?: VersionCheckedTitleLabel | null | undefined;
   measured_seconds_vs_target?: number | null | undefined;
@@ -2452,7 +2505,7 @@ export function endVersionChecked(
   );
 }
 
-type LengthMeasuredFields = Readonly<{
+export type LengthMeasuredFields = Readonly<{
   length_agrees?: boolean | null | undefined;
   target_known?: boolean | null | undefined;
   target_seconds?: number | null | undefined;
@@ -2475,7 +2528,7 @@ export function endLengthMeasured(
   );
 }
 
-type WrongTrackWindowClosedFields = Readonly<{
+export type WrongTrackWindowClosedFields = Readonly<{
   elapsed_ms?: number | null | undefined;
   wrong_track_reported?: boolean | null | undefined;
   played_ms?: number | null | undefined;
@@ -2495,7 +2548,7 @@ export const SOURCE_FORMAT_WRITTEN_SOURCE_CODEC = [
   'other',
 ] as const;
 type SourceFormatWrittenSourceCodec = (typeof SOURCE_FORMAT_WRITTEN_SOURCE_CODEC)[number];
-type SourceFormatWrittenFields = Readonly<{
+export type SourceFormatWrittenFields = Readonly<{
   source_kbps?: number | null | undefined;
   source_codec?: SourceFormatWrittenSourceCodec | null | undefined;
   muxed_fallback?: boolean | null | undefined;
@@ -2528,7 +2581,7 @@ export const UPGRADE_STORED_COOLDOWN_REASON = [
   'other',
 ] as const;
 type UpgradeStoredCooldownReason = (typeof UPGRADE_STORED_COOLDOWN_REASON)[number];
-type UpgradeStoredFields = Readonly<{
+export type UpgradeStoredFields = Readonly<{
   better_ms?: number | null | undefined;
   upgrade_attempts?: number | null | undefined;
   cooldown_reason?: UpgradeStoredCooldownReason | null | undefined;
@@ -2564,7 +2617,7 @@ export function beginLibraryOpened(env: JourneyEnv): StartedJourney<'library_ope
   return { journey, event: event('library_opened', {}, undefined, journey.correlationId) };
 }
 
-type LibraryFirstPageShownFields = Readonly<{
+export type LibraryFirstPageShownFields = Readonly<{
   cache_read_ms?: number | null | undefined;
   fetch_first_page_ms?: number | null | undefined;
   map_and_render_ms?: number | null | undefined;
@@ -2601,7 +2654,7 @@ export function beginListEndNear(env: JourneyEnv): StartedJourney<'list_end_near
   return { journey, event: event('list_end_near', {}, undefined, journey.correlationId) };
 }
 
-type NextPageShownFields = Readonly<{
+export type NextPageShownFields = Readonly<{
   fetch_page_ms?: number | null | undefined;
   append_and_render_ms?: number | null | undefined;
   server_first_byte_ms?: number | null | undefined;
@@ -2632,7 +2685,7 @@ export function endNextPageShown(
   );
 }
 
-type TrackRowShownFields = Readonly<{
+export type TrackRowShownFields = Readonly<{
   tap_to_request_ms?: number | null | undefined;
   server_commit_ms?: number | null | undefined;
   response_to_row_shown_ms?: number | null | undefined;
@@ -2670,7 +2723,7 @@ export const PLAYLIST_CHANGE_REQUESTED_KIND = [
   'reorder',
 ] as const;
 type PlaylistChangeRequestedKind = (typeof PLAYLIST_CHANGE_REQUESTED_KIND)[number];
-type PlaylistChangeRequestedFields = Readonly<{
+export type PlaylistChangeRequestedFields = Readonly<{
   kind?: PlaylistChangeRequestedKind | null | undefined;
 }>;
 export function beginPlaylistChangeRequested(
@@ -2691,7 +2744,7 @@ export const PLAYLIST_CHANGE_FINISHED_FAILURE_CODE = [
   'server',
 ] as const;
 type PlaylistChangeFinishedFailureCode = (typeof PLAYLIST_CHANGE_FINISHED_FAILURE_CODE)[number];
-type PlaylistChangeFinishedFields = Readonly<{
+export type PlaylistChangeFinishedFields = Readonly<{
   succeeded?: boolean | null | undefined;
   failure_code?: PlaylistChangeFinishedFailureCode | null | undefined;
   tap_to_request_ms?: number | null | undefined;
@@ -2728,7 +2781,7 @@ export const SELECTION_ACTION_CONFIRMED_KIND = [
   'remove_from_playlist',
 ] as const;
 type SelectionActionConfirmedKind = (typeof SELECTION_ACTION_CONFIRMED_KIND)[number];
-type SelectionActionConfirmedFields = Readonly<{
+export type SelectionActionConfirmedFields = Readonly<{
   kind?: SelectionActionConfirmedKind | null | undefined;
   items?: number | null | undefined;
 }>;
@@ -2743,7 +2796,7 @@ export function beginSelectionActionConfirmed(
   };
 }
 
-type SelectionActionFinishedFields = Readonly<{
+export type SelectionActionFinishedFields = Readonly<{
   all_items_done?: boolean | null | undefined;
   items_requested?: number | null | undefined;
   items_done?: number | null | undefined;
@@ -2785,7 +2838,7 @@ export const CHANGE_ACKNOWLEDGED_KIND = [
   'reorder',
 ] as const;
 type ChangeAcknowledgedKind = (typeof CHANGE_ACKNOWLEDGED_KIND)[number];
-type ChangeAcknowledgedFields = Readonly<{
+export type ChangeAcknowledgedFields = Readonly<{
   kind?: ChangeAcknowledgedKind | null | undefined;
   other_device_online?: boolean | null | undefined;
 }>;
@@ -2797,7 +2850,7 @@ export function beginChangeAcknowledged(
   return { journey, event: event('change_acknowledged', fields, undefined, journey.correlationId) };
 }
 
-type ChangeVisibleFields = Readonly<{
+export type ChangeVisibleFields = Readonly<{
   server_commit_ms?: number | null | undefined;
   event_push_to_other_device_ms?: number | null | undefined;
   refetch_ms?: number | null | undefined;
@@ -2843,7 +2896,7 @@ export const LIBRARY_RECONCILED_REAPPEAR_CAUSE = [
   'unknown',
 ] as const;
 type LibraryReconciledReappearCause = (typeof LIBRARY_RECONCILED_REAPPEAR_CAUSE)[number];
-type LibraryReconciledFields = Readonly<{
+export type LibraryReconciledFields = Readonly<{
   elapsed_ms?: number | null | undefined;
   acked_change_missing?: boolean | null | undefined;
   acked_delete_reappeared?: boolean | null | undefined;
@@ -2874,7 +2927,7 @@ export const CHANGE_OUTCOME_KNOWN_OUTCOME = [
   'still_unknown_after_60s',
 ] as const;
 type ChangeOutcomeKnownOutcome = (typeof CHANGE_OUTCOME_KNOWN_OUTCOME)[number];
-type ChangeOutcomeKnownFields = Readonly<{
+export type ChangeOutcomeKnownFields = Readonly<{
   known_outcome_ms?: number | null | undefined;
   outcome?: ChangeOutcomeKnownOutcome | null | undefined;
 }>;
@@ -2908,7 +2961,7 @@ export function endChangeOutcomeKnown(
 
 export const GROUP_TRACKS_READ_KIND = ['playlist', 'album', 'artist'] as const;
 type GroupTracksReadKind = (typeof GROUP_TRACKS_READ_KIND)[number];
-type GroupTracksReadFields = Readonly<{
+export type GroupTracksReadFields = Readonly<{
   count_matches_rows?: boolean | null | undefined;
   kind?: GroupTracksReadKind | null | undefined;
 }>;
@@ -2933,7 +2986,7 @@ export const GROUP_SESSION_ENDED_FIX_KIND = [
   'other',
 ] as const;
 type GroupSessionEndedFixKind = (typeof GROUP_SESSION_ENDED_FIX_KIND)[number];
-type GroupSessionEndedFields = Readonly<{
+export type GroupSessionEndedFields = Readonly<{
   fixed_by_hand?: boolean | null | undefined;
   group_kind?: GroupSessionEndedGroupKind | null | undefined;
   fix_kind?: GroupSessionEndedFixKind | null | undefined;
@@ -2955,7 +3008,7 @@ export function endGroupSessionEnded(
 
 export const IDLE_MINUTE_COUNTED_POLL_SOURCE = ['timer', 'event_stream', 'focus'] as const;
 type IdleMinuteCountedPollSource = (typeof IDLE_MINUTE_COUNTED_POLL_SOURCE)[number];
-type IdleMinuteCountedFields = Readonly<{
+export type IdleMinuteCountedFields = Readonly<{
   requests?: number | null | undefined;
   poll_source?: IdleMinuteCountedPollSource | null | undefined;
 }>;
@@ -2967,7 +3020,7 @@ export function buildIdleMinuteCounted(
 
 export const SAVE_REQUESTED_SAVE_SIZE = ['song', 'playlist_up_to_50', 'playlist_over_50'] as const;
 type SaveRequestedSaveSize = (typeof SAVE_REQUESTED_SAVE_SIZE)[number];
-type SaveRequestedFields = Readonly<{
+export type SaveRequestedFields = Readonly<{
   save_size?: SaveRequestedSaveSize | null | undefined;
 }>;
 export function beginSaveRequested(
@@ -2978,7 +3031,7 @@ export function beginSaveRequested(
   return { journey, event: event('save_requested', fields, undefined, journey.correlationId) };
 }
 
-type SaveReadyFields = Readonly<{
+export type SaveReadyFields = Readonly<{
   queue_wait_ms?: number | null | undefined;
   resolve_signed_url_ms?: number | null | undefined;
   bytes_transfer_ms?: number | null | undefined;
@@ -3025,7 +3078,7 @@ export const SAVE_FINISHED_REDOWNLOAD_CAUSE = [
   'lost_file',
 ] as const;
 type SaveFinishedRedownloadCause = (typeof SAVE_FINISHED_REDOWNLOAD_CAUSE)[number];
-type SaveFinishedFields = Readonly<{
+export type SaveFinishedFields = Readonly<{
   ready?: boolean | null | undefined;
   attempts?: number | null | undefined;
   failure_cause?: SaveFinishedFailureCause | null | undefined;
@@ -3062,7 +3115,7 @@ export function endSaveFinished(
 
 export const SAVE_STATE_SHOWN_STATE = ['queued', 'downloading', 'refused'] as const;
 type SaveStateShownState = (typeof SAVE_STATE_SHOWN_STATE)[number];
-type SaveStateShownFields = Readonly<{
+export type SaveStateShownFields = Readonly<{
   state_shown_ms?: number | null | undefined;
   state?: SaveStateShownState | null | undefined;
   refused_up_front?: boolean | null | undefined;
@@ -3093,7 +3146,7 @@ export function endSaveStateShown(
   );
 }
 
-type SavedListShownFields = Readonly<{
+export type SavedListShownFields = Readonly<{
   index_load_ms?: number | null | undefined;
   file_check_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
@@ -3129,7 +3182,7 @@ export const SAVED_VERIFIED_FAILURE_CAUSE = [
   'unreadable',
 ] as const;
 type SavedVerifiedFailureCause = (typeof SAVED_VERIFIED_FAILURE_CAUSE)[number];
-type SavedVerifiedFields = Readonly<{
+export type SavedVerifiedFields = Readonly<{
   intact?: boolean | null | undefined;
   failure_cause?: SavedVerifiedFailureCause | null | undefined;
   age_ms?: number | null | undefined;
@@ -3170,7 +3223,7 @@ export function beginRemoveRequested(env: JourneyEnv): StartedJourney<'remove_re
   return { journey, event: event('remove_requested', {}, undefined, journey.correlationId) };
 }
 
-type RemoveFinishedFields = Readonly<{
+export type RemoveFinishedFields = Readonly<{
   requested?: number | null | undefined;
   removed?: number | null | undefined;
   left_behind?: number | null | undefined;
@@ -3215,7 +3268,7 @@ export function beginSuggestRequested(
   return { journey, event: event('suggest_requested', {}, searchId, journey.correlationId) };
 }
 
-type SuggestionsShownFields = Readonly<{
+export type SuggestionsShownFields = Readonly<{
   debounce_wait_ms?: number | null | undefined;
   server_first_byte_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
@@ -3276,7 +3329,7 @@ export function continueSuggestionsShown(
   };
 }
 
-type SuggestionPickedFields = Readonly<{
+export type SuggestionPickedFields = Readonly<{
   picked?: boolean | null | undefined;
   picked_position?: number | null | undefined;
 }>;
@@ -3303,7 +3356,7 @@ export const RESULT_PICKED_SECTION = ['top', 'tracks', 'albums', 'artists', 'dis
 type ResultPickedSection = (typeof RESULT_PICKED_SECTION)[number];
 export const RESULT_PICKED_VIA = ['click', 'library_add'] as const;
 type ResultPickedVia = (typeof RESULT_PICKED_VIA)[number];
-type ResultPickedFields = Readonly<{
+export type ResultPickedFields = Readonly<{
   position?: number | null | undefined;
   kind?: ResultPickedKind | null | undefined;
   section?: ResultPickedSection | null | undefined;
@@ -3317,7 +3370,7 @@ export function buildResultPicked(
   return event('result_picked', fields, searchId);
 }
 
-type SearchEndedFields = Readonly<{
+export type SearchEndedFields = Readonly<{
   refined_ms?: number | null | undefined;
   no_pick?: boolean | null | undefined;
 }>;
@@ -3340,7 +3393,7 @@ export function endSearchEnded(
   );
 }
 
-type CorrectionResolvedFields = Readonly<{
+export type CorrectionResolvedFields = Readonly<{
   kept_corrected?: boolean | null | undefined;
 }>;
 type CorrectionResolvedStart = 'results_shown';
@@ -3372,7 +3425,7 @@ export function beginResultTapped(
 
 export const DETAIL_SHOWN_KIND = ['track', 'album', 'artist', 'unreleased'] as const;
 type DetailShownKind = (typeof DETAIL_SHOWN_KIND)[number];
-type DetailShownFields = Readonly<{
+export type DetailShownFields = Readonly<{
   kind?: DetailShownKind | null | undefined;
   handoff_render_ms?: number | null | undefined;
   content_fetch_ms?: number | null | undefined;
@@ -3445,7 +3498,7 @@ export const DETAIL_SETTLED_CONTENT_KIND = [
   'related_tracks',
 ] as const;
 type DetailSettledContentKind = (typeof DETAIL_SETTLED_CONTENT_KIND)[number];
-type DetailSettledFields = Readonly<{
+export type DetailSettledFields = Readonly<{
   content_status?: DetailSettledContentStatus | null | undefined;
   complete?: boolean | null | undefined;
   content_kind?: DetailSettledContentKind | null | undefined;
@@ -3469,7 +3522,7 @@ export function endDetailSettled(
   );
 }
 
-type DetailLeftFields = Readonly<{
+export type DetailLeftFields = Readonly<{
   wrong_album_reported?: boolean | null | undefined;
   mbid_present?: boolean | null | undefined;
 }>;
@@ -3492,7 +3545,7 @@ export function beginDiscoverOpened(
   return { journey, event: event('discover_opened', {}, searchId, journey.correlationId) };
 }
 
-type DiscoverShownFields = Readonly<{
+export type DiscoverShownFields = Readonly<{
   cache_hit?: boolean | null | undefined;
   server_first_byte_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
@@ -3560,7 +3613,7 @@ export function continueDiscoverShown(
 
 export const DISCOVER_LEFT_SECTION = ['top', 'tracks', 'albums', 'artists', 'discover'] as const;
 type DiscoverLeftSection = (typeof DISCOVER_LEFT_SECTION)[number];
-type DiscoverLeftFields = Readonly<{
+export type DiscoverLeftFields = Readonly<{
   viewed_ms?: number | null | undefined;
   picked?: boolean | null | undefined;
   section?: DiscoverLeftSection | null | undefined;
@@ -3596,7 +3649,7 @@ export function beginAddTapped(env: JourneyEnv, searchId?: string): StartedJourn
   return { journey, event: event('add_tapped', {}, searchId, journey.correlationId) };
 }
 
-type RowShowsAddedFields = Readonly<{
+export type RowShowsAddedFields = Readonly<{
   tap_to_state_ms?: number | null | undefined;
 }>;
 type RowShowsAddedStart = 'add_tapped';
@@ -3630,7 +3683,7 @@ export const TRACK_CREATED_RESPONSE_ROLLBACK_REASON = [
   'rejected',
 ] as const;
 type TrackCreatedResponseRollbackReason = (typeof TRACK_CREATED_RESPONSE_ROLLBACK_REASON)[number];
-type TrackCreatedResponseFields = Readonly<{
+export type TrackCreatedResponseFields = Readonly<{
   confirmed?: boolean | null | undefined;
   server_first_byte_ms?: number | null | undefined;
   rollback_reason?: TrackCreatedResponseRollbackReason | null | undefined;
@@ -3656,7 +3709,7 @@ export function endTrackCreatedResponse(
   );
 }
 
-type ActionPerformedFields = Readonly<{
+export type ActionPerformedFields = Readonly<{
   action: ActionName;
 }>;
 export function buildActionPerformed(

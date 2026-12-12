@@ -22,6 +22,7 @@ const NO_IDS: readonly string[] = [];
 
 export interface DangerAction {
   readonly action: ActionName;
+  readonly cancelAction: ActionName;
   readonly label: string;
   readonly labelFor: (track: LibraryTrack) => string;
   readonly title: string;
@@ -60,6 +61,7 @@ export function useDeleteDanger(): DangerAction {
   const { library } = useLibraryPorts();
   return {
     action: 'library-browse.track.delete',
+    cancelAction: 'library-browse.track-delete.cancel',
     label: strings.library.delete.action,
     labelFor: (track) => strings.library.track.delete.label({ title: track.title }),
     title: strings.library.track.delete.title,
@@ -224,9 +226,10 @@ export function useTrackActions(
               ? danger.failed({ reason: failureReason(failureKindOf(remove.error)) })
               : null
           }
+          confirmAction={danger.action}
+          cancelAction={danger.cancelAction}
           onConfirm={() => {
             if (!inFlight.enter('remove')) return;
-            perform(danger.action);
             remove.mutate(asked);
           }}
           onClose={() => {

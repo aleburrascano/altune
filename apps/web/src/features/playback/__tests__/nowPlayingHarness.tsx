@@ -4,8 +4,11 @@ import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { PlayerBar } from '@features/playback/view/PlayerBar';
 import { PlayerProvider } from '@features/playback/view/PlayerProvider';
 import { createDevicePrefs, DevicePrefsProvider } from '@shared/devicePrefs';
+import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fakeLyricsPort, fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
+import type { RecordingTelemetry } from '@testing/telemetryFakes';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -17,6 +20,10 @@ export const PLAYING: PlayerSnapshot = {
   durationMs: 200_000,
   queue: [trackOf('a')],
 };
+
+export function actionsOf(recorded: RecordingTelemetry): unknown[] {
+  return recorded.events.map((event) => event.payload?.['action']);
+}
 
 export function recording(snapshot: PlayerSnapshot) {
   const calls: string[] = [];
@@ -41,7 +48,11 @@ export function recording(snapshot: PlayerSnapshot) {
   return { player, calls };
 }
 
-export async function openNowPlaying(player: Player, lyrics: LyricsPort = fakeLyricsPort()) {
+export async function openNowPlaying(
+  player: Player,
+  lyrics: LyricsPort = fakeLyricsPort(),
+  recorded: RecordingTelemetry = recordingTelemetry(),
+) {
   const prefs = createDevicePrefs({
     storage: { read: () => 'on', write: () => undefined },
     theme: { show: () => undefined },
@@ -50,11 +61,13 @@ export async function openNowPlaying(player: Player, lyrics: LyricsPort = fakeLy
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <DevicePrefsProvider store={prefs}>
-        <PlayerProvider player={player} lyrics={lyrics}>
-          <PlayerBar />
-        </PlayerProvider>
-      </DevicePrefsProvider>
+      <TelemetryProvider telemetry={recorded.telemetry}>
+        <DevicePrefsProvider store={prefs}>
+          <PlayerProvider player={player} lyrics={lyrics}>
+            <PlayerBar />
+          </PlayerProvider>
+        </DevicePrefsProvider>
+      </TelemetryProvider>
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
@@ -62,8 +75,30 @@ export async function openNowPlaying(player: Player, lyrics: LyricsPort = fakeLy
   return user;
 }
 
-export async function openLyrics(player: Player, lyrics: LyricsPort) {
-  const user = await openNowPlaying(player, lyrics);
+export async function openLyrics(
+  player: Player,
+  lyrics: LyricsPort,
+  recorded: RecordingTelemetry = recordingTelemetry(),
+) {
+  const user = await openNowPlaying(player, lyrics, recorded);
   await user.click(screen.getByRole('button', { name: 'Lyrics' }));
+  return user;
+}
+
+export async function openOptions(
+  player: Player,
+  recorded: RecordingTelemetry = recordingTelemetry(),
+) {
+  const user = await openNowPlaying(player, undefined, recorded);
+  await user.click(screen.getByRole('button', { name: 'Player options' }));
+  return user;
+}
+
+export async function openQueue(
+  player: Player,
+  recorded: RecordingTelemetry = recordingTelemetry(),
+) {
+  const user = await openNowPlaying(player, undefined, recorded);
+  await user.click(screen.getByRole('button', { name: 'Queue' }));
   return user;
 }

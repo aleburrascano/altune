@@ -95,7 +95,9 @@ struct SavedQueueTests {
         #expect(await saves(rig).last?.positionMs == 9_000)
     }
 
-    @Test("playing saves the position again every 30 seconds")
+    @Test(
+        "[PUT /v1/playback/queue-state/position] playing saves only the position again every 30 seconds"
+    )
     func positionTicks() async throws {
         let rig = Rig()
         let player = rig.player()
@@ -107,8 +109,14 @@ struct SavedQueueTests {
         rig.time.advance(byMs: 30_000)
         rig.engine.emit(.time(positionMs: 31_000))
         rig.time.advance(byMs: 1_500)
-        try await rig.queueState.log.waitForCalls(2, matching: isSave)
-        #expect(await saves(rig).last?.positionMs == 31_000)
+        try await rig.queueState.log.waitForCalls(1) { call in
+            if case .savePosition = call { return true }
+            return false
+        }
+        #expect(await saves(rig).count == 1)
+        #expect(
+            await rig.queueState.log.calls.last
+                == .savePosition(QueuePosition(currentIndex: 0, trackID: "a", positionMs: 31_000)))
     }
 
     @Test("a preview is not saved, and a queue of previews saves nothing")

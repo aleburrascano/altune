@@ -36,7 +36,7 @@ const WRAPPERS = {
   ios: /\b(ActionButton|JourneyActionButton|onActionChange)\b|\btelemetry\.perform\b/,
 };
 const WEB_USE =
-  /\b(?:action=\{?\s*|perform\(\s*|ActionName\s*=\s*)["'`]([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+)["'`]/g;
+  /\b(?:\w*[aA]ction=\{?\s*|perform\(\s*|ActionName\s*=\s*)["'`]([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+)["'`]/g;
 const IOS_USE =
   /\b(?:ActionButton\(|action:\s*|telemetry\.perform\(|onActionChange\(of:[^,]+,\s*)\s*\.(\w+)/g;
 
@@ -130,6 +130,7 @@ export default defineKind({
     const problems = [];
     for (const id of ids) {
       const action = declared(ctx).get(id);
+      if (platform in (action.absent ?? {})) continue;
       const own = action.event !== ACTION_EVENT;
       if (!own) {
         if (!named(ctx, feature, platform, id))

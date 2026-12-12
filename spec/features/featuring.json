@@ -17,7 +17,8 @@
     "library_featuring"
   ],
   "actions": [
-    {"id": "featuring.explore", "screen": "library_featuring", "event": "action_performed"}
+    {"id": "featuring.explore", "screen": "library_featuring", "event": "action_performed"},
+    {"id": "featuring.load.retry", "screen": "library_featuring", "event": "action_performed"}
   ],
   "routes": [
     {

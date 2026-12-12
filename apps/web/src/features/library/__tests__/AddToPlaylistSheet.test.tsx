@@ -2,9 +2,11 @@ import type { LibraryPorts } from '@features/library';
 import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
 import { portsWith } from '@features/library/__tests__/libraryHarness';
 import { ApiError, NetworkFailure } from '@shared/failure';
+import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { deferred } from '@testing/fakeAuthSource';
 import { playlistOf } from '@testing/libraryFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -17,22 +19,25 @@ const NO_PLAYLISTS = /You have no playlists yet/;
 
 function renderSheet(ports: LibraryPorts, trackIds: readonly string[] = ['t-1']) {
   const closed: string[] = [];
+  const recorded = recordingTelemetry();
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <LibraryProvider ports={ports}>
-        <AddToPlaylistSheet
-          trackIds={trackIds}
-          label="First Light — Ada Artist"
-          onClose={() => {
-            closed.push('closed');
-          }}
-        />
-      </LibraryProvider>
-    </QueryClientProvider>,
+    <TelemetryProvider telemetry={recorded.telemetry}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <LibraryProvider ports={ports}>
+          <AddToPlaylistSheet
+            trackIds={trackIds}
+            label="First Light — Ada Artist"
+            onClose={() => {
+              closed.push('closed');
+            }}
+          />
+        </LibraryProvider>
+      </QueryClientProvider>
+    </TelemetryProvider>,
   );
-  return { user: userEvent.setup(), closed };
+  return { user: userEvent.setup(), closed, recorded };
 }
 
 function listing(...names: string[]) {
@@ -140,9 +145,9 @@ describe('the add to playlist sheet', () => {
     expect(closed).toEqual([]);
   });
 
-  it('says the playlists could not load and retries', async () => {
+  it('[playlists.picker.retry] says the playlists could not load and retries', async () => {
     let calls = 0;
-    const { user } = renderSheet(
+    const { user, recorded } = renderSheet(
       portsWith({
         playlists: {
           list: () => {
@@ -159,6 +164,7 @@ describe('the add to playlist sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('button', { name: ADD_TO_MORNING })).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'playlists.picker.retry' }]);
   });
 
   it('creates a new playlist already holding the tracks, with one key per attempt', async () => {

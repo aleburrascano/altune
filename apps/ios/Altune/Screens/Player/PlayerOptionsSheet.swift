@@ -56,6 +56,7 @@ struct PlayerOptionsSheet: View {
             .background(palette.canvas)
             .navigationTitle(Strings.Playback.Options.title)
             .navigationBarTitleDisplayMode(.inline)
+            .screenView(.playerOptions)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(Strings.Playback.Sheet.Done.action) { dismiss() }

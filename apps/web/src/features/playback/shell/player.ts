@@ -31,6 +31,7 @@ import type {
   ConnectionWarmer,
   EngineEvent,
   EngineFailure,
+  JourneyPort,
   PlayerClock,
   PlayerProbes,
   QueueStatePort,
@@ -44,12 +45,14 @@ import type {
   PlayFailure,
 } from '@features/playback/ports/player';
 import { createFastStart } from '@features/playback/shell/fastStart';
+import { createListenJourneys } from '@features/playback/shell/listenJourneys';
 import { createPlayStartTracker } from '@features/playback/shell/playStartTracker';
 import { createQueueSaver } from '@features/playback/shell/queueSaver';
 import { createSleepTimer } from '@features/playback/shell/sleepTimer';
 import { createUrlBook } from '@features/playback/shell/urlBook';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
+import { endQueueRestored } from '@shared/telemetry';
 
 export interface PlayerDeps {
   readonly engine: AudioEngine;
@@ -62,6 +65,7 @@ export interface PlayerDeps {
   readonly clock: PlayerClock;
   readonly probes: PlayerProbes;
   readonly timers: Timers;
+  readonly journeys: JourneyPort;
 }
 
 interface LoadedSource {
@@ -115,6 +119,11 @@ export function createPlayer(deps: PlayerDeps): Player {
     telemetry: deps.telemetry,
     now: clock.monotonicNow,
     probes: deps.probes,
+  });
+  const listen = createListenJourneys({
+    journeys: deps.journeys,
+    now: clock.monotonicNow,
+    isOnline: deps.probes.isOnline,
   });
   const listeners = new Set<() => void>();
   const recovered = new Set<string>();
@@ -206,6 +215,8 @@ export function createPlayer(deps: PlayerDeps): Player {
   function stopAudio(): void {
     loadSeq += 1;
     tracker.cancel();
+    listen.leave('abandoned');
+    listen.abandonRequest();
     engine.release();
     releaseSource();
     phase = 'idle';
@@ -272,8 +283,13 @@ export function createPlayer(deps: PlayerDeps): Player {
     positionMs = options.startMs;
     durationMs = (track.durationSeconds ?? 0) * MS_PER_SECOND;
     failure = null;
-    if (options.measure) tracker.begin(options.trigger);
-    else tracker.cancel();
+    if (options.measure) {
+      listen.leave('abandoned');
+      listen.request();
+      tracker.begin(options.trigger);
+    } else {
+      tracker.cancel();
+    }
     publish();
     const resolution = await resolve(track, seq);
     if (seq !== loadSeq) {
@@ -282,6 +298,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     }
     if (resolution.kind === 'failed') {
       tracker.cancel();
+      listen.abandonRequest();
       phase = 'failed';
       failure = resolution.failure;
       publish();
@@ -298,6 +315,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       if (seq !== loadSeq) return;
       if (error instanceof Error && error.name === 'AbortError') return;
       tracker.cancel();
+      listen.abandonRequest();
       if (error instanceof Error && error.name === 'NotAllowedError') {
         phase = 'paused';
       } else {
@@ -325,7 +343,10 @@ export function createPlayer(deps: PlayerDeps): Player {
     phase = 'playing';
     failure = null;
     if (source !== null) source.retried = false;
+    const prefetched = tracker.wasUrlPrefetched();
     tracker.notePlaying();
+    listen.resumed();
+    listen.audible({ nextWasPrefetched: prefetched });
     publish();
     prefetchAhead();
     saver.request();
@@ -355,6 +376,8 @@ export function createPlayer(deps: PlayerDeps): Player {
   function onEnded(): void {
     const step = advance(queue);
     queue = step.state;
+    if (step.play === null) listen.leave('completed');
+    else listen.trackEnded();
     if (step.play === null) {
       phase = 'ended';
       publish();
@@ -382,6 +405,8 @@ export function createPlayer(deps: PlayerDeps): Player {
       return;
     }
     tracker.cancel();
+    listen.leave('failed');
+    listen.abandonRequest();
     phase = 'failed';
     failure = failureOfEngine(reason);
     if (loaded?.trackId !== null && loaded?.trackId !== undefined) recoverOnce(loaded.trackId);
@@ -416,6 +441,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       case 'waiting':
         if (phase === 'playing') {
           phase = 'loading';
+          listen.stalled();
           publish();
         }
         return;
@@ -472,8 +498,11 @@ export function createPlayer(deps: PlayerDeps): Player {
     store.ready().catch((error: unknown) => {
       warn('[playback] the local audio cache is unavailable', error);
     });
+    const opened = deps.journeys.opened();
     try {
+      const fetchStart = clock.monotonicNow();
       const saved = await queueState.load();
+      const fetchMs = Math.round(clock.monotonicNow() - fetchStart);
       if (saved === null || saved.trackIds.length === 0 || generation !== owned) return;
       const placeholder = saved.currentTrack;
       if (placeholder !== null) {
@@ -485,7 +514,9 @@ export function createPlayer(deps: PlayerDeps): Player {
           startMs: saved.positionMs,
         });
       }
+      const loadStart = clock.monotonicNow();
       const library = await queueState.libraryTracks();
+      const loadMs = Math.round(clock.monotonicNow() - loadStart);
       if (generation !== owned) return;
       const available = new Set(library.tracks.map((track) => track.key));
       const restored = restoredQueue(saved, available);
@@ -501,6 +532,16 @@ export function createPlayer(deps: PlayerDeps): Player {
           startMs: restored.positionMs,
         });
       }
+      const done =
+        opened === null
+          ? undefined
+          : endQueueRestored(opened, {
+              same_track: sameCurrent,
+              position_ms: restored.positionMs,
+              fetch_saved_queue_ms: fetchMs,
+              load_tracks_ms: loadMs,
+            });
+      if (done !== undefined) deps.journeys.record(done);
     } catch (error) {
       warn('[playback] could not restore the saved queue', error);
     } finally {
@@ -679,6 +720,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     if (phase === 'playing' || phase === 'loading') {
       phase = 'paused';
       tracker.cancel();
+      listen.abandonRequest();
       publish();
     }
     saver.flush();
@@ -688,6 +730,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     if (currentTrack() === null) return;
     if (engine.hasSource() && !isExpired() && failure === null) {
       tracker.begin(trigger);
+      if (!listen.isListening()) listen.request();
       phase = 'loading';
       publish();
       playEngine(loadSeq);

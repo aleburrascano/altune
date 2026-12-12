@@ -1,6 +1,6 @@
 import { TelemetryProvider } from '@shared/telemetry';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -44,5 +44,21 @@ describe('screen views', () => {
     for (const [name] of PLACES) await user.click(screen.getByRole('link', { name }));
 
     expect(screenViews).toEqual(['search', ...PLACES.map(([, , screenName]) => screenName)]);
+  });
+
+  it('leaves the player, queue and options to the player, which records them as they open', () => {
+    for (const address of ['/player', '/player/queue', '/player/options']) {
+      const { telemetry, screenViews } = recordingTelemetry();
+      render(
+        <TelemetryProvider telemetry={telemetry}>
+          <MemoryRouter initialEntries={[address]}>
+            <Probe />
+          </MemoryRouter>
+        </TelemetryProvider>,
+      );
+
+      expect(screenViews).toEqual([]);
+      cleanup();
+    }
   });
 });

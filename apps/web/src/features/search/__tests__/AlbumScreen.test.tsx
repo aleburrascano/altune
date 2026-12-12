@@ -7,8 +7,8 @@ import {
 import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
-import { hitListOf, hitOf, libraryPageOf, recordingPlayback } from '@testing/searchFakes';
-import { recordingTelemetry } from '@testing/telemetryFakes';
+import { hitListOf, hitOf, libraryPageOf, pageOf, recordingPlayback } from '@testing/searchFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -186,8 +186,9 @@ describe('AlbumScreen', () => {
     expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
   });
 
-  it('offers a retry when the tracks could not be loaded from the source', async () => {
+  it('[album-detail.list.retry] offers a retry when the tracks could not be loaded from the source', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const ports = portsResolving(ALBUM, {
       detail: {
         albumTracks: () => {
@@ -198,15 +199,17 @@ describe('AlbumScreen', () => {
         },
       },
     });
-    const user = renderDetail(PATH, ports);
+    const user = renderDetail(PATH, ports, recorded.telemetry);
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Closing')).toBeVisible();
+    expect(performedActions(recorded)).toEqual([{ action: 'album-detail.list.retry' }]);
   });
 
-  it('keeps the page when the library list fails and offers a retry', async () => {
+  it('[discover.library.retry] keeps the page when the library list fails and offers a retry', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const ports = portsResolving(ALBUM, {
       detail: {
         libraryTracks: () => {
@@ -217,11 +220,33 @@ describe('AlbumScreen', () => {
         },
       },
     });
-    const user = renderDetail(PATH, ports);
+    const user = renderDetail(PATH, ports, recorded.telemetry);
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('2 songs in your library')).toBeVisible();
+    expect(performedActions(recorded)).toEqual([{ action: 'discover.library.retry' }]);
+  });
+
+  it('[album-detail.load.retry] keeps the page and offers a retry when finding the album fails', async () => {
+    let attempts = 0;
+    const recorded = recordingTelemetry();
+    const ports = portsResolving(ALBUM, {
+      search: {
+        search: () => {
+          attempts += 1;
+          return attempts === 1
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(pageOf({ results: [ALBUM] }));
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports, recorded.telemetry);
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'Dawn' })).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'album-detail.load.retry' }]);
   });
 
   describe('save all', () => {

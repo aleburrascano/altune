@@ -93,18 +93,6 @@ public enum SuggestRequestedStep: String, Sendable {
     case renderMs = "render_ms"
 }
 
-public enum SuggestionsShownStart: JourneyStart {
-    public static let eventType = EventType.suggestionsShown
-}
-
-public protocol SuggestionsShownStarts: JourneyStart {}
-
-extension SuggestRequestedStart: SuggestionsShownStarts {}
-
-public protocol SuggestionPickedStarts: JourneyStart {}
-
-extension SuggestionsShownStart: SuggestionPickedStarts {}
-
 extension ClientEvent {
     private static let resultsShownStepLimits: [String: Int] = [
         "tap_to_request_ms": 86_400_000,
@@ -217,6 +205,62 @@ extension ClientEvent {
         )
     }
 
+    public static func continueResultsShown<Start: ResultsShownStarts>(
+        journey: Journey<Start>,
+        env: JourneyEnv,
+        results: [EventResultsShownResultsRow]?? = nil,
+        tapToRequestMs: Int?? = nil,
+        serverFirstByteMs: Int?? = nil,
+        providerWaitMs: Int?? = nil,
+        renderMs: Int?? = nil,
+        failed: Bool?? = nil,
+        errorCode: EventResultsShownErrorCode?? = nil,
+        partial: Bool?? = nil,
+        zeroResults: Bool?? = nil,
+        resultCount: Int?? = nil,
+        corrected: Bool?? = nil,
+        requests: Int?? = nil,
+        suggestRequestsPerQuery: Int?? = nil,
+        pagesLoaded: Int?? = nil,
+        providerCalls: Int?? = nil,
+        cacheHit: Bool?? = nil,
+        circuitOpenSkips: Int?? = nil,
+        providers: [EventResultsShownProvidersRow]?? = nil,
+        searchID: String? = nil
+    ) -> StartedJourney<ResultsShownStart>? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        let next = Journey<ResultsShownStart>(env: env.continuing(journey))
+        return StartedJourney(
+            journey: next,
+            event: ClientEvent(
+                type: .resultsShown,
+                searchID: searchID,
+                correlationID: next.correlationID,
+                payload: EventPayload.object([
+                    "results": EventPayload.field(results),
+                    "tap_to_request_ms": EventPayload.field(tapToRequestMs),
+                    "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
+                    "provider_wait_ms": EventPayload.field(providerWaitMs),
+                    "render_ms": EventPayload.field(renderMs),
+                    "failed": EventPayload.field(failed),
+                    "error_code": EventPayload.field(errorCode),
+                    "partial": EventPayload.field(partial),
+                    "zero_results": EventPayload.field(zeroResults),
+                    "result_count": EventPayload.field(resultCount),
+                    "corrected": EventPayload.field(corrected),
+                    "requests": EventPayload.field(requests),
+                    "suggest_requests_per_query": EventPayload.field(suggestRequestsPerQuery),
+                    "pages_loaded": EventPayload.field(pagesLoaded),
+                    "provider_calls": EventPayload.field(providerCalls),
+                    "cache_hit": EventPayload.field(cacheHit),
+                    "circuit_open_skips": EventPayload.field(circuitOpenSkips),
+                    "providers": EventPayload.field(providers),
+                    "elapsed_ms": min(elapsedMs, 86_400_000).json,
+                ])
+            )
+        )
+    }
+
     public static func beginSearchSubmitted(
         env: JourneyEnv,
         searchID: String? = nil
@@ -244,75 +288,6 @@ extension ClientEvent {
                 searchID: searchID,
                 correlationID: journey.correlationID
             )
-        )
-    }
-
-    private static let suggestionsShownStepLimits: [String: Int] = [
-        "debounce_wait_ms": 86_400_000,
-        "render_ms": 86_400_000,
-    ]
-
-    public static func endSuggestionsShown<Start: SuggestionsShownStarts>(
-        journey: Journey<Start>,
-        debounceWaitMs: Int?? = nil,
-        serverFirstByteMs: Int?? = nil,
-        renderMs: Int?? = nil,
-        searchID: String? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        let event = ClientEvent(
-            type: .suggestionsShown,
-            searchID: searchID,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "debounce_wait_ms": EventPayload.field(debounceWaitMs),
-                "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                "render_ms": EventPayload.field(renderMs),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-        return journey.withSteps(event, limits: Self.suggestionsShownStepLimits)
-    }
-
-    public static func beginSuggestionsShown(
-        env: JourneyEnv,
-        debounceWaitMs: Int?? = nil,
-        serverFirstByteMs: Int?? = nil,
-        renderMs: Int?? = nil,
-        searchID: String? = nil
-    ) -> StartedJourney<SuggestionsShownStart> {
-        let journey = Journey<SuggestionsShownStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .suggestionsShown,
-                searchID: searchID,
-                correlationID: journey.correlationID,
-                payload: EventPayload.object([
-                    "debounce_wait_ms": EventPayload.field(debounceWaitMs),
-                    "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                    "render_ms": EventPayload.field(renderMs),
-                ])
-            )
-        )
-    }
-
-    public static func endSuggestionPicked<Start: SuggestionPickedStarts>(
-        journey: Journey<Start>,
-        picked: Bool?? = nil,
-        pickedPosition: Int?? = nil,
-        searchID: String? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .suggestionPicked,
-            searchID: searchID,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "picked": EventPayload.field(picked),
-                "picked_position": EventPayload.field(pickedPosition),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
         )
     }
 }

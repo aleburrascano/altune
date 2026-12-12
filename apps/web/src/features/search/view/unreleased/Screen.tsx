@@ -71,6 +71,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
           text={strings.search.unreleased.list.failed({
             reason: failureReason(failureKindOf(list.error)),
           })}
+          action="artist-unreleased.list.retry"
           onRetry={() => {
             void list.refetch();
           }}
@@ -143,7 +144,7 @@ function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
 export function UnreleasedScreen() {
   const detail = useDetailHit('artist');
   return (
-    <DetailGate detail={detail}>
+    <DetailGate detail={detail} retryAction="artist-unreleased.load.retry">
       {(hit, source) => <UnreleasedBody hit={hit} source={source} />}
     </DetailGate>
   );

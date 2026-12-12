@@ -93,6 +93,7 @@ export function LibraryTracksSection({ by, identityKey }: LibraryTracksSectionPr
       {library.isError && (
         <RetryNotice
           text={strings.search.load.failed({ reason: failureReason(failureKindOf(library.error)) })}
+          action="discover.library.retry"
           onRetry={() => {
             void library.refetch();
           }}

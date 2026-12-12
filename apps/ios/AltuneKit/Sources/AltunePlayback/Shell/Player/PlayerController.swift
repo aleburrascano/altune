@@ -23,6 +23,7 @@ public final class PlayerController {
     @ObservationIgnored var policy = InterruptionPolicy()
     @ObservationIgnored var state = PlayerState()
     @ObservationIgnored var observers: [@MainActor (PlayerSnapshot) -> Void] = []
+    @ObservationIgnored public var onRestored: (@MainActor (QueueRestoreReport) -> Void)?
 
     public init(feature: PlaybackFeature, engine: any PlayerEngine) {
         self.engine = engine

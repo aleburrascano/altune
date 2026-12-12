@@ -1,3 +1,13 @@
+public enum EventServerStateChangedSource: String, EventValue, Sendable {
+    case sse
+    case poll
+    case response
+}
+
+public enum ServerStateChangedStart: JourneyStart {
+    public static let eventType = EventType.serverStateChanged
+}
+
 public protocol StatusShownStarts: JourneyStart {}
 
 extension ServerStateChangedStart: StatusShownStarts {}
@@ -77,6 +87,25 @@ public protocol UpgradeStoredStarts: JourneyStart {}
 extension TrackBelowFloorStart: UpgradeStoredStarts {}
 
 extension ClientEvent {
+    public static func beginServerStateChanged(
+        env: JourneyEnv,
+        source: EventServerStateChangedSource?? = nil,
+        lagMs: Int?? = nil
+    ) -> StartedJourney<ServerStateChangedStart> {
+        let journey = Journey<ServerStateChangedStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .serverStateChanged,
+                correlationID: journey.correlationID,
+                payload: EventPayload.object([
+                    "source": EventPayload.field(source),
+                    "lag_ms": EventPayload.field(lagMs),
+                ])
+            )
+        )
+    }
+
     public static func endStatusShown<Start: StatusShownStarts>(
         journey: Journey<Start>,
         shownMatchesServer: Bool?? = nil

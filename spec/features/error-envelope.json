@@ -14,5 +14,8 @@
       "apps/api/shared/apierror",
       "apps/api/shared/httpserver"
     ]
-  }
+  },
+  "strings": [
+    "error.kind"
+  ]
 }
