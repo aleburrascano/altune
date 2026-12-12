@@ -1,6 +1,7 @@
 import AltuneDownload
 import AltuneIcons
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct DownloadsBar: View {
@@ -64,7 +65,7 @@ private struct DownloadsBarButton: View {
     }
 
     var body: some View {
-        Button(action: onOpen) {
+        ActionButton(.acquisitionListOpen, perform: onOpen) {
             HStack(spacing: Tokens.Spacing.md) {
                 Artwork(url: nil, size: 40)
                 VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {

@@ -2529,9 +2529,6 @@ type SaveReadyFields = Readonly<{
   bytes_transfer_ms?: number | null | undefined;
   write_and_verify_ms?: number | null | undefined;
 }>;
-export function buildSaveReady(fields: SaveReadyFields = {}): BuiltEvent<'save_ready'> {
-  return event('save_ready', fields, undefined);
-}
 type SaveReadyStart = 'save_requested';
 const SAVE_READY_ELAPSED_MAX_MS = 86400000;
 export function endSaveReady(
@@ -2575,9 +2572,6 @@ type SaveFinishedFields = Readonly<{
   wait_between_attempts_ms?: number | null | undefined;
   redownload_cause?: SaveFinishedRedownloadCause | null | undefined;
 }>;
-export function buildSaveFinished(fields: SaveFinishedFields = {}): BuiltEvent<'save_finished'> {
-  return event('save_finished', fields, undefined);
-}
 type SaveFinishedStart = 'save_requested';
 const SAVE_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endSaveFinished(
@@ -2604,11 +2598,6 @@ type SaveStateShownFields = Readonly<{
   saved_bytes?: number | null | undefined;
   free_bytes?: number | null | undefined;
 }>;
-export function buildSaveStateShown(
-  fields: SaveStateShownFields = {},
-): BuiltEvent<'save_state_shown'> {
-  return event('save_state_shown', fields, undefined);
-}
 type SaveStateShownStart = 'save_requested';
 const SAVE_STATE_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endSaveStateShown(
@@ -2700,11 +2689,6 @@ type RemoveFinishedFields = Readonly<{
   left_behind?: number | null | undefined;
   run_ms?: number | null | undefined;
 }>;
-export function buildRemoveFinished(
-  fields: RemoveFinishedFields = {},
-): BuiltEvent<'remove_finished'> {
-  return event('remove_finished', fields, undefined);
-}
 type RemoveFinishedStart = 'remove_requested';
 const REMOVE_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endRemoveFinished(

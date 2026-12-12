@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneSearch
+import AltuneTelemetry
 import SwiftUI
 
 struct SuggestionsList: View {
@@ -11,7 +12,7 @@ struct SuggestionsList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(suggestions.enumerated()), id: \.offset) { _, suggestion in
-                Button {
+                ActionButton(.discoverSuggestionPick) {
                     onPick(suggestion.text)
                 } label: {
                     row(suggestion)

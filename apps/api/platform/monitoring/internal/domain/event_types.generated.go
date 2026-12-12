@@ -39,6 +39,9 @@ const (
 	ClientEventPlaylistChangeFinished    ClientEventType = "playlist_change_finished"
 	ClientEventSelectionActionConfirmed  ClientEventType = "selection_action_confirmed"
 	ClientEventSelectionActionFinished   ClientEventType = "selection_action_finished"
+	ClientEventSaveRequested             ClientEventType = "save_requested"
+	ClientEventRemoveRequested           ClientEventType = "remove_requested"
+	ClientEventRemoveFinished            ClientEventType = "remove_finished"
 	ClientEventActionPerformed           ClientEventType = "action_performed"
 )
 
@@ -79,5 +82,8 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventPlaylistChangeFinished):    ClientEventPlaylistChangeFinished,
 	string(ClientEventSelectionActionConfirmed):  ClientEventSelectionActionConfirmed,
 	string(ClientEventSelectionActionFinished):   ClientEventSelectionActionFinished,
+	string(ClientEventSaveRequested):             ClientEventSaveRequested,
+	string(ClientEventRemoveRequested):           ClientEventRemoveRequested,
+	string(ClientEventRemoveFinished):            ClientEventRemoveFinished,
 	string(ClientEventActionPerformed):           ClientEventActionPerformed,
 }

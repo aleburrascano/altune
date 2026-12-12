@@ -5,7 +5,7 @@ import Foundation
     import FoundationNetworking
 #endif
 
-public struct URLSessionAcquisition: AcquisitionPort {
+public struct URLSessionAcquisition: Sendable {
     private struct Problem: Decodable {
         let code: String?
     }
@@ -36,63 +36,7 @@ public struct URLSessionAcquisition: AcquisitionPort {
         }
     }
 
-    public func status(trackID: String) async -> StatusOutcome {
-        guard let request = await request(trackID: trackID, suffix: "status", method: "GET") else {
-            return .unavailable(.unknown)
-        }
-        do {
-            let (body, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { return .unavailable(.unknown) }
-            guard (200..<300).contains(http.statusCode) else {
-                let code = (try? JSONDecoder().decode(Problem.self, from: body))?.code
-                return .unavailable(
-                    RetryRefusal(.answered(code: code, kind: FailureKind(status: http.statusCode))))
-            }
-            let decoder = JSONDecoder()
-            decoder.keyDecodingStrategy = .convertFromSnakeCase
-            guard let wire = try? decoder.decode(StatusWire.self, from: body),
-                let status = TrackStatus(rawValue: wire.acquisitionStatus)
-            else { return .unavailable(.unknown) }
-            return .reported(
-                ServerStatus(
-                    trackID: trackID, status: status, failureReason: wire.failureReason,
-                    stages: wire.serverFacts?.stages))
-        } catch let error as URLError {
-            return .unavailable(RetryRefusal(error.code == .timedOut ? .noAnswer : .offline))
-        } catch {
-            return .unavailable(.unknown)
-        }
-    }
-
-    private struct StatusWire: Decodable {
-        let acquisitionStatus: String
-        let failureReason: String?
-        let serverFacts: Facts?
-    }
-
-    private struct Facts: Decodable {
-        let queueWaitMs: Int?
-        let searchMs: Int?
-        let selectMs: Int?
-        let downloadMs: Int?
-        let verifyMs: Int?
-        let tagMs: Int?
-        let storeMs: Int?
-        let updateTrackMs: Int?
-
-        var stages: AcquisitionStages {
-            AcquisitionStages(
-                queueWaitMs: queueWaitMs, searchMs: searchMs, selectMs: selectMs,
-                downloadMs: downloadMs, verifyMs: verifyMs, tagMs: tagMs, storeMs: storeMs,
-                updateTrackMs: updateTrackMs)
-        }
-    }
-
-    private func request(
-        trackID: String,
-        suffix: String = "retry",
-        method: String = "POST"
-    ) async -> URLRequest? {
+    private func request(trackID: String) async -> URLRequest? {
         var segment = CharacterSet.urlPathAllowed
         segment.remove(charactersIn: "/")
         guard let encoded = trackID.addingPercentEncoding(withAllowedCharacters: segment),
@@ -100,10 +44,10 @@ public struct URLSessionAcquisition: AcquisitionPort {
         else { return nil }
         var base = components.percentEncodedPath
         if base.hasSuffix("/") { base.removeLast() }
-        components.percentEncodedPath = base + "/v1/tracks/\(encoded)/\(suffix)"
+        components.percentEncodedPath = base + "/v1/tracks/\(encoded)/retry"
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
-        request.httpMethod = method
+        request.httpMethod = "POST"
         request.setValue(
             CorrelationScope.idForRequest(), forHTTPHeaderField: CorrelationScope.headerName)
         if let token = await tokens.accessToken() {

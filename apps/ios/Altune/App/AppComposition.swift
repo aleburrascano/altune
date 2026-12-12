@@ -117,7 +117,8 @@ enum AppComposition {
             serverURL: baseURL, transport: transport, tokens: service,
             playStarts: TelemetryPlayStartSink(recorder: telemetry.recorder))
         let offline = OfflineComposition.live(
-            urls: servers.urls, clock: clock, timers: SystemTimers())
+            urls: servers.urls, clock: clock, timers: SystemTimers(),
+            telemetry: telemetry.recorder)
         let playback = makePlayback(
             servers: servers, clock: clock, authModel: authModel,
             localAudio: offline?.controls.service)
@@ -130,14 +131,17 @@ enum AppComposition {
             authModel: authModel,
             search: LiveSearch.feature(
                 serverURL: baseURL, transport: transport, tokens: service,
-                playback: SearchPlayback(player: player), clock: clock),
+                playback: SearchPlayback(player: player), clock: clock,
+                signals: telemetry.searchEvents.signals),
             downloads: DownloadsComposition.live(
-                baseURL: baseURL, tokens: service, invalidator: invalidator,
-                onAudioReplaced: { offline?.session.audioReplaced(trackID: $0) }),
+                baseURL: baseURL, transport: transport, tokens: service, invalidator: invalidator,
+                onAudioReplaced: { offline?.session.audioReplaced(trackID: $0) },
+                onSettled: { telemetry.acquisitions.settled($0) }),
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
                 serverURL: baseURL, transport: transport, tokens: service, clock: clock,
-                playback: LibraryPlayer(player: player)),
+                playback: LibraryPlayer(player: player),
+                signals: telemetry.libraryEvents.signals),
             appearance: AppearanceModel(store: UserDefaultsAppearanceStore(defaults: .standard)),
             player: player,
             lyrics: playback.makeLyricsModel(),

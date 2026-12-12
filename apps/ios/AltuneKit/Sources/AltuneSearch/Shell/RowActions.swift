@@ -8,6 +8,7 @@ import Observation
 public final class RowActions {
     @ObservationIgnored public var onLibraryChange: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored var originID: @MainActor () -> String? = { nil }
+    @ObservationIgnored var signals = SearchSignals.silent
 
     public private(set) var saveFailure: String?
     public private(set) var favoriteFailure: String?
@@ -114,11 +115,16 @@ public final class RowActions {
         busySaves.insert(key)
         saveFailure = nil
         let retrying = hit.saveState == .failed
+        var added = false
         do throws(RequestFailure) {
             if retrying, let ownership = hit.ownership {
+                signals.retryRequested(ownership.trackID)
                 try await library.retryDownload(trackID: ownership.trackID)
             } else {
-                _ = try await library.addTrack(NewTrack(hit: hit))
+                signals.saveRequested(key)
+                let saved = try await library.addTrack(NewTrack(hit: hit))
+                signals.trackCreated(key, saved.id)
+                added = true
             }
         } catch {
             saveFailure =
@@ -128,6 +134,7 @@ public final class RowActions {
         }
         busySaves.remove(key)
         await onLibraryChange?()
+        if added { signals.rowShowsAdded(key) }
     }
 
     public func play(_ hit: Hit) {
@@ -173,7 +180,7 @@ public final class RowActions {
         failure == .cancelled ? nil : failed(failure.reason)
     }
 
-    private static func saveKey(_ hit: Hit) -> String {
+    public static func saveKey(_ hit: Hit) -> String {
         hit.identityKey ?? hit.favoriteKey
     }
 }

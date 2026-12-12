@@ -1,6 +1,7 @@
 import AltuneDownload
 import AltuneShared
 import Foundation
+import OpenAPIRuntime
 import os
 
 enum DownloadsComposition {
@@ -9,11 +10,13 @@ enum DownloadsComposition {
     @MainActor
     static func live(
         baseURL: URL,
+        transport: any ClientTransport,
         tokens: any AccessTokenSource,
         invalidator: LibraryInvalidator,
-        onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void
+        onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void,
+        onSettled: @escaping @MainActor (ServerStatus) -> Void
     ) -> DownloadsService {
-        DownloadsService(
+        let service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
                     opener: URLSessionStreamOpener(baseURL: baseURL, tokens: tokens),
@@ -21,11 +24,14 @@ enum DownloadsComposition {
                     random: { Double.random(in: 0..<1) },
                     now: { Date() }
                 ),
-                acquisition: URLSessionAcquisition(baseURL: baseURL, tokens: tokens),
+                acquisition: LiveAcquisition(
+                    baseURL: baseURL, transport: transport, tokens: tokens),
                 onLibraryChanged: { invalidator.invalidate() },
                 onAudioReplaced: onAudioReplaced,
                 warn: { logger.warning("\($0, privacy: .public)") }
             )
         )
+        service.onSettled = onSettled
+        return service
     }
 }

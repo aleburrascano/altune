@@ -1,9 +1,11 @@
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct ErrorNotice: View {
     let message: String
     var onRetry: (() -> Void)?
+    var retryAction: ActionName?
 
     @Environment(\.palette) private var palette
 
@@ -14,12 +16,20 @@ struct ErrorNotice: View {
                 .foregroundStyle(palette.danger)
                 .fixedSize(horizontal: false, vertical: true)
             if let onRetry {
-                Button(Strings.Common.Retry.action, action: onRetry)
+                retryButton(onRetry)
                     .buttonStyle(PillButtonStyle(kind: .secondary))
             }
         }
         .accessibilityElement(children: .contain)
         .onAppear { AccessibilityNotification.Announcement(message).post() }
+    }
+
+    @ViewBuilder private func retryButton(_ onRetry: @escaping () -> Void) -> some View {
+        if let retryAction {
+            ActionButton(Strings.Common.Retry.action, action: retryAction, perform: onRetry)
+        } else {
+            Button(Strings.Common.Retry.action, action: onRetry)
+        }
     }
 }
 

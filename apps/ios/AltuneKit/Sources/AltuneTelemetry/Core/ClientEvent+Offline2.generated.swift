@@ -1,7 +1,3 @@
-public protocol SaveReadyStarts: JourneyStart {}
-
-extension SaveRequestedStart: SaveReadyStarts {}
-
 public enum EventSaveFinishedFailureCause: String, EventValue, Sendable {
     case network
     case signedUrl = "signed_url"
@@ -46,74 +42,19 @@ public protocol SavedVerifiedStarts: JourneyStart {}
 extension AppOpenedStart: SavedVerifiedStarts {}
 extension StorageShownStart: SavedVerifiedStarts {}
 
+public enum StorageShownStart: JourneyStart {
+    public static let eventType = EventType.storageShown
+}
+
+public enum RemoveRequestedStart: JourneyStart {
+    public static let eventType = EventType.removeRequested
+}
+
+public protocol RemoveFinishedStarts: JourneyStart {}
+
+extension RemoveRequestedStart: RemoveFinishedStarts {}
+
 extension ClientEvent {
-    public static func buildSaveReady(
-        queueWaitMs: Int?? = nil,
-        resolveSignedUrlMs: Int?? = nil,
-        bytesTransferMs: Int?? = nil,
-        writeAndVerifyMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .saveReady,
-            payload: EventPayload.object([
-                "queue_wait_ms": EventPayload.field(queueWaitMs),
-                "resolve_signed_url_ms": EventPayload.field(resolveSignedUrlMs),
-                "bytes_transfer_ms": EventPayload.field(bytesTransferMs),
-                "write_and_verify_ms": EventPayload.field(writeAndVerifyMs),
-            ])
-        )
-    }
-
-    public static func endSaveReady<Start: SaveReadyStarts>(
-        journey: Journey<Start>,
-        queueWaitMs: Int?? = nil,
-        resolveSignedUrlMs: Int?? = nil,
-        bytesTransferMs: Int?? = nil,
-        writeAndVerifyMs: Int?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .saveReady,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "queue_wait_ms": EventPayload.field(queueWaitMs),
-                "resolve_signed_url_ms": EventPayload.field(resolveSignedUrlMs),
-                "bytes_transfer_ms": EventPayload.field(bytesTransferMs),
-                "write_and_verify_ms": EventPayload.field(writeAndVerifyMs),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-    }
-
-    public static func buildSaveFinished(
-        ready: Bool?? = nil,
-        attempts: Int?? = nil,
-        failureCause: EventSaveFinishedFailureCause?? = nil,
-        bytesRatio: Double?? = nil,
-        fileSize: Int?? = nil,
-        bytesDownloaded: Int?? = nil,
-        firstAttemptFailed: Bool?? = nil,
-        attemptsPerSession: Int?? = nil,
-        waitBetweenAttemptsMs: Int?? = nil,
-        redownloadCause: EventSaveFinishedRedownloadCause?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .saveFinished,
-            payload: EventPayload.object([
-                "ready": EventPayload.field(ready),
-                "attempts": EventPayload.field(attempts),
-                "failure_cause": EventPayload.field(failureCause),
-                "bytes_ratio": EventPayload.field(bytesRatio),
-                "file_size": EventPayload.field(fileSize),
-                "bytes_downloaded": EventPayload.field(bytesDownloaded),
-                "first_attempt_failed": EventPayload.field(firstAttemptFailed),
-                "attempts_per_session": EventPayload.field(attemptsPerSession),
-                "wait_between_attempts_ms": EventPayload.field(waitBetweenAttemptsMs),
-                "redownload_cause": EventPayload.field(redownloadCause),
-            ])
-        )
-    }
-
     public static func endSaveFinished<Start: SaveFinishedStarts>(
         journey: Journey<Start>,
         ready: Bool?? = nil,
@@ -143,27 +84,6 @@ extension ClientEvent {
                 "wait_between_attempts_ms": EventPayload.field(waitBetweenAttemptsMs),
                 "redownload_cause": EventPayload.field(redownloadCause),
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-    }
-
-    public static func buildSaveStateShown(
-        stateShownMs: Int?? = nil,
-        state: EventSaveStateShownState?? = nil,
-        refusedUpFront: Bool?? = nil,
-        failedLateForStorage: Bool?? = nil,
-        savedBytes: Int?? = nil,
-        freeBytes: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .saveStateShown,
-            payload: EventPayload.object([
-                "state_shown_ms": EventPayload.field(stateShownMs),
-                "state": EventPayload.field(state),
-                "refused_up_front": EventPayload.field(refusedUpFront),
-                "failed_late_for_storage": EventPayload.field(failedLateForStorage),
-                "saved_bytes": EventPayload.field(savedBytes),
-                "free_bytes": EventPayload.field(freeBytes),
             ])
         )
     }
@@ -268,6 +188,53 @@ extension ClientEvent {
                 "os_version": EventPayload.field(osVersion),
                 "free_space_at_check": EventPayload.field(freeSpaceAtCheck),
                 "error_pct": EventPayload.field(errorPct),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+    }
+
+    public static func beginStorageShown(
+        env: JourneyEnv
+    ) -> StartedJourney<StorageShownStart> {
+        let journey = Journey<StorageShownStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .storageShown,
+                correlationID: journey.correlationID
+            )
+        )
+    }
+
+    public static func beginRemoveRequested(
+        env: JourneyEnv
+    ) -> StartedJourney<RemoveRequestedStart> {
+        let journey = Journey<RemoveRequestedStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .removeRequested,
+                correlationID: journey.correlationID
+            )
+        )
+    }
+
+    public static func endRemoveFinished<Start: RemoveFinishedStarts>(
+        journey: Journey<Start>,
+        requested: Int?? = nil,
+        removed: Int?? = nil,
+        leftBehind: Int?? = nil,
+        runMs: Int?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        return ClientEvent(
+            type: .removeFinished,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "requested": EventPayload.field(requested),
+                "removed": EventPayload.field(removed),
+                "left_behind": EventPayload.field(leftBehind),
+                "run_ms": EventPayload.field(runMs),
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )

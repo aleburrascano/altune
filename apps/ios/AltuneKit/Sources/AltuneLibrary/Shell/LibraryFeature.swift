@@ -21,17 +21,20 @@ public struct LibraryFeature: Sendable {
     let clock: any WallClock
     let newKey: @Sendable () -> String
     let playback: any LibraryPlayback
+    let signals: LibrarySignals
 
     public init(
         servers: LibraryServers,
         clock: any WallClock,
         newKey: @escaping @Sendable () -> String,
-        playback: any LibraryPlayback = NoLibraryPlayback()
+        playback: any LibraryPlayback = NoLibraryPlayback(),
+        signals: LibrarySignals = .silent
     ) {
         self.servers = servers
         self.clock = clock
         self.newKey = newKey
         self.playback = playback
+        self.signals = signals
     }
 
     @MainActor
@@ -52,7 +55,7 @@ public struct LibraryFeature: Sendable {
 
     @MainActor
     public func makeTrackSelection() -> TrackSelection {
-        TrackSelection(library: servers.library, clock: clock)
+        TrackSelection(library: servers.library, clock: clock, signals: signals)
     }
 
     @MainActor
@@ -62,7 +65,7 @@ public struct LibraryFeature: Sendable {
 
     @MainActor
     public func makePlaylistsModel() -> PlaylistsModel {
-        PlaylistsModel(server: servers.playlists, newKey: newKey)
+        PlaylistsModel(server: servers.playlists, newKey: newKey, signals: signals)
     }
 
     @MainActor

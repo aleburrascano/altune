@@ -1,5 +1,6 @@
 import AltuneDownload
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct DownloadsSheet: View {
@@ -58,6 +59,7 @@ private struct DownloadRow: View {
     let service: DownloadsService
 
     @Environment(\.palette) private var palette
+    @Environment(\.acquisitions) private var acquisitions
     @State private var isRetrying = false
     @State private var refusal: String?
 
@@ -113,8 +115,13 @@ private struct DownloadRow: View {
     }
 
     private var retryButton: some View {
-        Button(isRetrying ? Strings.Download.Retry.Pending.status : Strings.Download.Retry.action) {
+        JourneyActionButton(
+            begin: { ClientEvent.beginRetryTapped(env: $0) }
+        ) { journey in
+            acquisitions?.retried(trackID: entry.trackID, journey: journey)
             retry()
+        } label: {
+            Text(isRetrying ? Strings.Download.Retry.Pending.status : Strings.Download.Retry.action)
         }
         .buttonStyle(PillButtonStyle(kind: .secondary))
         .disabled(isRetrying)

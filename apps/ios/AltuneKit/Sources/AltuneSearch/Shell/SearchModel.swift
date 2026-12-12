@@ -17,6 +17,7 @@ public final class SearchModel {
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var commitTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTask: Task<Void, Never>?
     @ObservationIgnored private var resultsTask: Task<Void, Never>?
@@ -26,6 +27,7 @@ public final class SearchModel {
         search = feature.servers.search
         clock = feature.clock
         poll = AcquisitionPoll(clock: feature.clock)
+        signals = feature.signals
         recent = RecentSearchesModel(search: feature.servers.search)
         rows = feature.makeRowActions()
         rows.onLibraryChange = { [weak self] in await self?.results?.refresh() }
@@ -101,7 +103,7 @@ public final class SearchModel {
             resultsTask = nil
             return
         }
-        let model = ResultsModel(query: query, search: search, poll: poll)
+        let model = ResultsModel(query: query, search: search, poll: poll, signals: signals)
         results = model
         resultsTask = Task { await model.start() }
     }
@@ -120,6 +122,7 @@ public final class SearchModel {
             return
         }
         let keepText = text
+        if !wanted.isEmpty { signals.typedSearch() }
         commit(wanted)
         text = keepText
     }

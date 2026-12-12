@@ -1,5 +1,6 @@
 import AltuneOffline
 import AltunePlayback
+import AltunePlayerWiring
 import AltuneShared
 import Foundation
 import os
@@ -11,7 +12,8 @@ enum OfflineComposition {
     static func live(
         urls: any AudioURLServer,
         clock: any WallClock,
-        timers: any Timers
+        timers: any Timers,
+        telemetry: TelemetryRecorder
     ) -> (controls: OfflineControls, session: OfflineSession)? {
         let store: DiskFileStore
         do {
@@ -36,6 +38,9 @@ enum OfflineComposition {
             )
             logger.warning("download of \(trackID, privacy: .public) retries: \(willRetry)")
         }
-        return (OfflineControls(service: service), OfflineSession(service: service))
+        return (
+            OfflineControls(service: service, telemetry: telemetry),
+            OfflineSession(service: service)
+        )
     }
 }

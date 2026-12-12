@@ -34,6 +34,10 @@ public enum SaveRequestedStart: JourneyStart {
     public static let eventType = EventType.saveRequested
 }
 
+public protocol SaveReadyStarts: JourneyStart {}
+
+extension SaveRequestedStart: SaveReadyStarts {}
+
 extension ClientEvent {
     public static func beginPlayRequested(
         env: JourneyEnv,
@@ -239,6 +243,27 @@ extension ClientEvent {
                     "save_size": EventPayload.field(saveSize)
                 ])
             )
+        )
+    }
+
+    public static func endSaveReady<Start: SaveReadyStarts>(
+        journey: Journey<Start>,
+        queueWaitMs: Int?? = nil,
+        resolveSignedUrlMs: Int?? = nil,
+        bytesTransferMs: Int?? = nil,
+        writeAndVerifyMs: Int?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        return ClientEvent(
+            type: .saveReady,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "queue_wait_ms": EventPayload.field(queueWaitMs),
+                "resolve_signed_url_ms": EventPayload.field(resolveSignedUrlMs),
+                "bytes_transfer_ms": EventPayload.field(bytesTransferMs),
+                "write_and_verify_ms": EventPayload.field(writeAndVerifyMs),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
         )
     }
 }

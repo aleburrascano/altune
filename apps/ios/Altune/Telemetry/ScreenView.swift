@@ -14,6 +14,26 @@ extension EnvironmentValues {
     }
 }
 
+private struct SearchEventsKey: EnvironmentKey {
+    static var defaultValue: SearchEvents? { nil }
+}
+
+private struct AcquisitionJourneysKey: EnvironmentKey {
+    static var defaultValue: AcquisitionJourneys? { nil }
+}
+
+extension EnvironmentValues {
+    var searchEvents: SearchEvents? {
+        get { self[SearchEventsKey.self] }
+        set { self[SearchEventsKey.self] = newValue }
+    }
+
+    var acquisitions: AcquisitionJourneys? {
+        get { self[AcquisitionJourneysKey.self] }
+        set { self[AcquisitionJourneysKey.self] = newValue }
+    }
+}
+
 private struct ResultTappedKey: EnvironmentKey {
     static let defaultValue: @MainActor @Sendable (Hit) -> Void = { _ in }
 }

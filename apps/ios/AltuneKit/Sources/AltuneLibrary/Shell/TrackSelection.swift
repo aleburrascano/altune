@@ -12,9 +12,14 @@ public final class TrackSelection {
     @ObservationIgnored public var onDeleted: (@MainActor (Set<String>) -> Void)?
 
     @ObservationIgnored private let bulk: BulkDelete
+    @ObservationIgnored private let signals: LibrarySignals
 
-    init(library: any LibraryContentServer, clock: any WallClock) {
+    init(
+        library: any LibraryContentServer, clock: any WallClock,
+        signals: LibrarySignals = .silent
+    ) {
         bulk = BulkDelete(library: library, clock: clock)
+        self.signals = signals
     }
 
     public var count: Int { selected.count }
@@ -56,8 +61,11 @@ public final class TrackSelection {
         isDeleting = true
         failure = nil
         defer { isDeleting = false }
-        let result = await bulk.run(selected.sorted())
+        let requested = selected.sorted()
+        let finish = signals.selectionDelete(requested.count)
+        let result = await bulk.run(requested)
         let gone = Set(result.deletedIDs)
+        finish(gone.count, requested.count - gone.count)
         selected.subtract(gone)
         failure = LibraryDisplay.bulkDeleteFailure(result)
         if !gone.isEmpty { onDeleted?(gone) }

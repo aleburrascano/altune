@@ -17,7 +17,7 @@
   ],
   "actions": [
     {"id": "artist-detail.unreleased.open", "screen": "artist", "event": "action_performed"},
-    {"id": "artist-detail.wrong-album.report", "screen": "track", "event": "wrong_album"}
+    {"id": "artist-detail.wrong-album.report", "screen": "track", "event": "action_performed"}
   ],
   "routes": [
     {

@@ -1,4 +1,5 @@
 import AltuneIcons
+import AltunePlayerWiring
 import AltuneSearch
 import AltuneTelemetry
 import SwiftUI
@@ -6,6 +7,9 @@ import SwiftUI
 struct HitControls: View {
     let row: ResultRowValue
     let actions: RowActions
+
+    @Environment(\.telemetry) private var telemetry
+    @Environment(\.searchEvents) private var searchEvents
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -26,11 +30,14 @@ struct HitControls: View {
             .accessibilityIdentifier("play-button")
         }
         if let save = row.save {
-            Button(save.text) { Task { await actions.save(row.hit) } }
-                .buttonStyle(PillButtonStyle(kind: .secondary))
-                .disabled(!save.isEnabled)
-                .accessibilityLabel(save.label)
-                .accessibilityIdentifier("save-button")
+            Button(save.text) {
+                SearchTaps.added(row.hit, telemetry, searchEvents)
+                Task { await actions.save(row.hit) }
+            }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
+            .disabled(!save.isEnabled)
+            .accessibilityLabel(save.label)
+            .accessibilityIdentifier("save-button")
         }
         FavoriteButton(row: row, actions: actions)
     }

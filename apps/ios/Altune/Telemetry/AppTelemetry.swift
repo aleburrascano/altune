@@ -11,9 +11,13 @@ final class AppTelemetry {
     private let telemetry: Telemetry?
     private let ownerChanges = SerialWork()
     let recorder: TelemetryRecorder
+    let acquisitions: AcquisitionJourneys
+    let searchEvents: SearchEvents
+    let libraryEvents: LibraryEvents
 
     private init(telemetry: Telemetry?) {
         self.telemetry = telemetry
+        let recorder: TelemetryRecorder
         if let telemetry {
             recorder = TelemetryRecorder(
                 telemetry,
@@ -21,6 +25,11 @@ final class AppTelemetry {
         } else {
             recorder = .silent
         }
+        let acquisitions = AcquisitionJourneys(recorder: recorder)
+        self.recorder = recorder
+        self.acquisitions = acquisitions
+        searchEvents = SearchEvents(recorder: recorder, acquisitions: acquisitions)
+        libraryEvents = LibraryEvents(recorder: recorder)
     }
 
     static func silent() -> AppTelemetry {

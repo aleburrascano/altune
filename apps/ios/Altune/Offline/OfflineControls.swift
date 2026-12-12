@@ -1,5 +1,7 @@
 import AltuneLibrary
 import AltuneOffline
+import AltunePlayerWiring
+import AltuneTelemetry
 import Observation
 
 @MainActor
@@ -11,8 +13,11 @@ final class OfflineControls {
     private(set) var isRemoving = false
     var alert: OfflineAlert?
 
-    init(service: OfflineService) {
+    private let telemetry: TelemetryRecorder
+
+    init(service: OfflineService, telemetry: TelemetryRecorder = .silent) {
         self.service = service
+        self.telemetry = telemetry
     }
 
     var stats: DownloadStats {
@@ -36,21 +41,36 @@ final class OfflineControls {
     func toggle(_ trackID: String) {
         switch display(for: trackID).menuAction {
         case .save:
+            beginSave(count: 1)
             alert = OfflineAlert.refusal(service.pin(trackID), requested: 1)
         case .remove:
-            if !service.unpin(trackID) {
+            let journey = telemetry.begin { ClientEvent.beginRemoveRequested(env: $0) }
+            let removed = service.unpin(trackID)
+            if !removed {
                 alert = OfflineAlert.removeFailed(requested: 1, failed: 1)
             }
+            telemetry.record(
+                OfflineEvents.removeFinished(journey, requested: 1, failed: removed ? 0 : 1))
         }
     }
 
     func save(_ trackIDs: [String]) {
+        beginSave(count: trackIDs.count)
         alert = OfflineAlert.refusal(service.pinMany(trackIDs).refused, requested: trackIDs.count)
     }
 
     func remove(_ trackIDs: [String]) async {
+        let journey = telemetry.begin { ClientEvent.beginRemoveRequested(env: $0) }
         let result = await service.unpinMany(trackIDs)
         alert = OfflineAlert.removeFailed(requested: result.requested, failed: result.failed)
+        telemetry.record(
+            OfflineEvents.removeFinished(
+                journey, requested: result.requested, failed: result.failed))
+    }
+
+    private func beginSave(count: Int) {
+        let size = OfflineEvents.saveSize(forCount: count)
+        _ = telemetry.begin { ClientEvent.beginSaveRequested(env: $0, saveSize: size) }
     }
 
     func apply(_ eligibility: OfflineEligibility) async {

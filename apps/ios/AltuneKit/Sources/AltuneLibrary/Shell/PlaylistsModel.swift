@@ -35,10 +35,15 @@ public final class PlaylistsModel {
     @ObservationIgnored private let server: any PlaylistsServer
     @ObservationIgnored private let newKey: @Sendable () -> String
     @ObservationIgnored private var pendingCreate: (name: String, key: String)?
+    @ObservationIgnored private let signals: LibrarySignals
 
-    init(server: any PlaylistsServer, newKey: @escaping @Sendable () -> String) {
+    init(
+        server: any PlaylistsServer, newKey: @escaping @Sendable () -> String,
+        signals: LibrarySignals = .silent
+    ) {
         self.server = server
         self.newKey = newKey
+        self.signals = signals
         list = Self.makeList(server: server, sort: .recent)
     }
 
@@ -74,14 +79,17 @@ public final class PlaylistsModel {
         guard !isBusy else { return .busy }
         isBusy = true
         defer { isBusy = false }
+        let finish = signals.playlistChange(.create)
         let key = keyForCreate(name)
         let playlist: Playlist
         do throws(RequestFailure) {
             playlist = try await server.create(name: name, idempotencyKey: key)
         } catch {
+            finish(false)
             return .rejected(
                 Strings.Library.Playlist.CreateNamed.failed(name: name, reason: error.reason))
         }
+        finish(true)
         pendingCreate = nil
         var created = CreatedPlaylist(playlist: playlist, outcome: nil, addFailed: false)
         if !trackIDs.isEmpty {
@@ -107,7 +115,7 @@ public final class PlaylistsModel {
         let failed = {
             Strings.Library.Playlist.RenameNamed.failed(name: playlist.name, reason: $0)
         }
-        return await change(failed) { () throws(RequestFailure) in
+        return await change(.rename, failed) { () throws(RequestFailure) in
             try await server.rename(id: playlist.id, to: name)
         }
     }
@@ -116,15 +124,18 @@ public final class PlaylistsModel {
         guard !isBusy else { return .busy }
         isBusy = true
         defer { isBusy = false }
+        let finish = signals.playlistChange(.delete)
         do throws(RequestFailure) {
             try await server.delete(id: playlist.id)
         } catch {
             guard error.isGone else {
+                finish(false)
                 return .rejected(
                     Strings.Library.Playlist.DeleteNamed.failed(
                         name: playlist.name, reason: error.reason))
             }
         }
+        finish(true)
         list.remove(ids: [playlist.id])
         return .done(())
     }
@@ -137,7 +148,7 @@ public final class PlaylistsModel {
             return .rejected(Strings.Library.AddToPlaylist.None.failed)
         }
         let failed = { Strings.Library.AddToPlaylist.Named.failed(name: playlist.name, reason: $0) }
-        return await change(failed) { () throws(RequestFailure) in
+        return await change(.add, failed) { () throws(RequestFailure) in
             try await server.addTracks(trackIDs, to: playlist.id)
         }
     }
@@ -152,7 +163,7 @@ public final class PlaylistsModel {
         let failed = {
             Strings.Library.Playlist.RemoveFromNamed.failed(name: playlist.name, reason: $0)
         }
-        return await change(failed) { () throws(RequestFailure) in
+        return await change(.remove, failed) { () throws(RequestFailure) in
             try await server.removeTracks(trackIDs, from: playlist.id)
         }
     }
@@ -164,7 +175,7 @@ public final class PlaylistsModel {
         let failed = {
             Strings.Library.Playlist.Reorder.failed(name: playlist.name, reason: $0)
         }
-        return await change(failed) { () throws(RequestFailure) in
+        return await change(.reorder, failed) { () throws(RequestFailure) in
             try await server.reorder(trackIDs, in: playlist.id)
         }
     }
@@ -177,18 +188,22 @@ public final class PlaylistsModel {
     }
 
     private func change<Value: Sendable>(
+        _ kind: PlaylistChangeKind,
         _ failed: (String) -> String,
         _ work: () async throws(RequestFailure) -> Value
     ) async -> PlaylistOutcome<Value> {
         guard !isBusy else { return .busy }
         isBusy = true
         defer { isBusy = false }
+        let finish = signals.playlistChange(kind)
         let value: Value
         do throws(RequestFailure) {
             value = try await work()
         } catch {
+            finish(false)
             return .rejected(failed(error.reason))
         }
+        finish(true)
         await list.refresh()
         return .done(value)
     }
