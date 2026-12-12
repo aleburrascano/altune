@@ -24,6 +24,7 @@ function roundedMs(ms: number | undefined): number | undefined {
 export interface SessionTelemetry {
   readonly observer: SessionObserver;
   bind(telemetry: Telemetry): void;
+  forkOpened(): Journey<'app_opened'> | null;
 }
 
 export function createSessionTelemetry(nowMs: () => number = monotonicNow): SessionTelemetry {
@@ -86,6 +87,7 @@ export function createSessionTelemetry(nowMs: () => number = monotonicNow): Sess
       },
       refreshing: (trigger) => (bound === null ? IDLE_WATCH : watchRefresh(bound, trigger)),
     },
+    forkOpened: () => opened?.fork() ?? null,
     bind(telemetry) {
       bound = telemetry;
       const started = beginAppOpened(telemetry.journeyEnv);

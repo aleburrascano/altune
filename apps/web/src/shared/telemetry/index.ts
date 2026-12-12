@@ -1,3 +1,12 @@
+export type {
+  InteractionFacts,
+  InteractionHost,
+  InteractionWatch,
+} from '@shared/telemetry/adapters/browser/interactions';
+export {
+  browserInteractionHost,
+  watchInteractions,
+} from '@shared/telemetry/adapters/browser/interactions';
 export {
   createBrowserScheduler,
   createPageLifecycle,

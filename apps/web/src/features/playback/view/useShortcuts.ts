@@ -1,7 +1,9 @@
 import type { KeyTarget, PlayerCommand } from '@features/playback/core/shortcuts';
 import { commandForKey, SEEK_STEP_MS } from '@features/playback/core/shortcuts';
 import type { Player } from '@features/playback/ports/player';
+import { usePerformAction } from '@shared/actions';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
+import type { ActionName } from '@shared/telemetry';
 import { useEffect } from 'react';
 
 const EDITABLE_TAGS: readonly string[] = ['INPUT', 'TEXTAREA', 'SELECT'];
@@ -27,6 +29,17 @@ function isOverAnotherDialog(target: EventTarget | null): boolean {
 function isNowPlaying(dialog: Element): boolean {
   return dialog.querySelector('.player-now') !== null;
 }
+
+const ACTION_OF_COMMAND: Readonly<Record<PlayerCommand, ActionName>> = {
+  toggle: 'player-ui.transport.toggle',
+  next: 'player-ui.transport.next',
+  previous: 'player-ui.transport.previous',
+  back: 'player-ui.seek.back',
+  forward: 'player-ui.seek.forward',
+  shuffle: 'player-ui.shuffle.toggle',
+  repeat: 'player-ui.repeat.cycle',
+  queue: 'player-ui.queue.open',
+};
 
 function run(command: PlayerCommand, player: Player, openQueue: () => void): void {
   const { positionMs, durationMs } = player.getSnapshot();
@@ -63,6 +76,7 @@ export function useShortcuts(
   openQueue: () => void,
   shortcuts: ShortcutsPreference,
 ): void {
+  const perform = usePerformAction();
   useEffect(() => {
     if (shortcuts === 'off') return undefined;
     function onKeyDown(event: KeyboardEvent): void {
@@ -77,11 +91,12 @@ export function useShortcuts(
       });
       if (command === null) return;
       event.preventDefault();
+      perform(ACTION_OF_COMMAND[command]);
       run(command, player, openQueue);
     }
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [player, openQueue, shortcuts]);
+  }, [player, openQueue, shortcuts, perform]);
 }

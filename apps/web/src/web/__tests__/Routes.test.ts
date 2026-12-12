@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ACCOUNT_PATH } from '@features/account';
 import { LIBRARY_PATH, LIBRARY_ROUTE_PATTERNS } from '@features/library';
+import { PLAYER_OVERLAY_ROUTES } from '@features/playback';
 import { SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { AUTH_LANDING_PATH } from '@shared/auth';
@@ -51,6 +52,6 @@ function routesDeclared(source: string): readonly string[] {
 describe('the web screen list', () => {
   it('has one catalog screen for each path Routes.tsx declares, and no other', () => {
     const declared = routesDeclared(readFileSync(ROUTES_FILE, 'utf8'));
-    expect([...declared].sort()).toEqual([...WEB_SCREEN_ROUTES].sort());
+    expect([...declared, ...PLAYER_OVERLAY_ROUTES].sort()).toEqual([...WEB_SCREEN_ROUTES].sort());
   });
 });

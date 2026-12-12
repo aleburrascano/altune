@@ -1,49 +1,60 @@
-import { openNowPlaying, PLAYING, recording } from '@features/playback/__tests__/nowPlayingHarness';
+import {
+  actionsOf,
+  openOptions,
+  PLAYING,
+  recording,
+} from '@features/playback/__tests__/nowPlayingHarness';
 import { expectAccessible } from '@testing/axe';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const FAST = 1.5;
 const FIFTEEN = 15;
 const QUARTER_VOLUME = 0.25;
+const MID_DRAG = 0.4;
 const LOUDER = 0.6;
 
 describe('player options', () => {
-  it('a11y: the now-playing view with its options has no axe violations', async () => {
-    await openNowPlaying(recording({ ...PLAYING, sleepMinutesLeft: FIFTEEN }).player);
+  it('a11y: the options sheet has no axe violations', async () => {
+    await openOptions(recording({ ...PLAYING, sleepMinutesLeft: FIFTEEN }).player);
 
     await expectAccessible();
   });
 
-  it('picks a playback speed', async () => {
+  it('[rate-sleep-volume.rate.set] picks a playback speed', async () => {
     const { player, calls } = recording(PLAYING);
-    const user = await openNowPlaying(player);
+    const recorded = recordingTelemetry();
+    const user = await openOptions(player, recorded);
 
     expect(screen.getByRole('combobox', { name: 'Playback speed' })).toHaveValue('1');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Playback speed' }), '1.5×');
 
     expect(calls).toEqual([`rate ${String(FAST)}`]);
+    expect(actionsOf(recorded).at(-1)).toBe('rate-sleep-volume.rate.set');
   });
 
   it('shows the speed in use', async () => {
-    await openNowPlaying(recording({ ...PLAYING, rate: FAST }).player);
+    await openOptions(recording({ ...PLAYING, rate: FAST }).player);
 
     expect(screen.getByRole('combobox', { name: 'Playback speed' })).toHaveValue(String(FAST));
   });
 
-  it('starts and turns off the sleep timer', async () => {
+  it('[rate-sleep-volume.sleep.set] starts and turns off the sleep timer', async () => {
     const { player, calls } = recording(PLAYING);
-    const user = await openNowPlaying(player);
+    const recorded = recordingTelemetry();
+    const user = await openOptions(player, recorded);
 
     expect(screen.getByRole('combobox', { name: 'Sleep timer' })).toHaveValue('off');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sleep timer' }), '15 minutes');
 
     expect(calls).toEqual(['sleep 15']);
+    expect(actionsOf(recorded).at(-1)).toBe('rate-sleep-volume.sleep.set');
   });
 
   it('shows the time left and can turn the timer off', async () => {
     const { player, calls } = recording({ ...PLAYING, sleepMinutesLeft: FIFTEEN });
-    const user = await openNowPlaying(player);
+    const user = await openOptions(player);
 
     expect(screen.getByText('Pausing in 15 min')).toBeVisible();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sleep timer' }), 'Off');
@@ -51,14 +62,31 @@ describe('player options', () => {
     expect(calls).toEqual(['sleep off']);
   });
 
-  it('changes the volume and says it as a percentage', async () => {
+  it('[rate-sleep-volume.volume.set] changes the volume, says it as a percentage and records once on release', async () => {
     const { player, calls } = recording({ ...PLAYING, volume: QUARTER_VOLUME });
-    await openNowPlaying(player);
+    const recorded = recordingTelemetry();
+    await openOptions(player, recorded);
     const slider = screen.getByRole('slider', { name: 'Volume' });
+    const before = actionsOf(recorded).length;
 
     expect(slider).toHaveAttribute('aria-valuetext', '25%');
+    fireEvent.change(slider, { target: { value: String(MID_DRAG) } });
     fireEvent.change(slider, { target: { value: String(LOUDER) } });
+    expect(actionsOf(recorded)).toHaveLength(before);
+    fireEvent.pointerUp(slider);
+    fireEvent.blur(slider);
 
-    expect(calls).toEqual([`volume ${String(LOUDER)}`]);
+    expect(calls).toEqual([`volume ${String(MID_DRAG)}`, `volume ${String(LOUDER)}`]);
+    expect(actionsOf(recorded).slice(before)).toEqual(['rate-sleep-volume.volume.set']);
+  });
+
+  it('[rate-sleep-volume.sheet.close] goes back to the player from the options sheet', async () => {
+    const recorded = recordingTelemetry();
+    const user = await openOptions(recording(PLAYING).player, recorded);
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeVisible();
+    expect(actionsOf(recorded).at(-1)).toBe('rate-sleep-volume.sheet.close');
   });
 });

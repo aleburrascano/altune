@@ -4,6 +4,7 @@ import AltunePlayerWiring
 import AltuneShared
 import AltuneTelemetry
 import Foundation
+import Network
 import OSLog
 
 @MainActor
@@ -34,6 +35,35 @@ final class AppTelemetry {
 
     static func silent() -> AppTelemetry {
         AppTelemetry(telemetry: nil)
+    }
+
+    let reachability = NetworkReachability()
+
+    func makeLifecycle(navTaps: NavTaps) -> AppLifecycle? {
+        guard let telemetry else { return nil }
+        let recorder = recorder
+        let reachability = reachability
+        return AppLifecycle(
+            LifecycleDeps(
+                journeys: telemetry.journeys,
+                record: { recorder.record($0) },
+                store: UserDefaultsLifecycleStore(defaults: .standard),
+                clock: SystemMonotonicClock(),
+                isOnline: { reachability.isOnline },
+                today: { LifecycleClock.today() },
+                route: { navTaps.current }))
+    }
+
+    func makeListenJourneys() -> ListenJourneys? {
+        guard let telemetry else { return nil }
+        let recorder = recorder
+        let reachability = reachability
+        return ListenJourneys(
+            ListenJourneyDeps(
+                journeys: telemetry.journeys,
+                record: { recorder.record($0) },
+                isOnline: { reachability.isOnline },
+                clock: SystemMonotonicClock()))
     }
 
     static func live(baseURL: URL, tokens: any AccessTokenSource) -> AppTelemetry {
@@ -68,6 +98,10 @@ final class AppTelemetry {
                 }
             }
         }
+    }
+
+    func afterOwnerChanges(_ work: @escaping @MainActor @Sendable () -> Void) {
+        ownerChanges.enqueue { await MainActor.run(body: work) }
     }
 
     func reportClientError(_ facts: ErrorFacts, source: ClientErrorSource) {

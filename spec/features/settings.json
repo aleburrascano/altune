@@ -19,7 +19,9 @@
     {"id": "settings.theme.pick", "screen": "settings", "event": "action_performed"},
     {"id": "settings.history.clear", "screen": "settings", "event": "clear_history_confirmed"},
     {"id": "settings.backfill.run", "screen": "settings", "event": "backfill_tapped"},
-    {"id": "settings.sign-out.tap", "screen": "settings", "event": "action_performed"}
+    {"id": "settings.sign-out.tap", "screen": "settings", "event": "action_performed"},
+    {"id": "settings.clear-history.confirm", "screen": "settings", "event": "action_performed"},
+    {"id": "settings.clear-history.cancel", "screen": "settings", "event": "action_performed"}
   ],
   "routes": [
     {

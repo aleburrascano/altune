@@ -4,7 +4,7 @@ import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { useBulkDelete } from '@features/library/view/useBulkDelete';
 import type { Selection } from '@features/library/view/useSelection';
 import { strings } from '@generated/strings';
-import { ActionButton, usePerformAction } from '@shared/actions';
+import { ActionButton } from '@shared/actions';
 import { ConfirmDialog } from '@shared/ui';
 import { useState } from 'react';
 
@@ -17,7 +17,6 @@ interface SelectionBarProps {
 
 export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
   const { playback } = useLibraryPorts();
-  const perform = usePerformAction();
   const [open, setOpen] = useState<Open>(null);
   const bulk = useBulkDelete(selection, () => {
     setOpen(null);
@@ -114,8 +113,9 @@ export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
           confirmLabel={strings.library.delete.action}
           busy={bulk.busy}
           failure={bulk.failure}
+          confirmAction="library-selection.delete.confirm"
+          cancelAction="library-selection.delete.cancel"
           onConfirm={() => {
-            perform('library-selection.delete.confirm');
             bulk.run();
           }}
           onClose={close}

@@ -42,6 +42,7 @@ public actor FakeQueueStateServer: QueueStateServer {
     public enum Call: Equatable, Sendable {
         case load
         case save(QueueToSave)
+        case savePosition(QueuePosition)
         case libraryTracks
     }
 
@@ -81,6 +82,10 @@ public actor FakeQueueStateServer: QueueStateServer {
     public func save(_ queue: QueueToSave) async throws(RequestFailure) {
         await log.record(.save(queue))
         try await saveReply(queue).get()
+    }
+
+    public func savePosition(_ position: QueuePosition) async throws(RequestFailure) {
+        await log.record(.savePosition(position))
     }
 
     public func libraryTracks() async throws(RequestFailure) -> LibraryTracks {

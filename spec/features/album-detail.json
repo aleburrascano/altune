@@ -16,7 +16,9 @@
     "album"
   ],
   "actions": [
-    {"id": "album-detail.tracks.save-all", "screen": "album", "event": "action_performed"}
+    {"id": "album-detail.tracks.save-all", "screen": "album", "event": "action_performed"},
+    {"id": "album-detail.load.retry", "screen": "album", "event": "action_performed"},
+    {"id": "album-detail.list.retry", "screen": "album", "event": "action_performed"}
   ],
   "routes": [
     {

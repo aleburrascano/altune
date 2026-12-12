@@ -1,5 +1,6 @@
 import AltuneLibrary
 import AltuneSearch
+import AltuneTelemetry
 import SwiftUI
 
 struct SignedInShell: View {
@@ -12,6 +13,8 @@ struct SignedInShell: View {
 
     @State private var selection: AppTab
     @Environment(PlayerPresentation.self) private var presentation
+    @Environment(\.telemetry) private var telemetry
+    @Environment(\.navTaps) private var navTaps
     @State private var maintenance: MaintenanceModel
 
     init(
@@ -39,11 +42,21 @@ struct SignedInShell: View {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 screen(for: tab)
                     .safeAreaInset(edge: .bottom, spacing: 0) { ActivityDock() }
+                    .onAppear { navTaps.visible(tab.route) }
                     .tabItem { Label(tab.title, systemImage: tab.icon.systemName) }
                     .tag(tab)
             }
         }
-        .onActionChange(of: selection, .appShellTabSelect)
+        .onActionChange(
+            of: selection, .appShellTabSelect,
+            journey: { tab in
+                let route = tab.route
+                let journey = telemetry.begin {
+                    ClientEvent.beginNavTapped(env: $0, revisit: navTaps.revisit(route))
+                }
+                navTaps.started(journey, route: route)
+            }
+        )
         .downloadsSession()
         .offlineAlerts()
         .fullScreenCover(isPresented: $presentation.isFullPlayerOpen) {

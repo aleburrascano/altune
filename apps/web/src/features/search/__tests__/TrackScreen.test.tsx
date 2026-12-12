@@ -8,7 +8,7 @@ import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
-import { recordingTelemetry } from '@testing/telemetryFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -109,8 +109,9 @@ describe('TrackScreen', () => {
     );
   });
 
-  it('keeps the page and offers a retry when finding the track fails', async () => {
+  it('[track-detail.load.retry] keeps the page and offers a retry when finding the track fails', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const ports = portsResolving(UNOWNED, {
       search: {
         search: () => {
@@ -121,12 +122,13 @@ describe('TrackScreen', () => {
         },
       },
     });
-    const user = renderDetail(PATH, ports);
+    const user = renderDetail(PATH, ports, recorded.telemetry);
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load.");
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'First Light' })).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'track-detail.load.retry' }]);
   });
 
   it('plays an owned track through the player port and tells the person the player is coming', async () => {
@@ -280,8 +282,9 @@ describe('TrackScreen', () => {
     expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
   });
 
-  it('offers a retry when the related tracks could not be loaded', async () => {
+  it('[track-detail.list.retry] offers a retry when the related tracks could not be loaded', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const ports = portsResolving(UNOWNED, {
       detail: {
         relatedTracks: () => {
@@ -294,11 +297,12 @@ describe('TrackScreen', () => {
         },
       },
     });
-    const user = renderDetail(PATH, ports);
+    const user = renderDetail(PATH, ports, recorded.telemetry);
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Second Light')).toBeVisible();
+    expect(performedActions(recorded)).toEqual([{ action: 'track-detail.list.retry' }]);
   });
 
   it('[artist-detail.wrong-album.report] reports a wrong album once, with the signature, and thanks the person', async () => {

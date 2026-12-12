@@ -31,9 +31,11 @@ struct TelemetryOpenEventTests {
     @Test("an event that may go either way is open until someone is signed in")
     func eitherWay() async throws {
         let rig = Rig()
-        await rig.telemetry.record(ClientEvent.buildAppUsable())
+        await rig.telemetry.record(
+            ClientEvent.beginProcessStarted(env: rig.telemetry.journeys).event)
         await rig.telemetry.setOwner("u1")
-        await rig.telemetry.record(ClientEvent.buildAppUsable())
+        await rig.telemetry.record(
+            ClientEvent.beginProcessStarted(env: rig.telemetry.journeys).event)
         #expect(await rig.store.entries.map(\.open) == [true, false])
     }
 }

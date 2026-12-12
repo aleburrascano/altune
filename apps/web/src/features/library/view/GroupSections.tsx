@@ -27,6 +27,7 @@ export function AlbumsSection({ q, sort }: GroupSectionProps) {
       query={query}
       count={albums.length}
       failed={strings.library.albums.failed}
+      retryAction="library-browse.albums.retry"
       loadingText={strings.library.albums.loading.status}
       emptyText={q === '' ? strings.library.albums.empty : strings.library.albums.noMatch.empty}
     >
@@ -53,6 +54,7 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
       query={query}
       count={artists.length}
       failed={strings.library.artists.failed}
+      retryAction="library-browse.artists.retry"
       loadingText={strings.library.artists.loading.status}
       emptyText={q === '' ? strings.library.artists.empty : strings.library.artists.noMatch.empty}
     >
@@ -83,6 +85,7 @@ export function PlaylistsSection({ sort }: PlaylistsSectionProps) {
       query={query}
       count={items.length}
       failed={strings.library.playlists.failed}
+      retryAction="library-browse.playlists.retry"
       loadingText={strings.library.playlists.loading.status}
       emptyText={strings.library.playlists.empty}
     >

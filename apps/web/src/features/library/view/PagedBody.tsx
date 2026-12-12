@@ -1,5 +1,6 @@
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
+import type { ActionName } from '@shared/telemetry';
 import {
   beginListEndNear,
   endLibraryFirstPageShown,
@@ -30,6 +31,7 @@ interface PagedBodyProps {
   query: PagedQuery;
   count: number;
   failed: FailedText;
+  retryAction: ActionName;
   loadingText: string;
   emptyText: string;
   children: ReactNode;
@@ -69,6 +71,7 @@ export function PagedBody({
   query,
   count,
   failed,
+  retryAction,
   loadingText,
   emptyText,
   children,
@@ -79,6 +82,7 @@ export function PagedBody({
     return (
       <RetryNotice
         text={loadFailureText(query.error, failed)}
+        action={retryAction}
         onRetry={() => {
           void query.refetch();
         }}
@@ -92,6 +96,7 @@ export function PagedBody({
       {query.isFetchNextPageError && (
         <RetryNotice
           text={loadFailureText(query.error, failed)}
+          action={retryAction}
           onRetry={() => {
             void query.fetchNextPage();
           }}

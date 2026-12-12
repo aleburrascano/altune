@@ -304,8 +304,8 @@ describe('resolving featured artists', () => {
 });
 
 describe('clearing the search history', () => {
-  it('asks first and does nothing when the person cancels', async () => {
-    const { user, calls } = renderSettings();
+  it('[settings.clear-history.cancel] asks first and does nothing when the person cancels', async () => {
+    const { user, calls, events } = renderSettings();
 
     await user.click(screen.getByRole('button', { name: 'Clear search history' }));
     const dialog = screen.getByRole('dialog', { name: 'Clear search history?' });
@@ -313,9 +313,12 @@ describe('clearing the search history', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(calls.clears).toBe(0);
+    expect(events.map((event) => event.payload?.['action'])).toContain(
+      'settings.clear-history.cancel',
+    );
   });
 
-  it('[settings.history.clear] clears once confirmed, closes the dialog and says so', async () => {
+  it('[settings.history.clear] [settings.clear-history.confirm] clears once confirmed, closes the dialog and says so', async () => {
     const { user, calls, events } = renderSettings();
     await user.click(screen.getByRole('button', { name: 'Clear search history' }));
 
@@ -323,10 +326,12 @@ describe('clearing the search history', () => {
 
     expect(await screen.findByText('Search history cleared.')).toBeVisible();
     expect(events.map((event) => event.type)).toEqual([
+      'action_performed',
       'clear_history_confirmed',
       'history_clear_finished',
     ]);
-    expect(events[1]).toMatchObject({ payload: { outcome: 'cleared' } });
+    expect(events[0]).toMatchObject({ payload: { action: 'settings.clear-history.confirm' } });
+    expect(events[2]).toMatchObject({ payload: { outcome: 'cleared' } });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(calls.clears).toBe(1);
     expect(calls.historyCleared).toBe(1);

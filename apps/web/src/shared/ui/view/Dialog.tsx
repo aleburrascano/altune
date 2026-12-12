@@ -1,4 +1,6 @@
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
+import type { ActionName } from '@shared/telemetry';
 import { useDialogFocus } from '@shared/ui/view/useDialogFocus';
 import type { ReactNode } from 'react';
 import { useId, useRef } from 'react';
@@ -38,6 +40,8 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   busy: boolean;
   failure: string | null;
+  confirmAction: ActionName;
+  cancelAction: ActionName;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -48,6 +52,8 @@ export function ConfirmDialog({
   confirmLabel,
   busy,
   failure,
+  confirmAction,
+  cancelAction,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -60,12 +66,17 @@ export function ConfirmDialog({
         </p>
       )}
       <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <ActionButton action={cancelAction} className="button" onAct={onClose}>
           {strings.common.cancel.action}
-        </button>
-        <button type="button" className="button button-danger" disabled={busy} onClick={onConfirm}>
+        </ActionButton>
+        <ActionButton
+          action={confirmAction}
+          className="button button-danger"
+          disabled={busy}
+          onAct={onConfirm}
+        >
           {busy ? strings.common.working.status : confirmLabel}
-        </button>
+        </ActionButton>
       </div>
     </Dialog>
   );

@@ -17,6 +17,7 @@ public struct LibraryTracks: Equatable, Sendable {
 public protocol QueueStateServer: Sendable {
     func load() async throws(RequestFailure) -> SavedQueue?
     func save(_ queue: QueueToSave) async throws(RequestFailure)
+    func savePosition(_ position: QueuePosition) async throws(RequestFailure)
     func libraryTracks() async throws(RequestFailure) -> LibraryTracks
 }
 

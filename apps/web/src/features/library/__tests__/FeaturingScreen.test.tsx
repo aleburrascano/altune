@@ -3,6 +3,7 @@ import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHar
 import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { trackOf } from '@testing/libraryFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -92,8 +93,9 @@ describe('the featuring page', () => {
     expect(asked).toEqual([]);
   });
 
-  it('says it could not load, and retries', async () => {
+  it('[featuring.load.retry] says it could not load, and retries', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const user = renderLibrary(
       portsWith({
         library: {
@@ -106,6 +108,8 @@ describe('the featuring page', () => {
         },
       }),
       PATH,
+      null,
+      recorded.telemetry,
     );
 
     const alert = await screen.findByRole('alert');
@@ -113,5 +117,6 @@ describe('the featuring page', () => {
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Duet')).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'featuring.load.retry' }]);
   });
 });

@@ -34,6 +34,17 @@ extension EnvironmentValues {
     }
 }
 
+private struct NavTapsKey: EnvironmentKey {
+    static let defaultValue = NavTaps(recorder: .silent)
+}
+
+extension EnvironmentValues {
+    var navTaps: NavTaps {
+        get { self[NavTapsKey.self] }
+        set { self[NavTapsKey.self] = newValue }
+    }
+}
+
 private struct ResultTappedKey: EnvironmentKey {
     static let defaultValue: @MainActor @Sendable (Hit) -> Void = { _ in }
 }

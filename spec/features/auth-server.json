@@ -1,5 +1,5 @@
 {
-  "says": "The server answers the provider's redirect, publishes its token keys and takes the old sign-in failure report",
+  "says": "The server answers the provider's redirect, publishes its token keys",
   "absent": {
     "web": "no script of the web app calls these routes: the browser follows the provider's redirect and only the server checks token signatures",
     "ios": "no call of the app uses these routes: the system browser follows the provider's redirect and only the server checks token signatures"

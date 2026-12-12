@@ -38,6 +38,17 @@ struct OpenAPIQueueStateServer: QueueStateServer {
         _ = try await api.call { try await api.client.putV1PlaybackQueueState(input).noContent }
     }
 
+    func savePosition(_ position: QueuePosition) async throws(RequestFailure) {
+        let body = Components.Schemas.SaveQueuePositionRequest(
+            currentIndex: position.currentIndex,
+            currentTrackId: position.trackID,
+            positionMs: position.positionMs)
+        let input = Operations.PutV1PlaybackQueueStatePosition.Input(body: .json(body))
+        _ = try await api.call {
+            try await api.client.putV1PlaybackQueueStatePosition(input).noContent
+        }
+    }
+
     func libraryTracks() async throws(RequestFailure) -> LibraryTracks {
         var tracks: [QueueTrack] = []
         for page in 0..<Self.maxLibraryPages {

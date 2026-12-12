@@ -51,6 +51,30 @@ public struct QueueToSave: Equatable, Sendable {
     }
 }
 
+public struct QueuePosition: Equatable, Sendable {
+    public let currentIndex: Int
+    public let trackID: String
+    public let positionMs: Int
+
+    public init(currentIndex: Int, trackID: String, positionMs: Int) {
+        self.currentIndex = currentIndex
+        self.trackID = trackID
+        self.positionMs = positionMs
+    }
+}
+
+extension QueueToSave {
+    func positionUpdate(since saved: QueueToSave?) -> QueuePosition? {
+        guard let saved, saved.positionMs != positionMs,
+            saved.trackIDs == trackIDs, saved.naturalOrder == naturalOrder,
+            saved.currentIndex == currentIndex, saved.shuffled == shuffled,
+            saved.repeatMode == repeatMode, trackIDs.indices.contains(currentIndex)
+        else { return nil }
+        return QueuePosition(
+            currentIndex: currentIndex, trackID: trackIDs[currentIndex], positionMs: positionMs)
+    }
+}
+
 public struct RestoredQueue: Equatable, Sendable {
     public let state: QueueState
     public let positionMs: Int

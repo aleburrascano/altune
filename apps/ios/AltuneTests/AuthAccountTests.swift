@@ -136,7 +136,9 @@ struct AuthAccountTests {
         #expect(await server.signOutOthersTokens == ["access"])
     }
 
-    @Test("when the other devices cannot be signed out the person is told")
+    @Test(
+        "[app-shell.password-notice.dismiss] the person is told when other devices stay signed in"
+    )
     func otherSessionsRemain() async throws {
         await server.replyToVerify(with: .success(session))
         await server.replyToPasswordUpdate(with: .success(()))

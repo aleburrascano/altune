@@ -88,6 +88,9 @@ public enum EventScreenViewScreen: String, EventValue, Sendable {
     case libraryPlaylist = "library_playlist"
     case libraryFeaturing = "library_featuring"
     case settings
+    case player
+    case queue
+    case playerOptions = "player_options"
     case notFound = "not_found"
     case signIn = "sign_in"
     case signUp = "sign_up"

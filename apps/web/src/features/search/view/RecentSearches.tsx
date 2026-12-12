@@ -26,7 +26,13 @@ export function RecentSearches({
 }: RecentSearchesProps) {
   if (loading) return <Loading label={strings.search.recent.loading.status} />;
   if (loadFailed) {
-    return <RetryNotice text={strings.search.recent.failed} onRetry={onReload} />;
+    return (
+      <RetryNotice
+        text={strings.search.recent.failed}
+        action="discover.recent.retry"
+        onRetry={onReload}
+      />
+    );
   }
   return (
     <section aria-labelledby="recent-title" className="grid gap-2">

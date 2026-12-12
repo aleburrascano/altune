@@ -361,6 +361,114 @@
         "type": "signout_finished", "payload": {"signed_out":true,"session_id":"sess-1"},
         "event_id": "e-225", "client_occurred_at": "2026-12-10T09:00:25.000Z"
       }
+    },
+    {
+      "name": "a launch start process_started keeps its fields",
+      "event": { "type": "process_started", "payload": { "offline": false } },
+      "sessionId": "sess-1", "eventId": "e-130", "occurredAt": "2026-12-10T10:00:00.000Z", "owner": null,
+      "expect": { "type": "process_started", "payload": { "offline": false, "session_id": "sess-1" }, "event_id": "e-130", "client_occurred_at": "2026-12-10T10:00:00.000Z" }
+    },
+    {
+      "name": "a launch end first_frame lifts its journey id to the top level",
+      "event": { "type": "first_frame", "payload": { "elapsed_ms": 120, "correlation_id": "c-1" } },
+      "sessionId": "sess-1", "eventId": "e-131", "occurredAt": "2026-12-10T10:00:01.000Z", "owner": null,
+      "expect": { "type": "first_frame", "correlation_id": "c-1", "payload": { "elapsed_ms": 120, "session_id": "sess-1" }, "event_id": "e-131", "client_occurred_at": "2026-12-10T10:00:01.000Z" }
+    },
+    {
+      "name": "a launch end app_usable lifts its journey id to the top level",
+      "event": { "type": "app_usable", "payload": { "elapsed_ms": 500, "usable": true, "correlation_id": "c-1" } },
+      "sessionId": "sess-1", "eventId": "e-132", "occurredAt": "2026-12-10T10:00:02.000Z", "owner": "u-1",
+      "expect": { "type": "app_usable", "correlation_id": "c-1", "payload": { "elapsed_ms": 500, "usable": true, "session_id": "sess-1" }, "event_id": "e-132", "client_occurred_at": "2026-12-10T10:00:02.000Z" }
+    },
+    {
+      "name": "a resume start app_foregrounded carries only the journey id",
+      "event": { "type": "app_foregrounded", "payload": { "correlation_id": "c-2" } },
+      "sessionId": "sess-1", "eventId": "e-133", "occurredAt": "2026-12-10T10:00:03.000Z", "owner": "u-1",
+      "expect": { "type": "app_foregrounded", "correlation_id": "c-2", "payload": { "session_id": "sess-1" }, "event_id": "e-133", "client_occurred_at": "2026-12-10T10:00:03.000Z" }
+    },
+    {
+      "name": "a leave start app_backgrounded carries only the journey id",
+      "event": { "type": "app_backgrounded", "payload": { "correlation_id": "c-3" } },
+      "sessionId": "sess-1", "eventId": "e-134", "occurredAt": "2026-12-10T10:00:04.000Z", "owner": "u-1",
+      "expect": { "type": "app_backgrounded", "correlation_id": "c-3", "payload": { "session_id": "sess-1" }, "event_id": "e-134", "client_occurred_at": "2026-12-10T10:00:04.000Z" }
+    },
+    {
+      "name": "a navigation start nav_tapped says whether the screen was visited before",
+      "event": { "type": "nav_tapped", "payload": { "revisit": true, "correlation_id": "c-4" } },
+      "sessionId": "sess-1", "eventId": "e-135", "occurredAt": "2026-12-10T10:00:05.000Z", "owner": "u-1",
+      "expect": { "type": "nav_tapped", "correlation_id": "c-4", "payload": { "revisit": true, "session_id": "sess-1" }, "event_id": "e-135", "client_occurred_at": "2026-12-10T10:00:05.000Z" }
+    },
+    {
+      "name": "a navigation end screen_content_visible carries the time since the tap",
+      "event": { "type": "screen_content_visible", "payload": { "elapsed_ms": 90, "correlation_id": "c-4" } },
+      "sessionId": "sess-1", "eventId": "e-136", "occurredAt": "2026-12-10T10:00:06.000Z", "owner": "u-1",
+      "expect": { "type": "screen_content_visible", "correlation_id": "c-4", "payload": { "elapsed_ms": 90, "session_id": "sess-1" }, "event_id": "e-136", "client_occurred_at": "2026-12-10T10:00:06.000Z" }
+    },
+    {
+      "name": "page_hidden carries the worst interaction of the page",
+      "event": { "type": "page_hidden", "payload": { "interacted": true, "inp_ms": 180, "input_delay_ms": 20, "processing_duration_ms": 100, "presentation_delay_ms": 60 } },
+      "sessionId": "sess-1", "eventId": "e-301", "occurredAt": "2026-12-10T10:00:07.000Z", "owner": "u-1",
+      "expect": { "type": "page_hidden", "payload": { "interacted": true, "inp_ms": 180, "input_delay_ms": 20, "processing_duration_ms": 100, "presentation_delay_ms": 60, "session_id": "sess-1" }, "event_id": "e-301", "client_occurred_at": "2026-12-10T10:00:07.000Z" }
+    },
+    {
+      "name": "foreground_hour_counted carries the longest hang of the hour",
+      "event": { "type": "foreground_hour_counted", "payload": { "max_hang_ms": 0 } },
+      "sessionId": "sess-1", "eventId": "e-302", "occurredAt": "2026-12-10T10:00:08.000Z", "owner": "u-1",
+      "expect": { "type": "foreground_hour_counted", "payload": { "max_hang_ms": 0, "session_id": "sess-1" }, "event_id": "e-302", "client_occurred_at": "2026-12-10T10:00:08.000Z" }
+    },
+    {
+      "name": "animation_sampled carries the hitch time per second and the screen route",
+      "event": { "type": "animation_sampled", "payload": { "hitch_ms_per_second": 2.5, "route": "/library" } },
+      "sessionId": "sess-1", "eventId": "e-303", "occurredAt": "2026-12-10T10:00:09.000Z", "owner": "u-1",
+      "expect": { "type": "animation_sampled", "payload": { "hitch_ms_per_second": 2.5, "route": "/library", "session_id": "sess-1" }, "event_id": "e-303", "client_occurred_at": "2026-12-10T10:00:09.000Z" }
+    },
+    {
+      "name": "a session start session_started carries only the journey id",
+      "event": { "type": "session_started", "payload": { "correlation_id": "c-5" } },
+      "sessionId": "sess-1", "eventId": "e-304", "occurredAt": "2026-12-10T10:00:10.000Z", "owner": "u-1",
+      "expect": { "type": "session_started", "correlation_id": "c-5", "payload": { "session_id": "sess-1" }, "event_id": "e-304", "client_occurred_at": "2026-12-10T10:00:10.000Z" }
+    },
+    {
+      "name": "a session end session_ended says whether it crashed",
+      "event": { "type": "session_ended", "payload": { "crashed": true, "crash_kind": "error_boundary", "correlation_id": "c-5" } },
+      "sessionId": "sess-1", "eventId": "e-305", "occurredAt": "2026-12-10T10:00:11.000Z", "owner": "u-1",
+      "expect": { "type": "session_ended", "correlation_id": "c-5", "payload": { "crashed": true, "crash_kind": "error_boundary", "session_id": "sess-1" }, "event_id": "e-305", "client_occurred_at": "2026-12-10T10:00:11.000Z" }
+    },
+    {
+      "name": "user_day_ended says whether any session of the day crashed",
+      "event": { "type": "user_day_ended", "payload": { "crashed": false } },
+      "sessionId": "sess-1", "eventId": "e-306", "occurredAt": "2026-12-10T10:00:12.000Z", "owner": "u-1",
+      "expect": { "type": "user_day_ended", "payload": { "crashed": false, "session_id": "sess-1" }, "event_id": "e-306", "client_occurred_at": "2026-12-10T10:00:12.000Z" }
+    },
+    {
+      "name": "a play start play_requested says whether the person was online",
+      "event": { "type": "play_requested", "payload": { "online": true, "saved_offline": false, "correlation_id": "c-6" } },
+      "sessionId": "sess-1", "eventId": "e-307", "occurredAt": "2026-12-10T10:00:13.000Z", "owner": "u-1",
+      "expect": { "type": "play_requested", "correlation_id": "c-6", "payload": { "online": true, "saved_offline": false, "session_id": "sess-1" }, "event_id": "e-307", "client_occurred_at": "2026-12-10T10:00:13.000Z" }
+    },
+    {
+      "name": "audio_audible ends the request and starts the listen under one journey id",
+      "event": { "type": "audio_audible", "payload": { "elapsed_ms": 400, "next_was_prefetched": true, "online": true, "saved_offline": false, "correlation_id": "c-6" } },
+      "sessionId": "sess-1", "eventId": "e-144", "occurredAt": "2026-12-10T10:00:14.000Z", "owner": "u-1",
+      "expect": { "type": "audio_audible", "correlation_id": "c-6", "payload": { "elapsed_ms": 400, "next_was_prefetched": true, "online": true, "saved_offline": false, "session_id": "sess-1" }, "event_id": "e-144", "client_occurred_at": "2026-12-10T10:00:14.000Z" }
+    },
+    {
+      "name": "track_ended starts the journey of the next track",
+      "event": { "type": "track_ended", "payload": { "correlation_id": "c-7" } },
+      "sessionId": "sess-1", "eventId": "e-145", "occurredAt": "2026-12-10T10:00:15.000Z", "owner": "u-1",
+      "expect": { "type": "track_ended", "correlation_id": "c-7", "payload": { "session_id": "sess-1" }, "event_id": "e-145", "client_occurred_at": "2026-12-10T10:00:15.000Z" }
+    },
+    {
+      "name": "track_left carries the stalls and whether the track was heard to its end",
+      "event": { "type": "track_left", "payload": { "elapsed_ms": 5000, "completed": false, "no_error": true, "stall_ms": 700, "stall_cause": "network", "correlation_id": "c-6" } },
+      "sessionId": "sess-1", "eventId": "e-146", "occurredAt": "2026-12-10T10:00:16.000Z", "owner": "u-1",
+      "expect": { "type": "track_left", "correlation_id": "c-6", "payload": { "elapsed_ms": 5000, "completed": false, "no_error": true, "stall_ms": 700, "stall_cause": "network", "session_id": "sess-1" }, "event_id": "e-146", "client_occurred_at": "2026-12-10T10:00:16.000Z" }
+    },
+    {
+      "name": "queue_restored carries the steps of the restore",
+      "event": { "type": "queue_restored", "payload": { "elapsed_ms": 900, "same_track": true, "position_ms": 30000, "fetch_saved_queue_ms": 120, "load_tracks_ms": 200, "correlation_id": "c-8" } },
+      "sessionId": "sess-1", "eventId": "e-147", "occurredAt": "2026-12-10T10:00:17.000Z", "owner": "u-1",
+      "expect": { "type": "queue_restored", "correlation_id": "c-8", "payload": { "elapsed_ms": 900, "same_track": true, "position_ms": 30000, "fetch_saved_queue_ms": 120, "load_tracks_ms": 200, "session_id": "sess-1" }, "event_id": "e-147", "client_occurred_at": "2026-12-10T10:00:17.000Z" }
     }
   ],
   "screenView": [

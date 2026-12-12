@@ -78,6 +78,7 @@ function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
         text={strings.library.featuring.failed({
           reason: failureReason(failureKindOf(query.error)),
         })}
+        action="featuring.load.retry"
         onRetry={() => {
           void query.refetch();
         }}

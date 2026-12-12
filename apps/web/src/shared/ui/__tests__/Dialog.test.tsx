@@ -1,4 +1,6 @@
+import { TelemetryProvider } from '@shared/telemetry';
 import { ConfirmDialog, Dialog } from '@shared/ui';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -100,32 +102,41 @@ describe('Dialog when its parent re-renders', () => {
 describe('ConfirmDialog', () => {
   function confirming(busy: boolean, failure: string | null) {
     const calls: string[] = [];
+    const recorded = recordingTelemetry();
     render(
-      <ConfirmDialog
-        title="Delete track"
-        message="Delete it?"
-        confirmLabel="Delete"
-        busy={busy}
-        failure={failure}
-        onConfirm={() => {
-          calls.push('confirm');
-        }}
-        onClose={() => {
-          calls.push('close');
-        }}
-      />,
+      <TelemetryProvider telemetry={recorded.telemetry}>
+        <ConfirmDialog
+          title="Delete track"
+          message="Delete it?"
+          confirmLabel="Delete"
+          busy={busy}
+          failure={failure}
+          confirmAction="library-browse.track.delete"
+          cancelAction="library-browse.track-delete.cancel"
+          onConfirm={() => {
+            calls.push('confirm');
+          }}
+          onClose={() => {
+            calls.push('close');
+          }}
+        />
+      </TelemetryProvider>,
     );
-    return { calls, user: userEvent.setup() };
+    return { calls, recorded, user: userEvent.setup() };
   }
 
-  it('asks, and confirms or cancels', async () => {
-    const { calls, user } = confirming(false, null);
+  it('asks, and confirms or cancels, recording each act with the caller action', async () => {
+    const { calls, recorded, user } = confirming(false, null);
 
     expect(screen.getByText('Delete it?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(calls).toEqual(['confirm', 'close']);
+    expect(performedActions(recorded)).toEqual([
+      { action: 'library-browse.track.delete' },
+      { action: 'library-browse.track-delete.cancel' },
+    ]);
   });
 
   it('disables the confirm button while working and shows a failure as an alert', () => {

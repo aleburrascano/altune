@@ -3,6 +3,7 @@ import type { TrackRequest } from '@features/library/ports/libraryPorts';
 import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { trackOf, trackPageOf } from '@testing/libraryFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -65,8 +66,9 @@ describe('the library page of an album', () => {
     expect(screen.getByRole('heading', { name: 'Album' })).toBeInTheDocument();
   });
 
-  it('says what it could not load and retries', async () => {
+  it('[library-browse.tracks.retry] says what it could not load and retries', async () => {
     let calls = 0;
+    const recorded = recordingTelemetry();
     const user = renderLibrary(
       portsWith({
         library: {
@@ -79,6 +81,8 @@ describe('the library page of an album', () => {
         },
       }),
       '/library/albums/alb-1',
+      null,
+      recorded.telemetry,
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -87,6 +91,7 @@ describe('the library page of an album', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('First Light')).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'library-browse.tracks.retry' }]);
   });
 
   it('says when nothing from the album is in the library', async () => {

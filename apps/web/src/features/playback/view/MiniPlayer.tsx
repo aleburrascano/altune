@@ -3,6 +3,7 @@ import { FailureNotice } from '@features/playback/view/FailureNotice';
 import type { TransportActions } from '@features/playback/view/TransportButtons';
 import { TransportButtons } from '@features/playback/view/TransportButtons';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { Thumb } from '@shared/ui';
 
 interface MiniPlayerActions extends TransportActions {
@@ -20,18 +21,18 @@ export function MiniPlayer({ snapshot, actions, onOpen }: MiniPlayerProps) {
   if (current === null) return null;
   return (
     <section aria-label={strings.playback.player.label} className="player-bar">
-      <button
-        type="button"
+      <ActionButton
+        action="player-ui.player.open"
         className="player-info"
         aria-label={strings.playback.mini.open.label({ title: current.title })}
-        onClick={onOpen}
+        onAct={onOpen}
       >
         <Thumb url={current.artworkUrl} round="square" />
         <span className="result-main">
           <span className="result-title">{current.title}</span>
           <span className="muted result-line">{current.artist}</span>
         </span>
-      </button>
+      </ActionButton>
       <TransportButtons snapshot={snapshot} actions={actions} />
       {snapshot.durationMs > 0 && (
         <progress

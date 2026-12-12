@@ -6,7 +6,9 @@ import type {
   TelemetryPort,
 } from '@features/playback/ports/playbackPorts';
 import { warn } from '@shared/log';
+import { idOf } from '@shared/telemetry';
 
+const AUDIO_ROUTE_UNKNOWN = 'unknown';
 const GIVE_UP_MS = 60_000;
 const PROGRESS_WINDOW_MS = 5000;
 
@@ -36,6 +38,7 @@ export interface PlayStartTracker {
   notePlaying(): void;
   noteProgress(positionMs: number): void;
   noteNotPlaying(): void;
+  wasUrlPrefetched(): boolean;
   cancel(): void;
   reset(): void;
 }
@@ -58,10 +61,11 @@ export function createPlayStartTracker({
 
   function send(start: Pending, outcome: Outcome, steps: PlayStartPayload): void {
     const payload: PlayStartPayload = {
+      ...steps,
       outcome,
+      route: idOf('route', AUDIO_ROUTE_UNKNOWN),
       trigger: start.trigger,
       cold: start.cold,
-      ...steps,
     };
     telemetry.recordPlayStart(payload).catch((error: unknown) => {
       warn('[playback] failed to record a play start', error);
@@ -169,6 +173,7 @@ export function createPlayStartTracker({
       settle('playing');
     },
     noteProgress,
+    wasUrlPrefetched: () => pending?.marks.urlPrefetched ?? false,
     noteNotPlaying: () => {
       finishProgress(undefined);
     },

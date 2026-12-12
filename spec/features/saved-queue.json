@@ -19,7 +19,10 @@
       "id": "PUT /v1/playback/queue-state"
     },
     {
-      "id": "DELETE /v1/playback/queue-state"
+      "id": "DELETE /v1/playback/queue-state",
+      "absent": {
+        "ios": "signing out clears the queue on the device and leaves the saved copy for the next sign-in, so the app never forgets it on the server"
+      }
     },
     {
       "id": "PUT /v1/playback/queue-state/position",

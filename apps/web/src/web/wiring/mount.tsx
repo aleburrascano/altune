@@ -3,11 +3,17 @@ import { bindListenSignals, createHttpLyricsPort } from '@features/playback';
 import type { AuthClientParts } from '@shared/auth';
 import { appAuthParts, createAuthClient } from '@shared/auth';
 import { createDevicePrefs, createLocalPrefsStorage, createThemeRoot } from '@shared/devicePrefs';
-import { installWindowErrorReporting } from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
+import {
+  browserInteractionHost,
+  installWindowErrorReporting,
+  watchInteractions,
+} from '@shared/telemetry';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/web/view/App';
+import { createAppLifecycle, localDay } from '@/web/wiring/appLifecycle';
 import { createClient, createClientTelemetry } from '@/web/wiring/client';
 import { createAppDownloads } from '@/web/wiring/downloadPorts';
 import { createLibraryPorts } from '@/web/wiring/libraryPorts';
@@ -22,7 +28,28 @@ export function mount(
 ): void {
   const sessionTelemetry = createSessionTelemetry();
   const source = createAuthClient({ origin }, { ...parts, observer: sessionTelemetry.observer });
-  const telemetry = createClientTelemetry(origin, source, parts.fetch, window);
+  const base = createClientTelemetry(origin, source, parts.fetch, window);
+  const lifecycle = createAppLifecycle({
+    telemetry: base,
+    document,
+    storage: createLocalPrefsStorage(),
+    frames: (run) => {
+      requestAnimationFrame(() => {
+        run();
+      });
+    },
+    online: () => navigator.onLine,
+    today: localDay,
+    path: () => window.location.pathname,
+    interactions: watchInteractions(browserInteractionHost()).worst,
+  });
+  const telemetry: Telemetry = {
+    ...base,
+    reportClientError: (error, errorSource) => {
+      lifecycle.crashed(errorSource);
+      base.reportClientError(error, errorSource);
+    },
+  };
   sessionTelemetry.bind(telemetry);
   installWindowErrorReporting(window, telemetry.reportClientError);
   const queries = new QueryClient({
@@ -38,16 +65,33 @@ export function mount(
     }),
   });
   const client = createClient(origin, source, parts.fetch);
-  const player = createAppPlayer(origin, client, source, parts.fetch, window);
+  const player = createAppPlayer(
+    {
+      origin,
+      scope: window,
+      journeys: {
+        env: telemetry.journeyEnv,
+        record: (event) => {
+          telemetry.record(event);
+        },
+        opened: () => sessionTelemetry.forkOpened(),
+      },
+    },
+    client,
+    source,
+    parts.fetch,
+  );
   bindListenSignals(player, telemetry);
   source.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
+      lifecycle.signedOut();
       telemetry.signOut();
       telemetry.setOwner(null);
       queries.clear();
       player.reset();
     } else if (session !== null) {
       telemetry.setOwner(session.user.id);
+      lifecycle.signedIn();
       if (event !== 'TOKEN_REFRESHED') player.start();
     }
   });
@@ -71,6 +115,7 @@ export function mount(
         searchPorts={createSearchPorts(client, player)}
         libraryPorts={createLibraryPorts(client, player)}
         settingsPorts={createSettingsPorts(client, queries)}
+        launch={lifecycle}
         prefs={createDevicePrefs({
           storage: createLocalPrefsStorage(),
           theme: createThemeRoot(document.documentElement),

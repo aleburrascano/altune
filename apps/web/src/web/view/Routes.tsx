@@ -30,9 +30,11 @@ import { SETTINGS_PATH, SettingsScreen } from '@features/settings';
 import type { SessionState } from '@shared/auth';
 import { AUTH_LANDING_PATH, useSession } from '@shared/auth';
 import type { ReactNode } from 'react';
+import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppFrame } from '@/web/view/AppFrame';
 import { HomeScreen } from '@/web/view/HomeScreen';
+import { useLaunchSignals } from '@/web/view/LifecycleContext';
 import { NotFoundScreen } from '@/web/view/NotFoundScreen';
 import { Splash } from '@/web/view/Splash';
 
@@ -42,7 +44,12 @@ function signedOutOnly(status: SessionState['status'], page: ReactNode): ReactNo
 
 export function AppRoutes() {
   const session = useSession();
-  if (session.status === 'loading') return <Splash />;
+  const { usable } = useLaunchSignals();
+  const resolved = session.status !== 'loading';
+  useEffect(() => {
+    if (resolved) usable();
+  }, [resolved, usable]);
+  if (!resolved) return <Splash />;
   const frame =
     session.status === 'signed-in' ? (
       <AppFrame email={session.session.user.email} />

@@ -1,7 +1,13 @@
 import type { Lyrics, LyricsPort } from '@features/playback';
-import { openLyrics, PLAYING, recording } from '@features/playback/__tests__/nowPlayingHarness';
+import {
+  actionsOf,
+  openLyrics,
+  PLAYING,
+  recording,
+} from '@features/playback/__tests__/nowPlayingHarness';
 import { expectAccessible } from '@testing/axe';
 import { fakeLyricsPort, NO_LYRICS } from '@testing/fakePlayer';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -42,13 +48,19 @@ describe('lyrics', () => {
     expect(screen.getByText('(c) Example Music')).toBeVisible();
   });
 
-  it('seeks to a line when it is pressed', async () => {
+  it('[player-ui.lyrics.open] [player-ui.lyrics.seek-line] seeks to a line when it is pressed', async () => {
     const { player, calls } = recording(PLAYING);
-    const user = await openLyrics(player, fakeLyricsPort(SYNCED));
+    const recorded = recordingTelemetry();
+    const user = await openLyrics(player, fakeLyricsPort(SYNCED), recorded);
 
     await user.click(await screen.findByRole('button', { name: 'two' }));
 
     expect(calls).toEqual(['seek 4000']);
+    expect(actionsOf(recorded)).toEqual([
+      'player-ui.player.open',
+      'player-ui.lyrics.open',
+      'player-ui.lyrics.seek-line',
+    ]);
   });
 
   it('shows plain lyrics when there are no synced lines', async () => {
@@ -71,7 +83,7 @@ describe('lyrics', () => {
     expect(await screen.findByRole('status', { name: 'Loading lyrics' })).toBeVisible();
   });
 
-  it('says it could not load them and tries again on request', async () => {
+  it('[player-ui.lyrics.retry] says it could not load them and tries again on request', async () => {
     let attempts = 0;
     const flaky: LyricsPort = {
       get: () => {
@@ -79,12 +91,14 @@ describe('lyrics', () => {
         return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve(SYNCED);
       },
     };
-    const user = await openLyrics(recording(PLAYING).player, flaky);
+    const recorded = recordingTelemetry();
+    const user = await openLyrics(recording(PLAYING).player, flaky, recorded);
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load lyrics.");
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('button', { name: 'one' })).toBeVisible();
+    expect(actionsOf(recorded).at(-1)).toBe('player-ui.lyrics.retry');
   });
 
   it('asks for the lyrics of the track that is playing', async () => {
@@ -101,11 +115,13 @@ describe('lyrics', () => {
     expect(asked).toEqual(['Title a / Ada Artist']);
   });
 
-  it('goes back to the player', async () => {
-    const user = await openLyrics(recording(PLAYING).player, fakeLyricsPort(SYNCED));
+  it('[player-ui.lyrics.back] goes back to the player', async () => {
+    const recorded = recordingTelemetry();
+    const user = await openLyrics(recording(PLAYING).player, fakeLyricsPort(SYNCED), recorded);
 
     await user.click(screen.getByRole('button', { name: 'Back to player' }));
 
     expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeVisible();
+    expect(actionsOf(recorded).at(-1)).toBe('player-ui.lyrics.back');
   });
 });

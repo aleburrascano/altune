@@ -14,11 +14,14 @@ import { fakeLibraryPorts } from '@testing/libraryFakes';
 import { fakeSearchPorts } from '@testing/searchFakes';
 import { ShellProviders } from '@testing/shellProviders';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { LaunchProvider } from '@/web/view/LifecycleContext';
 import { AppRoutes } from '@/web/view/Routes';
+
+const NAV_TAPS = 3;
 
 const SIGNED_OUT_PLACES = [
   ['/', 'Sign in'],
@@ -221,7 +224,7 @@ describe('AppRoutes', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 
-  it('says a page does not exist inside the shell, with a way home', async () => {
+  it('[app-shell.not-found.go-home] says a page does not exist inside the shell, with a way home', async () => {
     renderAt('/nowhere', fakeAuthSource({ session: signedInRead() }));
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
@@ -332,4 +335,81 @@ describe('screen views with no session', () => {
       expect(events).toEqual([]);
     },
   );
+});
+
+describe('the app shell events', () => {
+  function renderSignedIn(path: string) {
+    const recorded = recordingTelemetry();
+    const launched: string[] = [];
+    render(
+      <AccountTestBed
+        source={fakeAuthSource({ session: signedInRead() }).source}
+        telemetry={recorded.telemetry}
+      >
+        <QueryClientProvider client={new QueryClient()}>
+          <ShellProviders>
+            <TelemetryProvider telemetry={recorded.telemetry}>
+              <PlayerProvider player={fakePlayer()} lyrics={fakeLyricsPort()}>
+                <LibraryProvider ports={fakeLibraryPorts()}>
+                  <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
+                    <LaunchProvider
+                      signals={{
+                        firstFrame: () => launched.push('first_frame'),
+                        usable: () => launched.push('usable'),
+                      }}
+                    >
+                      <MemoryRouter initialEntries={[path]}>
+                        <AppRoutes />
+                      </MemoryRouter>
+                    </LaunchProvider>
+                  </SearchProvider>
+                </LibraryProvider>
+              </PlayerProvider>
+            </TelemetryProvider>
+          </ShellProviders>
+        </QueryClientProvider>
+      </AccountTestBed>,
+    );
+    return { recorded, launched, user: userEvent.setup() };
+  }
+
+  it('tells the launch it drew and that the app is usable once the session is known', async () => {
+    const { launched } = renderSignedIn('/');
+    await screen.findByRole('heading', { name: 'Discover' });
+    expect(launched).toEqual(['first_frame', 'usable']);
+  });
+
+  it('[app-shell.tab.select] starts nav_tapped on a tab and ends it as screen_content_visible under the same id once the screen is drawn', async () => {
+    const { recorded, user } = renderSignedIn('/');
+
+    await user.click(await screen.findByRole('link', { name: 'Library' }));
+
+    await waitFor(() => {
+      expect(recorded.events.map((event) => event.type)).toContain('screen_content_visible');
+    });
+    const tapped = recorded.events.find((event) => event.type === 'nav_tapped');
+    const visible = recorded.events.find((event) => event.type === 'screen_content_visible');
+    expect(tapped?.payload).toMatchObject({ revisit: false });
+    expect(visible?.correlation_id).toBe(tapped?.correlation_id);
+    expect(recorded.events.map((event) => event.type)).not.toContain('action_performed');
+  });
+
+  it('[app-shell.tab.select] ends a tap on the tab already open, and marks a return to a screen as a revisit', async () => {
+    const { recorded, user } = renderSignedIn('/library');
+
+    await user.click(await screen.findByRole('link', { name: 'Library' }));
+    await user.click(screen.getByRole('link', { name: 'Search' }));
+    await user.click(screen.getByRole('link', { name: 'Library' }));
+
+    await waitFor(() => {
+      expect(
+        recorded.events.filter((event) => event.type === 'screen_content_visible'),
+      ).toHaveLength(NAV_TAPS);
+    });
+    expect(
+      recorded.events
+        .filter((event) => event.type === 'nav_tapped')
+        .map((event) => event.payload?.revisit),
+    ).toEqual([true, false, true]);
+  });
 });

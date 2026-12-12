@@ -56,6 +56,7 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
           query={query}
           count={tracks.length}
           failed={strings.library.tracks.failed}
+          retryAction="playlists.add-tracks.retry"
           loadingText={strings.library.tracks.loading.status}
           emptyText={
             q === '' ? strings.library.addTracks.empty : strings.library.tracks.noMatch.empty

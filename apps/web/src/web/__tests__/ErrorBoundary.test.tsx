@@ -10,7 +10,7 @@ function Broken(): never {
 }
 
 describe('the error boundary', () => {
-  it('reports the failure, tells the person and offers to try again', async () => {
+  it('[app-shell.boundary.retry] reports the failure, tells the person and offers to try again', async () => {
     const { telemetry, errors, events } = recordingTelemetry();
     const user = userEvent.setup();
     render(

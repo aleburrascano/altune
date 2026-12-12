@@ -11,6 +11,7 @@ import {
   trackOf,
   trackPageOf,
 } from '@testing/libraryFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -145,8 +146,9 @@ describe('the library playlists', () => {
     expect(screen.getByRole('button', { name: 'New playlist' })).toBeInTheDocument();
   });
 
-  it('says what failed and retries on request', async () => {
+  it('[library-browse.playlists.retry] says what failed and retries on request', async () => {
     let calls = 0;
+    const recorded = recordingTelemetry();
     const user = renderLibrary(
       portsWith({
         playlists: {
@@ -158,6 +160,9 @@ describe('the library playlists', () => {
           },
         },
       }),
+      undefined,
+      null,
+      recorded.telemetry,
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -166,6 +171,57 @@ describe('the library playlists', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('link', { name: 'Morning' })).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'library-browse.playlists.retry' }]);
+  });
+
+  it('[library-browse.albums.retry] retries the albums list and records the act', async () => {
+    let calls = 0;
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          albums: () => {
+            calls += 1;
+            return calls === 1
+              ? Promise.reject(new NetworkFailure('unreachable', 'down'))
+              : Promise.resolve({ items: [albumOf()], total: 1 });
+          },
+        },
+      }),
+      '/library?view=albums',
+      null,
+      recorded.telemetry,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(albumOf().album)).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'library-browse.albums.retry' }]);
+  });
+
+  it('[library-browse.artists.retry] retries the artists list and records the act', async () => {
+    let calls = 0;
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          artists: () => {
+            calls += 1;
+            return calls === 1
+              ? Promise.reject(new NetworkFailure('unreachable', 'down'))
+              : Promise.resolve({ items: [artistOf()], total: 1 });
+          },
+        },
+      }),
+      '/library?view=artists',
+      null,
+      recorded.telemetry,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(artistOf().artist)).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'library-browse.artists.retry' }]);
   });
 
   it('[playlists.create] creates a playlist from the dialog and opens it', async () => {
@@ -543,14 +599,17 @@ describe('deleting a track', () => {
     });
   }
 
-  it('asks first, and does nothing when the person cancels', async () => {
+  it('[library-browse.track-delete.cancel] asks first, and does nothing when the person cancels', async () => {
     const deleted: string[] = [];
+    const recorded = recordingTelemetry();
     const user = renderLibrary(
       deletingPorts((id) => {
         deleted.push(id);
         return Promise.resolve();
       }),
       TRACKS,
+      null,
+      recorded.telemetry,
     );
 
     await user.click(await screen.findByRole('button', { name: 'Delete Doomed' }));
@@ -560,6 +619,9 @@ describe('deleting a track', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(deleted).toEqual([]);
+    expect(performedActions(recorded)).toContainEqual({
+      action: 'library-browse.track-delete.cancel',
+    });
     expect(screen.getByText('Doomed')).toBeInTheDocument();
   });
 
@@ -781,13 +843,14 @@ describe('selecting several tracks', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it('asks first, and deletes nothing when the person cancels', async () => {
+  it('[library-selection.delete.cancel] asks first, and deletes nothing when the person cancels', async () => {
     const deleted: string[] = [];
+    const recorded = recordingTelemetry();
     const { ports } = listing((id) => {
       deleted.push(id);
       return Promise.resolve();
     });
-    const user = renderLibrary(ports, TRACKS);
+    const user = renderLibrary(ports, TRACKS, null, recorded.telemetry);
     await user.click(await screen.findByRole('button', { name: 'Select' }));
     await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
     await user.click(screen.getByRole('checkbox', { name: 'Select Two' }));
@@ -799,15 +862,19 @@ describe('selecting several tracks', () => {
 
     expect(deleted).toEqual([]);
     expect(screen.getByText('2 selected')).toBeInTheDocument();
+    expect(performedActions(recorded)).toContainEqual({
+      action: 'library-selection.delete.cancel',
+    });
   });
 
   it('[library-selection.delete.confirm] deletes every pick once confirmed, leaves selection, and the tracks leave the list', async () => {
     const deleted: string[] = [];
+    const recorded = recordingTelemetry();
     const { ports } = listing((id) => {
       deleted.push(id);
       return Promise.resolve();
     });
-    const user = renderLibrary(ports, TRACKS);
+    const user = renderLibrary(ports, TRACKS, null, recorded.telemetry);
     await user.click(await screen.findByRole('button', { name: 'Select' }));
     await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
     await user.click(screen.getByRole('checkbox', { name: 'Select Three' }));
@@ -822,6 +889,9 @@ describe('selecting several tracks', () => {
     expect(deleted).not.toContain('b');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Select Two' })).not.toBeInTheDocument();
+    expect(performedActions(recorded)).toContainEqual({
+      action: 'library-selection.delete.confirm',
+    });
   });
 
   it('keeps the dialog, says how many failed, and retries only those', async () => {

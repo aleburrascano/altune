@@ -20,6 +20,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { ErrorBoundary } from '@/web/view/ErrorBoundary';
+import type { LaunchSignals } from '@/web/view/LifecycleContext';
+import { LaunchProvider } from '@/web/view/LifecycleContext';
 import { AppRoutes } from '@/web/view/Routes';
 
 interface AppProps {
@@ -34,6 +36,7 @@ interface AppProps {
   libraryPorts: LibraryPorts;
   settingsPorts: SettingsPorts;
   prefs: DevicePrefsStore;
+  launch: LaunchSignals;
 }
 
 export function App({
@@ -48,6 +51,7 @@ export function App({
   libraryPorts,
   settingsPorts,
   prefs,
+  launch,
 }: AppProps) {
   return (
     <TelemetryProvider telemetry={telemetry}>
@@ -61,9 +65,11 @@ export function App({
                     <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
                       <SettingsProvider ports={settingsPorts}>
                         <BrowserRouter>
-                          <ErrorBoundary>
-                            <AppRoutes />
-                          </ErrorBoundary>
+                          <LaunchProvider signals={launch}>
+                            <ErrorBoundary>
+                              <AppRoutes />
+                            </ErrorBoundary>
+                          </LaunchProvider>
                         </BrowserRouter>
                       </SettingsProvider>
                     </SearchProvider>

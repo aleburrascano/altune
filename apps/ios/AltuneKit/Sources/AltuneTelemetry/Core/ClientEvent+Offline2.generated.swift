@@ -1,7 +1,3 @@
-public protocol SaveReadyStarts: JourneyStart {}
-
-extension SaveRequestedStart: SaveReadyStarts {}
-
 public enum EventSaveFinishedFailureCause: String, EventValue, Sendable {
     case network
     case signedUrl = "signed_url"
@@ -69,35 +65,6 @@ public protocol RemoveFinishedStarts: JourneyStart {}
 extension RemoveRequestedStart: RemoveFinishedStarts {}
 
 extension ClientEvent {
-    private static let saveReadyStepLimits: [String: Int] = [
-        "queue_wait_ms": 86_400_000,
-        "resolve_signed_url_ms": 86_400_000,
-        "bytes_transfer_ms": 86_400_000,
-        "write_and_verify_ms": 86_400_000,
-    ]
-
-    public static func endSaveReady<Start: SaveReadyStarts>(
-        journey: Journey<Start>,
-        queueWaitMs: Int?? = nil,
-        resolveSignedUrlMs: Int?? = nil,
-        bytesTransferMs: Int?? = nil,
-        writeAndVerifyMs: Int?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        let event = ClientEvent(
-            type: .saveReady,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "queue_wait_ms": EventPayload.field(queueWaitMs),
-                "resolve_signed_url_ms": EventPayload.field(resolveSignedUrlMs),
-                "bytes_transfer_ms": EventPayload.field(bytesTransferMs),
-                "write_and_verify_ms": EventPayload.field(writeAndVerifyMs),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-        return journey.withSteps(event, limits: Self.saveReadyStepLimits)
-    }
-
     private static let saveFinishedStepLimits: [String: Int] = [
         "wait_between_attempts_ms": 86_400_000
     ]

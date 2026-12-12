@@ -24,7 +24,9 @@
     {"id": "discover.recent.clear", "screen": "search", "event": "action_performed"},
     {"id": "discover.more.load", "screen": "search", "event": "action_performed"},
     {"id": "discover.retry", "screen": "search", "event": "action_performed"},
-    {"id": "discover.favorite.toggle", "screen": "search", "event": "action_performed"}
+    {"id": "discover.favorite.toggle", "screen": "search", "event": "action_performed"},
+    {"id": "discover.library.retry", "screen": "search", "event": "action_performed"},
+    {"id": "discover.recent.retry", "screen": "search", "event": "action_performed"}
   ],
   "routes": [
     {

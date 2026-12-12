@@ -1,12 +1,16 @@
+import { actionsOf } from '@features/playback/__tests__/nowPlayingHarness';
 import { trackOf } from '@features/playback/__tests__/playerHarness';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { PlayerBar } from '@features/playback/view/PlayerBar';
 import { PlayerProvider } from '@features/playback/view/PlayerProvider';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { createDevicePrefs, DevicePrefsProvider } from '@shared/devicePrefs';
+import { TelemetryProvider } from '@shared/telemetry';
 import { expectAccessible } from '@testing/axe';
 import { fakeLyricsPort, fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
-import { render, screen } from '@testing-library/react';
+import type { RecordingTelemetry } from '@testing/telemetryFakes';
+import { recordingTelemetry } from '@testing/telemetryFakes';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -44,6 +48,9 @@ function recording(snapshot: PlayerSnapshot): Recording {
       toggleShuffle: note('shuffle'),
       cycleRepeat: note('repeat'),
       retry: note('retry'),
+      seek: (positionMs) => {
+        calls.push(`seek ${String(positionMs)}`);
+      },
       removeEntry: (index) => {
         calls.push(`remove ${String(index)}`);
       },
@@ -54,22 +61,27 @@ function recording(snapshot: PlayerSnapshot): Recording {
   };
 }
 
-function renderBar(player: Player, shortcuts: ShortcutsPreference = 'on') {
+function renderBar(
+  player: Player,
+  shortcuts: ShortcutsPreference = 'on',
+  recorded: RecordingTelemetry = recordingTelemetry(),
+) {
   const prefs = createDevicePrefs({
     storage: { read: () => shortcuts, write: () => undefined },
     theme: { show: () => undefined },
   });
   render(
-    <DevicePrefsProvider store={prefs}>
-      <PlayerProvider player={player} lyrics={fakeLyricsPort()}>
-        <input aria-label="Search box" />
-        <PlayerBar />
-      </PlayerProvider>
-    </DevicePrefsProvider>,
+    <TelemetryProvider telemetry={recorded.telemetry}>
+      <DevicePrefsProvider store={prefs}>
+        <PlayerProvider player={player} lyrics={fakeLyricsPort()}>
+          <input aria-label="Search box" />
+          <PlayerBar />
+        </PlayerProvider>
+      </DevicePrefsProvider>
+    </TelemetryProvider>,
   );
   return userEvent.setup();
 }
-
 describe('the mini player', () => {
   it('a11y: the player bar with a current track has no axe violations', async () => {
     renderBar(fakePlayer(PLAYING));
@@ -84,9 +96,10 @@ describe('the mini player', () => {
     expect(screen.queryByRole('region', { name: 'Player' })).not.toBeInTheDocument();
   });
 
-  it('shows the track and pauses, skips with its buttons', async () => {
+  it('[player-ui.transport.toggle] [player-ui.transport.next] [player-ui.transport.previous] shows the track and pauses, skips with its buttons, recording each press', async () => {
     const { player, calls } = recording(PLAYING);
-    const user = renderBar(player);
+    const recorded = recordingTelemetry();
+    const user = renderBar(player, 'on', recorded);
 
     expect(screen.getByText('Title a')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Pause' }));
@@ -94,6 +107,11 @@ describe('the mini player', () => {
     await user.click(screen.getByRole('button', { name: 'Previous' }));
 
     expect(calls).toEqual(['toggle', 'next', 'previous']);
+    expect(actionsOf(recorded)).toEqual([
+      'player-ui.transport.toggle',
+      'player-ui.transport.next',
+      'player-ui.transport.previous',
+    ]);
   });
 
   it('offers Play while paused', () => {
@@ -120,14 +138,16 @@ describe('the mini player', () => {
     expect(play.querySelector('path')).not.toBeNull();
   });
 
-  it('says what went wrong and lets the person try again', async () => {
+  it('[player-ui.playback.retry] says what went wrong and lets the person try again', async () => {
     const { player, calls } = recording({ ...PLAYING, phase: 'failed', failure: 'offline' });
-    const user = renderBar(player);
+    const recorded = recordingTelemetry();
+    const user = renderBar(player, 'on', recorded);
 
     expect(screen.getByRole('alert')).toHaveTextContent(PLAY_FAILURE_TEXT);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(calls).toEqual(['retry']);
+    expect(actionsOf(recorded)).toEqual(['player-ui.playback.retry']);
   });
 
   it('says a track that cannot be played is unplayable', () => {
@@ -138,11 +158,13 @@ describe('the mini player', () => {
 });
 
 describe('the now playing view', () => {
-  it('lists what is up next and lets the person move and remove it', async () => {
+  it('[player-ui.player.open] [player-ui.queue.open] [queue.item.earlier] [queue.item.remove] lists what is up next and lets the person move and remove it', async () => {
     const { player, calls } = recording(PLAYING);
-    const user = renderBar(player);
+    const recorded = recordingTelemetry();
+    const user = renderBar(player, 'on', recorded);
 
     await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+    await user.click(screen.getByRole('button', { name: 'Queue' }));
     const upNext = screen.getByRole('list', { name: 'Up next' });
     expect(upNext).toHaveTextContent('Title b');
     expect(screen.getByRole('button', { name: 'Move Title b up' })).toBeDisabled();
@@ -151,11 +173,65 @@ describe('the now playing view', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Title b from the queue' }));
 
     expect(calls).toEqual(['move 2 1', 'remove 1']);
+    expect(actionsOf(recorded)).toEqual([
+      'player-ui.player.open',
+      'player-ui.queue.open',
+      'queue.item.earlier',
+      'queue.item.remove',
+    ]);
   });
 
-  it('toggles shuffle and repeat and shows them pressed', async () => {
+  it('[queue.item.play] [queue.item.later] plays a queued song and moves one later', async () => {
+    const { player, calls } = recording(PLAYING);
+    const recorded = recordingTelemetry();
+    const user = renderBar(
+      { ...player, jumpTo: (index) => calls.push(`jump ${String(index)}`) },
+      'on',
+      recorded,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+    await user.click(screen.getByRole('button', { name: 'Queue' }));
+
+    await user.click(screen.getByRole('button', { name: 'Play Title c now' }));
+    await user.click(screen.getByRole('button', { name: 'Move Title b down' }));
+
+    expect(calls).toEqual(['jump 2', 'move 1 2']);
+    expect(actionsOf(recorded)).toEqual([
+      'player-ui.player.open',
+      'player-ui.queue.open',
+      'queue.item.play',
+      'queue.item.later',
+    ]);
+  });
+
+  it('[queue.sheet.close] closes the queue sheet back to the player', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderBar(recording(PLAYING).player, 'on', recorded);
+    await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+    await user.click(screen.getByRole('button', { name: 'Queue' }));
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeVisible();
+    expect(actionsOf(recorded).at(-1)).toBe('queue.sheet.close');
+  });
+
+  it('records a screen view for the player, the queue and the options as each opens', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderBar(recording(PLAYING).player, 'on', recorded);
+
+    await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+    await user.click(screen.getByRole('button', { name: 'Queue' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Player options' }));
+
+    expect(recorded.screenViews).toEqual(['player', 'queue', 'player', 'player_options']);
+  });
+
+  it('[player-ui.shuffle.toggle] [player-ui.repeat.cycle] toggles shuffle and repeat and shows them pressed', async () => {
     const { player, calls } = recording({ ...PLAYING, shuffled: true, repeat: 'all' });
-    const user = renderBar(player);
+    const recorded = recordingTelemetry();
+    const user = renderBar(player, 'on', recorded);
     await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
 
     expect(screen.getByRole('button', { name: 'Shuffle' })).toHaveAttribute('aria-pressed', 'true');
@@ -163,6 +239,22 @@ describe('the now playing view', () => {
     await user.click(screen.getByRole('button', { name: 'Repeat: all songs' }));
 
     expect(calls).toEqual(['shuffle', 'repeat']);
+    expect(actionsOf(recorded)).toEqual([
+      'player-ui.player.open',
+      'player-ui.shuffle.toggle',
+      'player-ui.repeat.cycle',
+    ]);
+  });
+
+  it('[player-ui.player.close] closes the now playing view with its button', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderBar(recording(PLAYING).player, 'on', recorded);
+    await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument();
+    expect(actionsOf(recorded)).toEqual(['player-ui.player.open', 'player-ui.player.close']);
   });
 
   it('labels the scrubber and shows where the track is', async () => {
@@ -173,6 +265,35 @@ describe('the now playing view', () => {
       'aria-valuetext',
       '0:30 of 3:20',
     );
+  });
+
+  it('[player-ui.seek.set] seeks and records once when the scrubber is released, not while it moves', async () => {
+    const { player, calls } = recording(PLAYING);
+    const recorded = recordingTelemetry();
+    const user = renderBar(player, 'on', recorded);
+    await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+    const slider = screen.getByRole('slider', { name: 'Seek' });
+    const before = actionsOf(recorded).length;
+
+    fireEvent.change(slider, { target: { value: '60000' } });
+    fireEvent.change(slider, { target: { value: '90000' } });
+    expect(actionsOf(recorded)).toHaveLength(before);
+    fireEvent.pointerUp(slider);
+    fireEvent.blur(slider);
+
+    expect(calls).toEqual(['seek 90000']);
+    expect(actionsOf(recorded).slice(before)).toEqual(['player-ui.seek.set']);
+  });
+
+  it('[player-ui.options.open] opens the options from the player', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderBar(recording(PLAYING).player, 'on', recorded);
+    await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+
+    await user.click(screen.getByRole('button', { name: 'Player options' }));
+
+    expect(screen.getByRole('dialog', { name: 'Player options' })).toBeVisible();
+    expect(actionsOf(recorded).at(-1)).toBe('player-ui.options.open');
   });
 });
 
@@ -187,6 +308,32 @@ describe('keyboard shortcuts', () => {
     await user.keyboard('s');
 
     expect(calls).toEqual(['toggle', 'next', 'previous', 'shuffle']);
+  });
+
+  it('[player-ui.seek.back] [player-ui.seek.forward] records the same action as the button each key mirrors', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderBar(recording(PLAYING).player, 'on', recorded);
+
+    await user.keyboard('kjlnpsr');
+
+    expect(actionsOf(recorded)).toEqual([
+      'player-ui.transport.toggle',
+      'player-ui.seek.back',
+      'player-ui.seek.forward',
+      'player-ui.transport.next',
+      'player-ui.transport.previous',
+      'player-ui.shuffle.toggle',
+      'player-ui.repeat.cycle',
+    ]);
+  });
+
+  it('records nothing for a key the shortcuts ignore', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderBar(recording(PLAYING).player, 'off', recorded);
+
+    await user.keyboard('kjl');
+
+    expect(actionsOf(recorded)).toEqual([]);
   });
 
   it('leaves the keys alone while the person types', async () => {
@@ -253,11 +400,13 @@ describe('keyboard shortcuts', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens the queue with q', async () => {
-    const user = renderBar(recording(PLAYING).player);
+  it('opens the queue with q and records the same action as the Queue button', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderBar(recording(PLAYING).player, 'on', recorded);
 
     await user.keyboard('q');
 
-    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Up next' })).toBeVisible();
+    expect(actionsOf(recorded)).toEqual(['player-ui.queue.open']);
   });
 });

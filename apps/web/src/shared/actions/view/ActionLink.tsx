@@ -1,17 +1,35 @@
+import { useJourneyAction } from '@shared/actions/view/journeyAction';
 import { usePerformAction } from '@shared/actions/view/usePerformAction';
-import type { ActionName } from '@shared/telemetry';
+import type {
+  ActionName,
+  BuiltEvent,
+  ClientEventType,
+  Journey,
+  JourneyEnv,
+} from '@shared/telemetry';
 import type { ComponentProps } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 
 type LinkProps = Omit<ComponentProps<typeof Link>, 'onClick'>;
 type NavLinkProps = Omit<ComponentProps<typeof NavLink>, 'onClick'>;
 
+interface Begun<Start extends ClientEventType> {
+  readonly journey: Journey<Start>;
+  readonly event: BuiltEvent;
+}
+
+interface JourneyStarter<Start extends ClientEventType> {
+  readonly begin: (env: JourneyEnv) => Begun<Start>;
+  readonly onJourney: (journey: Journey<Start>) => void;
+}
+
 interface ActionLinkProps extends LinkProps {
   readonly action: ActionName;
 }
 
-interface ActionNavLinkProps extends NavLinkProps {
+interface ActionNavLinkProps<Start extends ClientEventType> extends NavLinkProps {
   readonly action: ActionName;
+  readonly journey?: JourneyStarter<Start>;
 }
 
 export function ActionLink({ action, ...native }: ActionLinkProps) {
@@ -26,13 +44,19 @@ export function ActionLink({ action, ...native }: ActionLinkProps) {
   );
 }
 
-export function ActionNavLink({ action, ...native }: ActionNavLinkProps) {
+export function ActionNavLink<Start extends ClientEventType>({
+  action,
+  journey,
+  ...native
+}: ActionNavLinkProps<Start>) {
   const perform = usePerformAction();
+  const startJourney = useJourneyAction();
   return (
     <NavLink
       {...native}
       onClick={() => {
-        perform(action);
+        if (journey === undefined) perform(action);
+        else journey.onJourney(startJourney(action, journey.begin));
       }}
     />
   );

@@ -9,6 +9,7 @@ import {
   trackOf,
   trackPageOf,
 } from '@testing/libraryFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -114,8 +115,9 @@ describe('the playlist page', () => {
     );
   });
 
-  it('says it could not load, and retries', async () => {
+  it('[playlists.load.retry] says it could not load, and retries', async () => {
     let calls = 0;
+    const recorded = recordingTelemetry();
     const user = renderLibrary(
       portsWith({
         playlists: {
@@ -128,6 +130,8 @@ describe('the playlist page', () => {
         },
       }),
       PATH,
+      null,
+      recorded.telemetry,
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -136,6 +140,7 @@ describe('the playlist page', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'Morning' })).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'playlists.load.retry' }]);
   });
 });
 
@@ -198,8 +203,9 @@ describe('renaming a playlist', () => {
 });
 
 describe('deleting a playlist', () => {
-  it('asks first, and leaves everything alone when the person cancels', async () => {
+  it('[playlists.delete.cancel] asks first, and leaves everything alone when the person cancels', async () => {
     const removed: string[] = [];
+    const recorded = recordingTelemetry();
     const user = renderLibrary(
       portsWith({
         playlists: {
@@ -211,6 +217,8 @@ describe('deleting a playlist', () => {
         },
       }),
       PATH,
+      null,
+      recorded.telemetry,
     );
 
     await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
@@ -220,6 +228,7 @@ describe('deleting a playlist', () => {
 
     expect(removed).toEqual([]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(performedActions(recorded)).toContainEqual({ action: 'playlists.delete.cancel' });
   });
 
   it('[playlists.delete] deletes once the person confirms, and goes back to the library', async () => {
@@ -315,6 +324,34 @@ describe('removing a track from a playlist', () => {
     expect(calls).toEqual([['a']]);
   });
 
+  it('[playlists.track-remove.cancel] keeps the track when the person cancels the removal', async () => {
+    const calls: (readonly string[])[] = [];
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      removingPorts((ids) => {
+        calls.push(ids);
+        return Promise.resolve();
+      }),
+      PATH,
+      null,
+      recorded.telemetry,
+    );
+    await screen.findByText('First Light');
+
+    await user.click(
+      within(rowOf('First Light')).getByRole('button', { name: 'Remove First Light' }),
+    );
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Remove from playlist' })).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+
+    expect(calls).toEqual([]);
+    expect(screen.getByText('First Light')).toBeInTheDocument();
+    expect(performedActions(recorded)).toContainEqual({ action: 'playlists.track-remove.cancel' });
+  });
+
   it('keeps the track and says what failed when the removal fails', async () => {
     const user = renderLibrary(
       removingPorts(() => Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))),
@@ -378,6 +415,34 @@ describe('adding library tracks to a playlist', () => {
     expect(added).toEqual([{ id: 'playlist-1', ids: ['c', 'd'] }]);
     expect(asked[0]).toBe('');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('[playlists.add-tracks.retry] retries the library list inside the add dialog', async () => {
+    let calls = 0;
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => {
+            calls += 1;
+            return calls === 1
+              ? Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))
+              : Promise.resolve(trackPageOf([trackOf({ id: 'c', title: 'Third Song' })]));
+          },
+        },
+        playlists: { detail: () => Promise.resolve(morning()) },
+      }),
+      PATH,
+      null,
+      recorded.telemetry,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add songs' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add songs to Morning' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Try again' }));
+
+    expect(await within(dialog).findByLabelText(THIRD_SONG)).toBeInTheDocument();
+    expect(performedActions(recorded)).toContainEqual({ action: 'playlists.add-tracks.retry' });
   });
 
   it('keeps the picks and says what failed when adding fails', async () => {

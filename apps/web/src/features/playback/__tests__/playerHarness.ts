@@ -17,6 +17,7 @@ import type {
 } from '@features/playback/ports/playbackPorts';
 import type { Player } from '@features/playback/ports/player';
 import { createPlayer } from '@features/playback/shell/player';
+import type { ClientEvent, Journey } from '@shared/telemetry';
 
 const HOUR_MS = 3_600_000;
 const START = 1_000_000;
@@ -87,6 +88,9 @@ export interface Harness {
   readonly wall: { skewMs: number };
   readonly timers: FakeTimers;
   readonly restore: { from: SavedQueue | null };
+  readonly journeyEvents: ClientEvent[];
+  readonly library: { tracks: QueueTrack[] };
+  readonly opened: { journey: Journey<'app_opened'> | null };
 }
 
 export function trackOf(id: string, overrides: Partial<QueueTrack> = {}): QueueTrack {
@@ -158,10 +162,13 @@ export function harnessOf(): Harness {
   const resolved: (readonly string[])[] = [];
   const saved: QueueToSave[] = [];
   const telemetry: PlayStartPayload[] = [];
+  const journeyEvents: ClientEvent[] = [];
+  const opened: Harness['opened'] = { journey: null };
+  const library: Harness['library'] = { tracks: [] };
+  const recovered: string[] = [];
   const warmedOrigins: string[] = [];
   const cached = new Set<string>();
   const filled: string[] = [];
-  const recovered: string[] = [];
   const recovery = { fails: false };
   const recoveryPort: AudioRecoveryPort = {
     recover: (trackId) => {
@@ -204,7 +211,7 @@ export function harnessOf(): Harness {
       saved.push(queue);
       return Promise.resolve();
     },
-    libraryTracks: () => Promise.resolve({ tracks: [], truncated: false }),
+    libraryTracks: () => Promise.resolve({ tracks: library.tracks, truncated: false }),
   };
   const sink: TelemetryPort = {
     recordPlayStart: (payload) => {
@@ -245,7 +252,21 @@ export function harnessOf(): Harness {
         monotonicNow: () => clock.at,
         newSeed: () => SEED,
       },
-      probes: { launchedAt: START, isSessionRenewing: () => false },
+      probes: { launchedAt: START, isSessionRenewing: () => false, isOnline: () => true },
+      journeys: {
+        env: {
+          nowMs: () => clock.at,
+          newCorrelationId: () => `journey-${String(journeyEvents.length + 1)}`,
+        },
+        record: (event) => journeyEvents.push(event),
+        opened: () => {
+          const { journey } = opened;
+          return journey === null ? null : journey.fork();
+        },
+      },
     }),
+    journeyEvents,
+    opened,
+    library,
   };
 }

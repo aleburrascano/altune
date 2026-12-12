@@ -28,7 +28,8 @@ const TOP_KEYS = [
   'server',
 ];
 const TOP_REQUIRED = ['says', 'code'];
-const ACTION_KEYS = ['id', 'screen', 'event'];
+const ACTION_KEYS = ['id', 'screen', 'event', 'absent'];
+const ACTION_REQUIRED = ['id', 'screen', 'event'];
 const ROUTE_KEYS = ['id', 'auth', 'rate', 'write', 'absent', 'callers'];
 const ROUTE_ABSENT_PLATFORMS = ['web', 'ios'];
 const STRING_KEYS = ['prefix', 'platforms', 'reason'];
@@ -146,7 +147,19 @@ function checkCode(problems, code, absent, platforms) {
 
 function checkActions(problems, id, actions) {
   problems.listOf('actions', actions, (action, at) => {
-    if (!problems.keys(at, action, ACTION_KEYS, ACTION_KEYS)) return;
+    if (!problems.keys(at, action, ACTION_KEYS, ACTION_REQUIRED)) return;
+    if (
+      'absent' in action &&
+      problems.keys(`${at}.absent`, action.absent, ROUTE_ABSENT_PLATFORMS)
+    ) {
+      for (const [platform, reason] of Object.entries(action.absent))
+        problems.reason(`${at}.absent.${platform}`, reason);
+      if (Object.keys(action.absent).length === ROUTE_ABSENT_PLATFORMS.length)
+        problems.add(
+          `${at}.absent`,
+          'an action cannot be absent on both clients; drop it from the feature instead',
+        );
+    }
     if (
       typeof action.id !== 'string' ||
       !ACTION_PATTERN.test(action.id) ||

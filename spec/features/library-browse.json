@@ -24,7 +24,12 @@
     {"id": "library-browse.shuffle", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.track.delete", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.track-number.set", "screen": "library", "event": "action_performed"},
-    {"id": "library-browse.track.reacquire", "screen": "library", "event": "action_performed"}
+    {"id": "library-browse.track.reacquire", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-delete.cancel", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.tracks.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.albums.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.artists.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.playlists.retry", "screen": "library", "event": "action_performed"}
   ],
   "routes": [
     {

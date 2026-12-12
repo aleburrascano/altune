@@ -2,7 +2,7 @@ import type { AudioUrl } from '@features/playback/core/audioUrls';
 import type { Lyrics, LyricsRequest } from '@features/playback/core/lyrics';
 import type { RepeatMode } from '@features/playback/core/queue';
 import type { QueueTrack } from '@features/playback/core/track';
-import type { buildPlayStart } from '@generated/events.generated';
+import type { BuiltEvent, Journey, JourneyEnv, PlayStartFields } from '@shared/telemetry';
 
 export interface AudioUrlBatch {
   readonly urls: readonly AudioUrl[];
@@ -54,7 +54,7 @@ export interface QueueStatePort {
   libraryTracks(signal?: AbortSignal): Promise<LibraryTracks>;
 }
 
-export type PlayStartPayload = NonNullable<Parameters<typeof buildPlayStart>[0]>;
+export type PlayStartPayload = PlayStartFields;
 
 export interface TelemetryPort {
   recordPlayStart(payload: PlayStartPayload): Promise<void>;
@@ -125,4 +125,11 @@ export interface PlayerClock {
 export interface PlayerProbes {
   readonly launchedAt: number;
   readonly isSessionRenewing: () => boolean;
+  readonly isOnline: () => boolean;
+}
+
+export interface JourneyPort {
+  readonly env: JourneyEnv;
+  readonly record: (event: BuiltEvent) => void;
+  readonly opened: () => Journey<'app_opened'> | null;
 }

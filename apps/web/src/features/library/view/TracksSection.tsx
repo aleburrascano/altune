@@ -37,6 +37,7 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
         query={query}
         count={tracks.length}
         failed={strings.library.tracks.failed}
+        retryAction="library-browse.tracks.retry"
         loadingText={strings.library.tracks.loading.status}
         emptyText={emptyText}
       >

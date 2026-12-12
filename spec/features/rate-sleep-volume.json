@@ -14,6 +14,15 @@
       "apps/ios/Altune/Screens/Player"
     ]
   },
+  "screens": [
+    "player_options"
+  ],
+  "actions": [
+    {"id": "rate-sleep-volume.rate.set", "screen": "player_options", "event": "action_performed"},
+    {"id": "rate-sleep-volume.sleep.set", "screen": "player_options", "event": "action_performed"},
+    {"id": "rate-sleep-volume.volume.set", "screen": "player_options", "event": "action_performed"},
+    {"id": "rate-sleep-volume.sheet.close", "screen": "player_options", "event": "action_performed"}
+  ],
   "strings": [
     "playback.rate",
     "playback.sleep",

@@ -1,8 +1,8 @@
 import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 import { expectAccessible } from '@testing/axe';
-import { hitListOf, hitOf, libraryPageOf, unreleasedHitOf } from '@testing/searchFakes';
-import { recordingTelemetry } from '@testing/telemetryFakes';
+import { hitListOf, hitOf, libraryPageOf, pageOf, unreleasedHitOf } from '@testing/searchFakes';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -74,8 +74,9 @@ describe('ArtistScreen', () => {
     );
   });
 
-  it('keeps the page and offers a retry when the content cannot be loaded', async () => {
+  it('[artist-detail.list.retry] keeps the page and offers a retry when the content cannot be loaded', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const ports = portsResolving(ARTIST, {
       detail: {
         artistContent: () => {
@@ -84,12 +85,34 @@ describe('ArtistScreen', () => {
         },
       },
     });
-    const user = renderDetail(PATH, ports);
+    const user = renderDetail(PATH, ports, recorded.telemetry);
 
     const retries = await screen.findAllByRole('button', { name: 'Try again' });
     await user.click(retries[0] ?? screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('link', { name: 'Dawn' })).toBeVisible();
+    expect(performedActions(recorded)).toEqual([{ action: 'artist-detail.list.retry' }]);
+  });
+
+  it('[artist-detail.load.retry] keeps the page and offers a retry when finding the artist fails', async () => {
+    let attempts = 0;
+    const recorded = recordingTelemetry();
+    const ports = portsResolving(ARTIST, {
+      search: {
+        search: () => {
+          attempts += 1;
+          return attempts === 1
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(pageOf({ results: [ARTIST] }));
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports, recorded.telemetry);
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: ARTIST.title })).toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([{ action: 'artist-detail.load.retry' }]);
   });
 
   it('says albums are still loading while top tracks are shown', async () => {

@@ -41,6 +41,24 @@ const (
 	ClientEventSignoutConfirmed          ClientEventType = "signout_confirmed"
 	ClientEventSignedOutScreenShown      ClientEventType = "signed_out_screen_shown"
 	ClientEventSignoutFinished           ClientEventType = "signout_finished"
+	ClientEventProcessStarted            ClientEventType = "process_started"
+	ClientEventAppUsable                 ClientEventType = "app_usable"
+	ClientEventFirstFrame                ClientEventType = "first_frame"
+	ClientEventAppForegrounded           ClientEventType = "app_foregrounded"
+	ClientEventAppBackgrounded           ClientEventType = "app_backgrounded"
+	ClientEventNavTapped                 ClientEventType = "nav_tapped"
+	ClientEventScreenContentVisible      ClientEventType = "screen_content_visible"
+	ClientEventPageHidden                ClientEventType = "page_hidden"
+	ClientEventForegroundHourCounted     ClientEventType = "foreground_hour_counted"
+	ClientEventAnimationSampled          ClientEventType = "animation_sampled"
+	ClientEventSessionStarted            ClientEventType = "session_started"
+	ClientEventSessionEnded              ClientEventType = "session_ended"
+	ClientEventUserDayEnded              ClientEventType = "user_day_ended"
+	ClientEventPlayRequested             ClientEventType = "play_requested"
+	ClientEventAudioAudible              ClientEventType = "audio_audible"
+	ClientEventTrackEnded                ClientEventType = "track_ended"
+	ClientEventTrackLeft                 ClientEventType = "track_left"
+	ClientEventQueueRestored             ClientEventType = "queue_restored"
 	ClientEventClearHistoryConfirmed     ClientEventType = "clear_history_confirmed"
 	ClientEventHistoryClearFinished      ClientEventType = "history_clear_finished"
 	ClientEventSearchHistoryRead         ClientEventType = "search_history_read"
@@ -109,6 +127,24 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventSignoutConfirmed):          ClientEventSignoutConfirmed,
 	string(ClientEventSignedOutScreenShown):      ClientEventSignedOutScreenShown,
 	string(ClientEventSignoutFinished):           ClientEventSignoutFinished,
+	string(ClientEventProcessStarted):            ClientEventProcessStarted,
+	string(ClientEventAppUsable):                 ClientEventAppUsable,
+	string(ClientEventFirstFrame):                ClientEventFirstFrame,
+	string(ClientEventAppForegrounded):           ClientEventAppForegrounded,
+	string(ClientEventAppBackgrounded):           ClientEventAppBackgrounded,
+	string(ClientEventNavTapped):                 ClientEventNavTapped,
+	string(ClientEventScreenContentVisible):      ClientEventScreenContentVisible,
+	string(ClientEventPageHidden):                ClientEventPageHidden,
+	string(ClientEventForegroundHourCounted):     ClientEventForegroundHourCounted,
+	string(ClientEventAnimationSampled):          ClientEventAnimationSampled,
+	string(ClientEventSessionStarted):            ClientEventSessionStarted,
+	string(ClientEventSessionEnded):              ClientEventSessionEnded,
+	string(ClientEventUserDayEnded):              ClientEventUserDayEnded,
+	string(ClientEventPlayRequested):             ClientEventPlayRequested,
+	string(ClientEventAudioAudible):              ClientEventAudioAudible,
+	string(ClientEventTrackEnded):                ClientEventTrackEnded,
+	string(ClientEventTrackLeft):                 ClientEventTrackLeft,
+	string(ClientEventQueueRestored):             ClientEventQueueRestored,
 	string(ClientEventClearHistoryConfirmed):     ClientEventClearHistoryConfirmed,
 	string(ClientEventHistoryClearFinished):      ClientEventHistoryClearFinished,
 	string(ClientEventSearchHistoryRead):         ClientEventSearchHistoryRead,

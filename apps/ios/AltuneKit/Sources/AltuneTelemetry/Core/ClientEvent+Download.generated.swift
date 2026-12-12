@@ -87,16 +87,6 @@ public protocol DownloadBarShowsTrackNameStarts: JourneyStart {}
 
 extension TrackSaveRequestedStart: DownloadBarShowsTrackNameStarts {}
 
-public enum EventServerStateChangedSource: String, EventValue, Sendable {
-    case sse
-    case poll
-    case response
-}
-
-public enum ServerStateChangedStart: JourneyStart {
-    public static let eventType = EventType.serverStateChanged
-}
-
 extension ClientEvent {
     public static func beginTrackSaveRequested(
         env: JourneyEnv
@@ -178,6 +168,40 @@ extension ClientEvent {
                     "tag_ms": EventPayload.field(tagMs),
                     "store_ms": EventPayload.field(storeMs),
                     "update_track_ms": EventPayload.field(updateTrackMs),
+                ])
+            )
+        )
+    }
+
+    public static func continueTrackPlayable<Start: TrackPlayableStarts>(
+        journey: Journey<Start>,
+        env: JourneyEnv,
+        queueWaitMs: Int?? = nil,
+        searchMs: Int?? = nil,
+        selectMs: Int?? = nil,
+        downloadMs: Int?? = nil,
+        verifyMs: Int?? = nil,
+        tagMs: Int?? = nil,
+        storeMs: Int?? = nil,
+        updateTrackMs: Int?? = nil
+    ) -> StartedJourney<TrackPlayableStart>? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        let next = Journey<TrackPlayableStart>(env: env.continuing(journey))
+        return StartedJourney(
+            journey: next,
+            event: ClientEvent(
+                type: .trackPlayable,
+                correlationID: next.correlationID,
+                payload: EventPayload.object([
+                    "queue_wait_ms": EventPayload.field(queueWaitMs),
+                    "search_ms": EventPayload.field(searchMs),
+                    "select_ms": EventPayload.field(selectMs),
+                    "download_ms": EventPayload.field(downloadMs),
+                    "verify_ms": EventPayload.field(verifyMs),
+                    "tag_ms": EventPayload.field(tagMs),
+                    "store_ms": EventPayload.field(storeMs),
+                    "update_track_ms": EventPayload.field(updateTrackMs),
+                    "elapsed_ms": min(elapsedMs, 86_400_000).json,
                 ])
             )
         )
@@ -292,24 +316,5 @@ extension ClientEvent {
             ])
         )
         return journey.withSteps(event, limits: Self.downloadBarShowsTrackNameStepLimits)
-    }
-
-    public static func beginServerStateChanged(
-        env: JourneyEnv,
-        source: EventServerStateChangedSource?? = nil,
-        lagMs: Int?? = nil
-    ) -> StartedJourney<ServerStateChangedStart> {
-        let journey = Journey<ServerStateChangedStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .serverStateChanged,
-                correlationID: journey.correlationID,
-                payload: EventPayload.object([
-                    "source": EventPayload.field(source),
-                    "lag_ms": EventPayload.field(lagMs),
-                ])
-            )
-        )
     }
 }

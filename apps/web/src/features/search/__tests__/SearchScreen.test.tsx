@@ -3,7 +3,7 @@ import { portsWith, renderSearch, scriptedSearch } from '@features/search/__test
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
-import { recordingTelemetry, typesOf } from '@testing/telemetryFakes';
+import { performedActions, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -306,8 +306,9 @@ describe('the recent searches', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('says the history could not load and loads it again on request', async () => {
+  it('[discover.recent.retry] says the history could not load and loads it again on request', async () => {
     let attempts = 0;
+    const recorded = recordingTelemetry();
     const user = renderSearch(
       portsWith({
         listHistory: () => {
@@ -315,6 +316,8 @@ describe('the recent searches', () => {
           return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve(HISTORY);
         },
       }),
+      undefined,
+      recorded.telemetry,
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -323,6 +326,7 @@ describe('the recent searches', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('button', { name: 'first light' })).toBeInTheDocument();
+    expect(performedActions(recorded)).toContainEqual({ action: 'discover.recent.retry' });
   });
 });
 

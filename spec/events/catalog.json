@@ -22,6 +22,9 @@
     {"name": "library_playlist", "route": "/library/playlists/:playlistId", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "library_featuring", "route": "/library/featuring", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "settings", "route": "/settings", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "player", "route": "/player", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "queue", "route": "/player/queue", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "player_options", "route": "/player/options", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "not_found", "route": "*", "access": "signed_in", "platforms": ["web"], "senderReason": "iOS has no address a person can mistype"},
     {"name": "sign_in", "route": "/sign-in", "access": "signed_out", "platforms": ["web", "ios"]},
     {"name": "sign_up", "route": "/sign-up", "access": "signed_out", "platforms": ["web", "ios"]},
@@ -352,7 +355,9 @@
         "acquired": {"type": "boolean"},
         "first_play_since_launch": {"type": "boolean"},
         "session_restoring": {"type": "boolean"},
-        "setup_needed": {"type": "boolean"}
+        "setup_needed": {"type": "boolean"},
+        "trigger": {"type": "enum", "values": ["play", "queue", "resume", "remote"]},
+        "cold": {"type": "boolean"}
       },
       "example": {"outcome": "playing", "route": "unknown", "start_ms": 420, "ready_ms": 380, "cache_hit": false}
     },
@@ -704,8 +709,8 @@
       "name": "process_started",
       "session": "either",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The app process started.",
       "fields": {
@@ -718,8 +723,8 @@
       "name": "app_usable",
       "session": "either",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The app was usable: the library list or the sign-in form was on screen and taps were answered.",
       "fields": {
@@ -744,8 +749,8 @@
       "name": "first_frame",
       "session": "either",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The first frame was drawn after the process started.",
       "fields": {
@@ -760,8 +765,8 @@
     {
       "name": "app_foregrounded",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The app came to the foreground.",
       "fields": {},
@@ -770,8 +775,8 @@
     {
       "name": "app_backgrounded",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The app went to the background.",
       "fields": {},
@@ -780,8 +785,8 @@
     {
       "name": "nav_tapped",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person tapped a tab, a row or back.",
       "fields": {
@@ -792,8 +797,8 @@
     {
       "name": "screen_content_visible",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The content of the screen the person navigated to was visible.",
       "fields": {
@@ -839,8 +844,9 @@
     {
       "name": "page_hidden",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "only a web page is unloaded; the iOS app reports hangs and smoothness through foreground_hour_counted and animation_sampled",
       "aliases": [],
       "meaning": "The web page was unloaded, sent once per page load, with its worst interaction time.",
       "fields": {
@@ -857,8 +863,9 @@
     {
       "name": "foreground_hour_counted",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "a hang is a frozen main thread of the iOS app; the web page reports its worst interaction in page_hidden",
       "aliases": [],
       "meaning": "One foreground hour on iOS ended, with the longest hang inside it; zero when there was none. The running maximum is saved, so an hour that ended in a kill is sent at the next launch.",
       "fields": {
@@ -869,8 +876,9 @@
     {
       "name": "animation_sampled",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "hitch time per second comes from the iOS display link; the web page reports its worst interaction in page_hidden",
       "aliases": [],
       "meaning": "The iOS app sampled how smooth an animation was.",
       "fields": {
@@ -884,8 +892,8 @@
     {
       "name": "session_started",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A foreground session started.",
       "fields": {},
@@ -894,8 +902,8 @@
     {
       "name": "session_ended",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A foreground session ended, with whether it crashed.",
       "fields": {
@@ -907,8 +915,8 @@
     {
       "name": "user_day_ended",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person's day ended, with whether any session of it crashed.",
       "fields": {
@@ -920,8 +928,8 @@
     {
       "name": "play_requested",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person asked to play a track.",
       "fields": {
@@ -933,8 +941,8 @@
     {
       "name": "audio_audible",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "Audio became audible.",
       "fields": {
@@ -959,8 +967,8 @@
     {
       "name": "track_ended",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A track played to its end.",
       "fields": {},
@@ -969,8 +977,8 @@
     {
       "name": "track_left",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person left a track, with its stalls and bytes.",
       "fields": {
@@ -988,8 +996,8 @@
     {
       "name": "queue_restored",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The saved queue was restored after the app opened.",
       "fields": {
