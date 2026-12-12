@@ -13,23 +13,15 @@ type PipelineEvents struct {
 	mu     sync.Mutex
 	stored map[string]domain.PipelineEvent
 	order  []string
-	err    error
 }
 
 func NewPipelineEvents() *PipelineEvents {
 	return &PipelineEvents{stored: map[string]domain.PipelineEvent{}}
 }
 
-func NewFailingPipelineEvents(err error) *PipelineEvents {
-	return &PipelineEvents{stored: map[string]domain.PipelineEvent{}, err: err}
-}
-
 func (p *PipelineEvents) Record(_ context.Context, event domain.PipelineEvent) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.err != nil {
-		return p.err
-	}
 	id := event.UserID.String() + "|" + event.EventID()
 	if _, seen := p.stored[id]; seen {
 		return nil
