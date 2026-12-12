@@ -12,7 +12,11 @@ import { HitListSection } from '@features/search/view/hit/ListSection';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useDetailSession, useDetailSettled } from '@features/search/view/useDiscoverySignals';
+import {
+  subjectOf,
+  useDetailSession,
+  useDetailSettled,
+} from '@features/search/view/useDiscoverySignals';
 import { useEnrichment } from '@features/search/view/useEnrichment';
 import { usePlayback } from '@features/search/view/usePlayback';
 import { useRowActions } from '@features/search/view/useRowActions';
@@ -38,7 +42,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
   const tracks = useQuery(
     albumTracksOptions(detail, source, { title: hit.title, artist: hit.subtitle }),
   );
-  const subject = `${source.provider}:${source.externalId}`;
+  const subject = subjectOf(source);
   useDetailSession(hit.kind, subject);
   useDetailSettled(subject, {
     kind: 'album_tracks',

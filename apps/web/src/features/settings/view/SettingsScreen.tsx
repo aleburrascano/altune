@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 
 interface SettingsScreenProps {
   email: string | undefined;
-  signOut: ReactNode;
+  signOut: (confirmed: () => void) => ReactNode;
 }
 
 export function SettingsScreen({ email, signOut }: SettingsScreenProps) {

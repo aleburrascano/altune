@@ -38,7 +38,12 @@ export function expectedPhase(event: LifecycleEvent): Phase | null {
       return 'done';
     case 'failed':
       return 'failed';
-    default:
+    case 'deleted':
+    case 'replaceFailed':
+    case 'retried':
+    case 'retryRefused':
+    case 'signedOut':
+    case 'timer':
       return null;
   }
 }

@@ -84,7 +84,8 @@ private struct UnreleasedBody: View {
         if model.isBudgetSpent {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 MutedText(Strings.Search.Unreleased.List.Slow.status)
-                ActionButton(Strings.Search.CheckAgain.action, action: .artistUnreleasedCheckAgain) {
+                ActionButton(Strings.Search.CheckAgain.action, action: .artistUnreleasedCheckAgain)
+                {
                     Task { await model.checkAgain() }
                 }
                 .buttonStyle(PillButtonStyle(kind: .secondary))

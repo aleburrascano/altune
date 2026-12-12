@@ -15,6 +15,7 @@ import {
 } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 
 const BULK_SUBJECT = 'bulk-delete';
 
@@ -34,6 +35,7 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
   const danger = useDeleteDanger();
   const telemetry = useTelemetry();
   const client = useQueryClient();
+  const sending = useRef(false);
   const mutation = useMutation({
     mutationFn: async (tracks: readonly LibraryTrack[]): Promise<Failed | null> => {
       const results = await settleBounded(tracks, BULK_DELETE_CONCURRENCY, (track) =>
@@ -52,6 +54,7 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
       }
     },
     onSettled: (failedResult, error, tracks) => {
+      sending.current = false;
       const confirmed = telemetry.journeys.take('selection_action_confirmed', BULK_SUBJECT);
       if (confirmed !== undefined) {
         const failedCount = error === null ? (failedResult?.tracks.length ?? 0) : tracks.length;
@@ -79,7 +82,8 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
             reason: failureReason(failed.kind),
           }),
     run: () => {
-      if (mutation.isPending) return;
+      if (sending.current) return;
+      sending.current = true;
       recordStarted(
         telemetry,
         beginSelectionActionConfirmed(telemetry.journeyEnv, {

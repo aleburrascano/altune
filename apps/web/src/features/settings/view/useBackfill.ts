@@ -13,6 +13,7 @@ import {
 } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation } from '@tanstack/react-query';
+import { useRef } from 'react';
 
 const BACKFILL_SUBJECT = 'settings';
 
@@ -27,6 +28,7 @@ export function useBackfill(): BackfillControl {
   const { settings, libraryChanged } = useSettingsPorts();
   const telemetry = useTelemetry();
   const perform = usePerformAction();
+  const sending = useRef(false);
   const mutation = useMutation({
     mutationFn: () => backfillWholeLibrary(settings),
     onSuccess: libraryChanged,
@@ -34,6 +36,7 @@ export function useBackfill(): BackfillControl {
       warn('[settings] resolving featured artists failed', error);
     },
     onSettled: (total) => {
+      sending.current = false;
       const tapped = telemetry.journeys.take('backfill_tapped', BACKFILL_SUBJECT);
       if (tapped === undefined) return;
       recordEnded(
@@ -54,7 +57,8 @@ export function useBackfill(): BackfillControl {
       ? strings.settings.featured.failed({ reason: failureReason(failureKindOf(mutation.error)) })
       : null,
     run: () => {
-      if (mutation.isPending) return;
+      if (sending.current) return;
+      sending.current = true;
       const started = beginBackfillTapped(telemetry.journeyEnv, {
         rerun: mutation.status !== 'idle',
       });

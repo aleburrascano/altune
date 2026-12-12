@@ -51,10 +51,10 @@ struct SelectionBar: View {
                 ActionButton(Strings.Common.Cancel.action, action: .librarySelectionCancel) {
                     selection.clear()
                 }
-                    .textStyle(.label)
-                    .frame(minHeight: Tokens.Size.touchTarget)
-                    .disabled(selection.isDeleting)
-                    .accessibilityIdentifier("selection-cancel")
+                .textStyle(.label)
+                .frame(minHeight: Tokens.Size.touchTarget)
+                .disabled(selection.isDeleting)
+                .accessibilityIdentifier("selection-cancel")
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 actionRow

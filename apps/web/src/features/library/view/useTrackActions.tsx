@@ -16,7 +16,7 @@ import type { FailedText } from '@shared/ui';
 import { ConfirmDialog, failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const NO_IDS: readonly string[] = [];
 
@@ -77,6 +77,25 @@ export function useDeleteDanger(): DangerAction {
   };
 }
 
+interface InFlight {
+  readonly enter: (key: string) => boolean;
+  readonly leave: (key: string) => void;
+}
+
+function useInFlight(): InFlight {
+  const held = useRef(new Set<string>());
+  return {
+    enter: (key) => {
+      if (held.current.has(key)) return false;
+      held.current.add(key);
+      return true;
+    },
+    leave: (key) => {
+      held.current.delete(key);
+    },
+  };
+}
+
 export function useTrackActions(
   tracks: readonly LibraryTrack[],
   danger: DangerAction,
@@ -85,6 +104,7 @@ export function useTrackActions(
   const client = useQueryClient();
   const perform = usePerformAction();
   const telemetry = useTelemetry();
+  const inFlight = useInFlight();
   const [notice, setNotice] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(NO_IDS);
   const [reacquiring, setReacquiring] = useState(NO_IDS);
@@ -112,6 +132,7 @@ export function useTrackActions(
       setRetrying((ids) => [...ids, track.id]);
     },
     onSettled: async (_reply, _error, track) => {
+      inFlight.leave(`retry:${track.id}`);
       setRetrying((ids) => ids.filter((id) => id !== track.id));
       await refresh();
     },
@@ -123,6 +144,7 @@ export function useTrackActions(
       setReacquiring((ids) => [...ids, track.id]);
     },
     onSettled: async (_reply, _error, track) => {
+      inFlight.leave(`reacquire:${track.id}`);
       setReacquiring((ids) => ids.filter((id) => id !== track.id));
       await refresh();
     },
@@ -134,7 +156,10 @@ export function useTrackActions(
     onSuccess: () => {
       setNumbering(null);
     },
-    onSettled: refresh,
+    onSettled: () => {
+      inFlight.leave('renumber');
+      return refresh();
+    },
   });
 
   const remove = useMutation({
@@ -142,7 +167,10 @@ export function useTrackActions(
     onSuccess: () => {
       setAsked(null);
     },
-    onSettled: refresh,
+    onSettled: () => {
+      inFlight.leave('remove');
+      return refresh();
+    },
   });
 
   const rows: TrackRowActions = {
@@ -156,7 +184,7 @@ export function useTrackActions(
       queueTrack('last', track);
     },
     retry: (track) => {
-      if (retrying.includes(track.id)) return;
+      if (!inFlight.enter(`retry:${track.id}`)) return;
       perform(
         'acquisition.track.retry',
         holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), track.id),
@@ -165,7 +193,7 @@ export function useTrackActions(
     },
     isRetrying: (track) => retrying.includes(track.id),
     reacquire: (track) => {
-      if (reacquiring.includes(track.id)) return;
+      if (!inFlight.enter(`reacquire:${track.id}`)) return;
       perform('library-browse.track.reacquire');
       reacquire.mutate(track);
     },
@@ -197,7 +225,7 @@ export function useTrackActions(
               : null
           }
           onConfirm={() => {
-            if (remove.isPending) return;
+            if (!inFlight.enter('remove')) return;
             perform(danger.action);
             remove.mutate(asked);
           }}
@@ -219,7 +247,7 @@ export function useTrackActions(
               : null
           }
           onSubmit={(trackNumber) => {
-            if (renumber.isPending) return;
+            if (!inFlight.enter('renumber')) return;
             perform('library-browse.track-number.set');
             renumber.mutate({ track: numbering, trackNumber });
           }}

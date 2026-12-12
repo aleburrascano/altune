@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 interface DangerSectionProps {
-  signOut: ReactNode;
+  signOut: (confirmed: () => void) => ReactNode;
 }
 
 export function DangerSection({ signOut }: DangerSectionProps) {
@@ -44,13 +44,10 @@ export function DangerSection({ signOut }: DangerSectionProps) {
         failure={null}
         notice={history.cleared ? strings.library.searchHistory.cleared.status : null}
       />
-      <div
-        role="presentation"
-        onClickCapture={() => {
+      <div>
+        {signOut(() => {
           perform('settings.sign-out.tap');
-        }}
-      >
-        {signOut}
+        })}
       </div>
       {asking && (
         <ConfirmDialog

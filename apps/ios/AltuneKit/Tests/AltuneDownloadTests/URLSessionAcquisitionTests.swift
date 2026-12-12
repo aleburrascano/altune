@@ -118,7 +118,8 @@ struct URLSessionAcquisitionTests {
 
         #expect(
             outcome
-                == .reported(ServerStatus(trackID: "t1", status: .failed, failureReason: "no match")))
+                == .reported(
+                    ServerStatus(trackID: "t1", status: .failed, failureReason: "no match")))
         let request = StubProtocol.requests.first
         #expect(request?.httpMethod == "GET")
         #expect(request?.url?.absoluteString == "https://api.example.test/v1/tracks/t1/status")

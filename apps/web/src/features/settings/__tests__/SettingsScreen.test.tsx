@@ -13,7 +13,7 @@ import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { MapStorage } from '@testing/mapStorage';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -87,7 +87,11 @@ function renderSettings(patch: PortPatch = noPatch, held: MapStorage = new MapSt
           >
             <SettingsScreen
               email="ada@example.com"
-              signOut={<button type="button">Sign out</button>}
+              signOut={(confirmed) => (
+                <button type="button" onClick={confirmed}>
+                  Sign out
+                </button>
+              )}
             />
           </SettingsProvider>
         </DevicePrefsProvider>
@@ -147,7 +151,7 @@ describe('the settings screen', () => {
               historyCleared: () => undefined,
             }}
           >
-            <SettingsScreen email={undefined} signOut={null} />
+            <SettingsScreen email={undefined} signOut={() => null} />
           </SettingsProvider>
         </DevicePrefsProvider>
       </QueryClientProvider>,
@@ -239,6 +243,27 @@ describe('resolving featured artists', () => {
 
     expect(await screen.findByText('Updated 6 of 40 songs.')).toBeVisible();
     expect(calls.backfills).toHaveLength(1);
+  });
+
+  it('sends one request and one event for two clicks in the same moment', async () => {
+    const page = deferred<BackfillPage>();
+    const { calls, events } = renderSettings((seen) => ({
+      backfillFeatured: (offset) => {
+        seen.backfills.push(offset);
+        return page.promise;
+      },
+    }));
+    const button = screen.getByRole('button', { name: 'Resolve featured artists' });
+
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    page.resolve(ONE_PAGE);
+
+    expect(await screen.findByText('Updated 6 of 40 songs.')).toBeVisible();
+    expect(calls.backfills).toHaveLength(1);
+    expect(events.filter((event) => event.type === 'backfill_tapped')).toHaveLength(1);
   });
 
   it('says the server is cooling down and lets the person try again', async () => {

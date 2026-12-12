@@ -12,6 +12,7 @@ import {
 } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation } from '@tanstack/react-query';
+import { useRef } from 'react';
 
 const CLEAR_SUBJECT = 'settings';
 
@@ -27,6 +28,7 @@ export function useClearHistory(): ClearHistoryControl {
   const { settings, historyCleared } = useSettingsPorts();
   const telemetry = useTelemetry();
   const perform = usePerformAction();
+  const sending = useRef(false);
   const mutation = useMutation({
     mutationFn: () => settings.clearSearchHistory(),
     onSuccess: historyCleared,
@@ -34,6 +36,7 @@ export function useClearHistory(): ClearHistoryControl {
       warn('[settings] clearing the search history failed', error);
     },
     onSettled: (_reply, error) => {
+      sending.current = false;
       const confirmed = telemetry.journeys.take('clear_history_confirmed', CLEAR_SUBJECT);
       if (confirmed === undefined) return;
       recordEnded(
@@ -51,7 +54,8 @@ export function useClearHistory(): ClearHistoryControl {
         })
       : null,
     clear: (onDone) => {
-      if (mutation.isPending) return;
+      if (sending.current) return;
+      sending.current = true;
       perform(
         'settings.history.clear',
         holdStarted(telemetry, beginClearHistoryConfirmed(telemetry.journeyEnv), CLEAR_SUBJECT),

@@ -13,7 +13,11 @@ import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useDetailSession, useDetailSettled } from '@features/search/view/useDiscoverySignals';
+import {
+  subjectOf,
+  useDetailSession,
+  useDetailSettled,
+} from '@features/search/view/useDiscoverySignals';
 import { useEnrichment } from '@features/search/view/useEnrichment';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
@@ -94,7 +98,7 @@ interface TrackBodyProps {
 function TrackBody({ hit, source, backTo }: TrackBodyProps) {
   const { detail } = useSearchPorts();
   const { actions, failure, notice } = useRowActions();
-  const subject = `${source.provider}:${source.externalId}`;
+  const subject = subjectOf(source);
   useDetailSession(hit.kind, subject);
   const related = useQuery(relatedTracksOptions(detail, source));
   useDetailSettled(subject, {

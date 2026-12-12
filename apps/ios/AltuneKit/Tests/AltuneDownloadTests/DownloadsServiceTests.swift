@@ -81,7 +81,9 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("a status check that finds the track ready finishes its bar entry and refreshes the library")
+    @Test(
+        "a status check that finds the track ready finishes its bar entry and refreshes the library"
+    )
     func statusFindsReady() async {
         await connected()
         opener.push(frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))

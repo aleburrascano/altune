@@ -53,10 +53,13 @@ interface ChangeEnds {
   readonly failed: (error: unknown) => void;
 }
 
-function useChangeTracker(action: ActionName, kind: string): () => ChangeEnds {
+function useChangeTracker(action: ActionName, kind: string): () => ChangeEnds | undefined {
   const perform = usePerformAction();
   const telemetry = useTelemetry();
+  const sending = useRef(false);
   return () => {
+    if (sending.current) return undefined;
+    sending.current = true;
     const started = beginPlaylistChangeRequested(telemetry.journeyEnv, {
       kind: enumOf(PLAYLIST_CHANGE_REQUESTED_KIND, kind),
     });
@@ -64,9 +67,11 @@ function useChangeTracker(action: ActionName, kind: string): () => ChangeEnds {
     perform(action);
     return {
       succeeded: () => {
+        sending.current = false;
         recordEnded(telemetry, endPlaylistChangeFinished(started.journey, { succeeded: true }));
       },
       failed: (error) => {
+        sending.current = false;
         recordEnded(
           telemetry,
           endPlaylistChangeFinished(started.journey, {
@@ -82,12 +87,12 @@ function useChangeTracker(action: ActionName, kind: string): () => ChangeEnds {
 function controlOf<Request, Reply>(
   mutation: UseMutationResult<Reply, Error, Request>,
   failed: FailedText,
-  onAct: () => ChangeEnds,
+  onAct: () => ChangeEnds | undefined,
 ): Control<Request, Reply> {
   return {
     run: (request, onDone) => {
-      if (mutation.isPending) return;
       const ends = onAct();
+      if (ends === undefined) return;
       mutation.mutate(request, {
         onSuccess: (reply) => {
           ends.succeeded();

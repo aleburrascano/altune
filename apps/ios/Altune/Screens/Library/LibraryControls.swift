@@ -46,8 +46,8 @@ struct LibraryControls: View {
                         model.select(chip)
                     }
                     .buttonStyle(ChipButtonStyle(isSelected: chip == model.chip))
-                        .accessibilityAddTraits(chip == model.chip ? .isSelected : [])
-                        .accessibilityIdentifier("library-chip-\(chip.rawValue)")
+                    .accessibilityAddTraits(chip == model.chip ? .isSelected : [])
+                    .accessibilityIdentifier("library-chip-\(chip.rawValue)")
                 }
             }
         }

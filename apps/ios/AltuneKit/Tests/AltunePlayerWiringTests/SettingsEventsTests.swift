@@ -34,7 +34,9 @@ struct SettingsEventsTests {
             ended.payload == ["outcome": .string("cleared"), "elapsed_ms": .int(300)])
     }
 
-    @Test("[settings.history.clear] a failed clear says why, and a clear that never ran sends nothing")
+    @Test(
+        "[settings.history.clear] a failed clear says why, and a clear that never ran sends nothing"
+    )
     func historyFailed() throws {
         let started = ClientEvent.beginClearHistoryConfirmed(env: env)
         #expect(SettingsEvents.historyCleared(started.journey, report: nil) == nil)
@@ -46,7 +48,9 @@ struct SettingsEventsTests {
         #expect(ended.payload?["failure_cause"] == .string("network"))
     }
 
-    @Test("[settings.backfill.run] the rebuild reports what it updated and scanned, or that it failed")
+    @Test(
+        "[settings.backfill.run] the rebuild reports what it updated and scanned, or that it failed"
+    )
     func backfilled() throws {
         let rerun = ClientEvent.beginBackfillTapped(env: env, rerun: true)
         #expect(rerun.event.payload == ["rerun": .bool(true)])

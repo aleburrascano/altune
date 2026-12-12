@@ -15,7 +15,9 @@ struct TrackAndPlaylistRoutesTests {
             transport: transport, tokens: FixedTokens(token: "tok-1"))
     }
 
-    @Test("re-acquiring a track posts to its own path, and the track number is a PATCH with the number")
+    @Test(
+        "re-acquiring a track posts to its own path, and the track number is a PATCH with the number"
+    )
     func trackWrites() async throws {
         let reacquired = StubTransport(status: 202, json: "")
         try await servers(reacquired).library.reacquire(trackID: "t 1")
@@ -46,7 +48,8 @@ struct TrackAndPlaylistRoutesTests {
             ])
     }
 
-    @Test("a song that is already in the playlist counts as skipped, any other refusal is a failure")
+    @Test(
+        "a song that is already in the playlist counts as skipped, any other refusal is a failure")
     func alreadyThere() async throws {
         let conflict = StubTransport(status: 409, json: "{}")
         let outcome = try await servers(conflict).playlists.addTracks(["a"], to: "p1")
@@ -71,7 +74,9 @@ struct TrackAndPlaylistRoutesTests {
         #expect(sent.body == "{\"track_ids\":[\"b\",\"a\"]}")
     }
 
-    @Test("[playlists.track.reorder] moving a song down sends the swapped order and then reads the playlist again")
+    @Test(
+        "[playlists.track.reorder] moving a song down sends the swapped order and then reads the playlist again"
+    )
     func moveDown() async {
         await rig.playlists.onDetail { _ in
             .success(
@@ -134,7 +139,9 @@ struct TrackAndPlaylistRoutesTests {
                 == "Couldn't re-acquire Song b. That is not allowed right now. Try again.")
     }
 
-    @Test("[library-browse.track-number.set] a track number is sent once and a refusal keeps what the person typed")
+    @Test(
+        "[library-browse.track-number.set] a track number is sent once and a refusal keeps what the person typed"
+    )
     func trackNumber() async {
         let actions = rig.feature.makeTrackActions()
 

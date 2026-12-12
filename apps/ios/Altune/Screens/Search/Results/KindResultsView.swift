@@ -35,8 +35,8 @@ struct KindResultsView: View {
                 Task { await model.loadMore() }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
-                .disabled(model.morePages == .loading)
-                .accessibilityIdentifier("load-more")
+            .disabled(model.morePages == .loading)
+            .accessibilityIdentifier("load-more")
         }
     }
 

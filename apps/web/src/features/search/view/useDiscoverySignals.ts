@@ -1,4 +1,4 @@
-import type { Hit, SearchPage } from '@features/search/core/hit';
+import type { Hit, HitSource, SearchPage } from '@features/search/core/hit';
 import { usePerformAction } from '@shared/actions';
 import type { QueryFailureSource, RankedResult } from '@shared/telemetry';
 import {
@@ -65,8 +65,7 @@ export function useReportDegradedSearch(page: SearchPage | undefined): void {
   }, [page, telemetry]);
 }
 
-export function detailSubject(hit: Hit): string {
-  const source = hit.sources[0];
+export function subjectOf(source: HitSource | undefined): string {
   return `${source?.provider ?? ''}:${source?.externalId ?? ''}`;
 }
 
@@ -84,7 +83,10 @@ export function useResultTap(page: SearchPage | undefined): ResultTap {
         searchId === null
           ? beginResultTapped(telemetry.journeyEnv)
           : beginResultTapped(telemetry.journeyEnv, searchId);
-      perform('track-detail.result.open', holdStarted(telemetry, started, detailSubject(hit)));
+      perform(
+        'track-detail.result.open',
+        holdStarted(telemetry, started, subjectOf(hit.sources[0])),
+      );
       const top = page?.topResult?.resultSignature ?? null;
       telemetry.record(
         buildResultPicked(

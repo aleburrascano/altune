@@ -51,7 +51,10 @@ export function AppRoutes() {
     );
   const settingsPage =
     session.status === 'signed-in' ? (
-      <SettingsScreen email={session.session.user.email} signOut={<SignOutButton />} />
+      <SettingsScreen
+        email={session.session.user.email}
+        signOut={(confirmed) => <SignOutButton onConfirmed={confirmed} />}
+      />
     ) : null;
   const resetPage =
     session.status === 'signed-in' ? (

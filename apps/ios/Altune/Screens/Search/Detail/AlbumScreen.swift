@@ -84,11 +84,11 @@ private struct AlbumBody: View {
                 Task { await model.saveAll() }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
-                .disabled(model.saver.isSaving)
-                .accessibilityLabel(
-                    Strings.Search.Album.SaveAll.label(count: model.unsavedTracks.count)
-                )
-                .accessibilityIdentifier("save-all")
+            .disabled(model.saver.isSaving)
+            .accessibilityLabel(
+                Strings.Search.Album.SaveAll.label(count: model.unsavedTracks.count)
+            )
+            .accessibilityIdentifier("save-all")
         }
         FavoriteButton(row: model.rows.row(for: hit, at: 0), actions: model.rows)
     }

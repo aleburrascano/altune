@@ -179,15 +179,17 @@ struct TrackMenuItems: View {
             }
         }
         if let move {
+            let moveUp = { move.perform(-1) }
+            let moveDown = { move.perform(1) }
             if move.canMoveUp {
-                ActionButton(.playlistsTrackReorder, perform: { move.perform(-1) }) {
+                ActionButton(.playlistsTrackReorder, perform: moveUp) {
                     Label(
                         Strings.Library.Playlist.MoveUp.action,
                         systemImage: Icon.chevronUp.systemName)
                 }
             }
             if move.canMoveDown {
-                ActionButton(.playlistsTrackReorder, perform: { move.perform(1) }) {
+                ActionButton(.playlistsTrackReorder, perform: moveDown) {
                     Label(
                         Strings.Library.Playlist.MoveDown.action,
                         systemImage: Icon.chevronDown.systemName)
