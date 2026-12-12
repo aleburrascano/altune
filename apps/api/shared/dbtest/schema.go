@@ -87,7 +87,7 @@ func findOrCreateSchema(ctx context.Context, conn *pgx.Conn, id string) (string,
 }
 
 func migrateSchema(ctx context.Context, conn *pgx.Conn, quoted string) error {
-	if _, err := conn.Exec(ctx, "SET search_path TO "+quoted+", public"); err != nil {
+	if _, err := conn.Exec(ctx, "SET search_path TO "+quoted+", public, extensions"); err != nil {
 		return fmt.Errorf("select it: %w", err)
 	}
 	if err := applyMigrations(ctx, conn); err != nil {

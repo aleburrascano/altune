@@ -67,7 +67,7 @@ Done when: `/health` reports the prior sha and `bash deploy/smoke.sh` passes for
 
 ## 4. Clear a failed migration
 
-Both tiers apply `migrations/*.sql` once each, tracked in `schema_migrations`. A failure stops the release with the live colour still serving. A `CONCURRENTLY` index build that fails leaves an INVALID index that `IF NOT EXISTS` skips on the retry. Drop it first:
+Both tiers apply `migrations/*.sql` once each, tracked in `schema_migrations`, each file under `search_path` `"$user", public, extensions` (`MIGRATION_SEARCH_PATH` in `deploy/prod_host.sh`) because `uuid-ossp` lives in `extensions` while the roles' own path stops at `public`; CI's test Postgres gets the same layout from `scripts/runner/tier-extensions.sh` (the `pr-checks.yml` backend shards and `scripts/runner/postgres.sh`). A failure stops the release with the live colour still serving. A `CONCURRENTLY` index build that fails leaves an INVALID index that `IF NOT EXISTS` skips on the retry. Drop it first:
 
 ```bash
 U=$(grep -E '^MIGRATE_DATABASE_URL=' .env.migrate.production | head -1 | sed -E 's/^MIGRATE_DATABASE_URL=//')

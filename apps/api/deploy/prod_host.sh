@@ -8,6 +8,7 @@ LEGACY_UPSTREAM_FILE=caddy/upstream.conf
 PUBLIC_HEALTH_URL=""
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-180}"
 DRAIN_SECONDS="${DRAIN_SECONDS:-20}"
+MIGRATION_SEARCH_PATH="\"\$user\", public, extensions"
 
 token_failures() {
     grep -E 'permission denied|persisting rotated refresh token failed|refresh_token_already_used|read-only token refresh failed at status: status 400|read-only token refresh failed at password_grant' || true
@@ -224,7 +225,7 @@ apply_migration_file() {
     else
         psql_args+=(--single-transaction)
     fi
-    psql "${psql_args[@]}" -f "$file" \
+    psql "${psql_args[@]}" -c "SET search_path TO $MIGRATION_SEARCH_PATH" -f "$file" \
         -c "INSERT INTO schema_migrations (version) VALUES ('$version');"
 }
 
