@@ -524,13 +524,18 @@ func (n *PostgresJobNotifier) listenOnce(ctx context.Context, wake chan<- struct
 		warnNotifierCannotListen(ctx, err)
 		return
 	}
+	wakeWorkers(wake)
 	for {
 		if _, err := conn.Conn().WaitForNotification(ctx); err != nil {
 			return
 		}
-		select {
-		case wake <- struct{}{}:
-		default:
-		}
+		wakeWorkers(wake)
+	}
+}
+
+func wakeWorkers(wake chan<- struct{}) {
+	select {
+	case wake <- struct{}{}:
+	default:
 	}
 }
