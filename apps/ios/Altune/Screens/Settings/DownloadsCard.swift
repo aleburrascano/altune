@@ -27,7 +27,7 @@ struct DownloadsCard: View {
 
 struct RemoveDownloadsRow: View {
     let offline: OfflineControls
-    let onRemove: () -> Void
+    let onRemove: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
 

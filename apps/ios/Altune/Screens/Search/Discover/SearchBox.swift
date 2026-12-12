@@ -7,7 +7,7 @@ struct SearchBox: View {
     let prompt: String
     @Binding var text: String
     let onSubmit: () -> Void
-    let onClear: () -> Void
+    let onClear: @MainActor () -> Void
     var clearAction = ActionName.discoverQueryClear
 
     @Environment(\.palette) private var palette

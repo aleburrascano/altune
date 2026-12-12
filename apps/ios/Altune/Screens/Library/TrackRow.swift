@@ -16,7 +16,7 @@ struct TrackRow<MenuItems: View>: View {
     let track: LibraryEntry
     let mode: Mode
     let isBusy: Bool
-    let onTap: () -> Void
+    let onTap: @MainActor () -> Void
     @ViewBuilder let menuItems: MenuItems
 
     @Environment(\.palette) private var palette
@@ -112,7 +112,7 @@ struct TrackMenuItems: View {
     let playback: PlaybackActions
     let actions: TrackActions
     var onSelect: (@MainActor () -> Void)?
-    var onAddToPlaylist: (() -> Void)?
+    var onAddToPlaylist: (@MainActor () -> Void)?
     var onSetTrackNumber: (@MainActor () -> Void)?
     var move: Move?
     let removal: Removal
