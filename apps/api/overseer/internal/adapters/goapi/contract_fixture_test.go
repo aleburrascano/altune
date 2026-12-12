@@ -154,11 +154,11 @@ func TestContract_PostgresHealthFixtureDecodes(t *testing.T) {
 	}
 }
 
-func TestContract_ClientSLIFixtureDecodesAndTheRequestCarriesTheWindow(t *testing.T) {
-	body := loadContractFixture(t, "observe_slis_client.json")
-	var gotPath, gotQuery string
+func TestContract_SLOsFixtureDecodesAndTheRequestHitsTheObserveRoute(t *testing.T) {
+	body := loadContractFixture(t, "observe_slos.json")
+	var gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
+		gotPath = r.URL.Path
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(body)
 	}))
@@ -167,19 +167,29 @@ func TestContract_ClientSLIFixtureDecodesAndTheRequestCarriesTheWindow(t *testin
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	since := time.UnixMilli(1796205600000)
 
-	got, err := c.AdminClientSLI(t.Context(), since, since.Add(time.Minute))
+	got, err := c.AdminSLOs(t.Context())
 	if err != nil {
-		t.Fatalf("AdminClientSLI: %v", err)
+		t.Fatalf("AdminSLOs: %v", err)
 	}
 
-	want := domain.ClientSLICounts{PlayAttempt: 40, PlayOK: 38, SignInOK: 12, AuthFailed: 3}
-	if got != want {
-		t.Errorf("counts = %+v, want %+v", got, want)
+	if gotPath != "/observe/slos" {
+		t.Errorf("path = %s, want /observe/slos", gotPath)
 	}
-	if gotPath != "/observe/slis/client" || gotQuery != "since_ms=1796205600000&until_ms=1796205660000" {
-		t.Errorf("request = %s?%s, want the observe route with the window in milliseconds", gotPath, gotQuery)
+	if !got.Evaluating || len(got.Statuses) != 2 {
+		t.Fatalf("report = %+v, want evaluating and two statuses", got)
+	}
+	burning, pending := got.Statuses[0], got.Statuses[1]
+	if burning.Name != "account-signin-1s" || burning.Feature != "account" || burning.Tier != "headline" ||
+		burning.State != "burning" || burning.Good != 90 || burning.Total != 100 || burning.WindowDays != 28 ||
+		burning.Burn1h != 3 || burning.Burn24h != 1.5 || burning.Target != 0.95 {
+		t.Errorf("burning status = %+v", burning)
+	}
+	if burning.Attainment == nil || *burning.Attainment != 0.9 || burning.BudgetRemaining == nil {
+		t.Errorf("burning attainment = %v budget = %v, want 0.9 and a budget", burning.Attainment, burning.BudgetRemaining)
+	}
+	if pending.State != "pending-events" || pending.Attainment != nil || pending.BudgetRemaining != nil {
+		t.Errorf("pending status = %+v, want no attainment and no budget", pending)
 	}
 }
 

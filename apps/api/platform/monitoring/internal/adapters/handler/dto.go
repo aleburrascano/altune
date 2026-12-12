@@ -28,20 +28,6 @@ type discographyQualityResponse struct {
 	LastSampleAt time.Time            `json:"last_sample_at"`
 }
 
-type clientSLIResponse struct {
-	SinceMs     int64  `json:"since_ms"`
-	UntilMs     int64  `json:"until_ms"`
-	PlayAttempt uint64 `json:"play_attempt"`
-	PlayOK      uint64 `json:"play_ok"`
-	SignInOK    uint64 `json:"signin_ok"`
-	AuthFailed  uint64 `json:"auth_failed"`
-}
-
-type clientSLIQuery struct {
-	SinceMs int64 `query:"since_ms" required:"true" minimum:"1" maximum:"9007199254740992"`
-	UntilMs int64 `query:"until_ms" minimum:"1" maximum:"9007199254740992"`
-}
-
 type SLOTier string
 
 const (

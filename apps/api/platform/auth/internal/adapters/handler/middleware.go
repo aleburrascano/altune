@@ -143,6 +143,7 @@ func (rej rejecter) rejectThrottled(w http.ResponseWriter, r *http.Request, retr
 
 func (rej rejecter) rejectToken(w http.ResponseWriter, r *http.Request, reason domain.TokenRejectReason, detail string, err error) {
 	rej.metrics.TokenRejected(string(reason))
+	httpserver.RecordRejectReason(r.Context(), string(reason))
 	attrs := []any{
 		"reason", string(reason),
 		"detail", detail,

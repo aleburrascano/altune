@@ -181,7 +181,6 @@ func dataDTO(payload domain.BucketData) bucketDataDTO {
 type backendPerfDataDTO struct {
 	Routes     []routeStatDTO `json:"routes"`
 	Throughput []signalDTO    `json:"throughput"`
-	SLOs       []sloStatusDTO `json:"slos"`
 }
 
 func (backendPerfDataDTO) isBucketDataDTO() {}
@@ -190,7 +189,6 @@ func toBackendPerfDataDTO(v service.BackendPerfData) backendPerfDataDTO {
 	return backendPerfDataDTO{
 		Routes:     mapSlice(v.Routes, toRouteStatDTO),
 		Throughput: mapSlice(v.Throughput, toSignalDTO),
-		SLOs:       mapSlice(v.SLOs, toSloStatusDTO),
 	}
 }
 
@@ -245,30 +243,34 @@ func toSignalDTO(v domain.Signal) signalDTO {
 }
 
 type sloStatusDTO struct {
-	Journey         string  `json:"journey"`
-	Name            string  `json:"name"`
-	Target          float64 `json:"target"`
-	WindowDays      int     `json:"windowDays"`
-	Good            uint64  `json:"good"`
-	Total           uint64  `json:"total"`
-	Attainment      float64 `json:"attainment"`
-	Measured        bool    `json:"measured"`
-	Met             bool    `json:"met"`
-	BudgetRemaining float64 `json:"budgetRemaining"`
+	Name            domain.SLOName    `json:"name"`
+	Feature         domain.SLOFeature `json:"feature"`
+	Tier            domain.SLOTier    `json:"tier"`
+	Target          float64           `json:"target"`
+	WindowDays      int               `json:"windowDays"`
+	Good            uint64            `json:"good"`
+	Total           uint64            `json:"total"`
+	Attainment      *float64          `json:"attainment"`
+	BudgetRemaining *float64          `json:"budgetRemaining"`
+	Burn1h          float64           `json:"burn1h"`
+	Burn24h         float64           `json:"burn24h"`
+	Status          domain.SLOState   `json:"status"`
 }
 
 func toSloStatusDTO(v domain.SLOStatus) sloStatusDTO {
 	return sloStatusDTO{
-		Journey:         v.Journey,
 		Name:            v.Name,
+		Feature:         v.Feature,
+		Tier:            v.Tier,
 		Target:          v.Target,
 		WindowDays:      v.WindowDays,
 		Good:            v.Good,
 		Total:           v.Total,
 		Attainment:      v.Attainment,
-		Measured:        v.Measured,
-		Met:             v.Met,
 		BudgetRemaining: v.BudgetRemaining,
+		Burn1h:          v.Burn1h,
+		Burn24h:         v.Burn24h,
+		Status:          v.State,
 	}
 }
 
@@ -349,6 +351,8 @@ type domainQualityDataDTO struct {
 	DiscoStale   bool                   `json:"discoStale"`
 	DiscoTrend   []signalDTO            `json:"discoTrend"`
 	SLOs         []sloStatusDTO         `json:"slos"`
+	SLOStale     bool                   `json:"sloStale"`
+	SLOEvaluated bool                   `json:"sloEvaluated"`
 }
 
 func (domainQualityDataDTO) isBucketDataDTO() {}
@@ -365,6 +369,8 @@ func toDomainQualityDataDTO(v service.DomainQualityData) domainQualityDataDTO {
 		DiscoStale:   v.DiscoStale,
 		DiscoTrend:   mapSlice(v.DiscoTrend, toSignalDTO),
 		SLOs:         mapSlice(v.SLOs, toSloStatusDTO),
+		SLOStale:     v.SLOStale,
+		SLOEvaluated: v.SLOEvaluated,
 	}
 }
 

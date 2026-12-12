@@ -1,0 +1,8 @@
+{
+  "events": [
+    { "name": "results_shown", "channel": "discovery", "status": "live", "example": { "results": [] } },
+    { "name": "screen_view", "channel": "operational", "status": "live", "example": { "route": "/search", "screen": "search" } },
+    { "name": "play_start", "channel": "operational", "status": "live", "example": {} },
+    { "name": "oauth_started", "channel": "operational", "status": "planned", "example": {} }
+  ]
+}

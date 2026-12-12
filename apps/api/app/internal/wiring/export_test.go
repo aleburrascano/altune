@@ -36,10 +36,10 @@ func (s AuthSurface) Wrap(ctx context.Context, api http.Handler, transport http.
 
 func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
 
-func SLOJobsRegistered(cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
+func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner}}
-	if err := o.startSLOEvaluator(); err != nil {
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New()}}
+	if err := o.startSLOEvaluator(ctx); err != nil {
 		return nil, err
 	}
 	var names []string

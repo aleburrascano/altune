@@ -38,7 +38,7 @@ func BuildOpenRouter(s RouterSettings) *chi.Mux {
 
 	r.Use(httpserver.CorrelationID)
 	r.Use(httpserver.ObserveRequests(clock.Now,
-		requestmetrics.Observer(s.Latency.Observe),
+		requestmetrics.Observer(s.Latency.Record),
 		httpserver.LogRequest,
 	))
 	r.Use(httpserver.WriteDeadline(clock.Now, s.WriteTimeout))

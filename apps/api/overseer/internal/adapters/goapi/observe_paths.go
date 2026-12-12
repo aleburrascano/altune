@@ -1,7 +1,7 @@
 package goapi
 
 const (
-	observeClientSLIPath          = "/observe/slis/client"
+	observeSLOsPath               = "/observe/slos"
 	observeHealthPath             = "/observe/health"
 	observeMetricsLivePath        = "/observe/metrics/live"
 	observeEvalPath               = "/observe/eval"

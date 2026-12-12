@@ -30,6 +30,7 @@ var (
 
 type SLOEvalDeps struct {
 	Store   ports.SLOStore
+	Routes  ports.RouteOutcomeReader
 	Clock   clock.Func
 	Specs   []domain.SLOSpec
 	Queries []domain.SLOQuery
@@ -65,12 +66,15 @@ type sloResult struct {
 }
 
 type SLOEvaluator struct {
-	store    ports.SLOStore
-	clock    clock.Func
-	specs    []domain.SLOSpec
-	policies map[string]domain.BurnPolicy
-	live     []liveGroup
-	roll     []rollGroup
+	store       ports.SLOStore
+	routes      ports.RouteOutcomeReader
+	readsRoutes bool
+	filters     map[domain.SLOQueryID]domain.RouteFilter
+	clock       clock.Func
+	specs       []domain.SLOSpec
+	policies    map[string]domain.BurnPolicy
+	live        []liveGroup
+	roll        []rollGroup
 
 	mu          sync.Mutex
 	results     map[string]*sloResult
@@ -91,7 +95,8 @@ func NewSLOEvaluator(d SLOEvalDeps) (*SLOEvaluator, error) {
 		return nil, fmt.Errorf("%w: a store and a clock are required", ErrSLOEvalConfig)
 	}
 	e := &SLOEvaluator{
-		store: d.Store, clock: d.Clock, specs: slices.Clone(d.Specs),
+		store: d.Store, routes: d.Routes, readsRoutes: d.Routes != nil, filters: map[domain.SLOQueryID]domain.RouteFilter{},
+		clock: d.Clock, specs: slices.Clone(d.Specs),
 		policies: domain.BurnPolicies(d.Alerts), results: map[string]*sloResult{},
 	}
 	queries := make(map[domain.SLOQueryID]domain.SLOQuery, len(d.Queries))
@@ -107,13 +112,13 @@ func NewSLOEvaluator(d SLOEvalDeps) (*SLOEvaluator, error) {
 func (e *SLOEvaluator) group(queries map[domain.SLOQueryID]domain.SLOQuery) error {
 	rolls := map[domain.SLOQueryID]*rollGroup{}
 	lives := map[string]*liveGroup{}
-	for _, spec := range e.specs {
-		if !domain.IsEvaluable(spec) {
-			continue
+	for _, declared := range e.specs {
+		spec, q, ok, err := e.queryOf(declared, queries)
+		if err != nil {
+			return err
 		}
-		q, ok := queries[spec.Query]
 		if !ok {
-			return fmt.Errorf("%w: %s reads query %s, which is not generated", ErrSLOEvalConfig, spec.Name, spec.Query)
+			continue
 		}
 		e.results[spec.Name] = &sloResult{}
 		if rolls[q.ID] == nil {
@@ -144,6 +149,42 @@ func (e *SLOEvaluator) group(queries map[domain.SLOQueryID]domain.SLOQuery) erro
 	return nil
 }
 
+func (e *SLOEvaluator) queryOf(spec domain.SLOSpec, queries map[domain.SLOQueryID]domain.SLOQuery) (domain.SLOSpec, domain.SLOQuery, bool, error) {
+	if domain.IsRoute(spec) {
+		return e.routeQuery(spec)
+	}
+	if !domain.IsEvaluable(spec) {
+		return spec, domain.SLOQuery{}, false, nil
+	}
+	q, ok := queries[spec.Query]
+	if !ok {
+		return spec, q, false, fmt.Errorf("%w: %s reads query %s, which is not generated", ErrSLOEvalConfig, spec.Name, spec.Query)
+	}
+	return spec, q, true, nil
+}
+
+func (e *SLOEvaluator) routeQuery(spec domain.SLOSpec) (domain.SLOSpec, domain.SLOQuery, bool, error) {
+	if !e.readsRoutes {
+		return spec, domain.SLOQuery{}, false, nil
+	}
+	q := domain.SLOQuery{ID: domain.RouteQueryID(spec)}
+	e.filters[q.ID] = domain.RouteFilterOf(spec)
+	spec.Column = domain.RouteGoodColumn
+	return spec, q, true, nil
+}
+
+func (e *SLOEvaluator) fetch(ctx context.Context, id domain.SLOQueryID, since, until time.Time) ([]domain.SLOQueryRow, error) {
+	filter, isRoute := e.filters[id]
+	if !isRoute {
+		return e.store.RunQuery(ctx, id, since, until)
+	}
+	counts, err := e.routes.RouteCounts(ctx, filter, since, until)
+	if err != nil {
+		return nil, err
+	}
+	return []domain.SLOQueryRow{{Total: counts.Total, Good: map[string]uint64{domain.RouteGoodColumn: counts.Good}}}, nil
+}
+
 func (e *SLOEvaluator) statement(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, sloStatementTime)
 }
@@ -152,7 +193,7 @@ func (e *SLOEvaluator) query(ctx context.Context, id domain.SLOQueryID, since, u
 	stmtCtx, cancel := e.statement(ctx)
 	defer cancel()
 	start := e.clock()
-	rows, err := e.store.RunQuery(stmtCtx, id, since, until)
+	rows, err := e.fetch(stmtCtx, id, since, until)
 	took := e.clock().Sub(start)
 	if err != nil {
 		return nil, took, fmt.Errorf("slo query %s: %w", id, err)

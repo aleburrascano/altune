@@ -54,13 +54,17 @@ type reader interface {
 	AdminDiscographyQuality(ctx context.Context) (domain.DiscographyQuality, error)
 }
 
+type sloReader interface {
+	AdminSLOs(ctx context.Context) (domain.SLOReport, error)
+}
+
 type DomainQualityBucket struct {
 	domain.Inert
 	reader     reader
+	sloReader  sloReader
+	readsSLOs  bool
 	discoTrend domain.Store
 	series     domain.Series
-	acqSLO     *domain.SLOWindow
-	clientSLIs *clientSLIs
 
 	now clock.Func
 
@@ -75,13 +79,16 @@ type DomainQualityBucket struct {
 	lastDisco   *domain.DiscographyQuality
 	discoStale  bool
 	discoReason string
+	lastSLOs    *domain.SLOReport
+	sloStale    bool
+	sloReason   string
 	updated     time.Time
 }
 
 type DomainQualityDeps struct {
-	Reader    reader
-	ClientSLI clientSLIReader
-	Now       clock.Func
+	Reader reader
+	SLOs   sloReader
+	Now    clock.Func
 }
 
 func NewDomainQualityBucket(deps DomainQualityDeps) *DomainQualityBucket {
@@ -89,17 +96,14 @@ func NewDomainQualityBucket(deps DomainQualityDeps) *DomainQualityBucket {
 	if deps.Reader != nil {
 		rd = deps.Reader
 	}
-	b := &DomainQualityBucket{
+	return &DomainQualityBucket{
 		reader:     rd,
+		sloReader:  deps.SLOs,
+		readsSLOs:  deps.SLOs != nil,
 		discoTrend: domain.NewRingStore(discoTrendCapacity),
 		series:     domain.DiscardSeries{},
-		acqSLO:     domain.NewSLOWindow(domain.SongAcquiredSLO),
 		now:        deps.Now,
 	}
-	if deps.ClientSLI != nil {
-		b.clientSLIs = newClientSLIs(deps.ClientSLI)
-	}
-	return b
 }
 
 type acqSample struct {
@@ -137,7 +141,10 @@ func (b *DomainQualityBucket) Collect(ctx context.Context) ([]domain.Signal, err
 		})
 	})
 	group.Go(ctx, func() {
-		b.collectClientSLI(ctx)
+		_ = b.guarded(ctx, "slos", "GET /observe/slos", b.markSLOsStale, func() error {
+			b.collectSLOs(ctx)
+			return nil
+		})
 	})
 	if err := group.Wait(); err != nil {
 		slog.ErrorContext(ctx, "domainquality: a source read panicked past its recovery", logging.KeyError, err)
@@ -200,20 +207,31 @@ func (b *DomainQualityBucket) collectDisco(ctx context.Context) {
 	b.recordDiscoTrend(ctx, disco)
 }
 
-func (b *DomainQualityBucket) collectClientSLI(ctx context.Context) {
-	if b.clientSLIs == nil {
+func (b *DomainQualityBucket) collectSLOs(ctx context.Context) {
+	if !b.readsSLOs {
 		return
 	}
 	readCtx, cancel := context.WithTimeout(ctx, perReadTimeout(ctx, b.now))
 	defer cancel()
-	perr := background.SafeRun(ctx, "domainquality: source read panicked", func() {
-		if err := b.clientSLIs.collect(readCtx, b.now); err != nil {
-			b.logSourceUnreachable(ctx, "client_sli", "GET /observe/slis/client", true, err)
-		}
-	}, "source", "client_sli")
-	if perr != nil {
-		b.logSourceUnreachable(ctx, "client_sli", "GET /observe/slis/client", true, fmt.Errorf("recovered panic: %v", panicValue(perr)))
+	report, err := b.sloReader.AdminSLOs(readCtx)
+	if err != nil {
+		everMirrored := b.markSLOsStale(err)
+		b.logSourceUnreachable(ctx, "slos", "GET /observe/slos", everMirrored, err)
+		return
 	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.lastSLOs = &report
+	b.sloStale = false
+	b.sloReason = ""
+}
+
+func (b *DomainQualityBucket) markSLOsStale(err error) (everMirrored bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.sloStale = true
+	b.sloReason = domain.Classify(err)
+	return b.lastSLOs != nil
 }
 
 func perReadTimeout(ctx context.Context, now clock.Func) time.Duration {
@@ -241,6 +259,8 @@ type DomainQualityData struct {
 	DiscoStale   bool
 	DiscoTrend   []domain.Signal
 	SLOs         []domain.SLOStatus
+	SLOStale     bool
+	SLOEvaluated bool
 }
 
 type AcqWindow struct {
@@ -254,6 +274,7 @@ func (b *DomainQualityBucket) Snapshot() domain.Snapshot {
 	eval, evalStale, evalReason := b.lastEval, b.evalStale, b.evalReason
 	acq, acqStale, acqReason := b.lastAcq, b.acqStale, b.acqReason
 	disco, discoStale, discoReason := b.lastDisco, b.discoStale, b.discoReason
+	sloReport, sloStale, sloReason := b.lastSLOs, b.sloStale, b.sloReason
 	updated := b.updated
 	acqWindow := b.acqWindowRate(now)
 	b.mu.RUnlock()
@@ -264,7 +285,7 @@ func (b *DomainQualityBucket) Snapshot() domain.Snapshot {
 		ID:        b.Meta().ID,
 		Title:     b.Meta().Title,
 		State:     domainState(eval, evalStale, acq, acqStale),
-		Reason:    firstNonEmptyReason(evalReason, acqReason, discoReason),
+		Reason:    firstNonEmptyReason(evalReason, acqReason, discoReason, sloReason),
 		Severity:  severity,
 		Headline:  headline,
 		UpdatedAt: updated,
@@ -278,17 +299,18 @@ func (b *DomainQualityBucket) Snapshot() domain.Snapshot {
 			Discography:  disco,
 			DiscoStale:   discoStale,
 			DiscoTrend:   b.discoTrend.Snapshot(),
-			SLOs:         b.sloStatuses(now),
+			SLOs:         sloStatuses(sloReport),
+			SLOStale:     sloStale,
+			SLOEvaluated: sloReport != nil && sloReport.Evaluating,
 		},
 	}
 }
 
-func (b *DomainQualityBucket) sloStatuses(now time.Time) []domain.SLOStatus {
-	statuses := []domain.SLOStatus{b.acqSLO.Status(now)}
-	if b.clientSLIs == nil {
-		return statuses
+func sloStatuses(report *domain.SLOReport) []domain.SLOStatus {
+	if report == nil {
+		return nil
 	}
-	return append(statuses, b.clientSLIs.statuses(now)...)
+	return report.Statuses
 }
 
 func (b *DomainQualityBucket) acqWindowRate(now time.Time) *AcqWindow {
@@ -425,30 +447,12 @@ func (b *DomainQualityBucket) recordAcq(ctx context.Context, a domain.Acquisitio
 	b.acqReason = ""
 	now := b.now()
 	b.updated = now
-	b.recordAcqSLO(now, a)
 	b.appendAcqSample(a)
 	w := b.acqWindowRate(now)
 	b.mu.Unlock()
 	if w != nil {
 		b.series.Record(ctx, domainQualityBucketID, seriesAcquisitionRate, domain.Point{At: now, Value: w.Rate})
 	}
-}
-
-func (b *DomainQualityBucket) recordAcqSLO(at time.Time, a domain.AcquisitionStatus) {
-	if len(b.acqSamples) == 0 {
-		return
-	}
-	prev := b.acqSamples[len(b.acqSamples)-1]
-	succeeded := counterDelta(prev.succeeded, a.Succeeded)
-	failed := counterDelta(prev.failed, a.Failed)
-	b.acqSLO.Record(at, succeeded, succeeded+failed)
-}
-
-func counterDelta(prev, cur uint64) uint64 {
-	if cur < prev {
-		return cur
-	}
-	return cur - prev
 }
 
 func (b *DomainQualityBucket) appendAcqSample(a domain.AcquisitionStatus) {

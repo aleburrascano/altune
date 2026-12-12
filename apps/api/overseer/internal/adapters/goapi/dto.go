@@ -79,12 +79,27 @@ func fromAcquisitionStatus(d AcquisitionStatusDTO) domain.AcquisitionStatus {
 	}
 }
 
-func fromClientSLI(d ClientSLIResponse) domain.ClientSLICounts {
-	return domain.ClientSLICounts{
-		PlayAttempt: d.PlayAttempt,
-		PlayOK:      d.PlayOk,
-		SignInOK:    d.SigninOk,
-		AuthFailed:  d.AuthFailed,
+func fromSLOs(d SlosResponse) domain.SLOReport {
+	return domain.SLOReport{
+		Evaluating: d.Evaluating,
+		Statuses:   mapSlice(d.Slos, fromSLOStatus),
+	}
+}
+
+func fromSLOStatus(d SloStatusDTO) domain.SLOStatus {
+	return domain.SLOStatus{
+		Name:            domain.SLOName(d.Name),
+		Feature:         domain.SLOFeature(d.Feature),
+		Tier:            domain.SLOTier(d.Tier),
+		Target:          d.Target,
+		WindowDays:      int(d.WindowDays),
+		Good:            d.Good,
+		Total:           d.Total,
+		Attainment:      d.Attainment,
+		BudgetRemaining: d.BudgetRemaining,
+		Burn1h:          d.Burn1h,
+		Burn24h:         d.Burn24h,
+		State:           domain.SLOState(d.Status),
 	}
 }
 

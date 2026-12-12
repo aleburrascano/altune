@@ -1,17 +1,24 @@
 package observer
 
 import (
+	"altune/api/platform/requestmetrics/internal/service"
 	"altune/api/shared/background"
 	"altune/api/shared/httpserver"
 	"net/http"
-	"time"
 )
 
-func New(record func(route string, d time.Duration, status int)) httpserver.Observer {
+func New(record func(service.Request)) httpserver.Observer {
 	return func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 		return r, func(o httpserver.Outcome) {
 			defer background.RecoverContext(r.Context(), "reqmetrics.record_panic")
-			record(o.Route, o.Duration, o.Status)
+			record(service.Request{
+				Method:        o.Method,
+				Route:         o.Route,
+				Duration:      o.Duration,
+				Status:        o.Status,
+				RejectReason:  o.RejectReason,
+				Authenticated: o.UserID != "" || o.RejectReason != "",
+			})
 		}
 	}
 }

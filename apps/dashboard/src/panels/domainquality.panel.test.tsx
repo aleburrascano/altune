@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import DomainQualityPanel, { type Data } from "./domainquality.panel";
 import type { Snapshot, State } from "../types";
 import { required } from "../test/required";
@@ -85,6 +86,52 @@ const fullData: Data = {
       text: "top contamination 80% — <b>x</b> (8/10 suspects)",
     },
   ],
+  slos: [
+    {
+      name: "offline-save-eventually-ready",
+      feature: "offline",
+      tier: "headline",
+      target: 0.99,
+      windowDays: 28,
+      good: 0,
+      total: 0,
+      attainment: null,
+      budgetRemaining: null,
+      burn1h: 0,
+      burn24h: 0,
+      status: "pending-events",
+    },
+    {
+      name: "search-first-result",
+      feature: "search",
+      tier: "diagnostic",
+      target: 0.9,
+      windowDays: 28,
+      good: 95,
+      total: 100,
+      attainment: 0.95,
+      budgetRemaining: 0.5,
+      burn1h: 0.5,
+      burn24h: 0.4,
+      status: "ok",
+    },
+    {
+      name: "account-signin-1s",
+      feature: "account",
+      tier: "headline",
+      target: 0.95,
+      windowDays: 28,
+      good: 90,
+      total: 100,
+      attainment: 0.9,
+      budgetRemaining: -1,
+      burn1h: 3,
+      burn24h: 1.5,
+      status: "burning",
+    },
+  ],
+  sloStale: false,
+  sloEvaluated: true,
 };
 
 describe("DomainQualityPanel", () => {
@@ -98,6 +145,61 @@ describe("DomainQualityPanel", () => {
     expect(screen.getByText("0.87")).toBeInTheDocument();
     expect(container.textContent).toContain("50%");
     expect(container.textContent).toContain("8/10 single-provider, 5 without a shared id");
+  });
+
+  it("lists the SLOs headline first with attainment, budget, burn and a status word", () => {
+    render(<DomainQualityPanel snapshot={snap("live", fullData)} range="1h" />);
+
+    const table = required(screen.getByText("account-signin-1s").closest("table"), "SLO table");
+    const rows = within(table).getAllByRole("row").slice(1);
+
+    expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual([
+      "account-signin-1s",
+      "offline-save-eventually-ready",
+      "search-first-result",
+    ]);
+    const burning = within(rows[0]).getAllByRole("cell").map((c) => c.textContent);
+    expect(burning).toEqual([
+      "account-signin-1s",
+      "account",
+      "headline",
+      "90.00%",
+      "95.00%",
+      "-100%",
+      "3.0",
+      "burning",
+    ]);
+    const pending = within(rows[1]).getAllByRole("cell").map((c) => c.textContent);
+    expect(pending.slice(3)).toEqual(["—", "99.00%", "—", "0.0", "pending events"]);
+  });
+
+  it("sorts the budget column numerically with a negative budget first and a missing one last", async () => {
+    render(<DomainQualityPanel snapshot={snap("live", fullData)} range="1h" />);
+    const table = required(screen.getByText("account-signin-1s").closest("table"), "SLO table");
+
+    await userEvent.click(within(table).getByRole("button", { name: /Budget left/ }));
+
+    const names = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getAllByRole("cell")[0].textContent);
+    expect(names).toEqual(["account-signin-1s", "search-first-result", "offline-save-eventually-ready"]);
+  });
+
+  it("says so when go-api is not evaluating or the SLO read is stale", () => {
+    const off: Data = { ...fullData, sloEvaluated: false, sloStale: true };
+    render(<DomainQualityPanel snapshot={snap("live", off)} range="1h" />);
+
+    expect(screen.getByText(/not evaluating SLOs/)).toBeInTheDocument();
+    expect(screen.getByText(/SLO read is stale/)).toBeInTheDocument();
+  });
+
+  it("shows an empty-state line when no SLOs are served", () => {
+    const none: Data = { ...fullData, slos: null };
+    render(<DomainQualityPanel snapshot={snap("live", none)} range="1h" />);
+
+    expect(screen.getByText("no SLOs reported")).toBeInTheDocument();
+    expect(screen.queryByText(/not evaluating SLOs/)).toBeNull();
   });
 
   it("renders the served suspect-rate headline with its last-sample age", async () => {
@@ -199,7 +301,8 @@ describe("DomainQualityPanel", () => {
       },
     };
     render(<DomainQualityPanel snapshot={snap("live", divergent)} range="1h" />);
-    const rows = screen.getAllByRole("row").slice(1);
+    const table = required(screen.getByText("No-Id B").closest("table"), "discography table");
+    const rows = within(table).getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("No-Id B");
     expect(rows[0]).not.toHaveTextContent("Id-Verified A");
   });
@@ -232,6 +335,9 @@ describe("DomainQualityPanel", () => {
       discography: null,
       discoStale: true,
       discoTrend: null,
+      slos: null,
+      sloStale: true,
+      sloEvaluated: false,
     };
     const { container } = render(
       <DomainQualityPanel snapshot={snap("source_down", empty)} range="1h" />,
@@ -316,6 +422,9 @@ describe("on the panel kit", () => {
         text: "top contamination 40% — Evil (4/10 suspects)",
       },
     ],
+    slos: [],
+    sloStale: false,
+    sloEvaluated: true,
   };
 
   function snap(state: State, data: Data): Snapshot<Data> {
@@ -439,6 +548,9 @@ describe("on the panel kit", () => {
         discography: null,
         discoStale: true,
         discoTrend: null,
+        slos: null,
+        sloStale: true,
+        sloEvaluated: false,
       };
       openDomainQuality(snap("source_down", empty));
 

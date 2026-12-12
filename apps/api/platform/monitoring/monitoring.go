@@ -20,9 +20,7 @@ type (
 	AcquisitionReader        = ports.AcquisitionReader
 	AcquisitionTools         = ports.AcquisitionTools
 	AlertNotifier            = ports.AlertNotifier
-	AuthFailureCounter       = ports.AuthFailureCounter
 	ClientEventStore         = ports.ClientEventStore
-	ClientSLIReader          = ports.ClientSLIReader
 	OpenClientEventStore     = ports.OpenClientEventStore
 	CoverageEvents           = ports.CoverageEvents
 	DiscographyCase          = ports.DiscographyCase
@@ -51,7 +49,10 @@ type (
 	Probes                   = service.Probes
 	RequestLatency           = domain.RequestLatency
 	RequestLatencyReader     = ports.RequestLatencyReader
+	RouteFilter              = domain.RouteFilter
 	RouteLatency             = domain.RouteLatency
+	RouteOutcomeReader       = ports.RouteOutcomeReader
+	WindowCounts             = domain.WindowCounts
 	SLOEvaluator             = service.SLOEvaluator
 	SLOReportReader          = ports.SLOReportReader
 	SnapshotReader           = ports.SnapshotReader
@@ -71,7 +72,6 @@ var (
 	EraseClientEventsOfDeletedIdentities = service.EraseClientEventsOfDeletedIdentities
 	OperatorGate                         = handler.OperatorGate
 	NewAlertMonitor                      = service.NewAlertMonitor
-	NewClientSLI                         = service.NewClientSLI
 	NewEvalMeter                         = service.NewEvalMeter
 	NewEventFeed                         = service.NewEventFeed
 	NewEventTap                          = service.NewEventTap
@@ -85,9 +85,9 @@ var (
 	PruneClientEvents                    = service.PruneClientEvents
 )
 
-func NewSLOEvaluator(store ports.SLOStore, now clock.Func) (*SLOEvaluator, error) {
+func NewSLOEvaluator(store ports.SLOStore, routes ports.RouteOutcomeReader, now clock.Func) (*SLOEvaluator, error) {
 	evaluator, err := service.NewSLOEvaluator(service.SLOEvalDeps{
-		Store: store, Clock: now, Specs: domain.SLOSpecs(), Queries: domain.SLOQueries(), Alerts: domain.SLOAlerts(),
+		Store: store, Routes: routes, Clock: now, Specs: domain.SLOSpecs(), Queries: domain.SLOQueries(), Alerts: domain.SLOAlerts(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("slo evaluator: %w", err)

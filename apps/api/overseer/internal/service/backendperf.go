@@ -48,7 +48,6 @@ type BackendPerfBucket struct {
 	reader  metricsReader
 	history domain.Store
 	series  domain.Series
-	slos    searchSLOs
 
 	mu      sync.RWMutex
 	last    domain.LatencyMetrics
@@ -76,7 +75,6 @@ func NewBackendPerfBucket(deps BackendPerfDeps) *BackendPerfBucket {
 		reader:  reader,
 		history: domain.NewRingStore(backendPerfHistoryCapacity),
 		series:  domain.DiscardSeries{},
-		slos:    newSearchSLOs(),
 		now:     deps.Now,
 	}
 }
@@ -102,9 +100,6 @@ func (b *BackendPerfBucket) Collect(ctx context.Context) ([]domain.Signal, error
 	w := b.advanceWindow(live.Latency, b.now())
 	stats := routeStats(w.latency)
 	b.recordSeries(ctx, w, stats)
-	if w.measured {
-		b.slos.record(w.at, w.latency.Routes[searchRoute])
-	}
 	b.recordFresh(w.latency)
 	return []domain.Signal{throughputSignal(w)}, nil
 }
@@ -162,7 +157,6 @@ type window struct {
 	requests  uint64
 	perSecond float64
 	at        time.Time
-	measured  bool
 }
 
 func (b *BackendPerfBucket) advanceWindow(cur domain.LatencyMetrics, at time.Time) window {
@@ -175,9 +169,8 @@ func (b *BackendPerfBucket) advanceWindow(cur domain.LatencyMetrics, at time.Tim
 	if secs := at.Sub(b.prevAt).Seconds(); b.havePrev && secs > 0 {
 		perSecond = float64(requests) / secs
 	}
-	measured := b.havePrev
 	b.prev, b.prevAt, b.havePrev = cur, at, true
-	return window{latency: delta, requests: requests, perSecond: perSecond, at: at.UTC(), measured: measured}
+	return window{latency: delta, requests: requests, perSecond: perSecond, at: at.UTC()}
 }
 
 func windowedLatency(prev, cur domain.LatencyMetrics) domain.LatencyMetrics {
@@ -242,7 +235,6 @@ func (b *BackendPerfBucket) Store(ctx context.Context, signals []domain.Signal) 
 type BackendPerfData struct {
 	Routes     []RouteStat
 	Throughput []domain.Signal
-	SLOs       []domain.SLOStatus
 }
 
 func (b *BackendPerfBucket) Snapshot() domain.Snapshot {
@@ -267,7 +259,7 @@ func (b *BackendPerfBucket) Snapshot() domain.Snapshot {
 		Severity:  severity,
 		Headline:  headline,
 		UpdatedAt: updated,
-		Data:      BackendPerfData{Routes: stats, Throughput: b.history.Snapshot(), SLOs: b.slos.statuses(b.now())},
+		Data:      BackendPerfData{Routes: stats, Throughput: b.history.Snapshot()},
 	}
 }
 

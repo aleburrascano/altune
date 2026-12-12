@@ -190,6 +190,22 @@ func TestMiddleware_TheVerifiedUserReachesTheRequestCompleteLine(t *testing.T) {
 	}
 }
 
+func TestMiddleware_ARejectedTokenReachesTheRequestOutcomeWithItsReason(t *testing.T) {
+	var outcomes []httpserver.Outcome
+	observe := func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
+		return r, func(o httpserver.Outcome) { outcomes = append(outcomes, o) }
+	}
+	verifier := stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired, Detail: "token expired"})
+	next, _ := noopHandler()
+	handler := httpserver.ObserveRequests(wallclock.Now, observe)(authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next))
+
+	serveBearer(t, handler, "203.0.113.7:1", "stale")
+
+	if len(outcomes) != 1 || outcomes[0].RejectReason != reasonExpired || outcomes[0].Status != http.StatusUnauthorized {
+		t.Fatalf("outcomes = %+v, want one 401 with the reject reason %q", outcomes, reasonExpired)
+	}
+}
+
 func TestMiddleware_ValidToken(t *testing.T) {
 	uid := ids.NewUserId(ids.Real())
 	verifier := stubVerifier(uid, nil)

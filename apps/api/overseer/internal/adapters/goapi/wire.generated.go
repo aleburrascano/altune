@@ -51,15 +51,6 @@ type CapturedRecord struct {
 	Time  time.Time         `json:"time"`
 }
 
-type ClientSLIResponse struct {
-	AuthFailed  uint64 `json:"auth_failed"`
-	PlayAttempt uint64 `json:"play_attempt"`
-	PlayOk      uint64 `json:"play_ok"`
-	SigninOk    uint64 `json:"signin_ok"`
-	SinceMs     int64  `json:"since_ms"`
-	UntilMs     int64  `json:"until_ms"`
-}
-
 type DependencyDetailDTO struct {
 	AuthError      string    `json:"auth_error,omitempty"`
 	AuthLatencyMs  int64     `json:"auth_latency_ms"`

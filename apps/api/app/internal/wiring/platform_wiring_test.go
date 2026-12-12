@@ -937,7 +937,7 @@ func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 	defer metrics.Gauge("playback_now_playing_enrichment_breaker_open").Set(0)
 	const route = "/v1/live-snapshot-probe/{status}"
 	router := chi.NewRouter()
-	router.Use(httpserver.ObserveRequests(clock.Now, requestmetrics.Observer(latency.Observe)))
+	router.Use(httpserver.ObserveRequests(clock.Now, requestmetrics.Observer(latency.Record)))
 	router.Get(route, func(w http.ResponseWriter, r *http.Request) {
 		status, _ := strconv.Atoi(chi.URLParam(r, "status"))
 		w.WriteHeader(status)

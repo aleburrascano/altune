@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 )
@@ -361,5 +362,90 @@ func TestSLOEvaluator_EveryQueryRunsUnderAFiveSecondStatementTimeout(t *testing.
 		if left <= 4*time.Second || left > 5*time.Second {
 			t.Errorf("a query ran with %v left, want a deadline of 5 s", left)
 		}
+	}
+}
+
+type fakeRoutes struct {
+	counts domain.WindowCounts
+	err    error
+	asked  []domain.RouteFilter
+}
+
+func (f *fakeRoutes) RouteCounts(_ context.Context, filter domain.RouteFilter, _, _ time.Time) (domain.WindowCounts, error) {
+	f.asked = append(f.asked, filter)
+	return f.counts, f.err
+}
+
+var routeSpecs = []domain.SLOSpec{
+	{Name: "account-no-expired", Feature: "account", Tier: "headline", Shape: "route", Target: 0.999, WindowDays: 28, Policy: "default", Route: "any authenticated", RouteNotRejectReason: "expired"},
+	{Name: "account-not-throttled", Feature: "account", Tier: "diagnostic", Shape: "route", Target: 0.999, WindowDays: 28, Route: "POST /auth/v1/token", RouteNotStatus: 429},
+}
+
+func newRouteEvaluator(t *testing.T, routes *fakeRoutes, clk *clocktest.Manual) *service.SLOEvaluator {
+	t.Helper()
+	deps := service.SLOEvalDeps{Store: memory.NewSLOStore(), Clock: clk.Func(), Specs: routeSpecs, Alerts: sloAlerts}
+	if routes != nil {
+		deps.Routes = routes
+	}
+	e, err := service.NewSLOEvaluator(deps)
+	if err != nil {
+		t.Fatalf("NewSLOEvaluator: %v", err)
+	}
+	return e
+}
+
+func TestSLOEvaluator_ARouteSLOReadsItsCountsFromTheRouteOutcomesAndBurns(t *testing.T) {
+	routes := &fakeRoutes{counts: domain.WindowCounts{Good: 70, Total: 100}}
+	e := newRouteEvaluator(t, routes, clocktest.NewManual(testNow))
+
+	if err := e.Live(t.Context()); err != nil {
+		t.Fatalf("Live: %v", err)
+	}
+	if err := e.Rollup(t.Context()); err != nil {
+		t.Fatalf("Rollup: %v", err)
+	}
+
+	long, short, err := e.BurnWindows("account-no-expired")
+	if err != nil || long != routes.counts || short != routes.counts {
+		t.Fatalf("BurnWindows = %+v, %+v, %v, want the route counts in both windows", long, short, err)
+	}
+	st := statusOf(t, e, "account-no-expired")
+	if attained, ok := domain.Attainment(st.Counts); st.State != domain.SLOStateBurning || !ok || attained != 0.7 {
+		t.Errorf("status = %s with %+v, want burning at 70%% of the route counts", st.State, st.Counts)
+	}
+	if st := statusOf(t, e, "account-not-throttled"); st.State != domain.SLOStateOK {
+		t.Errorf("the diagnostic route SLO = %s, want ok", st.State)
+	}
+	want := domain.RouteFilter{Route: "POST /auth/v1/token", NotStatus: 429}
+	if !slices.Contains(routes.asked, want) || !slices.Contains(routes.asked, domain.RouteFilter{Route: "any authenticated", NotRejectReason: "expired"}) {
+		t.Errorf("filters asked = %+v, want each SLO's own route, status and reason", routes.asked)
+	}
+}
+
+func TestSLOEvaluator_ARouteSLOWithoutARouteReaderIsNotEvaluated(t *testing.T) {
+	e := newRouteEvaluator(t, nil, clocktest.NewManual(testNow))
+
+	if st := statusOf(t, e, "account-no-expired"); st.State != domain.SLOStateNotEvaluating {
+		t.Errorf("status = %s, want not-evaluating", st.State)
+	}
+}
+
+func TestSLOEvaluator_AFailedRouteReadKeepsTheLastWindowsAndMarksThemStale(t *testing.T) {
+	clk := clocktest.NewManual(testNow)
+	routes := &fakeRoutes{counts: domain.WindowCounts{Good: 99, Total: 100}}
+	e := newRouteEvaluator(t, routes, clk)
+	if err := e.Live(t.Context()); err != nil {
+		t.Fatalf("first Live: %v", err)
+	}
+	clk.Advance(2 * time.Minute)
+	routes.err = errors.New("database down")
+
+	if err := e.Live(t.Context()); err == nil {
+		t.Fatal("Live after a failed read = nil, want the error")
+	}
+
+	long, _, err := e.BurnWindows("account-no-expired")
+	if !errors.Is(err, service.ErrSLOStale) || long.Total != 100 {
+		t.Errorf("BurnWindows = %+v, %v, want the previous 100 and ErrSLOStale", long, err)
 	}
 }

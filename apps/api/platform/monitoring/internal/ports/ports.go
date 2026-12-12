@@ -60,6 +60,10 @@ type SLOStore interface {
 	DailyTotals(ctx context.Context, since, until time.Time) ([]domain.SLODailyTotal, error)
 }
 
+type RouteOutcomeReader interface {
+	RouteCounts(ctx context.Context, f domain.RouteFilter, since, until time.Time) (domain.WindowCounts, error)
+}
+
 type SLOBurnReader interface {
 	BurnWindows(slo string) (long, short domain.WindowCounts, err error)
 }
@@ -72,18 +76,6 @@ type ClientEventStore interface {
 	Append(ctx context.Context, event domain.ClientEvent) error
 	EraseRowsOfDeletedIdentities(ctx context.Context) (int64, error)
 	Prune(ctx context.Context, now time.Time) (int64, error)
-}
-
-type ClientHealthReader interface {
-	HealthTotals(ctx context.Context, eventType domain.ClientEventType, keys []string, since, until time.Time) (map[string]uint64, error)
-}
-
-type AuthFailureCounter interface {
-	AuthFailureTotal(ctx context.Context, since, until time.Time) (uint64, error)
-}
-
-type ClientSLIReader interface {
-	ClientSLI(ctx context.Context, since, until time.Time) (domain.ClientSLICounts, error)
 }
 
 type PostgresHealthReader interface {

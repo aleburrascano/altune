@@ -177,15 +177,17 @@ func TestSourceCanary_RegisteredWhenYouTubeMusicIsEnabled(t *testing.T) {
 	}
 }
 
-func TestSLOEval_RegistersBothJobsWhenOn(t *testing.T) {
+func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlushWhenOn(t *testing.T) {
 	cfg := jwksConfig(t)
 	cfg.SLOEval = "on"
 
-	got, err := wiring.SLOJobsRegistered(cfg, unreachablePool(t))
+	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
 	if err != nil {
 		t.Fatalf("SLOJobsRegistered: %v", err)
 	}
-	want := []string{string(jobs.SLOLive), string(jobs.SLORollup)}
+	slices.Sort(got)
+	want := []string{string(jobs.RouteOutcomeFlush), string(jobs.SLOLive), string(jobs.SLORollup)}
+	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("jobs registered with SLO_EVAL=on = %v, want %v", got, want)
 	}
@@ -195,7 +197,7 @@ func TestSLOEval_RegistersNoJobWhenOff(t *testing.T) {
 	cfg := jwksConfig(t)
 	cfg.SLOEval = "off"
 
-	got, err := wiring.SLOJobsRegistered(cfg, unreachablePool(t))
+	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
 	if err != nil {
 		t.Fatalf("SLOJobsRegistered: %v", err)
 	}
@@ -565,6 +567,7 @@ func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 		jobs.AcquisitionSourceCanary:  {state: canaryState(rig), shows: []string{"ok=true"}, hidden: []string{"ok=false"}},
 		jobs.AlertMonitor:             {seed: w.seedZeroResultSearches, state: alertState(rig), shows: []string{"coverage_zero_result fired=1"}},
 		jobs.EvalMeter:                {state: evalState(rig), shows: []string{"ran=true"}},
+		jobs.RouteOutcomeFlush:        {act: w.flushProbeOutcome(rig), state: w.flushedOutcomeState, shows: []string{"probe routes=1"}},
 		jobs.SLOLive:                  {state: w.sloState(rig), shows: []string{"evaluating=true live=true"}},
 		jobs.SLORollup:                {seed: w.seedGoodSearch, state: w.sloState(rig), shows: []string{"rollup=true", "search-fanout-cost=1/1", "search-zero-results-rare=1/1"}},
 	}
@@ -850,6 +853,23 @@ func evalState(rig *jobRig) func(t *testing.T) string {
 }
 
 const sloProofVersion = "slo-proof"
+
+const flushProbePath = "/observe/metrics/live"
+
+func (w *jobWorld) flushProbeOutcome(rig *jobRig) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		if code, body := getAs(t, rig.handler(), flushProbePath, rig.operator); code != http.StatusOK {
+			t.Fatalf("GET %s = %d: %s", flushProbePath, code, body)
+		}
+		rig.passAgain(t, []jobs.Name{jobs.RouteOutcomeFlush})
+	}
+}
+
+func (w *jobWorld) flushedOutcomeState(t *testing.T) string {
+	t.Helper()
+	return fmt.Sprintf("probe routes=%s", rowsAsText(t, w.pool, `SELECT count(DISTINCT route)::text FROM route_outcomes WHERE route LIKE '%metrics/live%'`))
+}
 
 func (w *jobWorld) seedGoodSearch(t *testing.T) {
 	t.Helper()

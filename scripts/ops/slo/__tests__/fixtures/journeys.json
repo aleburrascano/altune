@@ -1,0 +1,33 @@
+{
+  "slos": [
+    {
+      "name": "search-fixture-live",
+      "good": [
+        { "table": "search_events", "event_type": "results_shown", "correlation_id": "synth-search-fixture-live-good", "offset_ms": 0, "payload": { "results": [] } }
+      ],
+      "bad": [
+        { "table": "search_events", "event_type": "results_shown", "correlation_id": "synth-search-fixture-live-bad", "offset_ms": 0, "payload": { "results": [], "provider_calls": 9 } }
+      ]
+    },
+    {
+      "name": "play-fixture-live",
+      "good": [
+        { "table": "client_events", "event_type": "screen_view", "correlation_id": "synth-play-fixture-live-good", "offset_ms": 0, "payload": {} },
+        { "table": "client_events", "event_type": "play_start", "correlation_id": "synth-play-fixture-live-good", "offset_ms": 1, "payload": { "elapsed_ms": 100 } }
+      ],
+      "bad": [
+        { "table": "client_events", "event_type": "screen_view", "correlation_id": "synth-play-fixture-live-bad", "offset_ms": 0, "payload": {} },
+        { "table": "client_events", "event_type": "play_start", "correlation_id": "synth-play-fixture-live-bad", "offset_ms": 1, "payload": { "elapsed_ms": 9000 } }
+      ]
+    },
+    {
+      "name": "account-fixture-planned",
+      "good": [
+        { "table": "client_events", "event_type": "oauth_started", "correlation_id": "synth-account-fixture-planned-good", "offset_ms": 0, "payload": {} }
+      ],
+      "bad": [
+        { "table": "client_events", "event_type": "oauth_started", "correlation_id": "synth-account-fixture-planned-bad", "offset_ms": 0, "payload": {} }
+      ]
+    }
+  ]
+}

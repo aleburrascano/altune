@@ -156,23 +156,6 @@ func (r *PostgresEventStore) ZeroResultTotal(ctx context.Context, since time.Tim
 	return total, nil
 }
 
-const authFailureTotalSQL = `SELECT COUNT(*)
-	FROM search_events
-	WHERE event_type = $1
-		AND occurred_at >= $2
-		AND occurred_at < $3`
-
-func (r *PostgresEventStore) AuthFailureTotal(ctx context.Context, since, until time.Time) (uint64, error) {
-	var total uint64
-	err := r.pool.QueryRow(ctx, authFailureTotalSQL,
-		domain.InteractionTypeAuthFailed.String(), since.UTC(), until.UTC(),
-	).Scan(&total)
-	if err != nil {
-		return 0, fmt.Errorf("count auth failure events: %w", err)
-	}
-	return total, nil
-}
-
 var nonZeroNoClickQueriesSQL = fmt.Sprintf(`SELECT e.query_norm, COUNT(*) AS cnt
 	FROM search_events e
 	WHERE e.event_type = $1

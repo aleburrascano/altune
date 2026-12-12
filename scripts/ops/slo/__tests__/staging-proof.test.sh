@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+FIXTURES="$HERE/__tests__/fixtures"
+FAILURES=0
+CASES=0
+WORK=$(mktemp -d)
+FAKE_PID=
+trap 'stop_fake; rm -rf "$WORK"' EXIT
+
+mkdir -p "$WORK/bin"
+for tool in curl node; do
+    cat >"$WORK/bin/$tool" <<'EOF'
+#!/usr/bin/env bash
+echo "$(basename "$0") $*" >>"$STUB_LOG"
+exit 99
+EOF
+    chmod +x "$WORK/bin/$tool"
+done
+
+fail() {
+    printf 'FAIL: %s\n      %s\n' "$CASE" "$1"
+    FAILURES=$((FAILURES + 1))
+}
+
+begin() {
+    CASE=$1
+    CASES=$((CASES + 1))
+}
+
+start_fake() {
+    coproc FAKE { exec node "$HERE/__tests__/fake-api.mjs" "$FIXTURES/journeys.json" "$FIXTURES/catalog.json"; }
+    read -r PORT <&"${FAKE[0]}"
+    export SLO_PROOF_STAGING_URL="http://127.0.0.1:$PORT"
+}
+
+stop_fake() {
+    if [ -n "$FAKE_PID" ]; then
+        kill "$FAKE_PID" 2>/dev/null
+        wait "$FAKE_PID" 2>/dev/null
+        FAKE_PID=
+    fi
+}
+
+control() {
+    curl -s -o /dev/null "$SLO_PROOF_STAGING_URL/__$1"
+}
+
+proof() {
+    OUT=$(env \
+        PATH="${STUB_BIN:+$STUB_BIN:}$PATH" STUB_LOG="${STUB_LOG-}" SLO_PROOF_STAGING_URL="${URL_OVERRIDE-${SLO_PROOF_STAGING_URL-}}" \
+        SLO_PROOF_SENDER_EMAIL="${SENDER_EMAIL-sender@x}" SLO_PROOF_SENDER_PASSWORD="${SENDER_PASSWORD-pw}" \
+        SLO_PROOF_OBSERVE_EMAIL="${OBSERVE_EMAIL-observe@x}" SLO_PROOF_OBSERVE_PASSWORD="${OBSERVE_PASSWORD-pw}" \
+        SLO_PROOF_STATE="$WORK/state.json" SLO_PROOF_JOURNEYS="$FIXTURES/journeys.json" SLO_PROOF_CATALOG="$FIXTURES/catalog.json" \
+        bash "$HERE/staging-proof.sh" "$@" 2>&1)
+    RC=$?
+}
+
+expect() {
+    local want=$1
+    shift
+    [ "$RC" = "$want" ] || fail "want exit $want, got $RC: $OUT"
+    for needle in "$@"; do
+        grep -qF -- "$needle" <<<"$OUT" || fail "output lacks '$needle': $OUT"
+    done
+}
+
+refuse_case() {
+    local label=$1
+    shift
+    begin "$label"
+    : >"$WORK/calls.log"
+    STUB_BIN="$WORK/bin" STUB_LOG="$WORK/calls.log" proof "$@"
+    expect 2 "refusing"
+    [ ! -s "$WORK/calls.log" ] || fail "a tool ran before the refusal: $(cat "$WORK/calls.log")"
+}
+
+refuse_case "prod tier is refused" prod
+refuse_case "prod tier is refused whatever its case" PROD
+refuse_case "production tier is refused" production
+refuse_case "send on prod is refused" send prod
+refuse_case "verify on prod is refused" verify prod
+refuse_case "settled on prod is refused" settled prod 1
+
+begin "a prod URL override is refused even on the staging tier"
+: >"$WORK/calls.log"
+STUB_BIN="$WORK/bin" STUB_LOG="$WORK/calls.log" URL_OVERRIDE=https://altune.app proof staging
+expect 2 "refusing https://altune.app"
+[ ! -s "$WORK/calls.log" ] || fail "a tool ran before the refusal: $(cat "$WORK/calls.log")"
+
+begin "an unknown tier is a usage error"
+proof qa
+expect 2 "unknown tier 'qa'"
+
+begin "a missing observe password fails by name and prints no secret"
+OBSERVE_PASSWORD='' proof staging
+expect 2 "SLO_PROOF_OBSERVE_PASSWORD is not set"
+
+start_fake
+
+begin "send then verify before the rollup says to try again"
+proof staging
+expect 3 "sent: 2 SLO journeys" "WAIT  search-fixture-live" "WAIT  play-fixture-live" "have not counted the journeys yet"
+grep -qF "ok  account-fixture-planned: pending-events" <<<"$OUT" || fail "the planned SLO was not asserted pending: $OUT"
+
+begin "verify passes once the rollup counted a good and a bad journey on both channels"
+control rollup
+proof verify staging
+expect 0 "ok  search-fixture-live: +2 total, +1 good, +1 bad" "ok  play-fixture-live: +2 total, +1 good, +1 bad" "ok  channel search_events: 1 driven" "ok  channel client_events: 1 driven" "ok  account-fixture-planned: pending-events" "proven"
+
+begin "both event channels received events as platform synthetic"
+received=$(curl -s "$SLO_PROOF_STAGING_URL/__received")
+[ "$(jq '[.[] | select(.table == "search_events")] | length' <<<"$received")" = 2 ] || fail "search_events did not get one good and one bad: $received"
+[ "$(jq '[.[] | select(.table == "client_events")] | length' <<<"$received")" -ge 5 ] || fail "client_events did not get both journeys and the probe: $received"
+[ "$(jq '[.[] | select(.type == "oauth_started")] | length' <<<"$received")" = 0 ] || fail "a planned event was sent: $received"
+
+begin "settled passes when nothing moved"
+proof settled staging 1
+expect 0 "settled: no SLO total moved"
+
+begin "settled ignores a route SLO whose total moved with every request"
+control route
+control rollup
+proof settled staging 1
+expect 0 "settled: no SLO total moved"
+
+begin "settled without the sync end time is a usage error"
+proof settled staging
+expect 2 "settled needs the epoch milliseconds"
+
+begin "settled does not pass before a rollup recounted after the sync"
+sync_done=$(date +%s%3N)
+control "copy?slo=search-fixture-live"
+proof settled staging "$sync_done"
+expect 3 "older than the sync"
+
+begin "settled fails when copied rows moved a total"
+control rollup
+proof settled staging "$sync_done"
+expect 1 "search-fixture-live: total 2 -> 3" "synced_from_prod"
+
+begin "verify fails when a driven SLO reports a stale evaluator"
+control "flag?key=stale&value=play-fixture-live"
+proof verify staging
+expect 1 "FAIL  play-fixture-live: status stale"
+
+begin "verify fails when a planned SLO claims data"
+control "flag?key=stale&value="
+control "flag?key=pendingok&value=1"
+proof verify staging
+expect 1 "FAIL  account-fixture-planned: status ok, want pending-events"
+control "flag?key=pendingok&value=0"
+
+begin "the observe account without the principal fails on the 403"
+OBSERVE_EMAIL=sender@x proof verify staging
+expect 1 "HTTP 403"
+
+begin "a wrong password fails and does not echo it"
+OBSERVE_PASSWORD='not-the-password-123' proof verify staging
+expect 1 "sign-in failed (HTTP 400)"
+grep -qF 'not-the-password-123' <<<"$OUT" && fail "the password was printed: $OUT"
+
+begin "a server refusing the events fails loudly and names the event"
+control "flag?key=refuse&value=1"
+proof send staging
+expect 1 "refused results_shown"
+control "flag?key=refuse&value=0"
+
+begin "verify without a send names the missing state"
+rm -f "$WORK/state.json"
+proof verify staging
+expect 2 "run 'staging-proof.sh send staging' first"
+
+stop_fake
+
+printf '%s cases, %s failed\n' "$CASES" "$FAILURES"
+[ "$FAILURES" = 0 ]

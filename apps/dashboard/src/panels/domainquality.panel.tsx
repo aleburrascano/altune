@@ -64,6 +64,21 @@ export interface AcqWindow {
   completed: number;
 }
 
+export interface SloStatus {
+  name: string;
+  feature: string;
+  tier: string;
+  target: number;
+  windowDays: number;
+  good: number;
+  total: number;
+  attainment: number | null;
+  budgetRemaining: number | null;
+  burn1h: number;
+  burn24h: number;
+  status: string;
+}
+
 export interface Data {
   eval: EvalStatus | null;
   evalStale: boolean;
@@ -74,6 +89,93 @@ export interface Data {
   discography: DiscographyQuality | null;
   discoStale: boolean;
   discoTrend: Signal[] | null;
+  slos: SloStatus[] | null;
+  sloStale: boolean;
+  sloEvaluated: boolean;
+}
+
+const TIER_ORDER = ["headline", "diagnostic", "aspirational"];
+
+const STATUS_LABELS: Record<string, string> = {
+  ok: "met",
+  burning: "burning",
+  "pending-events": "pending events",
+  "not-evaluating": "not evaluating",
+  stale: "stale",
+};
+
+interface SloRow {
+  name: CellValue;
+  feature: CellValue;
+  tier: CellValue;
+  attainment: CellValue;
+  target: CellValue;
+  budget: CellValue;
+  burn1h: CellValue;
+  status: CellValue;
+}
+
+const SLO_COLUMNS: Column<SloRow>[] = [
+  { key: "name", label: "SLO" },
+  { key: "feature", label: "Feature" },
+  { key: "tier", label: "Tier" },
+  {
+    key: "attainment",
+    label: "28d attainment",
+    align: "right",
+    sortable: true,
+    render: (v) => pctPrecise(numberOrNull(v)),
+  },
+  {
+    key: "target",
+    label: "Target",
+    align: "right",
+    sortable: true,
+    render: (v) => pctPrecise(numberOrNull(v)),
+  },
+  {
+    key: "budget",
+    label: "Budget left",
+    align: "right",
+    sortable: true,
+    render: (v) => (typeof v === "number" ? pct(v) : "—"),
+  },
+  {
+    key: "burn1h",
+    label: "Burn 1h",
+    align: "right",
+    sortable: true,
+    render: (v) => (typeof v === "number" ? v.toFixed(1) : "—"),
+  },
+  { key: "status", label: "Status", sortable: true },
+];
+
+function numberOrNull(value: CellValue): number | null {
+  return typeof value === "number" ? value : null;
+}
+
+function tierRank(tier: string): number {
+  const rank = TIER_ORDER.indexOf(tier);
+  return rank === -1 ? TIER_ORDER.length : rank;
+}
+
+function pctPrecise(fraction: number | null): string {
+  return fraction === null ? "—" : `${(fraction * 100).toFixed(2)}%`;
+}
+
+function sloRows(slos: SloStatus[]): SloRow[] {
+  return [...slos]
+    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || a.name.localeCompare(b.name))
+    .map((s) => ({
+      name: s.name,
+      feature: s.feature,
+      tier: s.tier,
+      attainment: s.attainment,
+      target: s.target,
+      budget: s.budgetRemaining,
+      burn1h: s.burn1h,
+      status: STATUS_LABELS[s.status] ?? s.status,
+    }));
 }
 
 function noIDSuspectRatio(c: DiscographyCase): number | null {
@@ -265,6 +367,16 @@ export default function DomainQualityPanel({ snapshot, range }: PanelProps<Data>
       )}
 
       <DomainQualityTrend state={series} range={range} />
+
+      <Section title="SLOs · headline first">
+        {data.sloStale && (
+          <Notice kind="stale">SLO read is stale — showing the last-known statuses.</Notice>
+        )}
+        {!data.sloEvaluated && (data.slos ?? []).length > 0 && (
+          <Notice kind="stale">go-api is not evaluating SLOs — the statuses below are not live.</Notice>
+        )}
+        <DataTable columns={SLO_COLUMNS} rows={sloRows(data.slos ?? [])} empty="no SLOs reported" />
+      </Section>
 
       <Section title="Discography · worst first">
         <DataTable

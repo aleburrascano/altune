@@ -37,7 +37,7 @@
       "id": "GET /observe/quality/discography"
     },
     {
-      "id": "GET /observe/slis/client"
+      "id": "GET /observe/slos"
     }
   ]
 }
