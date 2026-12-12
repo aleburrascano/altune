@@ -11,15 +11,15 @@ type correlated struct {
 	CorrelationID string `json:"correlation_id,omitempty"`
 }
 
-type Frame struct {
+type frame struct {
 	evt Event
 }
 
-func NewFrame(evt Event) Frame {
-	return Frame{evt: evt}
+func NewFrame(evt Event) json.Marshaler {
+	return frame{evt: evt}
 }
 
-func (f Frame) MarshalJSON() ([]byte, error) {
+func (f frame) MarshalJSON() ([]byte, error) {
 	evt := f.evt
 	body, err := json.Marshal(evt.Payload)
 	if err != nil {
