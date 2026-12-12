@@ -345,6 +345,15 @@ label {
   height: 32px;
 }
 
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--spacing-md);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
 .link {
   min-height: 24px;
   padding: 0;
