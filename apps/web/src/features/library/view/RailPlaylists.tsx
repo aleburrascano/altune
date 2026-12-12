@@ -24,7 +24,7 @@ function PlaylistLinks({ items }: PlaylistLinksProps) {
     <div className="rail-scroll">
       {items.map((playlist) => (
         <NavLink key={playlist.id} to={playlistPath(playlist)} className="rail-item">
-          <Thumb url={playlist.artworkUrls[0] ?? null} round="square" />
+          <Thumb url={playlist.artworkUrls[0] ?? null} round="square" placeholder="playlist" />
           <span className="ellipsis">{playlist.name}</span>
         </NavLink>
       ))}
@@ -41,7 +41,7 @@ export function RailPlaylists() {
   return (
     <section className="rail-group" aria-labelledby={titleId}>
       <header>
-        <h2 className="overline" id={titleId}>
+        <h2 className="kicker" id={titleId}>
           {strings.library.chip.playlists.title}
         </h2>
         <ActionButton

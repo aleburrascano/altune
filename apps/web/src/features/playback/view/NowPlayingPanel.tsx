@@ -84,7 +84,7 @@ function OpenPanel({ current }: OpenPanelProps) {
   return (
     <aside ref={ref} className="panel" aria-labelledby={labelId}>
       <div className="panel-head">
-        <h2 className="overline" id={labelId}>
+        <h2 className="kicker" id={labelId}>
           {strings.playback.nowPlaying.title}
         </h2>
         <div className="flex items-center">

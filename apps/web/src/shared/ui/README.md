@@ -1,6 +1,6 @@
 `ui` owns the small pieces every feature words and draws the same way: the loading and retry notices, the thumbnail, the modal dialog, how a length and a failure reason read, and which image addresses a page may load.
 
-A piece here takes plain props and knows no feature. A feature's own screens stay in the feature; a piece moves here when a second feature needs it, so two copies never drift.
+A piece here takes plain props and knows no feature. The thumbnail draws a centred icon (album, artist, or the one a caller names) while it has no image, and the large cover then gets the hero gradient. A feature's own screens stay in the feature; a piece moves here when a second feature needs it, so two copies never drift.
 
 ## Must not
 

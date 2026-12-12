@@ -157,7 +157,7 @@ label {
   color: var(--color-text-secondary);
 }
 
-.overline {
+.kicker {
   font:
     var(--text-style-overline-font-size) / var(--text-style-overline-line-height)
     var(--ff-body-strong);
@@ -554,6 +554,23 @@ label {
   max-width: none;
   align-self: start;
   justify-self: stretch;
+}
+
+.thumb > .icon {
+  width: 40%;
+  height: 40%;
+  max-width: 32px;
+  max-height: 32px;
+}
+
+.thumb-hero {
+  border: 0;
+  background: linear-gradient(
+    135deg,
+    var(--color-hero-gradient-start),
+    var(--color-hero-gradient-end)
+  );
+  color: var(--color-on-accent);
 }
 
 .thumb-image {
