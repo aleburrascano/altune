@@ -415,7 +415,7 @@ fi
 [ $missing = 1 ] && { echo "run: incomplete, see SKIP lines"; exit 3; }
 echo "run: $tier green, $selected checks in ${SECONDS}s (budget ${budget}s)"
 if [ "$SECONDS" -gt "$budget" ]; then
-  echo "run: OVER BUDGET: the $tier tier took ${SECONDS}s and its budget is ${budget}s (scripts/check/budgets). Make the slowest check faster or move it to a slower tier (its tiers= line in its checks/ folder); the slowest this run:"
+  echo "run: OVER BUDGET: the $tier tier took ${SECONDS}s and its budget is ${budget}s (scripts/check/budgets). Make the slowest check faster or move it to a slower tier (its tiers= line in its checks/ folder). When one shard ran far longer than the others, the weights in scripts/check/timings are stale: refresh them with scripts/check/timings-from-log.sh from the logs of recent runs. The slowest this run:"
   cat "$work"/*.secs 2>/dev/null | sort -t "$(printf '\t')" -k1,1nr | head -n 3 | awk -F '\t' '{ printf "  %ss  %s\n", $1, $2 }'
   [ "${CHECK_BUDGET:-}" != enforce ] || exit 1
 fi

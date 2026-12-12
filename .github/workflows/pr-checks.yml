@@ -311,6 +311,9 @@ jobs:
             ~/go/bin
           key: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-${{ github.sha }}
           restore-keys: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-
+      - name: Swift toolchain, for the cache key
+        id: swift
+        run: echo "version=$(swift --version 2>/dev/null | awk '/Swift version/ { print $3; exit }')" | tee -a "$GITHUB_OUTPUT"
       - name: lint and Swift build caches (actions/cache 4.2.3, pinned)
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
         with:
@@ -318,9 +321,10 @@ jobs:
             .cache/golangci-lint-*
             apps/ios/AltuneKit/.build
             apps/ios/Tools/OpenAPIGenerator/.build
-          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-${{ github.sha }}
+          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ steps.swift.outputs.version }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-${{ github.sha }}
           restore-keys: |
-            build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-
+            build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ steps.swift.outputs.version }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-
+            build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ steps.swift.outputs.version }}-
             build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-
       - name: pinned CLI tools (jdx/mise-action 5.2.10, pinned)
         uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a
@@ -353,7 +357,7 @@ jobs:
             .cache/golangci-lint-*
             apps/ios/AltuneKit/.build
             apps/ios/Tools/OpenAPIGenerator/.build
-          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-${{ github.sha }}
+          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ steps.swift.outputs.version }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-${{ github.sha }}
 
   pr-checks:
     needs: [changes, backend-tests, mobile-tests, mobile-quality, ios-simulator, workflow-lint, precheck]
