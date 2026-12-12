@@ -70,7 +70,26 @@ After a restore of `altune_staging` from a dump (`--no-owner` hands every object
 
 ## Sign-up lock
 
-Staging has `AUTH_SIGNUP_ENABLED=false`, so nobody can register on their own, and Caddy answers 404 on `/auth/v1/admin`, so there is no public way to add a user. No tester tool exists yet (#4103, owner decision 2026-12-04): all testers already exist in the copied `auth` schema. Before the first new tester is needed, add a tool that creates a user; the new user's email must match their prod account so the sync matches it.
+Staging has `AUTH_SIGNUP_ENABLED=false`, so nobody can register on their own, and Caddy answers 404 on `/auth/v1/admin`, so there is no public way to add a user. Use the tool below.
+
+## Adding a tester or a proof account
+
+`create-staging-user` is a go-api subcommand. It runs the auth module's own sign-up code (password strength rules, bcrypt, the one writer of the `auth` tables) with sign-up and mail left out, and confirms the user. It refuses unless `ENV` is `staging` and `AUTH_DATABASE_URL` (and `DATABASE_URL`, when set) name the database `altune_staging`. It generates the password, never prints it, and writes `<email-var>=<email>` and `<password-var>=<password>` to a new mode-600 file you name. It will not overwrite a file, and removes it if the create fails. The container's `/tmp` is a tmpfs, so the file is gone after a recreate.
+
+It needs the release that carries it. On the VM:
+
+```bash
+api=$(docker ps --filter name=^altune-staging-go-api- --format '{{.Names}}' | head -1)
+docker exec "$api" /app create-staging-user --email proof@altune.invalid --out /tmp/new-user.env --email-var PROOF_EMAIL --password-var PROOF_PASSWORD
+docker exec "$api" cat /tmp/new-user.env >> ~/the-secret-env-file
+docker exec "$api" rm /tmp/new-user.env
+```
+
+Read the file straight into its destination, never to a terminal. A real tester's email must equal their prod email, so the sync matches and fills it; a proof account uses the reserved `.invalid` domain, which no prod account can have.
+
+### What the nightly sync does to a staging user with no prod match
+
+It keeps it. `staging-sync.sh` only reads `auth.users` (to match by email) and never writes the `auth` schema, so the user, its sessions and its password survive. Its rows in the `user` and `child` tables are not in the account map, so the swap neither deletes nor overwrites them; `staging-sync.test.sh` checks the auth row and the data of such an account. Two limits: `global` tables are replaced wholesale on every sync, and the sync fails with "no prod account has a staging twin" only when no account at all matches. A restore of `altune_staging` from a dump drops accounts added after the dump.
 
 ## Auth settings as code
 

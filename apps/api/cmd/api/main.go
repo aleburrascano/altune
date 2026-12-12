@@ -50,9 +50,22 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return reportCommand(commands.RunJourneyCheck(cfg))
 	case "sweep-staging-audio":
 		return reportCommand(commands.RunSweepStagingAudio(cfg, runMode(cmd, args, "execute")))
+	case "create-staging-user":
+		return reportCommand(commands.RunCreateStagingUser(cfg, stagingUserRequest(cmd, args), os.Stdout))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user]", cmd)
 	}
+}
+
+func stagingUserRequest(name string, args []string) commands.StagingUserRequest {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	var req commands.StagingUserRequest
+	fs.StringVar(&req.Email, "email", "", "email of the user to create")
+	fs.StringVar(&req.OutPath, "out", "", "new file that receives the email and password, mode 600")
+	fs.StringVar(&req.EmailVar, "email-var", "USER_EMAIL", "variable name for the email line")
+	fs.StringVar(&req.PasswordVar, "password-var", "USER_PASSWORD", "variable name for the password line")
+	_ = fs.Parse(args)
+	return req
 }
 
 func reportCommand(err error) error {
