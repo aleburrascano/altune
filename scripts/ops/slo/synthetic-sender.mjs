@@ -30,6 +30,7 @@ const ATTEMPTS = 3;
 const RETRYABLE = new Set([502, 503, 504]);
 const TOO_MANY = 429;
 const MAX_RETRY_AFTER_SECONDS = 70;
+const MAX_RATE_WAITS = 6;
 
 const usage =
   "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven) and which wait on a planned event; send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
@@ -153,7 +154,10 @@ function retryAfterSeconds(res) {
 
 async function post(base, token, request) {
   let last = '';
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+  let waits = 0;
+  let attempt = 0;
+  while (attempt < ATTEMPTS) {
+    attempt += 1;
     try {
       const res = await fetch(`${base}${ROUTES[request.table]}`, {
         method: 'POST',
@@ -163,7 +167,9 @@ async function post(base, token, request) {
       });
       if (res.status === 204) return;
       last = `HTTP ${res.status} ${(await res.text()).slice(0, 200)}`;
-      if (res.status === TOO_MANY) {
+      if (res.status === TOO_MANY && waits < MAX_RATE_WAITS) {
+        waits += 1;
+        attempt -= 1;
         await pause(retryAfterSeconds(res));
         continue;
       }

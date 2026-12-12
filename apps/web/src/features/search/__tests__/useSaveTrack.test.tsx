@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 const PATH = '/search?q=first+light';
 const START_MS = 5_000;
 const TAP_TO_RENDER_MS = 40;
+const SERVER_WAIT_MS = 500;
 
 describe('the events a save sends', () => {
   it('[discover.result.add] sends add_tapped and track_save_requested for a save the server accepted', async () => {
@@ -55,6 +56,7 @@ describe('the events a save sends', () => {
       record: (event) => {
         telemetry.record(event);
         if (event.type === 'add_tapped') now += TAP_TO_RENDER_MS;
+        if (event.type === 'track_save_requested') now += SERVER_WAIT_MS;
       },
     };
     const user = renderSearch(

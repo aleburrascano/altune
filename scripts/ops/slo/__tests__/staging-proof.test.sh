@@ -173,6 +173,25 @@ proof send staging
 expect 1 "refused results_shown"
 control "flag?key=refuse&value=0"
 
+rate_limit_case() {
+    local label=$1 header=$2 before after limited_before limited_after
+    begin "$label"
+    before=$(curl -s "$SLO_PROOF_STAGING_URL/__received" | jq '[.[] | select(.table == "open_client_events")] | length')
+    limited_before=$(curl -s "$SLO_PROOF_STAGING_URL/__limited" | jq .limited)
+    control "flag?key=retryafter&value=$header"
+    control "flag?key=limit&value=4"
+    proof send staging
+    expect 0 "sent: 3 SLO journeys"
+    after=$(curl -s "$SLO_PROOF_STAGING_URL/__received" | jq '[.[] | select(.table == "open_client_events")] | length')
+    limited_after=$(curl -s "$SLO_PROOF_STAGING_URL/__limited" | jq .limited)
+    [ "$((limited_after - limited_before))" = 4 ] || fail "the fake did not rate limit four times, more than the attempts: $limited_before then $limited_after"
+    [ "$((after - before))" = 3 ] || fail "each open event must arrive exactly once after the wait, got $((after - before)) new: $OUT"
+    control "flag?key=retryafter&value=header"
+}
+
+rate_limit_case "a 429 on the open route is waited out by its Retry-After and no event is lost or doubled" header
+rate_limit_case "a 429 with no Retry-After is waited out for a second and no event is lost or doubled" none
+
 begin "verify without a send names the missing state"
 rm -f "$WORK/state.json"
 proof verify staging

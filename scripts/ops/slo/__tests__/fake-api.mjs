@@ -50,6 +50,7 @@ let visible = structuredClone(Object.fromEntries(hidden));
 let lastRollup = 0;
 const flags = {};
 const received = [];
+let limited = 0;
 
 function reply(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json' });
@@ -97,8 +98,16 @@ function checkSigned(req, table, body) {
   return undefined;
 }
 
+function rateLimited(res) {
+  limited += 1;
+  flags.limit = String(Number(flags.limit) - 1);
+  res.writeHead(429, flags.retryafter === 'none' ? {} : { 'Retry-After': '1' });
+  res.end();
+}
+
 function record(req, res, table, body) {
   const open = table === 'open_client_events';
+  if (open && Number(flags.limit) > 0) return rateLimited(res);
   const refusal = open ? checkOpen(req, body) : checkSigned(req, table, body);
   if (refusal === 401) return reply(res, 401, { code: 'auth.token_invalid' });
   if (flags.refuse === '1') return reply(res, 500, { code: 'internal' });
@@ -171,6 +180,7 @@ createServer((req, res) => {
       return reply(res, 204);
     }
     if (url.pathname === '/__received') return reply(res, 200, received);
+    if (url.pathname === '/__limited') return reply(res, 200, { limited });
     return reply(res, 404, { code: 'not_found' });
   });
 }).listen(0, '127.0.0.1', function () {
