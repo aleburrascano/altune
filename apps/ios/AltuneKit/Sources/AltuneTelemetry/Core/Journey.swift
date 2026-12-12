@@ -20,7 +20,7 @@ public struct NoJourneyStep: RawRepresentable, Sendable {
     public let rawValue: String
 
     public init?(rawValue: String) {
-        return nil
+        nil
     }
 }
 
