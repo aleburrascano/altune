@@ -75,6 +75,7 @@ export default defineKind({
     for (const id of ids) {
       const declaredRoute = (feature.routes ?? []).find((route) => route.id === id);
       if (platform in (declaredRoute?.absent ?? {})) continue;
+      if ((declaredRoute?.callers ?? []).includes('expo') && platform !== 'server') continue;
       const { method, path } = operationsById.get(id);
       if (platform === 'web' && !webCalls(ctx, feature, path)) {
         problems.push(

@@ -16,6 +16,31 @@ const (
 	ClientEventDownloadFailed            ClientEventType = "download_failed"
 	ClientEventScreenView                ClientEventType = "screen_view"
 	ClientEventPlayStart                 ClientEventType = "play_start"
+	ClientEventSigninSubmitted           ClientEventType = "signin_submitted"
+	ClientEventSessionEstablished        ClientEventType = "session_established"
+	ClientEventOauthStarted              ClientEventType = "oauth_started"
+	ClientEventOauthReturned             ClientEventType = "oauth_returned"
+	ClientEventOauthFinished             ClientEventType = "oauth_finished"
+	ClientEventSignupSubmitted           ClientEventType = "signup_submitted"
+	ClientEventSignupResult              ClientEventType = "signup_result"
+	ClientEventMailRequestSent           ClientEventType = "mail_request_sent"
+	ClientEventMailHandoffReported       ClientEventType = "mail_handoff_reported"
+	ClientEventRecoverSubmitted          ClientEventType = "recover_submitted"
+	ClientEventCheckEmailNoticeShown     ClientEventType = "check_email_notice_shown"
+	ClientEventAuthLinkOpened            ClientEventType = "auth_link_opened"
+	ClientEventLinkOutcomeShown          ClientEventType = "link_outcome_shown"
+	ClientEventPasswordSubmitted         ClientEventType = "password_submitted"
+	ClientEventPasswordUpdated           ClientEventType = "password_updated"
+	ClientEventOthersRevokeFinished      ClientEventType = "others_revoke_finished"
+	ClientEventAppOpened                 ClientEventType = "app_opened"
+	ClientEventSessionResolved           ClientEventType = "session_resolved"
+	ClientEventRefreshStarted            ClientEventType = "refresh_started"
+	ClientEventRefreshDone               ClientEventType = "refresh_done"
+	ClientEventRefreshFailed             ClientEventType = "refresh_failed"
+	ClientEventSessionState              ClientEventType = "session_state"
+	ClientEventSignoutConfirmed          ClientEventType = "signout_confirmed"
+	ClientEventSignedOutScreenShown      ClientEventType = "signed_out_screen_shown"
+	ClientEventSignoutFinished           ClientEventType = "signout_finished"
 	ClientEventClearHistoryConfirmed     ClientEventType = "clear_history_confirmed"
 	ClientEventHistoryClearFinished      ClientEventType = "history_clear_finished"
 	ClientEventSearchHistoryRead         ClientEventType = "search_history_read"
@@ -59,6 +84,31 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventDownloadFailed):            ClientEventDownloadFailed,
 	string(ClientEventScreenView):                ClientEventScreenView,
 	string(ClientEventPlayStart):                 ClientEventPlayStart,
+	string(ClientEventSigninSubmitted):           ClientEventSigninSubmitted,
+	string(ClientEventSessionEstablished):        ClientEventSessionEstablished,
+	string(ClientEventOauthStarted):              ClientEventOauthStarted,
+	string(ClientEventOauthReturned):             ClientEventOauthReturned,
+	string(ClientEventOauthFinished):             ClientEventOauthFinished,
+	string(ClientEventSignupSubmitted):           ClientEventSignupSubmitted,
+	string(ClientEventSignupResult):              ClientEventSignupResult,
+	string(ClientEventMailRequestSent):           ClientEventMailRequestSent,
+	string(ClientEventMailHandoffReported):       ClientEventMailHandoffReported,
+	string(ClientEventRecoverSubmitted):          ClientEventRecoverSubmitted,
+	string(ClientEventCheckEmailNoticeShown):     ClientEventCheckEmailNoticeShown,
+	string(ClientEventAuthLinkOpened):            ClientEventAuthLinkOpened,
+	string(ClientEventLinkOutcomeShown):          ClientEventLinkOutcomeShown,
+	string(ClientEventPasswordSubmitted):         ClientEventPasswordSubmitted,
+	string(ClientEventPasswordUpdated):           ClientEventPasswordUpdated,
+	string(ClientEventOthersRevokeFinished):      ClientEventOthersRevokeFinished,
+	string(ClientEventAppOpened):                 ClientEventAppOpened,
+	string(ClientEventSessionResolved):           ClientEventSessionResolved,
+	string(ClientEventRefreshStarted):            ClientEventRefreshStarted,
+	string(ClientEventRefreshDone):               ClientEventRefreshDone,
+	string(ClientEventRefreshFailed):             ClientEventRefreshFailed,
+	string(ClientEventSessionState):              ClientEventSessionState,
+	string(ClientEventSignoutConfirmed):          ClientEventSignoutConfirmed,
+	string(ClientEventSignedOutScreenShown):      ClientEventSignedOutScreenShown,
+	string(ClientEventSignoutFinished):           ClientEventSignoutFinished,
 	string(ClientEventClearHistoryConfirmed):     ClientEventClearHistoryConfirmed,
 	string(ClientEventHistoryClearFinished):      ClientEventHistoryClearFinished,
 	string(ClientEventSearchHistoryRead):         ClientEventSearchHistoryRead,

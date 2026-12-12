@@ -23,20 +23,23 @@
   ],
   "routes": [
     {
-      "id": "GET /auth/v1/authorize"
-    },
-    {
-      "id": "GET /auth/v1/callback",
+      "id": "GET /auth/v1/authorize",
       "absent": {
-        "web": "the browser follows this redirect from the provider; no script calls it"
+        "ios": "the app opens this address in ASWebAuthenticationSession, which loads it as a page; the app never calls it as an API"
       }
     },
     {
-      "id": "GET /auth/v1/verify"
+      "id": "GET /auth/v1/verify",
+      "absent": {
+        "ios": "the emailed link opens in the browser, which follows this address; the app spends the token hash with POST /auth/v1/verify"
+      }
     },
     {
       "id": "POST /auth/v1/verify"
     }
+  ],
+  "actions": [
+    {"id": "auth-links.failure.leave", "screen": "link_failure", "event": "action_performed"}
   ],
   "errors": [
     "flow_state_not_found",
@@ -51,6 +54,7 @@
     "account.invalidLink",
     "account.oauthLink",
     "account.confirmLink",
-    "account.recoveryLink"
+    "account.recoveryLink",
+    "account.link"
   ]
 }

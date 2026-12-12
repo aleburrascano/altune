@@ -12,13 +12,12 @@ Only `says` and `code` are required. A missing key means none.
 | `absent` | `{ "web": "reason" }` | a platform the feature does not have by design, with the reason. A platform not listed is present |
 | `code` | `{ "web": [dirs], "ios": [dirs], "server": [dirs] }` | the directories that implement the feature on each present platform |
 | `screens` | screen names | claimed from `spec/events/catalog.json` |
-| `routes` | `[{ "id": "GET /path" }]` | claimed from `apps/api/openapi.json`. `auth`, `rate` and `write` are accepted but fail the full check until `apispec` emits them |
+| `routes` | `[{ "id": "GET /path" }]` | claimed from `apps/api/openapi.json`. `auth`, `rate` and `write` are accepted but fail the full check until `apispec` emits them. `"callers": ["expo"]` marks a route only `apps/expo` calls, the way the event catalog marks a legacy event: web and iOS are not checked for it, and it is deleted with Expo. It cannot also carry `absent` |
 | `events` | event names | claimed only when the SLOs do not already derive the event to this feature |
 | `errors` | codes or `prefix.*` | claimed only where the module that owns the namespace is shared |
 | `strings` | key prefixes, or `{ "prefix", "platforms", "reason" }` | claimed from `packages/strings/en` |
 | `cases` | files or folders | claimed from `spec/cases` and the Swift-only cases |
 | `actions` | `[{ "id", "screen", "event" }]` | a user action and the one live event that records it. The id is `<feature>.<noun>.<verb>` |
-| `usecases` | `[{ "id", "says" }]` | the use cases inside the feature, named in the person's words in kebab-case, each with one plain sentence |
 | `server` | `tables`, `jobs`, `outbound`, `publishes`, `caches`, `config` | server facts, validated for shape; their wiring is checked once the Go facts program exists |
 
 SLOs carry the link the other way: each SLO in `spec/slo` has `metadata.labels.feature: <id>`, and `slo-specs` fails an SLO whose label names no file here. Icons are derived from the code a feature lists.

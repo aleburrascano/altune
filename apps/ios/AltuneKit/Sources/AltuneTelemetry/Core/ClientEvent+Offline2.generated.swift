@@ -64,6 +64,10 @@ public enum RemoveRequestedStep: String, Sendable {
     case runMs = "run_ms"
 }
 
+public protocol RemoveFinishedStarts: JourneyStart {}
+
+extension RemoveRequestedStart: RemoveFinishedStarts {}
+
 extension ClientEvent {
     private static let saveReadyStepLimits: [String: Int] = [
         "queue_wait_ms": 86_400_000,
@@ -160,21 +164,6 @@ extension ClientEvent {
         return journey.withSteps(event, limits: Self.saveStateShownStepLimits)
     }
 
-    public static func buildSavedListShown(
-        indexLoadMs: Int?? = nil,
-        fileCheckMs: Int?? = nil,
-        renderMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .savedListShown,
-            payload: EventPayload.object([
-                "index_load_ms": EventPayload.field(indexLoadMs),
-                "file_check_ms": EventPayload.field(fileCheckMs),
-                "render_ms": EventPayload.field(renderMs),
-            ])
-        )
-    }
-
     private static let savedListShownStepLimits: [String: Int] = [
         "index_load_ms": 86_400_000,
         "file_check_ms": 86_400_000,
@@ -199,27 +188,6 @@ extension ClientEvent {
             ])
         )
         return journey.withSteps(event, limits: Self.savedListShownStepLimits)
-    }
-
-    public static func buildSavedVerified(
-        intact: Bool?? = nil,
-        failureCause: EventSavedVerifiedFailureCause?? = nil,
-        ageMs: Int?? = nil,
-        osVersion: EventOsVersionID?? = nil,
-        freeSpaceAtCheck: Int?? = nil,
-        errorPct: Double?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .savedVerified,
-            payload: EventPayload.object([
-                "intact": EventPayload.field(intact),
-                "failure_cause": EventPayload.field(failureCause),
-                "age_ms": EventPayload.field(ageMs),
-                "os_version": EventPayload.field(osVersion),
-                "free_space_at_check": EventPayload.field(freeSpaceAtCheck),
-                "error_pct": EventPayload.field(errorPct),
-            ])
-        )
     }
 
     private static let savedVerifiedStepLimits: [String: Int] = ["age_ms": 100_000_000_000]
@@ -274,5 +242,29 @@ extension ClientEvent {
                 correlationID: journey.correlationID
             )
         )
+    }
+
+    private static let removeFinishedStepLimits: [String: Int] = ["run_ms": 86_400_000]
+
+    public static func endRemoveFinished<Start: RemoveFinishedStarts>(
+        journey: Journey<Start>,
+        requested: Int?? = nil,
+        removed: Int?? = nil,
+        leftBehind: Int?? = nil,
+        runMs: Int?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        let event = ClientEvent(
+            type: .removeFinished,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "requested": EventPayload.field(requested),
+                "removed": EventPayload.field(removed),
+                "left_behind": EventPayload.field(leftBehind),
+                "run_ms": EventPayload.field(runMs),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+        return journey.withSteps(event, limits: Self.removeFinishedStepLimits)
     }
 }

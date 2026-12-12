@@ -1,5 +1,6 @@
 import AltuneAuth
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct SignedOutFlow: View {
@@ -19,8 +20,10 @@ struct SignedOutFlow: View {
                 draft: $model.draft,
                 submission: model.submission,
                 google: google,
-                onSubmit: { Task { await model.signIn() } },
-                onGoogle: { Task { await google.run { await model.continueWithGoogle() } } },
+                onSubmit: { journey in Task { await model.signIn(journey: journey) } },
+                onGoogle: { journey in
+                    Task { await google.run { await model.continueWithGoogle(journey: journey) } }
+                },
                 onSignUp: { path.append(.signUp) },
                 onForgotPassword: { path.append(.forgotPassword) }
             )
@@ -45,14 +48,18 @@ struct SignedOutFlow: View {
 
 struct SignUpFlow: View {
     let model: AuthModel
-    let onSignIn: () -> Void
+    let onSignIn: @MainActor () -> Void
 
     @State private var draft = SignUpDraft()
     @State private var submission = FormSubmission()
     @State private var google = FormSubmission()
     @State private var awaitingConfirmation: Bool
 
-    init(model: AuthModel, onSignIn: @escaping () -> Void, awaitingConfirmation: Bool = false) {
+    init(
+        model: AuthModel,
+        onSignIn: @escaping @MainActor () -> Void,
+        awaitingConfirmation: Bool = false
+    ) {
         self.model = model
         self.onSignIn = onSignIn
         _awaitingConfirmation = State(initialValue: awaitingConfirmation)
@@ -63,6 +70,7 @@ struct SignUpFlow: View {
             CheckEmailView(
                 tagline: Strings.Account.CheckEmail.Tagline.title,
                 message: Strings.Account.SignUp.Sent.body,
+                leave: .signUpNoticeLeave,
                 onBack: onSignIn
             )
             .screenView(.checkEmail)
@@ -72,17 +80,21 @@ struct SignUpFlow: View {
                 submission: submission,
                 google: google,
                 onSubmit: submit,
-                onGoogle: { Task { await google.run { await model.continueWithGoogle() } } },
+                onGoogle: {
+                    Task {
+                        await google.run { await model.continueWithGoogle(area: .signup) }
+                    }
+                },
                 onSignIn: onSignIn
             )
             .screenView(.signUp)
         }
     }
 
-    private func submit() {
+    private func submit(_ journey: Journey<SignupSubmittedStart>) {
         Task {
             await submission.run {
-                switch await model.signUp(draft) {
+                switch await model.signUp(draft, journey: journey) {
                 case .signedIn:
                     return .done
                 case .checkEmail:
@@ -98,13 +110,13 @@ struct SignUpFlow: View {
 
 struct ForgotPasswordFlow: View {
     let model: AuthModel
-    let onBack: () -> Void
+    let onBack: @MainActor () -> Void
 
     @State private var draft = RecoveryDraft()
     @State private var submission = FormSubmission()
     @State private var isSent: Bool
 
-    init(model: AuthModel, onBack: @escaping () -> Void, isSent: Bool = false) {
+    init(model: AuthModel, onBack: @escaping @MainActor () -> Void, isSent: Bool = false) {
         self.model = model
         self.onBack = onBack
         _isSent = State(initialValue: isSent)
@@ -121,10 +133,10 @@ struct ForgotPasswordFlow: View {
         .screenView(.forgotPassword)
     }
 
-    private func submit() {
+    private func submit(_ journey: Journey<RecoverSubmittedStart>) {
         Task {
             await submission.run {
-                let result = await model.requestPasswordReset(draft)
+                let result = await model.requestPasswordReset(draft, journey: journey)
                 if result == .done { isSent = true }
                 return result
             }
@@ -148,6 +160,7 @@ struct SetNewPasswordFlow: View {
                 LinkFailureView(
                     message: Strings.Account.ResetLink.Expired.failed,
                     actionTitle: Strings.Account.BackToSignIn.action,
+                    leave: .passwordRecoveryExpiredLinkLeave,
                     onBack: { Task { await model.signOut() } }
                 )
                 .screenView(.resetLinkExpired)
@@ -166,7 +179,7 @@ struct SetNewPasswordFlow: View {
         isOpen = false
     }
 
-    private func submit() {
-        Task { await submission.run { await model.updatePassword(draft) } }
+    private func submit(_ journey: Journey<PasswordSubmittedStart>) {
+        Task { await submission.run { await model.updatePassword(draft, journey: journey) } }
     }
 }

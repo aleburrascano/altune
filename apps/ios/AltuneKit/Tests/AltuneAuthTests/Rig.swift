@@ -33,6 +33,8 @@ struct Rig {
     let clock: ManualWallClock
     let verifiers: InMemoryVerifierStore
 
+    let events = EventRecorder()
+
     init(stored: Session? = nil, verifier: String? = nil) {
         server = FakeAuthServer()
         store = InMemorySessionStore(holding: stored)
@@ -44,8 +46,13 @@ struct Rig {
             clock: clock,
             verifiers: verifiers,
             linkHost: .altune,
-            digest: Fixtures.sha256
+            digest: Fixtures.sha256,
+            telemetry: events.telemetry(clock: clock)
         )
+    }
+
+    var flows: AccountFlows {
+        AccountFlows(service: service)
     }
 
     func storedSession() async -> Session? {

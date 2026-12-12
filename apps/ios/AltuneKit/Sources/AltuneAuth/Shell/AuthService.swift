@@ -1,11 +1,36 @@
 import AltuneShared
+import AltuneTelemetry
 import Foundation
+
+enum RefreshTrigger {
+    case timer
+    case resume
+
+    var event: EventRefreshDoneTrigger {
+        switch self {
+        case .timer: return .timer
+        case .resume: return .resume
+        }
+    }
+}
+
+struct TimedSession {
+    let session: Session
+    let requestMs: Int
+    let persistMs: Int
+}
+
+struct SignOutTimings {
+    let serverLogoutMs: Int
+    let clearLocalDataMs: Int
+}
 
 public actor AuthService {
     let server: any AuthServer
     let verifiers: any VerifierStore
     let linkHost: AuthLinkHost
     let sha256: any Sha256Digest
+    let telemetry: AccountTelemetry
     private let store: any SessionStore
     private let clock: any WallClock
     private var renewalInFlight: Task<SessionRead, Never>?
@@ -19,7 +44,8 @@ public actor AuthService {
         clock: any WallClock,
         verifiers: any VerifierStore,
         linkHost: AuthLinkHost,
-        digest: any Sha256Digest
+        digest: any Sha256Digest,
+        telemetry: AccountTelemetry = .silent
     ) {
         self.server = server
         self.store = store
@@ -27,6 +53,7 @@ public actor AuthService {
         self.verifiers = verifiers
         self.linkHost = linkHost
         self.sha256 = digest
+        self.telemetry = telemetry
     }
 
     public func events() -> AsyncStream<AuthEvent> {
@@ -40,9 +67,18 @@ public actor AuthService {
     }
 
     public func signIn(_ request: SignInRequest) async throws(AuthFailure) -> Session {
+        try await signInTimed(request).session
+    }
+
+    func signInTimed(_ request: SignInRequest) async throws(AuthFailure) -> TimedSession {
+        let startedAt = telemetry.nowMs()
         let session = try await server.signIn(email: request.email, password: request.password)
+        let received = telemetry.nowMs()
         try await adopt(session)
-        return session
+        return TimedSession(
+            session: session,
+            requestMs: max(0, received - startedAt),
+            persistMs: telemetry.elapsedMs(since: received))
     }
 
     func adopt(_ session: Session) async throws(AuthFailure) {
@@ -52,30 +88,50 @@ public actor AuthService {
     }
 
     public func currentSession() async -> SessionRead {
+        await currentSession(trigger: .resume)
+    }
+
+    func currentSession(trigger: RefreshTrigger) async -> SessionRead {
         switch await loadHeld() {
         case .failure(let failure):
             return .unavailable(failure)
         case .success(nil):
             return .signedOut(refusal: nil)
         case .success(let held?):
-            guard RenewalSchedule.isFresh(held, at: clock.now()) else { return await renew() }
+            guard RenewalSchedule.isFresh(held, at: clock.now()) else {
+                return await renew(trigger: trigger)
+            }
             if wakeUp == nil { scheduleRenewal(for: held) }
             return .signedIn(held)
         }
     }
 
     public func signOut() async throws(AuthFailure) {
+        _ = try await signOutTimed()
+    }
+
+    func signOutTimed(
+        beforeLocalEnd: @Sendable () async -> Void = {}
+    ) async throws(AuthFailure) -> SignOutTimings {
+        var serverLogoutMs = 0
         switch await currentSession() {
         case .unavailable(let failure):
             throw failure
         case .signedOut:
             break
         case .signedIn(let session):
+            let startedAt = telemetry.nowMs()
             try await revoke(session)
+            serverLogoutMs = telemetry.elapsedMs(since: startedAt)
         }
+        await beforeLocalEnd()
+        let clearStartedAt = telemetry.nowMs()
         if case .unavailable(let failure) = await endSession(refusal: nil) {
             throw failure
         }
+        return SignOutTimings(
+            serverLogoutMs: serverLogoutMs,
+            clearLocalDataMs: telemetry.elapsedMs(since: clearStartedAt))
     }
 
     private func revoke(_ session: Session) async throws(AuthFailure) {
@@ -86,20 +142,20 @@ public actor AuthService {
         }
     }
 
-    private func renew() async -> SessionRead {
+    private func renew(trigger: RefreshTrigger) async -> SessionRead {
         if let renewalInFlight { return await renewalInFlight.value }
-        let task = Task { await self.runRenewal() }
+        let task = Task { await self.runRenewal(trigger: trigger) }
         renewalInFlight = task
         return await task.value
     }
 
-    private func runRenewal() async -> SessionRead {
-        let read = await renewIfStale()
+    private func runRenewal(trigger: RefreshTrigger) async -> SessionRead {
+        let read = await renewIfStale(trigger: trigger)
         renewalInFlight = nil
         return read
     }
 
-    private func renewIfStale() async -> SessionRead {
+    private func renewIfStale(trigger: RefreshTrigger) async -> SessionRead {
         switch await loadHeld() {
         case .failure(let failure):
             scheduleRetry()
@@ -108,17 +164,20 @@ public actor AuthService {
             return .signedOut(refusal: nil)
         case .success(let held?):
             guard !RenewalSchedule.isFresh(held, at: clock.now()) else { return .signedIn(held) }
-            return await exchange(sent: held)
+            return await exchange(sent: held, trigger: trigger)
         }
     }
 
-    private func exchange(sent: Session) async -> SessionRead {
+    private func exchange(sent: Session, trigger: RefreshTrigger) async -> SessionRead {
+        let refresh = telemetry.begin { ClientEvent.beginRefreshStarted(env: $0) }
+        let requestedAt = telemetry.nowMs()
         let reply: Result<Session, AuthFailure>
         do {
             reply = .success(try await server.refresh(refreshToken: sent.refreshToken))
         } catch {
             reply = .failure(error)
         }
+        let requestMs = telemetry.elapsedMs(since: requestedAt)
         let held: Session?
         switch await loadHeld() {
         case .failure(let failure):
@@ -132,12 +191,22 @@ public actor AuthService {
         }
         switch reply {
         case .success(let renewed):
-            return await keepRenewed(renewed)
-        case .failure(let failure) where failure.endsSession:
-            return await endSession(refusal: failure)
+            let persistStartedAt = telemetry.nowMs()
+            let read = await keepRenewed(renewed)
+            reportRefresh(
+                read, journey: refresh, requestMs: requestMs,
+                persistMs: telemetry.elapsedMs(since: persistStartedAt), trigger: trigger)
+            return read
         case .failure(let failure):
-            scheduleRetry()
-            return .unavailable(failure)
+            let read: SessionRead
+            if failure.endsSession {
+                read = await endSession(refusal: failure)
+            } else {
+                scheduleRetry()
+                read = .unavailable(failure)
+            }
+            reportRefreshFailure(failure, read: read)
+            return read
         }
     }
 
@@ -216,7 +285,7 @@ public actor AuthService {
     private func wake(generation: Int) async {
         guard generation == wakeUpGeneration else { return }
         wakeUp = nil
-        _ = await currentSession()
+        _ = await currentSession(trigger: .timer)
     }
 
     private func emit(_ event: AuthEvent) {

@@ -7,6 +7,8 @@ public struct TelemetryRecorder: Sendable {
     private let send: @Sendable (ClientEvent) -> Void
     private let journeys: JourneyEnv
     private let actionEvent: @Sendable (ActionName) -> ClientEvent?
+    private let drain: @Sendable () async -> Void
+    private let adoptOwner: @Sendable (String) -> Void
 
     public init(
         journeys: JourneyEnv? = nil,
@@ -16,19 +18,51 @@ public struct TelemetryRecorder: Sendable {
         self.journeys = journeys ?? Self.systemJourneys
         self.actionEvent = actionEvent
         self.send = send
+        drain = {}
+        adoptOwner = { _ in }
     }
 
     public init(
         _ telemetry: Telemetry,
         actionEvent: @escaping @Sendable (ActionName) -> ClientEvent? = { _ in nil }
     ) {
-        let (events, continuation) = AsyncStream.makeStream(of: ClientEvent.self)
+        let (queue, continuation) = AsyncStream.makeStream(of: Queued.self)
         Task {
-            for await event in events { await telemetry.record(event) }
+            for await item in queue {
+                switch item {
+                case .event(let event):
+                    await telemetry.record(event)
+                case .owner(let userID):
+                    await telemetry.setOwner(userID)
+                case .barrier(let release):
+                    await telemetry.flush()
+                    release.resume()
+                }
+            }
         }
         journeys = telemetry.journeys
         self.actionEvent = actionEvent
-        send = { event in continuation.yield(event) }
+        send = { event in continuation.yield(.event(event)) }
+        drain = {
+            await withCheckedContinuation { release in
+                continuation.yield(.barrier(release))
+            }
+        }
+        adoptOwner = { userID in continuation.yield(.owner(userID)) }
+    }
+
+    private enum Queued: Sendable {
+        case event(ClientEvent)
+        case owner(String)
+        case barrier(CheckedContinuation<Void, Never>)
+    }
+
+    public func flush() async {
+        await drain()
+    }
+
+    public func setOwner(_ userID: String) {
+        adoptOwner(userID)
     }
 
     public static let silent = TelemetryRecorder { _ in }

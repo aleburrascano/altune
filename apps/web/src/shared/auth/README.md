@@ -4,6 +4,8 @@ The web client signs in the cookie way, as the Expo web build does today: every 
 
 Besides sign-in and sign-out, the port signs up (`/signup`), asks for a reset email (`/recover`), sets a new password (`PUT /user`), ends the other sessions (`/logout?scope=others`), starts a Google sign-in (a full-page redirect to `/authorize`), and spends a link: `exchangeCode` (`/token?grant_type=pkce`) for OAuth and `verifyLink` (`/verify`) for the email links. Each answers with a plain reply carrying a reason, never a thrown error; `signInReasonOf`, `signUpReasonOf`, `updatePasswordReasonOf` and `transientReasonOf` are the only places that read a status or an error code. `createAuthClient` takes `createPkcePair` and `navigate` as optional parts, so a test can pass fixed ones.
 
+`createAuthClient` also takes an optional `SessionObserver` (`ports/sessionObserver.ts`) that hears each restore, refresh and sign-out; it defaults to a no-op and `signOut` takes `beforeLocalEnd` so the caller can send its last events before the local session is dropped. The observer is how `account` turns the session lifecycle into telemetry without this module knowing about it.
+
 `createAuthClient({ origin }, appAuthParts())` builds the `AuthSource` port; `AuthProvider` hands it to the views, and `useSession()` reads it. The wire shapes are the generated ones (`TokenBody`, `TokenRequest`) from `apps/web/src/generated/wire.generated.ts`.
 
 ## Must not

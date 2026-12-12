@@ -1,10 +1,27 @@
 import AltuneStrings
 import SwiftUI
 
-struct GoogleSection: View {
+struct GoogleLabel: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.sm) {
+            GoogleMark(size: 16)
+            Text(Strings.Account.Google.title)
+                .textStyle(.label)
+                .foregroundStyle(palette.textPrimary)
+        }
+        .padding(.horizontal, Tokens.Spacing.lg)
+        .frame(minHeight: Tokens.Size.touchTarget)
+        .background(palette.surface, in: Capsule())
+        .overlay(Capsule().stroke(palette.border))
+    }
+}
+
+struct GoogleSection<Control: View>: View {
     let isPending: Bool
     let failure: String?
-    let onTap: () -> Void
+    @ViewBuilder let control: (GoogleLabel) -> Control
 
     @Environment(\.palette) private var palette
 
@@ -18,21 +35,10 @@ struct GoogleSection: View {
                 rule
             }
             .accessibilityHidden(true)
-            Button(action: onTap) {
-                HStack(spacing: Tokens.Spacing.sm) {
-                    GoogleMark(size: 16)
-                    Text(Strings.Account.Google.title)
-                        .textStyle(.label)
-                        .foregroundStyle(palette.textPrimary)
-                }
-                .padding(.horizontal, Tokens.Spacing.lg)
-                .frame(minHeight: Tokens.Size.touchTarget)
-                .background(palette.surface, in: Capsule())
-                .overlay(Capsule().stroke(palette.border))
-            }
-            .disabled(isPending)
-            .opacity(isPending ? Tokens.Opacity.disabled : 1)
-            .accessibilityLabel(Strings.Account.Google.action)
+            control(GoogleLabel())
+                .disabled(isPending)
+                .opacity(isPending ? Tokens.Opacity.disabled : 1)
+                .accessibilityLabel(Strings.Account.Google.action)
             if let failure {
                 AuthBanner(tone: .danger, text: failure)
             }

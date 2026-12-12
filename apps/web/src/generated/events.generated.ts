@@ -433,6 +433,7 @@ export type ActionName =
   | 'artist-detail.wrong-album.report'
   | 'artist-unreleased.check-again'
   | 'artist-unreleased.versions.open'
+  | 'auth-links.failure.leave'
   | 'discover.favorite.toggle'
   | 'discover.filter.select'
   | 'discover.more.load'
@@ -458,6 +459,10 @@ export type ActionName =
   | 'offline-downloads.remove-all.confirm'
   | 'offline-downloads.track.remove'
   | 'offline-saves.save'
+  | 'password-recovery.expired-link.leave'
+  | 'password-recovery.password.submit'
+  | 'password-recovery.request.submit'
+  | 'password-recovery.sign-in.open'
   | 'playlists.create'
   | 'playlists.delete'
   | 'playlists.rename'
@@ -468,6 +473,14 @@ export type ActionName =
   | 'settings.history.clear'
   | 'settings.sign-out.tap'
   | 'settings.theme.pick'
+  | 'sign-in.forgot-password.open'
+  | 'sign-in.form.submit'
+  | 'sign-in.google.start'
+  | 'sign-in.sign-up.open'
+  | 'sign-up.form.submit'
+  | 'sign-up.google.start'
+  | 'sign-up.notice.leave'
+  | 'sign-up.sign-in.open'
   | 'track-detail.featuring.open'
   | 'track-detail.result.open';
 
@@ -551,6 +564,7 @@ const SESSION: Readonly<Partial<Record<ClientEventType, SessionRequirement>>> = 
   auth_link_opened: 'none',
   link_outcome_shown: 'none',
   password_submitted: 'none',
+  app_opened: 'either',
   session_resolved: 'either',
   signed_out_screen_shown: 'none',
   process_started: 'either',
@@ -934,11 +948,6 @@ type SessionEstablishedFields = Readonly<{
   server_verify_ms?: number | null | undefined;
   route_ms?: number | null | undefined;
 }>;
-export function buildSessionEstablished(
-  fields: SessionEstablishedFields = {},
-): BuiltEvent<'session_established'> {
-  return event('session_established', fields, undefined);
-}
 type SessionEstablishedStart = 'oauth_returned' | 'password_submitted' | 'signin_submitted';
 const SESSION_ESTABLISHED_ELAPSED_MAX_MS = 86400000;
 export function endSessionEstablished(
@@ -977,9 +986,6 @@ type OauthFinishedFields = Readonly<{
   cancelled?: boolean | null | undefined;
   failure_cause?: OauthFinishedFailureCause | null | undefined;
 }>;
-export function buildOauthFinished(fields: OauthFinishedFields = {}): BuiltEvent<'oauth_finished'> {
-  return event('oauth_finished', fields, undefined);
-}
 type OauthFinishedStart = 'oauth_started';
 const OAUTH_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endOauthFinished(
@@ -1007,9 +1013,6 @@ type SignupResultFields = Readonly<{
   server_create_user_ms?: number | null | undefined;
   mail_handoff_ms?: number | null | undefined;
 }>;
-export function buildSignupResult(fields: SignupResultFields = {}): BuiltEvent<'signup_result'> {
-  return event('signup_result', fields, undefined);
-}
 type SignupResultStart = 'signup_submitted';
 const SIGNUP_RESULT_ELAPSED_MAX_MS = 86400000;
 export function endSignupResult(
@@ -1037,11 +1040,6 @@ type MailHandoffReportedFields = Readonly<{
   smtp_connect_ms?: number | null | undefined;
   smtp_accept_ms?: number | null | undefined;
 }>;
-export function buildMailHandoffReported(
-  fields: MailHandoffReportedFields = {},
-): BuiltEvent<'mail_handoff_reported'> {
-  return event('mail_handoff_reported', fields, undefined);
-}
 type MailHandoffReportedStart = 'mail_request_sent';
 const MAIL_HANDOFF_REPORTED_ELAPSED_MAX_MS = 86400000;
 export function endMailHandoffReported(
@@ -1068,11 +1066,6 @@ type CheckEmailNoticeShownFields = Readonly<{
   recover_request_ms?: number | null | undefined;
   server_answer_ms?: number | null | undefined;
 }>;
-export function buildCheckEmailNoticeShown(
-  fields: CheckEmailNoticeShownFields = {},
-): BuiltEvent<'check_email_notice_shown'> {
-  return event('check_email_notice_shown', fields, undefined);
-}
 type CheckEmailNoticeShownStart = 'recover_submitted';
 const CHECK_EMAIL_NOTICE_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endCheckEmailNoticeShown(
@@ -1106,11 +1099,6 @@ type LinkOutcomeShownFields = Readonly<{
   persist_session_ms?: number | null | undefined;
   route_ms?: number | null | undefined;
 }>;
-export function buildLinkOutcomeShown(
-  fields: LinkOutcomeShownFields = {},
-): BuiltEvent<'link_outcome_shown'> {
-  return event('link_outcome_shown', fields, undefined);
-}
 type LinkOutcomeShownStart = 'auth_link_opened';
 const LINK_OUTCOME_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endLinkOutcomeShown(
@@ -1140,11 +1128,6 @@ export function beginPasswordUpdated(env: JourneyEnv): StartedJourney<'password_
 type OthersRevokeFinishedFields = Readonly<{
   others_revoked?: boolean | null | undefined;
 }>;
-export function buildOthersRevokeFinished(
-  fields: OthersRevokeFinishedFields = {},
-): BuiltEvent<'others_revoke_finished'> {
-  return event('others_revoke_finished', fields, undefined);
-}
 type OthersRevokeFinishedStart = 'password_updated';
 export function endOthersRevokeFinished(
   journey: Journey<OthersRevokeFinishedStart>,
@@ -1181,11 +1164,6 @@ type SessionResolvedFields = Readonly<{
   refresh_request_ms?: number | null | undefined;
   persist_session_ms?: number | null | undefined;
 }>;
-export function buildSessionResolved(
-  fields: SessionResolvedFields = {},
-): BuiltEvent<'session_resolved'> {
-  return event('session_resolved', fields, undefined);
-}
 type SessionResolvedStart = 'app_opened';
 const SESSION_RESOLVED_ELAPSED_MAX_MS = 86400000;
 export function endSessionResolved(
@@ -1216,9 +1194,6 @@ type RefreshDoneFields = Readonly<{
   refreshes_per_hour?: number | null | undefined;
   trigger?: RefreshDoneTrigger | null | undefined;
 }>;
-export function buildRefreshDone(fields: RefreshDoneFields = {}): BuiltEvent<'refresh_done'> {
-  return event('refresh_done', fields, undefined);
-}
 type RefreshDoneStart = 'refresh_started';
 const REFRESH_DONE_ELAPSED_MAX_MS = 86400000;
 export function endRefreshDone(
@@ -1249,9 +1224,6 @@ export function beginRefreshFailed(
 type SessionStateFields = Readonly<{
   session_kept?: boolean | null | undefined;
 }>;
-export function buildSessionState(fields: SessionStateFields = {}): BuiltEvent<'session_state'> {
-  return event('session_state', fields, undefined);
-}
 type SessionStateStart = 'refresh_failed';
 export function endSessionState(
   journey: Journey<SessionStateStart>,
@@ -1272,11 +1244,6 @@ type SignedOutScreenShownFields = Readonly<{
   clear_local_data_ms?: number | null | undefined;
   route_to_sign_in_ms?: number | null | undefined;
 }>;
-export function buildSignedOutScreenShown(
-  fields: SignedOutScreenShownFields = {},
-): BuiltEvent<'signed_out_screen_shown'> {
-  return event('signed_out_screen_shown', fields, undefined);
-}
 type SignedOutScreenShownStart = 'signout_confirmed';
 const SIGNED_OUT_SCREEN_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endSignedOutScreenShown(
@@ -1296,11 +1263,6 @@ export function endSignedOutScreenShown(
 type SignoutFinishedFields = Readonly<{
   signed_out?: boolean | null | undefined;
 }>;
-export function buildSignoutFinished(
-  fields: SignoutFinishedFields = {},
-): BuiltEvent<'signout_finished'> {
-  return event('signout_finished', fields, undefined);
-}
 type SignoutFinishedStart = 'signout_confirmed';
 export function endSignoutFinished(
   journey: Journey<SignoutFinishedStart>,
@@ -1656,9 +1618,6 @@ type QueueRestoredFields = Readonly<{
   load_tracks_ms?: number | null | undefined;
   seek_to_position_ms?: number | null | undefined;
 }>;
-export function buildQueueRestored(fields: QueueRestoredFields = {}): BuiltEvent<'queue_restored'> {
-  return event('queue_restored', fields, undefined);
-}
 type QueueRestoredStart = 'app_opened';
 const QUEUE_RESTORED_ELAPSED_MAX_MS = 86400000;
 export function endQueueRestored(
@@ -2619,11 +2578,6 @@ type SavedListShownFields = Readonly<{
   file_check_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
 }>;
-export function buildSavedListShown(
-  fields: SavedListShownFields = {},
-): BuiltEvent<'saved_list_shown'> {
-  return event('saved_list_shown', fields, undefined);
-}
 type SavedListShownStart = 'app_opened';
 const SAVED_LIST_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endSavedListShown(
@@ -2654,9 +2608,6 @@ type SavedVerifiedFields = Readonly<{
   free_space_at_check?: number | null | undefined;
   error_pct?: number | null | undefined;
 }>;
-export function buildSavedVerified(fields: SavedVerifiedFields = {}): BuiltEvent<'saved_verified'> {
-  return event('saved_verified', fields, undefined);
-}
 type SavedVerifiedStart = 'app_opened' | 'storage_shown';
 const SAVED_VERIFIED_ELAPSED_MAX_MS = 86400000;
 export function endSavedVerified(

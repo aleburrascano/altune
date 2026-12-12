@@ -1,10 +1,12 @@
 import { SignInScreen } from '@features/account';
+import { renderAccount } from '@features/account/__tests__/renderAccount';
 import type { SignInFailureReason, SignInReply } from '@shared/auth';
-import { AuthProvider } from '@shared/auth';
+import { AccountTestBed } from '@testing/AccountTestBed';
 import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory } from '@testing/factories';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -26,11 +28,11 @@ const SIGNED_IN: SignInReply = {
 
 function renderScreen(fake: FakeAuthSource) {
   render(
-    <AuthProvider source={fake.source}>
+    <AccountTestBed source={fake.source}>
       <MemoryRouter>
         <SignInScreen />
       </MemoryRouter>
-    </AuthProvider>,
+    </AccountTestBed>,
   );
   return userEvent.setup();
 }
@@ -181,5 +183,52 @@ describe('SignInScreen', () => {
     await user.type(passwordField(), 'x');
     expect(passwordField()).toBeValid();
     expect(fake.signIns).toHaveLength(0);
+  });
+
+  it('[sign-in.form.submit] begins the sign-in journey when the form is sent', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(fakeAuthSource(), <SignInScreen />, '/screen', recorded.telemetry);
+    await user.type(screen.getByLabelText('Email'), 'ada@example.com');
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(eventTypes(recorded)).toContain('signin_submitted');
+  });
+
+  it('[sign-in.form.submit] sends nothing when the form is refused before it is sent', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(fakeAuthSource(), <SignInScreen />, '/screen', recorded.telemetry);
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(eventTypes(recorded)).not.toContain('signin_submitted');
+  });
+
+  it('[sign-in.google.start] begins the OAuth journey when Google is chosen', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(fakeAuthSource(), <SignInScreen />, '/screen', recorded.telemetry);
+
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+
+    expect(eventTypes(recorded)).toContain('oauth_started');
+  });
+
+  it('[sign-in.forgot-password.open] records the action when the forgot-password link is followed', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(fakeAuthSource(), <SignInScreen />, '/screen', recorded.telemetry);
+
+    await user.click(screen.getByRole('link', { name: 'Forgot password?' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'sign-in.forgot-password.open' }]);
+  });
+
+  it('[sign-in.sign-up.open] records the action when the sign-up link is followed', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(fakeAuthSource(), <SignInScreen />, '/screen', recorded.telemetry);
+
+    await user.click(screen.getByRole('link', { name: 'Sign up' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'sign-in.sign-up.open' }]);
   });
 });

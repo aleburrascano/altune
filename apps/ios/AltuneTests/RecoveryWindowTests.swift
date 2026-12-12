@@ -31,8 +31,7 @@ struct RecoveryWindowTests {
             server: server, store: InMemorySessionStore(), clock: clock,
             verifiers: InMemoryVerifierStore(), linkHost: AppConfig.authLinkHost)
         let model = AuthModel(
-            service: service, linkHost: AppConfig.authLinkHost,
-            authenticator: ScriptedWebAuthenticator(), clock: clock)
+            service: service, authenticator: ScriptedWebAuthenticator(), clock: clock)
         await model.handle(url: try #require(URL(string: Self.link)))
         await model.restore()
         return model

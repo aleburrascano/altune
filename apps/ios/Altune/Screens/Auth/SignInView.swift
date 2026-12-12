@@ -1,17 +1,19 @@
 import AltuneAuth
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct SignInView: View {
     @Binding var draft: SignInDraft
     let submission: AuthModel.Submission
     let google: FormSubmission
-    let onSubmit: () -> Void
-    let onGoogle: () -> Void
-    let onSignUp: () -> Void
-    let onForgotPassword: () -> Void
+    let onSubmit: @MainActor (Journey<SigninSubmittedStart>) -> Void
+    let onGoogle: @MainActor (Journey<OauthStartedStart>) -> Void
+    let onSignUp: @MainActor () -> Void
+    let onForgotPassword: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
     @FocusState private var focus: AuthField?
 
     private var isSubmitting: Bool {
@@ -38,7 +40,7 @@ struct SignInView: View {
                 focus: $focus,
                 isDisabled: isSubmitting,
                 submitLabel: .go,
-                onReturn: { if draft.canSubmit { onSubmit() } }
+                onReturn: submitFromKeyboard
             )
             forgotPasswordLink
             if case .failed(let message) = submission {
@@ -47,23 +49,40 @@ struct SignInView: View {
             AuthPrimaryButton(
                 title: Strings.Account.SignIn.action,
                 isLoading: isSubmitting,
-                isEnabled: draft.canSubmit,
-                action: onSubmit
-            )
+                isEnabled: draft.canSubmit
+            ) { label in
+                JourneyActionButton(
+                    begin: { ClientEvent.beginSigninSubmitted(env: $0) },
+                    perform: onSubmit,
+                    label: { label }
+                )
+            }
             GoogleSection(
                 isPending: google.isSubmitting || isSubmitting,
-                failure: google.failure,
-                onTap: onGoogle
-            )
+                failure: google.failure
+            ) { label in
+                JourneyActionButton(
+                    begin: { ClientEvent.beginOauthStarted(env: $0) },
+                    perform: onGoogle,
+                    label: { label }
+                )
+            }
             AuthLinkRow(
                 question: Strings.Account.SignIn.Prompt.body,
-                action: Strings.Account.SignUp.action,
-                onTap: onSignUp)
+                action: Strings.Account.SignUp.action
+            ) { label in
+                ActionButton(.signInSignUpOpen, perform: onSignUp) { label }
+            }
         }
     }
 
+    private func submitFromKeyboard() {
+        guard draft.canSubmit else { return }
+        onSubmit(telemetry.begin { ClientEvent.beginSigninSubmitted(env: $0) })
+    }
+
     private var forgotPasswordLink: some View {
-        Button(action: onForgotPassword) {
+        ActionButton(.signInForgotPasswordOpen, perform: onForgotPassword) {
             Text(Strings.Account.ForgotPassword.action)
                 .textStyle(.label)
                 .foregroundStyle(palette.accentText)

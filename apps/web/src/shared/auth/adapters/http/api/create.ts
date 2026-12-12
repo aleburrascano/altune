@@ -10,6 +10,7 @@ import type { AuthSource } from '@shared/auth/ports/authSource';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
 import type { AuthFetch } from '@shared/auth/ports/fetch';
 import type { CreatePkcePair } from '@shared/auth/ports/pkce';
+import type { SessionObserver } from '@shared/auth/ports/sessionObserver';
 import type { FailureKind } from '@shared/failure';
 import { HTTP_CLIENT_ERROR_STATUS, kindOfStatus } from '@shared/failure';
 import { warn } from '@shared/log';
@@ -29,6 +30,7 @@ export interface AuthApiParts {
   fetch: AuthFetch;
   createPkcePair: CreatePkcePair;
   navigate: (url: string) => void;
+  observer: SessionObserver;
 }
 
 function isAlreadyGone(error: AuthApiError): boolean {
@@ -43,6 +45,7 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
     key: config.storageKey,
     send,
     events,
+    observer: parts.observer,
   });
 
   const verifierKey = `${config.storageKey}${VERIFIER_KEY_SUFFIX}`;
@@ -80,9 +83,14 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
       navigate: parts.navigate,
     }),
 
-    async signOut() {
+    async signOut(options) {
       const reply = await endSessions('global');
       if (reply.error === null) {
+        try {
+          await options?.beforeLocalEnd?.();
+        } catch (error) {
+          warn('[auth] the step before ending the local session failed', error);
+        }
         await parts.storage.removeItem(verifierKey);
         await keeper.drop();
       }

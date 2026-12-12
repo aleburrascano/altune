@@ -3,6 +3,7 @@ import { renderAccount } from '@features/account/__tests__/renderAccount';
 import type { SignUpFailureReason, SignUpReply } from '@shared/auth';
 import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -144,5 +145,62 @@ describe('SignUpScreen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't create your account");
     expect(screen.getByLabelText('Password')).toHaveValue(STRONG);
+  });
+
+  it('[sign-up.form.submit] begins the sign-up journey when the form is sent', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(
+      fakeAuthSource({
+        signUp: () => Promise.resolve({ ok: true, outcome: 'awaiting-confirmation' }),
+      }),
+      <SignUpScreen />,
+      '/screen',
+      recorded.telemetry,
+    );
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.type(screen.getByLabelText('Password'), STRONG);
+    await user.type(screen.getByLabelText('Confirm password'), STRONG);
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(eventTypes(recorded)).toContain('signup_submitted');
+  });
+
+  it('[sign-up.google.start] records the action when Google is chosen', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(fakeAuthSource(), <SignUpScreen />, '/screen', recorded.telemetry);
+
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'sign-up.google.start' }]);
+  });
+
+  it('[sign-up.sign-in.open] records the action when the sign-in link is followed', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(fakeAuthSource(), <SignUpScreen />, '/screen', recorded.telemetry);
+
+    await user.click(screen.getByRole('link', { name: 'Sign in' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'sign-up.sign-in.open' }]);
+  });
+
+  it('[sign-up.notice.leave] records the action when the person leaves the check-your-email notice', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(
+      fakeAuthSource({
+        signUp: () => Promise.resolve({ ok: true, outcome: 'awaiting-confirmation' }),
+      }),
+      <SignUpScreen />,
+      '/screen',
+      recorded.telemetry,
+    );
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.type(screen.getByLabelText('Password'), STRONG);
+    await user.type(screen.getByLabelText('Confirm password'), STRONG);
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    await user.click(await screen.findByRole('link', { name: 'Back to sign in' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'sign-up.notice.leave' }]);
   });
 });

@@ -1,10 +1,12 @@
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct CheckEmailView: View {
     let tagline: String?
     let message: String
-    let onBack: () -> Void
+    let leave: ActionName
+    let onBack: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
 
@@ -15,7 +17,9 @@ struct CheckEmailView: View {
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             AuthBanner(tone: .info, text: message)
-            AuthLinkRow(action: Strings.Account.BackToSignIn.action, onTap: onBack)
+            AuthLinkRow(action: Strings.Account.BackToSignIn.action) { label in
+                ActionButton(leave, perform: onBack) { label }
+            }
         }
     }
 }

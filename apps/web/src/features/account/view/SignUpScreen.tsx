@@ -1,19 +1,23 @@
-import { authFailureText } from '@features/account/core/authText';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { emailProblem, newPasswordProblems } from '@features/account/core/validation';
+import type { SignUpOutcome } from '@features/account/ports/accountFlows';
+import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
 import { OAuthButtons } from '@features/account/view/OAuthButtons';
-import type { Attempt } from '@features/account/view/useAction';
 import { failureTextOf, useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
-import type { Credentials, SignUpReply } from '@shared/auth';
-import { useAuthSource } from '@shared/auth';
+import { ActionLink, useJourneyAction } from '@shared/actions';
+import type { Credentials } from '@shared/auth';
+import type { Journey } from '@shared/telemetry';
+import { beginSignupSubmitted } from '@shared/telemetry';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
-type SignUpOutcome = Extract<SignUpReply, { ok: true }>['outcome'];
+interface SignUpRun {
+  readonly credentials: Credentials;
+  readonly journey: Journey<'signup_submitted'>;
+}
 
 interface SignUpFormProps {
   pending: boolean;
@@ -84,22 +88,28 @@ function CheckEmailNotice() {
     <AuthPage>
       <h1>{strings.account.checkEmail.title}</h1>
       <p role="status">{strings.account.signUp.sent.body}</p>
-      <Link to={ACCOUNT_PATH.signIn}>{strings.account.backToSignIn.action}</Link>
+      <ActionLink action="sign-up.notice.leave" to={ACCOUNT_PATH.signIn}>
+        {strings.account.backToSignIn.action}
+      </ActionLink>
     </AuthPage>
   );
 }
 
 export function SignUpScreen() {
-  const source = useAuthSource();
-  const { state, run } = useAction<Credentials, SignUpOutcome>(
-    async (credentials): Promise<Attempt<SignUpOutcome>> => {
-      const reply = await source.signUp(credentials);
-      return reply.ok
-        ? { ok: true, done: reply.outcome }
-        : { ok: false, text: authFailureText(reply.reason, strings.account.signUp.failed) };
-    },
+  const flows = useAccountFlows();
+  const startJourney = useJourneyAction();
+  const control = useAction<SignUpRun, SignUpOutcome>(
+    ({ credentials, journey }) => flows.signUp(journey, credentials),
     strings.account.signUp.failed,
   );
+  const { state } = control;
+  function run(credentials: Credentials): void {
+    if (state.kind === 'pending') return;
+    control.run({
+      credentials,
+      journey: startJourney('sign-up.form.submit', beginSignupSubmitted),
+    });
+  }
   if (state.kind === 'done' && state.done === 'awaiting-confirmation') return <CheckEmailNotice />;
   return (
     <AuthPage>
@@ -108,10 +118,12 @@ export function SignUpScreen() {
         failure={failureTextOf(state)}
         onSubmit={run}
       />
-      <OAuthButtons />
+      <OAuthButtons action="sign-up.google.start" />
       <p>
         {strings.account.signUp.prompt.body}{' '}
-        <Link to={ACCOUNT_PATH.signIn}>{strings.account.signIn.action}</Link>
+        <ActionLink action="sign-up.sign-in.open" to={ACCOUNT_PATH.signIn}>
+          {strings.account.signIn.action}
+        </ActionLink>
       </p>
     </AuthPage>
   );

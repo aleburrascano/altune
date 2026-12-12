@@ -20,12 +20,9 @@
       "id": "POST /auth/v1/logout"
     },
     {
-      "id": "GET /auth/v1/user"
-    },
-    {
-      "id": "GET /auth/v1/.well-known/jwks.json",
+      "id": "GET /auth/v1/user",
       "absent": {
-        "web": "only the server checks token signatures; the web app never reads the keys"
+        "ios": "every token reply already carries the signed-in user, so the app never makes the separate user read"
       }
     }
   ],
@@ -44,6 +41,7 @@
     "validation_failed"
   ],
   "strings": [
-    "account.signOut"
+    "account.signOut",
+    "account.session"
   ]
 }

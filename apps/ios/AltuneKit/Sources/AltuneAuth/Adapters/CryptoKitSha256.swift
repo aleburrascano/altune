@@ -16,7 +16,8 @@
             store: any SessionStore,
             clock: any WallClock,
             verifiers: any VerifierStore = MemoryVerifierStore(),
-            linkHost: AuthLinkHost = .altune
+            linkHost: AuthLinkHost = .altune,
+            telemetry: AccountTelemetry = .silent
         ) {
             self.init(
                 server: server,
@@ -24,7 +25,8 @@
                 clock: clock,
                 verifiers: verifiers,
                 linkHost: linkHost,
-                digest: CryptoKitSha256()
+                digest: CryptoKitSha256(),
+                telemetry: telemetry
             )
         }
     }

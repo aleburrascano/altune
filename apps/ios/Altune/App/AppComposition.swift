@@ -103,16 +103,16 @@ enum AppComposition {
         let baseURL = AppConfig.apiBaseURL(environment: environment)
         let transport = AuthTransport.makeTransport()
         let clock = SystemWallClock()
-        let service = AuthService(
-            server: OpenAPIAuthServer(serverURL: baseURL, transport: transport),
-            store: KeychainSessionStore(),
-            clock: clock,
-            verifiers: KeychainVerifierStore(),
-            linkHost: AppConfig.authLinkHost
-        )
+        let accountEvents = AccountEventRelay()
+        let service = makeAuthService(
+            baseURL: baseURL, transport: transport, clock: clock, accountEvents: accountEvents)
         let invalidator = LibraryInvalidator()
         let authModel = AuthModel(service: service, clock: clock)
         let telemetry = AppTelemetry.live(baseURL: baseURL, tokens: service)
+        let recorder = telemetry.recorder
+        accountEvents.bind(
+            { recorder.record($0) }, flush: { await recorder.flush() },
+            owner: { recorder.setOwner($0) })
         let servers = LivePlayback.servers(
             serverURL: baseURL, transport: transport, tokens: service,
             playStarts: TelemetryPlayStartSink(recorder: telemetry.recorder))
@@ -149,6 +149,22 @@ enum AppComposition {
             nowPlaying: NowPlayingCenter(player: player),
             offline: offline?.controls,
             offlineSession: offline?.session
+        )
+    }
+
+    private static func makeAuthService(
+        baseURL: URL,
+        transport: CorrelatedTransport,
+        clock: SystemWallClock,
+        accountEvents: AccountEventRelay
+    ) -> AuthService {
+        AuthService(
+            server: OpenAPIAuthServer(serverURL: baseURL, transport: transport),
+            store: KeychainSessionStore(),
+            clock: clock,
+            verifiers: KeychainVerifierStore(),
+            linkHost: AppConfig.authLinkHost,
+            telemetry: AccountTelemetry(relay: accountEvents)
         )
     }
 

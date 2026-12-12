@@ -6,6 +6,8 @@ import type { AuthSource } from '@shared/auth/ports/authSource';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
 import type { AuthFetch } from '@shared/auth/ports/fetch';
 import type { CreatePkcePair } from '@shared/auth/ports/pkce';
+import type { SessionObserver } from '@shared/auth/ports/sessionObserver';
+import { NO_OBSERVER } from '@shared/auth/ports/sessionObserver';
 
 const FIRST_DOT_ONWARD = /\..*$/;
 
@@ -18,6 +20,7 @@ export interface AuthClientParts {
   readonly fetch: AuthFetch;
   readonly createPkcePair?: CreatePkcePair;
   readonly navigate?: (url: string) => void;
+  readonly observer?: SessionObserver;
 }
 
 export function appAuthParts(): AuthClientParts {
@@ -43,6 +46,7 @@ export function createAuthClient(config: AuthClientConfig, parts: AuthClientPart
       fetch: fetchWithinAuthDeadline(parts.fetch),
       createPkcePair: parts.createPkcePair ?? createPkcePair,
       navigate: parts.navigate ?? browserNavigate,
+      observer: parts.observer ?? NO_OBSERVER,
     },
   );
 }

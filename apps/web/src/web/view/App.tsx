@@ -1,3 +1,5 @@
+import type { AccountFlows } from '@features/account';
+import { AccountProvider } from '@features/account';
 import type { DownloadsService } from '@features/download';
 import { DownloadsProvider } from '@features/download';
 import type { LibraryPorts } from '@features/library';
@@ -23,6 +25,7 @@ import { AppRoutes } from '@/web/view/Routes';
 interface AppProps {
   telemetry: Telemetry;
   source: AuthSource;
+  account: AccountFlows;
   queries: QueryClient;
   player: Player;
   lyrics: LyricsPort;
@@ -36,6 +39,7 @@ interface AppProps {
 export function App({
   telemetry,
   source,
+  account,
   queries,
   player,
   lyrics,
@@ -48,25 +52,27 @@ export function App({
   return (
     <TelemetryProvider telemetry={telemetry}>
       <AuthProvider source={source}>
-        <QueryClientProvider client={queries}>
-          <DevicePrefsProvider store={prefs}>
-            <PlayerProvider player={player} lyrics={lyrics}>
-              <DownloadsProvider service={downloads}>
-                <LibraryProvider ports={libraryPorts}>
-                  <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
-                    <SettingsProvider ports={settingsPorts}>
-                      <BrowserRouter>
-                        <ErrorBoundary>
-                          <AppRoutes />
-                        </ErrorBoundary>
-                      </BrowserRouter>
-                    </SettingsProvider>
-                  </SearchProvider>
-                </LibraryProvider>
-              </DownloadsProvider>
-            </PlayerProvider>
-          </DevicePrefsProvider>
-        </QueryClientProvider>
+        <AccountProvider flows={account}>
+          <QueryClientProvider client={queries}>
+            <DevicePrefsProvider store={prefs}>
+              <PlayerProvider player={player} lyrics={lyrics}>
+                <DownloadsProvider service={downloads}>
+                  <LibraryProvider ports={libraryPorts}>
+                    <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
+                      <SettingsProvider ports={settingsPorts}>
+                        <BrowserRouter>
+                          <ErrorBoundary>
+                            <AppRoutes />
+                          </ErrorBoundary>
+                        </BrowserRouter>
+                      </SettingsProvider>
+                    </SearchProvider>
+                  </LibraryProvider>
+                </DownloadsProvider>
+              </PlayerProvider>
+            </DevicePrefsProvider>
+          </QueryClientProvider>
+        </AccountProvider>
       </AuthProvider>
     </TelemetryProvider>
   );

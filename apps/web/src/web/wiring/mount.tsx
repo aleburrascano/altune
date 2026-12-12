@@ -1,3 +1,4 @@
+import { createAppAccountFlows, createSessionTelemetry } from '@features/account';
 import { bindListenSignals, createHttpLyricsPort } from '@features/playback';
 import type { AuthClientParts } from '@shared/auth';
 import { appAuthParts, createAuthClient } from '@shared/auth';
@@ -19,8 +20,10 @@ export function mount(
   origin: string,
   parts: AuthClientParts = appAuthParts(),
 ): void {
-  const source = createAuthClient({ origin }, parts);
+  const sessionTelemetry = createSessionTelemetry();
+  const source = createAuthClient({ origin }, { ...parts, observer: sessionTelemetry.observer });
   const telemetry = createClientTelemetry(origin, source, parts.fetch, window);
+  sessionTelemetry.bind(telemetry);
   installWindowErrorReporting(window, telemetry.reportClientError);
   const queries = new QueryClient({
     queryCache: new QueryCache({
@@ -53,6 +56,7 @@ export function mount(
       <App
         telemetry={telemetry}
         source={source}
+        account={createAppAccountFlows({ source, telemetry })}
         queries={queries}
         player={player}
         lyrics={createHttpLyricsPort(client)}

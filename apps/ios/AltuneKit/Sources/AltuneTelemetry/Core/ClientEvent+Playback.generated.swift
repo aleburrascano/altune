@@ -29,25 +29,6 @@ extension ClientEvent {
         )
     }
 
-    public static func buildQueueRestored(
-        sameTrack: Bool?? = nil,
-        positionMs: Int?? = nil,
-        fetchSavedQueueMs: Int?? = nil,
-        loadTracksMs: Int?? = nil,
-        seekToPositionMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .queueRestored,
-            payload: EventPayload.object([
-                "same_track": EventPayload.field(sameTrack),
-                "position_ms": EventPayload.field(positionMs),
-                "fetch_saved_queue_ms": EventPayload.field(fetchSavedQueueMs),
-                "load_tracks_ms": EventPayload.field(loadTracksMs),
-                "seek_to_position_ms": EventPayload.field(seekToPositionMs),
-            ])
-        )
-    }
-
     private static let queueRestoredStepLimits: [String: Int] = [
         "position_ms": 86_400_000,
         "fetch_saved_queue_ms": 86_400_000,

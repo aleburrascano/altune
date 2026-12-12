@@ -15,7 +15,6 @@ const FIELD_ORDER = [
   'strings',
   'cases',
   'actions',
-  'usecases',
   'server',
 ];
 

@@ -1,20 +1,25 @@
-import { authFailureText } from '@features/account/core/authText';
-import type { Attempt } from '@features/account/view/useAction';
+import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
-import type { OAuthProvider } from '@shared/auth';
-import { useAuthSource } from '@shared/auth';
+import { useJourneyAction, usePerformAction } from '@shared/actions';
+import type { Journey } from '@shared/telemetry';
+import { beginOauthStarted, useTelemetry } from '@shared/telemetry';
 import { useEffect } from 'react';
 
-export function OAuthButtons() {
-  const source = useAuthSource();
-  const { state, run, reset } = useAction<OAuthProvider, null>(
-    async (provider): Promise<Attempt<null>> => {
-      const reply = await source.startOAuth(provider);
-      return reply.ok
-        ? { ok: true, done: null }
-        : { ok: false, text: authFailureText(reply.reason, strings.account.oauth.failed) };
-    },
+type GoogleAction = 'sign-in.google.start' | 'sign-up.google.start';
+
+interface OAuthButtonsProps {
+  action: GoogleAction;
+}
+
+export function OAuthButtons({ action }: OAuthButtonsProps) {
+  const flows = useAccountFlows();
+  const telemetry = useTelemetry();
+  const startJourney = useJourneyAction();
+  const perform = usePerformAction();
+  const area = action === 'sign-in.google.start' ? 'signin' : 'signup';
+  const { state, run, reset } = useAction<Journey<'oauth_started'>, null>(
+    (journey) => flows.startOAuth(journey, area),
     strings.account.oauth.failed,
   );
   const pending = state.kind === 'pending';
@@ -28,17 +33,23 @@ export function OAuthButtons() {
       window.removeEventListener('pageshow', restoredFromCache);
     };
   }, [reset]);
+
+  function start(): void {
+    if (pending) return;
+    if (action === 'sign-in.google.start') {
+      run(startJourney(action, beginOauthStarted));
+      return;
+    }
+    perform(action);
+    const started = beginOauthStarted(telemetry.journeyEnv);
+    telemetry.record(started.event);
+    run(started.journey);
+  }
+
   return (
     <section aria-label={strings.account.otherWays.label} className="grid gap-2">
       <p className="muted">{strings.account.divider.body}</p>
-      <button
-        type="button"
-        className="button"
-        disabled={pending}
-        onClick={() => {
-          run('google');
-        }}
-      >
+      <button type="button" className="button" disabled={pending} onClick={start}>
         {pending ? strings.account.google.pending.status : strings.account.google.action}
       </button>
       {state.kind === 'failed' && (

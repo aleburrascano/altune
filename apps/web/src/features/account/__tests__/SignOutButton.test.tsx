@@ -1,6 +1,7 @@
 import { SignOutButton } from '@features/account';
 import type { SignOutReply } from '@shared/auth';
-import { AuthApiError, AuthProvider } from '@shared/auth';
+import { AuthApiError } from '@shared/auth';
+import { AccountTestBed } from '@testing/AccountTestBed';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { render, screen } from '@testing-library/react';
@@ -15,9 +16,9 @@ const REFUSED: SignOutReply = {
 
 function renderButton(fake: FakeAuthSource, onConfirmed?: () => void) {
   render(
-    <AuthProvider source={fake.source}>
+    <AccountTestBed source={fake.source}>
       <SignOutButton onConfirmed={onConfirmed} />
-    </AuthProvider>,
+    </AccountTestBed>,
   );
   return userEvent.setup();
 }

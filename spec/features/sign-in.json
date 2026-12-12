@@ -23,10 +23,16 @@
     },
     {
       "id": "POST /v1/public/auth-failures",
-      "absent": {
-        "web": "the client sign-in attempt lockout is dropped on every client (parity decision of 2026-12-10); the server returns 429"
-      }
+      "callers": [
+        "expo"
+      ]
     }
+  ],
+  "actions": [
+    {"id": "sign-in.form.submit", "screen": "sign_in", "event": "signin_submitted"},
+    {"id": "sign-in.google.start", "screen": "sign_in", "event": "oauth_started"},
+    {"id": "sign-in.forgot-password.open", "screen": "sign_in", "event": "action_performed"},
+    {"id": "sign-in.sign-up.open", "screen": "sign_in", "event": "action_performed"}
   ],
   "events": [
     "session_established"
@@ -45,6 +51,18 @@
     "account.passwordField",
     "account.google",
     "account.otherWays",
-    "account.divider"
+    "account.divider",
+    "account.oauth",
+    "account.form",
+    "account.auth.network",
+    "account.auth.tooManyAttempts",
+    "account.auth.invalidCredentials",
+    "account.auth.emailNotConfirmed",
+    "account.auth.credentialsCheck",
+    "account.auth.suspended",
+    "account.auth.serverTrouble",
+    "account.auth.refused",
+    "account.auth.unreadable",
+    "account.auth.storage"
   ]
 }

@@ -151,48 +151,62 @@ struct AuthBanner: View {
     }
 }
 
-struct AuthPrimaryButton: View {
+struct AuthPrimaryLabel: View {
     let title: String
-    var isLoading = false
-    var isEnabled = true
-    let action: () -> Void
+    let isLoading: Bool
 
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: Tokens.Spacing.sm) {
-                if isLoading { ProgressView().tint(palette.onAccent) }
-                Text(title)
-            }
-            .textStyle(.bodyStrong)
-            .foregroundStyle(palette.onAccent)
-            .frame(maxWidth: .infinity, minHeight: Tokens.Size.minInteractiveHeight)
-            .background(palette.accent, in: RoundedRectangle(cornerRadius: Tokens.Radius.md))
+        HStack(spacing: Tokens.Spacing.sm) {
+            if isLoading { ProgressView().tint(palette.onAccent) }
+            Text(title)
         }
-        .disabled(!isEnabled || isLoading)
-        .opacity(isEnabled && !isLoading ? 1 : Tokens.Opacity.disabled)
+        .textStyle(.bodyStrong)
+        .foregroundStyle(palette.onAccent)
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.minInteractiveHeight)
+        .background(palette.accent, in: RoundedRectangle(cornerRadius: Tokens.Radius.md))
     }
 }
 
-struct AuthLinkRow: View {
-    var question: String?
+struct AuthPrimaryButton<Control: View>: View {
+    let title: String
+    var isLoading = false
+    var isEnabled = true
+    @ViewBuilder let control: (AuthPrimaryLabel) -> Control
+
+    var body: some View {
+        control(AuthPrimaryLabel(title: title, isLoading: isLoading))
+            .disabled(!isEnabled || isLoading)
+            .opacity(isEnabled && !isLoading ? 1 : Tokens.Opacity.disabled)
+    }
+}
+
+struct AuthLinkLabel: View {
+    let question: String?
     let action: String
-    let onTap: () -> Void
 
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: Tokens.Spacing._2xs) {
-                if let question {
-                    Text(question).foregroundStyle(palette.textSecondary)
-                }
-                Text(action).foregroundStyle(palette.accentText)
+        HStack(spacing: Tokens.Spacing._2xs) {
+            if let question {
+                Text(question).foregroundStyle(palette.textSecondary)
             }
-            .textStyle(.label)
-            .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget)
+            Text(action).foregroundStyle(palette.accentText)
         }
-        .accessibilityLabel([question, action].compactMap { $0 }.joined(separator: " "))
+        .textStyle(.label)
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget)
+    }
+}
+
+struct AuthLinkRow<Control: View>: View {
+    var question: String?
+    let action: String
+    @ViewBuilder let control: (AuthLinkLabel) -> Control
+
+    var body: some View {
+        control(AuthLinkLabel(question: question, action: action))
+            .accessibilityLabel([question, action].compactMap { $0 }.joined(separator: " "))
     }
 }

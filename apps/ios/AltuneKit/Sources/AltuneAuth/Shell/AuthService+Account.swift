@@ -1,4 +1,10 @@
+import AltuneTelemetry
 import Foundation
+
+struct TimedPasswordUpdate {
+    let outcome: PasswordUpdateOutcome
+    let requestMs: Int
+}
 
 extension AuthService {
     private static let noSession = AuthFailure.refused(
@@ -30,13 +36,30 @@ extension AuthService {
     public func updatePassword(
         _ request: NewPasswordRequest
     ) async throws(AuthFailure) -> PasswordUpdateOutcome {
+        try await updatePasswordTimed(request).outcome
+    }
+
+    func updatePasswordTimed(
+        _ request: NewPasswordRequest
+    ) async throws(AuthFailure) -> TimedPasswordUpdate {
         let session: Session
         switch await currentSession() {
         case .signedIn(let held): session = held
         case .signedOut: throw Self.noSession
         case .unavailable(let failure): throw failure
         }
+        let startedAt = telemetry.nowMs()
         try await server.updatePassword(request.password, accessToken: session.accessToken)
+        let requestMs = telemetry.elapsedMs(since: startedAt)
+        let revocation = telemetry.begin { ClientEvent.beginPasswordUpdated(env: $0) }
+        let outcome = await endOtherSessions(session)
+        telemetry.record(
+            ClientEvent.endOthersRevokeFinished(
+                journey: revocation, othersRevoked: outcome == .updated))
+        return TimedPasswordUpdate(outcome: outcome, requestMs: requestMs)
+    }
+
+    private func endOtherSessions(_ session: Session) async -> PasswordUpdateOutcome {
         for _ in 0..<2 {
             do {
                 try await server.signOutOthers(accessToken: session.accessToken)

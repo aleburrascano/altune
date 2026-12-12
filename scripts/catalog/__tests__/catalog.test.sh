@@ -47,10 +47,7 @@ shape '{"says": "x", "code": {}, "absent": {"web": "a", "ios": "b", "server": "c
 shape '{"says": "x", "code": {"mac": []}}' 1 "an unknown platform fails" 'unknown field "mac"'
 shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "write": "key"}]}' 1 "a write mode on a read fails" "a read has no write mode"
 shape '{"says": "x", "code": {}, "actions": [{"id": "other.a.b", "screen": "home", "event": "e"}]}' 1 "an action id outside the feature fails" 'must be "feat.<noun>.<verb>"'
-shape '{"says": "x", "code": {}, "usecases": [{"id": "results", "says": "I see my results"}]}' 0 "a use case with an id and a says passes" ""
-shape '{"says": "x", "code": {}, "usecases": [{"id": "Results", "says": "I see my results"}]}' 1 "a use case id not in kebab-case fails" "lower-case kebab-case"
-shape '{"says": "x", "code": {}, "usecases": [{"id": "results"}]}' 1 "a use case with no says fails" 'missing field "says"'
-shape '{"says": "x", "code": {}, "usecases": [{"id": "results", "says": "a"}, {"id": "results", "says": "b"}]}' 1 "a use case listed twice fails" "is listed twice"
+shape '{"says": "x", "code": {}, "usecases": []}' 1 "the dropped usecases field fails as unknown" 'unknown field "usecases"'
 shape '{not json' 1 "invalid JSON fails" "is not valid JSON"
 
 mkdir -p "$work/shape/features"
@@ -112,6 +109,48 @@ expect 1 "--todo lists what is missing" "still misses" --root "$root" --todo fea
 root=$(new_tree absent-ios)
 feature "$root" '{"says": "x", "absent": {"ios": "no iOS here"}, "code": {"web": ["apps/web/src/features/feat"], "server": ["apps/api/feat"]}, "screens": ["home"], "routes": [{"id": "GET /v1/x"}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'
 expect 0 "an absent platform is not checked" "" --root "$root"
+
+root=$(new_tree expo-only-route)
+feature "$root" '{"says": "x", "code": {"web": ["apps/web/src/features/feat"], "ios": ["apps/ios/Altune/Feat"], "server": ["apps/api/feat"]}, "screens": ["home"], "routes": [{"id": "GET /v1/x", "callers": ["expo"]}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'
+printf 'struct Feat {\n    func show() { telemetry.screenView(.home) }\n}\n' >"$root/apps/ios/Altune/Feat/Feat.swift"
+printf 'export const none = 1;\n' >"$root/apps/web/src/features/feat/index.ts"
+expect 0 "a route only Expo calls needs no web or iOS call and no absent" "" --root "$root"
+
+shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "callers": ["web"]}]}' 1 "a caller other than expo fails" 'must be ["expo"]'
+shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "callers": ["expo"], "absent": {"web": "no"}}]}' 1 "an expo-only route with absent fails" "remove absent"
+
+action_tree() {
+  local root
+  root=$(new_tree "$1")
+  printf '{"idKinds": {}, "screens": [{"name": "home", "route": "/", "access": "signed_in", "platforms": ["web", "ios"]}], "events": [{"name": "plan_a", "channel": "operational", "status": "planned", "senders": {}, "aliases": [], "meaning": "Something happened.", "fields": {}, "example": {}}, {"name": "action_performed", "channel": "operational", "status": "live", "senders": {"web": "outbox", "ios": "outbox"}, "aliases": [], "meaning": "A control was used.", "fields": {"action": {"type": "enum", "from": "actions", "required": true}}, "example": {"action": "feat.go.press"}}]}\n' >"$root/spec/events/catalog.json"
+  feature "$root" "${GOOD%\}}, \"events\": [\"action_performed\"], \"actions\": [{\"id\": \"feat.go.press\", \"screen\": \"home\", \"event\": \"action_performed\"}]}"
+  mkdir -p "$root/apps/ios/AltuneKit/Tests"
+  printf 'struct Feat {\n    func load() { client.getV1X(input) }\n    func show() { telemetry.screenView(.home) }\n    var body: some View { ActionButton(.featGoPress) { } }\n}\n' >"$root/apps/ios/Altune/Feat/Feat.swift"
+  printf 'export const load = () => route("/v1/x", {});\nexport const Go = () => <ActionButton action="feat.go.press" />;\n' >"$root/apps/web/src/features/feat/index.tsx"
+  rm "$root/apps/web/src/features/feat/index.ts"
+  printf 'it("presses [feat.go.press]", () => {});\n' >"$root/apps/web/src/features/feat/index.test.tsx"
+  printf '@Test("presses [feat.go.press]") func press() {}\n' >"$root/apps/ios/AltuneKit/Tests/PressTests.swift"
+  echo "$root"
+}
+
+root=$(action_tree action-wired)
+expect 0 "an action named through a wrapper on web and iOS passes" "" --root "$root"
+
+root=$(action_tree action-web-no-wrapper)
+printf 'export const load = () => route("/v1/x", {});\nexport const id = "feat.go.press";\n' >"$root/apps/web/src/features/feat/index.tsx"
+expect 1 "a declared action no web wrapper names is dead" "passes the action to a wrapper" --root "$root"
+
+root=$(action_tree action-ios-no-wrapper)
+printf 'struct Feat {\n    func load() { client.getV1X(input) }\n    func show() { telemetry.screenView(.home) }\n    let name = ActionName.featGoPress\n}\n' >"$root/apps/ios/Altune/Feat/Feat.swift"
+expect 1 "a declared action no iOS wrapper names is dead" "passes the action to a wrapper" --root "$root"
+
+root=$(action_tree action-undeclared)
+printf 'export const load = () => route("/v1/x", {});\nexport const Go = () => <ActionButton action="feat.go.press" />;\nexport const Other = () => <ActionButton action="feat.go.ghost" />;\n' >"$root/apps/web/src/features/feat/index.tsx"
+expect 1 "a web wrapper use naming an undeclared action fails" "names feat.go.ghost" --root "$root"
+
+root=$(action_tree action-undeclared-ios)
+printf 'struct Feat {\n    func load() { client.getV1X(input) }\n    func show() { telemetry.screenView(.home) }\n    var body: some View { ActionButton(.featGoPress) { } ActionButton(.featGoGhost) { } }\n}\n' >"$root/apps/ios/Altune/Feat/Feat.swift"
+expect 1 "an iOS wrapper use naming an undeclared action fails" "names featGoGhost" --root "$root"
 
 root=$(new_tree no-code)
 feature "$root" '{"says": "x", "code": {}, "screens": ["home"], "routes": [{"id": "GET /v1/x"}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'

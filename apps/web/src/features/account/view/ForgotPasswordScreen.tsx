@@ -1,15 +1,20 @@
-import { authFailureText } from '@features/account/core/authText';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { emailProblem } from '@features/account/core/validation';
+import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
-import type { Attempt } from '@features/account/view/useAction';
 import { failureTextOf, useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
-import { useAuthSource } from '@shared/auth';
+import { ActionLink, useJourneyAction } from '@shared/actions';
+import type { Journey } from '@shared/telemetry';
+import { beginRecoverSubmitted } from '@shared/telemetry';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+
+interface RecoverRun {
+  readonly email: string;
+  readonly journey: Journey<'recover_submitted'>;
+}
 
 interface ForgotPasswordFormProps {
   pending: boolean;
@@ -50,13 +55,20 @@ function ForgotPasswordForm({ pending, failure, onSubmit }: ForgotPasswordFormPr
 }
 
 export function ForgotPasswordScreen() {
-  const source = useAuthSource();
-  const { state, run } = useAction<string, null>(async (email): Promise<Attempt<null>> => {
-    const reply = await source.requestPasswordReset(email);
-    return reply.ok
-      ? { ok: true, done: null }
-      : { ok: false, text: authFailureText(reply.reason, strings.account.resetRequest.failed) };
-  }, strings.account.resetRequest.failed);
+  const flows = useAccountFlows();
+  const startJourney = useJourneyAction();
+  const control = useAction<RecoverRun, null>(
+    ({ email, journey }) => flows.recover(journey, email),
+    strings.account.resetRequest.failed,
+  );
+  const { state } = control;
+  function run(email: string): void {
+    if (state.kind === 'pending') return;
+    control.run({
+      email,
+      journey: startJourney('password-recovery.request.submit', beginRecoverSubmitted),
+    });
+  }
   const sent = state.kind === 'done';
   return (
     <AuthPage>
@@ -72,7 +84,9 @@ export function ForgotPasswordScreen() {
           onSubmit={run}
         />
       )}
-      <Link to={ACCOUNT_PATH.signIn}>{strings.account.backToSignIn.action}</Link>
+      <ActionLink action="password-recovery.sign-in.open" to={ACCOUNT_PATH.signIn}>
+        {strings.account.backToSignIn.action}
+      </ActionLink>
     </AuthPage>
   );
 }

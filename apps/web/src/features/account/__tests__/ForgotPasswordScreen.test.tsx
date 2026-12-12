@@ -3,6 +3,7 @@ import { renderAccount } from '@features/account/__tests__/renderAccount';
 import type { TransientFailureReason, TransientReply } from '@shared/auth';
 import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -92,5 +93,34 @@ describe('ForgotPasswordScreen', () => {
     await user.type(screen.getByLabelText('Email'), `${EMAIL}{Enter}`);
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't send the reset email");
+  });
+
+  it('[password-recovery.request.submit] begins the recovery journey when the email is sent', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(
+      fakeAuthSource({ reset: () => Promise.resolve({ ok: true }) }),
+      <ForgotPasswordScreen />,
+      '/screen',
+      recorded.telemetry,
+    );
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+
+    await user.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+    expect(eventTypes(recorded)).toContain('recover_submitted');
+  });
+
+  it('[password-recovery.sign-in.open] records the action when the way back to sign in is followed', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(
+      fakeAuthSource(),
+      <ForgotPasswordScreen />,
+      '/screen',
+      recorded.telemetry,
+    );
+
+    await user.click(screen.getByRole('link', { name: 'Back to sign in' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'password-recovery.sign-in.open' }]);
   });
 });

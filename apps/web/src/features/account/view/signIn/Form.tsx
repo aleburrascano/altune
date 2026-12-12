@@ -3,9 +3,9 @@ import { hasProblems, NO_PROBLEMS, signInProblems } from '@features/account/core
 import { AuthForm } from '@features/account/view/auth/Form';
 import { FormField } from '@features/account/view/FormField';
 import { strings } from '@generated/strings';
+import { ActionLink } from '@shared/actions';
 import type { Credentials } from '@shared/auth';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 interface SignInFormProps {
   pending: boolean;
@@ -50,7 +50,9 @@ export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
         problem={problems.password}
         onChange={setPassword}
       />
-      <Link to={ACCOUNT_PATH.forgotPassword}>{strings.account.forgotPassword.action}</Link>
+      <ActionLink action="sign-in.forgot-password.open" to={ACCOUNT_PATH.forgotPassword}>
+        {strings.account.forgotPassword.action}
+      </ActionLink>
     </AuthForm>
   );
 }
