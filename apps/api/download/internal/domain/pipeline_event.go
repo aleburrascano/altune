@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type PipelineEventName string
@@ -38,6 +39,14 @@ type PipelineEvent struct {
 	Subject     string
 	Correlation correlation.ID
 	Fields      PipelineFields
+	OccurredAt  time.Time
+}
+
+const EventOutboxRetention = 7 * 24 * time.Hour
+
+type OutboxEvent struct {
+	PipelineEvent
+	Attempts int
 }
 
 func (e PipelineEvent) EventID() string {

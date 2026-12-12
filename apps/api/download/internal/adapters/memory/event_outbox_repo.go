@@ -1,0 +1,106 @@
+package memory
+
+import (
+	"altune/api/download/internal/domain"
+	"altune/api/download/internal/ports"
+	"altune/api/shared/database"
+	"context"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type outboxRow struct {
+	event   domain.PipelineEvent
+	retryAt time.Time
+	sentAt  time.Time
+	tries   int
+}
+
+type EventOutbox struct {
+	mu    sync.Mutex
+	rows  map[string]*outboxRow
+	order []string
+}
+
+var _ ports.EventOutbox = (*EventOutbox)(nil)
+
+func NewEventOutbox() *EventOutbox {
+	return &EventOutbox{rows: map[string]*outboxRow{}}
+}
+
+func (o *EventOutbox) Stage(events []domain.PipelineEvent) database.TxWork {
+	return func(context.Context, pgx.Tx) error {
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		for _, event := range events {
+			id := event.EventID()
+			if _, seen := o.rows[id]; seen {
+				continue
+			}
+			o.rows[id] = &outboxRow{event: event, retryAt: event.OccurredAt}
+			o.order = append(o.order, id)
+		}
+		return nil
+	}
+}
+
+func (o *EventOutbox) Due(_ context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var due []domain.OutboxEvent
+	for _, id := range o.order {
+		row := o.rows[id]
+		if row.sentAt.IsZero() && !row.retryAt.After(now) {
+			due = append(due, domain.OutboxEvent{PipelineEvent: row.event, Attempts: row.tries})
+		}
+	}
+	slices.SortStableFunc(due, func(a, b domain.OutboxEvent) int {
+		return o.rows[a.EventID()].retryAt.Compare(o.rows[b.EventID()].retryAt)
+	})
+	if len(due) > limit {
+		due = due[:limit]
+	}
+	return due, nil
+}
+
+func (o *EventOutbox) MarkSent(_ context.Context, eventIDs []string, now time.Time) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for _, id := range eventIDs {
+		if row, ok := o.rows[id]; ok && row.sentAt.IsZero() {
+			row.sentAt = now
+		}
+	}
+	return nil
+}
+
+func (o *EventOutbox) Defer(_ context.Context, eventID string, until time.Time) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if row, ok := o.rows[eventID]; ok && row.sentAt.IsZero() {
+		row.tries++
+		row.retryAt = until
+	}
+	return nil
+}
+
+func (o *EventOutbox) Prune(_ context.Context, now time.Time) (int64, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var pruned int64
+	cutoff := now.Add(-domain.EventOutboxRetention)
+	kept := o.order[:0]
+	for _, id := range o.order {
+		if row := o.rows[id]; !row.sentAt.IsZero() && row.sentAt.Before(cutoff) {
+			delete(o.rows, id)
+			pruned++
+			continue
+		}
+		kept = append(kept, id)
+	}
+	o.order = kept
+	return pruned, nil
+}

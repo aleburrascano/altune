@@ -1,0 +1,197 @@
+package service_test
+
+import (
+	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/domain"
+	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service"
+	"altune/api/shared/clock"
+	"altune/api/shared/ids"
+	"context"
+	"errors"
+	"strconv"
+	"testing"
+	"time"
+)
+
+var relayNow = time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+
+func relayClock() time.Time { return relayNow }
+
+func stagedEvents(t *testing.T, outbox *memory.EventOutbox, count int) []domain.PipelineEvent {
+	t.Helper()
+	userID, trackID := ids.NewUserId(ids.Real()), ids.NewTrackId()
+	events := make([]domain.PipelineEvent, count)
+	for i := range events {
+		events[i] = domain.PipelineEvent{
+			UserID: userID, TrackID: trackID, Name: domain.PipelineGradeWritten,
+			Subject: "ref-" + strconv.Itoa(i), OccurredAt: relayNow.Add(-time.Minute),
+		}
+	}
+	if err := outbox.Stage(events)(t.Context(), nil); err != nil {
+		t.Fatalf("stage: %v", err)
+	}
+	return events
+}
+
+func dueCount(t *testing.T, outbox *memory.EventOutbox, at time.Time) int {
+	t.Helper()
+	due, err := outbox.Due(t.Context(), at, 1<<20)
+	if err != nil {
+		t.Fatalf("Due: %v", err)
+	}
+	return len(due)
+}
+
+type failingFor struct {
+	*memory.PipelineEvents
+	err error
+}
+
+func (f failingFor) Record(context.Context, domain.PipelineEvent) error { return f.err }
+
+func TestEventRelay_StoresEveryDueEventOnceAndMarksItSent(t *testing.T) {
+	outbox, sink := memory.NewEventOutbox(), memory.NewPipelineEvents()
+	stagedEvents(t, outbox, 3)
+	relay, err := service.NewEventRelay(outbox, sink, relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+
+	t.Run("[Run] stores each event and leaves nothing due", func(t *testing.T) {
+		if err := relay.Run(t.Context()); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if got := len(sink.Events()); got != 3 {
+			t.Errorf("stored %d events, want 3", got)
+		}
+		if got := dueCount(t, outbox, relayNow); got != 0 {
+			t.Errorf("%d events still due, want none", got)
+		}
+	})
+	t.Run("[Run] on an empty outbox does nothing", func(t *testing.T) {
+		if err := relay.Run(t.Context()); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if got := len(sink.Events()); got != 3 {
+			t.Errorf("stored %d events after an idle run, want still 3", got)
+		}
+	})
+}
+
+func TestEventRelay_AFailingRecorderBacksTheEventOffAndKeepsItDue(t *testing.T) {
+	outbox := memory.NewEventOutbox()
+	stagedEvents(t, outbox, 2)
+	boom := errors.New("monitoring down")
+	relay, err := service.NewEventRelay(outbox, failingFor{memory.NewPipelineEvents(), boom}, relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+
+	runErr := relay.Run(t.Context())
+
+	t.Run("[Run] fails once and names the cause", func(t *testing.T) {
+		if !errors.Is(runErr, boom) {
+			t.Fatalf("Run = %v, want the recorder's error", runErr)
+		}
+	})
+	t.Run("[Run] stops at the first failure and defers only that event", func(t *testing.T) {
+		if got := dueCount(t, outbox, relayNow); got != 1 {
+			t.Errorf("%d events due now, want the 1 that was not tried", got)
+		}
+		if got := dueCount(t, outbox, relayNow.Add(service.RelayBackoff(0))); got != 2 {
+			t.Errorf("%d events due after the backoff, want both", got)
+		}
+	})
+}
+
+func TestEventRelay_ACancelledRunDoesNotCountAsAFailureOfTheEvent(t *testing.T) {
+	outbox := memory.NewEventOutbox()
+	stagedEvents(t, outbox, 1)
+	relay, err := service.NewEventRelay(outbox, failingFor{memory.NewPipelineEvents(), context.Canceled}, relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if err := relay.Run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run = %v, want the cancellation", err)
+	}
+
+	t.Run("[Run] leaves the event due with no backoff", func(t *testing.T) {
+		if got := dueCount(t, outbox, relayNow); got != 1 {
+			t.Errorf("%d events due, want the event still due", got)
+		}
+	})
+}
+
+func TestEventRelay_ARunIsBoundedAndTheRestWaitsForTheNext(t *testing.T) {
+	outbox, sink := memory.NewEventOutbox(), memory.NewPipelineEvents()
+	stagedEvents(t, outbox, 1100)
+	relay, err := service.NewEventRelay(outbox, sink, relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+
+	t.Run("[Run] stores at most ten batches of a hundred", func(t *testing.T) {
+		if err := relay.Run(t.Context()); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if got := len(sink.Events()); got != 1000 {
+			t.Errorf("stored %d events in one run, want 1000", got)
+		}
+	})
+	t.Run("[Run] the next run takes the rest", func(t *testing.T) {
+		if err := relay.Run(t.Context()); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if got := len(sink.Events()); got != 1100 {
+			t.Errorf("stored %d events after two runs, want 1100", got)
+		}
+	})
+}
+
+func TestRelayBackoff_DoublesFromThirtySecondsAndStopsAtFifteenMinutes(t *testing.T) {
+	cases := []struct {
+		attempts int
+		want     time.Duration
+	}{
+		{-3, 30 * time.Second},
+		{0, 30 * time.Second},
+		{1, time.Minute},
+		{2, 2 * time.Minute},
+		{5, 15 * time.Minute},
+		{50, 15 * time.Minute},
+		{1 << 30, 15 * time.Minute},
+	}
+	for _, tc := range cases {
+		t.Run(strconv.Itoa(tc.attempts), func(t *testing.T) {
+			if got := service.RelayBackoff(tc.attempts); got != tc.want {
+				t.Errorf("RelayBackoff(%d) = %v, want %v", tc.attempts, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNewEventRelay_RefusesAMissingPort(t *testing.T) {
+	outbox, sink := memory.NewEventOutbox(), memory.NewPipelineEvents()
+	cases := []struct {
+		name   string
+		outbox ports.EventOutbox
+		sink   ports.PipelineEventRecorder
+		now    clock.Func
+	}{
+		{"outbox", nil, sink, relayClock},
+		{"sink", outbox, nil, relayClock},
+		{"clock", outbox, sink, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			relay, err := service.NewEventRelay(tc.outbox, tc.sink, tc.now)
+			if err == nil || relay != nil {
+				t.Fatalf("NewEventRelay without a %s = %v, %v, want a refusal", tc.name, relay, err)
+			}
+		})
+	}
+}

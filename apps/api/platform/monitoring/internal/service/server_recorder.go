@@ -21,7 +21,11 @@ func NewServerRecorder(store ports.ClientEventStore, now clock.Func) (*ServerRec
 }
 
 func (r *ServerRecorder) Record(ctx context.Context, event domain.ServerEvent) error {
-	row, err := event.AsClientEvent(r.now().UTC())
+	occurredAt := r.now().UTC()
+	if !event.OccurredAt.IsZero() {
+		occurredAt = event.OccurredAt.UTC()
+	}
+	row, err := event.AsClientEvent(occurredAt)
 	if err != nil {
 		return fmt.Errorf("record server event: %w", err)
 	}

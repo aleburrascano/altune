@@ -28,7 +28,7 @@ func NewUpdateTrackStep(ledger ports.LibraryTracks, evidence ports.EvidenceCodec
 		evidence: evidence,
 		userId:   userId,
 		trackId:  trackId,
-		facts:    discardingFacts(),
+		facts:    defaultFacts(),
 	}
 }
 
@@ -44,15 +44,13 @@ func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, s
 	if err != nil {
 		return afterUpdate{}, err
 	}
+	completion.Events = s.facts.eventsFor(ctx, ac, evidence)
 	if err := ac.Job.VerifyCommit(ctx); err != nil {
 		return afterUpdate{}, fmt.Errorf("verify the lease before completing the track: %w", err)
 	}
 	err = s.ledger.Complete(ctx, s.trackId, s.userId, ac.Job.Claim, completion)
 	if errors.Is(err, domain.ErrTrackNotFound) {
 		return afterUpdate{}, errors.New("track not found for update")
-	}
-	if err == nil {
-		s.facts.recordSaved(ctx, ac, evidence)
 	}
 	return afterUpdate{}, err
 }

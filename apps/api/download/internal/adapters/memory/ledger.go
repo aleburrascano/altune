@@ -32,6 +32,7 @@ type Ledger struct {
 	mu       sync.Mutex
 	tracks   map[ids.TrackId]LedgerTrack
 	writeErr error
+	staged   []domain.PipelineEvent
 }
 
 var _ ports.LibraryTracks = (*Ledger)(nil)
@@ -103,7 +104,7 @@ func (l *Ledger) AudioRefInUse(_ context.Context, audioRef string, excludeTrackI
 }
 
 func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error {
-	return l.update(id, userId, fence, func(track *LedgerTrack) error {
+	err := l.update(id, userId, fence, func(track *LedgerTrack) error {
 		if err := settleAudio(track, c); err != nil {
 			return err
 		}
@@ -114,6 +115,26 @@ func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, 
 		adoptISRC(track, c.ISRC)
 		return nil
 	})
+	if err == nil {
+		l.stage(c.Events)
+	}
+	return err
+}
+
+func (l *Ledger) stage(events []domain.PipelineEvent) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, event := range events {
+		if !slices.ContainsFunc(l.staged, func(have domain.PipelineEvent) bool { return have.EventID() == event.EventID() }) {
+			l.staged = append(l.staged, event)
+		}
+	}
+}
+
+func (l *Ledger) StagedEvents() []domain.PipelineEvent {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.staged)
 }
 
 func (l *Ledger) Fail(_ context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error {

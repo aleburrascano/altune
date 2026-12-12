@@ -16,4 +16,5 @@ type Completion struct {
 	Confidence         float64
 	Evidence           json.RawMessage
 	Relabel            *TrackLabel
+	Events             []PipelineEvent
 }

@@ -32,6 +32,13 @@ func (a *jobStarter) startCatalogJobs(ctx context.Context, cat catalogWiring, pl
 	a.startAcquisitionPrune(ctx, cat.download)
 	a.startAcquisitionUpgrade(ctx, cat.download)
 	a.startAcquisitionRequeue(ctx, cat.download)
+	a.startPipelineEventRelay(ctx, cat.download)
+}
+
+func (a *jobStarter) startPipelineEventRelay(ctx context.Context, module *download.Module) {
+	relay, interval := module.RelayPipelineEvents()
+	a.jobs.StartTicker(ctx, jobs.PipelineEventRelay, interval, relay,
+		"interval", interval.String())
 }
 
 const orphanedAudioReconcileInterval = 10 * time.Minute

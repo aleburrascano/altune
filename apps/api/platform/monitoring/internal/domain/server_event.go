@@ -15,6 +15,7 @@ type ServerEvent struct {
 	EventId       ClientEventID
 	CorrelationId correlation.ID
 	Payload       Payload
+	OccurredAt    time.Time
 }
 
 func ParseServerEventType(s string) (ServerEventType, bool) {

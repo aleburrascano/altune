@@ -47,6 +47,10 @@ func (db *Database) JobNotifier(sleep clock.Sleeper) ports.JobNotifier {
 	return MustNewPostgresJobNotifier(db.pool, sleep)
 }
 
+func (db *Database) EventOutbox() ports.EventOutbox {
+	return NewPostgresEventOutbox(db.pool)
+}
+
 func (db *Database) Retention() (outcomes, rejections ports.RetentionPruner) {
 	return NewPostgresOutcomeStore(db.pool), NewPostgresRejectionStore(db.pool)
 }

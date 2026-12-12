@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 )
 
 const serverEventID = "6f1c2f6e-8f3a-4f0e-9d1c-0a3b6a8c9d10"
@@ -47,6 +48,25 @@ func TestServerRecorder_StoresAServerEventWithTheServerPlatform(t *testing.T) {
 	got := store.appended[0]
 	if got.Platform != "server" || string(got.Type) != "version_checked" || got.CorrelationId != "corr-1" || !got.OccurredAt.Equal(fixedNow()) {
 		t.Errorf("stored row = %+v, want platform server, type version_checked, the correlation id and the server clock", got)
+	}
+}
+
+func TestServerRecorder_KeepsTheTimeAnEventHappenedWhenItIsRecordedLater(t *testing.T) {
+	store := &recordingStore{}
+	recorder, err := service.NewServerRecorder(store, fixedNow)
+	if err != nil {
+		t.Fatalf("NewServerRecorder: %v", err)
+	}
+	happened := fixedNow().Add(-3 * time.Hour)
+	event := serverEvent("track_below_floor", nil)
+	event.OccurredAt = happened
+
+	if err := recorder.Record(t.Context(), event); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+
+	if len(store.appended) != 1 || !store.appended[0].OccurredAt.Equal(happened) {
+		t.Errorf("stored rows = %+v, want one stamped %v, the time the event happened", store.appended, happened)
 	}
 }
 

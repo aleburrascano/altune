@@ -2,12 +2,9 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
-	"altune/api/shared/redact"
 	"context"
-	"log/slog"
 	"math"
 	"slices"
 	"time"
@@ -28,33 +25,16 @@ type UpgradeFacts struct {
 }
 
 type pipelineFacts struct {
-	recorder  ports.PipelineEventRecorder
 	now       clock.Func
 	floorKbps int
 }
 
-type discardPipelineEvents struct{}
-
-func (discardPipelineEvents) Record(context.Context, domain.PipelineEvent) error { return nil }
-
-func discardingFacts() pipelineFacts {
-	return pipelineFacts{recorder: discardPipelineEvents{}, now: clock.Now}
+func defaultFacts() pipelineFacts {
+	return pipelineFacts{now: clock.Now}
 }
 
 func (f pipelineFacts) writtenAt() time.Time {
 	return f.now().UTC()
-}
-
-func (f pipelineFacts) recordSaved(ctx context.Context, ac *AcquisitionContext, evidence domain.AcquisitionEvidence) {
-	events := f.eventsFor(ctx, ac, evidence)
-	recordCtx, cancel := settleContext(ctx)
-	defer cancel()
-	for _, event := range events {
-		if err := f.recorder.Record(recordCtx, event); err != nil {
-			slog.WarnContext(ctx, "acquisition.pipeline_event_unrecorded",
-				logging.KeyTrackID, event.TrackID.String(), "event", string(event.Name), logging.KeyError, redact.LogError(err))
-		}
-	}
 }
 
 func (f pipelineFacts) eventsFor(ctx context.Context, ac *AcquisitionContext, evidence domain.AcquisitionEvidence) []domain.PipelineEvent {
@@ -63,6 +43,7 @@ func (f pipelineFacts) eventsFor(ctx context.Context, ac *AcquisitionContext, ev
 		TrackID:     ac.Job.TrackID,
 		Subject:     ac.AudioRef,
 		Correlation: logging.CorrelationIDFromContext(ctx),
+		OccurredAt:  f.writtenAt(),
 	}
 	elapsed := clampMs(f.now().Sub(ac.StartedAt).Milliseconds(), maxElapsedMs)
 	events := []domain.PipelineEvent{

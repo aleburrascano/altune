@@ -461,7 +461,7 @@ type jobWorld struct {
 
 	live, gone, orphanOwner, requeueOwner, upgradeOwner, recoverOwner ids.UserId
 
-	recoverTrack, requeueTrack, upgradeTrack ids.TrackId
+	recoverTrack, requeueTrack, upgradeTrack, relayTrack ids.TrackId
 }
 
 func newJobWorld(t *testing.T) *jobWorld {
@@ -491,7 +491,7 @@ func newJobWorld(t *testing.T) *jobWorld {
 	for _, owner := range []*ids.UserId{&w.live, &w.gone, &w.orphanOwner, &w.requeueOwner, &w.upgradeOwner, &w.recoverOwner} {
 		*owner = ids.NewUserId(ids.Real())
 	}
-	w.recoverTrack, w.requeueTrack, w.upgradeTrack = ids.NewTrackId(), ids.NewTrackId(), ids.NewTrackId()
+	w.recoverTrack, w.requeueTrack, w.upgradeTrack, w.relayTrack = ids.NewTrackId(), ids.NewTrackId(), ids.NewTrackId(), ids.NewTrackId()
 	standUpIdentityStore(t, w.pool, w.live, w.orphanOwner, w.requeueOwner, w.upgradeOwner, w.recoverOwner)
 	return w
 }
@@ -557,7 +557,8 @@ func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 		jobs.OrphanedAudioReconcile:   {seed: w.seedOrphanedAudio, state: w.orphanedAudioState, shows: []string{"orphans=[]", "files=[orphan-kept.mp3 upgrade.mp3]"}},
 		jobs.DiscographyEventPrune:    {seed: w.seedStaleEvents, state: w.staleEventsState, shows: []string{"search_events/prune-new=1", "client_events/prune-new=1", "open_client_events/prune-new=1", "telemetry_refusals/prune-new=1"}, hidden: []string{"prune-old"}},
 		jobs.DeletedUserDataErasure:   {seed: w.seedDeletedIdentityRows, state: w.deletedIdentityState, shows: []string{"gone{" + erasedRows + "} live{" + keptRows + "}"}},
-		jobs.AcquisitionPrune:         {seed: w.seedStaleAcquisitionRows, state: w.staleAcquisitionState, shows: []string{"outcomes=[prune-new]", "rejections=[prune-new]"}},
+		jobs.AcquisitionPrune:         {seed: w.seedStaleAcquisitionRows, state: w.staleAcquisitionState, shows: []string{"outcomes=[prune-new]", "rejections=[prune-new]", "sent_events=[prune-new]"}},
+		jobs.PipelineEventRelay:       {seed: w.seedUnsentPipelineEvent, state: w.relayedEventState, shows: []string{"relayed=1 sent=1 pending=0"}},
 		jobs.AcquisitionRequeue:       {seed: w.seedUnqueuedTrack, state: w.unqueuedTrackState, shows: []string{"jobs=1"}},
 		jobs.AcquisitionUpgrade:       {seed: w.seedUpgradableTrack, state: w.upgradableTrackState, shows: []string{"jobs=1"}},
 		jobs.StreamRecovery:           {seed: w.seedMissingAudioTrack, act: w.recoverMissingAudio(rig), state: w.missingAudioState, shows: []string{"audio_ref=none", "jobs=1"}},
@@ -659,9 +660,33 @@ func (w *jobWorld) deletedIdentityState(t *testing.T) string {
 	return fmt.Sprintf("gone{%s} live{%s}", describe(w.gone), describe(w.live))
 }
 
+const relayProbeSubject = "relay-probe"
+
+func (w *jobWorld) relayProbeEventID() string {
+	return ids.Derived(w.relayTrack.String(), "grade_written", relayProbeSubject)
+}
+
+func (w *jobWorld) seedUnsentPipelineEvent(t *testing.T) {
+	t.Helper()
+	mustExec(t, w.pool, `INSERT INTO download_event_outbox (event_id, user_id, track_id, name, subject, correlation, fields, occurred_at, retry_at)
+		VALUES ($1, $2, $3, 'grade_written', $4, '', '{"elapsed_ms": 1, "fingerprint_result": "match", "source_kind": "upload", "verified": false, "contradicted": false}', now(), now())`,
+		w.relayProbeEventID(), w.live.UUID(), w.relayTrack.UUID(), relayProbeSubject)
+}
+
+func (w *jobWorld) relayedEventState(t *testing.T) string {
+	t.Helper()
+	return fmt.Sprintf("relayed=%s sent=%s pending=%s",
+		rowsAsText(t, w.pool, `SELECT count(*) FROM client_events WHERE user_id = $1 AND event_id = $2`, w.live.UUID(), w.relayProbeEventID()),
+		rowsAsText(t, w.pool, `SELECT count(*) FROM download_event_outbox WHERE track_id = $1 AND sent_at IS NOT NULL`, w.relayTrack.UUID()),
+		rowsAsText(t, w.pool, `SELECT count(*) FROM download_event_outbox WHERE track_id = $1 AND sent_at IS NULL`, w.relayTrack.UUID()))
+}
+
 func (w *jobWorld) seedStaleAcquisitionRows(t *testing.T) {
 	t.Helper()
 	for _, row := range []struct{ age, seed string }{{"100 days", "prune-old"}, {"0 days", "prune-new"}} {
+		mustExec(t, w.pool, `INSERT INTO download_event_outbox (event_id, user_id, track_id, name, subject, correlation, fields, occurred_at, retry_at, sent_at)
+			VALUES ($1, $2, $3, 'grade_written', $4, '', '{}', now() - $5::interval, now() - $5::interval, now() - $5::interval)`,
+			ids.Derived(row.seed), w.live.UUID(), ids.NewTrackId().UUID(), row.seed, row.age)
 		mustExec(t, w.pool, `INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at)
 			VALUES ($1, 'failed', '', 1, now() - $2::interval)`, row.seed, row.age)
 		mustExec(t, w.pool, `INSERT INTO download_rejections (track_id, source_key, reason, rejected_at)
@@ -671,9 +696,10 @@ func (w *jobWorld) seedStaleAcquisitionRows(t *testing.T) {
 
 func (w *jobWorld) staleAcquisitionState(t *testing.T) string {
 	t.Helper()
-	return fmt.Sprintf("outcomes=[%s] rejections=[%s]",
+	return fmt.Sprintf("outcomes=[%s] rejections=[%s] sent_events=[%s]",
 		rowsAsText(t, w.pool, `SELECT track_id FROM download_outcomes WHERE track_id LIKE 'prune-%' ORDER BY track_id`),
-		rowsAsText(t, w.pool, `SELECT track_id FROM download_rejections WHERE track_id LIKE 'prune-%' ORDER BY track_id`))
+		rowsAsText(t, w.pool, `SELECT track_id FROM download_rejections WHERE track_id LIKE 'prune-%' ORDER BY track_id`),
+		rowsAsText(t, w.pool, `SELECT subject FROM download_event_outbox WHERE subject LIKE 'prune-%' ORDER BY subject`))
 }
 
 func (w *jobWorld) seedUnqueuedTrack(t *testing.T) {

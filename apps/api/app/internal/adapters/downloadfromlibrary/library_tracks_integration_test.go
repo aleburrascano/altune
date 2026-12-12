@@ -7,6 +7,7 @@ import (
 	"altune/api/library"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -15,6 +16,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -57,9 +59,76 @@ func rowState(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) (string
 	return status, audioRef, reason
 }
 
+func outboxRows(ctx context.Context, t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) int {
+	t.Helper()
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM download_event_outbox WHERE track_id = $1`, trackID.UUID()).Scan(&rows); err != nil {
+		t.Fatalf("count outbox rows: %v", err)
+	}
+	return rows
+}
+
+func trackStatus(ctx context.Context, t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) (status string, audioRef *string) {
+	t.Helper()
+	if err := pool.QueryRow(ctx, `SELECT acquisition_status, audio_ref FROM tracks WHERE id = $1`, trackID.UUID()).Scan(&status, &audioRef); err != nil {
+		t.Fatalf("select track: %v", err)
+	}
+	return status, audioRef
+}
+
+type failingStager struct{ err error }
+
+func (s failingStager) Stage([]download.PipelineEvent) database.TxWork {
+	return func(context.Context, pgx.Tx) error { return s.err }
+}
+
+func TestTrackLedger_OnPostgresARolledBackCompletionLeavesNoOutboxRow(t *testing.T) {
+	pool := dbtest.Pool(t)
+	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
+	outbox := download.NewDatabase(pool).EventOutbox()
+	track := insertUnqueuedTrack(t, pool)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM download_event_outbox WHERE track_id = $1`, track.ID().UUID())
+	})
+	events := []download.PipelineEvent{{UserID: track.UserId(), TrackID: track.ID(), Name: "grade_written", Subject: "ref", OccurredAt: clock.Now()}}
+	old := reclaimTrack(t.Context(), t, pool, track.ID())
+	current := reclaimTrack(t.Context(), t, pool, track.ID())
+
+	t.Run("a lost lease rolls the events back with the refused completion", func(t *testing.T) {
+		err := downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real, outbox).Complete(t.Context(), track.ID(), track.UserId(), old, download.Completion{AudioRef: "old-ref", Events: events})
+		if !errors.Is(err, download.ErrLeaseLost) {
+			t.Fatalf("old owner Complete = %v, want ErrLeaseLost", err)
+		}
+		if got := outboxRows(t.Context(), t, pool, track.ID()); got != 0 {
+			t.Errorf("outbox rows = %d after a refused completion, want 0", got)
+		}
+	})
+	t.Run("a staging failure rolls the track update back with it", func(t *testing.T) {
+		boom := errors.New("outbox unavailable")
+		err := downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real, failingStager{err: boom}).Complete(t.Context(), track.ID(), track.UserId(), current, download.Completion{AudioRef: "new-ref", Events: events})
+		if !errors.Is(err, boom) {
+			t.Fatalf("Complete = %v, want the staging error", err)
+		}
+		if status, audioRef := trackStatus(t.Context(), t, pool, track.ID()); status != "pending" || audioRef != nil {
+			t.Errorf("track = %q with audio %v, want it still pending: the update must not outlive its events", status, audioRef)
+		}
+	})
+	t.Run("the owner's completion commits the outcome and its events together", func(t *testing.T) {
+		if err := downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real, outbox).Complete(t.Context(), track.ID(), track.UserId(), current, download.Completion{AudioRef: "new-ref", Events: events}); err != nil {
+			t.Fatalf("Complete: %v", err)
+		}
+		if got := outboxRows(t.Context(), t, pool, track.ID()); got != 1 {
+			t.Errorf("outbox rows = %d, want 1", got)
+		}
+		if status, _ := trackStatus(t.Context(), t, pool, track.ID()); status != "ready" {
+			t.Errorf("status = %q, want ready", status)
+		}
+	})
+}
+
 func TestTrackLedger_OnPostgresAReclaimedTrackRefusesTheOldOwnerAndAcceptsTheNew(t *testing.T) {
 	pool := dbtest.Pool(t)
-	ledger := downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real)
+	ledger := downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real, discardEvents())
 	ctx := t.Context()
 	track := insertUnqueuedTrack(t, pool)
 
@@ -93,12 +162,12 @@ type claimDuringUpdateStore struct {
 	claimed bool
 }
 
-func (s *claimDuringUpdateStore) UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int) error {
+func (s *claimDuringUpdateStore) UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error {
 	if !s.claimed {
 		s.claimed = true
 		reclaimTrack(ctx, s.t, s.pool, track.ID())
 	}
-	return errtest.Surface(s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence))
+	return errtest.Surface(s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence, alongside))
 }
 
 func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) {
@@ -107,7 +176,7 @@ func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *t
 	held := reclaimTrack(t.Context(), t, pool, track.ID())
 	store := &claimDuringUpdateStore{PostgresTrackRepository: library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), pool: pool, t: t}
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real).Complete(t.Context(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
@@ -145,6 +214,6 @@ func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) 
 func TestTrackLedger_OnPostgresMeetsTheLedgerContract(t *testing.T) {
 	store := library.NewPostgresTrackRepository(dbtest.Pool(t), librarytest.DiscardDBCallMetrics())
 	downloadtest.LedgerContract(t, func(*testing.T) downloadtest.LedgerUnderTest {
-		return postgresLedger{LibraryTracks: downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real), store: store}
+		return postgresLedger{LibraryTracks: downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()), store: store}
 	})
 }

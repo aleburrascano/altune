@@ -6,6 +6,7 @@ import (
 	"altune/api/library/internal/ports"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
 	sharedids "altune/api/shared/ids"
@@ -565,7 +566,7 @@ func trackRepoMethods(f repoFixture) []repoCall {
 			return errOf(repo(p).RecordInPlaceVerdict(ctx, tr.ID(), "ref", ports.InPlaceVerdict{}))
 		}},
 		{"PostgresTrackRepository.UpdateFenced", func(ctx context.Context, p *pgxpool.Pool) error {
-			return repo(p).UpdateFenced(ctx, tr, tr.Version(), 1)
+			return repo(p).UpdateFenced(ctx, tr, tr.Version(), 1, database.NoTxWork)
 		}},
 		{"PostgresTrackRepository.Requeue", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Requeue(ctx, tr.ID())
