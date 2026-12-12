@@ -169,9 +169,16 @@ warm_simulator() {
 }
 
 rc=0
-run_action build-for-testing || exit 1
+timing_summary() {
+  bash "$root/$swift_app_dir/scripts/timing-summary.sh" "$1" "$derived/$2.log" \
+    || echo "xcodebuild-ios: warning: no $1 timing summary (the run itself is not affected)" >&2
+}
+
+run_action build-for-testing -showBuildTimingSummary || exit 1
+timing_summary build build-for-testing
 warm_simulator || exit 1
 run_action test-without-building ${filters[@]+"${filters[@]}"} || rc=1
+timing_summary test test-without-building
 export_screens || rc=1
 [ "$rc" = 0 ] || exit 1
 echo "xcodebuild-ios: the Altune app builds and its tests pass on simulator $udid ($shard_name, ${SECONDS}s)"
