@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: raw-button.sh [repo-root]   fails when a tracked .swift file of the app, other than the ActionButton wrapper, builds a SwiftUI Button or calls onTapGesture: a control goes through ActionButton, JourneyActionButton or onActionTap so its action is recorded. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: raw-button.sh [repo-root]   fails when a tracked .swift file of the app, other than the ActionButton wrapper, builds a SwiftUI Button or calls onTapGesture: a control goes through ActionButton or JourneyActionButton so its action is recorded. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -29,7 +29,7 @@ for file in "${files[@]}"; do
 done
 
 if [ "$found" -gt 0 ]; then
-  echo "raw-button: $found raw control(s); use ActionButton(.action) or JourneyActionButton, or onActionTap, and declare the action in its feature file" >&2
+  echo "raw-button: $found raw control(s); use ActionButton(.action) or or JourneyActionButton, and declare the action in its feature file" >&2
   exit 1
 fi
 echo "raw-button: no raw Button or onTapGesture outside $wrapper in ${#files[@]} Swift files"
