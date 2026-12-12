@@ -47,6 +47,18 @@ struct ActionEventsTests {
         }
     }
 
+    @Test("[queue.clear] [queue.clear-all] the queue clear controls send action_performed by catalog id")
+    func queueClearControls() {
+        let pairs: [(String, ActionName)] = [
+            ("queue.clear", .queueClear), ("queue.clear-all", .queueClearAll),
+        ]
+        for (id, action) in pairs {
+            let event = ClientEvent.buildActionPerformed(action: action)
+            #expect(event.type == .actionPerformed, Comment(rawValue: id))
+            #expect(event.payload == ["action": .string(id)], Comment(rawValue: id))
+        }
+    }
+
     @Test("the recorder sends the action it is asked to perform")
     func recorderSends() {
         let sent = Sent()

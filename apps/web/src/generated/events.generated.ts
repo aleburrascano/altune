@@ -518,6 +518,8 @@ export type ActionName =
   | 'playlists.track.add'
   | 'playlists.track.remove'
   | 'playlists.track.reorder'
+  | 'queue.clear'
+  | 'queue.clear-all'
   | 'queue.item.earlier'
   | 'queue.item.later'
   | 'queue.item.play'

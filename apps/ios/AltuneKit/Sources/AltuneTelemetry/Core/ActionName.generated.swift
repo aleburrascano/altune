@@ -83,6 +83,8 @@ public enum ActionName: String, CaseIterable, EventValue, Sendable {
     case playlistsTrackAdd = "playlists.track.add"
     case playlistsTrackRemove = "playlists.track.remove"
     case playlistsTrackReorder = "playlists.track.reorder"
+    case queueClear = "queue.clear"
+    case queueClearAll = "queue.clear-all"
     case queueItemEarlier = "queue.item.earlier"
     case queueItemLater = "queue.item.later"
     case queueItemPlay = "queue.item.play"

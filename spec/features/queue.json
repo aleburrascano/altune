@@ -22,7 +22,9 @@
     {"id": "queue.item.earlier", "screen": "queue", "event": "action_performed"},
     {"id": "queue.item.later", "screen": "queue", "event": "action_performed"},
     {"id": "queue.item.remove", "screen": "queue", "event": "action_performed"},
-    {"id": "queue.sheet.close", "screen": "queue", "event": "action_performed"}
+    {"id": "queue.sheet.close", "screen": "queue", "event": "action_performed"},
+    {"id": "queue.clear", "screen": "queue", "event": "action_performed"},
+    {"id": "queue.clear-all", "screen": "queue", "event": "action_performed"}
   ],
   "events": [
     "play",
