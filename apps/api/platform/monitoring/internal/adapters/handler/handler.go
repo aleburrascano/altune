@@ -173,7 +173,7 @@ func (h *Handler) serveMetricsLive(w http.ResponseWriter, _ *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, h.deps.LiveMetrics())
 }
 
-const rateStreamConnections = "stream-connections"
+const rateStreamConnections = "operator-stream-connections"
 
 func operatorOnly() apispec.Option { return apispec.Auth(apispec.AuthOperator) }
 

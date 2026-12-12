@@ -1225,7 +1225,7 @@
             ]
           }
         ],
-        "x-rate-limit": "stream-connections"
+        "x-rate-limit": "operator-stream-connections"
       }
     },
     "/observe/health": {
@@ -1548,7 +1548,7 @@
             ]
           }
         ],
-        "x-rate-limit": "stream-connections"
+        "x-rate-limit": "operator-stream-connections"
       }
     },
     "/observe/metrics/live": {
@@ -6737,7 +6737,7 @@
             "bearerAuth": []
           }
         ],
-        "x-rate-limit": "stream-connections"
+        "x-rate-limit": "event-stream-connections"
       }
     },
     "/v1/library/albums": {
