@@ -59,6 +59,10 @@ function tableOf(slo, side, payload) {
   return table === SIGNED_TABLE && signedOut ? OPEN_TABLE : table;
 }
 
+function heldOf(slo) {
+  return slo.pending.length > 0 ? { held: true } : undefined;
+}
+
 function eventRow(slo, side, payload, outcome, offsetMs) {
   const table = tableOf(slo, side, payload);
   return {
@@ -114,6 +118,7 @@ export function synthOf(slo, problems) {
       name: slo.name,
       good: journey(slo, slots, 'good'),
       bad: journey(slo, slots, 'bad').slice(0, 1),
+      ...heldOf(slo),
     };
   }
   if (bad === undefined) {
@@ -126,6 +131,7 @@ export function synthOf(slo, problems) {
     name: slo.name,
     good: journey(slo, slots, 'good'),
     bad: journey(slo, slots, 'bad', bad),
+    ...heldOf(slo),
   };
 }
 

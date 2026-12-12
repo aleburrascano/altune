@@ -125,6 +125,18 @@ begin "an event the catalog makes signed-out by its payload goes to the open rou
 [ "$(jq '[.[] | select(.table == "open_client_events" and .type == "failure_shown")] | length' <<<"$received")" = 2 ] || fail "failure_shown with a sign-in area did not reach the open route as one good and one bad: $received"
 [ "$(jq '[.[] | select(.table != "open_client_events" and .type == "failure_shown")] | length' <<<"$received")" = 0 ] || fail "failure_shown with a sign-in area was sent with a session: $received"
 
+begin "an event only the server sends is never posted, and its SLO is listed as server-driven"
+[ "$(jq '[.[] | select(.type == "grade_written")] | length' <<<"$received")" = 0 ] || fail "a server-only event was posted by the sender: $received"
+plan=$(SLO_PROOF_JOURNEYS="$FIXTURES/journeys.json" SLO_PROOF_CATALOG="$FIXTURES/catalog.json" node "$HERE/synthetic-sender.mjs" plan)
+[ "$(jq -c '.server' <<<"$plan")" = '["server-fixture-live"]' ] || fail "the plan does not list the server-driven SLO: $plan"
+[ "$(jq '[.driven[].name | select(. == "server-fixture-live")] | length' <<<"$plan")" = 0 ] || fail "a server-driven SLO is in the driven list: $plan"
+
+begin "an SLO the spec holds with a reason is not driven and must read pending-events"
+[ "$(jq -c '[.pending[] | select(. == "held-fixture-live")]' <<<"$plan")" = '["held-fixture-live"]' ] || fail "the held SLO is not in the pending list: $plan"
+[ "$(jq '[.driven[].name | select(. == "held-fixture-live")] | length' <<<"$plan")" = 0 ] || fail "a held SLO is in the driven list: $plan"
+proof verify staging
+expect 0 "ok  held-fixture-live: pending-events"
+
 begin "settled passes when nothing moved"
 proof settled staging 1
 expect 0 "settled: no SLO total moved"

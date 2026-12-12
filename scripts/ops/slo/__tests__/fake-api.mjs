@@ -44,7 +44,7 @@ const endOf = new Map(
 );
 const pending = new Set(
   journeys
-    .filter((s) => [...s.good, ...s.bad].some((e) => !live.has(e.event_type)))
+    .filter((s) => s.held === true || [...s.good, ...s.bad].some((e) => !live.has(e.event_type)))
     .map((s) => s.name),
 );
 const hidden = new Map(journeys.map((s) => [s.name, { good: 0, total: 0 }]));
@@ -72,6 +72,13 @@ function count(body) {
   cell.total += 1;
   if (found.outcome === 'good') cell.good += 1;
 }
+
+const SERVER_ONLY = new Set(
+  catalog
+    .filter((e) => Object.keys(e.senders ?? {}).length > 0)
+    .filter((e) => Object.keys(e.senders).every((name) => name === 'server'))
+    .map((e) => e.name),
+);
 
 const CONDITIONAL_OPEN = new Map(
   catalog
@@ -106,7 +113,7 @@ function checkOpen(req, body) {
 function checkSigned(req, table, body) {
   if (tokenOf(req) !== 'tok-sender@x') return 401;
   if (req.headers['x-altune-platform'] !== 'synthetic') return 'wrong platform header';
-  if (!live.has(body.type)) return 'discovery.invalid_event_type';
+  if (!live.has(body.type) || SERVER_ONLY.has(body.type)) return 'discovery.invalid_event_type';
   if (signedOutByPayload(body)) return 'discovery.invalid_event';
   if (table === 'search_events' && !UUID.test(body.event_id ?? ''))
     return 'discovery.invalid_event';
