@@ -216,6 +216,7 @@ struct PlaylistsGrid: View {
         PagedBody(
             list: list,
             failed: Strings.Library.Playlists.failed(reason:),
+            retryAction: .libraryBrowsePlaylistsRetry,
             emptyText: Strings.Library.Playlists.empty
         ) { items in
             LazyVGrid(
@@ -247,6 +248,7 @@ struct AlbumsGrid: View {
         PagedBody(
             list: list,
             failed: Strings.Library.Albums.failed(reason:),
+            retryAction: .libraryBrowseAlbumsRetry,
             emptyText: isSearching
                 ? Strings.Library.Albums.NoMatch.empty : Strings.Library.Albums.empty
         ) { items in
@@ -283,6 +285,7 @@ struct ArtistsGrid: View {
         PagedBody(
             list: list,
             failed: Strings.Library.Artists.failed(reason:),
+            retryAction: .libraryBrowseArtistsRetry,
             emptyText: isSearching
                 ? Strings.Library.Artists.NoMatch.empty : Strings.Library.Artists.empty
         ) { items in

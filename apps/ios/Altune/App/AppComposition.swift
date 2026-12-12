@@ -191,8 +191,10 @@ enum AppComposition {
             player.observe { listening.observe($0) }
         }
         player.onRestored = { restored in
-            guard let opened = authModel.openedForQueue else { return }
-            recorder.record(ListenJourneys.queueRestored(restored, opened: opened))
+            guard let opened = authModel.openedForQueue, case .signedIn(let user) = authModel.phase
+            else { return }
+            ListenJourneys.recordQueueRestored(
+                restored, opened: opened, owner: user.id, on: recorder)
         }
         PlayerTelemetry.bindListenSignals(player: player, recorder: recorder)
         PlayerTelemetry.bindFailures(player: player) { facts in

@@ -23,6 +23,7 @@ struct AddToPlaylistSheet: View {
                     PagedBody(
                         list: playlists.list,
                         failed: Strings.Library.Playlists.failed(reason:),
+                        retryAction: .playlistsPickerRetry,
                         emptyText: Strings.Library.AddToPlaylist.empty
                     ) { items in
                         ForEach(items) { playlist in

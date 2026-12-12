@@ -1,4 +1,5 @@
 import AltuneAuthTesting
+import AltunePlayback
 import AltunePlayerWiring
 import AltuneTelemetry
 import AltuneTelemetryTesting
@@ -118,6 +119,30 @@ struct TelemetryRecorderTests {
         await recorder.flush()
 
         #expect(await sender.log.calls.count == 1)
+    }
+
+    @Test("a restored queue adopts its owner first, so queue_restored is stamped with it")
+    @MainActor
+    func restoredQueueKeepsItsOwner() async {
+        let report = QueueRestoreReport(
+            sameTrack: true, positionMs: 1_000, fetchSavedQueueMs: 10, loadTracksMs: 20)
+        let sender = FakeEventSender()
+        await sender.onSend { _ in .failure(.network) }
+        let store = InMemoryOutboxStore()
+        let clock = ManualWallClock(start: Date(timeIntervalSince1970: 1_800_000_000))
+        let telemetry = Telemetry(
+            clock: clock, monotonic: clock,
+            entropy: SequentialEntropy(), sender: sender, store: store,
+            log: RecordingLog(), appVersion: "1.2.3", persistWindowMs: 0)
+        let recorder = TelemetryRecorder(telemetry)
+        let opened = ClientEvent.beginAppOpened(env: telemetry.journeys).journey
+
+        ListenJourneys.recordQueueRestored(
+            report, opened: opened, owner: "user-1", on: recorder)
+        await recorder.flush()
+
+        let queued = await store.entries.filter { $0.event.type == .queueRestored }
+        #expect(queued.map(\.owner) == ["user-1"])
     }
 
     @Test("events reach the outbox in the order they were recorded, even when the first is slow")

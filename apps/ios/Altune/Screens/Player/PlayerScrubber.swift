@@ -1,4 +1,5 @@
 import AltunePlayback
+import AltunePlayerWiring
 import AltuneStrings
 import SwiftUI
 
@@ -10,6 +11,7 @@ struct PlayerScrubber: View {
     @State private var dragged: Double?
     @State private var isEditing = false
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.xs) {
@@ -48,7 +50,7 @@ struct PlayerScrubber: View {
                 if isEditing {
                     dragged = next
                 } else {
-                    onSeek(Int(next))
+                    seek(to: Int(next))
                 }
             }
         )
@@ -58,6 +60,11 @@ struct PlayerScrubber: View {
         isEditing = editing
         guard !editing, let landed = dragged else { return }
         dragged = nil
-        onSeek(Int(landed))
+        seek(to: Int(landed))
+    }
+
+    private func seek(to milliseconds: Int) {
+        telemetry.perform(.playerUiSeekSet)
+        onSeek(milliseconds)
     }
 }

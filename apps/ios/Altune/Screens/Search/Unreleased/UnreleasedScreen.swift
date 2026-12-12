@@ -12,7 +12,10 @@ struct UnreleasedScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, kind: .unreleased, onRetry: retry) { hit in
+            DetailGate(
+                resolution: model.resolution, kind: .unreleased,
+                retryAction: .artistUnreleasedLoadRetry, onRetry: retry
+            ) { hit in
                 UnreleasedBody(hit: hit, model: model)
             }
         }
@@ -58,7 +61,9 @@ private struct UnreleasedBody: View {
 
     @ViewBuilder private var content: some View {
         if let failure = model.failure {
-            ErrorNotice(message: failure, onRetry: { Task { await model.retry() } })
+            ErrorNotice(
+                message: failure, onRetry: { Task { await model.retry() } },
+                retryAction: .artistUnreleasedListRetry)
         } else if model.list == nil {
             LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
         } else {

@@ -1,23 +1,27 @@
 import AltuneLibrary
 import AltuneShared
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct PagedBody<Item: Identifiable & Equatable & Sendable, Content: View>: View
 where Item.ID: Sendable {
     let list: PagedList<Item>
     let failed: (String) -> String
+    let retryAction: ActionName
     let emptyText: String
     let content: ([Item]) -> Content
 
     init(
         list: PagedList<Item>,
         failed: @escaping (String) -> String,
+        retryAction: ActionName,
         emptyText: String,
         @ViewBuilder content: @escaping ([Item]) -> Content
     ) {
         self.list = list
         self.failed = failed
+        self.retryAction = retryAction
         self.emptyText = emptyText
         self.content = content
     }
@@ -29,7 +33,8 @@ where Item.ID: Sendable {
         case .failed(let failure):
             ErrorNotice(
                 message: failed(failure.reason),
-                onRetry: { Task { await list.load() } }
+                onRetry: { Task { await list.load() } },
+                retryAction: retryAction
             )
         case .loaded(let items):
             if items.isEmpty {
@@ -49,7 +54,8 @@ where Item.ID: Sendable {
         } else if let failure = list.moreFailure {
             ErrorNotice(
                 message: Strings.Library.LoadMore.failed(reason: failure.reason),
-                onRetry: { Task { await list.loadMore() } }
+                onRetry: { Task { await list.loadMore() } },
+                retryAction: retryAction
             )
         } else if list.hasMore {
             Color.clear

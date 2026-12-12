@@ -63,6 +63,9 @@ struct PlaylistScreen: View {
             ) {
                 Task { await delete() }
             }
+            ActionButton(
+                Strings.Common.Cancel.action, action: .playlistsDeleteCancel, role: .cancel
+            ) {}
         } message: {
             Text(Strings.Library.Playlist.DeleteDialog.body)
         }
@@ -78,6 +81,9 @@ struct PlaylistScreen: View {
             ) {
                 Task { failure = await page.remove(track).failureText }
             }
+            ActionButton(
+                Strings.Common.Cancel.action, action: .playlistsTrackRemoveCancel, role: .cancel
+            ) {}
         } message: { _ in
             Text(Strings.Library.Track.RemoveDialog.body)
         }
@@ -97,7 +103,8 @@ struct PlaylistScreen: View {
         } else {
             ErrorNotice(
                 message: Strings.Library.Playlist.Load.failed(reason: failure.reason),
-                onRetry: { Task { await page.load() } }
+                onRetry: { Task { await page.load() } },
+                retryAction: .playlistsLoadRetry
             )
         }
     }

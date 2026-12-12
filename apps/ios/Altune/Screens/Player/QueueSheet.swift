@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltunePlayback
+import AltunePlayerWiring
 import AltuneStrings
 import SwiftUI
 
@@ -39,8 +40,10 @@ struct QueueSheet: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(Strings.Playback.Sheet.Done.action) { dismiss() }
-                        .accessibilityIdentifier("queue-close")
+                    ActionButton(Strings.Playback.Sheet.Done.action, action: .queueSheetClose) {
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("queue-close")
                 }
             }
             .confirmationDialog(
@@ -110,7 +113,7 @@ struct QueueSheet: View {
 
     private func row(_ item: QueueEntry, snapshot: PlayerSnapshot) -> some View {
         HStack(spacing: Tokens.Spacing.sm) {
-            Button {
+            ActionButton(.queueItemPlay) {
                 player.jump(to: item.index)
             } label: {
                 HStack(spacing: Tokens.Spacing.sm) {
@@ -133,7 +136,9 @@ struct QueueSheet: View {
         .listRowBackground(palette.canvas)
         .listRowSeparator(.hidden)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(Strings.Playback.Queue.Remove.action, role: .destructive) {
+            ActionButton(
+                Strings.Playback.Queue.Remove.action, action: .queueItemRemove, role: .destructive
+            ) {
                 player.removeEntry(at: item.index)
             }
         }
@@ -145,8 +150,9 @@ struct QueueSheet: View {
             queueLength: snapshot.queue.count)
         return Menu {
             ForEach(actions, id: \.self) { action in
-                Button(
+                ActionButton(
                     QueueMenu.title(action),
+                    action: action.catalogAction,
                     role: action == .remove ? .destructive : nil
                 ) {
                     apply(action, to: item.index, snapshot: snapshot)

@@ -91,7 +91,8 @@ struct FeaturingScreen: View {
             case .failed(let failure):
                 ErrorNotice(
                     message: Strings.Library.Featuring.failed(reason: failure.reason),
-                    onRetry: { Task { await model.load() } }
+                    onRetry: { Task { await model.load() } },
+                    retryAction: .featuringLoadRetry
                 )
             case .loaded(let list):
                 loaded(list)

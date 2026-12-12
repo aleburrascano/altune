@@ -83,6 +83,9 @@ struct SelectionBar: View {
             ) {
                 Task { await selection.deleteSelected() }
             }
+            ActionButton(
+                Strings.Common.Cancel.action, action: .librarySelectionDeleteCancel, role: .cancel
+            ) {}
         } message: {
             Text(Strings.Library.Selection.DeleteDialog.body)
         }

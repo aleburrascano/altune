@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltunePlayback
+import AltunePlayerWiring
 import AltuneStrings
 import SwiftUI
 
@@ -48,6 +49,7 @@ struct FullPlayerView: View {
     private func header(_ snapshot: PlayerSnapshot) -> some View {
         HStack(spacing: Tokens.Spacing.md) {
             PlayerIconButton(
+                action: .playerUiPlayerClose,
                 icon: Icon.chevronDown, label: Strings.Playback.Player.Close.label, size: 22
             ) {
                 presentation.isFullPlayerOpen = false
@@ -60,6 +62,7 @@ struct FullPlayerView: View {
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: Tokens.Spacing.xs) {
                 PlayerIconButton(
+                    action: .playerUiLyricsOpen,
                     icon: Icon.lyrics, label: Strings.Playback.Lyrics.Open.label, size: 18
                 ) {
                     sheet = .lyrics
@@ -67,6 +70,7 @@ struct FullPlayerView: View {
                 .accessibilityIdentifier("player-lyrics")
                 if snapshot.queue.count > 1 {
                     PlayerIconButton(
+                        action: .playerUiQueueOpen,
                         icon: Icon.queue, label: Strings.Playback.Queue.Open.label, size: 18
                     ) {
                         sheet = .queue
@@ -74,6 +78,7 @@ struct FullPlayerView: View {
                     .accessibilityIdentifier("player-queue")
                 }
                 PlayerIconButton(
+                    action: .playerUiOptionsOpen,
                     icon: Icon.more, label: Strings.Playback.Options.title, size: 18
                 ) {
                     sheet = .options
@@ -144,6 +149,7 @@ struct FullPlayerView: View {
         } else {
             HStack(spacing: Tokens.Spacing.md) {
                 PlayerIconButton(
+                    action: .playerUiShuffleToggle,
                     icon: Icon.shuffle,
                     label: snapshot.shuffled
                         ? Strings.Playback.Shuffle.Disable.label
@@ -154,6 +160,7 @@ struct FullPlayerView: View {
                 }
                 .accessibilityIdentifier("player-shuffle")
                 PlayerIconButton(
+                    action: .playerUiTransportPrevious,
                     icon: Icon.previous, label: Strings.Playback.Transport.PreviousTrack.action,
                     size: 24,
                     color: snapshot.canGoPrevious ? palette.textPrimary : palette.textTertiary
@@ -162,6 +169,7 @@ struct FullPlayerView: View {
                 }
                 playButton(snapshot.control)
                 PlayerIconButton(
+                    action: .playerUiTransportNext,
                     icon: Icon.next, label: Strings.Playback.Transport.NextTrack.action,
                     size: 24,
                     color: snapshot.hasNext ? palette.textPrimary : palette.textTertiary
@@ -170,6 +178,7 @@ struct FullPlayerView: View {
                 }
                 .disabled(!snapshot.hasNext)
                 PlayerIconButton(
+                    action: .playerUiRepeatCycle,
                     icon: snapshot.repeatMode == .one ? Icon.repeatOne : Icon.repeatAll,
                     label: snapshot.repeatMode.label,
                     color: snapshot.repeatMode == .off ? palette.textTertiary : palette.accent
@@ -182,7 +191,7 @@ struct FullPlayerView: View {
     }
 
     private func playButton(_ control: PlayerControl) -> some View {
-        Button {
+        ActionButton(control.catalogAction) {
             player.perform(control)
         } label: {
             Image(systemName: control.icon.systemName)
@@ -204,9 +213,12 @@ struct FullPlayerView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Tokens.Spacing._2xl)
             if snapshot.control == .retry || snapshot.hasNext {
-                Button(snapshot.control.label) { player.perform(snapshot.control) }
-                    .buttonStyle(PillButtonStyle(kind: .primary))
-                    .accessibilityIdentifier("player-control")
+                ActionButton(
+                    snapshot.control.label, action: snapshot.control.catalogAction,
+                    perform: { player.perform(snapshot.control) }
+                )
+                .buttonStyle(PillButtonStyle(kind: .primary))
+                .accessibilityIdentifier("player-control")
             }
         }
     }

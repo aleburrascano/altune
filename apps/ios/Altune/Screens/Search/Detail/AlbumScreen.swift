@@ -13,7 +13,10 @@ struct AlbumScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, kind: .album, onRetry: retry) { hit in
+            DetailGate(
+                resolution: model.resolution, kind: .album, retryAction: .albumDetailLoadRetry,
+                onRetry: retry
+            ) { hit in
                 AlbumBody(hit: hit, model: model)
             }
         }
@@ -57,6 +60,7 @@ private struct AlbumBody: View {
                 emptyText: Strings.Search.Album.Tracks.empty,
                 actions: model.rows,
                 savesDisabled: model.saver.isSaving,
+                retryAction: .albumDetailListRetry,
                 onRetry: { Task { await model.tracks?.load() } }
             )
             LibraryTracksSection(loader: model.library)

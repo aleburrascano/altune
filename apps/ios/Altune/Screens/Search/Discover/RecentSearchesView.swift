@@ -19,7 +19,7 @@ struct RecentSearchesView: View {
             ErrorNotice(
                 message: Strings.Search.Recent.Load.failed(reason: failure.reason),
                 onRetry: { Task { await model.reload() } },
-                retryAction: .discoverRetry
+                retryAction: .discoverRecentRetry
             )
         case .loaded(let entries):
             if entries.isEmpty {
