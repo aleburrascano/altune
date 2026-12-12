@@ -104,7 +104,8 @@ final class LibraryCaptureTests: CaptureTestCase {
         try await capture("library-new-playlist") { _ in
             let services = CaptureFixtures.services()
             let sheet = NameSheet(
-                title: "New playlist", initial: "", submitLabel: "Create", onSubmit: { _ in nil })
+                title: "New playlist", initial: "", submitLabel: "Create",
+                action: .playlistsCreate, onSubmit: { _ in nil })
             return Shot(sheet.appEnvironment(services))
         }
     }
