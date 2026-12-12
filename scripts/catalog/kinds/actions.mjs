@@ -40,14 +40,6 @@ const WEB_USE =
 const IOS_USE =
   /\b(?:ActionButton\(|action:\s*|telemetry\.perform\(|onActionChange\(of:[^,]+,\s*)\s*\.(\w+)/g;
 
-function wrapped(ctx, feature, platform, patterns) {
-  return files(ctx, feature, platform).some((path) => {
-    if (isTestFile(path)) return false;
-    const text = ctx.files.read(path);
-    return WRAPPERS[platform].test(text) && patterns.every((pattern) => pattern.test(text));
-  });
-}
-
 function passedToWrapper(ctx, feature, platform, pattern) {
   const code = files(ctx, feature, platform).filter((path) => !isTestFile(path));
   const hasWrapper = code.some((path) => WRAPPERS[platform].test(ctx.files.read(path)));
@@ -60,12 +52,6 @@ function named(ctx, feature, platform, id) {
       ? new RegExp(`\\.${swiftName(id)}\\b`)
       : new RegExp(`["'\`]${id.replaceAll('.', '\\.')}["'\`]`);
   return passedToWrapper(ctx, feature, platform, pattern);
-}
-
-function sentThroughWrapper(ctx, feature, platform, event) {
-  return wrapped(ctx, feature, platform, [
-    new RegExp(`\\b(build|begin|continue)${pascal(event)}\\b`),
-  ]);
 }
 
 function wrapperUses(ctx) {
@@ -150,12 +136,8 @@ export default defineKind({
           problems.push(
             `action ${id}: no non-test file under the feature's code passes the action to a wrapper; use the action wrapper with "${id}"`,
           );
-      } else if (platform === 'ios' && !sentThroughWrapper(ctx, feature, platform, action.event)) {
-        problems.push(
-          `action ${id}: no non-test file under the feature's code sends ${action.event} next to an action wrapper; start the journey from JourneyActionButton or ActionButton`,
-        );
       }
-      if (own && platform === 'web' && !sends(ctx, feature, platform, action.event))
+      if (own && !sends(ctx, feature, platform, action.event))
         problems.push(
           `action ${id}: no non-test file under the feature's code calls build${pascal(action.event)}, begin${pascal(action.event)} or continue${pascal(action.event)}; send the event from the action`,
         );
