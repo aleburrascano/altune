@@ -66,14 +66,15 @@ type sloResult struct {
 }
 
 type SLOEvaluator struct {
-	store    ports.SLOStore
-	routes   ports.RouteOutcomeReader
-	filters  map[domain.SLOQueryID]domain.RouteFilter
-	clock    clock.Func
-	specs    []domain.SLOSpec
-	policies map[string]domain.BurnPolicy
-	live     []liveGroup
-	roll     []rollGroup
+	store       ports.SLOStore
+	routes      ports.RouteOutcomeReader
+	readsRoutes bool
+	filters     map[domain.SLOQueryID]domain.RouteFilter
+	clock       clock.Func
+	specs       []domain.SLOSpec
+	policies    map[string]domain.BurnPolicy
+	live        []liveGroup
+	roll        []rollGroup
 
 	mu          sync.Mutex
 	results     map[string]*sloResult
@@ -94,7 +95,7 @@ func NewSLOEvaluator(d SLOEvalDeps) (*SLOEvaluator, error) {
 		return nil, fmt.Errorf("%w: a store and a clock are required", ErrSLOEvalConfig)
 	}
 	e := &SLOEvaluator{
-		store: d.Store, routes: d.Routes, filters: map[domain.SLOQueryID]domain.RouteFilter{},
+		store: d.Store, routes: d.Routes, readsRoutes: d.Routes != nil, filters: map[domain.SLOQueryID]domain.RouteFilter{},
 		clock: d.Clock, specs: slices.Clone(d.Specs),
 		policies: domain.BurnPolicies(d.Alerts), results: map[string]*sloResult{},
 	}
@@ -163,7 +164,7 @@ func (e *SLOEvaluator) queryOf(spec domain.SLOSpec, queries map[domain.SLOQueryI
 }
 
 func (e *SLOEvaluator) routeQuery(spec domain.SLOSpec) (domain.SLOSpec, domain.SLOQuery, bool, error) {
-	if e.routes == nil {
+	if !e.readsRoutes {
 		return spec, domain.SLOQuery{}, false, nil
 	}
 	q := domain.SLOQuery{ID: domain.RouteQueryID(spec)}

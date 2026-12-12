@@ -62,6 +62,7 @@ type DomainQualityBucket struct {
 	domain.Inert
 	reader     reader
 	sloReader  sloReader
+	readsSLOs  bool
 	discoTrend domain.Store
 	series     domain.Series
 
@@ -98,6 +99,7 @@ func NewDomainQualityBucket(deps DomainQualityDeps) *DomainQualityBucket {
 	return &DomainQualityBucket{
 		reader:     rd,
 		sloReader:  deps.SLOs,
+		readsSLOs:  deps.SLOs != nil,
 		discoTrend: domain.NewRingStore(discoTrendCapacity),
 		series:     domain.DiscardSeries{},
 		now:        deps.Now,
@@ -206,7 +208,7 @@ func (b *DomainQualityBucket) collectDisco(ctx context.Context) {
 }
 
 func (b *DomainQualityBucket) collectSLOs(ctx context.Context) {
-	if b.sloReader == nil {
+	if !b.readsSLOs {
 		return
 	}
 	readCtx, cancel := context.WithTimeout(ctx, perReadTimeout(ctx, b.now))
