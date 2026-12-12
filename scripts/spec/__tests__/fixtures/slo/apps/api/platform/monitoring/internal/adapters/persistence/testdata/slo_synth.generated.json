@@ -37,7 +37,8 @@
             "elapsed_ms": 60001
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "play-ready-cache",
