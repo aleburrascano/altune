@@ -1,0 +1,10 @@
+The staging coverage proof of the telemetry work: the read-only report of which events each platform sent and which the server refused.
+
+- `coverage-report.sh staging` signs in as the staging operator, reads `GET /observe/telemetry/coverage?window_hours=24` and prints, for each platform (`web`, `ios`, `synthetic`, `other`), the events seen on each channel (`client_events`, `search_events`, `open_client_events`) with their distinct event types, and the refusals by reason (`invalid`, `unauthorized`, `too_large`, `rate_limited`, `unavailable`, `rejected`). It ends with the query time the server measured and the round trip. It sends no event and writes nothing, except the sign-in.
+- It refuses every tier but `staging` (exit 2, before any network call), and refuses a `COVERAGE_STAGING_URL` that is not `staging.altune.app` or a loopback address. Exit 0 report printed, 1 the read failed or the answer was unreadable, 2 usage, refused tier or missing input.
+- Events from `search_events` and `client_events` count only rows with `synced_from_prod = false`, so rows copied from prod by staging-sync do not show. Refusals are counted by the server per hour, platform and reason, with no error text. A platform the server does not know reads as `other`.
+- To fill the report, run `bash scripts/ops/slo/staging-proof.sh send staging` first: it drives every channel as platform `synthetic` (the open channel as `web`).
+
+Env, from the secret store and never printed: `SLO_PROOF_OBSERVE_EMAIL` and `SLO_PROOF_OBSERVE_PASSWORD` (the staging `OVERSEER_PRINCIPAL_ID` user, the same account `staging-proof.sh` reads with). `COVERAGE_WINDOW_HOURS` (1 to 168, default 24) and `COVERAGE_STAGING_URL` override the defaults.
+
+`bash scripts/ops/telemetry/__tests__/coverage-report.test.sh` runs the script against a fake API (`__tests__/fake-api.mjs`): the prod and URL refusals, missing credentials, wrong credentials, a non-operator account, a failing server, an unreadable body, and one normal report. It never touches a real tier.
