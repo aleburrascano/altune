@@ -10,6 +10,7 @@ import (
 const (
 	generatedPasswordLength = 32
 	passwordAttempts        = 20
+	shellSafeSymbols        = "_+-=,./~@%^"
 	passwordBaseAlphabet    = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 )
 
@@ -17,7 +18,7 @@ func generatePassword(requiredGroups []string) (string, error) {
 	alphabet := passwordBaseAlphabet
 	for _, group := range requiredGroups {
 		for _, r := range group {
-			if !strings.ContainsRune(alphabet, r) {
+			if strings.ContainsRune(shellSafeSymbols, r) && !strings.ContainsRune(alphabet, r) {
 				alphabet += string(r)
 			}
 		}

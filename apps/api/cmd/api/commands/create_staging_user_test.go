@@ -61,6 +61,7 @@ func TestRunCreateStagingUserRefusesAnythingButStaging(t *testing.T) {
 		"development env":       stagingConfig("development", stagingURL),
 		"empty env":             stagingConfig("", stagingURL),
 		"production database":   stagingConfig("staging", productionURL),
+		"dbname override":       stagingConfig("staging", stagingURL+"?dbname=altune"),
 		"unparsable database":   stagingConfig("staging", "not a url"),
 		"production app pool":   withAppDatabase(stagingConfig("staging", stagingURL), productionURL),
 		"similar database name": stagingConfig("staging", "postgres://auth@db.invalid:5432/altune_staging_copy"),

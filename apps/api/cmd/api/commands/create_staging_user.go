@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -48,6 +47,7 @@ func RunCreateStagingUser(cfg *config.Config, req StagingUserRequest, out io.Wri
 	if err := req.validate(); err != nil {
 		return err
 	}
+	req.Email = strings.ToLower(req.Email)
 	password, err := generatePassword(cfg.Auth.PasswordRequiredChars)
 	if err != nil {
 		return err
@@ -95,11 +95,11 @@ func requireStaging(cfg *config.Config) error {
 }
 
 func databaseName(raw string) (string, bool) {
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == "" {
+	parsed, err := pgxpool.ParseConfig(raw)
+	if err != nil || parsed.ConnConfig.Database == "" {
 		return "", false
 	}
-	return strings.TrimPrefix(parsed.Path, "/"), true
+	return parsed.ConnConfig.Database, true
 }
 
 func (r StagingUserRequest) validate() error {
