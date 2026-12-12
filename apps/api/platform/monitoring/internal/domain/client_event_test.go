@@ -90,6 +90,11 @@ func TestParseClientEventType_AcceptsExactlyTheOperationalEventsSomeoneSends(t *
 			checkRefused(t, event, "a discovery event")
 		case len(event.Senders) == 0:
 			checkRefused(t, event, "an event no platform sends")
+		case event.Senders["server"] != "":
+			checkRefused(t, event, "an event only the server sends")
+			if _, ok := domain.ParseServerEventType(event.Name); !ok {
+				t.Errorf("ParseServerEventType(%q) refused an event the server sends", event.Name)
+			}
 		default:
 			sent++
 			checkAcceptedAsDeclared(t, event)

@@ -25,14 +25,14 @@ func (s *ReplaceService) ExecuteReplace(ctx context.Context, job domain.Acquisit
 	if err != nil || !found {
 		return err
 	}
-	_, err = s.replaceLoaded(ctx, job, track, ReplacementGate{}, WillRetry)
+	_, err = s.replaceLoaded(ctx, job, track, ReplacementGate{}, WillRetry, domain.JobKindReplace)
 	return err
 }
 
 func (s *ReplaceService) ReplaceGated(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate ReplacementGate) (ReplaceAttempt, error) {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
-	ac, err := s.forUpgradeSweep().replaceLoaded(ctx, job, track, gate, neverRetry)
+	ac, err := s.forUpgradeSweep().replaceLoaded(ctx, job, track, gate, neverRetry, domain.JobKindUpgrade)
 	return attemptOf(ac, err), err
 }
 
@@ -58,10 +58,13 @@ func attemptOf(ac *AcquisitionContext, err error) ReplaceAttempt {
 	return attempt
 }
 
-func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate ReplacementGate, retry retryPolicy) (*AcquisitionContext, error) {
+func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate ReplacementGate, retry retryPolicy, kind domain.JobKind) (*AcquisitionContext, error) {
 	trackId := track.ID
 	job.TrackID = trackId
-	ac := s.startAcquisition(ctx, job, track)
+	ac := s.startAcquisition(ctx, job, track, kind)
+	if kind == domain.JobKindUpgrade {
+		ac.Upgrade = s.upgradeFactsOf(track)
+	}
 	ac.Replace.Gate = gate
 	ac.Replace.StoredKnownWrong = storedFileKnownWrong(s.evidence, track)
 	defer s.observe(ac)
@@ -76,6 +79,15 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.Acquisiti
 	}
 	s.superseded.release(ctx, job.UserID, trackId, ac)
 	return ac, nil
+}
+
+func (s *ReplaceService) upgradeFactsOf(track *domain.TrackSnapshot) *UpgradeFacts {
+	facts := &UpgradeFacts{History: domain.ReadUpgradeHistory(track.Evidence)}
+	if stored, err := s.evidence.Decode(track.Evidence); err == nil {
+		facts.ReplacedWrittenAt = stored.CompletedAt
+		facts.ReplacedBelow = domain.SourceFormat{ID: stored.SourceFormatID, Kbps: stored.SourceKbps}.IsLowBitrate(s.floorKbps)
+	}
+	return facts
 }
 
 func storedFileKnownWrong(codec ports.EvidenceCodec, track *domain.TrackSnapshot) bool {

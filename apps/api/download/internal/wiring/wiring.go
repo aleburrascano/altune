@@ -38,7 +38,7 @@ const (
 
 var (
 	errTransportRequired = errors.New("download: Deps.Transport is required, so acquisition calls never fall back to an unpaced transport")
-	errDepsIncomplete    = errors.New("download: New needs an events publisher, a client builder, the library half (Library), the orphaned-audio recorder, the stored-audio reader and the three recording ports")
+	errDepsIncomplete    = errors.New("download: New needs an events publisher, a pipeline event recorder, a client builder, the library half (Library), the orphaned-audio recorder, the stored-audio reader and the three recording ports")
 	errVerdictsRequired  = errors.New("download: Deps.InPlaceVerdicts is required, so in-place verdicts are never dropped")
 	errDatabaseRequired  = errors.New("download: Deps.Database is required, so job, upgrade and outcome state is never silently kept in memory only")
 )
@@ -74,12 +74,13 @@ type Settings struct {
 }
 
 type Deps struct {
-	Settings  Settings
-	Transport http.RoundTripper
-	Database  ports.Database
-	Redis     *goredis.Client
-	Events    events.Publisher
-	NewClient func(name string, policy outbound.Policy, transport http.RoundTripper) *http.Client
+	Settings       Settings
+	Transport      http.RoundTripper
+	Database       ports.Database
+	Redis          *goredis.Client
+	Events         events.Publisher
+	PipelineEvents ports.PipelineEventRecorder
+	NewClient      func(name string, policy outbound.Policy, transport http.RoundTripper) *http.Client
 
 	Library         ports.TrackLibrary
 	InPlaceVerdicts ports.InPlaceVerdicts
@@ -98,7 +99,7 @@ func (d Deps) validate() error {
 	if d.Transport == nil {
 		return errTransportRequired
 	}
-	if d.Events == nil || d.NewClient == nil || d.Library == nil || d.Orphans == nil || d.StoredAudio == nil ||
+	if d.Events == nil || d.PipelineEvents == nil || d.NewClient == nil || d.Library == nil || d.Orphans == nil || d.StoredAudio == nil ||
 		d.RecordingResolver == nil || d.RecordingLookup == nil || d.Rerecordings == nil {
 		return errDepsIncomplete
 	}
@@ -278,6 +279,7 @@ func acquireSettings(cfg Settings) service.AcquireSettings {
 	settings.StoreKeyPrefix = cfg.AudioKeyPrefix
 	settings.ConfidenceFloor = cfg.AcquisitionConfidenceFloor
 	settings.ProvenMaxBitErrorRate = cfg.AcquisitionUpgradePreviewAMaxBER
+	settings.LowBitrateFloorKbps = cfg.AcquisitionLowBitrateFloorKbps
 	return settings
 }
 
@@ -307,19 +309,20 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 			Recordings:      d.RecordingResolver,
 		},
 		service.StagePorts{
-			Prober:        prober,
-			Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
-			Rejections:    d.Database.Rejections(),
-			StoredAudio:   storedAudio,
-			Orphans:       d.Orphans,
-			Skips:         skips,
-			Evidence:      evidence.NewCodec(),
-			Events:        d.Events,
-			DownloadLimit: service.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
-			Observer:      service.NoObserver(),
-			Sleep:         clock.Sleep,
-			Now:           clock.Now,
-			Unit:          random.Real,
+			Prober:         prober,
+			Tagger:         ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
+			Rejections:     d.Database.Rejections(),
+			StoredAudio:    storedAudio,
+			Orphans:        d.Orphans,
+			Skips:          skips,
+			Evidence:       evidence.NewCodec(),
+			Events:         d.Events,
+			PipelineEvents: d.PipelineEvents,
+			DownloadLimit:  service.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
+			Observer:       service.NoObserver(),
+			Sleep:          clock.Sleep,
+			Now:            clock.Now,
+			Unit:           random.Real,
 		},
 		acquireSettings(cfg),
 	)

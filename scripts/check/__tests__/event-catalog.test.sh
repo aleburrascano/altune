@@ -199,11 +199,29 @@ root=$(new_tree bad-catalog '{"name": "x"}' library_add)
 expect 2 "an invalid catalog could not be checked" "$root" "is not valid"
 
 root=$(new_tree old-senders "$(event_json library_add live '["web", "ios"]')" library_add)
-expect 2 "senders as a list of platforms without a transport is refused" "$root" "must map a platform"
+expect 2 "senders as a list of platforms without a transport is refused" "$root" "must map a sender"
 
 root=$(new_tree no-cases "$(event_json library_add live "$both")" library_add)
 rm "$root/spec/cases/telemetry/events.json"
 expect 2 "a tree with no case files could not be checked" "$root" "holds no .json file"
+
+server_only='{"server": "pipeline"}'
+SERVER_DIR=apps/api/download/internal/service
+
+root=$(new_tree server-ok "$(event_json grade_written live "$server_only" "" operational)" library_add)
+mkdir -p "$root/$SERVER_DIR"
+printf '%s\n' 'const gradeWritten = "grade_written"' >"$root/$SERVER_DIR/facts.go"
+expect 0 "a live server event named by the pipeline needs no web, iOS or shared case" "$root" ""
+
+root=$(new_tree server-unnamed "$(event_json grade_written live "$server_only" "" operational)" library_add)
+mkdir -p "$root/$SERVER_DIR"
+printf '%s\n' 'const other = "other_event"' >"$root/$SERVER_DIR/facts.go"
+expect 1 "a live server event no pipeline code names fails" "$root" "grade_written lists the server as its sender, but no Go code"
+
+root=$(new_tree server-test-only "$(event_json grade_written live "$server_only" "" operational)" library_add)
+mkdir -p "$root/$SERVER_DIR"
+printf '%s\n' 'const gradeWritten = "grade_written"' >"$root/$SERVER_DIR/facts_test.go"
+expect 1 "a server event named only by a test fails" "$root" "grade_written lists the server as its sender"
 
 [ "$failures" = 0 ] || { echo "event-catalog tests: $failures failed"; exit 1; }
 echo "event-catalog tests ok"

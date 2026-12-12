@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"time"
 )
 
 type AcquisitionContext struct {
@@ -40,6 +41,10 @@ type AcquisitionContext struct {
 	PriorRejections []domain.PriorRejection
 
 	Relabel *domain.TrackLabel
+
+	Kind      domain.JobKind
+	StartedAt time.Time
+	Upgrade   *UpgradeFacts
 
 	rollbackHandedOver bool
 }

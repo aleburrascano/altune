@@ -84,13 +84,7 @@ export const EVENT_TYPES = [
   'download_bar_shows_track_name',
   'server_state_changed',
   'status_shown',
-  'grade_written',
-  'version_checked',
-  'length_measured',
   'wrong_track_window_closed',
-  'source_format_written',
-  'track_below_floor',
-  'upgrade_stored',
   'library_opened',
   'library_first_page_shown',
   'list_end_near',
@@ -220,13 +214,7 @@ const EVENT_CHANNEL: Readonly<Record<ClientEventType, EventChannel>> = {
   download_bar_shows_track_name: 'operational',
   server_state_changed: 'operational',
   status_shown: 'operational',
-  grade_written: 'operational',
-  version_checked: 'operational',
-  length_measured: 'operational',
   wrong_track_window_closed: 'operational',
-  source_format_written: 'operational',
-  track_below_floor: 'operational',
-  upgrade_stored: 'operational',
   library_opened: 'operational',
   library_first_page_shown: 'operational',
   list_end_near: 'operational',
@@ -2490,92 +2478,6 @@ export function endStatusShown(
   );
 }
 
-export const GRADE_WRITTEN_GRADE = ['A', 'B', 'C', 'D', 'F'] as const;
-type GradeWrittenGrade = (typeof GRADE_WRITTEN_GRADE)[number];
-export const GRADE_WRITTEN_FINGERPRINT_RESULT = ['match', 'mismatch', 'unknown'] as const;
-type GradeWrittenFingerprintResult = (typeof GRADE_WRITTEN_FINGERPRINT_RESULT)[number];
-export const GRADE_WRITTEN_SOURCE_KIND = ['official_art_track', 'upload', 'other'] as const;
-type GradeWrittenSourceKind = (typeof GRADE_WRITTEN_SOURCE_KIND)[number];
-export type GradeWrittenFields = Readonly<{
-  grade?: GradeWrittenGrade | null | undefined;
-  fingerprint_result?: GradeWrittenFingerprintResult | null | undefined;
-  source_kind?: GradeWrittenSourceKind | null | undefined;
-  measured_seconds?: number | null | undefined;
-  target_seconds?: number | null | undefined;
-  verified?: boolean | null | undefined;
-  contradicted?: boolean | null | undefined;
-}>;
-type GradeWrittenStart = 'track_playable';
-const GRADE_WRITTEN_ELAPSED_MAX_MS = 86400000;
-export function endGradeWritten(
-  journey: Journey<GradeWrittenStart>,
-  fields: GradeWrittenFields = {},
-): BuiltEvent<'grade_written'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event(
-    'grade_written',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, GRADE_WRITTEN_ELAPSED_MAX_MS) },
-    undefined,
-    journey.correlationId,
-  );
-}
-
-export const VERSION_CHECKED_TITLE_LABEL = [
-  'none',
-  'live',
-  'cover',
-  'karaoke',
-  'remix',
-  'sped_up',
-  'slowed',
-] as const;
-type VersionCheckedTitleLabel = (typeof VERSION_CHECKED_TITLE_LABEL)[number];
-export type VersionCheckedFields = Readonly<{
-  version_ok?: boolean | null | undefined;
-  title_label?: VersionCheckedTitleLabel | null | undefined;
-  measured_seconds_vs_target?: number | null | undefined;
-  mbid_matches_fixed_id?: boolean | null | undefined;
-}>;
-type VersionCheckedStart = 'track_playable';
-const VERSION_CHECKED_ELAPSED_MAX_MS = 86400000;
-export function endVersionChecked(
-  journey: Journey<VersionCheckedStart>,
-  fields: VersionCheckedFields = {},
-): BuiltEvent<'version_checked'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event(
-    'version_checked',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, VERSION_CHECKED_ELAPSED_MAX_MS) },
-    undefined,
-    journey.correlationId,
-  );
-}
-
-export type LengthMeasuredFields = Readonly<{
-  length_agrees?: boolean | null | undefined;
-  target_known?: boolean | null | undefined;
-  target_seconds?: number | null | undefined;
-  measured_seconds?: number | null | undefined;
-  margin_seconds?: number | null | undefined;
-}>;
-type LengthMeasuredStart = 'track_playable';
-const LENGTH_MEASURED_ELAPSED_MAX_MS = 86400000;
-export function endLengthMeasured(
-  journey: Journey<LengthMeasuredStart>,
-  fields: LengthMeasuredFields = {},
-): BuiltEvent<'length_measured'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event(
-    'length_measured',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, LENGTH_MEASURED_ELAPSED_MAX_MS) },
-    undefined,
-    journey.correlationId,
-  );
-}
-
 export type WrongTrackWindowClosedFields = Readonly<{
   elapsed_ms?: number | null | undefined;
   wrong_track_reported?: boolean | null | undefined;
@@ -2586,78 +2488,6 @@ export function buildWrongTrackWindowClosed(
   fields: WrongTrackWindowClosedFields = {},
 ): BuiltEvent<'wrong_track_window_closed'> {
   return event('wrong_track_window_closed', fields, undefined);
-}
-
-export const SOURCE_FORMAT_WRITTEN_SOURCE_CODEC = [
-  'aac',
-  'opus',
-  'mp3',
-  'vorbis',
-  'other',
-] as const;
-type SourceFormatWrittenSourceCodec = (typeof SOURCE_FORMAT_WRITTEN_SOURCE_CODEC)[number];
-export type SourceFormatWrittenFields = Readonly<{
-  source_kbps?: number | null | undefined;
-  source_codec?: SourceFormatWrittenSourceCodec | null | undefined;
-  muxed_fallback?: boolean | null | undefined;
-}>;
-type SourceFormatWrittenStart = 'track_playable';
-const SOURCE_FORMAT_WRITTEN_ELAPSED_MAX_MS = 86400000;
-export function endSourceFormatWritten(
-  journey: Journey<SourceFormatWrittenStart>,
-  fields: SourceFormatWrittenFields = {},
-): BuiltEvent<'source_format_written'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event(
-    'source_format_written',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SOURCE_FORMAT_WRITTEN_ELAPSED_MAX_MS) },
-    undefined,
-    journey.correlationId,
-  );
-}
-
-export function beginTrackBelowFloor(env: JourneyEnv): StartedJourney<'track_below_floor'> {
-  const journey = new Journey('track_below_floor', env);
-  return { journey, event: event('track_below_floor', {}, undefined, journey.correlationId) };
-}
-
-export const UPGRADE_STORED_COOLDOWN_REASON = [
-  'none',
-  'recent_attempt',
-  'no_better_source',
-  'other',
-] as const;
-type UpgradeStoredCooldownReason = (typeof UPGRADE_STORED_COOLDOWN_REASON)[number];
-export type UpgradeStoredFields = Readonly<{
-  better_ms?: number | null | undefined;
-  upgrade_attempts?: number | null | undefined;
-  cooldown_reason?: UpgradeStoredCooldownReason | null | undefined;
-}>;
-export function buildUpgradeStored(fields: UpgradeStoredFields = {}): BuiltEvent<'upgrade_stored'> {
-  return event('upgrade_stored', fields, undefined);
-}
-type UpgradeStoredStart = 'track_below_floor';
-const UPGRADE_STORED_ELAPSED_MAX_MS = 86400000;
-const UPGRADE_STORED_STEP_LIMITS_MS = {
-  better_ms: 100000000,
-} as const;
-export function endUpgradeStored(
-  journey: Journey<UpgradeStoredStart>,
-  fields: UpgradeStoredFields = {},
-): BuiltEvent<'upgrade_stored'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event(
-    'upgrade_stored',
-    {
-      ...fields,
-      ...journey.stepsOf(UPGRADE_STORED_STEP_LIMITS_MS, fields),
-      elapsed_ms: Math.min(elapsedMs, UPGRADE_STORED_ELAPSED_MAX_MS),
-    },
-    undefined,
-    journey.correlationId,
-  );
 }
 
 export function beginLibraryOpened(env: JourneyEnv): StartedJourney<'library_opened'> {

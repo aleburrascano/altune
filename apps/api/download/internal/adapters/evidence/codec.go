@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/ports"
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 type Codec struct{}
@@ -27,6 +28,7 @@ type acquisitionRecord struct {
 	Grade                domain.Grade          `json:"grade"`
 	SourceFormatID       domain.SourceFormatID `json:"source_format_id,omitempty"`
 	SourceKbps           int                   `json:"source_kbps,omitempty"`
+	CompletedAt          time.Time             `json:"completed_at,omitzero"`
 }
 
 type inPlaceRecord struct {

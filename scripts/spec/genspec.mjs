@@ -4,7 +4,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ErrorCatalogError, readErrorCatalog } from './errors.mjs';
-import { CatalogError, EVENTS_FILE, isSent, readEventCatalog } from './events.mjs';
+import {
+  CatalogError,
+  EVENTS_FILE,
+  isClientSent,
+  isServerSent,
+  readEventCatalog,
+} from './events.mjs';
 import { eventFieldsGo, FIELDS_GO } from './fieldsGo.mjs';
 import { IOS_ERRORS_SWIFT, iosErrorsSwift } from './iosErrors.mjs';
 import { IOS_EVENTS_DIR, iosEventFiles } from './iosEvents.mjs';
@@ -52,7 +58,9 @@ function goString(text) {
 }
 
 function operationalConsts(catalog) {
-  const events = catalog.events.filter((event) => event.channel === 'operational' && isSent(event));
+  const events = catalog.events.filter(
+    (event) => event.channel === 'operational' && isClientSent(event),
+  );
   const lastAliased = events.findLastIndex((event) => event.aliases.length > 0);
   const consts = [];
   events.forEach((event, index) => {
@@ -85,11 +93,23 @@ function monitoringGo(catalog) {
     lines.push(`string(${c.identifier}): ${target.identifier},`);
   }
   lines.push('}', '');
+  const server = catalog.events.filter(
+    (event) => event.channel === 'operational' && isServerSent(event),
+  );
+  lines.push('type ServerEventType string', '', 'const (');
+  for (const event of server) {
+    lines.push(`ServerEvent${pascal(event.name)} ServerEventType = ${goString(event.name)}`);
+  }
+  lines.push(')', '', 'var serverEventTypes = map[string]ServerEventType{');
+  for (const event of server) {
+    lines.push(`${goString(event.name)}: ServerEvent${pascal(event.name)},`);
+  }
+  lines.push('}', '');
   return lines.join('\n');
 }
 
 function searchGo(catalog) {
-  const sent = catalog.events.filter(isSent);
+  const sent = catalog.events.filter(isClientSent);
   const names = sent.map((event) => event.name).sort();
   const aliases = sent.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
   const lines = ['package domain', '', 'var clientEventNames = map[string]bool{'];
@@ -267,14 +287,18 @@ function biomeFormat(source, path) {
 }
 
 function outputsOf(events, errors, journeys) {
+  const clientEvents = { ...events, events: events.events.filter((event) => !isServerSent(event)) };
   return [
     { path: MONITORING_GO, content: gofmt(monitoringGo(events)) },
     { path: OPEN_EVENTS_GO, content: gofmt(openEventsGo(events)) },
     { path: SEARCH_GO, content: gofmt(searchGo(events)) },
     { path: FIELDS_GO, content: gofmt(eventFieldsGo(events)) },
     { path: UNDECLARED_SQL, content: undeclaredFieldsSql(events) },
-    { path: WEB_EVENTS_TS, content: biomeFormat(webEventsTs(events, journeys), WEB_EVENTS_TS) },
-    ...iosEventFiles(events, journeys),
+    {
+      path: WEB_EVENTS_TS,
+      content: biomeFormat(webEventsTs(clientEvents, journeys), WEB_EVENTS_TS),
+    },
+    ...iosEventFiles(clientEvents, journeys),
     { path: CODES_GO, content: gofmt(apierrorGo(errors)) },
     { path: KIND_STATUS_GO, content: gofmt(kindStatusGo(errors)) },
     { path: AUTH_KINDS_GO, content: gofmt(authKindsGo(errors)) },

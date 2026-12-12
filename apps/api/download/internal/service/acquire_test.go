@@ -3238,20 +3238,33 @@ func (discardingDeleter) Delete(context.Context, string) error { return nil }
 
 func noopStages() service.StagePorts {
 	return service.StagePorts{
-		Prober:        downloadtest.SilentAudioProber(),
-		Tagger:        memory.NoopAudioTagger(),
-		Rejections:    memory.NoopRejectionStore(),
-		StoredAudio:   memory.NoopStoredAudioReader(),
-		Orphans:       service.MustDirectDeleteOrphans(discardingDeleter{}),
-		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
-		Events:        events.NoopPublisher(),
-		DownloadLimit: service.Unlimited(),
-		Observer:      service.NoObserver(),
-		Sleep:         clock.Sleep,
-		Now:           clock.Now,
-		Unit:          random.Real,
+		Prober:         downloadtest.SilentAudioProber(),
+		Tagger:         memory.NoopAudioTagger(),
+		Rejections:     memory.NoopRejectionStore(),
+		StoredAudio:    memory.NoopStoredAudioReader(),
+		Orphans:        service.MustDirectDeleteOrphans(discardingDeleter{}),
+		Skips:          memory.NoopVerifySkipRecorder(),
+		Evidence:       evidence.NewCodec(),
+		Events:         events.NoopPublisher(),
+		PipelineEvents: memory.NewPipelineEvents(),
+		DownloadLimit:  service.Unlimited(),
+		Observer:       service.NoObserver(),
+		Sleep:          clock.Sleep,
+		Now:            clock.Now,
+		Unit:           random.Real,
 	}
+}
+
+func withServicePipelineEvents(rec ports.PipelineEventRecorder) portsOption {
+	return func(stages *service.StagePorts, wiring *service.VerificationPorts) { stages.PipelineEvents = rec }
+}
+
+func withServiceNow(now clock.Func) portsOption {
+	return func(stages *service.StagePorts, wiring *service.VerificationPorts) { stages.Now = now }
+}
+
+func withTestLowBitrateFloor(kbps int) acquireTweak {
+	return func(s *service.AcquireSettings) { s.LowBitrateFloorKbps = kbps }
 }
 
 func withServiceEvents(pub events.Publisher) portsOption {

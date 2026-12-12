@@ -46,6 +46,7 @@ func NewAcquireTrackAudioService(
 			contextObserver: stages.Observer,
 			now:             stages.Now,
 			acquireTimeout:  settings.Timeout,
+			floorKbps:       settings.LowBitrateFloorKbps,
 			steps: newStepFactory(stepFactoryDeps{
 				Sources:         sources,
 				Tagger:          stages.Tagger,
@@ -65,6 +66,7 @@ func NewAcquireTrackAudioService(
 				Cuts:            cuts,
 				ConfidenceFloor: settings.ConfidenceFloor,
 				StoreKeyPrefix:  settings.StoreKeyPrefix,
+				Facts:           pipelineFacts{recorder: stages.PipelineEvents, now: stages.Now, floorKbps: settings.LowBitrateFloorKbps},
 			}),
 			rejections:  newRejectionMemory(rejectionMemoryDeps{Store: stages.Rejections, Now: stages.Now}),
 			storedFiles: storedFileFingerprinter{workspace: workspace, reader: stages.StoredAudio, identifier: wiring.Identifier},
@@ -115,7 +117,7 @@ func (s *AcquireTrackAudioService) Execute(ctx context.Context, job domain.Acqui
 	if err != nil || !proceed {
 		return err
 	}
-	ac := s.startAcquisition(ctx, job, track)
+	ac := s.startAcquisition(ctx, job, track, domain.JobKindAcquire)
 	defer s.observe(ac)
 	defer CleanupTemp(ctx, s.workspace, ac)
 	s.rejections.loadPrior(ctx, job.TrackID, ac)

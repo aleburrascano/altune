@@ -184,6 +184,10 @@ type OutcomeRecorder interface {
 	Record(ctx context.Context, o domain.AcquisitionOutcome) error
 }
 
+type PipelineEventRecorder interface {
+	Record(ctx context.Context, event domain.PipelineEvent) error
+}
+
 type StoredAudioReader interface {
 	CopyStored(ctx context.Context, audioRef, dir string) (path string, err error)
 }

@@ -25,6 +25,7 @@ type pipeline struct {
 	now             clock.Func
 
 	acquireTimeout time.Duration
+	floorKbps      int
 
 	steps       stepFactory
 	rejections  rejectionMemory
@@ -57,7 +58,7 @@ func (s *pipeline) loadTrack(ctx context.Context, userId ids.UserId, trackId ids
 	return track, true, nil
 }
 
-func (s *pipeline) startAcquisition(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot) *AcquisitionContext {
+func (s *pipeline) startAcquisition(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, kind domain.JobKind) *AcquisitionContext {
 	job.Progress().Meta(track.Title, track.Artist, track.Album)
 
 	slog.InfoContext(ctx, "track_acquisition_started",
@@ -70,9 +71,11 @@ func (s *pipeline) startAcquisition(ctx context.Context, job domain.AcquisitionJ
 		Artist:  track.Artist,
 	})
 	return &AcquisitionContext{
-		Job:     job,
-		Track:   buildTrackRef(track),
-		Replace: ReplaceState{ExcludeKeys: mergeSourceKeys(track.RejectedSourceKeys)},
+		Job:       job,
+		Track:     buildTrackRef(track),
+		Replace:   ReplaceState{ExcludeKeys: mergeSourceKeys(track.RejectedSourceKeys)},
+		Kind:      kind,
+		StartedAt: s.now(),
 	}
 }
 

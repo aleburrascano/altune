@@ -434,7 +434,7 @@ var specs = map[string][]fieldSpec{
 	"version_checked": {
 		{Name: "elapsed_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "version_ok", Kind: kindBoolean},
-		{Name: "title_label", Kind: kindEnum, Values: []string{"none", "live", "cover", "karaoke", "remix", "sped_up", "slowed"}},
+		{Name: "title_label", Kind: kindEnum, Values: []string{"none", "live", "cover", "karaoke", "remix", "sped_up", "slowed", "other"}},
 		{Name: "measured_seconds_vs_target", Kind: kindInteger, Min: 0, Max: 100000},
 		{Name: "mbid_matches_fixed_id", Kind: kindBoolean},
 	},
