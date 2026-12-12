@@ -431,6 +431,7 @@ export type ActionName =
   | 'album-detail.load.retry'
   | 'album-detail.tracks.play-all'
   | 'album-detail.tracks.save-all'
+  | 'app-shell.account-menu.open'
   | 'app-shell.boundary.retry'
   | 'app-shell.not-found.go-home'
   | 'app-shell.password-notice.dismiss'

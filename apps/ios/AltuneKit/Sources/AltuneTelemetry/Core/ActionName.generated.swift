@@ -6,6 +6,7 @@ public enum ActionName: String, CaseIterable, EventValue, Sendable {
     case albumDetailLoadRetry = "album-detail.load.retry"
     case albumDetailTracksPlayAll = "album-detail.tracks.play-all"
     case albumDetailTracksSaveAll = "album-detail.tracks.save-all"
+    case appShellAccountMenuOpen = "app-shell.account-menu.open"
     case appShellBoundaryRetry = "app-shell.boundary.retry"
     case appShellNotFoundGoHome = "app-shell.not-found.go-home"
     case appShellPasswordNoticeDismiss = "app-shell.password-notice.dismiss"
