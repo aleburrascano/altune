@@ -114,6 +114,7 @@ out=$(run push HEAD) || rc=$?
 [ "$rc" = 1 ] || fail "a failing check fails the run (exit $rc): $out"
 grep -qF "FAIL  alpha passes" <<<"$out" || fail "the FAIL line names the check: $out"
 grep -qF "alpha failing" <<<"$out" || fail "the failing check's output is shown: $out"
+grep -qF "CHECK_ROOT=$repo bash scripts/check/checks/alpha.sh)" <<<"$out" || fail "the FAIL hint of a root check sets CHECK_ROOT and no CHECK_PROJECT: $out"
 grep -qF "ok    beta passes" <<<"$out" || fail "the other checks still report: $out"
 rc=0
 out=$(run push HEAD) || rc=$?
@@ -224,6 +225,16 @@ grep -qF "ok    demo project check" <<<"$out" || fail "the runner discovers apps
 printf 'apps/demo/probe 77\n' >"$repo/scripts/check/timings"
 out=$(run push --shard 1/2 HEAD) || fail "a shard run with a project timing key is green: $out"
 rm -f "$repo/scripts/check/timings"
+{
+  printf '#!/usr/bin/env bash\nexport name="demo failing check"\nexport tiers="push"\nexport inputs="src"\n'
+  printf '%s\n' ". \"\${CHECK_ROOT:?}/scripts/check/lib.sh\"" 'exit 1'
+} >"$repo/apps/demo/checks/broken.sh"
+commit broken-project
+rc=0
+out=$(run push HEAD) || rc=$?
+grep -qF "CHECK_ROOT=$repo CHECK_PROJECT=apps/demo bash apps/demo/checks/broken.sh)" <<<"$out" || fail "the FAIL hint of a project check sets CHECK_ROOT and CHECK_PROJECT: $out"
+rm -f "$repo/apps/demo/checks/broken.sh"
+commit drop-broken-project
 : >"$repo/apps/demo/checks/stray"
 rc=0
 out=$(run push HEAD) || rc=$?
