@@ -1,3 +1,4 @@
+import type { JourneyStep } from '@generated/events.generated';
 import {
   beginResultsShown,
   beginTrackSaveRequested,
@@ -16,6 +17,14 @@ export function holdStarted(
 ): BuiltEvent {
   telemetry.journeys.hold(started.journey, subject);
   return started.event;
+}
+
+export function timeUntil<S extends ClientEventType>(
+  journey: Journey<S>,
+  step: JourneyStep<S>,
+  until: Promise<void>,
+): void {
+  void journey.timed(step, () => until);
 }
 
 export function holdCopy(

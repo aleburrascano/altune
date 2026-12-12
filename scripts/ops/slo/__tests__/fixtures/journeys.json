@@ -57,6 +57,41 @@
       ]
     },
     {
+      "name": "signin-fixture-live",
+      "good": [
+        {
+          "table": "open_client_events",
+          "event_type": "signin_submitted",
+          "correlation_id": "synth-signin-fixture-live-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "play_start",
+          "correlation_id": "synth-signin-fixture-live-good",
+          "offset_ms": 1,
+          "payload": { "elapsed_ms": 100 }
+        }
+      ],
+      "bad": [
+        {
+          "table": "open_client_events",
+          "event_type": "signin_submitted",
+          "correlation_id": "synth-signin-fixture-live-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "play_start",
+          "correlation_id": "synth-signin-fixture-live-bad",
+          "offset_ms": 1,
+          "payload": { "elapsed_ms": 9000 }
+        }
+      ]
+    },
+    {
       "name": "account-fixture-planned",
       "good": [
         {

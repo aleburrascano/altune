@@ -43,6 +43,7 @@ export {
   recordImpression,
   recordStarted,
   saveSubject,
+  timeUntil,
 } from '@shared/telemetry/shell/journeyUse';
 export { createTelemetry } from '@shared/telemetry/shell/telemetry';
 export { TelemetryProvider, useTelemetry } from '@shared/telemetry/view/TelemetryProvider';

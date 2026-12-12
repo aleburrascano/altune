@@ -13,6 +13,13 @@
       "example": { "route": "/search", "screen": "search" }
     },
     { "name": "play_start", "channel": "operational", "status": "live", "example": {} },
+    {
+      "name": "signin_submitted",
+      "channel": "operational",
+      "status": "live",
+      "session": "none",
+      "example": {}
+    },
     { "name": "oauth_started", "channel": "operational", "status": "planned", "example": {} }
   ]
 }

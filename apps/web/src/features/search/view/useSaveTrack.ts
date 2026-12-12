@@ -20,11 +20,12 @@ import {
   recordEnded,
   rollbackReasonOf,
   saveSubject,
+  timeUntil,
   useTelemetry,
 } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const NO_KEYS: readonly string[] = [];
 
@@ -48,6 +49,14 @@ export function useSaveTrack(searchId: string | null): SaveControl {
   const telemetry = useTelemetry();
   const perform = usePerformAction();
   const [busy, setBusy] = useState(NO_KEYS);
+  const shown = useRef(new Map<string, () => void>());
+
+  useEffect(() => {
+    for (const key of busy) {
+      shown.current.get(key)?.();
+      shown.current.delete(key);
+    }
+  }, [busy]);
 
   const mutation = useMutation({
     mutationFn: async (hit: Hit) => {
@@ -113,6 +122,10 @@ export function useSaveTrack(searchId: string | null): SaveControl {
         ? beginAddTapped(telemetry.journeyEnv)
         : beginAddTapped(telemetry.journeyEnv, searchId);
     holdCopy(telemetry, added, `${saveKeyOf(hit)}#created`);
+    const rendered = new Promise<void>((resolve) => {
+      shown.current.set(saveKeyOf(hit), resolve);
+    });
+    timeUntil(added.journey, 'tap_to_state_ms', rendered);
     perform('discover.result.add', holdStarted(telemetry, added, saveKeyOf(hit)));
   }
 
