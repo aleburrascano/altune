@@ -17,11 +17,15 @@ import type {
 import { buildPlayStart } from '@generated/events.generated';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
+import { route } from '@shared/apiClient';
 
-const QUEUE_STATE = '/v1/playback/queue-state';
 const LIBRARY_PAGE_SIZE = 2000;
 const MAX_LIBRARY_PAGES = 5;
 const WEB_PLATFORM_HEADERS = { 'X-Altune-Platform': 'web' };
+
+export function audioStreamUrl(origin: string, trackId: string): string {
+  return `${origin}${route('/v1/tracks/{trackId}/audio', { trackId })}`;
+}
 
 function wireSource(source: SavedSource | null): unknown {
   if (source === null) return null;
@@ -50,7 +54,7 @@ function wireQueue(queue: QueueToSave): unknown {
 export function createHttpAudioUrlsPort(client: ApiClient): AudioUrlsPort {
   return {
     resolve: async (trackIds) =>
-      parseAudioUrls(await client.send('POST', '/v1/audio-urls', { track_ids: trackIds })),
+      parseAudioUrls(await client.send('POST', route('/v1/audio-urls'), { track_ids: trackIds })),
   };
 }
 
@@ -59,7 +63,7 @@ export function createHttpLyricsPort(client: ApiClient): LyricsPort {
     get: async (request, signal) =>
       parseLyrics(
         await client.get(
-          '/v1/discovery/lyrics',
+          route('/v1/discovery/lyrics'),
           {
             kind: 'track',
             title: request.title,
@@ -76,7 +80,7 @@ async function readPages(client: ApiClient, signal: AbortSignal | undefined) {
   while (pages.length < MAX_LIBRARY_PAGES) {
     const offset = pages.length * LIBRARY_PAGE_SIZE;
     const page = parseLibraryPage(
-      await client.get('/v1/tracks', { limit: LIBRARY_PAGE_SIZE, offset }, signal),
+      await client.get(route('/v1/tracks'), { limit: LIBRARY_PAGE_SIZE, offset }, signal),
     );
     pages.push(page);
     if (!page.hasMore) return joinPages(pages, false);
@@ -86,9 +90,10 @@ async function readPages(client: ApiClient, signal: AbortSignal | undefined) {
 
 export function createHttpQueueStatePort(client: ApiClient): QueueStatePort {
   return {
-    load: async (signal) => parseQueueState(await client.get(QUEUE_STATE, {}, signal)),
+    load: async (signal) =>
+      parseQueueState(await client.get(route('/v1/playback/queue-state'), {}, signal)),
     save: async (queue) => {
-      await client.send('PUT', QUEUE_STATE, wireQueue(queue));
+      await client.send('PUT', route('/v1/playback/queue-state'), wireQueue(queue));
     },
     libraryTracks: (signal) => readPages(client, signal),
   };
@@ -106,7 +111,7 @@ export function createHttpTelemetryPort(
         event_id: newId(),
         client_occurred_at: new Date(now()).toISOString(),
       };
-      await client.send('POST', '/v1/telemetry/events', body, WEB_PLATFORM_HEADERS);
+      await client.send('POST', route('/v1/telemetry/events'), body, WEB_PLATFORM_HEADERS);
     },
   };
 }

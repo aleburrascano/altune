@@ -6,6 +6,10 @@ import {
   buildSearchDegraded,
   buildSearchFailed,
   buildSkip,
+  enumOf,
+  optionalId,
+  RESULT_CLICKED_CONFIDENCE,
+  RESULT_CLICKED_KIND,
 } from '@generated/events.generated';
 import { ApiError, correlationIdOf } from '@shared/failure';
 import { kindOfError } from '@shared/telemetry/core/clientErrors';
@@ -96,10 +100,10 @@ export function resultClickedEvent(
   const rank = resultRank(ranked, tapped);
   return buildResultClicked(
     {
-      kind: tapped.kind,
-      confidence: tapped.confidence,
-      provider: tapped.provider,
-      external_id: tapped.externalId,
+      kind: enumOf(RESULT_CLICKED_KIND, tapped.kind),
+      confidence: enumOf(RESULT_CLICKED_CONFIDENCE, tapped.confidence),
+      provider: optionalId('provider', tapped.provider),
+      external_id: optionalId('external_id', tapped.externalId),
       ...signatureField(tapped.resultSignature),
       position: rank >= 0 ? rank : rowPosition,
     },
@@ -110,8 +114,8 @@ export function resultClickedEvent(
 export function libraryAddEvent(searchId: string | null, added: LibraryAdd): BuiltEvent {
   return buildLibraryAdd(
     {
-      provider: added.provider,
-      external_id: added.externalId,
+      provider: optionalId('provider', added.provider),
+      external_id: optionalId('external_id', added.externalId),
       year: added.year,
       ...signatureField(added.resultSignature),
     },
@@ -152,8 +156,10 @@ export function searchDegradedEvent(
   );
 }
 
+type ListenFields = Parameters<typeof buildPlay>[0];
+
 const LISTEN_BUILDERS: Readonly<
-  Record<ListenSignalType, (payload?: EventPayload, searchId?: string) => BuiltEvent>
+  Record<ListenSignalType, (fields: ListenFields, searchId?: string) => BuiltEvent>
 > = {
   play: buildPlay,
   skip: buildSkip,
@@ -168,8 +174,8 @@ export function listenEvent(
   return LISTEN_BUILDERS[type](
     {
       source_kind: track.sourceKind,
-      track_id: track.trackId,
-      surface: track.surface,
+      track_id: optionalId('track_id', track.trackId),
+      surface: optionalId('surface', track.surface),
       ...signatureField(track.resultSignature),
       ...(dwellMs === null ? null : { dwell_ms: Math.round(dwellMs) }),
     },

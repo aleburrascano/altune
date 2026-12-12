@@ -2,7 +2,8 @@
   "says": "I open a link from an email or from Google and land signed in",
   "code": {
     "web": [
-      "apps/web/src/features/account"
+      "apps/web/src/features/account",
+      "apps/web/src/shared/auth"
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneAuth",
@@ -25,7 +26,10 @@
       "id": "GET /auth/v1/authorize"
     },
     {
-      "id": "GET /auth/v1/callback"
+      "id": "GET /auth/v1/callback",
+      "absent": {
+        "web": "the browser follows this redirect from the provider; no script calls it"
+      }
     },
     {
       "id": "GET /auth/v1/verify"

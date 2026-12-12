@@ -23,7 +23,8 @@ struct SharedCasesTests {
             event: WireEvent(
                 type: type, searchID: nil, correlationID: nil, payload: nil,
                 eventID: row["id"].text ?? "", clientOccurredAt: Self.occurredAt),
-            owner: row["owner"].text
+            owner: row["owner"].text,
+            open: row["open"].flag ?? false
         )
     }
 
@@ -79,6 +80,40 @@ struct SharedCasesTests {
             #expect(ids(sendable) == row["expectSendable"].texts, Comment(rawValue: row.name))
             let kept = OutboxRules.keep(entries, for: owner)
             #expect(ids(kept) == row["expectKeptAfterSwitch"].texts, Comment(rawValue: row.name))
+            let afterSignOut = OutboxRules.keepOpen(entries)
+            #expect(
+                ids(afterSignOut) == row["expectKeptAfterSignOut"].texts,
+                Comment(rawValue: row.name))
+        }
+    }
+
+    @Test("an event is open by its session marker and, for either, by whether anyone is signed in")
+    func openClass() throws {
+        for row in try SharedCases.cases("outbox.json", "open") {
+            let typeName = try #require(row["type"].text, Comment(rawValue: row.name))
+            let type = try #require(EventType(rawValue: typeName), Comment(rawValue: row.name))
+            var payload: Payload = [:]
+            if let screen = row["screen"].text { payload["screen"] = .string(screen) }
+            if let area = row["area"].text { payload["area"] = .string(area) }
+            #expect(
+                OutboxRules.isOpen(
+                    type: type, payload: payload.isEmpty ? nil : payload,
+                    signedIn: row["signedIn"].flag ?? false) == row["expectOpen"].flag,
+                Comment(rawValue: row.name))
+        }
+    }
+
+    @Test("a save is held back inside the window and made at its end")
+    func persistWindow() throws {
+        let window = try SharedCases.load("outbox.json")["persistWindowMs"].whole
+        #expect(OutboxPersistence.windowMs == window)
+        for row in try SharedCases.cases("outbox.json", "persist") {
+            let last = row["lastWriteMs"].number.map { Int($0) }
+            #expect(
+                OutboxPersistence.writeAllowed(
+                    lastWriteMs: last, nowMs: row["nowMs"].whole, windowMs: window)
+                    == row["expectAllowed"].flag,
+                Comment(rawValue: row.name))
         }
     }
 
@@ -133,6 +168,7 @@ struct SharedCasesTests {
             let path = type.isOperational ? "operational" : "discovery"
             #expect(type.path == events["paths"][path].text)
         }
+        #expect(OpenEventPoster.path == events["paths"]["open"].text)
     }
 
     @Test("the request body of an event is what the shared cases say")
@@ -157,18 +193,22 @@ struct SharedCasesTests {
         for row in try SharedCases.cases("events.json", "screenView") {
             let screen = try #require(
                 Screen(rawValue: row["screen"].text ?? ""), Comment(rawValue: row.name))
-            let event = try #require(ClientEvent.screenView(screen), Comment(rawValue: row.name))
+            let event = ClientEvent.screenView(screen)
             #expect(event.type == .screenView, Comment(rawValue: row.name))
             #expect(.object(event.payload ?? [:]) == row["expect"]["payload"])
         }
     }
 
-    @Test("a screen shown with no session builds no event")
-    func signedOutScreenBuildsNothing() {
+    @Test("a screen shown with no session is built, and is open")
+    func signedOutScreenIsOpen() {
         let signedOut = Screen.allCases.filter { !$0.isSignedIn }
         #expect(!signedOut.isEmpty)
         for screen in signedOut {
-            #expect(ClientEvent.screenView(screen) == nil, Comment(rawValue: screen.rawValue))
+            let event = ClientEvent.screenView(screen)
+            #expect(event.session == .anonymous, Comment(rawValue: screen.rawValue))
+        }
+        for screen in Screen.allCases where screen.isSignedIn {
+            #expect(ClientEvent.screenView(screen).session == .required)
         }
     }
 

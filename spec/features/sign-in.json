@@ -2,7 +2,8 @@
   "says": "I sign in with my email and password or with Google",
   "code": {
     "web": [
-      "apps/web/src/features/account"
+      "apps/web/src/features/account",
+      "apps/web/src/shared/auth"
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneAuth",
@@ -21,7 +22,10 @@
       "id": "POST /auth/v1/token"
     },
     {
-      "id": "POST /v1/public/auth-failures"
+      "id": "POST /v1/public/auth-failures",
+      "absent": {
+        "web": "the client sign-in attempt lockout is dropped on every client (parity decision of 2026-12-10); the server returns 429"
+      }
     }
   ],
   "events": [

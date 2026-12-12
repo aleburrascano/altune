@@ -43,6 +43,7 @@ struct SignedInShell: View {
                     .tag(tab)
             }
         }
+        .onActionChange(of: selection, .appShellTabSelect)
         .downloadsSession()
         .offlineAlerts()
         .fullScreenCover(isPresented: $presentation.isFullPlayerOpen) {

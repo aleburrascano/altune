@@ -11,7 +11,7 @@ function Broken(): never {
 
 describe('the error boundary', () => {
   it('reports the failure, tells the person and offers to try again', async () => {
-    const { telemetry, errors } = recordingTelemetry();
+    const { telemetry, errors, events } = recordingTelemetry();
     const user = userEvent.setup();
     render(
       <TelemetryProvider telemetry={telemetry}>
@@ -26,6 +26,9 @@ describe('the error boundary', () => {
     expect(errors[0]?.error).toMatchObject({ message: 'render failed' });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(events).toEqual([
+      { type: 'action_performed', payload: { action: 'app-shell.boundary.retry' } },
+    ]);
   });
 
   it('shows its children when nothing fails', () => {

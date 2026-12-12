@@ -2,7 +2,9 @@ import AltuneShared
 import Foundation
 
 actor Outbox {
+    private let persistWindowMs: Int
     private let clock: any WallClock
+    private let monotonic: any MonotonicClock
     private let entropy: any TelemetryEntropy
     private let sender: any EventSender
     private let store: any OutboxStore
@@ -18,30 +20,42 @@ actor Outbox {
     private var droppedAtCap = 0
     private var retryTimer: Task<Void, Never>?
     private var delayTimer: Task<Void, Never>?
+    private var unsaved = false
+    private var lastSavedAtMs: Int?
 
     init(
         clock: any WallClock,
+        monotonic: any MonotonicClock,
         entropy: any TelemetryEntropy,
         sender: any EventSender,
         store: any OutboxStore,
-        log: any TelemetryLog
+        log: any TelemetryLog,
+        persistWindowMs: Int
     ) {
+        self.persistWindowMs = persistWindowMs
         self.clock = clock
+        self.monotonic = monotonic
         self.entropy = entropy
         self.sender = sender
         self.store = store
         self.log = log
     }
 
-    func enqueue(_ event: ClientEvent) async {
+    func enqueue(
+        _ event: ClientEvent,
+        session: @Sendable () async -> String
+    ) async {
         guard !disposed else { return }
         await ensureRestored()
         guard !disposed else { return }
+        let open = OutboxRules.isOpen(event, signedIn: owner != nil)
+        let stamped = open ? event : event.withSession(await session())
         let now = clock.now()
         let entry = OutboxEntry(
             event: WireEvent.make(
-                from: event, eventID: entropy.newID(), occurredAt: Self.iso(now)),
-            owner: owner
+                from: stamped, eventID: entropy.newID(), occurredAt: Self.iso(now)),
+            owner: open ? nil : owner,
+            open: open
         )
         let next = capped(OutboxRules.dedupeByID(queue + [entry]))
         queue = next
@@ -59,8 +73,12 @@ actor Outbox {
             await running.value
             return
         }
-        guard !disposed, !queue.isEmpty else { return }
-        guard SendRetry.flushAllowed(retryAtMs: retryAtMs, nowMs: nowMs()) else { return }
+        guard !disposed, !queue.isEmpty,
+            SendRetry.flushAllowed(retryAtMs: retryAtMs, nowMs: monotonic.nowMs())
+        else {
+            await settle()
+            return
+        }
         let task = Task { await runPass() }
         flushing = task
         await task.value
@@ -72,24 +90,29 @@ actor Outbox {
         let kept = OutboxRules.keep(queue, for: next)
         guard kept.count != queue.count else { return }
         queue = kept
-        await persist(kept)
+        await persist(kept, force: true)
     }
 
     func clear() async {
-        restored = true
+        await ensureRestored()
         stopTimers()
         failedPasses = 0
-        queue = []
-        await persist([])
+        queue = OutboxRules.keepOpen(queue)
+        if !queue.isEmpty && !disposed {
+            delayTimer = timer(afterMs: OutboxLimits.flushDelayMs) { await $0.delayFired() }
+        }
+        await persist(queue, force: true)
     }
 
-    func dispose() {
+    func dispose() async {
         disposed = true
         stopTimers()
+        await settle()
     }
 
     private func runPass() async {
         await pass()
+        await settle()
         flushing = nil
     }
 
@@ -132,7 +155,7 @@ actor Outbox {
             for (index, entry) in batch.enumerated() {
                 group.addTask {
                     do throws(SendFailure) {
-                        try await sender.send(entry.event)
+                        try await sender.send(entry.event, open: entry.open)
                         return (index, .sent)
                     } catch {
                         log.warn("[telemetry] sending \(entry.event.type.rawValue) failed")
@@ -150,7 +173,7 @@ actor Outbox {
         retryTimer?.cancel()
         failedPasses += 1
         let delay = SendRetry.backoffMs(failedPasses: failedPasses, random: entropy.random())
-        retryAtMs = nowMs() + delay
+        retryAtMs = monotonic.nowMs() + delay
         retryTimer = timer(afterMs: delay) { await $0.retryFired() }
         log.warn("[telemetry] \(queue.count) events queued; retry \(failedPasses) in \(delay)ms")
     }
@@ -210,12 +233,25 @@ actor Outbox {
         }
     }
 
-    private func persist(_ entries: [OutboxEntry]) async {
+    private func persist(_ entries: [OutboxEntry], force: Bool = false) async {
+        let now = monotonic.nowMs()
+        let allowed =
+            force
+            || OutboxPersistence.writeAllowed(
+                lastWriteMs: lastSavedAtMs, nowMs: now, windowMs: persistWindowMs)
+        unsaved = !allowed
+        guard allowed else { return }
+        lastSavedAtMs = now
         do {
             try await store.save(entries)
         } catch {
             log.warn("[telemetry] the outbox could not be saved")
         }
+    }
+
+    private func settle() async {
+        guard unsaved else { return }
+        await persist(queue, force: true)
     }
 
     private func capped(_ entries: [OutboxEntry]) -> [OutboxEntry] {
@@ -231,10 +267,6 @@ actor Outbox {
                 "[telemetry] dropped \(dropped) outbox entries at the cap (\(droppedAtCap) so far)")
         }
         return kept
-    }
-
-    private func nowMs() -> Int {
-        Int((clock.now().timeIntervalSince1970 * 1_000).rounded())
     }
 
     private static func iso(_ date: Date) -> String {

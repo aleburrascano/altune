@@ -25,6 +25,7 @@ import type {
 import { buildWrongAlbum } from '@generated/events.generated';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
+import { route } from '@shared/apiClient';
 import { wrongAlbumPayload } from '@shared/telemetry';
 
 type Schemas = components['schemas'];
@@ -34,18 +35,13 @@ const HISTORY_LIMIT = 20;
 const LIBRARY_TRACK_LIMIT = 100;
 const ARTIST_ALBUMS_LIMIT = 50;
 const ARTIST_TRACKS_LIMIT = 10;
-const DISCOVERY = '/v1/discovery';
-
-function entityPath(kind: 'albums' | 'artists' | 'tracks', provider: string, id: string): string {
-  return `${DISCOVERY}/${kind}/${encodeURIComponent(provider)}/${encodeURIComponent(id)}`;
-}
 
 export function createHttpSearchPort(client: ApiClient): SearchPort {
   return {
     search: async (request, signal) =>
       parseSearchPage(
         await client.get(
-          `${DISCOVERY}/search`,
+          route('/v1/discovery/search'),
           {
             q: request.q,
             kinds: request.kinds.length === 0 ? undefined : request.kinds.join(','),
@@ -59,21 +55,23 @@ export function createHttpSearchPort(client: ApiClient): SearchPort {
       ),
     suggest: async (q, signal) =>
       parseSuggestions(
-        await client.get(`${DISCOVERY}/suggest`, { q, limit: SUGGESTION_LIMIT }, signal),
+        await client.get(route('/v1/discovery/suggest'), { q, limit: SUGGESTION_LIMIT }, signal),
       ),
     listHistory: async (signal) =>
       parseHistory(
-        await client.get(`${DISCOVERY}/search-history`, { limit: HISTORY_LIMIT }, signal),
+        await client.get(route('/v1/discovery/search-history'), { limit: HISTORY_LIMIT }, signal),
       ),
     recordHistory: async (query) => {
       const body: Schemas['RecordSearchHistoryRequest'] = { query };
-      await client.send('POST', `${DISCOVERY}/search-history`, body);
+      await client.send('POST', route('/v1/discovery/search-history'), body);
     },
     clearHistory: async () => {
-      await client.send('DELETE', `${DISCOVERY}/search-history`);
+      await client.send('DELETE', route('/v1/discovery/search-history'));
     },
     searchUnreleased: async (q, signal) =>
-      parseUnreleasedSearch(await client.get(`${DISCOVERY}/unreleased/search`, { q }, signal)),
+      parseUnreleasedSearch(
+        await client.get(route('/v1/discovery/unreleased/search'), { q }, signal),
+      ),
   };
 }
 
@@ -97,7 +95,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     musicBrainz: async (lookup, signal) =>
       parseMusicBrainz(
         await client.get(
-          `${DISCOVERY}/enrichment`,
+          route('/v1/discovery/enrichment'),
           {
             kind: lookup.kind,
             title: lookup.title,
@@ -110,18 +108,18 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     deezer: async (lookup, signal) =>
       parseDeezer(
         await client.get(
-          `${DISCOVERY}/enrichment/deezer`,
+          route('/v1/discovery/enrichment/deezer'),
           { kind: lookup.kind, title: lookup.title, subtitle: lookup.subtitle ?? undefined },
           signal,
         ),
       ),
     reportWrongAlbum: async (report) => {
-      await client.send('POST', `${DISCOVERY}/events`, wrongAlbumBody(report, clock));
+      await client.send('POST', route('/v1/discovery/events'), wrongAlbumBody(report, clock));
     },
     albumTracks: async (source, hint, signal) =>
       parseHitList(
         await client.get(
-          `${entityPath('albums', source.provider, source.externalId)}/tracks`,
+          route('/v1/discovery/albums/{provider}/{externalId}/tracks', source),
           { title: hint.title, artist: hint.artist ?? undefined },
           signal,
         ),
@@ -130,7 +128,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     relatedTracks: async (source, signal) =>
       parseHitList(
         await client.get(
-          `${entityPath('tracks', source.provider, source.externalId)}/related`,
+          route('/v1/discovery/tracks/{provider}/{externalId}/related', source),
           {},
           signal,
         ),
@@ -139,7 +137,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     artistContent: async (source, signal) =>
       parseArtistContent(
         await client.get(
-          `${entityPath('artists', source.provider, source.externalId)}/content`,
+          route('/v1/discovery/artists/{provider}/{externalId}/content', source),
           { albums_limit: ARTIST_ALBUMS_LIMIT, tracks_limit: ARTIST_TRACKS_LIMIT },
           signal,
         ),
@@ -147,7 +145,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     artistUnreleased: async (source, artistName, q, signal) =>
       parseUnreleasedList(
         await client.get(
-          `${entityPath('artists', source.provider, source.externalId)}/unreleased`,
+          route('/v1/discovery/artists/{provider}/{externalId}/unreleased', source),
           { name: artistName, q: q === '' ? undefined : q },
           signal,
         ),
@@ -155,7 +153,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     libraryTracks: async (filter, signal) =>
       parseLibraryTrackPage(
         await client.get(
-          '/v1/tracks',
+          route('/v1/tracks'),
           {
             limit: LIBRARY_TRACK_LIMIT,
             ...(filter.by === 'album'
@@ -179,12 +177,13 @@ function favoriteBody(ref: FavoriteRef): Schemas['FavoriteRequest'] {
 
 export function createHttpFavoritesPort(client: ApiClient): FavoritesPort {
   return {
-    list: async (signal) => parseFavorites(await client.get(`${DISCOVERY}/favorites`, {}, signal)),
+    list: async (signal) =>
+      parseFavorites(await client.get(route('/v1/discovery/favorites'), {}, signal)),
     add: async (ref) => {
-      await client.send('PUT', `${DISCOVERY}/favorites`, favoriteBody(ref));
+      await client.send('PUT', route('/v1/discovery/favorites'), favoriteBody(ref));
     },
     remove: async (ref) => {
-      await client.send('DELETE', `${DISCOVERY}/favorites`, favoriteBody(ref));
+      await client.send('DELETE', route('/v1/discovery/favorites'), favoriteBody(ref));
     },
   };
 }
@@ -213,9 +212,9 @@ function createTrackBody(track: NewTrack): Schemas['CreateTrackRequest'] {
 export function createHttpLibraryPort(client: ApiClient): LibraryPort {
   return {
     addTrack: async (track) =>
-      parseSavedTrack(await client.send('POST', '/v1/tracks', createTrackBody(track))),
+      parseSavedTrack(await client.send('POST', route('/v1/tracks'), createTrackBody(track))),
     retryDownload: async (trackId) => {
-      await client.send('POST', `/v1/tracks/${encodeURIComponent(trackId)}/retry`);
+      await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
     },
   };
 }

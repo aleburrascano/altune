@@ -5,24 +5,15 @@ import type {
   EventPayload,
   ScreenName,
 } from '@generated/events.generated';
-import { buildScreenView, channelOf, routeOfScreen } from '@generated/events.generated';
+import {
+  buildScreenView,
+  channelOf,
+  idOf,
+  routeOfScreen,
+  sessionOf,
+} from '@generated/events.generated';
 
-export type {
-  BuiltEvent,
-  ClientEvent,
-  ClientEventType,
-  EventPayload,
-  PayloadValue,
-  Row,
-  Scalar,
-  ScreenName,
-} from '@generated/events.generated';
-export {
-  EVENT_TYPES,
-  SCREEN_ROUTE_PATTERNS,
-  screenOfRoute,
-  WEB_SCREEN_ROUTES,
-} from '@generated/events.generated';
+export * from '@generated/events.generated';
 
 export interface Envelope {
   readonly event_id: string;
@@ -31,15 +22,13 @@ export interface Envelope {
 
 export type WireEvent = ClientEvent & Envelope;
 
-const DISCOVERY_PATH = '/v1/discovery/events';
-const TELEMETRY_PATH = '/v1/telemetry/events';
-
-function isOperational(type: ClientEventType): boolean {
+export function isOperational(type: ClientEventType): boolean {
   return channelOf(type) === 'operational';
 }
 
-export function eventPath(type: ClientEventType): string {
-  return isOperational(type) ? TELEMETRY_PATH : DISCOVERY_PATH;
+export function isOpenEvent(event: ClientEvent, signedIn: boolean): boolean {
+  const requirement = sessionOf(event);
+  return requirement === 'none' || (requirement === 'either' && !signedIn);
 }
 
 function withoutCorrelationId(payload: EventPayload): EventPayload {
@@ -66,5 +55,5 @@ export function toWire(event: ClientEvent, envelope: Envelope): WireEvent {
 }
 
 export function screenViewEvent(screen: ScreenName): BuiltEvent {
-  return buildScreenView({ route: routeOfScreen(screen), screen });
+  return buildScreenView({ route: idOf('route', routeOfScreen(screen)), screen });
 }

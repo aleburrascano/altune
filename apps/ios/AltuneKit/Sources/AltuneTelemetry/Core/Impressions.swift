@@ -29,14 +29,14 @@ public enum Impressions {
     }
 
     public static func event(searchID: String, hits: [ImpressionHit]) -> ClientEvent {
-        let rows: [JSONValue] = hits.enumerated().map { position, hit in
-            .object([
-                "result_signature": .string(hit.resultSignature ?? ""),
-                "position": .int(position),
-                "provider": hit.provider.map(JSONValue.string) ?? .null,
-                "confidence": hit.confidence.map(JSONValue.string) ?? .null,
-            ])
+        let rows = hits.enumerated().map { position, hit in
+            EventResultsShownResultsRow(
+                resultSignature: hit.resultSignature ?? "",
+                position: position,
+                provider: hit.provider.flatMap(EventProviderID.init),
+                confidence: hit.confidence.flatMap(
+                    EventResultsShownResultsRowConfidence.init(rawValue:)))
         }
-        return ClientEvent.buildResultsShown(searchID: searchID, payload: ["results": .array(rows)])
+        return ClientEvent.buildResultsShown(results: rows, searchID: searchID)
     }
 }

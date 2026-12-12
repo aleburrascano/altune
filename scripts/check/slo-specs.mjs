@@ -3,9 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
-import { CatalogError, parseEventCatalog } from "../spec/events.mjs";
+import { actionEvents, CatalogError, parseEventCatalog, readActionsIn } from "../spec/events.mjs";
 
-const usage = "usage: slo-specs.mjs [dir [catalog]]   checks the repo rules on the OpenSLO files in dir (default spec/slo): one Service per feature file named after the file, SLO names and spec.service tied to the feature, a tier label on every SLO, a feature label on every SLO that names a file of the sibling features directory (default <dir>/../features), at most 5 headline SLOs per file, alert policies only on headline SLOs, the evidence floor annotations (altune.app/min-total and altune.app/min-bad) on every alert condition, a 4w rolling window with Occurrences budgeting, every metricSourceRef and alertPolicyRef naming a document in _global.yaml, every client-events SLO naming its end event (and its start event, when timed) in altune.app/end and altune.app/start as exactly one event of the catalog (default <dir>/../events/catalog.json) that is not legacy, and every planned event named by an SLO; exit 0 pass, 1 a rule is broken, 2 usage or unreadable files (oslo validate runs separately, in slo-specs.sh)";
+const usage = "usage: slo-specs.mjs [dir [catalog]]   checks the repo rules on the OpenSLO files in dir (default spec/slo): one Service per feature file named after the file, SLO names and spec.service tied to the feature, a tier label on every SLO, a feature label on every SLO that names a file of the sibling features directory (default <dir>/../features), at most 5 headline SLOs per file, alert policies only on headline SLOs, the evidence floor annotations (altune.app/min-total and altune.app/min-bad) on every alert condition, a 4w rolling window with Occurrences budgeting, every metricSourceRef and alertPolicyRef naming a document in _global.yaml, every client-events SLO naming its end event (and its start event, when timed) in altune.app/end and altune.app/start as exactly one event of the catalog (default <dir>/../events/catalog.json) that is not legacy, and every planned event named by an SLO or used as the event of an action in the sibling features directory (the fallback event of actions.mjs counts as used); exit 0 pass, 1 a rule is broken, 2 usage or unreadable files (oslo validate runs separately, in slo-specs.sh)";
 
 const GLOBAL = "_global.yaml";
 const README = "README.md";
@@ -222,8 +222,15 @@ function main() {
   checkConditions(globalDocs, (message) => problems.push(message));
   const named = new Set();
   for (const file of features) checkFeature(file, loadFile(dir, file), names, catalog, named, featureIds, (message) => problems.push(message));
+  let usedByActions;
+  try {
+    usedByActions = actionEvents(readActionsIn(join(dir, "..", "features")));
+  } catch (err) {
+    if (!(err instanceof CatalogError)) throw err;
+    fatal(`${err.message}, so no action event was checked`);
+  }
   for (const event of catalog.values()) {
-    if (event.status === "planned" && !named.has(event.name)) problems.push(`the catalog event ${event.name} is planned but no SLO names it; delete it from the catalog or name it in an SLO`);
+    if (event.status === "planned" && !named.has(event.name) && !usedByActions.has(event.name)) problems.push(`the catalog event ${event.name} is planned but no SLO names it and no action in spec/features uses it; delete it from the catalog, name it in an SLO or use it as the event of an action`);
   }
 
   if (problems.length > 0) {

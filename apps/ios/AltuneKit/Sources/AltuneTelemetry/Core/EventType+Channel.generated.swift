@@ -132,6 +132,7 @@ extension EventType {
         case .addTapped: return false
         case .rowShowsAdded: return false
         case .trackCreatedResponse: return false
+        case .actionPerformed: return true
         }
     }
 }

@@ -16,6 +16,7 @@ const (
 	ClientEventDownloadFailed      ClientEventType = "download_failed"
 	ClientEventScreenView          ClientEventType = "screen_view"
 	ClientEventPlayStart           ClientEventType = "play_start"
+	ClientEventActionPerformed     ClientEventType = "action_performed"
 )
 
 var clientEventTypes = map[string]ClientEventType{
@@ -32,4 +33,5 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventDownloadFailed):      ClientEventDownloadFailed,
 	string(ClientEventScreenView):          ClientEventScreenView,
 	string(ClientEventPlayStart):           ClientEventPlayStart,
+	string(ClientEventActionPerformed):     ClientEventActionPerformed,
 }

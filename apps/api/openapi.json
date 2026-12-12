@@ -13583,7 +13583,8 @@
           "outbox_flush_failed",
           "download_failed",
           "screen_view",
-          "play_start"
+          "play_start",
+          "action_performed"
         ],
         "type": "string"
       },
@@ -14944,6 +14945,7 @@
       },
       "EventTypeName": {
         "enum": [
+          "action_performed",
           "client_error",
           "completed",
           "download_failed",

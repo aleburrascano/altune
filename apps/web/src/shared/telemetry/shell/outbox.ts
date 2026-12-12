@@ -8,9 +8,11 @@ import {
   FLUSH_DELAY_MS,
   isOwnedBy,
   keepForOwner,
+  keepOpen,
   MAX_DIAGNOSTIC_ENTRIES,
   MAX_ENTRIES,
   nextBatch,
+  SAVE_DELAY_MS,
 } from '@shared/telemetry/core/outbox';
 import type { SendOutcome } from '@shared/telemetry/core/retry';
 import { backoffMs, failureOf, flushAllowed, outcomeOfFailure } from '@shared/telemetry/core/retry';
@@ -31,8 +33,9 @@ interface OutboxDeps {
 }
 
 export interface Outbox {
-  readonly enqueue: (event: BuiltEvent) => void;
+  readonly enqueue: (event: BuiltEvent, open: boolean) => void;
   readonly flush: () => Promise<void>;
+  readonly persist: () => void;
   readonly setOwner: (owner: string | null) => void;
   readonly clear: () => void;
   readonly dispose: () => void;
@@ -50,6 +53,8 @@ export function createOutbox(deps: OutboxDeps): Outbox {
   let droppedAtCap = 0;
   let cancelRetry: (() => void) | null = null;
   let cancelDelay: (() => void) | null = null;
+  let cancelSave: (() => void) | null = null;
+  let unsaved = false;
 
   function capped(entries: readonly OutboxEntry[]): OutboxEntry[] {
     const kept = capOutbox(entries, MAX_ENTRIES, MAX_DIAGNOSTIC_ENTRIES);
@@ -67,9 +72,22 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     queue = capped(dedupeById([...store.load(), ...queue]));
   }
 
+  function persist(): void {
+    cancelSave?.();
+    cancelSave = null;
+    if (!unsaved) return;
+    unsaved = false;
+    store.save(queue);
+  }
+
   function commit(next: readonly OutboxEntry[]): void {
     queue = next;
-    store.save(queue);
+    unsaved = true;
+    if (cancelSave !== null) return;
+    cancelSave = scheduler.after(SAVE_DELAY_MS, () => {
+      cancelSave = null;
+      persist();
+    });
   }
 
   function stopTimers(): void {
@@ -95,7 +113,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
 
   async function sendOne(entry: OutboxEntry): Promise<SendOutcome> {
     try {
-      await sender.send(entry.event);
+      await sender.send(entry.event, entry.open ? 'open' : 'signed_in');
       return 'sent';
     } catch (error) {
       log.warn(`[telemetry] sending ${entry.event.type} failed`, error);
@@ -148,7 +166,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     return flushing;
   }
 
-  function enqueue(event: BuiltEvent): void {
+  function enqueue(event: BuiltEvent, open: boolean): void {
     if (disposed) return;
     restore();
     const entry: OutboxEntry = {
@@ -157,6 +175,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
         client_occurred_at: new Date(clock.now()).toISOString(),
       }),
       owner,
+      open,
     };
     commit(capped(dedupeById([...queue, entry])));
     if (cancelDelay === null && cancelRetry === null) {
@@ -178,13 +197,15 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     restored = true;
     stopTimers();
     failedPasses = 0;
-    commit([]);
+    commit(keepOpen(queue));
+    persist();
   }
 
   function dispose(): void {
     disposed = true;
     stopTimers();
+    persist();
   }
 
-  return { enqueue, flush, setOwner, clear, dispose };
+  return { enqueue, flush, persist, setOwner, clear, dispose };
 }

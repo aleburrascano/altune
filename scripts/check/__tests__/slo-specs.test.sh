@@ -292,6 +292,14 @@ fresh; good feat
 expect 1 "a planned event no SLO names fails" "plan_a is planned but no SLO names it"
 fresh; { service feat feat; START=plan_a slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
 expect 0 "a planned event an SLO names passes" ""
+fresh; good feat
+printf '{"actions": [{"id": "feat.do", "screen": "search", "event": "plan_a"}]}\n' >"$work/features/other.json"
+expect 0 "a planned event an action of a feature uses passes" ""
+printf '{}\n' >"$work/features/other.json"
+PERFORMED='{"name": "action_performed", "channel": "operational", "status": "planned", "senders": {}, "aliases": [], "meaning": "x", "fields": {"action": {"type": "enum", "from": "actions", "required": true}}, "example": {"action": "x"}}'
+catalog "$PERFORMED"
+fresh; good feat
+expect 0 "the fallback event actions.mjs requires needs no SLO" ""
 catalog
 
 mv "$work/events/catalog.json" "$work/events/gone.json"

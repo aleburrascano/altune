@@ -81,6 +81,7 @@ export interface Harness {
   readonly cached: Set<string>;
   readonly filled: string[];
   readonly clock: { at: number };
+  readonly wall: { skewMs: number };
   readonly timers: FakeTimers;
   readonly restore: { from: SavedQueue | null };
 }
@@ -158,6 +159,7 @@ export function harnessOf(): Harness {
   const cached = new Set<string>();
   const filled: string[] = [];
   const clock = { at: START };
+  const wall = { skewMs: 0 };
   const restore: Harness['restore'] = { from: null };
   const timers = timersOf(clock);
   const urls: AudioUrlsPort = {
@@ -213,6 +215,7 @@ export function harnessOf(): Harness {
     cached,
     filled,
     clock,
+    wall,
     timers,
     restore,
     player: createPlayer({
@@ -223,7 +226,11 @@ export function harnessOf(): Harness {
       queueState,
       telemetry: sink,
       connection,
-      clock: { now: () => clock.at, newSeed: () => SEED },
+      clock: {
+        now: () => clock.at + wall.skewMs,
+        monotonicNow: () => clock.at,
+        newSeed: () => SEED,
+      },
       probes: { launchedAt: START, isSessionRenewing: () => false },
     }),
   };

@@ -17,8 +17,8 @@ function memory(initial: string | null = null) {
 }
 
 const ENTRIES: readonly OutboxEntry[] = [
-  { owner: 'u-1', event: SCREEN_VIEW_EVENT },
-  { owner: null, event: RESULTS_SHOWN_EVENT },
+  { owner: 'u-1', open: false, event: SCREEN_VIEW_EVENT },
+  { owner: null, open: true, event: RESULTS_SHOWN_EVENT },
 ];
 
 describe('the outbox storage', () => {
@@ -51,13 +51,14 @@ describe('the outbox storage', () => {
         { owner: 'u-1', event: SCREEN_VIEW_EVENT },
         { owner: 'u-1', event: { type: 'made_up', event_id: 'x', client_occurred_at: 't' } },
         { owner: 7, event: SCREEN_VIEW_EVENT },
+        { owner: 'u-1', open: 'yes', event: SCREEN_VIEW_EVENT },
         'text',
       ],
     });
     const store = createOutboxStorage(memory(stored), {
       warn: (message) => warnings.push(message),
     });
-    expect(store.load()).toEqual([{ owner: 'u-1', event: SCREEN_VIEW_EVENT }]);
+    expect(store.load()).toEqual([{ owner: 'u-1', open: false, event: SCREEN_VIEW_EVENT }]);
     expect(warnings).toHaveLength(1);
   });
 });

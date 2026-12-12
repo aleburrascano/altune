@@ -31,8 +31,8 @@ private actor SlowFirstLoadStore: OutboxStore {
 
 @Suite(.timeLimit(.minutes(1)))
 struct TelemetryRecorderTests {
-    @Test("a screen shown with no session is never enqueued, and a signed-in screen is")
-    func screensRecordOnlyWithASession() {
+    @Test("every screen is enqueued, signed in or not")
+    func screensRecord() {
         let seen = Mutex<[ClientEvent]>([])
         let recorder = TelemetryRecorder { event in seen.withLock { $0.append(event) } }
 
@@ -42,19 +42,58 @@ struct TelemetryRecorderTests {
             guard case .string(let name)? = event.payload?["screen"] else { return nil }
             return name
         }
-        #expect(recorded == Screen.allCases.filter(\.isSignedIn).map(\.rawValue))
-        #expect(Screen.allCases.contains { !$0.isSignedIn })
-        #expect(!recorded.contains("sign_in"))
+        #expect(recorded == Screen.allCases.map(\.rawValue))
+    }
+
+    @Test("an action is recorded as action_performed with its name")
+    func actionPerformed() {
+        let seen = Mutex<[ClientEvent]>([])
+        let recorder = TelemetryRecorder(
+            actionEvent: { ClientEvent.buildActionPerformed(action: $0) },
+            send: { event in seen.withLock { $0.append(event) } })
+
+        recorder.perform(.appShellTabSelect)
+
+        let events = seen.withLock { $0 }
+        #expect(events.map(\.type) == [.actionPerformed])
+        #expect(events.first?.payload == ["action": .string("app-shell.tab.select")])
+    }
+
+    @Test("an action sends nothing until its event is wired")
+    func actionWaitsForItsEvent() {
+        let seen = Mutex<[ClientEvent]>([])
+        let recorder = TelemetryRecorder { event in seen.withLock { $0.append(event) } }
+
+        recorder.perform(.appShellTabSelect)
+
+        #expect(seen.withLock { $0 }.isEmpty)
+    }
+
+    @Test("a journey an action begins sends its start and ends once with the same id")
+    func journeyFromAction() {
+        let seen = Mutex<[ClientEvent]>([])
+        let recorder = TelemetryRecorder { event in seen.withLock { $0.append(event) } }
+
+        let journey = recorder.begin { ClientEvent.beginSigninSubmitted(env: $0) }
+        recorder.record(ClientEvent.endSessionEstablished(journey: journey))
+        recorder.record(ClientEvent.endSessionEstablished(journey: journey))
+
+        let events = seen.withLock { $0 }
+        #expect(events.map(\.type) == [.signinSubmitted, .sessionEstablished])
+        #expect(events[0].correlationID == journey.correlationID)
+        #expect(events[1].correlationID == journey.correlationID)
+        #expect(events[1].payload?["elapsed_ms"] != nil)
     }
 
     @Test("events reach the outbox in the order they were recorded, even when the first is slow")
     func keepsOrder() async throws {
         let sender = FakeEventSender()
         let store = SlowFirstLoadStore()
+        let clock = ManualWallClock(start: Date(timeIntervalSince1970: 1_800_000_000))
         let telemetry = Telemetry(
-            clock: ManualWallClock(start: Date(timeIntervalSince1970: 1_800_000_000)),
+            clock: clock, monotonic: clock,
             entropy: SequentialEntropy(), sender: sender, store: store, log: RecordingLog(),
-            appVersion: "1.2.3")
+            appVersion: "1.2.3", persistWindowMs: 0)
         let recorder = TelemetryRecorder(telemetry)
 
         for screen in [Screen.search, .library, .settings] { recorder.screenView(screen) }

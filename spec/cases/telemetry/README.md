@@ -4,11 +4,13 @@ Event bodies use the wire keys of `apps/api/openapi.json` (`DiscoveryEventReques
 
 ## `outbox.json`
 
-- `limits`: `maxEntries`, `maxDiagnosticEntries`, `batchSize` and `flushDelayMs` (how long a first event waits so a burst goes out together).
+- `limits`: `maxEntries`, `maxDiagnosticEntries`, `batchSize`, `flushDelayMs` (how long a first event waits so a burst goes out together).
 - `cap`: `{ max, maxDiagnostic, entries: [{ id, type }], expectKept }`. Label events (every type but `client_error` and `download_ui`) keep the newest `max`; diagnostic events keep the newest `min(maxDiagnostic, max - labelsKept)`. `expectKept` is the ids, in the original order.
 - `dedupe`: entries with one id collapse to the latest, standing where the first stood.
 - `batch`: `{ size, queue, attempted, expect }`. The next batch is the first `size` queued ids not yet tried in this pass.
-- `owner`: `{ owner, entries: [{ id, owner }], expectSendable, expectKeptAfterSwitch }`. Only entries of the current owner (`null` meaning none) are sent; learning a non-null owner drops the others, learning `null` drops nothing.
+- `owner`: `{ owner, entries: [{ id, owner, open? }], expectSendable, expectKeptAfterSwitch, expectKeptAfterSignOut }`. Only entries of the current owner (`null` meaning none) are sent; learning a non-null owner drops the others, learning `null` drops nothing. An `open` entry has no owner: it is sent whoever is signed in, with no token, to the public path, and is kept when the owner changes and when the person signs out (signing out keeps only the open entries).
+- `open`: `{ type, screen?, area?, signedIn, expectOpen }`. Whether an event goes to the public path. An event whose catalog `session` is `none` is open, `screen_view` of a signed-out screen and `failure_shown` of a sign-in area are open by their payload, an event whose `session` is `either` is open while nobody is signed in, and the rest need the session.
+- `persistWindowMs` and `persist`: `{ lastWriteMs, nowMs, expectAllowed }`. The outbox is written at most once in the window, from a monotonic clock: a write inside the window is held back and made at the end of a send pass, on a flush and when the app goes to the background; the first write, and one after a clock that went backwards, is made at once.
 
 ## `retry.json`
 
@@ -38,9 +40,11 @@ The events a client builds from what the person did, with Expo's payload keys. A
 
 ## `events.json`
 
-- `paths`: the route of each channel. Which channel a type is on is in `spec/events/catalog.json`, which both suites read.
+- `paths`: the route of each channel, and `open`, the public route that takes an open event (see `open` in `outbox.json`) with no token and no `session_id` in its payload. Which channel a type is on is in `spec/events/catalog.json`, which both suites read.
+- `openHeaders`: the headers every request to the open path carries, because the server takes the platform (`web` or `ios`) and the build from them and refuses an event without them.
+- `pathOf`: `{ type, open, expect }`. The path a sender posts an event to.
 - `wire`: how an event becomes the request body: session id into the payload, the id and time, the correlation id lifted to the top level of an operational event, and no owner.
-- `screenView`: the event for a route (the pattern, never the address with its ids).
+- `screenView`: the event for a route (the pattern, never the address with its ids). A signed-out screen builds the same event; it is sent to the public path (see `open` in `outbox.json`).
 - `session`: when a quiet gap (over 30 minutes) starts a new session.
 
 ## `impressions.json`

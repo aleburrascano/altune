@@ -36,6 +36,7 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   download_failed: true,
   screen_view: true,
   play_start: true,
+  action_performed: true,
 };
 
 function isClientEventType(value: unknown): value is ClientEventType {

@@ -1,6 +1,7 @@
 package domain
 
 var clientEventNames = map[string]bool{
+	"action_performed":     true,
 	"client_error":         true,
 	"completed":            true,
 	"download_failed":      true,

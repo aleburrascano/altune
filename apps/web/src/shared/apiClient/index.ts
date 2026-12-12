@@ -14,6 +14,8 @@ export {
   textOf,
   textOrNull,
 } from '@shared/apiClient/core/decode';
+export type { ApiPath, RouteParams } from '@shared/apiClient/core/route';
+export { route } from '@shared/apiClient/core/route';
 export type {
   AccessToken,
   ApiClient,

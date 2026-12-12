@@ -16,13 +16,14 @@ struct TelemetryTests {
         TelemetryRig.entry(id, owner: owner)
     }
 
-    @Test("an event leaves one second after the first, with its session, id and time")
+    @Test("an event leaves after the flush window, with its session, id and time")
     func sendsAfterTheDelay() async throws {
         let rig = Rig()
+        let window = Double(OutboxLimits.flushDelayMs) / 1_000
         await rig.record()
         try await rig.clock.waitForSleepers(1)
-        #expect(rig.clock.pendingDeadlines == [Self.start.addingTimeInterval(1)])
-        rig.clock.advance(by: 1)
+        #expect(rig.clock.pendingDeadlines == [Self.start.addingTimeInterval(window)])
+        rig.clock.advance(by: window)
         try await rig.sender.log.waitForCalls(1)
 
         let sent = try #require(await rig.sender.log.calls.first)
@@ -153,12 +154,12 @@ struct TelemetryTests {
         #expect(rig.log.warnings.contains { $0.contains("could not be saved") })
     }
 
-    @Test("the outbox holds fifty events and says when it drops the oldest")
+    @Test("the outbox holds its cap of events and says when it drops the oldest")
     func cap() async throws {
         let rig = Rig()
         await rig.record(OutboxLimits.maxEntries + 10)
         let kept = await rig.store.entries.map(\.event.eventID)
-        #expect(kept == (11...60).map { "id-\($0)" })
+        #expect(kept == (11...(OutboxLimits.maxEntries + 10)).map { "id-\($0)" })
         #expect(rig.log.warnings.contains { $0.contains("dropped") })
     }
 
@@ -250,10 +251,22 @@ struct TelemetryTests {
     func correlationID() async throws {
         let rig = Rig()
         await rig.telemetry.record(
-            ClientEvent.buildClientError(payload: ["correlation_id": .string("c-1")]))
+            ClientEvent.buildClientError().withPayloadValue("correlation_id", .string("c-1")))
         let sent = try #require(await rig.store.entries.first?.event)
         #expect(sent.correlationID == "c-1")
         #expect(sent.payload?["correlation_id"] == nil)
+    }
+
+    @Test("a journey ends with the correlation id and the elapsed time it began with")
+    func journeyEnds() async throws {
+        let rig = Rig()
+        await rig.telemetry.setOwner("u1")
+        let journey = await rig.telemetry.begin { ClientEvent.beginSigninSubmitted(env: $0) }
+        rig.clock.advance(by: 0.25)
+        await rig.telemetry.record(ClientEvent.endSessionEstablished(journey: journey))
+        let held = await rig.store.entries.map(\.event)
+        #expect(held.map(\.correlationID) == [journey.correlationID, journey.correlationID])
+        #expect(held.last?.payload?["elapsed_ms"] == .int(250))
     }
 
     @Test("nothing is sent after dispose")

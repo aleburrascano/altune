@@ -7,12 +7,15 @@
 | `name` | The wire name, lower snake case. |
 | `channel` | `discovery` (sent to `/v1/discovery/events`) or `operational` (sent to `/v1/telemetry/events`). |
 | `status` | `live`, `planned` or `legacy`, below. |
+| `session` | Optional. `required` (default): sent with the person's token. `none`: sent to the signed-out endpoint with no user. `either`: sent to whichever endpoint fits the state the app is in, as for the cold-launch events. Or `{"none_when": {"field": "area", "values": ["signin"]}}` for an event that goes signed out when an enum field holds one of the listed values. Generated into `sessionOf` on web and `EventType.session(payload:)` on iOS. |
 | `senders` | The platforms that send it, each with its transport: `{"web": "outbox", "ios": "api"}`. `outbox` queues the event and retries it, built only by its generated `build<Name>`. `api` sends it at once through the generated API client, and the request is typed with its schema (`DiscoveryEventRequest` or `ClientEventRequest`). `expo` may be listed (`{"expo": "outbox"}`) on a `legacy` event, which it must be the only sender of, and on a `planned` event Expo sends today; every `expo` entry is deleted with `apps/expo`. The server accepts an event, and it is in the OpenAPI enum, exactly when it lists at least one sender; an event with no sender is refused. |
 | `senderReason` | Why only one platform sends a `live` event. Required then, and only then. |
 | `aliases` | Old wire names the server still accepts. Only the two legacy events have any, and they are deleted with `apps/expo`. |
 | `meaning` | One line on when the event is sent. |
 | `fields` | What the payload may hold, below. |
 | `example` | A payload the server must accept. |
+
+A user action is not listed here. It is an `actions` entry of `spec/features/<id>.json` (`id`, `screen`, `event`), and `scripts/check/actions.mjs` holds those entries to this catalog. An action with no event of its own sends `action_performed`, whose `action` field takes its values from those ids and carries no text.
 
 Which SLO names an event is not stored here. It is read from `spec/slo`: `node scripts/spec/genspec.mjs --uses <event>` lists the SLOs that name an event as their start or end.
 
@@ -28,8 +31,7 @@ Which SLO names an event is not stored here. It is read from `spec/slo`: `node s
 | `platforms` | `web`, `ios` or both. |
 | `senderReason` | Why only one platform has the screen. Required then, and only then. |
 
-Only a `signed_in` screen sends `screen_view`: the telemetry endpoint answers 401 without a session, and the outbox holds an event for the user who made it. A `signed_out` screen is listed and held to the same check, so a catalog screen the app never names, or a name the catalog lacks, fails; it sends nothing. A screen an app shows is `signed_out` or `signed_in` by the state it is shown in, so a view shown in both states has one catalog screen for each (`link_failure` and `link_failure_in_session`). A screen that must be counted before sign-in needs an endpoint that takes no session, which is a separate decision.
-
+Every screen sends `screen_view`, and the `screen` field takes all of them. The event's `session` marker (`{"none_when": {"field": "screen", "access": "signed_out"}}`) makes a `signed_out` screen's view go to the public endpoint `POST /v1/public/telemetry/events` with no token and no session id, and a `signed_in` screen's view to the telemetry endpoint. Every catalog screen is held to the same check, so a catalog screen the app never names, or a name the catalog lacks, fails. A screen an app shows is `signed_out` or `signed_in` by the state it is shown in, so a view shown in both states has one catalog screen for each (`link_failure` and `link_failure_in_session`).
 The web names its screens in `Routes.tsx` and the iOS app in `apps/ios/Altune`. A web test (`apps/web/src/web/__tests__/Routes.test.ts`) holds the web routes to the web screens here, and `scripts/check/screens.mjs` holds every iOS screen to a `.screenView(.name)` call or a `var <name>: Screen` property. So a screen added in one place and not here, or here and not in the app, fails.
 
 ## Event id
@@ -39,7 +41,7 @@ Every event carries an `event_id`, a non-nil UUID that the client gives every ou
 ## Status
 
 - `live`: sent by every platform in `senders`, and by no other.
-- `planned`: an SLO names it and no web or iOS code sends it yet, and every `planned` event is named by an SLO (`scripts/check/slo-specs.mjs`). Its senders are empty, so the server refuses it, unless Expo already sends it (`failure_shown`). The mark is removed, and web and iOS senders are added, the day the event ships, and a `discovery` event gets its search interaction type, in `apps/api/search/internal/domain/events.go`, that day.
+- `planned`: an SLO names it and no web or iOS code sends it yet, and every `planned` event is named by an SLO or used as the `event` of an action in `spec/features` (`action_performed`, the fallback event of `scripts/check/actions.mjs`, counts as used) (`scripts/check/slo-specs.mjs`). Its senders are empty, so the server refuses it, unless Expo already sends it (`failure_shown`). The mark is removed, and web and iOS senders are added, the day the event ships, and a `discovery` event gets its search interaction type, in `apps/api/search/internal/domain/events.go`, that day.
 - `legacy`: accepted by the server and sent only by `apps/expo`, so its senders are exactly `expo`. No web or iOS code sends it and no SLO names it. Every legacy event is deleted in the same pull request that deletes `apps/expo`. Expo is never required to send anything.
 
 `scripts/check/event-catalog.mjs` holds these rules, outside tests and generated files: a live event is sent by every platform it lists, in the transport it lists, and by no other (an `outbox` event by a call of its generated `build<Name>`; an `api` event by a file that also types its request with the generated schema, and on iOS names it as `_type: .name`); no code inside the iOS `AltuneTelemetry` module builds a `ClientEvent` by hand. Outside that module the compilers hold it: `ClientEvent`'s initializer is internal, and the web outbox takes only the `BuiltEvent` that a generated builder returns, so a hand-written event fails to compile; a planned or legacy event is sent by no web or iOS code; every live event is named in the `expect` of a case in `spec/cases/telemetry`. The check has no exception for `apps/expo`: it reads `apps/expo/src` only to confirm that a planned event listing `expo` is named there, and skips that once the folder is deleted.

@@ -1,0 +1,126 @@
+public enum EventSourceFormatWrittenSourceCodec: String, EventValue, Sendable {
+    case aac
+    case opus
+    case mp3
+    case vorbis
+    case other
+}
+
+public protocol SourceFormatWrittenStarts: JourneyStart {}
+
+extension TrackPlayableStart: SourceFormatWrittenStarts {}
+
+public enum TrackBelowFloorStart: JourneyStart {
+    public static let eventType = EventType.trackBelowFloor
+}
+
+public enum EventUpgradeStoredCooldownReason: String, EventValue, Sendable {
+    case noneValue = "none"
+    case recentAttempt = "recent_attempt"
+    case noBetterSource = "no_better_source"
+    case other
+}
+
+public protocol UpgradeStoredStarts: JourneyStart {}
+
+extension TrackBelowFloorStart: UpgradeStoredStarts {}
+
+extension ClientEvent {
+    public static func buildWrongTrackWindowClosed(
+        elapsedMs: Int?? = nil,
+        wrongTrackReported: Bool?? = nil,
+        playedMs: Int?? = nil,
+        reportedByTrack: Bool?? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .wrongTrackWindowClosed,
+            payload: EventPayload.object([
+                "elapsed_ms": EventPayload.field(elapsedMs),
+                "wrong_track_reported": EventPayload.field(wrongTrackReported),
+                "played_ms": EventPayload.field(playedMs),
+                "reported_by_track": EventPayload.field(reportedByTrack),
+            ])
+        )
+    }
+
+    public static func buildSourceFormatWritten(
+        sourceKbps: Int?? = nil,
+        sourceCodec: EventSourceFormatWrittenSourceCodec?? = nil,
+        muxedFallback: Bool?? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .sourceFormatWritten,
+            payload: EventPayload.object([
+                "source_kbps": EventPayload.field(sourceKbps),
+                "source_codec": EventPayload.field(sourceCodec),
+                "muxed_fallback": EventPayload.field(muxedFallback),
+            ])
+        )
+    }
+
+    public static func endSourceFormatWritten<Start: SourceFormatWrittenStarts>(
+        journey: Journey<Start>,
+        sourceKbps: Int?? = nil,
+        sourceCodec: EventSourceFormatWrittenSourceCodec?? = nil,
+        muxedFallback: Bool?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        return ClientEvent(
+            type: .sourceFormatWritten,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "source_kbps": EventPayload.field(sourceKbps),
+                "source_codec": EventPayload.field(sourceCodec),
+                "muxed_fallback": EventPayload.field(muxedFallback),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+    }
+
+    public static func beginTrackBelowFloor(
+        env: JourneyEnv
+    ) -> StartedJourney<TrackBelowFloorStart> {
+        let journey = Journey<TrackBelowFloorStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .trackBelowFloor,
+                correlationID: journey.correlationID
+            )
+        )
+    }
+
+    public static func buildUpgradeStored(
+        betterMs: Int?? = nil,
+        upgradeAttempts: Int?? = nil,
+        cooldownReason: EventUpgradeStoredCooldownReason?? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .upgradeStored,
+            payload: EventPayload.object([
+                "better_ms": EventPayload.field(betterMs),
+                "upgrade_attempts": EventPayload.field(upgradeAttempts),
+                "cooldown_reason": EventPayload.field(cooldownReason),
+            ])
+        )
+    }
+
+    public static func endUpgradeStored<Start: UpgradeStoredStarts>(
+        journey: Journey<Start>,
+        betterMs: Int?? = nil,
+        upgradeAttempts: Int?? = nil,
+        cooldownReason: EventUpgradeStoredCooldownReason?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        return ClientEvent(
+            type: .upgradeStored,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "better_ms": EventPayload.field(betterMs),
+                "upgrade_attempts": EventPayload.field(upgradeAttempts),
+                "cooldown_reason": EventPayload.field(cooldownReason),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+    }
+}

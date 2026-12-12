@@ -9,6 +9,7 @@ interface Task {
 export interface ManualTime {
   readonly clock: {
     now(): number;
+    monotonicNow(): number;
     random(): number;
     newId(): string;
   };
@@ -47,6 +48,7 @@ export function manualTime(startMs = 0): ManualTime {
   return {
     clock: {
       now: () => nowMs,
+      monotonicNow: () => nowMs,
       random: () => random,
       newId: () => {
         ids += 1;

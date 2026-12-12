@@ -51,7 +51,7 @@ function textOrUndefined(value: unknown): string | undefined {
 
 function entryOf(value: unknown): OutboxEntry | undefined {
   if (!isRecord(value) || !isRecord(value.event)) return undefined;
-  const { event, owner } = value;
+  const { event, owner, open } = value;
   const type = typeOf(event.type);
   const id = event.event_id;
   const at = event.client_occurred_at;
@@ -59,6 +59,7 @@ function entryOf(value: unknown): OutboxEntry | undefined {
     return undefined;
   }
   if (owner !== null && typeof owner !== 'string') return undefined;
+  if (open !== undefined && typeof open !== 'boolean') return undefined;
   const body = event.payload;
   const payload = isRecord(body) ? payloadOf(body) : undefined;
   if (body !== undefined && payload === undefined) return undefined;
@@ -66,6 +67,7 @@ function entryOf(value: unknown): OutboxEntry | undefined {
   const correlationId = textOrUndefined(event.correlation_id);
   return {
     owner,
+    open: open === true,
     event: {
       type,
       event_id: id,

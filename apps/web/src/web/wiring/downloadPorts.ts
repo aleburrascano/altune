@@ -20,7 +20,7 @@ export function createAppDownloads(
 ): DownloadsService {
   return createDownloadsService({
     opener: createHttpStreamOpener({
-      url: `${origin}/v1/events`,
+      origin,
       fetch,
       accessToken: () => accessTokenOf(source),
     }),

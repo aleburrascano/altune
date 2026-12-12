@@ -453,6 +453,7 @@ var eventRetention = []struct {
 	{domain.InteractionTypeAuthFailed, writeOnlyEventRetention},
 	{domain.InteractionTypeScreenView, writeOnlyEventRetention},
 	{domain.InteractionTypePlayStart, writeOnlyEventRetention},
+	{domain.InteractionTypeActionPerformed, writeOnlyEventRetention},
 }
 
 func (r *PostgresEventStore) PruneEvents(ctx context.Context, now time.Time) (int64, error) {

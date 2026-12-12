@@ -13,11 +13,11 @@ struct TelemetryRig {
     let log = RecordingLog()
     let telemetry: Telemetry
 
-    init(holding entries: [OutboxEntry] = []) {
+    init(holding entries: [OutboxEntry] = [], persistWindowMs: Int = 0) {
         store = InMemoryOutboxStore(holding: entries)
         telemetry = Telemetry(
-            clock: clock, entropy: entropy, sender: sender, store: store, log: log,
-            appVersion: "1.2.3")
+            clock: clock, monotonic: clock, entropy: entropy, sender: sender, store: store,
+            log: log, appVersion: "1.2.3", persistWindowMs: persistWindowMs)
     }
 
     func record(_ count: Int = 1) async {
@@ -29,12 +29,12 @@ struct TelemetryRig {
         return id
     }
 
-    static func entry(_ id: String, owner: String?) -> OutboxEntry {
+    static func entry(_ id: String, owner: String?, open: Bool = false) -> OutboxEntry {
         OutboxEntry(
             event: WireEvent(
                 type: .screenView, searchID: nil, correlationID: nil,
                 payload: ["session_id": .string("old")], eventID: id,
                 clientOccurredAt: "2026-12-10T08:00:00.000Z"),
-            owner: owner)
+            owner: owner, open: open)
     }
 }

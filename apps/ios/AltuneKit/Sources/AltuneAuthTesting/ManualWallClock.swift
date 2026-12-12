@@ -1,7 +1,7 @@
 import AltuneShared
 import Foundation
 
-public final class ManualWallClock: WallClock, @unchecked Sendable {
+public final class ManualWallClock: WallClock, MonotonicClock, @unchecked Sendable {
     private struct Sleeper {
         let deadline: Date
         let continuation: CheckedContinuation<Void, any Error>
@@ -9,16 +9,22 @@ public final class ManualWallClock: WallClock, @unchecked Sendable {
 
     private let waitList = WaitList()
     private let lock = NSLock()
+    private let origin: Date
     private var current: Date
     private var sleepers: [UUID: Sleeper] = [:]
     private var cancelledBeforeSleeping: Set<UUID> = []
 
     public init(start: Date) {
+        origin = start
         current = start
     }
 
     public func now() -> Date {
         lock.withLock { current }
+    }
+
+    public func nowMs() -> Int {
+        lock.withLock { Int((current.timeIntervalSince(origin) * 1_000).rounded()) }
     }
 
     public var pendingDeadlines: [Date] {

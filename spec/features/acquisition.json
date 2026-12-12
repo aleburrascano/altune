@@ -2,7 +2,8 @@
   "says": "A song I save is fetched, shows its progress and can be retried",
   "code": {
     "web": [
-      "apps/web/src/features/download"
+      "apps/web/src/features/download",
+      "apps/web/src/features/search"
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneDownload",

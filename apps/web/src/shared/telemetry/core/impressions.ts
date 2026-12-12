@@ -1,5 +1,10 @@
-import { buildResultsShown } from '@generated/events.generated';
-import type { BuiltEvent, Row } from '@shared/telemetry/core/events';
+import {
+  buildResultsShown,
+  enumOf,
+  optionalId,
+  RESULTS_SHOWN_RESULTS_ROW_CONFIDENCE,
+} from '@generated/events.generated';
+import type { BuiltEvent } from '@shared/telemetry/core/events';
 
 export const VISIBLE_FROM = 0.5;
 
@@ -13,12 +18,12 @@ export function isVisible(ratio: number): boolean {
   return ratio >= VISIBLE_FROM;
 }
 
-function impressionRows(hits: readonly ImpressionHit[]): Row[] {
+function impressionRows(hits: readonly ImpressionHit[]) {
   return hits.map((hit, position) => ({
     result_signature: hit.resultSignature ?? '',
     position,
-    provider: hit.provider,
-    confidence: hit.confidence,
+    provider: optionalId('provider', hit.provider),
+    confidence: enumOf(RESULTS_SHOWN_RESULTS_ROW_CONFIDENCE, hit.confidence),
   }));
 }
 

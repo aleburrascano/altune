@@ -1,5 +1,5 @@
 import { strings } from '@generated/strings';
-import { Link } from 'react-router-dom';
+import { ActionLink } from '@shared/actions';
 
 export function NotFoundScreen() {
   return (
@@ -7,9 +7,9 @@ export function NotFoundScreen() {
       <h1 id="not-found-title">{strings.app.notFound.title}</h1>
       <p>
         {strings.app.notFound.body}{' '}
-        <Link to="/" className="underline">
+        <ActionLink action="app-shell.not-found.go-home" to="/" className="underline">
           {strings.app.notFound.home.action}
-        </Link>
+        </ActionLink>
       </p>
     </section>
   );

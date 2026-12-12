@@ -5,12 +5,14 @@ public actor ClientErrorReporter {
     private struct Seen {
         let sequence: Int
         let windowStartMs: Int
-        let payload: Payload
+        let source: ClientErrorSource
+        let facts: ErrorFacts
         var suppressed = 0
         var timer: Task<Void, Never>?
     }
 
     private let clock: any WallClock
+    private let monotonic: any MonotonicClock
     private let appVersion: String
     private let enqueue: @Sendable (ClientEvent) async -> Void
     private var seen: [String: Seen] = [:]
@@ -18,17 +20,18 @@ public actor ClientErrorReporter {
 
     public init(
         clock: any WallClock,
+        monotonic: any MonotonicClock,
         appVersion: String,
         enqueue: @escaping @Sendable (ClientEvent) async -> Void
     ) {
         self.clock = clock
+        self.monotonic = monotonic
         self.appVersion = appVersion
         self.enqueue = enqueue
     }
 
     public func report(_ facts: ErrorFacts, kind: ErrorKind, source: ClientErrorSource) async {
         guard ClientErrors.isReported(source: source, kind: kind) else { return }
-        let payload = ClientErrors.payload(source: source, facts: facts, appVersion: appVersion)
         let key = ClientErrors.dedupeKey(source: source, facts: facts)
         let nowMs = nowMs()
         var events: [ClientEvent] = []
@@ -36,7 +39,7 @@ public actor ClientErrorReporter {
         if let start, ClientErrors.isInsideWindow(startMs: start, nowMs: nowMs) {
             countRepeat(key, nowMs: nowMs)
         } else {
-            events = open(key, payload: payload, nowMs: nowMs)
+            events = open(key, source: source, facts: facts, nowMs: nowMs)
         }
         for event in events { await enqueue(event) }
     }
@@ -46,7 +49,9 @@ public actor ClientErrorReporter {
         seen = [:]
     }
 
-    private func open(_ key: String, payload: Payload, nowMs: Int) -> [ClientEvent] {
+    private func open(
+        _ key: String, source: ClientErrorSource, facts: ErrorFacts, nowMs: Int
+    ) -> [ClientEvent] {
         var events: [ClientEvent] = []
         let previous = seen[key]
         let carried = previous?.suppressed ?? 0
@@ -54,8 +59,9 @@ public actor ClientErrorReporter {
         events += flushExpired(nowMs: nowMs)
         if previous == nil { events += makeRoom() }
         sequence += 1
-        seen[key] = Seen(sequence: sequence, windowStartMs: nowMs, payload: payload)
-        events.append(event(payload, suppressed: carried))
+        let opened = Seen(sequence: sequence, windowStartMs: nowMs, source: source, facts: facts)
+        seen[key] = opened
+        events.append(event(opened, suppressed: carried))
         return events
     }
 
@@ -99,7 +105,7 @@ public actor ClientErrorReporter {
 
     private func flushRepeats(_ key: String, _ entry: Seen) -> [ClientEvent] {
         forget(key, entry)
-        return entry.suppressed > 0 ? [event(entry.payload, suppressed: entry.suppressed)] : []
+        return entry.suppressed > 0 ? [event(entry, suppressed: entry.suppressed)] : []
     }
 
     private func forget(_ key: String, _ entry: Seen) {
@@ -107,10 +113,10 @@ public actor ClientErrorReporter {
         seen[key] = nil
     }
 
-    private func event(_ payload: Payload, suppressed: Int) -> ClientEvent {
-        var body = payload
-        if suppressed > 0 { body["suppressed_repeats"] = .int(suppressed) }
-        return ClientEvent.buildClientError(payload: body)
+    private func event(_ entry: Seen, suppressed: Int) -> ClientEvent {
+        ClientErrors.event(
+            source: entry.source, facts: entry.facts, appVersion: appVersion,
+            suppressed: suppressed)
     }
 
     private func timer(
@@ -131,6 +137,6 @@ public actor ClientErrorReporter {
     }
 
     private func nowMs() -> Int {
-        Int((clock.now().timeIntervalSince1970 * 1_000).rounded())
+        monotonic.nowMs()
     }
 }

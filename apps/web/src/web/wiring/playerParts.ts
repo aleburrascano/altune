@@ -1,5 +1,6 @@
 import type { AudioCacheStorage, Player } from '@features/playback';
 import {
+  audioStreamUrl,
   bindMediaSession,
   createAudioStore,
   createBrowserTimers,
@@ -13,7 +14,7 @@ import {
 import type { ApiClient, ApiFetch } from '@shared/apiClient';
 import type { AuthSource } from '@shared/auth';
 import { warn } from '@shared/log';
-import { wallNow } from '@shared/timing';
+import { monotonicNow, wallNow } from '@shared/timing';
 
 const BEARER = 'Bearer';
 
@@ -58,7 +59,7 @@ export function createAppPlayer(
     engine: createHtmlAudioEngine(audio),
     store: createAudioStore({
       storage: cacheStorageOf(scope),
-      streamUrl: (trackId) => `${origin}/v1/tracks/${encodeURIComponent(trackId)}/audio`,
+      streamUrl: (trackId) => audioStreamUrl(origin, trackId),
       fetchAudio: authorizedFetch(source, fetch),
       objectUrls: {
         create: (blob) => URL.createObjectURL(blob),
@@ -73,8 +74,8 @@ export function createAppPlayer(
     queueState: createHttpQueueStatePort(client),
     telemetry: createHttpTelemetryPort(client, wallNow, () => crypto.randomUUID()),
     connection: createPreconnectWarmer(scope.document.head),
-    clock: { now: wallNow, newSeed: () => seedOf(scope) },
-    probes: { launchedAt: wallNow(), isSessionRenewing: () => false },
+    clock: { now: wallNow, monotonicNow, newSeed: () => seedOf(scope) },
+    probes: { launchedAt: monotonicNow(), isSessionRenewing: () => false },
     timers: createBrowserTimers(),
   });
   if ('mediaSession' in scope.navigator) {

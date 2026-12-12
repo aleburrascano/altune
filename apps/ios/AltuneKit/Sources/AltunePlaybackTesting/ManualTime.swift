@@ -1,4 +1,5 @@
 import AltunePlayback
+import AltuneShared
 import Foundation
 
 public final class ManualTime: MonotonicClock, Timers, @unchecked Sendable {

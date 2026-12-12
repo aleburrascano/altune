@@ -1,6 +1,9 @@
 {
   "says": "The app learns about changes on the server as they happen",
   "code": {
+    "web": [
+      "apps/web/src/features/download"
+    ],
     "server": [
       "apps/api/platform/eventstream"
     ]

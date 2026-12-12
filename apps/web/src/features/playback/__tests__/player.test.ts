@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PROGRESS_STEP_MS = 1000;
 const SETTLE_MS = 6000;
+const ONE_DAY_MS = 86_400_000;
 const SEEK_TARGET_MS = 42_000;
 const LAST_INDEX = 3;
 const SOURCES_AFTER_ONE_RETRY = 2;
@@ -92,6 +93,21 @@ describe('starting playback', () => {
       cache_hit: false,
       first_play_since_launch: true,
     });
+  });
+
+  it('measures start time on the monotonic clock, so a wall clock step changes nothing', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a')], 0);
+    await settle();
+    harness.wall.skewMs = -ONE_DAY_MS;
+    harness.clock.at += PROGRESS_STEP_MS;
+    harness.engine.emit({ type: 'playing' });
+    harness.engine.emit({ type: 'time', positionMs: 0 });
+    harness.clock.at += PROGRESS_STEP_MS;
+    harness.engine.emit({ type: 'time', positionMs: PROGRESS_STEP_MS });
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    expect(harness.telemetry[0]).toMatchObject({ start_ms: PROGRESS_STEP_MS });
   });
 
   it('asks for the next track url once the first one is playing', async () => {

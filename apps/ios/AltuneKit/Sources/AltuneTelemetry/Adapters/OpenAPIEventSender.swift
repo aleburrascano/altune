@@ -6,8 +6,13 @@ import OpenAPIRuntime
 struct OpenAPIEventSender: EventSender {
     let client: any APIProtocol
     let tokens: any AccessTokenSource
+    let openPoster: OpenEventPoster
 
-    func send(_ event: WireEvent) async throws(SendFailure) {
+    func send(_ event: WireEvent, open: Bool) async throws(SendFailure) {
+        if open {
+            try await openPoster.post(event)
+            return
+        }
         guard await tokens.accessToken() != nil else { throw .api(status: Self.unauthorized) }
         do {
             let payload = try Self.container(event.payload)

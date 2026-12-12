@@ -8,6 +8,7 @@ import { CatalogError, EVENTS_FILE, isSent, readEventCatalog } from "./events.mj
 import { FIELDS_GO, eventFieldsGo } from "./fieldsGo.mjs";
 import { IOS_ERRORS_SWIFT, iosErrorsSwift } from "./iosErrors.mjs";
 import { iosEventFiles } from "./iosEvents.mjs";
+import { readJourneys } from "./journeys.mjs";
 import { SloSpecError, readSloSpecs } from "./sloSpec.mjs";
 import { UNDECLARED_SQL, undeclaredFieldsSql } from "./undeclaredSql.mjs";
 import { WEB_ERRORS_TS, webErrorsTs } from "./webErrors.mjs";
@@ -175,14 +176,14 @@ function biomeFormat(source, path) {
   }
 }
 
-function outputsOf(events, errors) {
+function outputsOf(events, errors, journeys) {
   return [
     { path: MONITORING_GO, content: gofmt(monitoringGo(events)) },
     { path: SEARCH_GO, content: gofmt(searchGo(events)) },
     { path: FIELDS_GO, content: gofmt(eventFieldsGo(events)) },
     { path: UNDECLARED_SQL, content: undeclaredFieldsSql(events) },
-    { path: WEB_EVENTS_TS, content: biomeFormat(webEventsTs(events), WEB_EVENTS_TS) },
-    ...iosEventFiles(events),
+    { path: WEB_EVENTS_TS, content: biomeFormat(webEventsTs(events, journeys), WEB_EVENTS_TS) },
+    ...iosEventFiles(events, journeys),
     { path: CODES_GO, content: gofmt(apierrorGo(errors)) },
     { path: KIND_STATUS_GO, content: gofmt(kindStatusGo(errors)) },
     { path: AUTH_KINDS_GO, content: gofmt(authKindsGo(errors)) },
@@ -245,9 +246,10 @@ function main(args) {
   const root = rest[0] ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..");
   let outputs;
   try {
-    outputs = outputsOf(readEventCatalog(root), readErrorCatalog(root));
+    const events = readEventCatalog(root);
+    outputs = outputsOf(events, readErrorCatalog(root), readJourneys(root, events));
   } catch (err) {
-    if (!(err instanceof CatalogError || err instanceof ErrorCatalogError)) throw err;
+    if (!(err instanceof CatalogError || err instanceof ErrorCatalogError || err instanceof SloSpecError)) throw err;
     console.error(`genspec: a catalog is invalid, so nothing was generated:\n${err.message}`);
     process.exit(1);
   }

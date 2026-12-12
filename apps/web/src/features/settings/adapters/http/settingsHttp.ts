@@ -1,9 +1,6 @@
 import type { BackfillPage, SettingsPort } from '@features/settings/ports/settingsPorts';
 import type { ApiClient } from '@shared/apiClient';
-import { fieldsOf, flagOf, numberOf } from '@shared/apiClient';
-
-const BACKFILL = '/v1/tracks/featured-backfill';
-const SEARCH_HISTORY = '/v1/discovery/search-history';
+import { fieldsOf, flagOf, numberOf, route } from '@shared/apiClient';
 
 function parseBackfillPage(value: unknown): BackfillPage {
   const fields = fieldsOf(value, 'featured-backfill');
@@ -18,11 +15,12 @@ function parseBackfillPage(value: unknown): BackfillPage {
 export function createHttpSettingsPort(client: ApiClient): SettingsPort {
   return {
     backfillFeatured: async (offset) => {
-      const path = offset > 0 ? `${BACKFILL}?offset=${String(offset)}` : BACKFILL;
+      const backfill = route('/v1/tracks/featured-backfill');
+      const path = offset > 0 ? `${backfill}?offset=${String(offset)}` : backfill;
       return parseBackfillPage(await client.send('POST', path));
     },
     clearSearchHistory: async () => {
-      await client.send('DELETE', SEARCH_HISTORY);
+      await client.send('DELETE', route('/v1/discovery/search-history'));
     },
   };
 }

@@ -2,7 +2,8 @@
   "says": "I create an account with my email and a password",
   "code": {
     "web": [
-      "apps/web/src/features/account"
+      "apps/web/src/features/account",
+      "apps/web/src/shared/auth"
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneAuth",

@@ -1,4 +1,5 @@
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import type { Telemetry } from '@shared/telemetry';
 import { useTelemetry } from '@shared/telemetry';
 import type { ReactNode } from 'react';
@@ -31,15 +32,15 @@ class Catcher extends Component<CatcherProps, CatcherState> {
         <h1>{strings.app.boundary.title}</h1>
         <p>{strings.app.boundary.body}</p>
         <div>
-          <button
-            type="button"
+          <ActionButton
+            action="app-shell.boundary.retry"
             className="button"
-            onClick={() => {
+            onAct={() => {
               this.setState({ failed: false });
             }}
           >
             {strings.common.retry.action}
-          </button>
+          </ActionButton>
         </div>
       </section>
     );

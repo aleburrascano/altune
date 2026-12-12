@@ -32,6 +32,10 @@ export function recordingTelemetry(): RecordingTelemetry {
     screenViews,
     errors,
     telemetry: {
+      journeyEnv: {
+        nowMs: () => 0,
+        newCorrelationId: () => `journey-${String(events.length + 1)}`,
+      },
       record: (event) => events.push(event),
       recordScreenView: (route) => screenViews.push(route),
       reportClientError: (error, source) => errors.push({ error, source }),

@@ -1,9 +1,10 @@
 import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
-import type { BuiltEvent, ScreenName, WireEvent } from '@shared/telemetry/core/events';
+import type { BuiltEvent, JourneyEnv, ScreenName, WireEvent } from '@shared/telemetry/core/events';
 import type { OutboxEntry } from '@shared/telemetry/core/outbox';
 
 export interface TelemetryClock {
   now(): number;
+  monotonicNow(): number;
   random(): number;
   newId(): string;
 }
@@ -12,8 +13,10 @@ export interface Scheduler {
   after(ms: number, run: () => void): () => void;
 }
 
+export type SendAccess = 'signed_in' | 'open';
+
 export interface EventSender {
-  send(event: WireEvent): Promise<void>;
+  send(event: WireEvent, access: SendAccess): Promise<void>;
 }
 
 export interface OutboxStore {
@@ -31,6 +34,7 @@ export interface TelemetryLog {
 }
 
 export interface Telemetry {
+  readonly journeyEnv: JourneyEnv;
   readonly record: (event: BuiltEvent) => void;
   readonly recordScreenView: (screen: ScreenName) => void;
   readonly reportClientError: (error: unknown, source: ClientErrorSource) => void;

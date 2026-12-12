@@ -1,31 +1,75 @@
 import AltunePlayback
+import AltuneShared
 import AltuneTelemetry
 import Foundation
 
 public struct TelemetryRecorder: Sendable {
     private let send: @Sendable (ClientEvent) -> Void
+    private let journeys: JourneyEnv
+    private let actionEvent: @Sendable (ActionName) -> ClientEvent?
 
-    public init(send: @escaping @Sendable (ClientEvent) -> Void) {
+    public init(
+        journeys: JourneyEnv? = nil,
+        actionEvent: @escaping @Sendable (ActionName) -> ClientEvent? = { _ in nil },
+        send: @escaping @Sendable (ClientEvent) -> Void
+    ) {
+        self.journeys = journeys ?? Self.systemJourneys
+        self.actionEvent = actionEvent
         self.send = send
     }
 
-    public init(_ telemetry: Telemetry) {
+    public init(
+        _ telemetry: Telemetry,
+        actionEvent: @escaping @Sendable (ActionName) -> ClientEvent? = { _ in nil }
+    ) {
         let (events, continuation) = AsyncStream.makeStream(of: ClientEvent.self)
         Task {
             for await event in events { await telemetry.record(event) }
         }
+        journeys = telemetry.journeys
+        self.actionEvent = actionEvent
         send = { event in continuation.yield(event) }
     }
 
     public static let silent = TelemetryRecorder { _ in }
 
+    private static let systemJourneys = JourneyEnv(
+        clock: SystemMonotonicClock(),
+        newCorrelationID: { UUID().uuidString.lowercased() })
+
     public func record(_ event: ClientEvent) {
         send(event)
     }
 
-    public func screenView(_ screen: Screen) {
-        guard let event = ClientEvent.screenView(screen) else { return }
+    public func record(_ event: ClientEvent?) {
+        guard let event else { return }
         send(event)
+    }
+
+    public func perform(_ action: ActionName) {
+        guard let event = actionEvent(action) else { return }
+        send(event)
+    }
+
+    public func begin<Start: JourneyStart>(
+        _ make: (JourneyEnv) -> StartedJourney<Start>
+    ) -> Journey<Start> {
+        let started = make(journeys)
+        send(started.event)
+        return started.journey
+    }
+
+    public func continuing<Start: JourneyStart, Next: JourneyStart>(
+        _ journey: Journey<Start>,
+        _ make: (JourneyEnv) -> StartedJourney<Next>
+    ) -> Journey<Next> {
+        let started = make(journeys.continuing(journey))
+        send(started.event)
+        return started.journey
+    }
+
+    public func screenView(_ screen: Screen) {
+        send(ClientEvent.screenView(screen))
     }
 }
 
@@ -37,17 +81,44 @@ public struct TelemetryPlayStartSink: PlayStartSink {
     }
 
     public func record(_ payload: PlayStartPayload) async {
-        recorder.record(ClientEvent.buildPlayStart(payload: Self.body(payload)))
+        recorder.record(Self.event(payload))
     }
 
-    static func body(_ payload: PlayStartPayload) -> Payload {
-        payload.mapValues { value in
-            switch value {
-            case .number(let number): .int(number)
-            case .flag(let flag): .bool(flag)
-            case .text(let text): .string(text)
-            }
-        }
+    static func event(_ payload: PlayStartPayload) -> ClientEvent {
+        ClientEvent.buildPlayStart(
+            outcome: payload.text("outcome", EventPlayStartOutcome.init(rawValue:)),
+            route: payload.text("route", EventRouteID.init),
+            startMs: payload.number("start_ms"),
+            urlsMs: payload.number("urls_ms"),
+            readyMs: payload.number("ready_ms"),
+            progressMs: payload.number("progress_ms"),
+            acquireMs: payload.number("acquire_ms"),
+            sinceLaunchMs: payload.number("since_launch_ms"),
+            prefetched: payload.flag("prefetched"),
+            local: payload.flag("local"),
+            cacheHit: payload.flag("cache_hit"),
+            urlPrefetched: payload.flag("url_prefetched"),
+            acquired: payload.flag("acquired"),
+            firstPlaySinceLaunch: payload.flag("first_play_since_launch"),
+            sessionRestoring: payload.flag("session_restoring"),
+            setupNeeded: payload.flag("setup_needed"))
+    }
+}
+
+extension [String: PlayStartValue] {
+    fileprivate func number(_ key: String) -> Int?? {
+        guard case .number(let value)? = self[key] else { return nil }
+        return .some(value)
+    }
+
+    fileprivate func flag(_ key: String) -> Bool?? {
+        guard case .flag(let value)? = self[key] else { return nil }
+        return .some(value)
+    }
+
+    fileprivate func text<Made>(_ key: String, _ make: (String) -> Made?) -> Made?? {
+        guard case .text(let value)? = self[key] else { return nil }
+        return .some(make(value))
     }
 }
 

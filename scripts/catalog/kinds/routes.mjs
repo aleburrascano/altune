@@ -57,6 +57,8 @@ export default defineKind({
     const problems = [];
     const operationsById = ctx.universes.get("routes");
     for (const id of ids) {
+      const declaredRoute = (feature.routes ?? []).find((route) => route.id === id);
+      if (platform in (declaredRoute?.absent ?? {})) continue;
       const { method, path } = operationsById.get(id);
       if (platform === "web" && !webCalls(ctx, feature, path)) {
         problems.push(`the route ${id} is declared but no web file under ${(feature.code.web ?? []).join(", ") || "its code"} calls route('${path}', ...); call it through the typed route helper`);

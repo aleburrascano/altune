@@ -34,6 +34,7 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   download_failed: true,
   screen_view: true,
   play_start: true,
+  action_performed: true,
 };
 
 const clientTypes = Object.keys(CLIENT_EVENT_TYPES).sort();

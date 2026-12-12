@@ -15,7 +15,9 @@ final class AppTelemetry {
     private init(telemetry: Telemetry?) {
         self.telemetry = telemetry
         if let telemetry {
-            recorder = TelemetryRecorder(telemetry)
+            recorder = TelemetryRecorder(
+                telemetry,
+                actionEvent: { ClientEvent.buildActionPerformed(action: $0) })
         } else {
             recorder = .silent
         }

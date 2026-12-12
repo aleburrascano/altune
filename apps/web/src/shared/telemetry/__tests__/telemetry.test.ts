@@ -1,9 +1,15 @@
+import { beginSigninSubmitted } from '@generated/events.generated';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import type { Telemetry } from '@shared/telemetry';
 import { createTelemetry } from '@shared/telemetry';
 import type { WireEvent } from '@shared/telemetry/core/events';
 import type { OutboxEntry } from '@shared/telemetry/core/outbox';
-import { BATCH_SIZE, FLUSH_DELAY_MS, MAX_ENTRIES } from '@shared/telemetry/core/outbox';
+import {
+  BATCH_SIZE,
+  FLUSH_DELAY_MS,
+  MAX_ENTRIES,
+  SAVE_DELAY_MS,
+} from '@shared/telemetry/core/outbox';
 import { flushPromises } from '@testing/flushPromises';
 import { manualTime } from '@testing/manualTime';
 import { describe, expect, it } from 'vitest';
@@ -15,12 +21,16 @@ const UNAUTHORIZED = 401;
 const FIVE_MINUTES_MS = 300_000;
 const SERVER_ERROR = 500;
 const BURST = 12;
-const OVER_THE_CAP = 60;
+const OVERFLOW = 10;
+const OVER_THE_CAP = MAX_ENTRIES + OVERFLOW;
+const SAVES_AFTER_HIDE = 2;
 const HALF = 0.5;
 
 interface Rig {
   readonly telemetry: Telemetry;
   readonly sent: WireEvent[];
+  readonly accesses: string[];
+  readonly saves: () => number;
   readonly stored: () => readonly OutboxEntry[];
   readonly warnings: string[];
   readonly peak: () => number;
@@ -33,9 +43,11 @@ interface Rig {
 function rig(preloaded: readonly OutboxEntry[] = []): Rig {
   const time = manualTime();
   const sent: WireEvent[] = [];
+  const accesses: string[] = [];
   const warnings: string[] = [];
   const hidden: (() => void)[] = [];
   const visible: (() => void)[] = [];
+  let saveCount = 0;
   let saved: readonly OutboxEntry[] = preloaded;
   let failure: Error | null = null;
   let inFlight = 0;
@@ -45,7 +57,13 @@ function rig(preloaded: readonly OutboxEntry[] = []): Rig {
     scheduler: time.scheduler,
     appVersion: 'web-test',
     log: { warn: (message) => warnings.push(message) },
-    store: { load: () => [...saved], save: (entries) => (saved = entries) },
+    store: {
+      load: () => [...saved],
+      save: (entries) => {
+        saveCount += 1;
+        saved = entries;
+      },
+    },
     lifecycle: {
       onHidden: (listener) => {
         hidden.push(listener);
@@ -57,19 +75,22 @@ function rig(preloaded: readonly OutboxEntry[] = []): Rig {
       },
     },
     sender: {
-      send: async (event) => {
+      send: async (event, access) => {
         inFlight += 1;
         peak = Math.max(peak, inFlight);
         await flushPromises();
         inFlight -= 1;
         if (failure !== null) throw failure;
         sent.push(event);
+        accesses.push(access);
       },
     },
   });
   return {
     telemetry,
     sent,
+    accesses,
+    saves: () => saveCount,
     warnings,
     time,
     stored: () => saved,
@@ -117,6 +138,7 @@ describe('the telemetry outbox', () => {
 
     await time.advanceBy(FLUSH_DELAY_MS);
     await telemetry.flush();
+    await time.advanceBy(SAVE_DELAY_MS);
 
     expect(sent.map((event) => event.event_id)).toEqual(
       Array.from({ length: BURST }, (_unused, index) => `id-${String(index + 1)}`),
@@ -139,6 +161,7 @@ describe('the telemetry outbox', () => {
 
     failWith(null);
     await time.advanceBy(SECOND_RETRY_MS);
+    await time.advanceBy(SAVE_DELAY_MS);
     expect(sent).toHaveLength(1);
     expect(stored()).toEqual([]);
   });
@@ -175,6 +198,7 @@ describe('the telemetry outbox', () => {
 
     failWith(null);
     telemetry.setOwner('user-1');
+    await time.advanceBy(SAVE_DELAY_MS);
     expect(stored()).toEqual([]);
     await time.advanceBy(FIVE_MINUTES_MS);
     expect(sent).toEqual([]);
@@ -186,6 +210,7 @@ describe('the telemetry outbox', () => {
     failWith(new ApiError(BAD_REQUEST, 'bad', undefined));
     telemetry.recordScreenView('search');
     await time.advanceBy(FLUSH_DELAY_MS);
+    await time.advanceBy(SAVE_DELAY_MS);
 
     expect(stored()).toEqual([]);
     failWith(null);
@@ -195,12 +220,13 @@ describe('the telemetry outbox', () => {
   });
 
   it('holds at most the capped number of events', async () => {
-    const { telemetry, stored, failWith } = rig();
+    const { telemetry, stored, failWith, time } = rig();
     telemetry.setOwner('user-1');
     failWith(new NetworkFailure('unreachable', 'offline'));
     for (let index = 0; index < OVER_THE_CAP; index += 1) {
       telemetry.recordScreenView('search');
     }
+    await time.advanceBy(SAVE_DELAY_MS);
     expect(stored()).toHaveLength(MAX_ENTRIES);
     expect(stored()[0]?.event.event_id).toBe(`id-${String(OVER_THE_CAP - MAX_ENTRIES + 1)}`);
   });
@@ -210,6 +236,7 @@ describe('the telemetry outbox', () => {
     first.failWith(new NetworkFailure('unreachable', 'offline'));
     first.telemetry.setOwner('user-1');
     first.telemetry.recordScreenView('track');
+    first.hide();
     const left = first.stored();
 
     const second = rig(left);
@@ -248,6 +275,7 @@ describe('the telemetry outbox', () => {
     telemetry.setOwner('user-1');
     failWith(new NetworkFailure('unreachable', 'offline'));
     telemetry.recordScreenView('home');
+    await time.advanceBy(SAVE_DELAY_MS);
     const before = stored()[0]?.event.payload?.session_id;
 
     await time.advanceBy(1);
@@ -260,6 +288,72 @@ describe('the telemetry outbox', () => {
     telemetry.recordScreenView('settings');
     await time.advanceBy(FLUSH_DELAY_MS);
     expect(sent[0]?.payload?.session_id).not.toBe(before);
+  });
+
+  it('writes a burst to the store once a second, and at once when the page is hidden', async () => {
+    const { telemetry, saves, stored, time, hide, failWith } = rig();
+    telemetry.setOwner('user-1');
+    failWith(new NetworkFailure('unreachable', 'offline'));
+    for (let index = 0; index < BURST; index += 1) telemetry.recordScreenView('search');
+    expect(saves()).toBe(0);
+
+    await time.advanceBy(SAVE_DELAY_MS);
+    expect(saves()).toBe(1);
+    expect(stored()).toHaveLength(BURST);
+
+    telemetry.recordScreenView('library');
+    expect(saves()).toBe(1);
+    hide();
+    expect(saves()).toBe(SAVES_AFTER_HIDE);
+    expect(stored()).toHaveLength(BURST + 1);
+  });
+
+  it('sends an event with no session to the open path with no session id, whoever is signed in', async () => {
+    const { telemetry, sent, accesses, time } = rig();
+    telemetry.setOwner('user-1');
+    telemetry.record(beginSigninSubmitted(telemetry.journeyEnv).event);
+    telemetry.recordScreenView('sign_in');
+    telemetry.recordScreenView('search');
+    await time.advanceBy(FLUSH_DELAY_MS);
+
+    expect(sent.map((event) => event.type)).toEqual([
+      'signin_submitted',
+      'screen_view',
+      'screen_view',
+    ]);
+    expect(accesses).toEqual(['open', 'open', 'signed_in']);
+    expect(sent[0]?.payload?.session_id).toBeUndefined();
+    expect(sent[1]?.payload).toEqual({ route: '/sign-in', screen: 'sign_in' });
+    expect(sent[2]?.payload?.session_id).toEqual(expect.any(String));
+  });
+
+  it('sends an event with no session before anyone is known, and keeps it when a person signs in or out', async () => {
+    const { telemetry, sent, accesses, stored, time, failWith } = rig();
+    failWith(new NetworkFailure('unreachable', 'offline'));
+    telemetry.recordScreenView('sign_in');
+    telemetry.setOwner('user-1');
+    telemetry.recordScreenView('home');
+    telemetry.signOut();
+    await time.advanceBy(SAVE_DELAY_MS);
+    expect(stored().map((entry) => entry.event.payload?.screen)).toEqual(['sign_in']);
+
+    failWith(null);
+    await telemetry.flush();
+    expect(sent.map((event) => event.payload?.screen)).toEqual(['sign_in']);
+    expect(accesses).toEqual(['open']);
+  });
+
+  it('keeps an open event across an offline spell and sends it when the connection returns', async () => {
+    const { telemetry, sent, stored, time, failWith } = rig();
+    failWith(new NetworkFailure('unreachable', 'offline'));
+    telemetry.record(beginSigninSubmitted(telemetry.journeyEnv).event);
+    await time.advanceBy(FLUSH_DELAY_MS);
+    expect(stored()).toHaveLength(1);
+
+    failWith(null);
+    await time.advanceBy(SECOND_RETRY_MS);
+    expect(sent).toHaveLength(1);
+    expect(stored()).toEqual([]);
   });
 
   it('reports a client error as an operational event with the app version', async () => {

@@ -130,4 +130,5 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
     case addTapped = "add_tapped"
     case rowShowsAdded = "row_shows_added"
     case trackCreatedResponse = "track_created_response"
+    case actionPerformed = "action_performed"
 }

@@ -5,7 +5,7 @@ It is the Swift port of `apps/web/src/features/playback` (which ported `apps/exp
 - `Core/`: plain values and functions. `PlayQueue` and `SeededShuffle` (the queue rules), `SavedQueueRules`, `AudioURLRules`, `RecoveryBudget`, `PlayStartRules`, `PlaybackRate`, `PlaybackVolume`, `SleepRules`, `LyricsRules`, `InterruptionPolicy`, and the values `QueueTrack`, `PlayerSnapshot`, `NowPlayingSnapshot` and `RemoteCommand`. Imports only `AltuneShared`, `AltuneStrings` and Foundation.
 - `Ports/`: what the player needs from outside. `PlayerEngine` is the thin transport (load, play, pause, seek, rate, volume, release; events are plain `EngineEvent` values for state, time, duration, failure, interruption and route change). The servers are `AudioURLServer`, `QueueStateServer`, `LyricsServer`, `AudioRecoveryServer` and `PlayStartSink`. `MonotonicClock` and `Timers` are the time.
 - `Shell/`: `PlayerController` is the player (observable; screens draw its `snapshot`). Behind it: `AudioURLBook`, `AudioRecovery`, `QueueSaver`, `SleepTimer` and `PlayStartTracker`. `LyricsModel` is the lyrics screen's model. `PlaybackFeature` makes both.
-- `Adapters/`: the only part that knows the generated client (`LivePlayback.servers`), plus `SystemMonotonicClock` and `SystemTimers`.
+- `Adapters/`: the only part that knows the generated client (`LivePlayback.servers`), plus `SystemTimers`. `MonotonicClock` and `SystemMonotonicClock` live in `AltuneShared`.
 
 The fakes for the screen tests are in `AltunePlaybackTesting` (`FakePlayerEngine`, the fake servers, `ManualTime`, with `CallLog` and `Gate` from `AltuneTestSupport`). `PlayerEngineContract` is the suite the AVPlayer adapter must pass too.
 

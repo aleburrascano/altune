@@ -20,7 +20,7 @@ const API_TIMEOUT_MS = 15_000;
 function portOver(fetch: ApiFetch) {
   const client = createApiClient(
     { baseUrl: ORIGIN },
-    { fetch, accessToken: () => Promise.resolve('access-1') },
+    { fetch, accessToken: () => Promise.resolve('access-1'), newCorrelationId: () => 'corr-1' },
   );
   return createHttpAcquisitionPort(client);
 }

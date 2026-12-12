@@ -44,7 +44,10 @@
       "id": "PATCH /v1/playlists/{playlistId}/tracks/reorder"
     },
     {
-      "id": "DELETE /v1/playlists/{playlistId}/tracks/{trackId}"
+      "id": "DELETE /v1/playlists/{playlistId}/tracks/{trackId}",
+      "absent": {
+        "web": "the web app removes playlist tracks with one call for a whole selection"
+      }
     }
   ],
   "errors": [

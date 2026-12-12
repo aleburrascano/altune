@@ -60,21 +60,20 @@ public enum ClientErrors {
         kind == .failure || !filteredSources.contains(source)
     }
 
-    public static func payload(
+    public static func event(
         source: ClientErrorSource,
         facts: ErrorFacts,
-        appVersion: String
-    ) -> Payload {
-        var payload: Payload = [
-            "source": .string(source.rawValue),
-            "message": .string(trimmed(facts.message, maxMessage)),
-            "app_version": .string(appVersion),
-        ]
-        if let stack = facts.stack { payload["stack"] = .string(trimmed(stack, maxStack)) }
-        if let correlation = facts.correlationID {
-            payload["correlation_id"] = .string(correlation)
-        }
-        return payload
+        appVersion: String,
+        suppressed: Int
+    ) -> ClientEvent {
+        let event = ClientEvent.buildClientError(
+            source: EventClientErrorSource(rawValue: source.rawValue),
+            message: trimmed(facts.message, maxMessage),
+            stack: facts.stack.map { Optional(trimmed($0, maxStack)) },
+            appVersion: EventAppVersionID(appVersion),
+            suppressedRepeats: suppressed > 0 ? .some(suppressed) : .none)
+        guard let correlation = facts.correlationID else { return event }
+        return event.withPayloadValue("correlation_id", .string(correlation))
     }
 
     public static func dedupeKey(source: ClientErrorSource, facts: ErrorFacts) -> String {

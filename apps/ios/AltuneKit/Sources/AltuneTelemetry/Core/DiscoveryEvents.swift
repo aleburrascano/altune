@@ -94,25 +94,23 @@ public enum DiscoveryEvents {
         searchID: String?, tapped: TappedResult, rowPosition: Int, ranked: [RankedResult]
     ) -> ClientEvent {
         let rank = rank(of: tapped.result, in: ranked)
-        var payload: Payload = [
-            "kind": .string(tapped.result.kind),
-            "confidence": text(tapped.confidence),
-            "provider": text(tapped.result.provider),
-            "external_id": text(tapped.result.externalID),
-            "position": .int(rank >= 0 ? rank : rowPosition),
-        ]
-        addSignature(tapped.result.resultSignature, to: &payload)
-        return ClientEvent.buildResultClicked(searchID: present(searchID), payload: payload)
+        return ClientEvent.buildResultClicked(
+            kind: EventResultClickedKind(rawValue: tapped.result.kind),
+            confidence: tapped.confidence.flatMap(EventResultClickedConfidence.init(rawValue:)),
+            provider: tapped.result.provider.flatMap(EventProviderID.init),
+            externalID: tapped.result.externalID.flatMap(EventExternalID.init),
+            resultSignature: signature(tapped.result.resultSignature),
+            position: rank >= 0 ? rank : rowPosition,
+            searchID: present(searchID))
     }
 
     public static func libraryAdd(searchID: String?, added: LibraryAdd) -> ClientEvent {
-        var payload: Payload = [
-            "provider": text(added.provider),
-            "external_id": text(added.externalID),
-            "year": added.year.map(JSONValue.int) ?? .null,
-        ]
-        addSignature(added.resultSignature, to: &payload)
-        return ClientEvent.buildLibraryAdd(searchID: present(searchID), payload: payload)
+        ClientEvent.buildLibraryAdd(
+            provider: added.provider.flatMap(EventProviderID.init),
+            externalID: added.externalID.flatMap(EventExternalID.init),
+            resultSignature: signature(added.resultSignature),
+            year: added.year,
+            searchID: present(searchID))
     }
 
     public static func wrongAlbumPayload(_ report: RankedResult) -> Payload {
@@ -129,39 +127,57 @@ public enum DiscoveryEvents {
         source: QueryFailureSource, kind: ErrorKind, status: Int?, correlationID: String?
     ) -> ClientEvent? {
         guard kind != .cancelled else { return nil }
-        var payload: Payload = ["source": .string(source.rawValue)]
-        if let status { payload["status"] = .int(status) }
-        if let correlationID { payload["correlation_id"] = .string(correlationID) }
-        return ClientEvent.buildSearchFailed(payload: payload)
+        let event = ClientEvent.buildSearchFailed(
+            source: EventSearchFailedSource(rawValue: source.rawValue), status: omitted(status))
+        guard let correlationID else { return event }
+        return event.withPayloadValue("correlation_id", .string(correlationID))
     }
 
     public static func searchDegraded(
         searchID: String?, resultCount: Int, providers: [ProviderOutcome]
     ) -> ClientEvent {
-        let degraded: [JSONValue] = providers.filter { $0.status != "ok" }.map {
-            .object(["provider": .string($0.provider), "status": .string($0.status)])
+        let degraded = providers.filter { $0.status != "ok" }.map {
+            EventSearchDegradedDegradedProvidersRow(
+                provider: EventProviderID($0.provider),
+                status: EventProviderStatusID($0.status))
         }
         return ClientEvent.buildSearchDegraded(
-            searchID: present(searchID),
-            payload: ["result_count": .int(resultCount), "degraded_providers": .array(degraded)])
+            resultCount: resultCount, degradedProviders: degraded, searchID: present(searchID))
     }
 
     public static func listen(
         _ type: ListenSignalType, track: ListenedTrack, dwellMs: Double?
     ) -> ClientEvent {
-        var payload: Payload = [
-            "source_kind": .string(track.sourceKind.rawValue),
-            "track_id": text(track.trackID),
-            "surface": text(track.surface),
-        ]
-        addSignature(track.resultSignature, to: &payload)
-        if let dwellMs { payload["dwell_ms"] = .number(dwellMs.rounded(.toNearestOrAwayFromZero)) }
+        let source = EventPlaySourceKind(rawValue: track.sourceKind.rawValue)
+        let trackID = track.trackID.flatMap(EventTrackID.init)
+        let surface = track.surface.flatMap(EventSurfaceID.init)
+        let signature = signature(track.resultSignature)
+        let dwell = omitted(dwellMs.map { Int($0.rounded(.toNearestOrAwayFromZero)) })
         let searchID = present(track.searchID)
         switch type {
-        case .play: return ClientEvent.buildPlay(searchID: searchID, payload: payload)
-        case .skip: return ClientEvent.buildSkip(searchID: searchID, payload: payload)
-        case .completed: return ClientEvent.buildCompleted(searchID: searchID, payload: payload)
+        case .play:
+            return ClientEvent.buildPlay(
+                sourceKind: source, trackID: trackID, surface: surface,
+                resultSignature: signature, dwellMs: dwell, searchID: searchID)
+        case .skip:
+            return ClientEvent.buildSkip(
+                sourceKind: source.flatMap { EventSkipSourceKind(rawValue: $0.rawValue) },
+                trackID: trackID, surface: surface, resultSignature: signature,
+                dwellMs: dwell, searchID: searchID)
+        case .completed:
+            return ClientEvent.buildCompleted(
+                sourceKind: source.flatMap { EventCompletedSourceKind(rawValue: $0.rawValue) },
+                trackID: trackID, surface: surface, resultSignature: signature,
+                dwellMs: dwell, searchID: searchID)
         }
+    }
+
+    private static func signature(_ value: String?) -> String?? {
+        isPresent(value) ? omitted(value) : nil
+    }
+
+    private static func omitted<Value>(_ value: Value?) -> Value?? {
+        value.map { Optional($0) }
     }
 
     private static func isPresent(_ value: String?) -> Bool {

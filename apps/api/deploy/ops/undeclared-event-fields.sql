@@ -720,7 +720,10 @@ WITH declared(event_type, field) AS (VALUES
     ('track_created_response', 'catalog_sources_count'),
     ('track_created_response', 'isrc_present'),
     ('track_created_response', 'session_id'),
-    ('track_created_response', 'correlation_id')
+    ('track_created_response', 'correlation_id'),
+    ('action_performed', 'action'),
+    ('action_performed', 'session_id'),
+    ('action_performed', 'correlation_id')
 ),
 stored AS (
     SELECT 'client_events' AS store, event_type, payload

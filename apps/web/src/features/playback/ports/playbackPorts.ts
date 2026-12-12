@@ -113,6 +113,7 @@ export interface ConnectionWarmer {
 
 export interface PlayerClock {
   readonly now: () => number;
+  readonly monotonicNow: () => number;
   readonly newSeed: () => number;
 }
 

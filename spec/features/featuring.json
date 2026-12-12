@@ -2,7 +2,8 @@
   "says": "I see the songs where an artist features",
   "code": {
     "web": [
-      "apps/web/src/features/library"
+      "apps/web/src/features/library",
+      "apps/web/src/features/settings"
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneLibrary",
