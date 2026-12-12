@@ -1330,16 +1330,20 @@ extension Components {
             }
         }
         public struct PlaylistCreated: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var name: Swift.String
             public var playlistId: Swift.String
             public init(
+                correlationId: Swift.String? = nil,
                 name: Swift.String,
                 playlistId: Swift.String
             ) {
+                self.correlationId = correlationId
                 self.name = name
                 self.playlistId = playlistId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case name
                 case playlistId = "playlist_id"
             }
@@ -1367,11 +1371,17 @@ extension Components {
             }
         }
         public struct PlaylistDeleted: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var playlistId: Swift.String
-            public init(playlistId: Swift.String) {
+            public init(
+                correlationId: Swift.String? = nil,
+                playlistId: Swift.String
+            ) {
+                self.correlationId = correlationId
                 self.playlistId = playlistId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case playlistId = "playlist_id"
             }
         }
@@ -1437,16 +1447,20 @@ extension Components {
             }
         }
         public struct PlaylistRenamed: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var name: Swift.String
             public var playlistId: Swift.String
             public init(
+                correlationId: Swift.String? = nil,
                 name: Swift.String,
                 playlistId: Swift.String
             ) {
+                self.correlationId = correlationId
                 self.name = name
                 self.playlistId = playlistId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case name
                 case playlistId = "playlist_id"
             }
@@ -1474,16 +1488,20 @@ extension Components {
             }
         }
         public struct PlaylistReordered: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var playlistId: Swift.String
             public var trackIds: [Swift.String]
             public init(
+                correlationId: Swift.String? = nil,
                 playlistId: Swift.String,
                 trackIds: [Swift.String]
             ) {
+                self.correlationId = correlationId
                 self.playlistId = playlistId
                 self.trackIds = trackIds
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case playlistId = "playlist_id"
                 case trackIds = "track_ids"
             }
@@ -2590,16 +2608,20 @@ extension Components {
         }
         public struct TrackAcquisitionCompleted: Codable, Hashable, Sendable {
             public var audioRef: Swift.String
+            public var correlationId: Swift.String?
             public var trackId: Swift.String
             public init(
                 audioRef: Swift.String,
+                correlationId: Swift.String? = nil,
                 trackId: Swift.String
             ) {
                 self.audioRef = audioRef
+                self.correlationId = correlationId
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
                 case audioRef = "audio_ref"
+                case correlationId = "correlation_id"
                 case trackId = "track_id"
             }
         }
@@ -2626,16 +2648,20 @@ extension Components {
             }
         }
         public struct TrackAcquisitionFailed: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var reason: Swift.String
             public var trackId: Swift.String
             public init(
+                correlationId: Swift.String? = nil,
                 reason: Swift.String,
                 trackId: Swift.String
             ) {
+                self.correlationId = correlationId
                 self.reason = reason
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case reason
                 case trackId = "track_id"
             }
@@ -2664,22 +2690,26 @@ extension Components {
         }
         public struct TrackAcquisitionProgress: Codable, Hashable, Sendable {
             public var artist: Swift.String
+            public var correlationId: Swift.String?
             public var stage: Components.Schemas.AcquisitionStage
             public var title: Swift.String
             public var trackId: Swift.String
             public init(
                 artist: Swift.String,
+                correlationId: Swift.String? = nil,
                 stage: Components.Schemas.AcquisitionStage,
                 title: Swift.String,
                 trackId: Swift.String
             ) {
                 self.artist = artist
+                self.correlationId = correlationId
                 self.stage = stage
                 self.title = title
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
                 case artist
+                case correlationId = "correlation_id"
                 case stage
                 case title
                 case trackId = "track_id"
@@ -2709,19 +2739,23 @@ extension Components {
         }
         public struct TrackAcquisitionStarted: Codable, Hashable, Sendable {
             public var artist: Swift.String
+            public var correlationId: Swift.String?
             public var title: Swift.String
             public var trackId: Swift.String
             public init(
                 artist: Swift.String,
+                correlationId: Swift.String? = nil,
                 title: Swift.String,
                 trackId: Swift.String
             ) {
                 self.artist = artist
+                self.correlationId = correlationId
                 self.title = title
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
                 case artist
+                case correlationId = "correlation_id"
                 case title
                 case trackId = "track_id"
             }
@@ -2751,11 +2785,17 @@ extension Components {
         public struct TrackAddedToLibraryData: Codable, Hashable, Sendable {
             public var value1: Components.Schemas.TrackDTO
             public struct Value2Payload: Codable, Hashable, Sendable {
+                public var correlationId: Swift.String?
                 public var trackId: Swift.String
-                public init(trackId: Swift.String) {
+                public init(
+                    correlationId: Swift.String? = nil,
+                    trackId: Swift.String
+                ) {
+                    self.correlationId = correlationId
                     self.trackId = trackId
                 }
                 public enum CodingKeys: String, CodingKey {
+                    case correlationId = "correlation_id"
                     case trackId = "track_id"
                 }
             }
@@ -2799,16 +2839,20 @@ extension Components {
             }
         }
         public struct TrackAddedToPlaylist: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var playlistId: Swift.String
             public var trackId: Swift.String
             public init(
+                correlationId: Swift.String? = nil,
                 playlistId: Swift.String,
                 trackId: Swift.String
             ) {
+                self.correlationId = correlationId
                 self.playlistId = playlistId
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case playlistId = "playlist_id"
                 case trackId = "track_id"
             }
@@ -2911,11 +2955,17 @@ extension Components {
             }
         }
         public struct TrackDeleted: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var trackId: Swift.String
-            public init(trackId: Swift.String) {
+            public init(
+                correlationId: Swift.String? = nil,
+                trackId: Swift.String
+            ) {
+                self.correlationId = correlationId
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case trackId = "track_id"
             }
         }
@@ -2942,16 +2992,20 @@ extension Components {
             }
         }
         public struct TrackRemovedFromPlaylist: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var playlistId: Swift.String
             public var trackId: Swift.String
             public init(
+                correlationId: Swift.String? = nil,
                 playlistId: Swift.String,
                 trackId: Swift.String
             ) {
+                self.correlationId = correlationId
                 self.playlistId = playlistId
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case playlistId = "playlist_id"
                 case trackId = "track_id"
             }
@@ -2979,16 +3033,20 @@ extension Components {
             }
         }
         public struct TrackReplaceFailed: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var reason: Swift.String
             public var trackId: Swift.String
             public init(
+                correlationId: Swift.String? = nil,
                 reason: Swift.String,
                 trackId: Swift.String
             ) {
+                self.correlationId = correlationId
                 self.reason = reason
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case reason
                 case trackId = "track_id"
             }
@@ -3035,16 +3093,20 @@ extension Components {
             }
         }
         public struct TracksAddedToPlaylist: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var playlistId: Swift.String
             public var trackIds: [Swift.String]
             public init(
+                correlationId: Swift.String? = nil,
                 playlistId: Swift.String,
                 trackIds: [Swift.String]
             ) {
+                self.correlationId = correlationId
                 self.playlistId = playlistId
                 self.trackIds = trackIds
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case playlistId = "playlist_id"
                 case trackIds = "track_ids"
             }
@@ -3072,16 +3134,20 @@ extension Components {
             }
         }
         public struct TracksRemovedFromPlaylist: Codable, Hashable, Sendable {
+            public var correlationId: Swift.String?
             public var playlistId: Swift.String
             public var trackIds: [Swift.String]
             public init(
+                correlationId: Swift.String? = nil,
                 playlistId: Swift.String,
                 trackIds: [Swift.String]
             ) {
+                self.correlationId = correlationId
                 self.playlistId = playlistId
                 self.trackIds = trackIds
             }
             public enum CodingKeys: String, CodingKey {
+                case correlationId = "correlation_id"
                 case playlistId = "playlist_id"
                 case trackIds = "track_ids"
             }

@@ -3,8 +3,10 @@ package handler_test
 import (
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"bufio"
 	"encoding/json"
@@ -126,6 +128,36 @@ func TestWire_EveryFrameTheStreamSendsMatchesItsSchemaInTheSpec(t *testing.T) {
 		}
 		if frame.id == "" {
 			t.Errorf("the %s frame carries no id, so a client cannot resume from it", frame.event)
+		}
+		apispectest.StreamFrameConforms(t, spec, eventsPath, frame.json(t))
+	}
+}
+
+func TestWire_EveryFramePublishedUnderAJourneyCarriesItsIdAndMatchesItsSchema(t *testing.T) {
+	spec := committedSpec(t)
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	uid := ids.NewUserId(ids.Real())
+	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
+	stream := openWireStream(t, srv.URL, "")
+	readUntil(t, stream, func(l string) bool { return strings.HasPrefix(l, ":") })
+	journey := correlation.New()
+	ctx := logging.ContextWithCorrelationID(t.Context(), journey)
+
+	payloads := wirePayloads()
+	for _, payload := range payloads {
+		bus.Publish(ctx, uid, payload)
+	}
+
+	for range payloads {
+		frame := readFrame(t, stream)
+		var data struct {
+			CorrelationID string `json:"correlation_id"`
+		}
+		if err := json.Unmarshal([]byte(frame.data), &data); err != nil {
+			t.Fatalf("decode the %s data: %v", frame.event, err)
+		}
+		if data.CorrelationID != journey.String() {
+			t.Errorf("the %s frame carries correlation_id %q, want %q", frame.event, data.CorrelationID, journey)
 		}
 		apispectest.StreamFrameConforms(t, spec, eventsPath, frame.json(t))
 	}

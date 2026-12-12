@@ -169,6 +169,54 @@ func TestSLOQueries_RowsCopiedFromProdDoNotMoveTheCounts(t *testing.T) {
 	}
 }
 
+func seedOpenStart(t *testing.T, tx pgx.Tx, event synthEvent, correlation string) {
+	t.Helper()
+	payload, err := json.Marshal(event.Payload)
+	if err != nil {
+		t.Fatalf("encode payload: %v", err)
+	}
+	if _, err := tx.Exec(t.Context(),
+		`INSERT INTO open_client_events (event_type, event_id, correlation_id, payload, occurred_at, platform, app_version)
+		 VALUES ($1, uuid_generate_v4(), $2, $3::jsonb, $4, 'web', '1.0')`,
+		event.EventType, correlation, string(payload), synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond)); err != nil {
+		t.Fatalf("seed the open %s: %v", event.EventType, err)
+	}
+}
+
+func seedWithOpenStart(t *testing.T, tx pgx.Tx, events []synthEvent, startType string) {
+	t.Helper()
+	var signedIn []synthEvent
+	for _, event := range events {
+		if event.EventType != startType {
+			signedIn = append(signedIn, event)
+			continue
+		}
+		seedOpenStart(t, tx, event, event.CorrelationID)
+	}
+	seedJourney(t, tx, signedIn, false)
+}
+
+func TestSLOQueries_ASignedOutStartJoinsItsSignedInEndByCorrelationIdAlone(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	const slo, startType = "account-signin-1s", "signin_submitted"
+	const correlation = "00000000-0000-4000-8000-0000000000c1"
+	pair := readSynth(t)[slo]
+	var spec domain.SLOSpec
+	for _, candidate := range domain.SLOSpecs() {
+		if candidate.Name == slo {
+			spec = candidate
+		}
+	}
+	tx := inTx(t, dbtest.Pool(t))
+	seedWithOpenStart(t, tx, withCorrelation(pair.Good, correlation), startType)
+
+	good, total := runQuery(t, tx, queriesByID()[spec.Query], spec.Column)
+
+	if good != 1 || total != 1 {
+		t.Errorf("%s counted good=%d total=%d, want good=1 total=1", slo, good, total)
+	}
+}
+
 func withCorrelation(events []synthEvent, correlation string) []synthEvent {
 	out := make([]synthEvent, len(events))
 	for i, event := range events {

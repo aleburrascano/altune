@@ -2,14 +2,21 @@ package egress_test
 
 import (
 	"altune/api/platform/outbound/internal/adapters/egress"
+	"altune/api/platform/outbound/internal/adapters/pacing"
+	"altune/api/platform/outbound/internal/adapters/retry"
+	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/errtest"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/logging"
 	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestGetJSON_non200IsError(t *testing.T) {
@@ -328,6 +335,124 @@ func TestWithHeader_emptyValueNotSet(t *testing.T) {
 	}
 	if gotUA != "set" {
 		t.Errorf("X-Other = %q, want %q", gotUA, "set")
+	}
+}
+
+type recordingProvider struct {
+	srv  *httptest.Server
+	mu   sync.Mutex
+	seen []http.Header
+}
+
+func newRecordingProvider(t *testing.T) *recordingProvider {
+	t.Helper()
+	p := &recordingProvider{}
+	p.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.mu.Lock()
+		p.seen = append(p.seen, r.Header.Clone())
+		first := len(p.seen) == 1
+		p.mu.Unlock()
+		if first {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(p.srv.Close)
+	return p
+}
+
+func (p *recordingProvider) retryingClient(t *testing.T) *http.Client {
+	t.Helper()
+	noSleep := func(context.Context, time.Duration) error { return nil }
+	pacer, err := pacing.New(clock.Now, noSleep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := retry.SystemOptions()
+	options.Sleep = noSleep
+	transport, err := retry.New(p.srv.Client().Transport, pacer, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return egress.MustNewClient("probe", egress.Policy{Timeout: time.Second, Retry: egress.RetryByTransport, Breaker: egress.BreakerNone}, transport)
+}
+
+func (p *recordingProvider) correlationHeadersSeen() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var found []string
+	for _, header := range p.seen {
+		for name := range header {
+			if strings.EqualFold(name, httpserver.CorrelationIDHeader) {
+				found = append(found, name)
+			}
+		}
+	}
+	return found
+}
+
+func (p *recordingProvider) requestCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.seen)
+}
+
+func noError(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func sendHead(t *testing.T, ctx context.Context, client *http.Client, url string) {
+	t.Helper()
+	head, err := egress.NewHeadRequest(ctx, url)
+	noError(t, err)
+	resp, err := egress.Send(client, head)
+	noError(t, err)
+	_ = resp.Body.Close()
+}
+
+func everyRequestHelper(ctx context.Context, client *http.Client, url string) map[string]func(t *testing.T) {
+	var dst map[string]any
+	return map[string]func(t *testing.T){
+		"GetJSON through a retry": func(t *testing.T) { noError(t, egress.GetJSON(ctx, client, url, &dst)) },
+		"GetBytes": func(t *testing.T) {
+			_, _, err := egress.GetBytes(ctx, client, url)
+			noError(t, err)
+		},
+		"GetText": func(t *testing.T) {
+			_, err := egress.GetText(ctx, client, url, 64, "probe")
+			noError(t, err)
+		},
+		"PostJSON": func(t *testing.T) {
+			_, err := egress.PostJSON(ctx, client, url, []byte(`{}`), &dst)
+			noError(t, err)
+		},
+		"PostBytesCapped": func(t *testing.T) {
+			_, _, err := egress.PostBytesCapped(ctx, client, url, strings.NewReader("{}"), 64)
+			noError(t, err)
+		},
+		"Send a HEAD": func(t *testing.T) { sendHead(t, ctx, client, url) },
+	}
+}
+
+func TestRequests_NeverCarryTheCorrelationIdToAProvider(t *testing.T) {
+	provider := newRecordingProvider(t)
+	client := provider.retryingClient(t)
+	ctx := logging.ContextWithCorrelationID(t.Context(), correlation.New())
+	calls := everyRequestHelper(ctx, client, provider.srv.URL)
+
+	for name, call := range calls {
+		t.Run(name, call)
+	}
+
+	if got := provider.requestCount(); got <= len(calls) {
+		t.Fatalf("the provider saw %d requests, want more than %d, so the retried one is covered", got, len(calls))
+	}
+	if leaked := provider.correlationHeadersSeen(); len(leaked) > 0 {
+		t.Errorf("the provider received %v", leaked)
 	}
 }
 

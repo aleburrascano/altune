@@ -1,6 +1,7 @@
 package events
 
 import (
+	"altune/api/shared/correlation"
 	"altune/api/shared/ids"
 	"context"
 	"time"
@@ -30,11 +31,12 @@ const (
 )
 
 type Event struct {
-	ID        uint64     `json:"id"`
-	Type      EventType  `json:"type"`
-	UserID    ids.UserId `json:"-"`
-	Payload   Payload    `json:"payload"`
-	Timestamp time.Time  `json:"timestamp"`
+	ID            uint64         `json:"id"`
+	Type          EventType      `json:"type"`
+	UserID        ids.UserId     `json:"-"`
+	Payload       Payload        `json:"payload"`
+	Timestamp     time.Time      `json:"timestamp"`
+	CorrelationID correlation.ID `json:"correlation_id,omitempty"`
 }
 
 type Publisher interface {

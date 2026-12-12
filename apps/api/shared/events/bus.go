@@ -108,11 +108,12 @@ func (b *InProcessBus) Publish(ctx context.Context, userId ids.UserId, payload P
 	us.nextID++
 	b.recordIssuedID(ctx, us.nextID)
 	evt := Event{
-		ID:        us.nextID,
-		Type:      payload.EventType(),
-		UserID:    userId,
-		Payload:   payload,
-		Timestamp: b.now().UTC(),
+		ID:            us.nextID,
+		Type:          payload.EventType(),
+		UserID:        userId,
+		Payload:       payload,
+		Timestamp:     b.now().UTC(),
+		CorrelationID: logging.CorrelationIDFromContext(ctx),
 	}
 
 	b.appendToRing(us, evt)

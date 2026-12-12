@@ -2192,6 +2192,7 @@ export interface components {
       readonly id: string;
     };
     readonly PlaylistDeleted: {
+      readonly correlation_id?: string;
       readonly playlist_id: string;
     };
     readonly PlaylistDeletedFrame: {
@@ -2527,6 +2528,7 @@ export interface components {
     readonly TokenTypeName: 'bearer';
     readonly TrackAcquisitionCompleted: {
       readonly audio_ref: string;
+      readonly correlation_id?: string;
       readonly track_id: string;
     };
     readonly TrackAcquisitionCompletedFrame: {
@@ -2542,6 +2544,7 @@ export interface components {
     };
     readonly TrackAcquisitionProgress: {
       readonly artist: string;
+      readonly correlation_id?: string;
       readonly stage: components['schemas']['AcquisitionStage'];
       readonly title: string;
       readonly track_id: string;
@@ -2553,6 +2556,7 @@ export interface components {
     };
     readonly TrackAcquisitionStarted: {
       readonly artist: string;
+      readonly correlation_id?: string;
       readonly title: string;
       readonly track_id: string;
     };
@@ -3223,21 +3227,26 @@ interface SharedShape61 {
 }
 type SharedShape62 = null | components['schemas']['MetadataBody'];
 interface SharedShape63 {
+  readonly correlation_id?: string;
   readonly name: string;
   readonly playlist_id: string;
 }
 interface SharedShape64 {
+  readonly correlation_id?: string;
   readonly playlist_id: string;
   readonly track_ids: readonly string[];
 }
 interface SharedShape65 {
+  readonly correlation_id?: string;
   readonly reason: string;
   readonly track_id: string;
 }
 interface SharedShape66 {
+  readonly correlation_id?: string;
   readonly track_id: string;
 }
 interface SharedShape67 {
+  readonly correlation_id?: string;
   readonly playlist_id: string;
   readonly track_id: string;
 }
