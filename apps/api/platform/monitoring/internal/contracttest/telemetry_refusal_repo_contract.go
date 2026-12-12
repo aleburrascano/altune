@@ -23,6 +23,8 @@ func RefusalRepoContract(t *testing.T, newRepo func(t *testing.T) RefusalRepoUnd
 	}
 }
 
+const refusalContractDay = 24 * time.Hour
+
 var refusalContractHour = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 
 func refusalContractDelta(hour time.Time, platform domain.RefusalPlatform, count uint64) domain.RefusalDelta {
@@ -48,7 +50,7 @@ func contractRefusalsAddUpInOneRow(t *testing.T, r RefusalRepoUnderTest) {
 }
 
 func contractRefusalsPruneKeepsTheRetention(t *testing.T, r RefusalRepoUnderTest) {
-	now := refusalContractHour.Add(24 * time.Hour)
+	now := refusalContractHour.Add(refusalContractDay)
 	if err := r.Add(t.Context(), []domain.RefusalDelta{
 		refusalContractDelta(now.Add(-domain.RefusalRetention-time.Hour), domain.RefusalPlatformWeb, 1),
 		refusalContractDelta(now.Add(-domain.RefusalRetention+time.Hour), domain.RefusalPlatformWeb, 1),
