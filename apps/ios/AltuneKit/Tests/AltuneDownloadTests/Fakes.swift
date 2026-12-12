@@ -101,6 +101,14 @@ final class FakeAcquisition: AcquisitionPort {
         return await withCheckedContinuation { waiting.append($0) }
     }
 
+    var reported: StatusOutcome = .unavailable(.unknown)
+    private(set) var statusCalls: [String] = []
+
+    func status(trackID: String) async -> StatusOutcome {
+        statusCalls.append(trackID)
+        return reported
+    }
+
     var isWaiting: Bool {
         !waiting.isEmpty
     }

@@ -4,9 +4,24 @@ import { saveStateOf } from '@features/search/core/owned';
 import { searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
-import { libraryAddEvent, useTelemetry } from '@shared/telemetry';
+import {
+  beginAddTapped,
+  beginRetryTapped,
+  endRowShowsAdded,
+  endTrackCreatedResponse,
+  endTrackRowShown,
+  holdCopy,
+  holdSaveRequested,
+  holdStarted,
+  libraryAddEvent,
+  recordEnded,
+  rollbackReasonOf,
+  saveSubject,
+  useTelemetry,
+} from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -31,16 +46,18 @@ export function useSaveTrack(searchId: string | null): SaveControl {
   const { library } = useSearchPorts();
   const client = useQueryClient();
   const telemetry = useTelemetry();
+  const perform = usePerformAction();
   const [busy, setBusy] = useState(NO_KEYS);
 
   const mutation = useMutation({
     mutationFn: async (hit: Hit) => {
       if (isRetry(hit) && hit.ownedTrackId !== null) {
         await library.retryDownload(hit.ownedTrackId);
-        return;
+        return undefined;
       }
       const track = toNewTrack(hit);
-      await library.addTrack(track);
+      const saved = await library.addTrack(track);
+      telemetry.record(holdSaveRequested(telemetry, saved.id));
       telemetry.record(
         libraryAddEvent(searchId, {
           provider: hit.sources[0]?.provider ?? null,
@@ -49,6 +66,7 @@ export function useSaveTrack(searchId: string | null): SaveControl {
           resultSignature: hit.resultSignature,
         }),
       );
+      return saved.id;
     },
     onMutate: (hit) => {
       setBusy((keys) => [...keys, saveKeyOf(hit)]);
@@ -56,16 +74,54 @@ export function useSaveTrack(searchId: string | null): SaveControl {
     onError: (error) => {
       warn('[search] saving a track failed', error);
     },
-    onSettled: async (_reply, _error, hit) => {
+    onSettled: async (savedId, error, hit) => {
+      const created = telemetry.journeys.take('add_tapped', `${saveKeyOf(hit)}#created`);
+      if (created !== undefined) {
+        recordEnded(
+          telemetry,
+          endTrackCreatedResponse(
+            created,
+            error === null
+              ? { confirmed: true, rollback_reason: 'none' }
+              : { confirmed: false, rollback_reason: rollbackReasonOf(error) },
+            searchId ?? undefined,
+          ),
+        );
+      }
       await client.invalidateQueries({ queryKey: searchKeys.all });
       setBusy((keys) => keys.filter((key) => key !== saveKeyOf(hit)));
+      const tapped = telemetry.journeys.take('add_tapped', saveKeyOf(hit));
+      if (tapped !== undefined && error === null) recordEnded(telemetry, endRowShowsAdded(tapped));
+      const row =
+        savedId === undefined || error !== null
+          ? undefined
+          : telemetry.journeys.take('track_save_requested', saveSubject(savedId, 'row'));
+      if (row !== undefined) recordEnded(telemetry, endTrackRowShown(row));
     },
   });
+
+  function begin(hit: Hit): void {
+    if (isRetry(hit) && hit.ownedTrackId !== null) {
+      perform(
+        'acquisition.track.retry',
+        holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), hit.ownedTrackId),
+      );
+      return;
+    }
+    const added =
+      searchId === null
+        ? beginAddTapped(telemetry.journeyEnv)
+        : beginAddTapped(telemetry.journeyEnv, searchId);
+    holdCopy(telemetry, added, `${saveKeyOf(hit)}#created`);
+    perform('discover.result.add', holdStarted(telemetry, added, saveKeyOf(hit)));
+  }
 
   return {
     isBusy: (hit) => busy.includes(saveKeyOf(hit)),
     save: (hit) => {
-      if (!busy.includes(saveKeyOf(hit))) mutation.mutate(hit);
+      if (busy.includes(saveKeyOf(hit))) return;
+      begin(hit);
+      mutation.mutate(hit);
     },
     failure: mutation.isError
       ? (saveStateOf(mutation.variables) === 'failed'

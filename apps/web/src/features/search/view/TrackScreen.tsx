@@ -13,14 +13,19 @@ import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import {
+  subjectOf,
+  useDetailSession,
+  useDetailSettled,
+} from '@features/search/view/useDiscoverySignals';
 import { useEnrichment } from '@features/search/view/useEnrichment';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { strings } from '@generated/strings';
+import { ActionLink } from '@shared/actions';
 import { ActionMessages, formatDuration } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 
 function ownershipText(state: SaveState): string {
   switch (state) {
@@ -52,12 +57,13 @@ function FeaturedLinks({ names }: FeaturedLinksProps) {
       {names.map((name, index) => (
         <span key={`${String(index)}:${name}`}>
           {index > 0 && ', '}
-          <Link
+          <ActionLink
+            action="track-detail.featuring.open"
             to={featuringPath(name)}
             aria-label={strings.search.track.featuring.label({ name })}
           >
             {name}
-          </Link>
+          </ActionLink>
         </span>
       ))}
     </span>
@@ -92,7 +98,14 @@ interface TrackBodyProps {
 function TrackBody({ hit, source, backTo }: TrackBodyProps) {
   const { detail } = useSearchPorts();
   const { actions, failure, notice } = useRowActions();
+  const subject = subjectOf(source);
+  useDetailSession(hit.kind, subject);
   const related = useQuery(relatedTracksOptions(detail, source));
+  useDetailSettled(subject, {
+    kind: 'related_tracks',
+    status: related.status,
+    count: related.data?.items.length ?? 0,
+  });
   const enrichment = useEnrichment(hit);
   const wrongAlbum = useWrongAlbum(hit);
   const facts = factsOf(hit, enrichment);

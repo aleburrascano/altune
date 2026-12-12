@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct TrackListView: View {
@@ -12,6 +13,8 @@ struct TrackListView: View {
     @State private var removing: LibraryEntry?
     @State private var adding: [String] = []
     @State private var isAdding = false
+    @State private var numbering: LibraryEntry?
+    @State private var numberText = ""
 
     var body: some View {
         PagedBody(
@@ -32,11 +35,27 @@ struct TrackListView: View {
             titleVisibility: .visible,
             presenting: removing
         ) { track in
-            Button(Strings.Library.Delete.action, role: .destructive) {
+            ActionButton(
+                Strings.Library.Delete.action, action: .libraryBrowseTrackDelete, role: .destructive
+            ) {
                 Task { await tracks.actions.delete(track) }
             }
         } message: { _ in
             Text(Strings.Library.Track.DeleteDialog.body)
+        }
+        .alert(
+            Strings.Library.Track.Number.title,
+            isPresented: Binding(
+                get: { numbering != nil }, set: { if !$0 { numbering = nil } }),
+            presenting: numbering
+        ) { track in
+            TextField(Strings.Library.Track.Number.title, text: $numberText)
+                .keyboardType(.numberPad)
+            Button(Strings.Library.Track.Number.action) {
+                guard let number = Int(numberText), number > 0 else { return }
+                Task { await tracks.actions.setTrackNumber(track, to: number) }
+            }
+            Button(Strings.Common.Cancel.action, role: .cancel) {}
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
@@ -73,6 +92,10 @@ struct TrackListView: View {
                     onAddToPlaylist: {
                         adding = [track.id]
                         isAdding = true
+                    },
+                    onSetTrackNumber: {
+                        numberText = ""
+                        numbering = track
                     },
                     removal: TrackMenuItems.Removal(
                         title: Strings.Library.Track.DeleteFromLibrary.action, icon: Icon.delete,

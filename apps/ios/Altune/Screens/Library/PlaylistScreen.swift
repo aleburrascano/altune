@@ -3,6 +3,7 @@ import AltuneLibrary
 import AltuneOffline
 import AltuneShared
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct PlaylistScreen: View {
@@ -42,7 +43,7 @@ struct PlaylistScreen: View {
         .sheet(isPresented: $isRenaming) {
             NameSheet(
                 title: Strings.Library.Playlist.Rename.title, initial: page.playlist?.name ?? "",
-                submitLabel: Strings.Library.Playlist.Rename.action
+                submitLabel: Strings.Library.Playlist.Rename.action, action: .playlistsRename
             ) { name in
                 await page.rename(to: name).failureText
             }
@@ -57,7 +58,9 @@ struct PlaylistScreen: View {
             isPresented: $isDeleting,
             titleVisibility: .visible
         ) {
-            Button(Strings.Library.Playlist.Delete.action, role: .destructive) {
+            ActionButton(
+                Strings.Library.Playlist.Delete.action, action: .playlistsDelete, role: .destructive
+            ) {
                 Task { await delete() }
             }
         } message: {
@@ -69,7 +72,10 @@ struct PlaylistScreen: View {
             titleVisibility: .visible,
             presenting: removing
         ) { track in
-            Button(Strings.Library.Playlist.RemoveTrack.action, role: .destructive) {
+            ActionButton(
+                Strings.Library.Playlist.RemoveTrack.action, action: .playlistsTrackRemove,
+                role: .destructive
+            ) {
                 Task { failure = await page.remove(track).failureText }
             }
         } message: { _ in
@@ -182,6 +188,12 @@ struct PlaylistScreen: View {
                     among: tracks,
                     playback: page.playback,
                     actions: page.actions,
+                    move: TrackMenuItems.Move(
+                        canMoveUp: page.canMove(track, by: -1),
+                        canMoveDown: page.canMove(track, by: 1),
+                        perform: { step in
+                            Task { failure = await page.move(track, by: step).failureText }
+                        }),
                     removal: TrackMenuItems.Removal(
                         title: Strings.Library.Playlist.RemoveTrack.title, icon: Icon.removeCircle,
                         action: { removing = track })

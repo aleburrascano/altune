@@ -1,4 +1,5 @@
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 
 interface PlayControlsProps {
   busy: boolean;
@@ -9,12 +10,22 @@ interface PlayControlsProps {
 export function PlayControls({ busy, onPlayAll, onShuffle }: PlayControlsProps) {
   return (
     <>
-      <button type="button" className="button button-primary" disabled={busy} onClick={onPlayAll}>
+      <ActionButton
+        action="library-browse.play-all"
+        className="button button-primary"
+        disabled={busy}
+        onAct={onPlayAll}
+      >
         {busy ? strings.library.loading.status : strings.library.playAll.action}
-      </button>
-      <button type="button" className="button" disabled={busy} onClick={onShuffle}>
+      </ActionButton>
+      <ActionButton
+        action="library-browse.shuffle"
+        className="button"
+        disabled={busy}
+        onAct={onShuffle}
+      >
         {strings.library.shuffle.action}
-      </button>
+      </ActionButton>
     </>
   );
 }

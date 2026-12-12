@@ -17,6 +17,15 @@
     "library_album",
     "library_artist"
   ],
+  "actions": [
+    {"id": "library-browse.filter.select", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.query.submit", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.play-all", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.shuffle", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.delete", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-number.set", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.reacquire", "screen": "library", "event": "action_performed"}
+  ],
   "routes": [
     {
       "id": "GET /v1/library/albums"

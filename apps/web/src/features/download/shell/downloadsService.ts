@@ -1,17 +1,25 @@
 import type { ServerFrame } from '@features/download/core/frames';
+import type { LifecycleEvent } from '@features/download/core/lifecycle';
+import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { signalOf } from '@features/download/core/signals';
+import type { Outcome } from '@features/download/core/statusReport';
+import { expectedPhase, outcomeOf } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
   DownloadsService,
   Scheduler,
   StreamOpener,
 } from '@features/download/ports/downloadPorts';
+import type { StateSource } from '@features/download/shell/acquisitionReporter';
+import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
 import { warn } from '@shared/log';
+import type { Telemetry } from '@shared/telemetry';
 
 const LIBRARY_REFRESH_DELAY_MS = 300;
+const POLL_DOWN_MS = 10_000;
 
 export interface DownloadsServiceDeps {
   readonly opener: StreamOpener;
@@ -20,12 +28,15 @@ export interface DownloadsServiceDeps {
   readonly random: () => number;
   readonly now: () => number;
   readonly onLibraryChanged: () => void;
+  readonly telemetry: Telemetry;
 }
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
   const store = createDownloadsStore(deps.scheduler);
   const retrying = new Map<string, Promise<RetryOutcome>>();
+  const reporter = createAcquisitionReporter(deps.telemetry);
   let cancelRefresh: (() => void) | null = null;
+  let cancelPoll: (() => void) | null = null;
 
   function refreshLibrary(): void {
     if (cancelRefresh !== null) return;
@@ -39,11 +50,71 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     });
   }
 
+  async function settle(trackId: string, announced: Outcome): Promise<void> {
+    try {
+      const report = await deps.acquisition.status(trackId);
+      const outcome = outcomeOf(report, announced);
+      if (outcome !== null) reporter.settled(trackId, outcome, report);
+    } catch (error) {
+      warn('[download] reading the track status failed', error);
+      reporter.settled(trackId, announced, null);
+    }
+  }
+
+  function apply(event: LifecycleEvent, source: StateSource): void {
+    const changed =
+      event.type === 'started' || event.type === 'completed' || event.type === 'failed'
+        ? reporter.stateChanged(source)
+        : null;
+    store.send(event);
+    if (changed !== null && 'trackId' in event) {
+      const shown = store.getState().lifecycle.entries[event.trackId]?.phase;
+      reporter.stateShown(changed, shown === expectedPhase(event));
+    }
+    if (event.type === 'started' || event.type === 'progressed') {
+      if (event.meta.title !== null) reporter.barNamed(event.trackId);
+    }
+    if (event.type === 'completed' || event.type === 'failed') {
+      void settle(event.trackId, event.type);
+    }
+  }
+
   function handle(frame: ServerFrame): void {
     const signal = signalOf(frame);
     if (!signal.recognised) warn(`[download] ignored an unknown ${frame.event} frame`, frame.id);
-    if (signal.lifecycle !== null) store.send(signal.lifecycle);
+    if (signal.lifecycle !== null) apply(signal.lifecycle, 'sse');
     if (signal.libraryChanged) refreshLibrary();
+  }
+
+  async function pollOne(trackId: string): Promise<void> {
+    try {
+      const report = await deps.acquisition.status(trackId);
+      if (report.status === 'ready') apply({ type: 'completed', trackId }, 'poll');
+      if (report.status === 'failed') apply({ type: 'failed', trackId }, 'poll');
+      if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
+    } catch (error) {
+      warn('[download] polling the track status failed', error);
+    }
+  }
+
+  function pollWhileDown(): void {
+    stopPolling();
+    cancelPoll = deps.scheduler.after(POLL_DOWN_MS, () => {
+      cancelPoll = null;
+      const state = store.getState();
+      if (state.stream !== 'down') return;
+      Object.values(state.lifecycle.entries)
+        .filter((entry) => IN_FLIGHT_PHASES.some((phase) => phase === entry.phase))
+        .forEach((entry) => {
+          void pollOne(entry.trackId);
+        });
+      pollWhileDown();
+    });
+  }
+
+  function stopPolling(): void {
+    cancelPoll?.();
+    cancelPoll = null;
   }
 
   function connect(): () => void {
@@ -55,10 +126,13 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       onFrame: handle,
       onState: (state) => {
         store.setStream(state);
+        if (state === 'down') pollWhileDown();
+        else stopPolling();
       },
     });
     return () => {
       stopStream();
+      stopPolling();
       cancelRefresh?.();
       cancelRefresh = null;
       store.reset();

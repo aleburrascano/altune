@@ -5,7 +5,8 @@
       "apps/web/src/features/settings"
     ],
     "ios": [
-      "apps/ios/Altune/Screens/Settings"
+      "apps/ios/Altune/Screens/Settings",
+      "apps/ios/AltuneKit/Sources/AltuneSearch"
     ],
     "server": [
       "apps/api/search"
@@ -13,6 +14,12 @@
   },
   "screens": [
     "settings"
+  ],
+  "actions": [
+    {"id": "settings.theme.pick", "screen": "settings", "event": "action_performed"},
+    {"id": "settings.history.clear", "screen": "settings", "event": "clear_history_confirmed"},
+    {"id": "settings.backfill.run", "screen": "settings", "event": "backfill_tapped"},
+    {"id": "settings.sign-out.tap", "screen": "settings", "event": "action_performed"}
   ],
   "routes": [
     {

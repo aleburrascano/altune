@@ -8,6 +8,73 @@
 public import Foundation
 extension Components {
     public enum Schemas {
+        public struct AcquisitionFactsResponse: Codable, Hashable, Sendable {
+            public var completedAt: Foundation.Date
+            public var downloadMs: Swift.Int?
+            public var elapsedMs: Swift.Int
+            public var measuredSeconds: Swift.Double?
+            public var queueWaitMs: Swift.Int?
+            public var searchMs: Swift.Int?
+            public var selectMs: Swift.Int?
+            public var sourceCodec: Swift.String?
+            public var sourceKbps: Swift.Int?
+            public var storeMs: Swift.Int?
+            public var storedBytes: Swift.Int?
+            public var tagMs: Swift.Int?
+            public var targetSeconds: Swift.Double?
+            public var updateTrackMs: Swift.Int?
+            public var verifyMs: Swift.Int?
+            public init(
+                completedAt: Foundation.Date,
+                downloadMs: Swift.Int? = nil,
+                elapsedMs: Swift.Int,
+                measuredSeconds: Swift.Double? = nil,
+                queueWaitMs: Swift.Int? = nil,
+                searchMs: Swift.Int? = nil,
+                selectMs: Swift.Int? = nil,
+                sourceCodec: Swift.String? = nil,
+                sourceKbps: Swift.Int? = nil,
+                storeMs: Swift.Int? = nil,
+                storedBytes: Swift.Int? = nil,
+                tagMs: Swift.Int? = nil,
+                targetSeconds: Swift.Double? = nil,
+                updateTrackMs: Swift.Int? = nil,
+                verifyMs: Swift.Int? = nil
+            ) {
+                self.completedAt = completedAt
+                self.downloadMs = downloadMs
+                self.elapsedMs = elapsedMs
+                self.measuredSeconds = measuredSeconds
+                self.queueWaitMs = queueWaitMs
+                self.searchMs = searchMs
+                self.selectMs = selectMs
+                self.sourceCodec = sourceCodec
+                self.sourceKbps = sourceKbps
+                self.storeMs = storeMs
+                self.storedBytes = storedBytes
+                self.tagMs = tagMs
+                self.targetSeconds = targetSeconds
+                self.updateTrackMs = updateTrackMs
+                self.verifyMs = verifyMs
+            }
+            public enum CodingKeys: String, CodingKey {
+                case completedAt = "completed_at"
+                case downloadMs = "download_ms"
+                case elapsedMs = "elapsed_ms"
+                case measuredSeconds = "measured_seconds"
+                case queueWaitMs = "queue_wait_ms"
+                case searchMs = "search_ms"
+                case selectMs = "select_ms"
+                case sourceCodec = "source_codec"
+                case sourceKbps = "source_kbps"
+                case storeMs = "store_ms"
+                case storedBytes = "stored_bytes"
+                case tagMs = "tag_ms"
+                case targetSeconds = "target_seconds"
+                case updateTrackMs = "update_track_ms"
+                case verifyMs = "verify_ms"
+            }
+        }
         @frozen public enum AcquisitionStage: String, Codable, Hashable, Sendable, CaseIterable {
             case search = "search"
             case select = "select"
@@ -324,6 +391,29 @@ extension Components {
             case downloadFailed = "download_failed"
             case screenView = "screen_view"
             case playStart = "play_start"
+            case clearHistoryConfirmed = "clear_history_confirmed"
+            case historyClearFinished = "history_clear_finished"
+            case searchHistoryRead = "search_history_read"
+            case backfillTapped = "backfill_tapped"
+            case backfillFinished = "backfill_finished"
+            case removeDownloadsConfirmed = "remove_downloads_confirmed"
+            case removeResultShown = "remove_result_shown"
+            case trackSaveRequested = "track_save_requested"
+            case trackPlayable = "track_playable"
+            case acquireFinished = "acquire_finished"
+            case retryTapped = "retry_tapped"
+            case downloadBarShowsTrackName = "download_bar_shows_track_name"
+            case serverStateChanged = "server_state_changed"
+            case statusShown = "status_shown"
+            case libraryOpened = "library_opened"
+            case libraryFirstPageShown = "library_first_page_shown"
+            case listEndNear = "list_end_near"
+            case nextPageShown = "next_page_shown"
+            case trackRowShown = "track_row_shown"
+            case playlistChangeRequested = "playlist_change_requested"
+            case playlistChangeFinished = "playlist_change_finished"
+            case selectionActionConfirmed = "selection_action_confirmed"
+            case selectionActionFinished = "selection_action_finished"
             case actionPerformed = "action_performed"
         }
         public struct CollapsedArtistDTO: Codable, Hashable, Sendable {
@@ -829,25 +919,62 @@ extension Components {
             }
         }
         @frozen public enum EventTypeName: String, Codable, Hashable, Sendable, CaseIterable {
+            case acquireFinished = "acquire_finished"
             case actionPerformed = "action_performed"
+            case addTapped = "add_tapped"
+            case backfillFinished = "backfill_finished"
+            case backfillTapped = "backfill_tapped"
+            case clearHistoryConfirmed = "clear_history_confirmed"
             case clientError = "client_error"
             case completed = "completed"
+            case detailLeft = "detail_left"
+            case detailSettled = "detail_settled"
+            case detailShown = "detail_shown"
+            case downloadBarShowsTrackName = "download_bar_shows_track_name"
             case downloadFailed = "download_failed"
             case downloadUi = "download_ui"
             case failureShown = "failure_shown"
+            case historyClearFinished = "history_clear_finished"
             case libraryAdd = "library_add"
+            case libraryFirstPageShown = "library_first_page_shown"
+            case libraryOpened = "library_opened"
+            case listEndNear = "list_end_near"
+            case nextPageShown = "next_page_shown"
             case outboxFlushFailed = "outbox_flush_failed"
             case play = "play"
             case playStart = "play_start"
             case playbackHealth = "playback_health"
+            case playlistChangeFinished = "playlist_change_finished"
+            case playlistChangeRequested = "playlist_change_requested"
+            case removeDownloadsConfirmed = "remove_downloads_confirmed"
+            case removeResultShown = "remove_result_shown"
             case resultClicked = "result_clicked"
+            case resultPicked = "result_picked"
+            case resultTapped = "result_tapped"
             case resultsShown = "results_shown"
+            case retryTapped = "retry_tapped"
+            case rowShowsAdded = "row_shows_added"
             case screenView = "screen_view"
+            case scrolledToEndOfPage = "scrolled_to_end_of_page"
             case searchDegraded = "search_degraded"
             case searchDetailHealth = "search_detail_health"
+            case searchEnded = "search_ended"
             case searchFailed = "search_failed"
+            case searchHistoryRead = "search_history_read"
+            case searchSubmitted = "search_submitted"
+            case selectionActionConfirmed = "selection_action_confirmed"
+            case selectionActionFinished = "selection_action_finished"
+            case serverStateChanged = "server_state_changed"
             case skip = "skip"
             case sseReconnect = "sse_reconnect"
+            case statusShown = "status_shown"
+            case suggestRequested = "suggest_requested"
+            case suggestionPicked = "suggestion_picked"
+            case suggestionsShown = "suggestions_shown"
+            case trackCreatedResponse = "track_created_response"
+            case trackPlayable = "track_playable"
+            case trackRowShown = "track_row_shown"
+            case trackSaveRequested = "track_save_requested"
             case userAction = "user_action"
             case wrongAlbum = "wrong_album"
             case acquisitionUi = "acquisition_ui"
@@ -3077,19 +3204,23 @@ extension Components {
             public var acquisitionStatus: Components.Schemas.AcquisitionStatusName
             public var failureReason: Swift.String?
             public var id: Components.Schemas.Uuid
+            public var serverFacts: Components.Schemas.AcquisitionFactsResponse?
             public init(
                 acquisitionStatus: Components.Schemas.AcquisitionStatusName,
                 failureReason: Swift.String? = nil,
-                id: Components.Schemas.Uuid
+                id: Components.Schemas.Uuid,
+                serverFacts: Components.Schemas.AcquisitionFactsResponse? = nil
             ) {
                 self.acquisitionStatus = acquisitionStatus
                 self.failureReason = failureReason
                 self.id = id
+                self.serverFacts = serverFacts
             }
             public enum CodingKeys: String, CodingKey {
                 case acquisitionStatus = "acquisition_status"
                 case failureReason = "failure_reason"
                 case id
+                case serverFacts = "server_facts"
             }
         }
         public struct TracksAddedToPlaylist: Codable, Hashable, Sendable {

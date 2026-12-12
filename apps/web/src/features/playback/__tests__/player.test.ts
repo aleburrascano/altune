@@ -268,6 +268,32 @@ describe('when playing fails', () => {
     expect(harness.engine.loaded).toHaveLength(1);
   });
 
+  it('asks the server to recover a track whose audio cannot play, once, and still shows the failure', async () => {
+    const harness = harnessOf();
+    harness.recovery.fails = true;
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+
+    harness.engine.emit({ type: 'failed', reason: 'decode' });
+    harness.engine.emit({ type: 'failed', reason: 'decode' });
+    await settle();
+
+    expect(harness.recovered).toEqual(['a']);
+    expect(harness.player.getSnapshot()).toMatchObject({ phase: 'failed', failure: 'unplayable' });
+  });
+
+  it('does not ask for recovery when the failure is only a first network drop', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+    harness.cached.clear();
+
+    harness.engine.emit({ type: 'failed', reason: 'network' });
+    await settle();
+
+    expect(harness.recovered).toEqual([]);
+  });
+
   it('marks a track without audio as unplayable', async () => {
     const harness = harnessOf();
     harness.player.playTracks([trackOf('x', { trackId: null })], 0);

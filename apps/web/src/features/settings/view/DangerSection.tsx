@@ -1,16 +1,18 @@
 import { useClearHistory } from '@features/settings/view/useClearHistory';
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
 import { ActionMessages, ConfirmDialog } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 interface DangerSectionProps {
-  signOut: ReactNode;
+  signOut: (confirmed: () => void) => ReactNode;
 }
 
 export function DangerSection({ signOut }: DangerSectionProps) {
   const [asking, setAsking] = useState(false);
   const history = useClearHistory();
+  const perform = usePerformAction();
 
   function done(): void {
     setAsking(false);
@@ -42,7 +44,11 @@ export function DangerSection({ signOut }: DangerSectionProps) {
         failure={null}
         notice={history.cleared ? strings.library.searchHistory.cleared.status : null}
       />
-      <div>{signOut}</div>
+      <div>
+        {signOut(() => {
+          perform('settings.sign-out.tap');
+        })}
+      </div>
       {asking && (
         <ConfirmDialog
           title={strings.settings.clearHistory.confirm.title}

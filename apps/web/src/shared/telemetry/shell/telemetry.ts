@@ -1,5 +1,6 @@
 import type { BuiltEvent } from '@shared/telemetry/core/events';
 import { isOpenEvent, screenViewEvent, withSession } from '@shared/telemetry/core/events';
+import { createJourneyBook } from '@shared/telemetry/core/journeyBook';
 import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
 import type { Telemetry, TelemetryDeps } from '@shared/telemetry/ports/telemetry';
 import { createClientErrorReporter } from '@shared/telemetry/shell/clientErrors';
@@ -19,6 +20,7 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
   }
 
   const outbox = createOutbox(deps);
+  const journeys = createJourneyBook();
 
   function record(event: BuiltEvent): void {
     if (isOpenEvent(event, signedIn)) outbox.enqueue(event, true);
@@ -47,6 +49,7 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
       nowMs: () => clock.monotonicNow(),
       newCorrelationId: () => clock.newId(),
     },
+    journeys,
     record,
     recordScreenView: (screen) => {
       record(screenViewEvent(screen));
@@ -58,6 +61,7 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
     },
     signOut: () => {
       outbox.clear();
+      journeys.clear();
       signedIn = false;
       sessionId = makeSessionId(clock.now(), clock.random());
       lastActivityMs = clock.now();

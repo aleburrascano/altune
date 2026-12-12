@@ -39,6 +39,30 @@ export function addedText(outcome: AddOutcome, playlistName: string): string {
   return `${added} ${strings.library.addToPlaylist.skipped.status({ count: outcome.skipped })}`;
 }
 
+export function movedIds(
+  ids: readonly string[],
+  trackId: string,
+  step: -1 | 1,
+): readonly string[] | null {
+  const from = ids.indexOf(trackId);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  return ids.map((id, index) => {
+    if (index === from) return ids[to] ?? id;
+    if (index === to) return ids[from] ?? id;
+    return id;
+  });
+}
+
+const TRACK_NUMBER_PATTERN = /^\d{1,9}$/;
+
+export function parseTrackNumber(raw: string): number | null {
+  const text = raw.trim();
+  if (!TRACK_NUMBER_PATTERN.test(text)) return null;
+  const value = Number(text);
+  return value >= 1 ? value : null;
+}
+
 export function createdText({ playlist, outcome }: CreatedPlaylist): string {
   if (outcome === null) {
     return strings.library.addToPlaylist.notAdded.failed({ name: playlist.name });

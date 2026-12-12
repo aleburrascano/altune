@@ -1,8 +1,8 @@
 import {
+  beginResultsShown,
   beginSearchSubmitted,
   beginSigninSubmitted,
   buildFailureShown,
-  buildResultsShown,
   buildScreenView,
   continueResultsShown,
   endSearchEnded,
@@ -205,9 +205,16 @@ describe('the session marker', () => {
 
 describe('typed fields', () => {
   it('keeps an explicit null on the wire and drops an undefined field', () => {
-    expect(buildResultsShown({ results: [{ provider: null, position: 0 }] }, 's-1')).toEqual({
+    const started = beginResultsShown(
+      fakeEnv().env,
+      { results: [{ provider: null, position: 0 }] },
+      's-1',
+    );
+
+    expect(started.event).toEqual({
       type: 'results_shown',
       search_id: 's-1',
+      correlation_id: 'journey-1',
       payload: { results: [{ provider: null, position: 0 }] },
     });
   });

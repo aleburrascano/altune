@@ -7,6 +7,7 @@ import {
   parseQueueState,
 } from '@features/playback/adapters/http/playbackDecode';
 import type {
+  AudioRecoveryPort,
   AudioUrlsPort,
   LyricsPort,
   QueueStatePort,
@@ -55,6 +56,14 @@ export function createHttpAudioUrlsPort(client: ApiClient): AudioUrlsPort {
   return {
     resolve: async (trackIds) =>
       parseAudioUrls(await client.send('POST', route('/v1/audio-urls'), { track_ids: trackIds })),
+  };
+}
+
+export function createHttpAudioRecoveryPort(client: ApiClient): AudioRecoveryPort {
+  return {
+    recover: async (trackId) => {
+      await client.send('POST', route('/v1/tracks/{trackId}/audio/recover', { trackId }));
+    },
   };
 }
 

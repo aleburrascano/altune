@@ -14,6 +14,7 @@ import { usePlayback } from '@features/search/view/usePlayback';
 import type { SaveControl } from '@features/search/view/useSaveTrack';
 import { useSaveTrack } from '@features/search/view/useSaveTrack';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { Thumb } from '@shared/ui';
 import { useState } from 'react';
 
@@ -91,19 +92,19 @@ function UnreleasedCard(props: UnreleasedCardProps) {
           </a>
         )}
         {hasManyVersions(hit) && (
-          <button
-            type="button"
+          <ActionButton
+            action="artist-unreleased.versions.open"
             className="button"
             aria-label={strings.search.versions.show.label({
               count: hit.versions.length,
               title: hit.title,
             })}
-            onClick={() => {
+            onAct={() => {
               setShowVersions(true);
             }}
           >
             {strings.search.versions.count({ count: hit.versions.length })}
-          </button>
+          </ActionButton>
         )}
       </div>
       <div className="hit-controls">

@@ -2,6 +2,7 @@ import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 
 interface DownloadsBarProps {
   items: readonly DownloadEntry[];
@@ -18,7 +19,12 @@ function segmentClass(index: number, activeIndex: number): string {
 export function DownloadsBar({ items, onOpen }: DownloadsBarProps) {
   const display = deriveBarDisplay(items);
   return (
-    <button type="button" className="downloads-bar" aria-haspopup="dialog" onClick={onOpen}>
+    <ActionButton
+      action="acquisition.list.open"
+      className="downloads-bar"
+      aria-haspopup="dialog"
+      onAct={onOpen}
+    >
       <span className="downloads-text">
         <span className="result-title">{display.heading}</span>
         <span className="muted result-line">{display.label}</span>
@@ -29,6 +35,6 @@ export function DownloadsBar({ items, onOpen }: DownloadsBarProps) {
           <span key={phase} className={segmentClass(index, display.activeIndex)} />
         ))}
       </span>
-    </button>
+    </ActionButton>
   );
 }

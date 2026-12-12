@@ -58,6 +58,7 @@ describe('search impressions', () => {
       {
         type: 'results_shown',
         search_id: 'search-1',
+        correlation_id: 'journey-1',
         payload: {
           results: [
             { result_signature: 'sig-1', position: 0, provider: 'deezer', confidence: 'high' },

@@ -1,5 +1,6 @@
 import type { LifecycleState } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
+import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type { StreamState } from '@features/download/core/stream';
 
 export interface StreamRequest {
@@ -21,6 +22,7 @@ export interface Scheduler {
 
 export interface AcquisitionPort {
   retry(trackId: string): Promise<RetryOutcome>;
+  status(trackId: string): Promise<TrackStatusReport>;
 }
 
 export interface DownloadsState {

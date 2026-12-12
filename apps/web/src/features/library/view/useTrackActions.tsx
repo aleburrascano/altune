@@ -4,19 +4,24 @@ import { libraryKeys } from '@features/library/core/queries';
 import type { LibraryTrack, QueueRequest } from '@features/library/core/types';
 import { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
+import { SetNumberDialog } from '@features/library/view/SetNumberDialog';
 import type { TrackRowActions } from '@features/library/view/TrackRows';
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
+import type { ActionName } from '@shared/telemetry';
+import { beginRetryTapped, holdStarted, useTelemetry } from '@shared/telemetry';
 import type { FailedText } from '@shared/ui';
 import { ConfirmDialog, failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const NO_IDS: readonly string[] = [];
 
 export interface DangerAction {
+  readonly action: ActionName;
   readonly label: string;
   readonly labelFor: (track: LibraryTrack) => string;
   readonly title: string;
@@ -24,6 +29,24 @@ export interface DangerAction {
   readonly messageFor: (track: LibraryTrack) => string;
   readonly failed: FailedText;
   readonly run: (track: LibraryTrack) => Promise<void>;
+}
+
+interface RenumberRequest {
+  readonly track: LibraryTrack;
+  readonly trackNumber: number;
+}
+
+interface ReacquireRun {
+  readonly error: Error | null;
+  readonly variables: LibraryTrack | undefined;
+}
+
+function reacquireFailure(run: ReacquireRun | null): string | null {
+  if (run === null || run.error === null || run.variables === undefined) return null;
+  return strings.library.track.reacquireNamed.failed({
+    title: run.variables.title,
+    reason: failureReason(failureKindOf(run.error)),
+  });
 }
 
 export interface TrackActions {
@@ -36,6 +59,7 @@ export interface TrackActions {
 export function useDeleteDanger(): DangerAction {
   const { library } = useLibraryPorts();
   return {
+    action: 'library-browse.track.delete',
     label: strings.library.delete.action,
     labelFor: (track) => strings.library.track.delete.label({ title: track.title }),
     title: strings.library.track.delete.title,
@@ -53,14 +77,38 @@ export function useDeleteDanger(): DangerAction {
   };
 }
 
+interface InFlight {
+  readonly enter: (key: string) => boolean;
+  readonly leave: (key: string) => void;
+}
+
+function useInFlight(): InFlight {
+  const held = useRef(new Set<string>());
+  return {
+    enter: (key) => {
+      if (held.current.has(key)) return false;
+      held.current.add(key);
+      return true;
+    },
+    leave: (key) => {
+      held.current.delete(key);
+    },
+  };
+}
+
 export function useTrackActions(
   tracks: readonly LibraryTrack[],
   danger: DangerAction,
 ): TrackActions {
   const { library, playback } = useLibraryPorts();
   const client = useQueryClient();
+  const perform = usePerformAction();
+  const telemetry = useTelemetry();
+  const inFlight = useInFlight();
   const [notice, setNotice] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(NO_IDS);
+  const [reacquiring, setReacquiring] = useState(NO_IDS);
+  const [numbering, setNumbering] = useState<LibraryTrack | null>(null);
   const [asked, setAsked] = useState<LibraryTrack | null>(null);
   const [adding, setAdding] = useState<LibraryTrack | null>(null);
 
@@ -84,8 +132,33 @@ export function useTrackActions(
       setRetrying((ids) => [...ids, track.id]);
     },
     onSettled: async (_reply, _error, track) => {
+      inFlight.leave(`retry:${track.id}`);
       setRetrying((ids) => ids.filter((id) => id !== track.id));
       await refresh();
+    },
+  });
+
+  const reacquire = useMutation({
+    mutationFn: (track: LibraryTrack) => library.reacquire(track.id),
+    onMutate: (track) => {
+      setReacquiring((ids) => [...ids, track.id]);
+    },
+    onSettled: async (_reply, _error, track) => {
+      inFlight.leave(`reacquire:${track.id}`);
+      setReacquiring((ids) => ids.filter((id) => id !== track.id));
+      await refresh();
+    },
+  });
+
+  const renumber = useMutation({
+    mutationFn: ({ track, trackNumber }: RenumberRequest) =>
+      library.setTrackNumber(track.id, trackNumber),
+    onSuccess: () => {
+      setNumbering(null);
+    },
+    onSettled: () => {
+      inFlight.leave('renumber');
+      return refresh();
     },
   });
 
@@ -94,7 +167,10 @@ export function useTrackActions(
     onSuccess: () => {
       setAsked(null);
     },
-    onSettled: refresh,
+    onSettled: () => {
+      inFlight.leave('remove');
+      return refresh();
+    },
   });
 
   const rows: TrackRowActions = {
@@ -108,9 +184,24 @@ export function useTrackActions(
       queueTrack('last', track);
     },
     retry: (track) => {
-      if (!retrying.includes(track.id)) retry.mutate(track);
+      if (!inFlight.enter(`retry:${track.id}`)) return;
+      perform(
+        'acquisition.track.retry',
+        holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), track.id),
+      );
+      retry.mutate(track);
     },
     isRetrying: (track) => retrying.includes(track.id),
+    reacquire: (track) => {
+      if (!inFlight.enter(`reacquire:${track.id}`)) return;
+      perform('library-browse.track.reacquire');
+      reacquire.mutate(track);
+    },
+    isReacquiring: (track) => reacquiring.includes(track.id),
+    editNumber: (track) => {
+      renumber.reset();
+      setNumbering(track);
+    },
     addToPlaylist: setAdding,
     dangerLabel: danger.label,
     dangerLabelFor: danger.labelFor,
@@ -134,10 +225,34 @@ export function useTrackActions(
               : null
           }
           onConfirm={() => {
-            if (!remove.isPending) remove.mutate(asked);
+            if (!inFlight.enter('remove')) return;
+            perform(danger.action);
+            remove.mutate(asked);
           }}
           onClose={() => {
             setAsked(null);
+          }}
+        />
+      )}
+      {numbering !== null && (
+        <SetNumberDialog
+          initial={numbering.trackNumber}
+          busy={renumber.isPending}
+          failure={
+            renumber.isError
+              ? strings.library.track.numberNamed.failed({
+                  title: numbering.title,
+                  reason: failureReason(failureKindOf(renumber.error)),
+                })
+              : null
+          }
+          onSubmit={(trackNumber) => {
+            if (!inFlight.enter('renumber')) return;
+            perform('library-browse.track-number.set');
+            renumber.mutate({ track: numbering, trackNumber });
+          }}
+          onClose={() => {
+            setNumbering(null);
           }}
         />
       )}
@@ -158,7 +273,7 @@ export function useTrackActions(
     overlay,
     failure: retry.isError
       ? strings.download.retry.failed({ reason: failureReason(failureKindOf(retry.error)) })
-      : null,
+      : reacquireFailure(reacquire.isError ? reacquire : null),
     notice,
   };
 }

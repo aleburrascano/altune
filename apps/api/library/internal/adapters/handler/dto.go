@@ -215,6 +215,79 @@ type TrackStatusResponse struct {
 	ID             uuid.UUID                   `json:"id"`
 	DownloadStatus music.AcquisitionStatusName `json:"acquisition_status"`
 	FailureReason  *string                     `json:"failure_reason,omitempty" format:"text"`
+	ServerFacts    *AcquisitionFactsResponse   `json:"server_facts,omitempty"`
+}
+
+type AcquisitionFactsResponse struct {
+	CompletedAt     time.Time `json:"completed_at"`
+	ElapsedMs       int64     `json:"elapsed_ms"`
+	QueueWaitMs     *int64    `json:"queue_wait_ms,omitempty"`
+	SearchMs        *int64    `json:"search_ms,omitempty"`
+	SelectMs        *int64    `json:"select_ms,omitempty"`
+	DownloadMs      *int64    `json:"download_ms,omitempty"`
+	VerifyMs        *int64    `json:"verify_ms,omitempty"`
+	TagMs           *int64    `json:"tag_ms,omitempty"`
+	StoreMs         *int64    `json:"store_ms,omitempty"`
+	UpdateTrackMs   *int64    `json:"update_track_ms,omitempty"`
+	SourceCodec     *string   `json:"source_codec,omitempty" format:"text"`
+	SourceKbps      *int      `json:"source_kbps,omitempty"`
+	TargetSeconds   *float64  `json:"target_seconds,omitempty"`
+	MeasuredSeconds *float64  `json:"measured_seconds,omitempty"`
+	StoredBytes     *int64    `json:"stored_bytes,omitempty"`
+}
+
+func acquisitionFactsToDTO(facts domain.AcquisitionFacts) *AcquisitionFactsResponse {
+	stage := func(name domain.StageName) *int64 {
+		ms, ok := facts.Stage(name)
+		if !ok {
+			return nil
+		}
+		return &ms
+	}
+	positive := func(text string) *string {
+		if text == "" {
+			return nil
+		}
+		return &text
+	}
+	return &AcquisitionFactsResponse{
+		CompletedAt:     facts.CompletedAt,
+		ElapsedMs:       facts.ElapsedMs,
+		QueueWaitMs:     stage(domain.StageQueue),
+		SearchMs:        stage(domain.StageSearch),
+		SelectMs:        stage(domain.StageSelect),
+		DownloadMs:      stage(domain.StageDownload),
+		VerifyMs:        stage(domain.StageIdentity),
+		TagMs:           stage(domain.StageTag),
+		StoreMs:         stage(domain.StageStore),
+		UpdateTrackMs:   stage(domain.StageUpdateTrack),
+		SourceCodec:     positive(facts.SourceCodec),
+		SourceKbps:      positiveInt(facts.SourceKbps),
+		TargetSeconds:   positiveFloat(facts.TargetSeconds),
+		MeasuredSeconds: positiveFloat(facts.MeasuredSeconds),
+		StoredBytes:     positiveInt64(facts.StoredBytes),
+	}
+}
+
+func positiveInt(n int) *int {
+	if n <= 0 {
+		return nil
+	}
+	return &n
+}
+
+func positiveInt64(n int64) *int64 {
+	if n <= 0 {
+		return nil
+	}
+	return &n
+}
+
+func positiveFloat(n float64) *float64 {
+	if n <= 0 {
+		return nil
+	}
+	return &n
 }
 
 type FeaturedArtistRequest struct {

@@ -28,7 +28,9 @@ struct OpenAPIEventSenderTests {
     func discovery() async throws {
         let transport = StubTransport()
         let (telemetry, store) = rig(transport)
+        let started = ClientEvent.beginSearchSubmitted(env: telemetry.journeys)
         let event = Impressions.event(
+            journey: started.journey,
             searchID: "s-1",
             hits: [ImpressionHit(resultSignature: "sig", provider: "deezer", confidence: "high")])
         await telemetry.record(event)
@@ -41,7 +43,8 @@ struct OpenAPIEventSenderTests {
         let body = try JSONDecoder().decode(JSONValue.self, from: Data(sent.body.utf8))
         #expect(body["type"] == .string("results_shown"))
         #expect(body["search_id"] == .string("s-1"))
-        #expect(body["event_id"] == .string("id-1"))
+        #expect(started.journey.correlationID == "id-1")
+        #expect(body["event_id"] == .string("id-2"))
         #expect(body["payload"]["results"].items.count == 1)
         #expect(body["payload"]["results"].items.first?["position"] == .int(0))
         #expect(body["payload"]["session_id"].text != nil)

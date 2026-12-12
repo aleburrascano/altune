@@ -28,8 +28,8 @@ public enum Impressions {
         return emittedFor != searchID
     }
 
-    public static func event(searchID: String, hits: [ImpressionHit]) -> ClientEvent {
-        let rows = hits.enumerated().map { position, hit in
+    public static func rows(_ hits: [ImpressionHit]) -> [EventResultsShownResultsRow] {
+        hits.enumerated().map { position, hit in
             EventResultsShownResultsRow(
                 resultSignature: hit.resultSignature ?? "",
                 position: position,
@@ -37,6 +37,13 @@ public enum Impressions {
                 confidence: hit.confidence.flatMap(
                     EventResultsShownResultsRowConfidence.init(rawValue:)))
         }
-        return ClientEvent.buildResultsShown(results: rows, searchID: searchID)
+    }
+
+    public static func event<Start: ResultsShownStarts>(
+        journey: Journey<Start>,
+        searchID: String,
+        hits: [ImpressionHit]
+    ) -> ClientEvent? {
+        ClientEvent.endResultsShown(journey: journey, results: rows(hits), searchID: searchID)
     }
 }

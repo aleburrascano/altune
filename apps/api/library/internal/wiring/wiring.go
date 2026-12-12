@@ -65,7 +65,7 @@ func New(d Deps) (*Module, error) {
 
 	setTrackNumber := service.NewSetTrackNumberService(catalogTracks)
 	listTracks := service.NewListTracksService(catalogTracks)
-	trackStatus := service.NewGetTrackStatusService(catalogTracks)
+	trackStatus := service.NewGetTrackStatusService(catalogTracks, persistence.NewPostgresTrackFactsRepository(d.DB, d.DBMetrics))
 	deleteTrack := service.NewDeleteTrackService(catalogTracks, d.AudioStore, d.Events, d.AudioMetrics, orphanedAudio)
 	backfillFeatured := service.MustNewBackfillFeaturedService(catalogTracks, catalogTracks, d.Featured, clock.Now, service.BackfillSettings{})
 	listFeaturing := service.NewListFeaturingService(catalogTracks)

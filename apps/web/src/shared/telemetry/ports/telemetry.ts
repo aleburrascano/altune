@@ -1,5 +1,6 @@
 import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
 import type { BuiltEvent, JourneyEnv, ScreenName, WireEvent } from '@shared/telemetry/core/events';
+import type { JourneyBook } from '@shared/telemetry/core/journeyBook';
 import type { OutboxEntry } from '@shared/telemetry/core/outbox';
 
 export interface TelemetryClock {
@@ -35,6 +36,7 @@ export interface TelemetryLog {
 
 export interface Telemetry {
   readonly journeyEnv: JourneyEnv;
+  readonly journeys: JourneyBook;
   readonly record: (event: BuiltEvent) => void;
   readonly recordScreenView: (screen: ScreenName) => void;
   readonly reportClientError: (error: unknown, source: ClientErrorSource) => void;

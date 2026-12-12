@@ -6,6 +6,7 @@ import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
 	"altune/api/library/librarytest"
+	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -701,8 +702,8 @@ func createTrackWithRawDuration(raw string) *strings.Reader {
 }
 
 func TestCreateTrack_ThrottlesPerUser(t *testing.T) {
-	clock := newFakeClock()
-	rig := newThrottledWriteRig(clock.now)
+	fake := newFakeClock()
+	rig := newThrottledWriteRig(fake.now)
 	user := ids.NewUserId(ids.Real())
 
 	for i := range trackWriteBurst {
@@ -719,7 +720,7 @@ func TestCreateTrack_ThrottlesPerUser(t *testing.T) {
 		t.Fatalf("stored tracks = %d, want %d: a throttled create must not insert", len(rig.tracks.Tracks), trackWriteBurst)
 	}
 
-	clock.advance(trackWriteEvery)
+	fake.advance(trackWriteEvery)
 	if rec := rig.createTrack(t, user, "After refill"); rec.Code != http.StatusCreated {
 		t.Fatalf("a refilled token must admit the next create, got %d (%s)", rec.Code, rec.Body.String())
 	}
@@ -862,5 +863,92 @@ func requireTransientLogged(t *testing.T, logs *memory.AuditCapture, op string, 
 	}
 	if cause := entry.Attrs["error"]; !strings.Contains(cause, repoErr.Error()) {
 		t.Errorf("catalog.db_transient error = %q, want the repository error %q", cause, repoErr)
+	}
+}
+
+func seededStatusRig(t *testing.T, facts *memory.TrackFacts) (*memory.TrackRepo, domain.TrackId, func() (map[string]any, int)) {
+	t.Helper()
+	repo := memory.NewTrackRepo()
+	trackId := librarytest.SeedTrack(t, repo, librarytest.UserId(), "Title", "Artist", "Album").ID()
+	get := func() (map[string]any, int) {
+		router := newRouter()
+		mountTracks(router, repo, trackDeps{facts: facts}, clock.Now)
+		rec := request(t, router, http.MethodGet, "/tracks/"+trackId.String()+"/status", nil)
+		var body map[string]any
+		if rec.Code == http.StatusOK {
+			decodeJSON(t, rec, &body)
+		}
+		return body, rec.Code
+	}
+	return repo, trackId, get
+}
+
+func TestTrackStatus_CarriesTheStoredOutcome(t *testing.T) {
+	facts := memory.NewTrackFacts()
+	_, trackId, get := seededStatusRig(t, facts)
+	facts.Facts[trackId] = domain.AcquisitionFacts{
+		CompletedAt:     time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		ElapsedMs:       9000,
+		StageMs:         map[domain.StageName]int64{domain.StageQueue: 120, domain.StageSearch: 800, domain.StageDownload: 3000},
+		SourceCodec:     "opus",
+		SourceKbps:      160,
+		TargetSeconds:   215,
+		MeasuredSeconds: 214.5,
+		StoredBytes:     5_000_000,
+	}
+
+	body, code := get()
+
+	if code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", code)
+	}
+	got, ok := body["server_facts"].(map[string]any)
+	if !ok {
+		t.Fatalf("server_facts missing from %v", body)
+	}
+	want := map[string]any{
+		"completed_at": "2026-12-01T10:00:00Z", "elapsed_ms": 9000.0,
+		"queue_wait_ms": 120.0, "search_ms": 800.0, "download_ms": 3000.0,
+		"source_codec": "opus", "source_kbps": 160.0,
+		"target_seconds": 215.0, "measured_seconds": 214.5, "stored_bytes": 5_000_000.0,
+	}
+	for key, value := range want {
+		if got[key] != value {
+			t.Errorf("server_facts.%s = %v, want %v", key, got[key], value)
+		}
+	}
+	if _, present := got["select_ms"]; present {
+		t.Errorf("select_ms is present although the outcome has no select stage: %v", got)
+	}
+}
+
+func TestTrackStatus_WithoutAnOutcomeHasNoServerFacts(t *testing.T) {
+	_, _, get := seededStatusRig(t, memory.NewTrackFacts())
+
+	body, code := get()
+
+	if code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", code)
+	}
+	if _, present := body["server_facts"]; present {
+		t.Errorf("server_facts = %v, want none", body["server_facts"])
+	}
+}
+
+func TestTrackStatus_AFailedFactsReadStillAnswersTheStatus(t *testing.T) {
+	facts := memory.NewTrackFacts()
+	facts.ErrOnRead = errors.New("outcomes table unavailable")
+	_, _, get := seededStatusRig(t, facts)
+
+	body, code := get()
+
+	if code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", code)
+	}
+	if _, present := body["server_facts"]; present {
+		t.Errorf("server_facts = %v, want none", body["server_facts"])
+	}
+	if _, present := body["acquisition_status"]; !present {
+		t.Errorf("acquisition_status missing from %v", body)
 	}
 }

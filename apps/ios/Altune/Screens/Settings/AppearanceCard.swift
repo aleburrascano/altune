@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct AppearanceCard: View {
@@ -22,6 +23,7 @@ struct AppearanceCard: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .onActionChange(of: appearance.preference, .settingsThemePick)
                 .padding(.horizontal, Tokens.Spacing.md)
                 .padding(.bottom, Tokens.Spacing.md)
                 .accessibilityIdentifier("settings-theme")

@@ -715,7 +715,11 @@ describe('Security: entries are owned by the user who queued them', () => {
   });
 });
 
-function persisted(eventId: string, overrides: Partial<OutboxEntry> = {}): OutboxEntry {
+type EntryOverrides = Partial<
+  Pick<OutboxEntry, 'event_id' | 'owner_user_id'> & Pick<DiscoveryEvent, 'type' | 'payload'>
+>;
+
+function persisted(eventId: string, overrides: EntryOverrides = {}): OutboxEntry {
   return { type: 'library_add', event_id: eventId, client_occurred_at: 't', ...overrides };
 }
 
@@ -995,7 +999,7 @@ describe('pure helpers', () => {
     return capOutbox(xs, max, 0);
   }
 
-  function entry(eventId: string, overrides: Partial<OutboxEntry> = {}): OutboxEntry {
+  function entry(eventId: string, overrides: EntryOverrides = {}): OutboxEntry {
     return {
       type: 'play',
       event_id: eventId,
@@ -1112,18 +1116,11 @@ describe('pure helpers', () => {
 });
 
 describe('capOutbox keeps diagnostics from evicting label-critical entries', () => {
-  function queued(eventId: string, type: OutboxEntry['type']): OutboxEntry {
-    return {
-      type,
-      event_id: eventId,
-      client_occurred_at: '2026-01-01T00:00:00.000Z',
-    };
-  }
   function label(id: string): OutboxEntry {
-    return queued(id, 'library_add');
+    return { type: 'library_add', event_id: id, client_occurred_at: '2026-01-01T00:00:00.000Z' };
   }
   function diagnostic(id: string): OutboxEntry {
-    return queued(id, 'client_error');
+    return { type: 'client_error', event_id: id, client_occurred_at: '2026-01-01T00:00:00.000Z' };
   }
 
   it('drops the oldest diagnostics first, however many arrive, and never a label', () => {

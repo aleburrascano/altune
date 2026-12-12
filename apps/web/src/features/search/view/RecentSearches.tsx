@@ -1,5 +1,6 @@
 import type { HistoryEntry } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { Loading, RetryNotice } from '@shared/ui';
 
 interface RecentSearchesProps {
@@ -34,9 +35,14 @@ export function RecentSearches({
           {strings.search.recent.title}
         </h2>
         {items.length > 0 && (
-          <button type="button" className="button" disabled={clearing} onClick={onClear}>
+          <ActionButton
+            action="discover.recent.clear"
+            className="button"
+            disabled={clearing}
+            onAct={onClear}
+          >
             {clearing ? strings.search.recent.clearing.status : strings.search.recent.clear.action}
-          </button>
+          </ActionButton>
         )}
       </div>
       {clearFailure !== null && (
@@ -50,15 +56,15 @@ export function RecentSearches({
         <ul className="result-list">
           {items.map((item) => (
             <li key={`${item.query}-${item.executedAt}`}>
-              <button
-                type="button"
+              <ActionButton
+                action="discover.recent.pick"
                 className="button recent-item"
-                onClick={() => {
+                onAct={() => {
                   onPick(item.query);
                 }}
               >
                 {item.query}
-              </button>
+              </ActionButton>
             </li>
           ))}
         </ul>

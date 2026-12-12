@@ -13,10 +13,10 @@ const REFUSED: SignOutReply = {
   error: new AuthApiError('AuthApiError', 'refused', STATUS_SERVER_ERROR, undefined),
 };
 
-function renderButton(fake: FakeAuthSource) {
+function renderButton(fake: FakeAuthSource, onConfirmed?: () => void) {
   render(
     <AuthProvider source={fake.source}>
-      <SignOutButton />
+      <SignOutButton onConfirmed={onConfirmed} />
     </AuthProvider>,
   );
   return userEvent.setup();
@@ -63,6 +63,26 @@ describe('SignOutButton', () => {
     expect(fake.signOutCount()).toBe(1);
     reply.resolve({ error: null });
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeEnabled();
+  });
+
+  it('tells the owner once, only when the person confirms, never for the first tap or cancel', async () => {
+    const reply = deferred<SignOutReply>();
+    const fake = fakeAuthSource({ signOut: () => reply.promise });
+    let confirmed = 0;
+    const user = renderButton(fake, () => {
+      confirmed += 1;
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(confirmed).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await user.click(screen.getByRole('button', { name: 'Signing out…' }));
+
+    expect(confirmed).toBe(1);
+    reply.resolve({ error: null });
   });
 
   it('says it failed, stays on screen and lets the person try again', async () => {

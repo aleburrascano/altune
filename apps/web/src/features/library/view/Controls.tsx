@@ -1,6 +1,7 @@
 import type { LibraryChip, LibrarySort } from '@features/library/core/libraryView';
 import { LIBRARY_CHIPS, MAX_QUERY_LENGTH, sortOptionsOf } from '@features/library/core/libraryView';
 import { strings } from '@generated/strings';
+import { ActionButton, usePerformAction } from '@shared/actions';
 import type { FormEvent } from 'react';
 import { useId } from 'react';
 
@@ -28,9 +29,11 @@ export function LibraryControls({
   onSort,
 }: LibraryControlsProps) {
   const ids = useId();
+  const perform = usePerformAction();
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    perform('library-browse.query.submit');
     onSubmit();
   }
 
@@ -72,16 +75,16 @@ export function LibraryControls({
       <ul className="chip-row" aria-label={strings.library.chips.label}>
         {LIBRARY_CHIPS.map((entry) => (
           <li key={entry.chip}>
-            <button
-              type="button"
+            <ActionButton
+              action="library-browse.filter.select"
               className="chip"
               aria-pressed={entry.chip === chip}
-              onClick={() => {
+              onAct={() => {
                 onChip(entry.chip);
               }}
             >
               {entry.label}
-            </button>
+            </ActionButton>
           </li>
         ))}
       </ul>

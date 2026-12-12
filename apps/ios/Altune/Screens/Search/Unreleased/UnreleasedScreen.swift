@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct UnreleasedScreen: View {
@@ -83,8 +84,11 @@ private struct UnreleasedBody: View {
         if model.isBudgetSpent {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 MutedText(Strings.Search.Unreleased.List.Slow.status)
-                Button(Strings.Search.CheckAgain.action) { Task { await model.checkAgain() } }
-                    .buttonStyle(PillButtonStyle(kind: .secondary))
+                ActionButton(
+                    Strings.Search.CheckAgain.action, action: .artistUnreleasedCheckAgain,
+                    perform: { Task { await model.checkAgain() } }
+                )
+                .buttonStyle(PillButtonStyle(kind: .secondary))
             }
         }
     }

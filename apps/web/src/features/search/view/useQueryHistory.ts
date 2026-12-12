@@ -5,6 +5,7 @@ import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
+import { buildSearchHistoryRead, useTelemetry } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -24,6 +25,7 @@ export interface SearchHistoryControl {
 export function useSearchHistory(): SearchHistoryControl {
   const { search } = useSearchPorts();
   const client = useQueryClient();
+  const telemetry = useTelemetry();
   const list = useQuery(historyOptions(search));
   const listKey = historyOptions(search).queryKey;
 
@@ -47,7 +49,16 @@ export function useSearchHistory(): SearchHistoryControl {
       warn('[search] clearing the history failed', error);
       client.setQueryData(listKey, context?.before);
     },
-    onSettled: () => client.invalidateQueries({ queryKey: searchKeys.history }),
+    onSettled: async (_reply, error) => {
+      await client.invalidateQueries({ queryKey: searchKeys.history });
+      if (error !== null) return;
+      telemetry.record(
+        buildSearchHistoryRead({
+          after_clear: true,
+          reappeared: client.getQueryData(listKey)?.length ?? 0,
+        }),
+      );
+    },
   });
 
   useReportQueryFailure(list.error, 'history');

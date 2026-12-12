@@ -37,33 +37,107 @@ const (
 	InteractionTypeScreenView
 	InteractionTypePlayStart
 	InteractionTypeActionPerformed
+	InteractionTypeSearchSubmitted
+	InteractionTypeSuggestRequested
+	InteractionTypeSuggestionsShown
+	InteractionTypeSuggestionPicked
+	InteractionTypeResultPicked
+	InteractionTypeSearchEnded
+	InteractionTypeScrolledToEndOfPage
+	InteractionTypeResultTapped
+	InteractionTypeDetailShown
+	InteractionTypeDetailSettled
+	InteractionTypeDetailLeft
+	InteractionTypeAddTapped
+	InteractionTypeRowShowsAdded
+	InteractionTypeTrackCreatedResponse
+	InteractionTypeLibraryOpened
+	InteractionTypeLibraryFirstPageShown
+	InteractionTypeListEndNear
+	InteractionTypeNextPageShown
+	InteractionTypeTrackRowShown
+	InteractionTypePlaylistChangeRequested
+	InteractionTypePlaylistChangeFinished
+	InteractionTypeSelectionActionConfirmed
+	InteractionTypeSelectionActionFinished
+	InteractionTypeTrackSaveRequested
+	InteractionTypeTrackPlayable
+	InteractionTypeAcquireFinished
+	InteractionTypeRetryTapped
+	InteractionTypeDownloadBarShowsTrackName
+	InteractionTypeServerStateChanged
+	InteractionTypeStatusShown
+	InteractionTypeClearHistoryConfirmed
+	InteractionTypeHistoryClearFinished
+	InteractionTypeSearchHistoryRead
+	InteractionTypeBackfillTapped
+	InteractionTypeBackfillFinished
+	InteractionTypeRemoveDownloadsConfirmed
+	InteractionTypeRemoveResultShown
 )
 
 var interactionTypeNames = map[InteractionType]string{
-	InteractionTypeSearchPerformed:     "search_performed",
-	InteractionTypeResultsShown:        "results_shown",
-	InteractionTypeResultClicked:       "result_clicked",
-	InteractionTypePlay:                "play",
-	InteractionTypeSkip:                "skip",
-	InteractionTypeCompleted:           "completed",
-	InteractionTypeLibraryAdd:          "library_add",
-	InteractionTypeWrongAlbum:          "wrong_album",
-	InteractionTypeSearchFailed:        "search_failed",
-	InteractionTypeSearchDegraded:      "search_degraded",
-	InteractionTypePlaybackHealth:      "playback_health",
-	InteractionTypeDetailHealth:        "search_detail_health",
-	InteractionTypeAcquisitionUi:       "download_ui",
-	InteractionTypeClientError:         "client_error",
-	InteractionTypeUserAction:          "user_action",
-	InteractionTypeFailureShown:        "failure_shown",
-	InteractionTypeDiscographyObserved: "discography_observed",
-	InteractionTypeSseReconnect:        "sse_reconnect",
-	InteractionTypeOutboxFlushFailed:   "outbox_flush_failed",
-	InteractionTypeDownloadFailed:      "download_failed",
-	InteractionTypeAuthFailed:          "auth_failed",
-	InteractionTypeScreenView:          "screen_view",
-	InteractionTypePlayStart:           "play_start",
-	InteractionTypeActionPerformed:     "action_performed",
+	InteractionTypeSearchPerformed:           "search_performed",
+	InteractionTypeResultsShown:              "results_shown",
+	InteractionTypeResultClicked:             "result_clicked",
+	InteractionTypePlay:                      "play",
+	InteractionTypeSkip:                      "skip",
+	InteractionTypeCompleted:                 "completed",
+	InteractionTypeLibraryAdd:                "library_add",
+	InteractionTypeWrongAlbum:                "wrong_album",
+	InteractionTypeSearchFailed:              "search_failed",
+	InteractionTypeSearchDegraded:            "search_degraded",
+	InteractionTypePlaybackHealth:            "playback_health",
+	InteractionTypeDetailHealth:              "search_detail_health",
+	InteractionTypeAcquisitionUi:             "download_ui",
+	InteractionTypeClientError:               "client_error",
+	InteractionTypeUserAction:                "user_action",
+	InteractionTypeFailureShown:              "failure_shown",
+	InteractionTypeDiscographyObserved:       "discography_observed",
+	InteractionTypeSseReconnect:              "sse_reconnect",
+	InteractionTypeOutboxFlushFailed:         "outbox_flush_failed",
+	InteractionTypeDownloadFailed:            "download_failed",
+	InteractionTypeAuthFailed:                "auth_failed",
+	InteractionTypeScreenView:                "screen_view",
+	InteractionTypePlayStart:                 "play_start",
+	InteractionTypeActionPerformed:           "action_performed",
+	InteractionTypeSearchSubmitted:           "search_submitted",
+	InteractionTypeSuggestRequested:          "suggest_requested",
+	InteractionTypeSuggestionsShown:          "suggestions_shown",
+	InteractionTypeSuggestionPicked:          "suggestion_picked",
+	InteractionTypeResultPicked:              "result_picked",
+	InteractionTypeSearchEnded:               "search_ended",
+	InteractionTypeScrolledToEndOfPage:       "scrolled_to_end_of_page",
+	InteractionTypeResultTapped:              "result_tapped",
+	InteractionTypeDetailShown:               "detail_shown",
+	InteractionTypeDetailSettled:             "detail_settled",
+	InteractionTypeDetailLeft:                "detail_left",
+	InteractionTypeAddTapped:                 "add_tapped",
+	InteractionTypeRowShowsAdded:             "row_shows_added",
+	InteractionTypeTrackCreatedResponse:      "track_created_response",
+	InteractionTypeLibraryOpened:             "library_opened",
+	InteractionTypeLibraryFirstPageShown:     "library_first_page_shown",
+	InteractionTypeListEndNear:               "list_end_near",
+	InteractionTypeNextPageShown:             "next_page_shown",
+	InteractionTypeTrackRowShown:             "track_row_shown",
+	InteractionTypePlaylistChangeRequested:   "playlist_change_requested",
+	InteractionTypePlaylistChangeFinished:    "playlist_change_finished",
+	InteractionTypeSelectionActionConfirmed:  "selection_action_confirmed",
+	InteractionTypeSelectionActionFinished:   "selection_action_finished",
+	InteractionTypeTrackSaveRequested:        "track_save_requested",
+	InteractionTypeTrackPlayable:             "track_playable",
+	InteractionTypeAcquireFinished:           "acquire_finished",
+	InteractionTypeRetryTapped:               "retry_tapped",
+	InteractionTypeDownloadBarShowsTrackName: "download_bar_shows_track_name",
+	InteractionTypeServerStateChanged:        "server_state_changed",
+	InteractionTypeStatusShown:               "status_shown",
+	InteractionTypeClearHistoryConfirmed:     "clear_history_confirmed",
+	InteractionTypeHistoryClearFinished:      "history_clear_finished",
+	InteractionTypeSearchHistoryRead:         "search_history_read",
+	InteractionTypeBackfillTapped:            "backfill_tapped",
+	InteractionTypeBackfillFinished:          "backfill_finished",
+	InteractionTypeRemoveDownloadsConfirmed:  "remove_downloads_confirmed",
+	InteractionTypeRemoveResultShown:         "remove_result_shown",
 }
 
 func (e InteractionType) String() string {

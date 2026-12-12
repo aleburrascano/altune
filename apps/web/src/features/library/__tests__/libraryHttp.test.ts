@@ -20,6 +20,9 @@ import { describe, expect, it } from 'vitest';
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
 const STATUS_NOT_FOUND = 404;
+const STATUS_CONFLICT = 409;
+const STATUS_INVALID = 400;
+const TRACK_NUMBER = 7;
 const BASE = 'https://api.example.com';
 const PAGE_SIZE = 50;
 const SECOND_PAGE = 50;
@@ -279,5 +282,81 @@ describe('the playlists port over HTTP', () => {
       url: `${BASE}/v1/playlists/p-1/tracks`,
       body: { track_ids: ['t-1', 't-2'] },
     });
+  });
+});
+
+describe('re-acquiring a track over HTTP', () => {
+  it('posts to the reacquire route with the id escaped', async () => {
+    const { script, library } = wired([acceptedReply()]);
+
+    await library.reacquire('t/1');
+
+    expect(script.requests[0]).toMatchObject({
+      url: `${BASE}/v1/tracks/t%2F1/reacquire`,
+      method: 'POST',
+    });
+  });
+
+  it('rejects with the refusal so the screen can say why', async () => {
+    const { library } = wired([jsonReply(STATUS_CONFLICT, { detail: 'busy', code: 'busy' })]);
+
+    await expect(library.reacquire('t-1')).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('setting a track number over HTTP', () => {
+  it('patches the number of the track', async () => {
+    const { script, library } = wired([emptyReply()]);
+
+    await library.setTrackNumber('t-1', TRACK_NUMBER);
+
+    expect(script.requests[0]).toMatchObject({
+      url: `${BASE}/v1/tracks/t-1/track-number`,
+      method: 'PATCH',
+      body: { track_number: TRACK_NUMBER },
+    });
+  });
+
+  it('rejects when the server finds the number invalid', async () => {
+    const { library } = wired([jsonReply(STATUS_INVALID, { detail: 'bad', code: 'bad' })]);
+
+    await expect(library.setTrackNumber('t-1', TRACK_NUMBER)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('reads the track number of a listed track', async () => {
+    const body = listTracksResponseFactory.build({
+      items: [trackDtoFactory.build({ id: 'a', track_number: TRACK_NUMBER })],
+    });
+    const { library } = wired([jsonReply(STATUS_OK, body)]);
+
+    const page = await library.tracks({
+      q: '',
+      sort: null,
+      offset: 0,
+      limit: 1,
+      scope: { by: 'all' },
+    });
+
+    expect(page.items[0]?.trackNumber).toBe(TRACK_NUMBER);
+  });
+});
+
+describe('reordering a playlist over HTTP', () => {
+  it('patches the whole new order in one call', async () => {
+    const { script, playlists } = wired([emptyReply()]);
+
+    await playlists.reorder('p/1', ['b', 'a']);
+
+    expect(script.requests[0]).toMatchObject({
+      url: `${BASE}/v1/playlists/p%2F1/tracks/reorder`,
+      method: 'PATCH',
+      body: { track_ids: ['b', 'a'] },
+    });
+  });
+
+  it('rejects when the server refuses the order', async () => {
+    const { playlists } = wired([jsonReply(STATUS_INVALID, { detail: 'bad', code: 'bad' })]);
+
+    await expect(playlists.reorder('p-1', ['a'])).rejects.toBeInstanceOf(ApiError);
   });
 });

@@ -1002,8 +1002,8 @@
     {
       "name": "clear_history_confirmed",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person confirmed clearing the search history.",
       "fields": {},
@@ -1012,8 +1012,8 @@
     {
       "name": "history_clear_finished",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "Clearing the search history ended, cleared or failed.",
       "fields": {
@@ -1029,8 +1029,9 @@
     {
       "name": "search_history_read",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The search history was read, with how many cleared entries came back; after_clear is true for the first read within an hour after a clear, with no search in between.",
       "fields": {
@@ -1042,8 +1043,8 @@
     {
       "name": "backfill_tapped",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person tapped to fix track data.",
       "fields": {
@@ -1054,8 +1055,8 @@
     {
       "name": "backfill_finished",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The track data fix ended: the result message or a failure.",
       "fields": {
@@ -1074,8 +1075,9 @@
     {
       "name": "remove_downloads_confirmed",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "the web has no offline files",
       "aliases": [],
       "meaning": "The person confirmed removing all downloads.",
       "fields": {},
@@ -1084,8 +1086,9 @@
     {
       "name": "remove_result_shown",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "the web has no offline files",
       "aliases": [],
       "meaning": "The result of removing downloads was shown.",
       "fields": {
@@ -1100,8 +1103,9 @@
     {
       "name": "track_save_requested",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person added a track to the library, or tapped retry on one.",
       "fields": {},
@@ -1110,8 +1114,8 @@
     {
       "name": "track_playable",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A saved track became playable: its status is ready and the file is there.",
       "fields": {
@@ -1130,8 +1134,8 @@
     {
       "name": "acquire_finished",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "Getting a saved track ended: playable, or failed and shown as failed.",
       "fields": {
@@ -1165,8 +1169,9 @@
     {
       "name": "retry_tapped",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person tapped retry on a track that failed.",
       "fields": {
@@ -1178,8 +1183,9 @@
     {
       "name": "download_bar_shows_track_name",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The download bar showed the name of the track being saved.",
       "fields": {
@@ -1193,8 +1199,9 @@
     {
       "name": "server_state_changed",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The app learned that a download changed state on the server, by event stream, poll or response.",
       "fields": {
@@ -1206,8 +1213,9 @@
     {
       "name": "status_shown",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The download status was shown, with whether it matches the server's.",
       "fields": {
@@ -1326,8 +1334,9 @@
     {
       "name": "library_opened",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person opened the library, or changed its tab, sort or search.",
       "fields": {},
@@ -1336,8 +1345,9 @@
     {
       "name": "library_first_page_shown",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The first page of the library list was shown.",
       "fields": {
@@ -1353,8 +1363,9 @@
     {
       "name": "list_end_near",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person scrolled within one screen of the last loaded row.",
       "fields": {},
@@ -1363,8 +1374,9 @@
     {
       "name": "next_page_shown",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The next page of a list was shown.",
       "fields": {
@@ -1379,8 +1391,9 @@
     {
       "name": "track_row_shown",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "A saved track's row was shown in its list, even while it still downloads.",
       "fields": {
@@ -1394,8 +1407,9 @@
     {
       "name": "playlist_change_requested",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person asked to change a playlist.",
       "fields": {
@@ -1406,8 +1420,9 @@
     {
       "name": "playlist_change_finished",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The screen showed the server's answer to a playlist change: done or failed.",
       "fields": {
@@ -1423,8 +1438,9 @@
     {
       "name": "selection_action_confirmed",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person confirmed an action on a selection of items.",
       "fields": {
@@ -1436,8 +1452,9 @@
     {
       "name": "selection_action_finished",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "An action on a selection of items ended.",
       "fields": {
@@ -1719,8 +1736,9 @@
     {
       "name": "search_submitted",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person submitted a search: by submit, a picked suggestion, or the debounced typed query.",
       "fields": {},
@@ -1729,8 +1747,9 @@
     {
       "name": "suggest_requested",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "A debounced keystroke asked for suggestions.",
       "fields": {},
@@ -1739,8 +1758,9 @@
     {
       "name": "suggestions_shown",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "Suggestions were shown.",
       "fields": {
@@ -1754,8 +1774,9 @@
     {
       "name": "suggestion_picked",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person picked a suggestion.",
       "fields": {
@@ -1768,8 +1789,9 @@
     {
       "name": "result_picked",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person picked a result, by tapping it or adding it to the library; position counts from 1.",
       "fields": {
@@ -1784,8 +1806,9 @@
     {
       "name": "search_ended",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person left a results page: refined the search, picked a result, or left search.",
       "fields": {
@@ -1809,8 +1832,9 @@
     {
       "name": "scrolled_to_end_of_page",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person scrolled to the end of a results page.",
       "fields": {},
@@ -1819,8 +1843,9 @@
     {
       "name": "result_tapped",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person tapped a result.",
       "fields": {},
@@ -1829,8 +1854,9 @@
     {
       "name": "detail_shown",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The header and first rows of a detail screen were shown.",
       "fields": {
@@ -1846,8 +1872,9 @@
     {
       "name": "detail_settled",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "A detail screen finished loading its content.",
       "fields": {
@@ -1863,8 +1890,9 @@
     {
       "name": "detail_left",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person left a detail screen, with whether they reported the wrong album.",
       "fields": {
@@ -1916,8 +1944,9 @@
     {
       "name": "add_tapped",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The person tapped add on a result.",
       "fields": {},
@@ -1926,8 +1955,9 @@
     {
       "name": "row_shows_added",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The row showed the add at once, before the server answered.",
       "fields": {
@@ -1939,8 +1969,9 @@
     {
       "name": "track_created_response",
       "channel": "discovery",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
       "aliases": [],
       "meaning": "The server answered the add of a result as a track.",
       "fields": {

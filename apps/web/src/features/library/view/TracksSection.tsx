@@ -10,6 +10,7 @@ import { usePlayAll } from '@features/library/view/usePlayAll';
 import { useSelection } from '@features/library/view/useSelection';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { ActionMessages } from '@shared/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -50,9 +51,13 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
                 onPlayAll={playAll.playAll}
                 onShuffle={playAll.shuffle}
               />
-              <button type="button" className="button" onClick={selection.begin}>
+              <ActionButton
+                action="library-selection.begin"
+                className="button"
+                onAct={selection.begin}
+              >
                 {strings.library.select.action}
-              </button>
+              </ActionButton>
             </div>
           )}
         </div>

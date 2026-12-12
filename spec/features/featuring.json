@@ -16,6 +16,9 @@
   "screens": [
     "library_featuring"
   ],
+  "actions": [
+    {"id": "featuring.explore", "screen": "library_featuring", "event": "action_performed"}
+  ],
   "routes": [
     {
       "id": "GET /v1/tracks/featuring"

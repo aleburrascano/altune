@@ -12,6 +12,11 @@ import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
+import {
+  subjectOf,
+  useDetailSession,
+  useDetailSettled,
+} from '@features/search/view/useDiscoverySignals';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionMessages } from '@shared/ui';
@@ -27,6 +32,13 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
   const { detail } = useSearchPorts();
   const { actions, failure, notice } = useRowActions();
   const content = useQuery(artistContentOptions(detail, source));
+  const subject = subjectOf(source);
+  useDetailSession(hit.kind, subject);
+  useDetailSettled(subject, {
+    kind: 'artist_content',
+    status: content.status,
+    count: (content.data?.topTracks.items.length ?? 0) + (content.data?.albums.items.length ?? 0),
+  });
   const owned = libraryCountText(hit);
   function retry(): void {
     void content.refetch();

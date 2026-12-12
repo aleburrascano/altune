@@ -81,6 +81,68 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
+    @Test(
+        "a status check that finds the track ready finishes its bar entry and refreshes the library"
+    )
+    func statusFindsReady() async {
+        await connected()
+        opener.push(frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))
+        await eventually { phase == .finding }
+        acquisition.reported = .reported(ServerStatus(trackID: "t1", status: .ready))
+
+        let outcome = await service.check(trackID: "t1")
+
+        #expect(acquisition.statusCalls == ["t1"])
+        #expect(outcome == .reported(ServerStatus(trackID: "t1", status: .ready)))
+        #expect(phase == .finishing)
+        service.disconnect()
+    }
+
+    @Test("a status that settles a track is handed on once, and a pending one is not")
+    func statusSettledIsHandedOn() async {
+        await connected()
+        var handed: [ServerStatus] = []
+        service.onSettled = { handed.append($0) }
+        let ready = ServerStatus(
+            trackID: "t1", status: .ready, stages: AcquisitionStages(searchMs: 7))
+
+        acquisition.reported = .reported(ServerStatus(trackID: "t1", status: .pending))
+        _ = await service.check(trackID: "t1")
+        acquisition.reported = .reported(ready)
+        _ = await service.check(trackID: "t1")
+
+        #expect(handed == [ready])
+        service.disconnect()
+    }
+
+    @Test("a status check that finds the track still pending, or cannot ask, changes nothing")
+    func statusChangesNothing() async {
+        await connected()
+        opener.push(frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))
+        await eventually { phase == .finding }
+
+        acquisition.reported = .reported(ServerStatus(trackID: "t1", status: .pending))
+        _ = await service.check(trackID: "t1")
+        #expect(phase == .finding)
+
+        acquisition.reported = .unavailable(.offline)
+        #expect(await service.check(trackID: "t1") == .unavailable(.offline))
+        #expect(phase == .finding)
+        service.disconnect()
+    }
+
+    @Test("resuming asks the server about every track still running on the bar")
+    func resumeChecksRunning() async {
+        await connected()
+        opener.push(frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))
+        await eventually { phase == .finding }
+        service.pause()
+
+        service.resume()
+        await eventually { acquisition.statusCalls == ["t1"] }
+        service.disconnect()
+    }
+
     @Test("resuming with no stream yet connects fresh")
     func resumeWithoutConnect() async {
         service.resume()
@@ -110,23 +172,14 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("a completed frame tells the app the audio was replaced")
-    func audioReplaced() async {
-        await connected()
-        opener.push(frame("track_acquisition_completed", #"{"track_id":"t1"}"#))
-        await eventually { replaced.values == ["t1"] }
-
-        #expect(phase == .finishing)
-        service.disconnect()
-    }
-
-    @Test("a finished track lingers as done, then leaves the bar")
+    @Test("a finished track tells the app its audio was replaced, lingers as done, then leaves")
     func lingers() async {
         await connected()
         opener.push(frame("track_acquisition_started", #"{"track_id":"t1"}"#))
         await eventually { phase == .finding }
         opener.push(frame("track_acquisition_completed", #"{"track_id":"t1"}"#, id: "2"))
         await eventually { phase == .finishing }
+        #expect(replaced.values == ["t1"])
 
         clock.advance(500)
         #expect(phase == .done)
@@ -149,7 +202,7 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("a frame it does not know changes nothing")
+    @Test("a frame it does not know changes nothing and is logged")
     func unknownFrame() async {
         await connected()
         opener.push(frame("track_teleported", #"{"track_id":"t1"}"#))
@@ -157,14 +210,7 @@ struct DownloadsServiceTests {
         await eventually { service.store.state.lifecycle.entries["t2"] != nil }
 
         #expect(phase == nil)
-        service.disconnect()
-    }
-
-    @Test("an unknown frame is logged")
-    func unknownFrameLogged() async {
-        await connected()
-        opener.push(frame("track_teleported", "{}"))
-        await eventually { warnings.values.contains { $0.contains("track_teleported") } }
+        #expect(warnings.values.contains { $0.contains("track_teleported") })
         service.disconnect()
     }
 

@@ -185,6 +185,19 @@ export const errorBodyFactory = Factory.define<Schemas['ErrorBody']>(() => ({
   msg: 'the auth server refused the request',
 }));
 
+export const trackStatusFactory = Factory.define<Schemas['TrackStatusResponse']>(() => ({
+  id: 'track-1',
+  acquisition_status: 'ready',
+  server_facts: {
+    completed_at: LONG_AGO,
+    elapsed_ms: 9_000,
+    queue_wait_ms: 11,
+    search_ms: 12,
+    download_ms: 14,
+    store_ms: 17,
+  },
+}));
+
 export const acquisitionStartedFrameFactory = Factory.define<
   Schemas['TrackAcquisitionStartedFrame']
 >(() => ({

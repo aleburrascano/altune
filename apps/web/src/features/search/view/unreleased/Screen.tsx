@@ -8,6 +8,7 @@ import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { failureReason, Loading, RetryNotice, useDebouncedValue } from '@shared/ui';
 import type { QueryKey } from '@tanstack/react-query';
@@ -126,9 +127,13 @@ function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
           <p role="status" className="muted">
             {strings.search.unreleased.list.slow.status}
           </p>
-          <button type="button" className="button" onClick={onCheckAgain}>
+          <ActionButton
+            action="artist-unreleased.check-again"
+            className="button"
+            onAct={onCheckAgain}
+          >
             {strings.search.checkAgain.action}
-          </button>
+          </ActionButton>
         </div>
       )}
     </>

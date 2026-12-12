@@ -3,10 +3,13 @@
   "code": {
     "web": [
       "apps/web/src/features/download",
+      "apps/web/src/features/library",
       "apps/web/src/features/search"
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneDownload",
+      "apps/ios/AltuneKit/Sources/AltuneSearch",
+      "apps/ios/AltuneKit/Sources/AltuneLibrary",
       "apps/ios/Altune/Screens/Downloads"
     ],
     "server": [
@@ -14,6 +17,10 @@
       "apps/api/library"
     ]
   },
+  "actions": [
+    {"id": "acquisition.list.open", "screen": "search", "event": "action_performed"},
+    {"id": "acquisition.track.retry", "screen": "search", "event": "retry_tapped"}
+  ],
   "routes": [
     {
       "id": "POST /v1/tracks"

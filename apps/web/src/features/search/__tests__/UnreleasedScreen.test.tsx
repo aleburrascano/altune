@@ -128,7 +128,7 @@ describe('UnreleasedScreen', () => {
     expect(await screen.findByText('Lost Demo')).toBeVisible();
   });
 
-  it('opens the versions of a track in a sheet and closes it again', async () => {
+  it('[artist-unreleased.versions.open] opens the versions of a track in a sheet and closes it again', async () => {
     const user = renderDetail(
       PATH,
       portsResolving(ARTIST, {
@@ -299,7 +299,7 @@ describe('UnreleasedScreen', () => {
     }
   });
 
-  it('starts the polling over when Check again is pressed after the poll budget', async () => {
+  it('[artist-unreleased.check-again] starts the polling over when Check again is pressed after the poll budget', async () => {
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
     });

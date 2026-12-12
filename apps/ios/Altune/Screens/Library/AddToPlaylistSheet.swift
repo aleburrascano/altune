@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct AddToPlaylistSheet: View {
@@ -49,7 +50,7 @@ struct AddToPlaylistSheet: View {
             .sheet(isPresented: $isCreating) {
                 NameSheet(
                     title: Strings.Library.Playlist.New.title, initial: "",
-                    submitLabel: Strings.Library.Name.Create.action
+                    submitLabel: Strings.Library.Name.Create.action, action: .playlistsCreate
                 ) { name in
                     await create(named: name)
                 }
@@ -69,7 +70,7 @@ struct AddToPlaylistSheet: View {
     }
 
     private func pickRow(_ playlist: Playlist) -> some View {
-        Button {
+        ActionButton(.playlistsTrackAdd) {
             Task { await add(to: playlist) }
         } label: {
             row(

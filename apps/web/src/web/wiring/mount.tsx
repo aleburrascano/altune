@@ -56,7 +56,14 @@ export function mount(
         queries={queries}
         player={player}
         lyrics={createHttpLyricsPort(client)}
-        downloads={createAppDownloads(origin, client, source, parts.fetch, queries)}
+        downloads={createAppDownloads({
+          origin,
+          client,
+          source,
+          fetch: parts.fetch,
+          queries,
+          telemetry,
+        })}
         searchPorts={createSearchPorts(client, player)}
         libraryPorts={createLibraryPorts(client, player)}
         settingsPorts={createSettingsPorts(client, queries)}

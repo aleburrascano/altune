@@ -1,6 +1,13 @@
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
-import { createOutboxStore, type OutboxEntry, type OutboxStore } from '@shared/telemetry';
+import {
+  createOutboxStore,
+  type DiscoveryEvent,
+  type EventPayload,
+  type OperationalEventType,
+  type OutboxEntry,
+  type OutboxStore,
+} from '@shared/telemetry';
 import { deviceFileStore, type FileStore, type StoredDirectory } from '@shared/files';
 import { warn as logWarn } from '@shared/log';
 import {
@@ -36,7 +43,19 @@ function persistOutbox(entries: readonly OutboxEntry[]): void {
   outbox.save(entries);
 }
 
-function entry(overrides: Partial<OutboxEntry> = {}): OutboxEntry {
+type EntryOverrides = Partial<
+  Pick<OutboxEntry, 'event_id' | 'owner_user_id'> & Pick<DiscoveryEvent, 'type' | 'payload'>
+>;
+
+function operationalEntry(
+  eventId: string,
+  type: OperationalEventType,
+  payload: EventPayload,
+): OutboxEntry {
+  return { type, event_id: eventId, client_occurred_at: '2026-07-31T00:00:00.000Z', payload };
+}
+
+function entry(overrides: EntryOverrides = {}): OutboxEntry {
   return {
     type: 'play',
     event_id: 'e1',
@@ -56,7 +75,7 @@ describe('loadPersistedOutbox — entries queued under an old event type name', 
       entries: [
         { ...entry({ event_id: 'e1' }), type: 'acquisition_ui' },
         { ...entry({ event_id: 'e2' }), type: 'detail_health' },
-        entry({ event_id: 'e3', type: 'download_ui' }),
+        { ...entry({ event_id: 'e3' }), type: 'download_ui' },
       ],
     });
 
@@ -586,15 +605,14 @@ describe('durability', () => {
 describe('loadPersistedOutbox — the user_action and failure_shown types (#2860)', () => {
   it('replays a queued user_action and failure_shown after a restart instead of dropping them', () => {
     const entries = [
-      entry({
-        event_id: 'ua-1',
-        type: 'user_action',
-        payload: { action: 'library.retry', outcome: 'failed', status: 500 },
+      operationalEntry('ua-1', 'user_action', {
+        action: 'library.retry',
+        outcome: 'failed',
+        status: 500,
       }),
-      entry({
-        event_id: 'fs-1',
-        type: 'failure_shown',
-        payload: { surface: 'alert.delete_track', message: 'could not delete' },
+      operationalEntry('fs-1', 'failure_shown', {
+        surface: 'alert.delete_track',
+        message: 'could not delete',
       }),
     ];
 

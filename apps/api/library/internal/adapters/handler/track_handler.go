@@ -205,11 +205,19 @@ func (h *TrackHandler) handleGetTrackStatus(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, TrackStatusResponse{
+	response := TrackStatusResponse{
 		ID:             track.ID().UUID(),
 		DownloadStatus: track.DownloadStatus().Wire(),
 		FailureReason:  track.FailureReason(),
-	})
+	}
+	facts, found, err := h.getTrackStatus.Facts(r.Context(), trackId)
+	switch {
+	case err != nil:
+		slog.WarnContext(r.Context(), "library.status_facts_unavailable", logging.KeyError, err)
+	case found:
+		response.ServerFacts = acquisitionFactsToDTO(facts)
+	}
+	httpserver.WriteJSON(w, http.StatusOK, response)
 }
 
 func (h *TrackHandler) handleDeleteTrack(w http.ResponseWriter, r *http.Request) {

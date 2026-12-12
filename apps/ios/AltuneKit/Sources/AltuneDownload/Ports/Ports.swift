@@ -19,6 +19,7 @@ public protocol StreamOpener: Sendable {
 
 public protocol AcquisitionPort: Sendable {
     func retry(trackID: String) async -> RetryOutcome
+    func status(trackID: String) async -> StatusOutcome
 }
 
 public protocol Scheduler: Sendable {

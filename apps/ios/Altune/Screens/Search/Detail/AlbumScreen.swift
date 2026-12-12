@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct AlbumScreen: View {
@@ -79,13 +80,15 @@ private struct AlbumBody: View {
         .disabled(model.playable.isEmpty)
         .accessibilityIdentifier("play-album")
         if !model.unsavedTracks.isEmpty {
-            Button(saveAllTitle) { Task { await model.saveAll() } }
-                .buttonStyle(PillButtonStyle(kind: .secondary))
-                .disabled(model.saver.isSaving)
-                .accessibilityLabel(
-                    Strings.Search.Album.SaveAll.label(count: model.unsavedTracks.count)
-                )
-                .accessibilityIdentifier("save-all")
+            ActionButton(saveAllTitle, action: .albumDetailTracksSaveAll) {
+                Task { await model.saveAll() }
+            }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
+            .disabled(model.saver.isSaving)
+            .accessibilityLabel(
+                Strings.Search.Album.SaveAll.label(count: model.unsavedTracks.count)
+            )
+            .accessibilityIdentifier("save-all")
         }
         FavoriteButton(row: model.rows.row(for: hit, at: 0), actions: model.rows)
     }

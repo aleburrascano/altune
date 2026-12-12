@@ -148,6 +148,11 @@ interface LibraryPlaylistRenameFailedArgs {
   readonly reason: string;
 }
 
+interface LibraryPlaylistReorderFailedArgs {
+  readonly name: string;
+  readonly reason: string;
+}
+
 interface LibraryPlaylistSummaryBodyArgs {
   readonly tracks: string;
   readonly minutes: number;
@@ -190,6 +195,11 @@ interface LibraryTrackDeleteLabelArgs {
   readonly title: string;
 }
 
+interface LibraryTrackNumberNamedFailedArgs {
+  readonly title: string;
+  readonly reason: string;
+}
+
 interface LibraryTrackPlayLabelArgs {
   readonly title: string;
 }
@@ -200,6 +210,11 @@ interface LibraryTrackPlayNextLabelArgs {
 
 interface LibraryTrackQueueLabelArgs {
   readonly title: string;
+}
+
+interface LibraryTrackReacquireNamedFailedArgs {
+  readonly title: string;
+  readonly reason: string;
 }
 
 interface LibraryTrackRetryLabelArgs {
@@ -1009,6 +1024,12 @@ export const strings = {
       loading: {
         status: 'Loading the playlist…',
       },
+      moveDown: {
+        action: 'Move down',
+      },
+      moveUp: {
+        action: 'Move up',
+      },
       new: {
         action: 'New playlist',
         failed: (a: LibraryPlaylistNewFailedArgs) =>
@@ -1029,6 +1050,10 @@ export const strings = {
         failed: (a: LibraryPlaylistRenameFailedArgs) =>
           `Couldn't rename the playlist. ${a.reason} Try again.`,
         title: 'Rename playlist',
+      },
+      reorder: {
+        failed: (a: LibraryPlaylistReorderFailedArgs) =>
+          `Couldn't reorder ${a.name}. ${a.reason} Try again.`,
       },
       screen: {
         label: 'Playlist',
@@ -1131,6 +1156,14 @@ export const strings = {
       failed: {
         status: 'Download failed',
       },
+      number: {
+        action: 'Set track number',
+        title: 'Track number',
+      },
+      numberNamed: {
+        failed: (a: LibraryTrackNumberNamedFailedArgs) =>
+          `Couldn't set the track number of ${a.title}. ${a.reason} Try again.`,
+      },
       pending: {
         status: 'Downloading…',
       },
@@ -1143,6 +1176,14 @@ export const strings = {
       },
       queue: {
         label: (a: LibraryTrackQueueLabelArgs) => `Add ${a.title} to the queue`,
+      },
+      reacquire: {
+        action: 'Re-acquire audio',
+        status: 'Re-acquiring…',
+      },
+      reacquireNamed: {
+        failed: (a: LibraryTrackReacquireNamedFailedArgs) =>
+          `Couldn't re-acquire ${a.title}. ${a.reason} Try again.`,
       },
       ready: {
         status: 'In library',

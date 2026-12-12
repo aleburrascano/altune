@@ -24,12 +24,18 @@ public struct SilentStreamOpener: StreamOpener {
 
 public struct ScriptedAcquisition: AcquisitionPort {
     public let outcome: RetryOutcome
+    public let status: StatusOutcome?
 
-    public init(outcome: RetryOutcome) {
+    public init(outcome: RetryOutcome, status: StatusOutcome? = nil) {
         self.outcome = outcome
+        self.status = status
     }
 
     public func retry(trackID: String) async -> RetryOutcome {
         outcome
+    }
+
+    public func status(trackID: String) async -> StatusOutcome {
+        status ?? .reported(ServerStatus(trackID: trackID, status: .pending))
     }
 }

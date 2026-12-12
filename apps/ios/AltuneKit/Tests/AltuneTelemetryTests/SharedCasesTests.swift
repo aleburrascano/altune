@@ -5,6 +5,10 @@ import Testing
 
 @testable import AltuneTelemetry
 
+private struct FixedClock: MonotonicClock {
+    func nowMs() -> Int { 1_000 }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {
     private static let occurredAt = "2026-12-10T08:00:00.000Z"
@@ -14,6 +18,12 @@ struct SharedCasesTests {
         let paths = try TestCases.jsonPaths(in: "telemetry")
         let names = paths.map { String($0.dropFirst("telemetry/".count)) }
         #expect(names == SharedCases.files.sorted())
+    }
+
+    private func impression(searchID: String, hits: [ImpressionHit]) throws -> ClientEvent {
+        let env = JourneyEnv(clock: FixedClock(), newCorrelationID: { "journey-1" })
+        let journey = ClientEvent.beginSearchSubmitted(env: env).journey
+        return try #require(Impressions.event(journey: journey, searchID: searchID, hits: hits))
     }
 
     private func entry(_ row: JSONValue) throws -> OutboxEntry {
@@ -260,7 +270,7 @@ struct SharedCasesTests {
     @Test("the rows carry position, first provider and confidence")
     func rows() throws {
         for row in try SharedCases.cases("impressions.json", "rows") {
-            let event = Impressions.event(searchID: "search-1", hits: hits(row))
+            let event = try impression(searchID: "search-1", hits: hits(row))
             #expect(event.payload?["results"] == row["expect"], Comment(rawValue: row.name))
         }
     }
@@ -268,11 +278,13 @@ struct SharedCasesTests {
     @Test("the impression is a results_shown event for the search")
     func event() throws {
         for row in try SharedCases.cases("impressions.json", "event") {
-            let event = Impressions.event(searchID: row["searchId"].text ?? "", hits: hits(row))
+            let event = try impression(searchID: row["searchId"].text ?? "", hits: hits(row))
             let wire = WireEvent.make(from: event, eventID: "x", occurredAt: Self.occurredAt)
+            var payload = wire.payload ?? [:]
+            payload["elapsed_ms"] = nil
             #expect(wire.type == .resultsShown, Comment(rawValue: row.name))
             #expect(wire.searchID == row["expect"]["search_id"].text)
-            #expect(.object(wire.payload ?? [:]) == row["expect"]["payload"])
+            #expect(.object(payload) == row["expect"]["payload"])
         }
     }
 }

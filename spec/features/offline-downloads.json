@@ -11,6 +11,10 @@
       "apps/ios/Altune/Screens/Settings"
     ]
   },
+  "actions": [
+    {"id": "offline-downloads.remove-all.confirm", "screen": "settings", "event": "remove_downloads_confirmed"},
+    {"id": "offline-downloads.track.remove", "screen": "library", "event": "remove_requested"}
+  ],
   "strings": [
     "offline.usage",
     "offline.removeAll",

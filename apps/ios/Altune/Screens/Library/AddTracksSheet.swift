@@ -1,5 +1,6 @@
 import AltuneLibrary
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct AddTracksSheet: View {
@@ -68,8 +69,9 @@ struct AddTracksSheet: View {
                     if model.isAdding {
                         ProgressView()
                     } else {
-                        Button(
-                            Strings.Library.AddTracks.action(count: model.chosen.count), action: add
+                        ActionButton(
+                            Strings.Library.AddTracks.action(count: model.chosen.count),
+                            action: .playlistsTrackAdd, perform: add
                         )
                         .disabled(model.chosen.isEmpty)
                         .accessibilityIdentifier("add-tracks-submit")

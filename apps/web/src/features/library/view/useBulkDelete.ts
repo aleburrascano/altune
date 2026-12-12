@@ -6,8 +6,18 @@ import { useDeleteDanger } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
 import type { FailureKind } from '@shared/failure';
 import { failureKindOf } from '@shared/failure';
+import {
+  beginSelectionActionConfirmed,
+  endSelectionActionFinished,
+  recordEnded,
+  recordStarted,
+  useTelemetry,
+} from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
+
+const BULK_SUBJECT = 'bulk-delete';
 
 interface Failed {
   readonly tracks: readonly LibraryTrack[];
@@ -23,7 +33,9 @@ export interface BulkDelete {
 
 export function useBulkDelete(selection: Selection, onDone: () => void): BulkDelete {
   const danger = useDeleteDanger();
+  const telemetry = useTelemetry();
   const client = useQueryClient();
+  const sending = useRef(false);
   const mutation = useMutation({
     mutationFn: async (tracks: readonly LibraryTrack[]): Promise<Failed | null> => {
       const results = await settleBounded(tracks, BULK_DELETE_CONCURRENCY, (track) =>
@@ -41,7 +53,23 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
         selection.keepOnly(failed.tracks);
       }
     },
-    onSettled: () => client.invalidateQueries({ queryKey: libraryKeys.all }),
+    onSettled: (failedResult, error, tracks) => {
+      sending.current = false;
+      const confirmed = telemetry.journeys.take('selection_action_confirmed', BULK_SUBJECT);
+      if (confirmed !== undefined) {
+        const failedCount = error === null ? (failedResult?.tracks.length ?? 0) : tracks.length;
+        recordEnded(
+          telemetry,
+          endSelectionActionFinished(confirmed, {
+            all_items_done: failedCount === 0,
+            items_requested: tracks.length,
+            items_done: tracks.length - failedCount,
+            items_failed: failedCount,
+          }),
+        );
+      }
+      return client.invalidateQueries({ queryKey: libraryKeys.all });
+    },
   });
   const failed = mutation.data ?? null;
   return {
@@ -54,7 +82,17 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
             reason: failureReason(failed.kind),
           }),
     run: () => {
-      if (!mutation.isPending) mutation.mutate(selection.chosen);
+      if (sending.current) return;
+      sending.current = true;
+      recordStarted(
+        telemetry,
+        beginSelectionActionConfirmed(telemetry.journeyEnv, {
+          kind: 'delete',
+          items: selection.chosen.length,
+        }),
+        BULK_SUBJECT,
+      );
+      mutation.mutate(selection.chosen);
     },
     reset: mutation.reset,
   };

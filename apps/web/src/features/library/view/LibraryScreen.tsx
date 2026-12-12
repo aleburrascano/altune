@@ -17,11 +17,13 @@ import { NameDialog } from '@features/library/view/NameDialog';
 import { TracksSection } from '@features/library/view/TracksSection';
 import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';
 import { strings } from '@generated/strings';
+import { beginLibraryOpened, recordStarted, useTelemetry } from '@shared/telemetry';
 import { useDebouncedValue } from '@shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 const QUERY_DEBOUNCE_MS = 300;
+const LIBRARY_SUBJECT = 'library';
 const ALL_TRACKS = { by: 'all' } as const;
 const SHORT_HINT = strings.library.search.short.body({ count: MIN_QUERY_LENGTH });
 
@@ -60,6 +62,14 @@ export function LibraryScreen() {
   const [text, setText] = useState(params.q);
   const debounced = useDebouncedValue(text, QUERY_DEBOUNCE_MS);
   const handled = useRef(debounced);
+  const telemetry = useTelemetry();
+
+  useEffect(() => {
+    recordStarted(telemetry, beginLibraryOpened(telemetry.journeyEnv), LIBRARY_SUBJECT);
+    return () => {
+      telemetry.journeys.take('library_opened', LIBRARY_SUBJECT);
+    };
+  }, [telemetry]);
 
   function change(next: Partial<LibraryParams>, mode: 'push' | 'replace'): void {
     setSearch(searchOf({ ...params, ...next }), { replace: mode === 'replace' });

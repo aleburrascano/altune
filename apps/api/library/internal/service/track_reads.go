@@ -11,10 +11,22 @@ import (
 
 type GetTrackStatusService struct {
 	trackRepo ports.TrackGetter
+	facts     ports.TrackFactsReader
 }
 
-func NewGetTrackStatusService(trackRepo ports.TrackGetter) *GetTrackStatusService {
-	return &GetTrackStatusService{trackRepo: trackRepo}
+func NewGetTrackStatusService(trackRepo ports.TrackGetter, facts ports.TrackFactsReader) *GetTrackStatusService {
+	if facts == nil {
+		panic("service.NewGetTrackStatusService: a facts reader is required")
+	}
+	return &GetTrackStatusService{trackRepo: trackRepo, facts: facts}
+}
+
+func (s *GetTrackStatusService) Facts(ctx context.Context, trackId domain.TrackId) (domain.AcquisitionFacts, bool, error) {
+	facts, found, err := s.facts.LatestAcquisitionFacts(ctx, trackId)
+	if err != nil {
+		return domain.AcquisitionFacts{}, false, wrapRepoError(ctx, "get acquisition facts", err)
+	}
+	return facts, found, nil
 }
 
 func (s *GetTrackStatusService) Execute(ctx context.Context, userId ids.UserId, trackId domain.TrackId) (*domain.Track, error) {

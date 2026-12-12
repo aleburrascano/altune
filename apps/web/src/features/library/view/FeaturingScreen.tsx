@@ -6,6 +6,7 @@ import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -66,6 +67,7 @@ function FeaturingTracks({ tracks }: FeaturingTracksProps) {
 
 function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
   const { library } = useLibraryPorts();
+  const perform = usePerformAction();
   const query = useQuery(featuringOptions(library, artist));
   const title = featuringTitle(artist);
 
@@ -86,7 +88,16 @@ function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
     return (
       <div className="grid gap-3">
         <p className="muted">{strings.library.featuring.empty({ name: title })}</p>
-        {artist.name !== null && explore(artist.name)}
+        {artist.name !== null && (
+          <div
+            role="presentation"
+            onClickCapture={() => {
+              perform('featuring.explore');
+            }}
+          >
+            {explore(artist.name)}
+          </div>
+        )}
       </div>
     );
   }

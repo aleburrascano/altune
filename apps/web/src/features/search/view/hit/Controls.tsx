@@ -9,6 +9,7 @@ import {
 } from '@features/search/core/owned';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 
 interface HitControlsProps {
   hit: Hit;
@@ -19,18 +20,18 @@ function FavoriteToggle({ hit, actions }: HitControlsProps) {
   const favorite = actions.isFavorite(hit);
   const busy = actions.favoriteBusy(hit);
   return (
-    <button
-      type="button"
+    <ActionButton
+      action="discover.favorite.toggle"
       className="button"
       aria-pressed={favorite}
       aria-label={favorite ? removeFavoriteLabel(hit.title) : addFavoriteLabel(hit.title)}
       disabled={busy || hit.favoriteKey === ''}
-      onClick={() => {
+      onAct={() => {
         actions.toggleFavorite(hit);
       }}
     >
       {favorite ? strings.search.favorite.added.status : strings.search.favorite.add.action}
-    </button>
+    </ActionButton>
   );
 }
 

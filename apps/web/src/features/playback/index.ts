@@ -5,6 +5,7 @@ export { bindMediaSession } from '@features/playback/adapters/browser/mediaSessi
 export { createBrowserTimers } from '@features/playback/adapters/browser/timers';
 export {
   audioStreamUrl,
+  createHttpAudioRecoveryPort,
   createHttpAudioUrlsPort,
   createHttpLyricsPort,
   createHttpQueueStatePort,

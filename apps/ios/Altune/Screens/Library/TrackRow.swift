@@ -2,6 +2,7 @@ import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct TrackRow<MenuItems: View>: View {
@@ -109,9 +110,17 @@ struct TrackMenuItems: View {
     let among: [LibraryEntry]
     let playback: PlaybackActions
     let actions: TrackActions
-    var onSelect: (() -> Void)?
+    var onSelect: (@MainActor () -> Void)?
     var onAddToPlaylist: (() -> Void)?
+    var onSetTrackNumber: (@MainActor () -> Void)?
+    var move: Move?
     let removal: Removal
+
+    struct Move {
+        let canMoveUp: Bool
+        let canMoveDown: Bool
+        let perform: @MainActor (Int) -> Void
+    }
 
     @Environment(\.offline) private var offline
 
@@ -146,7 +155,7 @@ struct TrackMenuItems: View {
             .accessibilityIdentifier("track-offline-\(track.title)")
         }
         if let onSelect {
-            Button(action: onSelect) {
+            ActionButton(.librarySelectionBegin, perform: onSelect) {
                 Label(Strings.Library.Select.action, systemImage: Icon.checkCircle.systemName)
             }
         }
@@ -155,6 +164,36 @@ struct TrackMenuItems: View {
                 Task { await actions.retry(track) }
             } label: {
                 Label(Strings.Library.Track.Retry.action, systemImage: Icon.retry.systemName)
+            }
+        }
+        if track.status == .ready {
+            ActionButton(.libraryBrowseTrackReacquire) {
+                Task { await actions.reacquire(track) }
+            } label: {
+                Label(Strings.Library.Track.Reacquire.action, systemImage: Icon.retry.systemName)
+            }
+        }
+        if let onSetTrackNumber {
+            ActionButton(.libraryBrowseTrackNumberSet, perform: onSetTrackNumber) {
+                Label(Strings.Library.Track.Number.action, systemImage: Icon.rename.systemName)
+            }
+        }
+        if let move {
+            let moveUp: @MainActor () -> Void = { move.perform(-1) }
+            let moveDown: @MainActor () -> Void = { move.perform(1) }
+            if move.canMoveUp {
+                ActionButton(.playlistsTrackReorder, perform: moveUp) {
+                    Label(
+                        Strings.Library.Playlist.MoveUp.action,
+                        systemImage: Icon.chevronUp.systemName)
+                }
+            }
+            if move.canMoveDown {
+                ActionButton(.playlistsTrackReorder, perform: moveDown) {
+                    Label(
+                        Strings.Library.Playlist.MoveDown.action,
+                        systemImage: Icon.chevronDown.systemName)
+                }
             }
         }
         Button(role: .destructive, action: removal.action) {

@@ -15,6 +15,17 @@
   "screens": [
     "search"
   ],
+  "actions": [
+    {"id": "discover.query.submit", "screen": "search", "event": "search_submitted"},
+    {"id": "discover.suggestion.pick", "screen": "search", "event": "action_performed"},
+    {"id": "discover.result.add", "screen": "search", "event": "add_tapped"},
+    {"id": "discover.filter.select", "screen": "search", "event": "action_performed"},
+    {"id": "discover.recent.pick", "screen": "search", "event": "action_performed"},
+    {"id": "discover.recent.clear", "screen": "search", "event": "action_performed"},
+    {"id": "discover.more.load", "screen": "search", "event": "action_performed"},
+    {"id": "discover.retry", "screen": "search", "event": "action_performed"},
+    {"id": "discover.favorite.toggle", "screen": "search", "event": "action_performed"}
+  ],
   "routes": [
     {
       "id": "GET /v1/discovery/search"

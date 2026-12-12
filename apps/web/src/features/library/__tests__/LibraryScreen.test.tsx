@@ -15,6 +15,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+const TRACKS = '/library?view=tracks';
 const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const TOTAL_TRACKS = 60;
@@ -167,7 +168,7 @@ describe('the library playlists', () => {
     expect(await screen.findByRole('link', { name: 'Morning' })).toBeInTheDocument();
   });
 
-  it('creates a playlist from the dialog and opens it', async () => {
+  it('[playlists.create] creates a playlist from the dialog and opens it', async () => {
     const created: string[] = [];
     const user = renderLibrary(
       portsWith({
@@ -229,8 +230,6 @@ describe('the library playlists', () => {
 });
 
 describe('the library tracks', () => {
-  const TRACKS = '/library?view=tracks';
-
   it('lists tracks with their length and status, and asks for the section, sort and search in the address', async () => {
     const asked: TrackRequest[] = [];
     renderLibrary(
@@ -260,7 +259,7 @@ describe('the library tracks', () => {
     expect(screen.getByLabelText('Sort by')).toHaveValue('year');
   });
 
-  it('sends a typed search to the server on submit and keeps it in the address', async () => {
+  it('[library-browse.query.submit] sends a typed search to the server on submit and keeps it in the address', async () => {
     const asked: string[] = [];
     const user = renderLibrary(
       portsWith({
@@ -472,7 +471,7 @@ describe('the library tracks', () => {
     expect(playback.warmed.at(-1)).toEqual(['a']);
   });
 
-  it('retries a failed download once, shows it is working, and refreshes the row', async () => {
+  it('[acquisition.track.retry] retries a failed download once, shows it is working, and refreshes the row', async () => {
     const retried = deferred<undefined>();
     const retriedIds: string[] = [];
     let status: 'failed' | 'pending' = 'failed';
@@ -527,8 +526,6 @@ describe('the library tracks', () => {
 });
 
 describe('deleting a track', () => {
-  const TRACKS = '/library?view=tracks';
-
   function deletingPorts(deleteTrack: (id: string) => Promise<void>) {
     let gone = false;
     return portsWith({
@@ -566,7 +563,7 @@ describe('deleting a track', () => {
     expect(screen.getByText('Doomed')).toBeInTheDocument();
   });
 
-  it('deletes after the person confirms, and the track leaves the list', async () => {
+  it('[library-browse.track.delete] deletes after the person confirms, and the track leaves the list', async () => {
     const deleted: string[] = [];
     const user = renderLibrary(
       deletingPorts((id) => {
@@ -624,8 +621,6 @@ describe('deleting a track', () => {
 });
 
 describe('playing the whole library', () => {
-  const TRACKS = '/library?view=tracks';
-
   function pagedPorts(playback: ReturnType<typeof recordingLibraryPlayback>, failSecond = false) {
     return portsWith({
       playback: playback.port,
@@ -652,7 +647,7 @@ describe('playing the whole library', () => {
     });
   }
 
-  it('loads every page, then plays the ready tracks from the top', async () => {
+  it('[library-browse.play-all] loads every page, then plays the ready tracks from the top', async () => {
     const playback = recordingLibraryPlayback(null);
     const user = renderLibrary(pagedPorts(playback), TRACKS);
     await user.click(await screen.findByRole('button', { name: 'Play all' }));
@@ -663,7 +658,7 @@ describe('playing the whole library', () => {
     expect(playback.requests[0]?.tracks.map((track) => track.trackId)).toEqual(['a', 'c']);
   });
 
-  it('shuffles the whole library through the shuffle port', async () => {
+  it('[library-browse.shuffle] shuffles the whole library through the shuffle port', async () => {
     const playback = recordingLibraryPlayback(null);
     const user = renderLibrary(pagedPorts(playback), TRACKS);
     await user.click(await screen.findByRole('button', { name: 'Shuffle' }));
@@ -716,8 +711,6 @@ describe('playing the whole library', () => {
 });
 
 describe('selecting several tracks', () => {
-  const TRACKS = '/library?view=tracks';
-
   function listing(
     deleteTrack: (id: string) => Promise<void>,
     playback = recordingLibraryPlayback(null),
@@ -755,7 +748,7 @@ describe('selecting several tracks', () => {
     await expectAccessible();
   });
 
-  it('counts the picks, selects all, and clears on cancel', async () => {
+  it('[library-selection.begin] [library-selection.select-all] [library-selection.cancel] counts the picks, selects all, and clears on cancel', async () => {
     const user = renderLibrary(listing(() => Promise.resolve()).ports, TRACKS);
     await user.click(await screen.findByRole('button', { name: 'Select' }));
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
@@ -773,7 +766,7 @@ describe('selecting several tracks', () => {
     expect(screen.getByRole('button', { name: 'Play all' })).toBeInTheDocument();
   });
 
-  it('queues only the ready picks at the end', async () => {
+  it('[library-selection.queue] queues only the ready picks at the end', async () => {
     const { ports, playback } = listing(() => Promise.resolve());
     const user = renderLibrary(ports, TRACKS);
     await user.click(await screen.findByRole('button', { name: 'Select' }));
@@ -808,7 +801,7 @@ describe('selecting several tracks', () => {
     expect(screen.getByText('2 selected')).toBeInTheDocument();
   });
 
-  it('deletes every pick once confirmed, leaves selection, and the tracks leave the list', async () => {
+  it('[library-selection.delete.confirm] deletes every pick once confirmed, leaves selection, and the tracks leave the list', async () => {
     const deleted: string[] = [];
     const { ports } = listing((id) => {
       deleted.push(id);
@@ -921,7 +914,7 @@ describe('the library albums and artists', () => {
     expect(screen.queryByRole('option', { name: 'Year' })).not.toBeInTheDocument();
   });
 
-  it('switches section with the chips and resets the sort to that section default', async () => {
+  it('[library-browse.filter.select] switches section with the chips and resets the sort to that section default', async () => {
     const user = renderLibrary(portsWith({}), '/library?sort=az');
     await screen.findByText(NO_PLAYLISTS);
 

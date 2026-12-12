@@ -1,8 +1,8 @@
 import type { Hit, SearchPage } from '@features/search/core/hit';
 import type { ImpressionHit } from '@shared/telemetry';
 import {
-  impressionEvent,
   isVisible,
+  recordImpression,
   shouldEmitImpression,
   useTelemetry,
   VISIBLE_FROM,
@@ -20,7 +20,10 @@ function impressionOf(hit: Hit): ImpressionHit {
   };
 }
 
-export function useImpressions(page: SearchPage | undefined): RefObject<HTMLDivElement> {
+export function useImpressions(
+  page: SearchPage | undefined,
+  query: string,
+): RefObject<HTMLDivElement> {
   const telemetry = useTelemetry();
   const container = useRef<HTMLDivElement>(null);
   const emittedFor = useRef<string | null>(null);
@@ -50,7 +53,7 @@ export function useImpressions(page: SearchPage | undefined): RefObject<HTMLDivE
         });
         if (!due) return;
         emittedFor.current = searchId;
-        telemetry.record(impressionEvent(searchId, results.map(impressionOf)));
+        recordImpression(telemetry, searchId, query, results.map(impressionOf));
         observer.disconnect();
       },
       { threshold: [VISIBLE_FROM] },

@@ -12,6 +12,10 @@ export interface AudioUrlsPort {
   resolve(trackIds: readonly string[], signal?: AbortSignal): Promise<AudioUrlBatch>;
 }
 
+export interface AudioRecoveryPort {
+  recover(trackId: string): Promise<void>;
+}
+
 export type SavedSource =
   | { readonly kind: 'library' }
   | { readonly kind: 'playlist'; readonly playlistId: string; readonly name: string }

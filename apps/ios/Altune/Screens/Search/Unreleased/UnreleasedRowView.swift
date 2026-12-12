@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct UnreleasedRowView: View {
@@ -93,7 +94,7 @@ struct UnreleasedRowView: View {
 
     @ViewBuilder private var versionsButton: some View {
         if let text = row.versionsText, let label = row.versionsLabel {
-            Button(text) { showingVersions = true }
+            ActionButton(text, action: .artistUnreleasedVersionsOpen) { showingVersions = true }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
                 .accessibilityLabel(label)
                 .accessibilityIdentifier("versions-\(row.title)")

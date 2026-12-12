@@ -9,8 +9,11 @@ import {
   LibraryScreen,
   PlaylistScreen,
 } from '@features/library';
+import type { Telemetry } from '@shared/telemetry';
+import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fakeLibraryPorts } from '@testing/libraryFakes';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -41,53 +44,56 @@ export function renderLibrary(
   ports: LibraryPorts,
   path = LIBRARY_PATH,
   cameFrom: string | null = null,
+  telemetry: Telemetry = recordingTelemetry().telemetry,
 ) {
   const queries = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
-    <QueryClientProvider client={queries}>
-      <LibraryProvider ports={ports}>
-        <MemoryRouter
-          initialEntries={cameFrom === null ? [path] : [cameFrom, path]}
-          initialIndex={cameFrom === null ? 0 : 1}
-        >
-          <Routes>
-            <Route
-              path={LIBRARY_PATH}
-              element={
-                <>
-                  <LibraryScreen />
-                  <LocationProbe />
-                </>
-              }
-            />
-            <Route
-              path={LIBRARY_ROUTE_PATTERNS.featuring}
-              element={
-                <FeaturingScreen
-                  explore={(name) => (
-                    <button type="button">{`Open the top match for ${name}`}</button>
-                  )}
-                />
-              }
-            />
-            <Route path={LIBRARY_ROUTE_PATTERNS.album} element={<AlbumLibraryScreen />} />
-            <Route path={LIBRARY_ROUTE_PATTERNS.artist} element={<ArtistLibraryScreen />} />
-            <Route
-              path={LIBRARY_ROUTE_PATTERNS.playlist}
-              element={
-                <>
-                  <PlaylistScreen />
-                  <LocationProbe />
-                </>
-              }
-            />
-            <Route path="*" element={<LocationProbe />} />
-          </Routes>
-        </MemoryRouter>
-      </LibraryProvider>
-    </QueryClientProvider>,
+    <TelemetryProvider telemetry={telemetry}>
+      <QueryClientProvider client={queries}>
+        <LibraryProvider ports={ports}>
+          <MemoryRouter
+            initialEntries={cameFrom === null ? [path] : [cameFrom, path]}
+            initialIndex={cameFrom === null ? 0 : 1}
+          >
+            <Routes>
+              <Route
+                path={LIBRARY_PATH}
+                element={
+                  <>
+                    <LibraryScreen />
+                    <LocationProbe />
+                  </>
+                }
+              />
+              <Route
+                path={LIBRARY_ROUTE_PATTERNS.featuring}
+                element={
+                  <FeaturingScreen
+                    explore={(name) => (
+                      <button type="button">{`Open the top match for ${name}`}</button>
+                    )}
+                  />
+                }
+              />
+              <Route path={LIBRARY_ROUTE_PATTERNS.album} element={<AlbumLibraryScreen />} />
+              <Route path={LIBRARY_ROUTE_PATTERNS.artist} element={<ArtistLibraryScreen />} />
+              <Route
+                path={LIBRARY_ROUTE_PATTERNS.playlist}
+                element={
+                  <>
+                    <PlaylistScreen />
+                    <LocationProbe />
+                  </>
+                }
+              />
+              <Route path="*" element={<LocationProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </LibraryProvider>
+      </QueryClientProvider>
+    </TelemetryProvider>,
   );
   return userEvent.setup();
 }
