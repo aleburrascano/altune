@@ -13,7 +13,8 @@ import {
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { recordingTelemetry } from '@testing/telemetryFakes';
+import { TelemetryProvider } from '@shared/telemetry';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -43,23 +44,26 @@ function retryPort(...outcomes: readonly (RetryOutcome | Promise<RetryOutcome>)[
 
 function setup(retry: RetryPort = retryPort()) {
   const clock = fakeScheduler();
+  const recorded = recordingTelemetry();
   const wire = fakeOpener({ kind: 'live' });
   const service = createDownloadsService({
     opener: wire.opener,
     scheduler: clock.scheduler,
     acquisition: retry.port,
-    telemetry: recordingTelemetry().telemetry,
+    telemetry: recorded.telemetry,
     random: () => 0,
     now: () => 0,
     onLibraryChanged: () => undefined,
   });
   const queries = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const view = render(
-    <QueryClientProvider client={queries}>
-      <DownloadsProvider service={service}>
-        <DownloadsDock />
-      </DownloadsProvider>
-    </QueryClientProvider>,
+    <TelemetryProvider telemetry={recorded.telemetry}>
+      <QueryClientProvider client={queries}>
+        <DownloadsProvider service={service}>
+          <DownloadsDock />
+        </DownloadsProvider>
+      </QueryClientProvider>
+    </TelemetryProvider>,
   );
   async function receive(...frames: readonly WireFrame[]): Promise<void> {
     await act(async () => {
@@ -68,7 +72,7 @@ function setup(retry: RetryPort = retryPort()) {
       await flushPromises();
     });
   }
-  return { clock, wire, view, receive, user: userEvent.setup(), retry };
+  return { clock, wire, view, receive, user: userEvent.setup(), retry, recorded };
 }
 
 function isFirstLightBar(name: string): boolean {
@@ -144,6 +148,24 @@ describe('DownloadsDock', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(bar).toHaveFocus();
+  });
+
+  it('[acquisition.list.close] closes the list with its Close button and records it', async () => {
+    const { receive, user, recorded } = setup();
+    await receive(acquisitionStartedFrameFactory.build());
+    await user.click(screen.getByRole('button', { name: isFirstLightBar }));
+
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Downloads' })).getByRole('button', {
+        name: 'Close',
+      }),
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([
+      { action: 'acquisition.list.open' },
+      { action: 'acquisition.list.close' },
+    ]);
   });
 
   it('opens the list from the keyboard', async () => {

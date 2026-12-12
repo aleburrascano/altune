@@ -1,6 +1,7 @@
 import { topMatchOptions } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { failureReason } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -27,18 +28,18 @@ export function TopMatchButton({ name }: TopMatchButtonProps) {
 
   return (
     <div className="grid gap-2">
-      <button
-        type="button"
+      <ActionButton
+        action="featuring.explore"
         className="button"
         disabled={match.isFetching}
-        onClick={() => {
+        onAct={() => {
           void open();
         }}
       >
         {match.isFetching
           ? strings.library.featuring.searching.status
           : strings.library.featuring.explore.action({ name })}
-      </button>
+      </ActionButton>
       {match.isError && (
         <p role="alert" className="alert">
           {strings.search.topMatch.failed({

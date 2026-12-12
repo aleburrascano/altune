@@ -17,6 +17,7 @@ import { NameDialog } from '@features/library/view/NameDialog';
 import { TracksSection } from '@features/library/view/TracksSection';
 import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { beginLibraryOpened, recordStarted, useTelemetry } from '@shared/telemetry';
 import { useDebouncedValue } from '@shared/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -93,16 +94,16 @@ export function LibraryScreen() {
     <section aria-labelledby="library-title" className="grid gap-4">
       <div className="title-row">
         <h1 id="library-title">{strings.library.screen.title}</h1>
-        <button
-          type="button"
+        <ActionButton
+          action="playlists.new.open"
           className="button button-primary"
-          onClick={() => {
+          onAct={() => {
             create.reset();
             setCreating(true);
           }}
         >
           {strings.library.playlist.new.action}
-        </button>
+        </ActionButton>
       </div>
       <LibraryControls
         chip={params.chip}

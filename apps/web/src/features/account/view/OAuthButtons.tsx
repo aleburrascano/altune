@@ -1,7 +1,7 @@
 import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
-import { useJourneyAction, usePerformAction } from '@shared/actions';
+import { ActionButton, useJourneyAction, usePerformAction } from '@shared/actions';
 import type { Journey } from '@shared/telemetry';
 import { beginOauthStarted, useTelemetry } from '@shared/telemetry';
 import { useEffect } from 'react';
@@ -49,9 +49,9 @@ export function OAuthButtons({ action }: OAuthButtonsProps) {
   return (
     <section aria-label={strings.account.otherWays.label} className="grid gap-2">
       <p className="muted">{strings.account.divider.body}</p>
-      <button type="button" className="button" disabled={pending} onClick={start}>
+      <ActionButton action={action} className="button" disabled={pending} onGuardedAct={start}>
         {pending ? strings.account.google.pending.status : strings.account.google.action}
-      </button>
+      </ActionButton>
       {state.kind === 'failed' && (
         <p role="alert" className="alert">
           {state.text}

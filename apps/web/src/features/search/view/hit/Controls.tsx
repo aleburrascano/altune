@@ -7,6 +7,7 @@ import {
   saveStateOf,
   saveText,
 } from '@features/search/core/owned';
+import { saveActionOf } from '@features/search/view/useSaveTrack';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
@@ -40,52 +41,52 @@ function SaveButton({ hit, actions }: HitControlsProps) {
   const busy = actions.saveBusy(hit);
   const shown = busy ? 'saving' : state;
   return (
-    <button
-      type="button"
+    <ActionButton
+      action={saveActionOf(hit)}
       className="button button-primary"
       aria-label={saveLabel(shown, hit.title)}
       disabled={busy || !saveActionable(state)}
-      onClick={() => {
+      onGuardedAct={() => {
         actions.save(hit);
       }}
     >
       {saveText(shown)}
-    </button>
+    </ActionButton>
   );
 }
 
 function PlaylistButton({ hit, actions }: HitControlsProps) {
   return (
-    <button
-      type="button"
+    <ActionButton
+      action="playlists.picker.open"
       className="button"
       aria-label={strings.library.track.addToPlaylist.label({ title: hit.title })}
-      onClick={() => {
+      onAct={() => {
         actions.addToPlaylist(hit);
       }}
     >
       {strings.library.addToPlaylist.action}
-    </button>
+    </ActionButton>
   );
 }
 
 function PlayButton({ hit, actions }: HitControlsProps) {
   const owned = playableOf(hit) !== null;
   return (
-    <button
-      type="button"
+    <ActionButton
+      action="discover.result.play"
       className="button"
       aria-label={
         owned
           ? strings.library.track.play.label({ title: hit.title })
           : strings.search.hit.preview.label({ title: hit.title })
       }
-      onClick={() => {
+      onAct={() => {
         actions.play(hit);
       }}
     >
       {owned ? strings.library.track.play.action : strings.search.hit.preview.action}
-    </button>
+    </ActionButton>
   );
 }
 

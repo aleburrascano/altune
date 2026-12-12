@@ -7,6 +7,7 @@ import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
+import type { ActionName } from '@shared/telemetry';
 import {
   beginAddTapped,
   beginRetryTapped,
@@ -41,6 +42,10 @@ function saveKeyOf(hit: Hit): string {
 
 function isRetry(hit: Hit): boolean {
   return saveStateOf(hit) === 'failed' && hit.ownedTrackId !== null;
+}
+
+export function saveActionOf(hit: Hit): ActionName {
+  return isRetry(hit) ? 'acquisition.track.retry' : 'discover.result.add';
 }
 
 export function useSaveTrack(searchId: string | null): SaveControl {

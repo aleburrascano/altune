@@ -2,6 +2,7 @@
   "says": "I pick a theme, clear my search history and rebuild featured artists",
   "code": {
     "web": [
+      "apps/web/src/features/account",
       "apps/web/src/features/settings"
     ],
     "ios": [
@@ -23,7 +24,8 @@
     {"id": "settings.clear-history.confirm", "screen": "settings", "event": "action_performed"},
     {"id": "settings.clear-history.cancel", "screen": "settings", "event": "action_performed"},
     {"id": "settings.clear-history.open", "screen": "settings", "event": "action_performed"},
-    {"id": "settings.sign-out.open", "screen": "settings", "event": "action_performed"}
+    {"id": "settings.sign-out.open", "screen": "settings", "event": "action_performed"},
+    {"id": "settings.sign-out.cancel", "screen": "settings", "event": "action_performed"}
   ],
   "routes": [
     {

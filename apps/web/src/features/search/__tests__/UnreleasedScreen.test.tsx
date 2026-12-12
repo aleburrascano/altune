@@ -156,12 +156,14 @@ describe('UnreleasedScreen', () => {
     expect(performedActions(recorded)).toEqual([{ action: 'artist-unreleased.load.retry' }]);
   });
 
-  it('[artist-unreleased.versions.open] opens the versions of a track in a sheet and closes it again', async () => {
+  it('[artist-unreleased.versions.open] [artist-unreleased.versions.close] opens the versions of a track in a sheet and closes it again', async () => {
+    const recorded = recordingTelemetry();
     const user = renderDetail(
       PATH,
       portsResolving(ARTIST, {
         detail: { artistUnreleased: () => Promise.resolve(listOf([demo()])) },
       }),
+      recorded.telemetry,
     );
 
     await user.click(await screen.findByRole('button', { name: 'Show 2 versions of Lost Demo' }));
@@ -172,6 +174,10 @@ describe('UnreleasedScreen', () => {
     expect(within(sheet).getByText('Final')).toBeVisible();
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(performedActions(recorded)).toEqual([
+      { action: 'artist-unreleased.versions.open' },
+      { action: 'artist-unreleased.versions.close' },
+    ]);
   });
 
   it('saves a track that has audio under the artist, in the UNRELEASED album', async () => {
@@ -212,8 +218,9 @@ describe('UnreleasedScreen', () => {
     });
   });
 
-  it('plays a track the library already has', async () => {
+  it('[artist-unreleased.version.play] plays a track the library already has', async () => {
     const playback = recordingPlayback(null);
+    const recorded = recordingTelemetry();
     const user = renderDetail(
       PATH,
       portsResolving(ARTIST, {
@@ -231,10 +238,12 @@ describe('UnreleasedScreen', () => {
         },
         playback: playback.port,
       }),
+      recorded.telemetry,
     );
 
     await user.click(await screen.findByRole('button', { name: 'Play Lost Demo' }));
 
+    expect(performedActions(recorded)).toEqual([{ action: 'artist-unreleased.version.play' }]);
     expect(playback.requests).toEqual([
       {
         kind: 'library',

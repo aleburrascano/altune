@@ -347,9 +347,10 @@ describe('what a person can do with a result', () => {
     expect(added).toEqual(['First Light']);
   });
 
-  it('plays an owned track through the player port and shows that the player is coming', async () => {
+  it('[discover.result.play] plays an owned track through the player port and shows that the player is coming', async () => {
     const owned = hitOf({ ownedTrackId: 'track-1', ownedStatus: 'ready' });
     const played = recordingPlayback('The player is coming soon.');
+    const recorded = recordingTelemetry();
     const user = renderSearch(
       portsWith(
         {
@@ -364,10 +365,12 @@ describe('what a person can do with a result', () => {
         { playback: played.port },
       ),
       PATH,
+      recorded.telemetry,
     );
 
     await user.click(await screen.findByRole('button', { name: 'Play First Light' }));
 
+    expect(performedActions(recorded)).toContainEqual({ action: 'discover.result.play' });
     expect(played.requests).toEqual([
       {
         kind: 'library',

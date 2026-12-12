@@ -2,6 +2,7 @@ import type { LibraryTrack, LibraryTrackPage, OwnedStatus } from '@features/sear
 import { libraryTracksOptions } from '@features/search/core/queries';
 import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { failureReason, formatDuration, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -38,16 +39,16 @@ function LibraryRow({ track }: LibraryRowProps) {
         {track.durationSeconds === null ? '' : `${formatDuration(track.durationSeconds)} · `}
         {statusText(track.status)}
       </span>
-      <button
-        type="button"
+      <ActionButton
+        action="playlists.picker.open"
         className="button"
         aria-label={strings.library.track.addToPlaylist.label({ title: track.title })}
-        onClick={() => {
+        onAct={() => {
           openSheet({ trackIds: [track.id], label: `${track.title} — ${track.artist}` });
         }}
       >
         {strings.library.addToPlaylist.action}
-      </button>
+      </ActionButton>
     </li>
   );
 }

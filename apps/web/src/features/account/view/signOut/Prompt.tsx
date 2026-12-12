@@ -1,4 +1,5 @@
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { useState } from 'react';
 
 interface SignOutPromptProps {
@@ -14,15 +15,15 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
 
   if (!asking) {
     return (
-      <button
-        type="button"
+      <ActionButton
+        action="settings.sign-out.open"
         className={BUTTON_CLASS}
-        onClick={() => {
+        onAct={() => {
           setAsking(true);
         }}
       >
         {strings.account.signOut.action}
-      </button>
+      </ActionButton>
     );
   }
 
@@ -32,19 +33,24 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
       className="flex flex-wrap items-center gap-2"
     >
       <p>{strings.account.signOut.confirm}</p>
-      <button type="button" className={BUTTON_CLASS} disabled={pending} onClick={onConfirm}>
-        {pending ? strings.account.signOut.pending.status : strings.account.signOut.action}
-      </button>
-      <button
-        type="button"
+      <ActionButton
+        action="settings.sign-out.tap"
         className={BUTTON_CLASS}
         disabled={pending}
-        onClick={() => {
+        onGuardedAct={onConfirm}
+      >
+        {pending ? strings.account.signOut.pending.status : strings.account.signOut.action}
+      </ActionButton>
+      <ActionButton
+        action="settings.sign-out.cancel"
+        className={BUTTON_CLASS}
+        disabled={pending}
+        onAct={() => {
           setAsking(false);
         }}
       >
         {strings.common.cancel.action}
-      </button>
+      </ActionButton>
       {failed && (
         <p role="alert" className="alert">
           {strings.account.signOut.failed}

@@ -5,6 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import house from './eslint/house.js';
 import noBooleanFlagParameter from './eslint/rules/boolean-flag-parameter.js';
+import controlsThroughActions from './eslint/rules/controls-through-actions.js';
 import noHandwrittenWireLiterals from './eslint/rules/handwritten-wire-literals.js';
 import oneHomePerEffect from './eslint/rules/one-home-per-effect.js';
 import readonlyArrayInputs from './eslint/rules/readonly-array-inputs.js';
@@ -342,6 +343,7 @@ const localPlugin = {
     'one-home-per-effect': oneHomePerEffect,
     'no-type-assertions': noTypeAssertions,
     'no-boolean-flag-parameter': noBooleanFlagParameter,
+    'controls-through-actions': controlsThroughActions,
     'no-handwritten-wire-literals': noHandwrittenWireLiterals,
     'readonly-array-inputs': readonlyArrayInputs,
   },
@@ -398,6 +400,15 @@ const noBooleanFlagParameters = {
   plugins: { local: localPlugin },
   languageOptions: { parser: tsParser },
   rules: { 'local/no-boolean-flag-parameter': 'error' },
+};
+
+const everyControlIsCounted = {
+  name: 'everyControlIsCounted',
+  files: ['src/**/*.tsx'],
+  ignores: [...TEST_FILES, 'src/shared/actions/view/**'],
+  plugins: { local: localPlugin },
+  languageOptions: { parser: tsParser, parserOptions: { ecmaFeatures: { jsx: true } } },
+  rules: { 'local/controls-through-actions': 'error' },
 };
 
 const noTypeAssertionsAnywhere = {
@@ -678,6 +689,7 @@ export default [
   oneFormForObjectShapes,
   arraysThatComeInAreReadonly,
   noBooleanFlagParameters,
+  everyControlIsCounted,
   noEmptyBlocks,
   oneHomePerEffectRule,
   consoleNeverInTests,

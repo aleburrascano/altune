@@ -224,15 +224,18 @@ describe('the search box', () => {
     expect(location()).toBe('/search?q=first+light+band');
   });
 
-  it('clears the box and goes back to the recent searches', async () => {
+  it('[discover.query.clear] clears the box and goes back to the recent searches', async () => {
+    const recorded = recordingTelemetry();
     const user = renderSearch(
       portsWith({ listHistory: () => Promise.resolve(HISTORY) }),
       '/search?q=dawn',
+      recorded.telemetry,
     );
     expect(searchInput()).toHaveValue('dawn');
 
     await user.click(screen.getByRole('button', { name: 'Clear' }));
 
+    expect(performedActions(recorded)).toContainEqual({ action: 'discover.query.clear' });
     expect(searchInput()).toHaveValue('');
     await expectLocation('/search');
     expect(await screen.findByRole('heading', { name: 'Recent searches' })).toBeInTheDocument();

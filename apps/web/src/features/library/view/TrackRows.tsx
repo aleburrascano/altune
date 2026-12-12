@@ -2,6 +2,8 @@ import { statusText, trackLine } from '@features/library/core/display';
 import type { LibraryTrack } from '@features/library/core/types';
 import type { Selection } from '@features/library/view/useSelection';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
+import type { ActionName } from '@shared/telemetry';
 import { formatDuration, Thumb } from '@shared/ui';
 
 const UP = -1;
@@ -24,6 +26,7 @@ export interface TrackRowActions {
   readonly editNumber: (track: LibraryTrack) => void;
   readonly move?: RowMove;
   readonly addToPlaylist: (track: LibraryTrack) => void;
+  readonly dangerOpenAction: ActionName;
   readonly dangerLabel: string;
   readonly dangerLabelFor: (track: LibraryTrack) => string;
   readonly askDanger: (track: LibraryTrack) => void;
@@ -65,120 +68,120 @@ function TrackRow({ track, actions, selection }: TrackRowProps) {
         <div className="hit-controls">
           {track.status === 'ready' && (
             <>
-              <button
-                type="button"
+              <ActionButton
+                action="library-browse.track.play"
                 className="button"
                 aria-label={strings.library.track.play.label({ title: track.title })}
-                onClick={() => {
+                onAct={() => {
                   actions.play(track);
                 }}
               >
                 {strings.library.track.play.action}
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                action="library-browse.track.queue"
                 className="button"
                 aria-label={strings.library.track.playNext.label({ title: track.title })}
-                onClick={() => {
+                onAct={() => {
                   actions.queueNext(track);
                 }}
               >
                 {strings.library.queue.next.action}
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                action="library-browse.track.queue"
                 className="button"
                 aria-label={strings.library.track.queue.label({ title: track.title })}
-                onClick={() => {
+                onAct={() => {
                   actions.queueLast(track);
                 }}
               >
                 {strings.library.queue.last.action}
-              </button>
+              </ActionButton>
             </>
           )}
           {track.status === 'failed' && (
-            <button
-              type="button"
+            <ActionButton
+              action="acquisition.track.retry"
               className="button"
               aria-label={strings.library.track.retry.label({ title: track.title })}
               disabled={retrying}
-              onClick={() => {
+              onGuardedAct={() => {
                 actions.retry(track);
               }}
             >
               {retrying
                 ? strings.library.track.retrying.status
                 : strings.library.track.retry.action}
-            </button>
+            </ActionButton>
           )}
           {track.status === 'ready' && (
-            <button
-              type="button"
+            <ActionButton
+              action="library-browse.track.reacquire"
               className="button"
               disabled={reacquiring}
-              onClick={() => {
+              onGuardedAct={() => {
                 actions.reacquire(track);
               }}
             >
               {reacquiring
                 ? strings.library.track.reacquire.status
                 : strings.library.track.reacquire.action}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
+            action="library-browse.track-number.open"
             className="button"
-            onClick={() => {
+            onAct={() => {
               actions.editNumber(track);
             }}
           >
             {strings.library.track.number.action}
-          </button>
+          </ActionButton>
           {actions.move !== undefined && (
             <>
-              <button
-                type="button"
+              <ActionButton
+                action="playlists.track.reorder"
                 className="button"
                 disabled={actions.move.busy || !actions.move.canMove(track, UP)}
-                onClick={() => {
+                onGuardedAct={() => {
                   actions.move?.move(track, UP);
                 }}
               >
                 {strings.library.playlist.moveUp.action}
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                action="playlists.track.reorder"
                 className="button"
                 disabled={actions.move.busy || !actions.move.canMove(track, DOWN)}
-                onClick={() => {
+                onGuardedAct={() => {
                   actions.move?.move(track, DOWN);
                 }}
               >
                 {strings.library.playlist.moveDown.action}
-              </button>
+              </ActionButton>
             </>
           )}
-          <button
-            type="button"
+          <ActionButton
+            action="playlists.picker.open"
             className="button"
             aria-label={strings.library.track.addToPlaylist.label({ title: track.title })}
-            onClick={() => {
+            onAct={() => {
               actions.addToPlaylist(track);
             }}
           >
             {strings.library.addToPlaylist.action}
-          </button>
-          <button
-            type="button"
+          </ActionButton>
+          <ActionButton
+            action={actions.dangerOpenAction}
             className="button"
             aria-label={actions.dangerLabelFor(track)}
-            onClick={() => {
+            onAct={() => {
               actions.askDanger(track);
             }}
           >
             {actions.dangerLabel}
-          </button>
+          </ActionButton>
         </div>
       )}
     </li>

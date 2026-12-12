@@ -17,6 +17,7 @@ import {
 import type { DangerAction } from '@features/library/view/useTrackActions';
 import { useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, ConfirmDialog, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -34,6 +35,7 @@ function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
   return {
     action: 'playlists.track.remove',
     cancelAction: 'playlists.track-remove.cancel',
+    openAction: 'playlists.track-remove.open',
     label: strings.library.playlist.removeTrack.action,
     labelFor: (track) => strings.library.playlist.removeTrack.label({ title: track.title }),
     title: strings.library.playlist.removeTrack.title,
@@ -105,33 +107,33 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
               }}
             />
           )}
-          <button
-            type="button"
+          <ActionButton
+            action="playlists.add-tracks.open"
             className="button"
-            onClick={() => {
+            onAct={() => {
               setOpen('add');
             }}
           >
             {strings.library.playlist.addTracks.action}
-          </button>
-          <button
-            type="button"
+          </ActionButton>
+          <ActionButton
+            action="playlists.rename.open"
             className="button"
-            onClick={() => {
+            onAct={() => {
               setOpen('rename');
             }}
           >
             {strings.library.playlist.rename.action}
-          </button>
-          <button
-            type="button"
+          </ActionButton>
+          <ActionButton
+            action="playlists.delete.open"
             className="button"
-            onClick={() => {
+            onAct={() => {
               setOpen('delete');
             }}
           >
             {strings.library.playlist.delete.action}
-          </button>
+          </ActionButton>
         </div>
       </header>
       {playlist.tracks.length === 0 ? (

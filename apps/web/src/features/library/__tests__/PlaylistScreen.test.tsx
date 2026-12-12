@@ -22,6 +22,7 @@ const ADD_TWO = /Add 2 songs/;
 const FIRST_LIGHT = /First Light/;
 const THIRD_SONG = /Third Song/;
 const FOURTH_SONG = /Fourth Song/;
+const REMOVE_FIRST_LIGHT = /^Remove First Light/;
 const EMPTY_PLAYLIST = /This playlist is empty/;
 
 function morning(): PlaylistDetail {
@@ -40,6 +41,56 @@ function rowOf(title: string): HTMLElement {
   if (row === null) throw new Error(`no row for ${title}`);
   return row;
 }
+
+describe('the playlist page controls', () => {
+  async function openPlaylist() {
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      portsWith({ playlists: { detail: () => Promise.resolve(morning()) } }),
+      PATH,
+      null,
+      recorded.telemetry,
+    );
+    await screen.findByRole('heading', { name: 'Morning' });
+    return { user, recorded };
+  }
+
+  it('[playlists.add-tracks.open] [playlists.add-tracks.cancel] opening and cancelling add songs are recorded', async () => {
+    const { user, recorded } = await openPlaylist();
+
+    await user.click(screen.getByRole('button', { name: 'Add songs' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(performedActions(recorded)).toEqual([
+      { action: 'playlists.add-tracks.open' },
+      { action: 'playlists.add-tracks.cancel' },
+    ]);
+  });
+
+  it('[playlists.rename.open] opening the rename dialog is recorded', async () => {
+    const { user, recorded } = await openPlaylist();
+
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'playlists.rename.open' }]);
+  });
+
+  it('[playlists.delete.open] opening the delete dialog is recorded', async () => {
+    const { user, recorded } = await openPlaylist();
+
+    await user.click(screen.getByRole('button', { name: 'Delete playlist' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'playlists.delete.open' }]);
+  });
+
+  it('[playlists.track-remove.open] asking to remove a track from the playlist is recorded', async () => {
+    const { user, recorded } = await openPlaylist();
+
+    await user.click(screen.getByRole('button', { name: REMOVE_FIRST_LIGHT }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'playlists.track-remove.open' }]);
+  });
+});
 
 describe('the playlist page', () => {
   it('a11y: the playlist page has no axe violations', async () => {

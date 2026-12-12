@@ -1,4 +1,10 @@
-import { ActionButton, ActionLink, ActionNavLink, usePerformAction } from '@shared/actions';
+import {
+  ActionButton,
+  ActionLink,
+  ActionNavLink,
+  SubmitButton,
+  usePerformAction,
+} from '@shared/actions';
 import { buildScreenView, TelemetryProvider } from '@shared/telemetry';
 import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
@@ -105,6 +111,64 @@ describe('the action wrapper', () => {
 
     expect(events.map((event) => event.payload?.action)).toEqual([GO_HOME, TAB]);
     expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('leaves the recording to a guarded handler, which can refuse the press', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = userEvent.setup();
+    const pressed: string[] = [];
+    render(
+      <TelemetryProvider telemetry={telemetry}>
+        <MemoryRouter>
+          <ActionButton
+            action={RETRY}
+            onGuardedAct={() => {
+              pressed.push('button');
+            }}
+          >
+            Guarded
+          </ActionButton>
+          <ActionLink
+            action={GO_HOME}
+            to="/"
+            onGuardedAct={() => {
+              pressed.push('link');
+            }}
+          >
+            Guarded link
+          </ActionLink>
+        </MemoryRouter>
+      </TelemetryProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Guarded' }));
+    await user.click(screen.getByRole('link', { name: 'Guarded link' }));
+
+    expect(pressed).toEqual(['button', 'link']);
+    expect(events).toEqual([]);
+  });
+
+  it('draws a submit button that submits its form and records nothing itself', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = userEvent.setup();
+    const submitted: string[] = [];
+    render(
+      <TelemetryProvider telemetry={telemetry}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitted.push('form');
+          }}
+        >
+          <SubmitButton>Save</SubmitButton>
+        </form>
+      </TelemetryProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(submitted).toEqual(['form']);
+    expect(events).toEqual([]);
   });
 
   it('works with no telemetry provider and records nothing', async () => {

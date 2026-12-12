@@ -12,7 +12,7 @@ import { useOriginId } from '@features/search/view/useOriginId';
 import type { PlaybackControl } from '@features/search/view/usePlayback';
 import { usePlayback } from '@features/search/view/usePlayback';
 import type { SaveControl } from '@features/search/view/useSaveTrack';
-import { useSaveTrack } from '@features/search/view/useSaveTrack';
+import { saveActionOf, useSaveTrack } from '@features/search/view/useSaveTrack';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Thumb } from '@shared/ui';
@@ -32,16 +32,16 @@ function CardAction({ hit, artistName, saving, playback }: UnreleasedCardProps) 
     const playable = playableOf(track);
     if (playable === null) return null;
     return (
-      <button
-        type="button"
+      <ActionButton
+        action="artist-unreleased.version.play"
         className="button button-primary"
         aria-label={strings.library.track.play.label({ title: track.title })}
-        onClick={() => {
+        onAct={() => {
           playback.play({ kind: 'library', tracks: [playable] });
         }}
       >
         {strings.library.track.play.action}
-      </button>
+      </ActionButton>
     );
   }
   if (state === 'genius' && hit.geniusUrl !== null) {
@@ -61,17 +61,17 @@ function CardAction({ hit, artistName, saving, playback }: UnreleasedCardProps) 
   const busy = saving.isBusy(track);
   const shown = busy ? 'saving' : state;
   return (
-    <button
-      type="button"
+    <ActionButton
+      action={saveActionOf(track)}
       className="button button-primary"
       aria-label={saveLabel(shown, track.title)}
       disabled={busy || !saveActionable(state)}
-      onClick={() => {
+      onGuardedAct={() => {
         saving.save(track);
       }}
     >
       {saveText(shown)}
-    </button>
+    </ActionButton>
   );
 }
 

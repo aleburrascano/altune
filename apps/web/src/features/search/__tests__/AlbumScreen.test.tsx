@@ -104,16 +104,18 @@ describe('AlbumScreen', () => {
     ]);
   });
 
-  it('plays the tracks that are in the library and tells the person the player is coming', async () => {
+  it('[album-detail.tracks.play-all] plays the tracks that are in the library and tells the person the player is coming', async () => {
     const playback = recordingPlayback(PLAYER_NOTICE);
+    const recorded = recordingTelemetry();
     const ports = portsResolving(ALBUM, {
       playback: playback.port,
       detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK])) },
     });
-    const user = renderDetail(PATH, ports);
+    const user = renderDetail(PATH, ports, recorded.telemetry);
 
     await user.click(await screen.findByRole('button', { name: 'Play 1' }));
 
+    expect(performedActions(recorded)).toEqual([{ action: 'album-detail.tracks.play-all' }]);
     expect(playback.requests).toEqual([
       {
         kind: 'library',

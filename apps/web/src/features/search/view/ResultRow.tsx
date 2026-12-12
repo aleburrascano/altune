@@ -5,8 +5,8 @@ import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
+import { ActionLink } from '@shared/actions';
 import { formatDuration, Thumb } from '@shared/ui';
-import { Link } from 'react-router-dom';
 
 interface ResultRowProps {
   hit: Hit;
@@ -25,15 +25,16 @@ export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
         {path === null ? (
           <span className="result-title">{hit.title}</span>
         ) : (
-          <Link
+          <ActionLink
+            action="track-detail.result.open"
             to={path}
             className="result-title"
-            onClick={() => {
+            onGuardedAct={() => {
               tap?.onTap(hit, position);
             }}
           >
             {hit.title}
-          </Link>
+          </ActionLink>
         )}
         <p className="muted result-line">
           {hitLine(hit)}

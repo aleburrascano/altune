@@ -1,5 +1,6 @@
 import { parseTrackNumber } from '@features/library/core/playlistRules';
 import { strings } from '@generated/strings';
+import { ActionButton, SubmitButton } from '@shared/actions';
 import { Dialog } from '@shared/ui';
 import type { FormEvent } from 'react';
 import { useId, useState } from 'react';
@@ -53,16 +54,16 @@ export function SetNumberDialog({
           )}
         </div>
         <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose}>
-            {strings.common.cancel.action}
-          </button>
-          <button
-            type="submit"
-            className="button button-primary"
-            disabled={busy || parsed === null}
+          <ActionButton
+            action="library-browse.track-number.cancel"
+            className="button"
+            onAct={onClose}
           >
+            {strings.common.cancel.action}
+          </ActionButton>
+          <SubmitButton className="button button-primary" disabled={busy || parsed === null}>
             {busy ? strings.library.name.saving.status : strings.library.track.number.action}
-          </button>
+          </SubmitButton>
         </div>
       </form>
     </Dialog>

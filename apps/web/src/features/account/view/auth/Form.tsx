@@ -1,3 +1,4 @@
+import { SubmitButton } from '@shared/actions';
 import type { FormEvent, ReactNode } from 'react';
 import { useId } from 'react';
 
@@ -39,9 +40,9 @@ export function AuthForm({
           {failure}
         </p>
       )}
-      <button type="submit" disabled={pending} className="button button-primary">
+      <SubmitButton disabled={pending} className="button button-primary">
         {pending ? pendingLabel : submitLabel}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

@@ -1,4 +1,4 @@
-export { ActionButton } from '@shared/actions/view/ActionButton';
+export { ActionButton, SubmitButton } from '@shared/actions/view/ActionButton';
 export { ActionLink, ActionNavLink } from '@shared/actions/view/ActionLink';
 export type { PerformJourney } from '@shared/actions/view/journeyAction';
 export { useJourneyAction } from '@shared/actions/view/journeyAction';

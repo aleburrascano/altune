@@ -66,16 +66,16 @@ export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
         </div>
       </div>
       <div className="hit-controls">
-        <button
-          type="button"
+        <ActionButton
+          action="library-selection.playlist.add"
           className="button"
           disabled={nothing}
-          onClick={() => {
+          onAct={() => {
             setOpen('playlist');
           }}
         >
           {strings.library.addToPlaylist.action}
-        </button>
+        </ActionButton>
         <ActionButton
           action="library-selection.queue"
           className="button"
@@ -84,17 +84,17 @@ export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
         >
           {strings.library.queue.last.action}
         </ActionButton>
-        <button
-          type="button"
+        <ActionButton
+          action="library-selection.delete.open"
           className="button button-danger"
           disabled={nothing}
-          onClick={() => {
+          onAct={() => {
             bulk.reset();
             setOpen('delete');
           }}
         >
           {strings.library.delete.action}
-        </button>
+        </ActionButton>
       </div>
       {open === 'playlist' && (
         <AddToPlaylistSheet

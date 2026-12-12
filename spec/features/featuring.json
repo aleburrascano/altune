@@ -3,6 +3,7 @@
   "code": {
     "web": [
       "apps/web/src/features/library",
+      "apps/web/src/features/search",
       "apps/web/src/features/settings"
     ],
     "ios": [
@@ -18,7 +19,8 @@
   ],
   "actions": [
     {"id": "featuring.explore", "screen": "library_featuring", "event": "action_performed"},
-    {"id": "featuring.load.retry", "screen": "library_featuring", "event": "action_performed"}
+    {"id": "featuring.load.retry", "screen": "library_featuring", "event": "action_performed"},
+    {"id": "featuring.back", "screen": "library_featuring", "event": "action_performed"}
   ],
   "routes": [
     {
