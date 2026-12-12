@@ -38,6 +38,8 @@ func seedCoverageRows(t *testing.T, pool *pgxpool.Pool, user ids.UserId, now tim
 	exec(client, user.UUID(), "play_requested", inWindow, "web", false)
 	exec(client, user.UUID(), "screen_view", inWindow, "ios", false)
 	exec(client, user.UUID(), "screen_view", inWindow, "synthetic", false)
+	exec(client, user.UUID(), "grade_written", inWindow, "server", false)
+	exec(client, user.UUID(), "length_measured", inWindow, "server", false)
 	exec(client, user.UUID(), "screen_view", inWindow, "android", false)
 	exec(client, user.UUID(), "screen_view", inWindow, nil, false)
 	exec(client, user.UUID(), "screen_view", inWindow, "web", true)
@@ -86,6 +88,9 @@ func TestCoverageReader_CountsEventsPerPlatformAndChannelInsideTheWindowAndSkips
 	if synthetic := platformOf(report, domain.RefusalPlatformSynthetic); synthetic.EventsTotal != 1 {
 		t.Errorf("synthetic total = %d, want 1", synthetic.EventsTotal)
 	}
+	if server := platformOf(report, domain.CoveragePlatformServer); server.EventsTotal != 2 || server.Channels[0].EventTypes != 2 {
+		t.Errorf("server = %+v, want 2 client events of 2 types", server)
+	}
 	if other := platformOf(report, domain.RefusalPlatformOther); other.EventsTotal != 2 {
 		t.Errorf("other total = %d, want the unknown platform and the missing one", other.EventsTotal)
 	}
@@ -123,8 +128,8 @@ func TestCoverageReader_AnEmptyDatabaseGivesTheFullShapeOfZerosAndAMeasuredQuery
 		t.Fatalf("Coverage: %v", err)
 	}
 
-	if len(report.Platforms) != 4 || report.QueryMs < 0 {
-		t.Fatalf("report = %+v, want four platforms and a non-negative query time", report)
+	if len(report.Platforms) != 5 || report.QueryMs < 0 {
+		t.Fatalf("report = %+v, want five platforms and a non-negative query time", report)
 	}
 	for _, p := range report.Platforms {
 		if p.EventsTotal != 0 || p.RefusalsTotal != 0 {

@@ -269,6 +269,7 @@ const (
 	CoveragePlatformWeb       CoveragePlatformName = "web"
 	CoveragePlatformIOS       CoveragePlatformName = "ios"
 	CoveragePlatformSynthetic CoveragePlatformName = "synthetic"
+	CoveragePlatformServer    CoveragePlatformName = "server"
 	CoveragePlatformOther     CoveragePlatformName = "other"
 )
 

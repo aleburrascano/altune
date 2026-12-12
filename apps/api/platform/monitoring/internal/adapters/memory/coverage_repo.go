@@ -50,7 +50,7 @@ func (r *CoverageRepo) Coverage(_ context.Context, since, until time.Time) (doma
 		if e.at.Before(since) || !e.at.Before(until) {
 			continue
 		}
-		cell := coverageCell{channel: e.channel, platform: domain.RefusalPlatformOf(e.platform)}
+		cell := coverageCell{channel: e.channel, platform: domain.CoveragePlatformOf(e.platform)}
 		counts[cell]++
 		if types[cell] == nil {
 			types[cell] = map[string]bool{}

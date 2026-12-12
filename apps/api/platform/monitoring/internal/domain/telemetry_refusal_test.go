@@ -50,6 +50,18 @@ func TestRefusalPlatformOf_KeepsTheThreeKnownPlatformsAndFoldsEverythingElseToOt
 	}
 }
 
+func TestPlatformOf_ServerCountsAsAPlatformOfCoverageButNeverOfARefusal(t *testing.T) {
+	if got := domain.CoveragePlatformOf("server"); got != domain.CoveragePlatformServer {
+		t.Errorf("coverage platform of server = %q, want server", got)
+	}
+	if got := domain.CoveragePlatformOf("android"); got != domain.RefusalPlatformOther {
+		t.Errorf("coverage platform of android = %q, want other", got)
+	}
+	if got := domain.RefusalPlatformOf("server"); got != domain.RefusalPlatformOther {
+		t.Errorf("refusal platform of a client claiming server = %q, want other", got)
+	}
+}
+
 func TestRefusalHourOf_TruncatesToTheUTCHour(t *testing.T) {
 	at := time.Date(2026, 12, 12, 9, 41, 7, 5, time.FixedZone("UTC-5", -5*3600))
 	want := time.Date(2026, 12, 12, 14, 0, 0, 0, time.UTC)
@@ -60,8 +72,8 @@ func TestRefusalHourOf_TruncatesToTheUTCHour(t *testing.T) {
 
 func TestEmptyCoverage_HoldsEveryPlatformChannelAndReasonAtZero(t *testing.T) {
 	report := domain.EmptyCoverage(time.Time{}, time.Time{})
-	if len(report.Platforms) != 4 {
-		t.Fatalf("platforms = %d, want 4", len(report.Platforms))
+	if len(report.Platforms) != 5 {
+		t.Fatalf("platforms = %d, want 5", len(report.Platforms))
 	}
 	for _, p := range report.Platforms {
 		if len(p.Channels) != 3 || len(p.Refusals) != 6 {

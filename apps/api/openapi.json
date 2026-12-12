@@ -13350,6 +13350,7 @@
           "web",
           "ios",
           "synthetic",
+          "server",
           "other"
         ],
         "type": "string"

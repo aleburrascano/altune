@@ -21,6 +21,7 @@ func TestCoverageRepo_CountsTheWindowByFoldedPlatformAndChannelWithItsRefusals(t
 	repo.Record(domain.RefusalChannelClient, "web", "play_requested", now.Add(-time.Hour))
 	repo.Record(domain.RefusalChannelClient, "web", "screen_view", now.Add(-time.Hour))
 	repo.Record(domain.RefusalChannelClient, "android", "screen_view", now.Add(-time.Hour))
+	repo.Record(domain.RefusalChannelClient, "server", "grade_written", now.Add(-time.Hour))
 	repo.Record(domain.RefusalChannelClient, "web", "screen_view", now.Add(-48*time.Hour))
 
 	report, err := repo.Coverage(t.Context(), now.Add(-24*time.Hour), now)
@@ -28,7 +29,10 @@ func TestCoverageRepo_CountsTheWindowByFoldedPlatformAndChannelWithItsRefusals(t
 		t.Fatalf("Coverage: %v", err)
 	}
 
-	web, other := report.Platforms[0], report.Platforms[3]
+	web, server, other := report.Platforms[0], report.Platforms[3], report.Platforms[4]
+	if server.Platform != domain.CoveragePlatformServer || server.Channels[0].Events != 1 {
+		t.Errorf("server = %+v, want its one grade_written event", server)
+	}
 	if web.Channels[0].Events != 3 || web.Channels[0].EventTypes != 2 || web.Refusals[domain.RefusalInvalid] != 6 {
 		t.Errorf("web = %+v, want 3 events of 2 types and 6 invalid refusals", web)
 	}

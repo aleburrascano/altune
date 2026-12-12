@@ -1830,7 +1830,7 @@ export interface components {
       readonly refusals: components['schemas']['CoverageRefusalsDTO'];
       readonly refusals_total: number;
     };
-    readonly CoveragePlatformName: 'web' | 'ios' | 'synthetic' | 'other';
+    readonly CoveragePlatformName: 'web' | 'ios' | 'synthetic' | 'server' | 'other';
     readonly CoverageRefusalsDTO: {
       readonly invalid: number;
       readonly rate_limited: number;
