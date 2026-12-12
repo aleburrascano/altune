@@ -8,6 +8,7 @@ FAILURES=0
 RUN_ID="staging-sync-test-$$"
 IMAGE=postgres:17
 WORK=$(mktemp -d)
+MANIFEST_BASE="$WORK/staging-sync.tables.base"
 
 P1=11111111-1111-1111-1111-111111111111
 P2=22222222-2222-2222-2222-222222222222
@@ -55,7 +56,9 @@ STUB
 
 start_postgres() {
     mkdir -p "$WORK/api/deploy"
-    cp "$HERE/prod_host.sh" "$HERE/staging-sync.sh" "$HERE/staging-sync.tables" "$WORK/api/deploy/"
+    { cat "$HERE/staging-sync.tables"; printf 'global_probe global\n'; } >"$MANIFEST_BASE"
+    cp "$HERE/prod_host.sh" "$HERE/staging-sync.sh" "$WORK/api/deploy/"
+    cp "$MANIFEST_BASE" "$WORK/api/deploy/staging-sync.tables"
     cp -r "$HERE/../migrations" "$WORK/api/migrations"
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw \
         -v "$WORK/api:/api" "$IMAGE" >/dev/null || exit 1
@@ -79,6 +82,7 @@ build_schema_template() {
         applied_versions+=("$(basename "$file" .sql)")
     done
     printf "INSERT INTO schema_migrations (version) VALUES ('%s');\n" "${applied_versions[@]}" | sql schema_template
+    sql schema_template -c "CREATE TABLE global_probe (id text PRIMARY KEY, value text NOT NULL)"
 }
 
 reset_databases() {
@@ -100,7 +104,7 @@ INSERT INTO search_history (id, user_id, query, query_norm) VALUES
     (gen_random_uuid(), '$P1', 'q', 'q'), (gen_random_uuid(), '$P2', 'secret', 'secret');
 INSERT INTO playback_queue_state (user_id, track_ids, current_idx, position_ms, shuffled, repeat_mode)
     VALUES ('$P1', ARRAY['$T1'], 0, 0, false, 'off');
-INSERT INTO entity_identity (provider, external_id, kind, mbid) VALUES ('deezer', '1', 'artist', 'mb-1');
+INSERT INTO global_probe (id, value) VALUES ('1', 'mb-1');
 INSERT INTO orphaned_audio (audio_ref, user_id, track_id) VALUES ('a/gone.mp3', '$P1', '$T1');
 SQL
     sql staging <<SQL
@@ -108,7 +112,7 @@ INSERT INTO auth.users VALUES ('$S1', 'op@example.com'), ('$S2', 'smoke@example.
 INSERT INTO tracks (id, user_id, title, artist, dedup_key) VALUES
     ('$T_STALE', '$S1', 'Stale', 'S', 'ks'),
     ('$T_SMOKE', '$S2', 'Smoke', 'S', 'km');
-INSERT INTO entity_identity (provider, external_id, kind, mbid) VALUES ('deezer', 'stale', 'artist', 'mb-stale');
+INSERT INTO global_probe (id, value) VALUES ('stale', 'mb-stale');
 SQL
 }
 
@@ -134,7 +138,7 @@ sync_refused() {
 }
 
 manifest_tables() {
-    awk '$1 != "" && $1 !~ /^#/ { print $1 }' "$HERE/staging-sync.tables"
+    awk '$1 != "" && $1 !~ /^#/ { print $1 }' "$MANIFEST_BASE"
 }
 
 prod_fingerprint() {
@@ -176,7 +180,7 @@ test_sync_copies_matched_account() {
     check "featured artists come across" 1 "$(staging_value "SELECT count(*) FROM track_featured_artists WHERE track_id = '$T1'")"
     check "acquisition cooldowns come across" 1 "$(staging_value "SELECT count(*) FROM download_cooldowns WHERE track_id = '$T1'")"
     check "playback queue lands under the staging UUID" 1 "$(staging_value "SELECT count(*) FROM playback_queue_state WHERE user_id = '$S1'")"
-    check "entity cache is replaced by prod's" "mb-1" "$(staging_value "SELECT string_agg(mbid, ',') FROM entity_identity")"
+    check "a global table is replaced by prod's" "mb-1" "$(staging_value "SELECT string_agg(value, ',') FROM global_probe")"
     check "orphaned audio is never copied" 0 "$(staging_value "SELECT count(*) FROM orphaned_audio")"
     check "the import schema is dropped" 0 "$(staging_value "SELECT count(*) FROM pg_namespace WHERE nspname = 'prod_import'")"
     check "prod is unchanged" "$before" "$(prod_fingerprint)"
@@ -229,7 +233,7 @@ test_table_without_a_rule_aborts_sync() {
 }
 
 restore_manifest() {
-    cp "$HERE/staging-sync.tables" "$WORK/api/deploy/staging-sync.tables"
+    cp "$MANIFEST_BASE" "$WORK/api/deploy/staging-sync.tables"
 }
 
 test_staging_only_table_without_a_rule_aborts_sync() {
@@ -269,7 +273,7 @@ test_manifest_with_comments_blank_lines_and_tabs_syncs() {
     write_env
     {
         printf '# staging sync rules\n\n'
-        sed 's/ /\t/' "$HERE/staging-sync.tables" | sed 's/^\(tracks\)\t/\1   /'
+        sed 's/ /\t/' "$MANIFEST_BASE" | sed 's/^\(tracks\)\t/\1   /'
         printf '\n   \n# trailing comment\n'
     } >"$WORK/api/deploy/staging-sync.tables"
     run_sync
@@ -398,10 +402,10 @@ test_table_with_two_rules_aborts_sync() {
 test_unknown_rule_aborts_sync() {
     reset_databases
     write_env
-    sed 's/^entity_identity global$/entity_identity mirror/' "$HERE/staging-sync.tables" >"$WORK/api/deploy/staging-sync.tables"
+    sed 's/^global_probe global$/global_probe mirror/' "$MANIFEST_BASE" >"$WORK/api/deploy/staging-sync.tables"
     check "an unknown rule aborts the sync" 1 "$(sync_refused)"
     check "an unknown rule leaves the old staging rows" 1 "$(staging_value "SELECT count(*) FROM tracks WHERE id = '$T_STALE'")"
-    check "an unknown rule leaves the stale entity cache" "mb-stale" "$(staging_value "SELECT string_agg(mbid, ',') FROM entity_identity")"
+    check "an unknown rule leaves the stale global row" "mb-stale" "$(staging_value "SELECT string_agg(value, ',') FROM global_probe")"
     restore_manifest
 }
 
@@ -577,11 +581,11 @@ test_column_drift_on_a_child_table_aborts_sync() {
 test_type_modifier_drift_on_a_global_table_aborts_sync() {
     reset_databases
     write_env
-    sql prod -c "ALTER TABLE entity_identity ADD COLUMN label varchar(10)"
-    sql staging -c "ALTER TABLE entity_identity ADD COLUMN label varchar(20)"
+    sql prod -c "ALTER TABLE global_probe ADD COLUMN label varchar(10)"
+    sql staging -c "ALTER TABLE global_probe ADD COLUMN label varchar(20)"
     check "a varchar length drift aborts the sync" 1 "$(sync_refused)"
-    check "the abort names both varchar lengths" 1 "$(grep -c 'FAILED: entity_identity.label differs: prod character varying(10), staging character varying(20)' "$WORK/out")"
-    check "a varchar length drift leaves the stale entity cache" "mb-stale" "$(staging_value "SELECT string_agg(mbid, ',') FROM entity_identity")"
+    check "the abort names both varchar lengths" 1 "$(grep -c 'FAILED: global_probe.label differs: prod character varying(10), staging character varying(20)' "$WORK/out")"
+    check "a varchar length drift leaves the stale global row" "mb-stale" "$(staging_value "SELECT string_agg(value, ',') FROM global_probe")"
 }
 
 test_column_drift_on_a_skip_table_still_syncs() {

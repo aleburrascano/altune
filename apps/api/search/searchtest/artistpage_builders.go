@@ -10,7 +10,7 @@ import (
 )
 
 type artistContentParts struct {
-	identities ports.IdentityStore
+	identity   service.ArtistIdentity
 	anchor     ports.MusicBrainzDiscographyAnchor
 	events     ports.EventStore
 	tracker    *background.Tracker
@@ -24,8 +24,8 @@ func ArtistTracklists(tracklists map[domain.Provider]ports.AlbumContentProvider)
 	return func(p *artistContentParts) { p.tracklists = tracklists }
 }
 
-func ArtistIdentities(store ports.IdentityStore) ArtistContentPart {
-	return func(p *artistContentParts) { p.identities = store }
+func ArtistIdentity(identity service.ArtistIdentity) ArtistContentPart {
+	return func(p *artistContentParts) { p.identity = identity }
 }
 
 func ArtistAnchor(anchor ports.MusicBrainzDiscographyAnchor) ArtistContentPart {
@@ -42,27 +42,15 @@ func ArtistBreaker(breaker *service.CircuitBreaker) ArtistContentPart {
 
 func NewArtistContent(t memory.TB, providers map[domain.Provider]ports.ArtistContentProvider, parts ...ArtistContentPart) *service.GetArtistContentService {
 	t.Helper()
-	p := artistContentParts{breaker: service.NewCircuitBreaker(clock.Now), tracklists: map[domain.Provider]ports.AlbumContentProvider{}}
+	p := artistContentParts{identity: service.SeedPathIdentity{}, breaker: service.NewCircuitBreaker(clock.Now), tracklists: map[domain.Provider]ports.AlbumContentProvider{}}
 	for _, part := range parts {
 		part(&p)
 	}
-	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity(t), p.anchoring(t), p.observer(t), p.breaker)
+	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity, p.anchoring(t), p.observer(t), p.breaker)
 	if err != nil {
 		t.Fatalf("artistpage.NewGetArtistContentService: %v", err)
 	}
 	return svc
-}
-
-func (p artistContentParts) identity(t memory.TB) service.ArtistIdentity {
-	t.Helper()
-	if p.identities == nil {
-		return service.SeedPathIdentity{}
-	}
-	store, err := service.NewStoreIdentity(p.identities)
-	if err != nil {
-		t.Fatalf("artistpage.NewStoreIdentity: %v", err)
-	}
-	return store
 }
 
 func (p artistContentParts) anchoring(t memory.TB) service.Anchoring {

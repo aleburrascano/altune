@@ -1,6 +1,7 @@
 package telemetry_test
 
 import (
+	"altune/api/platform/outbound"
 	searchtelemetry "altune/api/search/internal/adapters/telemetry"
 	"altune/api/search/internal/domain"
 	"altune/api/shared/errtest"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 type stubTransport struct {
@@ -36,6 +38,22 @@ func (s *stubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		Header:     make(http.Header),
 		Request:    req,
 	}, nil
+}
+
+type retryingStub struct{ stubTransport }
+
+func (*retryingStub) RetriesRequests() bool { return true }
+
+func TestCountingTransport_ReportsWhetherTheTransportItWrapsRetries(t *testing.T) {
+	reg := telemetry.NewRegistry()
+	none := outbound.Policy{Timeout: time.Second, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}
+
+	if client, err := outbound.NewClient("probe", none, searchtelemetry.NewCountingTransport(&retryingStub{}, reg)); err == nil {
+		t.Fatalf("RetryNone over a retrying transport built %v, want a refusal", client)
+	}
+	if _, err := outbound.NewClient("probe", none, searchtelemetry.NewCountingTransport(&stubTransport{}, reg)); err != nil {
+		t.Fatalf("RetryNone over a plain transport: %v", err)
+	}
 }
 
 func roundTrip(t *testing.T, reg *telemetry.Registry, base http.RoundTripper, rawURL string) (*http.Response, error) {

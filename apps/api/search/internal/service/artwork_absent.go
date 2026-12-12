@@ -35,13 +35,3 @@ func (NoArtworkMBIDIndex) LookupMBID(context.Context, domain.ResultKind, string)
 func (NoArtworkMBIDIndex) RememberMBID(context.Context, domain.ResultKind, string, string) error {
 	return nil
 }
-
-type NoIdentities struct{}
-
-func (NoIdentities) LookupByProviderID(context.Context, domain.ResultKind, domain.Provider, string) (string, map[domain.Provider]string, bool) {
-	return "", nil, false
-}
-
-func (NoIdentities) LookupByProviderIDs(context.Context, []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	return nil
-}

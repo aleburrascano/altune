@@ -30,6 +30,10 @@ func (r *recordingRoundTripper) RoundTrip(*http.Request) (*http.Response, error)
 
 type statusCoder interface{ UpstreamStatus() int }
 
+type alreadyRetrying struct{ http.RoundTripper }
+
+func (alreadyRetrying) RetriesRequests() bool { return true }
+
 type cannedRoundTripper struct {
 	status int
 	body   string
@@ -94,7 +98,7 @@ func TestYouTubeMusicAdapter_Search_LeavesTransientRetriesToTheEgressTransport(t
 	for _, status := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
 		rt := &cannedRoundTripper{status: status, body: `{}`}
 
-		_, err := ytmusic.MustNewYouTubeMusicAdapter(rt, clock.Sleep, random.Real).Search(t.Context(), "anything", contracttest.AllKinds())
+		_, err := ytmusic.MustNewYouTubeMusicAdapter(alreadyRetrying{rt}, clock.Sleep, random.Real).Search(t.Context(), "anything", contracttest.AllKinds())
 
 		if err == nil {
 			t.Fatalf("want a status-bearing error on a %d", status)
@@ -344,7 +348,7 @@ func TestYouTubeMusicAdapter_Search_AnAuthChallengeIsRetriedOnceAndNoMore(t *tes
 			defer srv.Close()
 			noWait := func(context.Context, time.Duration) error { return nil }
 
-			adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, noWait, randomtest.Fixed(0))
+			adapter := ytmusic.MustNewYouTubeMusicAdapter(alreadyRetrying{&contracttest.RedirectTransport{TargetURL: srv.URL}}, noWait, randomtest.Fixed(0))
 			_, err := adapter.Search(t.Context(), "q", contracttest.TrackKinds())
 
 			if err == nil {

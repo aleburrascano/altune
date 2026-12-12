@@ -36,10 +36,9 @@ func NewSearchServiceConfigured(t memory.TB, bg *background.Tracker, providers [
 }
 
 type artworkParts struct {
-	lookup     ports.TaggingArtworkLookup
-	cache      ports.ArtworkCache
-	identities ports.IdentityStore
-	mbidIndex  ports.MBIDIndex
+	lookup    ports.TaggingArtworkLookup
+	cache     ports.ArtworkCache
+	mbidIndex ports.MBIDIndex
 }
 
 type ArtworkPart func(*artworkParts)
@@ -52,10 +51,6 @@ func UseArtworkCache(c ports.ArtworkCache) ArtworkPart {
 	return func(p *artworkParts) { p.cache = c }
 }
 
-func UseIdentityStore(s ports.IdentityStore) ArtworkPart {
-	return func(p *artworkParts) { p.identities = s }
-}
-
 func UseMBIDIndex(i ports.MBIDIndex) ArtworkPart {
 	return func(p *artworkParts) { p.mbidIndex = i }
 }
@@ -63,26 +58,25 @@ func UseMBIDIndex(i ports.MBIDIndex) ArtworkPart {
 func NewArtworkFill(t memory.TB, bg *background.Tracker, parts ...ArtworkPart) *service.ArtworkFiller {
 	t.Helper()
 	p := artworkParts{
-		lookup:     service.NoLookup{},
-		identities: service.NoIdentities{},
-		mbidIndex:  service.NoArtworkMBIDIndex{},
+		lookup:    service.NoLookup{},
+		mbidIndex: service.NoArtworkMBIDIndex{},
 	}
 	for _, part := range parts {
 		part(&p)
 	}
 	if p.cache == nil {
-		return newPendingFiller(t, p.identities, bg)
+		return newPendingFiller(t, bg)
 	}
-	filler, err := service.NewArtworkFiller(p.lookup, p.cache, p.identities, p.mbidIndex, bg)
+	filler, err := service.NewArtworkFiller(p.lookup, p.cache, p.mbidIndex, bg)
 	if err != nil {
 		t.Fatalf("artwork.NewArtworkFiller: %v", err)
 	}
 	return filler
 }
 
-func newPendingFiller(t memory.TB, identities ports.IdentityStore, bg *background.Tracker) *service.ArtworkFiller {
+func newPendingFiller(t memory.TB, bg *background.Tracker) *service.ArtworkFiller {
 	t.Helper()
-	pending, err := service.NewPendingFiller(identities, bg)
+	pending, err := service.NewPendingFiller(bg)
 	if err != nil {
 		t.Fatalf("artwork.NewPendingFiller: %v", err)
 	}

@@ -23,6 +23,8 @@ func newBodyCapTransport(next http.RoundTripper, limit int64) http.RoundTripper 
 	return bodyCapTransport{next: next, limit: limit}
 }
 
+func (t bodyCapTransport) RetriesRequests() bool { return TransportRetries(t.next) }
+
 func (t bodyCapTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.next.RoundTrip(req)
 	if err != nil || resp == nil || resp.Body == nil {

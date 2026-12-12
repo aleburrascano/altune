@@ -3,7 +3,6 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -74,28 +73,5 @@ func TestPostgresEventStore_KeepsTheRepoContract(t *testing.T) {
 	pool := dbtest.Pool(t)
 	contracttest.EventRepoContract(t, func(*testing.T) contracttest.EventRepoUnderTest {
 		return eventsUnderContract{persistence.NewPostgresEventStore(pool, clock.Now), pool}
-	})
-}
-
-type identityUnderContract struct {
-	*persistence.PostgresIdentityStore
-	pool *pgxpool.Pool
-}
-
-func (i identityUnderContract) SeedIdentity(t *testing.T, kind domain.ResultKind, mbid string, xref map[domain.Provider]string) {
-	t.Helper()
-	seedIdentity(t, i.pool, kind, mbid, xref)
-	t.Cleanup(func() {
-		for provider, externalID := range xref {
-			_, _ = i.pool.Exec(timingtest.CleanupContext(t),
-				`DELETE FROM entity_identity WHERE provider = $1 AND external_id = $2`, provider, externalID)
-		}
-	})
-}
-
-func TestPostgresIdentityStore_KeepsTheRepoContract(t *testing.T) {
-	pool := dbtest.Pool(t)
-	contracttest.IdentityRepoContract(t, func(*testing.T) contracttest.IdentityRepoUnderTest {
-		return identityUnderContract{persistence.NewPostgresIdentityStore(pool), pool}
 	})
 }

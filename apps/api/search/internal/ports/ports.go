@@ -262,26 +262,6 @@ type MBIDIndex interface {
 	RememberMBID(ctx context.Context, kind domain.ResultKind, nameKey, mbid string) error
 }
 
-type IdentityStore interface {
-	LookupByProviderID(ctx context.Context, kind domain.ResultKind, provider domain.Provider, externalID string) (mbid string, xref map[domain.Provider]string, ok bool)
-	BatchIdentityLookup
-}
-
-type IdentityRef struct {
-	Kind       domain.ResultKind
-	Provider   domain.Provider
-	ExternalID string
-}
-
-type IdentityHit struct {
-	MBID string
-	Xref map[domain.Provider]string
-}
-
-type BatchIdentityLookup interface {
-	LookupByProviderIDs(ctx context.Context, refs []IdentityRef) map[IdentityRef]IdentityHit
-}
-
 type OwnedTrack struct {
 	TrackID           string
 	Title             string

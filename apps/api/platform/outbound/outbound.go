@@ -31,9 +31,8 @@ type (
 )
 
 const (
-	BreakerByCaller       = egress.BreakerByCaller
+	BreakerByClient       = egress.BreakerByClient
 	BreakerNone           = egress.BreakerNone
-	RetryByCaller         = egress.RetryByCaller
 	RetryByTransport      = egress.RetryByTransport
 	RetryNone             = egress.RetryNone
 	BodyCap               = egress.BodyCap
@@ -43,6 +42,7 @@ const (
 
 var (
 	DefaultTransport    = egress.DefaultTransport
+	TransportRetries    = egress.TransportRetries
 	DoCapped            = egress.DoCapped
 	ErrBodyTooLarge     = egress.ErrBodyTooLarge
 	GetBytes            = egress.GetBytes

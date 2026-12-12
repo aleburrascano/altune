@@ -42,6 +42,22 @@ func budgetOn(t *testing.T, server *miniredis.Miniredis, settings youtubemusic.S
 	return budget
 }
 
+type retryingBase struct{ http.RoundTripper }
+
+func (retryingBase) RetriesRequests() bool { return true }
+
+func TestBudgetTransport_ReportsWhetherTheTransportItWrapsRetries(t *testing.T) {
+	budget := budgetOn(t, miniredis.RunT(t), youtubemusic.Settings{MinInterval: time.Millisecond})
+	none := egress.Policy{Timeout: time.Second, Retry: egress.RetryNone, Breaker: egress.BreakerNone}
+
+	if _, err := egress.NewClient("probe", none, budget.Transport(retryingBase{http.DefaultTransport})); !errors.Is(err, egress.ErrTransportRetries) {
+		t.Fatalf("over a retrying transport err = %v, want ErrTransportRetries", err)
+	}
+	if _, err := egress.NewClient("probe", none, budget.Transport(nil)); err != nil {
+		t.Fatalf("over a plain transport: %v", err)
+	}
+}
+
 func TestBudget_TwoCallersShareOneBucket(t *testing.T) {
 	server := miniredis.RunT(t)
 	interval := 300 * time.Millisecond

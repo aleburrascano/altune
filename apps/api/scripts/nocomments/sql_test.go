@@ -45,6 +45,17 @@ func TestSQLCommentsFindsTopLevelCommentBetweenDollarBodies(t *testing.T) {
 	}
 }
 
+func TestSQLCommentsKeepsTheDirectivesOfTheMigrationTools(t *testing.T) {
+	src := "-- migrate:no-transaction\n-- squawk-ignore ban-drop-table\n-- squawk-ignore ban-drop-table because the owner said so\nDROP TABLE x;\n-- a note\n"
+	spans, err := sqlComments([]byte(src))
+	if err != nil {
+		t.Fatalf("sqlComments: %v", err)
+	}
+	if len(spans) != 2 || spans[0].line != 3 || spans[1].line != 5 {
+		t.Errorf("spans = %+v, want the prose on lines 3 and 5 and no directive", spans)
+	}
+}
+
 func TestSQLCommentsErrorsOnUnterminatedConstructs(t *testing.T) {
 	for _, src := range []string{"SELECT 'abc\n-- c\n", "SELECT \"abc\n", "SELECT /* open\n", "SELECT $x$ open\n"} {
 		if _, err := sqlComments([]byte(src)); err == nil {
