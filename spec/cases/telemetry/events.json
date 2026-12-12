@@ -131,235 +131,235 @@
     {
       "name": "an account event failure_shown keeps its fields and gets the session id",
       "event": { "type": "failure_shown", "payload": {"area":"signin","cause":"invalid_credentials","reason_matches_cause":true} },
-      "sessionId": "sess-1", "eventId": "e-100", "occurredAt": "2026-12-10T09:00:00.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-200", "occurredAt": "2026-12-10T09:00:00.000Z", "owner": "u-1",
       "expect": {
         "type": "failure_shown", "payload": {"area":"signin","cause":"invalid_credentials","reason_matches_cause":true,"session_id":"sess-1"},
-        "event_id": "e-100", "client_occurred_at": "2026-12-10T09:00:00.000Z"
+        "event_id": "e-200", "client_occurred_at": "2026-12-10T09:00:00.000Z"
       }
     },
     {
       "name": "an account event signin_submitted keeps its fields and gets the session id",
       "event": { "type": "signin_submitted" },
-      "sessionId": "sess-1", "eventId": "e-101", "occurredAt": "2026-12-10T09:00:01.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-201", "occurredAt": "2026-12-10T09:00:01.000Z", "owner": "u-1",
       "expect": {
         "type": "signin_submitted", "payload": {"session_id":"sess-1"},
-        "event_id": "e-101", "client_occurred_at": "2026-12-10T09:00:01.000Z"
+        "event_id": "e-201", "client_occurred_at": "2026-12-10T09:00:01.000Z"
       }
     },
     {
       "name": "an account event session_established keeps its fields and gets the session id",
       "event": { "type": "session_established", "payload": {"elapsed_ms":250,"validate_form_ms":250,"token_request_ms":250} },
-      "sessionId": "sess-1", "eventId": "e-102", "occurredAt": "2026-12-10T09:00:02.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-202", "occurredAt": "2026-12-10T09:00:02.000Z", "owner": "u-1",
       "expect": {
         "type": "session_established", "payload": {"elapsed_ms":250,"validate_form_ms":250,"token_request_ms":250,"session_id":"sess-1"},
-        "event_id": "e-102", "client_occurred_at": "2026-12-10T09:00:02.000Z"
+        "event_id": "e-202", "client_occurred_at": "2026-12-10T09:00:02.000Z"
       }
     },
     {
       "name": "an account event oauth_started keeps its fields and gets the session id",
       "event": { "type": "oauth_started" },
-      "sessionId": "sess-1", "eventId": "e-103", "occurredAt": "2026-12-10T09:00:03.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-203", "occurredAt": "2026-12-10T09:00:03.000Z", "owner": "u-1",
       "expect": {
         "type": "oauth_started", "payload": {"session_id":"sess-1"},
-        "event_id": "e-103", "client_occurred_at": "2026-12-10T09:00:03.000Z"
+        "event_id": "e-203", "client_occurred_at": "2026-12-10T09:00:03.000Z"
       }
     },
     {
       "name": "an account event oauth_returned keeps its fields and gets the session id",
       "event": { "type": "oauth_returned" },
-      "sessionId": "sess-1", "eventId": "e-104", "occurredAt": "2026-12-10T09:00:04.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-204", "occurredAt": "2026-12-10T09:00:04.000Z", "owner": "u-1",
       "expect": {
         "type": "oauth_returned", "payload": {"session_id":"sess-1"},
-        "event_id": "e-104", "client_occurred_at": "2026-12-10T09:00:04.000Z"
+        "event_id": "e-204", "client_occurred_at": "2026-12-10T09:00:04.000Z"
       }
     },
     {
       "name": "an account event oauth_finished keeps its fields and gets the session id",
       "event": { "type": "oauth_finished", "payload": {"elapsed_ms":250,"signed_in":true,"cancelled":true} },
-      "sessionId": "sess-1", "eventId": "e-105", "occurredAt": "2026-12-10T09:00:05.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-205", "occurredAt": "2026-12-10T09:00:05.000Z", "owner": "u-1",
       "expect": {
         "type": "oauth_finished", "payload": {"elapsed_ms":250,"signed_in":true,"cancelled":true,"session_id":"sess-1"},
-        "event_id": "e-105", "client_occurred_at": "2026-12-10T09:00:05.000Z"
+        "event_id": "e-205", "client_occurred_at": "2026-12-10T09:00:05.000Z"
       }
     },
     {
       "name": "an account event signup_submitted keeps its fields and gets the session id",
       "event": { "type": "signup_submitted" },
-      "sessionId": "sess-1", "eventId": "e-106", "occurredAt": "2026-12-10T09:00:06.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-206", "occurredAt": "2026-12-10T09:00:06.000Z", "owner": "u-1",
       "expect": {
         "type": "signup_submitted", "payload": {"session_id":"sess-1"},
-        "event_id": "e-106", "client_occurred_at": "2026-12-10T09:00:06.000Z"
+        "event_id": "e-206", "client_occurred_at": "2026-12-10T09:00:06.000Z"
       }
     },
     {
       "name": "an account event signup_result keeps its fields and gets the session id",
       "event": { "type": "signup_result", "payload": {"elapsed_ms":250,"validate_form_ms":250,"signup_request_ms":250} },
-      "sessionId": "sess-1", "eventId": "e-107", "occurredAt": "2026-12-10T09:00:07.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-207", "occurredAt": "2026-12-10T09:00:07.000Z", "owner": "u-1",
       "expect": {
         "type": "signup_result", "payload": {"elapsed_ms":250,"validate_form_ms":250,"signup_request_ms":250,"session_id":"sess-1"},
-        "event_id": "e-107", "client_occurred_at": "2026-12-10T09:00:07.000Z"
+        "event_id": "e-207", "client_occurred_at": "2026-12-10T09:00:07.000Z"
       }
     },
     {
       "name": "an account event mail_request_sent keeps its fields and gets the session id",
       "event": { "type": "mail_request_sent" },
-      "sessionId": "sess-1", "eventId": "e-108", "occurredAt": "2026-12-10T09:00:08.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-208", "occurredAt": "2026-12-10T09:00:08.000Z", "owner": "u-1",
       "expect": {
         "type": "mail_request_sent", "payload": {"session_id":"sess-1"},
-        "event_id": "e-108", "client_occurred_at": "2026-12-10T09:00:08.000Z"
+        "event_id": "e-208", "client_occurred_at": "2026-12-10T09:00:08.000Z"
       }
     },
     {
       "name": "an account event mail_handoff_reported keeps its fields and gets the session id",
       "event": { "type": "mail_handoff_reported", "payload": {"elapsed_ms":250,"accepted":true,"queue_wait_ms":250} },
-      "sessionId": "sess-1", "eventId": "e-109", "occurredAt": "2026-12-10T09:00:09.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-209", "occurredAt": "2026-12-10T09:00:09.000Z", "owner": "u-1",
       "expect": {
         "type": "mail_handoff_reported", "payload": {"elapsed_ms":250,"accepted":true,"queue_wait_ms":250,"session_id":"sess-1"},
-        "event_id": "e-109", "client_occurred_at": "2026-12-10T09:00:09.000Z"
+        "event_id": "e-209", "client_occurred_at": "2026-12-10T09:00:09.000Z"
       }
     },
     {
       "name": "an account event recover_submitted keeps its fields and gets the session id",
       "event": { "type": "recover_submitted" },
-      "sessionId": "sess-1", "eventId": "e-110", "occurredAt": "2026-12-10T09:00:10.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-210", "occurredAt": "2026-12-10T09:00:10.000Z", "owner": "u-1",
       "expect": {
         "type": "recover_submitted", "payload": {"session_id":"sess-1"},
-        "event_id": "e-110", "client_occurred_at": "2026-12-10T09:00:10.000Z"
+        "event_id": "e-210", "client_occurred_at": "2026-12-10T09:00:10.000Z"
       }
     },
     {
       "name": "an account event check_email_notice_shown keeps its fields and gets the session id",
       "event": { "type": "check_email_notice_shown", "payload": {"elapsed_ms":250,"validate_form_ms":250,"recover_request_ms":250} },
-      "sessionId": "sess-1", "eventId": "e-111", "occurredAt": "2026-12-10T09:00:11.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-211", "occurredAt": "2026-12-10T09:00:11.000Z", "owner": "u-1",
       "expect": {
         "type": "check_email_notice_shown", "payload": {"elapsed_ms":250,"validate_form_ms":250,"recover_request_ms":250,"session_id":"sess-1"},
-        "event_id": "e-111", "client_occurred_at": "2026-12-10T09:00:11.000Z"
+        "event_id": "e-211", "client_occurred_at": "2026-12-10T09:00:11.000Z"
       }
     },
     {
       "name": "an account event auth_link_opened keeps its fields and gets the session id",
       "event": { "type": "auth_link_opened" },
-      "sessionId": "sess-1", "eventId": "e-112", "occurredAt": "2026-12-10T09:00:12.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-212", "occurredAt": "2026-12-10T09:00:12.000Z", "owner": "u-1",
       "expect": {
         "type": "auth_link_opened", "payload": {"session_id":"sess-1"},
-        "event_id": "e-112", "client_occurred_at": "2026-12-10T09:00:12.000Z"
+        "event_id": "e-212", "client_occurred_at": "2026-12-10T09:00:12.000Z"
       }
     },
     {
       "name": "an account event link_outcome_shown keeps its fields and gets the session id",
       "event": { "type": "link_outcome_shown", "payload": {"elapsed_ms":250,"outcome":"signed_in","signed_in_after":true} },
-      "sessionId": "sess-1", "eventId": "e-113", "occurredAt": "2026-12-10T09:00:13.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-213", "occurredAt": "2026-12-10T09:00:13.000Z", "owner": "u-1",
       "expect": {
         "type": "link_outcome_shown", "payload": {"elapsed_ms":250,"outcome":"signed_in","signed_in_after":true,"session_id":"sess-1"},
-        "event_id": "e-113", "client_occurred_at": "2026-12-10T09:00:13.000Z"
+        "event_id": "e-213", "client_occurred_at": "2026-12-10T09:00:13.000Z"
       }
     },
     {
       "name": "an account event password_submitted keeps its fields and gets the session id",
       "event": { "type": "password_submitted" },
-      "sessionId": "sess-1", "eventId": "e-114", "occurredAt": "2026-12-10T09:00:14.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-214", "occurredAt": "2026-12-10T09:00:14.000Z", "owner": "u-1",
       "expect": {
         "type": "password_submitted", "payload": {"session_id":"sess-1"},
-        "event_id": "e-114", "client_occurred_at": "2026-12-10T09:00:14.000Z"
+        "event_id": "e-214", "client_occurred_at": "2026-12-10T09:00:14.000Z"
       }
     },
     {
       "name": "an account event password_updated keeps its fields and gets the session id",
       "event": { "type": "password_updated" },
-      "sessionId": "sess-1", "eventId": "e-115", "occurredAt": "2026-12-10T09:00:15.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-215", "occurredAt": "2026-12-10T09:00:15.000Z", "owner": "u-1",
       "expect": {
         "type": "password_updated", "payload": {"session_id":"sess-1"},
-        "event_id": "e-115", "client_occurred_at": "2026-12-10T09:00:15.000Z"
+        "event_id": "e-215", "client_occurred_at": "2026-12-10T09:00:15.000Z"
       }
     },
     {
       "name": "an account event others_revoke_finished keeps its fields and gets the session id",
       "event": { "type": "others_revoke_finished", "payload": {"others_revoked":true} },
-      "sessionId": "sess-1", "eventId": "e-116", "occurredAt": "2026-12-10T09:00:16.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-216", "occurredAt": "2026-12-10T09:00:16.000Z", "owner": "u-1",
       "expect": {
         "type": "others_revoke_finished", "payload": {"others_revoked":true,"session_id":"sess-1"},
-        "event_id": "e-116", "client_occurred_at": "2026-12-10T09:00:16.000Z"
+        "event_id": "e-216", "client_occurred_at": "2026-12-10T09:00:16.000Z"
       }
     },
     {
       "name": "an account event app_opened keeps its fields and gets the session id",
       "event": { "type": "app_opened", "payload": {"after_change":true,"change_event":"app_update"} },
-      "sessionId": "sess-1", "eventId": "e-117", "occurredAt": "2026-12-10T09:00:17.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-217", "occurredAt": "2026-12-10T09:00:17.000Z", "owner": "u-1",
       "expect": {
         "type": "app_opened", "payload": {"after_change":true,"change_event":"app_update","session_id":"sess-1"},
-        "event_id": "e-117", "client_occurred_at": "2026-12-10T09:00:17.000Z"
+        "event_id": "e-217", "client_occurred_at": "2026-12-10T09:00:17.000Z"
       }
     },
     {
       "name": "an account event session_resolved keeps its fields and gets the session id",
       "event": { "type": "session_resolved", "payload": {"elapsed_ms":250,"signed_in":true,"read_stored_session_ms":250} },
-      "sessionId": "sess-1", "eventId": "e-118", "occurredAt": "2026-12-10T09:00:18.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-218", "occurredAt": "2026-12-10T09:00:18.000Z", "owner": "u-1",
       "expect": {
         "type": "session_resolved", "payload": {"elapsed_ms":250,"signed_in":true,"read_stored_session_ms":250,"session_id":"sess-1"},
-        "event_id": "e-118", "client_occurred_at": "2026-12-10T09:00:18.000Z"
+        "event_id": "e-218", "client_occurred_at": "2026-12-10T09:00:18.000Z"
       }
     },
     {
       "name": "an account event refresh_started keeps its fields and gets the session id",
       "event": { "type": "refresh_started" },
-      "sessionId": "sess-1", "eventId": "e-119", "occurredAt": "2026-12-10T09:00:19.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-219", "occurredAt": "2026-12-10T09:00:19.000Z", "owner": "u-1",
       "expect": {
         "type": "refresh_started", "payload": {"session_id":"sess-1"},
-        "event_id": "e-119", "client_occurred_at": "2026-12-10T09:00:19.000Z"
+        "event_id": "e-219", "client_occurred_at": "2026-12-10T09:00:19.000Z"
       }
     },
     {
       "name": "an account event refresh_done keeps its fields and gets the session id",
       "event": { "type": "refresh_done", "payload": {"elapsed_ms":250,"refresh_request_ms":250,"server_rotate_token_ms":250} },
-      "sessionId": "sess-1", "eventId": "e-120", "occurredAt": "2026-12-10T09:00:20.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-220", "occurredAt": "2026-12-10T09:00:20.000Z", "owner": "u-1",
       "expect": {
         "type": "refresh_done", "payload": {"elapsed_ms":250,"refresh_request_ms":250,"server_rotate_token_ms":250,"session_id":"sess-1"},
-        "event_id": "e-120", "client_occurred_at": "2026-12-10T09:00:20.000Z"
+        "event_id": "e-220", "client_occurred_at": "2026-12-10T09:00:20.000Z"
       }
     },
     {
       "name": "an account event refresh_failed keeps its fields and gets the session id",
       "event": { "type": "refresh_failed", "payload": {"transient_failure":true} },
-      "sessionId": "sess-1", "eventId": "e-121", "occurredAt": "2026-12-10T09:00:21.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-221", "occurredAt": "2026-12-10T09:00:21.000Z", "owner": "u-1",
       "expect": {
         "type": "refresh_failed", "payload": {"transient_failure":true,"session_id":"sess-1"},
-        "event_id": "e-121", "client_occurred_at": "2026-12-10T09:00:21.000Z"
+        "event_id": "e-221", "client_occurred_at": "2026-12-10T09:00:21.000Z"
       }
     },
     {
       "name": "an account event session_state keeps its fields and gets the session id",
       "event": { "type": "session_state", "payload": {"session_kept":true} },
-      "sessionId": "sess-1", "eventId": "e-122", "occurredAt": "2026-12-10T09:00:22.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-222", "occurredAt": "2026-12-10T09:00:22.000Z", "owner": "u-1",
       "expect": {
         "type": "session_state", "payload": {"session_kept":true,"session_id":"sess-1"},
-        "event_id": "e-122", "client_occurred_at": "2026-12-10T09:00:22.000Z"
+        "event_id": "e-222", "client_occurred_at": "2026-12-10T09:00:22.000Z"
       }
     },
     {
       "name": "an account event signout_confirmed keeps its fields and gets the session id",
       "event": { "type": "signout_confirmed" },
-      "sessionId": "sess-1", "eventId": "e-123", "occurredAt": "2026-12-10T09:00:23.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-223", "occurredAt": "2026-12-10T09:00:23.000Z", "owner": "u-1",
       "expect": {
         "type": "signout_confirmed", "payload": {"session_id":"sess-1"},
-        "event_id": "e-123", "client_occurred_at": "2026-12-10T09:00:23.000Z"
+        "event_id": "e-223", "client_occurred_at": "2026-12-10T09:00:23.000Z"
       }
     },
     {
       "name": "an account event signed_out_screen_shown keeps its fields and gets the session id",
       "event": { "type": "signed_out_screen_shown", "payload": {"elapsed_ms":250,"server_logout_ms":250,"clear_local_data_ms":250} },
-      "sessionId": "sess-1", "eventId": "e-124", "occurredAt": "2026-12-10T09:00:24.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-224", "occurredAt": "2026-12-10T09:00:24.000Z", "owner": "u-1",
       "expect": {
         "type": "signed_out_screen_shown", "payload": {"elapsed_ms":250,"server_logout_ms":250,"clear_local_data_ms":250,"session_id":"sess-1"},
-        "event_id": "e-124", "client_occurred_at": "2026-12-10T09:00:24.000Z"
+        "event_id": "e-224", "client_occurred_at": "2026-12-10T09:00:24.000Z"
       }
     },
     {
       "name": "an account event signout_finished keeps its fields and gets the session id",
       "event": { "type": "signout_finished", "payload": {"signed_out":true} },
-      "sessionId": "sess-1", "eventId": "e-125", "occurredAt": "2026-12-10T09:00:25.000Z", "owner": "u-1",
+      "sessionId": "sess-1", "eventId": "e-225", "occurredAt": "2026-12-10T09:00:25.000Z", "owner": "u-1",
       "expect": {
         "type": "signout_finished", "payload": {"signed_out":true,"session_id":"sess-1"},
-        "event_id": "e-125", "client_occurred_at": "2026-12-10T09:00:25.000Z"
+        "event_id": "e-225", "client_occurred_at": "2026-12-10T09:00:25.000Z"
       }
     }
   ],
