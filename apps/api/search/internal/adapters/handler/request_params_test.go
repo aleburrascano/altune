@@ -50,12 +50,12 @@ func TestContentRejections_ExternalIDAddressingAnotherPath(t *testing.T) {
 		path  string
 	}{
 		{"album tracks addressed by the parent segment", "/discovery/albums/deezer/../tracks"},
-		{"artist albums addressed by the parent segment", "/discovery/artists/deezer/../albums"},
+		{"artist content addressed by the parent segment", "/discovery/artists/deezer/../content"},
 		{"artist content addressed by the current segment", "/discovery/artists/deezer/./content"},
 		{"related tracks addressed by the parent segment", "/discovery/tracks/deezer/../related"},
-		{"top tracks addressed by an escaped parent segment", "/discovery/artists/deezer/%2e%2e/top-tracks"},
-		{"an id carrying a path separator", "/discovery/artists/deezer/a%2Fb/albums"},
-		{"an id past the length cap", "/discovery/artists/deezer/" + strings.Repeat("7", 300) + "/albums"},
+		{"artist content addressed by an escaped parent segment", "/discovery/artists/deezer/%2e%2e/content"},
+		{"an id carrying a path separator", "/discovery/artists/deezer/a%2Fb/content"},
+		{"an id past the length cap", "/discovery/artists/deezer/" + strings.Repeat("7", 300) + "/content"},
 	}
 	for _, c := range cases {
 		t.Run(c.cause, func(t *testing.T) {
@@ -106,7 +106,7 @@ func TestEnrichment_CanonicalMBIDAndBoundedNamesStillServe(t *testing.T) {
 		{"a title with an accent and punctuation", "/discovery/lyrics?title=N.Y.+State+of+Mind&subtitle=Sigur+R%C3%B3s"},
 		{"a title exactly at the cap", "/discovery/enrichment?kind=artist&title=" + strings.Repeat("a", 200)},
 		{"an album-tracks title and artist", "/discovery/albums/deezer/123/tracks?title=Illmatic&artist=Nas"},
-		{"an artist name on a content route", "/discovery/artists/deezer/123/albums?name=Nas"},
+		{"an artist name on a content route", "/discovery/artists/deezer/123/content?name=Nas"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -148,7 +148,7 @@ func allProvidersArtistRouter(t *testing.T) chi.Router {
 func TestContentIDs_RealProviderIDsStillServe(t *testing.T) {
 	for _, c := range realProviderIDs {
 		t.Run(c.name, func(t *testing.T) {
-			path := "/discovery/artists/" + c.provider.String() + "/" + url.PathEscape(c.externalID) + "/albums"
+			path := "/discovery/artists/" + c.provider.String() + "/" + url.PathEscape(c.externalID) + "/content"
 
 			rec := discServe(t, allProvidersArtistRouter(t), http.MethodGet, path, nil)
 

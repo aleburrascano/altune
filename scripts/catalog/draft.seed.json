@@ -266,9 +266,7 @@
       },
       "screens": ["artist"],
       "routes": [
-        "GET /v1/discovery/artists/{provider}/{externalId}/albums",
         "GET /v1/discovery/artists/{provider}/{externalId}/content",
-        "GET /v1/discovery/artists/{provider}/{externalId}/top-tracks",
         "GET /v1/discovery/enrichment",
         "GET /v1/discovery/enrichment/deezer"
       ],

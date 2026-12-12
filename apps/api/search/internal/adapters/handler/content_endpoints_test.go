@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -63,30 +62,15 @@ func TestHandleAlbumTracks_LimitClamping(t *testing.T) {
 	})
 }
 
-func TestHandleArtistTopTracks_LimitClamping(t *testing.T) {
-	runLimitClamping(t, []limitCase{
-		{"absent limit uses default 5", "", 5},
-		{"explicit limit truncates", "?limit=3", 3},
-		{"limit at cap 50 keeps all 7", "?limit=50", 7},
-	}, "/discovery/artists/deezer/1/top-tracks", func(t *testing.T) chi.Router {
-		artistProviders := map[domain.Provider]ports.ArtistContentProvider{
-			domain.ProviderDeezer: &memory.ArtistContentProvider{TopTracks: seedTracks(7)},
-		}
-		return buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
-	})
-}
-
 func TestContentEndpoints_AnOverRangeLimitIsA400NamingTheRange(t *testing.T) {
 	for name, path := range map[string]string{
-		"top tracks":      "/discovery/artists/deezer/1/top-tracks?limit=51",
-		"artist albums":   "/discovery/artists/deezer/1/albums?limit=101",
 		"related tracks":  "/discovery/tracks/deezer/1/related?limit=51",
 		"album tracks":    "/discovery/albums/deezer/1/tracks?limit=251",
 		"artist content":  "/discovery/artists/deezer/1/content?tracks_limit=51",
 		"content albums":  "/discovery/artists/deezer/1/content?albums_limit=201",
-		"absurdly large":  "/discovery/artists/deezer/1/top-tracks?limit=1000000000",
-		"unparseable too": "/discovery/artists/deezer/1/top-tracks?limit=lots",
-		"negative":        "/discovery/artists/deezer/1/top-tracks?limit=-5",
+		"absurdly large":  "/discovery/artists/deezer/1/content?tracks_limit=1000000000",
+		"unparseable too": "/discovery/artists/deezer/1/content?tracks_limit=lots",
+		"negative":        "/discovery/artists/deezer/1/content?tracks_limit=-5",
 		"negative album":  "/discovery/albums/deezer/1/tracks?limit=-5",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -124,8 +108,7 @@ func TestContentEndpoints_NoProvidersIsTheUnservedEnvelope(t *testing.T) {
 
 	paths := []string{
 		"/discovery/albums/deezer/1/tracks",
-		"/discovery/artists/deezer/1/top-tracks",
-		"/discovery/artists/deezer/1/albums",
+		"/discovery/artists/deezer/1/content",
 		"/discovery/tracks/deezer/1/related",
 	}
 	for _, path := range paths {
@@ -263,11 +246,6 @@ func TestArtistContentEndpoints_IdentityFanOutReportsPartial(t *testing.T) {
 func artistContentBodies(t *testing.T, router chi.Router) map[string]json.RawMessage {
 	t.Helper()
 	bodies := map[string]json.RawMessage{}
-	for _, path := range []string{"top-tracks", "albums"} {
-		rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/"+path+"?name=Artist&ids="+identityContentKnownIDs(), nil)
-		discAssertStatus(t, rec, http.StatusOK)
-		bodies[path] = rec.Body.Bytes()
-	}
 	rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/content?name=Artist&ids="+identityContentKnownIDs(), nil)
 	discAssertStatus(t, rec, http.StatusOK)
 	var combined map[string]json.RawMessage
@@ -335,14 +313,11 @@ func TestArtistContentEndpoints_AskTheProvidersTheSearchCardKnows(t *testing.T) 
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now).Routes())
 
-	for _, path := range []string{"content", "albums", "top-tracks"} {
-		asked = map[string]bool{}
-		rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/d1/"+path+"?name=Che&ids=spotify:sp1,notaprovider:x", nil)
+	rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/d1/content?name=Che&ids=spotify:sp1,notaprovider:x", nil)
 
-		discAssertStatus(t, rec, http.StatusOK)
-		if !asked["deezer:d1"] || !asked["spotify:sp1"] {
-			t.Errorf("%s asked %v, want deezer:d1 and spotify:sp1", path, asked)
-		}
+	discAssertStatus(t, rec, http.StatusOK)
+	if !asked["deezer:d1"] || !asked["spotify:sp1"] {
+		t.Errorf("content asked %v, want deezer:d1 and spotify:sp1", asked)
 	}
 }
 
@@ -354,11 +329,9 @@ func TestArtistContentEndpoints_IgnoreTheArtistName(t *testing.T) {
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now).Routes())
 
-	for _, path := range []string{"content", "albums", "top-tracks"} {
-		rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/d1/"+path+"?name="+strings.Repeat("a", 5000), nil)
+	rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/d1/content?name="+strings.Repeat("a", 5000), nil)
 
-		discAssertStatus(t, rec, http.StatusOK)
-	}
+	discAssertStatus(t, rec, http.StatusOK)
 }
 
 func TestAlbumTracks_ServesLongAlbumsWholeAndPassesTheCardIDs(t *testing.T) {
@@ -384,43 +357,5 @@ func TestAlbumTracks_ServesLongAlbumsWholeAndPassesTheCardIDs(t *testing.T) {
 	}
 	if gotSpotifyID != "sp1" {
 		t.Errorf("Spotify asked for %q, want sp1 from ids", gotSpotifyID)
-	}
-}
-
-func numberedAlbums(n int) []domain.SearchResult {
-	out := make([]domain.SearchResult, n)
-	for i := range out {
-		id := strconv.Itoa(i)
-		out[i] = domain.NewProviderResult(domain.ResultKindAlbum, "Album "+id, "Artist", "",
-			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}, domain.Extras{})
-	}
-	return out
-}
-
-func TestHandleArtistAlbums_LimitDefaultsAndCap(t *testing.T) {
-	cases := []struct {
-		name      string
-		query     string
-		wantItems int
-	}{
-		{"absent limit uses default 50", "", 50},
-		{"limit at the max keeps 100", "?limit=100", 100},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{Albums: numberedAlbums(120)},
-			})
-			router := chi.NewRouter()
-			router.Use(discAsTestUser)
-			router.Mount("/discovery", handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now).Routes())
-
-			rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/1/albums"+c.query, nil)
-
-			discAssertStatus(t, rec, http.StatusOK)
-			if _, items, _ := decodeContentWire(t, rec.Body.Bytes()); items != c.wantItems {
-				t.Errorf("items = %d, want %d", items, c.wantItems)
-			}
-		})
 	}
 }

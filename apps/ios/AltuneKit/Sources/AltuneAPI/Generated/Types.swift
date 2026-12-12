@@ -17,9 +17,7 @@ public protocol APIProtocol: Sendable {
     func postAuthV1Verify(_ input: Operations.PostAuthV1Verify.Input) async throws -> Operations.PostAuthV1Verify.Output
     func postV1AudioUrls(_ input: Operations.PostV1AudioUrls.Input) async throws -> Operations.PostV1AudioUrls.Output
     func getV1DiscoveryAlbumsProviderExternalIdTracks(_ input: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input) async throws -> Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output
-    func getV1DiscoveryArtistsProviderExternalIdAlbums(_ input: Operations.GetV1DiscoveryArtistsProviderExternalIdAlbums.Input) async throws -> Operations.GetV1DiscoveryArtistsProviderExternalIdAlbums.Output
     func getV1DiscoveryArtistsProviderExternalIdContent(_ input: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input) async throws -> Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output
-    func getV1DiscoveryArtistsProviderExternalIdTopTracks(_ input: Operations.GetV1DiscoveryArtistsProviderExternalIdTopTracks.Input) async throws -> Operations.GetV1DiscoveryArtistsProviderExternalIdTopTracks.Output
     func getV1DiscoveryArtistsProviderExternalIdUnreleased(_ input: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input) async throws -> Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output
     func getV1DiscoveryEnrichment(_ input: Operations.GetV1DiscoveryEnrichment.Input) async throws -> Operations.GetV1DiscoveryEnrichment.Output
     func getV1DiscoveryEnrichmentDeezer(_ input: Operations.GetV1DiscoveryEnrichmentDeezer.Input) async throws -> Operations.GetV1DiscoveryEnrichmentDeezer.Output
@@ -160,34 +158,12 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    public func getV1DiscoveryArtistsProviderExternalIdAlbums(
-        path: Operations.GetV1DiscoveryArtistsProviderExternalIdAlbums.Input.Path,
-        query: Operations.GetV1DiscoveryArtistsProviderExternalIdAlbums.Input.Query = .init(),
-        headers: Operations.GetV1DiscoveryArtistsProviderExternalIdAlbums.Input.Headers = .init()
-    ) async throws -> Operations.GetV1DiscoveryArtistsProviderExternalIdAlbums.Output {
-        try await getV1DiscoveryArtistsProviderExternalIdAlbums(Operations.GetV1DiscoveryArtistsProviderExternalIdAlbums.Input(
-            path: path,
-            query: query,
-            headers: headers
-        ))
-    }
     public func getV1DiscoveryArtistsProviderExternalIdContent(
         path: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Path,
         query: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Query = .init(),
         headers: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Headers = .init()
     ) async throws -> Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output {
         try await getV1DiscoveryArtistsProviderExternalIdContent(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input(
-            path: path,
-            query: query,
-            headers: headers
-        ))
-    }
-    public func getV1DiscoveryArtistsProviderExternalIdTopTracks(
-        path: Operations.GetV1DiscoveryArtistsProviderExternalIdTopTracks.Input.Path,
-        query: Operations.GetV1DiscoveryArtistsProviderExternalIdTopTracks.Input.Query = .init(),
-        headers: Operations.GetV1DiscoveryArtistsProviderExternalIdTopTracks.Input.Headers = .init()
-    ) async throws -> Operations.GetV1DiscoveryArtistsProviderExternalIdTopTracks.Output {
-        try await getV1DiscoveryArtistsProviderExternalIdTopTracks(Operations.GetV1DiscoveryArtistsProviderExternalIdTopTracks.Input(
             path: path,
             query: query,
             headers: headers

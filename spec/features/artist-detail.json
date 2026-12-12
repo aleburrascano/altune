@@ -23,19 +23,7 @@
   ],
   "routes": [
     {
-      "id": "GET /v1/discovery/artists/{provider}/{externalId}/albums",
-      "absent": {
-        "web": "the web artist page reads albums from the content route"
-      }
-    },
-    {
       "id": "GET /v1/discovery/artists/{provider}/{externalId}/content"
-    },
-    {
-      "id": "GET /v1/discovery/artists/{provider}/{externalId}/top-tracks",
-      "absent": {
-        "web": "the web artist page reads top tracks from the content route"
-      }
     },
     {
       "id": "GET /v1/discovery/enrichment"

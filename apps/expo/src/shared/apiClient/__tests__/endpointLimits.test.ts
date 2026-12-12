@@ -92,7 +92,6 @@ describe('the limits the client may send match the server spec', () => {
     const search = DISCOVERY + '/search';
     const fromSpec = {
       album_tracks: limitOf(DISCOVERY + '/albums/{provider}/{externalId}/tracks', 'limit'),
-      artist_albums: limitOf(ARTIST + '/albums', 'limit'),
       artist_content_albums: limitOf(ARTIST + '/content', 'albums_limit'),
       artist_content_tracks: limitOf(ARTIST + '/content', 'tracks_limit'),
       library_page: { max: limitOf('/v1/tracks', 'limit').max },
@@ -105,7 +104,6 @@ describe('the limits the client may send match the server spec', () => {
       },
       search_history: limitOf(DISCOVERY + '/search-history', 'limit'),
       suggest: limitOf(DISCOVERY + '/suggest', 'limit'),
-      top_tracks: limitOf(ARTIST + '/top-tracks', 'limit'),
     };
 
     expect(ENDPOINT_LIMITS).toEqual(

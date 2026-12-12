@@ -9,4 +9,6 @@
 
 The `actions` kind also proves each action with a tagged test per present platform: `kinds/actions.mjs` accepts `[<action id>]` only inside a web `it(`/`test(` title or an iOS `@Test("...")` display string, so a tag in a comment or a helper does not pass.
 
+The full run (`node scripts/catalog/cli.mjs`) is the `catalog` check in `scripts/check/checks/catalog.sh`, in the push and ci tiers; the `features` check runs `--validate` and the self-test.
+
 The self-test is `__tests__/catalog.test.sh`, run by the `features` check. Its fixtures are in `__tests__/fixtures/repo`.

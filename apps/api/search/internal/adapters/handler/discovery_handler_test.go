@@ -631,17 +631,10 @@ func lowConfidenceDeezer(kind domain.ResultKind, title, externalID string) domai
 	)
 }
 
-func TestHandleArtistTopTracks(t *testing.T) {
-	runArtistContentCases(t, artistContentCases("top-tracks", lowConfidenceDeezer(domain.ResultKindTrack, "Top Song", "t1"),
+func TestHandleArtistContent(t *testing.T) {
+	runArtistContentCases(t, artistContentCases("content", lowConfidenceDeezer(domain.ResultKindTrack, "Top Song", "t1"),
 		func(results []domain.SearchResult) *memory.ArtistContentProvider {
 			return &memory.ArtistContentProvider{TopTracks: results}
-		}))
-}
-
-func TestHandleArtistAlbums(t *testing.T) {
-	runArtistContentCases(t, artistContentCases("albums", lowConfidenceDeezer(domain.ResultKindAlbum, "Greatest Hits", "a1"),
-		func(results []domain.SearchResult) *memory.ArtistContentProvider {
-			return &memory.ArtistContentProvider{Albums: results}
 		}))
 }
 

@@ -13,7 +13,7 @@ import (
 
 const (
 	discoveryPrefix     = "/v1/discovery"
-	discoveryLimitCount = 10
+	discoveryLimitCount = 8
 )
 
 type specParameter struct {

@@ -51,6 +51,7 @@ event-catalog 2
 nocomments 2
 packages/icons/check 2
 actions 1
+catalog 1
 apps/api/api-contract 1
 apps/api/capability-probes 1
 apps/api/comments 1

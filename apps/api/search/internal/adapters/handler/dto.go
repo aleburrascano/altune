@@ -52,16 +52,6 @@ type artistContentQuery struct {
 	AlbumsLimit int          `query:"albums_limit" default:"100" minimum:"0" maximum:"200" description:"0 selects the default page size."`
 }
 
-type topTracksQuery struct {
-	Limit int          `query:"limit" default:"5" minimum:"0" maximum:"50" description:"0 selects the default page size."`
-	IDs   providerRefs `query:"ids"`
-}
-
-type artistAlbumsQuery struct {
-	Limit int          `query:"limit" default:"50" minimum:"0" maximum:"100" description:"0 selects the default page size."`
-	IDs   providerRefs `query:"ids"`
-}
-
 type artistUnreleasedQuery struct {
 	Name string       `query:"name"`
 	IDs  providerRefs `query:"ids"`
