@@ -182,7 +182,7 @@ describe('the declared fields of a client_error payload', () => {
   });
 
   it.each([
-    ['one with a character the server refuses', 'req.1:2'],
+    ['one outside the request-header alphabet', 'req.1:2'],
     ['one with a space', 'two words'],
     ['an empty one', ''],
     ['one over the length', 'a'.repeat(MAX_CORRELATION_LENGTH + 1)],
