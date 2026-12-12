@@ -5,7 +5,7 @@ export inputs="spec scripts/spec packages/design-tokens packages/icons apps/api/
 export needs="node go mise"
 export deps=". packages/design-tokens"
 . "$(dirname "$0")/../lib.sh"
-go_pin
+go_pin apps/api
 status=0
 node scripts/spec/genspec.mjs --check || status=1
 node scripts/spec/genslo.mjs --check || status=1

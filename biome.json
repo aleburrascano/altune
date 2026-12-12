@@ -5,6 +5,11 @@
       "apps/web/**",
       "apps/expo/src/**",
       "apps/dashboard/**",
+      "apps/*/scripts/**",
+      "apps/*/checks/**",
+      "packages/*/scripts/**",
+      "packages/*/checks/**",
+      "scripts/**",
       "!**/node_modules/**",
       "!**/dist/**",
       "!**/coverage/**"

@@ -1,8 +1,9 @@
-import { NO_OWNER } from "./resolve.mjs";
+import { NO_OWNER } from './resolve.mjs';
 
 export function groupByFeature(problems) {
   const groups = new Map();
-  for (const entry of problems) groups.set(entry.feature, [...(groups.get(entry.feature) ?? []), entry]);
+  for (const entry of problems)
+    groups.set(entry.feature, [...(groups.get(entry.feature) ?? []), entry]);
   return groups;
 }
 
@@ -20,7 +21,7 @@ export function summary(problems, features) {
 function kindCounts(entries) {
   const counts = new Map();
   for (const entry of entries) counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
-  return [...counts].map(([kind, count]) => `${kind} ${count}`).join(", ");
+  return [...counts].map(([kind, count]) => `${kind} ${count}`).join(', ');
 }
 
 export function redList(problems, features) {
@@ -33,10 +34,10 @@ export function redList(problems, features) {
       if (id !== NO_OWNER) out.push(`${id}: green`);
       continue;
     }
-    out.push("", `${id} (${entries.length}: ${kindCounts(entries)})`);
+    out.push('', `${id} (${entries.length}: ${kindCounts(entries)})`);
     for (const entry of entries) out.push(`  - ${entry.kind}: ${entry.message}`);
   }
-  return out.join("\n");
+  return out.join('\n');
 }
 
 export function todo(problems, id) {

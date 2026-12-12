@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const MIN_RUNS = 3;
 const SAMPLE = 10;
-const GITHUB_REPO = "aleburrascano/altune";
-const EPOCH_2000 = Date.parse("2000-01-01T00:00:00Z");
+const GITHUB_REPO = 'aleburrascano/altune';
+const EPOCH_2000 = Date.parse('2000-01-01T00:00:00Z');
 
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -15,7 +15,8 @@ const median = (values) => {
 export function verdicts(budgets, durationsByKey) {
   return Object.entries(budgets).map(([key, budget]) => {
     const durations = durationsByKey[key] ?? [];
-    if (durations.length < MIN_RUNS) return { key, median: null, budget, over: false, skipped: true };
+    if (durations.length < MIN_RUNS)
+      return { key, median: null, budget, over: false, skipped: true };
     const m = median(durations);
     return { key, median: m, budget, over: m > budget, skipped: false };
   });
@@ -34,24 +35,27 @@ async function getJson(url, headers = {}) {
 }
 
 async function fetchDurations(source, file, env) {
-  if (source === "gitea") {
+  if (source === 'gitea') {
     const url = `${env.GITEA_API}/repos/${env.REPO}/actions/workflows/${file}/runs?status=success&limit=${SAMPLE}`;
     const body = await getJson(url, { Authorization: `token ${env.GITEA_TOKEN}` });
-    return durations(body.workflow_runs ?? [], "started_at", "completed_at");
+    return durations(body.workflow_runs ?? [], 'started_at', 'completed_at');
   }
   const url = `https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/${file}/runs?status=success&per_page=${SAMPLE}`;
   const body = await getJson(url);
-  return durations(body.workflow_runs ?? [], "run_started_at", "updated_at");
+  return durations(body.workflow_runs ?? [], 'run_started_at', 'updated_at');
 }
 
 async function openIssue(env, v, runDurations) {
-  const headers = { Authorization: `token ${env.GITEA_TOKEN}`, "Content-Type": "application/json" };
-  const open = await getJson(`${env.GITEA_API}/repos/${env.REPO}/issues?state=open&type=issues&limit=50`, headers);
+  const headers = { Authorization: `token ${env.GITEA_TOKEN}`, 'Content-Type': 'application/json' };
+  const open = await getJson(
+    `${env.GITEA_API}/repos/${env.REPO}/issues?state=open&type=issues&limit=50`,
+    headers,
+  );
   if (open.some((i) => i.title.startsWith(`ci budget: ${v.key} `))) return;
   const title = `ci budget: ${v.key} median ${v.median}s is over its ${v.budget}s budget`;
-  const body = `Last ${runDurations.length} successful runs of ${v.key} took (seconds, newest first):\n\n${runDurations.map((d) => `- ${d}`).join("\n")}\n`;
+  const body = `Last ${runDurations.length} successful runs of ${v.key} took (seconds, newest first):\n\n${runDurations.map((d) => `- ${d}`).join('\n')}\n`;
   const res = await fetch(`${env.GITEA_API}/repos/${env.REPO}/issues`, {
-    method: "POST",
+    method: 'POST',
     headers,
     body: JSON.stringify({ title, body }),
   });
@@ -60,7 +64,7 @@ async function openIssue(env, v, runDurations) {
 
 export async function main(env = process.env) {
   const budgets = JSON.parse(
-    readFileSync(fileURLToPath(new URL("./ci-budget.json", import.meta.url)), "utf8"),
+    readFileSync(fileURLToPath(new URL('./ci-budget.json', import.meta.url)), 'utf8'),
   );
   const flat = {};
   const byKey = {};
@@ -74,9 +78,11 @@ export async function main(env = process.env) {
   const results = verdicts(flat, byKey);
   for (const v of results) {
     const runs = byKey[v.key].length;
-    const verdict = v.skipped ? "skipped" : v.over ? "OVER" : "ok";
-    const med = v.skipped ? "n/a" : `${v.median}s`;
-    console.log(`ci-budget: ${v.key} median ${med} over ${runs} runs, budget ${v.budget}s ${verdict}`);
+    const verdict = v.skipped ? 'skipped' : v.over ? 'OVER' : 'ok';
+    const med = v.skipped ? 'n/a' : `${v.median}s`;
+    console.log(
+      `ci-budget: ${v.key} median ${med} over ${runs} runs, budget ${v.budget}s ${verdict}`,
+    );
   }
   const over = results.filter((v) => v.over);
   for (const v of over) await openIssue(env, v, byKey[v.key]);

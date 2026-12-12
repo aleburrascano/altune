@@ -1,55 +1,55 @@
 {
-  "idKinds": {"track_id": {"maxLength": 64}},
+  "idKinds": { "track_id": { "maxLength": 64 } },
   "screens": [
-    {"name": "search", "route": "/search", "access": "signed_in", "platforms": ["web", "ios"]}
+    { "name": "search", "route": "/search", "access": "signed_in", "platforms": ["web", "ios"] }
   ],
   "events": [
     {
       "name": "play_requested",
       "channel": "operational",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": { "web": "outbox", "ios": "outbox" },
       "aliases": [],
       "meaning": "A person asked to play a track.",
       "fields": {
-        "offline": {"type": "boolean"}
+        "offline": { "type": "boolean" }
       },
-      "example": {"offline": false}
+      "example": { "offline": false }
     },
     {
       "name": "audio_audible",
       "channel": "operational",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": { "web": "outbox", "ios": "outbox" },
       "aliases": [],
       "meaning": "Sound came out after a play request.",
       "fields": {
-        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 600000, "required": true},
-        "source": {"type": "enum", "values": ["cache", "network"], "required": true},
-        "ready": {"type": "boolean"}
+        "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 600000, "required": true },
+        "source": { "type": "enum", "values": ["cache", "network"], "required": true },
+        "ready": { "type": "boolean" }
       },
-      "example": {"elapsed_ms": 900, "source": "network", "ready": true}
+      "example": { "elapsed_ms": 900, "source": "network", "ready": true }
     },
     {
       "name": "results_shown",
       "channel": "operational",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": { "web": "outbox", "ios": "outbox" },
       "aliases": [],
       "meaning": "A search result list reached the screen.",
       "fields": {
-        "count": {"type": "integer", "minimum": 0, "maximum": 100, "required": true},
-        "failed": {"type": "boolean", "required": true},
-        "outcome": {"type": "enum", "values": ["ok", "o'k", "empty", "error"], "required": true},
-        "item": {"type": "id", "id": "track_id"}
+        "count": { "type": "integer", "minimum": 0, "maximum": 100, "required": true },
+        "failed": { "type": "boolean", "required": true },
+        "outcome": { "type": "enum", "values": ["ok", "o'k", "empty", "error"], "required": true },
+        "item": { "type": "id", "id": "track_id" }
       },
-      "example": {"count": 3, "failed": false, "outcome": "ok"}
+      "example": { "count": 3, "failed": false, "outcome": "ok" }
     },
     {
       "name": "suggest_requested",
       "channel": "discovery",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": { "web": "outbox", "ios": "outbox" },
       "aliases": [],
       "meaning": "A person asked for suggestions.",
       "fields": {},
@@ -59,19 +59,19 @@
       "name": "suggest_shown",
       "channel": "discovery",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": { "web": "outbox", "ios": "outbox" },
       "aliases": [],
       "meaning": "Suggestions reached the screen.",
       "fields": {
-        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 60000, "required": true}
+        "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 60000, "required": true }
       },
-      "example": {"elapsed_ms": 100}
+      "example": { "elapsed_ms": 100 }
     },
     {
       "name": "page_scrolled",
       "channel": "discovery",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": { "web": "outbox", "ios": "outbox" },
       "aliases": [],
       "meaning": "A person scrolled to the end of a page.",
       "fields": {},
@@ -81,13 +81,13 @@
       "name": "page_shown",
       "channel": "operational",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": { "web": "outbox", "ios": "outbox" },
       "aliases": [],
       "meaning": "The next page reached the screen.",
       "fields": {
-        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 60000, "required": true}
+        "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 60000, "required": true }
       },
-      "example": {"elapsed_ms": 100}
+      "example": { "elapsed_ms": 100 }
     },
     {
       "name": "download_queued",
@@ -107,15 +107,15 @@
       "aliases": [],
       "meaning": "A download finished.",
       "fields": {
-        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 3600000, "required": true}
+        "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 3600000, "required": true }
       },
-      "example": {"elapsed_ms": 4000}
+      "example": { "elapsed_ms": 4000 }
     },
     {
       "name": "user_action",
       "channel": "operational",
       "status": "legacy",
-      "senders": {"expo": "outbox"},
+      "senders": { "expo": "outbox" },
       "aliases": [],
       "meaning": "The old catch-all event.",
       "fields": {},

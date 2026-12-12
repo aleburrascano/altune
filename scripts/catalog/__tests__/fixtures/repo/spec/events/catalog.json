@@ -1,7 +1,16 @@
 {
   "idKinds": {},
-  "screens": [{"name": "home", "route": "/", "access": "signed_in", "platforms": ["web", "ios"]}],
+  "screens": [{ "name": "home", "route": "/", "access": "signed_in", "platforms": ["web", "ios"] }],
   "events": [
-    {"name": "plan_a", "channel": "operational", "status": "planned", "senders": {}, "aliases": [], "meaning": "Something happened.", "fields": {}, "example": {}}
+    {
+      "name": "plan_a",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Something happened.",
+      "fields": {},
+      "example": {}
+    }
   ]
 }

@@ -37,16 +37,16 @@ jobs:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
           EXPO_PUBLIC_API_URL: https://api.altune.app
           EXPO_PUBLIC_AUTH_URL: https://altune.app
-        run: bash "$WT/scripts/release/ota/ota-build.sh"
+        run: bash "$WT/apps/expo/scripts/ota/ota-build.sh"
 
       - name: release to prod
-        run: bash "$WT/scripts/release/ota/ota-ship.sh"
+        run: bash "$WT/apps/expo/scripts/ota/ota-ship.sh"
 
       - name: smoke prod
         env:
           RUNTIME: ${{ steps.build.outputs.runtime }}
           RELEASE_VERSION: ${{ steps.build.outputs.version }}
-        run: bash "$WT/scripts/release/ota/ota-smoke.sh"
+        run: bash "$WT/apps/expo/scripts/ota/ota-smoke.sh"
 
       - name: clean up
         if: always()

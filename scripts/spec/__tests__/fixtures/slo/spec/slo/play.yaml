@@ -11,8 +11,8 @@ spec:
   service: play
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: play-start-fast-sli
@@ -31,10 +31,10 @@ spec:
             spec:
               journey: start
   objectives:
-  - displayName: 95% within 1 s
-    target: 0.95
+    - displayName: 95% within 1 s
+      target: 0.95
   alertPolicies:
-  - alertPolicyRef: default
+    - alertPolicyRef: default
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -49,8 +49,8 @@ spec:
   service: play
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: play-start-tail-sli
@@ -70,8 +70,8 @@ spec:
             spec:
               journey: start
   objectives:
-  - displayName: 99% within 5 s
-    target: 0.99
+    - displayName: 99% within 5 s
+      target: 0.99
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -86,8 +86,8 @@ spec:
   service: play
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: play-ready-cache-sli
@@ -107,8 +107,8 @@ spec:
               ready: true
               offline: false
   objectives:
-  - displayName: 90% from cache
-    target: 0.9
+    - displayName: 90% from cache
+      target: 0.9
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -123,8 +123,8 @@ spec:
   service: play
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: play-download-fast-sli
@@ -141,8 +141,8 @@ spec:
             metricSourceRef: client-events
             spec: {}
   objectives:
-  - displayName: 90% within 1 min
-    target: 0.9
+    - displayName: 90% within 1 min
+      target: 0.9
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -157,8 +157,8 @@ spec:
   service: play
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: play-start-answered-sli
@@ -176,5 +176,5 @@ spec:
             spec:
               journey: start
   objectives:
-  - displayName: 99% answered
-    target: 0.99
+    - displayName: 99% answered
+      target: 0.99

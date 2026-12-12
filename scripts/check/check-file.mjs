@@ -58,7 +58,8 @@ const findingKey = (message) => `${message.ruleId}\0${message.message}`;
 
 function withoutCommitted(now, before) {
   const left = new Map();
-  for (const message of before) left.set(findingKey(message), (left.get(findingKey(message)) ?? 0) + 1);
+  for (const message of before)
+    left.set(findingKey(message), (left.get(findingKey(message)) ?? 0) + 1);
   return now.filter((message) => {
     const count = left.get(findingKey(message)) ?? 0;
     if (count === 0) return true;
@@ -76,7 +77,10 @@ async function eslintFindings() {
   }
   const tsPlugin = load('@typescript-eslint/eslint-plugin');
   const untyped = tsPlugin?.configs['flat/disable-type-checked'];
-  const eslint = new eslintModule.ESLint({ cwd: projectDir, ...(untyped && { overrideConfig: untyped }) });
+  const eslint = new eslintModule.ESLint({
+    cwd: projectDir,
+    ...(untyped && { overrideConfig: untyped }),
+  });
   const linted = [];
   for (const file of files) {
     if (!(await eslint.isPathIgnored(file))) linted.push(file);
@@ -92,7 +96,10 @@ async function eslintFindings() {
     }
     const shown = shownPath(result.filePath);
     for (const m of errors) {
-      findings.push({ shown, text: `${shown}:${m.line ?? 0}:${m.column ?? 0}  ${m.message}  (${m.ruleId ?? 'parse'})` });
+      findings.push({
+        shown,
+        text: `${shown}:${m.line ?? 0}:${m.column ?? 0}  ${m.message}  (${m.ruleId ?? 'parse'})`,
+      });
     }
   }
   return { findings };
@@ -127,7 +134,10 @@ function biomeFormatCheck(bin, file, source) {
 async function prettierFindings() {
   const resolved = resolveBiome();
   if (resolved.missing) {
-    return { missing: resolved.detail || 'mise-run.sh could not run biome', hint: 'Run: mise install' };
+    return {
+      missing: resolved.detail || 'mise-run.sh could not run biome',
+      hint: 'Run: mise install',
+    };
   }
   const batch = spawnSync(resolved.bin, ['format', ...files], { encoding: 'utf8' });
   if (batch.status === 0) return { findings: [] };
@@ -137,7 +147,10 @@ async function prettierFindings() {
     const source = readFileSync(file, 'utf8');
     const current = biomeFormatCheck(resolved.bin, file, source);
     if (current.missing) {
-      return { missing: current.detail || 'mise-run.sh could not run biome', hint: 'Run: mise install' };
+      return {
+        missing: current.detail || 'mise-run.sh could not run biome',
+        hint: 'Run: mise install',
+      };
     }
     if (current.error) {
       findings.push({ shown, text: `${shown}: Biome cannot parse it: ${current.error}` });
@@ -163,7 +176,9 @@ async function prettierFindings() {
 const { findings = [], missing, hint } = await CHECKS[checkName]();
 
 if (missing) {
-  console.error(`${missing}. ${hint ?? `Run: bash scripts/runner/worktree-deps.sh ${shownPath(projectDir)}`}`);
+  console.error(
+    `${missing}. ${hint ?? `Run: bash scripts/runner/worktree-deps.sh ${shownPath(projectDir)}`}`,
+  );
   process.exit(3);
 }
 if (findings.length > 0) {
@@ -171,7 +186,8 @@ if (findings.length > 0) {
   for (const { shown, text } of findings) perFile.set(shown, [...(perFile.get(shown) ?? []), text]);
   for (const [shown, lines] of perFile) {
     console.error(lines.slice(0, MAX_REPORTED_PER_FILE).join('\n'));
-    if (lines.length > MAX_REPORTED_PER_FILE) console.error(`${shown}: ...and ${lines.length - MAX_REPORTED_PER_FILE} more`);
+    if (lines.length > MAX_REPORTED_PER_FILE)
+      console.error(`${shown}: ...and ${lines.length - MAX_REPORTED_PER_FILE} more`);
   }
   process.exit(1);
 }

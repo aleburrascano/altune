@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
-checks=$PWD/checks
+root=$(cd ../.. && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-readers="swift-build web-test shared-cases"
+readers="apps/ios/build apps/web/test shared-cases"
 
 repo=$work/repo
 git init -qb main "$repo"
 g() { git -C "$repo" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false "$@"; }
 
-inputs_of() { sed -n 's/^export inputs="\(.*\)"$/\1/p' "$checks/$1.sh"; }
+file_of() { bash "$root/scripts/check/check-files.sh" "$root" | awk -F '\t' -v id="$1" '$1 == id { print $2 }'; }
+inputs_of() { sed -n 's/^export inputs="\(.*\)"$/\1/p' "$root/$(file_of "$1")"; }
 
 for name in $readers; do
-  [ -f "$checks/$name.sh" ] || { fail "$name: no such check"; continue; }
+  [ -n "$(file_of "$name")" ] || { fail "$name: no such check"; continue; }
   inputs=$(inputs_of "$name")
   [ -n "$inputs" ] || { fail "$name: declares no inputs, so it is never cached and the test proves nothing"; continue; }
   rm -rf "$repo"

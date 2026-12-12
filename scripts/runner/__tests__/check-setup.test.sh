@@ -6,7 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 repo=$work/repo
-mkdir -p "$repo/scripts/runner" "$repo/scripts/check" "$work/bin"
+mkdir -p "$repo/scripts/runner" "$repo/scripts/check" "$repo/apps/ios/scripts" "$work/bin"
 git init -qb main "$repo"
 
 stub() {
@@ -14,7 +14,7 @@ stub() {
 }
 stub go-tools 7 "$repo/scripts/runner/go-tools.sh"
 stub shellcheck-install 7 "$repo/scripts/check/shellcheck-install.sh"
-stub swiftlint-install 7 "$repo/scripts/check/swiftlint-install.sh"
+stub swiftlint-install 7 "$repo/apps/ios/scripts/swiftlint-install.sh"
 for tool in corepack pnpm npm; do
   stub "$tool" 9 "$work/bin/$tool"
   chmod +x "$work/bin/$tool"

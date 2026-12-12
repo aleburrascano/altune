@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { dirname, join, resolve as resolvePath } from "node:path";
-import { fileURLToPath } from "node:url";
-import { createContext, readConfig } from "./context.mjs";
-import { draft } from "./draft.mjs";
-import { Unreadable } from "./files.mjs";
-import { loadFeatures } from "./model.mjs";
-import { lines, redList, summary, todo } from "./report.mjs";
-import { resolve } from "./resolve.mjs";
+import { dirname, join, resolve as resolvePath } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createContext, readConfig } from './context.mjs';
+import { draft } from './draft.mjs';
+import { Unreadable } from './files.mjs';
+import { loadFeatures } from './model.mjs';
+import { lines, redList, summary, todo } from './report.mjs';
+import { resolve } from './resolve.mjs';
 
 const usage = `usage: cli.mjs [--root <dir>] [--only <id> | --todo <id> | --report]
        cli.mjs --validate <dir> [--config <file>]
@@ -29,28 +29,32 @@ function parseArgs(argv) {
   const modes = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    const takesValue = ["--root", "--only", "--todo", "--validate", "--draft", "--config"].includes(arg);
+    const takesValue = ['--root', '--only', '--todo', '--validate', '--draft', '--config'].includes(
+      arg,
+    );
     if (takesValue) {
       const value = argv[i + 1];
-      if (value === undefined || value.startsWith("--")) fail(`cli: ${arg} needs a value\n${usage}`, 2);
+      if (value === undefined || value.startsWith('--'))
+        fail(`cli: ${arg} needs a value\n${usage}`, 2);
       i += 1;
-      if (arg === "--root") options.root = resolvePath(value);
-      else if (arg === "--config") options.config = resolvePath(value);
+      if (arg === '--root') options.root = resolvePath(value);
+      else if (arg === '--config') options.config = resolvePath(value);
       else modes.push([arg.slice(2), value]);
-    } else if (arg === "--report") {
-      modes.push(["report", true]);
+    } else if (arg === '--report') {
+      modes.push(['report', true]);
     } else {
       fail(`cli: unknown argument ${arg}\n${usage}`, 2);
     }
   }
   if (modes.length > 1) fail(`cli: choose one mode\n${usage}`, 2);
-  return { options, mode: modes[0] ?? ["check", true] };
+  return { options, mode: modes[0] ?? ['check', true] };
 }
 
 function validate(dir, configFile) {
-  const config = readConfig(configFile ?? join(dirname(resolvePath(dir)), "catalog.config.json"));
+  const config = readConfig(configFile ?? join(dirname(resolvePath(dir)), 'catalog.config.json'));
   const { features, problems } = loadFeatures(dir, config.platforms);
-  if (features.size === 0 && problems.length === 0) throw new Unreadable(`${dir} holds no feature file, so nothing was checked`);
+  if (features.size === 0 && problems.length === 0)
+    throw new Unreadable(`${dir} holds no feature file, so nothing was checked`);
   if (problems.length > 0) {
     for (const problem of problems) console.error(problem);
     console.error(`features: ${problems.length} problem(s) in ${dir}`);
@@ -62,27 +66,34 @@ function validate(dir, configFile) {
 
 async function check(options, [mode, value]) {
   const ctx = await createContext(options.root, options.config);
-  const { features, problems: shape } = loadFeatures(join(options.root, ctx.config.featuresDir), ctx.config.platforms);
+  const { features, problems: shape } = loadFeatures(
+    join(options.root, ctx.config.featuresDir),
+    ctx.config.platforms,
+  );
   if (shape.length > 0) {
     for (const problem of shape) console.error(problem);
     console.error(`features: ${shape.length} problem(s), so no name was resolved`);
     return 1;
   }
-  if (features.size === 0) throw new Unreadable(`${ctx.config.featuresDir} holds no feature file, so nothing was checked`);
-  if ((mode === "only" || mode === "todo") && !features.has(value)) throw new Unreadable(`${ctx.config.featuresDir}/${value}.json does not exist`);
+  if (features.size === 0)
+    throw new Unreadable(`${ctx.config.featuresDir} holds no feature file, so nothing was checked`);
+  if ((mode === 'only' || mode === 'todo') && !features.has(value))
+    throw new Unreadable(`${ctx.config.featuresDir}/${value}.json does not exist`);
 
   const all = resolve({ features, kinds: ctx.kinds, platforms: ctx.config.platforms, ctx });
-  if (mode === "report") {
+  if (mode === 'report') {
     console.log(redList(all, features));
     console.log(`\n${summary(all, features)}`);
     return 0;
   }
-  if (mode === "todo") {
+  if (mode === 'todo') {
     const items = todo(all, value);
-    console.log(items.length > 0 ? `${value} still misses:\n${items.join("\n")}` : `${value} misses nothing`);
+    console.log(
+      items.length > 0 ? `${value} still misses:\n${items.join('\n')}` : `${value} misses nothing`,
+    );
     return items.length > 0 ? 1 : 0;
   }
-  const problems = mode === "only" ? all.filter((entry) => entry.feature === value) : all;
+  const problems = mode === 'only' ? all.filter((entry) => entry.feature === value) : all;
   if (problems.length > 0) {
     for (const line of lines(problems)) console.error(line);
     console.error(summary(problems, features));
@@ -95,11 +106,13 @@ async function check(options, [mode, value]) {
 async function main() {
   const { options, mode } = parseArgs(process.argv.slice(2));
   const [name, value] = mode;
-  if (name === "validate") return validate(value, options.config);
-  if (name === "draft") {
+  if (name === 'validate') return validate(value, options.config);
+  if (name === 'draft') {
     const ctx = await createContext(options.root, options.config);
     const result = draft(ctx, resolvePath(value));
-    console.log(`features: wrote ${result.written.length} file(s) into ${value}, kept ${result.kept.length} that already existed`);
+    console.log(
+      `features: wrote ${result.written.length} file(s) into ${value}, kept ${result.kept.length} that already existed`,
+    );
     return 0;
   }
   return check(options, mode);
@@ -110,7 +123,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exitCode = await main();
   } catch (err) {
     if (err instanceof Unreadable) fail(`features: ${err.message}`, 2);
-    if (err?.name === "CatalogProblems") fail(err.problems.join("\n"), 2);
-    fail(`features: an unexpected error stopped the check, so nothing was checked: ${err?.stack ?? err}`, 2);
+    if (err?.name === 'CatalogProblems') fail(err.problems.join('\n'), 2);
+    fail(
+      `features: an unexpected error stopped the check, so nothing was checked: ${err?.stack ?? err}`,
+      2,
+    );
   }
 }

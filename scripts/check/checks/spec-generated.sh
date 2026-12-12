@@ -5,7 +5,7 @@ export inputs="spec scripts/spec apps/api/platform/monitoring/internal/domain ap
 export needs="node go mise"
 export deps="."
 . "$(dirname "$0")/../lib.sh"
-go_pin
+go_pin apps/api
 bash scripts/spec/__tests__/genspec.test.sh
 bash scripts/spec/__tests__/genslo.test.sh
 node scripts/spec/genslo.mjs --check scripts/spec/__tests__/fixtures/slo

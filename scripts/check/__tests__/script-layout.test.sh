@@ -96,6 +96,23 @@ printf '%s\n' '#!/usr/bin/env bash' >"$repo/scripts/check/helper.sh"
 printf '%s\n' '#!/usr/bin/env bash' >"$repo/scripts/check/__tests__/helper.test.sh"
 expect_pass "a sibling script is a caller" "$repo"
 
+repo=$(new_repo project-checks)
+mkdir -p "$repo/apps/demo/checks" "$repo/apps/demo/scripts/__tests__"
+printf '%s\n' '#!/usr/bin/env bash' 'echo check' >"$repo/apps/demo/checks/one.sh"
+expect_fail "a project checks folder needs a README" "$repo" 'rule 1: apps/demo/checks holds scripts but has no README.md'
+printf '%s\n' 'The demo checks.' >"$repo/apps/demo/checks/README.md"
+expect_pass "a project check needs no test and no caller" "$repo"
+
+repo=$(new_repo project-scripts)
+mkdir -p "$repo/apps/demo/scripts/__tests__"
+printf '%s\n' 'Demo tooling.' >"$repo/apps/demo/scripts/README.md"
+printf '%s\n' '#!/usr/bin/env bash' 'echo tool' >"$repo/apps/demo/scripts/tool.sh"
+expect_fail "a project script needs a test" "$repo" 'rule 3: apps/demo/scripts/tool.sh has no test'
+printf '%s\n' '#!/usr/bin/env bash' >"$repo/apps/demo/scripts/__tests__/tool.test.sh"
+expect_fail "a project script needs a caller" "$repo" 'rule 4: apps/demo/scripts/tool.sh has no caller'
+printf '%s\n' 'bash apps/demo/scripts/tool.sh' >"$repo/Makefile.demo"
+expect_pass "a project script with a test and a caller" "$repo"
+
 out=$(cd "$work" && bash "$script" 2>&1) && rc=0 || rc=$?
 [ "$rc" = 2 ] || fail "outside a checkout: exit $rc, want 2: $out"
 out=$(cd "$work/clean" && bash "$script" extra 2>&1) && rc=0 || rc=$?

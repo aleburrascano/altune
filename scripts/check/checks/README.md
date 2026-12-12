@@ -1,6 +1,6 @@
-One file per check that `scripts/check/run.sh` runs; the runner lists this folder, so a new file is a new check.
+One file per whole-repo check that `scripts/check/run.sh` runs. The runner lists this folder and every `apps/*/checks/` and `packages/*/checks/` (through `scripts/check/check-files.sh`), so a new file is a new check; a check that serves one app or package lives in that project's `checks/` folder instead, and the `locality` check fails when it does not. Every file in a `checks/` folder ends in `.sh`.
 
-A check file starts with `export` lines the runner reads, then sources `../lib.sh` and runs the check. It exits 0 when the check passes, 3 when it could not run, anything else when it fails.
+A check file starts with `export` lines the runner reads, then sources `scripts/check/lib.sh` (a root check as `. "$(dirname "$0")/../lib.sh"`, a project check as `. "${CHECK_ROOT:?}/scripts/check/lib.sh"`) and runs the check. The runner exports `CHECK_ROOT`, `CHECK_TIER`, `CHECK_BASE`, `CHECK_BASE_REF` and `CHECK_PROJECT`, the project folder of a project check (`apps/api`), empty for a root check; `go_pin` in `lib.sh` reads the Go version from `$CHECK_PROJECT/go.mod`, or from the folder it is given. It exits 0 when the check passes, 3 when it could not run, anything else when it fails.
 
 - `name`: what the check proves, shown in the output.
 - `tiers`: any of `commit`, `push`, `ci`, space separated.

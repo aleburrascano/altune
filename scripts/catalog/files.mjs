@@ -1,14 +1,14 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 export class Unreadable extends Error {
   constructor(message) {
     super(message);
-    this.name = "Unreadable";
+    this.name = 'Unreadable';
   }
 }
 
-const SKIP_DIRS = new Set(["node_modules", ".build", ".git", "dist", "Generated", "generated"]);
+const SKIP_DIRS = new Set(['node_modules', '.build', '.git', 'dist', 'Generated', 'generated']);
 
 export function createFiles(root) {
   const texts = new Map();
@@ -17,7 +17,7 @@ export function createFiles(root) {
   const read = (path) => {
     if (!texts.has(path)) {
       try {
-        texts.set(path, readFileSync(join(root, path), "utf8"));
+        texts.set(path, readFileSync(join(root, path), 'utf8'));
       } catch (err) {
         throw new Unreadable(`cannot read ${path}, so nothing was checked: ${err.message}`);
       }
@@ -59,10 +59,15 @@ export function createFiles(root) {
     return listings.get(dir);
   };
 
-  const isDirectory = (path) => existsSync(join(root, path)) && statSync(join(root, path)).isDirectory();
+  const isDirectory = (path) =>
+    existsSync(join(root, path)) && statSync(join(root, path)).isDirectory();
   const exists = (path) => existsSync(join(root, path));
 
   return { root, read, readJson, list, isDirectory, exists };
 }
 
-export const isTestFile = (path) => /(^|\/)__tests__\//.test(path) || /\.(test|spec)\.[jt]sx?$/.test(path) || /Tests?(\/|\.swift$)/.test(path) || /_test\.go$/.test(path);
+export const isTestFile = (path) =>
+  /(^|\/)__tests__\//.test(path) ||
+  /\.(test|spec)\.[jt]sx?$/.test(path) ||
+  /Tests?(\/|\.swift$)/.test(path) ||
+  /_test\.go$/.test(path);

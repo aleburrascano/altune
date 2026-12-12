@@ -1,7 +1,7 @@
-import process from "node:process";
 import { readFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
 import { join, resolve } from "node:path";
+import process from "node:process";
+import { gzipSync } from "node:zlib";
 
 const BUDGET_BYTES = 250 * 1024;
 const BASE = "/overseer/";

@@ -16,8 +16,9 @@ pinned() {
 }
 
 go_pin() {
-  local go_version
-  go_version=$(awk '/^go /{print $2; exit}' "$CHECK_ROOT/apps/api/go.mod")
+  local module=${1:-${CHECK_PROJECT:-}} go_version
+  [ -n "$module" ] || { echo "go_pin: name the Go module folder, as a check outside a project's checks/ folder must" >&2; exit 2; }
+  go_version=$(awk '/^go /{print $2; exit}' "$CHECK_ROOT/$module/go.mod")
   export GOTOOLCHAIN="go$go_version"
 }
 

@@ -130,6 +130,11 @@ cat >"$crepo/scripts/check/checks/c.sh" <<'CHECKSH'
 #!/usr/bin/env bash
 . "$(dirname "$0")/../lib.sh"
 CHECKSH
+mkdir -p "$crepo/apps/api/checks"
+cat >"$crepo/apps/api/checks/p.sh" <<'PROJECTSH'
+#!/usr/bin/env bash
+. "${CHECK_ROOT:?}/scripts/check/lib.sh"
+PROJECTSH
 git -C "$crepo" add -- .
 
 cached_run() {
@@ -143,6 +148,7 @@ cached_run || failed "cache: first run: $(cat "$work/cache.out")"
 cached_run
 ! checked scripts/a.sh || failed "cache: a file that passed was checked again"
 ! checked checks/c.sh || failed "cache: a check that sources only lib.sh was checked again"
+! checked checks/p.sh || failed "cache: a project check that sources only lib.sh was checked again"
 printf '%s\n' 'echo edited' >>"$crepo/scripts/a.sh"
 cached_run
 { checked scripts/a.sh && ! checked checks/c.sh; } || failed "cache: an edited file was not rechecked alone: $(cat "$clog")"

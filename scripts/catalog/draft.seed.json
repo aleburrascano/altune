@@ -2,12 +2,20 @@
   "codeSets": {
     "account": {
       "web": ["apps/web/src/features/account"],
-      "ios": ["apps/ios/AltuneKit/Sources/AltuneAuth", "apps/ios/Altune/Auth", "apps/ios/Altune/Screens/Auth"],
+      "ios": [
+        "apps/ios/AltuneKit/Sources/AltuneAuth",
+        "apps/ios/Altune/Auth",
+        "apps/ios/Altune/Screens/Auth"
+      ],
       "server": ["apps/api/auth"]
     },
     "session": {
       "web": ["apps/web/src/features/account", "apps/web/src/shared/auth"],
-      "ios": ["apps/ios/AltuneKit/Sources/AltuneAuth", "apps/ios/Altune/Auth", "apps/ios/Altune/Screens/Auth"],
+      "ios": [
+        "apps/ios/AltuneKit/Sources/AltuneAuth",
+        "apps/ios/Altune/Auth",
+        "apps/ios/Altune/Screens/Auth"
+      ],
       "server": ["apps/api/auth", "apps/api/platform/auth"]
     },
     "search": {
@@ -22,7 +30,12 @@
     },
     "player": {
       "web": ["apps/web/src/features/playback"],
-      "ios": ["apps/ios/AltuneKit/Sources/AltunePlayback", "apps/ios/AltuneKit/Sources/AltunePlayerWiring", "apps/ios/Altune/Playback", "apps/ios/Altune/Screens/Player"]
+      "ios": [
+        "apps/ios/AltuneKit/Sources/AltunePlayback",
+        "apps/ios/AltuneKit/Sources/AltunePlayerWiring",
+        "apps/ios/Altune/Playback",
+        "apps/ios/Altune/Screens/Player"
+      ]
     }
   },
   "features": {
@@ -31,8 +44,22 @@
       "code": "account",
       "screens": ["sign_in"],
       "routes": ["POST /auth/v1/token", "POST /v1/public/auth-failures"],
-      "strings": ["account.signIn", "account.emailField", "account.passwordField", "account.google", "account.otherWays", "account.divider"],
-      "errors": ["invalid_credentials", "email_not_confirmed", "user_banned", "over_request_rate_limit", "insufficient_aal", "provider_email_needs_verification"],
+      "strings": [
+        "account.signIn",
+        "account.emailField",
+        "account.passwordField",
+        "account.google",
+        "account.otherWays",
+        "account.divider"
+      ],
+      "errors": [
+        "invalid_credentials",
+        "email_not_confirmed",
+        "user_banned",
+        "over_request_rate_limit",
+        "insufficient_aal",
+        "provider_email_needs_verification"
+      ],
       "events": ["session_established"]
     },
     "sign-up": {
@@ -41,39 +68,100 @@
       "screens": ["sign_up"],
       "routes": ["POST /auth/v1/signup"],
       "strings": ["account.signUp", "account.confirmPasswordField"],
-      "errors": ["user_already_exists", "weak_password", "signup_disabled", "email_exists", "over_email_send_rate_limit"]
+      "errors": [
+        "user_already_exists",
+        "weak_password",
+        "signup_disabled",
+        "email_exists",
+        "over_email_send_rate_limit"
+      ]
     },
     "password-recovery": {
       "says": "I ask for a reset link by email and choose a new password",
       "code": "account",
       "screens": ["forgot_password", "reset_password", "check_email", "reset_link_expired"],
       "routes": ["POST /auth/v1/recover", "PUT /auth/v1/user"],
-      "strings": ["account.forgotPassword", "account.resetRequest", "account.checkEmail", "account.backToSignIn", "account.newPassword", "account.newPasswordField", "account.confirmNewPasswordField", "account.passwordUpdated"],
+      "strings": [
+        "account.forgotPassword",
+        "account.resetRequest",
+        "account.checkEmail",
+        "account.backToSignIn",
+        "account.newPassword",
+        "account.newPasswordField",
+        "account.confirmNewPasswordField",
+        "account.passwordUpdated"
+      ],
       "errors": ["same_password", "otp_expired", "user_not_found"],
       "cases": ["spec/cases/account/recovery-window.json"]
     },
     "auth-links": {
       "says": "I open a link from an email or from Google and land signed in",
       "code": "account",
-      "screens": ["link_failure", "link_failure_in_session", "auth_callback", "auth_confirm", "auth_recovery"],
-      "routes": ["GET /auth/v1/authorize", "GET /auth/v1/callback", "GET /auth/v1/verify", "POST /auth/v1/verify"],
-      "strings": ["account.linkFailed", "account.invalidLink", "account.oauthLink", "account.confirmLink", "account.recoveryLink"],
-      "errors": ["flow_state_not_found", "flow_state_expired", "bad_code_verifier", "bad_oauth_state", "bad_oauth_callback", "oauth_provider_not_supported"]
+      "screens": [
+        "link_failure",
+        "link_failure_in_session",
+        "auth_callback",
+        "auth_confirm",
+        "auth_recovery"
+      ],
+      "routes": [
+        "GET /auth/v1/authorize",
+        "GET /auth/v1/callback",
+        "GET /auth/v1/verify",
+        "POST /auth/v1/verify"
+      ],
+      "strings": [
+        "account.linkFailed",
+        "account.invalidLink",
+        "account.oauthLink",
+        "account.confirmLink",
+        "account.recoveryLink"
+      ],
+      "errors": [
+        "flow_state_not_found",
+        "flow_state_expired",
+        "bad_code_verifier",
+        "bad_oauth_state",
+        "bad_oauth_callback",
+        "oauth_provider_not_supported"
+      ]
     },
     "session": {
       "says": "I stay signed in, and I sign out when I choose",
       "code": "session",
       "routes": ["POST /auth/v1/logout", "GET /auth/v1/user", "GET /auth/v1/.well-known/jwks.json"],
       "strings": ["account.signOut"],
-      "errors": ["refresh_token_not_found", "refresh_token_already_used", "session_expired", "session_not_found", "bad_jwt", "no_authorization", "bad_json", "unexpected_failure", "validation_failed"],
+      "errors": [
+        "refresh_token_not_found",
+        "refresh_token_already_used",
+        "session_expired",
+        "session_not_found",
+        "bad_jwt",
+        "no_authorization",
+        "bad_json",
+        "unexpected_failure",
+        "validation_failed"
+      ],
       "events": ["app_opened"]
     },
     "app-shell": {
       "says": "The app opens fast, shows where I am and gets me around",
       "absent": { "server": "the shell is client code, the server has no part of it" },
       "code": {
-        "web": ["apps/web/src/web", "apps/web/src/shared/ui", "apps/web/src/shared/icons", "apps/web/src/shared/timing", "apps/web/src/shared/devicePrefs"],
-        "ios": ["apps/ios/Altune/App", "apps/ios/Altune/Theme", "apps/ios/Altune/Screens", "apps/ios/AltuneKit/Sources/AltuneIcons", "apps/ios/AltuneKit/Sources/AltuneStrings"]
+        "web": [
+          "apps/web/src/web",
+          "apps/web/src/shared/ui",
+          "apps/web/src/shared/icons",
+          "apps/web/src/shared/timing",
+          "apps/web/src/shared/devicePrefs"
+        ],
+        "ios": [
+          "apps/ios/Altune/App",
+          "apps/ios/Altune/Theme",
+          "apps/ios/Altune/Screens",
+          "apps/ios/AltuneKit/Sources/AltuneIcons",
+          "apps/ios/AltuneKit/Sources/AltuneStrings"
+        ]
       },
       "screens": ["home", "not_found"],
       "strings": ["app", "common"]
@@ -93,14 +181,27 @@
       "says": "When something fails I am told what went wrong and whether to try again",
       "code": {
         "web": ["apps/web/src/shared/failure", "apps/web/src/shared/apiClient"],
-        "ios": ["apps/ios/AltuneKit/Sources/AltuneNetworking", "apps/ios/AltuneKit/Sources/AltuneAPI", "apps/ios/AltuneKit/Sources/AltuneShared"],
+        "ios": [
+          "apps/ios/AltuneKit/Sources/AltuneNetworking",
+          "apps/ios/AltuneKit/Sources/AltuneAPI",
+          "apps/ios/AltuneKit/Sources/AltuneShared"
+        ],
         "server": ["apps/api/shared/apierror", "apps/api/shared/httpserver"]
       }
     },
     "observability": {
       "says": "The operator sees how the service is doing, live",
-      "absent": { "web": "operators use the dashboard app, not the web app", "ios": "operators use the dashboard app, not the iOS app" },
-      "code": { "server": ["apps/api/platform/monitoring", "apps/api/platform/requestmetrics", "apps/api/overseer"] },
+      "absent": {
+        "web": "operators use the dashboard app, not the web app",
+        "ios": "operators use the dashboard app, not the iOS app"
+      },
+      "code": {
+        "server": [
+          "apps/api/platform/monitoring",
+          "apps/api/platform/requestmetrics",
+          "apps/api/overseer"
+        ]
+      },
       "routes": ["GET /observe/*"]
     },
     "event-stream": {
@@ -113,10 +214,25 @@
       "says": "I search, see results and add a song to my library",
       "code": "search",
       "screens": ["search"],
-      "routes": ["GET /v1/discovery/search", "GET /v1/discovery/suggest", "GET /v1/discovery/search-history", "POST /v1/discovery/search-history", "GET /v1/discovery/favorites", "PUT /v1/discovery/favorites", "DELETE /v1/discovery/favorites", "POST /v1/discovery/events"],
+      "routes": [
+        "GET /v1/discovery/search",
+        "GET /v1/discovery/suggest",
+        "GET /v1/discovery/search-history",
+        "POST /v1/discovery/search-history",
+        "GET /v1/discovery/favorites",
+        "PUT /v1/discovery/favorites",
+        "DELETE /v1/discovery/favorites",
+        "POST /v1/discovery/events"
+      ],
       "errors": ["search.*", "auth_failure.*"],
       "strings": ["search"],
-      "events": ["result_clicked", "library_add", "search_failed", "search_degraded", "next_page_shown"]
+      "events": [
+        "result_clicked",
+        "library_add",
+        "search_failed",
+        "search_degraded",
+        "next_page_shown"
+      ]
     },
     "track-detail": {
       "says": "I open a song and see its details and related songs",
@@ -164,11 +280,17 @@
       "says": "I see an artist's unreleased songs and search through them",
       "code": {
         "web": ["apps/web/src/features/search"],
-        "ios": ["apps/ios/AltuneKit/Sources/AltuneSearch", "apps/ios/Altune/Screens/Search/Unreleased"],
+        "ios": [
+          "apps/ios/AltuneKit/Sources/AltuneSearch",
+          "apps/ios/Altune/Screens/Search/Unreleased"
+        ],
         "server": ["apps/api/search"]
       },
       "screens": ["artist_unreleased"],
-      "routes": ["GET /v1/discovery/artists/{provider}/{externalId}/unreleased", "GET /v1/discovery/unreleased/search"],
+      "routes": [
+        "GET /v1/discovery/artists/{provider}/{externalId}/unreleased",
+        "GET /v1/discovery/unreleased/search"
+      ],
       "strings": ["search.unreleased", "search.seeAll", "search.versions"],
       "cases": ["spec/cases/search/unreleased-card.json"]
     },
@@ -176,7 +298,13 @@
       "says": "I browse my songs, albums and artists, sorted and paged",
       "code": "library",
       "screens": ["library", "library_album", "library_artist"],
-      "routes": ["GET /v1/library/albums", "GET /v1/library/artists", "GET /v1/tracks", "DELETE /v1/tracks/{trackId}", "PATCH /v1/tracks/{trackId}/track-number"],
+      "routes": [
+        "GET /v1/library/albums",
+        "GET /v1/library/artists",
+        "GET /v1/tracks",
+        "DELETE /v1/tracks/{trackId}",
+        "PATCH /v1/tracks/{trackId}/track-number"
+      ],
       "errors": ["library.*"],
       "strings": ["library"]
     },
@@ -185,8 +313,19 @@
       "code": "library",
       "screens": ["library_playlist"],
       "routes": ["* /v1/playlists*"],
-      "errors": ["library.playlist_not_found", "library.playlist_full", "library.too_many_playlists", "library.track_already_in_playlist"],
-      "strings": ["library.playlist", "library.playlists", "library.addToPlaylist", "library.addTracks", "library.name"]
+      "errors": [
+        "library.playlist_not_found",
+        "library.playlist_full",
+        "library.too_many_playlists",
+        "library.track_already_in_playlist"
+      ],
+      "strings": [
+        "library.playlist",
+        "library.playlists",
+        "library.addToPlaylist",
+        "library.addTracks",
+        "library.name"
+      ]
     },
     "library-selection": {
       "says": "I select songs in my library and act on them together",
@@ -198,7 +337,12 @@
       "code": "library",
       "screens": ["library_featuring"],
       "routes": ["GET /v1/tracks/featuring", "POST /v1/tracks/featured-backfill"],
-      "errors": ["library.featured_artist_key_required", "library.invalid_deezer_id", "library.backfill_cooling_down", "library.backfill_in_progress"],
+      "errors": [
+        "library.featured_artist_key_required",
+        "library.invalid_deezer_id",
+        "library.backfill_cooling_down",
+        "library.backfill_in_progress"
+      ],
       "strings": ["library.featuring", "library.featuredArtists"]
     },
     "acquisition": {
@@ -208,18 +352,30 @@
         "ios": ["apps/ios/AltuneKit/Sources/AltuneDownload", "apps/ios/Altune/Screens/Downloads"],
         "server": ["apps/api/download", "apps/api/library"]
       },
-      "routes": ["POST /v1/tracks", "GET /v1/tracks/{trackId}/status", "POST /v1/tracks/{trackId}/retry", "POST /v1/tracks/{trackId}/reacquire"],
+      "routes": [
+        "POST /v1/tracks",
+        "GET /v1/tracks/{trackId}/status",
+        "POST /v1/tracks/{trackId}/retry",
+        "POST /v1/tracks/{trackId}/reacquire"
+      ],
       "strings": ["download"],
       "events": ["download_ui", "download_failed", "track_save_requested"],
       "cases": ["spec/cases/download"]
     },
     "queue": {
       "says": "I play, skip and reorder what plays next",
-      "absent": { "server": "the queue lives on the device; only the saved copy reaches the server" },
+      "absent": {
+        "server": "the queue lives on the device; only the saved copy reaches the server"
+      },
       "code": "player",
       "strings": ["playback.queue"],
       "events": ["play", "skip", "completed", "track_left"],
-      "cases": ["spec/cases/playback/insert.json", "spec/cases/playback/navigation.json", "spec/cases/playback/remove.json", "spec/cases/playback/reorder.json"]
+      "cases": [
+        "spec/cases/playback/insert.json",
+        "spec/cases/playback/navigation.json",
+        "spec/cases/playback/remove.json",
+        "spec/cases/playback/reorder.json"
+      ]
     },
     "shuffle-repeat": {
       "says": "I shuffle my queue and repeat a song or the whole queue",
@@ -242,7 +398,20 @@
       "says": "I control playback from a mini player and a full player",
       "absent": { "server": "the player is client code" },
       "code": "player",
-      "strings": ["playback.player", "playback.mini", "playback.nowPlaying", "playback.preview", "playback.progress", "playback.sheet", "playback.phase", "playback.track", "playback.transport", "playback.scrubber", "playback.options", "playback.shortcuts"]
+      "strings": [
+        "playback.player",
+        "playback.mini",
+        "playback.nowPlaying",
+        "playback.preview",
+        "playback.progress",
+        "playback.sheet",
+        "playback.phase",
+        "playback.track",
+        "playback.transport",
+        "playback.scrubber",
+        "playback.options",
+        "playback.shortcuts"
+      ]
     },
     "lyrics": {
       "says": "I read the lyrics of the song that is playing",
@@ -271,15 +440,25 @@
       "says": "A song I tap starts fast, and recovers when its link has expired",
       "code": {
         "web": ["apps/web/src/features/playback"],
-        "ios": ["apps/ios/AltuneKit/Sources/AltunePlayback", "apps/ios/AltuneKit/Sources/AltunePlayerWiring"],
+        "ios": [
+          "apps/ios/AltuneKit/Sources/AltunePlayback",
+          "apps/ios/AltuneKit/Sources/AltunePlayerWiring"
+        ],
         "server": ["apps/api/library"]
       },
-      "routes": ["POST /v1/audio-urls", "GET /v1/tracks/{trackId}/audio", "POST /v1/tracks/{trackId}/audio/recover"],
+      "routes": [
+        "POST /v1/audio-urls",
+        "GET /v1/tracks/{trackId}/audio",
+        "POST /v1/tracks/{trackId}/audio/recover"
+      ],
       "events": ["play_start", "playback_health", "play_requested", "audio_audible"]
     },
     "offline-saves": {
       "says": "I keep songs on my phone and play them with no network",
-      "absent": { "web": "offline saving is iOS only, as in the Expo web build", "server": "saved songs live on the device" },
+      "absent": {
+        "web": "offline saving is iOS only, as in the Expo web build",
+        "server": "saved songs live on the device"
+      },
       "code": {
         "ios": ["apps/ios/AltuneKit/Sources/AltuneOffline", "apps/ios/Altune/Offline"]
       },
@@ -289,9 +468,16 @@
     },
     "offline-downloads": {
       "says": "I see how much space my saved songs use and remove them all",
-      "absent": { "web": "offline saving is iOS only, as in the Expo web build", "server": "saved songs live on the device" },
+      "absent": {
+        "web": "offline saving is iOS only, as in the Expo web build",
+        "server": "saved songs live on the device"
+      },
       "code": {
-        "ios": ["apps/ios/AltuneKit/Sources/AltuneOffline", "apps/ios/Altune/Offline", "apps/ios/Altune/Screens/Settings"]
+        "ios": [
+          "apps/ios/AltuneKit/Sources/AltuneOffline",
+          "apps/ios/Altune/Offline",
+          "apps/ios/Altune/Screens/Settings"
+        ]
       },
       "strings": ["offline.usage", "offline.removeAll", "settings.offline"]
     },

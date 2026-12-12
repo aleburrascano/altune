@@ -22,11 +22,11 @@ Done when: it prints `land/sync: in sync with gitea/main`.
 
 Run only what no hook or CI job runs for you, through the machine's `heavy.sh` slot limiter when it has one:
 - Go, in `apps/api/`: `INTEGRATION=1 go test` on the packages that touch the database. The push tier sets no `INTEGRATION`, so nothing else runs these tests before CI.
-- Go, when the branch deletes Go code: `golangci-lint run` on the changed packages, because the commit hook lints only changed lines and the whole-module `go-lint` runs only in CI (an unexported function left unused is first caught there), and `bash scripts/check/go-deadcode.sh` from the repo root, because an exported function left unreachable is otherwise first caught in CI too.
+- Go, when the branch deletes Go code: `golangci-lint run` on the changed packages, because the commit hook lints only changed lines and the whole-module `apps/api/checks/lint.sh` runs only in CI (an unexported function left unused is first caught there), and `bash apps/api/scripts/deadcode.sh` from the repo root, because an exported function left unreachable is otherwise first caught in CI too.
 
-Do not run the rest by hand. The commit hook runs the strict linters on the changed lines and the generated-output, layout and migration checks (`run.sh commit`). The pre-push hook runs the push tier: the narrowed Go tests (`go-test-shard.sh --related`, which includes the wiring tests when a handler or DTO changed) and the narrowed jest (`--findRelatedTests`). The whole-tree lint, vet and typecheck, the Swift build and the full suites run once, in CI. See `scripts/check/README.md`, "Before you push".
+Do not run the rest by hand. The commit hook runs the strict linters on the changed lines and the generated-output, layout and migration checks (`run.sh commit`). The pre-push hook runs the push tier: the narrowed Go tests (`apps/api/scripts/test-shard.sh --related`, which includes the wiring tests when a handler or DTO changed) and the narrowed jest (`--findRelatedTests`). The whole-tree lint, vet and typecheck, the Swift build and the full suites run once, in CI. See `scripts/check/README.md`, "Before you push".
 
-Mutation testing is paused: do not run `go-mutate.sh` or `client-mutate.sh`, except the client-mutate run the review gate asks for and a one-off the owner approved.
+Mutation testing is paused: do not run `apps/api/scripts/mutate.sh` or `apps/expo/scripts/mutate.sh`, except the expo mutate run the review gate asks for and a one-off the owner approved.
 
 Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`), then the whole command once more.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-usage="usage: run.sh commit|push|ci [--no-cache] [--shard I/N] [BASE_REF]   with --shard, only the I-th of N balanced groups of the checks (weights in scripts/check/timings, 10 when unlisted), so N jobs together run every check once; runs every check in scripts/check/checks/ whose tiers name the tier, up to one per CPU at once, each one's output shown whole in file order; a check whose inputs are unchanged since it last passed is served from the cache (--no-cache reruns it); exit 0 green, 1 red, 2 usage, 3 a check could not run"
+usage="usage: run.sh commit|push|ci [--no-cache] [--shard I/N] [BASE_REF]   with --shard, only the I-th of N balanced groups of the checks (weights in scripts/check/timings keyed by check id, 10 when unlisted), so N jobs together run every check once; runs every check that scripts/check/check-files.sh lists (scripts/check/checks/, apps/*/checks/, packages/*/checks/) whose tiers name the tier, up to one per CPU at once, each one's output shown whole in file order; a check whose inputs are unchanged since it last passed is served from the cache (--no-cache reruns it); exit 0 green, 1 red, 2 usage, 3 a check could not run"
 [ $# -ge 1 ] || { echo "$usage" >&2; exit 2; }
 tier=$1
 shift
@@ -323,6 +323,9 @@ enqueue() {
   if [ -n "$alone" ]; then drain; fi
 }
 
+check_list=$(bash "$here/check-files.sh" "$root") || { echo "run: could not list the checks"; exit 3; }
+mapfile -t check_rows <<<"$check_list"
+
 declare -A shard_keep=()
 if [ "$shard_count" -gt 0 ]; then
   shard_load=()
@@ -335,11 +338,12 @@ if [ "$shard_count" -gt 0 ]; then
     shard_load[pick]=$((shard_load[pick] + weight))
     [ "$pick" != $((shard_index - 1)) ] || shard_keep[$file]=1
   done < <(
-    for file in "$here"/checks/*.sh; do
-      [ -f "$file" ] || continue
+    for row in "${check_rows[@]}"; do
+      id=${row%%$'\t'*}
+      file=$root/${row#*$'\t'}
       file_tiers=$(sed -n 's/^export tiers="\(.*\)"$/\1/p' "$file")
       [[ " $file_tiers " == *" $tier "* ]] || continue
-      weight=$(awk -v key="$(basename "$file" .sh)" '$1 == key { print $2 }' "$here/timings" 2>/dev/null)
+      weight=$(awk -v key="$id" '$1 == key { print $2 }' "$here/timings" 2>/dev/null)
       case $weight in '' | *[!0-9]*) weight=10 ;; esac
       printf '%s %s\n' "$weight" "$file"
     done | sort -k1,1nr -k2,2
@@ -351,13 +355,14 @@ fi
 
 if [ "$list_reqs" = 1 ]; then
   finished=1
-  for file in "$here"/checks/*.sh; do
-    [ -f "$file" ] || continue
+  for row in "${check_rows[@]}"; do
+    id=${row%%$'\t'*}
+    file=$root/${row#*$'\t'}
     name='' tiers='' inputs='' needs='' locks='' deps='' base_key='' alone=''
     eval "$(grep -E '^export (name|tiers|inputs|needs|locks|deps|base_key|alone)=' "$file")"
     [[ " $tiers " == *" $tier "* ]] || continue
     [ "$shard_count" = 0 ] || [ -n "${shard_keep[$file]:-}" ] || continue
-    printf 'check:%s\n' "$(basename "$file" .sh)"
+    printf 'check:%s\n' "$id"
     for tool in $needs; do printf 'needs:%s\n' "$tool"; done
     for dir in $deps; do printf 'deps:%s\n' "$dir"; done
   done | sort -u
@@ -365,8 +370,8 @@ if [ "$list_reqs" = 1 ]; then
 fi
 
 selected=0
-for file in "$here"/checks/*.sh; do
-  [ -f "$file" ] || continue
+for row in "${check_rows[@]}"; do
+  file=$root/${row#*$'\t'}
   name='' tiers='' inputs='' needs='' locks='' deps='' base_key='' alone=''
   eval "$(grep -E '^export (name|tiers|inputs|needs|locks|deps|base_key|alone)=' "$file")"
   if [ -z "$name" ] || [ -z "$tiers" ]; then
@@ -391,6 +396,11 @@ for file in "$here"/checks/*.sh; do
     missing=1
     continue
   fi
+  case ${row#*$'\t'} in
+    scripts/*) CHECK_PROJECT= ;;
+    *) CHECK_PROJECT=${row#*$'\t'}; CHECK_PROJECT=${CHECK_PROJECT%/checks/*} ;;
+  esac
+  export CHECK_PROJECT
   enqueue "$file"
 done
 
@@ -405,7 +415,7 @@ fi
 [ $missing = 1 ] && { echo "run: incomplete, see SKIP lines"; exit 3; }
 echo "run: $tier green, $selected checks in ${SECONDS}s (budget ${budget}s)"
 if [ "$SECONDS" -gt "$budget" ]; then
-  echo "run: OVER BUDGET: the $tier tier took ${SECONDS}s and its budget is ${budget}s (scripts/check/budgets). Make the slowest check faster or move it to a slower tier (its tiers= line in scripts/check/checks/); the slowest this run:"
+  echo "run: OVER BUDGET: the $tier tier took ${SECONDS}s and its budget is ${budget}s (scripts/check/budgets). Make the slowest check faster or move it to a slower tier (its tiers= line in its checks/ folder); the slowest this run:"
   cat "$work"/*.secs 2>/dev/null | sort -t "$(printf '\t')" -k1,1nr | head -n 3 | awk -F '\t' '{ printf "  %ss  %s\n", $1, $2 }'
   [ "${CHECK_BUDGET:-}" != enforce ] || exit 1
 fi

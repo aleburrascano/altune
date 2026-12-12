@@ -66,9 +66,9 @@ if [ -n "$pass_dir" ]; then
     key=
     if [ -z "${has_source[$f]:-}" ]; then
       key=$h
-    elif [[ $f == scripts/check/checks/* ]]; then
+    elif [[ $f == */checks/* ]]; then
       source_lines=$(grep -E '(^|[^[:alnum:]_])(\.|source)[[:space:]]' "$f" || true)
-      if [ "$source_lines" = ". \"\$(dirname \"\$0\")/../lib.sh\"" ]; then
+      if [ "$source_lines" = ". \"\$(dirname \"\$0\")/../lib.sh\"" ] || [ "$source_lines" = ". \"\${CHECK_ROOT:?}/scripts/check/lib.sh\"" ]; then
         key=${h}-${lib_hash}
       fi
     fi

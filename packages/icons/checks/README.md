@@ -1,0 +1,2 @@
+The packages/icons checks run by `scripts/check/run.sh`; one file per check, following the contract in `scripts/check/checks/README.md`.
+`check.sh` proves the outputs and package tests; `script-tests.sh` runs `__tests__/check.test.sh` against it.

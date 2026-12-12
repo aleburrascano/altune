@@ -99,7 +99,7 @@ jobs:
   mobile-tests:
     steps:
       - name: jest
-        run: bash scripts/check/client-jest.sh out
+        run: bash apps/expo/scripts/jest.sh out
   precheck:
     steps:
       - name: checks
@@ -140,7 +140,7 @@ jobs:
         shard: [1, 2]
     steps:
       - name: go test
-        run: bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
+        run: bash apps/api/scripts/test-shard.sh "$GO_TEST_SHARD"
   backend-tests:
     needs: backend-tests-shard
     steps:
@@ -149,12 +149,12 @@ jobs:
   mobile-tests-shard:
     steps:
       - name: jest
-        run: bash scripts/check/client-jest.sh out
+        run: bash apps/expo/scripts/jest.sh out
   mobile-tests:
     needs: mobile-tests-shard
     steps:
       - name: merge
-        run: bash scripts/check/jest-test-names-merge.sh in out.txt
+        run: bash apps/expo/scripts/jest-test-names-merge.sh in out.txt
 YML
 t 0 "a sharded suite is one job group, and its summary job runs none of it"
 
@@ -165,7 +165,7 @@ jobs:
   backend-tests-shard:
     steps:
       - name: go test
-        run: bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
+        run: bash apps/api/scripts/test-shard.sh "$GO_TEST_SHARD"
   other:
     steps:
       - name: go test again

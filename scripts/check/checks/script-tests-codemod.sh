@@ -4,6 +4,6 @@ export tiers="ci"
 export inputs="scripts/codemod"
 export needs="go"
 . "$(dirname "$0")/../lib.sh"
-go_pin
+go_pin apps/api
 mapfile -t tests < <(git ls-files 'scripts/codemod/__tests__/*.test.sh')
 run_tests_parallel "${tests[@]}"

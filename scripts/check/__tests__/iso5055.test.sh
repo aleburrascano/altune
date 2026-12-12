@@ -10,7 +10,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 new_repo() {
   local repo=$work/$1 dir
   dir=$repo/scripts/check/iso5055
-  mkdir -p "$dir" "$repo/apps/api/_rules" "$repo/apps/web" "$repo/apps/ios" "$repo/tools/ast-grep/rules" "$repo/scripts/check/checks"
+  mkdir -p "$dir" "$repo/apps/api/_rules" "$repo/apps/web" "$repo/apps/ios/scripts" "$repo/tools/ast-grep/rules" "$repo/scripts/check/checks"
   printf '%s\n' \
     'cwe_id,name,measure,languages' \
     '119,Improper Restriction of Operations within the Bounds of a Memory Buffer,reliability,none' \
@@ -53,7 +53,7 @@ new_repo() {
   printf '%s\n' "export default [{ rules: { 'no-empty': ['error', { allowEmptyCatch: false }] } }];" >"$repo/apps/web/eslint.config.js"
   printf '%s\n' '{"linter":{"rules":{"preset":"recommended","suspicious":{"noDoubleEquals":"error"}}}}' >"$repo/biome.json"
   printf '%s\n' 'opt_in_rules:' '  - force_unwrapping' 'disabled_rules:' '  - trailing_comma' >"$repo/apps/ios/.swiftlint.yml"
-  printf '%s\n' 'swiftlint_version=0.0.0' >"$repo/scripts/check/swiftlint.pin"
+  printf '%s\n' 'swiftlint_version=0.0.0' >"$repo/apps/ios/scripts/swiftlint.pin"
   printf '%s\n' 'ruleDirs:' '  - tools/ast-grep/rules' >"$repo/sgconfig.yml"
   printf '%s\n' 'id: no-planted-rule' 'language: typescript' 'severity: error' >"$repo/tools/ast-grep/rules/planted.yml"
   printf '%s\n' '#!/usr/bin/env bash' 'export tiers="push ci"' >"$repo/scripts/check/checks/secret-scan.sh"
