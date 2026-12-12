@@ -33,7 +33,7 @@ Each kind of item has one adapter in `scripts/catalog/kinds`, named in `spec/cat
 ## Checks
 
 - `node scripts/catalog/cli.mjs --validate spec/features` checks that each file is well formed. It runs in CI.
-- `node scripts/catalog/cli.mjs` checks that every declared name exists and is wired on each present platform, and that every screen, event, route, error code, string, case, SLO and icon has one owner. It is not part of CI yet.
+- `node scripts/catalog/cli.mjs` checks that every declared name exists and is wired on each present platform, and that every screen, event, route, error code, string, case, SLO and icon has one owner. It runs in the push and ci tiers as the `catalog` check (`scripts/check/checks/catalog.sh`), at zero with no allowlist: an item with no owner, a declared name missing from its catalog, or a platform that does not wire an item fails the run.
 - `node scripts/catalog/cli.mjs --report` prints what each feature still misses and exits 0. `--only <id>` and `--todo <id>` look at one feature.
 - `node scripts/catalog/cli.mjs --draft <dir>` writes the files named in `scripts/catalog/draft.seed.json` and never overwrites one.
 
