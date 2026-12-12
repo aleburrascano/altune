@@ -25,7 +25,8 @@ const OPEN_PLATFORM = 'web';
 const OPEN_APP_VERSION = 'synthetic';
 const RUN_HEX_DIGITS = 8;
 const TAIL_HEX_DIGITS = 22;
-const CHANNEL_BUDGET = 250;
+const DEFAULT_CHANNEL_BUDGET = 250;
+const DEFAULT_BUDGET_WINDOW_MS = 60000;
 const ATTEMPTS = 3;
 const RETRYABLE = new Set([502, 503, 504]);
 const TOO_MANY = 429;
@@ -33,7 +34,7 @@ const MAX_RETRY_AFTER_SECONDS = 70;
 const MAX_RATE_WAITS = 6;
 
 const usage =
-  "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven) and which wait on a planned event; send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
+  "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven) and which wait on a planned event; send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; the sender paces itself to at most SLO_PROOF_CHANNEL_BUDGET events (default 250) per SLO_PROOF_BUDGET_WINDOW_MS (default 60000) on each channel, below the route's 300 a minute; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
 
 function die(code, message) {
   console.error(`synthetic-sender: ${message}`);
@@ -147,6 +148,33 @@ function pause(seconds) {
   return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 }
 
+function positiveInteger(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  if (!/^[1-9][0-9]*$/.test(raw)) die(2, `${name} must be a positive whole number, got '${raw}'`);
+  return Number(raw);
+}
+
+function pacerOf(tables) {
+  const budget = positiveInteger('SLO_PROOF_CHANNEL_BUDGET', DEFAULT_CHANNEL_BUDGET);
+  const windowMs = positiveInteger('SLO_PROOF_BUDGET_WINDOW_MS', DEFAULT_BUDGET_WINDOW_MS);
+  const buckets = Object.fromEntries(tables.map((t) => [t, { tokens: budget, at: Date.now() }]));
+  return async function take(table) {
+    const bucket = buckets[table];
+    const refill = () => {
+      const now = Date.now();
+      bucket.tokens = Math.min(budget, bucket.tokens + ((now - bucket.at) * budget) / windowMs);
+      bucket.at = now;
+    };
+    refill();
+    while (bucket.tokens < 1) {
+      await pause(((1 - bucket.tokens) * windowMs) / budget / 1000);
+      refill();
+    }
+    bucket.tokens -= 1;
+  };
+}
+
 function retryAfterSeconds(res) {
   const seconds = Number(res.headers.get('Retry-After'));
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_RETRY_AFTER_SECONDS) : 1;
@@ -199,13 +227,12 @@ async function send(base, data) {
   );
   for (const [table, count] of Object.entries(perChannel)) {
     if (count === 0) die(1, `no event for ${table} would be sent, so that channel is not covered`);
-    if (count > CHANNEL_BUDGET)
-      die(
-        1,
-        `${count} events for ${table} is over the per-minute budget of ${CHANNEL_BUDGET}; nothing was sent`,
-      );
   }
-  for (const request of requests) await post(base, token, request);
+  const take = pacerOf(Object.keys(ROUTES));
+  for (const request of requests) {
+    await take(request.table);
+    await post(base, token, request);
+  }
   console.log(
     JSON.stringify({ run, sent_at_ms: startMs, driven: driven.map(describe), sent: perChannel }),
   );
