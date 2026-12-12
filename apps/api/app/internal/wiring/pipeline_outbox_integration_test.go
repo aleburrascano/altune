@@ -18,11 +18,12 @@ import (
 
 type flakyRecorder struct {
 	inner    download.PipelineEventRecorder
+	victim   ids.UserId
 	failures atomic.Int32
 }
 
 func (f *flakyRecorder) Record(ctx context.Context, event download.PipelineEvent) error {
-	if f.failures.Add(-1) >= 0 {
+	if event.UserID == f.victim && f.failures.Add(-1) >= 0 {
 		return errors.New("monitoring unavailable")
 	}
 	return f.inner.Record(ctx, event)
@@ -119,7 +120,7 @@ func TestPipelineOutbox_ARelayFailureRetriesWithoutDuplicates(t *testing.T) {
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	userID := acquireOnce(t, pool, repo)
 	total := countOutbox(t.Context(), t, pool, userID).pending
-	flaky := &flakyRecorder{inner: recorderOver(t, pool)}
+	flaky := &flakyRecorder{inner: recorderOver(t, pool), victim: userID}
 	flaky.failures.Store(1)
 	relay := relayTo(t, pool, repo, flaky)
 
