@@ -2313,6 +2313,7 @@ export interface components {
       | 'auth_link_opened'
       | 'link_outcome_shown'
       | 'password_submitted'
+      | 'app_opened'
       | 'session_resolved'
       | 'signed_out_screen_shown'
       | 'process_started'
