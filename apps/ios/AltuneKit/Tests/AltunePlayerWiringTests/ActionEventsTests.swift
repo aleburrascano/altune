@@ -517,6 +517,126 @@ struct ActionEventsTests {
         Self.expectRecorded("playlists.track.reorder")
     }
 
+    @Test("[player-ui.lyrics.back] the control records its catalog id")
+    func playerUiLyricsBack() {
+        Self.expectRecorded("player-ui.lyrics.back")
+    }
+
+    @Test("[player-ui.lyrics.open] the control records its catalog id")
+    func playerUiLyricsOpen() {
+        Self.expectRecorded("player-ui.lyrics.open")
+    }
+
+    @Test("[player-ui.lyrics.retry] the control records its catalog id")
+    func playerUiLyricsRetry() {
+        Self.expectRecorded("player-ui.lyrics.retry")
+    }
+
+    @Test("[player-ui.lyrics.seek-line] the control records its catalog id")
+    func playerUiLyricsSeekLine() {
+        Self.expectRecorded("player-ui.lyrics.seek-line")
+    }
+
+    @Test("[player-ui.options.open] the control records its catalog id")
+    func playerUiOptionsOpen() {
+        Self.expectRecorded("player-ui.options.open")
+    }
+
+    @Test("[player-ui.playback.retry] the control records its catalog id")
+    func playerUiPlaybackRetry() {
+        Self.expectRecorded("player-ui.playback.retry")
+    }
+
+    @Test("[player-ui.player.close] the control records its catalog id")
+    func playerUiPlayerClose() {
+        Self.expectRecorded("player-ui.player.close")
+    }
+
+    @Test("[player-ui.player.open] the control records its catalog id")
+    func playerUiPlayerOpen() {
+        Self.expectRecorded("player-ui.player.open")
+    }
+
+    @Test("[player-ui.queue.open] the control records its catalog id")
+    func playerUiQueueOpen() {
+        Self.expectRecorded("player-ui.queue.open")
+    }
+
+    @Test("[player-ui.repeat.cycle] the control records its catalog id")
+    func playerUiRepeatCycle() {
+        Self.expectRecorded("player-ui.repeat.cycle")
+    }
+
+    @Test("[player-ui.seek.set] the control records its catalog id")
+    func playerUiSeekSet() {
+        Self.expectRecorded("player-ui.seek.set")
+    }
+
+    @Test("[player-ui.shuffle.toggle] the control records its catalog id")
+    func playerUiShuffleToggle() {
+        Self.expectRecorded("player-ui.shuffle.toggle")
+    }
+
+    @Test("[player-ui.transport.next] the control records its catalog id")
+    func playerUiTransportNext() {
+        Self.expectRecorded("player-ui.transport.next")
+    }
+
+    @Test("[player-ui.transport.previous] the control records its catalog id")
+    func playerUiTransportPrevious() {
+        Self.expectRecorded("player-ui.transport.previous")
+    }
+
+    @Test("[player-ui.transport.toggle] the control records its catalog id")
+    func playerUiTransportToggle() {
+        Self.expectRecorded("player-ui.transport.toggle")
+    }
+
+    @Test("[queue.item.earlier] the control records its catalog id")
+    func queueItemEarlier() {
+        Self.expectRecorded("queue.item.earlier")
+    }
+
+    @Test("[queue.item.later] the control records its catalog id")
+    func queueItemLater() {
+        Self.expectRecorded("queue.item.later")
+    }
+
+    @Test("[queue.item.play] the control records its catalog id")
+    func queueItemPlay() {
+        Self.expectRecorded("queue.item.play")
+    }
+
+    @Test("[queue.item.remove] the control records its catalog id")
+    func queueItemRemove() {
+        Self.expectRecorded("queue.item.remove")
+    }
+
+    @Test("[queue.sheet.close] the control records its catalog id")
+    func queueSheetClose() {
+        Self.expectRecorded("queue.sheet.close")
+    }
+
+    @Test("[rate-sleep-volume.rate.set] the control records its catalog id")
+    func rateSleepVolumeRateSet() {
+        Self.expectRecorded("rate-sleep-volume.rate.set")
+    }
+
+    @Test("[rate-sleep-volume.sheet.close] the control records its catalog id")
+    func rateSleepVolumeSheetClose() {
+        Self.expectRecorded("rate-sleep-volume.sheet.close")
+    }
+
+    @Test("[rate-sleep-volume.sleep.set] the control records its catalog id")
+    func rateSleepVolumeSleepSet() {
+        Self.expectRecorded("rate-sleep-volume.sleep.set")
+    }
+
+    @Test("[rate-sleep-volume.volume.set] the control records its catalog id")
+    func rateSleepVolumeVolumeSet() {
+        Self.expectRecorded("rate-sleep-volume.volume.set")
+    }
+
     @Test("the recorder sends the action it is asked to perform")
     func recorderSends() {
         let sent = Sent()
