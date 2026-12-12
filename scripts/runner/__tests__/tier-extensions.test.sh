@@ -13,10 +13,12 @@ check() {
 docker run -d --name "$name" -e POSTGRES_PASSWORD=pw -p 127.0.0.1::5432 postgres:16-alpine >/dev/null || { echo "FAIL could not start postgres"; exit 1; }
 port=$(docker port "$name" 5432/tcp | head -1 | awk -F: '{print $NF}')
 url="postgres://postgres:pw@127.0.0.1:$port/postgres?sslmode=disable"
+ready=0
 for _ in $(seq 60); do
-  pg_isready -q -d "$url" && break
+  psql "$url" -X -q -At -c 'SELECT 1' >/dev/null 2>&1 && { ready=1; break; }
   sleep 1
 done
+[ "$ready" = 1 ] || { echo "FAIL postgres never answered a query"; exit 1; }
 
 check "no argument is refused" 2 "$(bash "$script" >/dev/null 2>&1; echo $?)"
 bash "$script" "$url" || { echo "FAIL first run"; fail=1; }
