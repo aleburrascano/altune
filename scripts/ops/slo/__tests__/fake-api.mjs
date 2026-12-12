@@ -14,7 +14,9 @@ const PASSWORD = 'pw';
 
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8')).events;
 const OPEN_MARKERS = new Set(
-  catalog.filter((e) => e.session !== undefined && e.session !== 'required').map((e) => e.name),
+  catalog
+    .filter((e) => typeof e.session === 'string' && e.session !== 'required')
+    .map((e) => e.name),
 );
 const OPEN_PROBE_SCREEN = 'sign_in';
 const TAIL_HEX_DIGITS = 22;
@@ -71,9 +73,21 @@ function count(body) {
   if (found.outcome === 'good') cell.good += 1;
 }
 
+const CONDITIONAL_OPEN = new Map(
+  catalog
+    .filter((e) => e.session?.none_when !== undefined)
+    .map((e) => [e.name, e.session.none_when]),
+);
+
+function signedOutByPayload(body) {
+  const when = CONDITIONAL_OPEN.get(body.type);
+  return when?.values.includes(body.payload?.[when.field]) === true;
+}
+
 function opensWithoutSession(body) {
   return (
     OPEN_MARKERS.has(body.type) ||
+    signedOutByPayload(body) ||
     (body.type === 'screen_view' && body.payload?.screen === OPEN_PROBE_SCREEN)
   );
 }
@@ -93,6 +107,7 @@ function checkSigned(req, table, body) {
   if (tokenOf(req) !== 'tok-sender@x') return 401;
   if (req.headers['x-altune-platform'] !== 'synthetic') return 'wrong platform header';
   if (!live.has(body.type)) return 'discovery.invalid_event_type';
+  if (signedOutByPayload(body)) return 'discovery.invalid_event';
   if (table === 'search_events' && !UUID.test(body.event_id ?? ''))
     return 'discovery.invalid_event';
   return undefined;

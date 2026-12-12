@@ -67,6 +67,13 @@
           "payload": {}
         },
         {
+          "table": "open_client_events",
+          "event_type": "failure_shown",
+          "correlation_id": "synth-signin-fixture-live-good",
+          "offset_ms": 0,
+          "payload": { "area": "signin" }
+        },
+        {
           "table": "client_events",
           "event_type": "play_start",
           "correlation_id": "synth-signin-fixture-live-good",
@@ -81,6 +88,13 @@
           "correlation_id": "synth-signin-fixture-live-bad",
           "offset_ms": 0,
           "payload": {}
+        },
+        {
+          "table": "open_client_events",
+          "event_type": "failure_shown",
+          "correlation_id": "synth-signin-fixture-live-bad",
+          "offset_ms": 0,
+          "payload": { "area": "signin" }
         },
         {
           "table": "client_events",

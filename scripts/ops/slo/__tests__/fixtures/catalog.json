@@ -14,6 +14,13 @@
     },
     { "name": "play_start", "channel": "operational", "status": "live", "example": {} },
     {
+      "name": "failure_shown",
+      "channel": "operational",
+      "status": "live",
+      "session": { "none_when": { "field": "area", "values": ["signin", "signup"] } },
+      "example": { "area": "download" }
+    },
+    {
       "name": "signin_submitted",
       "channel": "operational",
       "status": "live",

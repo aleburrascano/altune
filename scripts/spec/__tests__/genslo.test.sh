@@ -214,6 +214,18 @@ mutate "$root/spec/slo/search.yaml" "notOutcome: error" "journey: results"
 expect 1 "generation fails when an instance SLO has no bad instance" "search-results-ok: good has no predicate beyond total" "$root"
 expect 1 "--synth fails when no bad instance exists" "search-results-ok: good has no predicate beyond total" --synth "$root"
 
+root=$(tree)
+mutate "$root/spec/events/catalog.json" '"meaning": "A search result list reached the screen.",' '"meaning": "A search result list reached the screen.", "session": { "none_when": { "field": "outcome", "values": ["ok", "empty"] } },'
+conditional=$work/conditional.json
+node "$script" --synth "$root" >"$conditional" 2>"$work/conditional.err" || fail "--synth failed on a conditional session: $(cat "$work/conditional.err")"
+tables=$(node -e '
+  const out = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+  const slo = out.slos.find((s) => s.name === "search-results-ok");
+  const row = (e) => [e.table, e.payload.outcome].join(" ");
+  process.stdout.write([row(slo.good[0]), row(slo.bad[0])].join(" "));
+' "$conditional")
+[ "$tables" = "open_client_events ok client_events error" ] || fail "an event whose payload meets its none_when goes to the open table and one that does not stays signed in, got: $tables"
+
 expect 2 "an unknown option is a usage error" "usage:" --nope
 expect 2 "two roots are a usage error" "usage:" "$root" "$root"
 

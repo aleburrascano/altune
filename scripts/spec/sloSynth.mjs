@@ -48,8 +48,19 @@ function correlationOf(slo, outcome) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-function eventRow(slo, side, payload, outcome, offsetMs) {
+const OPEN_TABLE = 'open_client_events';
+const SIGNED_TABLE = 'client_events';
+
+function tableOf(slo, side, payload) {
   const table = side.role === 'start' ? slo.tables[0] : slo.tables.at(-1);
+  const session = side.event.session;
+  const when = typeof session === 'object' ? session.noneWhen : undefined;
+  const signedOut = when?.values.includes(payload[when.field]) === true;
+  return table === SIGNED_TABLE && signedOut ? OPEN_TABLE : table;
+}
+
+function eventRow(slo, side, payload, outcome, offsetMs) {
+  const table = tableOf(slo, side, payload);
   return {
     table,
     event_type: side.event.name,
