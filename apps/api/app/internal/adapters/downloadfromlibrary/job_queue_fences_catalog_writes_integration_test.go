@@ -468,7 +468,7 @@ func TestPostgresJobQueue_EnqueueWhoseStatusFlipFailsStillQueuesTheJobAndTheClai
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	ledger := download.TrackLibrary(downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real))
+	ledger := download.TrackLibrary(downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real, discardEvents()))
 	requeuer := &flakyRequeuer{inner: ledger}
 	queue := downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), requeuer)
 	ctx := t.Context()
@@ -498,7 +498,7 @@ func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsReleasesTheJob(t *testing.T) 
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	ledger := download.TrackLibrary(downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real))
+	ledger := download.TrackLibrary(downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real, discardEvents()))
 	requeuer := &flakyRequeuer{inner: ledger}
 	queue := downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), requeuer)
 	ctx := t.Context()
@@ -605,5 +605,5 @@ func TestPostgresJobQueue_HeartbeatReleaseAndSettleLeaveACatalogWriteLoadedDurin
 }
 
 func newQueue(pool *pgxpool.Pool) downloadtest.DownloadQueue {
-	return downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real))
+	return downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real, discardEvents()))
 }

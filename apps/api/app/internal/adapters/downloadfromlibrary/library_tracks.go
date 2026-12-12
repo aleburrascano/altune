@@ -4,6 +4,7 @@ import (
 	"altune/api/download"
 	"altune/api/library"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -19,9 +20,13 @@ const maxAttempts = 5
 type TrackStore interface {
 	GetByID(ctx context.Context, id library.TrackId, userId ids.UserId) (*library.Track, error)
 	Update(ctx context.Context, track *library.Track, expectedVersion int) error
-	UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int) error
+	UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error
 	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID library.TrackId) (bool, error)
 	Requeue(ctx context.Context, id library.TrackId) error
+}
+
+type EventStager interface {
+	Stage(events []download.PipelineEvent) database.TxWork
 }
 
 type LibraryTracks struct {
@@ -29,18 +34,22 @@ type LibraryTracks struct {
 	store  TrackStore
 	now    clock.Func
 	source ids.Source
+	outbox EventStager
 }
 
 var _ download.TrackLibrary = (*LibraryTracks)(nil)
 
-func NewLibraryTracks(store TrackStore, now clock.Func, source ids.Source) *LibraryTracks {
+func NewLibraryTracks(store TrackStore, now clock.Func, source ids.Source, outbox EventStager) *LibraryTracks {
 	if now == nil {
 		panic("downloadfromlibrary: NewLibraryTracks requires a clock")
 	}
 	if source == nil {
 		panic("downloadfromlibrary: NewLibraryTracks requires an id source")
 	}
-	return &LibraryTracks{store: store, now: now, source: source}
+	if outbox == nil {
+		panic("downloadfromlibrary: NewLibraryTracks requires an event outbox, or a completion's pipeline events are lost with a crash")
+	}
+	return &LibraryTracks{store: store, now: now, source: source, outbox: outbox}
 }
 
 func (l *LibraryTracks) AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID ids.TrackId) (bool, error) {
@@ -123,7 +132,7 @@ func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
 }
 
 func (l *LibraryTracks) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, c download.Completion) error {
-	return l.loadAndUpdate(ctx, id, userId, fence, func(track *library.Track) error {
+	return l.loadAndUpdate(ctx, id, userId, fence, l.outbox.Stage(c.Events), func(track *library.Track) error {
 		return complete(ctx, track, c, l.source, l.now)
 	})
 }
@@ -210,7 +219,7 @@ func recordMetadata(ctx context.Context, track *library.Track, c download.Comple
 }
 
 func (l *LibraryTracks) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, reason string) error {
-	return l.loadAndUpdate(ctx, id, userId, fence, func(track *library.Track) error {
+	return l.loadAndUpdate(ctx, id, userId, fence, database.NoTxWork, func(track *library.Track) error {
 		return track.FailAcquisition(reason)
 	})
 }
@@ -235,10 +244,10 @@ func (l *LibraryTracks) RevertAt(ctx context.Context, snapshot download.TrackSna
 	return nil
 }
 
-func (l *LibraryTracks) loadAndUpdate(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, mutate func(*library.Track) error) error {
+func (l *LibraryTracks) loadAndUpdate(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, alongside database.TxWork, mutate func(*library.Track) error) error {
 	var lastErr error
 	for attempt := 0; attempt < maxAttempts; attempt++ {
-		lastErr = l.attempt(ctx, id, userId, fence, mutate)
+		lastErr = l.attempt(ctx, id, userId, fence, alongside, mutate)
 		if !errors.Is(lastErr, library.ErrTrackVersionConflict) {
 			return lastErr
 		}
@@ -246,7 +255,7 @@ func (l *LibraryTracks) loadAndUpdate(ctx context.Context, id ids.TrackId, userI
 	return fmt.Errorf("update track: exhausted %d CAS attempts: %w", maxAttempts, lastErr)
 }
 
-func (l *LibraryTracks) attempt(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, mutate func(*library.Track) error) error {
+func (l *LibraryTracks) attempt(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, alongside database.TxWork, mutate func(*library.Track) error) error {
 	track, err := l.store.GetByID(ctx, id, userId)
 	if errors.Is(err, library.ErrTrackNotFound) {
 		return download.ErrTrackNotFound
@@ -261,11 +270,11 @@ func (l *LibraryTracks) attempt(ctx context.Context, id ids.TrackId, userId ids.
 	if err := mutate(track); err != nil {
 		return err
 	}
-	return l.writeFenced(ctx, track, expectedVersion, fence)
+	return l.writeFenced(ctx, track, expectedVersion, fence, alongside)
 }
 
-func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, expectedVersion int, fence download.ClaimNumber) error {
-	err := l.store.UpdateFenced(ctx, track, expectedVersion, int(fence))
+func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, expectedVersion int, fence download.ClaimNumber, alongside database.TxWork) error {
+	err := l.store.UpdateFenced(ctx, track, expectedVersion, int(fence), alongside)
 	switch {
 	case err == nil:
 		return nil

@@ -41,15 +41,16 @@ func (a *downloadWiring) wireDownload(
 	if err != nil {
 		return nil, fmt.Errorf("wire pipeline events: %w", err)
 	}
+	downloadDB := download.NewDatabase(a.pool)
 	module, err := download.New(ctx, download.Deps{
 		PipelineEvents:    downloadfrommonitoring.NewPipelineEvents(serverEvents),
 		Settings:          DownloadSettings(a.cfg),
 		Transport:         transport,
-		Database:          download.NewDatabase(a.pool),
+		Database:          downloadDB,
 		Redis:             a.redisClient,
 		Events:            tap,
 		NewClient:         outbound.MustNewClient,
-		Library:           downloadfromlibrary.NewLibraryTracks(trackRepo, clock.Now, ids.Real),
+		Library:           downloadfromlibrary.NewLibraryTracks(trackRepo, clock.Now, ids.Real, downloadDB.EventOutbox()),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(trackRepo),
 		AudioStore:        audioStore,
 		StoredAudio:       downloadfromlibrary.NewStoredAudioReader(audioStore),

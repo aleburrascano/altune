@@ -3,6 +3,7 @@ package ports
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -104,6 +105,7 @@ type Database interface {
 	JobQueue(requeuer QueueTracks) QueueFactory
 	JobNotifier(sleep clock.Sleeper) JobNotifier
 	Retention() (outcomes, rejections RetentionPruner)
+	EventOutbox() EventOutbox
 }
 
 type UpgradeJobQueue interface {
@@ -186,6 +188,14 @@ type OutcomeRecorder interface {
 
 type PipelineEventRecorder interface {
 	Record(ctx context.Context, event domain.PipelineEvent) error
+}
+
+type EventOutbox interface {
+	RetentionPruner
+	Stage(events []domain.PipelineEvent) database.TxWork
+	Due(ctx context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error)
+	MarkSent(ctx context.Context, eventIDs []string, now time.Time) error
+	Defer(ctx context.Context, eventID string, until time.Time) error
 }
 
 type StoredAudioReader interface {

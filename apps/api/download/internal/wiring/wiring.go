@@ -122,9 +122,18 @@ type Module struct {
 	outcomes       ports.RetentionPruner
 	rejections     ports.RetentionPruner
 	unqueued       ports.UnqueuedTrackFinder
+	relay          *service.EventRelay
+	sentEvents     ports.RetentionPruner
 }
 
-const requeueUnqueuedEvery = time.Minute
+const (
+	requeueUnqueuedEvery = time.Minute
+	relayEventsEvery     = 10 * time.Second
+)
+
+func (m *Module) RelayPipelineEvents() (run func(context.Context) error, every time.Duration) {
+	return m.relay.Run, relayEventsEvery
+}
 
 func (m *Module) RequeueUnqueued() (run func(context.Context) error, every time.Duration) {
 	if m.scheduler == nil {
@@ -157,7 +166,7 @@ func (m *Module) YouTubeSignedOutSince(ctx context.Context) (time.Time, bool) {
 }
 
 func (m *Module) PruneAcquisitionRows(ctx context.Context) error {
-	return service.PruneAcquisitionRows(m.outcomes, m.rejections, clock.Now)(ctx)
+	return service.PruneAcquisitionRows(m.outcomes, m.rejections, m.sentEvents, clock.Now)(ctx)
 }
 
 func New(ctx context.Context, d Deps) (*Module, error) {
@@ -173,7 +182,14 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	canarySearcher := YtDlpSearcher(d.Settings)
 	ytDlpInstalled := canarySearcher.Available()
 	outcomes, rejections := d.Database.Retention()
+	outbox := d.Database.EventOutbox()
+	relay, err := service.NewEventRelay(outbox, d.PipelineEvents, clock.Now)
+	if err != nil {
+		return nil, fmt.Errorf("build the pipeline event relay: %w", err)
+	}
 	m := &Module{
+		relay:      relay,
+		sentEvents: outbox,
 		checks: sourceChecks(sourceProbes{
 			ytDlp: canarySearcher, ytDlpAvailable: ytDlpInstalled, innerTube: inner,
 			ytMusicEnabled: d.Settings.YtMusicEnabled, ytDlpEnabled: d.Settings.YtDLPEnabled,
@@ -309,20 +325,19 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 			Recordings:      d.RecordingResolver,
 		},
 		service.StagePorts{
-			Prober:         prober,
-			Tagger:         ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
-			Rejections:     d.Database.Rejections(),
-			StoredAudio:    storedAudio,
-			Orphans:        d.Orphans,
-			Skips:          skips,
-			Evidence:       evidence.NewCodec(),
-			Events:         d.Events,
-			PipelineEvents: d.PipelineEvents,
-			DownloadLimit:  service.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
-			Observer:       service.NoObserver(),
-			Sleep:          clock.Sleep,
-			Now:            clock.Now,
-			Unit:           random.Real,
+			Prober:        prober,
+			Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
+			Rejections:    d.Database.Rejections(),
+			StoredAudio:   storedAudio,
+			Orphans:       d.Orphans,
+			Skips:         skips,
+			Evidence:      evidence.NewCodec(),
+			Events:        d.Events,
+			DownloadLimit: service.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
+			Observer:      service.NoObserver(),
+			Sleep:         clock.Sleep,
+			Now:           clock.Now,
+			Unit:          random.Real,
 		},
 		acquireSettings(cfg),
 	)

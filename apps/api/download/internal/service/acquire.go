@@ -66,7 +66,7 @@ func NewAcquireTrackAudioService(
 				Cuts:            cuts,
 				ConfidenceFloor: settings.ConfidenceFloor,
 				StoreKeyPrefix:  settings.StoreKeyPrefix,
-				Facts:           pipelineFacts{recorder: stages.PipelineEvents, now: stages.Now, floorKbps: settings.LowBitrateFloorKbps},
+				Facts:           pipelineFacts{now: stages.Now, floorKbps: settings.LowBitrateFloorKbps},
 			}),
 			rejections:  newRejectionMemory(rejectionMemoryDeps{Store: stages.Rejections, Now: stages.Now}),
 			storedFiles: storedFileFingerprinter{workspace: workspace, reader: stages.StoredAudio, identifier: wiring.Identifier},

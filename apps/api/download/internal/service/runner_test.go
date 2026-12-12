@@ -219,20 +219,19 @@ type replaceAudioDeleter interface {
 
 func replaceNoStages(store replaceAudioDeleter) service.StagePorts {
 	return service.StagePorts{
-		Prober:         downloadtest.SilentAudioProber(),
-		Tagger:         memory.NoopAudioTagger(),
-		Rejections:     memory.NoopRejectionStore(),
-		StoredAudio:    memory.NoopStoredAudioReader(),
-		Orphans:        service.MustDirectDeleteOrphans(store),
-		Skips:          memory.NoopVerifySkipRecorder(),
-		Evidence:       evidence.NewCodec(),
-		Events:         events.NoopPublisher(),
-		PipelineEvents: memory.NewPipelineEvents(),
-		DownloadLimit:  service.Unlimited(),
-		Observer:       service.NoObserver(),
-		Sleep:          clock.Sleep,
-		Now:            clock.Now,
-		Unit:           random.Real,
+		Prober:        downloadtest.SilentAudioProber(),
+		Tagger:        memory.NoopAudioTagger(),
+		Rejections:    memory.NoopRejectionStore(),
+		StoredAudio:   memory.NoopStoredAudioReader(),
+		Orphans:       service.MustDirectDeleteOrphans(store),
+		Skips:         memory.NoopVerifySkipRecorder(),
+		Evidence:      evidence.NewCodec(),
+		Events:        events.NoopPublisher(),
+		DownloadLimit: service.Unlimited(),
+		Observer:      service.NoObserver(),
+		Sleep:         clock.Sleep,
+		Now:           clock.Now,
+		Unit:          random.Real,
 	}
 }
 

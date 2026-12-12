@@ -37,16 +37,16 @@ func (r *recordingRetentionPruner) Prune(_ context.Context, now time.Time) (int6
 	return 0, nil
 }
 
-func TestPruneAcquisitionRows_BothPrunesAreGivenTheClocksInstantInUTC(t *testing.T) {
-	outcomes, rejections := &recordingRetentionPruner{}, &recordingRetentionPruner{}
+func TestPruneAcquisitionRows_EveryPruneIsGivenTheClocksInstantInUTC(t *testing.T) {
+	outcomes, rejections, events := &recordingRetentionPruner{}, &recordingRetentionPruner{}, &recordingRetentionPruner{}
 
-	if err := service.PruneAcquisitionRows(outcomes, rejections, atPruneNow)(t.Context()); err != nil {
+	if err := service.PruneAcquisitionRows(outcomes, rejections, events, atPruneNow)(t.Context()); err != nil {
 		t.Fatalf("run error = %v, want nil", err)
 	}
 
-	seen := slices.Concat(outcomes.seen, rejections.seen)
-	if len(seen) != 2 {
-		t.Fatalf("pruners were called %d times, want 2", len(seen))
+	seen := slices.Concat(outcomes.seen, rejections.seen, events.seen)
+	if len(seen) != 3 {
+		t.Fatalf("pruners were called %d times, want 3", len(seen))
 	}
 	for _, got := range seen {
 		if !got.Equal(pruneNow) || got.Location() != time.UTC {
@@ -64,19 +64,20 @@ func (s stubRetentionPruner) Prune(context.Context, time.Time) (int64, error) { 
 
 func TestPruneAcquisitionRows_LogsACountOnlyWhenRowsWereRemoved(t *testing.T) {
 	cases := []struct {
-		name                 string
-		outcomes, rejections int64
-		wantLog              string
+		name                         string
+		outcomes, rejections, events int64
+		wantLog                      string
 	}{
-		{name: "rows removed", outcomes: 3, rejections: 2, wantLog: `level=INFO msg="acquisition rows pruned" outcome_rows=3 rejection_rows=2` + "\n"},
-		{name: "only rejections removed", rejections: 2, wantLog: `level=INFO msg="acquisition rows pruned" outcome_rows=0 rejection_rows=2` + "\n"},
+		{name: "rows removed", outcomes: 3, rejections: 2, events: 4, wantLog: `level=INFO msg="acquisition rows pruned" outcome_rows=3 rejection_rows=2 event_rows=4` + "\n"},
+		{name: "only rejections removed", rejections: 2, wantLog: `level=INFO msg="acquisition rows pruned" outcome_rows=0 rejection_rows=2 event_rows=0` + "\n"},
+		{name: "only sent events removed", events: 5, wantLog: `level=INFO msg="acquisition rows pruned" outcome_rows=0 rejection_rows=0 event_rows=5` + "\n"},
 		{name: "nothing removed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
 			logged := pruneLogs(t, func() {
-				err = service.PruneAcquisitionRows(stubRetentionPruner{pruned: tc.outcomes}, stubRetentionPruner{pruned: tc.rejections}, atPruneNow)(t.Context())
+				err = service.PruneAcquisitionRows(stubRetentionPruner{pruned: tc.outcomes}, stubRetentionPruner{pruned: tc.rejections}, stubRetentionPruner{pruned: tc.events}, atPruneNow)(t.Context())
 			})
 
 			if err != nil {
@@ -92,18 +93,19 @@ func TestPruneAcquisitionRows_LogsACountOnlyWhenRowsWereRemoved(t *testing.T) {
 func TestPruneAcquisitionRows_EachFailingPruneIsReturnedNamedAndNotLogged(t *testing.T) {
 	boom := errors.New("boom")
 	cases := []struct {
-		name                 string
-		outcomes, rejections stubRetentionPruner
-		want                 string
+		name                         string
+		outcomes, rejections, events stubRetentionPruner
+		want                         string
 	}{
-		{"outcomes", stubRetentionPruner{err: boom}, stubRetentionPruner{}, "prune acquisition outcomes: boom"},
-		{"rejections", stubRetentionPruner{}, stubRetentionPruner{err: boom}, "prune acquisition rejections: boom"},
+		{"outcomes", stubRetentionPruner{err: boom}, stubRetentionPruner{}, stubRetentionPruner{}, "prune acquisition outcomes: boom"},
+		{"rejections", stubRetentionPruner{}, stubRetentionPruner{err: boom}, stubRetentionPruner{}, "prune acquisition rejections: boom"},
+		{"sent events", stubRetentionPruner{}, stubRetentionPruner{}, stubRetentionPruner{err: boom}, "prune sent pipeline events: boom"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
 			logged := pruneLogs(t, func() {
-				err = service.PruneAcquisitionRows(tc.outcomes, tc.rejections, atPruneNow)(t.Context())
+				err = service.PruneAcquisitionRows(tc.outcomes, tc.rejections, tc.events, atPruneNow)(t.Context())
 			})
 
 			if !errors.Is(err, boom) || err.Error() != tc.want {

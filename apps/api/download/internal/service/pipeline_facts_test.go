@@ -40,9 +40,8 @@ func (s upgradeSource) Fetch(ctx context.Context, c domain.AudioCandidate, outDi
 	return fetched, err
 }
 
-func pipelineServiceOptions(rec *memory.PipelineEvents) []any {
+func pipelineServiceOptions() []any {
 	return []any{
-		withServicePipelineEvents(rec),
 		withServiceNow(func() time.Time { return pipelineNow }),
 		withTestLowBitrateFloor(pipelineFloorKbps),
 		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
@@ -69,23 +68,22 @@ func requireField(t *testing.T, event domain.PipelineEvent, key, want string) {
 	}
 }
 
-func acquireWithFormat(t *testing.T, format domain.SourceFormat, rec *memory.PipelineEvents) (ids.UserId, ids.TrackId) {
+func acquireWithFormat(t *testing.T, format domain.SourceFormat) (*memory.Ledger, ids.UserId, ids.TrackId) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	ledger.Seed(track)
-	svc := newTestAcquireService(ledger, service.NewSourceRegistry(formattedSource{format: format}), &bytesAudioStore{objects: map[string]string{}}, pipelineServiceOptions(rec)...)
+	svc := newTestAcquireService(ledger, service.NewSourceRegistry(formattedSource{format: format}), &bytesAudioStore{objects: map[string]string{}}, pipelineServiceOptions()...)
 	if err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	return userId, track.ID
+	return ledger, userId, track.ID
 }
 
 func TestPipelineEvents_AcquireOfALowBitrateMuxedFallback(t *testing.T) {
-	rec := memory.NewPipelineEvents()
-	userId, trackId := acquireWithFormat(t, domain.SourceFormat{ID: domain.MuxedFallbackFormatID, Codec: "mp4a.40.2", Kbps: 96}, rec)
-	events := byName(rec.Events())
+	ledger, userId, trackId := acquireWithFormat(t, domain.SourceFormat{ID: domain.MuxedFallbackFormatID, Codec: "mp4a.40.2", Kbps: 96})
+	events := byName(ledger.StagedEvents())
 
 	t.Run("[grade_written] carries the grade, the fingerprint and the verified flag", func(t *testing.T) {
 		checkGradeWritten(t, events, userId, trackId)
@@ -146,9 +144,8 @@ func checkGradeWritten(t *testing.T, events map[domain.PipelineEventName]domain.
 }
 
 func TestPipelineEvents_AcquireAtOrAboveTheFloorIsNotBelowIt(t *testing.T) {
-	rec := memory.NewPipelineEvents()
-	acquireWithFormat(t, domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130}, rec)
-	events := byName(rec.Events())
+	ledger, _, _ := acquireWithFormat(t, domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
+	events := byName(ledger.StagedEvents())
 
 	t.Run("[track_below_floor] stays silent", func(t *testing.T) {
 		if _, ok := events[domain.PipelineTrackBelowFloor]; ok {
@@ -171,10 +168,10 @@ func seedStoredEvidence(t *testing.T, raw string) (*memory.Ledger, *bytesAudioSt
 	return memory.NewLedger(track), &bytesAudioStore{objects: map[string]string{ref: "original bytes"}}, userId, track.ID
 }
 
-func upgradeOnce(t *testing.T, evidenceJSON string, format domain.SourceFormat, rec *memory.PipelineEvents) ids.TrackId {
+func upgradeOnce(t *testing.T, evidenceJSON string, format domain.SourceFormat) (*memory.Ledger, ids.TrackId) {
 	t.Helper()
 	ledger, store, userId, trackId := seedStoredEvidence(t, evidenceJSON)
-	svc := newTestAcquireService(ledger, service.NewSourceRegistry(upgradeSource{format: format}), store, pipelineServiceOptions(rec)...)
+	svc := newTestAcquireService(ledger, service.NewSourceRegistry(upgradeSource{format: format}), store, pipelineServiceOptions()...)
 	track, err := ledger.Get(t.Context(), trackId, userId)
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
@@ -183,21 +180,20 @@ func upgradeOnce(t *testing.T, evidenceJSON string, format domain.SourceFormat, 
 	if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
 		t.Fatalf("ReplaceGated: %v", err)
 	}
-	return trackId
+	return ledger, trackId
 }
 
 func TestPipelineEvents_UpgradeOfALowBitrateFile(t *testing.T) {
-	rec := memory.NewPipelineEvents()
 	written := pipelineNow.Add(-90 * time.Second).Format(time.RFC3339)
-	trackId := upgradeOnce(t,
+	ledger, trackId := upgradeOnce(t,
 		`{"source_format_id":"18","source_kbps":96,"completed_at":"`+written+`","upgrade_tried_at":"2026-12-11T10:00:00Z","upgrade_tries":2,"upgrade_last_outcome":"no_better_source"}`,
-		domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130}, rec)
-	events := byName(rec.Events())
+		domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
+	events := byName(ledger.StagedEvents())
 
 	t.Run("[upgrade_stored] counts the attempt, names the cooldown and times the improvement", func(t *testing.T) {
 		event, ok := events[domain.PipelineUpgradeStored]
 		if !ok {
-			t.Fatalf("no upgrade_stored in %v", rec.Events())
+			t.Fatalf("no upgrade_stored in %v", ledger.StagedEvents())
 		}
 		requireField(t, event, "upgrade_attempts", "3")
 		requireField(t, event, "cooldown_reason", "no_better_source")
@@ -214,11 +210,10 @@ func TestPipelineEvents_UpgradeOfALowBitrateFile(t *testing.T) {
 }
 
 func TestPipelineEvents_UpgradeWithNoHistoryHasNoCooldownAndNoBetterMsWithoutAWriteTime(t *testing.T) {
-	rec := memory.NewPipelineEvents()
-	upgradeOnce(t, `{"source_format_id":"18","source_kbps":96}`, domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130}, rec)
+	ledger, _ := upgradeOnce(t, `{"source_format_id":"18","source_kbps":96}`, domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
 
 	t.Run("[upgrade_stored] is the first attempt with no cooldown", func(t *testing.T) {
-		event, ok := byName(rec.Events())[domain.PipelineUpgradeStored]
+		event, ok := byName(ledger.StagedEvents())[domain.PipelineUpgradeStored]
 		if !ok {
 			t.Fatal("no upgrade_stored")
 		}
@@ -231,26 +226,24 @@ func TestPipelineEvents_UpgradeWithNoHistoryHasNoCooldownAndNoBetterMsWithoutAWr
 }
 
 func TestPipelineEvents_AnUpgradeThatStaysBelowTheFloorStoresNothingUpgraded(t *testing.T) {
-	rec := memory.NewPipelineEvents()
-	upgradeOnce(t, `{"source_format_id":"18","source_kbps":96}`, domain.SourceFormat{ID: "139", Codec: "mp4a.40.5", Kbps: 100}, rec)
+	ledger, _ := upgradeOnce(t, `{"source_format_id":"18","source_kbps":96}`, domain.SourceFormat{ID: "139", Codec: "mp4a.40.5", Kbps: 100})
 
 	t.Run("[upgrade_stored] stays silent", func(t *testing.T) {
-		if _, ok := byName(rec.Events())[domain.PipelineUpgradeStored]; ok {
+		if _, ok := byName(ledger.StagedEvents())[domain.PipelineUpgradeStored]; ok {
 			t.Error("upgrade_stored emitted for a file still below the floor")
 		}
 	})
 }
 
 func TestPipelineEvents_AReplaceIsNeitherAnAcquireNorAnUpgrade(t *testing.T) {
-	rec := memory.NewPipelineEvents()
 	ledger, store, userId, trackId := seedStoredEvidence(t, `{"source_format_id":"18","source_kbps":96}`)
-	svc := newTestAcquireService(ledger, service.NewSourceRegistry(formattedSource{format: domain.SourceFormat{ID: domain.MuxedFallbackFormatID, Kbps: 96}}), store, pipelineServiceOptions(rec)...)
+	svc := newTestAcquireService(ledger, service.NewSourceRegistry(formattedSource{format: domain.SourceFormat{ID: domain.MuxedFallbackFormatID, Kbps: 96}}), store, pipelineServiceOptions()...)
 	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
 	t.Run("[track_below_floor] and [upgrade_stored] stay silent", func(t *testing.T) {
-		events := byName(rec.Events())
+		events := byName(ledger.StagedEvents())
 		for _, name := range []domain.PipelineEventName{domain.PipelineTrackBelowFloor, domain.PipelineUpgradeStored} {
 			if _, ok := events[name]; ok {
 				t.Errorf("%s emitted by a replace", name)
@@ -262,46 +255,38 @@ func TestPipelineEvents_AReplaceIsNeitherAnAcquireNorAnUpgrade(t *testing.T) {
 	})
 }
 
-func TestPipelineEvents_ARecorderThatFailsNeverFailsTheAcquisition(t *testing.T) {
-	rec := memory.NewFailingPipelineEvents(errors.New("password=hunter2 refused"))
+func TestPipelineEvents_ACompletionThatFailsStagesNoEvent(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	ledger.Seed(track)
+	ledger.FailWrites(errors.New("disk full"))
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(formattedSource{format: domain.SourceFormat{ID: "140", Kbps: 130}}), &bytesAudioStore{objects: map[string]string{}},
-		withServicePipelineEvents(rec),
 		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)
 
-	t.Run("[grade_written] is lost without losing the track", func(t *testing.T) {
-		if err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
-			t.Fatalf("Execute: %v, want the acquisition to succeed", err)
+	t.Run("[grade_written] is not staged for a completion that was not stored", func(t *testing.T) {
+		if err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
+			t.Fatal("Execute succeeded over a failing ledger write")
 		}
-		if row := committedTrack(t, ledger, track.ID); row.Status != domain.TrackReady {
-			t.Errorf("status = %v, want ready", row.Status)
+		if got := ledger.StagedEvents(); len(got) != 0 {
+			t.Errorf("staged %d events for a rolled-back completion, want none", len(got))
 		}
 	})
 }
 
-func TestPipelineEvents_ARepeatedRecordIsStoredOnce(t *testing.T) {
-	rec := memory.NewPipelineEvents()
-	userId := ids.NewUserId(ids.Real())
-	event := domain.PipelineEvent{UserID: userId, TrackID: ids.NewTrackId(), Name: domain.PipelineGradeWritten, Subject: "ref", Correlation: domain.UpgradeJourney(ids.NewTrackId())}
+func TestPipelineEvents_ARepeatedCompletionStagesEachEventOnce(t *testing.T) {
+	ledger, userId, trackId := acquireWithFormat(t, domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
+	staged := ledger.StagedEvents()
+
+	if err := ledger.Complete(t.Context(), trackId, userId, 0, domain.Completion{AudioRef: *committedTrack(t, ledger, trackId).AudioRef, Events: staged}); err != nil {
+		t.Logf("second completion: %v", err)
+	}
 
 	t.Run("[grade_written] has one event id per track and subject", func(t *testing.T) {
-		for range 2 {
-			if err := rec.Record(t.Context(), event); err != nil {
-				t.Fatalf("Record: %v", err)
-			}
-		}
-		if got := len(rec.Events()); got != 1 {
-			t.Errorf("stored %d events, want 1", got)
-		}
-		other := event
-		other.Name = domain.PipelineLengthMeasured
-		if other.EventID() == event.EventID() {
-			t.Error("two event names share an event id")
+		if got := len(ledger.StagedEvents()); got != len(staged) {
+			t.Errorf("staged %d events after a repeat, want %d", got, len(staged))
 		}
 	})
 }

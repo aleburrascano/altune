@@ -1,0 +1,178 @@
+package contracttest
+
+import (
+	"altune/api/download/internal/domain"
+	"altune/api/download/internal/ports"
+	"altune/api/shared/clock"
+	"altune/api/shared/database"
+	"context"
+	"slices"
+	"testing"
+	"time"
+)
+
+type EventOutboxUnderTest interface {
+	ports.EventOutbox
+	Commit(t *testing.T, work database.TxWork)
+}
+
+const outboxScan = 10_000
+
+func probeEvent(subject string) domain.PipelineEvent {
+	fields := domain.PipelineFields{}
+	fields.Int("elapsed_ms", 7)
+	fields.Word("grade", "A")
+	return domain.PipelineEvent{
+		UserID: contractIDs.NewUserId(), TrackID: contractIDs.NewTrackId(), Name: domain.PipelineGradeWritten,
+		Subject: subject, Correlation: "contract-correlation", Fields: fields, OccurredAt: clock.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond),
+	}
+}
+
+func staged(t *testing.T, o EventOutboxUnderTest, events ...domain.PipelineEvent) {
+	t.Helper()
+	o.Commit(t, o.Stage(events))
+}
+
+func dueEntry(t *testing.T, o EventOutboxUnderTest, at time.Time, event domain.PipelineEvent) (domain.OutboxEvent, bool) {
+	t.Helper()
+	due, err := o.Due(context.Background(), at, outboxScan)
+	if err != nil {
+		t.Fatalf("Due: %v", err)
+	}
+	at2 := slices.IndexFunc(due, func(have domain.OutboxEvent) bool { return have.EventID() == event.EventID() })
+	if at2 < 0 {
+		return domain.OutboxEvent{}, false
+	}
+	return due[at2], true
+}
+
+func contractAStagedEventIsDueWithEverythingItWasStagedWith(t *testing.T, o EventOutboxUnderTest) {
+	event := probeEvent("ref-a")
+	staged(t, o, event)
+
+	got, ok := dueEntry(t, o, clock.Now().UTC(), event)
+	if !ok {
+		t.Fatal("a committed event is not due")
+	}
+	if got.UserID != event.UserID || got.TrackID != event.TrackID || got.Name != event.Name || got.Subject != event.Subject ||
+		got.Correlation != event.Correlation || !got.OccurredAt.Equal(event.OccurredAt) || got.Attempts != 0 {
+		t.Errorf("due event = %+v, want %+v with no attempts", got, event)
+	}
+	if string(got.Fields["elapsed_ms"]) != "7" || string(got.Fields["grade"]) != `"A"` {
+		t.Errorf("fields = %v, want elapsed_ms 7 and grade A", got.Fields)
+	}
+}
+
+func contractStagingAnEventTwiceKeepsOneRow(t *testing.T, o EventOutboxUnderTest) {
+	event := probeEvent("ref-twice")
+	staged(t, o, event, event)
+	staged(t, o, event)
+
+	due, err := o.Due(context.Background(), clock.Now().UTC(), outboxScan)
+	if err != nil {
+		t.Fatalf("Due: %v", err)
+	}
+	copies := 0
+	for _, have := range due {
+		if have.EventID() == event.EventID() {
+			copies++
+		}
+	}
+	if copies != 1 {
+		t.Errorf("%d rows for one event id, want 1", copies)
+	}
+}
+
+func contractAnEventNotYetDueIsHeldBack(t *testing.T, o EventOutboxUnderTest) {
+	event := probeEvent("ref-later")
+	event.OccurredAt = clock.Now().UTC().Add(time.Hour).Truncate(time.Microsecond)
+	staged(t, o, event)
+
+	if _, ok := dueEntry(t, o, clock.Now().UTC(), event); ok {
+		t.Error("an event whose time has not come is due")
+	}
+	if _, ok := dueEntry(t, o, event.OccurredAt, event); !ok {
+		t.Error("an event is not due at its own time")
+	}
+}
+
+func contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless(t *testing.T, o EventOutboxUnderTest) {
+	event := probeEvent("ref-sent")
+	staged(t, o, event)
+
+	for range 2 {
+		if err := o.MarkSent(context.Background(), []string{event.EventID(), "00000000-0000-0000-0000-000000000000"}, clock.Now().UTC()); err != nil {
+			t.Fatalf("MarkSent: %v", err)
+		}
+	}
+
+	if _, ok := dueEntry(t, o, clock.Now().UTC().Add(time.Hour), event); ok {
+		t.Error("a sent event is still due")
+	}
+}
+
+func contractDeferringAnEventCountsTheAttemptAndHoldsItBack(t *testing.T, o EventOutboxUnderTest) {
+	event := probeEvent("ref-defer")
+	staged(t, o, event)
+	until := clock.Now().UTC().Add(10 * time.Minute)
+
+	if err := o.Defer(context.Background(), event.EventID(), until); err != nil {
+		t.Fatalf("Defer: %v", err)
+	}
+
+	if _, ok := dueEntry(t, o, clock.Now().UTC(), event); ok {
+		t.Error("a deferred event is due before its retry time")
+	}
+	got, ok := dueEntry(t, o, until.Add(time.Second), event)
+	if !ok || got.Attempts != 1 {
+		t.Errorf("deferred event after its retry time = %+v, %v, want it due with 1 attempt", got, ok)
+	}
+}
+
+func contractPruneRemovesOnlySentEventsOlderThanTheRetention(t *testing.T, o EventOutboxUnderTest) {
+	now := clock.Now().UTC()
+	old, recent, unsent := probeEvent("ref-old"), probeEvent("ref-recent"), probeEvent("ref-unsent")
+	staged(t, o, old, recent, unsent)
+	mark := func(event domain.PipelineEvent, at time.Time) {
+		if err := o.MarkSent(context.Background(), []string{event.EventID()}, at); err != nil {
+			t.Fatalf("MarkSent: %v", err)
+		}
+	}
+	mark(old, now.Add(-domain.EventOutboxRetention-time.Hour))
+	mark(recent, now.Add(-time.Hour))
+
+	pruned, err := o.Prune(context.Background(), now)
+	if err != nil || pruned < 1 {
+		t.Fatalf("Prune = %d, %v, want at least the one expired row", pruned, err)
+	}
+
+	staged(t, o, old, recent, unsent)
+	if _, ok := dueEntry(t, o, now, old); !ok {
+		t.Error("the expired sent event survived the prune")
+	}
+	if _, ok := dueEntry(t, o, now, recent); ok {
+		t.Error("a recently sent event was pruned")
+	}
+	if _, ok := dueEntry(t, o, now, unsent); !ok {
+		t.Error("an unsent event was pruned")
+	}
+}
+
+var eventOutboxContractCases = []struct {
+	name string
+	run  func(t *testing.T, o EventOutboxUnderTest)
+}{
+	{"a staged event is due with everything it was staged with", contractAStagedEventIsDueWithEverythingItWasStagedWith},
+	{"staging an event twice keeps one row", contractStagingAnEventTwiceKeepsOneRow},
+	{"an event not yet due is held back", contractAnEventNotYetDueIsHeldBack},
+	{"a sent event is never due again and marking twice is harmless", contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless},
+	{"deferring an event counts the attempt and holds it back", contractDeferringAnEventCountsTheAttemptAndHoldsItBack},
+	{"prune removes only sent events older than the retention", contractPruneRemovesOnlySentEventsOlderThanTheRetention},
+}
+
+func EventOutboxContract(t *testing.T, newOutbox func(t *testing.T) EventOutboxUnderTest) {
+	t.Helper()
+	for _, c := range eventOutboxContractCases {
+		t.Run(c.name, func(t *testing.T) { c.run(t, newOutbox(t)) })
+	}
+}

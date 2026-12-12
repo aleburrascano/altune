@@ -9,6 +9,7 @@ import (
 )
 
 type Database struct {
+	outbox     *EventOutbox
 	rejections *RejectionRepo
 	upgrades   *UpgradeState
 	cooldowns  *CooldownStore
@@ -18,6 +19,7 @@ var _ ports.Database = (*Database)(nil)
 
 func NewDatabase(now clock.Func) *Database {
 	return &Database{
+		outbox:     NewEventOutbox(),
 		rejections: NewRejectionRepo(now),
 		upgrades:   NewUpgradeState(now),
 		cooldowns:  MustNewCooldownStore(now),
@@ -37,6 +39,8 @@ func (db *Database) Cooldowns() ports.CooldownStore { return db.cooldowns }
 func (db *Database) JobQueue(ports.QueueTracks) ports.QueueFactory { return NewQueueFactory() }
 
 func (db *Database) JobNotifier(clock.Sleeper) ports.JobNotifier { return neverWakes{} }
+
+func (db *Database) EventOutbox() ports.EventOutbox { return db.outbox }
 
 func (db *Database) Retention() (outcomes, rejections ports.RetentionPruner) {
 	return keepsEverything{}, keepsEverything{}

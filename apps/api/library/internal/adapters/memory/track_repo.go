@@ -3,6 +3,7 @@ package memory
 import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/ports"
+	"altune/api/shared/database"
 	sharedids "altune/api/shared/ids"
 	"context"
 	"fmt"
@@ -223,7 +224,7 @@ func (r *TrackRepo) Requeue(_ context.Context, id domain.TrackId) error {
 	return nil
 }
 
-func (r *TrackRepo) UpdateFenced(ctx context.Context, track *domain.Track, expectedVersion, _ int) error {
+func (r *TrackRepo) UpdateFenced(ctx context.Context, track *domain.Track, expectedVersion, _ int, _ database.TxWork) error {
 	return r.Update(ctx, track, expectedVersion)
 }
 

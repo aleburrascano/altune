@@ -278,30 +278,34 @@ func updateStatement(track *domain.Track, expectedVersion int) (string, []any) {
 }
 
 func (r *PostgresTrackRepository) Update(ctx context.Context, track *domain.Track, expectedVersion int) error {
-	return r.update(ctx, track, expectedVersion, 0)
+	ctx, cancel := withDBTimeout(ctx, r.metrics)
+	defer cancel()
+	return r.updateRow(ctx, r.pool, track, expectedVersion)
 }
 
-func (r *PostgresTrackRepository) UpdateFenced(ctx context.Context, track *domain.Track, expectedVersion, fence int) error {
-	return r.update(ctx, track, expectedVersion, fence)
+func (r *PostgresTrackRepository) UpdateFenced(ctx context.Context, track *domain.Track, expectedVersion, fence int, alongside database.TxWork) error {
+	ctx, cancel := withDBTimeout(ctx, r.metrics)
+	defer cancel()
+	return classifyDBError(database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		if err := checkHeldFence(ctx, tx, track, fence); err != nil {
+			return err
+		}
+		if err := r.updateRow(ctx, tx, track, expectedVersion); err != nil {
+			return err
+		}
+		return alongside(ctx, tx)
+	}))
 }
 
 type rowQuerier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func (r *PostgresTrackRepository) update(ctx context.Context, track *domain.Track, expectedVersion, fence int) error {
-	ctx, cancel := withDBTimeout(ctx, r.metrics)
-	defer cancel()
-
+func checkHeldFence(ctx context.Context, q rowQuerier, track *domain.Track, fence int) error {
 	if fence == 0 {
-		return r.updateRow(ctx, r.pool, track, expectedVersion)
+		return nil
 	}
-	return classifyDBError(database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := checkFence(ctx, tx, track, fence); err != nil {
-			return err
-		}
-		return r.updateRow(ctx, tx, track, expectedVersion)
-	}))
+	return checkFence(ctx, q, track, fence)
 }
 
 const (

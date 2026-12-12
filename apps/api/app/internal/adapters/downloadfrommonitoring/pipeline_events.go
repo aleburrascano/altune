@@ -31,6 +31,7 @@ func (p *PipelineEvents) Record(ctx context.Context, event download.PipelineEven
 		EventId:       monitoring.ClientEventID(event.EventID()),
 		CorrelationId: event.Correlation,
 		Payload:       payload,
+		OccurredAt:    event.OccurredAt,
 	})
 	if err != nil {
 		return fmt.Errorf("record pipeline event: %w", err)

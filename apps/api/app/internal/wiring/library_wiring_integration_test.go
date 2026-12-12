@@ -43,24 +43,35 @@ func acquisitionEventTap(t *testing.T) *monitoring.EventTap {
 	return monitoringtest.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 }
 
+func recorderOver(t *testing.T, pool *pgxpool.Pool) download.PipelineEventRecorder {
+	t.Helper()
+	serverEvents, err := monitoring.NewServerEventRecorder(monitoring.NewPostgresClientEventStore(pool), clock.Now)
+	if err != nil {
+		t.Fatalf("monitoring.NewServerEventRecorder: %v", err)
+	}
+	return downloadfrommonitoring.NewPipelineEvents(serverEvents)
+}
+
 func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, repo *library.PostgresTrackRepository, sources downloadtest.SourceOrder) *download.Module {
+	t.Helper()
+	return downloadRelayingTo(t, cfg, pool, repo, sources, recorderOver(t, pool))
+}
+
+func downloadRelayingTo(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, repo *library.PostgresTrackRepository, sources downloadtest.SourceOrder, relayTo download.PipelineEventRecorder) *download.Module {
 	t.Helper()
 	cfg.AcquisitionDeezerPreviewTimeout = time.Second
 	metrics := librarytest.DiscardDBCallMetrics()
 	store := librarytest.NewFilesystemAudioStore(cfg.MusicDir, librarytest.DiscardFSCallMetrics())
 	recording := downloadfromsearch.NoRecording()
-	serverEvents, err := monitoring.NewServerEventRecorder(monitoring.NewPostgresClientEventStore(pool), clock.Now)
-	if err != nil {
-		t.Fatalf("monitoring.NewServerEventRecorder: %v", err)
-	}
+	database := download.NewDatabase(pool)
 	module, err := download.New(t.Context(), download.Deps{
 		Settings:          wiring.DownloadSettings(cfg),
 		Transport:         outbound.DefaultTransport(),
-		Database:          download.NewDatabase(pool),
+		Database:          database,
 		Events:            acquisitionEventTap(t),
-		PipelineEvents:    downloadfrommonitoring.NewPipelineEvents(serverEvents),
+		PipelineEvents:    relayTo,
 		NewClient:         outbound.MustNewClient,
-		Library:           downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real),
+		Library:           downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real, database.EventOutbox()),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(repo),
 		AudioStore:        store,
 		StoredAudio:       downloadfromlibrary.NewStoredAudioReader(store),
@@ -242,14 +253,19 @@ func TestCatalogAcquisition_StoresTheServerPipelineEventsOfARealAcquisition(t *t
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM client_events WHERE user_id = $1`, userID.UUID())
 	})
 	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
-	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers()).Scheduler()
+	module := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers())
+	scheduler := module.Scheduler()
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
 	if err := scheduler.Schedule(t.Context(), userID, track.ID(), ""); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
 	awaitReady(t, repo, track, userID)
-	timingtest.Until(t, 5*time.Second, "the server's pipeline events in client_events", func() bool {
+	relay, _ := module.RelayPipelineEvents()
+	timingtest.Until(t, 5*time.Second, "the relayed server pipeline events in client_events", func() bool {
+		if err := relay(t.Context()); err != nil {
+			t.Fatalf("relay: %v", err)
+		}
 		return len(serverEventRows(t, pool, userID)) >= 3
 	})
 
