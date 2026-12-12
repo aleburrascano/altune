@@ -27,7 +27,7 @@ func newTree(t *testing.T) string {
 	writeFile(t, dir, "migrations/001.sql", "CREATE TABLE IF NOT EXISTS tracks (id int);\nCREATE TABLE plays (id int);\nCREATE TABLE old_stuff (id int);\n")
 	writeFile(t, dir, "migrations/002.sql", "DROP TABLE IF EXISTS old_stuff;\n")
 	writeFile(t, dir, "feat/feat.go", "package feat\n")
-	writeFile(t, dir, featRepo, "package persistence\n\nconst q = `INSERT INTO tracks (id) VALUES (1)`\n")
+	writeFile(t, dir, featRepo, "package persistence\n\nconst q = `INSERT INTO tracks (id) VALUES (1)`\n\nconst p = `INSERT INTO plays (id) VALUES (1)`\n")
 	writeFile(t, dir, "other/other.go", "package other\n")
 	writeFile(t, dir, "shared/clock/c.go", "package clock\n")
 	writeFile(t, dir, "plat/auth/auth.go", "package auth\n")
@@ -60,7 +60,6 @@ func TestOnlyTheOwnerWritesATable(t *testing.T) {
 		"a schema-qualified write":       {"other/s.go", "package other\n\nconst q = `UPDATE public.tracks SET x = 1`\n", "module feat owns"},
 		"a group member writes":          {"plat/auth/s.go", "package auth\n\nconst q = \"TRUNCATE TABLE tracks\"\n", "module feat owns"},
 		"a command writes":               {"cmd/tool/main.go", "package main\n\nconst q = \"DELETE FROM tracks\"\n", "module feat owns"},
-		"a table no repo file writes":    {"feat/s.go", "package feat\n\nconst q = \"INSERT INTO plays (id) VALUES (1)\"\n", "no module has an adapters/persistence/*_repo.go that writes it"},
 		"a repo file outside the module": {"other/internal/adapters/persistence/plays_repo.go", "package persistence\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n", "written by the repo files of 2 modules (feat, other)"},
 	}
 	for name, tc := range cases {
@@ -93,7 +92,7 @@ func TestTableWritesThatAreFineAreNotFlagged(t *testing.T) {
 	}
 }
 
-const twoWrites = "package persistence\n\nconst first = `INSERT INTO tracks (id) VALUES (1)`\n\nconst second = \"UPDATE tracks SET x = 1\"\n\n"
+const twoWrites = "package persistence\n\nconst first = `INSERT INTO tracks (id) VALUES (1)`\n\nconst second = \"UPDATE tracks SET x = 1\"\n\nconst third = `INSERT INTO plays (id) VALUES (1)`\n\n"
 
 func TestTwoWritesInOneRepoFunctionNeedOneTransaction(t *testing.T) {
 	cases := map[string]string{
@@ -142,10 +141,31 @@ func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
 	}
 }
 
+func TestACreatedTableNoRepoFileWritesIsFlagged(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/004.sql", "\nCREATE TABLE orphans (id int);\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 1 || !strings.Contains(out, "migrations/004.sql:2: table: a migration creates table orphans") {
+		t.Fatalf("exit = %d, want 1 naming orphans at its migration line:\n%s", code, out)
+	}
+}
+
+func TestACreatedTableRenamedAndWrittenIsNotFlagged(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\nALTER TABLE orphans RENAME TO kept;\n")
+	writeFile(t, dir, "feat/internal/adapters/persistence/kept_repo.go", "package persistence\n\nconst q = \"INSERT INTO kept (id) VALUES (1)\"\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 0 {
+		t.Fatalf("exit = %d:\n%s", code, out)
+	}
+}
+
 func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "feat/internal/adapters/persistence/play_repo.go", "package persistence\n\nconst q = \"INSERT INTO plays (id) VALUES (1)\"\n")
-
 	code, out, _ := lint(t, "--owned", "feat", dir)
 
 	if code != 0 || out != "plays\ntracks\n" {
@@ -159,7 +179,7 @@ func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 func TestTablesListsEveryTableWithItsOwner(t *testing.T) {
 	code, out, _ := lint(t, "--tables", newTree(t))
 
-	if code != 0 || out != "plays \ntracks feat\n" {
+	if code != 0 || out != "plays feat\ntracks feat\n" {
 		t.Fatalf("exit = %d, tables:\n%q", code, out)
 	}
 }

@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
+const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table and every table a migration creates has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
 
@@ -36,6 +36,11 @@ type write struct {
 	inRepo bool
 }
 
+type origin struct {
+	file string
+	line int
+}
+
 type repoFile struct {
 	fset  *token.FileSet
 	file  string
@@ -45,14 +50,15 @@ type repoFile struct {
 }
 
 type linter struct {
-	root   string
-	groups map[string]bool
-	tables map[string]bool
-	consts map[string]map[string]string
-	repos  []repoFile
-	writes []write
-	owners map[string]map[string]bool
-	found  []violation
+	root    string
+	groups  map[string]bool
+	tables  map[string]bool
+	created map[string]origin
+	consts  map[string]map[string]string
+	repos   []repoFile
+	writes  []write
+	owners  map[string]map[string]bool
+	found   []violation
 }
 
 func main() {
@@ -159,7 +165,7 @@ func printSummary(w io.Writer, shown []violation) {
 }
 
 func newLinter(root string) (*linter, error) {
-	l := &linter{root: root, tables: map[string]bool{}, consts: map[string]map[string]string{}, owners: map[string]map[string]bool{}}
+	l := &linter{root: root, tables: map[string]bool{}, created: map[string]origin{}, consts: map[string]map[string]string{}, owners: map[string]map[string]bool{}}
 	groups, err := discoverGroups(root)
 	if err != nil {
 		return nil, err
@@ -210,6 +216,7 @@ var tableRename = regexp.MustCompile(`(?i)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(
 
 type tableChange struct {
 	pos  int
+	line int
 	from string
 	to   string
 }
@@ -228,6 +235,9 @@ func tableChanges(body string) []tableChange {
 		changes = append(changes, tableChange{pos: m[0], from: strings.ToLower(body[m[2]:m[3]]), to: strings.ToLower(body[m[4]:m[5]])})
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].pos < changes[j].pos })
+	for i := range changes {
+		changes[i].line = strings.Count(body[:changes[i].pos], "\n") + 1
+	}
 	return changes
 }
 
@@ -242,11 +252,17 @@ func (l *linter) loadTables() error {
 			return fmt.Errorf("read file: %w", err)
 		}
 		for _, c := range tableChanges(string(body)) {
+			at, renamed := l.created[c.from]
 			if c.from != "" {
 				delete(l.tables, c.from)
+				delete(l.created, c.from)
 			}
 			if c.to != "" {
 				l.tables[c.to] = true
+				if !renamed {
+					at = origin{file: f, line: c.line}
+				}
+				l.created[c.to] = at
 			}
 		}
 	}
@@ -597,7 +613,26 @@ func (l *linter) checkTransactions() {
 	}
 }
 
+func (l *linter) checkCreatedTables() {
+	for _, table := range sortedKeys(l.tables) {
+		if len(l.owners[table]) > 0 {
+			continue
+		}
+		at := l.created[table]
+		l.add(l.relative(at.file), at.line, "table", "migrations", fmt.Sprintf("a migration creates table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there, or drop the table", table))
+	}
+}
+
+func (l *linter) relative(file string) string {
+	rel, err := filepath.Rel(l.root, file)
+	if err != nil {
+		return file
+	}
+	return filepath.ToSlash(rel)
+}
+
 func (l *linter) check() {
+	l.checkCreatedTables()
 	l.checkTransactions()
 	reported := map[string]bool{}
 	for _, w := range l.writes {
