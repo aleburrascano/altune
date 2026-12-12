@@ -46,9 +46,9 @@ expect 1 "a project check with no input under its own project fails" "apps/web/c
 rm "$repo/apps/web/checks/foreign.sh"
 
 printf '#!/usr/bin/env bash\necho only api uses me\n' >"$repo/scripts/check/api-only.sh"
-check apps/api/checks/calls-api-only.sh "apps/api" 'bash "$CHECK_ROOT/scripts/check/api-only.sh"'
+check apps/api/checks/calls-api-only.sh "apps/api" "bash \"\$CHECK_ROOT/scripts/check/api-only.sh\""
 expect 1 "a root script that only one app calls fails" "scripts/check/api-only.sh: only apps/api calls it"
-check apps/web/checks/calls-api-only-too.sh "apps/web" 'bash "$CHECK_ROOT/scripts/check/api-only.sh"'
+check apps/web/checks/calls-api-only-too.sh "apps/web" "bash \"\$CHECK_ROOT/scripts/check/api-only.sh\""
 expect 0 "a root script that two apps call stays at the root" "every check and script lives with what it serves"
 
 [ "$fail" = 0 ] && echo "locality.test.sh: the tree passes and a misplaced check, a foreign check and a one-app script fail"
