@@ -1,4 +1,4 @@
-import { parseEventCatalog } from '../../spec/events.mjs';
+import { isServerSent, parseEventCatalog } from '../../spec/events.mjs';
 import { defineKind } from '../kind.mjs';
 import { presentPlatforms } from '../model.mjs';
 import { sloDocs } from './sloDocs.mjs';
@@ -34,7 +34,10 @@ export default defineKind({
       .map((id) => universe.get(id))
       .filter(
         (event) =>
-          isLive(event) && !(platform in event.senders) && event.senderReason === undefined,
+          isLive(event) &&
+          !isServerSent(event) &&
+          !(platform in event.senders) &&
+          event.senderReason === undefined,
       )
       .map(
         (event) =>

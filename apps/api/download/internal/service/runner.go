@@ -146,7 +146,7 @@ func (r *Runner) settle(ctx context.Context, trackId ids.TrackId, gate Replaceme
 }
 
 func (r *Runner) record(ctx context.Context, trackId ids.TrackId, gate ReplacementGate, attempt ReplaceAttempt, result outcome) {
-	note := domain.UpgradeAttempt{CountsAsTry: result.countsAsTry()}
+	note := domain.UpgradeAttempt{CountsAsTry: result.countsAsTry(), Outcome: string(result)}
 	if result == keptCurrent {
 		note.RejectedSourceKey = attempt.SourceKey
 	}

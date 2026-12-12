@@ -167,8 +167,8 @@ struct SharedCasesTests {
     @Test("the event types and their routes match the event catalog and the shared paths")
     func types() throws {
         let events = try SharedCases.load("events.json")
-        let catalog = try JSONDecoder().decode(
-            JSONValue.self, from: try TestCases.eventCatalog())["events"].items
+        let all = try JSONDecoder().decode(JSONValue.self, from: try TestCases.eventCatalog())
+        let catalog = all["events"].items.filter { $0["senders"]["server"].text == nil }
         #expect(EventType.allCases.map(\.rawValue) == catalog.map { $0["name"].text ?? "" })
         for entry in catalog {
             let type = try #require(EventType(rawValue: entry["name"].text ?? ""))

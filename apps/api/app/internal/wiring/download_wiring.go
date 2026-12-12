@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"altune/api/app/internal/adapters/downloadfromlibrary"
+	"altune/api/app/internal/adapters/downloadfrommonitoring"
 	"altune/api/app/internal/adapters/downloadfromsearch"
 	"altune/api/download"
 	"altune/api/library"
@@ -36,7 +37,12 @@ func (a *downloadWiring) wireDownload(
 	if err != nil {
 		return nil, fmt.Errorf("wire audio sources: %w", err)
 	}
+	serverEvents, err := monitoring.NewServerEventRecorder(monitoring.NewPostgresClientEventStore(a.pool), clock.Now)
+	if err != nil {
+		return nil, fmt.Errorf("wire pipeline events: %w", err)
+	}
 	module, err := download.New(ctx, download.Deps{
+		PipelineEvents:    downloadfrommonitoring.NewPipelineEvents(serverEvents),
 		Settings:          DownloadSettings(a.cfg),
 		Transport:         transport,
 		Database:          download.NewDatabase(a.pool),

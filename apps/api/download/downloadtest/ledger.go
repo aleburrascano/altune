@@ -8,3 +8,7 @@ type (
 )
 
 var NewLedger = memory.NewLedger
+
+type PipelineEvents = memory.PipelineEvents
+
+var NewPipelineEvents = memory.NewPipelineEvents

@@ -82,10 +82,41 @@ type UpgradeSelection struct {
 type UpgradeAttempt struct {
 	RejectedSourceKey string
 	CountsAsTry       bool
+	Outcome           string
+}
+
+type UpgradeHistory struct {
+	Tries       int
+	Tried       bool
+	LastOutcome string
+}
+
+func ReadUpgradeHistory(evidence json.RawMessage) UpgradeHistory {
+	object, err := decodeJSONObject(evidence, "upgrade history")
+	if err != nil {
+		return UpgradeHistory{}
+	}
+	var history UpgradeHistory
+	_, history.Tried = object["upgrade_tried_at"]
+	_ = json.Unmarshal(object["upgrade_tries"], &history.Tries)
+	_ = json.Unmarshal(object["upgrade_last_outcome"], &history.LastOutcome)
+	return history
+}
+
+func (h UpgradeHistory) CooldownReason() string {
+	switch {
+	case !h.Tried:
+		return "none"
+	case h.LastOutcome == "no_better_source":
+		return "no_better_source"
+	case h.LastOutcome == "kept_current" || h.LastOutcome == "failed":
+		return "recent_attempt"
+	}
+	return "other"
 }
 
 var UpgradeEvidenceKeys = []string{
-	"upgrade_tried_at", "upgrade_tries",
+	"upgrade_tried_at", "upgrade_tries", "upgrade_last_outcome",
 	"best_available_generation", "best_available_reason", "best_available_at",
 	"in_place_generation", "in_place_at", "in_place_basis", "in_place_bit_error_rate", "in_place_failures",
 }

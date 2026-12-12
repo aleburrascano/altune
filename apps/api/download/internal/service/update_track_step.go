@@ -14,6 +14,12 @@ type UpdateTrackStep struct {
 	evidence ports.EvidenceCodec
 	userId   ids.UserId
 	trackId  ids.TrackId
+	facts    pipelineFacts
+}
+
+func (s *UpdateTrackStep) withFacts(facts pipelineFacts) *UpdateTrackStep {
+	s.facts = facts
+	return s
 }
 
 func NewUpdateTrackStep(ledger ports.LibraryTracks, evidence ports.EvidenceCodec, userId ids.UserId, trackId ids.TrackId) *UpdateTrackStep {
@@ -22,6 +28,7 @@ func NewUpdateTrackStep(ledger ports.LibraryTracks, evidence ports.EvidenceCodec
 		evidence: evidence,
 		userId:   userId,
 		trackId:  trackId,
+		facts:    discardingFacts(),
 	}
 }
 
@@ -29,6 +36,7 @@ func (s *UpdateTrackStep) Name() StepName { return stepNameUpdateTrack }
 
 func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, stored AfterStore) (afterUpdate, error) {
 	evidence := ac.CollectEvidence()
+	evidence.CompletedAt = s.facts.writtenAt()
 	if err := ac.admitFetched(evidence.Grade); err != nil {
 		return afterUpdate{}, err
 	}
@@ -42,6 +50,9 @@ func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, s
 	err = s.ledger.Complete(ctx, s.trackId, s.userId, ac.Job.Claim, completion)
 	if errors.Is(err, domain.ErrTrackNotFound) {
 		return afterUpdate{}, errors.New("track not found for update")
+	}
+	if err == nil {
+		s.facts.recordSaved(ctx, ac, evidence)
 	}
 	return afterUpdate{}, err
 }

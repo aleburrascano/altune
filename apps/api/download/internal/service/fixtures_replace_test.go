@@ -125,19 +125,20 @@ type stageMod func(*service.StagePorts)
 
 func noStages(mods ...stageMod) service.StagePorts {
 	stages := service.StagePorts{
-		Prober:        downloadtest.SilentAudioProber(),
-		Tagger:        memory.NoopAudioTagger(),
-		Rejections:    memory.NoopRejectionStore(),
-		StoredAudio:   memory.NoopStoredAudioReader(),
-		Orphans:       service.MustDirectDeleteOrphans(&objectStore{objects: map[string]string{}}),
-		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
-		Events:        events.NoopPublisher(),
-		DownloadLimit: service.Unlimited(),
-		Observer:      service.NoObserver(),
-		Sleep:         clock.Sleep,
-		Now:           clock.Now,
-		Unit:          random.Real,
+		Prober:         downloadtest.SilentAudioProber(),
+		Tagger:         memory.NoopAudioTagger(),
+		Rejections:     memory.NoopRejectionStore(),
+		StoredAudio:    memory.NoopStoredAudioReader(),
+		Orphans:        service.MustDirectDeleteOrphans(&objectStore{objects: map[string]string{}}),
+		Skips:          memory.NoopVerifySkipRecorder(),
+		Evidence:       evidence.NewCodec(),
+		Events:         events.NoopPublisher(),
+		PipelineEvents: memory.NewPipelineEvents(),
+		DownloadLimit:  service.Unlimited(),
+		Observer:       service.NoObserver(),
+		Sleep:          clock.Sleep,
+		Now:            clock.Now,
+		Unit:           random.Real,
 	}
 	for _, mod := range mods {
 		mod(&stages)

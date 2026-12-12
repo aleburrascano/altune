@@ -434,6 +434,7 @@ metadata:
     altune.app/says: it is the right song
     altune.app/start: track_playable
     altune.app/end: grade_written
+    altune.app/pending: the server records this end event under the enqueuing request's correlation id, and the client's track_playable journey starts after that request returns, so the two never share a correlation id; the SLO waits for a shared key
     altune.app/valid: every playable track
     altune.app/judge: 'the machine: the audio fingerprint matched the requested recording (grade A or B). Grades C and D mean
       no fingerprint could confirm it'
@@ -478,6 +479,7 @@ metadata:
     altune.app/says: a wrong song never replaces the right one
     altune.app/start: track_playable
     altune.app/end: grade_written
+    altune.app/pending: the server records this end event under the enqueuing request's correlation id, and the client's track_playable journey starts after that request returns, so the two never share a correlation id; the SLO waits for a shared key
     altune.app/valid: every playable track
     altune.app/judge: 'the machine: grade F is a fingerprint that names a different recording; a stored F is a bug'
   labels:
@@ -519,6 +521,7 @@ metadata:
     altune.app/says: not the live one, not a cover, not a remix
     altune.app/start: track_playable
     altune.app/end: version_checked
+    altune.app/pending: the server records this end event under the enqueuing request's correlation id, and the client's track_playable journey starts after that request returns, so the two never share a correlation id; the SLO waits for a shared key
     altune.app/valid: every playable track
     altune.app/judge: 'the person, later: a ''wrong song'' report or a replace request on the track; the machine, first: the
       version words in the chosen source''s title against the requested title, and the fingerprint''s MusicBrainz recording
@@ -562,6 +565,7 @@ metadata:
     altune.app/says: it is the full song
     altune.app/start: track_playable
     altune.app/end: length_measured
+    altune.app/pending: the server records this end event under the enqueuing request's correlation id, and the client's track_playable journey starts after that request returns, so the two never share a correlation id; the SLO waits for a shared key
     altune.app/valid: tracks whose expected length was known
     altune.app/judge: 'the machine: the stored file''s measured length against the known recording length (largest of 15 s
       or 7%, from domain/length_tolerance.go). Wrong lengths mean a cut, an extended or a looped upload'
@@ -646,6 +650,7 @@ metadata:
     altune.app/says: it does not sound bad
     altune.app/start: track_playable
     altune.app/end: source_format_written
+    altune.app/pending: the server records this end event under the enqueuing request's correlation id, and the client's track_playable journey starts after that request returns, so the two never share a correlation id; the SLO waits for a shared key
     altune.app/valid: every playable track
     altune.app/source: 'Spotify: High is about 160 kbit/s and Very high about 320 kbit/s in the apps, https://support.spotify.com/us/article/audio-quality/'
   labels:
@@ -692,6 +697,7 @@ metadata:
     altune.app/says: it sounds as good as the big apps
     altune.app/start: track_playable
     altune.app/end: source_format_written
+    altune.app/pending: the server records this end event under the enqueuing request's correlation id, and the client's track_playable journey starts after that request returns, so the two never share a correlation id; the SLO waits for a shared key
     altune.app/valid: every playable track
     altune.app/source: Spotify web player Premium plays AAC at 256 kbit/s, https://support.spotify.com/us/article/audio-quality/
 spec:

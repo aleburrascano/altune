@@ -441,6 +441,35 @@ root=$(tree unknown-start "$unknown_start")
 write_slo "$root" no_such_event end_it
 expect 1 "an SLO that names an event the catalog lacks is rejected" "not a live or planned event" "$root"
 
+server='{"server":"pipeline"}'
+
+server_tree() {
+  local root
+  root=$(tree "$1" "$2")
+  rm -f "$root"/spec/slo/*.yaml
+  : >"$root/spec/slo/_global.yaml"
+  echo "$root"
+}
+
+server_good=$(catalog "$(event grade_written operational live "$server")")
+root=$(server_tree server-ok "$server_good")
+expect 0 "a live operational server event is generated" "wrote" "$root"
+grep -q 'ServerEventGradeWritten' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go" || fail "a server event is not a ServerEventType constant"
+if grep -q 'ClientEventGradeWritten' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go"; then fail "a server event is accepted from a client"; fi
+if grep -rq 'grade_written' "$root/apps/ios" "$root/apps/web" 2>/dev/null; then fail "a server event got a web or iOS builder"; fi
+
+server_planned=$(catalog "$(event grade_written operational planned "$server")")
+expect 1 "a planned event cannot have the server as its sender" "only a live event can have the server" "$(tree server-planned "$server_planned")"
+
+server_discovery=$(catalog "$(event grade_written discovery live "$server")")
+expect 1 "a discovery event cannot have the server as its sender" "the server sends only operational events" "$(tree server-discovery "$server_discovery")"
+
+server_shared=$(catalog "$(event grade_written operational live '{"server":"pipeline","web":"outbox"}')")
+expect 1 "the server cannot share an event with a client sender" "server is the only sender" "$(tree server-shared "$server_shared")"
+
+server_transport=$(catalog "$(event grade_written operational live '{"server":"outbox"}')")
+expect 1 "the server has no transport but pipeline" "which uses only pipeline" "$(tree server-transport "$server_transport")"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
   exit 1

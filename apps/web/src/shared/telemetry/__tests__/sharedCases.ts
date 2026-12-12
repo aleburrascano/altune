@@ -15,7 +15,8 @@ const CATALOG_FILE = resolve(process.cwd(), '../../spec/events/catalog.json');
 
 export function catalogEvents(): Fields[] {
   const parsed: unknown = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
-  return listOf(fieldsOf(parsed, 'catalog').events, 'catalog.events', fieldsOf);
+  const events = listOf(fieldsOf(parsed, 'catalog').events, 'catalog.events', fieldsOf);
+  return events.filter((event) => !('server' in fieldsOf(event.senders, 'catalog.events.senders')));
 }
 
 export function casesOf(file: string, key: string): Fields[] {

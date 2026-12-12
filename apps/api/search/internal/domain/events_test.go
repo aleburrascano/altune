@@ -30,6 +30,15 @@ func readCatalog(t *testing.T) catalogFile {
 	return catalog
 }
 
+func (e catalogEvent) sentByClient() bool {
+	for sender := range e.Senders {
+		if sender != "server" {
+			return true
+		}
+	}
+	return false
+}
+
 func checkNotSubmittable(t *testing.T, name string, got domain.InteractionType) {
 	t.Helper()
 	if got.ClientSubmittable() {
@@ -44,7 +53,7 @@ func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
 	}
 	for _, event := range catalog.Events {
 		got := domain.ParseInteractionType(event.Name)
-		if len(event.Senders) == 0 {
+		if !event.sentByClient() {
 			checkNotSubmittable(t, event.Name, got)
 			continue
 		}
@@ -63,7 +72,7 @@ func TestClientSubmittableTypeNames_AreExactlyTheCatalogEventsSomeoneSends(t *te
 	catalog := readCatalog(t)
 	want := map[string]bool{}
 	for _, event := range catalog.Events {
-		if len(event.Senders) > 0 {
+		if event.sentByClient() {
 			want[event.Name] = true
 		}
 	}

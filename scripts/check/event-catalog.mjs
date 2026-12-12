@@ -5,6 +5,7 @@ import {
   CatalogError,
   EXPO,
   IMPLICIT_FIELDS,
+  isServerSent,
   readEventCatalog,
   transportOn,
   valueProblem,
@@ -12,7 +13,7 @@ import {
 import { pascal, swiftCase } from '../spec/iosEvents.mjs';
 
 const usage =
-  "usage: event-catalog.mjs [root]   holds the event catalog, spec/events/catalog.json, to the code and the shared cases: an event with the outbox transport is sent only by a generated build<Name> call; an event with the api transport is sent only by a file that also types its request with the generated API client (web: build<Name> and the schema type ['<Channel>EventRequest']; iOS: _type: .name and <Channel>EventRequest); a live event is sent by every platform it lists, in the transport it lists, and by no other; a planned or legacy event is sent by no web or iOS code, and a planned event that lists expo as a sender is named in the Expo source while apps/expo exists; no code inside the iOS AltuneTelemetry module builds a ClientEvent by hand (outside that module, and in web code, the compiler refuses it: ClientEvent's initializer is internal, and the web outbox takes only the BuiltEvent that a generated builder returns); every live event is named in the expect of a spec/cases/telemetry case; every payload a case expects for a live event holds only declared fields, each of the declared type and bounds; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
+  "usage: event-catalog.mjs [root]   holds the event catalog, spec/events/catalog.json, to the code and the shared cases: an event with the outbox transport is sent only by a generated build<Name> call; an event with the api transport is sent only by a file that also types its request with the generated API client (web: build<Name> and the schema type ['<Channel>EventRequest']; iOS: _type: .name and <Channel>EventRequest); a live event is sent by every platform it lists, in the transport it lists, and by no other; an event whose sender is the server is named, in quotes, by Go code under apps/api/download/internal outside tests and generated files, and needs no shared case; a planned or legacy event is sent by no web or iOS code, and a planned event that lists expo as a sender is named in the Expo source while apps/expo exists; no code inside the iOS AltuneTelemetry module builds a ClientEvent by hand (outside that module, and in web code, the compiler refuses it: ClientEvent's initializer is internal, and the web outbox takes only the BuiltEvent that a generated builder returns); every live event is named in the expect of a spec/cases/telemetry case; every payload a case expects for a live event holds only declared fields, each of the declared type and bounds; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
 
 if (process.argv.length > 3) {
   console.error(usage);
@@ -32,6 +33,7 @@ const SKIP_DIRS = new Set([
 ]);
 const CASES_DIR = 'spec/cases/telemetry';
 const EXPO_SOURCE = 'apps/expo/src';
+const SERVER_SOURCE = 'apps/api/download/internal';
 const IOS_TELEMETRY_MODULE = 'AltuneKit/Sources/AltuneTelemetry/';
 const HAND_BUILT_IOS = /\bClientEvent(\.init)?\s*\(\s*type:|(^|[^\w])\.init\(\s*type:/;
 const REQUEST_SCHEMA = { discovery: 'DiscoveryEventRequest', operational: 'ClientEventRequest' };
@@ -67,6 +69,7 @@ function sources(dirs, keep) {
 
 const isWebSource = (name) => /\.tsx?$/.test(name) && !/\.(test|generated)\.tsx?$/.test(name);
 const isSwiftSource = (name) => name.endsWith('.swift') && !name.endsWith('.generated.swift');
+const isGoSource = (name) => name.endsWith('.go') && !/(_test|\.generated)\.go$/.test(name);
 
 const PLATFORMS = {
   web: {
@@ -193,6 +196,15 @@ function sendProblems(event, platform, files) {
   return out;
 }
 
+function serverProblems(event, files) {
+  if (!isServerSent(event)) return [];
+  const quoted = `"${event.name}"`;
+  if (files.some((f) => f.text.includes(quoted))) return [];
+  return [
+    `${event.name} lists the server as its sender, but no Go code under ${SERVER_SOURCE} names it; record it from the acquisition pipeline, or make it planned`,
+  ];
+}
+
 function expoProblems(event, files) {
   if (event.status !== 'planned' || !(EXPO in event.senders)) return [];
   const quoted = [`'${event.name}'`, `"${event.name}"`];
@@ -218,6 +230,7 @@ function main() {
   const expo = existsSync(join(root, EXPO_SOURCE))
     ? sources([EXPO_SOURCE], isWebSource)
     : undefined;
+  const server = existsSync(join(root, SERVER_SOURCE)) ? sources([SERVER_SOURCE], isGoSource) : [];
   const { names: cased, problems: caseProblems } = readCases(catalog);
   const problems = [...caseProblems];
 
@@ -233,7 +246,8 @@ function main() {
     for (const platform of Object.keys(PLATFORMS))
       problems.push(...sendProblems(event, platform, files[platform]));
     if (expo !== undefined) problems.push(...expoProblems(event, expo));
-    if (event.status === 'live' && !cased.has(event.name))
+    problems.push(...serverProblems(event, server));
+    if (event.status === 'live' && !isServerSent(event) && !cased.has(event.name))
       problems.push(
         `${event.name} is live but no expect in ${CASES_DIR} names it; add a shared case that shows it`,
       );

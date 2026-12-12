@@ -58,19 +58,20 @@ func Run(ctx context.Context, now clock.Func, newIDs ids.Source, kase Case) Outc
 		wiring.Rerecordings = recordedRerecording{*kase.Rerecording}
 	}
 	stages := service.StagePorts{
-		Prober:        p,
-		Tagger:        memory.NoopAudioTagger(),
-		Rejections:    memory.NoopRejectionStore(),
-		StoredAudio:   p,
-		Orphans:       service.MustDirectDeleteOrphans(p),
-		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
-		Events:        events.NoopPublisher(),
-		DownloadLimit: service.Unlimited(),
-		Observer:      func(ac *service.AcquisitionContext) { observed = ac },
-		Sleep:         clock.Sleep,
-		Now:           now,
-		Unit:          random.Real,
+		Prober:         p,
+		Tagger:         memory.NoopAudioTagger(),
+		Rejections:     memory.NoopRejectionStore(),
+		StoredAudio:    p,
+		Orphans:        service.MustDirectDeleteOrphans(p),
+		Skips:          memory.NoopVerifySkipRecorder(),
+		Evidence:       evidence.NewCodec(),
+		Events:         events.NoopPublisher(),
+		PipelineEvents: memory.NewPipelineEvents(),
+		DownloadLimit:  service.Unlimited(),
+		Observer:       func(ac *service.AcquisitionContext) { observed = ac },
+		Sleep:          clock.Sleep,
+		Now:            now,
+		Unit:           random.Real,
 	}
 	svc := service.MustNewAcquireTrackAudioService(ledger, p.registry(), p, scratchfiles.New(), wiring, stages, service.DefaultAcquireSettings())
 	runErr := executeFor(ctx, svc, kase, track)

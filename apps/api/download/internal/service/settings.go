@@ -63,6 +63,7 @@ type AcquireSettings struct {
 	SupersededAudioGrace  time.Duration
 	StoreKeyPrefix        string
 	ProvenMaxBitErrorRate float64
+	LowBitrateFloorKbps   int
 }
 
 func DefaultAcquireSettings() AcquireSettings {
@@ -78,6 +79,7 @@ func (s AcquireSettings) validate(owner string) error {
 		requireNotNegative(owner, "ConfidenceFloor", s.ConfidenceFloor),
 		requirePositive(owner, "Timeout", s.Timeout),
 		requireNotNegative(owner, "SupersededAudioGrace", s.SupersededAudioGrace),
+		requireNotNegative(owner, "LowBitrateFloorKbps", s.LowBitrateFloorKbps),
 		requireNotNegative(owner, "ProvenMaxBitErrorRate", s.ProvenMaxBitErrorRate),
 	)
 }

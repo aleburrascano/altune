@@ -185,3 +185,23 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventRemoveFinished):            ClientEventRemoveFinished,
 	string(ClientEventActionPerformed):           ClientEventActionPerformed,
 }
+
+type ServerEventType string
+
+const (
+	ServerEventGradeWritten        ServerEventType = "grade_written"
+	ServerEventVersionChecked      ServerEventType = "version_checked"
+	ServerEventLengthMeasured      ServerEventType = "length_measured"
+	ServerEventSourceFormatWritten ServerEventType = "source_format_written"
+	ServerEventTrackBelowFloor     ServerEventType = "track_below_floor"
+	ServerEventUpgradeStored       ServerEventType = "upgrade_stored"
+)
+
+var serverEventTypes = map[string]ServerEventType{
+	"grade_written":         ServerEventGradeWritten,
+	"version_checked":       ServerEventVersionChecked,
+	"length_measured":       ServerEventLengthMeasured,
+	"source_format_written": ServerEventSourceFormatWritten,
+	"track_below_floor":     ServerEventTrackBelowFloor,
+	"upgrade_stored":        ServerEventUpgradeStored,
+}

@@ -109,13 +109,14 @@ func scanUpgradeCandidate(row pgx.CollectableRow) (domain.UpgradeCandidate, erro
 const noteUpgradeAttemptSQL = `
 INSERT INTO download_upgrade_state AS s (track_id, evidence, rejected_source_keys)
 SELECT t.id,
-	jsonb_build_object('upgrade_tried_at', now(), 'upgrade_tries', $3::int),
+	jsonb_build_object('upgrade_tried_at', now(), 'upgrade_tries', $3::int, 'upgrade_last_outcome', $5::text),
 	CASE WHEN $2::text = '' THEN '{}'::text[] ELSE ARRAY[$2::text] END
 FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = s.evidence || jsonb_build_object(
 		'upgrade_tried_at', now(),
-		'upgrade_tries', COALESCE((s.evidence->>'upgrade_tries')::int, 0) + $3::int),
+		'upgrade_tries', COALESCE((s.evidence->>'upgrade_tries')::int, 0) + $3::int,
+		'upgrade_last_outcome', $5::text),
 	rejected_source_keys = CASE
 		WHEN $2::text = '' OR $2::text = ANY(s.rejected_source_keys) THEN s.rejected_source_keys
 		ELSE (array_append(s.rejected_source_keys, $2::text))[
@@ -133,7 +134,7 @@ func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.Trac
 	}
 	var tries int
 	err := s.pool.QueryRow(ctx, noteUpgradeAttemptSQL,
-		trackID.UUID(), attempt.RejectedSourceKey, counted, domain.MaxRejectedSourceKeys).Scan(&tries)
+		trackID.UUID(), attempt.RejectedSourceKey, counted, domain.MaxRejectedSourceKeys, attempt.Outcome).Scan(&tries)
 	if err != nil {
 		return 0, fmt.Errorf("note upgrade attempt: %w", err)
 	}

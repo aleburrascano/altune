@@ -5,6 +5,8 @@ export const EVENTS_FILE = 'spec/events/catalog.json';
 
 export const PLATFORMS = ['web', 'ios'];
 export const EXPO = 'expo';
+export const SERVER = 'server';
+export const SERVER_TRANSPORT = 'pipeline';
 export const TRANSPORTS = ['outbox', 'api'];
 export const CHANNELS = ['discovery', 'operational'];
 export const STATUSES = ['live', 'planned', 'legacy'];
@@ -393,29 +395,46 @@ export function transportOn(event, platform) {
   return event.senders[platform];
 }
 
-export function isSent(event) {
-  return Object.keys(event.senders).length > 0;
+export function isServerSent(event) {
+  return SERVER in event.senders;
+}
+
+export function isClientSent(event) {
+  return Object.keys(event.senders).some((sender) => sender !== SERVER);
+}
+
+function transportFits(sender, transport) {
+  return sender === SERVER ? transport === SERVER_TRANSPORT : TRANSPORTS.includes(transport);
 }
 
 function readSenders(where, event, raw, problems) {
-  const senderPlatforms = [...PLATFORMS, EXPO];
+  const senderPlatforms = [...PLATFORMS, EXPO, SERVER];
   const valid =
     isPlainObject(raw.senders) &&
     Object.entries(raw.senders).every(
-      ([platform, transport]) =>
-        senderPlatforms.includes(platform) && TRANSPORTS.includes(transport),
+      ([sender, transport]) => senderPlatforms.includes(sender) && transportFits(sender, transport),
     );
   if (!valid) {
     problems.add(
       `${where}.senders`,
-      `must map a platform (${senderPlatforms.join(', ')}) to its transport (${TRANSPORTS.join(', ')}), each platform at most once`,
+      `must map a sender (${senderPlatforms.join(', ')}) to its transport (${TRANSPORTS.join(', ')}), except ${SERVER}, which uses only ${SERVER_TRANSPORT}; each sender at most once`,
     );
     return {};
   }
   const senders = raw.senders;
   const count = Object.keys(senders).length;
   const onExpo = EXPO in senders;
+  const onServer = SERVER in senders;
   const onWebOrIos = PLATFORMS.some((platform) => platform in senders);
+  if (onServer && count > 1)
+    problems.add(
+      `${where}.senders`,
+      'the server sends an event by itself: a client never relays it, so server is the only sender',
+    );
+  if (onServer && event.status !== 'live')
+    problems.add(`${where}.senders`, 'only a live event can have the server as its sender');
+  if (onServer && event.channel !== 'operational')
+    problems.add(`${where}.senders`, 'the server sends only operational events');
   if (onExpo && event.status === 'live')
     problems.add(
       `${where}.senders`,
@@ -431,9 +450,12 @@ function readSenders(where, event, raw, problems) {
       `${where}.senders`,
       'a planned event is sent by no web or iOS code yet; add the sender and make the event live together',
     );
-  if (event.status === 'live' && !onWebOrIos)
-    problems.add(`${where}.senders`, 'a live event needs at least one web or iOS sender');
-  const needsReason = event.status === 'live' && count > 0 && count < PLATFORMS.length;
+  if (event.status === 'live' && !onWebOrIos && !onServer)
+    problems.add(
+      `${where}.senders`,
+      'a live event needs at least one web or iOS sender, or the server',
+    );
+  const needsReason = event.status === 'live' && !onServer && count > 0 && count < PLATFORMS.length;
   if (needsReason && !isText(raw.senderReason))
     problems.add(
       `${where}.senderReason`,

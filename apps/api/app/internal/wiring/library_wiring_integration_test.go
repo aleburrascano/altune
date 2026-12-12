@@ -2,6 +2,7 @@ package wiring_test
 
 import (
 	"altune/api/app/internal/adapters/downloadfromlibrary"
+	"altune/api/app/internal/adapters/downloadfrommonitoring"
 	"altune/api/app/internal/adapters/downloadfromsearch"
 	"altune/api/app/internal/wiring"
 	"altune/api/download"
@@ -48,11 +49,16 @@ func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 	metrics := librarytest.DiscardDBCallMetrics()
 	store := librarytest.NewFilesystemAudioStore(cfg.MusicDir, librarytest.DiscardFSCallMetrics())
 	recording := downloadfromsearch.NoRecording()
+	serverEvents, err := monitoring.NewServerEventRecorder(monitoring.NewPostgresClientEventStore(pool), clock.Now)
+	if err != nil {
+		t.Fatalf("monitoring.NewServerEventRecorder: %v", err)
+	}
 	module, err := download.New(t.Context(), download.Deps{
 		Settings:          wiring.DownloadSettings(cfg),
 		Transport:         outbound.DefaultTransport(),
 		Database:          download.NewDatabase(pool),
 		Events:            acquisitionEventTap(t),
+		PipelineEvents:    downloadfrommonitoring.NewPipelineEvents(serverEvents),
 		NewClient:         outbound.MustNewClient,
 		Library:           downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(repo),
@@ -191,6 +197,84 @@ func TestCatalogAcquisition_RecordsTheOutcomeThroughThePostgresStore(t *testing.
 	timingtest.Until(t, 5*time.Second, fmt.Sprintf("a download_outcomes row for track %s (download.New must record outcomes in the Postgres store)", track.ID()), func() bool {
 		return countAcquisitionOutcomeRows(t, pool, track.ID().String()) == 1
 	})
+}
+
+type serverEventRow struct {
+	eventType     string
+	platform      string
+	eventID       string
+	correlationID string
+	payload       map[string]any
+}
+
+func serverEventRows(t *testing.T, pool *pgxpool.Pool, userID ids.UserId) map[string]serverEventRow {
+	t.Helper()
+	rows, err := pool.Query(t.Context(),
+		`SELECT event_type, platform, event_id::text, correlation_id::text, payload FROM client_events WHERE user_id = $1`, userID.UUID())
+	if err != nil {
+		t.Fatalf("read client_events: %v", err)
+	}
+	defer rows.Close()
+	out := map[string]serverEventRow{}
+	for rows.Next() {
+		var row serverEventRow
+		var correlation *string
+		if err := rows.Scan(&row.eventType, &row.platform, &row.eventID, &correlation, &row.payload); err != nil {
+			t.Fatalf("scan client_events: %v", err)
+		}
+		if correlation != nil {
+			row.correlationID = *correlation
+		}
+		out[row.eventType] = row
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate client_events: %v", err)
+	}
+	return out
+}
+
+func TestCatalogAcquisition_StoresTheServerPipelineEventsOfARealAcquisition(t *testing.T) {
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
+	userID, track := insertPendingTrack(t, pool, repo, "Fixture Song", 212)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM client_events WHERE user_id = $1`, userID.UUID())
+	})
+	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
+	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers()).Scheduler()
+	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
+
+	if err := scheduler.Schedule(t.Context(), userID, track.ID(), ""); err != nil {
+		t.Fatalf("schedule: %v", err)
+	}
+	awaitReady(t, repo, track, userID)
+	timingtest.Until(t, 5*time.Second, "the server's pipeline events in client_events", func() bool {
+		return len(serverEventRows(t, pool, userID)) >= 3
+	})
+
+	rows := serverEventRows(t, pool, userID)
+	for _, name := range []string{"grade_written", "length_measured", "source_format_written", "version_checked"} {
+		row, ok := rows[name]
+		if !ok {
+			t.Errorf("no %s row among %v", name, rows)
+			continue
+		}
+		if row.platform != "server" || row.eventID == "" {
+			t.Errorf("%s row = platform %q event_id %q, want platform server and an event id", name, row.platform, row.eventID)
+		}
+		if _, ok := row.payload["elapsed_ms"]; !ok {
+			t.Errorf("%s payload = %v, want elapsed_ms", name, row.payload)
+		}
+	}
+	if got := rows["source_format_written"].payload["muxed_fallback"]; got != false {
+		t.Errorf("source_format_written muxed_fallback = %v, want false", got)
+	}
+	for _, name := range []string{"track_below_floor", "upgrade_stored", "wrong_track_window_closed"} {
+		if _, ok := rows[name]; ok {
+			t.Errorf("%s stored for a first acquire above the floor", name)
+		}
+	}
 }
 
 type sourceWithNothing struct{}

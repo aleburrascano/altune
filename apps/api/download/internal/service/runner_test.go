@@ -219,19 +219,20 @@ type replaceAudioDeleter interface {
 
 func replaceNoStages(store replaceAudioDeleter) service.StagePorts {
 	return service.StagePorts{
-		Prober:        downloadtest.SilentAudioProber(),
-		Tagger:        memory.NoopAudioTagger(),
-		Rejections:    memory.NoopRejectionStore(),
-		StoredAudio:   memory.NoopStoredAudioReader(),
-		Orphans:       service.MustDirectDeleteOrphans(store),
-		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
-		Events:        events.NoopPublisher(),
-		DownloadLimit: service.Unlimited(),
-		Observer:      service.NoObserver(),
-		Sleep:         clock.Sleep,
-		Now:           clock.Now,
-		Unit:          random.Real,
+		Prober:         downloadtest.SilentAudioProber(),
+		Tagger:         memory.NoopAudioTagger(),
+		Rejections:     memory.NoopRejectionStore(),
+		StoredAudio:    memory.NoopStoredAudioReader(),
+		Orphans:        service.MustDirectDeleteOrphans(store),
+		Skips:          memory.NoopVerifySkipRecorder(),
+		Evidence:       evidence.NewCodec(),
+		Events:         events.NoopPublisher(),
+		PipelineEvents: memory.NewPipelineEvents(),
+		DownloadLimit:  service.Unlimited(),
+		Observer:       service.NoObserver(),
+		Sleep:          clock.Sleep,
+		Now:            clock.Now,
+		Unit:           random.Real,
 	}
 }
 
@@ -296,7 +297,7 @@ func TestRunner_AnEqualGradeKeepsTheOldFileAndRejectsTheTriedSource(t *testing.T
 	if len(w.audio.objects) != 1 || w.audio.objects[originalRef] != "original bytes" {
 		t.Errorf("objects = %v, want only the untouched original: the new file is discarded", w.audio.objects)
 	}
-	want := []domain.UpgradeAttempt{{RejectedSourceKey: "youtube:freshAAAAAA", CountsAsTry: true}}
+	want := []domain.UpgradeAttempt{{RejectedSourceKey: "youtube:freshAAAAAA", CountsAsTry: true, Outcome: "kept_current"}}
 	if fmt.Sprint(w.upgrades.Attempts()) != fmt.Sprint(want) {
 		t.Errorf("attempts = %v, want %v: the tried source joins the rejected keys", w.upgrades.Attempts(), want)
 	}
@@ -405,7 +406,7 @@ func TestRunner_ASwapThatFailsToCommitKeepsTheOldFileAndCountsNoTry(t *testing.T
 	if row := w.committed(); row.Status != domain.TrackReady || *row.AudioRef != originalRef {
 		t.Errorf("track = %v %v, want it ready on the original ref", row.Status, row.AudioRef)
 	}
-	if len(w.upgrades.GaveUp()) != 0 || fmt.Sprint(w.upgrades.Attempts()) != fmt.Sprint([]domain.UpgradeAttempt{{}}) {
+	if len(w.upgrades.GaveUp()) != 0 || fmt.Sprint(w.upgrades.Attempts()) != fmt.Sprint([]domain.UpgradeAttempt{{Outcome: "failed"}}) {
 		t.Errorf("attempts = %v, give-ups = %v, want an infrastructure failure to count for nothing", w.upgrades.Attempts(), w.upgrades.GaveUp())
 	}
 }

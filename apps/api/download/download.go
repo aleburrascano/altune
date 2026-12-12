@@ -32,6 +32,9 @@ type (
 	ClaimNumber     = domain.ClaimNumber
 	OrphanedAudio   = domain.OrphanedAudio
 
+	PipelineEvent         = domain.PipelineEvent
+	PipelineEventRecorder = ports.PipelineEventRecorder
+
 	FetchedAudio = domain.FetchedAudio
 
 	MBID       = domain.MBID

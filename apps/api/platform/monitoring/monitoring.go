@@ -21,6 +21,10 @@ type (
 	AcquisitionTools         = ports.AcquisitionTools
 	AlertNotifier            = ports.AlertNotifier
 	ClientEventStore         = ports.ClientEventStore
+	ServerEvent              = domain.ServerEvent
+	ServerEventRecorder      = service.ServerRecorder
+	ClientEventID            = domain.ClientEventID
+	EventPayload             = domain.Payload
 	OpenClientEventStore     = ports.OpenClientEventStore
 	CoverageEvents           = ports.CoverageEvents
 	RefusalCounter           = service.RefusalCounter
@@ -80,6 +84,7 @@ var (
 	NewHealthEndpoint                    = handler.NewEndpoint
 	NewLiveMetrics                       = handler.NewLiveMetrics
 	NewPostgresClientEventStore          = persistence.NewPostgresClientEventStore
+	NewServerEventRecorder               = service.NewServerRecorder
 	NewPostgresOpenClientEventStore      = persistence.NewPostgresOpenClientEventStore
 	PruneOpenClientEvents                = service.PruneOpenClientEvents
 	NewPostgresCoverageReader            = persistence.NewPostgresCoverageReader

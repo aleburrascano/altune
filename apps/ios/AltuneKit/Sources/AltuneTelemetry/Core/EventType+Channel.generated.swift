@@ -80,13 +80,7 @@ extension EventType {
         case .downloadBarShowsTrackName: return true
         case .serverStateChanged: return true
         case .statusShown: return true
-        case .gradeWritten: return true
-        case .versionChecked: return true
-        case .lengthMeasured: return true
         case .wrongTrackWindowClosed: return true
-        case .sourceFormatWritten: return true
-        case .trackBelowFloor: return true
-        case .upgradeStored: return true
         case .libraryOpened: return true
         case .libraryFirstPageShown: return true
         case .listEndNear: return true

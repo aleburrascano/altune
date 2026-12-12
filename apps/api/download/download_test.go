@@ -62,6 +62,7 @@ func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) downlo
 		Database:          memory.NewDatabase(clock.Now),
 		InPlaceVerdicts:   verdictSink{},
 		Events:            events.NoopPublisher(),
+		PipelineEvents:    downloadtest.NewPipelineEvents(),
 		NewClient:         newClient,
 		Library:           memory.NewLibrary(),
 		AudioStore:        memory.NewAudioStore(),

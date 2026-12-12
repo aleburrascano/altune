@@ -1234,8 +1234,8 @@
     {
       "name": "grade_written",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"server": "pipeline"},
       "aliases": [],
       "meaning": "The grade of a saved recording was written.",
       "fields": {
@@ -1253,14 +1253,14 @@
     {
       "name": "version_checked",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"server": "pipeline"},
       "aliases": [],
       "meaning": "The version of a saved recording was checked against its title labels and length.",
       "fields": {
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "version_ok": {"type": "boolean"},
-        "title_label": {"type": "enum", "values": ["none", "live", "cover", "karaoke", "remix", "sped_up", "slowed"]},
+        "title_label": {"type": "enum", "values": ["none", "live", "cover", "karaoke", "remix", "sped_up", "slowed", "other"]},
         "measured_seconds_vs_target": {"type": "integer", "minimum": 0, "maximum": 100000},
         "mbid_matches_fixed_id": {"type": "boolean"}
       },
@@ -1269,8 +1269,8 @@
     {
       "name": "length_measured",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"server": "pipeline"},
       "aliases": [],
       "meaning": "The length of a saved recording was measured against its target.",
       "fields": {
@@ -1301,8 +1301,8 @@
     {
       "name": "source_format_written",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"server": "pipeline"},
       "aliases": [],
       "meaning": "The source format of a saved recording was written.",
       "fields": {
@@ -1316,8 +1316,8 @@
     {
       "name": "track_below_floor",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"server": "pipeline"},
       "aliases": [],
       "meaning": "A track became playable from a source below the quality floor.",
       "fields": {},
@@ -1326,8 +1326,8 @@
     {
       "name": "upgrade_stored",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"server": "pipeline"},
       "aliases": [],
       "meaning": "An upgrade job stored a file at or above the quality floor.",
       "fields": {

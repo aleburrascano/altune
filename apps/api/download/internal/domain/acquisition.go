@@ -30,6 +30,7 @@ type AcquisitionEvidence struct {
 	Grade                Grade
 	SourceFormatID       SourceFormatID
 	SourceKbps           int
+	CompletedAt          time.Time
 }
 
 type InPlaceEvidence struct {

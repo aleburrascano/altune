@@ -159,6 +159,7 @@ func (s *UpgradeState) NoteAttempt(_ context.Context, trackID ids.TrackId, attem
 	}
 	r.set("upgrade_tried_at", s.stamp())
 	r.set("upgrade_tries", tries)
+	r.set("upgrade_last_outcome", attempt.Outcome)
 	if attempt.RejectedSourceKey != "" {
 		r.rejected = domain.AppendRejectedSourceKeys(r.rejected, []string{attempt.RejectedSourceKey})
 	}
