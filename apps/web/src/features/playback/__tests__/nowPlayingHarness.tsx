@@ -2,6 +2,8 @@ import type { LyricsPort } from '@features/playback';
 import { trackOf } from '@features/playback/__tests__/playerHarness';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { NowPlayingPanel } from '@features/playback/view/NowPlayingPanel';
+import { PlayerOptionsDialog } from '@features/playback/view/OptionsSheet';
+import type { MediaSource } from '@features/playback/view/PanelProvider';
 import { PlayerPanelProvider } from '@features/playback/view/PanelProvider';
 import { PlayerBar } from '@features/playback/view/PlayerBar';
 import { PlayerProvider } from '@features/playback/view/PlayerProvider';
@@ -14,7 +16,7 @@ import type { RecordingTelemetry } from '@testing/telemetryFakes';
 import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 
 export const PLAYING: PlayerSnapshot = {
   ...IDLE_SNAPSHOT,
@@ -79,10 +81,16 @@ interface RenderOptions {
   readonly lyrics?: LyricsPort;
   readonly shortcuts?: ShortcutsPreference;
   readonly recorded?: RecordingTelemetry;
+  readonly media?: MediaSource;
 }
 
 export function renderPlayback(player: Player, options: RenderOptions = {}) {
-  const { lyrics = fakeLyricsPort(), shortcuts = 'on', recorded = recordingTelemetry() } = options;
+  const {
+    lyrics = fakeLyricsPort(),
+    shortcuts = 'on',
+    recorded = recordingTelemetry(),
+    media,
+  } = options;
   const prefs = createDevicePrefs({
     storage: { read: () => shortcuts, write: () => undefined },
     theme: { show: () => undefined },
@@ -95,10 +103,12 @@ export function renderPlayback(player: Player, options: RenderOptions = {}) {
         <DevicePrefsProvider store={prefs}>
           <PlayerProvider player={player} lyrics={lyrics}>
             <MemoryRouter>
-              <PlayerPanelProvider>
+              <PlayerPanelProvider media={media}>
                 <input aria-label="Search box" />
+                <Link to="/elsewhere">Elsewhere</Link>
                 <PlayerBar />
                 <NowPlayingPanel />
+                <PlayerOptionsDialog />
               </PlayerPanelProvider>
             </MemoryRouter>
           </PlayerProvider>

@@ -1,7 +1,6 @@
 import { rateLabel } from '@features/playback/core/rate';
 import { sleepSubtitle } from '@features/playback/core/sleepTimer';
 import { FailureNotice } from '@features/playback/view/FailureNotice';
-import { OptionsSheet } from '@features/playback/view/OptionsSheet';
 import type { PlayerPanel } from '@features/playback/view/PanelProvider';
 import { usePlayerPanel } from '@features/playback/view/PanelProvider';
 import { usePlayer, usePlayerSnapshot } from '@features/playback/view/PlayerProvider';
@@ -35,7 +34,12 @@ export function PlayerBar() {
   const toggleQueue = useCallback(() => {
     panel.toggle('queue');
   }, [panel]);
-  useShortcuts(player, toggleQueue, shortcuts);
+  const showQueue = useCallback(() => {
+    panel.show('queue');
+  }, [panel]);
+  useShortcuts(player, showQueue, shortcuts);
+  const queueShown = panel.open && panel.tab === 'queue';
+  const lyricsShown = panel.open && panel.tab === 'lyrics';
   const { current, failure } = snapshot;
   useScreenView(current === null ? null : visibleScreen(panel));
   if (current === null) return null;
@@ -50,7 +54,7 @@ export function PlayerBar() {
     <>
       <section aria-label={strings.playback.player.label} className="player">
         <ActionButton
-          action="player-ui.player.open"
+          action={panel.open ? 'player-ui.player.close' : 'player-ui.player.open'}
           className="now"
           aria-expanded={panel.open}
           onAct={() => {
@@ -83,10 +87,10 @@ export function PlayerBar() {
             {rateName}
           </ActionButton>
           <ActionButton
-            action="player-ui.lyrics.open"
+            action={lyricsShown ? 'player-ui.player.close' : 'player-ui.lyrics.open'}
             className="icon-btn"
             aria-label={strings.playback.lyrics.title}
-            aria-pressed={panel.open && panel.tab === 'lyrics'}
+            aria-pressed={lyricsShown}
             onAct={() => {
               panel.toggle('lyrics');
             }}
@@ -94,10 +98,10 @@ export function PlayerBar() {
             <Icon name="lyrics" size={ICON_PX} />
           </ActionButton>
           <ActionButton
-            action="player-ui.queue.open"
+            action={queueShown ? 'player-ui.player.close' : 'player-ui.queue.open'}
             className="icon-btn"
             aria-label={strings.playback.queue.title}
-            aria-pressed={panel.open && panel.tab === 'queue'}
+            aria-pressed={queueShown}
             onAct={toggleQueue}
           >
             <Icon name="queue" size={ICON_PX} />
@@ -125,14 +129,6 @@ export function PlayerBar() {
           </div>
         )}
       </section>
-      {panel.optionsOpen && (
-        <OptionsSheet
-          snapshot={snapshot}
-          actions={player}
-          onBack={panel.closeOptions}
-          onClose={panel.closeOptions}
-        />
-      )}
     </>
   );
 }

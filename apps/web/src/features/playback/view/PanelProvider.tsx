@@ -8,13 +8,34 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useLocation } from 'react-router-dom';
 
 export type PanelTab = 'queue' | 'lyrics';
 
+export type PanelCover = 'none' | 'drawer' | 'full';
+
+export interface MediaSource {
+  readonly matches: (query: string) => boolean;
+  readonly subscribe: (query: string, listener: () => void) => () => void;
+}
+
 const WIDE_SCREEN = '(min-width: 1181px)';
 const DRAWER_SCREEN = '(max-width: 1180px)';
+const FULL_SCREEN = '(max-width: 760px)';
+
+const browserMedia: MediaSource = {
+  matches: (query) => typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
+  subscribe: (query, listener) => {
+    if (typeof window.matchMedia !== 'function') return () => undefined;
+    const list = window.matchMedia(query);
+    list.addEventListener('change', listener);
+    return () => {
+      list.removeEventListener('change', listener);
+    };
+  },
+};
 
 interface PanelState {
   readonly open: boolean;
@@ -24,8 +45,10 @@ interface PanelState {
 export interface PlayerPanel {
   readonly open: boolean;
   readonly tab: PanelTab;
+  readonly cover: PanelCover;
   readonly optionsOpen: boolean;
   readonly toggle: (tab?: PanelTab) => void;
+  readonly show: (tab: PanelTab) => void;
   readonly selectTab: (tab: PanelTab) => void;
   readonly close: () => void;
   readonly openOptions: () => void;
@@ -34,17 +57,24 @@ export interface PlayerPanel {
 
 const PanelContext = createContext<PlayerPanel | null>(null);
 
-function matches(query: string): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
-}
-
 interface PlayerPanelProviderProps {
   children: ReactNode;
+  media?: MediaSource | undefined;
 }
 
-export function PlayerPanelProvider({ children }: PlayerPanelProviderProps) {
+function useMedia(media: MediaSource, query: string): boolean {
+  const subscribe = useCallback(
+    (listener: () => void) => media.subscribe(query, listener),
+    [media, query],
+  );
+  return useSyncExternalStore(subscribe, () => media.matches(query));
+}
+
+export function PlayerPanelProvider({ children, media = browserMedia }: PlayerPanelProviderProps) {
+  const drawer = useMedia(media, DRAWER_SCREEN);
+  const fullScreen = useMedia(media, FULL_SCREEN);
   const [state, setState] = useState<PanelState>(() => ({
-    open: matches(WIDE_SCREEN),
+    open: media.matches(WIDE_SCREEN),
     tab: 'queue',
   }));
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -53,6 +83,9 @@ export function PlayerPanelProvider({ children }: PlayerPanelProviderProps) {
       if (prev.open && (tab === undefined || tab === prev.tab)) return { ...prev, open: false };
       return { open: true, tab: tab ?? prev.tab };
     });
+  }, []);
+  const show = useCallback((tab: PanelTab) => {
+    setState({ open: true, tab });
   }, []);
   const selectTab = useCallback((tab: PanelTab) => {
     setState((prev) => ({ ...prev, tab }));
@@ -73,21 +106,26 @@ export function PlayerPanelProvider({ children }: PlayerPanelProviderProps) {
     const here = `${pathname}${search}`;
     if (seen.current === here) return;
     seen.current = here;
-    if (matches(DRAWER_SCREEN)) close();
-  }, [pathname, search, close]);
+    if (drawer) close();
+  }, [pathname, search, drawer, close]);
+
+  let cover: PanelCover = 'none';
+  if (state.open && drawer) cover = fullScreen ? 'full' : 'drawer';
 
   const value = useMemo<PlayerPanel>(
     () => ({
       open: state.open,
       tab: state.tab,
+      cover,
       optionsOpen,
       toggle,
+      show,
       selectTab,
       close,
       openOptions,
       closeOptions,
     }),
-    [state, optionsOpen, toggle, selectTab, close, openOptions, closeOptions],
+    [state, cover, optionsOpen, toggle, show, selectTab, close, openOptions, closeOptions],
   );
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;
 }
@@ -102,4 +140,10 @@ export function usePlayerPanelOpen(): boolean {
   const { open } = usePlayerPanel();
   const { current } = usePlayerSnapshot();
   return open && current !== null;
+}
+
+export function usePanelCover(): PanelCover {
+  const { cover } = usePlayerPanel();
+  const { current } = usePlayerSnapshot();
+  return current === null ? 'none' : cover;
 }

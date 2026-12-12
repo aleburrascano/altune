@@ -34,6 +34,7 @@ export type {
 export { AlbumScreen } from '@features/search/view/AlbumScreen';
 export { ArtistScreen } from '@features/search/view/ArtistScreen';
 export { DiscoverLanding } from '@features/search/view/DiscoverLanding';
+export { FrameSearch } from '@features/search/view/FrameSearch';
 export { SearchProvider } from '@features/search/view/SearchProvider';
 export { SearchScreen } from '@features/search/view/SearchScreen';
 export { TopMatchButton } from '@features/search/view/TopMatchButton';

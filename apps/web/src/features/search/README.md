@@ -24,4 +24,4 @@ The "Add to playlist" button on a library track opens the sheet that `SearchProv
 
 `TopMatchButton` is what the library's featuring page shows when nothing is in the library for an artist: it searches the name (artist and track kinds, one result) and opens the server's top match. `src/web` passes it to the featuring screen, because a feature never imports another.
 
-`searchPath(query)` (a door export) is the address of a search for a query. The frame's top bar and the player panel's artist link use it, so the `q` parameter has one owner.
+The address of a search, `searchPath(query)`, lives in `@shared/routes` (this module re-exports it), so the player panel's artist link builds the same `/search?q=` without importing `search`. `FrameSearch` (a door export) is the search field of the frame's top bar: it submits through the same `useSubmitSearch` as the Search screen, so a top-bar search sends the same `search_submitted` journey, lands in the recent searches, and a query that is too short is refused with the same hint; then it opens `/search?q=`.

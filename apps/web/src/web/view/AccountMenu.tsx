@@ -1,15 +1,18 @@
 import { SignOutButton } from '@features/account';
 import { SETTINGS_PATH } from '@features/settings';
 import { strings } from '@generated/strings';
-import { ActionButton, ActionNavLink } from '@shared/actions';
+import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import { useEffect, useId, useRef, useState } from 'react';
+import { TabLink } from '@/web/view/TabLink';
+import type { NavTaps } from '@/web/view/useNavTaps';
 
 interface AccountMenuProps {
   email: string | undefined;
+  taps: NavTaps;
 }
 
-export function AccountMenu({ email }: AccountMenuProps) {
+export function AccountMenu({ email, taps }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -50,10 +53,10 @@ export function AccountMenu({ email }: AccountMenuProps) {
       {open && (
         <div id={menuId} className="menu">
           {email !== undefined && <p className="menu-label">{email}</p>}
-          <ActionNavLink action="app-shell.tab.select" to={SETTINGS_PATH}>
+          <TabLink to={SETTINGS_PATH} taps={taps}>
             <Icon name="settings" size={18} />
             {strings.settings.screen.title}
-          </ActionNavLink>
+          </TabLink>
           <hr />
           <SignOutButton />
         </div>

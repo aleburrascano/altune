@@ -9,9 +9,10 @@ import {
 import { trackOf } from '@features/playback/__tests__/playerHarness';
 import type { PlayerSnapshot } from '@features/playback/ports/player';
 import { expectAccessible } from '@testing/axe';
+import { DRAWER_PX, fakeMedia, WIDE_PX } from '@testing/screenWidth';
 import { fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const WITH_QUEUE: PlayerSnapshot = {
@@ -402,15 +403,114 @@ describe('keyboard shortcuts', () => {
     expect(actionsOf(recorded)).toEqual([]);
   });
 
-  it('opens the queue with q, records it like the Queue button, and closes it with q again', async () => {
+  it('opens the queue with q and records it like the Queue button', async () => {
     const recorded = recordingTelemetry();
     const user = renderPlayback(recording(WITH_QUEUE).player, { recorded });
 
     await user.keyboard('q');
+
     expect(screen.getByRole('list', { name: 'Up next' })).toBeVisible();
     expect(actionsOf(recorded)).toEqual(['player-ui.queue.open']);
+  });
+
+  it('never closes the panel with q: it opens Up next again, even from the lyrics tab', async () => {
+    const user = await openNowPlaying(recording(WITH_QUEUE).player);
+    await user.click(screen.getByRole('tab', { name: 'Lyrics' }));
 
     await user.keyboard('q');
+    expect(screen.getByRole('list', { name: 'Up next' })).toBeVisible();
+    await user.keyboard('q');
+
+    expect(screen.getByRole('list', { name: 'Up next' })).toBeVisible();
+  });
+});
+
+describe('what the bar records when it closes the panel', () => {
+  it('[player-ui.player.close] records the close, not an open, when the bar button closes the panel', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderPlayback(recording(WITH_QUEUE).player, { recorded });
+
+    await user.click(screen.getByRole('button', OPEN_PANEL));
+    await user.click(screen.getByRole('button', OPEN_PANEL));
+
+    expect(actionsOf(recorded)).toEqual(['player-ui.player.open', 'player-ui.player.close']);
+  });
+
+  it('records the close when the Queue and Lyrics buttons close their own tab, and an open when they switch', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderPlayback(recording(WITH_QUEUE).player, { recorded });
+
+    await user.click(screen.getByRole('button', { name: 'Queue' }));
+    await user.click(screen.getByRole('button', { name: 'Lyrics' }));
+    await user.click(screen.getByRole('button', { name: 'Lyrics' }));
+    await user.click(screen.getByRole('button', { name: 'Queue' }));
+
+    expect(actionsOf(recorded)).toEqual([
+      'player-ui.queue.open',
+      'player-ui.lyrics.open',
+      'player-ui.player.close',
+      'player-ui.queue.open',
+    ]);
+  });
+});
+
+describe('the panel by screen width', () => {
+  it('starts open above 1180px and closed at 1180px and below', () => {
+    renderPlayback(recording(WITH_QUEUE).player, { media: fakeMedia(WIDE_PX) });
+    expect(screen.getByRole('complementary', { name: 'Now playing' })).toBeVisible();
+    cleanup();
+
+    renderPlayback(recording(WITH_QUEUE).player, { media: fakeMedia(DRAWER_PX) });
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('closes after a navigation in the drawer widths', async () => {
+    const user = renderPlayback(recording(WITH_QUEUE).player, { media: fakeMedia(DRAWER_PX) });
+    await user.click(screen.getByRole('button', OPEN_PANEL));
+    expect(screen.getByRole('complementary')).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
+
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('stays open after a navigation above 1180px', async () => {
+    const user = renderPlayback(recording(WITH_QUEUE).player, { media: fakeMedia(WIDE_PX) });
+
+    await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
+
+    expect(screen.getByRole('complementary')).toBeVisible();
+  });
+
+  it('moves focus into the drawer, closes on Escape and gives focus back to its opener', async () => {
+    const user = renderPlayback(recording(WITH_QUEUE).player, { media: fakeMedia(DRAWER_PX) });
+    const opener = screen.getByRole('button', OPEN_PANEL);
+
+    await user.click(opener);
+    expect(screen.getByRole('complementary')).toHaveFocus();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('leaves focus where it was while the panel is a column beside the page', async () => {
+    const user = renderPlayback(recording(WITH_QUEUE).player, { media: fakeMedia(WIDE_PX) });
+
+    await user.click(screen.getByRole('button', { name: 'Close now playing' }));
+    const opener = screen.getByRole('button', OPEN_PANEL);
+    await user.click(opener);
+
+    expect(opener).toHaveFocus();
+  });
+
+  it('follows the window when it is resized across 1180px', async () => {
+    const media = fakeMedia(DRAWER_PX);
+    const user = renderPlayback(recording(WITH_QUEUE).player, { media });
+    await user.click(screen.getByRole('button', OPEN_PANEL));
+    media.setWidth(WIDE_PX);
+    await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
+
+    expect(screen.getByRole('complementary')).toBeVisible();
   });
 });

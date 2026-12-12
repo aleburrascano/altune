@@ -10,16 +10,12 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { useDevicePrefs } from '@shared/devicePrefs';
 import { Icon } from '@shared/icons';
+import { searchPath } from '@shared/routes';
 import { Thumb } from '@shared/ui';
 import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 const ICON_PX = 20;
-const SEARCH_PARAM = 'q';
-
-function searchHref(text: string): string {
-  return `/search?${new URLSearchParams({ [SEARCH_PARAM]: text }).toString()}`;
-}
 
 interface ArtistLineProps {
   track: QueueTrack;
@@ -27,12 +23,13 @@ interface ArtistLineProps {
 
 function ArtistLine({ track }: ArtistLineProps) {
   if (track.trackId === null) return <span className="muted">{track.artist}</span>;
-  return <Link to={searchHref(track.artist)}>{track.artist}</Link>;
+  return <Link to={searchPath(track.artist)}>{track.artist}</Link>;
 }
 
-function useEscapeToClose(onClose: () => void) {
+function useEscapeToClose(onClose: () => void, takeFocus: boolean) {
   const ref = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
+  const takeFocusRef = useRef(takeFocus);
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
@@ -40,6 +37,7 @@ function useEscapeToClose(onClose: () => void) {
     const panel = ref.current;
     if (panel === null) return undefined;
     const opener = document.activeElement;
+    if (takeFocusRef.current) panel.focus();
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
@@ -72,7 +70,7 @@ function OpenPanel({ current }: OpenPanelProps) {
   const panel = usePlayerPanel();
   const { shortcuts } = useDevicePrefs();
   const ids = useId();
-  const ref = useEscapeToClose(panel.close);
+  const ref = useEscapeToClose(panel.close, panel.cover !== 'none');
   const { failure } = snapshot;
   const labelId = `${ids}-label`;
   const tabs: readonly { tab: PanelTab; id: string; title: string }[] = [
@@ -82,7 +80,7 @@ function OpenPanel({ current }: OpenPanelProps) {
   const bodyId = `${ids}-body`;
   const activeTab = tabs.find(({ tab }) => tab === panel.tab) ?? tabs[0];
   return (
-    <aside ref={ref} className="panel" aria-labelledby={labelId}>
+    <aside ref={ref} className="panel" aria-labelledby={labelId} tabIndex={-1}>
       <div className="panel-head">
         <h2 className="kicker" id={labelId}>
           {strings.playback.nowPlaying.title}

@@ -22,13 +22,9 @@ export interface SearchHistoryControl {
   record: (query: string) => void;
 }
 
-export function useSearchHistory(): SearchHistoryControl {
+function useRecordMutation() {
   const { search } = useSearchPorts();
   const client = useQueryClient();
-  const telemetry = useTelemetry();
-  const list = useQuery(historyOptions(search));
-  const listKey = historyOptions(search).queryKey;
-
   const record = useMutation({
     mutationFn: (query: string) => search.recordHistory(query),
     onError: (error) => {
@@ -36,6 +32,22 @@ export function useSearchHistory(): SearchHistoryControl {
     },
     onSettled: () => client.invalidateQueries({ queryKey: searchKeys.history }),
   });
+  useReportQueryFailure(record.error, 'record_history');
+  return record;
+}
+
+export function useRecordSearch(): (query: string) => void {
+  return useRecordMutation().mutate;
+}
+
+export function useSearchHistory(): SearchHistoryControl {
+  const { search } = useSearchPorts();
+  const client = useQueryClient();
+  const telemetry = useTelemetry();
+  const list = useQuery(historyOptions(search));
+  const listKey = historyOptions(search).queryKey;
+
+  const record = useRecordMutation();
 
   const clear = useMutation({
     mutationFn: () => search.clearHistory(),
@@ -62,7 +74,6 @@ export function useSearchHistory(): SearchHistoryControl {
   });
 
   useReportQueryFailure(list.error, 'history');
-  useReportQueryFailure(record.error, 'record_history');
   useReportQueryFailure(clear.error, 'clear_history');
 
   return {
@@ -79,8 +90,6 @@ export function useSearchHistory(): SearchHistoryControl {
     clearFailure: clear.isError
       ? strings.search.recent.clear.failed({ reason: failureReason(failureKindOf(clear.error)) })
       : null,
-    record: (query) => {
-      record.mutate(query);
-    },
+    record: record.mutate,
   };
 }

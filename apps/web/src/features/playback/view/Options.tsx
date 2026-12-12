@@ -6,10 +6,7 @@ import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import { useId } from 'react';
 
-export type PlayerOptionsActions = Pick<
-  Player,
-  'setRate' | 'setVolume' | 'startSleep' | 'cancelSleep'
->;
+type PlayerOptionsActions = Pick<Player, 'setRate' | 'setVolume' | 'startSleep' | 'cancelSleep'>;
 
 interface PlayerOptionsProps {
   snapshot: PlayerSnapshot;

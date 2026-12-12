@@ -2,10 +2,9 @@ import { LIBRARY_PATH } from '@features/library';
 import { SEARCH_PATH } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { strings } from '@generated/strings';
-import { ActionNavLink } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
-import { beginNavTapped } from '@shared/telemetry';
+import { TabLink } from '@/web/view/TabLink';
 import type { NavTaps } from '@/web/view/useNavTaps';
 
 interface Destination {
@@ -29,20 +28,10 @@ export function FrameNav({ className, taps }: FrameNavProps) {
   return (
     <nav aria-label={strings.app.frame.sections.label} className={className}>
       {DESTINATIONS.map((destination) => (
-        <ActionNavLink
-          key={destination.to}
-          action="app-shell.tab.select"
-          to={destination.to}
-          journey={{
-            begin: (env) => beginNavTapped(env, { revisit: taps.revisit(destination.to) }),
-            onJourney: (journey) => {
-              taps.started(journey, destination.to);
-            },
-          }}
-        >
+        <TabLink key={destination.to} to={destination.to} taps={taps}>
           <Icon name={destination.icon} size={20} />
           {destination.title}
-        </ActionNavLink>
+        </TabLink>
       ))}
     </nav>
   );

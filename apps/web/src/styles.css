@@ -1587,6 +1587,10 @@ kbd {
   background-color: var(--color-canvas);
 }
 
+.panel:focus {
+  outline: none;
+}
+
 .panel-head {
   display: flex;
   align-items: center;
