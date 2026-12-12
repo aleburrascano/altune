@@ -16,7 +16,10 @@ type EventOutboxUnderTest interface {
 	Commit(t *testing.T, work database.TxWork)
 }
 
-const outboxScan = 10_000
+const (
+	outboxScan       = 10_000
+	contractDeferral = 10 * time.Minute
+)
 
 func probeEvent(subject string) domain.PipelineEvent {
 	fields := domain.PipelineFields{}
@@ -114,7 +117,7 @@ func contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless(t *testing.T, o 
 func contractDeferringAnEventCountsTheAttemptAndHoldsItBack(t *testing.T, o EventOutboxUnderTest) {
 	event := probeEvent("ref-defer")
 	staged(t, o, event)
-	until := clock.Now().UTC().Add(10 * time.Minute)
+	until := clock.Now().UTC().Add(contractDeferral)
 
 	if err := o.Defer(context.Background(), event.EventID(), until); err != nil {
 		t.Fatalf("Defer: %v", err)
