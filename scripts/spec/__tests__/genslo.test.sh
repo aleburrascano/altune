@@ -221,7 +221,8 @@ node "$script" --synth "$root" >"$conditional" 2>"$work/conditional.err" || fail
 tables=$(node -e '
   const out = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
   const slo = out.slos.find((s) => s.name === "search-results-ok");
-  process.stdout.write(`${slo.good[0].table} ${slo.good[0].payload.outcome} ${slo.bad[0].table} ${slo.bad[0].payload.outcome}`);
+  const row = (e) => [e.table, e.payload.outcome].join(" ");
+  process.stdout.write([row(slo.good[0]), row(slo.bad[0])].join(" "));
 ' "$conditional")
 [ "$tables" = "open_client_events ok client_events error" ] || fail "an event whose payload meets its none_when goes to the open table and one that does not stays signed in, got: $tables"
 
