@@ -30,6 +30,7 @@
     {"id": "library-browse.albums.retry", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.artists.retry", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.playlists.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.query.clear", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.track.tap", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.track.play", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.track.queue", "screen": "library", "event": "action_performed"},

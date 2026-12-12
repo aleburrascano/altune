@@ -482,6 +482,7 @@ export type ActionName =
   | 'library-browse.filter.select'
   | 'library-browse.play-all'
   | 'library-browse.playlists.retry'
+  | 'library-browse.query.clear'
   | 'library-browse.query.submit'
   | 'library-browse.shuffle'
   | 'library-browse.track-delete.cancel'

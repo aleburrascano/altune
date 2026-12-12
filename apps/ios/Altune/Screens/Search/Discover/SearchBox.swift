@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct SearchBox: View {
@@ -7,6 +8,7 @@ struct SearchBox: View {
     @Binding var text: String
     let onSubmit: () -> Void
     let onClear: () -> Void
+    var clearAction = ActionName.discoverQueryClear
 
     @Environment(\.palette) private var palette
     @FocusState private var isFocused: Bool
@@ -27,7 +29,7 @@ struct SearchBox: View {
                 .accessibilityIdentifier("search-field")
             if !text.isEmpty {
                 IconButton(
-                    name: .discoverQueryClear,
+                    name: clearAction,
                     icon: Icon.cancelCircleFilled,
                     label: Strings.Search.Query.Clear.label,
                     action: onClear
