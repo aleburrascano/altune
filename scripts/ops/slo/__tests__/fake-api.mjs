@@ -73,6 +73,13 @@ function count(body) {
   if (found.outcome === 'good') cell.good += 1;
 }
 
+const SERVER_ONLY = new Set(
+  catalog
+    .filter((e) => Object.keys(e.senders ?? {}).length > 0)
+    .filter((e) => Object.keys(e.senders).every((name) => name === 'server'))
+    .map((e) => e.name),
+);
+
 const CONDITIONAL_OPEN = new Map(
   catalog
     .filter((e) => e.session?.none_when !== undefined)
@@ -106,7 +113,7 @@ function checkOpen(req, body) {
 function checkSigned(req, table, body) {
   if (tokenOf(req) !== 'tok-sender@x') return 401;
   if (req.headers['x-altune-platform'] !== 'synthetic') return 'wrong platform header';
-  if (!live.has(body.type)) return 'discovery.invalid_event_type';
+  if (!live.has(body.type) || SERVER_ONLY.has(body.type)) return 'discovery.invalid_event_type';
   if (signedOutByPayload(body)) return 'discovery.invalid_event';
   if (table === 'search_events' && !UUID.test(body.event_id ?? ''))
     return 'discovery.invalid_event';

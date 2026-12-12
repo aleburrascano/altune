@@ -34,7 +34,7 @@ const MAX_RETRY_AFTER_SECONDS = 70;
 const MAX_RATE_WAITS = 6;
 
 const usage =
-  "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven) and which wait on a planned event; send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; the sender paces itself to at most SLO_PROOF_CHANNEL_BUDGET events (default 250) per SLO_PROOF_BUDGET_WINDOW_MS (default 60000) on each channel, below the route's 300 a minute; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
+  "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven), which wait on a planned event (pending) and which a live event only the server sends feeds (server, never sent); send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; the sender paces itself to at most SLO_PROOF_CHANNEL_BUDGET events (default 250) per SLO_PROOF_BUDGET_WINDOW_MS (default 60000) on each channel, below the route's 300 a minute; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
 
 function die(code, message) {
   console.error(`synthetic-sender: ${message}`);
@@ -56,17 +56,28 @@ function inputs() {
   );
   const catalog = readJson(process.env.SLO_PROOF_CATALOG ?? DEFAULT_CATALOG, 'the event catalog');
   const live = new Set(catalog.events.filter((e) => e.status === 'live').map((e) => e.name));
-  return { slos: journeys.slos, live, catalog };
+  const serverSent = new Set(
+    catalog.events.filter((e) => e.status === 'live' && serverOnly(e.senders)).map((e) => e.name),
+  );
+  return { slos: journeys.slos, live, serverSent, catalog };
 }
 
-function split({ slos, live }) {
+function serverOnly(senders) {
+  const names = Object.keys(senders ?? {});
+  return names.length > 0 && names.every((name) => name === 'server');
+}
+
+function split({ slos, live, serverSent }) {
   const driven = [];
   const pending = [];
+  const server = [];
   for (const slo of slos) {
     const types = [...slo.good, ...slo.bad].map((e) => e.event_type);
-    (types.every((t) => live.has(t)) ? driven : pending).push(slo);
+    if (!types.every((t) => live.has(t))) pending.push(slo);
+    else if (types.some((t) => serverSent.has(t))) server.push(slo);
+    else driven.push(slo);
   }
-  return { driven, pending };
+  return { driven, pending, server };
 }
 
 function describe(slo) {
@@ -74,9 +85,13 @@ function describe(slo) {
 }
 
 function plan(data) {
-  const { driven, pending } = split(data);
+  const { driven, pending, server } = split(data);
   console.log(
-    JSON.stringify({ driven: driven.map(describe), pending: pending.map((s) => s.name) }),
+    JSON.stringify({
+      driven: driven.map(describe),
+      pending: pending.map((s) => s.name),
+      server: server.map((s) => s.name),
+    }),
   );
 }
 

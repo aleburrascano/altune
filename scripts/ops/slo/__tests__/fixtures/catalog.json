@@ -27,6 +27,13 @@
       "session": "none",
       "example": {}
     },
+    {
+      "name": "grade_written",
+      "channel": "operational",
+      "status": "live",
+      "senders": { "server": "pipeline" },
+      "example": {}
+    },
     { "name": "oauth_started", "channel": "operational", "status": "planned", "example": {} }
   ]
 }

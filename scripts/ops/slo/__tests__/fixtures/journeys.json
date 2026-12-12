@@ -106,6 +106,27 @@
       ]
     },
     {
+      "name": "server-fixture-live",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "grade_written",
+          "correlation_id": "synth-server-fixture-live-good",
+          "offset_ms": 0,
+          "payload": {}
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "grade_written",
+          "correlation_id": "synth-server-fixture-live-bad",
+          "offset_ms": 0,
+          "payload": {}
+        }
+      ]
+    },
+    {
       "name": "account-fixture-planned",
       "good": [
         {
