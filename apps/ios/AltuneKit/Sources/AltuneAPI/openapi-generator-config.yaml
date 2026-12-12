@@ -15,9 +15,7 @@ filter:
     - /auth/v1/verify
     - /v1/audio-urls
     - /v1/discovery/albums/{provider}/{externalId}/tracks
-    - /v1/discovery/artists/{provider}/{externalId}/albums
     - /v1/discovery/artists/{provider}/{externalId}/content
-    - /v1/discovery/artists/{provider}/{externalId}/top-tracks
     - /v1/discovery/artists/{provider}/{externalId}/unreleased
     - /v1/discovery/enrichment
     - /v1/discovery/enrichment/deezer

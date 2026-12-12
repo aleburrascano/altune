@@ -89,10 +89,6 @@ func withProvider(
 const (
 	maxAlbumTracks = 250
 
-	topTracksDefaultLimit      = 5
-	topTracksMaxLimit          = 50
-	artistAlbumsDefaultLimit   = 50
-	artistAlbumsMaxLimit       = 100
 	relatedTracksDefaultLimit  = 20
 	relatedTracksMaxLimit      = 50
 	artistContentTracksDefault = 5
@@ -142,44 +138,6 @@ func (h *contentHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Reques
 			dto := contentFetchToDTO(resp, httpserver.SpellingOf(ctx))
 			h.ownership.enrichAlbumOwnership(ctx, requestuser.UserID(r), albumTrackItems(albumTitle, dto.Items))
 			httpserver.WriteJSON(w, http.StatusOK, dto)
-		})
-}
-
-func (h *contentHandler) handleArtistTopTracks(w http.ResponseWriter, r *http.Request) {
-	withProvider(w, r,
-		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
-			limit, ok := parseLimit(w, r, "limit", topTracksDefaultLimit, topTracksMaxLimit)
-			if !ok {
-				return
-			}
-			known := knownIDsParam(r)
-
-			resp, err := h.artistSvc.GetTopTracks(ctx, pn, externalID, known, limit)
-			if err != nil {
-				failContentFetch(w, r, err, "get artist top tracks", provider, externalID)
-				return
-			}
-
-			h.writeContentFetch(w, r, resp)
-		})
-}
-
-func (h *contentHandler) handleArtistAlbums(w http.ResponseWriter, r *http.Request) {
-	withProvider(w, r,
-		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
-			limit, ok := parseLimit(w, r, "limit", artistAlbumsDefaultLimit, artistAlbumsMaxLimit)
-			if !ok {
-				return
-			}
-			known := knownIDsParam(r)
-
-			resp, err := h.artistSvc.GetAlbums(ctx, pn, externalID, known, limit)
-			if err != nil {
-				failContentFetch(w, r, err, "get artist albums", provider, externalID)
-				return
-			}
-
-			h.writeContentFetch(w, r, resp)
 		})
 }
 
@@ -293,7 +251,5 @@ func (h *contentHandler) mount(r chi.Router) {
 	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), user, rate, tracks, contentErrors())
 	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](), user, rate,
 		apispec.Returns[ArtistContentResponseDTO](http.StatusOK), contentErrors())
-	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[topTracksQuery](), user, rate, tracks, contentErrors())
-	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistAlbumsQuery](), user, rate, tracks, contentErrors())
 	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[relatedTracksQuery](), user, rate, tracks, contentErrors())
 }

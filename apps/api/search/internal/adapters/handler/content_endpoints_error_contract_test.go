@@ -109,8 +109,6 @@ var contentErrorEndpoints = []struct {
 	path string
 }{
 	{name: "album tracks", path: "/discovery/albums/%s/id-1/tracks"},
-	{name: "artist top tracks", path: "/discovery/artists/%s/id-1/top-tracks"},
-	{name: "artist albums", path: "/discovery/artists/%s/id-1/albums"},
 	{name: "related tracks", path: "/discovery/tracks/%s/id-1/related"},
 	{name: "artist content", path: "/discovery/artists/%s/id-1/content"},
 }
