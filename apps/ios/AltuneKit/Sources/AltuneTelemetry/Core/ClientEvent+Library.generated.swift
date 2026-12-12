@@ -1,5 +1,12 @@
 public enum LibraryOpenedStart: JourneyStart {
+    public typealias Step = LibraryOpenedStep
     public static let eventType = EventType.libraryOpened
+}
+
+public enum LibraryOpenedStep: String, Sendable {
+    case cacheReadMs = "cache_read_ms"
+    case fetchFirstPageMs = "fetch_first_page_ms"
+    case mapAndRenderMs = "map_and_render_ms"
 }
 
 public protocol LibraryFirstPageShownStarts: JourneyStart {}
@@ -7,7 +14,14 @@ public protocol LibraryFirstPageShownStarts: JourneyStart {}
 extension LibraryOpenedStart: LibraryFirstPageShownStarts {}
 
 public enum ListEndNearStart: JourneyStart {
+    public typealias Step = ListEndNearStep
     public static let eventType = EventType.listEndNear
+}
+
+public enum ListEndNearStep: String, Sendable {
+    case appendAndRenderMs = "append_and_render_ms"
+    case fetchPageMs = "fetch_page_ms"
+    case renderMs = "render_ms"
 }
 
 public protocol NextPageShownStarts: JourneyStart {}
@@ -29,7 +43,13 @@ public enum EventPlaylistChangeRequestedKind: String, EventValue, Sendable {
 }
 
 public enum PlaylistChangeRequestedStart: JourneyStart {
+    public typealias Step = PlaylistChangeRequestedStep
     public static let eventType = EventType.playlistChangeRequested
+}
+
+public enum PlaylistChangeRequestedStep: String, Sendable {
+    case responseToShownMs = "response_to_shown_ms"
+    case tapToRequestMs = "tap_to_request_ms"
 }
 
 public enum EventPlaylistChangeFinishedFailureCode: String, EventValue, Sendable {
@@ -50,25 +70,17 @@ public enum EventSelectionActionConfirmedKind: String, EventValue, Sendable {
 }
 
 public enum SelectionActionConfirmedStart: JourneyStart {
+    public typealias Step = SelectionActionConfirmedStep
     public static let eventType = EventType.selectionActionConfirmed
+}
+
+public enum SelectionActionConfirmedStep: String, Sendable {
+    case runMs = "run_ms"
 }
 
 public protocol SelectionActionFinishedStarts: JourneyStart {}
 
 extension SelectionActionConfirmedStart: SelectionActionFinishedStarts {}
-
-public enum EventChangeAcknowledgedKind: String, EventValue, Sendable {
-    case save
-    case playlistCreate = "playlist_create"
-    case rename
-    case add
-    case remove
-    case reorder
-}
-
-public enum ChangeAcknowledgedStart: JourneyStart {
-    public static let eventType = EventType.changeAcknowledged
-}
 
 extension ClientEvent {
     public static func beginLibraryOpened(
@@ -84,6 +96,12 @@ extension ClientEvent {
         )
     }
 
+    private static let libraryFirstPageShownStepLimits: [String: Int] = [
+        "cache_read_ms": 86_400_000,
+        "fetch_first_page_ms": 86_400_000,
+        "map_and_render_ms": 86_400_000,
+    ]
+
     public static func endLibraryFirstPageShown<Start: LibraryFirstPageShownStarts>(
         journey: Journey<Start>,
         cacheReadMs: Int?? = nil,
@@ -93,7 +111,7 @@ extension ClientEvent {
         repeatFetchOfSamePage: Bool?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .libraryFirstPageShown,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -105,6 +123,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.libraryFirstPageShownStepLimits)
     }
 
     public static func beginListEndNear(
@@ -120,6 +139,12 @@ extension ClientEvent {
         )
     }
 
+    private static let nextPageShownStepLimits: [String: Int] = [
+        "fetch_page_ms": 86_400_000,
+        "append_and_render_ms": 86_400_000,
+        "render_ms": 86_400_000,
+    ]
+
     public static func endNextPageShown<Start: NextPageShownStarts>(
         journey: Journey<Start>,
         fetchPageMs: Int?? = nil,
@@ -128,7 +153,7 @@ extension ClientEvent {
         renderMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .nextPageShown,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -139,7 +164,13 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.nextPageShownStepLimits)
     }
+
+    private static let trackRowShownStepLimits: [String: Int] = [
+        "tap_to_request_ms": 86_400_000,
+        "response_to_row_shown_ms": 86_400_000,
+    ]
 
     public static func endTrackRowShown<Start: TrackRowShownStarts>(
         journey: Journey<Start>,
@@ -148,7 +179,7 @@ extension ClientEvent {
         responseToRowShownMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .trackRowShown,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -158,6 +189,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.trackRowShownStepLimits)
     }
 
     public static func beginPlaylistChangeRequested(
@@ -177,6 +209,11 @@ extension ClientEvent {
         )
     }
 
+    private static let playlistChangeFinishedStepLimits: [String: Int] = [
+        "tap_to_request_ms": 86_400_000,
+        "response_to_shown_ms": 86_400_000,
+    ]
+
     public static func endPlaylistChangeFinished<Start: PlaylistChangeFinishedStarts>(
         journey: Journey<Start>,
         succeeded: Bool?? = nil,
@@ -186,7 +223,7 @@ extension ClientEvent {
         responseToShownMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .playlistChangeFinished,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -198,6 +235,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.playlistChangeFinishedStepLimits)
     }
 
     public static func beginSelectionActionConfirmed(
@@ -219,6 +257,8 @@ extension ClientEvent {
         )
     }
 
+    private static let selectionActionFinishedStepLimits: [String: Int] = ["run_ms": 86_400_000]
+
     public static func endSelectionActionFinished<Start: SelectionActionFinishedStarts>(
         journey: Journey<Start>,
         allItemsDone: Bool?? = nil,
@@ -231,7 +271,7 @@ extension ClientEvent {
         retries: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .selectionActionFinished,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -246,24 +286,6 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
-    }
-
-    public static func beginChangeAcknowledged(
-        env: JourneyEnv,
-        kind: EventChangeAcknowledgedKind?? = nil,
-        otherDeviceOnline: Bool?? = nil
-    ) -> StartedJourney<ChangeAcknowledgedStart> {
-        let journey = Journey<ChangeAcknowledgedStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .changeAcknowledged,
-                correlationID: journey.correlationID,
-                payload: EventPayload.object([
-                    "kind": EventPayload.field(kind),
-                    "other_device_online": EventPayload.field(otherDeviceOnline),
-                ])
-            )
-        )
+        return journey.withSteps(event, limits: Self.selectionActionFinishedStepLimits)
     }
 }

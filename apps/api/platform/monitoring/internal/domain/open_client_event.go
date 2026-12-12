@@ -10,31 +10,6 @@ import (
 	"time"
 )
 
-type OpenEventType string
-
-const (
-	OpenEventSigninSubmitted       OpenEventType = "signin_submitted"
-	OpenEventScreenView            OpenEventType = "screen_view"
-	OpenEventFailureShown          OpenEventType = "failure_shown"
-	OpenEventOauthStarted          OpenEventType = "oauth_started"
-	OpenEventOauthReturned         OpenEventType = "oauth_returned"
-	OpenEventOauthFinished         OpenEventType = "oauth_finished"
-	OpenEventSignupSubmitted       OpenEventType = "signup_submitted"
-	OpenEventSignupResult          OpenEventType = "signup_result"
-	OpenEventMailRequestSent       OpenEventType = "mail_request_sent"
-	OpenEventMailHandoffReported   OpenEventType = "mail_handoff_reported"
-	OpenEventRecoverSubmitted      OpenEventType = "recover_submitted"
-	OpenEventCheckEmailNoticeShown OpenEventType = "check_email_notice_shown"
-	OpenEventAuthLinkOpened        OpenEventType = "auth_link_opened"
-	OpenEventLinkOutcomeShown      OpenEventType = "link_outcome_shown"
-	OpenEventPasswordSubmitted     OpenEventType = "password_submitted"
-	OpenEventSignedOutScreenShown  OpenEventType = "signed_out_screen_shown"
-	OpenEventProcessStarted        OpenEventType = "process_started"
-	OpenEventFirstFrame            OpenEventType = "first_frame"
-	OpenEventAppUsable             OpenEventType = "app_usable"
-	OpenEventSessionResolved       OpenEventType = "session_resolved"
-)
-
 const (
 	OpenEventRetention         = 7 * 24 * time.Hour
 	MaxOpenEventPayloadKeys    = 12
@@ -57,28 +32,6 @@ var DefaultOpenEventLimits = OpenEventLimits{
 	DailyRows:       20000,
 }
 
-var openEventTypes = []OpenEventType{
-	OpenEventScreenView, OpenEventFailureShown, OpenEventSigninSubmitted, OpenEventOauthStarted,
-	OpenEventOauthReturned, OpenEventOauthFinished, OpenEventSignupSubmitted, OpenEventSignupResult,
-	OpenEventMailRequestSent, OpenEventMailHandoffReported, OpenEventRecoverSubmitted,
-	OpenEventCheckEmailNoticeShown, OpenEventAuthLinkOpened, OpenEventLinkOutcomeShown,
-	OpenEventPasswordSubmitted, OpenEventSignedOutScreenShown, OpenEventProcessStarted,
-	OpenEventFirstFrame, OpenEventAppUsable, OpenEventSessionResolved,
-}
-
-var openScreenRoutes = map[string]string{
-	"sign_in":         "/sign-in",
-	"sign_up":         "/sign-up",
-	"forgot_password": "/forgot-password",
-	"check_email":     "/check-email",
-	"link_failure":    "/link-failure",
-	"auth_callback":   "/auth/callback",
-	"auth_confirm":    "/auth/confirm",
-	"auth_recovery":   "/auth/recovery",
-}
-
-var openFailureAreas = map[string]bool{"signin": true, "signup": true, "recover": true, "link": true}
-
 var openPlatforms = map[string]bool{"web": true, "ios": true}
 
 var openAppVersion = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,32}$`)
@@ -86,12 +39,8 @@ var openAppVersion = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,32}$`)
 var ErrOpenEventNotAccepted = errors.New("event type is not accepted without a session")
 
 func ParseOpenEventType(s string) (OpenEventType, bool) {
-	for _, t := range openEventTypes {
-		if string(t) == s {
-			return t, true
-		}
-	}
-	return "", false
+	t, ok := openEventTypes[s]
+	return t, ok
 }
 
 type OpenClientEvent struct {
@@ -159,33 +108,25 @@ func (e OpenClientEvent) validatePayload() error {
 }
 
 func (e OpenClientEvent) validateByType() ([]string, error) {
-	if e.Type == OpenEventScreenView {
-		return []string{"screen"}, e.validateScreen()
+	condition, conditional := sessionConditions[string(e.Type)]
+	if !conditional {
+		return nil, nil
 	}
-	if e.Type == OpenEventFailureShown {
-		return nil, e.validateArea()
+	if !condition.holds(e.Payload) {
+		return nil, NewInvalidClientEventError(fmt.Sprintf("payload.%s must be a value that needs no session", condition.field))
+	}
+	if e.Type == OpenEventScreenView {
+		return []string{"screen"}, e.validateRoute()
 	}
 	return nil, nil
 }
 
-func (e OpenClientEvent) validateArea() error {
-	var area string
-	if !e.string("area", &area) || !openFailureAreas[area] {
-		return NewInvalidClientEventError("payload.area must be signin, signup, recover or link")
-	}
-	return nil
-}
-
-func (e OpenClientEvent) validateScreen() error {
+func (e OpenClientEvent) validateRoute() error {
 	var screen, route string
 	if !e.string("screen", &screen) {
 		return NewInvalidClientEventError("payload.screen must be a signed-out screen")
 	}
-	want, known := openScreenRoutes[screen]
-	if !known {
-		return NewInvalidClientEventError("payload.screen must be a signed-out screen")
-	}
-	if !e.string("route", &route) || route != want {
+	if !e.string("route", &route) || route != openScreenRoutes[screen] {
 		return NewInvalidClientEventError("payload.route must be the route of the screen")
 	}
 	return nil

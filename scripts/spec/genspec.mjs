@@ -18,6 +18,7 @@ const usage =
   'usage: genspec.mjs [--check] [root] | genspec.mjs --uses <event> [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json, and the error catalog, spec/errors/codes.json); with --check it writes nothing and fails when a file differs from a fresh generation; with --uses it prints, one per line, each SLO in spec/slo that names the event as its start or end; exit 0 pass, 1 differs, a catalog is invalid or the event is unknown, 2 usage or a missing tool';
 
 const MONITORING_GO = 'apps/api/platform/monitoring/internal/domain/event_types.generated.go';
+const OPEN_EVENTS_GO = 'apps/api/platform/monitoring/internal/domain/open_events.generated.go';
 const SEARCH_GO = 'apps/api/search/internal/domain/event_types.generated.go';
 const CODES_GO = 'apps/api/shared/apierror/codes.generated.go';
 const KIND_STATUS_GO = 'apps/api/shared/httpserver/kind_status.generated.go';
@@ -95,6 +96,35 @@ function searchGo(catalog) {
   for (const name of names) lines.push(`${goString(name)}: true,`);
   lines.push('}', '', 'var legacyEventNames = map[string]string{');
   for (const [alias, name] of aliases) lines.push(`${goString(alias)}: ${goString(name)},`);
+  lines.push('}', '');
+  return lines.join('\n');
+}
+
+function openEventsGo(catalog) {
+  const accepted = catalog.events.filter(
+    (event) => event.channel === 'operational' && event.session !== 'required',
+  );
+  const sessionless = accepted.filter((event) => event.session === 'none');
+  const conditional = accepted.filter((event) => typeof event.session === 'object');
+  const signedOut = (catalog.screens ?? []).filter((screen) => screen.access === 'signed_out');
+  const identifier = (event) => `OpenEvent${pascal(event.name)}`;
+  const lines = ['package domain', '', 'type OpenEventType string', '', 'const ('];
+  for (const event of accepted)
+    lines.push(`${identifier(event)} OpenEventType = ${goString(event.name)}`);
+  lines.push(')', '', 'var openEventTypes = map[string]OpenEventType{');
+  for (const event of accepted) lines.push(`${goString(event.name)}: ${identifier(event)},`);
+  lines.push('}', '', 'var sessionlessEventTypes = map[string]bool{');
+  for (const event of sessionless) lines.push(`${goString(event.name)}: true,`);
+  lines.push('}', '', 'var sessionConditions = map[string]sessionCondition{');
+  for (const event of conditional) {
+    const { field, values } = event.session.noneWhen;
+    lines.push(`${goString(event.name)}: {field: ${goString(field)}, values: map[string]bool{`);
+    for (const value of values) lines.push(`${goString(value)}: true,`);
+    lines.push('}},');
+  }
+  lines.push('}', '', 'var openScreenRoutes = map[string]string{');
+  for (const screen of signedOut)
+    lines.push(`${goString(screen.name)}: ${goString(screen.route)},`);
   lines.push('}', '');
   return lines.join('\n');
 }
@@ -239,6 +269,7 @@ function biomeFormat(source, path) {
 function outputsOf(events, errors, journeys) {
   return [
     { path: MONITORING_GO, content: gofmt(monitoringGo(events)) },
+    { path: OPEN_EVENTS_GO, content: gofmt(openEventsGo(events)) },
     { path: SEARCH_GO, content: gofmt(searchGo(events)) },
     { path: FIELDS_GO, content: gofmt(eventFieldsGo(events)) },
     { path: UNDECLARED_SQL, content: undeclaredFieldsSql(events) },

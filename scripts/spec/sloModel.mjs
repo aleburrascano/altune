@@ -3,11 +3,15 @@ import { ROUTE_SOURCE, SloSpecError } from './sloSpec.mjs';
 
 export const GRACE_MS = 30000;
 const MAX_ROUTE_LENGTH = 200;
-const CHANNEL_TABLES = { operational: 'client_events', discovery: 'search_events' };
 const SHARED_EVENT_COLUMNS =
   'event_type, event_id, correlation_id, payload, occurred_at, platform, app_version';
 const SIGNED_AND_OPEN_EVENTS = `(SELECT id, user_id, ${SHARED_EVENT_COLUMNS}, synced_from_prod FROM client_events UNION ALL SELECT id, NULL::uuid AS user_id, ${SHARED_EVENT_COLUMNS}, false AS synced_from_prod FROM open_client_events)`;
 const CHANNEL_SOURCES = { operational: SIGNED_AND_OPEN_EVENTS, discovery: 'search_events' };
+
+function tableOf(event) {
+  if (event.channel === 'discovery') return 'search_events';
+  return event.session === 'none' ? 'open_client_events' : 'client_events';
+}
 const ROUTE_KEYS = {
   notStatus: {
     holds: (v) => Number.isInteger(v) && v >= 100 && v <= 599,
@@ -122,21 +126,22 @@ function eventSlo(catalog, slo, resolution) {
   );
   if (resolution.problems.length > before) return undefined;
   const events = hasStart ? [start, end] : [end];
-  const tables = events.map((e) => CHANNEL_TABLES[e.channel]);
-  if (tables.includes(undefined)) {
+  const sources = events.map((e) => CHANNEL_SOURCES[e.channel]);
+  if (sources.includes(undefined)) {
     resolution.add(
       slo,
-      `an event of channel ${events.find((e) => CHANNEL_TABLES[e.channel] === undefined).channel} has no table`,
+      `an event of channel ${events.find((e) => CHANNEL_SOURCES[e.channel] === undefined).channel} has no table`,
     );
     return undefined;
   }
+  const tables = events.map(tableOf);
   return {
     shape: hasStart ? 'timed' : 'instance',
     route: '',
     routeNotStatus: 0,
     routeNotRejectReason: '',
     tables,
-    sources: events.map((e) => CHANNEL_SOURCES[e.channel]),
+    sources,
     events: events.map((e) => e.name),
     pending: events.filter((e) => e.status !== 'live').map((e) => e.name),
     sides,
@@ -167,10 +172,12 @@ function groupKey(slo) {
   return [slo.shape, ...slo.events, ...slo.sources, predicatesSql(slo.total)].join('|');
 }
 
-function sameJourneyOwner(startSource) {
-  return startSource === SIGNED_AND_OPEN_EVENTS
-    ? '(s.user_id IS NULL OR x.user_id = s.user_id)'
-    : 'x.user_id = s.user_id';
+function sameJourneyOwner(startSource, endSource) {
+  const userless = [];
+  if (startSource === SIGNED_AND_OPEN_EVENTS) userless.push('s.user_id IS NULL');
+  if (endSource === SIGNED_AND_OPEN_EVENTS) userless.push('x.user_id IS NULL');
+  const owners = [...userless, 'x.user_id = s.user_id'];
+  return owners.length === 1 ? owners[0] : `(${owners.join(' OR ')})`;
 }
 
 function timedSql(group, goods) {
@@ -191,7 +198,7 @@ function timedSql(group, goods) {
     `${columns.join(', ')}`,
     `FROM ${startSource} s`,
     `LEFT JOIN LATERAL (SELECT x.payload FROM ${endSource} x`,
-    `WHERE ${sameJourneyOwner(startSource)} AND x.correlation_id = s.correlation_id AND x.event_type = '${end}' AND NOT x.synced_from_prod`,
+    `WHERE ${sameJourneyOwner(startSource, endSource)} AND x.correlation_id = s.correlation_id AND x.event_type = '${end}' AND NOT x.synced_from_prod`,
     'ORDER BY x.occurred_at, x.id LIMIT 1) e ON TRUE',
     `WHERE s.event_type = '${start}' AND NOT s.synced_from_prod AND s.correlation_id IS NOT NULL AND s.occurred_at >= $1::timestamptz AND s.occurred_at < $2::timestamptz`,
     'GROUP BY 1, 2',

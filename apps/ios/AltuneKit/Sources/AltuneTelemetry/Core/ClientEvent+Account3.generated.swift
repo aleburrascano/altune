@@ -1,3 +1,35 @@
+public enum EventLinkOutcomeShownOutcome: String, EventValue, Sendable {
+    case signedIn = "signed_in"
+    case resetForm = "reset_form"
+    case failed
+}
+
+public protocol LinkOutcomeShownStarts: JourneyStart {}
+
+extension AuthLinkOpenedStart: LinkOutcomeShownStarts {}
+
+public enum PasswordSubmittedStart: JourneyStart {
+    public typealias Step = PasswordSubmittedStep
+    public static let eventType = EventType.passwordSubmitted
+}
+
+public enum PasswordSubmittedStep: String, Sendable {
+    case codeExchangeRequestMs = "code_exchange_request_ms"
+    case parseLinkMs = "parse_link_ms"
+    case parseRedirectMs = "parse_redirect_ms"
+    case persistSessionMs = "persist_session_ms"
+    case routeMs = "route_ms"
+    case routeToLibraryMs = "route_to_library_ms"
+    case tokenRequestMs = "token_request_ms"
+    case updateRequestMs = "update_request_ms"
+    case validateFormMs = "validate_form_ms"
+    case verifyRequestMs = "verify_request_ms"
+}
+
+public enum PasswordUpdatedStart: JourneyStart {
+    public static let eventType = EventType.passwordUpdated
+}
+
 public protocol OthersRevokeFinishedStarts: JourneyStart {}
 
 extension PasswordUpdatedStart: OthersRevokeFinishedStarts {}
@@ -10,7 +42,23 @@ public enum EventAppOpenedChangeEvent: String, EventValue, Sendable {
 }
 
 public enum AppOpenedStart: JourneyStart {
+    public typealias Step = AppOpenedStep
     public static let eventType = EventType.appOpened
+}
+
+public enum AppOpenedStep: String, Sendable {
+    case ageMs = "age_ms"
+    case fetchSavedQueueMs = "fetch_saved_queue_ms"
+    case fileCheckMs = "file_check_ms"
+    case indexLoadMs = "index_load_ms"
+    case loadTracksMs = "load_tracks_ms"
+    case persistSessionMs = "persist_session_ms"
+    case positionMs = "position_ms"
+    case readStoredSessionMs = "read_stored_session_ms"
+    case refreshRequestMs = "refresh_request_ms"
+    case renderMs = "render_ms"
+    case seekToPositionMs = "seek_to_position_ms"
+    case tokenStillFreshMs = "token_still_fresh_ms"
 }
 
 public protocol SessionResolvedStarts: JourneyStart {}
@@ -18,32 +66,104 @@ public protocol SessionResolvedStarts: JourneyStart {}
 extension AppOpenedStart: SessionResolvedStarts {}
 
 public enum RefreshStartedStart: JourneyStart {
+    public typealias Step = RefreshStartedStep
     public static let eventType = EventType.refreshStarted
 }
 
-public enum EventRefreshDoneTrigger: String, EventValue, Sendable {
-    case timer
-    case resume
-    case unauthorized
-}
-
-public protocol RefreshDoneStarts: JourneyStart {}
-
-extension RefreshStartedStart: RefreshDoneStarts {}
-
-public enum RefreshFailedStart: JourneyStart {
-    public static let eventType = EventType.refreshFailed
-}
-
-public protocol SessionStateStarts: JourneyStart {}
-
-extension RefreshFailedStart: SessionStateStarts {}
-
-public enum SignoutConfirmedStart: JourneyStart {
-    public static let eventType = EventType.signoutConfirmed
+public enum RefreshStartedStep: String, Sendable {
+    case persistSessionMs = "persist_session_ms"
+    case refreshRequestMs = "refresh_request_ms"
 }
 
 extension ClientEvent {
+    public static func buildLinkOutcomeShown(
+        outcome: EventLinkOutcomeShownOutcome?? = nil,
+        signedInAfter: Bool?? = nil,
+        failureShown: Bool?? = nil,
+        parseLinkMs: Int?? = nil,
+        verifyRequestMs: Int?? = nil,
+        serverVerifyMs: Int?? = nil,
+        persistSessionMs: Int?? = nil,
+        routeMs: Int?? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .linkOutcomeShown,
+            payload: EventPayload.object([
+                "outcome": EventPayload.field(outcome),
+                "signed_in_after": EventPayload.field(signedInAfter),
+                "failure_shown": EventPayload.field(failureShown),
+                "parse_link_ms": EventPayload.field(parseLinkMs),
+                "verify_request_ms": EventPayload.field(verifyRequestMs),
+                "server_verify_ms": EventPayload.field(serverVerifyMs),
+                "persist_session_ms": EventPayload.field(persistSessionMs),
+                "route_ms": EventPayload.field(routeMs),
+            ])
+        )
+    }
+
+    private static let linkOutcomeShownStepLimits: [String: Int] = [
+        "parse_link_ms": 86_400_000,
+        "verify_request_ms": 86_400_000,
+        "persist_session_ms": 86_400_000,
+        "route_ms": 86_400_000,
+    ]
+
+    public static func endLinkOutcomeShown<Start: LinkOutcomeShownStarts>(
+        journey: Journey<Start>,
+        outcome: EventLinkOutcomeShownOutcome?? = nil,
+        signedInAfter: Bool?? = nil,
+        failureShown: Bool?? = nil,
+        parseLinkMs: Int?? = nil,
+        verifyRequestMs: Int?? = nil,
+        serverVerifyMs: Int?? = nil,
+        persistSessionMs: Int?? = nil,
+        routeMs: Int?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        let event = ClientEvent(
+            type: .linkOutcomeShown,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "outcome": EventPayload.field(outcome),
+                "signed_in_after": EventPayload.field(signedInAfter),
+                "failure_shown": EventPayload.field(failureShown),
+                "parse_link_ms": EventPayload.field(parseLinkMs),
+                "verify_request_ms": EventPayload.field(verifyRequestMs),
+                "server_verify_ms": EventPayload.field(serverVerifyMs),
+                "persist_session_ms": EventPayload.field(persistSessionMs),
+                "route_ms": EventPayload.field(routeMs),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+        return journey.withSteps(event, limits: Self.linkOutcomeShownStepLimits)
+    }
+
+    public static func beginPasswordSubmitted(
+        env: JourneyEnv
+    ) -> StartedJourney<PasswordSubmittedStart> {
+        let journey = Journey<PasswordSubmittedStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .passwordSubmitted,
+                correlationID: journey.correlationID
+            )
+        )
+    }
+
+    public static func beginPasswordUpdated(
+        env: JourneyEnv
+    ) -> StartedJourney<PasswordUpdatedStart> {
+        let journey = Journey<PasswordUpdatedStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .passwordUpdated,
+                correlationID: journey.correlationID
+            )
+        )
+    }
+
     public static func buildOthersRevokeFinished(
         othersRevoked: Bool?? = nil
     ) -> ClientEvent {
@@ -107,6 +227,13 @@ extension ClientEvent {
         )
     }
 
+    private static let sessionResolvedStepLimits: [String: Int] = [
+        "read_stored_session_ms": 86_400_000,
+        "token_still_fresh_ms": 86_400_000,
+        "refresh_request_ms": 86_400_000,
+        "persist_session_ms": 86_400_000,
+    ]
+
     public static func endSessionResolved<Start: SessionResolvedStarts>(
         journey: Journey<Start>,
         signedIn: Bool?? = nil,
@@ -116,7 +243,7 @@ extension ClientEvent {
         persistSessionMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .sessionResolved,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -128,6 +255,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.sessionResolvedStepLimits)
     }
 
     public static func beginRefreshStarted(
@@ -138,103 +266,6 @@ extension ClientEvent {
             journey: journey,
             event: ClientEvent(
                 type: .refreshStarted,
-                correlationID: journey.correlationID
-            )
-        )
-    }
-
-    public static func buildRefreshDone(
-        refreshRequestMs: Int?? = nil,
-        serverRotateTokenMs: Int?? = nil,
-        persistSessionMs: Int?? = nil,
-        refreshesPerHour: Int?? = nil,
-        trigger: EventRefreshDoneTrigger?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .refreshDone,
-            payload: EventPayload.object([
-                "refresh_request_ms": EventPayload.field(refreshRequestMs),
-                "server_rotate_token_ms": EventPayload.field(serverRotateTokenMs),
-                "persist_session_ms": EventPayload.field(persistSessionMs),
-                "refreshes_per_hour": EventPayload.field(refreshesPerHour),
-                "trigger": EventPayload.field(trigger),
-            ])
-        )
-    }
-
-    public static func endRefreshDone<Start: RefreshDoneStarts>(
-        journey: Journey<Start>,
-        refreshRequestMs: Int?? = nil,
-        serverRotateTokenMs: Int?? = nil,
-        persistSessionMs: Int?? = nil,
-        refreshesPerHour: Int?? = nil,
-        trigger: EventRefreshDoneTrigger?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .refreshDone,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "refresh_request_ms": EventPayload.field(refreshRequestMs),
-                "server_rotate_token_ms": EventPayload.field(serverRotateTokenMs),
-                "persist_session_ms": EventPayload.field(persistSessionMs),
-                "refreshes_per_hour": EventPayload.field(refreshesPerHour),
-                "trigger": EventPayload.field(trigger),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-    }
-
-    public static func beginRefreshFailed(
-        env: JourneyEnv,
-        transientFailure: Bool?? = nil
-    ) -> StartedJourney<RefreshFailedStart> {
-        let journey = Journey<RefreshFailedStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .refreshFailed,
-                correlationID: journey.correlationID,
-                payload: EventPayload.object([
-                    "transient_failure": EventPayload.field(transientFailure)
-                ])
-            )
-        )
-    }
-
-    public static func buildSessionState(
-        sessionKept: Bool?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .sessionState,
-            payload: EventPayload.object([
-                "session_kept": EventPayload.field(sessionKept)
-            ])
-        )
-    }
-
-    public static func endSessionState<Start: SessionStateStarts>(
-        journey: Journey<Start>,
-        sessionKept: Bool?? = nil
-    ) -> ClientEvent? {
-        guard journey.finish() != nil else { return nil }
-        return ClientEvent(
-            type: .sessionState,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "session_kept": EventPayload.field(sessionKept)
-            ])
-        )
-    }
-
-    public static func beginSignoutConfirmed(
-        env: JourneyEnv
-    ) -> StartedJourney<SignoutConfirmedStart> {
-        let journey = Journey<SignoutConfirmedStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .signoutConfirmed,
                 correlationID: journey.correlationID
             )
         )

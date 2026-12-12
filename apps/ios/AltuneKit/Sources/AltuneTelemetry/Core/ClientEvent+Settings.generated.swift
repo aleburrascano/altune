@@ -1,5 +1,11 @@
 public enum ClearHistoryConfirmedStart: JourneyStart {
+    public typealias Step = ClearHistoryConfirmedStep
     public static let eventType = EventType.clearHistoryConfirmed
+}
+
+public enum ClearHistoryConfirmedStep: String, Sendable {
+    case localCacheClearMs = "local_cache_clear_ms"
+    case repaintMs = "repaint_ms"
 }
 
 public enum EventHistoryClearFinishedOutcome: String, EventValue, Sendable {
@@ -18,7 +24,12 @@ public protocol HistoryClearFinishedStarts: JourneyStart {}
 extension ClearHistoryConfirmedStart: HistoryClearFinishedStarts {}
 
 public enum BackfillTappedStart: JourneyStart {
+    public typealias Step = BackfillTappedStep
     public static let eventType = EventType.backfillTapped
+}
+
+public enum BackfillTappedStep: String, Sendable {
+    case repaintMs = "repaint_ms"
 }
 
 public enum EventBackfillFinishedOutcome: String, EventValue, Sendable {
@@ -31,7 +42,14 @@ public protocol BackfillFinishedStarts: JourneyStart {}
 extension BackfillTappedStart: BackfillFinishedStarts {}
 
 public enum RemoveDownloadsConfirmedStart: JourneyStart {
+    public typealias Step = RemoveDownloadsConfirmedStep
     public static let eventType = EventType.removeDownloadsConfirmed
+}
+
+public enum RemoveDownloadsConfirmedStep: String, Sendable {
+    case removeOfflineFilesMs = "remove_offline_files_ms"
+    case repaintMs = "repaint_ms"
+    case updateUsageStatsMs = "update_usage_stats_ms"
 }
 
 public protocol RemoveResultShownStarts: JourneyStart {}
@@ -52,6 +70,11 @@ extension ClientEvent {
         )
     }
 
+    private static let historyClearFinishedStepLimits: [String: Int] = [
+        "local_cache_clear_ms": 86_400_000,
+        "repaint_ms": 86_400_000,
+    ]
+
     public static func endHistoryClearFinished<Start: HistoryClearFinishedStarts>(
         journey: Journey<Start>,
         outcome: EventHistoryClearFinishedOutcome?? = nil,
@@ -61,7 +84,7 @@ extension ClientEvent {
         repaintMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .historyClearFinished,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -73,6 +96,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.historyClearFinishedStepLimits)
     }
 
     public static func buildSearchHistoryRead(
@@ -105,6 +129,8 @@ extension ClientEvent {
         )
     }
 
+    private static let backfillFinishedStepLimits: [String: Int] = ["repaint_ms": 86_400_000]
+
     public static func endBackfillFinished<Start: BackfillFinishedStarts>(
         journey: Journey<Start>,
         outcome: EventBackfillFinishedOutcome?? = nil,
@@ -117,7 +143,7 @@ extension ClientEvent {
         repaintMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .backfillFinished,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -132,6 +158,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.backfillFinishedStepLimits)
     }
 
     public static func beginRemoveDownloadsConfirmed(
@@ -147,6 +174,12 @@ extension ClientEvent {
         )
     }
 
+    private static let removeResultShownStepLimits: [String: Int] = [
+        "remove_offline_files_ms": 86_400_000,
+        "update_usage_stats_ms": 86_400_000,
+        "repaint_ms": 86_400_000,
+    ]
+
     public static func endRemoveResultShown<Start: RemoveResultShownStarts>(
         journey: Journey<Start>,
         resultMatchesUsage: Bool?? = nil,
@@ -155,7 +188,7 @@ extension ClientEvent {
         repaintMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .removeResultShown,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -166,5 +199,6 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.removeResultShownStepLimits)
     }
 }

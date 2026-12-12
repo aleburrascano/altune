@@ -4,6 +4,33 @@ import { readSloSpecs } from './sloSpec.mjs';
 
 export const ELAPSED_FIELD = 'elapsed_ms';
 const UNOWNED_AREA = 'core';
+const SERVER_REPORTED_PREFIX = 'server_';
+
+export function stepFields(event) {
+  return event.fields.filter(
+    (field) =>
+      !field.required &&
+      field.name.endsWith('_ms') &&
+      field.name !== ELAPSED_FIELD &&
+      !field.name.startsWith(SERVER_REPORTED_PREFIX),
+  );
+}
+
+function stepsByStartOf(byName, startsOf) {
+  const stepsByStart = new Map();
+  for (const [end, starts] of startsOf) {
+    for (const start of starts) {
+      const steps = stepsByStart.get(start) ?? new Set();
+      for (const field of stepFields(byName.get(end))) steps.add(field.name);
+      stepsByStart.set(start, steps);
+    }
+  }
+  return new Map(
+    [...stepsByStart]
+      .map(([start, steps]) => [start, [...steps].sort()])
+      .filter(([, steps]) => steps.length > 0),
+  );
+}
 
 export function readJourneys(root, catalog) {
   const byName = new Map(catalog.events.map((event) => [event.name, event]));
@@ -28,7 +55,13 @@ export function readJourneys(root, catalog) {
   const liveEvents = new Set(
     catalog.events.filter((event) => event.status === 'live').map((event) => event.name),
   );
-  return { startsOf: sorted, starting, areas: areasOf(slos), liveEvents };
+  return {
+    startsOf: sorted,
+    starting,
+    areas: areasOf(slos),
+    liveEvents,
+    stepsByStart: stepsByStartOf(byName, sorted),
+  };
 }
 
 function areasOf(slos) {

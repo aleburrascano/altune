@@ -1,13 +1,52 @@
+public enum EventResultPickedKind: String, EventValue, Sendable {
+    case track
+    case album
+    case artist
+    case unreleased
+}
+
+public enum EventResultPickedSection: String, EventValue, Sendable {
+    case top
+    case tracks
+    case albums
+    case artists
+    case discover
+}
+
+public enum EventResultPickedVia: String, EventValue, Sendable {
+    case click
+    case libraryAdd = "library_add"
+}
+
+public protocol SearchEndedStarts: JourneyStart {}
+
+extension ResultsShownStart: SearchEndedStarts {}
+
 public protocol CorrectionResolvedStarts: JourneyStart {}
 
 extension ResultsShownStart: CorrectionResolvedStarts {}
 
 public enum ScrolledToEndOfPageStart: JourneyStart {
+    public typealias Step = ScrolledToEndOfPageStep
     public static let eventType = EventType.scrolledToEndOfPage
 }
 
+public enum ScrolledToEndOfPageStep: String, Sendable {
+    case appendAndRenderMs = "append_and_render_ms"
+    case fetchPageMs = "fetch_page_ms"
+    case renderMs = "render_ms"
+}
+
 public enum ResultTappedStart: JourneyStart {
+    public typealias Step = ResultTappedStep
     public static let eventType = EventType.resultTapped
+}
+
+public enum ResultTappedStep: String, Sendable {
+    case artworkMs = "artwork_ms"
+    case contentFetchMs = "content_fetch_ms"
+    case enrichmentFetchMs = "enrichment_fetch_ms"
+    case handoffRenderMs = "handoff_render_ms"
 }
 
 public enum EventDetailShownKind: String, EventValue, Sendable {
@@ -46,18 +85,57 @@ public protocol DetailLeftStarts: JourneyStart {}
 extension DetailShownStart: DetailLeftStarts {}
 
 public enum DiscoverOpenedStart: JourneyStart {
+    public typealias Step = DiscoverOpenedStep
     public static let eventType = EventType.discoverOpened
 }
 
-public enum DiscoverShownStart: JourneyStart {
-    public static let eventType = EventType.discoverShown
+public enum DiscoverOpenedStep: String, Sendable {
+    case renderMs = "render_ms"
 }
 
-public protocol DiscoverShownStarts: JourneyStart {}
-
-extension DiscoverOpenedStart: DiscoverShownStarts {}
-
 extension ClientEvent {
+    public static func buildResultPicked(
+        position: Int?? = nil,
+        kind: EventResultPickedKind?? = nil,
+        section: EventResultPickedSection?? = nil,
+        wasTopResult: Bool?? = nil,
+        via: EventResultPickedVia?? = nil,
+        searchID: String? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .resultPicked,
+            searchID: searchID,
+            payload: EventPayload.object([
+                "position": EventPayload.field(position),
+                "kind": EventPayload.field(kind),
+                "section": EventPayload.field(section),
+                "was_top_result": EventPayload.field(wasTopResult),
+                "via": EventPayload.field(via),
+            ])
+        )
+    }
+
+    private static let searchEndedStepLimits: [String: Int] = ["refined_ms": 86_400_000]
+
+    public static func endSearchEnded<Start: SearchEndedStarts>(
+        journey: Journey<Start>,
+        refinedMs: Int?? = nil,
+        noPick: Bool?? = nil,
+        searchID: String? = nil
+    ) -> ClientEvent? {
+        guard journey.finish() != nil else { return nil }
+        let event = ClientEvent(
+            type: .searchEnded,
+            searchID: searchID,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "refined_ms": EventPayload.field(refinedMs),
+                "no_pick": EventPayload.field(noPick),
+            ])
+        )
+        return journey.withSteps(event, limits: Self.searchEndedStepLimits)
+    }
+
     public static func endCorrectionResolved<Start: CorrectionResolvedStarts>(
         journey: Journey<Start>,
         keptCorrected: Bool?? = nil,
@@ -104,6 +182,13 @@ extension ClientEvent {
         )
     }
 
+    private static let detailShownStepLimits: [String: Int] = [
+        "handoff_render_ms": 86_400_000,
+        "content_fetch_ms": 86_400_000,
+        "enrichment_fetch_ms": 86_400_000,
+        "artwork_ms": 86_400_000,
+    ]
+
     public static func endDetailShown<Start: DetailShownStarts>(
         journey: Journey<Start>,
         kind: EventDetailShownKind?? = nil,
@@ -114,7 +199,7 @@ extension ClientEvent {
         searchID: String? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .detailShown,
             searchID: searchID,
             correlationID: journey.correlationID,
@@ -127,6 +212,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.detailShownStepLimits)
     }
 
     public static func beginDetailShown(
@@ -210,67 +296,6 @@ extension ClientEvent {
                 type: .discoverOpened,
                 searchID: searchID,
                 correlationID: journey.correlationID
-            )
-        )
-    }
-
-    public static func buildDiscoverShown(
-        cacheHit: Bool?? = nil,
-        serverFirstByteMs: Int?? = nil,
-        renderMs: Int?? = nil,
-        searchID: String? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .discoverShown,
-            searchID: searchID,
-            payload: EventPayload.object([
-                "cache_hit": EventPayload.field(cacheHit),
-                "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                "render_ms": EventPayload.field(renderMs),
-            ])
-        )
-    }
-
-    public static func endDiscoverShown<Start: DiscoverShownStarts>(
-        journey: Journey<Start>,
-        cacheHit: Bool?? = nil,
-        serverFirstByteMs: Int?? = nil,
-        renderMs: Int?? = nil,
-        searchID: String? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .discoverShown,
-            searchID: searchID,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "cache_hit": EventPayload.field(cacheHit),
-                "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                "render_ms": EventPayload.field(renderMs),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-    }
-
-    public static func beginDiscoverShown(
-        env: JourneyEnv,
-        cacheHit: Bool?? = nil,
-        serverFirstByteMs: Int?? = nil,
-        renderMs: Int?? = nil,
-        searchID: String? = nil
-    ) -> StartedJourney<DiscoverShownStart> {
-        let journey = Journey<DiscoverShownStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .discoverShown,
-                searchID: searchID,
-                correlationID: journey.correlationID,
-                payload: EventPayload.object([
-                    "cache_hit": EventPayload.field(cacheHit),
-                    "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                    "render_ms": EventPayload.field(renderMs),
-                ])
             )
         )
     }

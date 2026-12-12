@@ -1,7 +1,7 @@
 `monitoring` shows operators the backend's health, metrics and alerts.
 
 `POST /v1/public/telemetry/events` takes one signed-out client event with no session. It is the only write path with no user: data class anonymous telemetry, table `open_client_events` (no user, session or address column), kept 7 days and pruned daily, never logged with its body.
-- Accepts 20 event names (`domain/open_client_event.go`, hand-listed until the allowlist is generated), body at most 2 KiB, payload at most 12 scalar keys, unknown keys refused, `event_id` and `correlation_id` UUIDs, `X-Altune-Platform` web or ios.
+- Accepts the events whose `session` marker in `spec/events/catalog.json` is not `required` (`domain/open_events.generated.go`, generated, never hand-listed), and the signed-in endpoint refuses the ones the marker sends without a session. Body at most 2 KiB, payload at most 12 scalar keys, unknown keys refused, `event_id` and `correlation_id` UUIDs, `X-Altune-Platform` web or ios.
 - Limits (`domain.DefaultOpenEventLimits`): 30 requests a minute per client with burst 20, 600 a minute for everyone with burst 100, 20,000 stored rows a UTC day. Over any of them: 429 with `Retry-After`.
 
 ## Must not

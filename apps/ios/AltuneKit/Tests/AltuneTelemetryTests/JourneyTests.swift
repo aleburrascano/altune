@@ -60,6 +60,52 @@ struct JourneyTests {
         #expect(left.payload?["elapsed_ms"] == .int(100))
     }
 
+    @Test("a timed step is measured on the injected clock and sent with the end event")
+    func timedStep() throws {
+        let clock = SteppedClock()
+        let started = ClientEvent.beginSigninSubmitted(env: env(clock))
+        let answer = started.journey.timed(.validateFormMs) {
+            clock.now += 30
+            return "valid"
+        }
+        clock.now += 45
+        let ended = try #require(ClientEvent.endSessionEstablished(journey: started.journey))
+        #expect(answer == "valid")
+        #expect(ended.payload == ["validate_form_ms": .int(30), "elapsed_ms": .int(75)])
+    }
+
+    @Test("an async step is timed until it returns, and a step that throws is still recorded")
+    func asyncAndThrowingSteps() async throws {
+        struct StorageFull: Error {}
+        let clock = SteppedClock()
+        let started = ClientEvent.beginSigninSubmitted(env: env(clock))
+        await started.journey.timed(.tokenRequestMs) {
+            await Task.yield()
+            clock.now += 30
+        }
+        #expect(throws: StorageFull.self) {
+            try started.journey.timed(.persistSessionMs) {
+                clock.now += 45
+                throw StorageFull()
+            }
+        }
+        let ended = try #require(ClientEvent.endSessionEstablished(journey: started.journey))
+        #expect(ended.payload?["token_request_ms"] == .int(30))
+        #expect(ended.payload?["persist_session_ms"] == .int(45))
+    }
+
+    @Test("a field the caller names wins over a timed step, and a step is capped at its limit")
+    func explicitAndCappedSteps() throws {
+        let clock = SteppedClock()
+        let started = ClientEvent.beginSigninSubmitted(env: env(clock))
+        started.journey.timed(.validateFormMs) { clock.now += 90_000_000 }
+        started.journey.timed(.routeToLibraryMs) { clock.now += 30 }
+        let ended = try #require(
+            ClientEvent.endSessionEstablished(journey: started.journey, routeToLibraryMs: 7))
+        #expect(ended.payload?["validate_form_ms"] == .int(86_400_000))
+        #expect(ended.payload?["route_to_library_ms"] == .int(7))
+    }
+
     @Test("the calls a journey scopes carry its correlation id")
     func scopedCalls() async {
         let started = ClientEvent.beginSigninSubmitted(env: env(SteppedClock()))

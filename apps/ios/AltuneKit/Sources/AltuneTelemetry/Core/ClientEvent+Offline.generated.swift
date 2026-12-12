@@ -1,9 +1,23 @@
 public enum PlayRequestedStart: JourneyStart {
+    public typealias Step = PlayRequestedStep
     public static let eventType = EventType.playRequested
 }
 
+public enum PlayRequestedStep: String, Sendable {
+    case decodeToAudibleMs = "decode_to_audible_ms"
+    case fileOpenMs = "file_open_ms"
+    case firstByteToAudibleMs = "first_byte_to_audible_ms"
+    case indexLookupMs = "index_lookup_ms"
+    case tapToRequestMs = "tap_to_request_ms"
+}
+
 public enum AudioAudibleStart: JourneyStart {
+    public typealias Step = AudioAudibleStep
     public static let eventType = EventType.audioAudible
+}
+
+public enum AudioAudibleStep: String, Sendable {
+    case stallMs = "stall_ms"
 }
 
 public protocol AudioAudibleStarts: JourneyStart {}
@@ -31,12 +45,18 @@ public enum EventSaveRequestedSaveSize: String, EventValue, Sendable {
 }
 
 public enum SaveRequestedStart: JourneyStart {
+    public typealias Step = SaveRequestedStep
     public static let eventType = EventType.saveRequested
 }
 
-public protocol SaveReadyStarts: JourneyStart {}
-
-extension SaveRequestedStart: SaveReadyStarts {}
+public enum SaveRequestedStep: String, Sendable {
+    case bytesTransferMs = "bytes_transfer_ms"
+    case queueWaitMs = "queue_wait_ms"
+    case resolveSignedUrlMs = "resolve_signed_url_ms"
+    case stateShownMs = "state_shown_ms"
+    case waitBetweenAttemptsMs = "wait_between_attempts_ms"
+    case writeAndVerifyMs = "write_and_verify_ms"
+}
 
 extension ClientEvent {
     public static func beginPlayRequested(
@@ -95,6 +115,14 @@ extension ClientEvent {
         )
     }
 
+    private static let audioAudibleStepLimits: [String: Int] = [
+        "tap_to_request_ms": 86_400_000,
+        "first_byte_to_audible_ms": 86_400_000,
+        "index_lookup_ms": 86_400_000,
+        "file_open_ms": 86_400_000,
+        "decode_to_audible_ms": 86_400_000,
+    ]
+
     public static func endAudioAudible<Start: AudioAudibleStarts>(
         journey: Journey<Start>,
         tapToRequestMs: Int?? = nil,
@@ -113,7 +141,7 @@ extension ClientEvent {
         online: Bool?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .audioAudible,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -134,6 +162,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.audioAudibleStepLimits)
     }
 
     public static func beginAudioAudible(
@@ -202,6 +231,8 @@ extension ClientEvent {
         )
     }
 
+    private static let trackLeftStepLimits: [String: Int] = ["stall_ms": 86_400_000]
+
     public static func endTrackLeft<Start: TrackLeftStarts>(
         journey: Journey<Start>,
         noError: Bool?? = nil,
@@ -213,7 +244,7 @@ extension ClientEvent {
         bytesFromCache: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .trackLeft,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -227,6 +258,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.trackLeftStepLimits)
     }
 
     public static func beginSaveRequested(
@@ -243,27 +275,6 @@ extension ClientEvent {
                     "save_size": EventPayload.field(saveSize)
                 ])
             )
-        )
-    }
-
-    public static func endSaveReady<Start: SaveReadyStarts>(
-        journey: Journey<Start>,
-        queueWaitMs: Int?? = nil,
-        resolveSignedUrlMs: Int?? = nil,
-        bytesTransferMs: Int?? = nil,
-        writeAndVerifyMs: Int?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .saveReady,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "queue_wait_ms": EventPayload.field(queueWaitMs),
-                "resolve_signed_url_ms": EventPayload.field(resolveSignedUrlMs),
-                "bytes_transfer_ms": EventPayload.field(bytesTransferMs),
-                "write_and_verify_ms": EventPayload.field(writeAndVerifyMs),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
         )
     }
 }

@@ -6,9 +6,11 @@ import {
   journeyFields,
   journeyRole,
   sentWithoutJourney,
+  stepFields,
   suppliesElapsed,
 } from './journeys.mjs';
 
+const MAX_LINE = 100;
 const FILE_LINE_BUDGET = 300;
 const BUILDER_LINE_BUDGET = 180;
 const MIN_NAME_LENGTH = 3;
@@ -273,12 +275,15 @@ function journeyTypes(event, journeys) {
   const name = pascal(event.name);
   const lines = [];
   if (starts) {
-    lines.push(
-      `public enum ${name}Start: JourneyStart {`,
-      `    public static let eventType = EventType.${swiftCase(event.name)}`,
-      '}',
-      '',
-    );
+    const steps = journeys.stepsByStart.get(event.name) ?? [];
+    lines.push(`public enum ${name}Start: JourneyStart {`);
+    if (steps.length > 0) lines.push(`    public typealias Step = ${name}Step`);
+    lines.push(`    public static let eventType = EventType.${swiftCase(event.name)}`, '}', '');
+    if (steps.length > 0) {
+      lines.push(`public enum ${name}Step: String, Sendable {`);
+      for (const step of steps) lines.push(valueCase(step));
+      lines.push('}', '');
+    }
   }
   if (ends !== undefined) {
     lines.push(`public protocol ${name}Starts: JourneyStart {}`, '');
@@ -335,10 +340,33 @@ function builderLines(event, journeys) {
     const maximum = event.fields.find((f) => f.name === ELAPSED_FIELD)?.maximum;
     const supplied = suppliesElapsed(journeys, event);
     const extra = supplied ? [`"${ELAPSED_FIELD}": min(elapsedMs, ${grouped(maximum)}).json`] : [];
-    const call = eventCall(event, 'journey.correlationID', fields, extra, '        return ');
+    const steps = stepFields(event);
+    const limits = `${swiftCase(event.name)}StepLimits`;
+    const call = eventCall(
+      event,
+      'journey.correlationID',
+      fields,
+      extra,
+      steps.length > 0 ? '        let event = ' : '        return ',
+    );
     const guard = supplied
       ? 'guard let elapsedMs = journey.finish()'
       : 'guard journey.finish() != nil';
+    if (steps.length === 1) {
+      const head = `    private static let ${limits}: [String: Int] = `;
+      const entryText = `"${steps[0].name}": ${grouped(steps[0].maximum)}`;
+      forms.push(
+        head.length + entryText.length + 2 <= MAX_LINE
+          ? [`${head}[${entryText}]`]
+          : [`${head}[`, `        ${entryText}`, '    ]'],
+      );
+    } else if (steps.length > 1) {
+      forms.push([
+        `    private static let ${limits}: [String: Int] = [`,
+        ...steps.map((field) => `        "${field.name}": ${grouped(field.maximum)},`),
+        '    ]',
+      ]);
+    }
     forms.push([
       ...signature(
         'end',
@@ -348,6 +376,9 @@ function builderLines(event, journeys) {
       ),
       `        ${guard} else { return nil }`,
       ...call,
+      ...(steps.length > 0
+        ? [`        return journey.withSteps(event, limits: Self.${limits})`]
+        : []),
       '    }',
     ]);
   }

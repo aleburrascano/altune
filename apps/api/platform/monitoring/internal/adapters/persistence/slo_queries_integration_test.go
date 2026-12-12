@@ -5,6 +5,7 @@ import (
 	"altune/api/shared/dbtest"
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,7 +27,10 @@ type synthJourneys struct {
 	Bad  []synthEvent `json:"bad"`
 }
 
-const synthUser = "00000000-0000-4000-8000-000000000a11"
+const (
+	synthUser = "00000000-0000-4000-8000-000000000a11"
+	openTable = "open_client_events"
+)
 
 var (
 	synthBase  = time.Date(2026, 1, 1, 0, 30, 0, 0, time.UTC)
@@ -55,10 +59,17 @@ func readSynth(t *testing.T) map[string]synthJourneys {
 
 func seedJourney(t *testing.T, tx pgx.Tx, events []synthEvent, syncedFromProd bool) {
 	t.Helper()
-	for _, event := range events {
+	kept := slices.DeleteFunc(slices.Clone(events), func(event synthEvent) bool {
+		return syncedFromProd && event.Table == openTable
+	})
+	for _, event := range kept {
 		payload, err := json.Marshal(event.Payload)
 		if err != nil {
 			t.Fatalf("encode payload: %v", err)
+		}
+		if event.Table == openTable {
+			seedOpenEvent(t, tx, event)
+			continue
 		}
 		if _, err := tx.Exec(t.Context(),
 			`INSERT INTO `+event.Table+` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod)
@@ -118,7 +129,7 @@ func TestSLOQueries_EverySLOCountsOneGoodAndOneBadJourneyOnTheRealSchema(t *test
 			checkPair(t, inTx(t, pool), spec, pair, queries[spec.Query])
 		})
 	}
-	for _, table := range []string{"client_events", "search_events"} {
+	for _, table := range []string{"client_events", "search_events", openTable} {
 		if !tablesCovered[table] {
 			t.Errorf("no SLO journey was seeded in %s, so its channel is unproven", table)
 		}
@@ -169,7 +180,7 @@ func TestSLOQueries_RowsCopiedFromProdDoNotMoveTheCounts(t *testing.T) {
 	}
 }
 
-func seedOpenStart(t *testing.T, tx pgx.Tx, event synthEvent, correlation string) {
+func seedOpenEvent(t *testing.T, tx pgx.Tx, event synthEvent) {
 	t.Helper()
 	payload, err := json.Marshal(event.Payload)
 	if err != nil {
@@ -178,27 +189,14 @@ func seedOpenStart(t *testing.T, tx pgx.Tx, event synthEvent, correlation string
 	if _, err := tx.Exec(t.Context(),
 		`INSERT INTO open_client_events (event_type, event_id, correlation_id, payload, occurred_at, platform, app_version)
 		 VALUES ($1, uuid_generate_v4(), $2, $3::jsonb, $4, 'web', '1.0')`,
-		event.EventType, correlation, string(payload), synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond)); err != nil {
+		event.EventType, event.CorrelationID, string(payload), synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond)); err != nil {
 		t.Fatalf("seed the open %s: %v", event.EventType, err)
 	}
 }
 
-func seedWithOpenStart(t *testing.T, tx pgx.Tx, events []synthEvent, startType string) {
-	t.Helper()
-	var signedIn []synthEvent
-	for _, event := range events {
-		if event.EventType != startType {
-			signedIn = append(signedIn, event)
-			continue
-		}
-		seedOpenStart(t, tx, event, event.CorrelationID)
-	}
-	seedJourney(t, tx, signedIn, false)
-}
-
 func TestSLOQueries_ASignedOutStartJoinsItsSignedInEndByCorrelationIdAlone(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	const slo, startType = "account-signin-1s", "signin_submitted"
+	const slo = "account-signin-1s"
 	const correlation = "00000000-0000-4000-8000-0000000000c1"
 	pair := readSynth(t)[slo]
 	var spec domain.SLOSpec
@@ -207,8 +205,12 @@ func TestSLOQueries_ASignedOutStartJoinsItsSignedInEndByCorrelationIdAlone(t *te
 			spec = candidate
 		}
 	}
+	journey := withCorrelation(pair.Good, correlation)
+	if journey[0].Table != openTable || journey[len(journey)-1].Table == openTable {
+		t.Fatalf("%s must start in %s and end in a signed-in table, got %s then %s", slo, openTable, journey[0].Table, journey[len(journey)-1].Table)
+	}
 	tx := inTx(t, dbtest.Pool(t))
-	seedWithOpenStart(t, tx, withCorrelation(pair.Good, correlation), startType)
+	seedJourney(t, tx, journey, false)
 
 	good, total := runQuery(t, tx, queriesByID()[spec.Query], spec.Column)
 
