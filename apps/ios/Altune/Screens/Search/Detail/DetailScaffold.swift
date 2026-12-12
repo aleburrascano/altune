@@ -44,7 +44,7 @@ struct DetailHeader<Controls: View>: View {
 struct DetailGate<Content: View>: View {
     let resolution: HitResolution
     let kind: EventDetailShownKind
-    let onRetry: () -> Void
+    let onRetry: @MainActor () -> Void
     let content: (Hit) -> Content
 
     @Environment(\.searchEvents) private var searchEvents
@@ -52,7 +52,7 @@ struct DetailGate<Content: View>: View {
     init(
         resolution: HitResolution,
         kind: EventDetailShownKind,
-        onRetry: @escaping () -> Void,
+        onRetry: @escaping @MainActor () -> Void,
         @ViewBuilder content: @escaping (Hit) -> Content
     ) {
         self.resolution = resolution
@@ -86,7 +86,7 @@ struct HitListSection: View {
     let emptyText: String
     let actions: RowActions
     var savesDisabled = false
-    let onRetry: () -> Void
+    let onRetry: @MainActor () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {

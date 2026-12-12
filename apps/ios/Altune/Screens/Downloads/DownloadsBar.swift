@@ -69,7 +69,7 @@ private struct DownloadsBarContent: View {
 
 private struct DownloadsBarButton: View {
     let display: BarDisplay
-    let onOpen: () -> Void
+    let onOpen: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
 

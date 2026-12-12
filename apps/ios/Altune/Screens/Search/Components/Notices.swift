@@ -4,7 +4,7 @@ import SwiftUI
 
 struct ErrorNotice: View {
     let message: String
-    var onRetry: (() -> Void)?
+    var onRetry: (@MainActor () -> Void)?
     var retryAction: ActionName?
 
     @Environment(\.palette) private var palette
@@ -24,7 +24,7 @@ struct ErrorNotice: View {
         .onAppear { AccessibilityNotification.Announcement(message).post() }
     }
 
-    @ViewBuilder private func retryButton(_ onRetry: @escaping () -> Void) -> some View {
+    @ViewBuilder private func retryButton(_ onRetry: @escaping @MainActor () -> Void) -> some View {
         if let retryAction {
             ActionButton(Strings.Common.Retry.action, action: retryAction, perform: onRetry)
         } else {
