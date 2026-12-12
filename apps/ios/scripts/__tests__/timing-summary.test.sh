@@ -30,11 +30,12 @@ out=$(bash "$script" test "$work/test.log" 2>&1); rc=$?
 [ "$rc" = 0 ] || failed "test mode exits 0, got $rc: $out"
 first=$(printf '%s\n' "$out" | awk '/slowest tests/ { getline; print $1, $2; exit }')
 [ "$first" = "41.500 slowCapture()" ] || failed "the slowest test is listed first: $first"
-printf '%s\n' "$out" | grep -q "CaptureSuite" || failed "suites are listed: $out"
-printf '%s\n' "$out" | grep -q "4 tests" || failed "xctest and failed tests are counted: $out"
+grep -q "CaptureSuite" <<<"$out" || failed "suites are listed: $out"
+grep -q "4 tests" <<<"$out" || failed "xctest and failed tests are counted: $out"
 
 out=$(bash "$script" build "$work/build.log" 2>&1); rc=$?
-[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q "CompileSwiftSources (1 task)" || failed "build mode prints the summary: $out"
+[ "$rc" = 0 ] || failed "build mode exits 0, got $rc: $out"
+grep -q "CompileSwiftSources (1 task)" <<<"$out" || failed "build mode prints the summary: $out"
 
 bash "$script" test "$work/empty.log" >/dev/null 2>&1; [ $? = 1 ] || failed "a log with no timing lines exits 1"
 bash "$script" build "$work/empty.log" >/dev/null 2>&1; [ $? = 1 ] || failed "a log with no build summary exits 1"
