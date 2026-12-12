@@ -38,7 +38,7 @@ const MAX_RETRY_AFTER_SECONDS = 70;
 const MAX_RATE_WAITS = 6;
 
 const usage =
-  "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven), which wait on a planned event (pending) and which a live event only the server sends feeds (server, never sent); send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; the sender paces each channel to its own budget per SLO_PROOF_BUDGET_WINDOW_MS (default 60000), below the route's limit: 250 a minute on client_events and search_events, 25 a minute with a burst of 15 on open_client_events (the route allows 30 and 20); SLO_PROOF_CHANNEL_BUDGET, when set, replaces every channel's budget and burst; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
+  "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven), which wait on a planned event (pending) and which a live event only the server sends feeds (server, never sent); send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; the sender paces each channel to its own budget per SLO_PROOF_BUDGET_WINDOW_MS (default 60000), below the route's limit: 250 a minute on client_events and search_events, 25 a minute with a burst of 15 on open_client_events (the route allows 30 and 20); SLO_PROOF_CHANNEL_BUDGET, when set, lowers every channel's budget and burst to at most that; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
 
 function die(code, message) {
   console.error(`synthetic-sender: ${message}`);
@@ -177,8 +177,11 @@ function positiveInteger(name, fallback) {
 function pacerOf(tables) {
   const override = positiveInteger('SLO_PROOF_CHANNEL_BUDGET', undefined);
   const windowMs = positiveInteger('SLO_PROOF_BUDGET_WINDOW_MS', DEFAULT_BUDGET_WINDOW_MS);
-  const limitOf = (table) =>
-    override === undefined ? CHANNEL_LIMITS[table] : { perWindow: override, burst: override };
+  const capped = (value) => Math.min(value, override ?? value);
+  const limitOf = (table) => ({
+    perWindow: capped(CHANNEL_LIMITS[table].perWindow),
+    burst: capped(CHANNEL_LIMITS[table].burst),
+  });
   const buckets = Object.fromEntries(
     tables.map((t) => [t, { tokens: limitOf(t).burst, at: Date.now() }]),
   );
