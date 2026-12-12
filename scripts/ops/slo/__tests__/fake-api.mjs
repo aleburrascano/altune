@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
@@ -10,6 +11,31 @@ const live = new Set(
 );
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PASSWORD = 'pw';
+
+const catalog = JSON.parse(readFileSync(catalogPath, 'utf8')).events;
+const OPEN_MARKERS = new Set(
+  catalog.filter((e) => e.session !== undefined && e.session !== 'required').map((e) => e.name),
+);
+const OPEN_PROBE_SCREEN = 'sign_in';
+const TAIL_HEX_DIGITS = 22;
+
+function tailOf(journeyId) {
+  return createHash('sha1').update(journeyId).digest('hex').slice(0, TAIL_HEX_DIGITS);
+}
+
+function tailOfCorrelation(correlation) {
+  const parts = correlation.split('-');
+  return `${parts[1]}${parts[2].slice(1)}${parts[3].slice(1)}${parts[4]}`;
+}
+
+const journeyOf = new Map(
+  journeys.flatMap((s) =>
+    [
+      ['good', s.good],
+      ['bad', s.bad],
+    ].map(([outcome, events]) => [tailOf(events[0].correlation_id), { slo: s.name, outcome }]),
+  ),
+);
 
 const endOf = new Map(
   journeys.map((s) => [s.name, { good: s.good.at(-1).event_type, bad: s.bad.at(-1).event_type }]),
@@ -35,22 +61,55 @@ function tokenOf(req) {
 }
 
 function count(body) {
-  const m = /^p\d+-(.+)-(good|bad)$/.exec(body.correlation_id ?? '');
-  if (m === null || endOf.get(m[1])?.[m[2]] !== body.type) return;
-  const cell = hidden.get(m[1]);
+  const correlation = body.correlation_id ?? '';
+  if (!UUID.test(correlation)) return;
+  const found = journeyOf.get(tailOfCorrelation(correlation));
+  if (found === undefined || endOf.get(found.slo)?.[found.outcome] !== body.type) return;
+  const cell = hidden.get(found.slo);
   cell.total += 1;
-  if (m[2] === 'good') cell.good += 1;
+  if (found.outcome === 'good') cell.good += 1;
+}
+
+function opensWithoutSession(body) {
+  return (
+    OPEN_MARKERS.has(body.type) ||
+    (body.type === 'screen_view' && body.payload?.screen === OPEN_PROBE_SCREEN)
+  );
+}
+
+function checkOpen(req, body) {
+  if (req.headers.authorization !== undefined) return 'an open event must carry no token';
+  if (req.headers['x-altune-platform'] !== 'web') return 'platform header must be web or ios';
+  if (!req.headers['x-altune-app-version']) return 'app version header is missing';
+  if (!opensWithoutSession(body)) return 'this event needs a session';
+  if (!UUID.test(body.event_id ?? '')) return 'event_id must be a UUID';
+  if (body.correlation_id !== '' && !UUID.test(body.correlation_id ?? ''))
+    return 'correlation_id must be a UUID';
+  return undefined;
+}
+
+function checkSigned(req, table, body) {
+  if (tokenOf(req) !== 'tok-sender@x') return 401;
+  if (req.headers['x-altune-platform'] !== 'synthetic') return 'wrong platform header';
+  if (!live.has(body.type)) return 'discovery.invalid_event_type';
+  if (table === 'search_events' && !UUID.test(body.event_id ?? ''))
+    return 'discovery.invalid_event';
+  return undefined;
 }
 
 function record(req, res, table, body) {
-  if (tokenOf(req) !== 'tok-sender@x') return reply(res, 401, { code: 'auth.token_invalid' });
+  const open = table === 'open_client_events';
+  const refusal = open ? checkOpen(req, body) : checkSigned(req, table, body);
+  if (refusal === 401) return reply(res, 401, { code: 'auth.token_invalid' });
   if (flags.refuse === '1') return reply(res, 500, { code: 'internal' });
-  if (req.headers['x-altune-platform'] !== 'synthetic')
-    return reply(res, 400, { code: 'wrong platform header' });
-  if (!live.has(body.type)) return reply(res, 400, { code: 'discovery.invalid_event_type' });
-  if (table === 'search_events' && !UUID.test(body.event_id ?? ''))
-    return reply(res, 400, { code: 'discovery.invalid_event' });
-  received.push({ table, type: body.type, correlation_id: body.correlation_id });
+  if (refusal !== undefined) return reply(res, 400, { code: refusal });
+  received.push({
+    table,
+    type: body.type,
+    correlation_id: body.correlation_id,
+    platform: req.headers['x-altune-platform'],
+    token: req.headers.authorization !== undefined,
+  });
   count(body);
   return reply(res, 204);
 }
@@ -84,6 +143,8 @@ createServer((req, res) => {
     }
     if (url.pathname === '/v1/telemetry/events') return record(req, res, 'client_events', body);
     if (url.pathname === '/v1/discovery/events') return record(req, res, 'search_events', body);
+    if (url.pathname === '/v1/public/telemetry/events')
+      return record(req, res, 'open_client_events', body);
     if (url.pathname === '/observe/slos') {
       if (tokenOf(req) !== 'tok-observe@x')
         return reply(res, 403, { code: 'observe.principal_required' });

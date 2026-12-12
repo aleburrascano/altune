@@ -1,4 +1,10 @@
-import { journeyFields, journeyRole, sentWithoutJourney, suppliesElapsed } from './journeys.mjs';
+import {
+  journeyFields,
+  journeyRole,
+  sentWithoutJourney,
+  stepFields,
+  suppliesElapsed,
+} from './journeys.mjs';
 
 export const WEB_EVENTS_TS = 'apps/web/src/generated/events.generated.ts';
 
@@ -73,6 +79,7 @@ const FIXED_JOURNEY = [
   'readonly #env: JourneyEnv;',
   'readonly #startedAtMs: number;',
   '#ended = false;',
+  'readonly #steps = new Map<string, number>();',
   'constructor(start: S, env: JourneyEnv, correlationId: string = env.newCorrelationId()) {',
   'this.start = start;',
   'this.correlationId = correlationId;',
@@ -83,6 +90,31 @@ const FIXED_JOURNEY = [
   'if (this.#ended) return undefined;',
   'this.#ended = true;',
   'return Math.max(0, Math.round(this.#env.nowMs() - this.#startedAtMs));',
+  '}',
+  'timed<R>(step: JourneyStep<S>, run: () => Promise<R>): Promise<R>;',
+  'timed<R>(step: JourneyStep<S>, run: () => R): R;',
+  'timed(step: JourneyStep<S>, run: () => unknown): unknown {',
+  'const startedAtMs = this.#env.nowMs();',
+  'const record = (): void => {',
+  'this.#steps.set(step, Math.max(0, Math.round(this.#env.nowMs() - startedAtMs)));',
+  '};',
+  'try {',
+  'const outcome = run();',
+  'if (outcome instanceof Promise) return outcome.finally(record);',
+  'record();',
+  'return outcome;',
+  '} catch (error) {',
+  'record();',
+  'throw error;',
+  '}',
+  '}',
+  'stepsOf(limits: Readonly<Record<string, number>>, named: object): Record<string, number> {',
+  'const found: Record<string, number> = {};',
+  'for (const [step, maximum] of Object.entries(limits)) {',
+  'const ms = this.#steps.get(step);',
+  'if (ms !== undefined && Reflect.get(named, step) === undefined) found[step] = Math.min(ms, maximum);',
+  '}',
+  'return found;',
   '}',
   '}',
   'export interface StartedJourney<S extends ClientEventType> {',
@@ -281,6 +313,7 @@ function builderTs(event, journeys) {
     const maximum = event.fields.find((f) => f.name === 'elapsed_ms')?.maximum;
     lines.push(`type ${startType} = ${union(ends)};`);
     if (elapsed) lines.push(`const ${event.name.toUpperCase()}_ELAPSED_MAX_MS = ${maximum};`);
+    lines.push(...stepLimits(event));
     lines.push(
       `export function end${name}(${[`journey: Journey<${startType}>`, ...fieldParam, ...searchParam].join(', ')}): BuiltEvent<${type}> | undefined {`,
     );
@@ -288,9 +321,7 @@ function builderTs(event, journeys) {
       'const elapsedMs = journey.finish();',
       'if (elapsedMs === undefined) return undefined;',
     );
-    const payload = elapsed
-      ? `{ ...${fieldArg}, elapsed_ms: Math.min(elapsedMs, ${event.name.toUpperCase()}_ELAPSED_MAX_MS) }`
-      : fieldArg;
+    const payload = endPayload(event, fieldArg, elapsed);
     lines.push(`return event(${type}, ${payload}, ${searchArg}, journey.correlationId);`, '}');
   }
   if (starts) {
@@ -313,15 +344,48 @@ function builderTs(event, journeys) {
       'const elapsedMs = journey.finish();',
       'if (elapsedMs === undefined) return undefined;',
     );
-    const payload = elapsed
-      ? `{ ...${fieldArg}, elapsed_ms: Math.min(elapsedMs, ${event.name.toUpperCase()}_ELAPSED_MAX_MS) }`
-      : fieldArg;
+    const payload = endPayload(event, fieldArg, elapsed);
     lines.push(`const next = new Journey(${type}, env, journey.correlationId);`);
     lines.push(
       `return { journey: next, event: event(${type}, ${payload}, ${searchArg}, next.correlationId) };`,
       '}',
     );
   }
+  return lines;
+}
+
+function stepsConst(event) {
+  return `${event.name.toUpperCase()}_STEP_LIMITS_MS`;
+}
+
+function stepLimits(event) {
+  const steps = stepFields(event);
+  if (steps.length === 0) return [];
+  return [
+    `const ${stepsConst(event)} = {`,
+    ...steps.map((field) => `${field.name}: ${field.maximum},`),
+    '} as const;',
+  ];
+}
+
+function endPayload(event, fieldArg, elapsed) {
+  const steps =
+    stepFields(event).length > 0 ? `, ...journey.stepsOf(${stepsConst(event)}, ${fieldArg})` : '';
+  if (steps === '' && !elapsed) return fieldArg;
+  const elapsedPart = elapsed
+    ? `, elapsed_ms: Math.min(elapsedMs, ${event.name.toUpperCase()}_ELAPSED_MAX_MS)`
+    : '';
+  return `{ ...${fieldArg}${steps}${elapsedPart} }`;
+}
+
+function journeyStepsTs(journeys) {
+  const lines = ['interface JourneySteps {'];
+  for (const [start, steps] of [...journeys.stepsByStart].sort(([a], [b]) => a.localeCompare(b)))
+    lines.push(`readonly ${start}: ${union(steps)};`);
+  lines.push(
+    '}',
+    'export type JourneyStep<S extends ClientEventType> = S extends keyof JourneySteps ? JourneySteps[S] : never;',
+  );
   return lines;
 }
 
@@ -340,7 +404,13 @@ export function webEventsTs(catalog, journeys) {
     '',
   );
   lines.push(...webScreensTs(catalog), ...idsTs(catalog), ...actionsTs(catalog));
-  lines.push(...FIXED_EVENT, ...FIXED_JOURNEY, '', ...sessionTs(catalog));
+  lines.push(
+    ...FIXED_EVENT,
+    ...FIXED_JOURNEY,
+    ...journeyStepsTs(journeys),
+    '',
+    ...sessionTs(catalog),
+  );
   for (const event of catalog.events.filter((e) => e.status !== 'legacy'))
     lines.push('', ...builderTs(event, journeys));
   lines.push('');

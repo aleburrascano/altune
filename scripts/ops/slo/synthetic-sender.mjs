@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,13 +10,26 @@ const DEFAULT_JOURNEYS = join(
   'apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json',
 );
 const DEFAULT_CATALOG = join(ROOT, 'spec/events/catalog.json');
-const ROUTES = { client_events: '/v1/telemetry/events', search_events: '/v1/discovery/events' };
-const PROBES = { client_events: 'screen_view' };
+const OPEN_TABLE = 'open_client_events';
+const ROUTES = {
+  client_events: '/v1/telemetry/events',
+  search_events: '/v1/discovery/events',
+  [OPEN_TABLE]: '/v1/public/telemetry/events',
+};
+const PROBES = {
+  client_events: { name: 'screen_view' },
+  [OPEN_TABLE]: { name: 'screen_view', payload: { route: '/sign-in', screen: 'sign_in' } },
+};
 const PLATFORM = 'synthetic';
-const MAX_CORRELATION_ID = 64;
+const OPEN_PLATFORM = 'web';
+const OPEN_APP_VERSION = 'synthetic';
+const RUN_HEX_DIGITS = 8;
+const TAIL_HEX_DIGITS = 22;
 const CHANNEL_BUDGET = 250;
 const ATTEMPTS = 3;
 const RETRYABLE = new Set([502, 503, 504]);
+const TOO_MANY = 429;
+const MAX_RETRY_AFTER_SECONDS = 70;
 
 const usage =
   "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven) and which wait on a planned event; send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
@@ -65,6 +78,12 @@ function plan(data) {
   );
 }
 
+function correlationOf(run, journeyId) {
+  const tail = createHash('sha1').update(journeyId).digest('hex').slice(0, TAIL_HEX_DIGITS);
+  const head = run.toString(16).padStart(RUN_HEX_DIGITS, '0').slice(-RUN_HEX_DIGITS);
+  return `${head}-${tail.slice(0, 4)}-4${tail.slice(4, 7)}-8${tail.slice(7, 10)}-${tail.slice(10)}`;
+}
+
 function requestsOf(slo, run, startMs) {
   const requests = [];
   for (const [outcome, events] of [
@@ -72,12 +91,7 @@ function requestsOf(slo, run, startMs) {
     ['bad', slo.bad],
   ]) {
     for (const event of events) {
-      const correlation = `p${run}-${event.correlation_id.replace(/^synth-/, '')}`;
-      if (correlation.length > MAX_CORRELATION_ID)
-        die(
-          1,
-          `correlation id ${correlation} is over ${MAX_CORRELATION_ID} characters, so the server would drop it`,
-        );
+      const correlation = correlationOf(run, event.correlation_id);
       requests.push({
         slo: slo.name,
         outcome,
@@ -96,7 +110,7 @@ function requestsOf(slo, run, startMs) {
 }
 
 function probesOf(catalog, startMs) {
-  return Object.entries(PROBES).map(([table, name]) => {
+  return Object.entries(PROBES).map(([table, { name, payload }]) => {
     const event = catalog.events.find((e) => e.name === name && e.status === 'live');
     if (event === undefined) die(1, `the ${table} probe event ${name} is not live in the catalog`);
     return {
@@ -108,10 +122,33 @@ function probesOf(catalog, startMs) {
         event_id: randomUUID(),
         correlation_id: '',
         client_occurred_at: new Date(startMs).toISOString(),
-        payload: event.example,
+        payload: payload ?? event.example,
       },
     };
   });
+}
+
+function headersOf(table, token) {
+  if (table === OPEN_TABLE)
+    return {
+      'Content-Type': 'application/json',
+      'X-Altune-Platform': OPEN_PLATFORM,
+      'X-Altune-App-Version': OPEN_APP_VERSION,
+    };
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+    'X-Altune-Platform': PLATFORM,
+  };
+}
+
+function pause(seconds) {
+  return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+}
+
+function retryAfterSeconds(res) {
+  const seconds = Number(res.headers.get('Retry-After'));
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_RETRY_AFTER_SECONDS) : 1;
 }
 
 async function post(base, token, request) {
@@ -120,16 +157,16 @@ async function post(base, token, request) {
     try {
       const res = await fetch(`${base}${ROUTES[request.table]}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          'X-Altune-Platform': PLATFORM,
-        },
+        headers: headersOf(request.table, token),
         body: JSON.stringify(request.body),
         signal: AbortSignal.timeout(20000),
       });
       if (res.status === 204) return;
       last = `HTTP ${res.status} ${(await res.text()).slice(0, 200)}`;
+      if (res.status === TOO_MANY) {
+        await pause(retryAfterSeconds(res));
+        continue;
+      }
       if (!RETRYABLE.has(res.status)) break;
     } catch (err) {
       last = `network error ${err.message}`;

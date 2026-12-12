@@ -518,6 +518,7 @@ export class Journey<S extends ClientEventType> {
   readonly #env: JourneyEnv;
   readonly #startedAtMs: number;
   #ended = false;
+  readonly #steps = new Map<string, number>();
   constructor(start: S, env: JourneyEnv, correlationId: string = env.newCorrelationId()) {
     this.start = start;
     this.correlationId = correlationId;
@@ -529,11 +530,208 @@ export class Journey<S extends ClientEventType> {
     this.#ended = true;
     return Math.max(0, Math.round(this.#env.nowMs() - this.#startedAtMs));
   }
+  timed<R>(step: JourneyStep<S>, run: () => Promise<R>): Promise<R>;
+  timed<R>(step: JourneyStep<S>, run: () => R): R;
+  timed(step: JourneyStep<S>, run: () => unknown): unknown {
+    const startedAtMs = this.#env.nowMs();
+    const record = (): void => {
+      this.#steps.set(step, Math.max(0, Math.round(this.#env.nowMs() - startedAtMs)));
+    };
+    try {
+      const outcome = run();
+      if (outcome instanceof Promise) return outcome.finally(record);
+      record();
+      return outcome;
+    } catch (error) {
+      record();
+      throw error;
+    }
+  }
+  stepsOf(limits: Readonly<Record<string, number>>, named: object): Record<string, number> {
+    const found: Record<string, number> = {};
+    for (const [step, maximum] of Object.entries(limits)) {
+      const ms = this.#steps.get(step);
+      if (ms !== undefined && Reflect.get(named, step) === undefined)
+        found[step] = Math.min(ms, maximum);
+    }
+    return found;
+  }
 }
 export interface StartedJourney<S extends ClientEventType> {
   readonly journey: Journey<S>;
   readonly event: BuiltEvent<S>;
 }
+interface JourneySteps {
+  readonly add_tapped: 'tap_to_state_ms';
+  readonly app_backgrounded:
+    | 'cached_library_read_ms'
+    | 'first_content_ms'
+    | 'first_frame_ms'
+    | 'fonts_and_assets_ms'
+    | 'process_to_js_ready_ms'
+    | 'repaint_ms'
+    | 'session_read_from_storage_ms'
+    | 'session_read_ms'
+    | 'stale_data_refetch_ms'
+    | 'token_check_ms';
+  readonly app_foregrounded:
+    | 'cached_library_read_ms'
+    | 'first_content_ms'
+    | 'first_frame_ms'
+    | 'fonts_and_assets_ms'
+    | 'process_to_js_ready_ms'
+    | 'repaint_ms'
+    | 'session_read_from_storage_ms'
+    | 'session_read_ms'
+    | 'stale_data_refetch_ms'
+    | 'token_check_ms';
+  readonly app_opened:
+    | 'age_ms'
+    | 'fetch_saved_queue_ms'
+    | 'file_check_ms'
+    | 'index_load_ms'
+    | 'load_tracks_ms'
+    | 'persist_session_ms'
+    | 'position_ms'
+    | 'read_stored_session_ms'
+    | 'refresh_request_ms'
+    | 'render_ms'
+    | 'seek_to_position_ms'
+    | 'token_still_fresh_ms';
+  readonly audio_audible: 'stall_ms';
+  readonly auth_link_opened:
+    | 'parse_link_ms'
+    | 'persist_session_ms'
+    | 'route_ms'
+    | 'verify_request_ms';
+  readonly backfill_tapped: 'repaint_ms';
+  readonly change_acknowledged: 'event_push_to_other_device_ms' | 'refetch_ms' | 'render_ms';
+  readonly change_requested: 'known_outcome_ms';
+  readonly clear_history_confirmed: 'local_cache_clear_ms' | 'repaint_ms';
+  readonly discover_opened: 'render_ms';
+  readonly discover_shown: 'viewed_ms';
+  readonly library_opened: 'cache_read_ms' | 'fetch_first_page_ms' | 'map_and_render_ms';
+  readonly list_end_near: 'append_and_render_ms' | 'fetch_page_ms' | 'render_ms';
+  readonly mail_request_sent: 'queue_wait_ms' | 'smtp_accept_ms' | 'smtp_connect_ms';
+  readonly nav_tapped:
+    | 'background_refetch_ms'
+    | 'data_ready_ms'
+    | 'first_paint_ms'
+    | 'route_change_ms'
+    | 'tap_to_highlight_ms';
+  readonly oauth_returned:
+    | 'code_exchange_request_ms'
+    | 'parse_link_ms'
+    | 'parse_redirect_ms'
+    | 'persist_session_ms'
+    | 'route_ms'
+    | 'route_to_library_ms'
+    | 'token_request_ms'
+    | 'update_request_ms'
+    | 'validate_form_ms'
+    | 'verify_request_ms';
+  readonly password_submitted:
+    | 'code_exchange_request_ms'
+    | 'parse_link_ms'
+    | 'parse_redirect_ms'
+    | 'persist_session_ms'
+    | 'route_ms'
+    | 'route_to_library_ms'
+    | 'token_request_ms'
+    | 'update_request_ms'
+    | 'validate_form_ms'
+    | 'verify_request_ms';
+  readonly play_requested:
+    | 'decode_to_audible_ms'
+    | 'file_open_ms'
+    | 'first_byte_to_audible_ms'
+    | 'index_lookup_ms'
+    | 'tap_to_request_ms';
+  readonly playlist_change_requested: 'response_to_shown_ms' | 'tap_to_request_ms';
+  readonly process_started:
+    | 'cached_library_read_ms'
+    | 'first_content_ms'
+    | 'first_frame_ms'
+    | 'first_render_ms'
+    | 'fonts_and_assets_ms'
+    | 'process_to_js_ready_ms'
+    | 'repaint_ms'
+    | 'session_read_from_storage_ms'
+    | 'session_read_ms'
+    | 'stale_data_refetch_ms'
+    | 'system_setup_ms'
+    | 'token_check_ms';
+  readonly recover_submitted: 'recover_request_ms' | 'validate_form_ms';
+  readonly refresh_started: 'persist_session_ms' | 'refresh_request_ms';
+  readonly remove_downloads_confirmed:
+    | 'remove_offline_files_ms'
+    | 'repaint_ms'
+    | 'update_usage_stats_ms';
+  readonly remove_requested: 'run_ms';
+  readonly result_tapped:
+    | 'artwork_ms'
+    | 'content_fetch_ms'
+    | 'enrichment_fetch_ms'
+    | 'handoff_render_ms';
+  readonly results_shown: 'refined_ms';
+  readonly retry_tapped: 'progress_gap_ms' | 'queue_wait_ms' | 'settled_ms';
+  readonly save_requested:
+    | 'bytes_transfer_ms'
+    | 'queue_wait_ms'
+    | 'resolve_signed_url_ms'
+    | 'state_shown_ms'
+    | 'wait_between_attempts_ms'
+    | 'write_and_verify_ms';
+  readonly scrolled_to_end_of_page: 'append_and_render_ms' | 'fetch_page_ms' | 'render_ms';
+  readonly search_submitted: 'provider_wait_ms' | 'render_ms' | 'tap_to_request_ms';
+  readonly selection_action_confirmed: 'run_ms';
+  readonly signin_submitted:
+    | 'code_exchange_request_ms'
+    | 'parse_link_ms'
+    | 'parse_redirect_ms'
+    | 'persist_session_ms'
+    | 'route_ms'
+    | 'route_to_library_ms'
+    | 'token_request_ms'
+    | 'update_request_ms'
+    | 'validate_form_ms'
+    | 'verify_request_ms';
+  readonly signout_confirmed: 'clear_local_data_ms' | 'route_to_sign_in_ms';
+  readonly signup_submitted: 'mail_handoff_ms' | 'signup_request_ms' | 'validate_form_ms';
+  readonly storage_shown: 'age_ms';
+  readonly suggest_requested: 'debounce_wait_ms' | 'render_ms';
+  readonly tap_received:
+    | 'handler_time_ms'
+    | 'input_delay_ms'
+    | 'next_paint_ms'
+    | 'presentation_delay_ms';
+  readonly track_below_floor: 'better_ms';
+  readonly track_ended:
+    | 'decode_to_audible_ms'
+    | 'file_open_ms'
+    | 'first_byte_to_audible_ms'
+    | 'index_lookup_ms'
+    | 'tap_to_request_ms';
+  readonly track_save_requested:
+    | 'download_ms'
+    | 'first_progress_ms'
+    | 'progress_gap_ms'
+    | 'queue_wait_ms'
+    | 'response_to_bar_ms'
+    | 'response_to_row_shown_ms'
+    | 'search_ms'
+    | 'select_ms'
+    | 'settled_ms'
+    | 'store_ms'
+    | 'tag_ms'
+    | 'tap_to_optimistic_row_ms'
+    | 'tap_to_request_ms'
+    | 'update_track_ms'
+    | 'verify_ms';
+}
+export type JourneyStep<S extends ClientEventType> = S extends keyof JourneySteps
+  ? JourneySteps[S]
+  : never;
 
 export type SessionRequirement = 'required' | 'none' | 'either';
 
@@ -626,6 +824,11 @@ type ResultsShownFields = Readonly<{
 }>;
 type ResultsShownStart = 'search_submitted';
 const RESULTS_SHOWN_ELAPSED_MAX_MS = 86400000;
+const RESULTS_SHOWN_STEP_LIMITS_MS = {
+  tap_to_request_ms: 86400000,
+  provider_wait_ms: 86400000,
+  render_ms: 86400000,
+} as const;
 export function endResultsShown(
   journey: Journey<ResultsShownStart>,
   fields: ResultsShownFields = {},
@@ -635,7 +838,11 @@ export function endResultsShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'results_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, RESULTS_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(RESULTS_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, RESULTS_SHOWN_ELAPSED_MAX_MS),
+    },
     searchId,
     journey.correlationId,
   );
@@ -661,7 +868,11 @@ export function continueResultsShown(
     journey: next,
     event: event(
       'results_shown',
-      { ...fields, elapsed_ms: Math.min(elapsedMs, RESULTS_SHOWN_ELAPSED_MAX_MS) },
+      {
+        ...fields,
+        ...journey.stepsOf(RESULTS_SHOWN_STEP_LIMITS_MS, fields),
+        elapsed_ms: Math.min(elapsedMs, RESULTS_SHOWN_ELAPSED_MAX_MS),
+      },
       searchId,
       next.correlationId,
     ),
@@ -941,6 +1152,18 @@ export function buildSessionEstablished(
 }
 type SessionEstablishedStart = 'oauth_returned' | 'password_submitted' | 'signin_submitted';
 const SESSION_ESTABLISHED_ELAPSED_MAX_MS = 86400000;
+const SESSION_ESTABLISHED_STEP_LIMITS_MS = {
+  validate_form_ms: 86400000,
+  token_request_ms: 86400000,
+  persist_session_ms: 86400000,
+  route_to_library_ms: 86400000,
+  parse_redirect_ms: 86400000,
+  code_exchange_request_ms: 86400000,
+  update_request_ms: 86400000,
+  parse_link_ms: 86400000,
+  verify_request_ms: 86400000,
+  route_ms: 86400000,
+} as const;
 export function endSessionEstablished(
   journey: Journey<SessionEstablishedStart>,
   fields: SessionEstablishedFields = {},
@@ -949,7 +1172,11 @@ export function endSessionEstablished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'session_established',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SESSION_ESTABLISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SESSION_ESTABLISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SESSION_ESTABLISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1012,6 +1239,11 @@ export function buildSignupResult(fields: SignupResultFields = {}): BuiltEvent<'
 }
 type SignupResultStart = 'signup_submitted';
 const SIGNUP_RESULT_ELAPSED_MAX_MS = 86400000;
+const SIGNUP_RESULT_STEP_LIMITS_MS = {
+  validate_form_ms: 86400000,
+  signup_request_ms: 86400000,
+  mail_handoff_ms: 86400000,
+} as const;
 export function endSignupResult(
   journey: Journey<SignupResultStart>,
   fields: SignupResultFields = {},
@@ -1020,7 +1252,11 @@ export function endSignupResult(
   if (elapsedMs === undefined) return undefined;
   return event(
     'signup_result',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SIGNUP_RESULT_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SIGNUP_RESULT_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SIGNUP_RESULT_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1044,6 +1280,11 @@ export function buildMailHandoffReported(
 }
 type MailHandoffReportedStart = 'mail_request_sent';
 const MAIL_HANDOFF_REPORTED_ELAPSED_MAX_MS = 86400000;
+const MAIL_HANDOFF_REPORTED_STEP_LIMITS_MS = {
+  queue_wait_ms: 86400000,
+  smtp_connect_ms: 86400000,
+  smtp_accept_ms: 86400000,
+} as const;
 export function endMailHandoffReported(
   journey: Journey<MailHandoffReportedStart>,
   fields: MailHandoffReportedFields = {},
@@ -1052,7 +1293,11 @@ export function endMailHandoffReported(
   if (elapsedMs === undefined) return undefined;
   return event(
     'mail_handoff_reported',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, MAIL_HANDOFF_REPORTED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(MAIL_HANDOFF_REPORTED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, MAIL_HANDOFF_REPORTED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1075,6 +1320,10 @@ export function buildCheckEmailNoticeShown(
 }
 type CheckEmailNoticeShownStart = 'recover_submitted';
 const CHECK_EMAIL_NOTICE_SHOWN_ELAPSED_MAX_MS = 86400000;
+const CHECK_EMAIL_NOTICE_SHOWN_STEP_LIMITS_MS = {
+  validate_form_ms: 86400000,
+  recover_request_ms: 86400000,
+} as const;
 export function endCheckEmailNoticeShown(
   journey: Journey<CheckEmailNoticeShownStart>,
   fields: CheckEmailNoticeShownFields = {},
@@ -1083,7 +1332,11 @@ export function endCheckEmailNoticeShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'check_email_notice_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, CHECK_EMAIL_NOTICE_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(CHECK_EMAIL_NOTICE_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, CHECK_EMAIL_NOTICE_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1113,6 +1366,12 @@ export function buildLinkOutcomeShown(
 }
 type LinkOutcomeShownStart = 'auth_link_opened';
 const LINK_OUTCOME_SHOWN_ELAPSED_MAX_MS = 86400000;
+const LINK_OUTCOME_SHOWN_STEP_LIMITS_MS = {
+  parse_link_ms: 86400000,
+  verify_request_ms: 86400000,
+  persist_session_ms: 86400000,
+  route_ms: 86400000,
+} as const;
 export function endLinkOutcomeShown(
   journey: Journey<LinkOutcomeShownStart>,
   fields: LinkOutcomeShownFields = {},
@@ -1121,7 +1380,11 @@ export function endLinkOutcomeShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'link_outcome_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, LINK_OUTCOME_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(LINK_OUTCOME_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, LINK_OUTCOME_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1188,6 +1451,12 @@ export function buildSessionResolved(
 }
 type SessionResolvedStart = 'app_opened';
 const SESSION_RESOLVED_ELAPSED_MAX_MS = 86400000;
+const SESSION_RESOLVED_STEP_LIMITS_MS = {
+  read_stored_session_ms: 86400000,
+  token_still_fresh_ms: 86400000,
+  refresh_request_ms: 86400000,
+  persist_session_ms: 86400000,
+} as const;
 export function endSessionResolved(
   journey: Journey<SessionResolvedStart>,
   fields: SessionResolvedFields = {},
@@ -1196,7 +1465,11 @@ export function endSessionResolved(
   if (elapsedMs === undefined) return undefined;
   return event(
     'session_resolved',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SESSION_RESOLVED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SESSION_RESOLVED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SESSION_RESOLVED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1221,6 +1494,10 @@ export function buildRefreshDone(fields: RefreshDoneFields = {}): BuiltEvent<'re
 }
 type RefreshDoneStart = 'refresh_started';
 const REFRESH_DONE_ELAPSED_MAX_MS = 86400000;
+const REFRESH_DONE_STEP_LIMITS_MS = {
+  refresh_request_ms: 86400000,
+  persist_session_ms: 86400000,
+} as const;
 export function endRefreshDone(
   journey: Journey<RefreshDoneStart>,
   fields: RefreshDoneFields = {},
@@ -1229,7 +1506,11 @@ export function endRefreshDone(
   if (elapsedMs === undefined) return undefined;
   return event(
     'refresh_done',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, REFRESH_DONE_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(REFRESH_DONE_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, REFRESH_DONE_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1279,6 +1560,10 @@ export function buildSignedOutScreenShown(
 }
 type SignedOutScreenShownStart = 'signout_confirmed';
 const SIGNED_OUT_SCREEN_SHOWN_ELAPSED_MAX_MS = 86400000;
+const SIGNED_OUT_SCREEN_SHOWN_STEP_LIMITS_MS = {
+  clear_local_data_ms: 86400000,
+  route_to_sign_in_ms: 86400000,
+} as const;
 export function endSignedOutScreenShown(
   journey: Journey<SignedOutScreenShownStart>,
   fields: SignedOutScreenShownFields = {},
@@ -1287,7 +1572,11 @@ export function endSignedOutScreenShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'signed_out_screen_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SIGNED_OUT_SCREEN_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SIGNED_OUT_SCREEN_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SIGNED_OUT_SCREEN_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1343,6 +1632,18 @@ export function buildAppUsable(fields: AppUsableFields = {}): BuiltEvent<'app_us
 }
 type AppUsableStart = 'app_backgrounded' | 'app_foregrounded' | 'process_started';
 const APP_USABLE_ELAPSED_MAX_MS = 86400000;
+const APP_USABLE_STEP_LIMITS_MS = {
+  process_to_js_ready_ms: 86400000,
+  fonts_and_assets_ms: 86400000,
+  session_read_ms: 86400000,
+  session_read_from_storage_ms: 86400000,
+  cached_library_read_ms: 86400000,
+  first_frame_ms: 86400000,
+  first_content_ms: 86400000,
+  token_check_ms: 86400000,
+  stale_data_refetch_ms: 86400000,
+  repaint_ms: 86400000,
+} as const;
 export function endAppUsable(
   journey: Journey<AppUsableStart>,
   fields: AppUsableFields = {},
@@ -1351,7 +1652,11 @@ export function endAppUsable(
   if (elapsedMs === undefined) return undefined;
   return event(
     'app_usable',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, APP_USABLE_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(APP_USABLE_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, APP_USABLE_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1368,6 +1673,12 @@ export function buildFirstFrame(fields: FirstFrameFields = {}): BuiltEvent<'firs
 }
 type FirstFrameStart = 'process_started';
 const FIRST_FRAME_ELAPSED_MAX_MS = 86400000;
+const FIRST_FRAME_STEP_LIMITS_MS = {
+  first_frame_ms: 86400000,
+  system_setup_ms: 86400000,
+  process_to_js_ready_ms: 86400000,
+  first_render_ms: 86400000,
+} as const;
 export function endFirstFrame(
   journey: Journey<FirstFrameStart>,
   fields: FirstFrameFields = {},
@@ -1376,7 +1687,11 @@ export function endFirstFrame(
   if (elapsedMs === undefined) return undefined;
   return event(
     'first_frame',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, FIRST_FRAME_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(FIRST_FRAME_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, FIRST_FRAME_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1421,6 +1736,13 @@ export function buildScreenContentVisible(
 }
 type ScreenContentVisibleStart = 'nav_tapped';
 const SCREEN_CONTENT_VISIBLE_ELAPSED_MAX_MS = 86400000;
+const SCREEN_CONTENT_VISIBLE_STEP_LIMITS_MS = {
+  tap_to_highlight_ms: 86400000,
+  route_change_ms: 86400000,
+  first_paint_ms: 86400000,
+  data_ready_ms: 86400000,
+  background_refetch_ms: 86400000,
+} as const;
 export function endScreenContentVisible(
   journey: Journey<ScreenContentVisibleStart>,
   fields: ScreenContentVisibleFields = {},
@@ -1429,7 +1751,11 @@ export function endScreenContentVisible(
   if (elapsedMs === undefined) return undefined;
   return event(
     'screen_content_visible',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SCREEN_CONTENT_VISIBLE_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SCREEN_CONTENT_VISIBLE_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SCREEN_CONTENT_VISIBLE_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1453,6 +1779,12 @@ export function buildNextFramePainted(
 }
 type NextFramePaintedStart = 'tap_received';
 const NEXT_FRAME_PAINTED_ELAPSED_MAX_MS = 86400000;
+const NEXT_FRAME_PAINTED_STEP_LIMITS_MS = {
+  next_paint_ms: 86400000,
+  input_delay_ms: 86400000,
+  handler_time_ms: 86400000,
+  presentation_delay_ms: 86400000,
+} as const;
 export function endNextFramePainted(
   journey: Journey<NextFramePaintedStart>,
   fields: NextFramePaintedFields = {},
@@ -1461,7 +1793,11 @@ export function endNextFramePainted(
   if (elapsedMs === undefined) return undefined;
   return event(
     'next_frame_painted',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, NEXT_FRAME_PAINTED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(NEXT_FRAME_PAINTED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, NEXT_FRAME_PAINTED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1568,6 +1904,13 @@ export function buildAudioAudible(fields: AudioAudibleFields = {}): BuiltEvent<'
 }
 type AudioAudibleStart = 'play_requested' | 'track_ended';
 const AUDIO_AUDIBLE_ELAPSED_MAX_MS = 86400000;
+const AUDIO_AUDIBLE_STEP_LIMITS_MS = {
+  tap_to_request_ms: 86400000,
+  first_byte_to_audible_ms: 86400000,
+  index_lookup_ms: 86400000,
+  file_open_ms: 86400000,
+  decode_to_audible_ms: 86400000,
+} as const;
 export function endAudioAudible(
   journey: Journey<AudioAudibleStart>,
   fields: AudioAudibleFields = {},
@@ -1576,7 +1919,11 @@ export function endAudioAudible(
   if (elapsedMs === undefined) return undefined;
   return event(
     'audio_audible',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, AUDIO_AUDIBLE_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(AUDIO_AUDIBLE_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, AUDIO_AUDIBLE_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1600,7 +1947,11 @@ export function continueAudioAudible(
     journey: next,
     event: event(
       'audio_audible',
-      { ...fields, elapsed_ms: Math.min(elapsedMs, AUDIO_AUDIBLE_ELAPSED_MAX_MS) },
+      {
+        ...fields,
+        ...journey.stepsOf(AUDIO_AUDIBLE_STEP_LIMITS_MS, fields),
+        elapsed_ms: Math.min(elapsedMs, AUDIO_AUDIBLE_ELAPSED_MAX_MS),
+      },
       undefined,
       next.correlationId,
     ),
@@ -1635,6 +1986,9 @@ export function buildTrackLeft(fields: TrackLeftFields = {}): BuiltEvent<'track_
 }
 type TrackLeftStart = 'audio_audible';
 const TRACK_LEFT_ELAPSED_MAX_MS = 86400000;
+const TRACK_LEFT_STEP_LIMITS_MS = {
+  stall_ms: 86400000,
+} as const;
 export function endTrackLeft(
   journey: Journey<TrackLeftStart>,
   fields: TrackLeftFields = {},
@@ -1643,7 +1997,11 @@ export function endTrackLeft(
   if (elapsedMs === undefined) return undefined;
   return event(
     'track_left',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, TRACK_LEFT_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(TRACK_LEFT_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, TRACK_LEFT_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1661,6 +2019,12 @@ export function buildQueueRestored(fields: QueueRestoredFields = {}): BuiltEvent
 }
 type QueueRestoredStart = 'app_opened';
 const QUEUE_RESTORED_ELAPSED_MAX_MS = 86400000;
+const QUEUE_RESTORED_STEP_LIMITS_MS = {
+  position_ms: 86400000,
+  fetch_saved_queue_ms: 86400000,
+  load_tracks_ms: 86400000,
+  seek_to_position_ms: 86400000,
+} as const;
 export function endQueueRestored(
   journey: Journey<QueueRestoredStart>,
   fields: QueueRestoredFields = {},
@@ -1669,7 +2033,11 @@ export function endQueueRestored(
   if (elapsedMs === undefined) return undefined;
   return event(
     'queue_restored',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, QUEUE_RESTORED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(QUEUE_RESTORED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, QUEUE_RESTORED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1699,6 +2067,10 @@ type HistoryClearFinishedFields = Readonly<{
 }>;
 type HistoryClearFinishedStart = 'clear_history_confirmed';
 const HISTORY_CLEAR_FINISHED_ELAPSED_MAX_MS = 86400000;
+const HISTORY_CLEAR_FINISHED_STEP_LIMITS_MS = {
+  local_cache_clear_ms: 86400000,
+  repaint_ms: 86400000,
+} as const;
 export function endHistoryClearFinished(
   journey: Journey<HistoryClearFinishedStart>,
   fields: HistoryClearFinishedFields = {},
@@ -1707,7 +2079,11 @@ export function endHistoryClearFinished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'history_clear_finished',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, HISTORY_CLEAR_FINISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(HISTORY_CLEAR_FINISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, HISTORY_CLEAR_FINISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1748,6 +2124,9 @@ type BackfillFinishedFields = Readonly<{
 }>;
 type BackfillFinishedStart = 'backfill_tapped';
 const BACKFILL_FINISHED_ELAPSED_MAX_MS = 86400000;
+const BACKFILL_FINISHED_STEP_LIMITS_MS = {
+  repaint_ms: 86400000,
+} as const;
 export function endBackfillFinished(
   journey: Journey<BackfillFinishedStart>,
   fields: BackfillFinishedFields = {},
@@ -1756,7 +2135,11 @@ export function endBackfillFinished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'backfill_finished',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, BACKFILL_FINISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(BACKFILL_FINISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, BACKFILL_FINISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1780,6 +2163,11 @@ type RemoveResultShownFields = Readonly<{
 }>;
 type RemoveResultShownStart = 'remove_downloads_confirmed';
 const REMOVE_RESULT_SHOWN_ELAPSED_MAX_MS = 86400000;
+const REMOVE_RESULT_SHOWN_STEP_LIMITS_MS = {
+  remove_offline_files_ms: 86400000,
+  update_usage_stats_ms: 86400000,
+  repaint_ms: 86400000,
+} as const;
 export function endRemoveResultShown(
   journey: Journey<RemoveResultShownStart>,
   fields: RemoveResultShownFields = {},
@@ -1788,7 +2176,11 @@ export function endRemoveResultShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'remove_result_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, REMOVE_RESULT_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(REMOVE_RESULT_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, REMOVE_RESULT_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1811,6 +2203,16 @@ type TrackPlayableFields = Readonly<{
 }>;
 type TrackPlayableStart = 'track_save_requested';
 const TRACK_PLAYABLE_ELAPSED_MAX_MS = 86400000;
+const TRACK_PLAYABLE_STEP_LIMITS_MS = {
+  queue_wait_ms: 86400000,
+  search_ms: 86400000,
+  select_ms: 86400000,
+  download_ms: 86400000,
+  verify_ms: 86400000,
+  tag_ms: 86400000,
+  store_ms: 86400000,
+  update_track_ms: 86400000,
+} as const;
 export function endTrackPlayable(
   journey: Journey<TrackPlayableStart>,
   fields: TrackPlayableFields = {},
@@ -1819,7 +2221,11 @@ export function endTrackPlayable(
   if (elapsedMs === undefined) return undefined;
   return event(
     'track_playable',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, TRACK_PLAYABLE_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(TRACK_PLAYABLE_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, TRACK_PLAYABLE_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1843,7 +2249,11 @@ export function continueTrackPlayable(
     journey: next,
     event: event(
       'track_playable',
-      { ...fields, elapsed_ms: Math.min(elapsedMs, TRACK_PLAYABLE_ELAPSED_MAX_MS) },
+      {
+        ...fields,
+        ...journey.stepsOf(TRACK_PLAYABLE_STEP_LIMITS_MS, fields),
+        elapsed_ms: Math.min(elapsedMs, TRACK_PLAYABLE_ELAPSED_MAX_MS),
+      },
       undefined,
       next.correlationId,
     ),
@@ -1897,6 +2307,11 @@ type AcquireFinishedFields = Readonly<{
 }>;
 type AcquireFinishedStart = 'retry_tapped' | 'track_save_requested';
 const ACQUIRE_FINISHED_ELAPSED_MAX_MS = 86400000;
+const ACQUIRE_FINISHED_STEP_LIMITS_MS = {
+  settled_ms: 86400000,
+  progress_gap_ms: 86400000,
+  queue_wait_ms: 86400000,
+} as const;
 export function endAcquireFinished(
   journey: Journey<AcquireFinishedStart>,
   fields: AcquireFinishedFields = {},
@@ -1905,7 +2320,11 @@ export function endAcquireFinished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'acquire_finished',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, ACQUIRE_FINISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(ACQUIRE_FINISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, ACQUIRE_FINISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -1948,6 +2367,11 @@ type DownloadBarShowsTrackNameFields = Readonly<{
 }>;
 type DownloadBarShowsTrackNameStart = 'track_save_requested';
 const DOWNLOAD_BAR_SHOWS_TRACK_NAME_ELAPSED_MAX_MS = 86400000;
+const DOWNLOAD_BAR_SHOWS_TRACK_NAME_STEP_LIMITS_MS = {
+  first_progress_ms: 86400000,
+  tap_to_optimistic_row_ms: 86400000,
+  response_to_bar_ms: 86400000,
+} as const;
 export function endDownloadBarShowsTrackName(
   journey: Journey<DownloadBarShowsTrackNameStart>,
   fields: DownloadBarShowsTrackNameFields = {},
@@ -1956,7 +2380,11 @@ export function endDownloadBarShowsTrackName(
   if (elapsedMs === undefined) return undefined;
   return event(
     'download_bar_shows_track_name',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, DOWNLOAD_BAR_SHOWS_TRACK_NAME_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(DOWNLOAD_BAR_SHOWS_TRACK_NAME_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, DOWNLOAD_BAR_SHOWS_TRACK_NAME_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2147,6 +2575,9 @@ export function buildUpgradeStored(fields: UpgradeStoredFields = {}): BuiltEvent
 }
 type UpgradeStoredStart = 'track_below_floor';
 const UPGRADE_STORED_ELAPSED_MAX_MS = 86400000;
+const UPGRADE_STORED_STEP_LIMITS_MS = {
+  better_ms: 100000000,
+} as const;
 export function endUpgradeStored(
   journey: Journey<UpgradeStoredStart>,
   fields: UpgradeStoredFields = {},
@@ -2155,7 +2586,11 @@ export function endUpgradeStored(
   if (elapsedMs === undefined) return undefined;
   return event(
     'upgrade_stored',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, UPGRADE_STORED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(UPGRADE_STORED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, UPGRADE_STORED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2175,6 +2610,11 @@ type LibraryFirstPageShownFields = Readonly<{
 }>;
 type LibraryFirstPageShownStart = 'library_opened';
 const LIBRARY_FIRST_PAGE_SHOWN_ELAPSED_MAX_MS = 86400000;
+const LIBRARY_FIRST_PAGE_SHOWN_STEP_LIMITS_MS = {
+  cache_read_ms: 86400000,
+  fetch_first_page_ms: 86400000,
+  map_and_render_ms: 86400000,
+} as const;
 export function endLibraryFirstPageShown(
   journey: Journey<LibraryFirstPageShownStart>,
   fields: LibraryFirstPageShownFields = {},
@@ -2183,7 +2623,11 @@ export function endLibraryFirstPageShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'library_first_page_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, LIBRARY_FIRST_PAGE_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(LIBRARY_FIRST_PAGE_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, LIBRARY_FIRST_PAGE_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2202,6 +2646,11 @@ type NextPageShownFields = Readonly<{
 }>;
 type NextPageShownStart = 'list_end_near' | 'scrolled_to_end_of_page';
 const NEXT_PAGE_SHOWN_ELAPSED_MAX_MS = 86400000;
+const NEXT_PAGE_SHOWN_STEP_LIMITS_MS = {
+  fetch_page_ms: 86400000,
+  append_and_render_ms: 86400000,
+  render_ms: 86400000,
+} as const;
 export function endNextPageShown(
   journey: Journey<NextPageShownStart>,
   fields: NextPageShownFields = {},
@@ -2210,7 +2659,11 @@ export function endNextPageShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'next_page_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, NEXT_PAGE_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(NEXT_PAGE_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, NEXT_PAGE_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2223,6 +2676,10 @@ type TrackRowShownFields = Readonly<{
 }>;
 type TrackRowShownStart = 'track_save_requested';
 const TRACK_ROW_SHOWN_ELAPSED_MAX_MS = 86400000;
+const TRACK_ROW_SHOWN_STEP_LIMITS_MS = {
+  tap_to_request_ms: 86400000,
+  response_to_row_shown_ms: 86400000,
+} as const;
 export function endTrackRowShown(
   journey: Journey<TrackRowShownStart>,
   fields: TrackRowShownFields = {},
@@ -2231,7 +2688,11 @@ export function endTrackRowShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'track_row_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, TRACK_ROW_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(TRACK_ROW_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, TRACK_ROW_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2276,6 +2737,10 @@ type PlaylistChangeFinishedFields = Readonly<{
 }>;
 type PlaylistChangeFinishedStart = 'playlist_change_requested';
 const PLAYLIST_CHANGE_FINISHED_ELAPSED_MAX_MS = 86400000;
+const PLAYLIST_CHANGE_FINISHED_STEP_LIMITS_MS = {
+  tap_to_request_ms: 86400000,
+  response_to_shown_ms: 86400000,
+} as const;
 export function endPlaylistChangeFinished(
   journey: Journey<PlaylistChangeFinishedStart>,
   fields: PlaylistChangeFinishedFields = {},
@@ -2284,7 +2749,11 @@ export function endPlaylistChangeFinished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'playlist_change_finished',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, PLAYLIST_CHANGE_FINISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(PLAYLIST_CHANGE_FINISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, PLAYLIST_CHANGE_FINISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2323,6 +2792,9 @@ type SelectionActionFinishedFields = Readonly<{
 }>;
 type SelectionActionFinishedStart = 'selection_action_confirmed';
 const SELECTION_ACTION_FINISHED_ELAPSED_MAX_MS = 86400000;
+const SELECTION_ACTION_FINISHED_STEP_LIMITS_MS = {
+  run_ms: 86400000,
+} as const;
 export function endSelectionActionFinished(
   journey: Journey<SelectionActionFinishedStart>,
   fields: SelectionActionFinishedFields = {},
@@ -2331,7 +2803,11 @@ export function endSelectionActionFinished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'selection_action_finished',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SELECTION_ACTION_FINISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SELECTION_ACTION_FINISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SELECTION_ACTION_FINISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2369,6 +2845,11 @@ export function buildChangeVisible(fields: ChangeVisibleFields = {}): BuiltEvent
 }
 type ChangeVisibleStart = 'change_acknowledged';
 const CHANGE_VISIBLE_ELAPSED_MAX_MS = 86400000;
+const CHANGE_VISIBLE_STEP_LIMITS_MS = {
+  event_push_to_other_device_ms: 86400000,
+  refetch_ms: 86400000,
+  render_ms: 86400000,
+} as const;
 export function endChangeVisible(
   journey: Journey<ChangeVisibleStart>,
   fields: ChangeVisibleFields = {},
@@ -2377,7 +2858,11 @@ export function endChangeVisible(
   if (elapsedMs === undefined) return undefined;
   return event(
     'change_visible',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, CHANGE_VISIBLE_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(CHANGE_VISIBLE_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, CHANGE_VISIBLE_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2437,6 +2922,9 @@ export function buildChangeOutcomeKnown(
 }
 type ChangeOutcomeKnownStart = 'change_requested';
 const CHANGE_OUTCOME_KNOWN_ELAPSED_MAX_MS = 86400000;
+const CHANGE_OUTCOME_KNOWN_STEP_LIMITS_MS = {
+  known_outcome_ms: 100000000,
+} as const;
 export function endChangeOutcomeKnown(
   journey: Journey<ChangeOutcomeKnownStart>,
   fields: ChangeOutcomeKnownFields = {},
@@ -2445,7 +2933,11 @@ export function endChangeOutcomeKnown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'change_outcome_known',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, CHANGE_OUTCOME_KNOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(CHANGE_OUTCOME_KNOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, CHANGE_OUTCOME_KNOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2531,6 +3023,12 @@ type SaveReadyFields = Readonly<{
 }>;
 type SaveReadyStart = 'save_requested';
 const SAVE_READY_ELAPSED_MAX_MS = 86400000;
+const SAVE_READY_STEP_LIMITS_MS = {
+  queue_wait_ms: 86400000,
+  resolve_signed_url_ms: 86400000,
+  bytes_transfer_ms: 86400000,
+  write_and_verify_ms: 86400000,
+} as const;
 export function endSaveReady(
   journey: Journey<SaveReadyStart>,
   fields: SaveReadyFields = {},
@@ -2539,7 +3037,11 @@ export function endSaveReady(
   if (elapsedMs === undefined) return undefined;
   return event(
     'save_ready',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SAVE_READY_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SAVE_READY_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SAVE_READY_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2574,6 +3076,9 @@ type SaveFinishedFields = Readonly<{
 }>;
 type SaveFinishedStart = 'save_requested';
 const SAVE_FINISHED_ELAPSED_MAX_MS = 86400000;
+const SAVE_FINISHED_STEP_LIMITS_MS = {
+  wait_between_attempts_ms: 86400000,
+} as const;
 export function endSaveFinished(
   journey: Journey<SaveFinishedStart>,
   fields: SaveFinishedFields = {},
@@ -2582,7 +3087,11 @@ export function endSaveFinished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'save_finished',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SAVE_FINISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SAVE_FINISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SAVE_FINISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2600,6 +3109,9 @@ type SaveStateShownFields = Readonly<{
 }>;
 type SaveStateShownStart = 'save_requested';
 const SAVE_STATE_SHOWN_ELAPSED_MAX_MS = 86400000;
+const SAVE_STATE_SHOWN_STEP_LIMITS_MS = {
+  state_shown_ms: 86400000,
+} as const;
 export function endSaveStateShown(
   journey: Journey<SaveStateShownStart>,
   fields: SaveStateShownFields = {},
@@ -2608,7 +3120,11 @@ export function endSaveStateShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'save_state_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SAVE_STATE_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SAVE_STATE_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SAVE_STATE_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2626,6 +3142,11 @@ export function buildSavedListShown(
 }
 type SavedListShownStart = 'app_opened';
 const SAVED_LIST_SHOWN_ELAPSED_MAX_MS = 86400000;
+const SAVED_LIST_SHOWN_STEP_LIMITS_MS = {
+  index_load_ms: 86400000,
+  file_check_ms: 86400000,
+  render_ms: 86400000,
+} as const;
 export function endSavedListShown(
   journey: Journey<SavedListShownStart>,
   fields: SavedListShownFields = {},
@@ -2634,7 +3155,11 @@ export function endSavedListShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'saved_list_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SAVED_LIST_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SAVED_LIST_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SAVED_LIST_SHOWN_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2659,6 +3184,9 @@ export function buildSavedVerified(fields: SavedVerifiedFields = {}): BuiltEvent
 }
 type SavedVerifiedStart = 'app_opened' | 'storage_shown';
 const SAVED_VERIFIED_ELAPSED_MAX_MS = 86400000;
+const SAVED_VERIFIED_STEP_LIMITS_MS = {
+  age_ms: 100000000000,
+} as const;
 export function endSavedVerified(
   journey: Journey<SavedVerifiedStart>,
   fields: SavedVerifiedFields = {},
@@ -2667,7 +3195,11 @@ export function endSavedVerified(
   if (elapsedMs === undefined) return undefined;
   return event(
     'saved_verified',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SAVED_VERIFIED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SAVED_VERIFIED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SAVED_VERIFIED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2691,6 +3223,9 @@ type RemoveFinishedFields = Readonly<{
 }>;
 type RemoveFinishedStart = 'remove_requested';
 const REMOVE_FINISHED_ELAPSED_MAX_MS = 86400000;
+const REMOVE_FINISHED_STEP_LIMITS_MS = {
+  run_ms: 86400000,
+} as const;
 export function endRemoveFinished(
   journey: Journey<RemoveFinishedStart>,
   fields: RemoveFinishedFields = {},
@@ -2699,7 +3234,11 @@ export function endRemoveFinished(
   if (elapsedMs === undefined) return undefined;
   return event(
     'remove_finished',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, REMOVE_FINISHED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(REMOVE_FINISHED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, REMOVE_FINISHED_ELAPSED_MAX_MS),
+    },
     undefined,
     journey.correlationId,
   );
@@ -2728,6 +3267,10 @@ type SuggestionsShownFields = Readonly<{
 }>;
 type SuggestionsShownStart = 'suggest_requested';
 const SUGGESTIONS_SHOWN_ELAPSED_MAX_MS = 86400000;
+const SUGGESTIONS_SHOWN_STEP_LIMITS_MS = {
+  debounce_wait_ms: 86400000,
+  render_ms: 86400000,
+} as const;
 export function endSuggestionsShown(
   journey: Journey<SuggestionsShownStart>,
   fields: SuggestionsShownFields = {},
@@ -2737,7 +3280,11 @@ export function endSuggestionsShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'suggestions_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SUGGESTIONS_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(SUGGESTIONS_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, SUGGESTIONS_SHOWN_ELAPSED_MAX_MS),
+    },
     searchId,
     journey.correlationId,
   );
@@ -2763,7 +3310,11 @@ export function continueSuggestionsShown(
     journey: next,
     event: event(
       'suggestions_shown',
-      { ...fields, elapsed_ms: Math.min(elapsedMs, SUGGESTIONS_SHOWN_ELAPSED_MAX_MS) },
+      {
+        ...fields,
+        ...journey.stepsOf(SUGGESTIONS_SHOWN_STEP_LIMITS_MS, fields),
+        elapsed_ms: Math.min(elapsedMs, SUGGESTIONS_SHOWN_ELAPSED_MAX_MS),
+      },
       searchId,
       next.correlationId,
     ),
@@ -2816,6 +3367,9 @@ type SearchEndedFields = Readonly<{
   no_pick?: boolean | null | undefined;
 }>;
 type SearchEndedStart = 'results_shown';
+const SEARCH_ENDED_STEP_LIMITS_MS = {
+  refined_ms: 86400000,
+} as const;
 export function endSearchEnded(
   journey: Journey<SearchEndedStart>,
   fields: SearchEndedFields = {},
@@ -2823,7 +3377,12 @@ export function endSearchEnded(
 ): BuiltEvent<'search_ended'> | undefined {
   const elapsedMs = journey.finish();
   if (elapsedMs === undefined) return undefined;
-  return event('search_ended', fields, searchId, journey.correlationId);
+  return event(
+    'search_ended',
+    { ...fields, ...journey.stepsOf(SEARCH_ENDED_STEP_LIMITS_MS, fields) },
+    searchId,
+    journey.correlationId,
+  );
 }
 
 type CorrectionResolvedFields = Readonly<{
@@ -2867,6 +3426,12 @@ type DetailShownFields = Readonly<{
 }>;
 type DetailShownStart = 'result_tapped';
 const DETAIL_SHOWN_ELAPSED_MAX_MS = 86400000;
+const DETAIL_SHOWN_STEP_LIMITS_MS = {
+  handoff_render_ms: 86400000,
+  content_fetch_ms: 86400000,
+  enrichment_fetch_ms: 86400000,
+  artwork_ms: 86400000,
+} as const;
 export function endDetailShown(
   journey: Journey<DetailShownStart>,
   fields: DetailShownFields = {},
@@ -2876,7 +3441,11 @@ export function endDetailShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'detail_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, DETAIL_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(DETAIL_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, DETAIL_SHOWN_ELAPSED_MAX_MS),
+    },
     searchId,
     journey.correlationId,
   );
@@ -2902,7 +3471,11 @@ export function continueDetailShown(
     journey: next,
     event: event(
       'detail_shown',
-      { ...fields, elapsed_ms: Math.min(elapsedMs, DETAIL_SHOWN_ELAPSED_MAX_MS) },
+      {
+        ...fields,
+        ...journey.stepsOf(DETAIL_SHOWN_STEP_LIMITS_MS, fields),
+        elapsed_ms: Math.min(elapsedMs, DETAIL_SHOWN_ELAPSED_MAX_MS),
+      },
       searchId,
       next.correlationId,
     ),
@@ -2977,6 +3550,9 @@ export function buildDiscoverShown(
 }
 type DiscoverShownStart = 'discover_opened';
 const DISCOVER_SHOWN_ELAPSED_MAX_MS = 86400000;
+const DISCOVER_SHOWN_STEP_LIMITS_MS = {
+  render_ms: 86400000,
+} as const;
 export function endDiscoverShown(
   journey: Journey<DiscoverShownStart>,
   fields: DiscoverShownFields = {},
@@ -2986,7 +3562,11 @@ export function endDiscoverShown(
   if (elapsedMs === undefined) return undefined;
   return event(
     'discover_shown',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, DISCOVER_SHOWN_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(DISCOVER_SHOWN_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, DISCOVER_SHOWN_ELAPSED_MAX_MS),
+    },
     searchId,
     journey.correlationId,
   );
@@ -3012,7 +3592,11 @@ export function continueDiscoverShown(
     journey: next,
     event: event(
       'discover_shown',
-      { ...fields, elapsed_ms: Math.min(elapsedMs, DISCOVER_SHOWN_ELAPSED_MAX_MS) },
+      {
+        ...fields,
+        ...journey.stepsOf(DISCOVER_SHOWN_STEP_LIMITS_MS, fields),
+        elapsed_ms: Math.min(elapsedMs, DISCOVER_SHOWN_ELAPSED_MAX_MS),
+      },
       searchId,
       next.correlationId,
     ),
@@ -3034,6 +3618,9 @@ export function buildDiscoverLeft(
   return event('discover_left', fields, searchId);
 }
 type DiscoverLeftStart = 'discover_shown';
+const DISCOVER_LEFT_STEP_LIMITS_MS = {
+  viewed_ms: 86400000,
+} as const;
 export function endDiscoverLeft(
   journey: Journey<DiscoverLeftStart>,
   fields: DiscoverLeftFields = {},
@@ -3041,7 +3628,12 @@ export function endDiscoverLeft(
 ): BuiltEvent<'discover_left'> | undefined {
   const elapsedMs = journey.finish();
   if (elapsedMs === undefined) return undefined;
-  return event('discover_left', fields, searchId, journey.correlationId);
+  return event(
+    'discover_left',
+    { ...fields, ...journey.stepsOf(DISCOVER_LEFT_STEP_LIMITS_MS, fields) },
+    searchId,
+    journey.correlationId,
+  );
 }
 
 export function beginAddTapped(env: JourneyEnv, searchId?: string): StartedJourney<'add_tapped'> {
@@ -3054,6 +3646,9 @@ type RowShowsAddedFields = Readonly<{
 }>;
 type RowShowsAddedStart = 'add_tapped';
 const ROW_SHOWS_ADDED_ELAPSED_MAX_MS = 86400000;
+const ROW_SHOWS_ADDED_STEP_LIMITS_MS = {
+  tap_to_state_ms: 86400000,
+} as const;
 export function endRowShowsAdded(
   journey: Journey<RowShowsAddedStart>,
   fields: RowShowsAddedFields = {},
@@ -3063,7 +3658,11 @@ export function endRowShowsAdded(
   if (elapsedMs === undefined) return undefined;
   return event(
     'row_shows_added',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, ROW_SHOWS_ADDED_ELAPSED_MAX_MS) },
+    {
+      ...fields,
+      ...journey.stepsOf(ROW_SHOWS_ADDED_STEP_LIMITS_MS, fields),
+      elapsed_ms: Math.min(elapsedMs, ROW_SHOWS_ADDED_ELAPSED_MAX_MS),
+    },
     searchId,
     journey.correlationId,
   );

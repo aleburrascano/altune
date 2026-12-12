@@ -101,19 +101,25 @@ start_fake
 
 begin "send then verify before the rollup says to try again"
 proof staging
-expect 3 "sent: 2 SLO journeys" "WAIT  search-fixture-live" "WAIT  play-fixture-live" "have not counted the journeys yet"
+expect 3 "sent: 3 SLO journeys" "open_client_events=3" "WAIT  search-fixture-live" "WAIT  play-fixture-live" "WAIT  signin-fixture-live" "have not counted the journeys yet"
 grep -qF "ok  account-fixture-planned: pending-events" <<<"$OUT" || fail "the planned SLO was not asserted pending: $OUT"
 
 begin "verify passes once the rollup counted a good and a bad journey on both channels"
 control rollup
 proof verify staging
-expect 0 "ok  search-fixture-live: +2 total, +1 good, +1 bad" "ok  play-fixture-live: +2 total, +1 good, +1 bad" "ok  channel search_events: 1 driven" "ok  channel client_events: 1 driven" "ok  account-fixture-planned: pending-events" "proven"
+expect 0 "ok  search-fixture-live: +2 total, +1 good, +1 bad" "ok  play-fixture-live: +2 total, +1 good, +1 bad" "ok  signin-fixture-live: +2 total, +1 good, +1 bad" "ok  channel search_events: 1 driven" "ok  channel client_events: 2 driven" "ok  channel open_client_events: 1 driven" "ok  account-fixture-planned: pending-events" "proven"
 
 begin "both event channels received events as platform synthetic"
 received=$(curl -s "$SLO_PROOF_STAGING_URL/__received")
 [ "$(jq '[.[] | select(.table == "search_events")] | length' <<<"$received")" = 2 ] || fail "search_events did not get one good and one bad: $received"
 [ "$(jq '[.[] | select(.table == "client_events")] | length' <<<"$received")" -ge 5 ] || fail "client_events did not get both journeys and the probe: $received"
 [ "$(jq '[.[] | select(.type == "oauth_started")] | length' <<<"$received")" = 0 ] || fail "a planned event was sent: $received"
+
+begin "the open channel gets the signed-out journey and its probe as platform web, with no token and UUID ids"
+[ "$(jq '[.[] | select(.table == "open_client_events" and .type == "signin_submitted")] | length' <<<"$received")" = 2 ] || fail "open_client_events did not get one good and one bad signed-out start: $received"
+[ "$(jq '[.[] | select(.table == "open_client_events" and .type == "screen_view")] | length' <<<"$received")" = 1 ] || fail "open_client_events did not get its probe: $received"
+[ "$(jq '[.[] | select(.table == "open_client_events" and (.platform != "web" or .token))] | length' <<<"$received")" = 0 ] || fail "an open event carried the synthetic platform or a token: $received"
+[ "$(jq '[.[] | select(.table != "open_client_events" and .token == false)] | length' <<<"$received")" = 0 ] || fail "a signed-in event went without a token: $received"
 
 begin "settled passes when nothing moved"
 proof settled staging 1

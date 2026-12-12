@@ -28,7 +28,7 @@ export function typesOf(events: readonly ClientEvent[]): string[] {
   return events.map((event) => event.type);
 }
 
-export function recordingTelemetry(): RecordingTelemetry {
+export function recordingTelemetry(nowMs: () => number = () => 0): RecordingTelemetry {
   const events: ClientEvent[] = [];
   const screenViews: string[] = [];
   const errors: { readonly error: unknown; readonly source: string }[] = [];
@@ -39,7 +39,7 @@ export function recordingTelemetry(): RecordingTelemetry {
     errors,
     telemetry: {
       journeyEnv: {
-        nowMs: () => 0,
+        nowMs,
         newCorrelationId: () => `journey-${String(events.length + 1)}`,
       },
       journeys,
