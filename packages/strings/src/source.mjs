@@ -93,7 +93,9 @@ function strayBrace(text) {
 
 function checkKey(key, area, problems) {
   if (!KEY.test(key)) {
-    problems.push(`${key}: not <area>.<subject>[.<subject>].<role> in lower camelCase, 3 to 5 segments`);
+    problems.push(
+      `${key}: not <area>.<subject>[.<subject>].<role> in lower camelCase, 3 to 5 segments`,
+    );
     return false;
   }
   const segments = key.split('.');
@@ -109,7 +111,9 @@ function checkKey(key, area, problems) {
       problems.push(`${key}: "${segment}" is a reserved word in Swift`);
     }
     if (segment.length < MIN_SEGMENT || segment.length > MAX_SEGMENT) {
-      problems.push(`${key}: "${segment}" is not ${MIN_SEGMENT} to ${MAX_SEGMENT} characters, the length SwiftLint allows a type name`);
+      problems.push(
+        `${key}: "${segment}" is not ${MIN_SEGMENT} to ${MAX_SEGMENT} characters, the length SwiftLint allows a type name`,
+      );
     }
   }
   return true;
@@ -128,7 +132,9 @@ function checkArgs(key, rawArgs, problems) {
     if (!ARG_NAME.test(name) || SWIFT_RESERVED.has(name.toLowerCase())) {
       problems.push(`${key}: "${name}" is not a usable argument name`);
     } else if (!ARG_TYPES.includes(type)) {
-      problems.push(`${key}: argument ${name} has type ${JSON.stringify(type)}, not ${ARG_TYPES.join(' or ')}`);
+      problems.push(
+        `${key}: argument ${name} has type ${JSON.stringify(type)}, not ${ARG_TYPES.join(' or ')}`,
+      );
     } else {
       args.push({ name, type });
     }
@@ -282,7 +288,9 @@ export function parseSource(files) {
   }
   checkPrefixes(entries, problems);
   if (problems.length > 0) {
-    throw new Error(`the strings source has ${problems.length} problem(s):\n${problems.join('\n')}`);
+    throw new Error(
+      `the strings source has ${problems.length} problem(s):\n${problems.join('\n')}`,
+    );
   }
   return entries.sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0));
 }

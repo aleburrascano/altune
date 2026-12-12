@@ -15,7 +15,8 @@ const ENTRIES = parseSource([
   },
 ]);
 
-const WEB = 'strings.library.delete.confirm.title({ t });\nstrings.library.delete.action;\nstrings.library.working.status;';
+const WEB =
+  'strings.library.delete.confirm.title({ t });\nstrings.library.delete.action;\nstrings.library.working.status;';
 const IOS =
   'Text(Strings.Library.Delete.Confirm.title(t: x))\nButton(Strings.Library.Delete.action) {}\nText(Strings.Library.Lyrics.hint)';
 
@@ -31,7 +32,10 @@ test('keys used as declared on each platform have no problem', () => {
 });
 
 test('a key used by neither platform is unused', () => {
-  const found = problems(WEB.replace('strings.library.delete.action;', ''), IOS.replace('Strings.Library.Delete.action', 'x'));
+  const found = problems(
+    WEB.replace('strings.library.delete.action;', ''),
+    IOS.replace('Strings.Library.Delete.action', 'x'),
+  );
   assert.equal(found.length, 1);
   assert.match(found[0], /library\.delete\.action: unused/);
 });
@@ -61,7 +65,10 @@ test('a longer name that starts with the key does not count as a use', () => {
 });
 
 test('an alias is not a use, which is why the ast-grep rule bans it', () => {
-  const found = problems(WEB.replace('strings.library.delete.action;', 'const s = strings; s.library.delete.action;'), IOS);
+  const found = problems(
+    WEB.replace('strings.library.delete.action;', 'const s = strings; s.library.delete.action;'),
+    IOS,
+  );
   assert.match(found.join('\n'), /library\.delete\.action: only ios uses it/);
 });
 

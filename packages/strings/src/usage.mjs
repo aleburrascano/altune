@@ -55,16 +55,15 @@ export function usageProblems(entries, files) {
         `${entry.key}: only ${describe(actual)} uses it; use it on ${describe(missing)}, or mark it with platforms and a why`,
       );
     } else if (wanted.length < PLATFORMS.length && actual.join() !== wanted.join()) {
-      problems.push(
-        `${entry.key}: marked for ${describe(wanted)} but used by ${describe(actual)}`,
-      );
+      problems.push(`${entry.key}: marked for ${describe(wanted)} but used by ${describe(actual)}`);
     }
   }
   return problems;
 }
 
 const WEB_SKIP = /(^|\/)(__tests__|generated)\/|\.test\.tsx?$/;
-const IOS_SKIP = /(^|\/)(AltuneStrings|\.build|DerivedData|[A-Za-z]*Tests|Tests|[A-Za-z]*Testing)\//;
+const IOS_SKIP =
+  /(^|\/)(AltuneStrings|\.build|DerivedData|[A-Za-z]*Tests|Tests|[A-Za-z]*Testing)\//;
 
 export function sourceFilter(platform, path) {
   if (platform === 'web') {

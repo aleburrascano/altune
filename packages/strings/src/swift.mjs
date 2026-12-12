@@ -48,8 +48,8 @@ function stringLiteral(text, indent) {
   }
   const inner = `${indent}${INDENT}`;
   const width = LINE_WIDTH - inner.length - 2;
-  const lines = continuationLines(content, width).map((line, index, all) =>
-    `${inner}${line}${index < all.length - 1 ? '\\' : ''}`,
+  const lines = continuationLines(content, width).map(
+    (line, index, all) => `${inner}${line}${index < all.length - 1 ? '\\' : ''}`,
   );
   return ['"""', ...lines, `${inner}"""`];
 }
@@ -61,7 +61,10 @@ function joinLiteral(lead, literal) {
 function leafLines(indent, name, entry) {
   const inner = `${indent}${INDENT}`;
   if (entry.args.length === 0) {
-    return joinLiteral(`${indent}public static let ${name} = `, stringLiteral(entry.variants.text, indent));
+    return joinLiteral(
+      `${indent}public static let ${name} = `,
+      stringLiteral(entry.variants.text, indent),
+    );
   }
   const parameters = entry.args.map((arg) => `${arg.name}: ${SWIFT_TYPES[arg.type]}`).join(', ');
   const open = `${indent}public static func ${name}(${parameters}) -> String {`;
@@ -97,7 +100,9 @@ function packBlocks(area, blocks) {
   let used = 0;
   for (const block of blocks) {
     if (block.length > FILE_LINE_BUDGET) {
-      throw new Error(`${area}: one group needs ${block.length} lines, over the ${FILE_LINE_BUDGET} a file may hold`);
+      throw new Error(
+        `${area}: one group needs ${block.length} lines, over the ${FILE_LINE_BUDGET} a file may hold`,
+      );
     }
     if (used + block.length > FILE_LINE_BUDGET) {
       files.push([]);
@@ -123,7 +128,10 @@ export function renderSwift(entries) {
     const root = [`extension Strings {`, `${INDENT}public enum ${capitalised(area)} {}`, '}'];
     const blocks = [root, ...blocksOf(areaLevel, [capitalised(area)])];
     packBlocks(area, blocks).forEach((fileBlocks, index) => {
-      files.set(swiftFileName(area, index), `${fileBlocks.map((block) => block.join('\n')).join('\n\n')}\n`);
+      files.set(
+        swiftFileName(area, index),
+        `${fileBlocks.map((block) => block.join('\n')).join('\n\n')}\n`,
+      );
     });
   }
   return files;

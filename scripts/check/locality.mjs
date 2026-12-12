@@ -81,7 +81,8 @@ function callerIndex(root, names) {
         maxBuffer: 256 << 20,
       },
     );
-  } catch {
+  } catch (err) {
+    if (err.status !== 1) throw err;
     return index;
   }
   for (const line of out.split('\n')) {

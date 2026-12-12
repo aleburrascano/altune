@@ -22,7 +22,10 @@ test('swift writes one file per area, each group an extension, with the root enu
   assert.equal(files.get('Strings.swift'), 'public enum Strings {}\n');
   const swift = files.get('Strings+Library.swift');
   assert.match(swift, /^extension Strings \{\n {4}public enum Library \{\}\n\}\n/);
-  assert.match(swift, /\nextension Strings\.Library \{\n(?: {4}public enum \w+ \{\}\n)*? {4}public enum Delete \{\}/);
+  assert.match(
+    swift,
+    /\nextension Strings\.Library \{\n(?: {4}public enum \w+ \{\}\n)*? {4}public enum Delete \{\}/,
+  );
   assert.match(swift, /\nextension Strings\.Library\.Delete\.Confirm \{\n/);
 });
 

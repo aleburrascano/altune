@@ -20,5 +20,17 @@ out=$(bash "$script" "$work" 2>&1) || rc=$?
 [ "$rc" = 1 ] || { echo "FAIL a check file without .sh exits $rc, not 1"; fail=1; }
 grep -qF "apps/api/checks/stray" <<<"$out" || { echo "FAIL the stray file is not named: $out"; fail=1; }
 
-[ "$fail" = 0 ] && echo "check-files.test.sh: discovery lists every check and refuses a file without .sh"
+repo=$(cd "$(dirname "$0")/../../.." && pwd)
+for check in "$repo"/scripts/check/checks/*.sh; do
+  mjs=$(grep -oE 'scripts/check/[A-Za-z0-9_-]+\.mjs' "$check" | head -n1)
+  [ -n "$mjs" ] && grep -q "check-files" "$repo/$mjs" || continue
+  inputs=$(grep -E '^export inputs=' "$check")
+  [[ "$inputs" == *'="."'* ]] && continue
+  for dir in apps packages; do
+    [[ " ${inputs#export inputs=\"} " == *" $dir "* || " ${inputs#export inputs=\"} " == *" $dir\" "* ]] ||
+      { echo "FAIL ${check#"$repo"/} reads project checks but its inputs omit $dir"; fail=1; }
+  done
+done
+
+[ "$fail" = 0 ] && echo "check-files.test.sh: discovery lists every check and refuses a file without .sh, and readers of project checks hash them"
 exit "$fail"

@@ -46,7 +46,10 @@ test('a key must sit in the file of its area and end in a known role', () => {
 });
 
 test('a Swift reserved word cannot be a segment or an argument name', () => {
-  assert.match(refusal('library', { 'library.default.title': 'x' }), /"default" is a reserved word/);
+  assert.match(
+    refusal('library', { 'library.default.title': 'x' }),
+    /"default" is a reserved word/,
+  );
   assert.match(
     refusal('library', { 'library.a.title': { text: '{in}', args: { in: 'string' } } }),
     /"in" is not a usable argument name/,
@@ -54,7 +57,10 @@ test('a Swift reserved word cannot be a segment or an argument name', () => {
 });
 
 test('a placeholder missing from args, an unused arg and a stray brace are refused', () => {
-  assert.match(refusal('library', { 'library.a.title': 'Hi {name}' }), /uses \{name\}, which is not in args/);
+  assert.match(
+    refusal('library', { 'library.a.title': 'Hi {name}' }),
+    /uses \{name\}, which is not in args/,
+  );
   assert.match(
     refusal('library', { 'library.a.title': { text: 'Hi', args: { name: 'string' } } }),
     /argument name is not used/,
@@ -70,7 +76,10 @@ test('an arg type other than string or int is refused', () => {
 });
 
 test('a plural needs one, other and an int count', () => {
-  assert.match(refusal('library', { 'library.a.count': { one: '{count}' } }), /needs both one and other/);
+  assert.match(
+    refusal('library', { 'library.a.count': { one: '{count}' } }),
+    /needs both one and other/,
+  );
   assert.match(
     refusal('library', {
       'library.a.count': { one: '{n}', other: '{n}', args: { n: 'int' } },
@@ -90,7 +99,10 @@ test('platforms need a why, and a why needs platforms', () => {
     refusal('library', { 'library.a.hint': { text: 'x', platforms: ['ios'] } }),
     /platforms needs a why/,
   );
-  assert.match(refusal('library', { 'library.a.hint': { text: 'x', why: 'because' } }), /why is only for/);
+  assert.match(
+    refusal('library', { 'library.a.hint': { text: 'x', why: 'because' } }),
+    /why is only for/,
+  );
   assert.match(
     refusal('library', { 'library.a.hint': { text: 'x', platforms: ['tv'], why: 'y' } }),
     /platforms must list/,
@@ -121,9 +133,15 @@ test('every problem is reported at once', () => {
 
 test('invalid JSON and a non-object file are refused with the file name', () => {
   assert.throws(() => parseSource([{ area: 'library', text: '{' }]), /en\/library\.json/);
-  assert.throws(() => parseSource([{ area: 'library', text: '[]' }]), /top level must be an object/);
+  assert.throws(
+    () => parseSource([{ area: 'library', text: '[]' }]),
+    /top level must be an object/,
+  );
 });
 
 test('a text that starts or ends with a space is refused', () => {
-  assert.throws(() => parse('library', { 'library.abc.title': 'Hi ' }), /starts or ends with a space/);
+  assert.throws(
+    () => parse('library', { 'library.abc.title': 'Hi ' }),
+    /starts or ends with a space/,
+  );
 });

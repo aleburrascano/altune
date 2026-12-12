@@ -15,7 +15,10 @@ function forcedBreak(value) {
   if (typeof value === 'string') {
     return false;
   }
-  const crowdedObjects = Array.isArray(value) && value.length > 1 && value.every((item) => isObject(item) && Object.keys(item).length > 1);
+  const crowdedObjects =
+    Array.isArray(value) &&
+    value.length > 1 &&
+    value.every((item) => isObject(item) && Object.keys(item).length > 1);
   return crowdedObjects || children(value).some(forcedBreak);
 }
 
@@ -26,12 +29,17 @@ function flat(value) {
   if (Array.isArray(value)) {
     return `[${value.map(flat).join(', ')}]`;
   }
-  return `{ ${Object.entries(value).map(([key, item]) => `${key}: ${flat(item)}`).join(', ')} }`;
+  return `{ ${Object.entries(value)
+    .map(([key, item]) => `${key}: ${flat(item)}`)
+    .join(', ')} }`;
 }
 
 function print(value, depth, used) {
   const oneLine = flat(value);
-  if (typeof value === 'string' || (!forcedBreak(value) && used + oneLine.length + 1 <= LINE_WIDTH)) {
+  if (
+    typeof value === 'string' ||
+    (!forcedBreak(value) && used + oneLine.length + 1 <= LINE_WIDTH)
+  ) {
     return oneLine;
   }
   const pad = INDENT.repeat(depth + 1);
@@ -59,7 +67,8 @@ function iconNameType(names) {
 export function typescriptSource(shapesByName) {
   const names = Object.keys(shapesByName).sort();
   const sorted = Object.fromEntries(names.map((name) => [name, shapesByName[name]]));
-  const shapesHead = 'export const ICON_SHAPES: Readonly<Record<IconName, readonly IconShape[]>> = ';
+  const shapesHead =
+    'export const ICON_SHAPES: Readonly<Record<IconName, readonly IconShape[]>> = ';
   return [
     `export type IconTag = ${SHAPE_TAGS.map((tag) => `'${tag}'`).join(' | ')};`,
     '',

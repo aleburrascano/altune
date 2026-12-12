@@ -36,12 +36,16 @@ function templateLiteral(text) {
 }
 
 function interfaceName(entry) {
-  const stem = entry.segments.map((segment) => segment[0].toUpperCase() + segment.slice(1)).join('');
+  const stem = entry.segments
+    .map((segment) => segment[0].toUpperCase() + segment.slice(1))
+    .join('');
   return `${stem}Args`;
 }
 
 function interfaceLines(entry) {
-  const fields = entry.args.map(({ name, type }) => `${INDENT}readonly ${name}: ${TS_TYPES[type]};`);
+  const fields = entry.args.map(
+    ({ name, type }) => `${INDENT}readonly ${name}: ${TS_TYPES[type]};`,
+  );
   return [`interface ${interfaceName(entry)} {`, ...fields, '}'];
 }
 
@@ -53,7 +57,9 @@ function functionLines(indent, name, entry) {
   const inner = `${indent}${INDENT}`;
   if (!entry.plural) {
     const body = templateLiteral(entry.variants.text);
-    return `${head} ${body},`.length <= LINE_WIDTH ? [`${head} ${body},`] : [head, `${inner}${body},`];
+    return `${head} ${body},`.length <= LINE_WIDTH
+      ? [`${head} ${body},`]
+      : [head, `${inner}${body},`];
   }
   const test = 'a.count === 1';
   const one = templateLiteral(entry.variants.one);
@@ -73,7 +79,9 @@ function leafLines(indent, name, entry) {
     const text = stringLiteral(entry.variants.text);
     const flat = `${indent}${name}: ${text},`;
     const broken = `${indent}${INDENT}${text},`;
-    return flat.length <= LINE_WIDTH || name.length <= SHORT_KEY_LENGTH ? [flat] : [`${indent}${name}:`, broken];
+    return flat.length <= LINE_WIDTH || name.length <= SHORT_KEY_LENGTH
+      ? [flat]
+      : [`${indent}${name}:`, broken];
   }
   return functionLines(indent, name, entry);
 }
@@ -96,15 +104,25 @@ function checkedInterfaces(entries) {
   for (const entry of entries.filter(({ args }) => args.length > 0)) {
     const name = interfaceName(entry);
     if (names.has(name)) {
-      throw new Error(`${entry.key} and ${names.get(name)} would both be the type ${name}; rename one segment`);
+      throw new Error(
+        `${entry.key} and ${names.get(name)} would both be the type ${name}; rename one segment`,
+      );
     }
     names.set(name, entry.key);
   }
-  return entries.filter(({ args }) => args.length > 0).flatMap((entry) => [...interfaceLines(entry), '']);
+  return entries
+    .filter(({ args }) => args.length > 0)
+    .flatMap((entry) => [...interfaceLines(entry), '']);
 }
 
 export function renderTypescript(entries) {
   const web = forPlatform(entries, 'web');
   const tree = groupTree(web);
-  return [...checkedInterfaces(web), 'export const strings = {', ...treeLines(tree, 1), '} as const;', ''].join('\n');
+  return [
+    ...checkedInterfaces(web),
+    'export const strings = {',
+    ...treeLines(tree, 1),
+    '} as const;',
+    '',
+  ].join('\n');
 }

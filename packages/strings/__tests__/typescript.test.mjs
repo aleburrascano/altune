@@ -27,7 +27,10 @@ test('typescript quotes by the fewer escapes and escapes what a literal cannot h
   const ts = renderTypescript(SAMPLE);
   assert.match(ts, /body: 'Couldn\\'t say "hi" \\\\ `x`',/);
   assert.match(ts, /=> `Use \\`\$\{a\.name\}\\` \\\\ "\$\{a\.name\}"`,/);
-  assert.equal(renderTypescript(entriesOf({ 'library.abc.title': "Don't" })).includes(`"Don't"`), true);
+  assert.equal(
+    renderTypescript(entriesOf({ 'library.abc.title': "Don't" })).includes(`"Don't"`),
+    true,
+  );
 });
 
 test('a text too long for its line moves under its key, as the formatter prints it', () => {
@@ -67,7 +70,8 @@ test('many args stay one short signature, because the shape is a named interface
 test('two keys that would share a type name are refused', () => {
   const text = { text: '{name}', args: { name: 'string' } };
   assert.throws(
-    () => renderTypescript(entriesOf({ 'library.abC.ddd.title': text, 'library.abCDdd.title': text })),
+    () =>
+      renderTypescript(entriesOf({ 'library.abC.ddd.title': text, 'library.abCDdd.title': text })),
     /would both be the type/,
   );
 });

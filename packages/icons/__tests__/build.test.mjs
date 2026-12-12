@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { OUTPUTS, build, parseIcons, stale, swiftSource } from '../src/build.mjs';
+import { build, OUTPUTS, parseIcons, stale, swiftSource } from '../src/build.mjs';
 import { parseSvg } from '../src/svg.mjs';
 import { typescriptSource } from '../src/typescript.mjs';
 
@@ -12,7 +12,7 @@ const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const PACKAGE = 'packages/icons';
 const SOURCE = `${PACKAGE}/icons.json`;
 const OUTPUT_PATHS = OUTPUTS.map(({ path }) => path);
-const [SWIFT_PATH, TYPESCRIPT_PATH] = OUTPUT_PATHS;
+const [, TYPESCRIPT_PATH] = OUTPUT_PATHS;
 
 const ROOT =
   'xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -135,8 +135,23 @@ test('the typescript output lists the names, then the shapes of each, in the for
 });
 
 test('a long list of names becomes a union with one member per line', () => {
-  const names = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima'];
-  const shapes = Object.fromEntries(names.map((name) => [name, [{ tag: 'path', attrs: { d: 'M1 1' } }]]));
+  const names = [
+    'alpha',
+    'bravo',
+    'charlie',
+    'delta',
+    'echo',
+    'foxtrot',
+    'golf',
+    'hotel',
+    'india',
+    'juliet',
+    'kilo',
+    'lima',
+  ];
+  const shapes = Object.fromEntries(
+    names.map((name) => [name, [{ tag: 'path', attrs: { d: 'M1 1' } }]]),
+  );
   const text = typescriptSource(shapes);
   assert.ok(text.includes("export type IconName =\n  | 'alpha'\n  | 'bravo'\n"), text);
   assert.ok(text.includes("\n  | 'lima';\n"), text);
@@ -145,7 +160,16 @@ test('a long list of names becomes a union with one member per line', () => {
 test('a shape that does not fit in 100 columns is broken over lines', () => {
   const long = 'M'.padEnd(120, '1');
   const text = typescriptSource({ long: [{ tag: 'path', attrs: { d: long } }] });
-  const expected = ["  long: [", "    {", "      tag: 'path',", '      attrs: {', `        d: '${long}',`, '      },', '    },', '  ],'].join('\n');
+  const expected = [
+    '  long: [',
+    '    {',
+    "      tag: 'path',",
+    '      attrs: {',
+    `        d: '${long}',`,
+    '      },',
+    '    },',
+    '  ],',
+  ].join('\n');
   assert.ok(text.includes(expected), text);
 });
 
@@ -158,7 +182,10 @@ test('the source is refused, naming the icon, when it cannot be rendered', () =>
     [{ play: { ios: 'play.fill' } }, /icon "play" needs an "svg" file name/],
     [{ play: { ios: 'play.fill', svg: '../play.svg' } }, /icon "play" needs an "svg" file name/],
     [
-      { play: { ios: 'play.fill', svg: 'play.svg' }, resume: { ios: 'play.fill', svg: 'play.svg' } },
+      {
+        play: { ios: 'play.fill', svg: 'play.svg' },
+        resume: { ios: 'play.fill', svg: 'play.svg' },
+      },
       /"play" and "resume" both use the SF Symbol "play.fill"/,
     ],
     [{}, /at least one icon/],
@@ -188,8 +215,14 @@ test('the build names a missing svg file, an unused svg file and a missing licen
     await rewriteSource(root, (icons) => {
       icons.play.svg = 'nope.svg';
     });
-    await assert.rejects(stale(root), /icon "play" names packages\/icons\/svg\/nope\.svg, which does not exist/);
-    await assert.rejects(stale(root), /packages\/icons\/svg\/play\.svg is used by no icon|is used by no icon/);
+    await assert.rejects(
+      stale(root),
+      /icon "play" names packages\/icons\/svg\/nope\.svg, which does not exist/,
+    );
+    await assert.rejects(
+      stale(root),
+      /packages\/icons\/svg\/play\.svg is used by no icon|is used by no icon/,
+    );
   });
   await inScratchWithSources(async (root) => {
     await rm(join(root, PACKAGE, 'LICENSE'));
@@ -198,16 +231,27 @@ test('the build names a missing svg file, an unused svg file and a missing licen
 });
 
 test('an svg that is not a plain Lucide drawing is refused', () => {
-  assert.deepEqual(parseSvg(svgOf('<path d="M1 1h2" />'), 'a.svg'), [{ tag: 'path', attrs: { d: 'M1 1h2' } }]);
+  assert.deepEqual(parseSvg(svgOf('<path d="M1 1h2" />'), 'a.svg'), [
+    { tag: 'path', attrs: { d: 'M1 1h2' } },
+  ]);
   const refusals = [
-    [svgOf('<path d="M1 1" />', ROOT.replace('stroke-width="2"', 'stroke-width="3"')), /must be a Lucide svg/],
+    [
+      svgOf('<path d="M1 1" />', ROOT.replace('stroke-width="2"', 'stroke-width="3"')),
+      /must be a Lucide svg/,
+    ],
     [svgOf('<script>alert(1)</script>'), /holds markup other than self-closing shapes/],
     [svgOf('<image href="x" />'), /uses <image>/],
-    [svgOf('<path d="M1 1" onclick="x()" />'), /attribute the icon component does not accept: onclick="x\(\)"/],
+    [
+      svgOf('<path d="M1 1" onclick="x()" />'),
+      /attribute the icon component does not accept: onclick="x\(\)"/,
+    ],
     [svgOf('<path d="M1 1&quot;" />'), /attribute the icon component does not accept/],
-    [svgOf('<path d="M1 1" style="color:red" />'), /attribute the icon component does not accept: style=/],
+    [
+      svgOf('<path d="M1 1" style="color:red" />'),
+      /attribute the icon component does not accept: style=/,
+    ],
     [svgOf('<path d="M1 1" href="x" />'), /attribute the icon component does not accept: href=/],
-    [svgOf("<path d=\"M1 1\" onload='x' />"), /not written name="value"/],
+    [svgOf('<path d="M1 1" onload=\'x\' />'), /not written name="value"/],
     [svgOf('<path d="M1 1" onload=x />'), /not written name="value"/],
     [svgOf(''), /holds markup other than self-closing shapes/],
     ['<div></div>', /must be a Lucide svg/],
