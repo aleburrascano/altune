@@ -414,6 +414,9 @@ extension Components {
             case playlistChangeFinished = "playlist_change_finished"
             case selectionActionConfirmed = "selection_action_confirmed"
             case selectionActionFinished = "selection_action_finished"
+            case saveRequested = "save_requested"
+            case removeRequested = "remove_requested"
+            case removeFinished = "remove_finished"
             case actionPerformed = "action_performed"
         }
         public struct CollapsedArtistDTO: Codable, Hashable, Sendable {
@@ -947,6 +950,8 @@ extension Components {
             case playlistChangeFinished = "playlist_change_finished"
             case playlistChangeRequested = "playlist_change_requested"
             case removeDownloadsConfirmed = "remove_downloads_confirmed"
+            case removeFinished = "remove_finished"
+            case removeRequested = "remove_requested"
             case removeResultShown = "remove_result_shown"
             case resultClicked = "result_clicked"
             case resultPicked = "result_picked"
@@ -954,6 +959,7 @@ extension Components {
             case resultsShown = "results_shown"
             case retryTapped = "retry_tapped"
             case rowShowsAdded = "row_shows_added"
+            case saveRequested = "save_requested"
             case screenView = "screen_view"
             case scrolledToEndOfPage = "scrolled_to_end_of_page"
             case searchDegraded = "search_degraded"
