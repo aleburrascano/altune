@@ -10,6 +10,27 @@ public enum OfflineEvents {
         }
     }
 
+    public static func savedVerified<Start: SavedVerifiedStarts>(
+        _ journey: Journey<Start>,
+        intact: Bool,
+        failure: EventSavedVerifiedFailureCause?,
+        errorPct: Double
+    ) -> ClientEvent? {
+        ClientEvent.endSavedVerified(
+            journey: journey, intact: intact, failureCause: failure.map { Optional($0) },
+            errorPct: errorPct)
+    }
+
+    public static func savedListShown<Start: SavedListShownStarts>(
+        _ journey: Journey<Start>,
+        indexLoadMs: Int?,
+        fileCheckMs: Int?
+    ) -> ClientEvent? {
+        ClientEvent.endSavedListShown(
+            journey: journey, indexLoadMs: indexLoadMs.map { Optional($0) },
+            fileCheckMs: fileCheckMs.map { Optional($0) })
+    }
+
     public static func removeFinished<Start: RemoveFinishedStarts>(
         _ journey: Journey<Start>,
         requested: Int,

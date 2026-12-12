@@ -120,7 +120,7 @@ enum AppComposition {
             playStarts: TelemetryPlayStartSink(recorder: telemetry.recorder))
         let offline = OfflineComposition.live(
             urls: servers.urls, clock: clock, timers: SystemTimers(),
-            telemetry: telemetry.recorder)
+            telemetry: telemetry.recorder, authModel: authModel)
         let playback = makePlayback(
             servers: servers, clock: clock, authModel: authModel,
             localAudio: offline?.controls.service)

@@ -1,9 +1,17 @@
 import AltuneOffline
 
+struct SavedCheck {
+    let verification: SavedVerification
+    let indexLoadMs: Int?
+}
+
 @MainActor
 final class OfflineSession {
     private let service: OfflineService
     private var previous: Task<Void, Never>?
+    private var reported = false
+
+    var onChecked: (@MainActor (SavedCheck) -> Void)?
 
     init(service: OfflineService) {
         self.service = service
@@ -12,7 +20,10 @@ final class OfflineSession {
     func phaseChanged(to phase: AuthModel.Phase) {
         switch phase {
         case .signedIn(let user):
-            run { await $0.signIn(userID: user.id) }
+            run { [weak self] service in
+                await service.signIn(userID: user.id)
+                self?.reportChecked()
+            }
         case .signedOut:
             run { _ = await $0.signOut() }
         case .restoring, .unavailable:
@@ -30,6 +41,12 @@ final class OfflineSession {
 
     func untilSettled() async {
         await previous?.value
+    }
+
+    private func reportChecked() {
+        guard !reported, let verification = service.verification else { return }
+        reported = true
+        onChecked?(SavedCheck(verification: verification, indexLoadMs: service.indexLoadMs))
     }
 
     private func run(_ step: @escaping @MainActor (OfflineService) async -> Void) {

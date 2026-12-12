@@ -2,6 +2,7 @@ import AltuneOffline
 import AltunePlayback
 import AltunePlayerWiring
 import AltuneShared
+import AltuneTelemetry
 import Foundation
 import os
 
@@ -13,7 +14,8 @@ enum OfflineComposition {
         urls: any AudioURLServer,
         clock: any WallClock,
         timers: any Timers,
-        telemetry: TelemetryRecorder
+        telemetry: TelemetryRecorder,
+        authModel: AuthModel
     ) -> (controls: OfflineControls, session: OfflineSession)? {
         let store: DiskFileStore
         do {
@@ -38,9 +40,25 @@ enum OfflineComposition {
             )
             logger.warning("download of \(trackID, privacy: .public) retries: \(willRetry)")
         }
-        return (
-            OfflineControls(service: service, telemetry: telemetry),
-            OfflineSession(service: service)
-        )
+        let session = OfflineSession(service: service)
+        session.onChecked = { check in
+            guard let opened = authModel.openedForSaved else { return }
+            let result = check.verification
+            telemetry.record(
+                OfflineEvents.savedVerified(
+                    opened.fork(), intact: result.intact,
+                    failure: result.firstFailure.map(savedCause), errorPct: result.errorPct))
+            telemetry.record(
+                OfflineEvents.savedListShown(
+                    opened, indexLoadMs: check.indexLoadMs, fileCheckMs: result.fileCheckMs))
+        }
+        return (OfflineControls(service: service, telemetry: telemetry), session)
+    }
+
+    private static func savedCause(_ failure: SavedFailure) -> EventSavedVerifiedFailureCause {
+        switch failure {
+        case .fileMissing: .fileMissing
+        case .sizeMismatch: .sizeMismatch
+        }
     }
 }
