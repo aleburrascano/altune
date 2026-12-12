@@ -30,7 +30,7 @@ export function RetryButton({ entry }: RetryButtonProps) {
     <div className="hit-controls">
       <ActionButton
         action="acquisition.track.retry"
-        className="button"
+        className="link"
         aria-label={label}
         disabled={retry.isPending}
         onGuardedAct={() => {

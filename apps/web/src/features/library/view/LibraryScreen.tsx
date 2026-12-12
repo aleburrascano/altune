@@ -6,22 +6,20 @@ import {
   searchableText,
   searchOf,
 } from '@features/library/core/libraryView';
-import { playlistPath } from '@features/library/core/routes';
 import { LibraryControls } from '@features/library/view/Controls';
 import {
   AlbumsSection,
   ArtistsSection,
   PlaylistsSection,
 } from '@features/library/view/GroupSections';
-import { NameDialog } from '@features/library/view/NameDialog';
+import { NewPlaylistDialog } from '@features/library/view/NewPlaylistDialog';
 import { TracksSection } from '@features/library/view/TracksSection';
-import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { beginLibraryOpened, recordStarted, useTelemetry } from '@shared/telemetry';
 import { useDebouncedValue } from '@shared/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 
 const QUERY_DEBOUNCE_MS = 300;
 const LIBRARY_SUBJECT = 'library';
@@ -57,8 +55,6 @@ function Section({ params }: SectionProps) {
 export function LibraryScreen() {
   const [search, setSearch] = useSearchParams();
   const params = paramsOf(search);
-  const navigate = useNavigate();
-  const create = useCreatePlaylist();
   const [creating, setCreating] = useState(false);
   const [text, setText] = useState(params.q);
   const debounced = useDebouncedValue(text, QUERY_DEBOUNCE_MS);
@@ -98,7 +94,6 @@ export function LibraryScreen() {
           action="playlists.new.open"
           className="button button-primary"
           onAct={() => {
-            create.reset();
             setCreating(true);
           }}
         >
@@ -127,18 +122,7 @@ export function LibraryScreen() {
       />
       <Section params={params} />
       {creating && (
-        <NameDialog
-          title={strings.library.playlist.new.title}
-          initial=""
-          submitLabel={strings.library.name.create.action}
-          busy={create.busy}
-          failure={create.failure}
-          onSubmit={(name) => {
-            create.run({ name, trackIds: [] }, ({ playlist }) => {
-              setCreating(false);
-              void navigate(playlistPath(playlist));
-            });
-          }}
+        <NewPlaylistDialog
           onClose={() => {
             setCreating(false);
           }}

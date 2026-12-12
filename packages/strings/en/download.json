@@ -45,6 +45,11 @@
     "platforms": ["ios"],
     "why": "The web bar keeps its summary and its instruction in separate parts of one button"
   },
+  "download.card.seeAll.action": {
+    "text": "See all",
+    "platforms": ["web"],
+    "why": "The iOS bar opens the downloads list by tapping itself, so it has no separate button"
+  },
   "download.bar.done.title": "Done",
   "download.bar.allFailed.title": {
     "text": "{count} failed",

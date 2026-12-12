@@ -1,5 +1,11 @@
 import type { AcquisitionPort } from '@features/download';
-import { createDownloadsService, DownloadsDock, DownloadsProvider } from '@features/download';
+import {
+  createDownloadsService,
+  DownloadsCard,
+  DownloadsDock,
+  DownloadsProvider,
+  DownloadsStrip,
+} from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,8 +25,13 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-const DOCK_BAR = /Downloading|failed/;
 const SUMMARY_THEN_INSTRUCTION = /Finding source…\s*\. Open the downloads list\./;
+const STRIP_NAME = /First Light/;
+const RETRY_NAME = /^Retry/;
+const ONE_FAILED = /1 failed/;
+const FIRST_LIGHT_HEADING = 'Downloading "First Light"';
+const MAX_ROWS = 3;
+const FOUR_SONGS = 4;
 
 interface RetryPort {
   readonly port: AcquisitionPort;
@@ -42,7 +53,9 @@ function retryPort(...outcomes: readonly (RetryOutcome | Promise<RetryOutcome>)[
   };
 }
 
-function setup(retry: RetryPort = retryPort()) {
+type Part = 'card' | 'strip';
+
+function setup(retry: RetryPort = retryPort(), part: Part = 'card') {
   const clock = fakeScheduler();
   const recorded = recordingTelemetry();
   const wire = fakeOpener({ kind: 'live' });
@@ -60,7 +73,7 @@ function setup(retry: RetryPort = retryPort()) {
     <TelemetryProvider telemetry={recorded.telemetry}>
       <QueryClientProvider client={queries}>
         <DownloadsProvider service={service}>
-          <DownloadsDock />
+          <DownloadsDock>{part === 'card' ? <DownloadsCard /> : <DownloadsStrip />}</DownloadsDock>
         </DownloadsProvider>
       </QueryClientProvider>
     </TelemetryProvider>,
@@ -75,20 +88,15 @@ function setup(retry: RetryPort = retryPort()) {
   return { clock, wire, view, receive, user: userEvent.setup(), retry, recorded };
 }
 
-function isFirstLightBar(name: string): boolean {
-  return name.includes('Downloading "First Light"');
+function startedTrack(n: number): WireFrame {
+  return acquisitionStartedFrameFactory.build({
+    id: `evt-s${String(n)}`,
+    data: { track_id: `track-${String(n)}`, title: `Song ${String(n)}`, artist: 'Ada Artist' },
+  });
 }
 
-function isFailedBar(name: string): boolean {
-  return name.includes('1 failed');
-}
-
-function isRetryButton(name: string): boolean {
-  return name.startsWith('Retry');
-}
-
-describe('DownloadsDock', () => {
-  it('a11y: the dock with an in-flight and a failed download has no axe violations', async () => {
+describe('DownloadsCard', () => {
+  it('a11y: the card with an in-flight and a failed download and its list have no axe violations', async () => {
     const { receive, user } = setup();
     await receive(
       acquisitionStartedFrameFactory.build(),
@@ -98,7 +106,7 @@ describe('DownloadsDock', () => {
       }),
       acquisitionFailedFrameFactory.build(),
     );
-    await user.click(await screen.findByRole('button', { name: DOCK_BAR }));
+    await user.click(await screen.findByRole('button', { name: 'See all' }));
     await screen.findByRole('dialog', { name: 'Downloads' });
 
     await expectAccessible();
@@ -108,46 +116,59 @@ describe('DownloadsDock', () => {
     const { wire } = setup();
     await act(flushPromises);
 
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(wire.requests).toHaveLength(1);
   });
 
-  it('ends the bar summary before the instruction to open the list', async () => {
+  it('shows the summary heading and a row with the phase, and announces progress politely', async () => {
     const { receive } = setup();
 
     await receive(acquisitionStartedFrameFactory.build());
 
-    expect(screen.getByRole('button', { name: isFirstLightBar })).toHaveAccessibleName(
-      SUMMARY_THEN_INSTRUCTION,
-    );
-  });
-
-  it('shows the live bar as a button and announces progress politely', async () => {
-    const { receive } = setup();
-
-    await receive(acquisitionStartedFrameFactory.build());
-
-    expect(screen.getByRole('button', { name: isFirstLightBar })).toBeInTheDocument();
+    const card = screen.getByRole('region', { name: FIRST_LIGHT_HEADING });
+    expect(within(card).getByText('First Light · Ada Artist')).toBeInTheDocument();
+    expect(within(card).getByText('Finding source…')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
       'Downloading "First Light". Finding source…',
     );
     await receive(acquisitionProgressFrameFactory.build());
+    expect(within(card).getByText('Downloading…')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Downloading…');
   });
 
-  it('[acquisition.list.open] opens the list from the bar, closes it with Escape and gives focus back', async () => {
+  it('shows at most three rows', async () => {
+    const { receive } = setup();
+
+    await receive(...Array.from({ length: FOUR_SONGS }, (_, index) => startedTrack(index + 1)));
+
+    const card = screen.getByRole('region', { name: 'Downloading 4 songs' });
+    expect(within(card).getAllByRole('listitem')).toHaveLength(MAX_ROWS);
+  });
+
+  it('[acquisition.list.open] opens the list with See all, closes it with Escape and gives focus back', async () => {
     const { receive, user } = setup();
     await receive(acquisitionStartedFrameFactory.build());
-    const bar = screen.getByRole('button', { name: isFirstLightBar });
+    const seeAll = screen.getByRole('button', { name: 'See all' });
 
-    await user.click(bar);
+    await user.click(seeAll);
     const dialog = screen.getByRole('dialog', { name: 'Downloads' });
     expect(within(dialog).getByText('First Light')).toBeInTheDocument();
     expect(within(dialog).getByText('Ada Artist')).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(bar).toHaveFocus();
+    expect(seeAll).toHaveFocus();
+  });
+
+  it('[acquisition.list.close] closes the list with its Close button', async () => {
+    const { receive, user } = setup();
+    await receive(acquisitionStartedFrameFactory.build());
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('[acquisition.list.close] closes the list with its Close button and records it', async () => {
@@ -178,7 +199,7 @@ describe('DownloadsDock', () => {
     expect(screen.getByRole('dialog', { name: 'Downloads' })).toBeInTheDocument();
   });
 
-  it('shows the heading for a finished batch and then lets the bar go', async () => {
+  it('shows the finished heading and then lets the card go', async () => {
     const { receive, clock } = setup();
     await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
     const dwellAndHold = 1_700;
@@ -187,7 +208,7 @@ describe('DownloadsDock', () => {
       clock.advance(dwellAndHold);
     });
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
   it('says that live updates are interrupted while the stream is down', async () => {
@@ -204,7 +225,7 @@ describe('DownloadsDock', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows no download after sign-out and aborts the stream', async () => {
+  it('aborts the stream when the frame goes away', async () => {
     const { wire, receive, view } = setup();
     await receive(acquisitionStartedFrameFactory.build());
 
@@ -214,32 +235,66 @@ describe('DownloadsDock', () => {
   });
 });
 
-describe('DownloadsDock retry', () => {
+describe('DownloadsStrip', () => {
+  it('a11y: the phone strip has no axe violations', async () => {
+    const { receive } = setup(retryPort(), 'strip');
+    await receive(acquisitionStartedFrameFactory.build());
+
+    await expectAccessible();
+  });
+
+  it('ends the summary before the instruction to open the list', async () => {
+    const { receive } = setup(retryPort(), 'strip');
+
+    await receive(acquisitionStartedFrameFactory.build());
+
+    expect(screen.getByRole('button', { name: STRIP_NAME })).toHaveAccessibleName(
+      SUMMARY_THEN_INSTRUCTION,
+    );
+  });
+
+  it('[acquisition.list.open] opens the list, and shows nothing without downloads', async () => {
+    const { receive, user } = setup(retryPort(), 'strip');
+    await act(flushPromises);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+
+    await receive(acquisitionStartedFrameFactory.build());
+    await user.click(screen.getByRole('button', { name: STRIP_NAME }));
+
+    expect(screen.getByRole('dialog', { name: 'Downloads' })).toBeInTheDocument();
+  });
+});
+
+describe('DownloadsCard retry', () => {
   const FAILED = acquisitionFailedFrameFactory.build();
 
-  async function failedList(retry: RetryPort) {
+  async function failedCard(retry: RetryPort) {
     const harness = setup(retry);
     await harness.receive(acquisitionStartedFrameFactory.build(), FAILED);
-    await harness.user.click(screen.getByRole('button', { name: isFailedBar }));
     return harness;
   }
 
-  it('offers Retry on a failed download only', async () => {
+  it('offers Retry on a failed download only, with a Failed mark', async () => {
     const { receive } = setup();
     await receive(acquisitionStartedFrameFactory.build());
-    expect(screen.queryByRole('button', { name: isRetryButton })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
+
+    await receive(FAILED);
+
+    expect(screen.getByRole('button', { name: 'Retry downloading First Light' })).toBeVisible();
+    expect(screen.getByText('Failed')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: ONE_FAILED })).toBeInTheDocument();
   });
 
   it('retries a failed track and shows it finding a source again', async () => {
     const retry = retryPort({ kind: 'started' });
-    const { user } = await failedList(retry);
+    const { user } = await failedCard(retry);
 
     await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
 
     expect(retry.asked).toEqual(['track-1']);
-    const dialog = screen.getByRole('dialog', { name: 'Downloads' });
-    expect(await within(dialog).findByText('Finding source…')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: isRetryButton })).not.toBeInTheDocument();
+    expect(await screen.findByText('Finding source…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
   });
 
   it.each<[RetryOutcome, string]>([
@@ -253,7 +308,7 @@ describe('DownloadsDock retry', () => {
     'says honestly why a retry was refused (%o) and lets the person try again',
     async (outcome, words) => {
       const retry = retryPort(outcome, { kind: 'started' });
-      const { user } = await failedList(retry);
+      const { user } = await failedCard(retry);
       const button = screen.getByRole('button', { name: 'Retry downloading First Light' });
 
       await user.click(button);
@@ -275,7 +330,7 @@ describe('DownloadsDock retry', () => {
       },
       status: unknownStatus,
     };
-    const { user } = await failedList({ port, asked });
+    const { user } = await failedCard({ port, asked });
     const button = screen.getByRole('button', { name: 'Retry downloading First Light' });
 
     await user.click(button);

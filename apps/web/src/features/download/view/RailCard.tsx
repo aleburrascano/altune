@@ -1,0 +1,75 @@
+import { deriveBarDisplay } from '@features/download/core/barDisplay';
+import type { DownloadEntry } from '@features/download/core/lifecycle';
+import { phaseLabel } from '@features/download/core/phase';
+import { useDownloads } from '@features/download/view/DownloadsProvider';
+import { useDownloadsList } from '@features/download/view/ListControl';
+import { RetryButton } from '@features/download/view/RetryButton';
+import { Steps } from '@features/download/view/Steps';
+import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
+import { useId } from 'react';
+
+const MAX_ROWS = 3;
+const SMALL_ICON_PX = 16;
+
+function rowsOf(items: readonly DownloadEntry[]): readonly DownloadEntry[] {
+  const live = items.filter((entry) => entry.phase !== 'done');
+  const running = live.filter((entry) => entry.phase !== 'failed');
+  const failed = live.filter((entry) => entry.phase === 'failed');
+  return [...running, ...failed].slice(0, MAX_ROWS);
+}
+
+function nameOf(entry: DownloadEntry): string {
+  const title = entry.title ?? strings.download.entry.untitled.title;
+  return entry.artist === null ? title : `${title} · ${entry.artist}`;
+}
+
+interface CardRowProps {
+  entry: DownloadEntry;
+}
+
+function CardRow({ entry }: CardRowProps) {
+  const failed = entry.phase === 'failed';
+  return (
+    <li className="dl">
+      <div className="dl-row">
+        <span>{nameOf(entry)}</span>
+        {failed ? (
+          <span className="bad">
+            <Icon name="errorCircle" size={SMALL_ICON_PX} />
+            {phaseLabel(entry.phase)}
+          </span>
+        ) : (
+          <span>{phaseLabel(entry.phase)}</span>
+        )}
+      </div>
+      {failed ? <RetryButton entry={entry} /> : <Steps phase={entry.phase} />}
+    </li>
+  );
+}
+
+export function DownloadsCard() {
+  const { items } = useDownloads();
+  const { openList } = useDownloadsList();
+  const headingId = useId();
+  if (items.length === 0) return null;
+  const { heading } = deriveBarDisplay(items);
+  return (
+    <section className="downloads" aria-labelledby={headingId}>
+      <header>
+        <h2 className="label" id={headingId}>
+          {heading}
+        </h2>
+        <ActionButton action="acquisition.list.open" className="link" onAct={openList}>
+          {strings.download.card.seeAll.action}
+        </ActionButton>
+      </header>
+      <ul className="grid gap-2">
+        {rowsOf(items).map((entry) => (
+          <CardRow key={entry.trackId} entry={entry} />
+        ))}
+      </ul>
+    </section>
+  );
+}

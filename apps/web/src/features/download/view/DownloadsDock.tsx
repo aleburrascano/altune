@@ -1,15 +1,28 @@
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
+import { ListControlContext } from '@features/download/view/ListControl';
 import { DownloadsSheet } from '@features/download/view/ListSheet';
-import { DownloadsBar } from '@features/download/view/ProgressBar';
 import { strings } from '@generated/strings';
-import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-export function DownloadsDock() {
+interface DownloadsDockProps {
+  children: ReactNode;
+}
+
+export function DownloadsDock({ children }: DownloadsDockProps) {
   const service = useDownloadsService();
   const { items, stream } = useDownloads();
   const [open, setOpen] = useState(false);
   const hasItems = items.length > 0;
+  const control = useMemo(
+    () => ({
+      openList: () => {
+        setOpen(true);
+      },
+    }),
+    [],
+  );
 
   useEffect(() => service.connect(), [service]);
   useEffect(() => {
@@ -18,25 +31,18 @@ export function DownloadsDock() {
 
   const display = deriveBarDisplay(items);
   return (
-    <div className="downloads-dock">
+    <ListControlContext.Provider value={control}>
       <p role="status" className="sr-only">
         {hasItems
           ? strings.download.bar.summary.label({ heading: display.heading, phase: display.label })
           : ''}
       </p>
       {stream === 'down' && (
-        <p role="status" className="muted downloads-notice">
+        <p role="status" className="downloads-notice">
           {strings.download.bar.interrupted.status}
         </p>
       )}
-      {hasItems && (
-        <DownloadsBar
-          items={items}
-          onOpen={() => {
-            setOpen(true);
-          }}
-        />
-      )}
+      {children}
       {open && hasItems && (
         <DownloadsSheet
           items={items}
@@ -45,6 +51,6 @@ export function DownloadsDock() {
           }}
         />
       )}
-    </div>
+    </ListControlContext.Provider>
   );
 }
