@@ -24,6 +24,7 @@ import type { QueueTrack } from '@features/playback/core/track';
 import { FULL_VOLUME, toVolume } from '@features/playback/core/volume';
 import type {
   AudioEngine,
+  AudioRecoveryPort,
   AudioStore,
   AudioUrlsPort,
   CachedAudio,
@@ -54,6 +55,7 @@ export interface PlayerDeps {
   readonly engine: AudioEngine;
   readonly store: AudioStore;
   readonly urls: AudioUrlsPort;
+  readonly recovery: AudioRecoveryPort;
   readonly queueState: QueueStatePort;
   readonly telemetry: TelemetryPort;
   readonly connection: ConnectionWarmer;
@@ -115,6 +117,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     probes: deps.probes,
   });
   const listeners = new Set<() => void>();
+  const recovered = new Set<string>();
 
   let queue: QueueState = EMPTY_QUEUE;
   let entries: ReadonlyMap<string, QueueTrack> = new Map();
@@ -381,7 +384,16 @@ export function createPlayer(deps: PlayerDeps): Player {
     tracker.cancel();
     phase = 'failed';
     failure = failureOfEngine(reason);
+    if (loaded?.trackId !== null && loaded?.trackId !== undefined) recoverOnce(loaded.trackId);
     publish();
+  }
+
+  function recoverOnce(trackId: string): void {
+    if (recovered.has(trackId)) return;
+    recovered.add(trackId);
+    deps.recovery.recover(trackId).catch((error: unknown) => {
+      warn('[playback] could not ask the server to recover a track', error);
+    });
   }
 
   function resumeWithFreshSource(loaded: LoadedSource): void {
@@ -651,6 +663,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       fastStart.cancel();
       saver.dispose();
       tracker.reset();
+      recovered.clear();
       stopAudio();
       setQueue(EMPTY_QUEUE, new Map());
       book.clear();

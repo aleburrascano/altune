@@ -27,6 +27,7 @@ public final class DownloadsService {
     public static let libraryRefreshDelayMilliseconds = 300.0
 
     public let store: DownloadsStore
+    public var onSettled: (@MainActor (ServerStatus) -> Void)?
 
     private let deps: Dependencies
     private var stream: EventStream?
@@ -66,6 +67,7 @@ public final class DownloadsService {
         isPaused = false
         stream?.start(resuming: true)
         refreshLibrary()
+        recheckRunning()
     }
 
     public func disconnect() {
@@ -97,6 +99,27 @@ public final class DownloadsService {
             store.send(.retryRefused(trackID: trackID))
         }
         return outcome
+    }
+
+    @discardableResult
+    public func check(trackID: String) async -> StatusOutcome {
+        let acquisition = deps.acquisition
+        let mine = session
+        let outcome = await acquisition.status(trackID: trackID)
+        guard mine == session else { return outcome }
+        if case .reported(let reported) = outcome, let lifecycle = reported.lifecycle {
+            onSettled?(reported)
+            store.send(lifecycle)
+            refreshLibrary()
+        }
+        return outcome
+    }
+
+    private func recheckRunning() {
+        let running = store.state.lifecycle.items.filter { !$0.phase.isSettled }.map(\.trackID)
+        for trackID in running {
+            Task { await check(trackID: trackID) }
+        }
     }
 
     private func handle(_ frame: ServerFrame) {

@@ -1,9 +1,11 @@
+import { createJourneyBook } from '@shared/telemetry/core/journeyBook';
 import type { Telemetry } from '@shared/telemetry/ports/telemetry';
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 
 const SILENT_TELEMETRY: Telemetry = {
   journeyEnv: { nowMs: () => 0, newCorrelationId: () => 'silent' },
+  journeys: createJourneyBook(),
   record: () => undefined,
   recordScreenView: () => undefined,
   reportClientError: () => undefined,

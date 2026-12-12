@@ -1,4 +1,5 @@
 import {
+  createHttpAudioRecoveryPort,
   createHttpAudioUrlsPort,
   createHttpLyricsPort,
   createHttpQueueStatePort,
@@ -16,10 +17,11 @@ import {
   trackDtoFactory,
 } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
-import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
+const STATUS_NOT_FOUND = 404;
 const BASE = 'https://api.example.com';
 const NOW = Date.parse('2026-06-01T00:00:00Z');
 const PLAY_START_EVENT_ID = '3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c';
@@ -48,6 +50,41 @@ function wired(replies: readonly ScriptedReply[]) {
     lyrics: createHttpLyricsPort(client),
   };
 }
+
+describe('the audio recovery port', () => {
+  it('posts the recovery request for the track', async () => {
+    const script = scriptedFetch([acceptedReply()]);
+    const client = createApiClient(
+      { baseUrl: BASE },
+      {
+        fetch: script.fetch,
+        accessToken: () => Promise.resolve('tok'),
+        newCorrelationId: () => 'corr-1',
+      },
+    );
+
+    await createHttpAudioRecoveryPort(client).recover('t-1');
+
+    expect(script.requests[0]).toMatchObject({
+      url: `${BASE}/v1/tracks/t-1/audio/recover`,
+      method: 'POST',
+    });
+  });
+
+  it('rejects when the server refuses, so the caller can log it', async () => {
+    const script = scriptedFetch([jsonReply(STATUS_NOT_FOUND, { detail: 'gone' })]);
+    const client = createApiClient(
+      { baseUrl: BASE },
+      {
+        fetch: script.fetch,
+        accessToken: () => Promise.resolve('tok'),
+        newCorrelationId: () => 'corr-1',
+      },
+    );
+
+    await expect(createHttpAudioRecoveryPort(client).recover('t-1')).rejects.toThrow();
+  });
+});
 
 describe('the audio url port', () => {
   it('asks for the urls of the tracks and reads when each expires', async () => {

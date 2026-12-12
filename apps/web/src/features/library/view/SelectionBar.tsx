@@ -4,6 +4,7 @@ import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { useBulkDelete } from '@features/library/view/useBulkDelete';
 import type { Selection } from '@features/library/view/useSelection';
 import { strings } from '@generated/strings';
+import { ActionButton, usePerformAction } from '@shared/actions';
 import { ConfirmDialog } from '@shared/ui';
 import { useState } from 'react';
 
@@ -16,6 +17,7 @@ interface SelectionBarProps {
 
 export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
   const { playback } = useLibraryPorts();
+  const perform = usePerformAction();
   const [open, setOpen] = useState<Open>(null);
   const bulk = useBulkDelete(selection, () => {
     setOpen(null);
@@ -46,14 +48,22 @@ export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
       <div className="title-row">
         <p role="status">{strings.library.selection.selected.status({ count })}</p>
         <div className="hit-controls">
-          <button type="button" className="button" onClick={selection.toggleAll}>
+          <ActionButton
+            action="library-selection.select-all"
+            className="button"
+            onAct={selection.toggleAll}
+          >
             {selection.everything
               ? strings.library.selection.deselectAll.action
               : strings.library.selection.selectAll.action}
-          </button>
-          <button type="button" className="button" onClick={selection.cancel}>
+          </ActionButton>
+          <ActionButton
+            action="library-selection.cancel"
+            className="button"
+            onAct={selection.cancel}
+          >
             {strings.common.cancel.action}
-          </button>
+          </ActionButton>
         </div>
       </div>
       <div className="hit-controls">
@@ -67,9 +77,14 @@ export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
         >
           {strings.library.addToPlaylist.action}
         </button>
-        <button type="button" className="button" disabled={ready.length === 0} onClick={queueReady}>
+        <ActionButton
+          action="library-selection.queue"
+          className="button"
+          disabled={ready.length === 0}
+          onAct={queueReady}
+        >
           {strings.library.queue.last.action}
-        </button>
+        </ActionButton>
         <button
           type="button"
           className="button button-danger"
@@ -99,7 +114,10 @@ export function SelectionBar({ selection, onNotice }: SelectionBarProps) {
           confirmLabel={strings.library.delete.action}
           busy={bulk.busy}
           failure={bulk.failure}
-          onConfirm={bulk.run}
+          onConfirm={() => {
+            perform('library-selection.delete.confirm');
+            bulk.run();
+          }}
           onClose={close}
         />
       )}

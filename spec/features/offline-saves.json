@@ -10,6 +10,9 @@
       "apps/ios/Altune/Offline"
     ]
   },
+  "actions": [
+    {"id": "offline-saves.save", "screen": "library", "event": "save_requested"}
+  ],
   "events": [
     "saved_verified"
   ],

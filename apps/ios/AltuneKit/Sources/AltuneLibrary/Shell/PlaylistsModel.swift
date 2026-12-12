@@ -157,6 +157,18 @@ public final class PlaylistsModel {
         }
     }
 
+    public func reorder(
+        _ trackIDs: [String],
+        in playlist: Playlist
+    ) async -> PlaylistOutcome<Void> {
+        let failed = {
+            Strings.Library.Playlist.Reorder.failed(name: playlist.name, reason: $0)
+        }
+        return await change(failed) { () throws(RequestFailure) in
+            try await server.reorder(trackIDs, in: playlist.id)
+        }
+    }
+
     private func keyForCreate(_ name: String) -> String {
         if let pendingCreate, pendingCreate.name == name { return pendingCreate.key }
         let key = newKey()

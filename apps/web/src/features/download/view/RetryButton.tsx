@@ -2,7 +2,9 @@ import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { refusalText } from '@features/download/core/retry';
 import { useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
+import { beginRetryTapped, holdStarted, useTelemetry } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation } from '@tanstack/react-query';
 
@@ -12,6 +14,8 @@ interface RetryButtonProps {
 
 export function RetryButton({ entry }: RetryButtonProps) {
   const service = useDownloadsService();
+  const perform = usePerformAction();
+  const telemetry = useTelemetry();
   const label =
     entry.title === null
       ? strings.download.retry.untitled.label
@@ -30,7 +34,12 @@ export function RetryButton({ entry }: RetryButtonProps) {
         aria-label={label}
         disabled={retry.isPending}
         onClick={() => {
-          if (!retry.isPending) retry.mutate();
+          if (retry.isPending) return;
+          perform(
+            'acquisition.track.retry',
+            holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), entry.trackId),
+          );
+          retry.mutate();
         }}
       >
         {retry.isPending ? strings.download.retry.pending.status : strings.download.retry.action}

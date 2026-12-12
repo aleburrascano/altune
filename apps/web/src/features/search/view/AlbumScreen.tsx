@@ -12,11 +12,13 @@ import { HitListSection } from '@features/search/view/hit/ListSection';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useDetailSession, useDetailSettled } from '@features/search/view/useDiscoverySignals';
 import { useEnrichment } from '@features/search/view/useEnrichment';
 import { usePlayback } from '@features/search/view/usePlayback';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { useSaveAll } from '@features/search/view/useSaveAll';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { ActionMessages } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 
@@ -36,6 +38,13 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
   const tracks = useQuery(
     albumTracksOptions(detail, source, { title: hit.title, artist: hit.subtitle }),
   );
+  const subject = `${source.provider}:${source.externalId}`;
+  useDetailSession(hit.kind, subject);
+  useDetailSettled(subject, {
+    kind: 'album_tracks',
+    status: tracks.status,
+    count: tracks.data?.items.length ?? 0,
+  });
   const playable = tracks.data === undefined ? NO_PLAYABLE : playableTracks(tracks.data.items);
   const owned = libraryCountText(hit);
   const enrichment = useEnrichment(hit);
@@ -66,17 +75,17 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
           </button>
           <HitControls hit={hit} actions={actions} />
           {saveAll.unsaved > 0 && (
-            <button
-              type="button"
+            <ActionButton
+              action="album-detail.tracks.save-all"
               className="button"
               disabled={saveAll.saving}
               aria-label={strings.search.album.saveAll.label({ count: saveAll.unsaved })}
-              onClick={saveAll.saveAll}
+              onAct={saveAll.saveAll}
             >
               {saveAll.saving
                 ? strings.search.save.saving.status
                 : strings.search.album.saveAll.action({ count: saveAll.unsaved })}
-            </button>
+            </ActionButton>
           )}
         </div>
         {year !== null && year !== hit.year && (

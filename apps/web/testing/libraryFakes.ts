@@ -17,6 +17,7 @@ export function trackOf(overrides: Partial<LibraryTrack> = {}): LibraryTrack {
     album: 'Dawn',
     artworkUrl: null,
     durationSeconds: 215,
+    trackNumber: null,
     status: 'ready',
     ...overrides,
   };
@@ -114,6 +115,8 @@ export function fakeLibraryPorts(overrides: Partial<LibraryPorts> = {}): Library
       featuring: () => Promise.resolve([]),
       deleteTrack: unscripted('library.deleteTrack'),
       retryDownload: unscripted('library.retryDownload'),
+      reacquire: unscripted('library.reacquire'),
+      setTrackNumber: unscripted('library.setTrackNumber'),
     },
     playlists: {
       list: () => Promise.resolve({ items: [], total: 0 }),
@@ -123,6 +126,7 @@ export function fakeLibraryPorts(overrides: Partial<LibraryPorts> = {}): Library
       remove: unscripted('playlists.remove'),
       addTracks: unscripted('playlists.addTracks'),
       removeTracks: unscripted('playlists.removeTracks'),
+      reorder: unscripted('playlists.reorder'),
     },
     playback: recordingLibraryPlayback(null).port,
     newKey: () => 'key-1',

@@ -2,9 +2,11 @@ import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 import { expectAccessible } from '@testing/axe';
 import { hitListOf, hitOf, libraryPageOf, unreleasedHitOf } from '@testing/searchFakes';
-import { screen } from '@testing-library/react';
+import { recordingTelemetry } from '@testing/telemetryFakes';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+const TWO_ITEMS = 2;
 const PATH = '/artist/deezer/100?q=ada+artist';
 const OWNED_TRACKS = 5;
 const ARTIST: Hit = hitOf({
@@ -165,7 +167,7 @@ describe('ArtistScreen', () => {
     expect(asked).toEqual([]);
   });
 
-  it('lists unreleased tracks with a safe external link', async () => {
+  it('[artist-detail.unreleased.open] lists unreleased tracks with a safe external link and a link to all of them', async () => {
     const ports = portsResolving(ARTIST, {
       detail: {
         artistUnreleased: () =>
@@ -190,6 +192,10 @@ describe('ArtistScreen', () => {
     const link = screen.getByRole('link', { name: 'Open Lost Demo on genius.example.com' });
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
     expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'See all (1)' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/unreleased'),
+    );
   });
 
   it('says quietly that unreleased tracks are unavailable when that call fails', async () => {
@@ -211,5 +217,28 @@ describe('ArtistScreen', () => {
     expect(
       await screen.findByText('Still checking for unreleased songs. Check back in a moment.'),
     ).toBeVisible();
+  });
+});
+
+describe('the events the artist page sends', () => {
+  it('reports the artist content it shows', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const content: ArtistContent = {
+      topTracks: hitListOf([TOP_TRACK]),
+      albums: hitListOf([ALBUM]),
+    };
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistContent: () => Promise.resolve(content) } }),
+      telemetry,
+    );
+
+    await screen.findByRole('link', { name: 'Dawn' });
+
+    await waitFor(() => {
+      expect(events.find((event) => event.type === 'detail_settled')).toMatchObject({
+        payload: { content_status: 'ok', content_kind: 'artist_content', shown_count: TWO_ITEMS },
+      });
+    });
   });
 });

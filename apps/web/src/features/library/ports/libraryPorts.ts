@@ -37,6 +37,8 @@ export interface LibraryPort {
   featuring(artist: FeaturedArtist, signal?: AbortSignal): Promise<readonly LibraryTrack[]>;
   deleteTrack(trackId: string): Promise<void>;
   retryDownload(trackId: string): Promise<void>;
+  reacquire(trackId: string): Promise<void>;
+  setTrackNumber(trackId: string, trackNumber: number): Promise<void>;
 }
 
 export interface PlaylistListRequest {
@@ -53,6 +55,7 @@ export interface PlaylistsPort {
   remove(playlistId: string): Promise<void>;
   addTracks(playlistId: string, trackIds: readonly string[]): Promise<AddOutcome>;
   removeTracks(playlistId: string, trackIds: readonly string[]): Promise<void>;
+  reorder(playlistId: string, trackIds: readonly string[]): Promise<void>;
 }
 
 export interface PlayRequest {

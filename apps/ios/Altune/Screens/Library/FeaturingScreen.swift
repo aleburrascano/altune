@@ -3,6 +3,7 @@ import AltuneLibrary
 import AltuneSearch
 import AltuneShared
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct FeaturingScreen: View {
@@ -121,7 +122,7 @@ struct FeaturingScreen: View {
     @ViewBuilder private var empty: some View {
         MutedText(Strings.Library.Featuring.empty(name: name))
         if !model.artist.name.isEmpty {
-            Button(exploreLabel, action: explore)
+            ActionButton(exploreLabel, action: .featuringExplore, perform: explore)
                 .buttonStyle(PillButtonStyle(kind: .primary))
                 .disabled(topMatch.isSearching)
                 .accessibilityIdentifier("featuring-explore")

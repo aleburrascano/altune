@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct LibraryTab: View {
@@ -112,7 +113,7 @@ struct LibraryScreen: View {
         .sheet(isPresented: $isCreating) {
             NameSheet(
                 title: Strings.Library.Playlist.New.title, initial: "",
-                submitLabel: Strings.Library.Name.Create.action
+                submitLabel: Strings.Library.Name.Create.action, action: .playlistsCreate
             ) { name in
                 await create(named: name)
             }

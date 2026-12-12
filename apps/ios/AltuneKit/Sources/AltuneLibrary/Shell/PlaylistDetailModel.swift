@@ -98,6 +98,21 @@ public final class PlaylistDetailModel {
         return await refreshing(await playlists.removeTracks([track.id], from: playlist))
     }
 
+    public func canMove(_ track: LibraryEntry, by step: Int) -> Bool {
+        guard let index = tracks.firstIndex(where: { $0.id == track.id }) else { return false }
+        return tracks.indices.contains(index + step)
+    }
+
+    public func move(_ track: LibraryEntry, by step: Int) async -> PlaylistOutcome<Void> {
+        guard let playlist else { return .rejected(Self.notLoaded) }
+        guard canMove(track, by: step),
+            let index = tracks.firstIndex(where: { $0.id == track.id })
+        else { return .done(()) }
+        var ids = tracks.map(\.id)
+        ids.swapAt(index, index + step)
+        return await refreshing(await playlists.reorder(ids, in: playlist))
+    }
+
     public func add(_ trackIDs: [String]) async -> PlaylistOutcome<AddOutcome> {
         guard let playlist else { return .rejected(Self.notLoaded) }
         return await refreshing(await playlists.addTracks(trackIDs, to: playlist))

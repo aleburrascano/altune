@@ -1533,6 +1533,23 @@ export interface paths {
 }
 export interface components {
   readonly schemas: {
+    readonly AcquisitionFactsResponse: {
+      readonly completed_at: string;
+      readonly download_ms?: null | number;
+      readonly elapsed_ms: number;
+      readonly measured_seconds?: null | number;
+      readonly queue_wait_ms?: null | number;
+      readonly search_ms?: null | number;
+      readonly select_ms?: null | number;
+      readonly source_codec?: null | string;
+      readonly source_kbps?: null | number;
+      readonly store_ms?: null | number;
+      readonly stored_bytes?: null | number;
+      readonly tag_ms?: null | number;
+      readonly target_seconds?: null | number;
+      readonly update_track_ms?: null | number;
+      readonly verify_ms?: null | number;
+    };
     readonly AcquisitionJobDTO: {
       readonly album?: string;
       readonly artist?: string;
@@ -1676,6 +1693,29 @@ export interface components {
       | 'download_failed'
       | 'screen_view'
       | 'play_start'
+      | 'clear_history_confirmed'
+      | 'history_clear_finished'
+      | 'search_history_read'
+      | 'backfill_tapped'
+      | 'backfill_finished'
+      | 'remove_downloads_confirmed'
+      | 'remove_result_shown'
+      | 'track_save_requested'
+      | 'track_playable'
+      | 'acquire_finished'
+      | 'retry_tapped'
+      | 'download_bar_shows_track_name'
+      | 'server_state_changed'
+      | 'status_shown'
+      | 'library_opened'
+      | 'library_first_page_shown'
+      | 'list_end_near'
+      | 'next_page_shown'
+      | 'track_row_shown'
+      | 'playlist_change_requested'
+      | 'playlist_change_finished'
+      | 'selection_action_confirmed'
+      | 'selection_action_finished'
       | 'action_performed';
     readonly CollapsedArtistDTO: {
       readonly extras: components['schemas']['ExtrasDTO'];
@@ -1972,25 +2012,62 @@ export interface components {
         } & Record<string, unknown>)
       | null;
     readonly EventTypeName:
+      | 'acquire_finished'
       | 'action_performed'
+      | 'add_tapped'
+      | 'backfill_finished'
+      | 'backfill_tapped'
+      | 'clear_history_confirmed'
       | 'client_error'
       | 'completed'
+      | 'detail_left'
+      | 'detail_settled'
+      | 'detail_shown'
+      | 'download_bar_shows_track_name'
       | 'download_failed'
       | 'download_ui'
       | 'failure_shown'
+      | 'history_clear_finished'
       | 'library_add'
+      | 'library_first_page_shown'
+      | 'library_opened'
+      | 'list_end_near'
+      | 'next_page_shown'
       | 'outbox_flush_failed'
       | 'play'
       | 'play_start'
       | 'playback_health'
+      | 'playlist_change_finished'
+      | 'playlist_change_requested'
+      | 'remove_downloads_confirmed'
+      | 'remove_result_shown'
       | 'result_clicked'
+      | 'result_picked'
+      | 'result_tapped'
       | 'results_shown'
+      | 'retry_tapped'
+      | 'row_shows_added'
       | 'screen_view'
+      | 'scrolled_to_end_of_page'
       | 'search_degraded'
       | 'search_detail_health'
+      | 'search_ended'
       | 'search_failed'
+      | 'search_history_read'
+      | 'search_submitted'
+      | 'selection_action_confirmed'
+      | 'selection_action_finished'
+      | 'server_state_changed'
       | 'skip'
       | 'sse_reconnect'
+      | 'status_shown'
+      | 'suggest_requested'
+      | 'suggestion_picked'
+      | 'suggestions_shown'
+      | 'track_created_response'
+      | 'track_playable'
+      | 'track_row_shown'
+      | 'track_save_requested'
       | 'user_action'
       | 'wrong_album'
       | 'acquisition_ui'
@@ -2614,6 +2691,7 @@ export interface components {
       readonly acquisition_status: components['schemas']['AcquisitionStatusName'];
       readonly failure_reason?: null | string;
       readonly id: components['schemas']['UUID'];
+      readonly server_facts?: components['schemas']['AcquisitionFactsResponse'];
     };
     readonly TracksAddedToPlaylist: SharedShape64;
     readonly TracksAddedToPlaylistFrame: {

@@ -6,10 +6,13 @@ import {
   DevicePrefsProvider,
 } from '@shared/devicePrefs';
 import { ApiError, NetworkFailure } from '@shared/failure';
+import type { ClientEvent } from '@shared/telemetry';
+import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { MapStorage } from '@testing/mapStorage';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -31,6 +34,7 @@ interface Harness {
   calls: Calls;
   browser: MapStorage;
   root: HTMLElement;
+  events: readonly ClientEvent[];
   user: ReturnType<typeof userEvent.setup>;
 }
 
@@ -41,6 +45,7 @@ function noPatch(): Partial<SettingsPort> {
 }
 
 function renderSettings(patch: PortPatch = noPatch, held: MapStorage = new MapStorage()) {
+  const recorded = recordingTelemetry();
   const calls: Calls = { backfills: [], clears: 0, libraryChanged: 0, historyCleared: 0 };
   const settings: SettingsPort = {
     backfillFeatured: (offset) => {
@@ -64,30 +69,38 @@ function renderSettings(patch: PortPatch = noPatch, held: MapStorage = new MapSt
     },
   });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}
-    >
-      <DevicePrefsProvider store={prefs}>
-        <SettingsProvider
-          ports={{
-            settings,
-            libraryChanged: () => {
-              calls.libraryChanged += 1;
-            },
-            historyCleared: () => {
-              calls.historyCleared += 1;
-            },
-          }}
-        >
-          <SettingsScreen
-            email="ada@example.com"
-            signOut={<button type="button">Sign out</button>}
-          />
-        </SettingsProvider>
-      </DevicePrefsProvider>
-    </QueryClientProvider>,
+    <TelemetryProvider telemetry={recorded.telemetry}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}
+      >
+        <DevicePrefsProvider store={prefs}>
+          <SettingsProvider
+            ports={{
+              settings,
+              libraryChanged: () => {
+                calls.libraryChanged += 1;
+              },
+              historyCleared: () => {
+                calls.historyCleared += 1;
+              },
+            }}
+          >
+            <SettingsScreen
+              email="ada@example.com"
+              signOut={<button type="button">Sign out</button>}
+            />
+          </SettingsProvider>
+        </DevicePrefsProvider>
+      </QueryClientProvider>
+    </TelemetryProvider>,
   );
-  const harness: Harness = { calls, browser: held, root, user: userEvent.setup() };
+  const harness: Harness = {
+    calls,
+    browser: held,
+    root,
+    events: recorded.events,
+    user: userEvent.setup(),
+  };
   return harness;
 }
 
@@ -97,6 +110,14 @@ describe('the settings screen', () => {
     await screen.findByRole('heading', { name: 'Settings' });
 
     await expectAccessible();
+  });
+
+  it('[settings.sign-out.tap] shows the account email and the sign-out button it was handed, and notes a tap', async () => {
+    const { user, events } = renderSettings();
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(events).toContainEqual(
+      expect.objectContaining({ payload: { action: 'settings.sign-out.tap' } }),
+    );
   });
 
   it('shows the account email and the sign-out button it was handed', () => {
@@ -137,8 +158,8 @@ describe('the settings screen', () => {
 });
 
 describe('the theme', () => {
-  it('follows the device until the person picks one, then keeps the pick on this browser only', async () => {
-    const { user, browser, root } = renderSettings();
+  it('[settings.theme.pick] follows the device until the person picks one, then keeps the pick on this browser only', async () => {
+    const { user, browser, root, events } = renderSettings();
     expect(screen.getByRole('radio', { name: 'Match my device' })).toBeChecked();
 
     await user.click(screen.getByRole('radio', { name: 'Dark' }));
@@ -146,6 +167,12 @@ describe('the theme', () => {
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
     expect(root.dataset.theme).toBe('dark');
     expect(browser.getItem('altune-device-theme')).toBe('dark');
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'action_performed',
+        payload: { action: 'settings.theme.pick' },
+      }),
+    );
   });
 
   it('starts on the stored theme', () => {
@@ -183,12 +210,14 @@ describe('the keyboard shortcuts switch', () => {
 });
 
 describe('resolving featured artists', () => {
-  it('runs the backfill, says what it did and refreshes the library', async () => {
-    const { user, calls } = renderSettings();
+  it('[settings.backfill.run] runs the backfill, says what it did and refreshes the library', async () => {
+    const { user, calls, events } = renderSettings();
 
     await user.click(screen.getByRole('button', { name: 'Resolve featured artists' }));
 
     expect(await screen.findByText('Updated 6 of 40 songs.')).toBeVisible();
+    expect(events.map((event) => event.type)).toEqual(['backfill_tapped', 'backfill_finished']);
+    expect(events[1]).toMatchObject({ payload: { outcome: 'done', updated: 6, scanned: 40 } });
     expect(calls.backfills).toEqual([0]);
     expect(calls.libraryChanged).toBe(1);
   });
@@ -261,13 +290,18 @@ describe('clearing the search history', () => {
     expect(calls.clears).toBe(0);
   });
 
-  it('clears once confirmed, closes the dialog and says so', async () => {
-    const { user, calls } = renderSettings();
+  it('[settings.history.clear] clears once confirmed, closes the dialog and says so', async () => {
+    const { user, calls, events } = renderSettings();
     await user.click(screen.getByRole('button', { name: 'Clear search history' }));
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear' }));
 
     expect(await screen.findByText('Search history cleared.')).toBeVisible();
+    expect(events.map((event) => event.type)).toEqual([
+      'clear_history_confirmed',
+      'history_clear_finished',
+    ]);
+    expect(events[1]).toMatchObject({ payload: { outcome: 'cleared' } });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(calls.clears).toBe(1);
     expect(calls.historyCleared).toBe(1);

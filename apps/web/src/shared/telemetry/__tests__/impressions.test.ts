@@ -1,5 +1,7 @@
+import { beginResultsShown } from '@generated/events.generated';
 import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 import {
+  fieldsAt,
   flagAt,
   listAt,
   load,
@@ -10,7 +12,7 @@ import {
 } from '@shared/telemetry/__tests__/sharedCases';
 import type { ImpressionHit } from '@shared/telemetry/core/impressions';
 import {
-  impressionEvent,
+  impressionFields,
   isVisible,
   shouldEmitImpression,
   VISIBLE_FROM,
@@ -42,7 +44,7 @@ describe('what counts as seen: the cases shared with the Swift app', () => {
 
 describe('impressionRows: the cases shared with the Swift app', () => {
   it.each(namedCases('impressions.json', 'rows'))('%s', (_name, row) => {
-    expect(impressionEvent('search-1', hitsOf(row)).payload?.results).toEqual(row.expect);
+    expect(impressionFields(hitsOf(row)).results).toEqual(row.expect);
   });
 });
 
@@ -61,6 +63,11 @@ describe('shouldEmitImpression: the cases shared with the Swift app', () => {
 
 describe('impressionEvent: the cases shared with the Swift app', () => {
   it.each(namedCases('impressions.json', 'event'))('%s', (_name, row) => {
-    expect(impressionEvent(textAt(row, 'searchId'), hitsOf(row))).toEqual(row.expect);
+    const started = beginResultsShown(
+      { nowMs: () => 0, newCorrelationId: () => 'journey-1' },
+      impressionFields(hitsOf(row)),
+      textAt(row, 'searchId'),
+    );
+    expect(started.event).toMatchObject(fieldsAt(row, 'expect'));
   });
 });

@@ -23,14 +23,17 @@ import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import {
+  useNextPageEvents,
   useReportDegradedSearch,
   useReportQueryFailure,
   useResultTap,
+  useSearchEnd,
 } from '@features/search/view/useDiscoverySignals';
 import { useImpressions } from '@features/search/view/useImpressions';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
+import { ActionButton, usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -55,16 +58,16 @@ function SectionBlock({ section, actions, tap, onSeeAll }: SectionBlockProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="section-title">{title}</h2>
         {filter !== null && seeAll !== null && seeAllOffered(section) && (
-          <button
-            type="button"
+          <ActionButton
+            action="discover.filter.select"
             className="button"
             aria-label={seeAll}
-            onClick={() => {
+            onAct={() => {
               onSeeAll(filter);
             }}
           >
             {strings.search.seeAll.action}
-          </button>
+          </ActionButton>
         )}
       </div>
       <HitList hits={section.items.slice(0, SECTION_PREVIEW_COUNT)} actions={actions} tap={tap} />
@@ -95,16 +98,16 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="section-title">{strings.search.unreleased.title}</h2>
         {hits.length > UNRELEASED_PREVIEW_COUNT && (
-          <button
-            type="button"
+          <ActionButton
+            action="discover.filter.select"
             className="button"
             aria-label={strings.search.unreleased.seeAll.label}
-            onClick={() => {
+            onAct={() => {
               onSeeAll('unreleased');
             }}
           >
             {strings.search.seeAll.action}
-          </button>
+          </ActionButton>
         )}
       </div>
       <UnreleasedList hits={hits.slice(0, UNRELEASED_PREVIEW_COUNT)} artistName={null} />
@@ -128,13 +131,16 @@ interface ResultsSectionProps {
 
 export function ResultsSection({ query }: ResultsSectionProps) {
   const { search } = useSearchPorts();
+  const perform = usePerformAction();
   const results = useInfiniteQuery(searchResultsOptions(search, query));
   const [filter, setFilter] = useState<ResultsFilter>('all');
   const pages = results.data?.pages ?? NO_PAGES;
+  const scrolled = useNextPageEvents(pages.length, pages[0]?.searchId ?? null);
   const first = pages[0];
   const { actions, failure, notice } = useRowActions(first?.searchId ?? null);
-  const impressions = useImpressions(first);
+  const impressions = useImpressions(first, query);
   const tap = useResultTap(first);
+  useSearchEnd(first?.searchId ?? null);
   const view = viewOf({
     query,
     pending: results.isPending,
@@ -154,6 +160,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
           reason: failureReason(failureKindOf(results.error)),
         })}
         onRetry={() => {
+          perform('discover.retry');
           void results.refetch();
         }}
       />
@@ -218,11 +225,12 @@ export function ResultsSection({ query }: ResultsSectionProps) {
             </p>
           )}
           {(results.hasNextPage || results.isFetchNextPageError) && (
-            <button
-              type="button"
+            <ActionButton
+              action="discover.more.load"
               className="button"
               disabled={results.isFetchingNextPage}
-              onClick={() => {
+              onAct={() => {
+                scrolled.begin();
                 void results.fetchNextPage();
               }}
             >
@@ -230,7 +238,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
                 fetching: results.isFetchingNextPage,
                 failed: results.isFetchNextPageError,
               })}
-            </button>
+            </ActionButton>
           )}
         </section>
       )}

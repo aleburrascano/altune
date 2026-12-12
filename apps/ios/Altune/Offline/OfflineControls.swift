@@ -61,11 +61,18 @@ final class OfflineControls {
         }
     }
 
-    func removeAll() async {
-        guard !isRemoving else { return }
+    @discardableResult
+    func removeAll() async -> WipeOutcome? {
+        guard !isRemoving else { return nil }
         isRemoving = true
-        lastRemoval = await service.unpinAll()
+        let outcome = await service.unpinAll()
+        lastRemoval = outcome
         refreshBytes()
         isRemoving = false
+        return outcome
+    }
+
+    func removalMatchesUsage(_ outcome: WipeOutcome) -> Bool {
+        (outcome == .allRemoved) == (bytes == 0)
     }
 }

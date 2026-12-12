@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ErrorCatalogError, readErrorCatalog } from './errors.mjs';
 import { CatalogError, EVENTS_FILE, isSent, readEventCatalog } from './events.mjs';
 import { eventFieldsGo, FIELDS_GO } from './fieldsGo.mjs';
 import { IOS_ERRORS_SWIFT, iosErrorsSwift } from './iosErrors.mjs';
-import { iosEventFiles } from './iosEvents.mjs';
+import { IOS_EVENTS_DIR, iosEventFiles } from './iosEvents.mjs';
 import { readJourneys } from './journeys.mjs';
 import { readSloSpecs, SloSpecError } from './sloSpec.mjs';
 import { UNDECLARED_SQL, undeclaredFieldsSql } from './undeclaredSql.mjs';
@@ -253,6 +253,16 @@ function outputsOf(events, errors, journeys) {
   ];
 }
 
+function orphanBuilderFiles(root, outputs) {
+  const dir = join(root, IOS_EVENTS_DIR);
+  if (!existsSync(dir)) return [];
+  const wanted = new Set(outputs.map((o) => o.path));
+  return readdirSync(dir)
+    .filter((name) => name.startsWith("ClientEvent+") && name.endsWith(".generated.swift"))
+    .map((name) => `${IOS_EVENTS_DIR}/${name}`)
+    .filter((path) => !wanted.has(path));
+}
+
 function currentContent(path) {
   return existsSync(path) ? readFileSync(path, 'utf8') : undefined;
 }
@@ -323,14 +333,21 @@ function main(args) {
     process.exit(1);
   }
   const stale = outputs.filter((o) => currentContent(join(root, o.path)) !== o.content);
+  const orphans = orphanBuilderFiles(root, outputs);
   if (check) {
     for (const o of stale)
       console.error(
         `genspec: ${o.path} differs from a fresh generation; run node scripts/spec/genspec.mjs`,
       );
-    if (stale.length > 0) process.exit(1);
+    for (const path of orphans)
+      console.error(`genspec: ${path} is no longer generated; run node scripts/spec/genspec.mjs`);
+    if (stale.length > 0 || orphans.length > 0) process.exit(1);
     console.log(`genspec: ${outputs.length} generated files match spec/`);
     return;
+  }
+  for (const path of orphans) {
+    rmSync(join(root, path));
+    console.log(`genspec: removed ${path}`);
   }
   for (const o of stale) {
     mkdirSync(dirname(join(root, o.path)), { recursive: true });

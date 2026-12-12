@@ -15,6 +15,10 @@
   "screens": [
     "track"
   ],
+  "actions": [
+    {"id": "track-detail.result.open", "screen": "search", "event": "result_tapped"},
+    {"id": "track-detail.featuring.open", "screen": "track", "event": "action_performed"}
+  ],
   "routes": [
     {
       "id": "GET /v1/discovery/tracks/{provider}/{externalId}/related"

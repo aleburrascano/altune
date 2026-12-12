@@ -1,7 +1,9 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
+import AltunePlayerWiring
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct SettingsScreen: View {
@@ -12,6 +14,7 @@ struct SettingsScreen: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.offline) private var offline
+    @Environment(\.telemetry) private var telemetry
     @State private var isConfirmingSignOut = false
     @State private var isConfirmingClear: Bool
     @State private var isConfirmingRemoveDownloads: Bool
@@ -69,15 +72,24 @@ struct SettingsScreen: View {
                 Strings.Account.SignOut.confirm, isPresented: $isConfirmingSignOut,
                 titleVisibility: .visible
             ) {
-                Button(Strings.Account.SignOut.action, role: .destructive, action: onSignOut)
+                ActionButton(
+                    Strings.Account.SignOut.action, action: .settingsSignOutTap,
+                    role: .destructive, perform: onSignOut)
             }
         }
         .confirmationDialog(
             Strings.Settings.ClearHistory.Sheet.title, isPresented: $isConfirmingClear,
             titleVisibility: .visible
         ) {
-            Button(Strings.Settings.ClearHistory.Sheet.action, role: .destructive) {
-                Task { await maintenance.clearSearchHistory() }
+            JourneyActionButton(
+                begin: { ClientEvent.beginClearHistoryConfirmed(env: $0) }, role: .destructive
+            ) { journey in
+                Task {
+                    let report = await maintenance.clearSearchHistory()
+                    telemetry.record(SettingsEvents.historyCleared(journey, report: report))
+                }
+            } label: {
+                Text(Strings.Settings.ClearHistory.Sheet.action)
             }
         } message: {
             Text(Strings.Settings.ClearHistory.Sheet.body)
@@ -87,8 +99,17 @@ struct SettingsScreen: View {
             isPresented: $isConfirmingRemoveDownloads,
             titleVisibility: .visible
         ) {
-            Button(Strings.Settings.Offline.RemoveAll.Confirm.action, role: .destructive) {
-                Task { await offline?.removeAll() }
+            JourneyActionButton(
+                begin: { ClientEvent.beginRemoveDownloadsConfirmed(env: $0) }, role: .destructive
+            ) { journey in
+                Task {
+                    guard let offline, let outcome = await offline.removeAll() else { return }
+                    telemetry.record(
+                        SettingsEvents.downloadsRemoved(
+                            journey, matchesUsage: offline.removalMatchesUsage(outcome)))
+                }
+            } label: {
+                Text(Strings.Settings.Offline.RemoveAll.Confirm.action)
             }
         } message: {
             Text(offline?.stats.removeConfirmBody ?? "")
@@ -105,8 +126,15 @@ struct SettingsScreen: View {
     private var libraryCard: some View {
         let state = maintenance.backfill
         return SettingsCard(label: Strings.Settings.Library.title) {
-            Button {
-                Task { await maintenance.backfillFeatured() }
+            JourneyActionButton(
+                begin: {
+                    ClientEvent.beginBackfillTapped(env: $0, rerun: maintenance.backfillRuns > 0)
+                }
+            ) { journey in
+                Task {
+                    let report = await maintenance.backfillFeatured()
+                    telemetry.record(SettingsEvents.backfilled(journey, report: report))
+                }
             } label: {
                 SettingsRow(
                     icon: Icon.featured,

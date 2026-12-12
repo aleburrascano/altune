@@ -151,6 +151,7 @@ let package = Package(
         .target(
             name: "AltunePlayerWiring",
             dependencies: [
+                "AltuneDownload",
                 "AltuneLibrary",
                 "AltunePlayback",
                 "AltuneSearch",
@@ -275,6 +276,7 @@ let package = Package(
         .testTarget(
             name: "AltunePlayerWiringTests",
             dependencies: [
+                "AltuneDownload",
                 "AltuneLibrary",
                 "AltunePlayerWiring",
                 "AltunePlayback",

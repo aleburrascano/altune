@@ -4,7 +4,7 @@ import type { RetryOutcome } from '@features/download/core/retry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import type { WireFrame } from '@testing/downloadFakes';
-import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
+import { fakeOpener, fakeScheduler, sseText, unknownStatus } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -13,6 +13,7 @@ import {
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -35,6 +36,7 @@ function retryPort(...outcomes: readonly (RetryOutcome | Promise<RetryOutcome>)[
         asked.push(trackId);
         return Promise.resolve(queue.shift() ?? { kind: 'refused', refusal: 'unknown' });
       },
+      status: unknownStatus,
     },
   };
 }
@@ -46,6 +48,7 @@ function setup(retry: RetryPort = retryPort()) {
     opener: wire.opener,
     scheduler: clock.scheduler,
     acquisition: retry.port,
+    telemetry: recordingTelemetry().telemetry,
     random: () => 0,
     now: () => 0,
     onLibraryChanged: () => undefined,
@@ -128,7 +131,7 @@ describe('DownloadsDock', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Downloading…');
   });
 
-  it('opens the list from the bar, closes it with Escape and gives focus back', async () => {
+  it('[acquisition.list.open] opens the list from the bar, closes it with Escape and gives focus back', async () => {
     const { receive, user } = setup();
     await receive(acquisitionStartedFrameFactory.build());
     const bar = screen.getByRole('button', { name: isFirstLightBar });
@@ -248,6 +251,7 @@ describe('DownloadsDock retry', () => {
         asked.push(trackId);
         return answer.promise;
       },
+      status: unknownStatus,
     };
     const { user } = await failedList({ port, asked });
     const button = screen.getByRole('button', { name: 'Retry downloading First Light' });

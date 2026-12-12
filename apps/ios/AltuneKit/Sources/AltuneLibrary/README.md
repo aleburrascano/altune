@@ -13,7 +13,8 @@ The order of every list is the `sort` the server was asked for (`recent`, `az`, 
 
 ## Playlist writes
 
-- Adding and removing are one batch call each (`POST .../tracks/batch`, `DELETE .../tracks`), so the count the server returns stays right.
+- Adding and removing are one batch call each (`POST .../tracks/batch`, `DELETE .../tracks`), so the count the server returns stays right. Exactly one track goes through its own route (`POST .../tracks`, `DELETE .../tracks/{trackId}`); a 409 on the single add reads as skipped.
+- `PlaylistDetailModel.move` sends the whole new order to `PATCH .../tracks/reorder`, one step up or down, and reads the playlist again.
 - A create always sends an `Idempotency-Key`. `PlaylistsModel` keeps the key of a create that has not succeeded, so the same name sent again after a lost answer makes no second playlist; a different name gets a new key, and a success retires the key. The OpenAPI spec declares the header on `POST /v1/playlists`, so the generated client sends it.
 - One playlist change runs at a time; a second one sends nothing and says `busy`.
 
@@ -46,6 +47,6 @@ A reply that is not a success becomes a `RequestFailure` from `AltuneShared`, th
 
 ## Not ported yet
 
-Playing (the hooks are there, the player is not: `AltunePlayback` and the player screens), offline pinning (`AltuneOffline`), reorder (the endpoint exists; the Expo app never calls it) and favourites (the Expo library does not list them).
+Playing (the hooks are there, the player is not: `AltunePlayback` and the player screens), offline pinning (`AltuneOffline`) and favourites (the Expo library does not list them).
 
 The fakes for the screen tests are in `AltuneLibraryTesting` (with `CallLog` and `Gate` from `AltuneTestSupport`).

@@ -422,10 +422,54 @@ export function optionalId<K extends IdKind>(
 }
 
 export type ActionName =
+  | 'acquisition.list.open'
+  | 'acquisition.track.retry'
+  | 'album-detail.tracks.save-all'
   | 'app-shell.boundary.retry'
   | 'app-shell.not-found.go-home'
   | 'app-shell.password-notice.dismiss'
-  | 'app-shell.tab.select';
+  | 'app-shell.tab.select'
+  | 'artist-detail.unreleased.open'
+  | 'artist-detail.wrong-album.report'
+  | 'artist-unreleased.check-again'
+  | 'artist-unreleased.versions.open'
+  | 'discover.favorite.toggle'
+  | 'discover.filter.select'
+  | 'discover.more.load'
+  | 'discover.query.submit'
+  | 'discover.recent.clear'
+  | 'discover.recent.pick'
+  | 'discover.result.add'
+  | 'discover.retry'
+  | 'discover.suggestion.pick'
+  | 'featuring.explore'
+  | 'library-browse.filter.select'
+  | 'library-browse.play-all'
+  | 'library-browse.query.submit'
+  | 'library-browse.shuffle'
+  | 'library-browse.track-number.set'
+  | 'library-browse.track.delete'
+  | 'library-browse.track.reacquire'
+  | 'library-selection.begin'
+  | 'library-selection.cancel'
+  | 'library-selection.delete.confirm'
+  | 'library-selection.queue'
+  | 'library-selection.select-all'
+  | 'offline-downloads.remove-all.confirm'
+  | 'offline-downloads.track.remove'
+  | 'offline-saves.save'
+  | 'playlists.create'
+  | 'playlists.delete'
+  | 'playlists.rename'
+  | 'playlists.track.add'
+  | 'playlists.track.remove'
+  | 'playlists.track.reorder'
+  | 'settings.backfill.run'
+  | 'settings.history.clear'
+  | 'settings.sign-out.tap'
+  | 'settings.theme.pick'
+  | 'track-detail.featuring.open'
+  | 'track-detail.result.open';
 
 export interface ClientEvent<T extends ClientEventType = ClientEventType> {
   readonly type: T;
@@ -580,12 +624,6 @@ type ResultsShownFields = Readonly<{
   circuit_open_skips?: number | null | undefined;
   providers?: readonly ResultsShownProvidersRow[] | null | undefined;
 }>;
-export function buildResultsShown(
-  fields: ResultsShownFields = {},
-  searchId?: string,
-): BuiltEvent<'results_shown'> {
-  return event('results_shown', fields, searchId);
-}
 type ResultsShownStart = 'search_submitted';
 const RESULTS_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endResultsShown(
@@ -1659,11 +1697,6 @@ type HistoryClearFinishedFields = Readonly<{
   local_cache_clear_ms?: number | null | undefined;
   repaint_ms?: number | null | undefined;
 }>;
-export function buildHistoryClearFinished(
-  fields: HistoryClearFinishedFields = {},
-): BuiltEvent<'history_clear_finished'> {
-  return event('history_clear_finished', fields, undefined);
-}
 type HistoryClearFinishedStart = 'clear_history_confirmed';
 const HISTORY_CLEAR_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endHistoryClearFinished(
@@ -1713,11 +1746,6 @@ type BackfillFinishedFields = Readonly<{
   server_resolve_batch_ms?: number | null | undefined;
   repaint_ms?: number | null | undefined;
 }>;
-export function buildBackfillFinished(
-  fields: BackfillFinishedFields = {},
-): BuiltEvent<'backfill_finished'> {
-  return event('backfill_finished', fields, undefined);
-}
 type BackfillFinishedStart = 'backfill_tapped';
 const BACKFILL_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endBackfillFinished(
@@ -1750,11 +1778,6 @@ type RemoveResultShownFields = Readonly<{
   update_usage_stats_ms?: number | null | undefined;
   repaint_ms?: number | null | undefined;
 }>;
-export function buildRemoveResultShown(
-  fields: RemoveResultShownFields = {},
-): BuiltEvent<'remove_result_shown'> {
-  return event('remove_result_shown', fields, undefined);
-}
 type RemoveResultShownStart = 'remove_downloads_confirmed';
 const REMOVE_RESULT_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endRemoveResultShown(
@@ -1786,9 +1809,6 @@ type TrackPlayableFields = Readonly<{
   store_ms?: number | null | undefined;
   update_track_ms?: number | null | undefined;
 }>;
-export function buildTrackPlayable(fields: TrackPlayableFields = {}): BuiltEvent<'track_playable'> {
-  return event('track_playable', fields, undefined);
-}
 type TrackPlayableStart = 'track_save_requested';
 const TRACK_PLAYABLE_ELAPSED_MAX_MS = 86400000;
 export function endTrackPlayable(
@@ -1875,11 +1895,6 @@ type AcquireFinishedFields = Readonly<{
   concurrent_jobs?: number | null | undefined;
   stage_changes?: number | null | undefined;
 }>;
-export function buildAcquireFinished(
-  fields: AcquireFinishedFields = {},
-): BuiltEvent<'acquire_finished'> {
-  return event('acquire_finished', fields, undefined);
-}
 type AcquireFinishedStart = 'retry_tapped' | 'track_save_requested';
 const ACQUIRE_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endAcquireFinished(
@@ -1931,11 +1946,6 @@ type DownloadBarShowsTrackNameFields = Readonly<{
   tap_to_optimistic_row_ms?: number | null | undefined;
   response_to_bar_ms?: number | null | undefined;
 }>;
-export function buildDownloadBarShowsTrackName(
-  fields: DownloadBarShowsTrackNameFields = {},
-): BuiltEvent<'download_bar_shows_track_name'> {
-  return event('download_bar_shows_track_name', fields, undefined);
-}
 type DownloadBarShowsTrackNameStart = 'track_save_requested';
 const DOWNLOAD_BAR_SHOWS_TRACK_NAME_ELAPSED_MAX_MS = 86400000;
 export function endDownloadBarShowsTrackName(
@@ -1972,9 +1982,6 @@ export function beginServerStateChanged(
 type StatusShownFields = Readonly<{
   shown_matches_server?: boolean | null | undefined;
 }>;
-export function buildStatusShown(fields: StatusShownFields = {}): BuiltEvent<'status_shown'> {
-  return event('status_shown', fields, undefined);
-}
 type StatusShownStart = 'server_state_changed';
 const STATUS_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endStatusShown(
@@ -2006,9 +2013,6 @@ type GradeWrittenFields = Readonly<{
   verified?: boolean | null | undefined;
   contradicted?: boolean | null | undefined;
 }>;
-export function buildGradeWritten(fields: GradeWrittenFields = {}): BuiltEvent<'grade_written'> {
-  return event('grade_written', fields, undefined);
-}
 type GradeWrittenStart = 'track_playable';
 const GRADE_WRITTEN_ELAPSED_MAX_MS = 86400000;
 export function endGradeWritten(
@@ -2041,11 +2045,6 @@ type VersionCheckedFields = Readonly<{
   measured_seconds_vs_target?: number | null | undefined;
   mbid_matches_fixed_id?: boolean | null | undefined;
 }>;
-export function buildVersionChecked(
-  fields: VersionCheckedFields = {},
-): BuiltEvent<'version_checked'> {
-  return event('version_checked', fields, undefined);
-}
 type VersionCheckedStart = 'track_playable';
 const VERSION_CHECKED_ELAPSED_MAX_MS = 86400000;
 export function endVersionChecked(
@@ -2069,11 +2068,6 @@ type LengthMeasuredFields = Readonly<{
   measured_seconds?: number | null | undefined;
   margin_seconds?: number | null | undefined;
 }>;
-export function buildLengthMeasured(
-  fields: LengthMeasuredFields = {},
-): BuiltEvent<'length_measured'> {
-  return event('length_measured', fields, undefined);
-}
 type LengthMeasuredStart = 'track_playable';
 const LENGTH_MEASURED_ELAPSED_MAX_MS = 86400000;
 export function endLengthMeasured(
@@ -2115,11 +2109,6 @@ type SourceFormatWrittenFields = Readonly<{
   source_codec?: SourceFormatWrittenSourceCodec | null | undefined;
   muxed_fallback?: boolean | null | undefined;
 }>;
-export function buildSourceFormatWritten(
-  fields: SourceFormatWrittenFields = {},
-): BuiltEvent<'source_format_written'> {
-  return event('source_format_written', fields, undefined);
-}
 type SourceFormatWrittenStart = 'track_playable';
 const SOURCE_FORMAT_WRITTEN_ELAPSED_MAX_MS = 86400000;
 export function endSourceFormatWritten(
@@ -2184,11 +2173,6 @@ type LibraryFirstPageShownFields = Readonly<{
   requests?: number | null | undefined;
   repeat_fetch_of_same_page?: boolean | null | undefined;
 }>;
-export function buildLibraryFirstPageShown(
-  fields: LibraryFirstPageShownFields = {},
-): BuiltEvent<'library_first_page_shown'> {
-  return event('library_first_page_shown', fields, undefined);
-}
 type LibraryFirstPageShownStart = 'library_opened';
 const LIBRARY_FIRST_PAGE_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endLibraryFirstPageShown(
@@ -2216,11 +2200,6 @@ type NextPageShownFields = Readonly<{
   server_first_byte_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
 }>;
-export function buildNextPageShown(
-  fields: NextPageShownFields = {},
-): BuiltEvent<'next_page_shown'> {
-  return event('next_page_shown', fields, undefined);
-}
 type NextPageShownStart = 'list_end_near' | 'scrolled_to_end_of_page';
 const NEXT_PAGE_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endNextPageShown(
@@ -2242,11 +2221,6 @@ type TrackRowShownFields = Readonly<{
   server_commit_ms?: number | null | undefined;
   response_to_row_shown_ms?: number | null | undefined;
 }>;
-export function buildTrackRowShown(
-  fields: TrackRowShownFields = {},
-): BuiltEvent<'track_row_shown'> {
-  return event('track_row_shown', fields, undefined);
-}
 type TrackRowShownStart = 'track_save_requested';
 const TRACK_ROW_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endTrackRowShown(
@@ -2300,11 +2274,6 @@ type PlaylistChangeFinishedFields = Readonly<{
   server_commit_ms?: number | null | undefined;
   response_to_shown_ms?: number | null | undefined;
 }>;
-export function buildPlaylistChangeFinished(
-  fields: PlaylistChangeFinishedFields = {},
-): BuiltEvent<'playlist_change_finished'> {
-  return event('playlist_change_finished', fields, undefined);
-}
 type PlaylistChangeFinishedStart = 'playlist_change_requested';
 const PLAYLIST_CHANGE_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endPlaylistChangeFinished(
@@ -2352,11 +2321,6 @@ type SelectionActionFinishedFields = Readonly<{
   requests_sent?: number | null | undefined;
   retries?: number | null | undefined;
 }>;
-export function buildSelectionActionFinished(
-  fields: SelectionActionFinishedFields = {},
-): BuiltEvent<'selection_action_finished'> {
-  return event('selection_action_finished', fields, undefined);
-}
 type SelectionActionFinishedStart = 'selection_action_confirmed';
 const SELECTION_ACTION_FINISHED_ELAPSED_MAX_MS = 86400000;
 export function endSelectionActionFinished(
@@ -2778,12 +2742,6 @@ type SuggestionsShownFields = Readonly<{
   server_first_byte_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
 }>;
-export function buildSuggestionsShown(
-  fields: SuggestionsShownFields = {},
-  searchId?: string,
-): BuiltEvent<'suggestions_shown'> {
-  return event('suggestions_shown', fields, searchId);
-}
 type SuggestionsShownStart = 'suggest_requested';
 const SUGGESTIONS_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endSuggestionsShown(
@@ -2832,12 +2790,6 @@ type SuggestionPickedFields = Readonly<{
   picked?: boolean | null | undefined;
   picked_position?: number | null | undefined;
 }>;
-export function buildSuggestionPicked(
-  fields: SuggestionPickedFields = {},
-  searchId?: string,
-): BuiltEvent<'suggestion_picked'> {
-  return event('suggestion_picked', fields, searchId);
-}
 type SuggestionPickedStart = 'suggestions_shown';
 const SUGGESTION_PICKED_ELAPSED_MAX_MS = 86400000;
 export function endSuggestionPicked(
@@ -2929,12 +2881,6 @@ type DetailShownFields = Readonly<{
   enrichment_fetch_ms?: number | null | undefined;
   artwork_ms?: number | null | undefined;
 }>;
-export function buildDetailShown(
-  fields: DetailShownFields = {},
-  searchId?: string,
-): BuiltEvent<'detail_shown'> {
-  return event('detail_shown', fields, searchId);
-}
 type DetailShownStart = 'result_tapped';
 const DETAIL_SHOWN_ELAPSED_MAX_MS = 86400000;
 export function endDetailShown(
@@ -2994,12 +2940,6 @@ type DetailSettledFields = Readonly<{
   expected_count?: number | null | undefined;
   shown_count?: number | null | undefined;
 }>;
-export function buildDetailSettled(
-  fields: DetailSettledFields = {},
-  searchId?: string,
-): BuiltEvent<'detail_settled'> {
-  return event('detail_settled', fields, searchId);
-}
 type DetailSettledStart = 'detail_shown';
 const DETAIL_SETTLED_ELAPSED_MAX_MS = 86400000;
 export function endDetailSettled(
@@ -3021,12 +2961,6 @@ type DetailLeftFields = Readonly<{
   wrong_album_reported?: boolean | null | undefined;
   mbid_present?: boolean | null | undefined;
 }>;
-export function buildDetailLeft(
-  fields: DetailLeftFields = {},
-  searchId?: string,
-): BuiltEvent<'detail_left'> {
-  return event('detail_left', fields, searchId);
-}
 type DetailLeftStart = 'detail_shown';
 export function endDetailLeft(
   journey: Journey<DetailLeftStart>,
@@ -3134,12 +3068,6 @@ export function beginAddTapped(env: JourneyEnv, searchId?: string): StartedJourn
 type RowShowsAddedFields = Readonly<{
   tap_to_state_ms?: number | null | undefined;
 }>;
-export function buildRowShowsAdded(
-  fields: RowShowsAddedFields = {},
-  searchId?: string,
-): BuiltEvent<'row_shows_added'> {
-  return event('row_shows_added', fields, searchId);
-}
 type RowShowsAddedStart = 'add_tapped';
 const ROW_SHOWS_ADDED_ELAPSED_MAX_MS = 86400000;
 export function endRowShowsAdded(
@@ -3173,12 +3101,6 @@ type TrackCreatedResponseFields = Readonly<{
   catalog_sources_count?: number | null | undefined;
   isrc_present?: boolean | null | undefined;
 }>;
-export function buildTrackCreatedResponse(
-  fields: TrackCreatedResponseFields = {},
-  searchId?: string,
-): BuiltEvent<'track_created_response'> {
-  return event('track_created_response', fields, searchId);
-}
 type TrackCreatedResponseStart = 'add_tapped';
 const TRACK_CREATED_RESPONSE_ELAPSED_MAX_MS = 86400000;
 export function endTrackCreatedResponse(

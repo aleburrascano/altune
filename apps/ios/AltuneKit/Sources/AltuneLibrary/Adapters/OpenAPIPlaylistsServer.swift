@@ -65,6 +65,9 @@ struct OpenAPIPlaylistsServer: PlaylistsServer {
         _ trackIDs: [String],
         to playlistID: String
     ) async throws(RequestFailure) -> AddOutcome {
+        if trackIDs.count == 1, let only = trackIDs.first {
+            return try await addOne(only, to: playlistID)
+        }
         let input = Operations.PostV1PlaylistsPlaylistIdTracksBatch.Input(
             path: .init(playlistId: playlistID),
             body: .json(.init(trackIds: trackIDs))
@@ -79,12 +82,59 @@ struct OpenAPIPlaylistsServer: PlaylistsServer {
         _ trackIDs: [String],
         from playlistID: String
     ) async throws(RequestFailure) {
+        if trackIDs.count == 1, let only = trackIDs.first {
+            return try await removeOne(only, from: playlistID)
+        }
         let input = Operations.DeleteV1PlaylistsPlaylistIdTracks.Input(
             path: .init(playlistId: playlistID),
             body: .json(.init(trackIds: trackIDs))
         )
         _ = try await api.call {
             try await api.client.deleteV1PlaylistsPlaylistIdTracks(input).ok
+        }
+    }
+
+    func reorder(
+        _ trackIDs: [String],
+        in playlistID: String
+    ) async throws(RequestFailure) {
+        let input = Operations.PatchV1PlaylistsPlaylistIdTracksReorder.Input(
+            path: .init(playlistId: playlistID),
+            body: .json(.init(trackIds: trackIDs))
+        )
+        _ = try await api.call {
+            try await api.client.patchV1PlaylistsPlaylistIdTracksReorder(input).noContent
+        }
+    }
+
+    private func addOne(
+        _ trackID: String,
+        to playlistID: String
+    ) async throws(RequestFailure) -> AddOutcome {
+        let input = Operations.PostV1PlaylistsPlaylistIdTracks.Input(
+            path: .init(playlistId: playlistID),
+            body: .json(.init(trackId: trackID))
+        )
+        do {
+            _ = try await api.call {
+                try await api.client.postV1PlaylistsPlaylistIdTracks(input).noContent
+            }
+        } catch {
+            guard error == .refused(.conflict) else { throw error }
+            return AddOutcome(added: 0, skipped: 1)
+        }
+        return AddOutcome(added: 1, skipped: 0)
+    }
+
+    private func removeOne(
+        _ trackID: String,
+        from playlistID: String
+    ) async throws(RequestFailure) {
+        let input = Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Input(
+            path: .init(playlistId: playlistID, trackId: trackID)
+        )
+        _ = try await api.call {
+            try await api.client.deleteV1PlaylistsPlaylistIdTracksTrackId(input).noContent
         }
     }
 }

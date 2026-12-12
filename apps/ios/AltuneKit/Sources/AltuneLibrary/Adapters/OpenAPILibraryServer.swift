@@ -80,6 +80,21 @@ struct OpenAPILibraryServer: LibraryContentServer {
         let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID))
         _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
     }
+
+    func reacquire(trackID: String) async throws(RequestFailure) {
+        let input = Operations.PostV1TracksTrackIdReacquire.Input(path: .init(trackId: trackID))
+        _ = try await api.call { try await api.client.postV1TracksTrackIdReacquire(input).accepted }
+    }
+
+    func setTrackNumber(id: String, to number: Int) async throws(RequestFailure) {
+        let input = Operations.PatchV1TracksTrackIdTrackNumber.Input(
+            path: .init(trackId: id),
+            body: .json(.init(trackNumber: number))
+        )
+        _ = try await api.call {
+            try await api.client.patchV1TracksTrackIdTrackNumber(input).noContent
+        }
+    }
 }
 
 struct OpenAPIMaintenanceServer: MaintenanceServer {

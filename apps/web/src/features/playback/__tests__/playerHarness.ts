@@ -3,6 +3,7 @@ import type { QueueTrack } from '@features/playback/core/track';
 import { libraryQueueTrack } from '@features/playback/core/track';
 import type {
   AudioEngine,
+  AudioRecoveryPort,
   AudioStore,
   AudioUrlsPort,
   ConnectionWarmer,
@@ -80,6 +81,8 @@ export interface Harness {
   readonly warmedOrigins: string[];
   readonly cached: Set<string>;
   readonly filled: string[];
+  readonly recovered: string[];
+  readonly recovery: { fails: boolean };
   readonly clock: { at: number };
   readonly wall: { skewMs: number };
   readonly timers: FakeTimers;
@@ -158,6 +161,14 @@ export function harnessOf(): Harness {
   const warmedOrigins: string[] = [];
   const cached = new Set<string>();
   const filled: string[] = [];
+  const recovered: string[] = [];
+  const recovery = { fails: false };
+  const recoveryPort: AudioRecoveryPort = {
+    recover: (trackId) => {
+      recovered.push(trackId);
+      return recovery.fails ? Promise.reject(new Error('recover refused')) : Promise.resolve();
+    },
+  };
   const clock = { at: START };
   const wall = { skewMs: 0 };
   const restore: Harness['restore'] = { from: null };
@@ -214,6 +225,8 @@ export function harnessOf(): Harness {
     warmedOrigins,
     cached,
     filled,
+    recovered,
+    recovery,
     clock,
     wall,
     timers,
@@ -223,6 +236,7 @@ export function harnessOf(): Harness {
       engine,
       store,
       urls,
+      recovery: recoveryPort,
       queueState,
       telemetry: sink,
       connection,

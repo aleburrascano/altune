@@ -1,6 +1,7 @@
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import { RESULT_FILTERS } from '@features/search/core/resultsFilter';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 
 interface FilterChipsProps {
   value: ResultsFilter;
@@ -12,16 +13,16 @@ export function FilterChips({ value, onChange }: FilterChipsProps) {
     <ul className="chip-row" aria-label={strings.search.filters.label}>
       {RESULT_FILTERS.map((chip) => (
         <li key={chip.value}>
-          <button
-            type="button"
+          <ActionButton
+            action="discover.filter.select"
             className="chip"
             aria-pressed={chip.value === value}
-            onClick={() => {
+            onAct={() => {
               onChange(chip.value);
             }}
           >
             {chip.label}
-          </button>
+          </ActionButton>
         </li>
       ))}
     </ul>

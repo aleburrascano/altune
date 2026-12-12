@@ -17,7 +17,30 @@ export type OperationalEventType =
   | 'download_failed'
   | 'screen_view'
   | 'play_start'
-  | 'action_performed';
+  | 'action_performed'
+  | 'library_opened'
+  | 'library_first_page_shown'
+  | 'list_end_near'
+  | 'next_page_shown'
+  | 'track_row_shown'
+  | 'playlist_change_requested'
+  | 'playlist_change_finished'
+  | 'selection_action_confirmed'
+  | 'selection_action_finished'
+  | 'track_save_requested'
+  | 'track_playable'
+  | 'acquire_finished'
+  | 'retry_tapped'
+  | 'download_bar_shows_track_name'
+  | 'server_state_changed'
+  | 'status_shown'
+  | 'clear_history_confirmed'
+  | 'history_clear_finished'
+  | 'search_history_read'
+  | 'backfill_tapped'
+  | 'backfill_finished'
+  | 'remove_downloads_confirmed'
+  | 'remove_result_shown';
 
 export type OperationalEvent = EventEnvelope &
   Loose<Pick<WireSchemas['ClientEventRequest'], 'correlation_id'>> & {
@@ -42,6 +65,29 @@ const OPERATIONAL_TYPES: ReadonlySet<ClientEventType> = new Set<OperationalEvent
   'screen_view',
   'play_start',
   'action_performed',
+  'library_opened',
+  'library_first_page_shown',
+  'list_end_near',
+  'next_page_shown',
+  'track_row_shown',
+  'playlist_change_requested',
+  'playlist_change_finished',
+  'selection_action_confirmed',
+  'selection_action_finished',
+  'track_save_requested',
+  'track_playable',
+  'acquire_finished',
+  'retry_tapped',
+  'download_bar_shows_track_name',
+  'server_state_changed',
+  'status_shown',
+  'clear_history_confirmed',
+  'history_clear_finished',
+  'search_history_read',
+  'backfill_tapped',
+  'backfill_finished',
+  'remove_downloads_confirmed',
+  'remove_result_shown',
 ]);
 
 const LEGACY_EVENT_TYPES: Readonly<Record<string, OperationalEventType>> = {

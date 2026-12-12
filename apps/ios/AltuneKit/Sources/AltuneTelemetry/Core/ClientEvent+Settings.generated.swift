@@ -52,25 +52,6 @@ extension ClientEvent {
         )
     }
 
-    public static func buildHistoryClearFinished(
-        outcome: EventHistoryClearFinishedOutcome?? = nil,
-        failureCause: EventHistoryClearFinishedFailureCause?? = nil,
-        serverDeleteMs: Int?? = nil,
-        localCacheClearMs: Int?? = nil,
-        repaintMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .historyClearFinished,
-            payload: EventPayload.object([
-                "outcome": EventPayload.field(outcome),
-                "failure_cause": EventPayload.field(failureCause),
-                "server_delete_ms": EventPayload.field(serverDeleteMs),
-                "local_cache_clear_ms": EventPayload.field(localCacheClearMs),
-                "repaint_ms": EventPayload.field(repaintMs),
-            ])
-        )
-    }
-
     public static func endHistoryClearFinished<Start: HistoryClearFinishedStarts>(
         journey: Journey<Start>,
         outcome: EventHistoryClearFinishedOutcome?? = nil,
@@ -124,31 +105,6 @@ extension ClientEvent {
         )
     }
 
-    public static func buildBackfillFinished(
-        outcome: EventBackfillFinishedOutcome?? = nil,
-        updated: Int?? = nil,
-        scanned: Int?? = nil,
-        candidates: Int?? = nil,
-        scannedOverCandidates: Double?? = nil,
-        serverScanMs: Int?? = nil,
-        serverResolveBatchMs: Int?? = nil,
-        repaintMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .backfillFinished,
-            payload: EventPayload.object([
-                "outcome": EventPayload.field(outcome),
-                "updated": EventPayload.field(updated),
-                "scanned": EventPayload.field(scanned),
-                "candidates": EventPayload.field(candidates),
-                "scanned_over_candidates": EventPayload.field(scannedOverCandidates),
-                "server_scan_ms": EventPayload.field(serverScanMs),
-                "server_resolve_batch_ms": EventPayload.field(serverResolveBatchMs),
-                "repaint_ms": EventPayload.field(repaintMs),
-            ])
-        )
-    }
-
     public static func endBackfillFinished<Start: BackfillFinishedStarts>(
         journey: Journey<Start>,
         outcome: EventBackfillFinishedOutcome?? = nil,
@@ -188,23 +144,6 @@ extension ClientEvent {
                 type: .removeDownloadsConfirmed,
                 correlationID: journey.correlationID
             )
-        )
-    }
-
-    public static func buildRemoveResultShown(
-        resultMatchesUsage: Bool?? = nil,
-        removeOfflineFilesMs: Int?? = nil,
-        updateUsageStatsMs: Int?? = nil,
-        repaintMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .removeResultShown,
-            payload: EventPayload.object([
-                "result_matches_usage": EventPayload.field(resultMatchesUsage),
-                "remove_offline_files_ms": EventPayload.field(removeOfflineFilesMs),
-                "update_usage_stats_ms": EventPayload.field(updateUsageStatsMs),
-                "repaint_ms": EventPayload.field(repaintMs),
-            ])
         )
     }
 

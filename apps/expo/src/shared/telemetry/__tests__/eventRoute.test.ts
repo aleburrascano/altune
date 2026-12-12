@@ -26,6 +26,20 @@ const SEARCH_TYPES: DiscoveryEventType[] = [
   'wrong_album',
   'search_failed',
   'search_degraded',
+  'search_submitted',
+  'suggest_requested',
+  'suggestions_shown',
+  'suggestion_picked',
+  'result_picked',
+  'search_ended',
+  'scrolled_to_end_of_page',
+  'result_tapped',
+  'detail_shown',
+  'detail_settled',
+  'detail_left',
+  'add_tapped',
+  'row_shows_added',
+  'track_created_response',
 ];
 
 const LEGACY_TYPES = ['acquisition_ui', 'detail_health'];

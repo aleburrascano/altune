@@ -17,9 +17,12 @@ import {
   TrackScreen,
   UnreleasedScreen,
 } from '@features/search';
+import type { Telemetry } from '@shared/telemetry';
+import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FakePlaylistSheet } from '@testing/playlistSheetFake';
 import { fakeSearchPorts, pageOf } from '@testing/searchFakes';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -49,27 +52,33 @@ export function portsResolving(hit: Hit, patch: PortPatch = {}): SearchPorts {
   };
 }
 
-export function renderDetail(path: string, ports: SearchPorts) {
+export function renderDetail(
+  path: string,
+  ports: SearchPorts,
+  telemetry: Telemetry = recordingTelemetry().telemetry,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={client}>
-      <SearchProvider ports={ports} playlistSheet={FakePlaylistSheet}>
-        <MemoryRouter initialEntries={[path]}>
-          <nav aria-label="test navigation">
-            <Link to="/track/deezer/100?q=first+light">Go to track 100</Link>
-            <Link to="/track/deezer/200?q=first+light">Go to track 200</Link>
-          </nav>
-          <Routes>
-            <Route path={SEARCH_PATH} element={<p>search page</p>} />
-            <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
-            <Route path={SEARCH_ROUTE_PATTERNS.album} element={<AlbumScreen />} />
-            <Route path={SEARCH_ROUTE_PATTERNS.artist} element={<ArtistScreen />} />
-            <Route path={SEARCH_ROUTE_PATTERNS.artistUnreleased} element={<UnreleasedScreen />} />
-            <Route path="/top-match" element={<TopMatchButton name="Ada Artist" />} />
-          </Routes>
-        </MemoryRouter>
-      </SearchProvider>
-    </QueryClientProvider>,
+    <TelemetryProvider telemetry={telemetry}>
+      <QueryClientProvider client={client}>
+        <SearchProvider ports={ports} playlistSheet={FakePlaylistSheet}>
+          <MemoryRouter initialEntries={[path]}>
+            <nav aria-label="test navigation">
+              <Link to="/track/deezer/100?q=first+light">Go to track 100</Link>
+              <Link to="/track/deezer/200?q=first+light">Go to track 200</Link>
+            </nav>
+            <Routes>
+              <Route path={SEARCH_PATH} element={<p>search page</p>} />
+              <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
+              <Route path={SEARCH_ROUTE_PATTERNS.album} element={<AlbumScreen />} />
+              <Route path={SEARCH_ROUTE_PATTERNS.artist} element={<ArtistScreen />} />
+              <Route path={SEARCH_ROUTE_PATTERNS.artistUnreleased} element={<UnreleasedScreen />} />
+              <Route path="/top-match" element={<TopMatchButton name="Ada Artist" />} />
+            </Routes>
+          </MemoryRouter>
+        </SearchProvider>
+      </QueryClientProvider>
+    </TelemetryProvider>,
   );
   return userEvent.setup();
 }

@@ -1,0 +1,184 @@
+import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { NetworkFailure } from '@shared/failure';
+import { deferred } from '@testing/fakeAuthSource';
+import { trackOf, trackPageOf } from '@testing/libraryFakes';
+import { recordingTelemetry } from '@testing/telemetryFakes';
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+const TRACKS = '/library?view=tracks';
+const TRACK_NUMBER = 4;
+const ATTEMPTS = 2;
+const REACQUIRE = 'Re-acquire audio';
+const SET_NUMBER = 'Set track number';
+
+function rowOf(title: string): HTMLElement {
+  const row = screen.getByText(title).closest('li');
+  if (row === null) throw new Error(`no row for ${title}`);
+  return row;
+}
+
+describe('re-acquiring a track', () => {
+  it('[library-browse.track.reacquire] sends one request while it runs, shows it is working, and refreshes the row', async () => {
+    const running = deferred<undefined>();
+    const asked: string[] = [];
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ id: 'r', title: 'Worn' })])),
+          reacquire: async (trackId) => {
+            asked.push(trackId);
+            await running.promise;
+          },
+        },
+      }),
+      TRACKS,
+      null,
+      recorded.telemetry,
+    );
+    await screen.findByText('Worn');
+
+    await user.click(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE }));
+    expect(recorded.events).toContainEqual(
+      expect.objectContaining({ payload: { action: 'library-browse.track.reacquire' } }),
+    );
+
+    const working = await within(rowOf('Worn')).findByRole('button', { name: 'Re-acquiring…' });
+    expect(working).toBeDisabled();
+    await user.click(working);
+    running.resolve(undefined);
+
+    await waitFor(() => {
+      expect(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE })).toBeEnabled();
+    });
+    expect(asked).toEqual(['r']);
+  });
+
+  it('says it failed and lets the person try again', async () => {
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ title: 'Worn' })])),
+          reacquire: () => Promise.reject(new NetworkFailure('timeout', 'slow')),
+        },
+      }),
+      TRACKS,
+    );
+    await screen.findByText('Worn');
+
+    await user.click(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't re-acquire Worn. The server took too long to answer. Try again.",
+    );
+    expect(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE })).toBeEnabled();
+  });
+
+  it('offers no re-acquire for a track that is not ready', async () => {
+    renderLibrary(
+      portsWith({
+        library: {
+          tracks: () =>
+            Promise.resolve(trackPageOf([trackOf({ title: 'Broken', status: 'failed' })])),
+        },
+      }),
+      TRACKS,
+    );
+    await screen.findByText('Broken');
+
+    expect(screen.queryByRole('button', { name: REACQUIRE })).not.toBeInTheDocument();
+  });
+});
+
+describe('setting a track number', () => {
+  it('[library-browse.track-number.set] sends the typed number once and closes the dialog', async () => {
+    const sent: [string, number][] = [];
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ id: 'n', title: 'Unnumbered' })])),
+          setTrackNumber: (trackId, trackNumber) => {
+            sent.push([trackId, trackNumber]);
+            return Promise.resolve();
+          },
+        },
+      }),
+      TRACKS,
+    );
+    await screen.findByText('Unnumbered');
+
+    await user.click(within(rowOf('Unnumbered')).getByRole('button', { name: SET_NUMBER }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), String(TRACK_NUMBER));
+    await user.click(within(dialog).getByRole('button', { name: SET_NUMBER }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(sent).toEqual([['n', TRACK_NUMBER]]);
+  });
+
+  it('will not send what is not a whole number above zero', async () => {
+    const sent: number[] = [];
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ title: 'Unnumbered' })])),
+          setTrackNumber: (_trackId, trackNumber) => {
+            sent.push(trackNumber);
+            return Promise.resolve();
+          },
+        },
+      }),
+      TRACKS,
+    );
+    await screen.findByText('Unnumbered');
+
+    await user.click(within(rowOf('Unnumbered')).getByRole('button', { name: SET_NUMBER }));
+    const dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole('textbox');
+    const submit = within(dialog).getByRole('button', { name: SET_NUMBER });
+    expect(submit).toBeDisabled();
+    await user.type(field, '0');
+    expect(submit).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, 'x');
+    expect(submit).toBeDisabled();
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps the dialog and the typed number when the save fails, and sends again on retry', async () => {
+    let calls = 0;
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ title: 'Unnumbered' })])),
+          setTrackNumber: () => {
+            calls += 1;
+            return calls === 1
+              ? Promise.reject(new NetworkFailure('timeout', 'slow'))
+              : Promise.resolve();
+          },
+        },
+      }),
+      TRACKS,
+    );
+    await screen.findByText('Unnumbered');
+    await user.click(within(rowOf('Unnumbered')).getByRole('button', { name: SET_NUMBER }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), String(TRACK_NUMBER));
+
+    await user.click(within(dialog).getByRole('button', { name: SET_NUMBER }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't set the track number of Unnumbered. The server took too long to answer. Try again.",
+    );
+    expect(within(dialog).getByRole('textbox')).toHaveValue(String(TRACK_NUMBER));
+    await user.click(within(dialog).getByRole('button', { name: SET_NUMBER }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(calls).toBe(ATTEMPTS);
+  });
+});

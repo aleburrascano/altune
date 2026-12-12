@@ -57,4 +57,38 @@ public final class TrackActions {
         }
         await onRetried?(track.id)
     }
+
+    public func reacquire(_ track: LibraryEntry) async {
+        guard busy.insert(track.id).inserted else { return }
+        defer { busy.remove(track.id) }
+        failure = nil
+        do throws(RequestFailure) {
+            try await library.reacquire(trackID: track.id)
+        } catch {
+            if error != .cancelled {
+                failure = Strings.Library.Track.ReacquireNamed.failed(
+                    title: track.title, reason: error.reason)
+            }
+            return
+        }
+        await onRetried?(track.id)
+    }
+
+    @discardableResult
+    public func setTrackNumber(_ track: LibraryEntry, to number: Int) async -> Bool {
+        guard busy.insert(track.id).inserted else { return false }
+        defer { busy.remove(track.id) }
+        failure = nil
+        do throws(RequestFailure) {
+            try await library.setTrackNumber(id: track.id, to: number)
+        } catch {
+            if error != .cancelled {
+                failure = Strings.Library.Track.NumberNamed.failed(
+                    title: track.title, reason: error.reason)
+            }
+            return false
+        }
+        await onRetried?(track.id)
+        return true
+    }
 }

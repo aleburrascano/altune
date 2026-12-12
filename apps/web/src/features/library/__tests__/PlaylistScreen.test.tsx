@@ -9,9 +9,10 @@ import {
   trackOf,
   trackPageOf,
 } from '@testing/libraryFakes';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+const ATTEMPTS = 2;
 const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const PATH = '/library/playlists/playlist-1';
@@ -153,7 +154,7 @@ describe('renaming a playlist', () => {
     });
   }
 
-  it('starts from the current name, refuses an unchanged one, and shows the new name', async () => {
+  it('[playlists.rename] starts from the current name, refuses an unchanged one, and shows the new name', async () => {
     const renamed: string[] = [];
     const user = renderLibrary(
       renamingPorts((next) => {
@@ -221,7 +222,7 @@ describe('deleting a playlist', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('deletes once the person confirms, and goes back to the library', async () => {
+  it('[playlists.delete] deletes once the person confirms, and goes back to the library', async () => {
     const removed: string[] = [];
     const user = renderLibrary(
       portsWith({
@@ -291,7 +292,7 @@ describe('removing a track from a playlist', () => {
     });
   }
 
-  it('asks first, then removes just that track in one call', async () => {
+  it('[playlists.track.remove] asks first, then removes just that track in one call', async () => {
     const calls: (readonly string[])[] = [];
     const user = renderLibrary(
       removingPorts((ids) => {
@@ -335,7 +336,7 @@ describe('removing a track from a playlist', () => {
 });
 
 describe('adding library tracks to a playlist', () => {
-  it('lists the library, marks what is already in, and adds the picked tracks in one batch', async () => {
+  it('[playlists.track.add] lists the library, marks what is already in, and adds the picked tracks in one batch', async () => {
     const added: { id: string; ids: readonly string[] }[] = [];
     const asked: string[] = [];
     const user = renderLibrary(
@@ -402,5 +403,102 @@ describe('adding library tracks to a playlist', () => {
       "Couldn't add to the playlist. The server had a problem. Try again.",
     );
     expect(within(dialog).getByLabelText(THIRD_SONG)).toBeChecked();
+  });
+});
+
+describe('reordering a playlist', () => {
+  function morning() {
+    return playlistDetailOf({
+      name: 'Morning',
+      trackCount: 3,
+      tracks: [
+        trackOf({ id: 'a', title: 'First Light' }),
+        trackOf({ id: 'b', title: 'Slow Tide' }),
+        trackOf({ id: 'c', title: 'Third Song' }),
+      ],
+    });
+  }
+
+  it('[playlists.track.reorder] sends the whole new order when a track moves down, and greys the ends', async () => {
+    const sent: (readonly string[])[] = [];
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          reorder: (_playlistId, trackIds) => {
+            sent.push(trackIds);
+            return Promise.resolve();
+          },
+        },
+      }),
+      PATH,
+    );
+    await screen.findByText('First Light');
+    expect(within(rowOf('First Light')).getByRole('button', { name: 'Move up' })).toBeDisabled();
+    expect(within(rowOf('Third Song')).getByRole('button', { name: 'Move down' })).toBeDisabled();
+
+    await user.click(within(rowOf('First Light')).getByRole('button', { name: 'Move down' }));
+
+    await waitFor(() => {
+      expect(sent).toEqual([['b', 'a', 'c']]);
+    });
+  });
+
+  it('cannot send a second move while one is running', async () => {
+    const running = deferred<undefined>();
+    const sent: (readonly string[])[] = [];
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          reorder: async (_playlistId, trackIds) => {
+            sent.push(trackIds);
+            await running.promise;
+          },
+        },
+      }),
+      PATH,
+    );
+    await screen.findByText('First Light');
+
+    await user.click(within(rowOf('Slow Tide')).getByRole('button', { name: 'Move up' }));
+
+    await waitFor(() => {
+      expect(within(rowOf('Third Song')).getByRole('button', { name: 'Move up' })).toBeDisabled();
+    });
+    running.resolve(undefined);
+    await waitFor(() => {
+      expect(within(rowOf('Third Song')).getByRole('button', { name: 'Move up' })).toBeEnabled();
+    });
+    expect(sent).toEqual([['b', 'a', 'c']]);
+  });
+
+  it('says it failed and lets the person try the same move again', async () => {
+    let calls = 0;
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          reorder: () => {
+            calls += 1;
+            return calls === 1
+              ? Promise.reject(new NetworkFailure('timeout', 'slow'))
+              : Promise.resolve();
+          },
+        },
+      }),
+      PATH,
+    );
+    await screen.findByText('First Light');
+
+    await user.click(within(rowOf('Slow Tide')).getByRole('button', { name: 'Move down' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't reorder Morning. The server took too long to answer. Try again.",
+    );
+    await user.click(within(rowOf('Slow Tide')).getByRole('button', { name: 'Move down' }));
+    await waitFor(() => {
+      expect(calls).toBe(ATTEMPTS);
+    });
   });
 });

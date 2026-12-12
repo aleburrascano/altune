@@ -12,6 +12,13 @@
       "apps/api/library"
     ]
   },
+  "actions": [
+    {"id": "library-selection.begin", "screen": "library", "event": "action_performed"},
+    {"id": "library-selection.cancel", "screen": "library", "event": "action_performed"},
+    {"id": "library-selection.select-all", "screen": "library", "event": "action_performed"},
+    {"id": "library-selection.delete.confirm", "screen": "library", "event": "action_performed"},
+    {"id": "library-selection.queue", "screen": "library", "event": "action_performed"}
+  ],
   "strings": [
     "library.selection",
     "library.select"

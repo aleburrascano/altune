@@ -1,8 +1,20 @@
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
+import {
+  beginListEndNear,
+  endLibraryFirstPageShown,
+  endNextPageShown,
+  recordEnded,
+  recordStarted,
+  useTelemetry,
+} from '@shared/telemetry';
 import type { FailedText } from '@shared/ui';
 import { failureReason, Loading, RetryNotice } from '@shared/ui';
 import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+
+const LIBRARY_SUBJECT = 'library';
+const PAGE_SUBJECT = 'library-page';
 
 interface PagedQuery {
   readonly status: 'pending' | 'error' | 'success';
@@ -27,6 +39,32 @@ function loadFailureText(error: unknown, failed: FailedText): string {
   return failed({ reason: failureReason(failureKindOf(error)) });
 }
 
+function usePagingEvents(query: PagedQuery, count: number): () => void {
+  const telemetry = useTelemetry();
+  const askedAt = useRef<number | null>(null);
+  const firstShown = query.status === 'success';
+
+  useEffect(() => {
+    if (!firstShown) return;
+    const opened = telemetry.journeys.take('library_opened', LIBRARY_SUBJECT);
+    if (opened !== undefined) {
+      recordEnded(telemetry, endLibraryFirstPageShown(opened, { requests: 1 }));
+    }
+  }, [firstShown, telemetry]);
+
+  useEffect(() => {
+    if (askedAt.current === null || count <= askedAt.current) return;
+    askedAt.current = null;
+    const near = telemetry.journeys.take('list_end_near', PAGE_SUBJECT);
+    if (near !== undefined) recordEnded(telemetry, endNextPageShown(near));
+  }, [count, telemetry]);
+
+  return () => {
+    askedAt.current = count;
+    recordStarted(telemetry, beginListEndNear(telemetry.journeyEnv), PAGE_SUBJECT);
+  };
+}
+
 export function PagedBody({
   query,
   count,
@@ -35,6 +73,7 @@ export function PagedBody({
   emptyText,
   children,
 }: PagedBodyProps) {
+  const nearEnd = usePagingEvents(query, count);
   if (query.status === 'pending') return <Loading label={loadingText} />;
   if (query.status === 'error' && count === 0) {
     return (
@@ -64,6 +103,7 @@ export function PagedBody({
           className="button"
           disabled={query.isFetchingNextPage}
           onClick={() => {
+            nearEnd();
             void query.fetchNextPage();
           }}
         >

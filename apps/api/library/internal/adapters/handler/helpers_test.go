@@ -48,6 +48,14 @@ func asBearer(next http.Handler) http.Handler {
 type trackDeps struct {
 	scheduler *memory.Scheduler
 	backfill  *service.FillFeaturedArtistsService
+	facts     *memory.TrackFacts
+}
+
+func (d trackDeps) factsReader() *memory.TrackFacts {
+	if d.facts == nil {
+		return memory.NewTrackFacts()
+	}
+	return d.facts
 }
 
 func (d trackDeps) addScheduler() ports.AcquisitionScheduler {
@@ -84,7 +92,7 @@ func mountTracks(router chi.Router, repo *memory.TrackRepo, deps trackDeps, now 
 	tracks := handler.MustNewTrackHandler(
 		service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), deps.addScheduler(), clock.Now, ids.Real),
 		service.NewListTracksService(repo),
-		service.NewGetTrackStatusService(repo),
+		service.NewGetTrackStatusService(repo, deps.factsReader()),
 		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		service.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(deps.backfillFor(repo), service.NewListFeaturingService(repo)), now)
@@ -283,7 +291,7 @@ func postgresTrackRoutes(pool *pgxpool.Pool) chi.Router {
 	tracks := handler.MustNewTrackHandler(
 		service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
 		service.NewListTracksService(repo),
-		service.NewGetTrackStatusService(repo),
+		service.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
 		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		service.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(
@@ -349,7 +357,7 @@ func failingRepoRoutes(err error) chi.Router {
 	tracks := handler.MustNewTrackHandler(
 		service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
 		service.NewListTracksService(repo),
-		service.NewGetTrackStatusService(repo),
+		service.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
 		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		service.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(

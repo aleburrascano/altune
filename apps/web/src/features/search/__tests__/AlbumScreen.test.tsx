@@ -8,7 +8,8 @@ import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitListOf, hitOf, libraryPageOf, recordingPlayback } from '@testing/searchFakes';
-import { screen } from '@testing-library/react';
+import { recordingTelemetry } from '@testing/telemetryFakes';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const PATH = '/album/deezer/100?q=dawn+ada+artist';
@@ -241,7 +242,7 @@ describe('AlbumScreen', () => {
       });
     }
 
-    it('saves every track the server says is not in the library, with the album as fallback', async () => {
+    it('[album-detail.tracks.save-all] saves every track the server says is not in the library, with the album as fallback', async () => {
       const saved: NewTrack[] = [];
       const user = renderDetail(
         PATH,
@@ -329,5 +330,33 @@ describe('AlbumScreen', () => {
 
     expect(await screen.findByText('Released 2019')).toBeVisible();
     expect(screen.getByText('Album · Ada Artist feat. Bo Guest')).toBeVisible();
+  });
+});
+
+describe('the events the album page sends', () => {
+  it('reports the album tracks it shows', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    renderDetail(
+      PATH,
+      portsResolving(ALBUM, {
+        detail: {
+          albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK])),
+        },
+      }),
+      telemetry,
+    );
+
+    await screen.findByText('Closing');
+
+    await waitFor(() => {
+      expect(events.find((event) => event.type === 'detail_settled')).toMatchObject({
+        payload: {
+          content_status: 'ok',
+          content_kind: 'album_tracks',
+          complete: true,
+          shown_count: TWO_TRACKS,
+        },
+      });
+    });
   });
 });

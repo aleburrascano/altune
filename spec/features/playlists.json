@@ -15,6 +15,14 @@
   "screens": [
     "library_playlist"
   ],
+  "actions": [
+    {"id": "playlists.create", "screen": "library", "event": "action_performed"},
+    {"id": "playlists.rename", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.delete", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.track.add", "screen": "library", "event": "action_performed"},
+    {"id": "playlists.track.remove", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.track.reorder", "screen": "library_playlist", "event": "action_performed"}
+  ],
   "routes": [
     {
       "id": "GET /v1/playlists"
@@ -32,7 +40,10 @@
       "id": "PATCH /v1/playlists/{playlistId}"
     },
     {
-      "id": "POST /v1/playlists/{playlistId}/tracks"
+      "id": "POST /v1/playlists/{playlistId}/tracks",
+      "absent": {
+        "ios": "the iOS app adds songs to a playlist with the batch route, one song or many"
+      }
     },
     {
       "id": "DELETE /v1/playlists/{playlistId}/tracks"

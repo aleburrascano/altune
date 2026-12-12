@@ -107,6 +107,56 @@ struct URLSessionAcquisitionTests {
         #expect(await adapter().retry(trackID: "t1") == .refused(.server))
     }
 
+    @Test("the status is a GET of the track's status path, and its answer is read")
+    func statusRead() async {
+        StubProtocol.prepare(
+            .answer(
+                status: 200,
+                body: #"{"id":"t1","acquisition_status":"failed","failure_reason":"no match"}"#))
+
+        let outcome = await adapter().status(trackID: "t1")
+
+        #expect(
+            outcome
+                == .reported(ServerStatus(trackID: "t1", status: .failed, failureReason: "no match")))
+        let request = StubProtocol.requests.first
+        #expect(request?.httpMethod == "GET")
+        #expect(request?.url?.absoluteString == "https://api.example.test/v1/tracks/t1/status")
+        #expect(request?.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
+    }
+
+    @Test("the stage times the server measured come with a ready status")
+    func statusStages() async {
+        StubProtocol.prepare(
+            .answer(
+                status: 200,
+                body: #"""
+                    {"id":"t1","acquisition_status":"ready","server_facts":{"queue_wait_ms":5,"search_ms":7,"download_ms":900,"store_ms":40}}
+                    """#))
+
+        let outcome = await adapter().status(trackID: "t1")
+
+        #expect(
+            outcome
+                == .reported(
+                    ServerStatus(
+                        trackID: "t1", status: .ready,
+                        stages: AcquisitionStages(
+                            queueWaitMs: 5, searchMs: 7, downloadMs: 900, storeMs: 40))))
+    }
+
+    @Test("a status the app cannot read, a refusal and no connection are all unavailable")
+    func statusUnavailable() async {
+        StubProtocol.prepare(.answer(status: 200, body: #"{"acquisition_status":"odd"}"#))
+        #expect(await adapter().status(trackID: "t1") == .unavailable(.unknown))
+
+        StubProtocol.prepare(.answer(status: 404, body: #"{"code":"catalog.track_not_found"}"#))
+        #expect(await adapter().status(trackID: "t1") == .unavailable(.notFound))
+
+        StubProtocol.prepare(.fail(.notConnectedToInternet))
+        #expect(await adapter().status(trackID: "t1") == .unavailable(.offline))
+    }
+
     @Test("no answer in time and no connection are told apart")
     func network() async {
         StubProtocol.prepare(.fail(.timedOut))

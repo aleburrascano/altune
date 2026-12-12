@@ -5,9 +5,9 @@ import { RAIL_CAP } from '@features/search/core/unreleased';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { strings } from '@generated/strings';
+import { ActionLink } from '@shared/actions';
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
-import { Link } from 'react-router-dom';
 
 interface ArtistUnreleasedProps {
   source: HitSource;
@@ -47,9 +47,9 @@ export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnrel
         {strings.search.unreleased.title}
       </h2>
       {artistPath !== null && (
-        <Link to={artistUnreleasedPath(artistPath)}>
+        <ActionLink action="artist-detail.unreleased.open" to={artistUnreleasedPath(artistPath)}>
           {strings.search.unreleased.seeAllCount.action({ count: items.length })}
-        </Link>
+        </ActionLink>
       )}
       <UnreleasedList hits={items.slice(0, RAIL_CAP)} artistName={artistName} />
     </section>

@@ -165,6 +165,10 @@ type PlaylistMembershipRepository interface {
 	ReorderTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, tracks []domain.PlaylistTrack) error
 }
 
+type TrackFactsReader interface {
+	LatestAcquisitionFacts(ctx context.Context, trackId domain.TrackId) (facts domain.AcquisitionFacts, found bool, err error)
+}
+
 type TrackAdder interface {
 	Add(ctx context.Context, track *domain.Track) (stored *domain.Track, created bool, err error)
 }

@@ -1,5 +1,6 @@
 import type { DownloadsService, StreamOpener, StreamRequest } from '@features/download';
 import type { ServerFrame } from '@features/download/core/frames';
+import type { TrackStatusReport } from '@features/download/core/statusReport';
 
 export interface WireFrame {
   readonly id?: string;
@@ -163,6 +164,10 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
       },
     },
   };
+}
+
+export function unknownStatus(): Promise<TrackStatusReport> {
+  return Promise.resolve({ status: 'unknown', failureReason: null, facts: null });
 }
 
 export function fakeDownloadsService(): DownloadsService {

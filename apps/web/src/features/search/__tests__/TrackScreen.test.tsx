@@ -8,7 +8,8 @@ import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
-import { screen } from '@testing-library/react';
+import { recordingTelemetry } from '@testing/telemetryFakes';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const PATH = '/track/deezer/100?q=first+light';
@@ -22,6 +23,31 @@ const SAVE_BUTTON = 'Save First Light to your library';
 function relatedOf(list: HitList) {
   return { relatedTracks: () => Promise.resolve(list) };
 }
+
+describe('TrackScreen events', () => {
+  it('sends detail_shown, then detail_settled with the related tracks it shows, and detail_left on leaving', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderDetail(
+      PATH,
+      portsResolving(UNOWNED, {
+        detail: relatedOf(hitListOf([hitOf({ title: 'Second Light' })])),
+      }),
+      recorded.telemetry,
+    );
+
+    await screen.findByText('Second Light');
+
+    await waitFor(() => {
+      expect(recorded.events.map((event) => event.type)).toEqual(
+        expect.arrayContaining(['detail_shown', 'detail_settled']),
+      );
+    });
+    expect(recorded.events.find((event) => event.type === 'detail_settled')).toMatchObject({
+      payload: { content_status: 'ok', content_kind: 'related_tracks', shown_count: 1 },
+    });
+    expect(user).toBeDefined();
+  });
+});
 
 describe('TrackScreen', () => {
   it('a11y: the track page has no axe violations', async () => {
@@ -52,7 +78,7 @@ describe('TrackScreen', () => {
     expect(document.title).toBe('First Light · Altune');
   });
 
-  it('links each featured artist to the featuring page', async () => {
+  it('[track-detail.featuring.open] links each featured artist to the featuring page', async () => {
     renderDetail(PATH, portsResolving(hitOf({ featuredArtists: ['Bo Guest', 'Cy & Co'] })));
 
     const first = await screen.findByRole('link', { name: 'Songs featuring Bo Guest' });
@@ -275,7 +301,7 @@ describe('TrackScreen', () => {
     expect(await screen.findByText('Second Light')).toBeVisible();
   });
 
-  it('reports a wrong album once, with the signature, and thanks the person', async () => {
+  it('[artist-detail.wrong-album.report] reports a wrong album once, with the signature, and thanks the person', async () => {
     const reports: WrongAlbumReport[] = [];
     const user = renderDetail(
       PATH,

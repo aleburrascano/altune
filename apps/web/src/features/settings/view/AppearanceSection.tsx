@@ -1,4 +1,5 @@
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
 import type { ThemePreference } from '@shared/devicePrefs';
 import { THEME_CHOICES } from '@shared/devicePrefs';
 
@@ -14,6 +15,7 @@ interface AppearanceSectionProps {
 }
 
 export function AppearanceSection({ theme, onChange }: AppearanceSectionProps) {
+  const perform = usePerformAction();
   return (
     <fieldset className="grid gap-2">
       <legend className="section-title">{strings.settings.theme.title}</legend>
@@ -26,6 +28,7 @@ export function AppearanceSection({ theme, onChange }: AppearanceSectionProps) {
             value={choice}
             checked={theme === choice}
             onChange={() => {
+              perform('settings.theme.pick');
               onChange(choice);
             }}
           />

@@ -50,7 +50,7 @@ describe('the featuring page', () => {
     expect(screen.getByText('2 songs')).toBeInTheDocument();
   });
 
-  it('says nothing is featuring them and hands the name to the top-match opener', async () => {
+  it('[featuring.explore] says nothing is featuring them and hands the name to the top-match opener', async () => {
     renderLibrary(portsWith({}), '/library/featuring?name=Guest+Star');
 
     expect(await screen.findByText(NOTHING_FEATURING)).toBeVisible();

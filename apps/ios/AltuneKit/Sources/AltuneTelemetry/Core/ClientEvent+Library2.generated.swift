@@ -1,30 +1,3 @@
-public enum EventSelectionActionConfirmedKind: String, EventValue, Sendable {
-    case delete
-    case addToPlaylist = "add_to_playlist"
-    case removeFromPlaylist = "remove_from_playlist"
-}
-
-public enum SelectionActionConfirmedStart: JourneyStart {
-    public static let eventType = EventType.selectionActionConfirmed
-}
-
-public protocol SelectionActionFinishedStarts: JourneyStart {}
-
-extension SelectionActionConfirmedStart: SelectionActionFinishedStarts {}
-
-public enum EventChangeAcknowledgedKind: String, EventValue, Sendable {
-    case save
-    case playlistCreate = "playlist_create"
-    case rename
-    case add
-    case remove
-    case reorder
-}
-
-public enum ChangeAcknowledgedStart: JourneyStart {
-    public static let eventType = EventType.changeAcknowledged
-}
-
 public protocol ChangeVisibleStarts: JourneyStart {}
 
 extension ChangeAcknowledgedStart: ChangeVisibleStarts {}
@@ -70,99 +43,34 @@ public enum EventGroupTracksReadKind: String, EventValue, Sendable {
     case artist
 }
 
+public enum GroupOpenedStart: JourneyStart {
+    public static let eventType = EventType.groupOpened
+}
+
+public enum EventGroupSessionEndedGroupKind: String, EventValue, Sendable {
+    case album
+    case artist
+}
+
+public enum EventGroupSessionEndedFixKind: String, EventValue, Sendable {
+    case noneValue = "none"
+    case rename
+    case regroup
+    case merge
+    case other
+}
+
+public protocol GroupSessionEndedStarts: JourneyStart {}
+
+extension GroupOpenedStart: GroupSessionEndedStarts {}
+
+public enum EventIdleMinuteCountedPollSource: String, EventValue, Sendable {
+    case timer
+    case eventStream = "event_stream"
+    case focus
+}
+
 extension ClientEvent {
-    public static func beginSelectionActionConfirmed(
-        env: JourneyEnv,
-        kind: EventSelectionActionConfirmedKind?? = nil,
-        items: Int?? = nil
-    ) -> StartedJourney<SelectionActionConfirmedStart> {
-        let journey = Journey<SelectionActionConfirmedStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .selectionActionConfirmed,
-                correlationID: journey.correlationID,
-                payload: EventPayload.object([
-                    "kind": EventPayload.field(kind),
-                    "items": EventPayload.field(items),
-                ])
-            )
-        )
-    }
-
-    public static func buildSelectionActionFinished(
-        allItemsDone: Bool?? = nil,
-        itemsRequested: Int?? = nil,
-        itemsDone: Int?? = nil,
-        itemsFailed: Int?? = nil,
-        runMs: Int?? = nil,
-        requestsPerItem: Double?? = nil,
-        requestsSent: Int?? = nil,
-        retries: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .selectionActionFinished,
-            payload: EventPayload.object([
-                "all_items_done": EventPayload.field(allItemsDone),
-                "items_requested": EventPayload.field(itemsRequested),
-                "items_done": EventPayload.field(itemsDone),
-                "items_failed": EventPayload.field(itemsFailed),
-                "run_ms": EventPayload.field(runMs),
-                "requests_per_item": EventPayload.field(requestsPerItem),
-                "requests_sent": EventPayload.field(requestsSent),
-                "retries": EventPayload.field(retries),
-            ])
-        )
-    }
-
-    public static func endSelectionActionFinished<Start: SelectionActionFinishedStarts>(
-        journey: Journey<Start>,
-        allItemsDone: Bool?? = nil,
-        itemsRequested: Int?? = nil,
-        itemsDone: Int?? = nil,
-        itemsFailed: Int?? = nil,
-        runMs: Int?? = nil,
-        requestsPerItem: Double?? = nil,
-        requestsSent: Int?? = nil,
-        retries: Int?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .selectionActionFinished,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "all_items_done": EventPayload.field(allItemsDone),
-                "items_requested": EventPayload.field(itemsRequested),
-                "items_done": EventPayload.field(itemsDone),
-                "items_failed": EventPayload.field(itemsFailed),
-                "run_ms": EventPayload.field(runMs),
-                "requests_per_item": EventPayload.field(requestsPerItem),
-                "requests_sent": EventPayload.field(requestsSent),
-                "retries": EventPayload.field(retries),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-    }
-
-    public static func beginChangeAcknowledged(
-        env: JourneyEnv,
-        kind: EventChangeAcknowledgedKind?? = nil,
-        otherDeviceOnline: Bool?? = nil
-    ) -> StartedJourney<ChangeAcknowledgedStart> {
-        let journey = Journey<ChangeAcknowledgedStart>(env: env)
-        return StartedJourney(
-            journey: journey,
-            event: ClientEvent(
-                type: .changeAcknowledged,
-                correlationID: journey.correlationID,
-                payload: EventPayload.object([
-                    "kind": EventPayload.field(kind),
-                    "other_device_online": EventPayload.field(otherDeviceOnline),
-                ])
-            )
-        )
-    }
-
     public static func buildChangeVisible(
         serverCommitMs: Int?? = nil,
         eventPushToOtherDeviceMs: Int?? = nil,
@@ -286,6 +194,65 @@ extension ClientEvent {
             payload: EventPayload.object([
                 "count_matches_rows": EventPayload.field(countMatchesRows),
                 "kind": EventPayload.field(kind),
+            ])
+        )
+    }
+
+    public static func beginGroupOpened(
+        env: JourneyEnv
+    ) -> StartedJourney<GroupOpenedStart> {
+        let journey = Journey<GroupOpenedStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .groupOpened,
+                correlationID: journey.correlationID
+            )
+        )
+    }
+
+    public static func buildGroupSessionEnded(
+        fixedByHand: Bool?? = nil,
+        groupKind: EventGroupSessionEndedGroupKind?? = nil,
+        fixKind: EventGroupSessionEndedFixKind?? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .groupSessionEnded,
+            payload: EventPayload.object([
+                "fixed_by_hand": EventPayload.field(fixedByHand),
+                "group_kind": EventPayload.field(groupKind),
+                "fix_kind": EventPayload.field(fixKind),
+            ])
+        )
+    }
+
+    public static func endGroupSessionEnded<Start: GroupSessionEndedStarts>(
+        journey: Journey<Start>,
+        fixedByHand: Bool?? = nil,
+        groupKind: EventGroupSessionEndedGroupKind?? = nil,
+        fixKind: EventGroupSessionEndedFixKind?? = nil
+    ) -> ClientEvent? {
+        guard journey.finish() != nil else { return nil }
+        return ClientEvent(
+            type: .groupSessionEnded,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "fixed_by_hand": EventPayload.field(fixedByHand),
+                "group_kind": EventPayload.field(groupKind),
+                "fix_kind": EventPayload.field(fixKind),
+            ])
+        )
+    }
+
+    public static func buildIdleMinuteCounted(
+        requests: Int?? = nil,
+        pollSource: EventIdleMinuteCountedPollSource?? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .idleMinuteCounted,
+            payload: EventPayload.object([
+                "requests": EventPayload.field(requests),
+                "poll_source": EventPayload.field(pollSource),
             ])
         )
     }

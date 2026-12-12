@@ -1,10 +1,11 @@
+import type { beginResultsShown } from '@generated/events.generated';
 import {
-  buildResultsShown,
   enumOf,
   optionalId,
   RESULTS_SHOWN_RESULTS_ROW_CONFIDENCE,
 } from '@generated/events.generated';
-import type { BuiltEvent } from '@shared/telemetry/core/events';
+
+export type ImpressionFields = NonNullable<Parameters<typeof beginResultsShown>[1]>;
 
 export const VISIBLE_FROM = 0.5;
 
@@ -40,6 +41,6 @@ export function shouldEmitImpression(check: EmitCheck): boolean {
   return check.emittedFor !== check.searchId;
 }
 
-export function impressionEvent(searchId: string, hits: readonly ImpressionHit[]): BuiltEvent {
-  return buildResultsShown({ results: impressionRows(hits) }, searchId);
+export function impressionFields(hits: readonly ImpressionHit[]): ImpressionFields {
+  return { results: impressionRows(hits) };
 }

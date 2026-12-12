@@ -98,6 +98,12 @@ ios_has() { grep -rqF --include='*.generated.swift' -- "$1" "$ios"; }
 ios_has 'public static func buildScreenView(' || fail "a live iOS event got no builder"
 grep -qF 'public static func buildScreenView(' "$ios/ClientEvent+Core.generated.swift" || fail "a builder with no SLO area is not in the core file"
 grep -qF 'public static func buildResultsShown(' "$ios/ClientEvent+Core.generated.swift" || fail "a discovery builder is not in the core file"
+dupes=$(grep -h --include='ClientEvent+*.generated.swift' -rE '^    public static func (build|begin|end|continue)[A-Za-z]+' "$ios" | sed -E 's/\(.*//; s/<.*//' | sort | uniq -d)
+[ -z "$dupes" ] || fail "an event builder is declared in two generated files: $dupes"
+printf '%s\n' "extension ClientEvent {}" >"$ios/ClientEvent+Search9.generated.swift"
+expect 1 "--check fails on a generated builder file the generator no longer writes" "ClientEvent+Search9.generated.swift is no longer generated" --check "$root"
+expect 0 "generation removes a builder file it no longer writes" "removed apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ClientEvent+Search9.generated.swift" "$root"
+[ ! -e "$ios/ClientEvent+Search9.generated.swift" ] || fail "an orphan builder file was left behind"
 ios_has 'case userAction = "user_action"' || fail "an event name with two words is not a camel case with its wire name"
 ios_has 'case .resultsShown: return false' || fail "a discovery event is not marked as not operational"
 ios_has 'case .screenView: return true' || fail "an operational event is not marked operational"

@@ -272,12 +272,15 @@ extension Strings.Library.Playlist {
     public enum Load {}
     public enum Loading {}
     public enum More {}
+    public enum MoveDown {}
+    public enum MoveUp {}
     public enum New {}
     public enum NotLoaded {}
     public enum RemoveFromNamed {}
     public enum RemoveTrack {}
     public enum Rename {}
     public enum RenameNamed {}
+    public enum Reorder {}
     public enum Summary {}
     public static let empty = "This playlist is empty. Add songs from your library."
 }
@@ -294,8 +297,4 @@ extension Strings.Library.Playlist.CreateNamed {
     public static func failed(name: String, reason: String) -> String {
         "Couldn't create \(name). \(reason) Try again."
     }
-}
-
-extension Strings.Library.Playlist.Delete {
-    public static let action = "Delete playlist"
 }

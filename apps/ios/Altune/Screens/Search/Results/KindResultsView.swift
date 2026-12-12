@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct KindResultsView: View {
@@ -30,8 +31,10 @@ struct KindResultsView: View {
             ErrorNotice(message: message)
         }
         if model.hasMorePages || model.morePages != .idle {
-            Button(loadMoreTitle) { Task { await model.loadMore() } }
-                .buttonStyle(PillButtonStyle(kind: .secondary))
+            ActionButton(loadMoreTitle, action: .discoverMoreLoad) {
+                Task { await model.loadMore() }
+            }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
                 .disabled(model.morePages == .loading)
                 .accessibilityIdentifier("load-more")
         }

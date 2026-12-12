@@ -1,6 +1,8 @@
 import type { AcquisitionPort } from '@features/download';
 import { createDownloadsService } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
+import type { TrackStatusReport } from '@features/download/core/statusReport';
+import { holdSaveRequested } from '@shared/telemetry';
 import type { WireFrame } from '@testing/downloadFakes';
 import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
@@ -12,18 +14,22 @@ import {
   trackDeletedFrameFactory,
 } from '@testing/factories';
 import { flushPromises } from '@testing/flushPromises';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { describe, expect, it } from 'vitest';
 
 const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
 const FAILED_HOLD_MS = 4_000;
 const REFRESH_MS = 300;
+const POLL_DOWN_MS = 10_000;
 const ONE_CALL = 1;
 const NO_CALLS = 0;
 
 interface RetryScript {
   readonly outcomes: RetryOutcome[];
   readonly asked: string[];
+  readonly reports: (TrackStatusReport | Error)[];
+  readonly statusAsked: string[];
 }
 
 function acquisitionOf(script: RetryScript): AcquisitionPort {
@@ -33,18 +39,26 @@ function acquisitionOf(script: RetryScript): AcquisitionPort {
       const outcome = script.outcomes.shift();
       return Promise.resolve(outcome ?? { kind: 'refused', refusal: 'unknown' });
     },
+    status: (trackId) => {
+      script.statusAsked.push(trackId);
+      const report = script.reports.shift();
+      if (report instanceof Error) return Promise.reject(report);
+      return Promise.resolve(report ?? { status: 'unknown', failureReason: null, facts: null });
+    },
   };
 }
 
 function connected(outcomes: RetryOutcome[] = []) {
   const clock = fakeScheduler();
   const wire = fakeOpener({ kind: 'live' });
-  const script: RetryScript = { outcomes, asked: [] };
+  const recorded = recordingTelemetry();
+  const script: RetryScript = { outcomes, asked: [], reports: [], statusAsked: [] };
   const refreshes = { count: 0, fail: false };
   const service = createDownloadsService({
     opener: wire.opener,
     scheduler: clock.scheduler,
     acquisition: acquisitionOf(script),
+    telemetry: recorded.telemetry,
     random: () => 0,
     now: () => 0,
     onLibraryChanged: () => {
@@ -58,7 +72,7 @@ function connected(outcomes: RetryOutcome[] = []) {
     wire.streams[0]?.push(frames.map(sseText).join(''));
     await flushPromises();
   }
-  return { service, clock, wire, script, refreshes, stop, receive };
+  return { service, clock, wire, script, refreshes, stop, receive, recorded };
 }
 
 function phases(service: ReturnType<typeof connected>['service']): Record<string, string> {
@@ -259,5 +273,103 @@ describe('DownloadsService retry', () => {
 
     expect(second).toEqual({ kind: 'started' });
     expect(script.asked).toEqual(['track-1', 'track-1']);
+  });
+});
+
+interface Typed {
+  readonly type: string;
+}
+
+function typesOf(events: readonly Typed[]): string[] {
+  return events.map((event) => event.type);
+}
+
+const READY_REPORT: TrackStatusReport = {
+  status: 'ready',
+  failureReason: null,
+  facts: {
+    queueWaitMs: 11,
+    searchMs: 12,
+    selectMs: 13,
+    downloadMs: 14,
+    verifyMs: 15,
+    tagMs: 16,
+    storeMs: 17,
+    updateTrackMs: 18,
+  },
+};
+
+describe('DownloadsService telemetry', () => {
+  it('confirms a finished track with its status and relays track_playable with the server timings', async () => {
+    const { receive, script, recorded } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push(READY_REPORT);
+
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+
+    expect(script.statusAsked).toEqual(['track-1']);
+    expect(typesOf(recorded.events)).toEqual(
+      expect.arrayContaining([
+        'track_save_requested',
+        'server_state_changed',
+        'status_shown',
+        'download_bar_shows_track_name',
+        'track_playable',
+        'acquire_finished',
+      ]),
+    );
+    const playable = recorded.events.find((event) => event.type === 'track_playable');
+    expect(playable).toMatchObject({
+      payload: { queue_wait_ms: 11, search_ms: 12, store_ms: 17, update_track_ms: 18 },
+    });
+  });
+
+  it('sends acquire_finished as failed with a mapped reason and no track_playable', async () => {
+    const { receive, script, recorded } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push({ status: 'failed', failureReason: 'no_source', facts: null });
+
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+
+    expect(typesOf(recorded.events)).not.toContain('track_playable');
+    expect(recorded.events.find((event) => event.type === 'acquire_finished')).toMatchObject({
+      payload: { failed: true, playable: false, failure_reason: 'no_source' },
+    });
+  });
+
+  it('still reports the finish from the frame when the status call fails', async () => {
+    const { receive, script, recorded } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push(new Error('status down'));
+
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+
+    expect(typesOf(recorded.events)).toEqual(
+      expect.arrayContaining(['track_playable', 'acquire_finished']),
+    );
+  });
+
+  it('waits for the server when the status says the track is still pending', async () => {
+    const { receive, script, recorded } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push({ status: 'pending', failureReason: null, facts: null });
+
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+
+    expect(typesOf(recorded.events)).not.toContain('track_playable');
+  });
+
+  it('asks for the status of an in-flight track while the stream is down, and finishes it', async () => {
+    const { clock, wire, receive, script, service } = connected();
+    script.reports.push(READY_REPORT);
+    await receive(acquisitionStartedFrameFactory.build());
+    wire.streams[0]?.fail(new Error('stream broke'));
+    await flushPromises();
+
+    clock.advance(POLL_DOWN_MS);
+    await flushPromises();
+
+    expect(script.statusAsked).toContain('track-1');
+    expect(Object.values(service.getState().lifecycle.entries)[0]?.phase).toBe('finishing');
   });
 });

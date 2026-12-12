@@ -48,6 +48,11 @@ web_source "$root" "send(buildLibraryAdd(payload));"
 ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
 expect 0 "a live outbox event sent by both builders and shown in a case passes" "$root" "1 events match"
 
+root=$(new_tree journey-ok "$(event_json library_add live "$both")" library_add)
+web_source "$root" "const started = beginLibraryAdd(telemetry.journeyEnv); endLibraryAdd(started.journey);"
+ios_source "$root" "record(ClientEvent.continueLibraryAdd(journey, env))"
+expect 0 "a live outbox event sent by a journey builder passes" "$root" "1 events match"
+
 root=$(new_tree api-ok "$(event_json wrong_album live "$both_api")" wrong_album)
 web_source "$root" "const body: Schemas['DiscoveryEventRequest'] = buildWrongAlbum(payload);"
 ios_source "$root" "let body = Wire.DiscoveryEventRequest(_type: .wrongAlbum)"

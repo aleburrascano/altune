@@ -1,11 +1,13 @@
 import AltuneLibrary
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct NameSheet: View {
     let title: String
     let initial: String
     let submitLabel: String
+    let action: ActionName
     let onSubmit: (String) async -> String?
 
     @State private var name: String
@@ -20,11 +22,13 @@ struct NameSheet: View {
         title: String,
         initial: String,
         submitLabel: String,
+        action: ActionName,
         onSubmit: @escaping (String) async -> String?
     ) {
         self.title = title
         self.initial = initial
         self.submitLabel = submitLabel
+        self.action = action
         self.onSubmit = onSubmit
         _name = State(initialValue: initial)
     }
@@ -75,7 +79,7 @@ struct NameSheet: View {
                     if isWorking {
                         ProgressView()
                     } else {
-                        Button(submitLabel, action: submit)
+                        ActionButton(submitLabel, action: action, perform: submit)
                             .disabled(!check.isValid)
                             .accessibilityIdentifier("playlist-name-submit")
                     }

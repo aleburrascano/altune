@@ -739,5 +739,36 @@
     },
     "platforms": ["ios"],
     "why": "The web retry sentence says the download with no title, download.retry.failed"
+  },
+  "library.track.reacquire.action": "Re-acquire audio",
+  "library.track.reacquire.status": {
+    "text": "Re-acquiring…",
+    "platforms": ["web"],
+    "why": "The iOS button stays enabled and shows no pending label while the request runs"
+  },
+  "library.track.reacquireNamed.failed": {
+    "text": "Couldn't re-acquire {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    }
+  },
+  "library.track.number.action": "Set track number",
+  "library.track.number.title": "Track number",
+  "library.track.numberNamed.failed": {
+    "text": "Couldn't set the track number of {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    }
+  },
+  "library.playlist.moveUp.action": "Move up",
+  "library.playlist.moveDown.action": "Move down",
+  "library.playlist.reorder.failed": {
+    "text": "Couldn't reorder {name}. {reason} Try again.",
+    "args": {
+      "name": "string",
+      "reason": "string"
+    }
   }
 }

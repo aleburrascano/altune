@@ -2,6 +2,7 @@ import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct SelectionBar: View {
@@ -36,17 +37,20 @@ struct SelectionBar: View {
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("selected-count")
                 Spacer(minLength: 0)
-                Button(
+                ActionButton(
                     tracks.isEverythingSelected
                         ? Strings.Library.Selection.DeselectAll.action
-                        : Strings.Library.Selection.SelectAll.action
+                        : Strings.Library.Selection.SelectAll.action,
+                    action: .librarySelectionSelectAll
                 ) {
                     tracks.toggleSelectAll()
                 }
                 .textStyle(.label)
                 .frame(minHeight: Tokens.Size.touchTarget)
                 .disabled(selection.isDeleting)
-                Button(Strings.Common.Cancel.action) { selection.clear() }
+                ActionButton(Strings.Common.Cancel.action, action: .librarySelectionCancel) {
+                    selection.clear()
+                }
                     .textStyle(.label)
                     .frame(minHeight: Tokens.Size.touchTarget)
                     .disabled(selection.isDeleting)
@@ -73,7 +77,10 @@ struct SelectionBar: View {
             isPresented: $isConfirming,
             titleVisibility: .visible
         ) {
-            Button(Strings.Library.Delete.action, role: .destructive) {
+            ActionButton(
+                Strings.Library.Delete.action, action: .librarySelectionDeleteConfirm,
+                role: .destructive
+            ) {
                 Task { await selection.deleteSelected() }
             }
         } message: {
@@ -100,7 +107,7 @@ struct SelectionBar: View {
             if let offline {
                 offlineButton(offline)
             }
-            Button {
+            ActionButton(.librarySelectionQueue) {
                 tracks.addSelectedToQueue()
                 onNotice(tracks.playback.notice)
             } label: {

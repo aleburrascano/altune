@@ -1,4 +1,5 @@
 import { playablesOf, playlistSummary, trackLabel } from '@features/library/core/display';
+import { movedIds } from '@features/library/core/playlistRules';
 import { playlistOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
 import type { PlaylistDetail } from '@features/library/core/types';
@@ -6,8 +7,13 @@ import { AddTracksDialog } from '@features/library/view/AddTracksDialog';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { NameDialog } from '@features/library/view/NameDialog';
 import { PlayControls } from '@features/library/view/PlayControls';
+import type { TrackRowActions } from '@features/library/view/TrackRows';
 import { TrackRows } from '@features/library/view/TrackRows';
-import { useDeletePlaylist, useRenamePlaylist } from '@features/library/view/usePlaylistMutations';
+import {
+  useDeletePlaylist,
+  useRenamePlaylist,
+  useReorderPlaylist,
+} from '@features/library/view/usePlaylistMutations';
 import type { DangerAction } from '@features/library/view/useTrackActions';
 import { useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
@@ -26,6 +32,7 @@ interface PlaylistBodyProps {
 function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
   const { playlists } = useLibraryPorts();
   return {
+    action: 'playlists.track.remove',
     label: strings.library.playlist.removeTrack.action,
     labelFor: (track) => strings.library.playlist.removeTrack.label({ title: track.title }),
     title: strings.library.playlist.removeTrack.title,
@@ -48,6 +55,20 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
   const rename = useRenamePlaylist();
   const remove = useDeletePlaylist();
   const actions = useTrackActions(playlist.tracks, useRemoveDanger(playlist));
+  const reorder = useReorderPlaylist(playlist.name);
+  const ids = playlist.tracks.map((track) => track.id);
+  const rows: TrackRowActions = {
+    ...actions.rows,
+    move: {
+      busy: reorder.busy,
+      canMove: (track, step) => movedIds(ids, track.id, step) !== null,
+      move: (track, step) => {
+        const trackIds = movedIds(ids, track.id, step);
+        if (trackIds === null) return;
+        reorder.run({ playlistId: playlist.id, trackIds }, () => undefined);
+      },
+    },
+  };
 
   useEffect(() => {
     document.title = strings.library.document.title({ title: playlist.name });
@@ -115,9 +136,12 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
       {playlist.tracks.length === 0 ? (
         <p className="muted">{strings.library.playlist.empty}</p>
       ) : (
-        <TrackRows tracks={playlist.tracks} actions={actions.rows} />
+        <TrackRows tracks={playlist.tracks} actions={rows} />
       )}
-      <ActionMessages failure={actions.failure} notice={playNotice ?? actions.notice} />
+      <ActionMessages
+        failure={reorder.failure ?? actions.failure}
+        notice={playNotice ?? actions.notice}
+      />
       {actions.overlay}
       {open === 'rename' && (
         <NameDialog

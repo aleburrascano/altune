@@ -72,6 +72,13 @@ export function createHttpLibraryPort(client: ApiClient): LibraryPort {
     retryDownload: async (trackId) => {
       await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
     },
+    reacquire: async (trackId) => {
+      await client.send('POST', route('/v1/tracks/{trackId}/reacquire', { trackId }));
+    },
+    setTrackNumber: async (trackId, trackNumber) => {
+      const body: Schemas['SetTrackNumberRequest'] = { track_number: trackNumber };
+      await client.send('PATCH', route('/v1/tracks/{trackId}/track-number', { trackId }), body);
+    },
   };
 }
 
@@ -123,6 +130,14 @@ export function createHttpPlaylistsPort(client: ApiClient): PlaylistsPort {
     removeTracks: async (playlistId, trackIds) => {
       const body: Schemas['RemoveTracksFromPlaylistRequest'] = { track_ids: trackIds };
       await client.send('DELETE', route('/v1/playlists/{playlistId}/tracks', { playlistId }), body);
+    },
+    reorder: async (playlistId, trackIds) => {
+      const body: Schemas['ReorderTracksRequest'] = { track_ids: trackIds };
+      await client.send(
+        'PATCH',
+        route('/v1/playlists/{playlistId}/tracks/reorder', { playlistId }),
+        body,
+      );
     },
   };
 }

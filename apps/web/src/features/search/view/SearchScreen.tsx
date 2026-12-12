@@ -12,7 +12,10 @@ import { ResultsSection } from '@features/search/view/ResultsSection';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 import { useSearchHistory } from '@features/search/view/useQueryHistory';
+import { useSuggestJourney } from '@features/search/view/useSuggestJourney';
 import { strings } from '@generated/strings';
+import { usePerformAction } from '@shared/actions';
+import { beginSearchSubmitted, holdStarted, useTelemetry } from '@shared/telemetry';
 import { useDebouncedValue } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -36,6 +39,15 @@ export function SearchScreen() {
   const suggestionText = useDebouncedValue(text, SUGGEST_DEBOUNCE_MS);
   const suggestions = useQuery(suggestionsOptions(search, committableQuery(suggestionText)));
   useReportQueryFailure(suggestions.error, 'suggest');
+  const perform = usePerformAction();
+  const telemetry = useTelemetry();
+  const typed = committableQuery(text);
+  const showSuggestions = isSearchableQuery(typed) && typed !== committed;
+  const suggestQuery = committableQuery(suggestionText);
+  const suggestionJourney = useSuggestJourney({
+    query: showSuggestions && isSearchableQuery(suggestQuery) ? suggestQuery : '',
+    shown: suggestions.isSuccess,
+  });
 
   useEffect(() => {
     setText((current) => (committableQuery(current) === committed ? current : committed));
@@ -70,11 +82,20 @@ export function SearchScreen() {
     setText(query);
     commit(query, 'push');
     history.record(query);
+    perform(
+      'discover.query.submit',
+      holdStarted(telemetry, beginSearchSubmitted(telemetry.journeyEnv), query),
+    );
   }
 
-  const typed = committableQuery(text);
+  function pickSuggestion(picked: string): void {
+    const position = suggestions.data?.findIndex((suggestion) => suggestion.text === picked) ?? -1;
+    const event = suggestionJourney.picked(Math.max(position, 0));
+    if (event !== undefined) perform('discover.suggestion.pick', event);
+    submit(picked);
+  }
+
   const tooShort = typed !== '' && !isSearchableQuery(typed);
-  const showSuggestions = isSearchableQuery(typed) && typed !== committed;
 
   return (
     <section aria-labelledby="search-title" className="grid gap-4">
@@ -87,7 +108,7 @@ export function SearchScreen() {
         onSubmit={() => {
           submit(text);
         }}
-        onPick={submit}
+        onPick={pickSuggestion}
         onClear={() => {
           setText('');
           commit('', 'push');

@@ -3,9 +3,17 @@ import { portsWith, renderSearch, scriptedSearch } from '@features/search/__test
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import type { FakeIntersection } from '@testing/telemetryFakes';
+import { installFakeIntersection, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 
+const HALF = 0.5;
+const MORE = hitOf({
+  title: 'Second Wind',
+  favoriteKey: 'fav-2',
+  sources: [{ provider: 'deezer', externalId: '101' }],
+});
 const PATH = '/search?q=first+light';
 const SEARCH_FAILED = "Couldn't search.";
 const FIRST_PAGE_SIZE = 3;
@@ -44,6 +52,22 @@ function fullPage() {
   });
 }
 
+let intersection: FakeIntersection | null = null;
+
+afterEach(() => {
+  intersection?.restore();
+  intersection = null;
+});
+
+function firstPage() {
+  return pageOf({
+    searchId: 'search-1',
+    results: [TRACK],
+    sections: [{ kind: 'track', hasMore: true, items: [TRACK] }],
+    hasMore: true,
+  });
+}
+
 function rowOf(title: string): HTMLElement {
   const link = screen.queryByRole('link', { name: title });
   const row = (link ?? screen.getByText(title)).closest('li');
@@ -79,7 +103,7 @@ describe('the results', () => {
     expect(screen.getByText('3 results')).toBeInTheDocument();
   });
 
-  it('says what failed and searches again on request', async () => {
+  it('[discover.retry] says what failed and searches again on request', async () => {
     const script = scriptedSearch([new Error('down'), fullPage()]);
     const user = renderSearch(portsWith({ search: script.search }), PATH);
 
@@ -126,7 +150,7 @@ describe('the results', () => {
     );
   });
 
-  it('filters by kind with the chips and shows an empty kind plainly', async () => {
+  it('[discover.filter.select] filters by kind with the chips and shows an empty kind plainly', async () => {
     const user = renderSearch(portsWith({ search: () => Promise.resolve(fullPage()) }), PATH);
     await screen.findByRole('heading', { name: 'Top result' });
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
@@ -147,7 +171,7 @@ describe('the results', () => {
     expect(screen.getByRole('button', { name: 'Songs' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('loads more of a kind, and keeps what is shown when the next page fails, then retries', async () => {
+  it('[discover.more.load] loads more of a kind, and keeps what is shown when the next page fails, then retries', async () => {
     const more = hitOf({
       title: 'Second Wind',
       favoriteKey: 'fav-2',
@@ -245,7 +269,7 @@ describe('what a person can do with a result', () => {
     expect(screen.getByRole('button', { name: 'Save First Light to your library' })).toBeEnabled();
   });
 
-  it('retries the download of a failed track by its owned id', async () => {
+  it('[acquisition.track.retry] retries the download of a failed track by its owned id', async () => {
     const retried: string[] = [];
     const failed = hitOf({ ownedTrackId: 'track-9', ownedStatus: 'failed' });
     const user = renderSearch(
@@ -279,7 +303,7 @@ describe('what a person can do with a result', () => {
     });
   });
 
-  it('toggles a favourite at once and sends the change', async () => {
+  it('[discover.favorite.toggle] toggles a favourite at once and sends the change', async () => {
     const added: string[] = [];
     const stored: FavoriteEntry[] = [];
     const user = renderSearch(
@@ -408,5 +432,67 @@ describe('the unreleased tracks', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Top result' })).toBeInTheDocument();
+  });
+});
+
+describe('the events the results send', () => {
+  it('[track-detail.result.open] sends result_tapped when a result is opened', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(
+      portsWith({ search: () => Promise.resolve(pageOf({ results: [hitOf()] })) }),
+      PATH,
+      telemetry,
+    );
+
+    await user.click(await screen.findByRole('link', { name: 'First Light' }));
+
+    expect(typesOf(events)).toEqual(expect.arrayContaining(['result_tapped', 'result_picked']));
+    expect(events.find((event) => event.type === 'result_picked')).toMatchObject({
+      payload: { position: 0, kind: 'track', via: 'click' },
+    });
+  });
+
+  it('sends search_ended with no_pick false when a result is picked', async () => {
+    intersection = installFakeIntersection();
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(
+      portsWith({ search: () => Promise.resolve(firstPage()) }),
+      PATH,
+      telemetry,
+    );
+    await screen.findByRole('heading', { name: 'Songs' });
+    act(() => {
+      intersection?.reveal(HALF);
+    });
+
+    await user.click(screen.getByRole('link', { name: 'First Light' }));
+
+    await waitFor(() => {
+      expect(events.find((event) => event.type === 'search_ended')).toMatchObject({
+        search_id: 'search-1',
+        payload: { no_pick: false },
+      });
+    });
+  });
+
+  it('sends scrolled_to_end_of_page on Load more, then next_page_shown when the page arrives', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const script = scriptedSearch([
+      firstPage(),
+      pageOf({ offset: FIRST_PAGE_SIZE, results: [MORE] }),
+    ]);
+    const user = renderSearch(portsWith({ search: script.search }), PATH, telemetry);
+    await user.click(await screen.findByRole('button', { name: 'Songs' }));
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+    await screen.findByRole('link', { name: 'Second Wind' });
+    await waitFor(() => {
+      const types = events.map((event) => event.type);
+      expect(types).toEqual(expect.arrayContaining(['scrolled_to_end_of_page', 'next_page_shown']));
+      expect(types.indexOf('scrolled_to_end_of_page')).toBeLessThan(
+        types.indexOf('next_page_shown'),
+      );
+    });
   });
 });

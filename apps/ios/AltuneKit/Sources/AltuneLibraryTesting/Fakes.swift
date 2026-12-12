@@ -16,6 +16,8 @@ public actor FakeLibraryContentServer: LibraryContentServer {
         case featuring(FeaturedArtist)
         case delete(String)
         case retry(String)
+        case reacquire(String)
+        case trackNumber(String, Int)
     }
 
     public let log = CallLog<Call>()
@@ -34,8 +36,18 @@ public actor FakeLibraryContentServer: LibraryContentServer {
     }
     private var deleteReply: Answer<String, Void> = { _ in .success(()) }
     private var retryReply: Answer<String, Void> = { _ in .success(()) }
+    private var reacquireReply: Answer<String, Void> = { _ in .success(()) }
+    private var trackNumberReply: Answer2<String, Int, Void> = { _, _ in .success(()) }
 
     public init() {}
+
+    public func onReacquire(_ reply: @escaping Answer<String, Void>) {
+        reacquireReply = reply
+    }
+
+    public func onTrackNumber(_ reply: @escaping Answer2<String, Int, Void>) {
+        trackNumberReply = reply
+    }
 
     public func onTracks(_ reply: @escaping Answer2<TrackScope, PageRequest, TrackPage>) {
         tracksReply = reply
@@ -97,6 +109,16 @@ public actor FakeLibraryContentServer: LibraryContentServer {
         await log.record(.retry(trackID))
         try await retryReply(trackID).get()
     }
+
+    public func reacquire(trackID: String) async throws(RequestFailure) {
+        await log.record(.reacquire(trackID))
+        try await reacquireReply(trackID).get()
+    }
+
+    public func setTrackNumber(id: String, to number: Int) async throws(RequestFailure) {
+        await log.record(.trackNumber(id, number))
+        try await trackNumberReply(id, number).get()
+    }
 }
 
 public actor FakePlaylistsServer: PlaylistsServer {
@@ -108,6 +130,7 @@ public actor FakePlaylistsServer: PlaylistsServer {
         case delete(String)
         case add([String], String)
         case remove([String], String)
+        case reorder([String], String)
     }
 
     public let log = CallLog<Call>()
@@ -127,8 +150,13 @@ public actor FakePlaylistsServer: PlaylistsServer {
         .success(AddOutcome(added: ids.count, skipped: 0))
     }
     private var removeReply: Answer2<[String], String, Void> = { _, _ in .success(()) }
+    private var reorderReply: Answer2<[String], String, Void> = { _, _ in .success(()) }
 
     public init() {}
+
+    public func onReorder(_ reply: @escaping Answer2<[String], String, Void>) {
+        reorderReply = reply
+    }
 
     public func onList(_ reply: @escaping Answer<PlaylistListRequest, GroupPage<Playlist>>) {
         listReply = reply
@@ -194,6 +222,11 @@ public actor FakePlaylistsServer: PlaylistsServer {
     ) async throws(RequestFailure) {
         await log.record(.remove(trackIDs, playlistID))
         try await removeReply(trackIDs, playlistID).get()
+    }
+
+    public func reorder(_ trackIDs: [String], in playlistID: String) async throws(RequestFailure) {
+        await log.record(.reorder(trackIDs, playlistID))
+        try await reorderReply(trackIDs, playlistID).get()
     }
 }
 

@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneSearch
+import AltuneTelemetry
 import SwiftUI
 
 struct HitControls: View {
@@ -40,7 +41,7 @@ struct FavoriteButton: View {
     let actions: RowActions
 
     var body: some View {
-        Button {
+        ActionButton(.discoverFavoriteToggle) {
             Task { await actions.toggleFavorite(row.hit) }
         } label: {
             Label(

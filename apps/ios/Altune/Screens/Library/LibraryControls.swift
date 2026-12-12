@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct LibraryControls: View {
@@ -8,6 +9,7 @@ struct LibraryControls: View {
     @Binding var text: String
 
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
 
     private var isTooShort: Bool {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -20,7 +22,10 @@ struct LibraryControls: View {
                 SearchBox(
                     prompt: Strings.Library.Search.placeholder,
                     text: $text,
-                    onSubmit: { model.setQuery(text) },
+                    onSubmit: {
+                        telemetry.perform(.libraryBrowseQuerySubmit)
+                        model.setQuery(text)
+                    },
                     onClear: { text = "" }
                 )
                 if isTooShort {
@@ -37,8 +42,10 @@ struct LibraryControls: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.sm) {
                 ForEach(LibraryChip.allCases, id: \.self) { chip in
-                    Button(chip.label) { model.select(chip) }
-                        .buttonStyle(ChipButtonStyle(isSelected: chip == model.chip))
+                    ActionButton(chip.label, action: .libraryBrowseFilterSelect) {
+                        model.select(chip)
+                    }
+                    .buttonStyle(ChipButtonStyle(isSelected: chip == model.chip))
                         .accessibilityAddTraits(chip == model.chip ? .isSelected : [])
                         .accessibilityIdentifier("library-chip-\(chip.rawValue)")
                 }

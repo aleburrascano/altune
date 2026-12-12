@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneTelemetry
 import SwiftUI
 
 struct FilterChips: View {
@@ -10,7 +11,7 @@ struct FilterChips: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.sm) {
                 ForEach(filters, id: \.self) { filter in
-                    Button(filter.title) { onSelect(filter) }
+                    ActionButton(filter.title, action: .discoverFilterSelect) { onSelect(filter) }
                         .buttonStyle(ChipButtonStyle(isSelected: filter == selected))
                         .accessibilityAddTraits(filter == selected ? .isSelected : [])
                         .accessibilityIdentifier("filter-\(filter.title)")

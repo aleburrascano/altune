@@ -4,12 +4,25 @@ import type { Selection } from '@features/library/view/useSelection';
 import { strings } from '@generated/strings';
 import { formatDuration, Thumb } from '@shared/ui';
 
+const UP = -1;
+const DOWN = 1;
+
+export interface RowMove {
+  readonly busy: boolean;
+  readonly canMove: (track: LibraryTrack, step: -1 | 1) => boolean;
+  readonly move: (track: LibraryTrack, step: -1 | 1) => void;
+}
+
 export interface TrackRowActions {
   readonly play: (track: LibraryTrack) => void;
   readonly queueNext: (track: LibraryTrack) => void;
   readonly queueLast: (track: LibraryTrack) => void;
   readonly retry: (track: LibraryTrack) => void;
   readonly isRetrying: (track: LibraryTrack) => boolean;
+  readonly reacquire: (track: LibraryTrack) => void;
+  readonly isReacquiring: (track: LibraryTrack) => boolean;
+  readonly editNumber: (track: LibraryTrack) => void;
+  readonly move?: RowMove;
   readonly addToPlaylist: (track: LibraryTrack) => void;
   readonly dangerLabel: string;
   readonly dangerLabelFor: (track: LibraryTrack) => string;
@@ -24,6 +37,7 @@ interface TrackRowProps {
 
 function TrackRow({ track, actions, selection }: TrackRowProps) {
   const retrying = actions.isRetrying(track);
+  const reacquiring = actions.isReacquiring(track);
   const length =
     track.durationSeconds === null ? '' : `${formatDuration(track.durationSeconds)} · `;
   return (
@@ -97,6 +111,53 @@ function TrackRow({ track, actions, selection }: TrackRowProps) {
                 ? strings.library.track.retrying.status
                 : strings.library.track.retry.action}
             </button>
+          )}
+          {track.status === 'ready' && (
+            <button
+              type="button"
+              className="button"
+              disabled={reacquiring}
+              onClick={() => {
+                actions.reacquire(track);
+              }}
+            >
+              {reacquiring
+                ? strings.library.track.reacquire.status
+                : strings.library.track.reacquire.action}
+            </button>
+          )}
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              actions.editNumber(track);
+            }}
+          >
+            {strings.library.track.number.action}
+          </button>
+          {actions.move !== undefined && (
+            <>
+              <button
+                type="button"
+                className="button"
+                disabled={actions.move.busy || !actions.move.canMove(track, UP)}
+                onClick={() => {
+                  actions.move?.move(track, UP);
+                }}
+              >
+                {strings.library.playlist.moveUp.action}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={actions.move.busy || !actions.move.canMove(track, DOWN)}
+                onClick={() => {
+                  actions.move?.move(track, DOWN);
+                }}
+              >
+                {strings.library.playlist.moveDown.action}
+              </button>
+            </>
           )}
           <button
             type="button"

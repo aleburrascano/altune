@@ -3,6 +3,7 @@ import { portsWith, renderSearch, scriptedSearch } from '@features/search/__test
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
+import { recordingTelemetry, typesOf } from '@testing/telemetryFakes';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -239,7 +240,7 @@ describe('the search box', () => {
 });
 
 describe('the recent searches', () => {
-  it('lists them when nothing is searched, and a tap searches again', async () => {
+  it('[discover.recent.pick] lists them when nothing is searched, and a tap searches again', async () => {
     const recorded: string[] = [];
     const user = renderSearch(
       portsWith({
@@ -264,7 +265,7 @@ describe('the recent searches', () => {
     expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument();
   });
 
-  it('empties at once on clear, before the server answers', async () => {
+  it('[discover.recent.clear] empties at once on clear, before the server answers', async () => {
     const reply = deferred<undefined>();
     let cleared = 0;
     const user = renderSearch(
@@ -322,5 +323,54 @@ describe('the recent searches', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('button', { name: 'first light' })).toBeInTheDocument();
+  });
+});
+
+describe('the events a search action sends', () => {
+  it('[discover.query.submit] sends search_submitted once when a query is submitted', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(
+      portsWith({ search: () => Promise.resolve(pageOf({ results: [hitOf()] })) }),
+      '/search',
+      telemetry,
+    );
+
+    await user.type(
+      screen.getByRole('combobox', { name: 'Search for songs, albums and artists' }),
+      'first light{enter}',
+    );
+
+    await waitFor(() => {
+      expect(typesOf(events)).toEqual(['search_submitted']);
+    });
+    expect(events[0]).not.toHaveProperty('payload.query');
+  });
+
+  it('[discover.suggestion.pick] sends suggestion_picked with the position of the suggestion', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(
+      portsWith({
+        search: () => Promise.resolve(pageOf({ results: [hitOf()] })),
+        suggest: () =>
+          Promise.resolve([
+            { text: 'first light', kind: 'track' },
+            { text: 'first light band', kind: 'artist' },
+          ]),
+      }),
+      '/search',
+      telemetry,
+    );
+
+    await user.type(
+      screen.getByRole('combobox', { name: 'Search for songs, albums and artists' }),
+      'first',
+    );
+    await user.click(await screen.findByRole('option', { name: BAND_OPTION }));
+
+    await waitFor(() => {
+      expect(typesOf(events)).toEqual(
+        expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
+      );
+    });
   });
 });

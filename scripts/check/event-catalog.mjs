@@ -71,14 +71,18 @@ const isSwiftSource = (name) => name.endsWith('.swift') && !name.endsWith('.gene
 const PLATFORMS = {
   web: {
     builds: (files, event) =>
-      files.filter((f) => new RegExp(`\\bbuild${pascal(event.name)}\\b`).test(f.text)),
+      files.filter((f) =>
+        new RegExp(`\\b(build|begin|end|continue)${pascal(event.name)}\\b`).test(f.text),
+      ),
     apiTyped: (file, event) => file.text.includes(`['${REQUEST_SCHEMA[event.channel]}']`),
     apiSends: (files, event) =>
       PLATFORMS.web.builds(files, event).filter((f) => PLATFORMS.web.apiTyped(f, event)),
   },
   ios: {
     builds: (files, event) =>
-      files.filter((f) => new RegExp(`\\bbuild${pascal(event.name)}\\b`).test(f.text)),
+      files.filter((f) =>
+        new RegExp(`\\b(build|begin|end|continue)${pascal(event.name)}\\b`).test(f.text),
+      ),
     apiSends: (files, event) =>
       files.filter(
         (f) =>

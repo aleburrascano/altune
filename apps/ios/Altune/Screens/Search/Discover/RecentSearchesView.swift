@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct RecentSearchesView: View {
@@ -53,14 +54,17 @@ struct RecentSearchesView: View {
         .confirmationDialog(
             Strings.Search.Recent.ClearDialog.title, isPresented: $confirmingClear
         ) {
-            Button(Strings.Search.Recent.Clear.confirm, role: .destructive) {
+            ActionButton(
+                Strings.Search.Recent.Clear.confirm, action: .discoverRecentClear,
+                role: .destructive
+            ) {
                 Task { await model.clear() }
             }
         }
     }
 
     private func row(_ entry: HistoryEntry) -> some View {
-        Button {
+        ActionButton(.discoverRecentPick) {
             onPick(entry.query)
         } label: {
             HStack(spacing: Tokens.Spacing.md) {

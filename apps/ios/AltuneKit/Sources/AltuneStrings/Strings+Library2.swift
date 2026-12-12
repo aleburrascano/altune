@@ -1,3 +1,7 @@
+extension Strings.Library.Playlist.Delete {
+    public static let action = "Delete playlist"
+}
+
 extension Strings.Library.Playlist.DeleteDialog {
     public static let body = "The songs stay in your library."
     public static func title(name: String) -> String {
@@ -28,6 +32,14 @@ extension Strings.Library.Playlist.Loading {
 
 extension Strings.Library.Playlist.More {
     public static let action = "More"
+}
+
+extension Strings.Library.Playlist.MoveDown {
+    public static let action = "Move down"
+}
+
+extension Strings.Library.Playlist.MoveUp {
+    public static let action = "Move up"
 }
 
 extension Strings.Library.Playlist.New {
@@ -63,6 +75,12 @@ extension Strings.Library.Playlist.Rename {
 extension Strings.Library.Playlist.RenameNamed {
     public static func failed(name: String, reason: String) -> String {
         "Couldn't rename \(name). \(reason) Try again."
+    }
+}
+
+extension Strings.Library.Playlist.Reorder {
+    public static func failed(name: String, reason: String) -> String {
+        "Couldn't reorder \(name). \(reason) Try again."
     }
 }
 
@@ -195,8 +213,12 @@ extension Strings.Library.Track {
     public enum DeleteFromLibrary {}
     public enum Failed {}
     public enum More {}
+    public enum Number {}
+    public enum NumberNamed {}
     public enum Pending {}
     public enum Play {}
+    public enum Reacquire {}
+    public enum ReacquireNamed {}
     public enum Ready {}
     public enum RemoveDialog {}
     public enum RemoveNamed {}
@@ -226,6 +248,17 @@ extension Strings.Library.Track.More {
     }
 }
 
+extension Strings.Library.Track.Number {
+    public static let action = "Set track number"
+    public static let title = "Track number"
+}
+
+extension Strings.Library.Track.NumberNamed {
+    public static func failed(title: String, reason: String) -> String {
+        "Couldn't set the track number of \(title). \(reason) Try again."
+    }
+}
+
 extension Strings.Library.Track.Pending {
     public static let status = "Downloading…"
 }
@@ -234,6 +267,16 @@ extension Strings.Library.Track.Play {
     public static let action = "Play"
     public static func label(title: String) -> String {
         "Play \(title)"
+    }
+}
+
+extension Strings.Library.Track.Reacquire {
+    public static let action = "Re-acquire audio"
+}
+
+extension Strings.Library.Track.ReacquireNamed {
+    public static func failed(title: String, reason: String) -> String {
+        "Couldn't re-acquire \(title). \(reason) Try again."
     }
 }
 
@@ -252,35 +295,4 @@ extension Strings.Library.Track.RemoveNamed {
     public static func failed(title: String, reason: String) -> String {
         "Couldn't remove \(title). \(reason) Try again."
     }
-}
-
-extension Strings.Library.Track.Retry {
-    public static let action = "Retry download"
-}
-
-extension Strings.Library.Track.RetryNamed {
-    public static func failed(title: String, reason: String) -> String {
-        "Couldn't retry \(title). \(reason) Try again."
-    }
-}
-
-extension Strings.Library.Track.Working {
-    public static func label(title: String) -> String {
-        "Working on \(title)"
-    }
-}
-
-extension Strings.Library.Tracks {
-    public enum NoMatch {}
-    public static func count(count: Int) -> String {
-        count == 1 ? "\(count) song" : "\(count) songs"
-    }
-    public static let empty = "No songs yet. Search for music and save it."
-    public static func failed(reason: String) -> String {
-        "Couldn't load your songs. \(reason) Try again."
-    }
-}
-
-extension Strings.Library.Tracks.NoMatch {
-    public static let empty = "No songs match."
 }

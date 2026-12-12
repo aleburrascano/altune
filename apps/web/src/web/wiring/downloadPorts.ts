@@ -7,17 +7,28 @@ import {
 } from '@features/download';
 import type { ApiClient, ApiFetch } from '@shared/apiClient';
 import type { AuthSource } from '@shared/auth';
+import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 import type { QueryClient } from '@tanstack/react-query';
 import { accessTokenOf } from '@/web/wiring/client';
 
-export function createAppDownloads(
-  origin: string,
-  client: ApiClient,
-  source: AuthSource,
-  fetch: ApiFetch,
-  queries: QueryClient,
-): DownloadsService {
+interface AppDownloadsDeps {
+  readonly origin: string;
+  readonly client: ApiClient;
+  readonly source: AuthSource;
+  readonly fetch: ApiFetch;
+  readonly queries: QueryClient;
+  readonly telemetry: Telemetry;
+}
+
+export function createAppDownloads({
+  origin,
+  client,
+  source,
+  fetch,
+  queries,
+  telemetry,
+}: AppDownloadsDeps): DownloadsService {
   return createDownloadsService({
     opener: createHttpStreamOpener({
       origin,
@@ -26,6 +37,7 @@ export function createAppDownloads(
     }),
     scheduler: createBrowserScheduler(),
     acquisition: createHttpAcquisitionPort(client),
+    telemetry,
     random: () => Math.random(),
     now: wallNow,
     onLibraryChanged: () => {

@@ -15,6 +15,9 @@
   "screens": [
     "album"
   ],
+  "actions": [
+    {"id": "album-detail.tracks.save-all", "screen": "album", "event": "action_performed"}
+  ],
   "routes": [
     {
       "id": "GET /v1/discovery/albums/{provider}/{externalId}/tracks"

@@ -1,5 +1,6 @@
 import type { ClientEvent, Telemetry } from '@shared/telemetry';
 import type { WireEvent } from '@shared/telemetry/core/events';
+import { createJourneyBook } from '@shared/telemetry/core/journeyBook';
 
 export const SCREEN_VIEW_EVENT: WireEvent = {
   type: 'screen_view',
@@ -23,10 +24,15 @@ export interface RecordingTelemetry {
   readonly errors: { readonly error: unknown; readonly source: string }[];
 }
 
+export function typesOf(events: readonly ClientEvent[]): string[] {
+  return events.map((event) => event.type);
+}
+
 export function recordingTelemetry(): RecordingTelemetry {
   const events: ClientEvent[] = [];
   const screenViews: string[] = [];
   const errors: { readonly error: unknown; readonly source: string }[] = [];
+  const journeys = createJourneyBook();
   return {
     events,
     screenViews,
@@ -36,6 +42,7 @@ export function recordingTelemetry(): RecordingTelemetry {
         nowMs: () => 0,
         newCorrelationId: () => `journey-${String(events.length + 1)}`,
       },
+      journeys,
       record: (event) => events.push(event),
       recordScreenView: (route) => screenViews.push(route),
       reportClientError: (error, source) => errors.push({ error, source }),

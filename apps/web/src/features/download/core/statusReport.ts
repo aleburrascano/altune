@@ -1,0 +1,44 @@
+import type { LifecycleEvent } from '@features/download/core/lifecycle';
+import type { Phase } from '@features/download/core/phase';
+
+export type ReportedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
+
+export interface AcquisitionFacts {
+  readonly queueWaitMs: number | null;
+  readonly searchMs: number | null;
+  readonly selectMs: number | null;
+  readonly downloadMs: number | null;
+  readonly verifyMs: number | null;
+  readonly tagMs: number | null;
+  readonly storeMs: number | null;
+  readonly updateTrackMs: number | null;
+}
+
+export interface TrackStatusReport {
+  readonly status: ReportedStatus;
+  readonly failureReason: string | null;
+  readonly facts: AcquisitionFacts | null;
+}
+
+export type Outcome = 'completed' | 'failed';
+
+export function outcomeOf(report: TrackStatusReport, announced: Outcome): Outcome | null {
+  if (report.status === 'ready') return 'completed';
+  if (report.status === 'failed') return 'failed';
+  return report.status === 'pending' ? null : announced;
+}
+
+export function expectedPhase(event: LifecycleEvent): Phase | null {
+  switch (event.type) {
+    case 'started':
+      return 'finding';
+    case 'progressed':
+      return event.phase;
+    case 'completed':
+      return 'done';
+    case 'failed':
+      return 'failed';
+    default:
+      return null;
+  }
+}

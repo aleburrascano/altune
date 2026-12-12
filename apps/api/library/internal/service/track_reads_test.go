@@ -62,7 +62,7 @@ func TestGetTrackStatusService_Execute(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := memory.NewTrackRepo()
 			trackId := tt.setup(repo)
-			svc := service.NewGetTrackStatusService(repo)
+			svc := service.NewGetTrackStatusService(repo, memory.NewTrackFacts())
 
 			track, err := svc.Execute(ctx, userId, trackId)
 
