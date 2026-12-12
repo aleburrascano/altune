@@ -14,7 +14,9 @@ const PASSWORD = 'pw';
 
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8')).events;
 const OPEN_MARKERS = new Set(
-  catalog.filter((e) => typeof e.session === 'string' && e.session !== 'required').map((e) => e.name),
+  catalog
+    .filter((e) => typeof e.session === 'string' && e.session !== 'required')
+    .map((e) => e.name),
 );
 const OPEN_PROBE_SCREEN = 'sign_in';
 const TAIL_HEX_DIGITS = 22;
@@ -72,12 +74,14 @@ function count(body) {
 }
 
 const CONDITIONAL_OPEN = new Map(
-  catalog.filter((e) => e.session?.none_when !== undefined).map((e) => [e.name, e.session.none_when]),
+  catalog
+    .filter((e) => e.session?.none_when !== undefined)
+    .map((e) => [e.name, e.session.none_when]),
 );
 
 function signedOutByPayload(body) {
   const when = CONDITIONAL_OPEN.get(body.type);
-  return when !== undefined && when.values.includes(body.payload?.[when.field]);
+  return when?.values.includes(body.payload?.[when.field]) === true;
 }
 
 function opensWithoutSession(body) {

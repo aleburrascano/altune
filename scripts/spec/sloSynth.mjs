@@ -55,7 +55,7 @@ function tableOf(slo, side, payload) {
   const table = side.role === 'start' ? slo.tables[0] : slo.tables.at(-1);
   const session = side.event.session;
   const when = typeof session === 'object' ? session.noneWhen : undefined;
-  const signedOut = when !== undefined && when.values.includes(payload[when.field]);
+  const signedOut = when?.values.includes(payload[when.field]) === true;
   return table === SIGNED_TABLE && signedOut ? OPEN_TABLE : table;
 }
 
