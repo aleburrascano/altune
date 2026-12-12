@@ -57,6 +57,7 @@ private struct ArtistBody: View {
                 emptyText: Strings.Search.Artist.TopTracks.empty,
                 actions: model.rows,
                 retryAction: .artistDetailListRetry,
+                settles: .artistContent,
                 onRetry: { Task { await model.content.load() } }
             )
             HitListSection(
@@ -74,6 +75,7 @@ private struct ArtistBody: View {
 }
 
 private struct UnreleasedRail: View {
+    @Environment(\.openSearchRoute) private var openRoute
     let model: ArtistDetailModel
     let target: DetailTarget
 
@@ -100,13 +102,14 @@ private struct UnreleasedRail: View {
         } else {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 SectionTitle(Strings.Search.Unreleased.title)
-                NavigationLink(value: SearchRoute.unreleased(target)) {
+                ActionButton(.artistDetailUnreleasedOpen) {
+                    openRoute(.unreleased(target))
+                } label: {
                     Text(Strings.Search.Unreleased.SeeAllCount.action(count: model.unreleasedTotal))
                         .textStyle(.bodyStrong)
                         .foregroundStyle(palette.accentText)
                         .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
                 }
-                .onActionTap(.artistDetailUnreleasedOpen)
                 .accessibilityIdentifier("unreleased-see-all")
                 ForEach(model.unreleasedRail) { row in
                     UnreleasedRowView(row: row, actions: model.rows)

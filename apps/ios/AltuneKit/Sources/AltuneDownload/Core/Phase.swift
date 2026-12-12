@@ -16,6 +16,11 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
         }
     }
 
+    public func confirms(_ expected: Phase) -> Bool {
+        guard expected != .failed else { return self == .failed }
+        return self != .failed && rank >= expected.rank
+    }
+
     public var isSettled: Bool {
         self == .done || self == .failed
     }

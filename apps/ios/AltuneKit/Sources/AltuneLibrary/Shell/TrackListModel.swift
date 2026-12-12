@@ -26,6 +26,7 @@ public final class TrackListModel {
             )
             return Chunk(items: page.items, hasMore: page.hasMore && !page.items.isEmpty)
         }
+        list.onNextPage = feature.signals.listEndNear
         poll = AcquisitionPoll(clock: feature.clock)
         actions = feature.makeTrackActions()
         selection = feature.makeTrackSelection()

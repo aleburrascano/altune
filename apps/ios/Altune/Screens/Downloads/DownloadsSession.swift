@@ -1,9 +1,11 @@
 import AltuneDownload
+import AltunePlayerWiring
 import AltuneStrings
 import SwiftUI
 
 private struct DownloadsSession: ViewModifier {
     @Environment(\.downloads) private var downloads
+    @Environment(\.acquisitions) private var acquisitions
     @Environment(\.scenePhase) private var scenePhase
 
     private var spoken: String? {
@@ -20,7 +22,10 @@ private struct DownloadsSession: ViewModifier {
             .onAppear {
                 if scenePhase != .background { downloads?.connect() }
             }
-            .onDisappear { downloads?.disconnect() }
+            .onDisappear {
+                downloads?.disconnect()
+                acquisitions?.clear()
+            }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background: downloads?.pause()

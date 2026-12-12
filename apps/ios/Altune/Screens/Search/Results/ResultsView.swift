@@ -39,7 +39,9 @@ struct ResultsView: View {
         }
         .environment(\.resultTapped) { [telemetry, searchEvents, model] hit in
             DetailEntryEvents.resultTapped(
-                telemetry, searchEvents, searchID: model.firstPage?.searchID)
+                telemetry, searchEvents, hit: hit, searchID: model.firstPage?.searchID)
+            DetailEntryEvents.resultPicked(
+                searchEvents, hit: hit, among: model.hits, page: model.firstPage)
             telemetry.record(
                 ResultClicks.event(
                     tapped: hit, among: model.hits, searchID: model.firstPage?.searchID))

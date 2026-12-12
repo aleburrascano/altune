@@ -46,12 +46,14 @@ public final class PlaylistsModel {
         self.newKey = newKey
         self.signals = signals
         list = Self.makeList(server: server, sort: .recent)
+        list.onNextPage = signals.listEndNear
     }
 
     public func setSort(_ sort: LibrarySort) {
         guard sort != self.sort else { return }
         self.sort = sort
         list = Self.makeList(server: server, sort: sort)
+        list.onNextPage = signals.listEndNear
     }
 
     private static func makeList(

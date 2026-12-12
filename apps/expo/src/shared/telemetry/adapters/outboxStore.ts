@@ -120,6 +120,10 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   track_ended: true,
   track_left: true,
   queue_restored: true,
+  save_ready: true,
+  save_finished: true,
+  save_state_shown: true,
+  storage_shown: true,
 };
 
 function isClientEventType(value: unknown): value is ClientEventType {

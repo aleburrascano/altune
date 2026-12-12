@@ -10,6 +10,7 @@ enum DownloadsComposition {
     struct Hooks {
         let onAudioReplaced: @MainActor @Sendable (String) -> Void
         let onSettled: @MainActor (ServerStatus) -> Void
+        let onStateChanged: @MainActor (DownloadsService.StateSource) -> @MainActor (Bool) -> Void
     }
 
     @MainActor
@@ -36,6 +37,7 @@ enum DownloadsComposition {
             )
         )
         service.onSettled = hooks.onSettled
+        service.onStateChanged = hooks.onStateChanged
         return service
     }
 }

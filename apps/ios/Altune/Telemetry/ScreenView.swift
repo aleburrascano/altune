@@ -45,6 +45,17 @@ extension EnvironmentValues {
     }
 }
 
+private struct DetailHitKey: EnvironmentKey {
+    static var defaultValue: Hit? { nil }
+}
+
+extension EnvironmentValues {
+    var detailHit: Hit? {
+        get { self[DetailHitKey.self] }
+        set { self[DetailHitKey.self] = newValue }
+    }
+}
+
 private struct ResultTappedKey: EnvironmentKey {
     static let defaultValue: @MainActor @Sendable (Hit) -> Void = { _ in }
 }

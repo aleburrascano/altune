@@ -12,7 +12,13 @@ public final class LibraryEvents {
     public var signals: LibrarySignals {
         LibrarySignals(
             playlistChange: { [self] kind in playlistChange(kind) },
-            selectionDelete: { [self] items in selectionDelete(items) })
+            selectionDelete: { [self] items in selectionDelete(items) },
+            listEndNear: { [self] in listEndNear() })
+    }
+
+    private func listEndNear() -> @MainActor @Sendable () -> Void {
+        let journey = recorder.begin { ClientEvent.beginListEndNear(env: $0) }
+        return { [recorder] in recorder.record(ClientEvent.endNextPageShown(journey: journey)) }
     }
 
     private func playlistChange(_ kind: PlaylistChangeKind) -> LibrarySignals.Finish {

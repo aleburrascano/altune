@@ -57,6 +57,10 @@ struct SearchEventsTests {
         sent.events.map(\.type)
     }
 
+    private func hit(_ kind: HitKind, _ id: String) -> Hit {
+        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: id)])
+    }
+
     @Test("[discover.query.submit] a submitted search ends as results shown with the search id")
     func submitThenShown() {
         events.submitted(recorder.begin { ClientEvent.beginSearchSubmitted(env: $0) })
@@ -155,14 +159,15 @@ struct SearchEventsTests {
 
     @Test("[track-detail.result.open] opening a result ends as the detail shown, once")
     func resultTapped() {
+        let album = hit(.album, "1")
         let journey = recorder.begin { ClientEvent.beginResultTapped(env: $0, searchID: "s-9") }
-        events.resultTapped(journey, searchID: "s-9")
+        events.resultTapped(journey, hit: album, searchID: "s-9")
 
         #expect(types == [.resultTapped])
         #expect(sent.events[0].searchID == "s-9")
 
-        events.detailShown(kind: .album)
-        events.detailShown(kind: .album)
+        events.detailShown(hit: album, kind: .album)
+        events.detailShown(hit: album, kind: .album)
 
         #expect(types == [.resultTapped, .detailShown])
         #expect(sent.events[1].searchID == "s-9")
@@ -170,10 +175,122 @@ struct SearchEventsTests {
         #expect(sent.events[1].correlationID == sent.events[0].correlationID)
     }
 
-    @Test("a detail shown without a tapped result sends nothing")
+    @Test("[track-detail.result.open] a detail opened without a tap starts its own journey")
     func detailWithoutTap() {
-        events.detailShown(kind: .track)
+        events.detailShown(hit: hit(.track, "2"), kind: .track)
+
+        #expect(types == [.detailShown])
+    }
+
+    @Test("[discover.suggestion.pick] suggestions are requested, shown, then one is picked once")
+    func suggestions() {
+        events.signals.suggestRequested()
+        events.signals.suggestionsShown()
+        events.signals.suggestionPicked(2)
+        events.signals.suggestionPicked(1)
+
+        #expect(types == [.suggestRequested, .suggestionsShown, .suggestionPicked])
+        #expect(sent.events[2].payload?["picked"] == .bool(true))
+        #expect(sent.events[2].payload?["picked_position"] == .int(2))
+        #expect(Set(sent.events.map(\.correlationID)).count == 1)
+    }
+
+    @Test("a suggestion pick without suggestions shown sends nothing")
+    func pickWithoutSuggestions() {
+        events.signals.suggestionPicked(0)
+        events.signals.suggestionsShown()
 
         #expect(types.isEmpty)
+    }
+
+    @Test("[track-detail.result.open] a picked result and a left search end the search once each")
+    func searchEnds() {
+        events.signals.typedSearch()
+        events.signals.resultsShown("s-1", [])
+        events.resultPicked(hit: hit(.track, "1"), position: 3, wasTopResult: true, searchID: "s-1")
+        events.signals.searchLeft("s-1")
+
+        #expect(types == [.searchSubmitted, .resultsShown, .resultPicked, .searchEnded])
+        #expect(sent.events[2].payload?["position"] == .int(3))
+        #expect(sent.events[2].payload?["was_top_result"] == .bool(true))
+        #expect(sent.events[2].payload?["via"] == .string("click"))
+        #expect(sent.events[3].payload?["no_pick"] == .bool(false))
+    }
+
+    @Test("leaving results without a pick ends the search as no pick")
+    func searchLeftWithoutPick() {
+        events.signals.typedSearch()
+        events.signals.resultsShown("s-1", [])
+        events.signals.searchLeft("s-1")
+        events.signals.searchLeft("s-1")
+
+        #expect(types == [.searchSubmitted, .resultsShown, .searchEnded])
+        #expect(sent.events[2].payload?["no_pick"] == .bool(true))
+        #expect(sent.events[2].searchID == "s-1")
+    }
+
+    @Test("[discover.more.load] a next page ends when it is shown, once")
+    func nextPage() {
+        let finish = events.signals.pageRequested("s-4")
+        finish()
+        finish()
+
+        #expect(types == [.scrolledToEndOfPage, .nextPageShown])
+        #expect(sent.events[0].searchID == "s-4")
+        #expect(sent.events[1].correlationID == sent.events[0].correlationID)
+    }
+
+    @Test("[discover.recent.clear] a history read after a clear says so")
+    func historyRead() {
+        events.signals.historyRead(4, true)
+
+        #expect(types == [.searchHistoryRead])
+        #expect(sent.events[0].payload?["reappeared"] == .int(4))
+        #expect(sent.events[0].payload?["after_clear"] == .bool(true))
+    }
+
+    @Test("a failed add that was cancelled sends nothing")
+    func cancelledAdd() {
+        events.added(key: "k", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
+        events.signals.addFailed("k", .cancelled)
+
+        #expect(types == [.addTapped])
+    }
+
+    @Test("a bar named before the track is registered still ends once the save starts")
+    func barNamedEarly() {
+        acquisitions.barShowsName(trackID: "t9")
+        events.added(key: "k", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
+        events.signals.trackCreated("k", "t9")
+
+        #expect(types.filter { $0 == .downloadBarShowsTrackName }.count == 1)
+    }
+
+    @Test("held journeys are bounded and cleared, and an expired one sends nothing")
+    func journeysExpire() {
+        for index in 0...JourneyBook<Int>.capacity {
+            events.added(
+                key: "k\(index)", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
+        }
+        let before = types.count
+        events.signals.addFailed("k0", .network)
+        #expect(types.count == before)
+        events.signals.addFailed("k1", .network)
+        #expect(types.count == before + 1)
+
+        events.clear()
+        events.signals.addFailed("k2", .network)
+        #expect(types.count == before + 1)
+    }
+
+    @Test("a tapped result for another detail is not mixed in")
+    func otherDetail() {
+        let journey = recorder.begin { ClientEvent.beginResultTapped(env: $0) }
+        events.resultTapped(journey, hit: hit(.album, "1"), searchID: nil)
+
+        events.detailShown(hit: hit(.album, "2"), kind: .album)
+
+        #expect(types == [.resultTapped, .detailShown])
+        #expect(sent.events[1].correlationID != sent.events[0].correlationID)
     }
 }

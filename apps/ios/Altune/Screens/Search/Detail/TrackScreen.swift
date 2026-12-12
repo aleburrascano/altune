@@ -68,6 +68,7 @@ private struct TrackBody: View {
                 emptyText: Strings.Search.Track.Related.empty,
                 actions: model.rows,
                 retryAction: .trackDetailListRetry,
+                settles: .relatedTracks,
                 onRetry: { Task { await model.related.load() } }
             )
         }
@@ -101,6 +102,7 @@ private struct WrongAlbumButton: View {
 }
 
 private struct FactsList: View {
+    @Environment(\.openSearchRoute) private var openRoute
     let facts: [FactValue]
     let guests: [String]
 
@@ -125,14 +127,15 @@ private struct FactsList: View {
     @ViewBuilder private func value(of fact: FactValue) -> some View {
         if fact.label == Strings.Library.Featuring.title {
             ForEach(guests, id: \.self) { guest in
-                NavigationLink(value: SearchRoute.featuring(FeaturedArtist(name: guest))) {
+                ActionButton(.trackDetailFeaturingOpen) {
+                    openRoute(.featuring(FeaturedArtist(name: guest)))
+                } label: {
                     Text(guest)
                         .textStyle(.body)
                         .foregroundStyle(palette.accentText)
                         .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
                 }
                 .buttonStyle(.plain)
-                .onActionTap(.trackDetailFeaturingOpen)
                 .accessibilityLabel(Strings.Search.Track.Featuring.label(name: guest))
                 .accessibilityIdentifier("featuring-\(guest)")
             }

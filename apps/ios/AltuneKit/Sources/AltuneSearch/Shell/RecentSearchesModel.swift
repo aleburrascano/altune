@@ -10,9 +10,11 @@ public final class RecentSearchesModel {
     public private(set) var clearFailure: String?
 
     @ObservationIgnored private let search: any SearchServer
+    @ObservationIgnored private let signals: SearchSignals
 
-    init(search: any SearchServer) {
+    init(search: any SearchServer, signals: SearchSignals = .silent) {
         self.search = search
+        self.signals = signals
     }
 
     public func load() async {
@@ -40,8 +42,10 @@ public final class RecentSearchesModel {
         isClearing = true
         clearFailure = nil
         entries = .loaded([])
+        var cleared = false
         do throws(RequestFailure) {
             try await search.clearHistory()
+            cleared = true
         } catch {
             entries = .loaded(before)
             if error != .cancelled {
@@ -50,5 +54,6 @@ public final class RecentSearchesModel {
         }
         isClearing = false
         await load()
+        if cleared { signals.historyRead(entries.value?.count ?? 0, true) }
     }
 }

@@ -5,15 +5,15 @@ import SwiftUI
 
 struct SuggestionsList: View {
     let suggestions: [Suggestion]
-    let onPick: (String) -> Void
+    let onPick: (Int, String) -> Void
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(suggestions.enumerated()), id: \.offset) { _, suggestion in
+            ForEach(Array(suggestions.enumerated()), id: \.offset) { index, suggestion in
                 ActionButton(.discoverSuggestionPick) {
-                    onPick(suggestion.text)
+                    onPick(index, suggestion.text)
                 } label: {
                     row(suggestion)
                 }

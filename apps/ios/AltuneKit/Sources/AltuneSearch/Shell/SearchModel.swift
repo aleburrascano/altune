@@ -28,7 +28,7 @@ public final class SearchModel {
         clock = feature.clock
         poll = AcquisitionPoll(clock: feature.clock)
         signals = feature.signals
-        recent = RecentSearchesModel(search: feature.servers.search)
+        recent = RecentSearchesModel(search: feature.servers.search, signals: feature.signals)
         rows = feature.makeRowActions()
         rows.onLibraryChange = { [weak self] in await self?.results?.refresh() }
         rows.originID = { [weak self] in self?.results?.firstPage?.searchID }
@@ -55,6 +55,16 @@ public final class SearchModel {
 
     public func disappear() {
         results?.stopPolling()
+        leaveResults()
+    }
+
+    public func suggestionPicked(at position: Int) {
+        signals.suggestionPicked(position)
+    }
+
+    private func leaveResults() {
+        guard let searchID = results?.firstPage?.searchID else { return }
+        signals.searchLeft(searchID)
     }
 
     public func edit(_ newText: String) {
@@ -91,6 +101,7 @@ public final class SearchModel {
     }
 
     private func commit(_ query: String) {
+        leaveResults()
         commitTask?.cancel()
         suggestionTask?.cancel()
         resultsTask?.cancel()
@@ -135,11 +146,13 @@ public final class SearchModel {
             fetchedSuggestions = []
             return
         }
-        suggestionTask = Task { [weak self, search, clock] in
+        suggestionTask = Task { [weak self, search, clock, signals] in
             guard await Self.pause(clock, Self.suggestionDebounceSeconds) else { return }
+            signals.suggestRequested()
             let found = (try? await search.suggest(query)) ?? []
             guard !Task.isCancelled else { return }
             self?.fetchedSuggestions = found
+            if !found.isEmpty { signals.suggestionsShown() }
         }
     }
 

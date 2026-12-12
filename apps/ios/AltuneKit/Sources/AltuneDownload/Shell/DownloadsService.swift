@@ -26,8 +26,14 @@ public final class DownloadsService {
 
     public static let libraryRefreshDelayMilliseconds = 300.0
 
+    public enum StateSource: Sendable {
+        case sse
+        case poll
+    }
+
     public let store: DownloadsStore
     public var onSettled: (@MainActor (ServerStatus) -> Void)?
+    public var onStateChanged: (@MainActor (StateSource) -> @MainActor (Bool) -> Void)?
 
     private let deps: Dependencies
     private var stream: EventStream?
@@ -109,10 +115,24 @@ public final class DownloadsService {
         guard mine == session else { return outcome }
         if case .reported(let reported) = outcome, let lifecycle = reported.lifecycle {
             onSettled?(reported)
-            store.send(lifecycle)
+            apply(lifecycle, source: .poll)
             refreshLibrary()
         }
         return outcome
+    }
+
+    private func apply(_ lifecycle: LifecycleEvent, source: StateSource) {
+        let trackID: String
+        let expected: Phase
+        switch lifecycle {
+        case .started(let id, _): (trackID, expected) = (id, .finding)
+        case .completed(let id): (trackID, expected) = (id, .finishing)
+        case .failed(let id): (trackID, expected) = (id, .failed)
+        default: return store.send(lifecycle)
+        }
+        let shown = onStateChanged?(source)
+        store.send(lifecycle)
+        shown?(store.state.lifecycle.entries[trackID]?.phase.confirms(expected) == true)
     }
 
     private func recheckRunning() {
@@ -126,7 +146,7 @@ public final class DownloadsService {
         let signal = Signals.of(frame)
         if !signal.recognised { deps.warn("ignored an unknown \(frame.event) frame") }
         if let lifecycle = signal.lifecycle {
-            store.send(lifecycle)
+            apply(lifecycle, source: .sse)
             reportSettled(lifecycle)
         }
         if let trackID = signal.audioReplacedTrackID { deps.onAudioReplaced(trackID) }

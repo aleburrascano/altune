@@ -83,6 +83,10 @@ const (
 	ClientEventSelectionActionConfirmed  ClientEventType = "selection_action_confirmed"
 	ClientEventSelectionActionFinished   ClientEventType = "selection_action_finished"
 	ClientEventSaveRequested             ClientEventType = "save_requested"
+	ClientEventSaveReady                 ClientEventType = "save_ready"
+	ClientEventSaveFinished              ClientEventType = "save_finished"
+	ClientEventSaveStateShown            ClientEventType = "save_state_shown"
+	ClientEventStorageShown              ClientEventType = "storage_shown"
 	ClientEventRemoveRequested           ClientEventType = "remove_requested"
 	ClientEventRemoveFinished            ClientEventType = "remove_finished"
 	ClientEventActionPerformed           ClientEventType = "action_performed"
@@ -169,6 +173,10 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventSelectionActionConfirmed):  ClientEventSelectionActionConfirmed,
 	string(ClientEventSelectionActionFinished):   ClientEventSelectionActionFinished,
 	string(ClientEventSaveRequested):             ClientEventSaveRequested,
+	string(ClientEventSaveReady):                 ClientEventSaveReady,
+	string(ClientEventSaveFinished):              ClientEventSaveFinished,
+	string(ClientEventSaveStateShown):            ClientEventSaveStateShown,
+	string(ClientEventStorageShown):              ClientEventStorageShown,
 	string(ClientEventRemoveRequested):           ClientEventRemoveRequested,
 	string(ClientEventRemoveFinished):            ClientEventRemoveFinished,
 	string(ClientEventActionPerformed):           ClientEventActionPerformed,

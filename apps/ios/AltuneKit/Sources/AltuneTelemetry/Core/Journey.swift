@@ -97,6 +97,11 @@ public final class Journey<Start: JourneyStart>: @unchecked Sendable {
         steps[step] = max(0, clock.nowMs() - startedAtMs)
     }
 
+    public func startTimer(_ step: Start.Step) -> @Sendable () -> Void {
+        let startedAtMs = clock.nowMs()
+        return { [self] in record(step.rawValue, since: startedAtMs) }
+    }
+
     public func scope<Result>(
         _ operation: () async throws -> Result
     ) async rethrows -> Result {

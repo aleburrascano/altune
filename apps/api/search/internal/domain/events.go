@@ -120,6 +120,10 @@ const (
 	InteractionTypeTrackEnded
 	InteractionTypeTrackLeft
 	InteractionTypeQueueRestored
+	InteractionTypeSaveReady
+	InteractionTypeSaveFinished
+	InteractionTypeSaveStateShown
+	InteractionTypeStorageShown
 )
 
 var interactionTypeNames = map[InteractionType]string{
@@ -230,6 +234,10 @@ var interactionTypeNames = map[InteractionType]string{
 	InteractionTypeTrackEnded:                "track_ended",
 	InteractionTypeTrackLeft:                 "track_left",
 	InteractionTypeQueueRestored:             "queue_restored",
+	InteractionTypeSaveReady:                 "save_ready",
+	InteractionTypeSaveFinished:              "save_finished",
+	InteractionTypeSaveStateShown:            "save_state_shown",
+	InteractionTypeStorageShown:              "storage_shown",
 }
 
 func (e InteractionType) String() string {

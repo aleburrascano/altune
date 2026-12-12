@@ -87,6 +87,10 @@ const OPERATIONAL_EVENT_TYPES = [
   'track_ended',
   'track_left',
   'user_day_ended',
+  'save_ready',
+  'save_finished',
+  'save_state_shown',
+  'storage_shown',
 ] as const;
 
 export type OperationalEventType = (typeof OPERATIONAL_EVENT_TYPES)[number];

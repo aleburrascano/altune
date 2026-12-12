@@ -20,6 +20,7 @@ struct DownloadsCard: View {
             .accessibilityIdentifier("settings-downloads-usage")
         }
         .task(id: offline.service.entries) { offline.refreshBytes() }
+        .task { offline.storageShown() }
     }
 }
 

@@ -50,6 +50,10 @@ struct DownloadsServiceSettledTests {
         await eventually { opener.streams.count == 1 }
     }
 
+    private func push(_ id: String, _ event: String, track: String) {
+        opener.push(frameText(id: id, event: event, json: #"{"track_id":"\#(track)"}"#))
+    }
+
     private func frame(_ event: String) -> String {
         frameText(id: "1", event: event, json: #"{"track_id":"t1"}"#)
     }
@@ -78,6 +82,39 @@ struct DownloadsServiceSettledTests {
         await eventually { settled.values.count == 1 }
 
         #expect(settled.values == [failed])
+        service.disconnect()
+    }
+
+    @Test("a shown phase confirms an expected one by rank, and a failure only confirms a failure")
+    func confirms() {
+        #expect(Phase.finishing.confirms(.finishing))
+        #expect(Phase.done.confirms(.finishing))
+        #expect(!Phase.downloading.confirms(.finishing))
+        #expect(!Phase.failed.confirms(.finishing))
+        #expect(Phase.failed.confirms(.failed))
+        #expect(!Phase.done.confirms(.failed))
+        #expect(Phase.downloading.confirms(.finding))
+    }
+
+    @Test("a lifecycle frame tells the state hook its source and whether the store matches")
+    func stateChanged() async {
+        let sources = Recorder<DownloadsService.StateSource>()
+        let shown = Recorder<Bool>()
+        service.onStateChanged = { source in
+            sources.add(source)
+            return { shown.add($0) }
+        }
+        await connected()
+
+        push("1", "track_acquisition_started", track: "t1")
+        await eventually { shown.values.count == 1 }
+        push("2", "track_acquisition_completed", track: "t1")
+        await eventually { shown.values.count == 2 }
+        push("3", "track_acquisition_failed", track: "t2")
+        await eventually { shown.values.count == 3 }
+
+        #expect(sources.values == [.sse, .sse, .sse])
+        #expect(shown.values == [true, true, true])
         service.disconnect()
     }
 

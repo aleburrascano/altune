@@ -47,6 +47,16 @@ struct LibraryEventsTests {
         #expect(sent.events[1].payload?["succeeded"] == .bool(true))
     }
 
+    @Test("[library-browse.tracks.scroll] a list end near ends as the next page shown, once")
+    func listEndNear() {
+        let finish = events.signals.listEndNear()
+        finish()
+        finish()
+
+        #expect(sent.events.map(\.type) == [.listEndNear, .nextPageShown])
+        #expect(sent.events[1].correlationID == sent.events[0].correlationID)
+    }
+
     @Test("[library-selection.delete.confirm] a bulk delete sends its item count, then the result")
     func selectionDelete() {
         let finish = events.signals.selectionDelete(3)

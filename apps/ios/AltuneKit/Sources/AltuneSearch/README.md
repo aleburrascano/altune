@@ -40,6 +40,12 @@ A reply that is not a success becomes a `RequestFailure` (from `AltuneShared`) i
 - `UnreleasedListModel` is the full list of an artist's unreleased tracks. The filter box sends the server's `q` after 250 ms of quiet and drops an answer to a query that was replaced; a pending list is asked again every 10 seconds for 180 seconds, then offers "Check again".
 - `WrongAlbumModel` sends one `wrong_album` event. Its `event_id` is made once per page and kept across retries, so the server drops a duplicate. The report's details travel in the event's generated `payload`.
 
+## Telemetry signals
+
+`SearchSignals` is the port the telemetry adapter in `AltunePlayerWiring` fills: results shown, track created, add failed, retry, typed search, row shows added, suggest requested, suggestions shown, suggestion picked, search left, page requested and history read. The module never imports `AltuneTelemetry`.
+
+`results_shown` differs from the web on one point: the web sends it when half of a row has been in view (`useImpressions`), while iOS sends it when the first page with results has loaded. The deployment target is iOS 17 and `onScrollVisibilityChange` needs iOS 18, so no row visibility is read; `results_shown` therefore counts every loaded first page, whether or not the person scrolled to a row.
+
 ## Not ported yet
 
-The featuring pages (a guest on a track page searches for that name for now), "add to playlist" (it belongs to `library`), impressions and health telemetry, and the Expo search state that survives a restart.
+The featuring pages (a guest on a track page searches for that name for now), "add to playlist" (it belongs to `library`), and the Expo search state that survives a restart.

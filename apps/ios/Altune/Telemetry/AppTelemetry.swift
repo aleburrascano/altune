@@ -89,6 +89,10 @@ final class AppTelemetry {
     func apply(_ effects: [SessionEffect]) {
         guard let telemetry else { return }
         let steps = effects
+        if steps.contains(where: Self.changesOwner) {
+            searchEvents.clear()
+            acquisitions.clear()
+        }
         ownerChanges.enqueue {
             for step in steps {
                 switch step {
@@ -102,6 +106,13 @@ final class AppTelemetry {
 
     func afterOwnerChanges(_ work: @escaping @MainActor @Sendable () -> Void) {
         ownerChanges.enqueue { await MainActor.run(body: work) }
+    }
+
+    private static func changesOwner(_ effect: SessionEffect) -> Bool {
+        switch effect {
+        case .setOwner, .signOutTelemetry: true
+        case .startPlayer, .resetPlayer: false
+        }
     }
 
     func reportClientError(_ facts: ErrorFacts, source: ClientErrorSource) {

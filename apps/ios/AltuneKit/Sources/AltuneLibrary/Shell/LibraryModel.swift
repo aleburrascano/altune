@@ -117,6 +117,7 @@ public final class LibraryModel {
                     items: page.items,
                     hasMore: !page.items.isEmpty && offset + page.items.count < page.total)
             }
+            albums?.onNextPage = feature.signals.listEndNear
         case .artists:
             artists = PagedList { offset throws(RequestFailure) in
                 let page = try await servers.library.artists(
@@ -125,6 +126,7 @@ public final class LibraryModel {
                     items: page.items,
                     hasMore: !page.items.isEmpty && offset + page.items.count < page.total)
             }
+            artists?.onNextPage = feature.signals.listEndNear
         case .playlists:
             playlistsModel.setSort(sort)
         }

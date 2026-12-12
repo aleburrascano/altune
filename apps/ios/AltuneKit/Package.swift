@@ -159,6 +159,7 @@ let package = Package(
             dependencies: [
                 "AltuneDownload",
                 "AltuneLibrary",
+                "AltuneOffline",
                 "AltunePlayback",
                 "AltuneSearch",
                 "AltuneTelemetry",
@@ -287,6 +288,7 @@ let package = Package(
             dependencies: [
                 "AltuneDownload",
                 "AltuneLibrary",
+                "AltuneOffline",
                 "AltunePlayerWiring",
                 "AltunePlayback",
                 "AltunePlaybackTesting",

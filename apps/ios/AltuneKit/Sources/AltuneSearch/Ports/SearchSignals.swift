@@ -16,6 +16,7 @@ public enum AddFailure: Equatable, Sendable {
     case network
     case server
     case rejected
+    case cancelled
 
     public init(_ failure: RequestFailure) {
         switch failure {
@@ -23,11 +24,15 @@ public enum AddFailure: Equatable, Sendable {
             self = .network
         case .refused(.rejected), .refused(.conflict), .refused(.rateLimited):
             self = .rejected
+        case .cancelled:
+            self = .cancelled
         default:
             self = .server
         }
     }
 }
+
+public typealias SignalFinish = @MainActor @Sendable () -> Void
 
 public struct SearchSignals: Sendable {
     public var resultsShown:
@@ -37,6 +42,13 @@ public struct SearchSignals: Sendable {
     public var retryRequested: @MainActor @Sendable (_ trackID: String) -> Void
     public var typedSearch: @MainActor @Sendable () -> Void
     public var rowShowsAdded: @MainActor @Sendable (_ key: String) -> Void
+    public var suggestRequested: @MainActor @Sendable () -> Void
+    public var suggestionsShown: @MainActor @Sendable () -> Void
+    public var suggestionPicked: @MainActor @Sendable (_ position: Int) -> Void
+    public var searchLeft: @MainActor @Sendable (_ searchID: String) -> Void
+    public var pageRequested: @MainActor @Sendable (_ searchID: String?) -> SignalFinish
+    public var historyRead: @MainActor @Sendable (_ reappeared: Int, _ afterClear: Bool) -> Void
+    public var rowShowsBusy: @MainActor @Sendable (_ key: String) -> Void
 
     public init(
         resultsShown: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
@@ -44,14 +56,28 @@ public struct SearchSignals: Sendable {
         addFailed: @escaping @MainActor @Sendable (String, AddFailure) -> Void = { _, _ in },
         retryRequested: @escaping @MainActor @Sendable (String) -> Void = { _ in },
         typedSearch: @escaping @MainActor @Sendable () -> Void = {},
-        rowShowsAdded: @escaping @MainActor @Sendable (String) -> Void = { _ in }
+        rowShowsAdded: @escaping @MainActor @Sendable (String) -> Void = { _ in },
+        suggestRequested: @escaping @MainActor @Sendable () -> Void = {},
+        suggestionsShown: @escaping @MainActor @Sendable () -> Void = {},
+        suggestionPicked: @escaping @MainActor @Sendable (Int) -> Void = { _ in },
+        searchLeft: @escaping @MainActor @Sendable (String) -> Void = { _ in },
+        pageRequested: @escaping @MainActor @Sendable (String?) -> SignalFinish = { _ in {} },
+        historyRead: @escaping @MainActor @Sendable (Int, Bool) -> Void = { _, _ in },
+        rowShowsBusy: @escaping @MainActor @Sendable (String) -> Void = { _ in }
     ) {
+        self.rowShowsBusy = rowShowsBusy
         self.resultsShown = resultsShown
         self.trackCreated = trackCreated
         self.addFailed = addFailed
         self.retryRequested = retryRequested
         self.typedSearch = typedSearch
         self.rowShowsAdded = rowShowsAdded
+        self.suggestRequested = suggestRequested
+        self.suggestionsShown = suggestionsShown
+        self.suggestionPicked = suggestionPicked
+        self.searchLeft = searchLeft
+        self.pageRequested = pageRequested
+        self.historyRead = historyRead
     }
 
     public static let silent = SearchSignals()

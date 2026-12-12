@@ -87,10 +87,12 @@ public final class ResultsModel {
     public func loadMore() async {
         guard morePages != .loading, let next = NextPage.after(loadedPages) else { return }
         morePages = .loading
+        let finish = signals.pageRequested(firstPage?.searchID)
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
             pages = .loaded(loadedPages + [page])
             morePages = .idle
+            finish()
         } catch .cancelled {
             morePages = .idle
         } catch {

@@ -135,9 +135,7 @@ enum AppComposition {
                 signals: telemetry.searchEvents.signals),
             downloads: DownloadsComposition.live(
                 baseURL: baseURL, transport: transport, tokens: service, invalidator: invalidator,
-                hooks: DownloadsComposition.Hooks(
-                    onAudioReplaced: { offline?.session.audioReplaced(trackID: $0) },
-                    onSettled: { telemetry.acquisitions.settled($0) })),
+                hooks: downloadHooks(offline: offline?.session, telemetry: telemetry)),
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
                 serverURL: baseURL, transport: transport, tokens: service, clock: clock,
@@ -180,6 +178,16 @@ enum AppComposition {
             linkHost: AppConfig.authLinkHost,
             telemetry: AccountTelemetry(relay: accountEvents)
         )
+    }
+
+    @MainActor
+    private static func downloadHooks(
+        offline: OfflineSession?, telemetry: AppTelemetry
+    ) -> DownloadsComposition.Hooks {
+        DownloadsComposition.Hooks(
+            onAudioReplaced: { offline?.audioReplaced(trackID: $0) },
+            onSettled: { telemetry.acquisitions.settled($0) },
+            onStateChanged: { telemetry.acquisitions.stateChanged($0) })
     }
 
     @MainActor

@@ -50,7 +50,7 @@ struct PinningTests {
         rig.service.pin("t1")
         try await rig.settle()
         let result = rig.service.pinMany(["t1", "t2", "t2", "t3"])
-        #expect(result == PinBatchResult(queued: 2, refused: nil))
+        #expect(result == PinBatchResult(queued: 2, refused: nil, queuedIDs: ["t2", "t3"]))
         try await rig.settle()
         #expect(rig.audioFiles == ["t1.m4a", "t2.m4a", "t3.m4a"])
         #expect(rig.service.pinMany(["t1"]) == PinBatchResult(queued: 0, refused: nil))

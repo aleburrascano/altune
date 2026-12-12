@@ -33,6 +33,7 @@ struct DiscoverTab: View {
                         onOpen: { path.append(SearchRoute($0)) })
                 }
         }
+        .environment(\.openSearchRoute) { path.append($0) }
     }
 }
 
@@ -70,7 +71,8 @@ struct DiscoverScreen: View {
 
     @ViewBuilder private var content: some View {
         if !model.suggestions.isEmpty {
-            SuggestionsList(suggestions: model.suggestions) { text in
+            SuggestionsList(suggestions: model.suggestions) { index, text in
+                model.suggestionPicked(at: index)
                 submit(text)
             }
         } else if let results = model.results {

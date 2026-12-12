@@ -609,6 +609,10 @@ var retentionPolicy = []struct {
 	{domain.InteractionTypeTrackEnded, writeOnlyEventRetention},
 	{domain.InteractionTypeTrackLeft, writeOnlyEventRetention},
 	{domain.InteractionTypeQueueRestored, writeOnlyEventRetention},
+	{domain.InteractionTypeSaveReady, writeOnlyEventRetention},
+	{domain.InteractionTypeSaveFinished, writeOnlyEventRetention},
+	{domain.InteractionTypeSaveStateShown, writeOnlyEventRetention},
+	{domain.InteractionTypeStorageShown, writeOnlyEventRetention},
 }
 
 func newEventOwner(t *testing.T, pool *pgxpool.Pool) ids.UserId {

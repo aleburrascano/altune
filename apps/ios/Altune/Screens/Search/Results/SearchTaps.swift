@@ -12,7 +12,7 @@ enum SearchTaps {
     static func added(
         _ hit: Hit, _ actions: RowActions, _ telemetry: TelemetryRecorder, _ events: SearchEvents?
     ) {
-        guard !actions.isRetry(hit) else { return }
+        guard actions.canSave(hit), !actions.isRetry(hit) else { return }
         let searchID = actions.originSearchID
         events?.added(
             key: RowActions.saveKey(hit),

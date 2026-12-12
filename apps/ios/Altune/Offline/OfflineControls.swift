@@ -14,10 +14,15 @@ final class OfflineControls {
     var alert: OfflineAlert?
 
     private let telemetry: TelemetryRecorder
+    @ObservationIgnored private let journeys: OfflineJourneys
 
     init(service: OfflineService, telemetry: TelemetryRecorder = .silent) {
         self.service = service
         self.telemetry = telemetry
+        let journeys = OfflineJourneys(recorder: telemetry)
+        self.journeys = journeys
+        service.onSettled = { journeys.settled($0) }
+        service.onRemoved = { journeys.dropped($0) }
     }
 
     var stats: DownloadStats {
@@ -42,7 +47,7 @@ final class OfflineControls {
         switch display(for: trackID).menuAction {
         case .save:
             let batch = service.pinMany([trackID])
-            beginSave(count: 1, queued: batch.queued)
+            beginSave(count: 1, batch: batch)
             alert = OfflineAlert.refusal(batch.refused, requested: 1)
         case .remove:
             let journey = telemetry.begin { ClientEvent.beginRemoveRequested(env: $0) }
@@ -57,7 +62,7 @@ final class OfflineControls {
 
     func save(_ trackIDs: [String]) {
         let batch = service.pinMany(trackIDs)
-        beginSave(count: trackIDs.count, queued: batch.queued)
+        beginSave(count: trackIDs.count, batch: batch)
         alert = OfflineAlert.refusal(batch.refused, requested: trackIDs.count)
     }
 
@@ -70,10 +75,19 @@ final class OfflineControls {
                 journey, requested: result.requested, failed: result.failed))
     }
 
-    private func beginSave(count: Int, queued: Int) {
-        guard queued > 0 else { return }
-        let size = OfflineEvents.saveSize(forCount: count)
-        _ = telemetry.begin { ClientEvent.beginSaveRequested(env: $0, saveSize: size) }
+    private func beginSave(count: Int, batch: PinBatchResult) {
+        let saved = service.pinnedBytes()
+        let free = service.freeBytes()
+        if batch.refused != nil {
+            journeys.refused(count: count, savedBytes: saved, freeBytes: free)
+        } else {
+            journeys.requested(
+                batch.queuedIDs, count: count, savedBytes: saved, freeBytes: free)
+        }
+    }
+
+    func storageShown() {
+        journeys.storageShown()
     }
 
     func apply(_ eligibility: OfflineEligibility) async {

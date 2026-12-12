@@ -20,6 +20,7 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
     public private(set) var isLoadingMore = false
     public private(set) var moreFailure: RequestFailure?
 
+    @ObservationIgnored public var onNextPage: NextPageSignal?
     @ObservationIgnored
     private let fetch: @Sendable (Int) async throws(RequestFailure) -> Chunk<Item>
     @ObservationIgnored private var generation = 0
@@ -58,12 +59,17 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
     }
 
     public func loadMore() async {
+        await loadNext(reported: true)
+    }
+
+    private func loadNext(reported: Bool) async {
         guard case .loaded(let shown) = state, hasMore, !isLoadingMore, !isRefreshing else {
             return
         }
         let mine = generation
         isLoadingMore = true
         moreFailure = nil
+        let finish = reported ? onNextPage?() : nil
         defer { if mine == generation { isLoadingMore = false } }
         do throws(RequestFailure) {
             let chunk = try await fetch(shown.count)
@@ -72,6 +78,7 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
             let fresh = chunk.items.filter { known.insert($0.id).inserted }
             state = .loaded(shown + fresh)
             hasMore = chunk.hasMore && !fresh.isEmpty
+            finish?()
         } catch {
             guard mine == generation, error != .cancelled else { return }
             moreFailure = error
@@ -82,7 +89,7 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
         if state.value == nil { await load() }
         while state.value != nil, hasMore {
             let before = items.count
-            await loadMore()
+            await loadNext(reported: false)
             if moreFailure != nil || items.count == before { break }
         }
         return state.value != nil && !hasMore

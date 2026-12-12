@@ -111,8 +111,9 @@ public final class RowActions {
 
     public func save(_ hit: Hit) async {
         let key = Self.saveKey(hit)
-        guard hit.saveState.isActionable, !busySaves.contains(key) else { return }
+        guard canSave(hit) else { return }
         busySaves.insert(key)
+        if !isRetry(hit) { signals.rowShowsBusy(key) }
         saveFailure = nil
         let retrying = hit.saveState == .failed
         var added = false
@@ -143,6 +144,10 @@ public final class RowActions {
             signals.addFailed(key, AddFailure(error))
             throw error
         }
+    }
+
+    public func canSave(_ hit: Hit) -> Bool {
+        hit.saveState.isActionable && !busySaves.contains(Self.saveKey(hit))
     }
 
     public func isRetry(_ hit: Hit) -> Bool {

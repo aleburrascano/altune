@@ -15,6 +15,8 @@ private final class Seen {
 
     var changes: [(PlaylistChangeKind, Bool?)] = []
     var deletes: [Delete] = []
+    var pagesStarted = 0
+    var pagesFinished = 0
 
     var signals: LibrarySignals {
         LibrarySignals(
@@ -29,6 +31,10 @@ private final class Seen {
                 return { [self] done, failed in
                     deletes[index] = Delete(items: items, done: done, failed: failed)
                 }
+            },
+            listEndNear: { [self] in
+                pagesStarted += 1
+                return { [self] in pagesFinished += 1 }
             })
     }
 }
@@ -58,6 +64,43 @@ struct LibrarySignalsTests {
 
         #expect(seen.changes.map(\.0) == [.create, .delete])
         #expect(seen.changes.map(\.1) == [true, false])
+    }
+
+    @Test("[library-browse.filter.select] paging the tracks tells the port each page")
+    func nextPage() async throws {
+        await rig.library.onTracks { _, request in
+            request.offset == 0
+                ? .success(Fixture.page(Fixture.tracks(1...2), total: 3, hasMore: true))
+                : .success(Fixture.page(Fixture.tracks(3...3), offset: 2, total: 3))
+        }
+        let model = feature.makeLibraryModel()
+        model.select(.tracks)
+        await model.loadIfNeeded()
+        let list = try #require(model.tracks?.list)
+
+        await list.loadMore()
+        await list.loadMore()
+
+        #expect(seen.pagesStarted == 1)
+        #expect(seen.pagesFinished == 1)
+    }
+
+    @Test("loading every page for a bulk action reports no scroll")
+    func loadAllIsNotAScroll() async throws {
+        await rig.library.onTracks { _, request in
+            request.offset == 0
+                ? .success(Fixture.page(Fixture.tracks(1...2), total: 3, hasMore: true))
+                : .success(Fixture.page(Fixture.tracks(3...3), offset: 2, total: 3))
+        }
+        let model = feature.makeLibraryModel()
+        model.select(.tracks)
+        await model.loadIfNeeded()
+        let list = try #require(model.tracks?.list)
+
+        _ = await list.loadAll()
+
+        #expect(list.items.count == 3)
+        #expect(seen.pagesStarted == 0)
     }
 
     @Test("[library-selection.delete.confirm] a bulk delete reports what went and what stayed")

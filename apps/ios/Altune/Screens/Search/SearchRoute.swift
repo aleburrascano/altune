@@ -1,6 +1,18 @@
 import AltuneLibrary
 import AltuneSearch
 import AltuneTelemetry
+import SwiftUI
+
+private struct OpenSearchRouteKey: EnvironmentKey {
+    static var defaultValue: @MainActor (SearchRoute) -> Void { { _ in } }
+}
+
+extension EnvironmentValues {
+    var openSearchRoute: @MainActor (SearchRoute) -> Void {
+        get { self[OpenSearchRouteKey.self] }
+        set { self[OpenSearchRouteKey.self] = newValue }
+    }
+}
 
 enum SearchRoute: Hashable {
     case track(DetailTarget)

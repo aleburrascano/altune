@@ -12,11 +12,46 @@ public enum PinAdmission: Equatable, Sendable {
 
 public struct PinBatchResult: Equatable, Sendable {
     public let queued: Int
+    public let queuedIDs: [String]
     public let refused: PinAdmission?
 
-    public init(queued: Int, refused: PinAdmission?) {
+    public init(queued: Int, refused: PinAdmission?, queuedIDs: [String] = []) {
         self.queued = queued
+        self.queuedIDs = queuedIDs
         self.refused = refused
+    }
+}
+
+public struct SaveSettlement: Equatable, Sendable {
+    public let trackID: String
+    public let attempts: Int
+    public let failure: AttemptFailure?
+    public let bytes: Int64
+
+    public var ready: Bool { failure == nil }
+
+    public init(trackID: String, attempts: Int, failure: AttemptFailure?, bytes: Int64) {
+        self.trackID = trackID
+        self.attempts = attempts
+        self.failure = failure
+        self.bytes = bytes
+    }
+}
+
+public enum VerifyFailure: Equatable, Sendable {
+    case fileMissing
+    case sizeMismatch
+}
+
+public struct VerifyReport: Equatable, Sendable {
+    public let checked: Int
+    public let failure: VerifyFailure?
+
+    public var intact: Bool { failure == nil }
+
+    public init(checked: Int, failure: VerifyFailure?) {
+        self.checked = checked
+        self.failure = failure
     }
 }
 
@@ -44,6 +79,9 @@ public final class OfflineService: LocalAudioSource {
     public private(set) var indexSaveFailed = false
     @ObservationIgnored public var onAttemptFailed:
         (@MainActor (_ trackID: String, _ failure: AttemptFailure, _ willRetry: Bool) -> Void)?
+    @ObservationIgnored public var onSettled: (@MainActor (SaveSettlement) -> Void)?
+    @ObservationIgnored public var onRemoved: (@MainActor (_ trackID: String) -> Void)?
+    @ObservationIgnored private var failedAttempts: [String: Int] = [:]
 
     @ObservationIgnored private let limits: OfflineLimits
     @ObservationIgnored private let files: PinnedFiles
@@ -101,7 +139,10 @@ public final class OfflineService: LocalAudioSource {
         urls.clear()
         let filesGone = files.deleteAll()
         let indexGone = index.remove()
+        let removed = Array(entries.keys)
         entries = [:]
+        failedAttempts = [:]
+        for id in removed { onRemoved?(id) }
         user = nil
         indexSaveFailed = false
         return filesGone && indexGone ? .allRemoved : .partial
@@ -130,7 +171,29 @@ public final class OfflineService: LocalAudioSource {
         for id in fresh { entries[id] = .waiting(id, .queued) }
         persist()
         worker.enqueue(fresh)
-        return PinBatchResult(queued: fresh.count, refused: nil)
+        return PinBatchResult(queued: fresh.count, refused: nil, queuedIDs: fresh)
+    }
+
+    public func verify() -> VerifyReport {
+        let ready = entries.values.filter { $0.status == .ready }
+        guard let onDisk = files.list() else {
+            return VerifyReport(checked: ready.count, failure: ready.isEmpty ? nil : .fileMissing)
+        }
+        let sizes = Dictionary(
+            onDisk.map { ($0.name, $0.size) }, uniquingKeysWith: { first, _ in first })
+        var failure: VerifyFailure?
+        for entry in ready {
+            guard let file = entry.file, let size = sizes[file] else {
+                failure = .fileMissing
+                break
+            }
+            if size != entry.bytes { failure = .sizeMismatch }
+        }
+        return VerifyReport(checked: ready.count, failure: failure)
+    }
+
+    public func freeBytes() -> Int64? {
+        files.store.freeBytes()
     }
 
     @discardableResult
@@ -159,7 +222,9 @@ public final class OfflineService: LocalAudioSource {
     public func unpinAll() async -> WipeOutcome {
         await worker.stopAll()
         let allGone = files.deleteAll()
+        let before = Set(entries.keys)
         entries = allGone ? [:] : entries.filter { _, entry in survives(entry) }
+        for id in before.subtracting(entries.keys) { onRemoved?(id) }
         persist()
         return allGone ? .allRemoved : .partial
     }
@@ -218,6 +283,8 @@ public final class OfflineService: LocalAudioSource {
         guard let entry = entries[trackID] else { return true }
         if let file = entry.file, !files.delete(file) { return false }
         entries[trackID] = nil
+        failedAttempts[trackID] = nil
+        onRemoved?(trackID)
         return true
     }
 
@@ -258,17 +325,26 @@ extension OfflineService: DownloadWorkerDelegate {
     }
 
     func downloadSettled(_ trackID: String, outcome: Result<FinishedDownload, AttemptFailure>) {
+        let failures = failedAttempts.removeValue(forKey: trackID) ?? 0
         switch outcome {
         case .success(let done):
             entries[trackID] = .ready(
                 trackID, file: done.file, version: done.version, bytes: done.bytes)
-        case .failure:
+            persist()
+            onSettled?(
+                SaveSettlement(
+                    trackID: trackID, attempts: failures + 1, failure: nil, bytes: done.bytes))
+        case .failure(let failure):
             entries[trackID] = .waiting(trackID, .failed)
+            persist()
+            onSettled?(
+                SaveSettlement(
+                    trackID: trackID, attempts: max(failures, 1), failure: failure, bytes: 0))
         }
-        persist()
     }
 
     func attemptFailed(_ trackID: String, failure: AttemptFailure, willRetry: Bool) {
+        failedAttempts[trackID, default: 0] += 1
         onAttemptFailed?(trackID, failure, willRetry)
     }
 }
