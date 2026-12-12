@@ -18,6 +18,7 @@ const (
 	maxBetterMs   = 100000000
 	maxAttempts   = 1000
 	maxSecondsVal = 100000
+	maxSourceKbps = 10000
 )
 
 type UpgradeFacts struct {
@@ -176,7 +177,7 @@ func formatFields(format domain.SourceFormat, elapsed int64) domain.PipelineFiel
 	fields := domain.PipelineFields{}
 	fields.Int("elapsed_ms", elapsed)
 	if format.Kbps > 0 {
-		fields.Int("source_kbps", int64(format.Kbps))
+		fields.Int("source_kbps", min(int64(format.Kbps), maxSourceKbps))
 	}
 	if format.Codec != "" {
 		fields.Word("source_codec", domain.CodecWire(format.Codec))
