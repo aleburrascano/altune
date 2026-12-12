@@ -1,5 +1,6 @@
 import type { UnreleasedHit } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { Dialog } from '@shared/ui';
 
 interface VersionsSheetProps {
@@ -24,9 +25,9 @@ export function VersionsSheet({ hit, onClose }: VersionsSheetProps) {
         ))}
       </ul>
       <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <ActionButton action="artist-unreleased.versions.close" className="button" onAct={onClose}>
           {strings.search.versions.close.action}
-        </button>
+        </ActionButton>
       </div>
     </Dialog>
   );

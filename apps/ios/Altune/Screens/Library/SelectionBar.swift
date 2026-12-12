@@ -101,7 +101,7 @@ struct SelectionBar: View {
 
     private var actionRow: some View {
         HStack(spacing: Tokens.Spacing.sm) {
-            Button {
+            ActionButton(.librarySelectionPlaylistAdd) {
                 isAdding = true
             } label: {
                 Label(Strings.Library.AddToPlaylist.action, systemImage: Icon.addToQueue.systemName)
@@ -121,7 +121,7 @@ struct SelectionBar: View {
                 ProgressView()
                     .frame(minHeight: Tokens.Size.touchTarget)
             } else {
-                Button(role: .destructive) {
+                ActionButton(.librarySelectionDeleteOpen, role: .destructive) {
                     isConfirming = true
                 } label: {
                     Label(Strings.Library.Delete.action, systemImage: Icon.delete.systemName)
@@ -135,7 +135,7 @@ struct SelectionBar: View {
 
     private func offlineButton(_ offline: OfflineControls) -> some View {
         let eligibility = offline.eligibility(of: tracks.selectedTracks)
-        return Button {
+        return ActionButton(.librarySelectionOfflineApply) {
             Task {
                 await offline.apply(eligibility)
                 tracks.selection.clear()

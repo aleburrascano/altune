@@ -37,6 +37,7 @@ struct ResultsView: View {
         .onChange(of: model.announcement) { _, announcement in
             if !announcement.isEmpty { AccessibilityNotification.Announcement(announcement).post() }
         }
+        .environment(\.rowAppeared) { [model] in model.rowAppeared() }
         .environment(\.resultTapped) { [telemetry, searchEvents, model] hit in
             DetailEntryEvents.resultTapped(
                 telemetry, searchEvents, hit: hit, searchID: model.firstPage?.searchID)
@@ -80,7 +81,10 @@ struct ResultsView: View {
                 Text(Strings.Search.Results.Corrected.status(query: correction.corrected))
                     .textStyle(.body)
                     .foregroundStyle(palette.textPrimary)
-                Button(Strings.Search.Results.Original.action(query: correction.original)) {
+                ActionButton(
+                    Strings.Search.Results.Original.action(query: correction.original),
+                    action: .discoverOriginalSearch
+                ) {
                     onSearchInstead(correction.original)
                 }
                 .textStyle(.bodyStrong)

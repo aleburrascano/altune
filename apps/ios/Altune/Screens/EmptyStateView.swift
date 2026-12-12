@@ -1,4 +1,5 @@
 import AltuneIcons
+import AltuneTelemetry
 import SwiftUI
 
 struct EmptyStateView: View {
@@ -6,7 +7,8 @@ struct EmptyStateView: View {
     let title: String
     let message: String
     var actionTitle: String?
-    var action: (() -> Void)?
+    var actionName: ActionName?
+    var action: (@MainActor () -> Void)?
 
     @Environment(\.palette) private var palette
 
@@ -25,8 +27,8 @@ struct EmptyStateView: View {
                 .textStyle(.body)
                 .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
-            if let actionTitle, let action {
-                Button(actionTitle, action: action)
+            if let actionTitle, let actionName, let action {
+                ActionButton(actionTitle, action: actionName, perform: action)
                     .textStyle(.bodyStrong)
                     .frame(minHeight: Tokens.Size.minInteractiveHeight)
             }

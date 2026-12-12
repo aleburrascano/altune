@@ -22,7 +22,7 @@ export const PLAYING: PlayerSnapshot = {
 };
 
 export function actionsOf(recorded: RecordingTelemetry): unknown[] {
-  return recorded.events.map((event) => event.payload?.['action']);
+  return recorded.events.map((event) => event.payload?.action);
 }
 
 export function recording(snapshot: PlayerSnapshot) {

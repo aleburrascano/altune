@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneOffline
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct DownloadsCard: View {
@@ -26,14 +27,14 @@ struct DownloadsCard: View {
 
 struct RemoveDownloadsRow: View {
     let offline: OfflineControls
-    let onRemove: () -> Void
+    let onRemove: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         let stats = offline.stats
         let failed = offline.lastRemoval == .partial
-        Button(action: onRemove) {
+        ActionButton(.offlineDownloadsRemoveAllOpen, perform: onRemove) {
             SettingsRow(
                 icon: Icon.delete,
                 label: Strings.Settings.Offline.RemoveAll.action,

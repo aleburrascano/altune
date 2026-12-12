@@ -116,8 +116,10 @@ struct HitListSection: View {
             case .pending:
                 VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                     MutedText(Strings.Search.List.Pending.status)
-                    Button(Strings.Search.CheckAgain.action, action: onRetry)
-                        .buttonStyle(PillButtonStyle(kind: .secondary))
+                    ActionButton(
+                        Strings.Search.CheckAgain.action, action: retryAction, perform: onRetry
+                    )
+                    .buttonStyle(PillButtonStyle(kind: .secondary))
                 }
             case .failed:
                 ErrorNotice(

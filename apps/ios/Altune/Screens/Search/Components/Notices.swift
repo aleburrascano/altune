@@ -15,21 +15,13 @@ struct ErrorNotice: View {
                 .textStyle(.body)
                 .foregroundStyle(palette.danger)
                 .fixedSize(horizontal: false, vertical: true)
-            if let onRetry {
-                retryButton(onRetry)
+            if let onRetry, let retryAction {
+                ActionButton(Strings.Common.Retry.action, action: retryAction, perform: onRetry)
                     .buttonStyle(PillButtonStyle(kind: .secondary))
             }
         }
         .accessibilityElement(children: .contain)
         .onAppear { AccessibilityNotification.Announcement(message).post() }
-    }
-
-    @ViewBuilder private func retryButton(_ onRetry: @escaping @MainActor () -> Void) -> some View {
-        if let retryAction {
-            ActionButton(Strings.Common.Retry.action, action: retryAction, perform: onRetry)
-        } else {
-            Button(Strings.Common.Retry.action, action: onRetry)
-        }
     }
 }
 

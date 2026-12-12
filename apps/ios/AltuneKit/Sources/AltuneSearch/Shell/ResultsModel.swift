@@ -21,6 +21,7 @@ public final class ResultsModel {
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isRefreshing = false
+    @ObservationIgnored private var shownFor: String?
 
     init(
         query: String,
@@ -131,7 +132,6 @@ public final class ResultsModel {
     private func loadFirstPage() async {
         do throws(RequestFailure) {
             pages = .loaded([try await search.search(NextPage.firstRequest(query: query))])
-            announceShown()
             followAcquisitions()
         } catch .cancelled {
             pages = .loading
@@ -140,8 +140,11 @@ public final class ResultsModel {
         }
     }
 
-    private func announceShown() {
-        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty else { return }
+    public func rowAppeared() {
+        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty,
+            shownFor != searchID
+        else { return }
+        shownFor = searchID
         signals.resultsShown(
             searchID,
             hits.map {

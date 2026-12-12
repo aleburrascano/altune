@@ -8,9 +8,6 @@ struct HitControls: View {
     let row: ResultRowValue
     let actions: RowActions
 
-    @Environment(\.telemetry) private var telemetry
-    @Environment(\.searchEvents) private var searchEvents
-
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.sm) { buttons }
@@ -20,7 +17,7 @@ struct HitControls: View {
 
     @ViewBuilder private var buttons: some View {
         if let play = row.play {
-            Button {
+            ActionButton(.trackDetailTrackPlay) {
                 actions.play(row.hit)
             } label: {
                 Label(play.text, systemImage: Icon.play.systemName)
@@ -30,9 +27,8 @@ struct HitControls: View {
             .accessibilityIdentifier("play-button")
         }
         if let save = row.save {
-            Button(save.text) {
-                SearchTaps.added(row.hit, actions, telemetry, searchEvents)
-                Task { await actions.save(row.hit) }
+            AddHitButton(hit: row.hit, actions: actions) {
+                Text(save.text)
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .disabled(!save.isEnabled)

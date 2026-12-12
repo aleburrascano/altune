@@ -29,7 +29,17 @@
     {"id": "library-browse.tracks.retry", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.albums.retry", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.artists.retry", "screen": "library", "event": "action_performed"},
-    {"id": "library-browse.playlists.retry", "screen": "library", "event": "action_performed"}
+    {"id": "library-browse.playlists.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.query.clear", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.tap", "screen": "library", "event": "action_performed", "absent": {"web": "a web track row is not tappable; it has its own Play button, which records library-browse.track.play"}},
+    {"id": "library-browse.track.play", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.queue", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.offline", "screen": "library", "event": "action_performed", "absent": {"web": "a browser cannot pin audio files, so the web has no offline control"}},
+    {"id": "library-browse.track.retry", "screen": "library", "event": "action_performed", "absent": {"web": "the web track row Retry button records acquisition.track.retry"}},
+    {"id": "library-browse.track-delete.open", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-number.save", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-number.cancel", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.more.load", "screen": "library", "event": "action_performed", "absent": {"ios": "the iOS library loads the next page as the end of the list scrolls into view, with no button"}}
   ],
   "routes": [
     {

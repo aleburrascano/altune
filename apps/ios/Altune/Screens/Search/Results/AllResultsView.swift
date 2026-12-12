@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct AllResultsView: View {
@@ -40,14 +41,16 @@ private struct SectionBlock: View {
                 SectionTitle(section.kind.pluralTitle)
                 Spacer()
                 if let filter = section.seeAllFilter {
-                    Button(Strings.Search.SeeAll.action) { onSeeAll(filter) }
-                        .textStyle(.bodyStrong)
-                        .foregroundStyle(palette.accentText)
-                        .frame(minHeight: Tokens.Size.touchTarget)
-                        .accessibilityLabel(
-                            section.kind.seeAllLabel ?? Strings.Search.SeeAll.action
-                        )
-                        .accessibilityIdentifier("see-all-\(section.kind.rawValue)")
+                    ActionButton(Strings.Search.SeeAll.action, action: .discoverSeeAllOpen) {
+                        onSeeAll(filter)
+                    }
+                    .textStyle(.bodyStrong)
+                    .foregroundStyle(palette.accentText)
+                    .frame(minHeight: Tokens.Size.touchTarget)
+                    .accessibilityLabel(
+                        section.kind.seeAllLabel ?? Strings.Search.SeeAll.action
+                    )
+                    .accessibilityIdentifier("see-all-\(section.kind.rawValue)")
                 }
             }
             HitRows(

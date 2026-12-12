@@ -58,11 +58,13 @@ describe('the featuring page', () => {
     expect(screen.getByRole('button', { name: 'Open the top match for Guest Star' })).toBeVisible();
   });
 
-  it('goes back to the page it was opened from', async () => {
-    const user = renderLibrary(portsWith({}), PATH, '/track/deezer/1?q=duet');
+  it('[featuring.back] goes back to the page it was opened from', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(portsWith({}), PATH, '/track/deezer/1?q=duet', recorded.telemetry);
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
 
+    expect(performedActions(recorded)).toEqual([{ action: 'featuring.back' }]);
     expect(await screen.findByTestId('location')).toHaveTextContent('/track/deezer/1?q=duet');
   });
 

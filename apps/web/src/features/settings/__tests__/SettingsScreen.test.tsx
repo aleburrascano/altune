@@ -304,6 +304,17 @@ describe('resolving featured artists', () => {
 });
 
 describe('clearing the search history', () => {
+  it('[settings.clear-history.open] records the tap that opens the confirm dialog', async () => {
+    const { user, events } = renderSettings();
+
+    await user.click(screen.getByRole('button', { name: 'Clear search history' }));
+
+    expect(screen.getByRole('dialog', { name: 'Clear search history?' })).toBeVisible();
+    expect(events).toEqual([
+      expect.objectContaining({ payload: { action: 'settings.clear-history.open' } }),
+    ]);
+  });
+
   it('[settings.clear-history.cancel] asks first and does nothing when the person cancels', async () => {
     const { user, calls, events } = renderSettings();
 
@@ -313,9 +324,7 @@ describe('clearing the search history', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(calls.clears).toBe(0);
-    expect(events.map((event) => event.payload?.['action'])).toContain(
-      'settings.clear-history.cancel',
-    );
+    expect(events.map((event) => event.payload?.action)).toContain('settings.clear-history.cancel');
   });
 
   it('[settings.history.clear] [settings.clear-history.confirm] clears once confirmed, closes the dialog and says so', async () => {
@@ -327,11 +336,12 @@ describe('clearing the search history', () => {
     expect(await screen.findByText('Search history cleared.')).toBeVisible();
     expect(events.map((event) => event.type)).toEqual([
       'action_performed',
+      'action_performed',
       'clear_history_confirmed',
       'history_clear_finished',
     ]);
-    expect(events[0]).toMatchObject({ payload: { action: 'settings.clear-history.confirm' } });
-    expect(events[2]).toMatchObject({ payload: { outcome: 'cleared' } });
+    expect(events[1]).toMatchObject({ payload: { action: 'settings.clear-history.confirm' } });
+    expect(events[3]).toMatchObject({ payload: { outcome: 'cleared' } });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(calls.clears).toBe(1);
     expect(calls.historyCleared).toBe(1);

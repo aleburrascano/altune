@@ -26,7 +26,8 @@ struct LibraryControls: View {
                         telemetry.perform(.libraryBrowseQuerySubmit)
                         model.setQuery(text)
                     },
-                    onClear: { text = "" }
+                    onClear: { text = "" },
+                    clearAction: .libraryBrowseQueryClear
                 )
                 if isTooShort {
                     MutedText(

@@ -2,6 +2,7 @@ import AltuneIcons
 import AltunePlayback
 import AltunePlayerWiring
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct QueueSheet: View {
@@ -33,7 +34,10 @@ struct QueueSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if !snapshot.upNext.isEmpty {
-                        Button(Strings.Playback.Queue.Clear.action, role: .destructive) {
+                        ActionButton(
+                            Strings.Playback.Queue.Clear.action, action: .queueClear,
+                            role: .destructive
+                        ) {
                             confirmingClear = true
                         }
                         .accessibilityIdentifier("queue-clear")
@@ -50,7 +54,10 @@ struct QueueSheet: View {
                 Strings.Playback.Queue.Clear.confirm, isPresented: $confirmingClear,
                 titleVisibility: .visible
             ) {
-                Button(Strings.Playback.Queue.ClearAll.action, role: .destructive) {
+                ActionButton(
+                    Strings.Playback.Queue.ClearAll.action, action: .queueClearAll,
+                    role: .destructive
+                ) {
                     clear(snapshot)
                 }
             }

@@ -7,4 +7,6 @@
 
 `spec/features/README.md` says what a feature file holds and how an item gets its owner. Paths and platform names live in `spec/catalog.config.json`, never in `model.mjs`, `resolve.mjs`, `cli.mjs` or `report.mjs`.
 
+The `actions` kind also proves each action with a tagged test per present platform: `kinds/actions.mjs` accepts `[<action id>]` only inside a web `it(`/`test(` title or an iOS `@Test("...")` display string, so a tag in a comment or a helper does not pass.
+
 The self-test is `__tests__/catalog.test.sh`, run by the `features` check. Its fixtures are in `__tests__/fixtures/repo`.

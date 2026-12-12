@@ -26,7 +26,13 @@
     {"id": "discover.retry", "screen": "search", "event": "action_performed"},
     {"id": "discover.favorite.toggle", "screen": "search", "event": "action_performed"},
     {"id": "discover.library.retry", "screen": "search", "event": "action_performed"},
-    {"id": "discover.recent.retry", "screen": "search", "event": "action_performed"}
+    {"id": "discover.recent.retry", "screen": "search", "event": "action_performed"},
+    {"id": "discover.result.play", "screen": "search", "event": "action_performed"},
+    {"id": "discover.result.retry", "screen": "search", "event": "action_performed", "absent": {"web": "the web result row has one Save button that records acquisition.track.retry when the saved track failed"}},
+    {"id": "discover.query.clear", "screen": "search", "event": "action_performed"},
+    {"id": "discover.original.search", "screen": "search", "event": "action_performed"},
+    {"id": "discover.see-all.open", "screen": "search", "event": "action_performed", "absent": {"web": "the web See all button records discover.filter.select, since it selects that kind's filter"}},
+    {"id": "discover.recent-clear.open", "screen": "search", "event": "action_performed", "absent": {"web": "the web Clear history button clears at once and records discover.recent.clear, with no confirm step to open"}}
   ],
   "routes": [
     {

@@ -77,6 +77,8 @@ public final class OfflineService: LocalAudioSource {
 
     public private(set) var entries: [String: PinnedEntry] = [:]
     public private(set) var indexSaveFailed = false
+    public private(set) var verification: SavedVerification?
+    public private(set) var indexLoadMs: Int?
     @ObservationIgnored public var onAttemptFailed:
         (@MainActor (_ trackID: String, _ failure: AttemptFailure, _ willRetry: Bool) -> Void)?
     @ObservationIgnored public var onSettled: (@MainActor (SaveSettlement) -> Void)?
@@ -123,7 +125,10 @@ public final class OfflineService: LocalAudioSource {
     public func signIn(userID: String) async {
         guard !userID.isEmpty, user != userID else { return }
         if user != nil { _ = await signOut() }
-        if case .found(let found, _) = index.load(), found.owner == userID {
+        let loadStarted = ContinuousClock.now
+        let loaded = index.load()
+        indexLoadMs = Self.milliseconds(since: loadStarted)
+        if case .found(let found, _) = loaded, found.owner == userID {
             entries = found.entries
         } else {
             _ = files.deleteAll()
@@ -236,6 +241,7 @@ public final class OfflineService: LocalAudioSource {
     }
 
     public func reconcile() {
+        let started = ContinuousClock.now
         guard user != nil, let onDisk = files.list() else { return }
         var byTrack: [String: StoredFile] = [:]
         for file in onDisk {
@@ -247,6 +253,9 @@ public final class OfflineService: LocalAudioSource {
                 files.delete(file.name)
             }
         }
+        verification = SavedVerification.of(
+            entries: Array(entries.values), onDisk: byTrack,
+            fileCheckMs: Self.milliseconds(since: started))
         entries = entries.compactMapValues { reconciled($0, file: byTrack[$0.trackID]) }
         persist()
         worker.enqueue(entries.values.filter { $0.status == .queued }.map(\.trackID).sorted())
@@ -305,6 +314,11 @@ public final class OfflineService: LocalAudioSource {
             return worker.handles(entry.trackID)
                 ? entry : .waiting(entry.trackID, .queued)
         }
+    }
+
+    private static func milliseconds(since start: ContinuousClock.Instant) -> Int {
+        let elapsed = start.duration(to: .now).components
+        return Int(elapsed.seconds) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
     }
 
     private func persist() {

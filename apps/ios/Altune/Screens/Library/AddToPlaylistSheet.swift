@@ -44,7 +44,9 @@ struct AddToPlaylistSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(Strings.Common.Cancel.action) { dismiss() }
+                    ActionButton(Strings.Common.Cancel.action, action: .playlistsPickerCancel) {
+                        dismiss()
+                    }
                 }
             }
             .task { await playlists.list.loadIfNeeded() }
@@ -61,7 +63,7 @@ struct AddToPlaylistSheet: View {
     }
 
     private var newPlaylistRow: some View {
-        Button {
+        ActionButton(.playlistsNewOpen) {
             isCreating = true
         } label: {
             row(icon: Icon.addCircleFilled, title: Strings.Library.Playlist.New.action, line: nil)

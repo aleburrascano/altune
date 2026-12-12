@@ -167,7 +167,7 @@ struct SettingsScreen: View {
         return VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             SettingsCard(label: Strings.Settings.Danger.title) {
                 removeDownloadsRow
-                Button {
+                ActionButton(.settingsClearHistoryOpen) {
                     isConfirmingClear = true
                 } label: {
                     SettingsRow(
@@ -184,7 +184,7 @@ struct SettingsScreen: View {
                 .disabled(history.isRunning)
                 .accessibilityIdentifier("settings-clear-history")
                 SettingsDivider()
-                Button(role: .destructive) {
+                ActionButton(.settingsSignOutOpen, role: .destructive) {
                     isConfirmingSignOut = true
                 } label: {
                     SettingsRow(

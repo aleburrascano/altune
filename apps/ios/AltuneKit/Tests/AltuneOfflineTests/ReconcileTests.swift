@@ -47,6 +47,41 @@ struct ReconcileTests {
         #expect(second.entry("t2")?.status == .ready)
     }
 
+    @Test("the check at sign-in counts the ready songs whose file is gone or the wrong size")
+    func verifiesReadySongs() async throws {
+        let first = await Rig().signedIn()
+        first.service.pinMany(["t1", "t2", "t3"])
+        try await first.settle()
+        try first.store.delete("offline-audio", "t1.m4a")
+        try first.store.write(Data("longer than before".utf8), "offline-audio", "t2.m4a")
+
+        let second = await first.relaunched().signedIn()
+        let check = try #require(second.service.verification)
+
+        #expect(check.checked == 3)
+        #expect(check.missing == 1)
+        #expect(check.sizeMismatched == 1)
+        #expect(!check.intact)
+        #expect(check.firstFailure == .fileMissing)
+        #expect(check.errorPct > 66 && check.errorPct < 67)
+        #expect(second.service.indexLoadMs != nil)
+    }
+
+    @Test("a check with every file in place is intact")
+    func verifiesIntact() async throws {
+        let first = await Rig().signedIn()
+        first.service.pin("t1")
+        try await first.settle()
+
+        let second = await first.relaunched().signedIn()
+        let check = try #require(second.service.verification)
+
+        #expect(check.checked == 1)
+        #expect(check.intact)
+        #expect(check.firstFailure == nil)
+        #expect(check.errorPct == 0)
+    }
+
     @Test("a whole file whose pin was still waiting counts as downloaded")
     func adoptsWholeFile() async throws {
         let first = await Rig().signedIn()

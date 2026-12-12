@@ -18,7 +18,10 @@
     {"id": "library-selection.select-all", "screen": "library", "event": "action_performed"},
     {"id": "library-selection.delete.confirm", "screen": "library", "event": "action_performed"},
     {"id": "library-selection.queue", "screen": "library", "event": "action_performed"},
-    {"id": "library-selection.delete.cancel", "screen": "library", "event": "action_performed"}
+    {"id": "library-selection.delete.cancel", "screen": "library", "event": "action_performed"},
+    {"id": "library-selection.playlist.add", "screen": "library", "event": "action_performed"},
+    {"id": "library-selection.delete.open", "screen": "library", "event": "action_performed"},
+    {"id": "library-selection.offline.apply", "screen": "library", "event": "action_performed", "absent": {"web": "a browser cannot pin audio files, so the web selection bar has no offline control"}}
   ],
   "strings": [
     "library.selection",

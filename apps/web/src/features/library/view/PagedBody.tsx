@@ -1,4 +1,5 @@
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import type { ActionName } from '@shared/telemetry';
 import {
@@ -103,11 +104,11 @@ export function PagedBody({
         />
       )}
       {query.hasNextPage && !query.isFetchNextPageError && (
-        <button
-          type="button"
+        <ActionButton
+          action="library-browse.more.load"
           className="button"
           disabled={query.isFetchingNextPage}
-          onClick={() => {
+          onAct={() => {
             nearEnd();
             void query.fetchNextPage();
           }}
@@ -115,7 +116,7 @@ export function PagedBody({
           {query.isFetchingNextPage
             ? strings.library.loading.status
             : strings.library.loadMore.action}
-        </button>
+        </ActionButton>
       )}
     </>
   );

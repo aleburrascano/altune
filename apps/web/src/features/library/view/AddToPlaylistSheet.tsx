@@ -4,6 +4,7 @@ import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { NameDialog } from '@features/library/view/NameDialog';
 import { useAddToPlaylist, useCreatePlaylist } from '@features/library/view/usePlaylistMutations';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { Dialog, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -54,17 +55,17 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
           {add.failure}
         </p>
       )}
-      <button
-        type="button"
+      <ActionButton
+        action="playlists.new.open"
         className="button"
         disabled={add.busy}
-        onClick={() => {
+        onAct={() => {
           setConfirmation(null);
           setCreating(true);
         }}
       >
         {strings.library.playlist.new.action}
-      </button>
+      </ActionButton>
       {list.isError && (
         <RetryNotice
           text={strings.library.playlists.failed({
@@ -82,11 +83,11 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
         <ul className="result-list dialog-list">
           {list.data.items.map((playlist) => (
             <li key={playlist.id}>
-              <button
-                type="button"
+              <ActionButton
+                action="playlists.track.add"
                 className="button option-button"
                 disabled={add.busy}
-                onClick={() => {
+                onGuardedAct={() => {
                   add.run({ playlistId: playlist.id, trackIds }, (outcome) => {
                     setConfirmation(addedText(outcome, playlist.name));
                   });
@@ -96,7 +97,7 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
                 <span className="muted result-line">
                   {strings.library.tracks.count({ count: playlist.trackCount })}
                 </span>
-              </button>
+              </ActionButton>
             </li>
           ))}
         </ul>
@@ -105,9 +106,9 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
         <p className="muted">{strings.library.addToPlaylist.empty}</p>
       )}
       <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <ActionButton action="playlists.picker.cancel" className="button" onAct={onClose}>
           {strings.library.addToPlaylist.done.action}
-        </button>
+        </ActionButton>
       </div>
     </Dialog>
   );

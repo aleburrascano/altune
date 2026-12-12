@@ -141,6 +141,35 @@ action_tree() {
 root=$(action_tree action-wired)
 expect 0 "an action named through a wrapper on web and iOS passes" "" --root "$root"
 
+root=$(action_tree action-web-untagged)
+printf 'it("presses", () => {});\n' >"$root/apps/web/src/features/feat/index.test.tsx"
+expect 1 "an action with no tagged web test fails" "carries [feat.go.press]" --root "$root"
+
+root=$(action_tree action-web-tag-outside-title)
+printf '// [feat.go.press]\nit("presses", () => { const x = "[feat.go.press]"; });\ndescribe("[feat.go.press]", () => {});\n' >"$root/apps/web/src/features/feat/index.test.tsx"
+expect 1 "a web tag outside an it or test title does not count" "carries [feat.go.press]" --root "$root"
+
+root=$(action_tree action-web-test-title)
+printf 'test("presses [feat.go.press]", () => {});\n' >"$root/apps/web/src/features/feat/index.test.tsx"
+expect 0 "a web test title with the tag passes" "" --root "$root"
+
+root=$(action_tree action-ios-untagged)
+printf '@Test("presses") func press() {}\n' >"$root/apps/ios/AltuneKit/Tests/PressTests.swift"
+expect 1 "an action with no tagged iOS test fails" "no @Test" --root "$root"
+
+root=$(action_tree action-ios-tag-in-comment)
+printf '// [feat.go.press]\nfunc press() { let s = "[feat.go.press]" }\n' >"$root/apps/ios/AltuneKit/Tests/PressTests.swift"
+expect 1 "an iOS tag outside a @Test display string does not count" "no @Test" --root "$root"
+
+root=$(action_tree action-ios-trait-before-name)
+printf '@Test(.tags(.ui), "presses [feat.go.press]") func press() {}\n' >"$root/apps/ios/AltuneKit/Tests/PressTests.swift"
+expect 0 "an iOS @Test with a trait and the tag passes" "" --root "$root"
+
+root=$(action_tree action-ios-absent-untagged)
+printf '{"says": "x", "code": {"web": ["apps/web/src/features/feat"], "ios": ["apps/ios/Altune/Feat"], "server": ["apps/api/feat"]}, "screens": ["home"], "routes": [{"id": "GET /v1/x"}], "strings": ["feat"], "cases": ["spec/cases/feat"], "events": ["action_performed"], "actions": [{"id": "feat.go.press", "screen": "home", "event": "action_performed", "absent": {"ios": "web only"}}]}\n' >"$root/spec/features/feat.json"
+printf '@Test("presses") func press() {}\n' >"$root/apps/ios/AltuneKit/Tests/PressTests.swift"
+expect 0 "an action absent on iOS needs no iOS tag" "" --root "$root"
+
 root=$(action_tree action-web-no-wrapper)
 printf 'export const load = () => route("/v1/x", {});\nexport const id = "feat.go.press";\n' >"$root/apps/web/src/features/feat/index.tsx"
 expect 1 "a declared action no web wrapper names is dead" "passes the action to a wrapper" --root "$root"

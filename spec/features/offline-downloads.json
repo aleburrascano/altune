@@ -13,7 +13,9 @@
   },
   "actions": [
     {"id": "offline-downloads.remove-all.confirm", "screen": "settings", "event": "remove_downloads_confirmed"},
-    {"id": "offline-downloads.track.remove", "screen": "library", "event": "remove_requested"}
+    {"id": "offline-downloads.track.remove", "screen": "library", "event": "remove_requested"},
+    {"id": "offline-downloads.remove-all.open", "screen": "settings", "event": "action_performed", "absent": {"web": "a browser cannot pin audio files, so the web settings page has no downloads card or remove-all control"}},
+    {"id": "offline-downloads.alert.dismiss", "screen": "library", "event": "action_performed", "absent": {"web": "a browser cannot pin audio files, so the web library never shows an offline downloads alert"}}
   ],
   "strings": [
     "offline.usage",

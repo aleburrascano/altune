@@ -175,6 +175,14 @@ expect 1 "rows without a maxRows are rejected" "rows.maxRows" "$root"
 root=$(tree implicit-declared "$(catalog "$(event screen_view operational live "$both" '' '"correlation_id":{"type":"id","id":"track_id"}')")")
 expect 1 "a field every event already carries is rejected" "is on every event already" "$root"
 
+request_catalog=$(catalog "$(event screen_view operational live "$both" '' '"correlation_id":{"type":"id","id":"correlation_id"}' '"correlation_id":"req-1"')")
+request_catalog=${request_catalog/'"idKinds":{'/'"idKinds":{"correlation_id":{"maxLength":64},'}
+root=$(tree request-correlation "$request_catalog")
+expect 0 "a request correlation id may be declared as an id of the correlation_id kind" "" "$root"
+
+root=$(tree session-declared "$(catalog "$(event screen_view operational live "$both" '' '"session_id":{"type":"id","id":"track_id"}')")")
+expect 1 "the session id is still rejected when declared" "is on every event already" "$root"
+
 root=$(tree null-required "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id","required":true}' '"item":null')")")
 expect 1 "a null for a required field is rejected" "item" "$root"
 

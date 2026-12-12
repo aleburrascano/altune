@@ -49,7 +49,7 @@ struct FeaturingMaintenanceTests {
         #expect(model.state.value?.total == 1)
     }
 
-    @Test("the backfill goes page by page until the server says it is done, and adds up")
+    @Test("[settings.backfill.run] the backfill goes page by page until the server says it is done")
     func backfill() async {
         await rig.maintenance.onBackfill { offset in
             switch offset {

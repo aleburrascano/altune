@@ -19,6 +19,14 @@ type synthEvent struct {
 	CorrelationID string         `json:"correlation_id"`
 	OffsetMs      int            `json:"offset_ms"`
 	Payload       map[string]any `json:"payload"`
+	Platform      string         `json:"platform"`
+}
+
+func (e synthEvent) platformOrWeb() string {
+	if e.Platform == "" {
+		return "web"
+	}
+	return e.Platform
 }
 
 type synthJourneys struct {
@@ -73,9 +81,9 @@ func seedJourney(t *testing.T, tx pgx.Tx, events []synthEvent, syncedFromProd bo
 		}
 		if _, err := tx.Exec(t.Context(),
 			`INSERT INTO `+event.Table+` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod)
-			 VALUES ($1, $2, $3, $4::jsonb, $5, 'web', '1.0', $6)`,
+			 VALUES ($1, $2, $3, $4::jsonb, $5, $7, '1.0', $6)`,
 			synthUser, event.EventType, event.CorrelationID, string(payload),
-			synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond), syncedFromProd); err != nil {
+			synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond), syncedFromProd, event.platformOrWeb()); err != nil {
 			t.Fatalf("seed %s %s: %v", event.Table, event.EventType, err)
 		}
 	}
@@ -188,8 +196,8 @@ func seedOpenEvent(t *testing.T, tx pgx.Tx, event synthEvent) {
 	}
 	if _, err := tx.Exec(t.Context(),
 		`INSERT INTO open_client_events (event_type, event_id, correlation_id, payload, occurred_at, platform, app_version)
-		 VALUES ($1, uuid_generate_v4(), $2, $3::jsonb, $4, 'web', '1.0')`,
-		event.EventType, event.CorrelationID, string(payload), synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond)); err != nil {
+		 VALUES ($1, uuid_generate_v4(), $2, $3::jsonb, $4, $5, '1.0')`,
+		event.EventType, event.CorrelationID, string(payload), synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond), event.platformOrWeb()); err != nil {
 		t.Fatalf("seed the open %s: %v", event.EventType, err)
 	}
 }
@@ -216,6 +224,31 @@ func TestSLOQueries_ASignedOutStartJoinsItsSignedInEndByCorrelationIdAlone(t *te
 
 	if good != 1 || total != 1 {
 		t.Errorf("%s counted good=%d total=%d, want good=1 total=1", slo, good, total)
+	}
+}
+
+func TestSLOQueries_AnIOSOnlySLODoesNotCountAWebStart(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	const slo = "offline-open-1s"
+	pair := readSynth(t)[slo]
+	var spec domain.SLOSpec
+	for _, candidate := range domain.SLOSpecs() {
+		if candidate.Name == slo {
+			spec = candidate
+		}
+	}
+	web := withCorrelation(pair.Bad, "00000000-0000-4000-8000-0000000000d1")
+	for i := range web {
+		web[i].Platform = "web"
+	}
+	tx := inTx(t, dbtest.Pool(t))
+	seedJourney(t, tx, pair.Good, false)
+	seedJourney(t, tx, web, false)
+
+	good, total := runQuery(t, tx, queriesByID()[spec.Query], spec.Column)
+
+	if good != 1 || total != 1 {
+		t.Errorf("%s counted good=%d total=%d with a web open beside an iOS one, want good=1 total=1", slo, good, total)
 	}
 }
 

@@ -124,6 +124,8 @@ const (
 	InteractionTypeSaveFinished
 	InteractionTypeSaveStateShown
 	InteractionTypeStorageShown
+	InteractionTypeSavedListShown
+	InteractionTypeSavedVerified
 )
 
 var interactionTypeNames = map[InteractionType]string{
@@ -238,6 +240,8 @@ var interactionTypeNames = map[InteractionType]string{
 	InteractionTypeSaveFinished:              "save_finished",
 	InteractionTypeSaveStateShown:            "save_state_shown",
 	InteractionTypeStorageShown:              "storage_shown",
+	InteractionTypeSavedListShown:            "saved_list_shown",
+	InteractionTypeSavedVerified:             "saved_verified",
 }
 
 func (e InteractionType) String() string {

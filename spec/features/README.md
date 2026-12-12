@@ -17,7 +17,7 @@ Only `says` and `code` are required. A missing key means none.
 | `errors` | codes or `prefix.*` | claimed only where the module that owns the namespace is shared |
 | `strings` | key prefixes, or `{ "prefix", "platforms", "reason" }` | claimed from `packages/strings/en` |
 | `cases` | files or folders | claimed from `spec/cases` and the Swift-only cases |
-| `actions` | `[{ "id", "screen", "event", "absent" }]` | a user action and the one live event that records it. The id is `<feature>.<noun>.<verb>`. `absent` is optional, as on a route: `{ "web": "reason" }` for an action one client does not have by design |
+| `actions` | `[{ "id", "screen", "event", "absent" }]` | a user action and the one live event that records it. The id is `<feature>.<noun>.<verb>`. `absent` is optional, as on a route: `{ "web": "reason" }` for an action one client does not have by design. Every action needs a test tagged with its id on each platform that has it: on web an `it(` or `test(` title under the feature's web code containing `[<id>]`, on iOS a Swift Testing `@Test("... [<id>]")` display string under `apps/ios/AltuneKit/Tests` or `apps/ios/AltuneTests`. A tag in a comment, a `describe` or a plain string does not count |
 | `server` | `tables`, `jobs`, `outbound`, `publishes`, `caches`, `config` | server facts, validated for shape; their wiring is checked once the Go facts program exists |
 
 SLOs carry the link the other way: each SLO in `spec/slo` has `metadata.labels.feature: <id>`, and `slo-specs` fails an SLO whose label names no file here. Icons are derived from the code a feature lists.

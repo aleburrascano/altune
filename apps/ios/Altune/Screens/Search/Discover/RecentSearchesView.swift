@@ -39,11 +39,13 @@ struct RecentSearchesView: View {
             HStack {
                 SectionTitle(Strings.Search.Recent.title)
                 Spacer()
-                Button(Strings.Search.Recent.Clear.action) { confirmingClear = true }
-                    .textStyle(.bodyStrong)
-                    .foregroundStyle(palette.accentText)
-                    .frame(minHeight: Tokens.Size.touchTarget)
-                    .disabled(model.isClearing)
+                ActionButton(Strings.Search.Recent.Clear.action, action: .discoverRecentClearOpen) {
+                    confirmingClear = true
+                }
+                .textStyle(.bodyStrong)
+                .foregroundStyle(palette.accentText)
+                .frame(minHeight: Tokens.Size.touchTarget)
+                .disabled(model.isClearing)
             }
             if let failure = model.clearFailure {
                 ActionMessages(failure: failure, notice: nil)

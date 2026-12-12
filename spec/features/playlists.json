@@ -26,7 +26,17 @@
     {"id": "playlists.track-remove.cancel", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.load.retry", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.picker.retry", "screen": "library_playlist", "event": "action_performed"},
-    {"id": "playlists.add-tracks.retry", "screen": "library_playlist", "event": "action_performed"}
+    {"id": "playlists.add-tracks.retry", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.new.open", "screen": "library", "event": "action_performed"},
+    {"id": "playlists.name.cancel", "screen": "library", "event": "action_performed"},
+    {"id": "playlists.picker.open", "screen": "library", "event": "action_performed"},
+    {"id": "playlists.picker.cancel", "screen": "library", "event": "action_performed"},
+    {"id": "playlists.add-tracks.open", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.add-tracks.cancel", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.rename.open", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.delete.open", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.track-remove.open", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.offline.apply", "screen": "library_playlist", "event": "action_performed", "absent": {"web": "a browser cannot pin audio files, so the web playlist page has no offline control"}}
   ],
   "routes": [
     {

@@ -73,7 +73,7 @@ struct SearchSignalsTests {
         #expect(seen.typed == 1)
     }
 
-    @Test("[discover.query.submit] a first page with results is shown to the port once")
+    @Test("[discover.query.submit] a first page with results is shown once a row appears")
     func firstPageShown() async {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
@@ -82,6 +82,9 @@ struct SearchSignalsTests {
 
         await model.submit("daft")
 
+        #expect(seen.shown.isEmpty)
+        model.results?.rowAppeared()
+        model.results?.rowAppeared()
         #expect(seen.shown.count == 1)
         #expect(seen.shown.first?.searchID == "search-1")
         #expect(seen.shown.first?.count == 2)

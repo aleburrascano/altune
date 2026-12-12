@@ -942,6 +942,79 @@ describe('selecting several tracks', () => {
   });
 });
 
+describe('the library page controls', () => {
+  it('[playlists.new.open] [playlists.name.cancel] opening the new playlist dialog and cancelling it are recorded', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(portsWith({}), TRACKS, null, recorded.telemetry);
+
+    await user.click(await screen.findByRole('button', { name: 'New playlist' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(performedActions(recorded)).toEqual([
+      { action: 'playlists.new.open' },
+      { action: 'playlists.name.cancel' },
+    ]);
+  });
+
+  it('[library-browse.query.clear] clearing the library search is recorded', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(portsWith({}), TRACKS, null, recorded.telemetry);
+    await user.type(await screen.findByRole('searchbox'), 'ab');
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'library-browse.query.clear' }]);
+  });
+
+  it('[library-browse.more.load] loading the next page is recorded', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () =>
+            Promise.resolve(trackPageOf([trackOf()], { total: TOTAL_TRACKS, hasMore: true })),
+        },
+      }),
+      TRACKS,
+      null,
+      recorded.telemetry,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+
+    expect(performedActions(recorded)).toContainEqual({ action: 'library-browse.more.load' });
+  });
+
+  it('[library-selection.playlist.add] [library-selection.delete.open] adding the selection to a playlist and asking to delete it are recorded', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ id: 'a', title: 'First Light' })])),
+        },
+      }),
+      TRACKS,
+      null,
+      recorded.telemetry,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select First Light' }));
+    const before = performedActions(recorded).length;
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Add to playlist' }));
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
+
+    expect(performedActions(recorded).slice(before)).toEqual([
+      { action: 'library-selection.delete.open' },
+      { action: 'library-selection.delete.cancel' },
+      { action: 'library-selection.playlist.add' },
+      { action: 'playlists.picker.cancel' },
+    ]);
+  });
+});
+
 describe('the library albums and artists', () => {
   it('lists albums A to Z by default as links to their own library page', async () => {
     const asked: PageRequest[] = [];

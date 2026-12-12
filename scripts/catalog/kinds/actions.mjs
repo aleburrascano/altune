@@ -73,11 +73,18 @@ function wrapperUses(ctx) {
   });
 }
 
+function tagPattern(platform, id) {
+  const tag = `\\[${id.replaceAll('.', '\\.')}\\]`;
+  return platform === 'web'
+    ? new RegExp(`\\b(?:it|test)(?:\\.only|\\.concurrent)?\\(\\s*(["'\`])(?:(?!\\1)[^\\n])*${tag}`)
+    : new RegExp(`@Test\\([^\\n]*?"[^"\\n]*${tag}[^"\\n]*"`);
+}
+
 function tested(ctx, feature, platform, id) {
   const roots = platform === 'web' ? (feature.code.web ?? []) : ctx.config.roots.ios.tests;
-  const tag = `[${id}]`;
+  const pattern = tagPattern(platform, id);
   return sourceFiles(ctx, roots, EXTENSIONS[platform]).some(
-    (path) => isTestFile(path) && ctx.files.read(path).includes(tag),
+    (path) => isTestFile(path) && pattern.test(ctx.files.read(path)),
   );
 }
 
@@ -144,7 +151,9 @@ export default defineKind({
         );
       if (!tested(ctx, feature, platform, id))
         problems.push(
-          `action ${id}: no test title carries [${id}]; tag the test that proves the action`,
+          platform === 'web'
+            ? `action ${id}: no it(...) or test(...) title in a test under the feature's web code carries [${id}]; tag the test that proves the action`
+            : `action ${id}: no @Test("...") display string under apps/ios tests carries [${id}]; tag the test that proves the action`,
         );
     }
     return problems;

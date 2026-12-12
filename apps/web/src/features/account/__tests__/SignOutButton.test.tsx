@@ -4,6 +4,7 @@ import { AuthApiError } from '@shared/auth';
 import { AccountTestBed } from '@testing/AccountTestBed';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -14,9 +15,13 @@ const REFUSED: SignOutReply = {
   error: new AuthApiError('AuthApiError', 'refused', STATUS_SERVER_ERROR, undefined),
 };
 
-function renderButton(fake: FakeAuthSource, onConfirmed?: () => void) {
+function renderButton(
+  fake: FakeAuthSource,
+  onConfirmed?: () => void,
+  telemetry = recordingTelemetry().telemetry,
+) {
   render(
-    <AccountTestBed source={fake.source}>
+    <AccountTestBed source={fake.source} telemetry={telemetry}>
       <SignOutButton onConfirmed={onConfirmed} />
     </AccountTestBed>,
   );
@@ -37,14 +42,19 @@ describe('SignOutButton', () => {
     expect(fake.signOutCount()).toBe(0);
   });
 
-  it('asks first, and cancel goes back without ending the session', async () => {
+  it('[settings.sign-out.open] [settings.sign-out.cancel] asks first, and cancel goes back without ending the session', async () => {
     const fake = fakeAuthSource();
-    const user = renderButton(fake);
+    const recorded = recordingTelemetry();
+    const user = renderButton(fake, undefined, recorded.telemetry);
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(confirmGroup()).toHaveTextContent('Sign out of Altune?');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
+    expect(performedActions(recorded)).toEqual([
+      { action: 'settings.sign-out.open' },
+      { action: 'settings.sign-out.cancel' },
+    ]);
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
     expect(fake.signOutCount()).toBe(0);
   });

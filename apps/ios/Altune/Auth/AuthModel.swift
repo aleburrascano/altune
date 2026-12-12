@@ -35,6 +35,7 @@ final class AuthModel {
     private(set) var passwordNotice: String?
     var draft = SignInDraft()
     @ObservationIgnored private(set) var openedForQueue: Journey<AppOpenedStart>?
+    @ObservationIgnored private(set) var openedForSaved: Journey<AppOpenedStart>?
 
     private let service: AuthService
     private let flows: AccountFlows
@@ -55,6 +56,7 @@ final class AuthModel {
     func start(opening launchLink: URL? = nil) async {
         let opened = flows.openApp()
         openedForQueue = opened.fork()
+        openedForSaved = opened.fork()
         let events = await service.events()
         await restore(resolving: opened)
         if let launchLink { await handle(url: launchLink) }

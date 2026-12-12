@@ -94,6 +94,8 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   password_updated: true,
   others_revoke_finished: true,
   app_opened: true,
+  saved_list_shown: true,
+  saved_verified: true,
   session_resolved: true,
   refresh_started: true,
   refresh_done: true,

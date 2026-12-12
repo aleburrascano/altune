@@ -2,7 +2,7 @@ import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { refusalText } from '@features/download/core/retry';
 import { useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { strings } from '@generated/strings';
-import { usePerformAction } from '@shared/actions';
+import { ActionButton, usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { beginRetryTapped, holdStarted, useTelemetry } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
@@ -28,12 +28,12 @@ export function RetryButton({ entry }: RetryButtonProps) {
   const message = refused ?? failed;
   return (
     <div className="hit-controls">
-      <button
-        type="button"
+      <ActionButton
+        action="acquisition.track.retry"
         className="button"
         aria-label={label}
         disabled={retry.isPending}
-        onClick={() => {
+        onGuardedAct={() => {
           if (retry.isPending) return;
           perform(
             'acquisition.track.retry',
@@ -43,7 +43,7 @@ export function RetryButton({ entry }: RetryButtonProps) {
         }}
       >
         {retry.isPending ? strings.download.retry.pending.status : strings.download.retry.action}
-      </button>
+      </ActionButton>
       {message !== null && (
         <p role="alert" className="alert">
           {message}

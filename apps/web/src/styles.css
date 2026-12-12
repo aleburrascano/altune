@@ -281,7 +281,13 @@ label {
   min-height: var(--size-touch-target);
   align-items: center;
   padding: 0 var(--spacing-md);
+  border: 0;
   border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  width: 100%;
   cursor: pointer;
 }
 

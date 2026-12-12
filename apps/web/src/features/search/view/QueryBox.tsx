@@ -2,6 +2,7 @@ import { suggestionLabel } from '@features/search/core/display';
 import type { Suggestion } from '@features/search/core/hit';
 import { MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { useId, useState } from 'react';
 
@@ -107,16 +108,16 @@ export function SearchBox({
             onKeyDown={onKeyDown}
           />
           {value !== '' && (
-            <button
-              type="button"
+            <ActionButton
+              action="discover.query.clear"
               className="button"
-              onClick={() => {
+              onAct={() => {
                 close();
                 onClear();
               }}
             >
               {strings.search.query.clear.action}
-            </button>
+            </ActionButton>
           )}
         </div>
         {hint !== null && (
@@ -132,8 +133,9 @@ export function SearchBox({
             className="suggestions"
           >
             {suggestions.map((suggestion, index) => (
-              <div
+              <ActionButton
                 key={`${suggestion.kind}-${suggestion.text}`}
+                action="discover.suggestion.pick"
                 id={`${ids}-option-${String(index)}`}
                 role="option"
                 aria-selected={index === active}
@@ -142,16 +144,13 @@ export function SearchBox({
                 onMouseDown={(event) => {
                   event.preventDefault();
                 }}
-                onClick={() => {
+                onGuardedAct={() => {
                   pick(suggestion.text);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') pick(suggestion.text);
                 }}
               >
                 <span>{suggestion.text}</span>
                 <span className="muted result-line">{suggestionLabel(suggestion.kind)}</span>
-              </div>
+              </ActionButton>
             ))}
           </div>
         )}

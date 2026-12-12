@@ -33,12 +33,11 @@ import { useImpressions } from '@features/search/view/useImpressions';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
-import { ActionButton } from '@shared/actions';
+import { ActionButton, ActionLink } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 const NO_PAGES: readonly SearchPage[] = [];
 
@@ -176,9 +175,9 @@ export function ResultsSection({ query }: ResultsSectionProps) {
       {correction !== null && (
         <p className="notice">
           {strings.search.results.corrected.status({ query: correction.corrected })}
-          <Link to={searchPath(correction.original)}>
+          <ActionLink action="discover.original.search" to={searchPath(correction.original)}>
             {strings.search.results.original.action({ query: correction.original })}
-          </Link>
+          </ActionLink>
         </p>
       )}
       {view === 'results' && first?.partial === true && (

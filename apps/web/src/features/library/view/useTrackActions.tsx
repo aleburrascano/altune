@@ -23,6 +23,7 @@ const NO_IDS: readonly string[] = [];
 export interface DangerAction {
   readonly action: ActionName;
   readonly cancelAction: ActionName;
+  readonly openAction: ActionName;
   readonly label: string;
   readonly labelFor: (track: LibraryTrack) => string;
   readonly title: string;
@@ -62,6 +63,7 @@ export function useDeleteDanger(): DangerAction {
   return {
     action: 'library-browse.track.delete',
     cancelAction: 'library-browse.track-delete.cancel',
+    openAction: 'library-browse.track-delete.open',
     label: strings.library.delete.action,
     labelFor: (track) => strings.library.track.delete.label({ title: track.title }),
     title: strings.library.track.delete.title,
@@ -205,6 +207,7 @@ export function useTrackActions(
       setNumbering(track);
     },
     addToPlaylist: setAdding,
+    dangerOpenAction: danger.openAction,
     dangerLabel: danger.label,
     dangerLabelFor: danger.labelFor,
     askDanger: (track) => {
@@ -251,7 +254,7 @@ export function useTrackActions(
           }
           onSubmit={(trackNumber) => {
             if (!inFlight.enter('renumber')) return;
-            perform('library-browse.track-number.set');
+            perform('library-browse.track-number.save');
             renumber.mutate({ track: numbering, trackNumber });
           }}
           onClose={() => {

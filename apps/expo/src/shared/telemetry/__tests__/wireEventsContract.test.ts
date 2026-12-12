@@ -122,6 +122,8 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   save_finished: true,
   save_state_shown: true,
   storage_shown: true,
+  saved_list_shown: true,
+  saved_verified: true,
 };
 
 const clientTypes = Object.keys(CLIENT_EVENT_TYPES).sort();

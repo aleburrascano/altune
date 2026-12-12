@@ -6,6 +6,7 @@ import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { PagedBody } from '@features/library/view/PagedBody';
 import { useAddToPlaylist } from '@features/library/view/usePlaylistMutations';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { Dialog, useDebouncedValue } from '@shared/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -95,21 +96,21 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
         </p>
       )}
       <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <ActionButton action="playlists.add-tracks.cancel" className="button" onAct={onClose}>
           {strings.common.cancel.action}
-        </button>
-        <button
-          type="button"
+        </ActionButton>
+        <ActionButton
+          action="playlists.track.add"
           className="button button-primary"
           disabled={picked.length === 0 || add.busy}
-          onClick={() => {
+          onGuardedAct={() => {
             add.run({ playlistId: playlist.id, trackIds: picked }, onClose);
           }}
         >
           {add.busy
             ? strings.library.addTracks.pending.status
             : strings.library.addTracks.action({ count: picked.length })}
-        </button>
+        </ActionButton>
       </div>
     </Dialog>
   );

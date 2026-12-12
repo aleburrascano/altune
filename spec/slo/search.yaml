@@ -224,7 +224,7 @@ metadata:
     altune.app/end: result_picked
     altune.app/valid: the search ended in a pick; searches with no pick are counted in search-found-something instead
     altune.app/source: 'Success@1 and MRR as click-based relevance measures: https://meilisearch.com/blog/search-relevance-metrics'
-    altune.app/judge: 'the person: the position they tapped or added. A pick on result 1 is right; a pick lower down is a
+    altune.app/judge: 'the person: the position they tapped or added. A pick on the first result (position 0) is right; a pick lower down is a
       miss the ranking should fix; a refine within 30 s with no pick is also a miss'
   labels:
     feature: discover
@@ -246,14 +246,14 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
-              positionMax: 1
+              positionMax: 0
         total:
           metricSource:
             metricSourceRef: client-events
             spec:
               journey: pick
   objectives:
-  - displayName: 80% of picks are result 1 (success@1)
+  - displayName: 80% of picks are the first result (success@1)
     target: 0.8
   alertPolicies:
   - alertPolicyRef: default
@@ -287,7 +287,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
-              positionMax: 3
+              positionMax: 2
         total:
           metricSource:
             metricSourceRef: client-events
@@ -327,14 +327,14 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
-              positionMax: 1
+              positionMax: 0
         total:
           metricSource:
             metricSourceRef: client-events
             spec:
               journey: pick
   objectives:
-  - displayName: 92% are result 1
+  - displayName: 92% are the first result
     target: 0.92
 ---
 apiVersion: openslo/v1

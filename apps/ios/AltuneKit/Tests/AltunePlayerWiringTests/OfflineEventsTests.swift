@@ -189,6 +189,47 @@ struct OfflineEventsTests {
         #expect(types.filter { $0 == .saveFinished }.count == 2)
     }
 
+    @Test("the saved check ends the app-open journey as saved_verified, once")
+    func savedVerified() throws {
+        let opened = ClientEvent.beginAppOpened(env: env)
+
+        let ended = try #require(
+            OfflineEvents.savedVerified(
+                opened.journey, intact: false, failure: .fileMissing, errorPct: 25))
+
+        #expect(ended.type == .savedVerified)
+        #expect(ended.payload?["intact"] == .bool(false))
+        #expect(ended.payload?["failure_cause"] == .string("file_missing"))
+        #expect(ended.payload?["error_pct"] == .number(25))
+        #expect(
+            OfflineEvents.savedVerified(opened.journey, intact: true, failure: nil, errorPct: 0)
+                == nil)
+    }
+
+    @Test("an intact saved check leaves failure_cause out")
+    func savedVerifiedIntact() throws {
+        let opened = ClientEvent.beginAppOpened(env: env)
+
+        let ended = try #require(
+            OfflineEvents.savedVerified(opened.journey, intact: true, failure: nil, errorPct: 0))
+
+        #expect(ended.payload?["intact"] == .bool(true))
+        #expect(ended.payload?["failure_cause"] == nil)
+    }
+
+    @Test("the saved list ends the app-open journey as saved_list_shown with its timings")
+    func savedListShown() throws {
+        let opened = ClientEvent.beginAppOpened(env: env)
+
+        let ended = try #require(
+            OfflineEvents.savedListShown(opened.journey, indexLoadMs: 12, fileCheckMs: 30))
+
+        #expect(ended.type == .savedListShown)
+        #expect(ended.payload?["index_load_ms"] == .int(12))
+        #expect(ended.payload?["file_check_ms"] == .int(30))
+        #expect(OfflineEvents.savedListShown(opened.journey, indexLoadMs: 1, fileCheckMs: 1) == nil)
+    }
+
     @Test("[offline-downloads.track.remove] a removal reports what went and what stayed, once")
     func removeFinished() throws {
         let started = ClientEvent.beginRemoveRequested(env: env)

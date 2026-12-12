@@ -86,6 +86,8 @@ const (
 	ClientEventSaveReady                 ClientEventType = "save_ready"
 	ClientEventSaveFinished              ClientEventType = "save_finished"
 	ClientEventSaveStateShown            ClientEventType = "save_state_shown"
+	ClientEventSavedListShown            ClientEventType = "saved_list_shown"
+	ClientEventSavedVerified             ClientEventType = "saved_verified"
 	ClientEventStorageShown              ClientEventType = "storage_shown"
 	ClientEventRemoveRequested           ClientEventType = "remove_requested"
 	ClientEventRemoveFinished            ClientEventType = "remove_finished"
@@ -176,6 +178,8 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventSaveReady):                 ClientEventSaveReady,
 	string(ClientEventSaveFinished):              ClientEventSaveFinished,
 	string(ClientEventSaveStateShown):            ClientEventSaveStateShown,
+	string(ClientEventSavedListShown):            ClientEventSavedListShown,
+	string(ClientEventSavedVerified):             ClientEventSavedVerified,
 	string(ClientEventStorageShown):              ClientEventStorageShown,
 	string(ClientEventRemoveRequested):           ClientEventRemoveRequested,
 	string(ClientEventRemoveFinished):            ClientEventRemoveFinished,

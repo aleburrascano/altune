@@ -94,6 +94,26 @@ node "$script" --synth "$root" | cmp -s - "$synth" || fail "--synth is not deter
 shape=$(node "$PWD/__tests__/synthShape.mjs" "$synth") || fail "the synthetic journeys are wrong: $shape"
 
 root=$(tree)
+mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/pending: the end is sent only after sign-in'
+expect 0 "an SLO held with a reason is generated" "wrote $generated" "$root"
+grep -qF 'Name: "play-start-fast", Feature: "play", Tier: "headline", Shape: "timed", Target: 0.95, WindowDays: 28, Policy: "default", Events: []string{"play_requested", "audio_audible"}, Pending: []string{"the end is sent only after sign-in"}' "$root/$generated" || fail "a held SLO does not carry its reason in Pending"
+
+root=$(tree)
+mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/pending: " "'
+expect 1 "a hold without a reason fails" "altune.app/pending must be the reason" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/platform: ios'
+expect 0 "an SLO scoped to a platform is generated" "wrote $generated" "$root"
+scoped=$root/$generated
+grep -qF "s.platform = 'ios'" "$scoped" || fail "the start of a platform-scoped SLO is not filtered to its platform"
+[ "$(grep -c '{ID: "q' "$scoped")" = 8 ] || fail "a platform-scoped SLO must not share a query with an unscoped one"
+
+root=$(tree)
+mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/platform: desktop'
+expect 1 "a platform that no client reports fails" "altune.app/platform must be one of web, ios" "$root"
+
+root=$(tree)
 mutate "$root/spec/slo/play.yaml" "endWithinMs: 1000" $'endWithinMs: 1000\n'"${indent}bogusMax: 3"
 expect 1 "an unknown key fails, naming it and the fields tried" "play-start-fast: good.bogusMax: no field bogus or bogus_max on audio_audible or play_requested" "$root"
 

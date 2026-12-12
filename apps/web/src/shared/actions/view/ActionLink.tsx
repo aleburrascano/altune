@@ -25,6 +25,7 @@ interface JourneyStarter<Start extends ClientEventType> {
 
 interface ActionLinkProps extends LinkProps {
   readonly action: ActionName;
+  readonly onGuardedAct?: () => void;
 }
 
 interface ActionNavLinkProps<Start extends ClientEventType> extends NavLinkProps {
@@ -32,13 +33,14 @@ interface ActionNavLinkProps<Start extends ClientEventType> extends NavLinkProps
   readonly journey?: JourneyStarter<Start>;
 }
 
-export function ActionLink({ action, ...native }: ActionLinkProps) {
+export function ActionLink({ action, onGuardedAct, ...native }: ActionLinkProps) {
   const perform = usePerformAction();
   return (
     <Link
       {...native}
       onClick={() => {
-        perform(action);
+        if (onGuardedAct === undefined) perform(action);
+        else onGuardedAct();
       }}
     />
   );

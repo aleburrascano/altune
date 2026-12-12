@@ -3395,7 +3395,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3406,7 +3407,8 @@
             "elapsed_ms": 250,
             "intact": true,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ],
       "bad": [
@@ -3418,7 +3420,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3429,7 +3432,8 @@
             "elapsed_ms": 250,
             "intact": false,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ]
     },
@@ -3444,7 +3448,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3455,7 +3460,8 @@
             "elapsed_ms": 250,
             "intact": true,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ],
       "bad": [
@@ -3467,7 +3473,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3478,7 +3485,8 @@
             "elapsed_ms": 250,
             "intact": false,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ]
     },
@@ -3493,7 +3501,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3504,7 +3513,8 @@
             "elapsed_ms": 0,
             "index_load_ms": 250,
             "file_check_ms": 250
-          }
+          },
+          "platform": "ios"
         }
       ],
       "bad": [
@@ -3516,7 +3526,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3527,7 +3538,8 @@
             "elapsed_ms": 1001,
             "index_load_ms": 250,
             "file_check_ms": 250
-          }
+          },
+          "platform": "ios"
         }
       ]
     },
@@ -5327,7 +5339,7 @@
           "correlation_id": "c77dc155-f75c-451f-8747-83ca27ab59dc",
           "offset_ms": 0,
           "payload": {
-            "position": 2,
+            "position": 1,
             "kind": "track",
             "section": "top"
           }
@@ -5356,7 +5368,7 @@
           "correlation_id": "8dd3d510-27b1-4a0b-87c0-b88f18199740",
           "offset_ms": 0,
           "payload": {
-            "position": 2,
+            "position": 1,
             "kind": "track",
             "section": "top"
           }
@@ -5385,7 +5397,7 @@
           "correlation_id": "1a96ceaa-37cb-496a-8ffd-f4d9a6e9da0d",
           "offset_ms": 0,
           "payload": {
-            "position": 4,
+            "position": 3,
             "kind": "track",
             "section": "top"
           }

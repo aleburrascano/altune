@@ -60,9 +60,9 @@ export function LibraryControls({
               }}
             />
             {text !== '' && (
-              <button type="button" className="button" onClick={onClear}>
+              <ActionButton action="library-browse.query.clear" className="button" onAct={onClear}>
                 {strings.library.search.clear.action}
-              </button>
+              </ActionButton>
             )}
           </div>
           {hint !== null && (

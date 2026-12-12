@@ -132,6 +132,39 @@ describe('web eslint keeps tests deterministic', () => {
   });
 });
 
+describe('web eslint counts every control through the action wrapper', () => {
+  const RULE = 'local/controls-through-actions';
+  const WRAPPER_FILE = 'src/shared/actions/view/Probe.tsx';
+  const rawButton = 'export const probe = <button type="button">Go</button>;\n';
+
+  it('reports a raw button in a view', async () => {
+    assert.ok((await ruleIdsFor(VIEW_FILE, rawButton)).includes(RULE));
+  });
+
+  it('reports an onClick on a plain element', async () => {
+    const code = 'export const probe = <div onClick={() => undefined}>Go</div>;\n';
+
+    assert.ok((await ruleIdsFor(VIEW_FILE, code)).includes(RULE));
+  });
+
+  it('allows the wrapper module to draw the raw button', async () => {
+    assert.ok(!(await ruleIdsFor(WRAPPER_FILE, rawButton)).includes(RULE));
+  });
+
+  it('allows a view that goes through the wrapper', async () => {
+    const code =
+      'import { ActionButton } from \'@shared/actions\';\nexport const probe = <ActionButton action="app-shell.tab.select" onAct={() => undefined}>Go</ActionButton>;\n';
+
+    assert.ok(!(await ruleIdsFor(VIEW_FILE, code)).includes(RULE));
+  });
+
+  it('cannot be switched off by a comment', async () => {
+    const code = `/* eslint-disable local/controls-through-actions */\n${rawButton}`;
+
+    assert.ok((await ruleIdsFor(VIEW_FILE, code)).includes(RULE));
+  });
+});
+
 describe('web eslint bans Promise.race everywhere', () => {
   it('reports Promise.race', async () => {
     const code = 'export const probe = Promise.race([Promise.resolve(1)]);\n';

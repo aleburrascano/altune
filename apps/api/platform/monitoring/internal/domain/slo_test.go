@@ -109,3 +109,21 @@ func TestNotEvaluatingReport_ListsEverySLOAndKeepsPendingEventsVisible(t *testin
 		t.Errorf("states = %v, %v", report.Statuses[0].State, report.Statuses[1].State)
 	}
 }
+
+func TestAnSLOHeldByItsSpecReportsPendingEventsEvenWhenItsEventsAreLive(t *testing.T) {
+	held := map[string]bool{
+		"offline-open-1s":                  true,
+		"offline-durable-ready-is-real":    true,
+		"offline-durable-survives-updates": true,
+		"offline-storage-shown-true":       true,
+	}
+	for _, spec := range domain.SLOSpecs() {
+		if held[spec.Name] && !domain.HasPendingEvents(spec) {
+			t.Errorf("%s is held in spec/slo but reports no pending events", spec.Name)
+		}
+		delete(held, spec.Name)
+	}
+	for name := range held {
+		t.Errorf("%s is not a generated SLO", name)
+	}
+}

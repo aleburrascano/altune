@@ -2,6 +2,7 @@ import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { phaseLabel } from '@features/download/core/phase';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
 import { Dialog, Thumb } from '@shared/ui';
 
 interface DownloadsSheetProps {
@@ -36,9 +37,9 @@ export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
         ))}
       </ul>
       <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <ActionButton action="acquisition.list.close" className="button" onAct={onClose}>
           {strings.download.list.close.action}
-        </button>
+        </ActionButton>
       </div>
     </Dialog>
   );

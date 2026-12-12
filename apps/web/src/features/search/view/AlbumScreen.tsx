@@ -65,18 +65,18 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
       >
         {owned !== null && <p className="owned-note">{owned}</p>}
         <div className="hit-controls">
-          <button
-            type="button"
+          <ActionButton
+            action="album-detail.tracks.play-all"
             className="button button-primary"
             disabled={playable.length === 0}
-            onClick={() => {
+            onAct={() => {
               playback.play({ kind: 'library', tracks: playable });
             }}
           >
             {playable.length === 0
               ? strings.library.track.play.action
               : strings.search.album.playAll.action({ count: playable.length })}
-          </button>
+          </ActionButton>
           <HitControls hit={hit} actions={actions} />
           {saveAll.unsaved > 0 && (
             <ActionButton

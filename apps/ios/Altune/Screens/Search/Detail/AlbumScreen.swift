@@ -76,7 +76,7 @@ private struct AlbumBody: View {
     }
 
     @ViewBuilder private var buttons: some View {
-        Button {
+        ActionButton(.albumDetailTracksPlayAll) {
             model.playAll()
         } label: {
             Label(playTitle, systemImage: Icon.play.systemName)

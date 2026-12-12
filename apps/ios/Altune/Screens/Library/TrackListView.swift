@@ -56,11 +56,16 @@ struct TrackListView: View {
         ) { track in
             TextField(Strings.Library.Track.Number.title, text: $numberText)
                 .keyboardType(.numberPad)
-            Button(Strings.Library.Track.Number.action) {
+            ActionButton(
+                Strings.Library.Track.Number.action, action: .libraryBrowseTrackNumberSave
+            ) {
                 guard let number = Int(numberText), number > 0 else { return }
                 Task { await tracks.actions.setTrackNumber(track, to: number) }
             }
-            Button(Strings.Common.Cancel.action, role: .cancel) {}
+            ActionButton(
+                Strings.Common.Cancel.action, action: .libraryBrowseTrackNumberCancel,
+                role: .cancel
+            ) {}
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
@@ -103,6 +108,7 @@ struct TrackListView: View {
                         numbering = track
                     },
                     removal: TrackMenuItems.Removal(
+                        name: .libraryBrowseTrackDeleteOpen,
                         title: Strings.Library.Track.DeleteFromLibrary.action, icon: Icon.delete,
                         action: { removing = track })
                 )

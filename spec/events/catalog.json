@@ -1,6 +1,7 @@
 {
   "idKinds": {
     "app_version": {"maxLength": 64},
+    "correlation_id": {"maxLength": 64},
     "external_id": {"maxLength": 128},
     "os_version": {"maxLength": 32},
     "provider": {"maxLength": 32},
@@ -257,9 +258,10 @@
         "message": {"type": "diagnostic", "maxLength": 501},
         "stack": {"type": "diagnostic", "maxLength": 4001},
         "app_version": {"type": "id", "id": "app_version"},
-        "suppressed_repeats": {"type": "integer", "minimum": 1, "maximum": 1000000}
+        "suppressed_repeats": {"type": "integer", "minimum": 1, "maximum": 1000000},
+        "correlation_id": {"type": "id", "id": "correlation_id"}
       },
-      "example": {"source": "query", "message": "Network request failed", "app_version": "1.2.3"}
+      "example": {"source": "query", "message": "Network request failed", "app_version": "1.2.3", "correlation_id": "0b9d2c1e-7a54-4f3e-9d1a-5c2f8a6e4b10"}
     },
     {
       "name": "user_action",
@@ -1667,8 +1669,9 @@
     {
       "name": "saved_list_shown",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "offline downloads exist only in the iOS app; the web has no saved-offline list",
       "aliases": [],
       "meaning": "The list of songs saved offline was shown, each marked as playable.",
       "fields": {
@@ -1682,10 +1685,11 @@
     {
       "name": "saved_verified",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "offline downloads exist only in the iOS app; the web has no saved-offline files to check",
       "aliases": [],
-      "meaning": "Every ready song saved offline was checked: its file exists, its size matches and it opens.",
+      "meaning": "Every ready song saved offline was checked: its file exists and its size matches.",
       "fields": {
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "intact": {"type": "boolean"},
@@ -1791,7 +1795,7 @@
       "status": "live",
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
-      "meaning": "The person picked a result, by tapping it or adding it to the library; position counts from 1.",
+      "meaning": "The person picked a result, by tapping it or adding it to the library; position counts from 0.",
       "fields": {
         "position": {"type": "integer", "minimum": 0, "maximum": 1000},
         "kind": {"type": "enum", "values": ["track", "album", "artist", "unreleased"]},

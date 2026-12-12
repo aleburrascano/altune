@@ -1,6 +1,6 @@
 import { useClearHistory } from '@features/settings/view/useClearHistory';
 import { strings } from '@generated/strings';
-import { usePerformAction } from '@shared/actions';
+import { ActionButton, usePerformAction } from '@shared/actions';
 import { ActionMessages, ConfirmDialog } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -29,16 +29,16 @@ export function DangerSection({ signOut }: DangerSectionProps) {
         {strings.settings.danger.title}
       </h2>
       <div>
-        <button
-          type="button"
+        <ActionButton
+          action="settings.clear-history.open"
           className="button button-danger"
           disabled={history.clearing}
-          onClick={() => {
+          onAct={() => {
             setAsking(true);
           }}
         >
           {strings.settings.clearHistory.action}
-        </button>
+        </ActionButton>
       </div>
       <ActionMessages
         failure={null}

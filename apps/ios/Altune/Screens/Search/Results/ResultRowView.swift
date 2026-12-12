@@ -12,6 +12,7 @@ struct ResultRowView: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.resultTapped) private var resultTapped
+    @Environment(\.rowAppeared) private var rowAppeared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -19,6 +20,7 @@ struct ResultRowView: View {
             trailing
         }
         .padding(.vertical, Tokens.Spacing.xs)
+        .onAppear { rowAppeared() }
     }
 
     @ViewBuilder private var main: some View {
@@ -63,11 +65,12 @@ struct ResultRowView: View {
                 SaveButton(hit: row.hit, actions: actions, isDisabled: savesDisabled)
             }
             if let play = row.play {
-                IconButton(icon: Icon.play, label: play.label) {
+                IconButton(name: .discoverResultPlay, icon: Icon.play, label: play.label) {
                     actions.play(row.hit)
                 }
             }
             IconButton(
+                name: .discoverFavoriteToggle,
                 icon: row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite,
                 label: row.favorite.label,
                 isActive: row.favorite.isOn
@@ -85,8 +88,6 @@ struct SaveButton: View {
     var isDisabled = false
 
     @Environment(\.palette) private var palette
-    @Environment(\.telemetry) private var telemetry
-    @Environment(\.searchEvents) private var searchEvents
 
     private var state: SaveState {
         actions.isSaving(hit) ? .saving : hit.saveState
@@ -104,13 +105,11 @@ struct SaveButton: View {
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
                 .accessibilityLabel(state.label(for: hit.title))
         case .add, .failed:
-            IconButton(
-                icon: state == .failed ? Icon.retryCircle : Icon.addCircle,
-                label: state.label(for: hit.title)
-            ) {
-                SearchTaps.added(hit, actions, telemetry, searchEvents)
-                Task { await actions.save(hit) }
+            AddHitButton(hit: hit, actions: actions) {
+                IconGlyph(icon: state == .failed ? Icon.retryCircle : Icon.addCircle)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(state.label(for: hit.title))
             .disabled(isDisabled)
         }
     }

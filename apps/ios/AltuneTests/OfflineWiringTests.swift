@@ -72,6 +72,22 @@ struct OfflineWiringTests {
         #expect(values.isExcludedFromBackup == true)
     }
 
+    @Test("the first sign-in of a launch reports the saved check once")
+    func reportsSavedCheckOnce() async {
+        let rig = Rig()
+        var checks: [SavedCheck] = []
+        rig.session.onChecked = { checks.append($0) }
+
+        rig.session.phaseChanged(to: .signedIn(Self.user))
+        await rig.session.untilSettled()
+        rig.session.phaseChanged(to: .signedOut)
+        rig.session.phaseChanged(to: .signedIn(Self.user))
+        await rig.session.untilSettled()
+
+        #expect(checks.count == 1)
+        #expect(checks.first?.verification.intact == true)
+    }
+
     @Test("signing in keeps the downloads, and signing out removes every file")
     func signOutWipes() async throws {
         let rig = await Rig().signedIn()
