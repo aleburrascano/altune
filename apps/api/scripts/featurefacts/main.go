@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const usage = "usage: go run ./scripts/featurefacts [<go-api dir>]\n  prints one JSON document of what the Go code holds: tables with their owner module (from lintarch), jobs, outbound client names, cache names, config keys (names only, never values) and the SSE event types with the packages that publish them, and exits 2 when a client or cache name is not a string literal"
+const usage = "usage: go run ./scripts/featurefacts [<go-api dir>]\n  prints one JSON document of what the Go code holds: tables with their owner module (from lintarch), jobs, outbound client names, cache names, config keys (names only, never values) and the SSE event types with the packages that publish them, and exits 2 when a client or cache name is not a non-empty constant string; a client is any call of a function whose parameters start with a string name and an egress Policy, a cache any call of expiringcache.New, found by type, not by name"
 
 const lintarchTimeout = 2 * time.Minute
 
@@ -68,7 +68,7 @@ func collect(ctx context.Context, root string) (facts, error) {
 	if err != nil {
 		return facts{}, err
 	}
-	clients, caches, err := namedCalls(sources)
+	clients, caches, err := namedCalls(ctx, root)
 	if err != nil {
 		return facts{}, err
 	}

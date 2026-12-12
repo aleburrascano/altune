@@ -11,9 +11,8 @@ import (
 
 const goAPIDir = "../.."
 
-func writeTree(t *testing.T, files map[string]string) []source {
+func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
-	dir := t.TempDir()
 	for name, body := range files {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
@@ -23,6 +22,12 @@ func writeTree(t *testing.T, files map[string]string) []source {
 			t.Fatal(err)
 		}
 	}
+}
+
+func writeTree(t *testing.T, files map[string]string) []source {
+	t.Helper()
+	dir := t.TempDir()
+	writeFiles(t, dir, files)
 	sources, err := load(dir)
 	if err != nil {
 		t.Fatalf("load: %v", err)

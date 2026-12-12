@@ -252,21 +252,24 @@ func (l *linter) loadTables() error {
 			return fmt.Errorf("read file: %w", err)
 		}
 		for _, c := range tableChanges(string(body)) {
-			at, renamed := l.created[c.from]
-			if c.from != "" {
-				delete(l.tables, c.from)
-				delete(l.created, c.from)
-			}
-			if c.to != "" {
-				l.tables[c.to] = true
-				if !renamed {
-					at = origin{file: f, line: c.line}
-				}
-				l.created[c.to] = at
-			}
+			l.applyChange(f, c)
 		}
 	}
 	return nil
+}
+
+func (l *linter) applyChange(file string, c tableChange) {
+	at, renamed := l.created[c.from]
+	delete(l.tables, c.from)
+	delete(l.created, c.from)
+	if c.to == "" {
+		return
+	}
+	if !renamed {
+		at = origin{file: file, line: c.line}
+	}
+	l.tables[c.to] = true
+	l.created[c.to] = at
 }
 
 func (l *linter) splitModule(rest string) (module, sub string) {

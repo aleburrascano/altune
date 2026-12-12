@@ -105,7 +105,3 @@ func stringLiteral(expr ast.Expr) (string, bool) {
 	value, err := strconv.Unquote(lit.Value)
 	return value, err == nil
 }
-
-func (s source) where(pos token.Pos) string {
-	return fmt.Sprintf("%s:%d", s.file, s.fset.Position(pos).Line)
-}

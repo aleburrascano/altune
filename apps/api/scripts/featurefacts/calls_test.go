@@ -6,39 +6,111 @@ import (
 	"testing"
 )
 
-func TestNamedCalls_ReadsClientAndCacheNames(t *testing.T) {
-	sources := writeTree(t, map[string]string{
-		"a/a.go": `package a
+const moduleFiles = `package egress
 
-func f() {
-	_ = outbound.MustNewClient("provider-calls", 1, nil)
-	_, _ = outbound.NewCappedClient("jwks", 1, nil, 5)
-	_, _ = egress.NewClient("tool", 1, nil)
-	_ = d.NewClient("acoustid", 1, nil)
-	_ = newClient("innertube", 1, nil)
-	_ = expiringcache.New[string, int]("results", 1, 2, now)
-	_ = expiringcache.New[string, int]("results", 1, 2, now)
+import "net/http"
+
+type Policy struct{}
+
+func NewClient(name string, policy Policy, transport http.RoundTripper) (*http.Client, error) {
+	return &http.Client{Transport: transport}, nil
 }
-`,
-		"a/other.go": `package a
 
-func g() {
-	_ = sharedRedis.NewClient(ctx, url, 5)
-	_, _ = smtp.NewClient(conn, host)
-	_ = expiringcache.NewKeyed[string, int](1, 2, now)
+func MustNewClient(name string, policy Policy, transport http.RoundTripper) *http.Client {
+	client, _ := NewClient(name, policy, transport)
+	return client
 }
-`,
-		"a/a_test.go": `package a
+`
 
-func h() { _ = outbound.MustNewClient("in-a-test", 1, nil) }
+func writeModule(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"go.mod": "module example.com/api\n\ngo 1.22\n",
+		"platform/outbound/internal/adapters/egress/egress.go": moduleFiles,
+		"platform/outbound/outbound.go": `package outbound
+
+import "example.com/api/platform/outbound/internal/adapters/egress"
+
+type Policy = egress.Policy
+
+var MustNewClient = egress.MustNewClient
+
+var NewClient = egress.NewClient
+`,
+		"shared/expiringcache/expiringcache.go": `package expiringcache
+
+import "time"
+
+type Memo[K comparable, V any] struct{}
+
+func New[K comparable, V any](name string, ttl time.Duration) *Memo[K, V] { return &Memo[K, V]{} }
+
+func NewKeyed[K comparable, V any](ttl time.Duration) *Memo[K, V] { return &Memo[K, V]{} }
 `,
 	})
+	writeFiles(t, dir, files)
+	return dir
+}
 
-	clients, caches, err := namedCalls(sources)
+const appHeader = `package app
+
+import (
+	"net/http"
+	"time"
+
+	eg "example.com/api/platform/outbound/internal/adapters/egress"
+	"example.com/api/platform/outbound"
+	"example.com/api/shared/expiringcache"
+)
+
+var _ = time.Second
+var _ = http.StatusOK
+var _ eg.Policy
+`
+
+func appBody(body string) map[string]string {
+	return map[string]string{"platform/outbound/app/app.go": appHeader + body}
+}
+
+func TestNamedCalls_ReadsClientAndCacheNamesByType(t *testing.T) {
+	const jwks = "jwks"
+	dir := writeModule(t, appBody(`
+const jwksName = "`+jwks+`"
+const prefix = "over"
+const seer = prefix + "seer"
+
+type deps struct {
+	NewClient func(name string, policy outbound.Policy, transport http.RoundTripper) *http.Client
+}
+
+func f(d deps, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) {
+	_ = outbound.MustNewClient("provider-calls", outbound.Policy{}, nil)
+	_, _ = outbound.NewClient(jwksName, outbound.Policy{}, nil)
+	_, _ = eg.NewClient(seer, eg.Policy{}, nil)
+	_ = d.NewClient("acoustid", outbound.Policy{}, nil)
+	_ = newClient("innertube", outbound.Policy{}, nil)
+	_ = expiringcache.New[string, int]("results", time.Second)
+	_ = expiringcache.New[string, int]("results", time.Second)
+	_ = expiringcache.NewKeyed[string, int](time.Second)
+}
+
+func smtpLike(host string, port int) {}
+
+func g() {
+	smtpLike("not-a-client", 1)
+	newClientNamedLikeOne("lookalike", 1)
+}
+
+func newClientNamedLikeOne(name string, n int) {}
+`))
+	writeFiles(t, dir, map[string]string{"platform/outbound/app/app_test.go": "package app\n\nimport \"example.com/api/platform/outbound\"\n\nfunc h() { _ = outbound.MustNewClient(\"in-a-test\", outbound.Policy{}, nil) }\n"})
+
+	clients, caches, err := namedCalls(t.Context(), dir)
 	if err != nil {
 		t.Fatalf("namedCalls: %v", err)
 	}
-	if want := []string{"acoustid", "innertube", "jwks", "provider-calls", "tool"}; !slices.Equal(clients, want) {
+	if want := []string{"acoustid", "innertube", "jwks", "overseer", "provider-calls"}; !slices.Equal(clients, want) {
 		t.Errorf("clients = %v, want %v", clients, want)
 	}
 	if want := []string{"results"}; !slices.Equal(caches, want) {
@@ -46,22 +118,31 @@ func h() { _ = outbound.MustNewClient("in-a-test", 1, nil) }
 	}
 }
 
-func TestNamedCalls_FailsOnANameThatIsNotALiteral(t *testing.T) {
+func TestNamedCalls_FailsOnANameThatIsNotAConstantString(t *testing.T) {
 	cases := map[string]string{
-		"client from a variable": `outbound.MustNewClient(name, 1, nil)`,
-		"client from a constant": `egress.NewClient(clientName, 1, nil)`,
-		"client with empty name": `outbound.MustNewClient("", 1, nil)`,
-		"cache from a variable":  `expiringcache.New[string, int](name, 1, 2, now)`,
+		"client from a variable":         "name := time.Now().String()\n\t_ = outbound.MustNewClient(name, outbound.Policy{}, nil)",
+		"client with empty name":         `_ = outbound.MustNewClient("", outbound.Policy{}, nil)`,
+		"cache from a variable":          "name := time.Now().String()\n\t_ = expiringcache.New[string, int](name, time.Second)",
+		"client through a func value":    "make := outbound.MustNewClient\n\tname := time.Now().String()\n\t_ = make(name, outbound.Policy{}, nil)",
+		"a wrapper that is not a client": "wrap := func(name string) { _ = outbound.MustNewClient(name, outbound.Policy{}, nil) }\n\twrap(\"x\")",
 	}
-	for label, call := range cases {
+	for label, body := range cases {
 		t.Run(label, func(t *testing.T) {
-			sources := writeTree(t, map[string]string{"a/a.go": "package a\n\nfunc f() {\n\t_ = " + call + "\n}\n"})
+			dir := writeModule(t, appBody("\nfunc f() {\n\t"+body+"\n}\n"))
 
-			_, _, err := namedCalls(sources)
+			_, _, err := namedCalls(t.Context(), dir)
 
-			if err == nil || !strings.Contains(err.Error(), "a/a.go:4") || !strings.Contains(err.Error(), "string literal") {
-				t.Errorf("err = %v, want it to name a/a.go:4 and the string literal rule", err)
+			if err == nil || !strings.Contains(err.Error(), "platform/outbound/app/app.go:") || !strings.Contains(err.Error(), "constant string") {
+				t.Errorf("err = %v, want it to name the file and the constant string rule", err)
 			}
 		})
+	}
+}
+
+func TestNamedCalls_FailsOnCodeThatDoesNotTypeCheck(t *testing.T) {
+	dir := writeModule(t, appBody("\nfunc f() { undefined() }\n"))
+
+	if _, _, err := namedCalls(t.Context(), dir); err == nil {
+		t.Error("err = nil, want the type error, so a name is never read from a half-checked tree")
 	}
 }
