@@ -196,7 +196,7 @@ func seedOpenEvent(t *testing.T, tx pgx.Tx, event synthEvent) {
 	}
 	if _, err := tx.Exec(t.Context(),
 		`INSERT INTO open_client_events (event_type, event_id, correlation_id, payload, occurred_at, platform, app_version)
-		 VALUES ($1, uuid_generate_v4(), $2, $3::jsonb, $4, $5, '1.0')`,
+		 VALUES ($1, gen_random_uuid(), $2, $3::jsonb, $4, $5, '1.0')`,
 		event.EventType, event.CorrelationID, string(payload), synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond), event.platformOrWeb()); err != nil {
 		t.Fatalf("seed the open %s: %v", event.EventType, err)
 	}

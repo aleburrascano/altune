@@ -15,6 +15,7 @@ for _ in $(seq 60); do
   sleep 1
 done
 pg_isready -q -d "$url"
+bash "$(dirname "$0")/tier-extensions.sh" "$url"
 [ -n "${GITHUB_ENV:-}" ] && echo "DATABASE_URL=$url" >>"$GITHUB_ENV"
 echo "PG_CID=$cid"
 echo "DATABASE_URL=$url"

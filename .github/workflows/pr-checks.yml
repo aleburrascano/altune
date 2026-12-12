@@ -81,6 +81,8 @@ jobs:
           cache-dependency-path: apps/api/go.sum
       - name: psql client
         run: command -v psql > /dev/null || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+      - name: give the test database the extension layout of the tiers
+        run: bash scripts/runner/tier-extensions.sh "$DATABASE_URL"
       - name: apply migrations
         run: bash apps/api/scripts/test-backend-migrate.sh
       - name: go test with integration tests, under the race detector, this shard's packages

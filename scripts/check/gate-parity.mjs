@@ -86,6 +86,7 @@ export const JUDGES = [
 export const SETUP_SCRIPTS = [
   'scripts/check/changes.sh',
   'scripts/runner/check-setup.sh',
+  'scripts/runner/tier-extensions.sh',
   'apps/expo/scripts/jest-test-names-merge.sh',
   'apps/api/scripts/test-backend-migrate.sh',
   'apps/ios/scripts/xcodebuild.sh',

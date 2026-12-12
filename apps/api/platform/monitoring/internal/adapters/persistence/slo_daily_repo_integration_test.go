@@ -74,7 +74,7 @@ func seedBurst(t *testing.T, pool *pgxpool.Pool, journeys synthJourneys, at time
 func burstInsert(table string) string {
 	if table == openTable {
 		return `INSERT INTO open_client_events (event_type, event_id, correlation_id, payload, occurred_at, platform, app_version)
-			 VALUES ($1, uuid_generate_v4(), $2, $3::jsonb, $4, $6, $5)`
+			 VALUES ($1, gen_random_uuid(), $2, $3::jsonb, $4, $6, $5)`
 	}
 	return `INSERT INTO ` + table + ` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod)
 		 VALUES ($1, $2, $3, $4::jsonb, $5, $6, '1.0', false)`
