@@ -20,7 +20,7 @@
   "actions": [
     {"id": "featuring.explore", "screen": "library_featuring", "event": "action_performed"},
     {"id": "featuring.load.retry", "screen": "library_featuring", "event": "action_performed"},
-    {"id": "featuring.back", "screen": "library_featuring", "event": "action_performed"}
+    {"id": "featuring.back", "screen": "library_featuring", "event": "action_performed", "absent": {"ios": "the iOS featuring screen goes back with the navigation bar's back button, which has no control of its own to count"}}
   ],
   "routes": [
     {

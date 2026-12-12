@@ -490,7 +490,6 @@ export type ActionName =
   | 'library-browse.track-delete.cancel'
   | 'library-browse.track-delete.open'
   | 'library-browse.track-number.cancel'
-  | 'library-browse.track-number.open'
   | 'library-browse.track-number.save'
   | 'library-browse.track-number.set'
   | 'library-browse.track.delete'

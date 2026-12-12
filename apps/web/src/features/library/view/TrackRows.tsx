@@ -130,7 +130,7 @@ function TrackRow({ track, actions, selection }: TrackRowProps) {
             </ActionButton>
           )}
           <ActionButton
-            action="library-browse.track-number.open"
+            action="library-browse.track-number.set"
             className="button"
             onAct={() => {
               actions.editNumber(track);

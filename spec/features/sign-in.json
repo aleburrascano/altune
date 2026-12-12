@@ -33,7 +33,7 @@
     {"id": "sign-in.google.start", "screen": "sign_in", "event": "oauth_started"},
     {"id": "sign-in.forgot-password.open", "screen": "sign_in", "event": "action_performed"},
     {"id": "sign-in.sign-up.open", "screen": "sign_in", "event": "action_performed"},
-    {"id": "sign-in.password.reveal", "screen": "sign_in", "event": "action_performed"}
+    {"id": "sign-in.password.reveal", "screen": "sign_in", "event": "action_performed", "absent": {"web": "the web sign-in password field is a plain password input with no show or hide control"}}
   ],
   "events": [
     "session_established"

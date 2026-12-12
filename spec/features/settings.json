@@ -25,7 +25,7 @@
     {"id": "settings.clear-history.cancel", "screen": "settings", "event": "action_performed"},
     {"id": "settings.clear-history.open", "screen": "settings", "event": "action_performed"},
     {"id": "settings.sign-out.open", "screen": "settings", "event": "action_performed"},
-    {"id": "settings.sign-out.cancel", "screen": "settings", "event": "action_performed"}
+    {"id": "settings.sign-out.cancel", "screen": "settings", "event": "action_performed", "absent": {"ios": "the iOS sign-out confirmation is a system dialog whose Cancel is drawn by the system, so the app has no cancel control to count"}}
   ],
   "routes": [
     {

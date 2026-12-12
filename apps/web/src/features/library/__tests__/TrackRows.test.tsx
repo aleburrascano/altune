@@ -48,14 +48,14 @@ describe('the track row controls', () => {
     ]);
   });
 
-  it('[library-browse.track-number.open] [library-browse.track-number.cancel] opening and cancelling the number dialog are recorded', async () => {
+  it('[library-browse.track-number.set] [library-browse.track-number.cancel] opening and cancelling the number dialog are recorded', async () => {
     const { user, recorded } = await onTracks();
 
     await user.click(screen.getByRole('button', { name: 'Set track number' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
 
     expect(performedActions(recorded)).toEqual([
-      { action: 'library-browse.track-number.open' },
+      { action: 'library-browse.track-number.set' },
       { action: 'library-browse.track-number.cancel' },
     ]);
   });

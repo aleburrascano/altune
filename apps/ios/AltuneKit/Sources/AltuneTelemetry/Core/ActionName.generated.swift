@@ -55,7 +55,6 @@ public enum ActionName: String, CaseIterable, EventValue, Sendable {
     case libraryBrowseTrackDeleteCancel = "library-browse.track-delete.cancel"
     case libraryBrowseTrackDeleteOpen = "library-browse.track-delete.open"
     case libraryBrowseTrackNumberCancel = "library-browse.track-number.cancel"
-    case libraryBrowseTrackNumberOpen = "library-browse.track-number.open"
     case libraryBrowseTrackNumberSave = "library-browse.track-number.save"
     case libraryBrowseTrackNumberSet = "library-browse.track-number.set"
     case libraryBrowseTrackDelete = "library-browse.track.delete"

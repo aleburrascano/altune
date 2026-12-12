@@ -254,7 +254,7 @@ export function useTrackActions(
           }
           onSubmit={(trackNumber) => {
             if (!inFlight.enter('renumber')) return;
-            perform('library-browse.track-number.set');
+            perform('library-browse.track-number.save');
             renumber.mutate({ track: numbering, trackNumber });
           }}
           onClose={() => {

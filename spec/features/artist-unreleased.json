@@ -22,7 +22,7 @@
     {"id": "artist-unreleased.list.retry", "screen": "artist_unreleased", "event": "action_performed"},
     {"id": "artist-unreleased.versions.close", "screen": "artist_unreleased", "event": "action_performed"},
     {"id": "artist-unreleased.version.play", "screen": "artist_unreleased", "event": "action_performed"},
-    {"id": "artist-unreleased.version.save", "screen": "artist_unreleased", "event": "action_performed"}
+    {"id": "artist-unreleased.version.save", "screen": "artist_unreleased", "event": "action_performed", "absent": {"web": "the web unreleased card has a Save button that records discover.result.add, or acquisition.track.retry when the track failed before"}}
   ],
   "routes": [
     {

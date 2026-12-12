@@ -92,7 +92,7 @@ describe('re-acquiring a track', () => {
 });
 
 describe('setting a track number', () => {
-  it('[library-browse.track-number.set] sends the typed number once and closes the dialog', async () => {
+  it('[library-browse.track-number.save] sends the typed number once and closes the dialog', async () => {
     const sent: [string, number][] = [];
     const user = renderLibrary(
       portsWith({

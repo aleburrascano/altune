@@ -137,8 +137,9 @@ describe('the results', () => {
     expect(await screen.findByRole('note')).toHaveTextContent('Some results may be missing');
   });
 
-  it('offers the original query when the server corrected it', async () => {
-    renderSearch(
+  it('[discover.original.search] offers the original query when the server corrected it, and records the choice', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderSearch(
       portsWith({
         search: () =>
           Promise.resolve({
@@ -148,13 +149,15 @@ describe('the results', () => {
           }),
       }),
       PATH,
+      recorded.telemetry,
     );
 
     expect(await screen.findByText(SHOWING_FOR)).toHaveTextContent('first light');
-    expect(screen.getByRole('link', { name: SEARCH_INSTEAD })).toHaveAttribute(
-      'href',
-      '/search?q=frist+lite',
-    );
+    const link = screen.getByRole('link', { name: SEARCH_INSTEAD });
+    expect(link).toHaveAttribute('href', '/search?q=frist+lite');
+    await user.click(link);
+
+    expect(performedActions(recorded)).toContainEqual({ action: 'discover.original.search' });
   });
 
   it('[discover.filter.select] filters by kind with the chips and shows an empty kind plainly', async () => {

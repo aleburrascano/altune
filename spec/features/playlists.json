@@ -36,7 +36,7 @@
     {"id": "playlists.rename.open", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.delete.open", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.track-remove.open", "screen": "library_playlist", "event": "action_performed"},
-    {"id": "playlists.offline.apply", "screen": "library_playlist", "event": "action_performed"}
+    {"id": "playlists.offline.apply", "screen": "library_playlist", "event": "action_performed", "absent": {"web": "a browser cannot pin audio files, so the web playlist page has no offline control"}}
   ],
   "routes": [
     {
