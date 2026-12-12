@@ -127,7 +127,8 @@ function rateLimited(res) {
   res.end();
 }
 
-const enforce = process.env.FAKE_ENFORCE === undefined ? undefined : JSON.parse(process.env.FAKE_ENFORCE);
+const enforce =
+  process.env.FAKE_ENFORCE === undefined ? undefined : JSON.parse(process.env.FAKE_ENFORCE);
 const buckets = new Map();
 
 function overLimit(table) {
