@@ -5,8 +5,8 @@ import SwiftUI
 
 struct PlayControls: View {
     let isLoading: Bool
-    let onPlayAll: () -> Void
-    let onShuffle: () -> Void
+    let onPlayAll: @MainActor () -> Void
+    let onShuffle: @MainActor () -> Void
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.sm) {

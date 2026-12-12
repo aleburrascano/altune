@@ -128,7 +128,7 @@ struct FeaturingMaintenanceTests {
         #expect(model.backfill == .running)
         _ = await model.backfillFeatured()
         await gate.open()
-        await first.value
+        _ = await first.value
 
         #expect(await rig.maintenance.log.calls == [.backfill(0)])
     }
@@ -155,7 +155,7 @@ struct FeaturingMaintenanceTests {
         try await rig.maintenance.log.waitForCalls(3)
         _ = await model.clearSearchHistory()
         await gate.open()
-        await first.value
+        _ = await first.value
         #expect(await rig.maintenance.log.calls.count == 3)
     }
 }

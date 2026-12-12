@@ -110,16 +110,16 @@ struct TrackMenuItems: View {
     let among: [LibraryEntry]
     let playback: PlaybackActions
     let actions: TrackActions
-    var onSelect: (() -> Void)?
+    var onSelect: (@MainActor () -> Void)?
     var onAddToPlaylist: (() -> Void)?
-    var onSetTrackNumber: (() -> Void)?
+    var onSetTrackNumber: (@MainActor () -> Void)?
     var move: Move?
     let removal: Removal
 
     struct Move {
         let canMoveUp: Bool
         let canMoveDown: Bool
-        let perform: (Int) -> Void
+        let perform: @MainActor (Int) -> Void
     }
 
     @Environment(\.offline) private var offline
@@ -179,8 +179,8 @@ struct TrackMenuItems: View {
             }
         }
         if let move {
-            let moveUp = { move.perform(-1) }
-            let moveDown = { move.perform(1) }
+            let moveUp: @MainActor () -> Void = { move.perform(-1) }
+            let moveDown: @MainActor () -> Void = { move.perform(1) }
             if move.canMoveUp {
                 ActionButton(.playlistsTrackReorder, perform: moveUp) {
                     Label(
