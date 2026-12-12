@@ -1214,9 +1214,6 @@ export const strings = {
   },
   playback: {
     lyrics: {
-      back: {
-        action: 'Back to player',
-      },
       credits: {
         writers: {
           body: (a: PlaybackLyricsCreditsWritersBodyArgs) => `Written by ${a.writers}`,
@@ -1249,6 +1246,7 @@ export const strings = {
     nowPlaying: {
       close: {
         action: 'Close',
+        label: 'Close now playing',
       },
       title: 'Now playing',
     },
@@ -1266,9 +1264,6 @@ export const strings = {
     },
     preview: {
       title: 'Preview',
-    },
-    progress: {
-      label: 'Song progress',
     },
     queue: {
       earlier: {

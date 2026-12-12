@@ -1,4 +1,4 @@
-`playback` owns what plays, in what order, and how fast it starts: the queue (play now, play next, add to queue, reorder, shuffle, repeat), the one audio element, the mini player and the now-playing view, keyboard shortcuts, the Media Session, the saved queue, and the `play_start` telemetry.
+`playback` owns what plays, in what order, and how fast it starts: the queue (play now, play next, add to queue, reorder, shuffle, repeat), the one audio element, the player bar and the now playing panel (and whether the panel is open), keyboard shortcuts, the Media Session, the saved queue, and the `play_start` telemetry.
 
 The web port of the Expo player. The queue is a plain model over string keys (`core/queue.ts`); its rules are the JSON cases in `spec/cases/playback/`, which `__tests__/queue.test.ts` loads by path and which the Swift client runs too. The shuffle is seeded (mulberry32, then a Fisher-Yates swap loop) so both clients agree; the README there defines it. `src/web` builds the player at mount, before anyone taps, and gives `search` and `library` a `PlaybackPort` over it.
 
@@ -20,9 +20,13 @@ The web port of the Expo player. The queue is a plain model over string keys (`c
 - Compare the JSON cases by hand. Change a queue rule by changing the case first, in `spec/cases/playback/`.
 - Not built: gapless playback, an offline pin, queue buttons on search rows.
 
+## Player bar and now playing panel
+
+The door gives `src/web` three pieces that the frame places: `PlayerPanelProvider` (owns whether the panel is open, its tab, `queue` or `lyrics`, and whether the player options dialog is open; it starts open only on a screen wider than 1180px, and closes after a navigation on a narrower one), `PlayerBar` (the strip along the bottom at every width, and the compact floating player on a phone by CSS: the song, shuffle, previous, play, next, repeat, the seek bar, the speed button that opens player options, the Lyrics and Queue toggles, volume; it also mounts the keyboard shortcuts and the options dialog, and shows the failure notice only while the panel is closed) and `NowPlayingPanel` (an `aside`, not a dialog: art, title, the artist as a link to a search for them, the failure notice, the tabs Up next and Lyrics, and the shortcut list; Escape from inside it closes it, and the CSS makes it a drawer at 1180px and below and full screen at 760px and below). `usePlayerPanelOpen()` tells the frame whether the panel takes its column. The panel links the artist to `/search?q=` because the player holds no library identity keys, and shows no album for the same reason. Every control goes through `ActionButton` with its `player-ui.*`, `queue.item.*` or `rate-sleep-volume.*` action.
+
 ## Player extras
 
-The now-playing dialog carries the Expo player's extras, in memory only (like Expo, nothing is saved across a reload):
+The panel and the options dialog carry the Expo player's extras, in memory only (like Expo, nothing is saved across a reload):
 
 - Lyrics: `GET /v1/discovery/lyrics` through `LyricsPort`, cached a day by react-query. Synced lines follow the position and seek when pressed; plain text, credits, loading, empty and error (with a retry) states. The line rules are `core/lyrics.ts`.
 - Playback speed (0.75 to 2) is set on the audio element and as its default, so it survives the next track. The Media Session position state reports it.

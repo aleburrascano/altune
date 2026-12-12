@@ -1,10 +1,10 @@
 import { PLAYBACK_RATES, rateLabel } from '@features/playback/core/rate';
 import { SLEEP_MINUTES, sleepSubtitle } from '@features/playback/core/sleepTimer';
-import { volumeLabel } from '@features/playback/core/volume';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { VolumeSlider } from '@features/playback/view/VolumeSlider';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 
 export type PlayerOptionsActions = Pick<
   Player,
@@ -17,24 +17,16 @@ interface PlayerOptionsProps {
 }
 
 const SLEEP_OFF = 'off';
-const VOLUME_STEP = 0.01;
 
 export function PlayerOptions({ snapshot, actions }: PlayerOptionsProps) {
   const id = useId();
   const perform = usePerformAction();
-  const touched = useRef(false);
   const { sleepMinutesLeft } = snapshot;
-
-  function release(): void {
-    if (!touched.current) return;
-    touched.current = false;
-    perform('rate-sleep-volume.volume.set');
-  }
 
   const subtitle = sleepSubtitle(sleepMinutesLeft);
   return (
     <fieldset className="player-options">
-      <legend className="section-title">{strings.playback.options.title}</legend>
+      <legend className="sr-only">{strings.playback.options.title}</legend>
       <label htmlFor={`${id}-rate`}>{strings.playback.rate.title}</label>
       <select
         id={`${id}-rate`}
@@ -81,23 +73,7 @@ export function PlayerOptions({ snapshot, actions }: PlayerOptionsProps) {
         </p>
       )}
       <label htmlFor={`${id}-volume`}>{strings.playback.volume.title}</label>
-      <input
-        id={`${id}-volume`}
-        type="range"
-        className="player-slider"
-        min={0}
-        max={1}
-        step={VOLUME_STEP}
-        value={snapshot.volume}
-        aria-valuetext={volumeLabel(snapshot.volume)}
-        onChange={(event) => {
-          touched.current = true;
-          actions.setVolume(event.currentTarget.valueAsNumber);
-        }}
-        onPointerUp={release}
-        onKeyUp={release}
-        onBlur={release}
-      />
+      <VolumeSlider id={`${id}-volume`} volume={snapshot.volume} onVolume={actions.setVolume} />
     </fieldset>
   );
 }

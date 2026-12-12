@@ -6,7 +6,7 @@ import {
 } from '@features/playback/__tests__/nowPlayingHarness';
 import { expectAccessible } from '@testing/axe';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const FAST = 1.5;
@@ -16,7 +16,7 @@ const MID_DRAG = 0.4;
 const LOUDER = 0.6;
 
 describe('player options', () => {
-  it('a11y: the options sheet has no axe violations', async () => {
+  it('a11y: the player options dialog has no axe violations', async () => {
     await openOptions(recording({ ...PLAYING, sleepMinutesLeft: FIFTEEN }).player);
 
     await expectAccessible();
@@ -66,7 +66,7 @@ describe('player options', () => {
     const { player, calls } = recording({ ...PLAYING, volume: QUARTER_VOLUME });
     const recorded = recordingTelemetry();
     await openOptions(player, recorded);
-    const slider = screen.getByRole('slider', { name: 'Volume' });
+    const slider = within(screen.getByRole('dialog')).getByRole('slider', { name: 'Volume' });
     const before = actionsOf(recorded).length;
 
     expect(slider).toHaveAttribute('aria-valuetext', '25%');
@@ -80,13 +80,13 @@ describe('player options', () => {
     expect(actionsOf(recorded).slice(before)).toEqual(['rate-sleep-volume.volume.set']);
   });
 
-  it('[rate-sleep-volume.sheet.close] goes back to the player from the options sheet', async () => {
+  it('[rate-sleep-volume.sheet.close] closes the options dialog with its button', async () => {
     const recorded = recordingTelemetry();
     const user = await openOptions(recording(PLAYING).player, recorded);
 
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
 
-    expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(actionsOf(recorded).at(-1)).toBe('rate-sleep-volume.sheet.close');
   });
 });

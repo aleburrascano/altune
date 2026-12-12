@@ -35,11 +35,6 @@
     "platforms": ["ios"],
     "why": "The iOS mini player reads a preview with its artist; the web names the song only"
   },
-  "playback.progress.label": {
-    "text": "Song progress",
-    "platforms": ["web"],
-    "why": "The iOS mini player progress bar is hidden from VoiceOver"
-  },
   "playback.nowPlaying.title": {
     "text": "Now playing",
     "platforms": ["web"],
@@ -59,6 +54,11 @@
     "text": "Close",
     "platforms": ["web"],
     "why": "The iOS player closes with a Close player icon button and the sheets with Done"
+  },
+  "playback.nowPlaying.close.label": {
+    "text": "Close now playing",
+    "platforms": ["web"],
+    "why": "The web panel closes with an icon button; the iOS player closes with Close player"
   },
   "playback.player.close.label": {
     "text": "Close player",
@@ -207,11 +207,6 @@
     "args": {
       "writers": "string"
     }
-  },
-  "playback.lyrics.back.action": {
-    "text": "Back to player",
-    "platforms": ["web"],
-    "why": "The iOS lyrics sheet closes with Done"
   },
   "playback.queue.title": {
     "text": "Queue",

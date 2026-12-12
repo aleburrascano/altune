@@ -25,5 +25,10 @@ export type { JourneyPort, LyricsPort } from '@features/playback/ports/playbackP
 export type { Player, PlayerPhase, PlayerSnapshot } from '@features/playback/ports/player';
 export { bindListenSignals } from '@features/playback/shell/listenSignals';
 export { createPlayer } from '@features/playback/shell/player';
+export { NowPlayingPanel } from '@features/playback/view/NowPlayingPanel';
+export {
+  PlayerPanelProvider,
+  usePlayerPanelOpen,
+} from '@features/playback/view/PanelProvider';
 export { PlayerBar } from '@features/playback/view/PlayerBar';
 export { PlayerProvider } from '@features/playback/view/PlayerProvider';

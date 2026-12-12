@@ -17,7 +17,6 @@ interface LyricsPanelProps {
   track: QueueTrack;
   positionMs: PlayerSnapshot['positionMs'];
   onSeek: (positionMs: number) => void;
-  onBack: () => void;
 }
 
 const SKELETON_LINES = Array.from({ length: SKELETON_LINE_COUNT }, (_, line) => line);
@@ -77,18 +76,12 @@ function Credits({ lyrics }: CreditsProps) {
   );
 }
 
-export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelProps) {
+export function LyricsPanel({ track, positionMs, onSeek }: LyricsPanelProps) {
   const { state, retry } = useLyrics({ title: track.title, artist: track.artist });
   const view = lyricsView(state);
   const { lyrics } = state;
   return (
     <>
-      <div className="player-now">
-        <div className="result-main">
-          <span className="result-title">{track.title}</span>
-          <span className="muted result-line">{track.artist}</span>
-        </div>
-      </div>
       {view === 'loading' && (
         <div
           role="status"
@@ -116,11 +109,6 @@ export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelPr
       )}
       {view === 'plain' && lyrics !== null && <p className="lyrics-plain">{lyrics.plain.trim()}</p>}
       {(view === 'synced' || view === 'plain') && lyrics !== null && <Credits lyrics={lyrics} />}
-      <div className="dialog-actions">
-        <ActionButton action="player-ui.lyrics.back" className="button" onAct={onBack}>
-          {strings.playback.lyrics.back.action}
-        </ActionButton>
-      </div>
     </>
   );
 }
