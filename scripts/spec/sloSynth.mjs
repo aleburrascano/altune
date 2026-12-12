@@ -56,6 +56,7 @@ function eventRow(slo, side, payload, outcome, offsetMs) {
     correlation_id: correlationOf(slo, outcome),
     offset_ms: offsetMs,
     payload,
+    ...(slo.platform === undefined ? undefined : { platform: slo.platform }),
   };
 }
 

@@ -1,3 +1,4 @@
+import { PLATFORMS } from './events.mjs';
 import { predicatesSql, resolvePredicates } from './sloPredicates.mjs';
 import { ROUTE_SOURCE, SloSpecError } from './sloSpec.mjs';
 
@@ -150,7 +151,18 @@ function eventSlo(catalog, slo, resolution) {
   };
 }
 
+function checkPlatform(slo, resolution) {
+  if (slo.platform === undefined) return;
+  if (!PLATFORMS.includes(slo.platform) || slo.source === ROUTE_SOURCE) {
+    resolution.add(
+      slo,
+      `annotation altune.app/platform must be one of ${PLATFORMS.join(', ')} on a client-events SLO, got ${JSON.stringify(slo.platform)}`,
+    );
+  }
+}
+
 function resolveSlo(catalog, slo, resolution) {
+  checkPlatform(slo, resolution);
   if (typeof slo.end !== 'string' && slo.source !== ROUTE_SOURCE) {
     resolution.add(slo, 'annotation altune.app/end must name the event that ends the journey');
     return undefined;
@@ -169,7 +181,17 @@ function graceOf(slos) {
 }
 
 function groupKey(slo) {
-  return [slo.shape, ...slo.events, ...slo.sources, predicatesSql(slo.total)].join('|');
+  return [
+    slo.shape,
+    ...slo.events,
+    ...slo.sources,
+    predicatesSql(slo.total),
+    slo.platform ?? '',
+  ].join('|');
+}
+
+function platformSql(alias, platform) {
+  return platform === '' ? '' : ` AND ${alias}.platform = '${platform}'`;
 }
 
 function sameJourneyOwner(startSource, endSource) {
@@ -200,7 +222,7 @@ function timedSql(group, goods) {
     `LEFT JOIN LATERAL (SELECT x.payload FROM ${endSource} x`,
     `WHERE ${sameJourneyOwner(startSource, endSource)} AND x.correlation_id = s.correlation_id AND x.event_type = '${end}' AND NOT x.synced_from_prod`,
     'ORDER BY x.occurred_at, x.id LIMIT 1) e ON TRUE',
-    `WHERE s.event_type = '${start}' AND NOT s.synced_from_prod AND s.correlation_id IS NOT NULL AND s.occurred_at >= $1::timestamptz AND s.occurred_at < $2::timestamptz`,
+    `WHERE s.event_type = '${start}' AND NOT s.synced_from_prod AND s.correlation_id IS NOT NULL AND s.occurred_at >= $1::timestamptz AND s.occurred_at < $2::timestamptz${platformSql('s', group.platform)}`,
     'GROUP BY 1, 2',
   ].join(' ');
 }
@@ -215,7 +237,7 @@ function instanceSql(group, goods) {
     `count(*) FILTER (WHERE ${total}) AS total,`,
     `${columns.join(', ')}`,
     `FROM ${group.sources[0]} e`,
-    `WHERE e.event_type = '${group.events[0]}' AND NOT e.synced_from_prod AND e.occurred_at >= $1::timestamptz AND e.occurred_at < $2::timestamptz`,
+    `WHERE e.event_type = '${group.events[0]}' AND NOT e.synced_from_prod AND e.occurred_at >= $1::timestamptz AND e.occurred_at < $2::timestamptz${platformSql('e', group.platform)}`,
     'GROUP BY 1, 2',
   ].join(' ');
 }
@@ -232,6 +254,7 @@ function queriesOf(slos) {
         tables: slo.tables,
         sources: slo.sources,
         total: slo.total,
+        platform: slo.platform ?? '',
         members: [],
       });
     groups.get(key).members.push(slo);

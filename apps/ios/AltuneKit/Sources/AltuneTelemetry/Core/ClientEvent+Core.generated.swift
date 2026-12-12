@@ -265,7 +265,8 @@ extension ClientEvent {
         message: String?? = nil,
         stack: String?? = nil,
         appVersion: EventAppVersionID?? = nil,
-        suppressedRepeats: Int?? = nil
+        suppressedRepeats: Int?? = nil,
+        correlationID: EventCorrelationID?? = nil
     ) -> ClientEvent {
         ClientEvent(
             type: .clientError,
@@ -275,6 +276,7 @@ extension ClientEvent {
                 "stack": EventPayload.field(stack),
                 "app_version": EventPayload.field(appVersion),
                 "suppressed_repeats": EventPayload.field(suppressedRepeats),
+                "correlation_id": EventPayload.field(correlationID),
             ])
         )
     }

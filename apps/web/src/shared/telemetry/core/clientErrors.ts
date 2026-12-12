@@ -1,5 +1,5 @@
 import { ApiError, correlationIdOf, HTTP_UNAUTHORIZED, isAbort } from '@shared/failure';
-import type { ClientErrorFields } from '@shared/telemetry/core/events';
+import type { ClientErrorFields, Id } from '@shared/telemetry/core/events';
 import { optionalId } from '@shared/telemetry/core/events';
 
 const MAX_MESSAGE_LENGTH = 500;
@@ -53,21 +53,25 @@ function trimmed(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-export interface ClientErrorBody extends ClientErrorFields {
-  readonly correlation_id?: string;
+const CORRELATION_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+function requestCorrelationId(raw: string | undefined): Id<'correlation_id'> | undefined {
+  if (raw === undefined || !CORRELATION_ID_PATTERN.test(raw)) return undefined;
+  return optionalId('correlation_id', raw) ?? undefined;
 }
 
 export function clientErrorPayload(
   source: ClientErrorSource,
   facts: ErrorFacts,
   appVersion: string,
-): ClientErrorBody {
+): ClientErrorFields {
+  const correlationId = requestCorrelationId(facts.correlationId);
   return {
     source,
     message: trimmed(facts.message, MAX_MESSAGE_LENGTH),
     app_version: optionalId('app_version', appVersion),
     ...(facts.stack === undefined ? undefined : { stack: trimmed(facts.stack, MAX_STACK_LENGTH) }),
-    ...(facts.correlationId === undefined ? undefined : { correlation_id: facts.correlationId }),
+    ...(correlationId === undefined ? undefined : { correlation_id: correlationId }),
   };
 }
 

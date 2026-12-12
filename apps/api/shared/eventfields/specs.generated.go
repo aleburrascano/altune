@@ -77,6 +77,7 @@ var specs = map[string][]fieldSpec{
 		{Name: "stack", Kind: kindDiagnostic, MaxLength: 4001},
 		{Name: "app_version", Kind: kindID, MaxLength: 64},
 		{Name: "suppressed_repeats", Kind: kindInteger, Min: 1, Max: 1000000},
+		{Name: "correlation_id", Kind: kindID, MaxLength: 64},
 	},
 	"failure_shown": {
 		{Name: "area", Kind: kindEnum, Values: []string{"signin", "signup", "recover", "link", "download", "library", "settings"}},

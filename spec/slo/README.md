@@ -32,6 +32,7 @@ OpenSLO allows any prefixed key, and the feature files use these:
 | `altune.app/says` | The journey in the person's words. |
 | `altune.app/start` | The one catalog event that starts the clock. Left out when the SLO counts one event that carries its fields. |
 | `altune.app/end` | The one catalog event that stops it, or that is counted. Every `client-events` SLO has one. |
+| `altune.app/platform` | Optional, `web` or `ios` (the catalog's platforms). The SLO counts only the rows of that platform: the start event of a timed pair, or the event itself. An SLO for a feature one platform has, such as offline saves, sets it so the other platform's opens do not count as bad. |
 | `altune.app/valid` | Which starts count. |
 | `altune.app/judge` | What makes an event good, and why. |
 | `altune.app/source` | Where the threshold comes from, with a link when there is one. |

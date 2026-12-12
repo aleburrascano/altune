@@ -317,6 +317,7 @@ metadata:
     altune.app/says: I open the app on a plane and find what I saved offline
     altune.app/start: app_opened
     altune.app/end: saved_list_shown
+    altune.app/platform: ios
     altune.app/valid: no usable network at open, and at least one song is ready
   labels:
     feature: offline-saves
@@ -357,6 +358,7 @@ metadata:
     altune.app/says: the little saved offline mark never lies
     altune.app/start: app_opened
     altune.app/end: saved_verified
+    altune.app/platform: ios
     altune.app/valid: every ready entry on the device
   labels:
     feature: offline-saves
@@ -399,6 +401,7 @@ metadata:
     altune.app/says: I update the app and my downloads are still there
     altune.app/start: app_opened
     altune.app/end: saved_verified
+    altune.app/platform: ios
     altune.app/valid: ready entries that existed before the update or restart
   labels:
     feature: offline-saves

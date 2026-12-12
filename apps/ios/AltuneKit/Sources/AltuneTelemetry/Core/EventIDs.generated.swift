@@ -11,6 +11,19 @@ public struct EventAppVersionID: EventValue, Hashable, Sendable {
     var json: JSONValue { .string(value) }
 }
 
+public struct EventCorrelationID: EventValue, Hashable, Sendable {
+    public static let maxLength = 64
+
+    public let value: String
+
+    public init?(_ value: String) {
+        guard EventID.isValid(value, maxLength: Self.maxLength) else { return nil }
+        self.value = value
+    }
+
+    var json: JSONValue { .string(value) }
+}
+
 public struct EventExternalID: EventValue, Hashable, Sendable {
     public static let maxLength = 128
 

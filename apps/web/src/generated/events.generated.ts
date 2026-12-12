@@ -395,6 +395,7 @@ declare const ID_KIND: unique symbol;
 export type Id<K extends IdKind> = string & { readonly [ID_KIND]: K };
 export type IdKind =
   | 'app_version'
+  | 'correlation_id'
   | 'external_id'
   | 'os_version'
   | 'provider'
@@ -404,6 +405,7 @@ export type IdKind =
   | 'track_id';
 const ID_MAX_LENGTH: Readonly<Record<IdKind, number>> = {
   app_version: 64,
+  correlation_id: 64,
   external_id: 128,
   os_version: 32,
   provider: 32,
@@ -1161,6 +1163,7 @@ export type ClientErrorFields = Readonly<{
   stack?: string | null | undefined;
   app_version?: Id<'app_version'> | null | undefined;
   suppressed_repeats?: number | null | undefined;
+  correlation_id?: Id<'correlation_id'> | null | undefined;
 }>;
 export function buildClientError(fields: ClientErrorFields = {}): BuiltEvent<'client_error'> {
   return event('client_error', fields, undefined);

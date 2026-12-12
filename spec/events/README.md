@@ -58,7 +58,7 @@ A field describes how something happened, never what the person listened to or t
 - `diagnostic`, text that code produced with a `maxLength`, allowed only on `client_error`;
 - `rows`, a list of at most `maxRows` rows, each holding the `fields` it declares, which are scalars: a row has no rows or diagnostic inside.
 
-A field that is not `required` may be null. `session_id` and `correlation_id` are on every event, so none declares them.
+A field that is not `required` may be null. `session_id` and `correlation_id` are on every event, so none declares them. The one exception is an event that carries the correlation id of a request the server answered (`client_error`): it declares `correlation_id` as an `id` of the `correlation_id` kind, whose `maxLength` is the server's 64, and the client lifts it to the event's own `correlation_id` before sending. A value outside the server's letters, digits, `-` and `_` is left out by the client, since the server refuses the whole event for it.
 
 A title, an artist, an album, a subtitle or a query is never a field. Name the item by its id: `provider` and `external_id`, `track_id` or `result_signature`.
 

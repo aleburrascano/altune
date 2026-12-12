@@ -1,5 +1,5 @@
 import { buildClientError } from '@generated/events.generated';
-import type { ClientErrorBody, ClientErrorSource } from '@shared/telemetry/core/clientErrors';
+import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
 import {
   clientErrorPayload,
   DEDUPE_WINDOW_MS,
@@ -10,7 +10,7 @@ import {
   kindOfError,
   MAX_TRACKED_ERRORS,
 } from '@shared/telemetry/core/clientErrors';
-import type { BuiltEvent } from '@shared/telemetry/core/events';
+import type { BuiltEvent, ClientErrorFields } from '@shared/telemetry/core/events';
 import type { Scheduler, TelemetryClock } from '@shared/telemetry/ports/telemetry';
 
 interface ReporterDeps {
@@ -22,7 +22,7 @@ interface ReporterDeps {
 
 interface Seen {
   readonly windowStartMs: number;
-  readonly payload: ClientErrorBody;
+  readonly payload: ClientErrorFields;
   suppressed: number;
   cancel: (() => void) | null;
 }
@@ -36,7 +36,7 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
   const { clock, scheduler, appVersion, enqueue } = deps;
   const seenErrors = new Map<string, Seen>();
 
-  function emit(payload: ClientErrorBody, suppressedRepeats: number): void {
+  function emit(payload: ClientErrorFields, suppressedRepeats: number): void {
     const body =
       suppressedRepeats > 0 ? { ...payload, suppressed_repeats: suppressedRepeats } : payload;
     enqueue(buildClientError(body));
@@ -79,7 +79,7 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
   function open(
     key: string,
     previous: Seen | undefined,
-    payload: ClientErrorBody,
+    payload: ClientErrorFields,
     nowMs: number,
   ): void {
     const carried = previous?.suppressed ?? 0;

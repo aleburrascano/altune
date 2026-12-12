@@ -195,12 +195,20 @@ const TYPE_KEYS = {
   rows: ['type', 'required', 'maxRows', 'fields'],
 };
 
-const FREE_TEXT_TYPES = ['string', 'text', 'any', 'object', 'array'];
+export const REQUEST_CORRELATION_KIND = 'correlation_id';
+
+function isRequestCorrelation(name, raw) {
+  return (
+    name === 'correlation_id' && raw?.type === 'id' && raw.id === REQUEST_CORRELATION_KIND
+  );
+}
+
+const FREE_TEXT_TYPES =['string', 'text', 'any', 'object', 'array'];
 
 function readField(parent, eventName, name, raw, idKinds, problems, inRow) {
   const where = `${parent}.${name}`;
   if (!NAME_PATTERN.test(name)) problems.add(where, 'the field name must be lower snake case');
-  if (!inRow && IMPLICIT_FIELDS.includes(name))
+  if (!inRow && IMPLICIT_FIELDS.includes(name) && !isRequestCorrelation(name, raw))
     problems.add(where, `${name} is on every event already; do not declare it`);
   if (inRow && (raw?.type === 'rows' || raw?.type === 'diagnostic')) {
     problems.add(`${where}.type`, `a row field cannot be ${raw.type}`);

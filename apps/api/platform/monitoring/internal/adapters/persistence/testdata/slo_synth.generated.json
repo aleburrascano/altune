@@ -3395,7 +3395,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3406,7 +3407,8 @@
             "elapsed_ms": 250,
             "intact": true,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ],
       "bad": [
@@ -3418,7 +3420,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3429,7 +3432,8 @@
             "elapsed_ms": 250,
             "intact": false,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ]
     },
@@ -3444,7 +3448,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3455,7 +3460,8 @@
             "elapsed_ms": 250,
             "intact": true,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ],
       "bad": [
@@ -3467,7 +3473,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3478,7 +3485,8 @@
             "elapsed_ms": 250,
             "intact": false,
             "failure_cause": "file_missing"
-          }
+          },
+          "platform": "ios"
         }
       ]
     },
@@ -3493,7 +3501,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3504,7 +3513,8 @@
             "elapsed_ms": 0,
             "index_load_ms": 250,
             "file_check_ms": 250
-          }
+          },
+          "platform": "ios"
         }
       ],
       "bad": [
@@ -3516,7 +3526,8 @@
           "payload": {
             "after_change": true,
             "change_event": "app_update"
-          }
+          },
+          "platform": "ios"
         },
         {
           "table": "client_events",
@@ -3527,7 +3538,8 @@
             "elapsed_ms": 1001,
             "index_load_ms": 250,
             "file_check_ms": 250
-          }
+          },
+          "platform": "ios"
         }
       ]
     },

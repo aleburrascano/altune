@@ -158,6 +158,7 @@ function readSlo(file, doc, problems) {
     policy: policies.length === 1 ? policies[0].alertPolicyRef : '',
     start: annotations['altune.app/start'],
     end: annotations['altune.app/end'],
+    platform: annotations['altune.app/platform'],
     source: good.ref,
     good: good.entries,
     total: total.entries,

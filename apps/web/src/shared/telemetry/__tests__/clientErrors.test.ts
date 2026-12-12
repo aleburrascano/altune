@@ -168,3 +168,36 @@ describe('the number of tracked errors', () => {
     expect(queued).toHaveLength(oneOverTheLimit + 1);
   });
 });
+
+describe('the declared fields of a client_error payload', () => {
+  const MAX_CORRELATION_LENGTH = 64;
+
+  it('keeps a request correlation id the server accepts', () => {
+    const payload = clientErrorPayload(
+      'query',
+      { message: 'boom', correlationId: 'req_1-A' },
+      'abc1234',
+    );
+    expect(payload.correlation_id).toBe('req_1-A');
+  });
+
+  it.each([
+    ['one with a character the server refuses', 'req.1:2'],
+    ['one with a space', 'two words'],
+    ['an empty one', ''],
+    ['one over the length', 'a'.repeat(MAX_CORRELATION_LENGTH + 1)],
+  ])('leaves out %s, so the event is never refused for it', (_name, correlationId) => {
+    const payload = clientErrorPayload('query', { message: 'boom', correlationId }, 'abc1234');
+    expect(payload).not.toHaveProperty('correlation_id');
+  });
+
+  it('sends a null app version when the build gives none the server accepts', () => {
+    const payload = clientErrorPayload('query', { message: 'boom' }, 'not a version');
+    expect(payload.app_version).toBeNull();
+  });
+
+  it('sends the app version when it is valid', () => {
+    const payload = clientErrorPayload('query', { message: 'boom' }, 'abc1234');
+    expect(payload.app_version).toBe('abc1234');
+  });
+});

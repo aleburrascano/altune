@@ -9,7 +9,7 @@ function quote(text) {
 export function undeclaredFieldsSql(catalog) {
   const declared = [];
   for (const event of catalog.events.filter((e) => e.status !== 'legacy')) {
-    const keys = [...event.fields.map((field) => field.name), ...IMPLICIT_FIELDS];
+    const keys = new Set([...event.fields.map((field) => field.name), ...IMPLICIT_FIELDS]);
     for (const key of keys) declared.push(`(${quote(event.name)}, ${quote(key)})`);
   }
   return [
