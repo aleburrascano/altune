@@ -26,7 +26,7 @@ func namedCalls(ctx context.Context, root string) (clients, caches []string, err
 	cacheSet := map[string]bool{}
 	var errs []error
 	for _, p := range packages {
-		errs = append(errs, p.collectNames(clientSet, cacheSet)...)
+		errs = append(errs, nameFinder{p}.collectNames(clientSet, cacheSet)...)
 	}
 	if len(errs) > 0 {
 		return nil, nil, errors.Join(errs...)
@@ -34,7 +34,9 @@ func namedCalls(ctx context.Context, root string) (clients, caches []string, err
 	return sortedSet(clientSet), sortedSet(cacheSet), nil
 }
 
-func (p typedPackage) collectNames(clients, caches map[string]bool) []error {
+type nameFinder struct{ typedPackage }
+
+func (p nameFinder) collectNames(clients, caches map[string]bool) []error {
 	var errs []error
 	for _, file := range p.files {
 		var enclosing []ast.Node
@@ -60,7 +62,7 @@ func (p typedPackage) collectNames(clients, caches map[string]bool) []error {
 	return errs
 }
 
-func (p typedPackage) addName(errs []error, set map[string]bool, call *ast.CallExpr, kind string) []error {
+func (p nameFinder) addName(errs []error, set map[string]bool, call *ast.CallExpr, kind string) []error {
 	name := p.constantString(call.Args[0])
 	if name == "" {
 		return append(errs, fmt.Errorf("%s: the name of a %s is a non-empty constant string, so the facts can read it", p.where(call.Pos()), kind))
@@ -69,7 +71,7 @@ func (p typedPackage) addName(errs []error, set map[string]bool, call *ast.CallE
 	return errs
 }
 
-func (p typedPackage) constantString(expr ast.Expr) string {
+func (p nameFinder) constantString(expr ast.Expr) string {
 	tv, ok := p.info.Types[expr]
 	if !ok || tv.Value == nil || tv.Value.Kind() != constant.String {
 		return ""
@@ -77,12 +79,12 @@ func (p typedPackage) constantString(expr ast.Expr) string {
 	return constant.StringVal(tv.Value)
 }
 
-func (p typedPackage) isCacheNew(call *ast.CallExpr) bool {
+func (p nameFinder) isCacheNew(call *ast.CallExpr) bool {
 	fn := p.calledFunc(call)
 	return fn != nil && fn.Name() == cacheFunc && fn.Pkg() != nil && strings.HasSuffix(fn.Pkg().Path(), cachePackage)
 }
 
-func (p typedPackage) calledFunc(call *ast.CallExpr) *types.Func {
+func (p nameFinder) calledFunc(call *ast.CallExpr) *types.Func {
 	fun := ast.Unparen(call.Fun)
 	switch f := fun.(type) {
 	case *ast.IndexExpr:
@@ -104,7 +106,7 @@ func (p typedPackage) calledFunc(call *ast.CallExpr) *types.Func {
 	return fn.Origin()
 }
 
-func (p typedPackage) isClientConstructor(call *ast.CallExpr) bool {
+func (p nameFinder) isClientConstructor(call *ast.CallExpr) bool {
 	sig, ok := p.info.TypeOf(call.Fun).(*types.Signature)
 	return ok && namesAClient(sig)
 }
@@ -122,7 +124,7 @@ func namesAClient(sig *types.Signature) bool {
 	return ok && policy.Obj().Name() == policyType && policy.Obj().Pkg() != nil && strings.HasSuffix(policy.Obj().Pkg().Path(), egressPackage)
 }
 
-func (p typedPackage) forwardsOwnName(arg ast.Expr, enclosing []ast.Node) bool {
+func (p nameFinder) forwardsOwnName(arg ast.Expr, enclosing []ast.Node) bool {
 	id, ok := ast.Unparen(arg).(*ast.Ident)
 	if !ok {
 		return false
@@ -140,7 +142,7 @@ func (p typedPackage) forwardsOwnName(arg ast.Expr, enclosing []ast.Node) bool {
 	return false
 }
 
-func (p typedPackage) signatureOf(n ast.Node) *types.Signature {
+func (p nameFinder) signatureOf(n ast.Node) *types.Signature {
 	switch f := n.(type) {
 	case *ast.FuncDecl:
 		if fn, ok := p.info.Defs[f.Name].(*types.Func); ok {
