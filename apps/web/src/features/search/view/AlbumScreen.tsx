@@ -6,6 +6,7 @@ import { albumTracksOptions } from '@features/search/core/queries';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
+import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
@@ -23,9 +24,11 @@ import { useRowActions } from '@features/search/view/useRowActions';
 import { useSaveAll } from '@features/search/view/useSaveAll';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import { ActionMessages } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 
+const ICON_PX = 18;
 const NO_PLAYABLE: readonly PlayTrack[] = [];
 const NO_TRACKS: readonly Hit[] = [];
 
@@ -55,7 +58,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
   const saveAll = useSaveAll(hit, tracks.data?.items ?? NO_TRACKS);
   const year = releasedYear(hit, enrichment);
   return (
-    <div className="grid gap-6">
+    <div className="sx-wrap">
       <DetailHeader
         title={hit.title}
         line={hitLine(hit, guestsOf(hit, enrichment))}
@@ -63,40 +66,47 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
         shape="square"
         backTo={backTo}
       >
-        {owned !== null && <p className="owned-note">{owned}</p>}
-        <div className="hit-controls">
+        {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
+        <div className="detail-actions">
           <ActionButton
             action="album-detail.tracks.play-all"
-            className="button button-primary"
+            className={playable.length === 0 ? 'btn' : 'btn btn-primary'}
             disabled={playable.length === 0}
             onAct={() => {
               playback.play({ kind: 'library', tracks: playable });
             }}
           >
+            <Icon name="play" size={ICON_PX} />
             {playable.length === 0
               ? strings.library.track.play.action
               : strings.search.album.playAll.action({ count: playable.length })}
           </ActionButton>
-          <HitControls hit={hit} actions={actions} />
-          {saveAll.unsaved > 0 && (
+          {saveAll.saving && (
+            <span className="pill busy hit-save">
+              <Icon name="retry" size={ICON_PX} />
+              {strings.search.save.saving.status}
+            </span>
+          )}
+          {!saveAll.saving && saveAll.unsaved > 0 && (
             <ActionButton
               action="album-detail.tracks.save-all"
-              className="button"
-              disabled={saveAll.saving}
+              className={playable.length === 0 ? 'btn btn-primary' : 'btn'}
               aria-label={strings.search.album.saveAll.label({ count: saveAll.unsaved })}
               onAct={saveAll.saveAll}
             >
-              {saveAll.saving
-                ? strings.search.save.saving.status
-                : strings.search.album.saveAll.action({ count: saveAll.unsaved })}
+              <Icon name="download" size={ICON_PX} />
+              {strings.search.album.saveAll.action({ count: saveAll.unsaved })}
             </ActionButton>
+          )}
+          <HitControls hit={hit} actions={actions} size="hero" />
+          {playable.length === 0 && (
+            <p className="caption sx-wide">{strings.search.album.saveToPlay.body}</p>
           )}
         </div>
         {year !== null && year !== hit.year && (
           <p className="muted">{strings.search.album.released.body({ year: String(year) })}</p>
         )}
         {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
-        {playable.length === 0 && <p className="muted">{strings.search.album.saveToPlay.body}</p>}
         <ActionMessages failure={failure} notice={playback.notice ?? notice} />
       </DetailHeader>
       <HitListSection

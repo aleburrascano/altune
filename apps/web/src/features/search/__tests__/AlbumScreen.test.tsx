@@ -322,7 +322,8 @@ describe('AlbumScreen', () => {
 
       await user.click(await screen.findByRole('button', { name: SAVE_ALL }));
 
-      expect(screen.getByRole('button', { name: SAVE_ALL })).toBeDisabled();
+      expect(await screen.findByText('Saving…')).toBeVisible();
+      expect(screen.queryByRole('button', { name: SAVE_ALL })).not.toBeInTheDocument();
       expect(calls).toBe(TWO_TRACKS);
       gate.resolve({ id: 'x', status: 'pending' });
       await screen.findByText('Saved 2 to your library.');

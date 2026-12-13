@@ -135,7 +135,7 @@ describe('TrackScreen', () => {
     const playback = recordingPlayback(PLAYER_NOTICE);
     const user = renderDetail(PATH, portsResolving(READY, { playback: playback.port }));
 
-    await user.click(await screen.findByRole('button', { name: 'Play First Light' }));
+    await user.click(await screen.findByRole('button', { name: 'Play' }));
 
     expect(playback.requests).toEqual([
       {
@@ -160,7 +160,7 @@ describe('TrackScreen', () => {
     const hit = hitOf({ previewUrl: 'https://cdn.example.com/p.mp3' });
     const user = renderDetail(PATH, portsResolving(hit, { playback: playback.port }));
 
-    await user.click(await screen.findByRole('button', { name: 'Play a preview of First Light' }));
+    await user.click(await screen.findByRole('button', { name: 'Preview' }));
 
     expect(playback.requests).toEqual([
       { kind: 'preview', url: 'https://cdn.example.com/p.mp3', title: 'First Light' },
@@ -181,10 +181,9 @@ describe('TrackScreen', () => {
     const user = renderDetail(PATH, ports);
 
     await user.click(await screen.findByRole('button', { name: SAVE_BUTTON }));
-    const working = await screen.findByRole('button', { name: 'First Light is downloading' });
-    await user.click(working);
+    expect(await screen.findByText('Saving…')).toBeVisible();
 
-    expect(working).toBeDisabled();
+    expect(screen.queryByRole('button', { name: SAVE_BUTTON })).not.toBeInTheDocument();
     expect(sent).toEqual(['First Light']);
   });
 
@@ -224,7 +223,7 @@ describe('TrackScreen', () => {
     expect(await screen.findByText('The download failed. Press Retry to try again.')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Retry saving First Light' }));
-    await user.click(await screen.findByRole('button', { name: 'First Light is downloading' }));
+    expect(await screen.findByText('Saving…')).toBeVisible();
 
     expect(retried).toEqual([TRACK_ID]);
   });
@@ -252,12 +251,13 @@ describe('TrackScreen', () => {
     await screen.findByRole('heading', { name: 'First Light' });
     await flushPromises();
 
-    await user.click(screen.getByRole('button', { name: 'Add First Light to favourites' }));
+    await user.click(screen.getByRole('button', { name: 'Favourite' }));
 
     expect(added).toEqual(['track:First Light:Ada Artist']);
-    expect(
-      await screen.findByRole('button', { name: 'Remove First Light from favourites' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Favourited' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('lists related tracks as links to their own pages', async () => {

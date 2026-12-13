@@ -1,7 +1,10 @@
 import type { HistoryEntry } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import { Loading, RetryNotice } from '@shared/ui';
+
+const ICON_PX = 20;
 
 interface RecentSearchesProps {
   items: readonly HistoryEntry[];
@@ -35,15 +38,15 @@ export function RecentSearches({
     );
   }
   return (
-    <section aria-labelledby="recent-title" className="grid gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-labelledby="recent-title" className="section">
+      <div className="section-head">
         <h2 id="recent-title" className="section-title">
           {strings.search.recent.title}
         </h2>
         {items.length > 0 && (
           <ActionButton
             action="discover.recent.clear"
-            className="button"
+            className="btn btn-quiet btn-sm"
             disabled={clearing}
             onAct={onClear}
           >
@@ -52,24 +55,26 @@ export function RecentSearches({
         )}
       </div>
       {clearFailure !== null && (
-        <p role="alert" className="alert">
+        <p role="alert" className="notice alert">
           {clearFailure}
         </p>
       )}
       {items.length === 0 ? (
-        <p className="muted">{strings.search.recent.empty}</p>
+        <div className="empty">
+          <p>{strings.search.recent.empty}</p>
+        </div>
       ) : (
-        <ul className="result-list">
+        <ul className="sx-recent">
           {items.map((item) => (
             <li key={`${item.query}-${item.executedAt}`}>
               <ActionButton
                 action="discover.recent.pick"
-                className="button recent-item"
                 onAct={() => {
                   onPick(item.query);
                 }}
               >
-                {item.query}
+                <Icon name="recent" size={ICON_PX} />
+                <span className="ellipsis">{item.query}</span>
               </ActionButton>
             </li>
           ))}

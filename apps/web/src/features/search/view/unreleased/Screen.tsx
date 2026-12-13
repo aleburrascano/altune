@@ -10,6 +10,7 @@ import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
+import { Icon } from '@shared/icons';
 import { failureReason, Loading, RetryNotice, useDebouncedValue } from '@shared/ui';
 import type { QueryKey } from '@tanstack/react-query';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +18,7 @@ import { useCallback, useId, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 
 const SEARCH_DEBOUNCE_MS = 250;
+const BACK_ICON_PX = 18;
 
 function usePollUpdates(queryKey: QueryKey): number {
   const cache = useQueryClient().getQueryCache();
@@ -43,17 +45,20 @@ function UnreleasedBody({ hit, source }: BodyProps) {
   const updates = usePollUpdates(options.queryKey);
   const artistPath = detailPath(hit);
   return (
-    <section aria-labelledby="unreleased-title" className="grid gap-4">
+    <section aria-labelledby="unreleased-title" className="sx-wrap">
       {artistPath !== null && (
-        <Link to={artistPath} className="back-link">
+        <Link to={artistPath} className="back">
+          <Icon name="chevronDown" size={BACK_ICON_PX} />
           {strings.search.unreleased.back.action({ name: hit.title })}
         </Link>
       )}
-      <header className="grid gap-1">
-        <h1 id="unreleased-title">{strings.search.unreleased.screen.title}</h1>
-        <p className="muted">{hit.title}</p>
+      <header className="page-head">
+        <div>
+          <h1 id="unreleased-title">{strings.search.unreleased.screen.title}</h1>
+          <p className="meta">{hit.title}</p>
+        </div>
       </header>
-      <div className="grid gap-1">
+      <div className="form-field sx-unrel-field">
         <label htmlFor={searchId}>{strings.search.unreleased.search.title}</label>
         <input
           id={searchId}
@@ -107,15 +112,17 @@ function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
   const { items, pending } = found;
   return (
     <>
-      <p className="muted" aria-live="polite">
+      <p className="muted num" aria-live="polite">
         {strings.library.tracks.count({ count: items.length })}
       </p>
       {items.length === 0 && !pending && (
-        <p className="muted">
-          {q === ''
-            ? strings.search.unreleased.list.empty
-            : strings.search.unreleased.list.noMatch.empty({ query: q })}
-        </p>
+        <div className="empty">
+          <p>
+            {q === ''
+              ? strings.search.unreleased.list.empty
+              : strings.search.unreleased.list.noMatch.empty({ query: q })}
+          </p>
+        </div>
       )}
       <UnreleasedList hits={items} artistName={artistName} />
       {pending && !spent && (
@@ -125,12 +132,10 @@ function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
       )}
       {spent && (
         <div className="notice">
-          <p role="status" className="muted">
-            {strings.search.unreleased.list.slow.status}
-          </p>
+          <p role="status">{strings.search.unreleased.list.slow.status}</p>
           <ActionButton
             action="artist-unreleased.check-again"
-            className="button"
+            className="btn btn-sm"
             onAct={onCheckAgain}
           >
             {strings.search.checkAgain.action}

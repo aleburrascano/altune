@@ -1,6 +1,6 @@
-import { hitKey } from '@features/search/core/display';
+import type { ListShape } from '@features/search/view/hit/List';
+import { HitList } from '@features/search/view/hit/List';
 import type { ListView } from '@features/search/view/listView';
-import { ResultRow } from '@features/search/view/ResultRow';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
@@ -16,6 +16,7 @@ interface HitListSectionProps {
   actions: RowActions;
   retryAction: ActionName;
   onRetry: () => void;
+  shape?: ListShape;
 }
 
 function Body({
@@ -24,6 +25,7 @@ function Body({
   actions,
   retryAction,
   onRetry,
+  shape = 'rows',
 }: Omit<HitListSectionProps, 'title'>): ReactNode {
   switch (view.kind) {
     case 'loading':
@@ -33,10 +35,8 @@ function Body({
     case 'pending':
       return (
         <div className="notice">
-          <p role="status" className="muted">
-            {strings.search.list.pending.status}
-          </p>
-          <ActionButton action={retryAction} className="button" onAct={onRetry}>
+          <p role="status">{strings.search.list.pending.status}</p>
+          <ActionButton action={retryAction} className="btn btn-sm" onAct={onRetry}>
             {strings.search.checkAgain.action}
           </ActionButton>
         </div>
@@ -50,15 +50,13 @@ function Body({
         />
       );
     case 'empty':
-      return <p className="muted">{emptyText}</p>;
-    case 'items':
       return (
-        <ul className="result-list">
-          {view.items.map((hit, index) => (
-            <ResultRow key={hitKey(hit, index)} hit={hit} actions={actions} position={index} />
-          ))}
-        </ul>
+        <div className="empty">
+          <p>{emptyText}</p>
+        </div>
       );
+    case 'items':
+      return <HitList hits={view.items} actions={actions} shape={shape} />;
   }
 }
 
@@ -69,19 +67,23 @@ export function HitListSection({
   actions,
   retryAction,
   onRetry,
+  shape,
 }: HitListSectionProps) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="grid gap-2">
-      <h2 id={headingId} className="section-title">
-        {title}
-      </h2>
+    <section aria-labelledby={headingId} className="section">
+      <div className="section-head">
+        <h2 id={headingId} className="section-title">
+          {title}
+        </h2>
+      </div>
       <Body
         view={view}
         emptyText={emptyText}
         actions={actions}
         retryAction={retryAction}
         onRetry={onRetry}
+        {...(shape === undefined ? null : { shape })}
       />
     </section>
   );

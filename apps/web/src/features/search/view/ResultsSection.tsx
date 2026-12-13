@@ -1,5 +1,5 @@
 import { kindPlural, noneFoundText, seeAllLabel } from '@features/search/core/display';
-import type { HitSection, SearchPage } from '@features/search/core/hit';
+import type { HitKind, HitSection, SearchPage } from '@features/search/core/hit';
 import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import {
@@ -18,8 +18,10 @@ import {
   viewOf,
 } from '@features/search/core/searchView';
 import { FilterChips } from '@features/search/view/FilterChips';
+import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { TopResult } from '@features/search/view/TopResult';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import {
@@ -48,18 +50,22 @@ interface SectionBlockProps {
   onSeeAll: (filter: ResultsFilter) => void;
 }
 
+function shapeOfKind(kind: HitKind, grid: ListShape): ListShape {
+  return kind === 'album' || kind === 'artist' ? grid : 'rows';
+}
+
 function SectionBlock({ section, actions, tap, onSeeAll }: SectionBlockProps) {
   const filter = filterOfKind(section.kind);
   const title = kindPlural(section.kind);
   const seeAll = seeAllLabel(section.kind);
   return (
-    <section aria-label={title} className="grid gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-label={title} className="section">
+      <div className="section-head">
         <h2 className="section-title">{title}</h2>
         {filter !== null && seeAll !== null && seeAllOffered(section) && (
           <ActionButton
             action="discover.filter.select"
-            className="button"
+            className="link"
             aria-label={seeAll}
             onAct={() => {
               onSeeAll(filter);
@@ -69,7 +75,12 @@ function SectionBlock({ section, actions, tap, onSeeAll }: SectionBlockProps) {
           </ActionButton>
         )}
       </div>
-      <HitList hits={section.items.slice(0, SECTION_PREVIEW_COUNT)} actions={actions} tap={tap} />
+      <HitList
+        hits={section.items.slice(0, SECTION_PREVIEW_COUNT)}
+        actions={actions}
+        tap={tap}
+        shape={shapeOfKind(section.kind, 'rail')}
+      />
     </section>
   );
 }
@@ -89,17 +100,21 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
   if (unreleased.isPending) return <Loading label={strings.search.unreleased.looking.status} />;
   const hits = unreleased.data;
   if (hits.length === 0) {
-    return preview === 'full' ? <p className="muted">{strings.search.unreleased.empty}</p> : null;
+    return preview === 'full' ? (
+      <div className="empty">
+        <p>{strings.search.unreleased.empty}</p>
+      </div>
+    ) : null;
   }
   if (preview === 'full') return <UnreleasedList hits={hits} artistName={null} />;
   return (
-    <section aria-label={strings.search.unreleased.title} className="grid gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-label={strings.search.unreleased.title} className="section">
+      <div className="section-head">
         <h2 className="section-title">{strings.search.unreleased.title}</h2>
         {hits.length > UNRELEASED_PREVIEW_COUNT && (
           <ActionButton
             action="discover.filter.select"
-            className="button"
+            className="link"
             aria-label={strings.search.unreleased.seeAll.label}
             onAct={() => {
               onSeeAll('unreleased');
@@ -166,22 +181,30 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   }
 
   return (
-    <div ref={impressions} className="grid gap-4">
+    <div ref={impressions} className="sx-results">
       <p aria-live="polite" className="sr-only">
         {announcement(view, all.length, completenessOf(first))}
       </p>
       {view === 'loading' && <Loading label={strings.search.results.loading.status} />}
-      {view === 'empty' && <p>{strings.search.results.noMatch.empty({ query })}</p>}
+      {view === 'empty' && (
+        <div className="empty">
+          <p>{strings.search.results.noMatch.empty({ query })}</p>
+        </div>
+      )}
       {correction !== null && (
         <p className="notice">
           {strings.search.results.corrected.status({ query: correction.corrected })}
-          <ActionLink action="discover.original.search" to={searchPath(correction.original)}>
+          <ActionLink
+            action="discover.original.search"
+            to={searchPath(correction.original)}
+            className="link"
+          >
             {strings.search.results.original.action({ query: correction.original })}
           </ActionLink>
         </p>
       )}
       {view === 'results' && first?.partial === true && (
-        <p role="note" className="muted">
+        <p role="note" className="notice">
           {strings.search.results.partial.failed}
         </p>
       )}
@@ -190,10 +213,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
       {view !== 'loading' && filter === 'all' && (
         <>
           {first?.topResult != null && (
-            <section aria-label={strings.search.results.top.title} className="grid gap-2">
-              <h2 className="section-title">{strings.search.results.top.title}</h2>
-              <HitList hits={[first.topResult]} actions={actions} tap={tap} />
-            </section>
+            <TopResult hit={first.topResult} actions={actions} tap={tap} />
           )}
           {first !== undefined && first.sections.length === 0 && first.topResult === null && (
             <HitList hits={first.results} actions={actions} tap={tap} />
@@ -211,32 +231,41 @@ export function ResultsSection({ query }: ResultsSectionProps) {
         </>
       )}
       {kind !== null && (
-        <section aria-label={kindPlural(kind)} className="grid gap-2">
+        <section aria-label={kindPlural(kind)} className="section">
           {ofKind(all, kind).length === 0 ? (
-            <p className="muted">{noneFoundText(kind)}</p>
+            <div className="empty">
+              <p>{noneFoundText(kind)}</p>
+            </div>
           ) : (
-            <HitList hits={ofKind(all, kind)} actions={actions} tap={tap} />
+            <HitList
+              hits={ofKind(all, kind)}
+              actions={actions}
+              tap={tap}
+              shape={shapeOfKind(kind, 'cards')}
+            />
           )}
           {results.isFetchNextPageError && (
-            <p role="alert" className="alert">
+            <p role="alert" className="notice alert">
               {strings.search.load.failed({ reason: failureReason(failureKindOf(results.error)) })}
             </p>
           )}
           {(results.hasNextPage || results.isFetchNextPageError) && (
-            <ActionButton
-              action="discover.more.load"
-              className="button"
-              disabled={results.isFetchingNextPage}
-              onAct={() => {
-                scrolled.begin();
-                void results.fetchNextPage();
-              }}
-            >
-              {loadMoreLabel({
-                fetching: results.isFetchingNextPage,
-                failed: results.isFetchNextPageError,
-              })}
-            </ActionButton>
+            <div className="sx-more">
+              <ActionButton
+                action="discover.more.load"
+                className="btn"
+                disabled={results.isFetchingNextPage}
+                onAct={() => {
+                  scrolled.begin();
+                  void results.fetchNextPage();
+                }}
+              >
+                {loadMoreLabel({
+                  fetching: results.isFetchingNextPage,
+                  failed: results.isFetchNextPageError,
+                })}
+              </ActionButton>
+            </div>
           )}
         </section>
       )}

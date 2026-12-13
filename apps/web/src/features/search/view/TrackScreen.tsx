@@ -8,6 +8,8 @@ import { relatedTracksOptions } from '@features/search/core/queries';
 import { featuringPath } from '@features/search/core/routes';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
+import type { OwnTone } from '@features/search/view/detail/OwnLine';
+import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
@@ -23,22 +25,44 @@ import { useRowActions } from '@features/search/view/useRowActions';
 import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { strings } from '@generated/strings';
 import { ActionButton, ActionLink } from '@shared/actions';
+import type { IconName } from '@shared/icons';
 import { ActionMessages, formatDuration } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-function ownershipText(state: SaveState): string {
+interface Ownership {
+  readonly text: string;
+  readonly icon: IconName;
+  readonly tone: OwnTone;
+}
+
+function ownershipOf(state: SaveState): Ownership {
   switch (state) {
     case 'add':
-      return strings.search.ownership.add.status;
+      return {
+        text: strings.search.ownership.add.status,
+        icon: 'cloudDownload',
+        tone: 'plain',
+      };
     case 'saving':
-      return strings.search.ownership.saving.status;
+      return {
+        text: strings.search.ownership.saving.status,
+        icon: 'download',
+        tone: 'busy',
+      };
     case 'ready':
-      return strings.search.ownership.ready.status;
-    case 'failed':
-      return strings.search.ownership.download.failed;
     case 'unknown':
-      return strings.search.ownership.ready.status;
+      return {
+        text: strings.search.ownership.ready.status,
+        icon: 'checkCircleFilled',
+        tone: 'ok',
+      };
+    case 'failed':
+      return {
+        text: strings.search.ownership.download.failed,
+        icon: 'errorCircle',
+        tone: 'bad',
+      };
   }
 }
 
@@ -109,8 +133,9 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
   const enrichment = useEnrichment(hit);
   const wrongAlbum = useWrongAlbum(hit);
   const facts = factsOf(hit, enrichment);
+  const ownership = ownershipOf(saveStateOf(hit));
   return (
-    <div className="grid gap-6">
+    <div className="sx-wrap">
       <DetailHeader
         title={hit.title}
         line={hitLine(hit, guestsOf(hit, enrichment))}
@@ -118,14 +143,13 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         shape="square"
         backTo={backTo}
       >
-        <HitControls hit={hit} actions={actions} />
-        <ActionMessages failure={failure} notice={notice} />
-        <p role="status">{ownershipText(saveStateOf(hit))}</p>
-        {hit.album !== null && (
-          <div className="hit-controls">
+        <OwnLine icon={ownership.icon} tone={ownership.tone} text={ownership.text} />
+        <div className="detail-actions">
+          <HitControls hit={hit} actions={actions} size="hero" />
+          {hit.album !== null && (
             <ActionButton
               action="artist-detail.wrong-album.report"
-              className="button"
+              className="btn btn-quiet"
               disabled={wrongAlbum.state !== 'idle'}
               onAct={wrongAlbum.report}
             >
@@ -133,8 +157,9 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
                 ? strings.search.wrongAlbum.thanks.status
                 : strings.search.wrongAlbum.action}
             </ActionButton>
-          </div>
-        )}
+          )}
+        </div>
+        <ActionMessages failure={failure} notice={notice} />
         {wrongAlbum.failure !== null && (
           <p role="alert" className="alert">
             {wrongAlbum.failure}
@@ -145,7 +170,7 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         <dl className="facts">
           {facts.map((fact) => (
             <div key={fact.label}>
-              <dt className="muted">{fact.label}</dt>
+              <dt>{fact.label}</dt>
               <dd>{fact.value}</dd>
             </div>
           ))}

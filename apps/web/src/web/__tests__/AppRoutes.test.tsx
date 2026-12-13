@@ -95,7 +95,7 @@ describe('AppRoutes', () => {
 
   it('a11y: the shell with Home has no axe violations', async () => {
     renderAt('/', fakeAuthSource({ session: signedInRead() }));
-    await screen.findByRole('heading', { name: 'Discover' });
+    await screen.findByRole('heading', { name: 'Search' });
 
     await expectAccessible();
   });
@@ -126,10 +126,10 @@ describe('AppRoutes', () => {
     },
   );
 
-  it('shows a signed-in person the shell with the rail, an account button and the Discover landing', async () => {
+  it('shows a signed-in person the shell with the rail, an account button and the search start page', async () => {
     renderAt('/', fakeAuthSource({ session: signedInRead() }));
 
-    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
     expect(rail()).toHaveTextContent('Altune');
     expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent('Nothing here yet');
@@ -167,7 +167,7 @@ describe('AppRoutes', () => {
     await user.type(await screen.findByRole('combobox'), 'a{Enter}');
 
     expect(screen.getByText('Type at least 2 characters to search.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Discover' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
   });
 
   it('reaches search from the main navigation, and keeps a signed-out person away from it', async () => {
@@ -227,7 +227,7 @@ describe('AppRoutes', () => {
   it('takes a signed-in person away from the sign-in screen', async () => {
     renderAt('/sign-in', fakeAuthSource({ session: signedInRead() }));
 
-    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 
@@ -253,7 +253,7 @@ describe('AppRoutes', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
   });
 
   it('moves back to the sign-in screen when the person signs out', async () => {
@@ -287,7 +287,7 @@ describe('AppRoutes account pages', () => {
   it.each(['/sign-up', '/forgot-password'])('sends a signed-in person at %s home', async (path) => {
     renderAt(path, fakeAuthSource({ session: signedInRead() }));
 
-    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
   });
 
   it('sends a signed-out person at the reset page to sign in', async () => {
@@ -383,7 +383,7 @@ describe('the app shell events', () => {
 
   it('tells the launch it drew and that the app is usable once the session is known', async () => {
     const { launched } = renderSignedIn('/');
-    await screen.findByRole('heading', { name: 'Discover' });
+    await screen.findByRole('heading', { name: 'Search' });
     expect(launched).toEqual(['first_frame', 'usable']);
   });
 

@@ -2,11 +2,12 @@ import { hitLine } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
 import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
+import { Artwork } from '@features/search/view/Artwork';
 import { HitControls } from '@features/search/view/hit/Controls';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
-import { formatDuration, Thumb } from '@shared/ui';
+import { formatDuration } from '@shared/ui';
 
 interface ResultRowProps {
   hit: Hit;
@@ -19,16 +20,16 @@ export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
   const path = detailPath(hit, tap?.searchId ?? null);
   const owned = libraryCountText(hit);
   return (
-    <li className="result-row">
-      <Thumb url={hit.imageUrl} round={hit.kind === 'artist' ? 'round' : 'square'} />
-      <div className="result-main">
+    <li className="hit">
+      <Artwork url={hit.imageUrl} title={hit.title} round={hit.kind === 'artist'} />
+      <div className="hit-body">
         {path === null ? (
-          <span className="result-title">{hit.title}</span>
+          <span className="hit-title">{hit.title}</span>
         ) : (
           <ActionLink
             action="track-detail.result.open"
             to={path}
-            className="result-title"
+            className="hit-title"
             onGuardedAct={() => {
               tap?.onTap(hit, position);
             }}
@@ -36,13 +37,15 @@ export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
             {hit.title}
           </ActionLink>
         )}
-        <p className="muted result-line">
+        <p className="hit-line">
           {hitLine(hit)}
           {hit.durationSeconds !== null && ` · ${formatDuration(hit.durationSeconds)}`}
         </p>
-        {owned !== null && <p className="result-line owned-note">{owned}</p>}
+        {owned !== null && <p className="hit-line owned-note">{owned}</p>}
       </div>
-      <HitControls hit={hit} actions={actions} />
+      <div className="hit-actions">
+        <HitControls hit={hit} actions={actions} />
+      </div>
     </li>
   );
 }

@@ -108,6 +108,22 @@ describe('the results', () => {
     expect(screen.getByText('3 results')).toBeInTheDocument();
   });
 
+  it('names every button with visible text by a name that contains that text', async () => {
+    renderSearch(portsWith({ search: () => Promise.resolve(fullPage()) }), PATH);
+    await screen.findByRole('heading', { name: 'Top result' });
+
+    const mismatched = screen
+      .getAllByRole('button')
+      .filter((button) => {
+        const visible = (button.textContent ?? '').trim();
+        const label = button.getAttribute('aria-label');
+        return visible !== '' && label !== null && !label.includes(visible);
+      })
+      .map((button) => button.textContent);
+
+    expect(mismatched).toEqual([]);
+  });
+
   it('[discover.retry] says what failed and searches again on request', async () => {
     const script = scriptedSearch([new Error('down'), fullPage()]);
     const recorded = recordingTelemetry();
@@ -249,10 +265,9 @@ describe('what a person can do with a result', () => {
     const save = await screen.findByRole('button', { name: 'Save First Light to your library' });
 
     await user.click(save);
-    const saving = await screen.findByRole('button', { name: 'First Light is downloading' });
-    await user.click(saving);
+    expect(await screen.findByText('Saving…')).toBeVisible();
 
-    expect(saving).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save First Light to your library' })).toBeNull();
     expect(added).toEqual(['First Light']);
     reply.resolve({ id: 'track-1', status: 'pending' });
   });

@@ -5,6 +5,7 @@ import { artistContentOptions } from '@features/search/core/queries';
 import { detailPath } from '@features/search/core/routes';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
+import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
@@ -44,7 +45,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
     void content.refetch();
   }
   return (
-    <div className="grid gap-6">
+    <div className="sx-wrap">
       <DetailHeader
         title={hit.title}
         line={hitLine(hit)}
@@ -52,8 +53,10 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         shape="round"
         backTo={backTo}
       >
-        {owned !== null && <p className="owned-note">{owned}</p>}
-        <HitControls hit={hit} actions={actions} />
+        {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
+        <div className="detail-actions">
+          <HitControls hit={hit} actions={actions} size="hero" />
+        </div>
         <ActionMessages failure={failure} notice={notice} />
       </DetailHeader>
       <HitListSection
@@ -76,6 +79,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
           error: content.error,
         })}
         emptyText={strings.search.artist.albums.empty}
+        shape="cards"
         actions={actions}
         retryAction="artist-detail.list.retry"
         onRetry={retry}

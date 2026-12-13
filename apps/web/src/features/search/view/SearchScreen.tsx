@@ -88,22 +88,24 @@ export function SearchScreen() {
   const tooShort = typed !== '' && !isSearchableQuery(typed);
 
   return (
-    <section aria-labelledby="search-title" className="grid gap-4">
-      <h1 id="search-title">{strings.search.screen.title}</h1>
-      <SearchBox
-        value={text}
-        hint={tooShort ? TOO_SHORT_HINT : null}
-        suggestions={showSuggestions ? (suggestions.data ?? NO_SUGGESTIONS) : NO_SUGGESTIONS}
-        onChange={setText}
-        onSubmit={() => {
-          submit(text);
-        }}
-        onPick={pickSuggestion}
-        onClear={() => {
-          setText('');
-          commit('', 'push');
-        }}
-      />
+    <section aria-labelledby="search-title" className="sx-wrap">
+      <div className="sx-results-head">
+        <h1 id="search-title">{strings.search.screen.title}</h1>
+        <SearchBox
+          value={text}
+          hint={tooShort ? TOO_SHORT_HINT : null}
+          suggestions={showSuggestions ? (suggestions.data ?? NO_SUGGESTIONS) : NO_SUGGESTIONS}
+          onChange={setText}
+          onSubmit={() => {
+            submit(text);
+          }}
+          onPick={pickSuggestion}
+          onClear={() => {
+            setText('');
+            commit('', 'push');
+          }}
+        />
+      </div>
       {isSearchableQuery(committed) ? (
         <ResultsSection key={committed} query={committed} />
       ) : (

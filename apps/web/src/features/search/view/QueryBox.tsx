@@ -1,12 +1,30 @@
 import { suggestionLabel } from '@features/search/core/display';
-import type { Suggestion } from '@features/search/core/hit';
+import type { Suggestion, SuggestionKind } from '@features/search/core/hit';
 import { MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
-import { ActionButton } from '@shared/actions';
+import { ActionButton, SubmitButton } from '@shared/actions';
+import type { IconName } from '@shared/icons';
+import { Icon } from '@shared/icons';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { useId, useState } from 'react';
 
 const NO_ACTIVE_OPTION = -1;
+const BOX_ICON_PX = 22;
+const OPTION_ICON_PX = 20;
+
+function suggestionIcon(kind: SuggestionKind): IconName {
+  switch (kind) {
+    case 'artist':
+      return 'artist';
+    case 'album':
+      return 'album';
+    case 'track':
+      return 'track';
+    case 'query':
+    case 'other':
+      return 'search';
+  }
+}
 
 interface SearchBoxProps {
   value: string;
@@ -73,12 +91,13 @@ export function SearchBox({
   }
 
   return (
-    <search>
-      <form onSubmit={submit} className="search-box grid gap-1">
-        <label htmlFor={`${ids}-input`} className="sr-only">
-          {strings.search.query.field.label}
-        </label>
-        <div className="search-field">
+    <search className="sx-search">
+      <form onSubmit={submit} className="sx-field">
+        <div className="sx-box">
+          <Icon name="search" size={BOX_ICON_PX} />
+          <label htmlFor={`${ids}-input`} className="sr-only">
+            {strings.search.query.field.label}
+          </label>
           <input
             id={`${ids}-input`}
             type="text"
@@ -91,11 +110,11 @@ export function SearchBox({
             }
             aria-describedby={hint === null ? undefined : hintId}
             autoComplete="off"
+            spellCheck={false}
             enterKeyHint="search"
             maxLength={MAX_QUERY_LENGTH}
             placeholder={strings.search.query.placeholder}
             value={value}
-            className="field"
             onChange={(event) => {
               setOpen(true);
               setActive(NO_ACTIVE_OPTION);
@@ -110,7 +129,7 @@ export function SearchBox({
           {value !== '' && (
             <ActionButton
               action="discover.query.clear"
-              className="button"
+              className="btn btn-quiet"
               onAct={() => {
                 close();
                 onClear();
@@ -119,9 +138,10 @@ export function SearchBox({
               {strings.search.query.clear.action}
             </ActionButton>
           )}
+          <SubmitButton className="btn btn-primary">{strings.search.screen.title}</SubmitButton>
         </div>
         {hint !== null && (
-          <p id={hintId} className="muted result-line">
+          <p id={hintId} className="caption">
             {hint}
           </p>
         )}
@@ -130,7 +150,7 @@ export function SearchBox({
             id={listId}
             role="listbox"
             aria-label={strings.search.suggestions.label}
-            className="suggestions"
+            className="sx-suggest"
           >
             {suggestions.map((suggestion, index) => (
               <ActionButton
@@ -140,7 +160,6 @@ export function SearchBox({
                 role="option"
                 aria-selected={index === active}
                 tabIndex={-1}
-                className="suggestion"
                 onMouseDown={(event) => {
                   event.preventDefault();
                 }}
@@ -148,8 +167,9 @@ export function SearchBox({
                   pick(suggestion.text);
                 }}
               >
-                <span>{suggestion.text}</span>
-                <span className="muted result-line">{suggestionLabel(suggestion.kind)}</span>
+                <Icon name={suggestionIcon(suggestion.kind)} size={OPTION_ICON_PX} />
+                <span className="ellipsis">{suggestion.text}</span>
+                <span className="sg-kind">{suggestionLabel(suggestion.kind)}</span>
               </ActionButton>
             ))}
           </div>

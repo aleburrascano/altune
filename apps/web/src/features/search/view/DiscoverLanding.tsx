@@ -38,21 +38,23 @@ export function DiscoverLanding() {
   }
 
   return (
-    <section aria-labelledby="discover-title" className="grid gap-4">
-      <h1 id="discover-title">{strings.search.discover.title}</h1>
-      <SearchBox
-        value={text}
-        hint={typed !== '' && !searchable ? TOO_SHORT_HINT : null}
-        suggestions={searchable ? (suggestions.data ?? NO_SUGGESTIONS) : NO_SUGGESTIONS}
-        onChange={setText}
-        onSubmit={() => {
-          submit(text);
-        }}
-        onPick={submit}
-        onClear={() => {
-          setText('');
-        }}
-      />
+    <div className="sx-wrap">
+      <section aria-labelledby="discover-title" className="sx-hero">
+        <h1 id="discover-title">{strings.search.screen.title}</h1>
+        <SearchBox
+          value={text}
+          hint={typed !== '' && !searchable ? TOO_SHORT_HINT : null}
+          suggestions={searchable ? (suggestions.data ?? NO_SUGGESTIONS) : NO_SUGGESTIONS}
+          onChange={setText}
+          onSubmit={() => {
+            submit(text);
+          }}
+          onPick={submit}
+          onClear={() => {
+            setText('');
+          }}
+        />
+      </section>
       <RecentSearches
         items={history.items}
         loading={history.loading}
@@ -63,6 +65,6 @@ export function DiscoverLanding() {
         onClear={history.clear}
         onReload={history.reload}
       />
-    </section>
+    </div>
   );
 }

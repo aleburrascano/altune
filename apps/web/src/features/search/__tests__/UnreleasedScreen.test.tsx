@@ -60,7 +60,7 @@ describe('UnreleasedScreen', () => {
     expect(
       screen
         .getAllByRole('listitem')
-        .map((item) => item.querySelector('.result-title')?.textContent),
+        .map((item) => item.querySelector('.sx-unrel-title')?.textContent),
     ).toEqual(['Lost Demo', 'Second Idea']);
     expect(screen.getByText('2 songs')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to Ada Artist' })).toHaveAttribute(
