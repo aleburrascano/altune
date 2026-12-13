@@ -79,10 +79,13 @@ export function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist 
   };
 }
 
+const UNKNOWN_PROVIDER = 'unknown';
+
 function parseLink(value: unknown, at: string): SourceLink | null {
   const fields = fieldsOf(value, at);
   const url = webUrlOrNull(textOrNull(fields.url, `${at}.url`));
-  return url === null ? null : { provider: textOf(fields.provider, `${at}.provider`), url };
+  const provider = textOf(fields.provider, `${at}.provider`);
+  return url === null || provider === UNKNOWN_PROVIDER ? null : { provider, url };
 }
 
 export function parseLinks(value: unknown, at: string): readonly SourceLink[] {
@@ -274,11 +277,12 @@ function failureOf(value: unknown, at: string): ContentFailure | null {
 
 export function parseHitList(value: unknown, at: string): HitList {
   const fields = fieldsOf(value, at);
+  const provider = textOrNull(fields.provider_name, `${at}.provider_name`);
   return {
     items: listOrNone(fields.items, `${at}.items`, parseHit),
     outcome: outcomeOf(fields.status),
     failure: failureOf(fields.code, `${at}.code`),
     partial: flagOrNull(fields.partial, `${at}.partial`) ?? false,
-    provider: textOrNull(fields.provider_name, `${at}.provider_name`),
+    provider: provider === UNKNOWN_PROVIDER ? null : provider,
   };
 }

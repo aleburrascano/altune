@@ -76,6 +76,14 @@ describe('a list the server fetched from one source', () => {
     expect((await detail.albumTracks(SOURCE, HINT)).failure).toBe('unknown');
   });
 
+  it('names no source when the server could not tell which one answered', async () => {
+    const { detail } = wired([
+      jsonReply(STATUS_OK, contentFetchFactory.build({ provider_name: 'unknown' })),
+    ]);
+
+    expect((await detail.albumTracks(SOURCE, HINT)).provider).toBeNull();
+  });
+
   it('has no failure when the server sent no code', async () => {
     const { detail } = wired([jsonReply(STATUS_OK, contentFetchFactory.build())]);
 
@@ -317,5 +325,26 @@ describe('an unreleased version', () => {
       durationSeconds: DURATION_S,
       releaseDate: '2026-12-24',
     });
+  });
+
+  it('offers no link for an address that is not a web page or a source it cannot name', async () => {
+    const version = unreleasedVersionFactory.build({
+      title: 'Demo',
+      open_url: 'javascript:alert(1)',
+      open_host: 'host.example',
+      audio_links: [{ provider: 'unknown', external_id: 'y1', url: 'https://youtube.example/y1' }],
+    });
+    const { detail } = wired([
+      jsonReply(STATUS_OK, {
+        items: [
+          { identity_key: 'u-1', title: 'Lost Demo', off_streaming: false, versions: [version] },
+        ],
+        pending: false,
+      }),
+    ]);
+
+    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
+
+    expect(list.items[0]?.versions[0]).toMatchObject({ openUrl: null, audioLinks: [] });
   });
 });
