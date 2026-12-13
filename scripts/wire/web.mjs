@@ -271,8 +271,7 @@ function settle(trace) {
 }
 
 function ownersOf(names, schemaProps) {
-  let best = 0;
-  let bestOverlap = 0;
+  let best = [0, 0];
   let owners = [];
   const touched = [];
   for (const [schema, props] of schemaProps) {
@@ -280,14 +279,14 @@ function ownersOf(names, schemaProps) {
     for (const name of names) if (props.has(name)) overlap += 1;
     if (overlap === 0) continue;
     touched.push(schema);
-    const score = overlap / (names.size + props.size - overlap);
-    if (score > best + 1e-9) {
+    const score = [overlap / names.size, overlap / (names.size + props.size - overlap)];
+    const order = score[0] - best[0] || score[1] - best[1];
+    if (order > 1e-9) {
       best = score;
-      bestOverlap = overlap;
       owners = [schema];
-    } else if (Math.abs(score - best) <= 1e-9) owners.push(schema);
+    } else if (Math.abs(order) <= 1e-9) owners.push(schema);
   }
-  return bestOverlap / names.size < MIN_EXPLAINED ? touched : owners;
+  return best[0] < MIN_EXPLAINED ? touched : owners;
 }
 
 function isImportName(ts, identifier) {
