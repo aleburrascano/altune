@@ -27,10 +27,6 @@ func RouteQueryID(s SLOSpec) SLOQueryID {
 	return SLOQueryID("route/" + s.Name)
 }
 
-func FeatureBurnKey(feature string) string {
-	return "slo_burn." + feature
-}
-
 func IsHeadline(s SLOSpec) bool {
 	return s.Tier == SLOTierHeadline
 }

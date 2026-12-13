@@ -19,7 +19,6 @@ type AlertSources struct {
 	Jobs             ports.JobHealthReader
 	Requests         ports.RequestLatencyReader
 	PostgresHealth   ports.PostgresHealthReader
-	SLO              *SLOEvaluator
 	Clock            clock.Func
 }
 
@@ -39,9 +38,6 @@ func AlertConditions(s AlertSources) ([]domain.Condition, error) {
 		apiErrorRatioCondition(s.Requests, s.Clock),
 		dependencyCondition(s.DependencyHealth), gap, queryFailing,
 		youTubeCookiesCondition(s.Sessions),
-	}
-	if s.SLO != nil {
-		conditions = append(conditions, s.SLO.Conditions()...)
 	}
 	conditions = append(conditions, postgresConditions(s.PostgresHealth, s.Clock)...)
 	for _, name := range s.Jobs.Alertable() {

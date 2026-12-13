@@ -6,12 +6,9 @@ import (
 	"altune/api/platform/monitoring/internal/service"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
-	"context"
 	"crypto/sha1"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -24,8 +21,6 @@ const (
 	maxBurstLag  = time.Minute
 
 	burstOpenVersion = "burst"
-
-	burstMonitorInterval = 3 * time.Hour
 )
 
 var burstNow = time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
@@ -99,28 +94,6 @@ func clearBurst(t *testing.T, pool *pgxpool.Pool) {
 	}
 }
 
-type pageRecorder struct {
-	titles []string
-	err    error
-}
-
-func (p *pageRecorder) Notify(_ context.Context, a domain.Alert) error {
-	p.titles = append(p.titles, a.Title)
-	return p.err
-}
-
-func (p *pageRecorder) Silent() bool { return false }
-
-func livePass(t *testing.T, eval *service.SLOEvaluator, monitor *service.AlertMonitor) {
-	t.Helper()
-	if err := eval.Live(t.Context()); err != nil {
-		t.Fatalf("Live: %v", err)
-	}
-	if err := monitor.Pass(t.Context()); err != nil {
-		t.Fatalf("Pass: %v", err)
-	}
-}
-
 func readSLODays(t *testing.T, pool *pgxpool.Pool, slo string) map[string][2]int64 {
 	t.Helper()
 	rows, err := pool.Query(t.Context(), `SELECT day::text, good, total FROM slo_daily WHERE slo = $1`, slo)
@@ -143,16 +116,6 @@ func readSLODays(t *testing.T, pool *pgxpool.Pool, slo string) map[string][2]int
 	return days
 }
 
-func countTitles(titles []string, feature string) int {
-	n := 0
-	for _, title := range titles {
-		if strings.HasSuffix(title, ": "+feature) {
-			n++
-		}
-	}
-	return n
-}
-
 func burstRig(t *testing.T) (pool *pgxpool.Pool, specs []domain.SLOSpec, clk *clocktest.Manual, eval *service.SLOEvaluator) {
 	t.Helper()
 	dbtest.RequireIntegration(t)
@@ -168,73 +131,6 @@ func burstRig(t *testing.T) (pool *pgxpool.Pool, specs []domain.SLOSpec, clk *cl
 		t.Fatalf("NewSLOEvaluator: %v", err)
 	}
 	return pool, specs, clk, eval
-}
-
-func TestSLOEvaluator_ABadBurstPagesOncePerFeatureStaysQuietWhileRecoveringAndPagesAgainAfterTheLatch(t *testing.T) {
-	pool, specs, clk, eval := burstRig(t)
-	journeys := readSynth(t)
-	notifier := &pageRecorder{}
-	monitor, err := service.NewAlertMonitor(notifier, burstMonitorInterval, clk.Func(), eval.Conditions()...)
-	if err != nil {
-		t.Fatalf("NewAlertMonitor: %v", err)
-	}
-	pass := func() {
-		t.Helper()
-		livePass(t, eval, monitor)
-	}
-	burst := func() {
-		for _, spec := range specs {
-			seedBurst(t, pool, journeys[spec.Name], clk.Now().Add(-3*time.Minute))
-		}
-	}
-
-	burst()
-	pass()
-	for _, spec := range specs {
-		if got := countTitles(notifier.titles, spec.Feature); got != 1 {
-			t.Fatalf("%s: %d alerts after the burst, want exactly 1 (titles %v)", spec.Feature, got, notifier.titles)
-		}
-	}
-	clk.Advance(time.Minute)
-	pass()
-	clk.Advance(20 * time.Minute)
-	pass()
-	if len(notifier.titles) != len(specs) {
-		t.Errorf("%d alerts while the burst was ageing out, want %d (one per feature, none while recovering)", len(notifier.titles), len(specs))
-	}
-
-	clk.Advance(61 * time.Minute)
-	pass()
-	burst()
-	clk.Advance(time.Minute)
-	pass()
-	for _, spec := range specs {
-		if got := countTitles(notifier.titles, spec.Feature); got != 2 {
-			t.Errorf("%s: %d alerts in all after a second burst past the latch, want 2", spec.Feature, got)
-		}
-	}
-}
-
-func TestSLOEvaluator_ANotifierErrorLeavesTheFeatureUnfiredSoTheNextPassTriesAgain(t *testing.T) {
-	pool, specs, clk, eval := burstRig(t)
-	journeys := readSynth(t)
-	notifier := &pageRecorder{err: errors.New("mail provider down")}
-	monitor, err := service.NewAlertMonitor(notifier, burstMonitorInterval, clk.Func(), eval.Conditions()...)
-	if err != nil {
-		t.Fatalf("NewAlertMonitor: %v", err)
-	}
-	seedBurst(t, pool, journeys[specs[0].Name], clk.Now().Add(-3*time.Minute))
-
-	livePass(t, eval, monitor)
-	clk.Advance(time.Minute)
-	livePass(t, eval, monitor)
-
-	if got := countTitles(notifier.titles, specs[0].Feature); got != 2 {
-		t.Errorf("%d notify attempts across two passes, want 2: a failed send must not count as fired", got)
-	}
-	if st := monitor.Status(); st.LastNotifyOK || st.ConsecutiveFailures < 1 {
-		t.Errorf("status = %+v, want the failed notify visible", st)
-	}
 }
 
 func TestSLOEvaluator_HourlyRollupOnTheRealSchemaIsIdempotentAndLeavesOlderDaysAlone(t *testing.T) {

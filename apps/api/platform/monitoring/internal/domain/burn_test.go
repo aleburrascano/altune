@@ -84,9 +84,3 @@ func TestBurnPolicy_SamplesAreKeptOneMinuteBeyondTheLongWindow(t *testing.T) {
 		t.Errorf("retention = %v, want 1h31m", got)
 	}
 }
-
-func TestBurnPolicy_TheLatchIsOneLongWindow(t *testing.T) {
-	if got := (domain.BurnPolicy{Long: 90 * time.Minute}).Latch(); got != 90*time.Minute {
-		t.Errorf("latch = %v, want 1h30m", got)
-	}
-}

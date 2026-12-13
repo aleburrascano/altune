@@ -112,7 +112,6 @@ func (a *observeWiring) postgresHealth() monitoring.PostgresHealthReader {
 
 func (a *observeWiring) alertConditions(coverage monitoring.CoverageEvents) ([]monitoring.Condition, error) {
 	r0, err := monitoring.AlertConditions(monitoring.AlertSources{
-		SLO:              a.sloEval,
 		PostgresHealth:   a.postgresHealth(),
 		DependencyHealth: a.dependencyHealth,
 		Coverage:         coverage,

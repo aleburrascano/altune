@@ -92,18 +92,14 @@ func TestSLOEvaluator_LiveWindowsEndAJudgeLagAgoAndOnlyHeadlineSLOsRun(t *testin
 		t.Fatalf("Live: %v", err)
 	}
 
-	long, short, err := e.BurnWindows("playback-start-1s")
-	if err != nil {
-		t.Fatalf("BurnWindows: %v", err)
+	if st := statusOf(t, e, "playback-start-1s"); st.State != domain.SLOStateOK || st.Burn1h != 0 {
+		t.Errorf("status = %s with burn %v, want ok at 0: the 5 bad starts newer than the 35 s judge lag must not be read yet", st.State, st.Burn1h)
 	}
-	if long.Total != 10 || short.Total != 10 {
-		t.Errorf("windows hold %d and %d, want 10 each: the 5 starts newer than the 35 s judge lag must not be read yet", long.Total, short.Total)
+	if st := statusOf(t, e, "search-diagnostic"); st.State != domain.SLOStateNotEvaluating {
+		t.Errorf("a diagnostic SLO = %s, want not-evaluating", st.State)
 	}
-	if _, _, err := e.BurnWindows("search-diagnostic"); !errors.Is(err, service.ErrSLONotEvaluated) {
-		t.Errorf("a diagnostic SLO has live windows: %v", err)
-	}
-	if _, _, err := e.BurnWindows("offline-pending"); !errors.Is(err, service.ErrSLONotEvaluated) {
-		t.Errorf("a pending SLO has live windows: %v", err)
+	if st := statusOf(t, e, "offline-pending"); st.State != domain.SLOStatePendingEvents {
+		t.Errorf("a pending SLO = %s, want pending-events", st.State)
 	}
 	if runs := store.QueryRuns(); runs != 4 {
 		t.Errorf("%d queries ran, want 4 (two windows for each of the two headline queries)", runs)
@@ -133,9 +129,8 @@ func TestSLOEvaluator_AStoreFailureKeepsTheLastResultAndMarksItStale(t *testing.
 	if after.State != domain.SLOStateStale || after.Counts != before.Counts {
 		t.Errorf("status = %+v, want stale with the last counts %+v", after, before.Counts)
 	}
-	long, _, err := e.BurnWindows("search-results-1s")
-	if !errors.Is(err, service.ErrSLOStale) || long.Total != 10 {
-		t.Errorf("BurnWindows = (%+v, %v), want the last windows and ErrSLOStale", long, err)
+	if before.Burn1h == 0 || after.Burn1h != before.Burn1h {
+		t.Errorf("burn 1h = %v after the failure, want the previous non-zero %v", after.Burn1h, before.Burn1h)
 	}
 
 	store.FailQueries(nil)
@@ -405,11 +400,10 @@ func TestSLOEvaluator_ARouteSLOReadsItsCountsFromTheRouteOutcomesAndBurns(t *tes
 		t.Fatalf("Rollup: %v", err)
 	}
 
-	long, short, err := e.BurnWindows("account-no-expired")
-	if err != nil || long != routes.counts || short != routes.counts {
-		t.Fatalf("BurnWindows = %+v, %+v, %v, want the route counts in both windows", long, short, err)
-	}
 	st := statusOf(t, e, "account-no-expired")
+	if want := domain.BurnRate(routes.counts, st.Spec.Target); st.Burn1h != want {
+		t.Fatalf("burn 1h = %v, want %v from the route counts", st.Burn1h, want)
+	}
 	if attained, ok := domain.Attainment(st.Counts); st.State != domain.SLOStateBurning || !ok || attained != 0.7 {
 		t.Errorf("status = %s with %+v, want burning at 70%% of the route counts", st.State, st.Counts)
 	}
@@ -444,8 +438,8 @@ func TestSLOEvaluator_AFailedRouteReadKeepsTheLastWindowsAndMarksThemStale(t *te
 		t.Fatal("Live after a failed read = nil, want the error")
 	}
 
-	long, _, err := e.BurnWindows("account-no-expired")
-	if !errors.Is(err, service.ErrSLOStale) || long.Total != 100 {
-		t.Errorf("BurnWindows = %+v, %v, want the previous 100 and ErrSLOStale", long, err)
+	st := statusOf(t, e, "account-no-expired")
+	if st.State != domain.SLOStateStale {
+		t.Errorf("status = %s, want stale after a failed route read", st.State)
 	}
 }
