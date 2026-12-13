@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { RelativeTime } from "./index";
-import { formatAge } from "./RelativeTime";
+import { formatAge, formatSpan } from "./RelativeTime";
 
 const NOW = Date.parse("2026-09-23T12:00:00Z");
 
@@ -63,5 +63,20 @@ describe("formatAge", () => {
     [3 * 86_400_000, "3d ago"],
   ])("renders an age of %d ms as %s", (ageMs, text) => {
     expect(formatAge(NOW - ageMs, NOW)).toBe(text);
+  });
+});
+
+describe("formatSpan", () => {
+  it.each([
+    [0, "0 ms"],
+    [12, "12 ms"],
+    [4_200, "4 s"],
+    [95_000, "1 min"],
+    [240_000, "4 min"],
+    [7_200_000, "2 h"],
+    [3 * 86_400_000, "3 d"],
+    [-5, "0 ms"],
+  ])("renders a span of %d ms as %s", (spanMs, text) => {
+    expect(formatSpan(spanMs)).toBe(text);
   });
 });

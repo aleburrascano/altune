@@ -1,0 +1,113 @@
+{
+  "eval": {
+    "enabled": true,
+    "paused": false,
+    "state": "scored",
+    "score": 0.7,
+    "baseline": 0.8,
+    "last_run": "2026-12-13T08:00:00Z",
+    "errored": 3
+  },
+  "evalStale": false,
+  "evalAgeStale": false,
+  "acquisition": {
+    "in_flight": 1,
+    "succeeded": 40,
+    "failed": 2,
+    "rejected": 0,
+    "queue_depth": 3,
+    "queue_capacity": 64,
+    "queue_depth_known": true,
+    "oldest_pending_age_ms": 240000,
+    "jobs": [
+      {
+        "track_id": "trk_001",
+        "title": "Teardrop",
+        "artist": "Massive Attack",
+        "album": "Mezzanine",
+        "source": "youtube",
+        "source_url": "https://www.youtube.com/watch?v=abc123",
+        "provenance": "user-request",
+        "stage": "download",
+        "state": "running",
+        "scheduled_at": "2026-12-13T11:58:00Z",
+        "elapsed_ms": 95000
+      },
+      {
+        "track_id": "trk_002",
+        "title": "Angel",
+        "artist": "Massive Attack",
+        "album": "Mezzanine",
+        "provenance": "radio-seed",
+        "state": "pending",
+        "scheduled_at": "2026-12-13T11:56:00Z",
+        "elapsed_ms": 0
+      }
+    ],
+    "recent": [
+      {
+        "track_id": "trk_000",
+        "title": "Inertia Creeps",
+        "artist": "Massive Attack",
+        "album": "Mezzanine",
+        "source": "youtube",
+        "source_url": "https://www.youtube.com/watch?v=zzz999",
+        "provenance": "user-request",
+        "reason": "no match",
+        "stage": "verify",
+        "state": "failed",
+        "scheduled_at": "2026-12-13T11:40:00Z",
+        "elapsed_ms": 61000
+      }
+    ],
+    "verification": { "yt_dlp": true, "ffmpeg": true, "ffprobe": true, "fpcalc": false }
+  },
+  "acqStale": false,
+  "acqWindow": { "rate": 0.95, "completed": 42 },
+  "discography": null,
+  "discoStale": false,
+  "discoTrend": null,
+  "slos": [
+    {
+      "name": "account-signin-1s",
+      "feature": "account",
+      "tier": "headline",
+      "target": 0.95,
+      "windowDays": 28,
+      "good": 90,
+      "total": 100,
+      "attainment": 0.9,
+      "budgetRemaining": -1,
+      "burn1h": 3,
+      "burn24h": 1.5,
+      "status": "burning",
+      "evaluatedAt": "2026-12-13T11:59:00Z"
+    },
+    {
+      "name": "offline-save-eventually-ready",
+      "feature": "offline",
+      "tier": "headline",
+      "target": 0.99,
+      "windowDays": 28,
+      "good": 0,
+      "total": 0,
+      "attainment": null,
+      "budgetRemaining": null,
+      "burn1h": 0,
+      "burn24h": 0,
+      "status": "pending-events",
+      "evaluatedAt": null
+    }
+  ],
+  "sloStale": false,
+  "sloEvaluated": true,
+  "sloCadence": {
+    "lastLive": "2026-12-13T11:55:00Z",
+    "lastRollup": null,
+    "lowered": true,
+    "intervalSeconds": 60,
+    "slowestQuery": "q084",
+    "slowestQueryMs": 4200
+  },
+  "sloLiveStale": true
+}

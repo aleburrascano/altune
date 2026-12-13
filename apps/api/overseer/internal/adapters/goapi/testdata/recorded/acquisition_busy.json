@@ -1,0 +1,58 @@
+{
+  "in_flight": 1,
+  "succeeded": 40,
+  "failed": 2,
+  "rejected": 0,
+  "paused": false,
+  "queue_depth": 3,
+  "queue_capacity": 64,
+  "oldest_pending_age_ms": 240000,
+  "queue_depth_known": true,
+  "verification": {
+    "ffprobe": true,
+    "ffmpeg": true,
+    "fpcalc": false,
+    "yt_dlp": true
+  },
+  "jobs": [
+    {
+      "track_id": "trk_001",
+      "title": "Teardrop",
+      "artist": "Massive Attack",
+      "album": "Mezzanine",
+      "source": "youtube",
+      "source_url": "https://www.youtube.com/watch?v=abc123",
+      "provenance": "user-request",
+      "stage": "download",
+      "state": "running",
+      "scheduled_at": "2026-12-13T10:00:00Z",
+      "elapsed_ms": 95000
+    },
+    {
+      "track_id": "trk_002",
+      "title": "Angel",
+      "artist": "Massive Attack",
+      "album": "Mezzanine",
+      "provenance": "radio-seed",
+      "state": "pending",
+      "scheduled_at": "2026-12-13T09:56:00Z",
+      "elapsed_ms": 0
+    }
+  ],
+  "recent": [
+    {
+      "track_id": "trk_000",
+      "title": "Inertia Creeps",
+      "artist": "Massive Attack",
+      "album": "Mezzanine",
+      "source": "youtube",
+      "source_url": "https://www.youtube.com/watch?v=zzz999",
+      "provenance": "user-request",
+      "reason": "no match",
+      "stage": "verify",
+      "state": "failed",
+      "scheduled_at": "2026-12-13T09:40:00Z",
+      "elapsed_ms": 61000
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "evaluating": true,
+  "live_interval_seconds": 300,
+  "live_cadence_lowered": true,
+  "slowest_live_query": "q084",
+  "slowest_live_query_ms": 4200,
+  "last_live_ms": 1796205600000,
+  "last_rollup_ms": 0,
+  "slos": [
+    {
+      "name": "account-signin-1s",
+      "feature": "account",
+      "tier": "headline",
+      "target": 0.95,
+      "window_days": 28,
+      "good": 90,
+      "total": 100,
+      "attainment": 0.9,
+      "budget_remaining": -1,
+      "burn_1h": 3,
+      "burn_24h": 1.5,
+      "status": "burning",
+      "evaluated_at_ms": 1796205540000
+    }
+  ]
+}

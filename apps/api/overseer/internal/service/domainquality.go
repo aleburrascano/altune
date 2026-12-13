@@ -32,6 +32,8 @@ const (
 
 const evalFreshness = 12 * time.Hour
 
+const liveMissedIntervals = 3
+
 const (
 	perReadTimeoutFallback = 7 * time.Second
 	perReadTimeoutMargin   = 500 * time.Millisecond
@@ -261,6 +263,8 @@ type DomainQualityData struct {
 	SLOs         []domain.SLOStatus
 	SLOStale     bool
 	SLOEvaluated bool
+	SLOCadence   *domain.SLOCadence
+	SLOLiveStale bool
 }
 
 type AcqWindow struct {
@@ -302,6 +306,8 @@ func (b *DomainQualityBucket) Snapshot() domain.Snapshot {
 			SLOs:         sloStatuses(sloReport),
 			SLOStale:     sloStale,
 			SLOEvaluated: sloReport != nil && sloReport.Evaluating,
+			SLOCadence:   sloCadence(sloReport),
+			SLOLiveStale: sloReport != nil && sloReport.Cadence.LiveStale(now, liveMissedIntervals),
 		},
 	}
 }
@@ -311,6 +317,13 @@ func sloStatuses(report *domain.SLOReport) []domain.SLOStatus {
 		return nil
 	}
 	return report.Statuses
+}
+
+func sloCadence(report *domain.SLOReport) *domain.SLOCadence {
+	if report == nil {
+		return nil
+	}
+	return &report.Cadence
 }
 
 func (b *DomainQualityBucket) acqWindowRate(now time.Time) *AcqWindow {

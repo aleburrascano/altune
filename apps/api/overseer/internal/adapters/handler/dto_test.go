@@ -122,3 +122,74 @@ func TestEveryBucketPayloadKeepsItsWireJSONByteForByte(t *testing.T) {
 		})
 	}
 }
+
+func TestDomainQualityPayloadServesAgesInMillisecondsAndUnknownInstantsAsNull(t *testing.T) {
+	live := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	data := service.DomainQualityData{
+		Acquisition: &domain.AcquisitionStatus{
+			QueueDepthKnown:  true,
+			OldestPendingAge: 4 * time.Minute,
+			Jobs:             []domain.AcquisitionJob{{Track: "trk_1", State: "running", Elapsed: 95 * time.Second}},
+			Tools:            domain.AcquisitionTools{YtDlp: true},
+		},
+		Eval:         &domain.EvalStatus{Errored: 3},
+		SLOs:         []domain.SLOStatus{{Name: "a"}},
+		SLOCadence:   &domain.SLOCadence{LastLive: live, LiveInterval: 5 * time.Minute, SlowestQueryTook: 4200 * time.Millisecond, Lowered: true},
+		SLOLiveStale: true,
+	}
+	srv := newServer(fixedRegistry{buckets: []domain.Bucket{payloadBucket{id: "domainquality", data: data}}})
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
+
+	var body struct {
+		Buckets []struct {
+			Data struct {
+				Eval struct {
+					Errored int `json:"errored"`
+				} `json:"eval"`
+				Acquisition struct {
+					Known  bool  `json:"queue_depth_known"`
+					Oldest int64 `json:"oldest_pending_age_ms"`
+					Jobs   []struct {
+						Elapsed int64 `json:"elapsed_ms"`
+					} `json:"jobs"`
+					Verification struct {
+						YtDlp   bool `json:"yt_dlp"`
+						Fpcalc  bool `json:"fpcalc"`
+						Ffprobe bool `json:"ffprobe"`
+					} `json:"verification"`
+				} `json:"acquisition"`
+				SLOs []struct {
+					EvaluatedAt *time.Time `json:"evaluatedAt"`
+				} `json:"slos"`
+				Cadence struct {
+					LastLive        *time.Time `json:"lastLive"`
+					LastRollup      *time.Time `json:"lastRollup"`
+					Lowered         bool       `json:"lowered"`
+					IntervalSeconds int64      `json:"intervalSeconds"`
+					SlowestQueryMs  int64      `json:"slowestQueryMs"`
+				} `json:"sloCadence"`
+				LiveStale bool `json:"sloLiveStale"`
+			} `json:"data"`
+		} `json:"buckets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Buckets) != 1 {
+		t.Fatalf("decode body: %v (%d buckets)", err, len(body.Buckets))
+	}
+	d := body.Buckets[0].Data
+
+	if !d.Acquisition.Known || d.Acquisition.Oldest != 240000 || len(d.Acquisition.Jobs) != 1 || d.Acquisition.Jobs[0].Elapsed != 95000 {
+		t.Errorf("acquisition = %+v, want known, oldest 240000ms and a 95000ms job", d.Acquisition)
+	}
+	if !d.Acquisition.Verification.YtDlp || d.Acquisition.Verification.Fpcalc {
+		t.Errorf("verification = %+v, want yt_dlp present and fpcalc missing", d.Acquisition.Verification)
+	}
+	if d.Cadence.LastLive == nil || !d.Cadence.LastLive.Equal(live) || d.Cadence.LastRollup != nil {
+		t.Errorf("cadence instants = %v / %v, want live set and rollup null", d.Cadence.LastLive, d.Cadence.LastRollup)
+	}
+	if !d.Cadence.Lowered || d.Cadence.IntervalSeconds != 300 || d.Cadence.SlowestQueryMs != 4200 || !d.LiveStale {
+		t.Errorf("cadence = %+v stale = %v, want lowered, 300s, 4200ms and stale", d.Cadence, d.LiveStale)
+	}
+	if d.Eval.Errored != 3 || len(d.SLOs) != 1 || d.SLOs[0].EvaluatedAt != nil {
+		t.Errorf("errored = %d, slos = %+v, want 3 errored and a null evaluatedAt", d.Eval.Errored, d.SLOs)
+	}
+}

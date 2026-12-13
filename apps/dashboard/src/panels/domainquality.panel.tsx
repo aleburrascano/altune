@@ -2,11 +2,14 @@ import type { PanelProps, Range, Signal } from "../types";
 import { useCorrLink } from "../hooks/useCorrLink";
 import { useSeries, type SeriesState } from "../hooks/useSeries";
 import { MultiTimeSeries, type MultiSeries } from "../charts/MultiTimeSeries";
+import { AcquisitionQueue, type AcquisitionQueueFacts } from "./AcquisitionQueue";
+import { SloCadence, type SloCadenceFacts } from "./SloCadence";
 import {
   DataTable,
   Metric,
   Notice,
   Panel,
+  RelativeTime,
   Section,
   SignalList,
   StatGrid,
@@ -29,16 +32,15 @@ export interface EvalStatus {
   baseline?: number | null;
   last_run?: string | null;
   error?: string;
+  errored?: number;
   queries?: EvalQuery[];
 }
 
-export interface AcquisitionStatus {
+export interface AcquisitionStatus extends AcquisitionQueueFacts {
   in_flight: number;
   succeeded: number;
   failed: number;
   rejected: number;
-  queue_depth: number;
-  queue_capacity: number;
 }
 
 export interface DiscographyCase {
@@ -77,6 +79,7 @@ export interface SloStatus {
   burn1h: number;
   burn24h: number;
   status: string;
+  evaluatedAt: string | null;
 }
 
 export interface Data {
@@ -92,6 +95,8 @@ export interface Data {
   slos: SloStatus[] | null;
   sloStale: boolean;
   sloEvaluated: boolean;
+  sloCadence: SloCadenceFacts | null;
+  sloLiveStale: boolean;
 }
 
 const TIER_ORDER = ["headline", "diagnostic", "aspirational"];
@@ -113,6 +118,7 @@ interface SloRow {
   budget: CellValue;
   burn1h: CellValue;
   status: CellValue;
+  evaluated: CellValue;
 }
 
 const SLO_COLUMNS: Column<SloRow>[] = [
@@ -148,6 +154,12 @@ const SLO_COLUMNS: Column<SloRow>[] = [
     render: (v) => (typeof v === "number" ? v.toFixed(1) : "—"),
   },
   { key: "status", label: "Status", sortable: true },
+  {
+    key: "evaluated",
+    label: "Evaluated",
+    sortable: true,
+    render: (v) => (typeof v === "string" ? <RelativeTime at={v} /> : "never"),
+  },
 ];
 
 function numberOrNull(value: CellValue): number | null {
@@ -175,6 +187,7 @@ function sloRows(slos: SloStatus[]): SloRow[] {
       budget: s.budgetRemaining,
       burn1h: s.burn1h,
       status: STATUS_LABELS[s.status] ?? s.status,
+      evaluated: s.evaluatedAt,
     }));
 }
 
@@ -310,6 +323,9 @@ export default function DomainQualityPanel({ snapshot, range }: PanelProps<Data>
       {evalMeter.paused && <span className="text-warn"> · paused</span>}
       {!evalMeter.enabled && <span className="text-fg-faint"> · disabled</span>}
       {evalMeter.error && <span className="text-critical"> · {evalMeter.error}</span>}
+      {(evalMeter.errored ?? 0) > 0 && (
+        <span className="text-warn"> · {evalMeter.errored} errored</span>
+      )}
     </span>
   ) : null;
 
@@ -367,6 +383,12 @@ export default function DomainQualityPanel({ snapshot, range }: PanelProps<Data>
       )}
 
       <DomainQualityTrend state={series} range={range} />
+
+      {acq != null && <AcquisitionQueue acquisition={acq} />}
+
+      {data.sloCadence != null && (
+        <SloCadence cadence={data.sloCadence} liveStale={data.sloLiveStale} />
+      )}
 
       <Section title="SLOs · headline first">
         {data.sloStale && (

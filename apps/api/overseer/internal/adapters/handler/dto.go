@@ -255,6 +255,34 @@ type sloStatusDTO struct {
 	Burn1h          float64           `json:"burn1h"`
 	Burn24h         float64           `json:"burn24h"`
 	Status          domain.SLOState   `json:"status"`
+	EvaluatedAt     *time.Time        `json:"evaluatedAt"`
+}
+
+type sloCadenceDTO struct {
+	LastLive        *time.Time `json:"lastLive"`
+	LastRollup      *time.Time `json:"lastRollup"`
+	Lowered         bool       `json:"lowered"`
+	IntervalSeconds int64      `json:"intervalSeconds"`
+	SlowestQuery    string     `json:"slowestQuery"`
+	SlowestQueryMs  int64      `json:"slowestQueryMs"`
+}
+
+func toSloCadenceDTO(v domain.SLOCadence) sloCadenceDTO {
+	return sloCadenceDTO{
+		LastLive:        instantOrNil(v.LastLive),
+		LastRollup:      instantOrNil(v.LastRollup),
+		Lowered:         v.Lowered,
+		IntervalSeconds: int64(v.LiveInterval / time.Second),
+		SlowestQuery:    v.SlowestQuery,
+		SlowestQueryMs:  v.SlowestQueryTook.Milliseconds(),
+	}
+}
+
+func instantOrNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 func toSloStatusDTO(v domain.SLOStatus) sloStatusDTO {
@@ -271,6 +299,7 @@ func toSloStatusDTO(v domain.SLOStatus) sloStatusDTO {
 		Burn1h:          v.Burn1h,
 		Burn24h:         v.Burn24h,
 		Status:          v.State,
+		EvaluatedAt:     instantOrNil(v.EvaluatedAt),
 	}
 }
 
@@ -353,6 +382,8 @@ type domainQualityDataDTO struct {
 	SLOs         []sloStatusDTO         `json:"slos"`
 	SLOStale     bool                   `json:"sloStale"`
 	SLOEvaluated bool                   `json:"sloEvaluated"`
+	SLOCadence   *sloCadenceDTO         `json:"sloCadence"`
+	SLOLiveStale bool                   `json:"sloLiveStale"`
 }
 
 func (domainQualityDataDTO) isBucketDataDTO() {}
@@ -371,6 +402,8 @@ func toDomainQualityDataDTO(v service.DomainQualityData) domainQualityDataDTO {
 		SLOs:         mapSlice(v.SLOs, toSloStatusDTO),
 		SLOStale:     v.SLOStale,
 		SLOEvaluated: v.SLOEvaluated,
+		SLOCadence:   mapPtr(v.SLOCadence, toSloCadenceDTO),
+		SLOLiveStale: v.SLOLiveStale,
 	}
 }
 
@@ -382,6 +415,7 @@ type evalStatusDTO struct {
 	Baseline *float64       `json:"baseline,omitempty"`
 	LastRun  *time.Time     `json:"last_run,omitempty"`
 	Error    string         `json:"error,omitempty"`
+	Errored  int            `json:"errored,omitempty"`
 	Queries  []evalQueryDTO `json:"queries,omitempty"`
 }
 
@@ -394,6 +428,7 @@ func toEvalStatusDTO(v domain.EvalStatus) evalStatusDTO {
 		Baseline: v.Baseline,
 		LastRun:  v.LastRun,
 		Error:    v.Error,
+		Errored:  v.Errored,
 		Queries:  mapSlice(v.Queries, toEvalQueryDTO),
 	}
 }
@@ -421,6 +456,51 @@ type acquisitionStatusDTO struct {
 	Rejected      uint64 `json:"rejected"`
 	QueueDepth    int    `json:"queue_depth"`
 	QueueCapacity int    `json:"queue_capacity"`
+
+	QueueDepthKnown    bool                `json:"queue_depth_known"`
+	OldestPendingAgeMs int64               `json:"oldest_pending_age_ms"`
+	Jobs               []acquisitionJobDTO `json:"jobs"`
+	Recent             []acquisitionJobDTO `json:"recent"`
+	Verification       acquisitionToolsDTO `json:"verification"`
+}
+
+type acquisitionToolsDTO struct {
+	YtDlp   bool `json:"yt_dlp"`
+	Ffmpeg  bool `json:"ffmpeg"`
+	Ffprobe bool `json:"ffprobe"`
+	Fpcalc  bool `json:"fpcalc"`
+}
+
+type acquisitionJobDTO struct {
+	TrackID     domain.TrackID `json:"track_id"`
+	Title       string         `json:"title,omitempty"`
+	Artist      string         `json:"artist,omitempty"`
+	Album       string         `json:"album,omitempty"`
+	Source      string         `json:"source,omitempty"`
+	SourceURL   string         `json:"source_url,omitempty"`
+	Provenance  string         `json:"provenance,omitempty"`
+	Reason      string         `json:"reason,omitempty"`
+	Stage       string         `json:"stage,omitempty"`
+	State       string         `json:"state"`
+	ScheduledAt time.Time      `json:"scheduled_at"`
+	ElapsedMs   int64          `json:"elapsed_ms"`
+}
+
+func toAcquisitionJobDTO(v domain.AcquisitionJob) acquisitionJobDTO {
+	return acquisitionJobDTO{
+		TrackID:     v.Track,
+		Title:       v.Title,
+		Artist:      v.Artist,
+		Album:       v.Album,
+		Source:      v.Source,
+		SourceURL:   v.SourceURL,
+		Provenance:  v.Provenance,
+		Reason:      v.Reason,
+		Stage:       v.Stage,
+		State:       v.State,
+		ScheduledAt: v.ScheduledAt,
+		ElapsedMs:   v.Elapsed.Milliseconds(),
+	}
 }
 
 func toAcquisitionStatusDTO(v domain.AcquisitionStatus) acquisitionStatusDTO {
@@ -431,6 +511,17 @@ func toAcquisitionStatusDTO(v domain.AcquisitionStatus) acquisitionStatusDTO {
 		Rejected:      v.Rejected,
 		QueueDepth:    v.QueueDepth,
 		QueueCapacity: v.QueueCapacity,
+
+		QueueDepthKnown:    v.QueueDepthKnown,
+		OldestPendingAgeMs: v.OldestPendingAge.Milliseconds(),
+		Jobs:               mapSlice(v.Jobs, toAcquisitionJobDTO),
+		Recent:             mapSlice(v.Recent, toAcquisitionJobDTO),
+		Verification: acquisitionToolsDTO{
+			YtDlp:   v.Tools.YtDlp,
+			Ffmpeg:  v.Tools.Ffmpeg,
+			Ffprobe: v.Tools.Ffprobe,
+			Fpcalc:  v.Tools.Fpcalc,
+		},
 	}
 }
 

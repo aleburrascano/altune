@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import DomainQualityPanel, { type Data } from "./domainquality.panel";
 import type { Snapshot, State } from "../types";
 import { required } from "../test/required";
+import recorded from "../test/fixtures/domainquality.json";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type uPlot from "uplot";
 import { BucketDetail } from "../components/BucketDetail";
@@ -17,6 +18,14 @@ vi.mock("uplot", () => ({
     return { setSize: () => {}, destroy: () => {} };
   },
 }));
+
+const noQueueFacts = {
+  queue_depth_known: true,
+  oldest_pending_age_ms: 0,
+  jobs: [],
+  recent: [],
+  verification: { yt_dlp: true, ffmpeg: true, ffprobe: true, fpcalc: true },
+};
 
 function snap(state: State, data: Data): Snapshot<Data> {
   return {
@@ -49,6 +58,7 @@ const fullData: Data = {
     rejected: 0,
     queue_depth: 2,
     queue_capacity: 16,
+    ...noQueueFacts,
   },
   acqStale: false,
   acqWindow: { rate: 0.9, completed: 10 },
@@ -100,6 +110,7 @@ const fullData: Data = {
       burn1h: 0,
       burn24h: 0,
       status: "pending-events",
+      evaluatedAt: null,
     },
     {
       name: "search-first-result",
@@ -114,6 +125,7 @@ const fullData: Data = {
       burn1h: 0.5,
       burn24h: 0.4,
       status: "ok",
+      evaluatedAt: null,
     },
     {
       name: "account-signin-1s",
@@ -128,10 +140,13 @@ const fullData: Data = {
       burn1h: 3,
       burn24h: 1.5,
       status: "burning",
+      evaluatedAt: new Date(Date.now() - 90_000).toISOString(),
     },
   ],
   sloStale: false,
   sloEvaluated: true,
+  sloCadence: null,
+  sloLiveStale: false,
 };
 
 describe("DomainQualityPanel", () => {
@@ -168,9 +183,10 @@ describe("DomainQualityPanel", () => {
       "-100%",
       "3.0",
       "burning",
+      "1m ago",
     ]);
     const pending = within(rows[1]).getAllByRole("cell").map((c) => c.textContent);
-    expect(pending.slice(3)).toEqual(["—", "99.00%", "—", "0.0", "pending events"]);
+    expect(pending.slice(3)).toEqual(["—", "99.00%", "—", "0.0", "pending events", "never"]);
   });
 
   it("sorts the budget column numerically with a negative budget first and a missing one last", async () => {
@@ -192,6 +208,30 @@ describe("DomainQualityPanel", () => {
 
     expect(screen.getByText(/not evaluating SLOs/)).toBeInTheDocument();
     expect(screen.getByText(/SLO read is stale/)).toBeInTheDocument();
+  });
+
+  it("renders the recorded response: errored eval queries, queue, tools, cadence warnings and evaluated ages", () => {
+    const { container } = render(
+      <DomainQualityPanel snapshot={snap("live", recorded as unknown as Data)} range="1h" />,
+    );
+
+    expect(container.textContent).toContain("3 errored");
+    expect(screen.getByRole("heading", { name: "Acquisition queue" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Acquisition tools" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "SLO evaluation" })).toBeInTheDocument();
+    expect(screen.getByText(/lowered the live SLO cadence/)).toBeInTheDocument();
+    expect(screen.getByText(/live SLO evaluation last ran/)).toBeInTheDocument();
+    expect(screen.getByText("Teardrop — Massive Attack")).toBeInTheDocument();
+    const table = required(screen.getByText("account-signin-1s").closest("table"), "SLO table");
+    expect(within(table).getByRole("columnheader", { name: "Evaluated" })).toBeInTheDocument();
+  });
+
+  it("shows no queue or cadence section when the sources are absent", () => {
+    const none: Data = { ...fullData, acquisition: null, sloCadence: null };
+    render(<DomainQualityPanel snapshot={snap("live", none)} range="1h" />);
+
+    expect(screen.queryByRole("heading", { name: "Acquisition queue" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "SLO evaluation" })).toBeNull();
   });
 
   it("shows an empty-state line when no SLOs are served", () => {
@@ -236,6 +276,7 @@ describe("DomainQualityPanel", () => {
         rejected: 0,
         queue_depth: 0,
         queue_capacity: 16,
+        ...noQueueFacts,
       },
       acqWindow: { rate: 0.2, completed: 50 },
     };
@@ -338,6 +379,8 @@ describe("DomainQualityPanel", () => {
       slos: null,
       sloStale: true,
       sloEvaluated: false,
+      sloCadence: null,
+      sloLiveStale: false,
     };
     const { container } = render(
       <DomainQualityPanel snapshot={snap("source_down", empty)} range="1h" />,
@@ -380,6 +423,7 @@ describe("on the panel kit", () => {
       rejected: 0,
       queue_depth: 2,
       queue_capacity: 16,
+      ...noQueueFacts,
     },
     acqStale: false,
     acqWindow: { rate: 0.9, completed: 10 },
@@ -425,6 +469,8 @@ describe("on the panel kit", () => {
     slos: [],
     sloStale: false,
     sloEvaluated: true,
+    sloCadence: null,
+    sloLiveStale: false,
   };
 
   function snap(state: State, data: Data): Snapshot<Data> {
@@ -551,6 +597,8 @@ describe("on the panel kit", () => {
         slos: null,
         sloStale: true,
         sloEvaluated: false,
+        sloCadence: null,
+        sloLiveStale: false,
       };
       openDomainQuality(snap("source_down", empty));
 
