@@ -20,6 +20,7 @@ const ITERATORS = new Set([
 ]);
 const SAME_ELEMENT = new Set(['first', 'last', 'min', 'max']);
 const WORD = /(?<![\w$.])\$?\w+/g;
+const BODY_OPEN = /^(?:(?!\n\s*(?:func|init|var|let|case)\b)[^{])*\{/;
 const FUNC_OPEN = /\s*\w+\s*(?:<[^>]*>)?\s*\(/y;
 const INIT_OPEN = /[?!]?\s*(?:<[^>]*>)?\s*\(/y;
 const MEMBER = /\s*[?!]?\s*\.(\w+)/y;
@@ -88,11 +89,17 @@ export function readsOf(text, model) {
   const reads = new Set();
   const env = new Map();
   WORD.lastIndex = 0;
+  let scopeEnd = Number.POSITIVE_INFINITY;
   for (let found = WORD.exec(text); found; found = WORD.exec(text)) {
     const word = found[0];
     const after = found.index + word.length;
-    if (word === 'func' || word === 'init') signature(text, after, word, env, model);
-    else if (word === 'let' || word === 'var') bind(text, after, env, model, reads);
+    if (found.index >= scopeEnd) {
+      env.clear();
+      scopeEnd = Number.POSITIVE_INFINITY;
+    }
+    if (word === 'func' || word === 'init') {
+      scopeEnd = signature(text, after, word, env, model) ?? scopeEnd;
+    } else if (word === 'let' || word === 'var') bind(text, after, env, model, reads);
     else if (word === 'for') each(text, after, env, model, reads);
     else if (word === 'case') variant(text, after, env, model);
     else chain(text, found.index, env, model, reads);
@@ -113,6 +120,12 @@ function signature(text, from, word, env, model) {
     const parts = /^\s*(?:(\w+)\s+)?(\w+)\s*:\s*([^=]+?)\s*(?:=.*)?$/s.exec(param);
     if (parts) setOrDrop(env, parts[2], parseType(parts[3], model.alias));
   }
+  const after = open.lastIndex + params.length + 1;
+  const brace = BODY_OPEN.exec(text.slice(after, after + 400));
+  if (!brace) return undefined;
+  const start = after + brace[0].length - 1;
+  const body = balanced(text, start, '{', '}');
+  return body === undefined ? undefined : start + body.length + 2;
 }
 
 function bind(text, from, env, model, reads) {

@@ -46,7 +46,35 @@ function swiftSources(root, dir, out = []) {
   return out;
 }
 
-export function iosStatuses(root, schemaProps) {
+function decoderReads(texts, readers, schemaProps) {
+  const reads = new Set();
+  for (const [typeName, schema] of Object.entries(readers)) {
+    if (!schemaProps.has(schema)) {
+      throw new Error(`spec/wire/readers.json: ios reader ${typeName} names no schema ${schema}`);
+    }
+    const declaration = new RegExp(`\\bstruct\\s+${typeName}\\b[^{]*\\{`);
+    const text = texts.find((candidate) => declaration.test(candidate));
+    if (!text) {
+      throw new Error(`spec/wire/readers.json: apps/ios declares no struct ${typeName}`);
+    }
+    const start = text.search(declaration) + text.match(declaration)[0].length;
+    let depth = 1;
+    let end = start;
+    while (end < text.length && depth > 0) {
+      if (text[end] === '{') depth += 1;
+      else if (text[end] === '}') depth -= 1;
+      end += 1;
+    }
+    const body = text.slice(start, end);
+    const outside = text.slice(0, start) + text.slice(start + body.length);
+    for (const member of body.matchAll(/\b(?:let|var)\s+(\w+)\s*:/g)) {
+      if (new RegExp(`\\.${member[1]}\\b`).test(outside)) reads.add(`${schema}.${member[1]}`);
+    }
+  }
+  return reads;
+}
+
+export function iosStatuses(root, schemaProps, readers = {}) {
   const generated = swiftNames(root);
   const texts = SOURCE_ROOTS.flatMap((source) => swiftSources(root, source)).map((file) =>
     readFileSync(join(root, file), 'utf8').replaceAll(/\/\/.*$/gm, ''),
@@ -58,7 +86,7 @@ export function iosStatuses(root, schemaProps) {
     bodies,
     operations: new Set([...bodies.keys()].map((key) => key.split('.')[0])),
   };
-  const reads = new Set();
+  const reads = decoderReads(texts, readers, schemaProps);
   for (const text of texts) for (const read of readsOf(text, model)) reads.add(read);
   const status = new Map();
   for (const [schema, props] of schemaProps) {

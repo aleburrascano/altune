@@ -182,7 +182,10 @@ export function webStatuses(root, fields, readers, routes) {
       const symbol = name && resolveSymbol(ts, checker, name);
       const feeds = [];
       for (const use of referencesTo.get(symbol) ?? []) {
-        if (use !== name && ts.isCallExpression(use.parent)) feeds.push(...use.parent.arguments);
+        const call = use.parent;
+        if (use === name || !ts.isCallExpression(call)) continue;
+        if (call.expression === use) feeds.push(call.arguments[0]);
+        else feeds.push(...call.arguments.filter((argument) => argument !== use));
       }
       if (
         !name &&

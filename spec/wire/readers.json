@@ -1,5 +1,8 @@
 {
   "web": {
     "ServerFrame": "*Frame"
+  },
+  "ios": {
+    "Problem": "Problem"
   }
 }

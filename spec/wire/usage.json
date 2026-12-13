@@ -489,7 +489,7 @@
   },
   "FeaturedArtistDTO.name": {
     "absent": {
-      "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
+      "ios": "iOS takes guest artists from the search extras and the Deezer enrichment, never from a library track"
     }
   },
   "IdentityBody.created_at": {
@@ -571,14 +571,13 @@
   },
   "Problem.code": {
     "absent": {
-      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs",
-      "ios": "iOS reads a refusal by its HTTP status and never decodes the problem body"
+      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs"
     }
   },
   "Problem.detail": {
     "absent": {
       "overseer": "overseer reports a failed read by its status; the text stays in go-api logs",
-      "ios": "iOS reads a refusal by its HTTP status and never decodes the problem body"
+      "ios": "iOS reads a refusal by its HTTP status and decodes only the code of a retry refusal"
     }
   },
   "Problem.instance": {
@@ -593,7 +592,7 @@
     },
     "absent": {
       "overseer": "overseer reports a failed read by its status; the text stays in go-api logs",
-      "ios": "iOS reads a refusal by its HTTP status and never decodes the problem body"
+      "ios": "iOS reads a refusal by its HTTP status and decodes only the code of a retry refusal"
     }
   },
   "Problem.type": {

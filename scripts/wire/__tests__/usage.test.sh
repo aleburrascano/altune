@@ -482,6 +482,10 @@ func left(wire: Components.Schemas.LeftDTO) -> [String] {
 }
 
 func right(wire: Components.Schemas.RightDTO) -> Int { 1 }
+
+extension Row {
+    var shown: String { wire.title }
+}
 SWIFT
   local crate=$dir/apps/web/src/features/crate
   mkdir -p "$crate/core" "$crate/adapters/http"
@@ -529,6 +533,41 @@ TS
 }
 
 t=$(tree twin-schemas); twins "$t"; start twin-schemas "$t"
+t=$(tree ios-decoder-reader); twins "$t"
+cat >"$t/apps/ios/Altune/Refusal.swift" <<'SWIFT'
+struct Refusal: Decodable {
+    let title: String
+}
+
+func titleOf(body: Data) -> String? {
+    (try? JSONDecoder().decode(Refusal.self, from: body))?.title
+}
+SWIFT
+printf '{"web": {"ServerFrame": "*Frame"}, "ios": {"Refusal": "RightDTO"}}\n' >"$t/spec/wire/readers.json"
+start ios-decoder-reader "$t"
+t=$(tree ios-reader-bad-type); printf '{"ios": {"NoSuchStruct": "AlbumDTO"}}\n' >"$t/spec/wire/readers.json"; start ios-reader-bad-type "$t"
+t=$(tree web-argument-position); twins "$t"
+cat >"$t/apps/web/src/features/crate/adapters/http/crateDecode.ts" <<'TS'
+import type { Crate, Link } from '../../core/types';
+
+type Fields = Readonly<Record<string, unknown>>;
+
+function fieldsOf(value: unknown): Fields {
+  if (typeof value !== 'object' || value === null) throw new Error('not an object');
+  return value as Fields;
+}
+
+function parseLink(value: unknown, extra: unknown): Link {
+  const fields = fieldsOf(value);
+  return { provider: String(fields.provider) + String(extra), url: String(fields.url) };
+}
+
+export function parseCrate(value: unknown): Crate {
+  const fields = fieldsOf(value);
+  return { links: [parseLink(fields.items, fields.mirrors)], mirrors: 0 };
+}
+TS
+start web-argument-position "$t"
 
 wait
 
@@ -600,6 +639,12 @@ expect twin-schemas 1 "a read through a property type counts for the schema the 
 grep -qE "(LeftDTO|InnerDTO)\.[a-z]+: ios" "$work/twin-schemas.out" && fail "a field iOS reads through its own type was reported as unused: $(cat "$work/twin-schemas.out")"
 expect twin-schemas 1 "two web schemas of one shape: only the one whose decoder is reached counts" "MirrorDTO.provider: web does not use it (not-decoded)"
 grep -qE "(LinkDTO|CrateDTO)\.[a-z]+: web" "$work/twin-schemas.out" && fail "a field the web decodes was reported as unused: $(cat "$work/twin-schemas.out")"
+grep -qF "RightDTO.title: ios does not use it" "$work/twin-schemas.out" || fail "a binding outlived its function body and counted for a later read: $(cat "$work/twin-schemas.out")"
+expect ios-decoder-reader 1 "a hand-written Decodable named in readers.json reads the schema's fields" "OtherDTO.label: ios does not use it (unused)"
+grep -qF "RightDTO.title: ios does not use it" "$work/ios-decoder-reader.out" && fail "a field a declared iOS decoder reads was reported as unused: $(cat "$work/ios-decoder-reader.out")"
+expect ios-reader-bad-type 2 "an iOS reader that names a struct the app lacks stops the run" "declares no struct NoSuchStruct"
+expect web-argument-position 1 "a parser called with two reads takes the one at its parameter" "MirrorDTO.provider: web does not use it (not-decoded)"
+grep -qE "LinkDTO\.[a-z]+: web" "$work/web-argument-position.out" && fail "the parser's own argument was not attributed to its schema: $(cat "$work/web-argument-position.out")"
 expect script-is-not-obliged 1 "an absent for the supplementary ops client is not a client declaration" "absent.ops is not a client"
 
 row=$(grep -F "AlbumDTO.track_count" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
