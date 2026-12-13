@@ -1,6 +1,6 @@
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { newPasswordProblems } from '@features/account/core/validation';
-import { useAccountFlows } from '@features/account/view/AccountProvider';
+import { useAccountFlows, useWeakPasswordMark } from '@features/account/view/AccountProvider';
 import { AuthDone } from '@features/account/view/auth/Done';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
@@ -102,11 +102,13 @@ function PasswordUpdatedNotice() {
 
 function ChooseNewPassword() {
   const flows = useAccountFlows();
+  const { setWeak } = useWeakPasswordMark();
   const startJourney = useJourneyAction();
-  const control = useAction<ResetRun, boolean>(
-    ({ password, journey }) => flows.resetPassword(journey, password),
-    strings.account.newPassword.failed,
-  );
+  const control = useAction<ResetRun, boolean>(async ({ password, journey }) => {
+    const answer = await flows.resetPassword(journey, password);
+    if (answer.ok) setWeak(false);
+    return answer;
+  }, strings.account.newPassword.failed);
   const { state } = control;
   function run(password: string): void {
     if (state.kind === 'pending') return;
@@ -131,7 +133,8 @@ function ChooseNewPassword() {
 
 export function ResetPasswordScreen() {
   const location = useLocation();
-  const open = useRecoveryOpen(location.state);
+  const [openedByWeakSignIn] = useState(useWeakPasswordMark().weak);
+  const open = useRecoveryOpen(location.state) || openedByWeakSignIn;
   const telemetry = useTelemetry();
   useEffect(() => {
     telemetry.recordScreenView('reset_password');

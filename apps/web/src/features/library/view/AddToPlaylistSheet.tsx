@@ -72,6 +72,7 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
             reason: failureReason(failureKindOf(list.error)),
           })}
           action="playlists.picker.retry"
+          error={list.error}
           onRetry={() => {
             void list.refetch();
           }}

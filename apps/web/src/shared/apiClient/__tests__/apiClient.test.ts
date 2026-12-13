@@ -108,6 +108,16 @@ describe('createApiClient', () => {
     expect(failureKindOf(failure)).toBe('rejected');
   });
 
+  it('keeps the title of a problem reply on the ApiError', async () => {
+    const { client } = clientOver([
+      jsonReply(STATUS_BAD_REQUEST, { code: 'discovery.q_required', title: 'Bad query' }),
+    ]);
+
+    const failure = await client.get('/v1/x', {}).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ title: 'Bad query' });
+  });
+
   it('carries the correlation id of a refused reply, whether or not its body is readable', async () => {
     const stamped = { headers: { 'X-Correlation-ID': 'c0ffee01' } };
     const { client } = clientOver([

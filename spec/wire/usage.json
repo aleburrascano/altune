@@ -292,11 +292,6 @@
       "ios": "iOS reads the refusal by its error_code and msg, not by the numeric code"
     }
   },
-  "ErrorBody.weak_password": {
-    "pending": {
-      "web": "#4433"
-    }
-  },
   "ExtrasDTO.apple_digital_master": {
     "retire": "#4439"
   },
@@ -494,9 +489,6 @@
     "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
   "Problem.title": {
-    "pending": {
-      "web": "#4433"
-    },
     "absent": {
       "overseer": "overseer reports a failed read by its status; the text stays in go-api logs",
       "ios": "iOS reads a refusal by its HTTP status and decodes only the code of a retry refusal"
@@ -671,15 +663,7 @@
   "TokenBody.token_type": {
     "retire": "#4439"
   },
-  "TokenBody.user": {
-    "absent": {
-      "web": "the web reads the user from the session token claims"
-    }
-  },
   "TokenBody.weak_password": {
-    "pending": {
-      "web": "#4433"
-    },
     "absent": {
       "ios": "iOS reads the weak password reasons from the refusal body, not from a sign-in token"
     }
@@ -881,11 +865,5 @@
   },
   "UserBody.user_metadata": {
     "retire": "#4439"
-  },
-  "WeakPassword.reasons": {
-    "pending": {
-      "web": "#4433",
-      "ios": "#4438"
-    }
   }
 }

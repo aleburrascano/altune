@@ -135,6 +135,24 @@ struct OpenAPIAuthServerTests {
         #expect(failure == .weakPassword(message: "server says no"))
     }
 
+    @Test("a weak password carries the reasons the server sent, in order")
+    func weakPasswordReasons() async {
+        let json = """
+            {"code":400,"error_code":"weak_password","msg":"server says no",
+             "weak_password":{"reasons":["length","characters","novel"]}}
+            """
+        let transport = StubTransport(status: 400, json: json)
+
+        let failure = await #expect(throws: AuthFailure.self) {
+            try await server(transport).signIn(email: "a@altune.test", password: "pw")
+        }
+
+        #expect(
+            failure
+                == .weakPassword(
+                    message: "server says no", reasons: ["length", "characters", "novel"]))
+    }
+
     @Test("a status the spec does not list is still a refusal", arguments: [500, 502])
     func undocumentedStatus(status: Int) async {
         let transport = StubTransport(status: status, json: "{}")

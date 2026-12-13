@@ -1,3 +1,4 @@
+import { ApiError } from '@shared/failure';
 import { TelemetryProvider } from '@shared/telemetry';
 import { ActionMessages, EmptyState, Loading, Notice, RetryNotice } from '@shared/ui';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
@@ -43,6 +44,46 @@ describe('RetryNotice', () => {
 
     expect(retried).toEqual(['retry']);
     expect(performedActions(recorded)).toEqual([{ action: 'library-browse.tracks.retry' }]);
+  });
+});
+
+describe('RetryNotice heading', () => {
+  const STATUS_BAD_REQUEST = 400;
+  const STATUS_UNAVAILABLE = 503;
+
+  function renderFailure(error: unknown) {
+    render(
+      <TelemetryProvider telemetry={recordingTelemetry().telemetry}>
+        <RetryNotice
+          text="Couldn't load your songs. Something went wrong."
+          action="library-browse.tracks.retry"
+          onRetry={() => undefined}
+          error={error}
+        />
+      </TelemetryProvider>,
+    );
+  }
+
+  it('uses the title of the problem as the heading when no specific message exists', () => {
+    renderFailure(new ApiError(STATUS_BAD_REQUEST, 'detail', undefined, undefined, 'Bad query'));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Bad query');
+    expect(screen.getByText('Bad query').tagName).toBe('STRONG');
+  });
+
+  it('leaves the heading out when the kind of failure has its own message', () => {
+    renderFailure(
+      new ApiError(STATUS_UNAVAILABLE, 'detail', undefined, undefined, 'Service Unavailable'),
+    );
+
+    expect(screen.queryByText('Service Unavailable')).not.toBeInTheDocument();
+  });
+
+  it('leaves the heading out when the problem has no title', () => {
+    renderFailure(new ApiError(STATUS_BAD_REQUEST, 'detail', undefined));
+
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your songs.");
+    expect(screen.queryByRole('strong')).not.toBeInTheDocument();
   });
 });
 

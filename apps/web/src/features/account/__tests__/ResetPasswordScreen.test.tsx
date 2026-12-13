@@ -8,7 +8,7 @@ import { expectAccessible } from '@testing/axe';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -164,6 +164,20 @@ describe('ResetPasswordScreen', () => {
       expect(screen.getByRole('button', { name: 'Update password' })).toBeEnabled();
     },
   );
+
+  it('says why the server finds the new password weak', async () => {
+    const fake = fakeAuthSource({
+      updatePassword: () =>
+        Promise.resolve({ ok: false, reason: 'weak_password', weakReasons: ['length'] }),
+    });
+    const user = renderReset(fake);
+
+    await fillAndSubmit(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Choose a stronger password.');
+    expect(within(alert).getByRole('listitem')).toHaveTextContent('It is too short.');
+  });
 
   it('says so when the update call itself throws', async () => {
     const fake = fakeAuthSource({ updatePassword: () => Promise.reject(new Error('boom')) });

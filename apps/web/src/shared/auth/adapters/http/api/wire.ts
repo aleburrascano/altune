@@ -1,7 +1,7 @@
 import type { components, paths } from '@generated/wire.generated';
 import { route } from '@shared/apiClient';
 import { AuthApiError } from '@shared/auth/core/authTypes';
-import { isRecord, textField } from '@shared/auth/core/fields';
+import { isRecord, textField, weakReasonsOf } from '@shared/auth/core/fields';
 import type { AuthFetch } from '@shared/auth/ports/fetch';
 import { warn } from '@shared/log';
 
@@ -68,7 +68,13 @@ function failureMessage(body: Record<string, unknown>): string {
 function errorFromBody(status: number, body: unknown): AuthApiError {
   const fields = isRecord(body) ? body : NO_FIELDS;
   const code = textField(fields, 'error_code') ?? textField(fields, 'code');
-  return new AuthApiError('AuthApiError', failureMessage(fields), status, code);
+  return new AuthApiError(
+    'AuthApiError',
+    failureMessage(fields),
+    status,
+    code,
+    weakReasonsOf(fields),
+  );
 }
 
 function unreachable(cause: unknown): AuthApiError {

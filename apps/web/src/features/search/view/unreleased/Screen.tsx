@@ -77,6 +77,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
             reason: failureReason(failureKindOf(list.error)),
           })}
           action="artist-unreleased.list.retry"
+          error={list.error}
           onRetry={() => {
             void list.refetch();
           }}

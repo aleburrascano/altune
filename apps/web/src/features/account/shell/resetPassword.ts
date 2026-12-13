@@ -22,7 +22,11 @@ export async function attemptResetPassword(
   const reply = await source.updatePassword(password);
   const updateMs = sinceMs(telemetry, requestStartedAt);
   if (!reply.ok) {
-    const text = authFailureText(reply.reason, strings.account.newPassword.failed);
+    const text = authFailureText(
+      reply.reason,
+      strings.account.newPassword.failed,
+      reply.weakReasons,
+    );
     recordFailure(telemetry, 'recover', causeOfReason(reply.reason), text);
     return { ok: false, text };
   }

@@ -380,4 +380,65 @@ describe('the account calls of createAuthClient', () => {
       expect(events).not.toContain('SIGNED_IN');
     });
   });
+
+  describe('weak passwords the server explains', () => {
+    const REASONS = ['length', 'characters'];
+
+    function weakRefusal(): Response {
+      return jsonReply(
+        STATUS_UNPROCESSABLE,
+        errorBodyFactory.build({
+          code: STATUS_UNPROCESSABLE,
+          error_code: 'weak_password',
+          weak_password: { reasons: REASONS },
+        }),
+      );
+    }
+
+    it('hands the reasons of a refused sign-up to the caller', async () => {
+      const { auth } = pageLoad([weakRefusal()]);
+
+      expect(await auth.signUp(CREDENTIALS)).toEqual({
+        ok: false,
+        reason: 'weak_password',
+        weakReasons: REASONS,
+      });
+    });
+
+    it('hands the reasons of a refused password change to the caller', async () => {
+      const { auth } = pageLoad([tokenReply('access-1'), weakRefusal()]);
+      await auth.signInWithPassword(CREDENTIALS);
+
+      expect(await auth.updatePassword('New-password-2')).toEqual({
+        ok: false,
+        reason: 'weak_password',
+        weakReasons: REASONS,
+      });
+    });
+
+    it('flags a sign-in whose password the server calls weak, and still signs in', async () => {
+      const { auth, events } = pageLoad([
+        jsonReply(
+          STATUS_OK,
+          tokenBodyFactory.build({ access_token: 'access-1', weak_password: { reasons: REASONS } }),
+        ),
+      ]);
+
+      await auth.getSession();
+      const reply = await auth.signInWithPassword(CREDENTIALS);
+
+      expect(reply).toMatchObject({ ok: true, weakPassword: true });
+      expect(events).toContain('SIGNED_IN');
+    });
+
+    it('does not flag a sign-in with a strong password', async () => {
+      const { auth } = pageLoad([tokenReply('access-1')]);
+      await auth.getSession();
+
+      expect(await auth.signInWithPassword(CREDENTIALS)).toMatchObject({
+        ok: true,
+        weakPassword: false,
+      });
+    });
+  });
 });

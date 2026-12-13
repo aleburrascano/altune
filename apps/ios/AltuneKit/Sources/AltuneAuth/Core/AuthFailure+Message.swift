@@ -28,9 +28,13 @@ extension AuthFailure {
         switch self {
         case .refused(let status, let code, _):
             return Self.refusalMessage(status: status, code: code, fallback: fallback)
-        case .weakPassword:
-            return Strings.Account.Auth.WeakPassword.failed(
-                requirements: Strings.Account.PasswordRequirements.body)
+        case .weakPassword(_, let reasons):
+            guard !reasons.isEmpty else {
+                return Strings.Account.Auth.WeakPassword.failed(
+                    requirements: Strings.Account.PasswordRequirements.body)
+            }
+            return ([Strings.Account.WeakPassword.title] + WeakPasswordReason.lines(for: reasons))
+                .joined(separator: "\n")
         case .unreachable:
             return Strings.Account.Auth.Network.failed
         case .unreadableReply:

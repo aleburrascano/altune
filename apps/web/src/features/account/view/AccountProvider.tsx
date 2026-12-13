@@ -1,8 +1,19 @@
 import type { AccountFlows } from '@features/account/ports/accountFlows';
+import { useSession } from '@shared/auth';
 import type { ReactNode } from 'react';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
-const AccountContext = createContext<AccountFlows | null>(null);
+interface WeakPasswordMark {
+  readonly weak: boolean;
+  readonly setWeak: (weak: boolean) => void;
+}
+
+interface AccountContextValue {
+  readonly flows: AccountFlows;
+  readonly mark: WeakPasswordMark;
+}
+
+const AccountContext = createContext<AccountContextValue | null>(null);
 
 interface AccountProviderProps {
   flows: AccountFlows;
@@ -10,11 +21,25 @@ interface AccountProviderProps {
 }
 
 export function AccountProvider({ flows, children }: AccountProviderProps) {
-  return <AccountContext.Provider value={flows}>{children}</AccountContext.Provider>;
+  const [weak, setWeak] = useState(false);
+  const { status } = useSession();
+  useEffect(() => {
+    if (status !== 'signed-in') setWeak(false);
+  }, [status]);
+  const value = useMemo(() => ({ flows, mark: { weak, setWeak } }), [flows, weak]);
+  return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
+}
+
+function useAccountContext(): AccountContextValue {
+  const value = useContext(AccountContext);
+  if (value === null) throw new Error('useAccountFlows needs an AccountProvider above it');
+  return value;
 }
 
 export function useAccountFlows(): AccountFlows {
-  const flows = useContext(AccountContext);
-  if (flows === null) throw new Error('useAccountFlows needs an AccountProvider above it');
-  return flows;
+  return useAccountContext().flows;
+}
+
+export function useWeakPasswordMark(): WeakPasswordMark {
+  return useAccountContext().mark;
 }

@@ -15,7 +15,7 @@ import type {
   SignUpReply,
 } from '@shared/auth/core/authTypes';
 import { landingUrl } from '@shared/auth/core/landing';
-import { readSession } from '@shared/auth/core/session';
+import { isWeakPasswordSession, readSession } from '@shared/auth/core/session';
 import { signedUpUserOf, verifierOf } from '@shared/auth/core/signUp';
 import type { AuthSource } from '@shared/auth/ports/authSource';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
@@ -45,7 +45,7 @@ type AccountCalls = Pick<
 >;
 
 type KeptSignIn<Reason> =
-  | { readonly ok: true; readonly session: AuthSession }
+  | { readonly ok: true; readonly session: AuthSession; readonly weakPassword: boolean }
   | { readonly ok: false; readonly reason: Reason | 'unknown' };
 
 export async function keepSignedIn<Reason extends string>(
@@ -57,7 +57,13 @@ export async function keepSignedIn<Reason extends string>(
   const session = readSession(outcome.json, wallNow());
   if (session === null) return { ok: false, reason: 'unknown' };
   await keeper.keep(session, 'SIGNED_IN');
-  return { ok: true, session };
+  return { ok: true, session, weakPassword: isWeakPasswordSession(outcome.json) };
+}
+
+function refused<Reason extends string>(reason: Reason, error: AuthApiError) {
+  return error.weakReasons.length === 0
+    ? ({ ok: false, reason } as const)
+    : ({ ok: false, reason, weakReasons: error.weakReasons } as const);
 }
 
 export function createAccountCalls(parts: AccountParts): AccountCalls {
@@ -79,7 +85,7 @@ export function createAccountCalls(parts: AccountParts): AccountCalls {
       query: { redirect_to: landingUrl(origin, 'confirm') },
       body: { email, password, ...(await startChallenge()) },
     });
-    if (!outcome.ok) return { ok: false, reason: signUpReasonOf(outcome.error) };
+    if (!outcome.ok) return refused(signUpReasonOf(outcome.error), outcome.error);
     const session = readSession(outcome.json, wallNow());
     if (session !== null) {
       await keeper.keep(session, 'SIGNED_IN');
@@ -112,9 +118,8 @@ export function createAccountCalls(parts: AccountParts): AccountCalls {
         accessToken: session.access_token,
         body: { password },
       });
-      return outcome.ok
-        ? { ok: true }
-        : { ok: false, reason: updatePasswordReasonOf(outcome.error) };
+      if (outcome.ok) return { ok: true };
+      return refused(updatePasswordReasonOf(outcome.error), outcome.error);
     },
 
     async startOAuth(provider) {
