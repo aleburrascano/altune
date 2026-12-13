@@ -26,6 +26,7 @@ const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const TOTAL_TRACKS = 60;
 const PAGE_SIZE = 50;
+const TWO_ALBUMS = 2;
 const PLAYER_NOTICE = 'Player coming soon';
 const NO_PLAYLISTS = /No playlists yet/;
 const NO_TRACKS = /No songs yet/;
@@ -1049,6 +1050,33 @@ describe('the library albums and artists', () => {
     expect(link).toHaveAttribute('href', '/library/albums/alb%2F1?title=Dawn&by=Ada+Artist');
     expect(rowOf('Dawn')).toHaveTextContent('Ada Artist · 1999 · 3 songs');
     expect(asked[0]).toMatchObject({ sort: 'az', q: '', offset: 0 });
+  });
+
+  it('lists the albums as a list, so a screen reader announces how many there are', async () => {
+    renderLibrary(
+      portsWith({
+        library: {
+          albums: () =>
+            Promise.resolve({
+              items: [
+                albumOf({ identityKey: 'alb/1', album: 'Dawn' }),
+                albumOf({ identityKey: 'alb/2', album: 'Dusk' }),
+              ],
+              total: TWO_ALBUMS,
+            }),
+        },
+      }),
+      '/library?view=albums',
+    );
+
+    await screen.findByRole('link', { name: 'Dawn' });
+    const list = screen
+      .getAllByRole('list')
+      .find((candidate) => within(candidate).queryByRole('link', { name: 'Dawn' }) !== null);
+    if (list === undefined) throw new Error('the albums are not in a list');
+
+    expect(within(list).getAllByRole('listitem')).toHaveLength(TWO_ALBUMS);
+    expect(within(list).getByRole('link', { name: 'Dusk' })).toBeInTheDocument();
   });
 
   it('lists artists and offers no year sort for them', async () => {

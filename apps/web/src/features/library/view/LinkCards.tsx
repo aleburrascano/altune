@@ -18,24 +18,26 @@ interface LinkCardsProps {
 
 export function LinkCards({ items, shape, icon }: LinkCardsProps) {
   return (
-    <div className="cards">
+    <ul className="cards">
       {items.map((item) => (
-        <div key={item.key} className={shape === 'round' ? 'card center' : 'card'}>
-          <Cover
-            imageUrls={item.imageUrls}
-            label={item.title}
-            shape={shape}
-            icon={icon}
-            size="fill"
-          />
-          <div>
-            <Link to={item.to} className="name card-link block ellipsis">
-              {item.title}
-            </Link>
-            <span className="sub num">{item.line}</span>
+        <li key={item.key} className="cards-item">
+          <div className={shape === 'round' ? 'card center' : 'card'}>
+            <Cover
+              imageUrls={item.imageUrls}
+              label={item.title}
+              shape={shape}
+              icon={icon}
+              size="fill"
+            />
+            <div>
+              <Link to={item.to} className="name card-link block ellipsis">
+                {item.title}
+              </Link>
+              <span className="sub num">{item.line}</span>
+            </div>
           </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
