@@ -38,11 +38,14 @@ public struct PlayerSnapshot: Equatable, Sendable {
     public var rate: Double
     public var volume: Double
     public var sleepMinutesLeft: Int?
+    public var playingFrom: PlayingFrom?
+    public var currentUnavailable: Bool
 
     public static let idle = PlayerSnapshot(
         current: nil, phase: .idle, positionMs: 0, durationMs: 0, queue: [], currentIndex: -1,
         repeatMode: .off, shuffled: false, failure: nil, rate: PlaybackRate.normal,
-        volume: PlaybackVolume.full, sleepMinutesLeft: nil)
+        volume: PlaybackVolume.full, sleepMinutesLeft: nil, playingFrom: nil,
+        currentUnavailable: false)
 
     public var isActive: Bool {
         phase == .playing || phase == .loading

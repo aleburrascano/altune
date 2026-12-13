@@ -63,6 +63,9 @@ struct SignedInShell: View {
                 navTaps.started(journey, route: route)
             }
         )
+        .onChange(of: presentation.requestedPlaylistID) { _, id in
+            if id != nil { selection = .library }
+        }
         .downloadsSession()
         .offlineAlerts()
         .fullScreenCover(isPresented: $presentation.isFullPlayerOpen) {
@@ -72,12 +75,14 @@ struct SignedInShell: View {
     }
 
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
+        @Bindable var presentation = presentation
         switch tab {
         case .discover:
             DiscoverTab(
                 feature: search, library: library, model: discoverModel, path: $discoverPath)
         case .library:
-            LibraryTab(feature: library)
+            LibraryTab(
+                feature: library, requestedPlaylistID: $presentation.requestedPlaylistID)
                 .screenView(.library)
         case .favorites:
             FavoritesTab(

@@ -9,6 +9,12 @@ import SwiftUI
 @Observable
 final class PlayerPresentation {
     var isFullPlayerOpen = false
+    var requestedPlaylistID: String?
+
+    func openPlaylist(_ id: String) {
+        requestedPlaylistID = id
+        isFullPlayerOpen = false
+    }
 }
 
 extension PlayerControl {

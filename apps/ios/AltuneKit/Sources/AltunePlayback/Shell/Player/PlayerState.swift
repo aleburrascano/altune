@@ -23,6 +23,8 @@ struct PlayerState {
     var lastPositionSaveAtMs = 0
     var rate = PlaybackRate.normal
     var volume = PlaybackVolume.full
+    var source: QueueSource?
+    var unavailableKey: String?
 
     var isActive: Bool {
         phase == .playing || phase == .loading

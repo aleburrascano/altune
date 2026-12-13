@@ -6,6 +6,8 @@ public struct SavedQueue: Equatable, Sendable {
     public let shuffled: Bool
     public let repeatMode: RepeatMode
     public let currentTrack: QueueTrack?
+    public let source: QueueSource?
+    public let currentTrackUnavailable: Bool
 
     public init(
         trackIDs: [String],
@@ -14,8 +16,12 @@ public struct SavedQueue: Equatable, Sendable {
         positionMs: Int,
         shuffled: Bool,
         repeatMode: RepeatMode,
-        currentTrack: QueueTrack? = nil
+        currentTrack: QueueTrack? = nil,
+        source: QueueSource? = nil,
+        currentTrackUnavailable: Bool = false
     ) {
+        self.source = source
+        self.currentTrackUnavailable = currentTrackUnavailable
         self.trackIDs = trackIDs
         self.naturalOrder = naturalOrder
         self.currentIndex = currentIndex
@@ -33,6 +39,7 @@ public struct QueueToSave: Equatable, Sendable {
     public let positionMs: Int
     public let shuffled: Bool
     public let repeatMode: RepeatMode
+    public let source: QueueSource?
 
     public init(
         trackIDs: [String],
@@ -40,8 +47,10 @@ public struct QueueToSave: Equatable, Sendable {
         currentIndex: Int,
         positionMs: Int,
         shuffled: Bool,
-        repeatMode: RepeatMode
+        repeatMode: RepeatMode,
+        source: QueueSource? = nil
     ) {
+        self.source = source
         self.trackIDs = trackIDs
         self.naturalOrder = naturalOrder
         self.currentIndex = currentIndex
@@ -68,7 +77,7 @@ extension QueueToSave {
         guard let saved, saved.positionMs != positionMs,
             saved.trackIDs == trackIDs, saved.naturalOrder == naturalOrder,
             saved.currentIndex == currentIndex, saved.shuffled == shuffled,
-            saved.repeatMode == repeatMode, trackIDs.indices.contains(currentIndex)
+            saved.repeatMode == repeatMode, saved.source == source, trackIDs.indices.contains(currentIndex)
         else { return nil }
         return QueuePosition(
             currentIndex: currentIndex, trackID: trackIDs[currentIndex], positionMs: positionMs)
@@ -86,7 +95,8 @@ public enum SavedQueueRules {
     public static func toSave(
         _ state: QueueState,
         entries: [String: QueueTrack],
-        positionMs: Int
+        positionMs: Int,
+        source: QueueSource? = nil
     ) -> QueueToSave? {
         let ids = libraryIDs(entries, state.order)
         guard !ids.isEmpty, ids.count <= maxSavedIDs else { return nil }
@@ -96,7 +106,8 @@ public enum SavedQueueRules {
             currentIndex: savedCurrentIndex(state, entries: entries, ids: ids),
             positionMs: max(0, positionMs),
             shuffled: state.shuffled,
-            repeatMode: state.repeatMode
+            repeatMode: state.repeatMode,
+            source: source
         )
     }
 

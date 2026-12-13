@@ -107,6 +107,7 @@ public enum ActionName: String, CaseIterable, EventValue, Sendable {
     case playerUiSeekForward = "player-ui.seek.forward"
     case playerUiSeekSet = "player-ui.seek.set"
     case playerUiShuffleToggle = "player-ui.shuffle.toggle"
+    case playerUiSourceOpen = "player-ui.source.open"
     case playerUiTransportNext = "player-ui.transport.next"
     case playerUiTransportPrevious = "player-ui.transport.previous"
     case playerUiTransportToggle = "player-ui.transport.toggle"

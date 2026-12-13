@@ -12,14 +12,17 @@ struct LibraryTab: View {
 
     @State private var model: LibraryModel
     @State private var path: [LibraryRoute]
+    @Binding var requestedPlaylistID: String?
 
     init(
         feature: LibraryFeature,
         model: LibraryModel? = nil,
         path: [LibraryRoute] = [],
-        confirmingDelete: Bool = false
+        confirmingDelete: Bool = false,
+        requestedPlaylistID: Binding<String?> = .constant(nil)
     ) {
         self.feature = feature
+        _requestedPlaylistID = requestedPlaylistID
         self.confirmingDelete = confirmingDelete
         _model = State(initialValue: model ?? feature.makeLibraryModel())
         _path = State(initialValue: path)
@@ -36,6 +39,11 @@ struct LibraryTab: View {
                     route: route, feature: feature, playlists: model.playlistsModel,
                     onOpen: { path.append($0) })
             }
+        }
+        .onChange(of: requestedPlaylistID, initial: true) { _, id in
+            guard let id else { return }
+            path = [.playlist(id)]
+            requestedPlaylistID = nil
         }
     }
 }

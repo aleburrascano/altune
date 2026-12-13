@@ -23,7 +23,7 @@ If the engine fails, the track is loaded once more with a fresh url, from where 
 
 The queue is saved to `PUT /v1/playback/queue-state` 1.5 seconds after it changes, at once when playback pauses, and every 30 seconds while playing; the same content is never sent twice, and a change during a save makes one more save after it. Only library tracks are saved (a preview has no id), and nothing over 10 000 ids. `start()` brings the queue back: the saved current track first, paused where it stopped, then the whole queue once `GET /v1/tracks` says which saved tracks are still there. The person starting something else in between makes the restore give up. Sign-out (`reset()`) abandons a save in flight, so one person's queue is never written under the next.
 
-The generated client leaves out the `source` field (the spec's `anyOf` with null), so the queue is saved without a source, as the web player does.
+The generated client leaves out the `source` field (the spec's `anyOf` with null), so the queue is saved without a source, as the web player does. Reading it back is `QueueSourceMiddleware` (Adapters), which decodes `source` from the queue-state reply into `QueueSource` and hands it to `OpenAPIQueueStateServer`. `PlayingFrom` (Core) is the line the full player shows ("Playing from your library", the playlist's name, or "a playlist" when the name is missing; none for a search source), with `playlistID` for the link that opens the playlist. `PlayerSnapshot.playingFrom` and `currentUnavailable` (the server's `current_track_unavailable`) are set when the saved queue is restored and cleared by any queue change.
 
 ## Play start
 

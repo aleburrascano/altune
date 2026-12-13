@@ -53,27 +53,19 @@
     "why": "The web panel closes with an icon button; the iOS player closes with Close player"
   },
   "playback.source.library.label": {
-    "text": "Playing from your library",
-    "platforms": ["web"],
-    "why": "The iOS player does not say where the queue came from yet (#4437)"
+    "text": "Playing from your library"
   },
   "playback.source.playlist.label": {
     "text": "Playing from {name}",
     "args": {
       "name": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS player does not say where the queue came from yet (#4437)"
+    }
   },
   "playback.source.unnamedPlaylist.label": {
-    "text": "Playing from a playlist",
-    "platforms": ["web"],
-    "why": "The iOS player does not say where the queue came from yet (#4437)"
+    "text": "Playing from a playlist"
   },
   "playback.current.unavailable.status": {
-    "text": "The song you were playing can't be played right now.",
-    "platforms": ["web"],
-    "why": "The iOS player does not say when the saved current song cannot play yet (#4437)"
+    "text": "The song you were playing can't be played right now."
   },
   "playback.player.close.label": {
     "text": "Close player",

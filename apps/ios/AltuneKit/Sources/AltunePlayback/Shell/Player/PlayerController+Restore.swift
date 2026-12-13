@@ -45,6 +45,8 @@ extension PlayerController {
         let entries = Dictionary(
             library.tracks.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
         setQueue(restored.state, entries: entries)
+        state.source = saved.source
+        state.unavailableKey = saved.currentTrackUnavailable ? restored.state.currentKey : nil
         publish()
         if !sameCurrent {
             startCurrent(
