@@ -214,8 +214,6 @@ type QueryCount struct {
 
 type EventQuery interface {
 	NoResultSearches(ctx context.Context, since time.Time, limit int) ([]QueryCount, error)
-	NonZeroNoClickQueries(ctx context.Context, since time.Time, limit int) ([]QueryCount, error)
-	AbandonedSearches(ctx context.Context, since time.Time, limit int) ([]QueryCount, error)
 }
 
 const MaxFavoritesPerUser = 1000

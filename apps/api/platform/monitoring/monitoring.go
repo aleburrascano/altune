@@ -45,10 +45,6 @@ type (
 	LiveSources              = handler.LiveSources
 	NotifierSettings         = notifier.Settings
 	AlertMonitor             = service.AlertMonitor
-	EvalMeter                = service.EvalMeter
-	EvalMeterQueryResult     = service.EvalMeterQueryResult
-	EvalMeterResult          = service.EvalMeterResult
-	EvalMeterRunner          = service.EvalMeterRunner
 	EventFeed                = service.EventFeed
 	EventTap                 = service.EventTap
 	PostgresHealthReader     = ports.PostgresHealthReader
@@ -60,7 +56,6 @@ type (
 	RouteOutcomeReader       = ports.RouteOutcomeReader
 	WindowCounts             = domain.WindowCounts
 	SLOEvaluator             = service.SLOEvaluator
-	SLOReportReader          = ports.SLOReportReader
 	SnapshotReader           = ports.SnapshotReader
 	SourceSessions           = ports.SourceSessions
 	StatusClasses            = domain.StatusClasses
@@ -68,7 +63,6 @@ type (
 
 const (
 	DefaultProbeTimeout = service.DefaultProbeTimeout
-	EvalMeterInterval   = service.EvalMeterInterval
 	SLOLiveInterval     = service.SLOLiveInterval
 )
 
@@ -78,7 +72,6 @@ var (
 	EraseClientEventsOfDeletedIdentities = service.EraseClientEventsOfDeletedIdentities
 	OperatorGate                         = handler.OperatorGate
 	NewAlertMonitor                      = service.NewAlertMonitor
-	NewEvalMeter                         = service.NewEvalMeter
 	NewEventFeed                         = service.NewEventFeed
 	NewEventTap                          = service.NewEventTap
 	NewHealthEndpoint                    = handler.NewEndpoint

@@ -14,7 +14,6 @@ import (
 type Name string
 
 const (
-	EvalMeter               Name = "eval meter"
 	AlertMonitor            Name = "alert monitor"
 	OrphanedAudioReconcile  Name = "orphaned audio reconcile"
 	DiscographyEventPrune   Name = "discography event prune"

@@ -350,10 +350,9 @@ func TestAuth_TheConfiguredVerifierAdmitsTheOperatorAndIsProbedForHealth(t *test
 	}
 }
 
-func sloReport(t *testing.T, sloEval string) (evaluating bool, states map[string]int) {
+func sloReport(t *testing.T) (evaluating bool, states map[string]int) {
 	t.Helper()
 	f := newJWKSFixture(t)
-	f.cfg.SLOEval = sloEval
 	h := assembledHandler(t, f.cfg)
 
 	code, body := getAs(t, h, "/observe/slos", signedToken(t, f.key, f.operator))
@@ -377,27 +376,11 @@ func sloReport(t *testing.T, sloEval string) (evaluating bool, states map[string
 	return got.Evaluating, states
 }
 
-func TestSLOEval_OnServesAnEvaluatingReport(t *testing.T) {
-	evaluating, states := sloReport(t, "on")
+func TestSLOEval_ServesAnEvaluatingReport(t *testing.T) {
+	evaluating, states := sloReport(t)
 
 	if !evaluating {
-		t.Errorf("evaluating = false with SLO_EVAL=on; states %v", states)
-	}
-}
-
-func TestSLOEval_OffServesOnlyNotEvaluatingOrPending(t *testing.T) {
-	evaluating, states := sloReport(t, "off")
-
-	if evaluating {
-		t.Error("evaluating = true with SLO_EVAL=off")
-	}
-	if len(states) == 0 {
-		t.Fatal("the report lists no SLO")
-	}
-	for state, n := range states {
-		if state != "not-evaluating" && state != "pending-events" {
-			t.Errorf("%d SLOs in state %q with SLO_EVAL=off, want only not-evaluating or pending-events", n, state)
-		}
+		t.Errorf("evaluating = false; states %v", states)
 	}
 }
 
@@ -680,28 +663,24 @@ func readObservedHealth(t *testing.T, handles wiring.Handles, wantCode int) obse
 	return got
 }
 
-func TestEvalMeter_ALogInsideAPassCarriesTheJobAndARunID(t *testing.T) {
+func TestTicker_ALogInsideAPassCarriesTheJobAndARunID(t *testing.T) {
 	ring := captureLeaderLoopLogs(t)
 	passed := make(chan struct{}, 1)
 	runner := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	meter, err := wiring.NewEvalMeter(&runner, func(ctx context.Context) (monitoring.EvalMeterResult, error) {
-		slog.InfoContext(ctx, "eval pass line")
-		passed <- struct{}{}
-		return monitoring.EvalMeterResult{}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	runner.Ticker(jobs.EvalMeter, 5*time.Millisecond, meter.Pass)
+	runner.Ticker(jobs.AlertMonitor, 5*time.Millisecond, func(passCtx context.Context) error {
+		slog.InfoContext(passCtx, "pass line")
+		passed <- struct{}{}
+		return nil
+	})
 	leadAlways(ctx, t, &runner)
 	awaitPass(t, passed)
 
-	rec := recordNamed(t, ring, "eval pass line")
-	if rec.Attrs["job"] != string(jobs.EvalMeter) || rec.Attrs["run_id"] == "" {
-		t.Errorf("attrs job=%q run_id=%q, want %q and a run_id", rec.Attrs["job"], rec.Attrs["run_id"], jobs.EvalMeter)
+	rec := recordNamed(t, ring, "pass line")
+	if rec.Attrs["job"] != string(jobs.AlertMonitor) || rec.Attrs["run_id"] == "" {
+		t.Errorf("attrs job=%q run_id=%q, want %q and a run_id", rec.Attrs["job"], rec.Attrs["run_id"], jobs.AlertMonitor)
 	}
 }
 

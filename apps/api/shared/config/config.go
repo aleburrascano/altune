@@ -134,11 +134,7 @@ type Config struct {
 	OverseerPrincipalID string `env:"OVERSEER_PRINCIPAL_ID"`
 
 	PostgresHealthEnabled      bool    `env:"POSTGRES_HEALTH_ENABLED" envDefault:"false"`
-	EvalMeterEnabled           bool    `env:"EVAL_METER_ENABLED" envDefault:"false"`
-	SLOEval                    string  `env:"SLO_EVAL" envDefault:"off"`
 	TailDemotionEnabled        bool    `env:"TAIL_DEMOTION_ENABLED" envDefault:"false"`
-	ExplorationEnabled         bool    `env:"EXPLORATION_ENABLED" envDefault:"false"`
-	ExplorationRate            float64 `env:"EXPLORATION_RATE" envDefault:"0.03"`
 	AcquisitionConfidenceFloor float64 `env:"ACQUISITION_CONFIDENCE_FLOOR" envDefault:"0.5"`
 	AlertZeroResultThreshold   int     `env:"ALERT_ZERO_RESULT_THRESHOLD" envDefault:"0"`
 	AlertWebhookURL            string  `env:"ALERT_WEBHOOK_URL"`

@@ -31,7 +31,7 @@ import (
 var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
-	want := map[jobs.Name]string{jobs.EvalMeter: "eval meter", jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
+	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
 	for name, wire := range want {
 		if string(name) != wire {
 			t.Errorf("job %q goes on the wire as %q, want %q", wire, name, wire)
@@ -102,7 +102,7 @@ func TestDisableAtStartup_LogsEachJobItTurnsOffOnce(t *testing.T) {
 }
 
 func TestDisableAtStartup_AnUnknownOrAlwaysOnJobFailsStartup(t *testing.T) {
-	for _, raw := range []string{"nope", "alert monitor", "eval meter", "deleted identity erasure"} {
+	for _, raw := range []string{"nope", "alert monitor", "deleted identity erasure"} {
 		var r jobs.Runner
 		err := r.DisableAtStartup(t.Context(), []string{raw})
 		if err == nil || !strings.Contains(err.Error(), "DISABLED_JOBS: unknown job") || !strings.Contains(err.Error(), raw) {
@@ -606,42 +606,18 @@ func TestTicker_TheAlertMonitorEvaluatesOnlyDuringItsTerm(t *testing.T) {
 	})
 }
 
-func TestTicker_TheEvalMeterRunsOnlyDuringItsTerm(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := leading()
-		r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-
-		var runs atomic.Int32
-		meter, err := monitoring.NewEvalMeter(clock.Now, func(context.Context) (monitoring.EvalMeterResult, error) {
-			runs.Add(1)
-			return monitoring.EvalMeterResult{}, nil
-		}, r.Control(jobs.EvalMeter).Disabled)
-		if err != nil {
-			t.Fatalf("NewEvalMeter: %v", err)
-		}
-		r.Ticker(jobs.EvalMeter, leaderLoopTick, meter.Pass)
-		lead(t, &r, e)
-
-		assertPassesFollowTheTerm(t, e, &runs, time.Sleep)
-	})
-}
-
-func TestTicker_LosingTheTermCutsOffAnEvalMidRun(t *testing.T) {
+func TestTicker_LosingTheTermCutsOffAPassMidRun(t *testing.T) {
 	e := leading()
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
 
 	started := make(chan struct{})
 	stoppedBecause := make(chan error, 1)
-	meter, err := monitoring.NewEvalMeter(clock.Now, func(runCtx context.Context) (monitoring.EvalMeterResult, error) {
+	r.Ticker(jobs.AlertMonitor, time.Hour, func(runCtx context.Context) error {
 		close(started)
 		<-runCtx.Done()
 		stoppedBecause <- context.Cause(runCtx)
-		return monitoring.EvalMeterResult{}, runCtx.Err()
-	}, r.Control(jobs.EvalMeter).Disabled)
-	if err != nil {
-		t.Fatalf("NewEvalMeter: %v", err)
-	}
-	r.Ticker(jobs.EvalMeter, time.Hour, meter.Pass)
+		return runCtx.Err()
+	})
 	lead(t, &r, e)
 	<-started
 
@@ -828,7 +804,7 @@ func TestRunner_RefusesToRegisterAJobWithoutATicker(t *testing.T) {
 }
 
 func TestEveryInstance_RefusesEveryLeaderOnlyJob(t *testing.T) {
-	leaderOnly := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.EvalMeter, jobs.AlertMonitor}
+	leaderOnly := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.AlertMonitor}
 	for _, name := range leaderOnly {
 		t.Run(string(name), func(t *testing.T) {
 			r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}

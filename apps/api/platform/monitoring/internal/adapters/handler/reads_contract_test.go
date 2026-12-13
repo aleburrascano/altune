@@ -3,32 +3,9 @@ package handler_test
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/platform/monitoring/internal/service"
-	"altune/api/shared/clock"
-	"context"
 	"testing"
 	"time"
 )
-
-func TestContract_EvalMatchesFixture(t *testing.T) {
-	runner := func(context.Context) (service.EvalMeterResult, error) {
-		return service.EvalMeterResult{
-			Score:    0.9,
-			Baseline: 0.8,
-			Queries:  []service.EvalMeterQueryResult{{Query: "q", Expect: "e", Passed: true, Position: 1}},
-		}, nil
-	}
-	meter, err := service.NewEvalMeter(clock.Now, runner, func() bool { return false })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := meter.Pass(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	rec := serveRead(t, handler.Deps{Eval: meter}, "/eval")
-	assertMatchesFixture(t, "observe_eval.json", rec.Body.Bytes())
-}
 
 func TestContract_AcquisitionMatchesFixture(t *testing.T) {
 	reader := fakeAcquisitionReader{status: ports.DownloadStatusReport{

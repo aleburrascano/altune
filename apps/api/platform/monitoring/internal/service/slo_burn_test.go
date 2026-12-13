@@ -61,12 +61,6 @@ func TestFeatureBurn_OneConditionPerFeatureOfTheEvaluatedHeadlineSLOsOnly(t *tes
 	if !slices.Equal(keys, []string{"slo_burn.playback", "slo_burn.search"}) {
 		t.Errorf("keys = %v, want playback and search only: pending, route and diagnostic SLOs never page", keys)
 	}
-	without := conditionsByKey(sources())
-	for key := range without {
-		if strings.HasPrefix(key, "slo_burn.") {
-			t.Errorf("condition %q exists with SLO_EVAL off", key)
-		}
-	}
 }
 
 func TestFeatureBurn_AFanOutOutageIsOneAlertListingEachBurningSLOInPlainWords(t *testing.T) {

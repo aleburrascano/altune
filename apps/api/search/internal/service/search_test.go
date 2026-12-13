@@ -13,8 +13,6 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
-	"altune/api/shared/random"
-	"altune/api/shared/random/randomtest"
 	"altune/api/shared/timingtest"
 	"context"
 	"encoding/json"
@@ -300,7 +298,7 @@ func TestEmitSearchEvent_PayloadShape(t *testing.T) {
 		results = append(results, memory.DeezerTrack("Humble Take "+string(rune('A'+i)), "Artist", float64(100-i)))
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-	svc := searchtest.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store }, service.SearchSettings{ExplorationRate: 1.0})
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
 
 	user := memory.NewUser()
 	out, err := svc.Execute(t.Context(), user, memory.NewQuery(t, "humble"))
@@ -320,12 +318,6 @@ func TestEmitSearchEvent_PayloadShape(t *testing.T) {
 	payload := memory.DecodedPayload(e.Payload)
 	if payload["result_count"] != float64(len(out.Results)) {
 		t.Errorf("result_count = %v, want %d", payload["result_count"], len(out.Results))
-	}
-	if payload["exploration"] != true {
-		t.Errorf("exploration = %v, want true (rate 1.0)", payload["exploration"])
-	}
-	if payload["exploration_rate"] != 1.0 {
-		t.Errorf("exploration_rate = %v, want 1.0", payload["exploration_rate"])
 	}
 	if _, ok := payload["tail_noise_top5"]; !ok {
 		t.Error("payload missing tail_noise_top5")
@@ -347,7 +339,7 @@ func assertTopEntriesFollowTheShownOrder(t *testing.T, payload map[string]any, o
 		t.Errorf("top[0] = %v, want position 0 kind track", first)
 	}
 	if first["title"] != out.Results[0].Title || first["subtitle"] != out.Results[0].Subtitle {
-		t.Errorf("top[0] title/subtitle = %v/%v, want the SHOWN (explored) order's %q/%q",
+		t.Errorf("top[0] title/subtitle = %v/%v, want the shown order's %q/%q",
 			first["title"], first["subtitle"], out.Results[0].Title, out.Results[0].Subtitle)
 	}
 	sources, ok := first["sources"].([]any)
@@ -376,9 +368,6 @@ func TestEmitSearchEvent_ZeroResultPayload(t *testing.T) {
 	}
 	if _, ok := zeroPayload["top"]; ok {
 		t.Error("zero-result payload must omit top")
-	}
-	if _, ok := e.Payload["exploration"]; ok {
-		t.Error("non-explored search must omit the exploration stamp")
 	}
 }
 
@@ -432,52 +421,8 @@ func TestInspectSearch_BypassesResultCacheAndTruncates(t *testing.T) {
 	}
 }
 
-func TestMaybeExplore_FewerThanTwoResultsNeverExplores(t *testing.T) {
-	bg := memory.NewTracker(t)
-	svc := searchtest.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
-	one := []domain.SearchResult{memory.NewResult(0, "solo")}
-	if _, explored := svc.MaybeExplore(one); explored {
-		t.Error("a single result cannot be reordered — must not count as explored")
-	}
-	if _, explored := svc.MaybeExplore(nil); explored {
-		t.Error("empty list must not explore")
-	}
-}
-
-func TestMaybeExplore_ShufflesByTheGivenDrawsAndStaysPutWhenTheDrawMissesTheRate(t *testing.T) {
-	bg := memory.NewTracker(t)
-	three := []domain.SearchResult{memory.NewResult(0, "a"), memory.NewResult(0, "b"), memory.NewResult(0, "c")}
-	titles := func(rs []domain.SearchResult) string {
-		var out string
-		for _, r := range rs {
-			out += r.Title
-		}
-		return out
-	}
-	cases := map[string]struct {
-		draws        random.Unit
-		wantExplored bool
-		wantOrder    string
-	}{
-		"a draw at or above the rate leaves the order": {randomtest.Fixed(0.5), false, "abc"},
-		"draws below the rate shuffle by them":         {randomtest.Sequence(0.1, 0.0, 0.0), true, "bca"},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			svc := searchtest.NewSearchServiceConfigured(t, bg, nil, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ExplorationDraw = tc.draws }, service.SearchSettings{ExplorationRate: 0.5})
-
-			got, explored := svc.MaybeExplore(three)
-
-			if explored != tc.wantExplored || titles(got) != tc.wantOrder {
-				t.Fatalf("MaybeExplore = (%s, %v), want (%s, %v)", titles(got), explored, tc.wantOrder, tc.wantExplored)
-			}
-		})
-	}
-}
-
 func TestSettings_OutOfRangeValuesAreRefused(t *testing.T) {
 	for name, settings := range map[string]service.SearchSettings{
-		"negative exploration rate": {ExplorationRate: -0.5},
 		"negative deadline":         {Deadline: -time.Second},
 		"zero provider timeout":     {ProviderTimeouts: map[domain.Provider]time.Duration{domain.ProviderDeezer: 0}},
 		"negative provider timeout": {ProviderTimeouts: map[domain.Provider]time.Duration{domain.ProviderDeezer: -time.Second}},
@@ -499,20 +444,19 @@ func TestNewService_RefusesEveryMissingCollaborator(t *testing.T) {
 		"circuitBreaker": func() (*service.SearchService, error) {
 			return service.NewSearchService(bg, nil, nil, service.AbsentCollaborators(), service.SearchSettings{})
 		},
-		"artwork":         withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Artwork = nil }),
-		"related":         withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Related = nil }),
-		"history":         withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.History = nil }),
-		"vocabulary":      withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Vocabulary = nil }),
-		"events":          withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Events = nil }),
-		"activity":        withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Activity = nil }),
-		"favorites":       withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Favorites = nil }),
-		"resultCache":     withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ResultCache = nil }),
-		"providerCache":   withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ProviderCache = nil }),
-		"heldSlates":      withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.HeldSlates = nil }),
-		"explorationDraw": withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ExplorationDraw = nil }),
-		"deadlineTimer":   withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.DeadlineTimer = nil }),
-		"now":             withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Now = nil }),
-		"ids":             withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.IDs = nil }),
+		"artwork":       withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Artwork = nil }),
+		"related":       withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Related = nil }),
+		"history":       withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.History = nil }),
+		"vocabulary":    withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Vocabulary = nil }),
+		"events":        withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Events = nil }),
+		"activity":      withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Activity = nil }),
+		"favorites":     withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Favorites = nil }),
+		"resultCache":   withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ResultCache = nil }),
+		"providerCache": withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ProviderCache = nil }),
+		"heldSlates":    withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.HeldSlates = nil }),
+		"deadlineTimer": withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.DeadlineTimer = nil }),
+		"now":           withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Now = nil }),
+		"ids":           withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.IDs = nil }),
 	} {
 		svc, err := build()
 		if !errors.Is(err, domain.ErrSearchCollaboratorRequired) || svc != nil {
@@ -784,93 +728,6 @@ func runExecuteAs(
 	}
 	bg.Wait()
 	return store, favs, recorded
-}
-
-func TestMaybeExplore_DisabledIsInert(t *testing.T) {
-	bg := memory.NewTracker(t)
-	svc := searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now))
-	in := []domain.SearchResult{memory.NewResult(0, "a"), memory.NewResult(0, "b"), memory.NewResult(0, "c")}
-	out, explored := svc.MaybeExplore(in)
-	if explored {
-		t.Error("exploration must be off when rate is 0")
-	}
-	if &out[0] != &in[0] {
-		t.Error("inert path must return the same slice, not a copy")
-	}
-}
-
-func TestIngestVocabulary_UsesOrganicOrderNotExploredShuffle(t *testing.T) {
-	bg := memory.NewTracker(t)
-	results := make([]domain.SearchResult, 0, 20)
-	for i := 0; i < 20; i++ {
-		results = append(results, memory.DeezerTrack("Humble Take "+string(rune('A'+i)), "Artist "+string(rune('A'+i)), float64(100-i)))
-	}
-	newSvc := func(store *memory.FakeVocabularyStore, settings service.SearchSettings) *service.SearchService {
-		p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-		return searchtest.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store }, settings)
-	}
-	capture := func(store *memory.FakeVocabularyStore) *[]string {
-		var mu sync.Mutex
-		terms := &[]string{}
-		store.AddFn = func(e domain.SpellingHintsEntry) error {
-			mu.Lock()
-			defer mu.Unlock()
-			*terms = append(*terms, e.Term)
-			return nil
-		}
-		return terms
-	}
-
-	for run := 0; run < 5; run++ {
-		organicStore, exploredStore := &memory.FakeVocabularyStore{}, &memory.FakeVocabularyStore{}
-		organicTerms := capture(organicStore)
-		exploredTerms := capture(exploredStore)
-
-		organicSvc := newSvc(organicStore, service.SearchSettings{})
-		exploredSvc := newSvc(exploredStore, service.SearchSettings{ExplorationRate: 1.0})
-
-		runSearch(t, organicSvc, "humble")
-		bg.Wait()
-		out := runSearch(t, exploredSvc, "humble")
-		bg.Wait()
-
-		if !out.Explored {
-			t.Fatal("precondition: rate 1.0 must explore")
-		}
-		if len(*organicTerms) == 0 {
-			t.Fatal("precondition: organic run ingested nothing")
-		}
-		if len(*organicTerms) != len(*exploredTerms) {
-			t.Fatalf("run %d: ingest lengths differ: organic %v vs explored %v", run, *organicTerms, *exploredTerms)
-		}
-		for i := range *organicTerms {
-			if (*organicTerms)[i] != (*exploredTerms)[i] {
-				t.Fatalf("run %d: explored search ingested the shuffled slate, not the organic top:\norganic  %v\nexplored %v",
-					run, *organicTerms, *exploredTerms)
-			}
-		}
-	}
-}
-
-func TestMaybeExplore_AlwaysExploresClonesAndKeepsMembers(t *testing.T) {
-	bg := memory.NewTracker(t)
-	svc := searchtest.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
-	in := []domain.SearchResult{memory.NewResult(0, "a"), memory.NewResult(0, "b"), memory.NewResult(0, "c")}
-	out, explored := svc.MaybeExplore(in)
-
-	if !explored {
-		t.Fatal("rate 1.0 must always explore")
-	}
-	if in[0].Title != "a" || in[1].Title != "b" || in[2].Title != "c" {
-		t.Error("maybeExplore must not mutate the input (cache) slice")
-	}
-	seen := map[string]bool{}
-	for _, r := range out {
-		seen[r.Title] = true
-	}
-	if len(out) != 3 || !seen["a"] || !seen["b"] || !seen["c"] {
-		t.Errorf("exploration must preserve membership, got %v", out)
-	}
 }
 
 func expiringSlateService(t *testing.T, slates ...[]domain.SearchResult) (*service.SearchService, *driftingProvider, *memory.FakeResultCache) {

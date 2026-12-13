@@ -177,9 +177,8 @@ func TestSourceCanary_RegisteredWhenYouTubeMusicIsEnabled(t *testing.T) {
 	}
 }
 
-func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlushWhenOn(t *testing.T) {
+func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlush(t *testing.T) {
 	cfg := jwksConfig(t)
-	cfg.SLOEval = "on"
 
 	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
 	if err != nil {
@@ -189,20 +188,7 @@ func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlushWhenOn(t *testing.
 	want := []string{string(jobs.RouteOutcomeFlush), string(jobs.SLOLive), string(jobs.SLORollup)}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
-		t.Errorf("jobs registered with SLO_EVAL=on = %v, want %v", got, want)
-	}
-}
-
-func TestSLOEval_RegistersNoJobWhenOff(t *testing.T) {
-	cfg := jwksConfig(t)
-	cfg.SLOEval = "off"
-
-	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
-	if err != nil {
-		t.Fatalf("SLOJobsRegistered: %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("jobs registered with SLO_EVAL=off = %v, want none", got)
+		t.Errorf("jobs registered = %v, want %v", got, want)
 	}
 }
 
@@ -469,7 +455,6 @@ func newJobWorld(t *testing.T) *jobWorld {
 	f := newJWKSFixture(t)
 	cfg := f.cfg
 	cfg.YtMusicEnabled, cfg.YtDLPEnabled = true, true
-	cfg.SLOEval = "on"
 	cfg.AcquisitionUpgradePerHour = 30
 	cfg.AcquisitionUpgradeMaxTries = 3
 	cfg.AcquisitionUpgradeVerifyPerHour = 60
@@ -565,7 +550,6 @@ func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 		jobs.SpellingHintsRefresh:    {state: w.vocabularyState, shows: []string{"discovery:vocab:v1:"}},
 		jobs.AcquisitionSourceCanary: {state: canaryState(rig), shows: []string{"ok=true"}, hidden: []string{"ok=false"}},
 		jobs.AlertMonitor:            {seed: w.seedZeroResultSearches, state: alertState(rig), shows: []string{"coverage_zero_result fired=1"}},
-		jobs.EvalMeter:               {state: evalState(rig), shows: []string{"ran=true"}},
 		jobs.RouteOutcomeFlush:       {act: w.flushProbeOutcome(rig), state: w.flushedOutcomeState, shows: []string{"probe routes=1"}},
 		jobs.TelemetryRefusalFlush:   {act: w.refuseOneEvent(rig), state: w.refusalState, shows: []string{"refusal rows=1"}},
 		jobs.SLOLive:                 {state: w.sloState(rig), shows: []string{"evaluating=true live=true"}},
@@ -845,27 +829,6 @@ func alertState(rig *jobRig) func(t *testing.T) string {
 			t.Fatalf("encode the alert monitor stats: %v", err)
 		}
 		return fmt.Sprintf("coverage_zero_result fired=%d monitor=%s", strings.Count(rig.logs.String(), "msg=alert.fired key=coverage_zero_result"), encoded)
-	}
-}
-
-func evalState(rig *jobRig) func(t *testing.T) string {
-	return func(t *testing.T) string {
-		t.Helper()
-		code, body := getAs(t, rig.handler(), "/observe/eval", rig.operator)
-		if code != http.StatusOK {
-			t.Fatalf("GET /observe/eval = %d: %s", code, body)
-		}
-		var status map[string]any
-		if err := json.Unmarshal(body, &status); err != nil {
-			t.Fatalf("decode the eval status: %v", err)
-		}
-		delete(status, "last_run")
-		encoded, err := json.Marshal(status)
-		if err != nil {
-			t.Fatalf("encode the eval status: %v", err)
-		}
-		state, _ := status["state"].(string)
-		return fmt.Sprintf("ran=%t status=%s", state == "ok" || state == "regression", encoded)
 	}
 }
 

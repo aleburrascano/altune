@@ -481,7 +481,6 @@ func TestSearchSettings_EachSwitchAddsItsOptionOnlyWhenOn(t *testing.T) {
 		option  string
 	}{
 		{"TailDemotion", func(h *harness) { h.deps.Search.TailDemotion = true }, "tail_demotion"},
-		{"Exploration", func(h *harness) { h.deps.Search.Exploration, h.deps.Search.ExplorationRate = true, 0.1 }, "exploration"},
 		{"Pool", func(h *harness) { h.deps.Pool = unreachablePool(h.t) }, "favorites"},
 		{"Redis", func(h *harness) {
 			h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
@@ -499,34 +498,6 @@ func TestSearchSettings_EachSwitchAddsItsOptionOnlyWhenOn(t *testing.T) {
 			on.start()
 			if !slices.Contains(on.searchOptions(), tt.option) {
 				t.Errorf("%s on, yet search was not given %q; options %v", tt.setting, tt.option, on.searchOptions())
-			}
-		})
-	}
-}
-
-func twoResults() []domain.SearchResult {
-	return []domain.SearchResult{memory.NewResult(0, "First"), memory.NewResult(0, "Second")}
-}
-
-func TestSearchSettings_ExplorationUsesTheConfiguredRate(t *testing.T) {
-	tests := []struct {
-		name        string
-		exploration bool
-		rate        float64
-		want        bool
-	}{
-		{"on at rate 1 always explores", true, 1, true},
-		{"on at rate 0 never explores", true, 0, false},
-		{"off ignores the rate", false, 1, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			h := newHarness(t, everyProviderOff())
-			h.deps.Search.Exploration = tt.exploration
-			h.deps.Search.ExplorationRate = tt.rate
-
-			if _, explored := h.start().Search.MaybeExplore(twoResults()); explored != tt.want {
-				t.Errorf("explored = %v, want %v", explored, tt.want)
 			}
 		})
 	}
@@ -916,7 +887,6 @@ func everySearchSettingOn(h *harness) {
 	h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
 	h.deps.Activity = &activityRecorder{}
 	h.deps.Search.TailDemotion = true
-	h.deps.Search.Exploration = true
 }
 
 func TestRankingOnlySearch_RanksWithoutDeadlineArtworkResultCachesOrRecording(t *testing.T) {

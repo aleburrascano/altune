@@ -74,8 +74,6 @@ type ProviderSettings struct {
 type SearchSettings struct {
 	Deadline         time.Duration
 	TailDemotion     bool
-	Exploration      bool
-	ExplorationRate  float64
 	ProviderCacheTTL time.Duration
 }
 
@@ -939,7 +937,7 @@ func (p *searchPlan) choose(name string) {
 func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBreaker) (*service.SearchService, error) {
 	p := newSearchPlan()
 	planRanking(p, w.deps.Search, w.stores)
-	planExplorationAndDeadline(p, w.deps.Search)
+	planDeadline(p, w.deps.Search)
 	if err := planArtworkAndRelated(p, w, breaker); err != nil {
 		return nil, err
 	}
@@ -982,11 +980,7 @@ func planRanking(p *searchPlan, settings SearchSettings, s storeSet) {
 	}
 }
 
-func planExplorationAndDeadline(p *searchPlan, settings SearchSettings) {
-	if settings.Exploration && settings.ExplorationRate > 0 {
-		p.settings.ExplorationRate = settings.ExplorationRate
-		p.choose("exploration")
-	}
+func planDeadline(p *searchPlan, settings SearchSettings) {
 	if settings.Deadline > 0 {
 		p.settings.Deadline = settings.Deadline
 		p.choose("deadline")

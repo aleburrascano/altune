@@ -37,7 +37,6 @@ type (
 	UnreleasedConfig           = service.UnreleasedConfig
 	OwnershipEnrichmentService = service.OwnershipEnrichmentService
 	NoActivityFeed             = service.NoopActivityFeed
-	SmokeResult                = service.SmokeResult
 	RankOptions                = service.RankOptions
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
@@ -59,7 +58,6 @@ var (
 	NewVocabularyRefreshService   = service.NewVocabularyRefreshService
 	NewOwnershipEnrichmentService = service.NewOwnershipEnrichmentService
 	NewOwnershipReader            = service.NewOwnershipReader
-	RunSmokeEval                  = service.RunSmokeEval
 	RankAsServed                  = service.RankAsServed
 	RankByProviderOrder           = service.RankByProviderOrder
 	ResultSignature               = domain.ResultSignature

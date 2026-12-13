@@ -4,7 +4,6 @@ import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/domain"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/platform/monitoring/internal/service"
 	"altune/api/shared/clock"
 	"context"
 	"encoding/json"
@@ -206,28 +205,7 @@ func TestReadsMetricsLive_NilSourceAnswersEmptyObject(t *testing.T) {
 	}
 }
 
-func TestReadsEval_ServesTheMeterStatus(t *testing.T) {
-	meter, err := service.NewEvalMeter(clock.Now, func(context.Context) (service.EvalMeterResult, error) {
-		return service.EvalMeterResult{}, nil
-	}, func() bool { return false })
-	if err != nil {
-		t.Fatal(err)
-	}
-	rec := serveRead(t, handler.Deps{Eval: meter}, "/eval")
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
-	}
-	var got evalStatus
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if !got.Enabled {
-		t.Errorf("enabled = false, want true")
-	}
-}
-
-func TestReadsEval_NilMeterAnswersDisabled(t *testing.T) {
+func TestReadsEval_AnswersDisabled(t *testing.T) {
 	rec := serveRead(t, handler.Deps{}, "/eval")
 
 	if rec.Code != http.StatusOK {

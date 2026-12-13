@@ -141,8 +141,6 @@ func searchSettings(cfg *config.Config) search.SearchSettings {
 	return search.SearchSettings{
 		Deadline:         cfg.DiscoverySearchDeadline,
 		TailDemotion:     cfg.TailDemotionEnabled,
-		Exploration:      cfg.ExplorationEnabled,
-		ExplorationRate:  cfg.ExplorationRate,
 		ProviderCacheTTL: cfg.DiscoveryProviderCacheTTL,
 	}
 }

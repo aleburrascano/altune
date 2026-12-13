@@ -28,7 +28,6 @@ type Deps struct {
 	Health      HealthProbe
 	Logs        *logging.RingBuffer
 	Events      *service.EventFeed
-	Eval        *service.EvalMeter
 	Acquisition ports.AcquisitionReader
 	LiveMetrics LiveMetricsSource
 	Discography ports.DiscographyQualityReader
@@ -174,11 +173,7 @@ func (h *Handler) serveAcquisition(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveEval(w http.ResponseWriter, _ *http.Request) {
-	if h.deps.Eval == nil {
-		httpserver.WriteJSON(w, http.StatusOK, evalStatusDTO{Enabled: false, State: service.StateDisabled})
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, projectEvalStatus(h.deps.Eval.Status()))
+	httpserver.WriteJSON(w, http.StatusOK, evalStatusDTO{Enabled: false, State: service.StateDisabled})
 }
 
 func (h *Handler) serveMetricsLive(w http.ResponseWriter, _ *http.Request) {

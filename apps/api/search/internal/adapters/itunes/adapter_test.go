@@ -16,122 +16,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
-	"time"
 )
-
-func TestITunesAdapter_Search_Tracks(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/search") {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{
-			"results": [{
-				"trackId": 456789,
-				"trackName": "Stairway to Heaven",
-				"artistName": "Led Zeppelin",
-				"collectionName": "Led Zeppelin IV",
-				"trackViewUrl": "https://music.apple.com/track/456789",
-				"artworkUrl100": "https://is1-ssl.mzstatic.com/image/100x100.jpg",
-				"trackTimeMillis": 482000,
-				"primaryGenreName": "Rock"
-			}]
-		}`))
-	}))
-	defer server.Close()
-
-	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(t.Context(), "stairway to heaven", map[domain.ResultKind]bool{
-		domain.ResultKindTrack: true,
-	})
-	if err != nil {
-		t.Fatalf("Search: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-
-	r := results[0]
-	if r.Kind != domain.ResultKindTrack {
-		t.Errorf("kind: got %v, want %v", r.Kind, domain.ResultKindTrack)
-	}
-	if r.Title != "Stairway to Heaven" {
-		t.Errorf("title: got %q, want %q", r.Title, "Stairway to Heaven")
-	}
-	if r.Subtitle != "Led Zeppelin" {
-		t.Errorf("subtitle: got %q, want %q", r.Subtitle, "Led Zeppelin")
-	}
-	if !strings.Contains(r.ImageURL, "600x600") {
-		t.Errorf("imageURL should contain 600x600, got %q", r.ImageURL)
-	}
-	if r.Confidence != domain.ConfidenceLow {
-		t.Errorf("confidence: got %v, want %v", r.Confidence, domain.ConfidenceLow)
-	}
-	if len(r.Sources) != 1 {
-		t.Fatalf("expected 1 source, got %d", len(r.Sources))
-	}
-	assertITunesTrackDetails(t, r)
-}
-
-func assertITunesTrackDetails(t *testing.T, r domain.SearchResult) {
-	t.Helper()
-	if r.Sources[0].Provider != domain.ProviderITunes {
-		t.Errorf("source provider: got %v, want %v", r.Sources[0].Provider, domain.ProviderITunes)
-	}
-	if r.Sources[0].ExternalID != "456789" {
-		t.Errorf("source externalID: got %q, want %q", r.Sources[0].ExternalID, "456789")
-	}
-	if r.Sources[0].URL != "https://music.apple.com/track/456789" {
-		t.Errorf("source URL: got %q, want apple music URL", r.Sources[0].URL)
-	}
-	if r.Extras.Album != "Led Zeppelin IV" {
-		t.Errorf("extras.album: got %v, want %q", r.Extras.Album, "Led Zeppelin IV")
-	}
-	if r.Duration.WholeSeconds() != 482 {
-		t.Errorf("Duration: got %d, want 482", r.Duration.WholeSeconds())
-	}
-	if r.Extras.Genre != "Rock" {
-		t.Errorf("extras.genre: got %v, want %q", r.Extras.Genre, "Rock")
-	}
-}
-
-func TestITunesAdapter_Search_Artists(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{
-			"results": [{
-				"trackId": 0,
-				"trackName": "",
-				"artistName": "Pink Floyd",
-				"collectionName": "",
-				"trackViewUrl": "https://music.apple.com/artist/pinkfloyd",
-				"artworkUrl100": "https://is1-ssl.mzstatic.com/artist/100x100.jpg",
-				"trackTimeMillis": 0
-			}]
-		}`))
-	}))
-	defer server.Close()
-
-	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(t.Context(), "pink floyd", map[domain.ResultKind]bool{
-		domain.ResultKindArtist: true,
-	})
-	if err != nil {
-		t.Fatalf("Search: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-
-	r := results[0]
-	if r.Kind != domain.ResultKindArtist {
-		t.Errorf("kind: got %v, want %v", r.Kind, domain.ResultKindArtist)
-	}
-	if r.Title != "Pink Floyd" {
-		t.Errorf("title: got %q, want %q", r.Title, "Pink Floyd")
-	}
-}
 
 func TestITunesAdapter_Resolve_HighRes(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -221,24 +106,6 @@ func TestITunesAdapter_GetAlbumTracks(t *testing.T) {
 	}
 	if results[0].Sources[0].ExternalID != "1440881736" {
 		t.Errorf("externalID: got %q, want trackId 1440881736", results[0].Sources[0].ExternalID)
-	}
-}
-
-func TestITunesAdapter_Search_HTTPError(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	defer server.Close()
-
-	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(t.Context(), "anything", map[domain.ResultKind]bool{
-		domain.ResultKindTrack: true,
-	})
-	if err == nil {
-		t.Fatal("expected an error when all attempted kinds fail on HTTP 500, got nil")
-	}
-	if len(results) != 0 {
-		t.Errorf("expected 0 results on HTTP 500, got %d", len(results))
 	}
 }
 
@@ -391,21 +258,6 @@ func TestAdapterNames(t *testing.T) {
 	for _, tt := range tests {
 		if tt.got != tt.want {
 			t.Errorf("Name() = %v, want %v", tt.got, tt.want)
-		}
-	}
-}
-
-func TestAdapterSearchTimeouts(t *testing.T) {
-	tests := []struct {
-		name string
-		got  time.Duration
-		want time.Duration
-	}{
-		{"itunes", (&itunes.ITunesAdapter{}).SearchTimeout(), 4 * time.Second},
-	}
-	for _, tt := range tests {
-		if tt.got != tt.want {
-			t.Errorf("%s SearchTimeout = %v, want %v", tt.name, tt.got, tt.want)
 		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
-	"altune/api/shared/random"
 	"context"
 )
 
@@ -82,9 +81,8 @@ func AbsentCollaborators() Collaborators {
 		ProviderCache: NoProviderResultCache{},
 		HeldSlates:    NoResultCache{},
 
-		ExplorationDraw: random.Real,
-		DeadlineTimer:   clock.NewTimer,
-		Now:             clock.Now,
-		IDs:             ids.Real,
+		DeadlineTimer: clock.NewTimer,
+		Now:           clock.Now,
+		IDs:           ids.Real,
 	}
 }

@@ -44,7 +44,6 @@ type observeWiring struct {
 	searchWiring  *searchWiring
 	alertMonitor  *monitoring.AlertMonitor
 	eventFeed     *monitoring.EventFeed
-	evalMeter     *monitoring.EvalMeter
 	sloEval       *monitoring.SLOEvaluator
 	refusals      *monitoring.RefusalCounter
 	refusalStore  monitoring.RefusalStore
@@ -80,9 +79,6 @@ const (
 )
 
 func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
-	if !a.cfg.Capabilities().HasSLOEval() {
-		return nil
-	}
 	outcomes := requestmetrics.NewPostgresOutcomeStore(a.pool)
 	flusher, err := requestmetrics.NewFlusher(a.latency, outcomes, clock.Now)
 	if err != nil {
@@ -97,13 +93,6 @@ func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
 	a.jobs.Ticker(jobs.SLOLive, monitoring.SLOLiveInterval, jobs.WarnOnFailure(jobs.SLOLive, evaluator.Live))
 	a.jobs.Ticker(jobs.SLORollup, sloRollupInterval, jobs.WarnOnFailure(jobs.SLORollup, evaluator.Rollup))
 	return nil
-}
-
-func (a *observeWiring) sloReports() monitoring.SLOReportReader {
-	if a.sloEval == nil {
-		return nil
-	}
-	return a.sloEval
 }
 
 func newAlertMonitor(notifier monitoring.AlertNotifier, interval time.Duration, conditions []monitoring.Condition) (*monitoring.AlertMonitor, error) {
@@ -153,7 +142,7 @@ func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier au
 		return err
 	}
 	deps := monitoring.Deps{
-		SLOs:        a.sloReports(),
+		SLOs:        a.sloEval,
 		Coverage:    monitoring.NewPostgresCoverageReader(a.pool, clock.Now),
 		Postgres:    a.postgresHealth(),
 		Now:         clock.Now,
@@ -161,7 +150,6 @@ func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier au
 		Health:      a.dependencyHealth,
 		Logs:        a.logRing,
 		Events:      a.eventFeed,
-		Eval:        a.evalMeter,
 		Acquisition: a.observeAcquisition(),
 		LiveMetrics: monitoring.NewLiveMetrics(a.liveSources()),
 		Discography: monitoringfromsearch.NewDiscographyQualityReader(search.NewPostgresEventStore(a.pool, clock.Now)),
@@ -174,26 +162,12 @@ func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier au
 func (a *observeWiring) startObserveSources(ctx context.Context, tap *monitoring.EventTap) error {
 	a.eventFeed = monitoring.NewEventFeed()
 	a.eventFeed.Start(ctx, tap)
-	meter, err := newEvalMeter(a.jobs, a.evalMeterRunner())
-	if err != nil {
-		return err
-	}
-	a.evalMeter = meter
-	a.jobs.Ticker(jobs.EvalMeter, monitoring.EvalMeterInterval, meter.Pass)
 	refusalFlusher, err := monitoring.NewRefusalFlusher(a.refusals, a.refusalStore)
 	if err != nil {
 		return fmt.Errorf("telemetry refusal flush: %w", err)
 	}
 	a.jobs.EveryInstance(ctx, jobs.TelemetryRefusalFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.TelemetryRefusalFlush, refusalFlusher.Flush))
 	return nil
-}
-
-func newEvalMeter(runner *jobs.Runner, run monitoring.EvalMeterRunner) (*monitoring.EvalMeter, error) {
-	meter, err := monitoring.NewEvalMeter(clock.Now, run, runner.Control(jobs.EvalMeter).Disabled)
-	if err != nil {
-		return nil, fmt.Errorf("eval meter: %w", err)
-	}
-	return meter, nil
 }
 
 func mountObserve(r chi.Router, verifier auth.TokenVerifier, metrics *telemetry.Registry, principalID string, h *monitoring.Handler) {
@@ -228,8 +202,4 @@ func (a *observeWiring) liveSources() monitoring.LiveSources {
 		AlertMonitor: a.alertMonitor,
 		Background:   a.background,
 	}
-}
-
-func (a *observeWiring) evalMeterRunner() monitoring.EvalMeterRunner {
-	return monitoringfromsearch.NewEvalMeterRunner(a.searchWiring.buildEvalRunner())
 }
