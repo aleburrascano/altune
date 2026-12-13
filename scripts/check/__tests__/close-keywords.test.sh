@@ -93,6 +93,11 @@ out=$(bash "$script" "Closes #3717" <<<"Plain body." 2>&1); got=$?
 
 t 1 "an issue that cannot be read fails" "Closes #9999" "::error::close-keywords could not read issue #9999"
 
+out=$(bash "$script" --numbers "Fixes #12" <<<"Closes #7, resolves #12 and refs #99." 2>&1); got=$?
+[ "$got" = 0 ] && [ "$out" = $'7\n12' ] || { echo "FAIL --numbers should print the closed numbers once each, got $got: $out"; fail=1; }
+out=$(bash "$script" --numbers "Refs #5" <<<"Nothing closes here." 2>&1); got=$?
+[ "$got" = 0 ] && [ -z "$out" ] || { echo "FAIL --numbers with no closing reference should print nothing, got $got: $out"; fail=1; }
+
 out=$(bash "$script" 2>&1 </dev/null); got=$?
 [ "$got" = 2 ] || { echo "FAIL no arguments should exit 2, got $got"; fail=1; }
 
