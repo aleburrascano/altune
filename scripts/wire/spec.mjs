@@ -2,36 +2,44 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const OPENAPI = 'apps/api/openapi.json';
+const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 
-export function responseFields(root) {
+export function readSpec(root) {
   const spec = JSON.parse(readFileSync(join(root, OPENAPI), 'utf8'));
-  const schemas = spec.components?.schemas ?? {};
-  const reached = new Set();
-
   const resolve = (ref) =>
     ref
       .replace(/^#\//, '')
       .split('/')
       .reduce((node, key) => node?.[key], spec);
 
-  const visit = (node) => {
-    if (node === null || typeof node !== 'object') return;
+  const reachedFrom = (node, reached = new Set()) => {
+    if (node === null || typeof node !== 'object') return reached;
     if (typeof node.$ref === 'string') {
       const name = node.$ref.split('/').pop();
       if (node.$ref.startsWith('#/components/schemas/')) {
-        if (reached.has(name)) return;
+        if (reached.has(name)) return reached;
         reached.add(name);
       }
-      visit(resolve(node.$ref));
-      return;
+      return reachedFrom(resolve(node.$ref), reached);
     }
-    for (const value of Object.values(node)) visit(value);
+    for (const value of Object.values(node)) reachedFrom(value, reached);
+    return reached;
   };
 
-  for (const operations of Object.values(spec.paths ?? {})) {
-    for (const operation of Object.values(operations)) visit(operation.responses);
+  const routes = new Map();
+  for (const [path, item] of Object.entries(spec.paths ?? {})) {
+    for (const method of METHODS) {
+      if (item[method]) {
+        routes.set(`${method.toUpperCase()} ${path}`, reachedFrom(item[method].responses));
+      }
+    }
   }
+  return { spec, routes };
+}
 
+export function responseFields({ spec, routes }) {
+  const schemas = spec.components?.schemas ?? {};
+  const reached = new Set([...routes.values()].flatMap((names) => [...names]));
   const fields = new Map();
   for (const name of [...reached].sort()) {
     const schema = schemas[name];

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { writeFileSync } from 'node:fs';
-import { expoStatuses } from './expo.mjs';
+import { fieldConsumers, routeConsumers } from './consumers.mjs';
 import { iosStatuses } from './ios.mjs';
+import { overseerStatuses } from './overseer.mjs';
 import { CATALOG, CLIENTS, checkUsage, countStatuses, readCatalog } from './rules.mjs';
-import { responseFields, schemaProps } from './spec.mjs';
+import { readSpec, responseFields, schemaProps } from './spec.mjs';
 import { webStatuses } from './web.mjs';
 
-const usage = `usage: usage.mjs [--root <dir>] [--triage <file>]   holds every response field of apps/api/openapi.json to ${CATALOG}: each client uses it or declares it absent with a reason; --triage writes the field, web, expo and ios status and what the spec says the field is, as a TSV, and still checks; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree`;
+const usage = `usage: usage.mjs [--root <dir>] [--triage <file>]   holds every response field of apps/api/openapi.json to ${CATALOG}: each client that consumes a route returning the field (spec/features says which) uses it or declares it absent with a reason; --triage writes the field, its consumers, their statuses and what the spec says the field is, as a TSV, and still checks; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree`;
 
 function parseArgs(argv) {
   const options = { root: process.cwd(), triage: undefined };
@@ -44,44 +45,49 @@ function describe({ definition, target, optional }) {
   return parts.join('; ').replaceAll(/\s+/g, ' ');
 }
 
-function writeTriage(path, fields, status) {
-  const rows = ['field\tweb\texpo\tios\tnote'];
+function writeTriage(path, fields, consumers, status) {
+  const rows = ['field\tconsumers\tweb\tios\toverseer\tnote'];
   for (const [key, field] of fields) {
-    rows.push(
-      [key, ...CLIENTS.map((client) => status[client].get(key)), describe(field)].join('\t'),
-    );
+    const who = consumers.get(key);
+    const cells = CLIENTS.map((client) => (who.has(client) ? status[client].get(key) : 'n/a'));
+    const names = CLIENTS.filter((client) => who.has(client)).join(',') || 'none';
+    rows.push([key, names, ...cells, describe(field)].join('\t'));
   }
   writeFileSync(path, `${rows.join('\n')}\n`);
 }
 
-function report(failures, counts, total, seconds) {
+function report(failures, counts, total, uncovered) {
   for (const line of failures) console.log(`wire-usage: ${line}`);
-  console.log(`wire-usage: ${total} response fields`);
+  console.log(
+    `wire-usage: ${total} response fields, ${uncovered} of them on routes no client consumes`,
+  );
   for (const client of CLIENTS) {
-    const cells = Object.entries(counts[client]).map(([state, count]) => `${state} ${count}`);
-    console.log(`wire-usage: ${client}: ${cells.join(', ')}`);
+    const { consumed, ...states } = counts[client];
+    const cells = Object.entries(states).map(([state, count]) => `${state} ${count}`);
+    console.log(`wire-usage: ${client}: ${consumed} fields it consumes: ${cells.join(', ')}`);
   }
-  console.log(`wire-usage: ${failures.length} problem(s) in ${seconds.toFixed(1)}s`);
+  const cpu = process.cpuUsage();
+  const seconds = (cpu.user + cpu.system) / 1e6;
+  console.log(
+    `wire-usage: ${failures.length} problem(s) in ${(performance.now() / 1000).toFixed(1)}s, ${seconds.toFixed(1)}s of CPU`,
+  );
 }
 
 const options = parseArgs(process.argv.slice(2));
-const started = performance.now();
 try {
-  const fields = responseFields(options.root);
+  const read = readSpec(options.root);
+  const fields = responseFields(read);
   const props = schemaProps(fields);
+  const consumers = fieldConsumers(fields, read.routes, routeConsumers(options.root));
   const status = {
     web: complete(fields, webStatuses(options.root, props).status, 'not-decoded'),
-    expo: complete(fields, expoStatuses(options.root, props).status, 'unused'),
     ios: complete(fields, iosStatuses(options.root, props).status, 'unused'),
+    overseer: complete(fields, overseerStatuses(options.root, props).status, 'unused'),
   };
-  if (options.triage) writeTriage(options.triage, fields, status);
-  const failures = checkUsage({ fields, status, catalog: readCatalog(options.root) });
-  report(
-    failures,
-    countStatuses(fields, status),
-    fields.size,
-    (performance.now() - started) / 1000,
-  );
+  if (options.triage) writeTriage(options.triage, fields, consumers, status);
+  const failures = checkUsage({ fields, consumers, status, catalog: readCatalog(options.root) });
+  const uncovered = [...consumers.values()].filter((who) => who.size === 0).length;
+  report(failures, countStatuses(fields, consumers, status), fields.size, uncovered);
   process.exit(failures.length === 0 ? 0 : 1);
 } catch (error) {
   console.error(`wire-usage: ${error.message}`);

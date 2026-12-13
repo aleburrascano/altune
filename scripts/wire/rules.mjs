@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const CLIENTS = ['web', 'expo', 'ios'];
+export const CLIENTS = ['web', 'ios', 'overseer'];
 export const CATALOG = 'spec/wire/usage.json';
 export const MIN_WHY = 15;
 
@@ -32,7 +32,7 @@ export function isPlaceholder(why) {
 
 function entryProblems(key, entry) {
   if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
-    return [`${key}: the entry must be an object, {} or {"absent": {...}}`];
+    return [`${key}: the entry must be an object, {"absent": {...}}`];
   }
   const problems = [];
   for (const name of Object.keys(entry)) {
@@ -40,9 +40,11 @@ function entryProblems(key, entry) {
       problems.push(`${key}: unknown field "${name}"; an entry holds only "absent"`);
   }
   const absent = entry.absent;
-  if (absent === undefined) return problems;
   if (absent === null || typeof absent !== 'object' || Array.isArray(absent)) {
     return [...problems, `${key}: "absent" must be an object keyed by client`];
+  }
+  if (Object.keys(absent).length === 0) {
+    problems.push(`${key}: the entry declares nothing absent; delete it`);
   }
   for (const [client, why] of Object.entries(absent)) {
     if (!CLIENTS.includes(client)) {
@@ -56,50 +58,66 @@ function entryProblems(key, entry) {
   return problems;
 }
 
-export function checkUsage({ fields, status, catalog }) {
+export function checkUsage({ fields, consumers, status, catalog }) {
   const failures = [];
   for (const key of Object.keys(catalog)) {
     if (!fields.has(key))
       failures.push(`${key}: the spec has no such response field; delete its entry`);
   }
   for (const key of fields.keys()) {
-    const states = Object.fromEntries(CLIENTS.map((client) => [client, status[client].get(key)]));
-    if (!(key in catalog)) {
-      if (CLIENTS.every((client) => states[client] === 'used')) {
-        failures.push(`${key}: no entry in ${CATALOG}; every client uses it, so add {}`);
-      } else {
-        const where = CLIENTS.map((client) => `${client}: ${states[client]}`).join(', ');
-        failures.push(`${key}: no entry in ${CATALOG} (${where})`);
+    const who = CLIENTS.filter((client) => consumers.get(key).has(client));
+    const entry = catalog[key];
+    if (entry === undefined) {
+      for (const client of who) {
+        if (status[client].get(key) !== 'used') {
+          failures.push(
+            `${key}: ${client} does not use it (${status[client].get(key)}) and the catalog does not declare it absent`,
+          );
+        }
       }
       continue;
     }
-    const entry = catalog[key];
     const shape = entryProblems(key, entry);
     failures.push(...shape);
     if (shape.length > 0) continue;
-    const absent = entry.absent ?? {};
+    const absent = entry.absent;
+    if (who.length === 0) {
+      failures.push(
+        `${key}: no client consumes a route that returns it, so it needs no entry; delete it`,
+      );
+      continue;
+    }
     for (const client of CLIENTS) {
-      const used = states[client] === 'used';
-      if (!used && !(client in absent)) {
+      if (!(client in absent)) {
+        if (who.includes(client) && status[client].get(key) !== 'used') {
+          failures.push(
+            `${key}: ${client} does not use it (${status[client].get(key)}) and the entry does not declare it absent`,
+          );
+        }
+      } else if (!who.includes(client)) {
         failures.push(
-          `${key}: ${client} does not use it (${states[client]}) and the entry does not declare it absent`,
+          `${key}: ${client} consumes no route that returns it, so absent.${client} is not needed; delete it`,
         );
-      } else if (used && client in absent) {
+      } else if (status[client].get(key) === 'used') {
         failures.push(`${key}: ${client} uses it, so absent.${client} is stale; delete it`);
       }
     }
-    if (CLIENTS.every((client) => client in absent)) {
-      failures.push(`${key}: absent on every client; the server should stop sending it`);
+    if (who.every((client) => client in absent)) {
+      failures.push(
+        `${key}: absent on every client that consumes it (${who.join(', ')}); the server should stop sending it`,
+      );
     }
   }
   return failures;
 }
 
-export function countStatuses(fields, status) {
+export function countStatuses(fields, consumers, status) {
   const counts = {};
   for (const client of CLIENTS) {
-    counts[client] = {};
+    counts[client] = { consumed: 0 };
     for (const key of fields.keys()) {
+      if (!consumers.get(key).has(client)) continue;
+      counts[client].consumed += 1;
       const state = status[client].get(key);
       counts[client][state] = (counts[client][state] ?? 0) + 1;
     }

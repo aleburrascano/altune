@@ -9,42 +9,49 @@ limit=${WIRE_TEST_JOBS:-4}
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-for app in web expo; do
-  [ -d "$repo/apps/$app/node_modules/typescript" ] || { echo "usage.test: apps/$app has no node_modules/typescript; run bash scripts/runner/worktree-deps.sh apps/$app" >&2; exit 2; }
-done
+[ -d "$repo/apps/web/node_modules/typescript" ] || { echo "usage.test: apps/web has no node_modules/typescript; run bash scripts/runner/worktree-deps.sh apps/web" >&2; exit 2; }
 
 build() {
   local dir=$1
-  mkdir -p "$dir/apps/api" "$dir/spec/wire"
+  mkdir -p "$dir/apps/api" "$dir/spec/wire" "$dir/spec/features"
   cat >"$dir/apps/api/openapi.json" <<'JSON'
 {
-  "paths": {"/v1/albums": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/AlbumDTO"}}}}}}}},
-  "components": {"schemas": {"AlbumDTO": {"type": "object", "properties": {
-    "title": {"type": "string", "description": "the album title"},
-    "track_count": {"type": "integer"},
-    "year": {"type": ["integer", "null"]},
-    "checksum": {"type": "string"}
-  }}}}
+  "paths": {
+    "/v1/albums": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/AlbumDTO"}}}}}}},
+    "/v1/covers": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/CoverDTO"}}}}}}},
+    "/v1/jwks": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/KeyDTO"}}}}}}},
+    "/observe/health": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/HealthDTO"}}}}}}}
+  },
+  "components": {"schemas": {
+    "AlbumDTO": {"type": "object", "required": ["title"], "properties": {
+      "title": {"type": "string", "description": "the album title"},
+      "track_count": {"type": "integer"},
+      "year": {"type": ["integer", "null"]},
+      "checksum": {"type": "string"}
+    }},
+    "CoverDTO": {"type": "object", "properties": {"url": {"type": "string"}}},
+    "KeyDTO": {"type": "object", "properties": {"kid": {"type": "string"}}},
+    "HealthDTO": {"type": "object", "properties": {"status": {"type": "string"}, "uptime": {"type": "integer"}}}
+  }}
 }
 JSON
+  printf '%s\n' '{"says": "see albums", "code": {"web": ["apps/web/src/features/album"], "ios": ["apps/ios/Altune"]}, "routes": [{"id": "GET /v1/albums"}]}' >"$dir/spec/features/album.json"
+  printf '%s\n' '{"says": "see covers", "absent": {"ios": "the iOS app draws covers from the album artwork"}, "code": {"web": ["apps/web/src/features/album"]}, "routes": [{"id": "GET /v1/covers"}]}' >"$dir/spec/features/covers.json"
+  printf '%s\n' '{"says": "third parties verify tokens", "absent": {"web": "only other servers call it", "ios": "only other servers call it"}, "code": {"server": ["apps/api/keys"]}, "routes": [{"id": "GET /v1/jwks"}]}' >"$dir/spec/features/keys.json"
+  printf '%s\n' '{"says": "the operator sees health", "absent": {"web": "operators use the dashboard", "ios": "operators use the dashboard"}, "code": {"server": ["apps/api/overseer"]}, "routes": [{"id": "GET /observe/health"}]}' >"$dir/spec/features/observe.json"
   cat >"$dir/spec/wire/usage.json" <<'JSON'
 {
-  "AlbumDTO.title": {},
-  "AlbumDTO.track_count": {},
   "AlbumDTO.year": {"absent": {"web": "the web album card shows no year yet"}},
-  "AlbumDTO.checksum": {"absent": {"expo": "expo never verifies a download", "ios": "ios never verifies a download"}}
+  "AlbumDTO.checksum": {"absent": {"ios": "ios never verifies a download"}}
 }
 JSON
-  local app
-  for app in web expo; do
-    mkdir -p "$dir/apps/$app"
-    ln -s "$repo/apps/$app/node_modules" "$dir/apps/$app/node_modules"
-    printf '{"name": "%s"}\n' "$app" >"$dir/apps/$app/package.json"
-    cat >"$dir/apps/$app/tsconfig.json" <<'JSON'
+
+  mkdir -p "$dir/apps/web"
+  ln -s "$repo/apps/web/node_modules" "$dir/apps/web/node_modules"
+  printf '{"name": "web"}\n' >"$dir/apps/web/package.json"
+  cat >"$dir/apps/web/tsconfig.json" <<'JSON'
 {"compilerOptions": {"strict": true, "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "noEmit": true, "skipLibCheck": true, "types": []}, "include": ["src"]}
 JSON
-  done
-
   local web=$dir/apps/web/src/features/album
   mkdir -p "$web/core" "$web/adapters/http" "$web/view" "$web/__tests__"
   cat >"$web/core/types.ts" <<'TS'
@@ -52,9 +59,13 @@ export interface Album {
   readonly title: string;
   readonly trackCount: number;
 }
+
+export interface Cover {
+  readonly address: string;
+}
 TS
   cat >"$web/adapters/http/albumDecode.ts" <<'TS'
-import type { Album } from '../../core/types';
+import type { Album, Cover } from '../../core/types';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -69,40 +80,22 @@ export function parseAlbum(value: unknown): Album {
   const title = String(fields.title);
   return { title, trackCount: Number(fields.track_count) };
 }
+
+export function parseCover(value: unknown): Cover {
+  return { address: String(fieldsOf(value).url) };
+}
 TS
   cat >"$web/view/Card.ts" <<'TS'
-import type { Album } from '../core/types';
+import type { Album, Cover } from '../core/types';
 
 export const line = (album: Album): string => `${album.title} ${album.trackCount}`;
+export const image = (cover: Cover): string => cover.address;
 TS
   cat >"$web/__tests__/card.test.ts" <<'TS'
 import type { Album } from '../core/types';
 
 export const total = (album: Album): number => album.trackCount;
 TS
-
-  local expo=$dir/apps/expo/src
-  mkdir -p "$expo/shared/wire/core" "$expo/features/album" "$expo/features/album/__tests__"
-  cat >"$expo/shared/wire/core/wire.generated.ts" <<'TS'
-export interface components {
-  schemas: {
-    AlbumDTO: {
-      checksum: string;
-      title: string;
-      track_count: number;
-      year: number | null;
-    };
-  };
-}
-TS
-  cat >"$expo/features/album/card.ts" <<'TS'
-import type { components } from '../../shared/wire/core/wire.generated';
-
-type Album = components['schemas']['AlbumDTO'];
-
-export const line = (album: Album): string => `${album.title} ${album.track_count} ${album.year}`;
-TS
-  printf 'import type { components } from "../../../shared/wire/core/wire.generated";\nexport const c = (a: components["schemas"]["AlbumDTO"]) => a.checksum;\n' >"$expo/features/album/__tests__/card.test.ts"
 
   local gen=$dir/apps/ios/AltuneKit/Sources/AltuneAPI/Generated
   mkdir -p "$gen" "$dir/apps/ios/Altune" "$dir/apps/ios/AltuneKit/Tests"
@@ -130,6 +123,23 @@ func line(album: Components.Schemas.AlbumDTO) -> String {
 }
 SWIFT
   printf 'func c(a: Components.Schemas.AlbumDTO) -> String { a.checksum }\n' >"$dir/apps/ios/AltuneKit/Tests/CardTests.swift"
+
+  local goapi=$dir/apps/api/overseer/internal/adapters/goapi
+  mkdir -p "$goapi" "$dir/apps/api/overseer/internal/service"
+  cat >"$goapi/wire.generated.go" <<'GO'
+package goapi
+
+type HealthDTO struct {
+	Status string `json:"status"`
+	Uptime int64  `json:"uptime,omitempty"`
+}
+GO
+  cat >"$dir/apps/api/overseer/internal/service/health.go" <<'GO'
+package service
+
+func healthy(h goapi.HealthDTO) bool { return h.Status == "ok" && h.Uptime > 0 }
+GO
+  printf 'package service\n\nfunc seen(h goapi.HealthDTO) string { return h.Status }\n' >"$dir/apps/api/overseer/internal/service/health_test.go"
 }
 
 build "$work/base"
@@ -150,6 +160,7 @@ edit_json() {
 }
 
 catalog() { edit_json "$1/spec/wire/usage.json" "$2"; }
+feature() { edit_json "$1/spec/features/$2.json" "$3"; }
 
 start() {
   local name=$1 dir=$2
@@ -173,15 +184,17 @@ expect() {
 
 start base "$work/base" --triage "$work/base.tsv"
 
-t=$(tree no-entry); catalog "$t" 'delete data["AlbumDTO.title"]'; start no-entry "$t"
-t=$(tree unknown); catalog "$t" 'data["AlbumDTO.gone"] = {}'; start unknown "$t"
-t=$(tree missing-absent); catalog "$t" 'data["AlbumDTO.year"] = {}'; start missing-absent "$t"
+t=$(tree missing-absent); catalog "$t" 'delete data["AlbumDTO.year"]'; start missing-absent "$t"
+t=$(tree unknown); catalog "$t" 'data["AlbumDTO.gone"] = {absent: {web: "a field the spec dropped"}}'; start unknown "$t"
 t=$(tree stale); catalog "$t" 'data["AlbumDTO.title"] = {absent: {web: "the web title is shown in the card"}}'; start stale "$t"
-t=$(tree stale-expo); catalog "$t" 'data["AlbumDTO.year"].absent.expo = "expo shows the year on its card"'; start stale-expo "$t"
+t=$(tree stale-ios); catalog "$t" 'data["AlbumDTO.year"].absent.ios = "ios shows the year on its card"'; start stale-ios "$t"
+t=$(tree no-consumer-entry); catalog "$t" 'data["KeyDTO.kid"] = {absent: {web: "web never calls the key route"}}'; start no-consumer-entry "$t"
+t=$(tree non-consuming-client); catalog "$t" 'data["CoverDTO.url"] = {absent: {ios: "ios never calls the cover route"}}'; start non-consuming-client "$t"
 t=$(tree every-client)
 edit_json "$t/apps/api/openapi.json" 'data.components.schemas.AlbumDTO.properties.dead = {type: "string"}'
-catalog "$t" 'data["AlbumDTO.dead"] = {absent: {web: "no web screen needs it", expo: "no expo screen needs it", ios: "no ios screen needs it"}}'
+catalog "$t" 'data["AlbumDTO.dead"] = {absent: {web: "no web screen needs it", ios: "no ios screen needs it"}}'
 start every-client "$t"
+t=$(tree empty-entry); catalog "$t" 'data["AlbumDTO.title"] = {absent: {}}'; start empty-entry "$t"
 t=$(tree why-todo); catalog "$t" 'data["AlbumDTO.year"].absent.web = "todo"'; start why-todo "$t"
 t=$(tree why-later); catalog "$t" 'data["AlbumDTO.year"].absent.web = "TBD, todo, later..."'; start why-later "$t"
 t=$(tree why-short); catalog "$t" 'data["AlbumDTO.year"].absent.web = "no screen yet"'; start why-short "$t"
@@ -192,19 +205,16 @@ t=$(tree bad-shape); catalog "$t" 'data["AlbumDTO.title"] = {note: "x"}'; start 
 t=$(tree bad-json); printf '{not json' >"$t/spec/wire/usage.json"; start bad-json "$t"
 
 t=$(tree hop-unread)
-printf "import type { Album } from '../core/types';\n\nexport const line = (album: Album): string => album.title;\n" >"$t/apps/web/src/features/album/view/Card.ts"
+printf "import type { Album, Cover } from '../core/types';\n\nexport const line = (album: Album): string => album.title;\nexport const image = (cover: Cover): string => cover.address;\n" >"$t/apps/web/src/features/album/view/Card.ts"
 start hop-unread "$t"
 t=$(tree hop-by-core-rule)
 printf "import type { Album } from '../core/types';\n\nexport const line = (album: Album): string => String(album.trackCount);\n" >"$t/apps/web/src/features/album/core/rule.ts"
-printf "import type { Album } from '../core/types';\n\nexport const line = (album: Album): string => album.title;\n" >"$t/apps/web/src/features/album/view/Card.ts"
+printf "import type { Album, Cover } from '../core/types';\n\nexport const line = (album: Album): string => album.title;\nexport const image = (cover: Cover): string => cover.address;\n" >"$t/apps/web/src/features/album/view/Card.ts"
 start hop-by-core-rule "$t"
-t=$(tree branch-only)
+t=$(tree not-decoded)
 printf "import type { Album } from '../../core/types';\n\ntype Fields = Readonly<Record<string, unknown>>;\n\nexport function parseAlbum(fields: Fields): Album {\n  return { title: String(fields.title), trackCount: Number(fields.track_count) };\n}\n" >"$t/apps/web/src/features/album/adapters/http/albumDecode.ts"
-start branch-only "$t"
-t=$(tree expo-test-only)
-printf 'export const line = (title: string): string => title;\n' >"$t/apps/expo/src/features/album/card.ts"
-printf 'import type { components } from "../../../shared/wire/core/wire.generated";\nexport const c = (a: components["schemas"]["AlbumDTO"]) => a.track_count;\n' >"$t/apps/expo/src/features/album/__tests__/card.test.ts"
-start expo-test-only "$t"
+printf "import type { Album, Cover } from '../core/types';\n\nexport const line = (album: Album): string => \`\${album.title} \${album.trackCount}\`;\nexport const image = (cover: Cover): string => cover.address;\n" >"$t/apps/web/src/features/album/view/Card.ts"
+start not-decoded "$t"
 t=$(tree ios-test-only)
 printf 'func line(title: String) -> String { title }\n' >"$t/apps/ios/Altune/Card.swift"
 printf 'func c(a: Components.Schemas.AlbumDTO) -> Int { a.trackCount }\n' >"$t/apps/ios/AltuneKit/Tests/CardTests.swift"
@@ -213,18 +223,44 @@ t=$(tree ios-wire-name)
 printf 'func line(album: Components.Schemas.AlbumDTO) -> String {\n    "\\(album.title) \\(album.trackCount) \\(album.year ?? 0)"\n}\n' >"$t/apps/ios/Altune/Card.swift"
 start ios-wire-name "$t"
 
+t=$(tree web-only-route-gets-ios)
+feature "$t" covers 'delete data.absent; data.code.ios = ["apps/ios/Altune"]'
+start web-only-route-gets-ios "$t"
+t=$(tree route-excused-for-ios)
+feature "$t" album 'data.routes[0].absent = {ios: "the iOS app has no album screen"}'
+catalog "$t" 'delete data["AlbumDTO.checksum"]'
+start route-excused-for-ios "$t"
+t=$(tree legacy-route)
+feature "$t" album 'data.routes[0].callers = ["expo"]'
+catalog "$t" 'for (const key of Object.keys(data)) if (key.startsWith("AlbumDTO")) delete data[key]'
+start legacy-route "$t"
+t=$(tree route-gets-web)
+feature "$t" keys 'delete data.absent.web'
+feature "$t" keys 'data.code.web = ["apps/web/src/features/album"]'
+start route-gets-web "$t"
+t=$(tree overseer-unread)
+printf 'package service\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/service/health.go"
+start overseer-unread "$t"
+t=$(tree overseer-stale)
+catalog "$t" 'data["HealthDTO.status"] = {absent: {overseer: "the overseer ignores the status string"}}'
+start overseer-stale "$t"
+
 wait
 
-expect base 0 "a tree where every field is used or declared absent passes" "4 response fields"
-grep -qF "web: used 3, not-decoded 1" "$work/base.out" || fail "the report counts web statuses: $(cat "$work/base.out")"
-expect no-entry 1 "a field with no entry fails" "AlbumDTO.title: no entry in spec/wire/usage.json"
+expect base 0 "a tree where every consumer uses each field or declares it absent passes" "8 response fields, 1 of them on routes no client consumes"
+for line in "web: 5 fields it consumes: used 4, not-decoded 1" "ios: 4 fields it consumes: used 3, unused 1" "overseer: 2 fields it consumes: used 2"; do
+  grep -qF "$line" "$work/base.out" || fail "the report counts statuses ('$line'): $(cat "$work/base.out")"
+done
+expect missing-absent 1 "a consuming client that does not use a field and does not declare it fails" "AlbumDTO.year: web does not use it (not-decoded) and the catalog does not declare it absent"
 expect unknown 1 "an entry for a field the spec lacks fails" "AlbumDTO.gone: the spec has no such response field"
-expect missing-absent 1 "a client that does not use a field and does not declare it fails" "AlbumDTO.year: web does not use it (not-decoded)"
 expect stale 1 "an absent declaration for a field the client uses fails" "AlbumDTO.title: web uses it, so absent.web is stale"
-expect stale-expo 1 "a stale absent on expo fails" "AlbumDTO.year: expo uses it, so absent.expo is stale"
-expect every-client 1 "a field absent on every client fails" "AlbumDTO.dead: absent on every client; the server should stop sending it"
+expect stale-ios 1 "a stale absent on ios fails" "AlbumDTO.year: ios uses it, so absent.ios is stale"
+expect no-consumer-entry 1 "an entry for a field no client consumes fails" "KeyDTO.kid: no client consumes a route that returns it"
+expect non-consuming-client 1 "an absent for a client that consumes no route returning the field fails" "CoverDTO.url: ios consumes no route that returns it"
+expect every-client 1 "a field absent on every consuming client fails" "AlbumDTO.dead: absent on every client that consumes it (web, ios); the server should stop sending it"
+expect empty-entry 1 "an entry that declares nothing fails" "AlbumDTO.title: the entry declares nothing absent"
 expect why-todo 1 "a todo reason fails" "AlbumDTO.year: absent.web has no real reason"
-expect why-later 1 "a later reason fails" "AlbumDTO.year: absent.web has no real reason"
+expect why-later 1 "a placeholder-only reason fails" "AlbumDTO.year: absent.web has no real reason"
 expect why-short 1 "a reason under 15 characters fails" "AlbumDTO.year: absent.web has no real reason"
 expect why-empty 1 "an empty reason fails" "AlbumDTO.year: absent.web has no real reason"
 expect why-edge 0 "a reason of 15 characters passes"
@@ -234,16 +270,25 @@ expect bad-json 2 "an unreadable catalog stops the run" "not valid JSON"
 
 expect hop-unread 1 "a field decoded into a core property no view reads fails" "AlbumDTO.track_count: web does not use it (decoded-unused)"
 expect hop-by-core-rule 0 "a field read only by a core rule passes"
-expect branch-only 1 "a field the decoder no longer reads is not decoded (the base tree's checksum, read only in a branch, counted as used)" "AlbumDTO.checksum: web does not use it (not-decoded)"
-expect expo-test-only 1 "a field expo reads only in a test fails" "AlbumDTO.track_count: expo does not use it (unused)"
+expect not-decoded 1 "a field the decoder no longer reads is not decoded (the base checksum, read only in a branch, counted as used)" "AlbumDTO.checksum: web does not use it (not-decoded)"
 expect ios-test-only 1 "a field iOS reads only in a test fails" "AlbumDTO.track_count: ios does not use it (unused)"
 expect ios-wire-name 1 "iOS reads the generated name, not the wire name" "AlbumDTO.year: ios does not use it (unused)"
 
-row=$(grep -F "AlbumDTO.track_count" "$work/base.tsv" | cut -f1-4 | tr '\t' ' ')
-[ "$row" = "AlbumDTO.track_count used used used" ] || fail "the triage file lists the statuses: $row"
-row=$(grep -F "AlbumDTO.year" "$work/base.tsv" | cut -f1-4 | tr '\t' ' ')
-[ "$row" = "AlbumDTO.year not-decoded used used" ] || fail "the triage file lists a not-decoded field: $row"
-head -1 "$work/base.tsv" | grep -qxF "$(printf 'field\tweb\texpo\tios\tnote')" || fail "the triage file has a header"
+expect web-only-route-gets-ios 1 "a route consumed by web only asks nothing of iOS, until iOS consumes it" "CoverDTO.url: ios does not use it (unused)"
+expect route-excused-for-ios 1 "a route a feature excuses iOS from leaves web its only consumer" "AlbumDTO.year: absent on every client that consumes it (web)"
+grep -q "ios does not use" "$work/route-excused-for-ios.out" && fail "a route excused for iOS still asks iOS for its fields: $(cat "$work/route-excused-for-ios.out")"
+expect legacy-route 0 "a route only expo calls asks nothing of web or iOS"
+expect route-gets-web 1 "a route a client starts to consume asks that client for its fields" "KeyDTO.kid: web does not use it (not-decoded)"
+expect overseer-unread 1 "a field the overseer never reads fails" "HealthDTO.status: overseer does not use it (unused)"
+expect overseer-stale 1 "an absent for a field the overseer reads fails" "HealthDTO.status: overseer uses it, so absent.overseer is stale"
+
+row=$(grep -F "AlbumDTO.track_count" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
+[ "$row" = "AlbumDTO.track_count web,ios used used n/a" ] || fail "the triage file lists the consumers and statuses: $row"
+row=$(grep -F "AlbumDTO.year" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
+[ "$row" = "AlbumDTO.year web,ios not-decoded used n/a" ] || fail "the triage file lists a not-decoded field: $row"
+row=$(grep -F "KeyDTO.kid" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
+[ "$row" = "KeyDTO.kid none n/a n/a n/a" ] || fail "the triage file marks a field on a route nobody consumes: $row"
+head -1 "$work/base.tsv" | grep -qxF "$(printf 'field\tconsumers\tweb\tios\toverseer\tnote')" || fail "the triage file has a header"
 
 [ "$failures" = 0 ] || { echo "$failures wire usage test(s) failed"; exit 1; }
 echo "wire usage tests passed"
