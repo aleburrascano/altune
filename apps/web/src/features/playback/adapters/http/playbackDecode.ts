@@ -33,7 +33,12 @@ function audioUrlOf(value: unknown, at: string): AudioUrl {
   const expiresAt = Date.parse(textOf(fields.expires_at, `${at}.expires_at`));
   if (url === null) throw new ContractError(`${at}.url`, 'expected an http or https url');
   if (Number.isNaN(expiresAt)) throw new ContractError(`${at}.expires_at`, 'expected a time');
-  return { trackId: textOf(fields.track_id, `${at}.track_id`), url, expiresAt };
+  return {
+    trackId: textOf(fields.track_id, `${at}.track_id`),
+    url,
+    expiresAt,
+    version: textOf(fields.version, `${at}.version`),
+  };
 }
 
 export function parseAudioUrls(value: unknown): AudioUrlBatch {

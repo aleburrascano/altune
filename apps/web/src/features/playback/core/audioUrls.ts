@@ -6,6 +6,7 @@ export interface AudioUrl {
   readonly trackId: string;
   readonly url: string;
   readonly expiresAt: number;
+  readonly version: string;
 }
 
 export function isUsable(expiresAt: number, now: number): boolean {

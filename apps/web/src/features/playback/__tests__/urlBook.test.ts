@@ -3,6 +3,7 @@ import { createUrlBook } from '@features/playback/shell/urlBook';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const HOUR_MS = 3_600_000;
+const TWO_HOURS_MS = 7_200_000;
 const MINUTE_MS = 60_000;
 const NEARLY_EXPIRED_MINUTES = 56;
 const NEARLY_EXPIRED_MS = NEARLY_EXPIRED_MINUTES * MINUTE_MS;
@@ -13,12 +14,16 @@ interface Book {
   readonly requests: (readonly string[])[];
   readonly origins: string[];
   readonly clock: { at: number };
+  readonly audio: { version: string };
+  readonly changed: (readonly [string, string])[];
 }
 
 function bookOf(prefetchEnabled = true): Book {
   const requests: (readonly string[])[] = [];
   const origins: string[] = [];
+  const changed: (readonly [string, string])[] = [];
   const clock = { at: 0 };
+  const audio = { version: 'v1' };
   const urls: AudioUrlsPort = {
     resolve: (ids) => {
       requests.push(ids);
@@ -27,6 +32,7 @@ function bookOf(prefetchEnabled = true): Book {
           trackId,
           url: `https://audio.example/${trackId}?at=${String(clock.at)}`,
           expiresAt: clock.at + HOUR_MS,
+          version: audio.version,
         })),
         prefetchEnabled,
       });
@@ -36,7 +42,12 @@ function bookOf(prefetchEnabled = true): Book {
     requests,
     origins,
     clock,
+    audio,
+    changed,
     book: createUrlBook({
+      onVersionChange: (trackId, version) => {
+        changed.push([trackId, version]);
+      },
       urls,
       connection: {
         warm: (url) => {
@@ -119,6 +130,27 @@ describe('the presigned url book', () => {
 
     expect(taken.prefetched).toBe(false);
     expect(requests).toHaveLength(TWO_REQUESTS);
+  });
+
+  it('hands out the version of the audio with its url', async () => {
+    const { book } = bookOf();
+
+    expect((await book.take('a')).version).toBe('v1');
+  });
+
+  it('says when a refetched url carries a new audio version, and not when it is the same', async () => {
+    const { book, clock, audio, changed } = bookOf();
+    await book.take('a');
+    clock.at = HOUR_MS;
+    await book.take('a');
+    expect(changed).toEqual([]);
+
+    audio.version = 'v2';
+    clock.at = TWO_HOURS_MS;
+    const taken = await book.take('a');
+
+    expect(taken.version).toBe('v2');
+    expect(changed).toEqual([['a', 'v2']]);
   });
 
   it('stops prefetching when the server turns it off', async () => {

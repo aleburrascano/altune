@@ -6,6 +6,7 @@ const PROGRESS_STEP_MS = 1000;
 const SETTLE_MS = 6000;
 const ONE_DAY_MS = 86_400_000;
 const SEEK_TARGET_MS = 42_000;
+const REFETCH_AFTER_MS = 3_360_000;
 const LAST_INDEX = 3;
 const SOURCES_AFTER_ONE_RETRY = 2;
 const FAST = 1.5;
@@ -208,6 +209,35 @@ describe('moving through the queue', () => {
       'c',
       'd',
     ]);
+  });
+});
+
+describe('when the audio version of the playing track changes', () => {
+  it('loads the track again from the refetched url and keeps the position', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+    harness.player.warm(['a']);
+    expect(harness.engine.loaded).toHaveLength(1);
+
+    harness.audio.version = 'v2';
+    harness.clock.at += REFETCH_AFTER_MS;
+    await vi.advanceTimersByTimeAsync(REFETCH_AFTER_MS);
+
+    expect(harness.engine.loaded).toHaveLength(SOURCES_AFTER_ONE_RETRY);
+    expect(harness.player.getSnapshot().current).toMatchObject({ key: 'a' });
+  });
+
+  it('does not reload when a refetched url has the same version', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+    harness.player.warm(['a']);
+
+    harness.clock.at += REFETCH_AFTER_MS;
+    await vi.advanceTimersByTimeAsync(REFETCH_AFTER_MS);
+
+    expect(harness.engine.loaded).toHaveLength(1);
   });
 });
 

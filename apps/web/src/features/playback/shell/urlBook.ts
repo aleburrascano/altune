@@ -11,7 +11,12 @@ const MIN_REFRESH_MS = 30_000;
 export interface ResolvedUrl {
   readonly url: string;
   readonly expiresAt: number;
+  readonly version: string;
   readonly prefetched: boolean;
+}
+
+function resolvedOf(entry: AudioUrl): Omit<ResolvedUrl, 'prefetched'> {
+  return { url: entry.url, expiresAt: entry.expiresAt, version: entry.version };
 }
 
 export interface UrlBook {
@@ -26,9 +31,10 @@ export interface UrlBookDeps {
   readonly urls: AudioUrlsPort;
   readonly connection: ConnectionWarmer;
   readonly now: () => number;
+  readonly onVersionChange?: (trackId: string, version: string) => void;
 }
 
-export function createUrlBook({ urls, connection, now }: UrlBookDeps): UrlBook {
+export function createUrlBook({ urls, connection, now, onVersionChange }: UrlBookDeps): UrlBook {
   const held = new Map<string, AudioUrl>();
   const inflight = new Map<string, Promise<AudioUrl>>();
   let wanted: readonly string[] = [];
@@ -42,6 +48,7 @@ export function createUrlBook({ urls, connection, now }: UrlBookDeps): UrlBook {
   }
 
   function remember(entry: AudioUrl): void {
+    const previous = held.get(entry.trackId);
     held.delete(entry.trackId);
     held.set(entry.trackId, entry);
     for (const [trackId, other] of held) {
@@ -49,6 +56,9 @@ export function createUrlBook({ urls, connection, now }: UrlBookDeps): UrlBook {
       held.delete(trackId);
     }
     connection.warm(entry.url);
+    if (previous !== undefined && previous.version !== entry.version) {
+      onVersionChange?.(entry.trackId, entry.version);
+    }
   }
 
   function schedule(): void {
@@ -101,17 +111,13 @@ export function createUrlBook({ urls, connection, now }: UrlBookDeps): UrlBook {
 
   async function take(trackId: string): Promise<ResolvedUrl> {
     const ready = freshEntry(trackId);
-    if (ready !== null) return { url: ready.url, expiresAt: ready.expiresAt, prefetched: true };
+    if (ready !== null) return { ...resolvedOf(ready), prefetched: true };
     const started = inflight.get(trackId);
-    if (started !== undefined) {
-      const entry = await started;
-      return { url: entry.url, expiresAt: entry.expiresAt, prefetched: true };
-    }
+    if (started !== undefined) return { ...resolvedOf(await started), prefetched: true };
     request([trackId]);
     const requested = inflight.get(trackId);
     if (requested === undefined) throw new Error(`no audio url request for track ${trackId}`);
-    const entry = await requested;
-    return { url: entry.url, expiresAt: entry.expiresAt, prefetched: false };
+    return { ...resolvedOf(await requested), prefetched: false };
   }
 
   function warmQuietly(trackIds: readonly string[]): void {

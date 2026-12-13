@@ -84,6 +84,7 @@ export interface Harness {
   readonly filled: string[];
   readonly recovered: string[];
   readonly recovery: { fails: boolean };
+  readonly audio: { version: string };
   readonly clock: { at: number };
   readonly wall: { skewMs: number };
   readonly timers: FakeTimers;
@@ -170,6 +171,7 @@ export function harnessOf(): Harness {
   const cached = new Set<string>();
   const filled: string[] = [];
   const recovery = { fails: false };
+  const audio = { version: 'v1' };
   const recoveryPort: AudioRecoveryPort = {
     recover: (trackId) => {
       recovered.push(trackId);
@@ -187,6 +189,7 @@ export function harnessOf(): Harness {
         trackId,
         url: `https://audio.example/${trackId}.m4a`,
         expiresAt: clock.at + HOUR_MS,
+        version: audio.version,
       }));
       return Promise.resolve({ urls: batch, prefetchEnabled: true });
     },
@@ -234,6 +237,7 @@ export function harnessOf(): Harness {
     filled,
     recovered,
     recovery,
+    audio,
     clock,
     wall,
     timers,

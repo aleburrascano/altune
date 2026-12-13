@@ -71,6 +71,7 @@ export interface PlayerDeps {
 interface LoadedSource {
   readonly trackId: string | null;
   readonly expiresAt: number | null;
+  readonly version: string | null;
   readonly cached: CachedAudio | null;
   retried: boolean;
 }
@@ -113,7 +114,14 @@ function failureOfEngine(reason: EngineFailure): PlayFailure {
 
 export function createPlayer(deps: PlayerDeps): Player {
   const { engine, store, queueState, clock } = deps;
-  const book = createUrlBook({ urls: deps.urls, connection: deps.connection, now: clock.now });
+  const book = createUrlBook({
+    urls: deps.urls,
+    connection: deps.connection,
+    now: clock.now,
+    onVersionChange: (trackId, version) => {
+      reloadOnNewVersion(trackId, version);
+    },
+  });
   const fastStart = createFastStart({ book, store });
   const tracker = createPlayStartTracker({
     telemetry: deps.telemetry,
@@ -235,7 +243,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       return {
         kind: 'ready',
         url: track.previewUrl,
-        source: { trackId: null, expiresAt: null, cached: null, retried: false },
+        source: { trackId: null, expiresAt: null, version: null, cached: null, retried: false },
       };
     }
     const trackId = track.trackId;
@@ -247,7 +255,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         return {
           kind: 'ready',
           url: cached.url,
-          source: { trackId, expiresAt: null, cached, retried: false },
+          source: { trackId, expiresAt: null, version: null, cached, retried: false },
         };
       }
     }
@@ -260,7 +268,13 @@ export function createPlayer(deps: PlayerDeps): Player {
       return {
         kind: 'ready',
         url: taken.url,
-        source: { trackId, expiresAt: taken.expiresAt, cached: null, retried: false },
+        source: {
+          trackId,
+          expiresAt: taken.expiresAt,
+          version: taken.version,
+          cached: null,
+          retried: false,
+        },
       };
     } catch (error) {
       warn('[playback] could not resolve audio for a track', error);
@@ -423,6 +437,17 @@ export function createPlayer(deps: PlayerDeps): Player {
 
   function resumeWithFreshSource(loaded: LoadedSource): void {
     if (loaded.trackId !== null) book.forget(loaded.trackId);
+    reloadAtPosition();
+  }
+
+  function reloadOnNewVersion(trackId: string, version: string): void {
+    if (source?.trackId !== trackId || source.version === null || source.version === version) {
+      return;
+    }
+    reloadAtPosition();
+  }
+
+  function reloadAtPosition(): void {
     const resumeAt = engine.positionMs();
     void startCurrent({
       trigger: 'resume',

@@ -108,6 +108,7 @@ describe('the audio url port', () => {
         trackId: 't-1',
         url: 'https://audio.example.com/track-1.m4a',
         expiresAt: Date.parse('2030-01-01T01:00:00Z'),
+        version: 'v1',
       },
     ]);
     expect(batch.prefetchEnabled).toBe(true);
