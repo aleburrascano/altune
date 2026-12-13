@@ -78,14 +78,20 @@ function CardAction({ hit, artistName, saving, playback }: UnreleasedCardProps) 
   );
 }
 
-function UnreleasedCard(props: UnreleasedCardProps) {
-  const { hit } = props;
+type TitleLevel = 'h2' | 'h3';
+
+interface UnreleasedCardWithLevelProps extends UnreleasedCardProps {
+  level: TitleLevel;
+}
+
+function UnreleasedCard(props: UnreleasedCardWithLevelProps) {
+  const { hit, level: Title } = props;
   const [showVersions, setShowVersions] = useState(false);
   return (
     <li className="sx-unrel">
       <Thumb url={hit.coverUrl} label={hit.title} size="head" round="square" />
       <div className="stack sx-unrel-body">
-        <h3 className="t-strong sx-unrel-title">{hit.title}</h3>
+        <Title className="t-strong sx-unrel-title">{hit.title}</Title>
         <p className="hit-line">{detailLine(hit)}</p>
       </div>
       {hit.openUrl !== null && (
@@ -129,9 +135,15 @@ interface UnreleasedListProps {
   hits: readonly UnreleasedHit[];
   artistName: string | null;
   layout?: 'grid' | 'rail';
+  titleLevel?: TitleLevel;
 }
 
-export function UnreleasedList({ hits, artistName, layout = 'grid' }: UnreleasedListProps) {
+export function UnreleasedList({
+  hits,
+  artistName,
+  layout = 'grid',
+  titleLevel = 'h3',
+}: UnreleasedListProps) {
   const saving = useSaveTrack(useOriginId());
   const playback = usePlayback();
   return (
@@ -144,6 +156,7 @@ export function UnreleasedList({ hits, artistName, layout = 'grid' }: Unreleased
             artistName={hit.artistName ?? artistName}
             saving={saving}
             playback={playback}
+            level={titleLevel}
           />
         ))}
       </ul>

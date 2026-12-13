@@ -106,7 +106,7 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
       </div>
     ) : null;
   }
-  if (preview === 'full') return <UnreleasedList hits={hits} artistName={null} />;
+  if (preview === 'full') return <UnreleasedList hits={hits} artistName={null} titleLevel="h2" />;
   return (
     <section aria-label={strings.search.unreleased.title} className="section">
       <div className="section-head">

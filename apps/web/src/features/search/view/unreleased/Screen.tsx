@@ -124,7 +124,7 @@ function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
           </p>
         </div>
       )}
-      <UnreleasedList hits={items} artistName={artistName} />
+      <UnreleasedList hits={items} artistName={artistName} titleLevel="h2" />
       {pending && !spent && (
         <p role="status" className="muted">
           {strings.search.unreleased.list.finding.status}

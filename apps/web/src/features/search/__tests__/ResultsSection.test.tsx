@@ -447,6 +447,23 @@ describe('the unreleased tracks', () => {
     expect(within(rowOf('Quiet Take')).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('titles each track one level under the page title in the Unreleased view, and under its section heading in the preview', async () => {
+    const user = renderSearch(
+      portsWith({
+        search: () => Promise.resolve(fullPage()),
+        searchUnreleased: () => Promise.resolve([unreleased]),
+      }),
+      PATH,
+    );
+
+    const preview = await screen.findByRole('heading', { name: 'Lost Demo' });
+    expect(preview.tagName).toBe('H3');
+
+    await user.click(await screen.findByRole('button', { name: 'Unreleased' }));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Lost Demo' })).toBeVisible();
+  });
+
   it('only notes quietly that they are unavailable when their search fails', async () => {
     renderSearch(
       portsWith({
