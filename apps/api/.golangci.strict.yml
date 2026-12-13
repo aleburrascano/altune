@@ -347,7 +347,7 @@ linters:
         linters:
           - forbidigo
         text: 'use of `[^`]*pgx\.Connect`'
-      - path: (cmd/api/main\.go|/qualitycheck/|/librarytest/)
+      - path: (cmd/api/main\.go|/librarytest/)
         linters:
           - dupl
 

@@ -48,29 +48,4 @@ Done when: you have seen the candidate list the pipeline saw.
 
 `logs [since] [regex]` gives the running container's acquisition lines. They only cover that container's lifetime, because every deploy starts a fresh container, and the DB is the only durable history. `sql "<select>"` answers anything else, read-only.
 
-A real failure worth keeping becomes a permanent eval case with:
-
-```bash
-bash scripts/ops/acq-debug.sh [--staging] capture "<title|uuid>"
-```
-
-It pulls the track row plus its `candidate_evaluated` and `acquisition.rejection_summary` log lines and turns them into one `eval.Case` JSON object (`class: "RW"`), printed to stdout. It never commits or edits goldens: review the output, then add it under `apps/api/download/internal/adapters/qualitycheck/` as a `golden_<suite>.json` file yourself.
-
-To find tracks that were stored with an unrequested version (Instrumental, reaction, and other veto qualifiers):
-
-```bash
-bash scripts/ops/acq-debug.sh [--staging] audit-qualifiers [limit]
-```
-
-It lists ready tracks, fetches each stored source's title from the public oEmbed endpoints (about 2 requests per second, default limit 500), and prints `track_id`, `title`, `artist`, `source_title`, `veto_words` for each flagged track, then `flagged N of M`. It only reads; re-acquiring what it finds is the operator's call, batch by batch.
-
-To score whether each stored YouTube track's audio came from the right upload (music video, user upload, fan channel, clean edit, video or edit qualifiers, duration drift):
-
-```bash
-bash scripts/ops/acq-debug.sh [--staging] export-tracks [days] > tracks.jsonl
-cd apps/api && go run ./cmd/acquisitioneval live -tracks ../../tracks.jsonl -out judged.jsonl
-```
-
-`export-tracks` is read-only. `live` queries YouTube Music and oEmbed from the machine it runs on (paced by the shared InnerTube budget; `ACQEVAL_LIVE_TIMEOUT` bounds each call), writes one judged row per track and prints a count per flag, then `flagged N of M`. A lookup that fails shows as `lookup_failed:<step>`; SoundCloud and other hosts carry a `skipped:<host>` marker.
-
 Anything that writes to prod (retrying a track, failing a stuck row, replacing cookies) needs the user's yes first. Name the exact change and wait for approval.

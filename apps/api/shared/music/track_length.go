@@ -7,7 +7,7 @@ import (
 	"math"
 )
 
-var ErrImplausibleTrackLength = errors.New("track length must be a finite number of seconds from 0 to 7 days")
+var errImplausibleTrackLength = errors.New("track length must be a finite number of seconds from 0 to 7 days")
 
 const (
 	maxTrackLengthSeconds      = 7 * 24 * 60 * 60
@@ -20,7 +20,7 @@ type TrackLength struct{ seconds float64 }
 
 func TrackLengthOf(seconds float64) (TrackLength, error) {
 	if math.IsNaN(seconds) || seconds < 0 || seconds > maxTrackLengthSeconds {
-		return TrackLength{}, ErrImplausibleTrackLength
+		return TrackLength{}, errImplausibleTrackLength
 	}
 	return TrackLength{seconds: seconds}, nil
 }

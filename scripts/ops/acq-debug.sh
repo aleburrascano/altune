@@ -9,12 +9,6 @@ copy of the cookie file, and no secret is ever printed.
 Usage: bash scripts/ops/acq-debug.sh [--staging] <command> [args]
   summary [days]        status mix, failure codes, which sources delivered, stuck pending (default 14 days)
   track <text|uuid>     a track's acquisition row(s), then its log lines from the running go-api
-  capture <title|uuid>  replay a track's rejection log through cmd/acquisitioneval's evaluator
-  audit-qualifiers [limit]  ready tracks whose stored source title carries a veto qualifier (Instrumental,
-                        reaction...) the track did not ask for; fetches titles via oEmbed, default limit 500
-  export-tracks [days]  ready tracks added in the window as JSONL (id, title, artist, album, duration_seconds,
-                        audio_source_url, acquisition_provenance, acquisition_evidence), input for
-                        cmd/acquisitioneval live; default 14 days
   client [since] [track]  acquisition_ui/client_error events from client_events and the older search_events (default
                         since 24 hours ago; track filters on the event's track_id)
   probe <query>         run the app's own yt-dlp search for <query>, then try extracting each
@@ -169,74 +163,6 @@ SQL
   done
   ;;
 
-capture)
-  need_api
-  [ $# -ge 1 ] || { echo "usage: capture <title|uuid>" >&2; exit 3; }
-  db_url=$(grep -E '^DATABASE_URL=' "$envfile" | head -1 | cut -d= -f2- | tr -d "\"'")
-  [ -n "$db_url" ] || { echo "acq-debug: no DATABASE_URL in $envfile" >&2; exit 3; }
-  id=$(db -A -t -v q="$1" <<'SQL' | grep -E '^[0-9a-f-]{36}$' | head -1
-SELECT id FROM tracks WHERE id::text = :'q' OR title ILIKE '%' || :'q' || '%' OR artist ILIKE '%' || :'q' || '%'
- ORDER BY added_at DESC LIMIT 5;
-SQL
-)
-  [ -n "$id" ] || { echo "no track matches '$1'" >&2; exit 1; }
-  track_json=$(db -A -t -v id="$id" <<'SQL'
-SELECT json_build_object(
-         'id', id, 'title', title, 'artist', artist, 'album', album,
-         'duration_seconds', duration_seconds, 'isrc', isrc,
-         'catalog_duration_seconds', catalog_duration_seconds, 'catalog_mbid', catalog_mbid,
-         'catalog_explicit', catalog_explicit, 'catalog_sources', catalog_sources,
-         'acquisition_status', acquisition_status, 'failure_reason', failure_reason,
-         'audio_source_url', audio_source_url)
-  FROM tracks WHERE id = :'id';
-SQL
-)
-  [ -n "$track_json" ] || { echo "acq-debug: no track row for $id" >&2; exit 1; }
-  lines=$(api_logs | grep -F "$id" | grep -E '"msg":"(candidate_evaluated|acquisition\.rejection_summary)"')
-  logs_json=""
-  [ -n "$lines" ] && logs_json=$(printf '%s\n' "$lines" | paste -sd, -)
-  printf '{"track": %s, "logs": [%s]}\n' "$track_json" "$logs_json"
-  ;;
-
-audit-qualifiers)
-  limit=${1:-500}
-  case $limit in ''|*[!0-9]*) echo "usage: audit-qualifiers [limit]" >&2; exit 3 ;; esac
-  oembed_title() {
-    case $1 in
-      *youtube.com/*|*youtu.be/*) endpoint=https://www.youtube.com/oembed ;;
-      *soundcloud.com/*) endpoint=https://soundcloud.com/oembed ;;
-      *) return 0 ;;
-    esac
-    curl -sfG --max-time 10 --data-urlencode "url=$1" --data-urlencode format=json "$endpoint" |
-      sed -nE 's/.*"title" *: *"(([^"\\]|\\.)*)".*/\1/p' | tr -d '\t\r\n'
-  }
-  field_sep=$(printf '\037')
-  db -A -t -F "$field_sep" -v limit="$limit" <<'SQL' |
-SELECT id, translate(title, E'\t\037', '  '), translate(artist, E'\t\037', '  '), audio_source_url
-  FROM tracks WHERE acquisition_status = 'ready' AND audio_source_url <> ''
- ORDER BY added_at DESC LIMIT :limit;
-SQL
-  while IFS="$field_sep" read -r id title artist url; do
-    printf '%s\t%s\t%s\t%s\t%s\n' "$id" "$title" "$artist" "$url" "$(oembed_title "$url")"
-    sleep 0.5
-  done
-  ;;
-
-export-tracks)
-  days=${1:-14}
-  case $days in ''|*[!0-9]*) echo "usage: export-tracks [days]" >&2; exit 3 ;; esac
-  db -A -t -v days="$days" <<'SQL'
-SELECT json_build_object(
-         'id', id, 'title', title, 'artist', artist, 'album', album,
-         'duration_seconds', duration_seconds, 'audio_source_url', audio_source_url,
-         'acquisition_provenance', acquisition_provenance, 'acquisition_evidence', acquisition_evidence)
-  FROM tracks
- WHERE acquisition_status = 'ready' AND audio_source_url <> ''
-   AND added_at > now() - (:'days' || ' days')::interval
- ORDER BY added_at DESC;
-SQL
-  ;;
-
 client)
   since=${1:-24h}
   track=${2:-}
@@ -322,30 +248,6 @@ esac
 REMOTE
   } | ssh "${ssh_opts[@]}" "$host" 'bash -s'
 }
-
-if [ "${1:-}" = audit-qualifiers ]; then
-  root=$(cd "$(dirname "$0")/../.." && pwd)
-  dump=$(run_remote "$@")
-  status=$?
-  [ $status -eq 0 ] || exit $status
-  bin=$(mktemp)
-  trap 'rm -f "$bin"' EXIT
-  (cd "$root/apps/api" && go build -o "$bin" ./cmd/acquisitioneval) || exit 1
-  printf '%s\n' "$dump" | "$bin" audit-qualifiers
-  exit $?
-fi
-
-if [ "${1:-}" = capture ]; then
-  root=$(cd "$(dirname "$0")/../.." && pwd)
-  dump=$(run_remote "$@")
-  status=$?
-  [ $status -eq 0 ] || exit $status
-  bin=$(mktemp)
-  trap 'rm -f "$bin"' EXIT
-  (cd "$root/apps/api" && go build -o "$bin" ./cmd/acquisitioneval) || exit 1
-  printf '%s' "$dump" | "$bin" capture -tier "$tier"
-  exit $?
-fi
 
 run_remote "$@"
 exit $?

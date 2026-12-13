@@ -68,7 +68,6 @@ var (
 	YouTubeMusicBody             = youtubemusic.Body
 	YouTubeMusicEndpointURL      = youtubemusic.URL
 	YouTubeMusicHasExplicitBadge = youtubemusic.HasExplicitBadge
-	YouTubeMusicToolClient       = youtubemusic.ToolClient
 
 	YtdlpDumpJSON                     = ytdlp.DumpJSON
 	YtdlpOutputShowsSourceUnavailable = ytdlp.OutputShowsSourceUnavailable
