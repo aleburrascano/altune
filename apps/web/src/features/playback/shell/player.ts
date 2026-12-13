@@ -35,6 +35,7 @@ import type {
   PlayerClock,
   PlayerProbes,
   QueueStatePort,
+  SavedSource,
   TelemetryPort,
   Timers,
 } from '@features/playback/ports/playbackPorts';
@@ -152,6 +153,8 @@ export function createPlayer(deps: PlayerDeps): Player {
   let lastPositionSaveAt = 0;
   let rate = NORMAL_RATE;
   let volume = FULL_VOLUME;
+  let playingFrom: SavedSource | null = null;
+  let currentUnavailable = false;
   const sleep = createSleepTimer({
     now: clock.monotonicNow,
     timers: deps.timers,
@@ -184,6 +187,8 @@ export function createPlayer(deps: PlayerDeps): Player {
       rate,
       volume,
       sleepMinutesLeft: sleep.minutesLeft(),
+      playingFrom,
+      currentUnavailable,
     };
   }
 
@@ -194,6 +199,8 @@ export function createPlayer(deps: PlayerDeps): Player {
 
   function setQueue(next: QueueState, nextEntries: ReadonlyMap<string, QueueTrack>): void {
     queue = next;
+    playingFrom = null;
+    currentUnavailable = false;
     entries = nextEntries;
     ordered = queue.order.map((key) => entries.get(key)).filter((track) => track !== undefined);
   }
@@ -512,6 +519,8 @@ export function createPlayer(deps: PlayerDeps): Player {
     if (step.play === null) return;
     takeOver();
     queue = step.state;
+    playingFrom = null;
+    currentUnavailable = false;
     startMeasured(trigger, 0);
     saver.request();
   }
@@ -546,6 +555,8 @@ export function createPlayer(deps: PlayerDeps): Player {
       if (restored === null) return;
       const sameCurrent = currentKey(restored.state) === currentKey(queue);
       setQueue(restored.state, entriesOf(library.tracks));
+      playingFrom = saved.source;
+      currentUnavailable = saved.currentUnavailable;
       publish();
       if (!sameCurrent) {
         await startCurrent({

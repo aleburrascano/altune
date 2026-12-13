@@ -55,6 +55,7 @@ function savedOf(value: unknown): SavedQueue {
     repeat: oneOf(fields.repeat, REPEAT_MODES, 'off'),
     source: null,
     currentTrack: null,
+    currentUnavailable: false,
   };
 }
 

@@ -8,6 +8,14 @@ interface FailureNoticeProps {
   onRetry: () => void;
 }
 
+export function UnavailableNotice() {
+  return (
+    <div role="status" className="notice">
+      <p className="alert">{strings.playback.current.unavailable.status}</p>
+    </div>
+  );
+}
+
 export function FailureNotice({ failure, onRetry }: FailureNoticeProps) {
   return (
     <div role="alert" className="notice">

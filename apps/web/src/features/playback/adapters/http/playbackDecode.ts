@@ -87,18 +87,22 @@ export function joinPages(pages: readonly LibraryPage[], truncated: boolean): Li
 
 function sourceOf(value: unknown): SavedSource | null {
   if (value === null || value === undefined) return null;
-  const fields = fieldsOf(value, 'queue-state.source');
-  switch (fields.kind) {
+  const kind = fieldsOf(value, 'queue-state.source').kind;
+  switch (kind) {
     case 'library':
       return { kind: 'library' };
-    case 'search':
+    case 'search': {
+      const fields = fieldsOf(value, 'queue-state.source');
       return { kind: 'search', query: textOrNull(fields.query, 'source.query') ?? '' };
-    case 'playlist':
+    }
+    case 'playlist': {
+      const fields = fieldsOf(value, 'queue-state.source');
       return {
         kind: 'playlist',
         playlistId: textOf(fields.playlist_id, 'source.playlist_id'),
         name: textOrNull(fields.name, 'source.name') ?? '',
       };
+    }
     default:
       return null;
   }
@@ -147,5 +151,8 @@ export function parseQueueState(value: unknown): SavedQueue | null {
     repeat: oneOf(fields.repeat_mode, REPEAT_MODES, 'off'),
     source: sourceOf(fields.source),
     currentTrack: currentTrackOf(fields.current_track),
+    currentUnavailable:
+      flagOrNull(fields.current_track_unavailable, 'queue-state.current_track_unavailable') ??
+      false,
   };
 }

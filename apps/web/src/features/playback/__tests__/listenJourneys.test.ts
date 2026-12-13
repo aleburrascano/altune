@@ -153,6 +153,7 @@ describe('the playback journeys', () => {
       repeat: 'off',
       source: null,
       currentTrack: trackOf('b'),
+      currentUnavailable: false,
     };
     harness.player.start();
     await settle();

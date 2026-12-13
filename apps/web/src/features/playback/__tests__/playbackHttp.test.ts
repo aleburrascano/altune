@@ -151,6 +151,37 @@ describe('the queue state port', () => {
     expect(await queue.load()).toBeNull();
   });
 
+  it('reads where the queue is from and whether the current song cannot play', async () => {
+    const { queue } = wired([
+      jsonReply(
+        STATUS_OK,
+        queueStateFactory.build({
+          track_ids: ['a'],
+          natural_order: ['a'],
+          source: { kind: 'playlist', playlist_id: 'p-1', name: 'Road trip' },
+          current_track_unavailable: true,
+        }),
+      ),
+      jsonReply(
+        STATUS_OK,
+        queueStateFactory.build({
+          track_ids: ['a'],
+          natural_order: ['a'],
+          source: { kind: 'library' },
+        }),
+      ),
+    ]);
+
+    expect(await queue.load()).toMatchObject({
+      source: { kind: 'playlist', playlistId: 'p-1', name: 'Road trip' },
+      currentUnavailable: true,
+    });
+    expect(await queue.load()).toMatchObject({
+      source: { kind: 'library' },
+      currentUnavailable: false,
+    });
+  });
+
   it('saves the queue in the shape the server expects', async () => {
     const { script, queue } = wired([emptyReply()]);
 

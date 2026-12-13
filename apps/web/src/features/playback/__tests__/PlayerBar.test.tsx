@@ -24,6 +24,8 @@ const WITH_QUEUE: PlayerSnapshot = {
 
 const PLAY_FAILURE_TEXT = /play this song/i;
 const HALF_VOLUME = 0.5;
+const UNAVAILABLE_TEXT = /can't be played right now/;
+const PLAYING_FROM_TEXT = /Playing from/;
 
 describe('the player bar', () => {
   it('a11y: the bar with the panel open has no axe violations', async () => {
@@ -145,6 +147,40 @@ describe('the player bar', () => {
 
     expect(calls).toEqual(['retry']);
     expect(actionsOf(recorded)).toEqual(['player-ui.playback.retry']);
+  });
+
+  it('says the queue is playing from your library', async () => {
+    await openNowPlaying(recording({ ...WITH_QUEUE, playingFrom: { kind: 'library' } }).player);
+
+    expect(screen.getByText('Playing from your library')).toBeVisible();
+  });
+
+  it('says the queue is playing from the playlist the server named', async () => {
+    await openNowPlaying(
+      recording({
+        ...WITH_QUEUE,
+        playingFrom: { kind: 'playlist', playlistId: 'p-1', name: 'Road trip' },
+      }).player,
+    );
+
+    expect(screen.getByText('Playing from Road trip')).toBeVisible();
+  });
+
+  it('says nothing about a source when the server sent none', async () => {
+    await openNowPlaying(recording(WITH_QUEUE).player);
+
+    expect(screen.queryByText(PLAYING_FROM_TEXT)).not.toBeInTheDocument();
+  });
+
+  it('says the current song cannot play, in the bar and, once open, in the panel only', async () => {
+    renderPlayback(recording({ ...WITH_QUEUE, currentUnavailable: true }).player);
+
+    expect(screen.getAllByText(UNAVAILABLE_TEXT)).toHaveLength(1);
+    await expectAccessible();
+    cleanup();
+    await openNowPlaying(recording({ ...WITH_QUEUE, currentUnavailable: true }).player);
+
+    expect(screen.getAllByText(UNAVAILABLE_TEXT)).toHaveLength(1);
   });
 
   it('shows the failure once, in the panel, while the panel is open', async () => {

@@ -404,6 +404,7 @@ describe('saving and restoring the queue', () => {
       repeat: 'off',
       source: null,
       currentTrack: trackOf('b'),
+      currentUnavailable: false,
     };
     harness.player.start();
     await settle();
@@ -414,6 +415,36 @@ describe('saving and restoring the queue', () => {
       positionMs: 30_000,
     });
     expect(harness.telemetry).toEqual([]);
+  });
+
+  it('keeps the restored source and unavailable flag until the queue changes', async () => {
+    const harness = harnessOf();
+    harness.library.tracks = [trackOf('a'), trackOf('b')];
+    harness.restore.from = {
+      trackIds: ['a', 'b'],
+      naturalOrder: ['a', 'b'],
+      currentIndex: 0,
+      positionMs: 0,
+      shuffled: false,
+      repeat: 'off',
+      source: { kind: 'library' },
+      currentTrack: null,
+      currentUnavailable: true,
+    };
+    harness.player.start();
+    await settle();
+
+    expect(harness.player.getSnapshot()).toMatchObject({
+      playingFrom: { kind: 'library' },
+      currentUnavailable: true,
+    });
+
+    harness.player.playTracks([trackOf('b')], 0);
+
+    expect(harness.player.getSnapshot()).toMatchObject({
+      playingFrom: null,
+      currentUnavailable: false,
+    });
   });
 
   it('forgets the queue and the local copies on sign out', async () => {

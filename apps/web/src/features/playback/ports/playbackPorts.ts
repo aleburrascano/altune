@@ -31,6 +31,7 @@ export interface SavedQueue {
   readonly repeat: RepeatMode;
   readonly source: SavedSource | null;
   readonly currentTrack: QueueTrack | null;
+  readonly currentUnavailable: boolean;
 }
 
 export interface QueueToSave {

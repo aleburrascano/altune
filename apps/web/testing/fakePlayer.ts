@@ -27,6 +27,8 @@ export const IDLE_SNAPSHOT: PlayerSnapshot = {
   rate: 1,
   volume: 1,
   sleepMinutesLeft: null,
+  playingFrom: null,
+  currentUnavailable: false,
 };
 
 function nothing(): void {}
