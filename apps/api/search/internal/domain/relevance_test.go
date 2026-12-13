@@ -115,6 +115,10 @@ func TestSharesQueryWord(t *testing.T) {
 		{"kendrick dna", true},
 		{"ok", false},
 		{"dna", false},
+		{"kendrik", true},
+		{"hmble", true},
+		{"lamr", false},
+		{"kendricklamr", false},
 	}
 	for _, c := range cases {
 		if got := domain.SharesQueryWord(humble, c.query); got != c.want {

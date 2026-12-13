@@ -590,3 +590,16 @@ func TestRank_CorroboratedResultOutranksABetterSingleProviderRank(t *testing.T) 
 		t.Fatalf("ranking = %v, want the two-provider Artist B first over the single provider's better rank", memory.Subtitles(got))
 	}
 }
+
+func TestRankPipeline_KeepsTheArtistAProviderMatchedToAMisspelledQuery(t *testing.T) {
+	providerAnswer := [][]domain.SearchResult{{
+		memory.DeezerArtist("Beyoncé", 95),
+		memory.DeezerTrack("Halo", "Beyoncé", 90),
+	}}
+
+	got := service.RankPipeline(providerAnswer, norm("beyonse"))
+
+	if len(got) == 0 || got[0].Title != "Beyoncé" {
+		t.Fatalf("ranking for %q = %v, want the provider's Beyoncé first", "beyonse", memory.Titles(got))
+	}
+}
