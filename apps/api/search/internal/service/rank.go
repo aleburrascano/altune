@@ -3,9 +3,7 @@ package service
 import (
 	"altune/api/search/internal/domain"
 	"altune/api/shared/music"
-	"math"
 	"regexp"
-	"slices"
 	"sort"
 )
 
@@ -21,9 +19,7 @@ type scored struct {
 }
 
 type rankConfig struct {
-	demote     demoteFunc
-	behavioral map[string]float64
-	prominence bool
+	demote demoteFunc
 }
 
 func Rank(entities []Entity, queryNorm string) []domain.SearchResult {
@@ -48,29 +44,17 @@ func rankScored(entities []Entity, queryNorm string, cfg rankConfig) []scored {
 	}
 
 	scorer := domain.NewScorer(queryNorm, resultsOf(eligible))
-	pickedArtist := pickedArtistName(eligible)
 
 	results := make([]scored, 0, len(eligible))
 	for _, e := range eligible {
 		r := e.Result
-		demoted := cfg.demote(r)
-		prominence := 0.0
-		if cfg.prominence {
-			prominence = prominenceOf(r)
-		}
 		results = append(results, scored{result: r, key: domain.Key{
-			Relevance:     scorer.Score(r),
-			Behavioral:    cfg.behavioral[domain.ResultSignature(r)],
-			Prominence:    prominence,
-			Popularity:    r.Popularity,
-			RRF:           rrfScore(e.BestRank),
-			MultiProvider: len(providersOf(r)) > 1,
-			Demoted:       demoted,
-			TopPick:       r.Extras.TopPick,
-			NamedArtist:   isStrongNamedArtist(r, queryNorm),
-			OfPick:        pickedArtist != "" && r.Kind != domain.ResultKindArtist && creditsArtist(r, pickedArtist),
-			Subtitle:      r.Subtitle,
-			Title:         r.Title,
+			Relevance: scorer.Score(r),
+			RRF:       rrfScore(e.BestRank),
+			Demoted:   cfg.demote(r),
+			TopPick:   r.Extras.TopPick,
+			Subtitle:  r.Subtitle,
+			Title:     r.Title,
 		}})
 	}
 
@@ -84,15 +68,6 @@ func resultsOf(entities []Entity) []domain.SearchResult {
 		out[i] = e.Result
 	}
 	return out
-}
-
-func pickedArtistName(eligible []Entity) string {
-	for _, e := range eligible {
-		if e.Result.Kind == domain.ResultKindArtist && e.Result.Extras.TopPick {
-			return matchName(e.Result.Title)
-		}
-	}
-	return ""
 }
 
 var creditSeparatorRe = regexp.MustCompile(`(?i)\s*(?:&|,|\s+x\s+|\b(?:featuring|feat|ft)\b\.?)\s*`)
@@ -114,10 +89,6 @@ func creditNames(credit string) []string {
 	return names
 }
 
-func creditsArtist(r domain.SearchResult, artistNorm string) bool {
-	return matchName(r.Subtitle) == artistNorm || slices.Contains(creditNames(r.Subtitle), artistNorm)
-}
-
 func hasBrowseableSource(r domain.SearchResult) bool {
 	if r.Kind == domain.ResultKindTrack {
 		return true
@@ -128,17 +99,6 @@ func hasBrowseableSource(r domain.SearchResult) bool {
 		}
 	}
 	return false
-}
-
-func prominenceOf(r domain.SearchResult) float64 {
-	raw := r.FanCount
-	if r.Kind == domain.ResultKindTrack {
-		raw = r.ProviderRank
-	}
-	if raw <= 0 {
-		return 0
-	}
-	return math.Log1p(float64(raw))
 }
 
 func rrfScore(bestRank map[domain.Provider]int) float64 {
@@ -174,17 +134,19 @@ func TailNoiseInTopK(results []domain.SearchResult, k int) int {
 }
 
 func RankPipeline(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
-	return RankPipelineWith(perProvider, queryNorm, RankOptions{})
+	return RankAsServed(perProvider, queryNorm, RankOptions{})
+}
+
+func RankAsServed(perProvider [][]domain.SearchResult, queryNorm string, opts RankOptions) []domain.SearchResult {
+	return RankWith(Merge(perProvider), queryNorm, opts)
 }
 
 type RankOptions struct {
-	TailDemotion        bool
-	CrossKindProminence bool
-	Behavioral          map[string]float64
+	TailDemotion bool
 }
 
 func (o RankOptions) config() rankConfig {
-	cfg := rankConfig{demote: demoteNothing, behavioral: o.Behavioral, prominence: o.CrossKindProminence}
+	cfg := rankConfig{demote: demoteNothing}
 	if o.TailDemotion {
 		cfg.demote = isLowConfidenceTail
 	}
@@ -195,26 +157,10 @@ func RankWith(entities []Entity, queryNorm string, opts RankOptions) []domain.Se
 	return rankWith(entities, queryNorm, opts.config())
 }
 
-func Reshape(ranked []domain.SearchResult) []domain.SearchResult {
-	return CollapseArtistDuplicates(EnforceDiversity(DropCollabArtistCards(ranked)))
-}
-
-func RankPipelineWith(
-	perProvider [][]domain.SearchResult,
-	queryNorm string,
-	opts RankOptions,
-) []domain.SearchResult {
-	return Reshape(RankWith(Merge(perProvider), queryNorm, opts))
-}
-
 func RankByProviderOrder(perProvider [][]domain.SearchResult) []domain.SearchResult {
 	entities := Merge(perProvider)
 	sort.SliceStable(entities, func(i, j int) bool {
 		return rrfScore(entities[i].BestRank) > rrfScore(entities[j].BestRank)
 	})
 	return resultsOf(entities)
-}
-
-func RankPipelineNoReshape(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
-	return Rank(Merge(perProvider), queryNorm)
 }

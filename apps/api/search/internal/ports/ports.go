@@ -212,15 +212,6 @@ type QueryCount struct {
 	Count     int
 }
 
-type BehavioralSignal struct {
-	ResultSignature string
-	Score           float64
-}
-
-type ListeningSignalStore interface {
-	SatisfactionSignals(ctx context.Context, since time.Time) ([]BehavioralSignal, error)
-}
-
 type EventQuery interface {
 	NoResultSearches(ctx context.Context, since time.Time, limit int) ([]QueryCount, error)
 	NonZeroNoClickQueries(ctx context.Context, since time.Time, limit int) ([]QueryCount, error)

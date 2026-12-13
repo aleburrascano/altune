@@ -126,7 +126,7 @@ func (s *slateResolver) mergeRankEnrich(
 	stages *stageTimings,
 ) []domain.SearchResult {
 	_, rankDone := timeStage(ctx, s.now, "rank", &stages.rank)
-	ranked := RankPipelineWith(perProvider, queryNorm, s.ranking.RankOptions())
+	ranked := RankWith(Merge(perProvider), queryNorm, s.ranking.RankOptions())
 
 	for i := range ranked {
 		ranked[i].Signature = domain.ResultSignature(ranked[i])

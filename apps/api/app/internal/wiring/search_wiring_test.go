@@ -1,7 +1,6 @@
 package wiring_test
 
 import (
-	"altune/api/app/internal/jobs"
 	"altune/api/app/internal/wiring"
 	"altune/api/platform/outbound/outboundtest"
 	"altune/api/search"
@@ -91,25 +90,6 @@ func TestDiscovery_RequestPathProviderCallsAreCountedOnce(t *testing.T) {
 				t.Errorf("provider counters moved by %d over %d provider calls, want one count per call", counted, calls)
 			}
 		})
-	}
-}
-
-func TestDiscovery_AFailedBehavioralRankingRefreshIsLoggedAndCounted(t *testing.T) {
-	cfg := jwksConfig(t)
-	cfg.BehavioralRankingEnabled = true
-	run := assembleLogging(t, cfg)
-
-	var h background.JobHealth
-	timingtest.Within(3*time.Second, func() bool {
-		h = jobHealth(t, run.assembly, jobs.BehavioralRankingRefresh)
-		return h.Failures != 0
-	})
-
-	if h.Failures == 0 || h.LastFailure.IsZero() {
-		t.Fatalf("ranking refresh health = %+v, want a counted failure with its time against an unreachable store", h)
-	}
-	if want := `level=WARN msg="behavioral ranking refresh failed" error=`; !strings.Contains(run.logs.String(), want) {
-		t.Errorf("failure line drifted: want %q in\n%s", want, run.logs.String())
 	}
 }
 

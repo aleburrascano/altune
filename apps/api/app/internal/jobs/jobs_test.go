@@ -28,10 +28,10 @@ import (
 	"time"
 )
 
-var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.BehavioralRankingRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
+var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
-	want := map[jobs.Name]string{jobs.EvalMeter: "eval meter", jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.BehavioralRankingRefresh: "behavioral ranking refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
+	want := map[jobs.Name]string{jobs.EvalMeter: "eval meter", jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
 	for name, wire := range want {
 		if string(name) != wire {
 			t.Errorf("job %q goes on the wire as %q, want %q", wire, name, wire)
@@ -56,7 +56,7 @@ func TestDisableAtStartup_AcceptsEveryJobButTheAlwaysOnErasure(t *testing.T) {
 }
 
 func TestAlertable_PinnedInOrder(t *testing.T) {
-	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.BehavioralRankingRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
+	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
 	if got := jobs.AlertableJobs(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Alertable() = %v, want %v", got, want)
 	}
@@ -295,14 +295,14 @@ func TestEveryInstance_RunsWithoutLeadershipAndHonoursItsKillSwitch(t *testing.T
 		t.Cleanup(cancel)
 
 		var runs atomic.Int32
-		r.EveryInstance(ctx, jobs.BehavioralRankingRefresh, time.Millisecond, func(context.Context) error {
+		r.EveryInstance(ctx, jobs.RouteOutcomeFlush, time.Millisecond, func(context.Context) error {
 			runs.Add(1)
 			return nil
 		})
 
 		waitForAtLeast(t, &runs, 3)
-		if _, ok := r.SetEnabled(jobs.BehavioralRankingRefresh, false); !ok {
-			t.Fatal("SetEnabled must find the behavioral ranking refresh job")
+		if _, ok := r.SetEnabled(jobs.RouteOutcomeFlush, false); !ok {
+			t.Fatal("SetEnabled must find the route outcome flush job")
 		}
 		time.Sleep(30 * time.Millisecond)
 		baseline := runs.Load()
@@ -348,7 +348,7 @@ func TestWait_BlocksWhileAJobRunIsInFlight(t *testing.T) {
 		started := make(chan struct{})
 		release := make(chan struct{})
 		var once sync.Once
-		r.EveryInstance(ctx, jobs.BehavioralRankingRefresh, time.Hour, func(context.Context) error {
+		r.EveryInstance(ctx, jobs.RouteOutcomeFlush, time.Hour, func(context.Context) error {
 			once.Do(func() { close(started) })
 			<-release
 			return nil
@@ -797,11 +797,11 @@ func TestTicker_RefusesAJobTheTableRunsOnEveryInstance(t *testing.T) {
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
 
 	msg := registrationPanic(func() {
-		r.Ticker(jobs.BehavioralRankingRefresh, time.Hour, func(context.Context) error { return nil })
+		r.Ticker(jobs.RouteOutcomeFlush, time.Hour, func(context.Context) error { return nil })
 	})
 
-	if !strings.Contains(msg, string(jobs.BehavioralRankingRefresh)) {
-		t.Fatalf("Ticker(%q) panic = %q, want a refusal naming the job", jobs.BehavioralRankingRefresh, msg)
+	if !strings.Contains(msg, string(jobs.RouteOutcomeFlush)) {
+		t.Fatalf("Ticker(%q) panic = %q, want a refusal naming the job", jobs.RouteOutcomeFlush, msg)
 	}
 }
 
@@ -812,7 +812,7 @@ func TestRunner_RefusesToRegisterAJobWithoutATicker(t *testing.T) {
 		r.Ticker("rollup", time.Hour, func(context.Context) error { return nil })
 	})
 	everyMsg := registrationPanic(func() {
-		r.EveryInstance(t.Context(), jobs.BehavioralRankingRefresh, time.Hour, func(context.Context) error { return nil })
+		r.EveryInstance(t.Context(), jobs.RouteOutcomeFlush, time.Hour, func(context.Context) error { return nil })
 	})
 
 	noClock := jobs.Runner{NewTicker: clock.NewTicker}

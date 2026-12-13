@@ -60,7 +60,7 @@ var (
 	NewOwnershipEnrichmentService = service.NewOwnershipEnrichmentService
 	NewOwnershipReader            = service.NewOwnershipReader
 	RunSmokeEval                  = service.RunSmokeEval
-	RankAsServed                  = service.RankPipelineWith
+	RankAsServed                  = service.RankAsServed
 	RankByProviderOrder           = service.RankByProviderOrder
 	ResultSignature               = domain.ResultSignature
 	NewPostgresEventStore         = persistence.NewPostgresEventStore

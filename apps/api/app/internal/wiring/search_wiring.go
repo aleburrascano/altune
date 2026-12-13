@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -70,8 +69,6 @@ func (a *searchWiring) discoveryDeps(ctx context.Context, transport http.RoundTr
 	deps.Activity = a.eventTap
 	return deps
 }
-
-const behavioralRankingRefreshInterval = 30 * time.Minute
 
 type evalRunner func(ctx context.Context) (search.SmokeResult, error)
 

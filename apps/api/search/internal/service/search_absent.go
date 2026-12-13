@@ -81,7 +81,6 @@ func AbsentCollaborators() Collaborators {
 		ResultCache:   NoResultCache{},
 		ProviderCache: NoProviderResultCache{},
 		HeldSlates:    NoResultCache{},
-		Behavior:      NoBehavioralScoring{},
 
 		ExplorationDraw: random.Real,
 		DeadlineTimer:   clock.NewTimer,

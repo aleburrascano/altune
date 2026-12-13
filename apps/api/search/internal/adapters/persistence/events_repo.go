@@ -19,7 +19,6 @@ import (
 var (
 	_ ports.EventStore               = (*PostgresEventStore)(nil)
 	_ ports.EventQuery               = (*PostgresEventStore)(nil)
-	_ ports.ListeningSignalStore     = (*PostgresEventStore)(nil)
 	_ ports.DiscographyQualityReader = (*PostgresEventStore)(nil)
 	_ ports.DeletedUserDataEraser    = (*PostgresEventStore)(nil)
 )
@@ -186,62 +185,6 @@ func (r *PostgresEventStore) NonZeroNoClickQueries(ctx context.Context, since ti
 		return nil, fmt.Errorf("query no-click events: %w", err)
 	}
 	return scanQueryCounts(rows)
-}
-
-const shortDwellThresholdMs = 20000
-
-const perUserSignalCap = 3
-
-const shownResultWindow = 24 * time.Hour
-
-var satisfactionSignalsSQL = fmt.Sprintf(`SELECT sig, SUM(user_score)::float8 AS score
-	FROM (
-		SELECT ev.payload->>'%[1]s' AS sig,
-			ev.user_id,
-			LEAST(COUNT(*) FILTER (WHERE ev.event_type IN ($5, $7)), $3)
-			- LEAST(COUNT(*) FILTER (WHERE ev.event_type = $6
-				AND CASE WHEN jsonb_typeof(ev.payload->'%[2]s') = 'number'
-					THEN (ev.payload->>'%[2]s')::numeric < $2 ELSE false END), $3) AS user_score
-		FROM search_events ev
-		WHERE ev.occurred_at >= $1
-			AND ev.event_type IN ($5, $6, $7)
-			AND COALESCE(ev.payload->>'%[1]s', '') <> ''
-			AND EXISTS (
-				SELECT 1 FROM search_events sp
-				WHERE sp.user_id = ev.user_id
-					AND sp.event_type = $8
-					AND sp.occurred_at <= ev.occurred_at + interval '1 minute'
-					AND sp.occurred_at >= ev.occurred_at - ($4 * interval '1 second')
-					AND sp.payload->'%[3]s' @> jsonb_build_array(ev.payload->>'%[1]s')
-			)
-		GROUP BY sig, ev.user_id
-	) per_user
-	GROUP BY sig
-	HAVING SUM(user_score) <> 0`,
-	domain.PayloadKeyResultSignature, domain.PayloadKeyDwellMs, domain.PayloadKeyShownSignatures)
-
-func (r *PostgresEventStore) SatisfactionSignals(ctx context.Context, since time.Time) ([]ports.BehavioralSignal, error) {
-	rows, err := r.pool.Query(ctx, satisfactionSignalsSQL,
-		since, shortDwellThresholdMs, perUserSignalCap, int64(shownResultWindow/time.Second),
-		domain.InteractionTypePlay.String(),
-		domain.InteractionTypeSkip.String(),
-		domain.InteractionTypeCompleted.String(),
-		domain.InteractionTypeSearchPerformed.String(),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("query satisfaction signals: %w", err)
-	}
-	collected, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ports.BehavioralSignal, error) {
-		var sig ports.BehavioralSignal
-		if err := row.Scan(&sig.ResultSignature, &sig.Score); err != nil {
-			return sig, fmt.Errorf("scan satisfaction signal: %w", err)
-		}
-		return sig, nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("collect satisfaction signals: %w", err)
-	}
-	return collected, nil
 }
 
 const abandonedSearchesSQL = `SELECT sp.query_norm, COUNT(*) AS cnt

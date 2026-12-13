@@ -14,24 +14,23 @@ import (
 type Name string
 
 const (
-	EvalMeter                Name = "eval meter"
-	AlertMonitor             Name = "alert monitor"
-	OrphanedAudioReconcile   Name = "orphaned audio reconcile"
-	DiscographyEventPrune    Name = "discography event prune"
-	SpellingHintsRefresh     Name = "vocabulary refresh"
-	BehavioralRankingRefresh Name = "behavioral ranking refresh"
-	DeletedUserDataErasure   Name = "deleted identity erasure"
-	AcquisitionSourceCanary  Name = "acquisition source canary"
-	StreamRecovery           Name = "stream recovery"
-	AcquisitionPrune         Name = "acquisition prune"
-	AcquisitionUpgrade       Name = "acquisition upgrade"
-	UnreleasedRefresh        Name = "unreleased refresh"
-	AcquisitionRequeue       Name = "acquisition requeue"
-	PipelineEventRelay       Name = "pipeline event relay"
-	SLOLive                  Name = "slo live eval"
-	SLORollup                Name = "slo rollup"
-	RouteOutcomeFlush        Name = "route outcome flush"
-	TelemetryRefusalFlush    Name = "telemetry refusal flush"
+	EvalMeter               Name = "eval meter"
+	AlertMonitor            Name = "alert monitor"
+	OrphanedAudioReconcile  Name = "orphaned audio reconcile"
+	DiscographyEventPrune   Name = "discography event prune"
+	SpellingHintsRefresh    Name = "vocabulary refresh"
+	DeletedUserDataErasure  Name = "deleted identity erasure"
+	AcquisitionSourceCanary Name = "acquisition source canary"
+	StreamRecovery          Name = "stream recovery"
+	AcquisitionPrune        Name = "acquisition prune"
+	AcquisitionUpgrade      Name = "acquisition upgrade"
+	UnreleasedRefresh       Name = "unreleased refresh"
+	AcquisitionRequeue      Name = "acquisition requeue"
+	PipelineEventRelay      Name = "pipeline event relay"
+	SLOLive                 Name = "slo live eval"
+	SLORollup               Name = "slo rollup"
+	RouteOutcomeFlush       Name = "route outcome flush"
+	TelemetryRefusalFlush   Name = "telemetry refusal flush"
 )
 
 type jobSpec struct {
@@ -45,7 +44,6 @@ var jobTable = []jobSpec{
 	{name: OrphanedAudioReconcile, alertable: true, switchable: true},
 	{name: DiscographyEventPrune, alertable: true, switchable: true},
 	{name: SpellingHintsRefresh, alertable: true, switchable: true},
-	{name: BehavioralRankingRefresh, alertable: true, switchable: true, everyInstance: true},
 	{name: DeletedUserDataErasure, alertable: true, switchable: false},
 	{name: AcquisitionSourceCanary, alertable: true, switchable: true},
 	{name: StreamRecovery, alertable: false, switchable: true},

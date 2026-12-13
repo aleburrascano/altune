@@ -73,8 +73,6 @@ var (
 	ErrActivityCollaboratorRequired        = errors.New("record event service needs its event store, activity feed and clock, pass the noop feed to switch the feed off")
 	ErrArtistPageCollaboratorRequired      = errors.New("artist page services need every collaborator, pass the null adapter to switch one off")
 	ErrArtworkCollaboratorRequired         = errors.New("artwork filler needs every collaborator, pass the absent adapter to switch one off")
-	ErrBehaviorRequired                    = errors.New("ranking experiments need a behavioral scorer, pass NoBehavioralScoring to switch it off")
-	ErrBehavioralConsumerRequired          = errors.New("behavioral scoring needs its listening feedback consumer and clock")
 	ErrDetailsCollaboratorRequired         = errors.New("enrichment service needs every collaborator, pass the null object to switch one off")
 	ErrFavoritesCollaboratorRequired       = errors.New("favorites services need their repository, pass the absent adapter to switch it off")
 	ErrHandlerClockRequired                = errors.New("handler: the discovery handler requires a clock")

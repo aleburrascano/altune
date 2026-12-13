@@ -509,7 +509,6 @@ func TestNewService_RefusesEveryMissingCollaborator(t *testing.T) {
 		"resultCache":     withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ResultCache = nil }),
 		"providerCache":   withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ProviderCache = nil }),
 		"heldSlates":      withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.HeldSlates = nil }),
-		"behavior":        withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Behavior = nil }),
 		"explorationDraw": withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.ExplorationDraw = nil }),
 		"deadlineTimer":   withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.DeadlineTimer = nil }),
 		"now":             withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Now = nil }),
@@ -557,34 +556,18 @@ func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
 	providers := func() []ports.SearchProvider {
 		return []ports.SearchProvider{
 			&memory.FakeProvider{Provider: domain.ProviderSoundCloud, Results: []domain.SearchResult{
-				memory.Track("Humble", "Tail Artist", domain.ProviderSoundCloud, memory.WithPopularity(90)),
+				memory.Track("Humble", "A Tail Artist", domain.ProviderSoundCloud),
 			}},
 			&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{
 				memory.DeezerTrack("Humble", "Solid Artist", 10),
 			}},
 		}
 	}
-	if got, want := rankedArtists(t, providers(), service.SearchSettings{}), []string{"Tail Artist", "Solid Artist"}; !slices.Equal(got, want) {
-		t.Fatalf("without the option: %v, want %v (the more popular track first)", got, want)
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{}), []string{"A Tail Artist", "Solid Artist"}; !slices.Equal(got, want) {
+		t.Fatalf("without the option: %v, want %v (the name tiebreak puts the tail track first)", got, want)
 	}
-	if got, want := rankedArtists(t, providers(), service.SearchSettings{TailDemotion: true}), []string{"Solid Artist", "Tail Artist"}; !slices.Equal(got, want) {
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{TailDemotion: true}), []string{"Solid Artist", "A Tail Artist"}; !slices.Equal(got, want) {
 		t.Errorf("with tail demotion: %v, want %v", got, want)
-	}
-}
-
-func TestWithCrossKindProminence_RanksTheMoreProminentTrackFirst(t *testing.T) {
-	prominent := memory.DeezerTrack("Humble", "Prominent Artist", 10)
-	prominent.ProviderRank = 1000
-	popular := memory.DeezerTrack("Humble", "Popular Artist", 90)
-	popular.ProviderRank = 1
-	providers := func() []ports.SearchProvider {
-		return []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{popular, prominent}}}
-	}
-	if got, want := rankedArtists(t, providers(), service.SearchSettings{}), []string{"Popular Artist", "Prominent Artist"}; !slices.Equal(got, want) {
-		t.Fatalf("without the option: %v, want %v (the more popular track first)", got, want)
-	}
-	if got, want := rankedArtists(t, providers(), service.SearchSettings{CrossKindProminence: true}), []string{"Prominent Artist", "Popular Artist"}; !slices.Equal(got, want) {
-		t.Errorf("with cross-kind prominence: %v, want %v", got, want)
 	}
 }
 

@@ -65,7 +65,6 @@ type Collaborators struct {
 	ResultCache   ports.ResultCache
 	ProviderCache ports.ProviderResultCache
 	HeldSlates    ports.HeldResultsCache
-	Behavior      BehavioralScorer
 
 	ExplorationDraw random.Unit
 	DeadlineTimer   clock.TimerFunc
@@ -91,7 +90,6 @@ func (c Collaborators) missing(bg *background.Tracker, breaker *CircuitBreaker) 
 		{"resultCache", c.ResultCache == nil},
 		{"providerCache", c.ProviderCache == nil},
 		{"heldSlates", c.HeldSlates == nil},
-		{"behavior", c.Behavior == nil},
 		{"explorationDraw", c.ExplorationDraw == nil},
 		{"deadlineTimer", c.DeadlineTimer == nil},
 		{"now", c.Now == nil},
@@ -112,11 +110,10 @@ type serviceConfig struct {
 }
 
 type SearchSettings struct {
-	TailDemotion        bool
-	CrossKindProminence bool
-	ExplorationRate     float64
-	Deadline            time.Duration
-	ProviderTimeouts    map[domain.Provider]time.Duration
+	TailDemotion     bool
+	ExplorationRate  float64
+	Deadline         time.Duration
+	ProviderTimeouts map[domain.Provider]time.Duration
 }
 
 func (s SearchSettings) apply(cfg *serviceConfig) error {
@@ -132,7 +129,6 @@ func (s SearchSettings) apply(cfg *serviceConfig) error {
 		}
 	}
 	cfg.ranking.TailDemotion = s.TailDemotion
-	cfg.ranking.CrossKindProminence = s.CrossKindProminence
 	cfg.ranking.ExplorationRate = s.ExplorationRate
 	cfg.deadline = s.Deadline
 	cfg.timeouts = s.ProviderTimeouts
@@ -151,7 +147,7 @@ func NewSearchService(bg *background.Tracker, providers []ports.SearchProvider, 
 	if missing := c.missing(bg, circuitBreaker); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s", domain.ErrSearchCollaboratorRequired, strings.Join(missing, ", "))
 	}
-	cfg := serviceConfig{awaitDeadline: noDeadline, ranking: RankingConfig{Behavior: c.Behavior, ExplorationDraw: c.ExplorationDraw}}
+	cfg := serviceConfig{awaitDeadline: noDeadline, ranking: RankingConfig{ExplorationDraw: c.ExplorationDraw}}
 	if err := settings.apply(&cfg); err != nil {
 		return nil, err
 	}
@@ -178,10 +174,7 @@ func assembleService(providers []ports.SearchProvider, circuitBreaker *CircuitBr
 	if err != nil {
 		return nil, fmt.Errorf("vocabulary ingestor: %w", err)
 	}
-	ranking, err := NewRankingExperiments(cfg.ranking, bg)
-	if err != nil {
-		return nil, fmt.Errorf("ranking experiments: %w", err)
-	}
+	ranking := NewRankingExperiments(cfg.ranking, bg)
 	cache := newSearchResultCache(c.ResultCache, c.HeldSlates)
 	return &SearchService{
 		circuitBreaker: circuitBreaker,
@@ -384,13 +377,6 @@ func pageOf(ranked []domain.SearchResult, offset, limit int) []domain.SearchResu
 		end = len(ranked)
 	}
 	return ranked[offset:end]
-}
-
-func (s *SearchService) RefreshBehavioralScores(ctx context.Context) error {
-	if err := s.ranking.RefreshBehavioralScores(ctx); err != nil {
-		return fmt.Errorf("refresh behavioral scores: %w", err)
-	}
-	return nil
 }
 
 func (s *SearchService) ProviderAnswers(ctx context.Context, query *domain.SearchQuery) [][]domain.SearchResult {

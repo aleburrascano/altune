@@ -139,13 +139,11 @@ func searchProviderSettings(cfg *config.Config) search.ProviderSettings {
 
 func searchSettings(cfg *config.Config) search.SearchSettings {
 	return search.SearchSettings{
-		Deadline:            cfg.DiscoverySearchDeadline,
-		TailDemotion:        cfg.TailDemotionEnabled,
-		CrossKindProminence: cfg.CrossKindProminenceEnabled,
-		Exploration:         cfg.ExplorationEnabled,
-		ExplorationRate:     cfg.ExplorationRate,
-		BehavioralRanking:   cfg.BehavioralRankingEnabled,
-		ProviderCacheTTL:    cfg.DiscoveryProviderCacheTTL,
+		Deadline:         cfg.DiscoverySearchDeadline,
+		TailDemotion:     cfg.TailDemotionEnabled,
+		Exploration:      cfg.ExplorationEnabled,
+		ExplorationRate:  cfg.ExplorationRate,
+		ProviderCacheTTL: cfg.DiscoveryProviderCacheTTL,
 	}
 }
 

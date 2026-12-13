@@ -137,8 +137,6 @@ type Config struct {
 	EvalMeterEnabled           bool    `env:"EVAL_METER_ENABLED" envDefault:"false"`
 	SLOEval                    string  `env:"SLO_EVAL" envDefault:"off"`
 	TailDemotionEnabled        bool    `env:"TAIL_DEMOTION_ENABLED" envDefault:"false"`
-	CrossKindProminenceEnabled bool    `env:"CROSS_KIND_PROMINENCE_ENABLED" envDefault:"true"`
-	BehavioralRankingEnabled   bool    `env:"BEHAVIORAL_RANKING_ENABLED" envDefault:"false"`
 	ExplorationEnabled         bool    `env:"EXPLORATION_ENABLED" envDefault:"false"`
 	ExplorationRate            float64 `env:"EXPLORATION_RATE" envDefault:"0.03"`
 	AcquisitionConfidenceFloor float64 `env:"ACQUISITION_CONFIDENCE_FLOOR" envDefault:"0.5"`

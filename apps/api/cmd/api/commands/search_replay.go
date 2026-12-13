@@ -35,7 +35,7 @@ func RunSearchReplayCapture(cfg *config.Config, in io.Reader, out, report io.Wri
 }
 
 func RunSearchReplayScore(cfg *config.Config, in io.Reader, out io.Writer) error {
-	asServed := search.RankOptions{TailDemotion: cfg.TailDemotionEnabled, CrossKindProminence: cfg.CrossKindProminenceEnabled}
+	asServed := search.RankOptions{TailDemotion: cfg.TailDemotionEnabled}
 	comparison, err := searchreplay.ScoreRecords(in, []searchreplay.Ranker{
 		{Name: "as served", Rank: func(perProvider [][]search.SearchResult, queryNorm string) []search.SearchResult {
 			return search.RankAsServed(perProvider, queryNorm, asServed)
