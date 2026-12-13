@@ -4,7 +4,7 @@ const IDENTIFIER = /^[a-z][a-z0-9_]*$/;
 const RANGE = /^(\d+)-(\d+)$/;
 const COMPARABLE = ['boolean', 'integer', 'number', 'enum'];
 const ORDERED = ['integer', 'number'];
-const ALIAS = { start: 's', end: 'e' };
+const ALIAS = { start: 's', end: 'e', otherwise: 'e' };
 
 function snake(stem) {
   return stem.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`).replace(/^_/, '');

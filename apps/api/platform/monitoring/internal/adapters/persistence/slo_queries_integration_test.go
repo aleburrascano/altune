@@ -17,6 +17,7 @@ type synthEvent struct {
 	Table         string         `json:"table"`
 	EventType     string         `json:"event_type"`
 	CorrelationID string         `json:"correlation_id"`
+	SearchID      string         `json:"search_id"`
 	OffsetMs      int            `json:"offset_ms"`
 	Payload       map[string]any `json:"payload"`
 	Platform      string         `json:"platform"`
@@ -27,6 +28,20 @@ func (e synthEvent) platformOrWeb() string {
 		return "web"
 	}
 	return e.Platform
+}
+
+func searchIDColumn(e synthEvent) string {
+	if e.SearchID == "" {
+		return ""
+	}
+	return ", search_id"
+}
+
+func searchIDValue(e synthEvent) string {
+	if e.SearchID == "" {
+		return ""
+	}
+	return ", $8::uuid"
 }
 
 type synthJourneys struct {
@@ -79,11 +94,17 @@ func seedJourney(t *testing.T, tx pgx.Tx, events []synthEvent, syncedFromProd bo
 			seedOpenEvent(t, tx, event)
 			continue
 		}
-		if _, err := tx.Exec(t.Context(),
-			`INSERT INTO `+event.Table+` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod)
-			 VALUES ($1, $2, $3, $4::jsonb, $5, $7, '1.0', $6)`,
+		args := []any{
 			synthUser, event.EventType, event.CorrelationID, string(payload),
-			synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond), syncedFromProd, event.platformOrWeb()); err != nil {
+			synthBase.Add(time.Duration(event.OffsetMs) * time.Millisecond), syncedFromProd, event.platformOrWeb(),
+		}
+		if event.SearchID != "" {
+			args = append(args, event.SearchID)
+		}
+		if _, err := tx.Exec(t.Context(),
+			`INSERT INTO `+event.Table+` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod`+searchIDColumn(event)+`)
+			 VALUES ($1, $2, $3, $4::jsonb, $5, $7, '1.0', $6`+searchIDValue(event)+`)`,
+			args...); err != nil {
 			t.Fatalf("seed %s %s: %v", event.Table, event.EventType, err)
 		}
 	}
@@ -178,7 +199,7 @@ func TestSLOQueries_RowsCopiedFromProdDoNotMoveTheCounts(t *testing.T) {
 			before, beforeTotal := runQuery(t, tx, queries[spec.Query], spec.Column)
 
 			seedJourney(t, tx, answersEarly(pair.Good, pair.Bad[0].CorrelationID), true)
-			seedJourney(t, tx, withCorrelation(pair.Bad, "copied-bad"), true)
+			seedJourney(t, tx, withCorrelation(pair.Bad, "00000000-0000-4000-8000-0000000000e1"), true)
 			after, afterTotal := runQuery(t, tx, queries[spec.Query], spec.Column)
 
 			if after != before || afterTotal != beforeTotal {
@@ -256,6 +277,9 @@ func withCorrelation(events []synthEvent, correlation string) []synthEvent {
 	out := make([]synthEvent, len(events))
 	for i, event := range events {
 		event.CorrelationID = correlation
+		if event.SearchID != "" {
+			event.SearchID = correlation
+		}
 		out[i] = event
 	}
 	return out

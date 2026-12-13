@@ -68,6 +68,31 @@
       "example": { "elapsed_ms": 100 }
     },
     {
+      "name": "pick_made",
+      "channel": "discovery",
+      "status": "live",
+      "senders": { "web": "outbox", "ios": "outbox" },
+      "aliases": [],
+      "meaning": "A person picked a result.",
+      "fields": {
+        "position": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      },
+      "example": { "position": 5 }
+    },
+    {
+      "name": "search_left",
+      "channel": "discovery",
+      "status": "live",
+      "senders": { "web": "outbox", "ios": "outbox" },
+      "aliases": [],
+      "meaning": "A person left a results page.",
+      "fields": {
+        "refined_ms": { "type": "integer", "minimum": 0, "maximum": 86400000 },
+        "no_pick": { "type": "boolean" }
+      },
+      "example": { "refined_ms": 250, "no_pick": true }
+    },
+    {
       "name": "page_scrolled",
       "channel": "discovery",
       "status": "live",

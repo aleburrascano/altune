@@ -1,0 +1,102 @@
+package persistence_test
+
+import (
+	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/shared/dbtest"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+const verdictSLO = "search-top-result-right"
+
+type searchRow struct {
+	search    string
+	eventType string
+	payload   string
+	offset    time.Duration
+}
+
+func seedSearchRows(t *testing.T, tx pgx.Tx, rows []searchRow) {
+	t.Helper()
+	for _, row := range rows {
+		if _, err := tx.Exec(t.Context(),
+			`INSERT INTO search_events (user_id, event_type, search_id, payload, occurred_at, platform, app_version)
+			 VALUES ($1, $2, $3::uuid, $4::jsonb, $5, 'web', '1.0')`,
+			synthUser, row.eventType, row.search, row.payload, synthBase.Add(row.offset)); err != nil {
+			t.Fatalf("seed %s: %v", row.eventType, err)
+		}
+	}
+}
+
+func verdictSpec(t *testing.T) domain.SLOSpec {
+	t.Helper()
+	for _, spec := range domain.SLOSpecs() {
+		if spec.Name == verdictSLO {
+			return spec
+		}
+	}
+	t.Fatalf("%s is not a defined SLO", verdictSLO)
+	return domain.SLOSpec{}
+}
+
+func TestSLOQueries_TopResultRightCountsOneVerdictPerSearch(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	const (
+		firstThenSecond = "00000000-0000-4000-8000-0000000000f1"
+		lowerPick       = "00000000-0000-4000-8000-0000000000f2"
+		refined         = "00000000-0000-4000-8000-0000000000f3"
+		left            = "00000000-0000-4000-8000-0000000000f4"
+	)
+	tx := inTx(t, dbtest.Pool(t))
+	seedSearchRows(t, tx, []searchRow{
+		{firstThenSecond, "result_picked", `{"position":0}`, time.Second},
+		{firstThenSecond, "result_picked", `{"position":3}`, 5 * time.Second},
+		{firstThenSecond, "search_ended", `{"no_pick":false}`, 6 * time.Second},
+		{lowerPick, "result_picked", `{"position":2}`, time.Second},
+		{refined, "search_ended", `{"no_pick":true,"refined_ms":4000}`, time.Second},
+		{left, "search_ended", `{"no_pick":true}`, time.Second},
+	})
+	spec := verdictSpec(t)
+
+	good, total := runQuery(t, tx, queriesByID()[spec.Query], spec.Column)
+
+	if good != 1 || total != 3 {
+		t.Errorf("%s counted good=%d total=%d, want good=1 total=3", verdictSLO, good, total)
+	}
+}
+
+func TestSLOQueries_TopResultRightJudgesTheFirstPickByTimeNotByInsertOrder(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	const search = "00000000-0000-4000-8000-0000000000f5"
+	tx := inTx(t, dbtest.Pool(t))
+	seedSearchRows(t, tx, []searchRow{
+		{search, "result_picked", `{"position":4}`, 5 * time.Second},
+		{search, "result_picked", `{"position":0}`, time.Second},
+	})
+	spec := verdictSpec(t)
+
+	good, total := runQuery(t, tx, queriesByID()[spec.Query], spec.Column)
+
+	if good != 1 || total != 1 {
+		t.Errorf("%s counted good=%d total=%d, want good=1 total=1", verdictSLO, good, total)
+	}
+}
+
+func TestSLOQueries_TopResultRightCountsAPickBeforeARefineOnce(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	const search = "00000000-0000-4000-8000-0000000000f6"
+	tx := inTx(t, dbtest.Pool(t))
+	seedSearchRows(t, tx, []searchRow{
+		{search, "result_picked", `{"position":2}`, time.Second},
+		{search, "search_ended", `{"no_pick":true,"refined_ms":900}`, 2 * time.Second},
+	})
+	spec := verdictSpec(t)
+
+	good, total := runQuery(t, tx, queriesByID()[spec.Query], spec.Column)
+
+	if good != 0 || total != 1 {
+		t.Errorf("%s counted good=%d total=%d, want good=0 total=1", verdictSLO, good, total)
+	}
+}

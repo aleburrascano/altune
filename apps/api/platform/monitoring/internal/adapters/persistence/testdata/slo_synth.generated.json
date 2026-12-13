@@ -5379,6 +5379,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "8c6f9f33-0b4a-431c-80c4-23995f307fbc",
+          "search_id": "8c6f9f33-0b4a-431c-80c4-23995f307fbc",
           "offset_ms": 0,
           "payload": {
             "position": 0,
@@ -5392,6 +5393,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "8dd3d510-27b1-4a0b-87c0-b88f18199740",
+          "search_id": "8dd3d510-27b1-4a0b-87c0-b88f18199740",
           "offset_ms": 0,
           "payload": {
             "position": 1,

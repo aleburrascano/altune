@@ -32,6 +32,8 @@ OpenSLO allows any prefixed key, and the feature files use these:
 | `altune.app/says` | The journey in the person's words. |
 | `altune.app/start` | The one catalog event that starts the clock. Left out when the SLO counts one event that carries its fields. |
 | `altune.app/end` | The one catalog event that stops it, or that is counted. Every `client-events` SLO has one. |
+| `altune.app/per` | Optional, `search_id`, on a discovery SLO with no start. The SLO counts one verdict per search, not one per end event: the earliest end event of each search (by time), or when the search has none, its `altune.app/otherwise` row. Needs `altune.app/otherwise`. |
+| `altune.app/otherwise` | The one catalog event, also discovery, whose row judges a search that has no end event, always as bad. The keys that pick its rows go under `otherwise` in the `total` spec, written like any other key and resolved against this event (`noPick: true`, `refinedMsMin: 0` for a refine). |
 | `altune.app/platform` | Optional, `web` or `ios` (the catalog's platforms). The SLO counts only the rows of that platform: the start event of a timed pair, or the event itself. An SLO for a feature one platform has, such as offline saves, sets it so the other platform's opens do not count as bad. |
 | `altune.app/pending` | Optional, a non-empty reason, on a `client-events` SLO. It holds the SLO pending even though its events are live: the reason is added to the SLO's `Pending` list, so the evaluator reports `pending-events` and counts nothing, until the reason is gone and the annotation is deleted. Use it when the events are sent but would be judged wrongly. |
 | `altune.app/valid` | Which starts count. |

@@ -7,6 +7,7 @@ const MAX_ROUTE_LENGTH = 200;
 const SHARED_EVENT_COLUMNS =
   'event_type, event_id, correlation_id, payload, occurred_at, platform, app_version';
 const SIGNED_AND_OPEN_EVENTS = `(SELECT id, user_id, ${SHARED_EVENT_COLUMNS}, synced_from_prod FROM client_events UNION ALL SELECT id, NULL::uuid AS user_id, ${SHARED_EVENT_COLUMNS}, false AS synced_from_prod FROM open_client_events)`;
+const PER_KEY_VALUE = 'search_id';
 const CHANNEL_SOURCES = { operational: SIGNED_AND_OPEN_EVENTS, discovery: 'search_events' };
 
 function tableOf(event) {
@@ -91,6 +92,38 @@ function routeOf(slo, resolution) {
   };
 }
 
+function shapeOf(hasStart, verdict) {
+  if (verdict !== undefined) return 'verdict';
+  return hasStart ? 'timed' : 'instance';
+}
+
+function verdictOf(catalog, slo, end, resolution) {
+  const before = resolution.problems.length;
+  const fail = (message) => resolution.add(slo, message);
+  if (slo.per !== PER_KEY_VALUE)
+    fail(`annotation altune.app/per must be ${PER_KEY_VALUE}, got ${JSON.stringify(slo.per)}`);
+  if (slo.start !== undefined)
+    fail('a per-search SLO counts one verdict per search, so it takes no altune.app/start');
+  if (end.channel !== 'discovery')
+    fail(`altune.app/per ${PER_KEY_VALUE} needs a discovery event, and ${end.name} is not one`);
+  const other = eventNamed(catalog, slo, 'altune.app/otherwise', slo.otherwise, resolution);
+  if (other !== undefined && other.channel !== 'discovery')
+    fail(`altune.app/otherwise ${other.name} must be a discovery event`);
+  if (other !== undefined && other.name === end.name)
+    fail('altune.app/otherwise and altune.app/end must name two events');
+  if (slo.otherwiseWhen === undefined || slo.otherwiseWhen.length === 0)
+    fail('total.otherwise must name the keys that pick the rows of altune.app/otherwise');
+  if (resolution.problems.length > before) return undefined;
+  const when = resolvePredicates(
+    `${slo.file}: ${slo.name}: total.otherwise`,
+    slo.otherwiseWhen,
+    [{ role: 'otherwise', event: other }],
+    catalog.idKinds,
+    resolution.problems,
+  );
+  return resolution.problems.length > before ? undefined : { event: other, when };
+}
+
 function eventSlo(catalog, slo, resolution) {
   const end = eventNamed(catalog, slo, 'altune.app/end', slo.end, resolution);
   const hasStart = slo.start !== undefined;
@@ -98,6 +131,10 @@ function eventSlo(catalog, slo, resolution) {
     ? eventNamed(catalog, slo, 'altune.app/start', slo.start, resolution)
     : undefined;
   if (end === undefined || (hasStart && start === undefined)) return undefined;
+  const perSearch =
+    slo.per !== undefined || slo.otherwise !== undefined || slo.otherwiseWhen !== undefined;
+  const verdict = perSearch ? verdictOf(catalog, slo, end, resolution) : undefined;
+  if (perSearch && verdict === undefined) return undefined;
   if (hasStart && start.name === end.name) {
     resolution.add(
       slo,
@@ -126,7 +163,7 @@ function eventSlo(catalog, slo, resolution) {
     resolution.problems,
   );
   if (resolution.problems.length > before) return undefined;
-  const events = hasStart ? [start, end] : [end];
+  const events = hasStart ? [start, end] : [end, ...(verdict ? [verdict.event] : [])];
   const sources = events.map((e) => CHANNEL_SOURCES[e.channel]);
   if (sources.includes(undefined)) {
     resolution.add(
@@ -137,7 +174,8 @@ function eventSlo(catalog, slo, resolution) {
   }
   const tables = events.map(tableOf);
   return {
-    shape: hasStart ? 'timed' : 'instance',
+    shape: shapeOf(hasStart, verdict),
+    otherwiseWhen: verdict?.when ?? [],
     route: '',
     routeNotStatus: 0,
     routeNotRejectReason: '',
@@ -199,6 +237,7 @@ function groupKey(slo) {
     ...slo.events,
     ...slo.sources,
     predicatesSql(slo.total),
+    predicatesSql(slo.otherwiseWhen ?? []),
     slo.platform ?? '',
   ].join('|');
 }
@@ -255,6 +294,31 @@ function instanceSql(group, goods) {
   ].join(' ');
 }
 
+function verdictSql(group, goods) {
+  const [end, otherwise] = group.events;
+  const first = `e.event_type = '${end}' AND ${predicatesSql(group.total)}`;
+  const instead = `e.event_type = '${otherwise}' AND ${predicatesSql(group.otherwiseWhen)}`;
+  const columns = goods.map(
+    (good, i) => `count(*) FILTER (WHERE e.event_type = '${end}' AND ${good}) AS good_${i}`,
+  );
+  return [
+    "SELECT COALESCE(e.platform, '') AS platform, COALESCE(e.app_version, '') AS app_version,",
+    'count(*) AS total,',
+    `${columns.join(', ')}`,
+    'FROM (SELECT DISTINCT ON (e.user_id, e.search_id) e.event_type, e.payload, e.platform, e.app_version',
+    `FROM ${group.sources[0]} e`,
+    `WHERE e.search_id IS NOT NULL AND NOT e.synced_from_prod AND e.occurred_at >= $1::timestamptz AND e.occurred_at < $2::timestamptz${platformSql('e', group.platform)}`,
+    `AND ((${first}) OR (${instead}))`,
+    `ORDER BY e.user_id, e.search_id, (e.event_type = '${end}') DESC, e.occurred_at, e.id) e`,
+    'GROUP BY 1, 2',
+  ].join(' ');
+}
+
+function sqlOf(group, goods) {
+  if (group.shape === 'timed') return timedSql(group, goods);
+  return group.shape === 'verdict' ? verdictSql(group, goods) : instanceSql(group, goods);
+}
+
 function queriesOf(slos) {
   const groups = new Map();
   for (const slo of slos.filter((s) => s.shape !== 'route')) {
@@ -267,6 +331,7 @@ function queriesOf(slos) {
         tables: slo.tables,
         sources: slo.sources,
         total: slo.total,
+        otherwiseWhen: slo.otherwiseWhen ?? [],
         platform: slo.platform ?? '',
         members: [],
       });
@@ -281,7 +346,7 @@ function queriesOf(slos) {
       m.column = `good_${j}`;
     });
     group.graceMs = graceOf(group.members);
-    const sql = group.shape === 'timed' ? timedSql(group, goods) : instanceSql(group, goods);
+    const sql = sqlOf(group, goods);
     return { id: group.id, sql, graceMs: group.shape === 'timed' ? group.graceMs : 0 };
   });
 }
