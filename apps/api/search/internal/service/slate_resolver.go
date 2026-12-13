@@ -5,38 +5,32 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
-	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
-	"log/slog"
 	"slices"
-	"time"
 )
 
 type slateResolver struct {
-	fan        *providerFanOut
-	correction *CorrectionService
-	artwork    ArtworkFill
-	ranking    *RankingExperiments
-	cache      *searchResultCache
-	flights    *sharedResolver
-	ids        ids.Source
-	now        clock.Func
+	fan     *providerFanOut
+	artwork ArtworkFill
+	ranking *RankingExperiments
+	cache   *searchResultCache
+	flights *sharedResolver
+	ids     ids.Source
+	now     clock.Func
 }
 
 type rankedResolution struct {
-	ranked         []domain.SearchResult
-	statuses       []domain.ProviderSearchResponse
-	correctedQuery string
-	originalQuery  string
-	partial        bool
-	pending        bool
-	cached         bool
-	stages         stageTimings
+	ranked   []domain.SearchResult
+	statuses []domain.ProviderSearchResponse
+	partial  bool
+	pending  bool
+	cached   bool
+	stages   stageTimings
 }
 
 func (r rankedResolution) isAuthoritative() bool {
-	return len(r.ranked) > 0 && !r.partial && !r.pending && r.correctedQuery == ""
+	return len(r.ranked) > 0 && !r.partial && !r.pending
 }
 
 func (s *slateResolver) slateForPage(
@@ -86,9 +80,6 @@ func (s *slateResolver) resolveCold(
 		ranked:   s.mergeRankEnrich(ctx, perProvider, queryNorm, &stages),
 		statuses: statuses,
 	}
-	if len(resolution.ranked) == 0 {
-		resolution = s.correctedResolution(ctx, query, statuses)
-	}
 	resolution.stages = stages
 
 	resolution.partial = anyProviderFailed(resolution.statuses)
@@ -97,26 +88,6 @@ func (s *slateResolver) resolveCold(
 		s.cache.set(ctx, queryNorm, query.Kinds, resolution.ranked)
 	}
 	return resolution
-}
-
-func (s *slateResolver) correctedResolution(
-	ctx context.Context,
-	query *domain.SearchQuery,
-	fanOutStatuses []domain.ProviderSearchResponse,
-) rankedResolution {
-	if AllProvidersFailed(fanOutStatuses) {
-		return rankedResolution{statuses: fanOutStatuses}
-	}
-	correctedQuery, originalQuery, ranked, corrStatuses := s.tryCorrection(ctx, query)
-	if correctedQuery == "" {
-		return rankedResolution{ranked: ranked, statuses: fanOutStatuses}
-	}
-	return rankedResolution{
-		ranked:         ranked,
-		statuses:       mergedStatuses(fanOutStatuses, corrStatuses),
-		correctedQuery: correctedQuery,
-		originalQuery:  originalQuery,
-	}
 }
 
 func (s *slateResolver) mergeRankEnrich(
@@ -156,56 +127,4 @@ func (s *slateResolver) inspect(
 		ranked = ranked[:query.Limit]
 	}
 	return ranked, statuses
-}
-
-const correctionTimeout = 1500 * time.Millisecond
-
-func (s *slateResolver) lookupCorrection(ctx context.Context, raw string) *CorrectionResult {
-	corrCtx, cancel := context.WithTimeout(ctx, correctionTimeout)
-	defer cancel()
-	return s.correction.CorrectAggressive(corrCtx, raw)
-}
-
-func (s *slateResolver) tryCorrection(ctx context.Context, query *domain.SearchQuery) (corrected, original string, results []domain.SearchResult, statuses []domain.ProviderSearchResponse) {
-	result := s.lookupCorrection(ctx, query.Raw)
-	if result == nil {
-		return "", "", nil, nil
-	}
-	corrNorm := music.NormalizeForMatch(result.Corrected)
-	if corrNorm == music.NormalizeForMatch(query.Raw) {
-		return "", "", nil, nil
-	}
-
-	slog.InfoContext(ctx, "search.v2.correcting",
-		logging.SearchTextAttr(query.Raw),
-		slog.Group("corrected", logging.SearchTextAttr(result.Corrected)),
-		"confidence", result.Confidence,
-	)
-
-	perProvider, corrStatuses := s.fan.fanOut(ctx, result.Corrected, query.Kinds)
-	results = s.mergeRankEnrich(ctx, perProvider, corrNorm, &stageTimings{})
-	if len(results) == 0 {
-		return "", "", nil, nil
-	}
-	return result.Corrected, query.Raw, results, corrStatuses
-}
-
-func mergedStatuses(fanOut, corrected []domain.ProviderSearchResponse) []domain.ProviderSearchResponse {
-	merged := make([]domain.ProviderSearchResponse, 0, len(corrected))
-	for _, status := range corrected {
-		merged = append(merged, worseOfPasses(status, fanOut))
-	}
-	return merged
-}
-
-func worseOfPasses(corrected domain.ProviderSearchResponse, fanOut []domain.ProviderSearchResponse) domain.ProviderSearchResponse {
-	if corrected.Status != domain.ProviderStatusOK {
-		return corrected
-	}
-	for _, status := range fanOut {
-		if status.Provider == corrected.Provider && status.Status != domain.ProviderStatusOK {
-			return status
-		}
-	}
-	return corrected
 }

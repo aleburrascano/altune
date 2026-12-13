@@ -34,8 +34,6 @@ type SearchOutput struct {
 	Results          []domain.SearchResult
 	ProviderStatuses []domain.ProviderSearchResponse
 	Partial          bool
-	CorrectedQuery   string
-	OriginalQuery    string
 	Related          []domain.RelatedGroup
 	Total            int
 	Offset           int
@@ -153,10 +151,6 @@ func assembleService(providers []ports.SearchProvider, circuitBreaker *CircuitBr
 	if err != nil {
 		return nil, fmt.Errorf("history recorder: %w", err)
 	}
-	correction, err := NewCorrectionService(c.Vocabulary)
-	if err != nil {
-		return nil, fmt.Errorf("correction: %w", err)
-	}
 	ingestor, err := NewVocabularyIngestor(c.Vocabulary, bg)
 	if err != nil {
 		return nil, fmt.Errorf("vocabulary ingestor: %w", err)
@@ -175,13 +169,12 @@ func assembleService(providers []ports.SearchProvider, circuitBreaker *CircuitBr
 				bg:             bg,
 				now:            c.Now,
 			},
-			correction: correction,
-			artwork:    c.Artwork,
-			ranking:    ranking,
-			cache:      cache,
-			flights:    newSharedResolver(),
-			ids:        c.IDs,
-			now:        c.Now,
+			artwork: c.Artwork,
+			ranking: ranking,
+			cache:   cache,
+			flights: newSharedResolver(),
+			ids:     c.IDs,
+			now:     c.Now,
 		},
 		ranking:   ranking,
 		favorites: lifter,
@@ -304,7 +297,6 @@ func (s *SearchService) execute(
 		logging.SearchTextAttr(query.Raw),
 		"results", len(shown),
 		"partial", resolution.partial,
-		"corrected", resolution.correctedQuery != "",
 		"related_groups", len(relatedGroups),
 		"cached", resolution.cached,
 		"continued", searchId == continues,
@@ -323,8 +315,6 @@ func (s *SearchService) execute(
 		Slate:            slate,
 		ProviderStatuses: resolution.statuses,
 		Partial:          resolution.partial,
-		CorrectedQuery:   resolution.correctedQuery,
-		OriginalQuery:    resolution.originalQuery,
 		Related:          relatedGroups,
 		Cached:           resolution.cached,
 	}, nil
