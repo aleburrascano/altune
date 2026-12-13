@@ -196,7 +196,7 @@ package service
 func healthy(h goapi.HealthDTO) bool { return h.Status == "ok" && h.Uptime > 0 }
 GO
   mkdir -p "$dir/scripts/ops"
-  printf '#!/usr/bin/env bash\ncurl -s "$base/observe/health" | jq -r ".status"\n' >"$dir/scripts/ops/check.sh"
+  printf '#!/usr/bin/env bash\ncurl -s "%s/observe/health" | jq -r ".status"\n' "\$base" >"$dir/scripts/ops/check.sh"
   printf 'package service\n\nfunc seen(h goapi.HealthDTO) string { return h.Status }\n' >"$dir/apps/api/overseer/internal/service/health_test.go"
 }
 
@@ -333,7 +333,7 @@ t=$(tree script-is-not-obliged); catalog "$t" 'data["HealthDTO.status"] = {absen
 shelf() {
   local dir=$1 calls=$2
   edit_json "$dir/apps/api/openapi.json" '
-    const body = (name) => ({get: {responses: {200: {content: {"application/json": {schema: {$ref: "#/components/schemas/" + name}}}}}}});
+    const body = (name) => ({get: {responses: {200: {content: {"application/json": {schema: {"\u0024ref": "#/components/schemas/" + name}}}}}}});
     data.paths["/v1/singles"] = body("SingleDTO");
     data.paths["/v1/bundles"] = body("BundleDTO");
     data.components.schemas.SingleDTO = {type: "object", properties: {name: {type: "string"}, label: {type: "string"}, owner: {type: "string"}}};
@@ -351,7 +351,7 @@ shelf() {
 twin() {
   local dir=$1 like=$2
   edit_json "$dir/apps/api/openapi.json" '
-    data.paths["/v1/pages"] = {get: {responses: {200: {content: {"application/json": {schema: {$ref: "#/components/schemas/PageDTO"}}}}}}};
+    data.paths["/v1/pages"] = {get: {responses: {200: {content: {"application/json": {schema: {"\u0024ref": "#/components/schemas/PageDTO"}}}}}}};
     data.components.schemas.PageDTO = {type: "object", properties: {items: {type: "array", items: {type: "string"}}, total: {type: "integer"}}};
   '
   printf '%s\n' '{"says": "pages", "absent": {"ios": "the iOS app has no pages yet"}, "code": {"web": ["apps/web/src/features/pager"]}, "routes": [{"id": "GET /v1/pages"}]}' >"$dir/spec/features/pager.json"
