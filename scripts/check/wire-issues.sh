@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage="usage: wire-issues.sh [usage.json]"
+[ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
+catalog=${1:-spec/wire/usage.json}
+forge=${FORGE:-$(command -v forge || echo /home/ubuntu/.local/bin/forge)}
+[ -r "$catalog" ] || { echo "wire-issues: cannot read $catalog" >&2; exit 2; }
+[ -x "$forge" ] || { echo "wire-issues: forge not found at $forge, so issue states cannot be read" >&2; exit 2; }
+
+refs=$(jq -r '
+  to_entries[] | .key as $field | .value
+  | ((.pending // {}) | to_entries[] | ["pending", $field, .key, .value]),
+    (if has("retire") then ["retire", $field, "server", .retire] else empty end)
+  | @tsv' "$catalog")
+
+declare -A state
+while IFS= read -r number; do
+  [ -n "$number" ] || continue
+  [[ $number =~ ^[0-9]+$ ]] || continue
+  if out=$("$forge" issue view "$number" --json state 2>&1); then
+    state[$number]=$(jq -er '.state | ascii_downcase' <<<"$out") || {
+      echo "wire-issues: forge answered for #$number but no state could be read from: $out" >&2
+      exit 2
+    }
+  elif [[ $out == *"not found"* ]]; then
+    state[$number]=missing
+  else
+    echo "wire-issues: could not read issue #$number, so no entry was checked: $out" >&2
+    exit 2
+  fi
+done < <(cut -f4 <<<"$refs" | sed -n 's/^#//p' | sort -un)
+
+rc=0
+checked=0
+while IFS=$'\t' read -r kind field client ref; do
+  [ -n "$kind" ] || continue
+  checked=$((checked + 1))
+  number=${ref#\#}
+  if ! [[ $ref == \#* && $number =~ ^[0-9]+$ ]]; then
+    echo "::error::$field $kind for $client names '$ref', which is not an issue number like \"#123\""
+    rc=1
+    continue
+  fi
+  case ${state[$number]} in
+    open) ;;
+    closed)
+      echo "::error::$field $kind for $client names #$number, which is closed; reopen it, name the issue that carries the work, or implement and drop the entry"
+      rc=1
+      ;;
+    missing)
+      echo "::error::$field $kind for $client names #$number, which was not found"
+      rc=1
+      ;;
+    *)
+      echo "::error::$field $kind for $client names #$number, whose state '${state[$number]}' is not open or closed"
+      rc=1
+      ;;
+  esac
+done <<<"$refs"
+[ "$rc" = 0 ] && echo "wire-issues: $checked pending and retire entries name open issues"
+exit "$rc"
