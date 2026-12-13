@@ -36,13 +36,11 @@ enum QueueSourceWire {
     static func inject(_ source: QueueSource?, into body: Data) -> Data {
         guard var object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         else { return body }
-        if let source, let data = try? JSONEncoder().encode(request(source)),
-            let wire = try? JSONSerialization.jsonObject(with: data)
-        {
-            object["source"] = wire
-        } else {
-            object["source"] = NSNull()
-        }
+        let wire =
+            source
+            .flatMap { try? JSONEncoder().encode(request($0)) }
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) }
+        object["source"] = wire ?? NSNull()
         return (try? JSONSerialization.data(withJSONObject: object)) ?? body
     }
 }

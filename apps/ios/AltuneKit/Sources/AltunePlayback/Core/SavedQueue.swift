@@ -77,7 +77,8 @@ extension QueueToSave {
         guard let saved, saved.positionMs != positionMs,
             saved.trackIDs == trackIDs, saved.naturalOrder == naturalOrder,
             saved.currentIndex == currentIndex, saved.shuffled == shuffled,
-            saved.repeatMode == repeatMode, saved.source == source, trackIDs.indices.contains(currentIndex)
+            saved.repeatMode == repeatMode, saved.source == source,
+            trackIDs.indices.contains(currentIndex)
         else { return nil }
         return QueuePosition(
             currentIndex: currentIndex, trackID: trackIDs[currentIndex], positionMs: positionMs)

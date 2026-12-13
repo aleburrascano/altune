@@ -1,9 +1,10 @@
-@testable import AltunePlayback
 import AltunePlaybackTesting
 import AltuneShared
 import AltuneTestSupport
 import Foundation
 import Testing
+
+@testable import AltunePlayback
 
 @Suite(.timeLimit(.minutes(1)))
 struct PlayingFromRuleTests {
@@ -254,7 +255,8 @@ struct SaveBodySourceTests {
             (nil, #""source":null"#),
         ]
         for (source, expected) in cases {
-            let sent = String(decoding: QueueSourceWire.inject(source, into: body), as: UTF8.self)
+            let sent =
+                String(bytes: QueueSourceWire.inject(source, into: body), encoding: .utf8) ?? ""
             #expect(sent.contains(expected))
             #expect(sent.contains(#""track_ids":["a"]"#))
         }
