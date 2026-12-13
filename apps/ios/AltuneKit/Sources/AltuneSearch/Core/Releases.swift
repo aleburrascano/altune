@@ -32,7 +32,7 @@ public struct ReleaseSection: Equatable, Sendable, Identifiable {
     public let group: ReleaseGroup
     public let view: ListView
 
-    public var id: String { group.title }
+    public var id: ReleaseGroup { group }
 
     public init(group: ReleaseGroup, view: ListView) {
         self.group = group
