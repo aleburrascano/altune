@@ -20,6 +20,7 @@ export function trackOf(overrides: Partial<LibraryTrack> = {}): LibraryTrack {
     artworkUrl: null,
     durationSeconds: 215,
     trackNumber: null,
+    year: null,
     albumKey: 'album-identity-1',
     artistKey: 'artist-identity-1',
     status: 'ready',
@@ -79,14 +80,18 @@ export interface PlayedTracks {
 export interface PlayingNow {
   readonly store: NowPlayingStore;
   readonly show: (trackId: string | null, paused?: boolean) => void;
+  readonly subscriptions: () => number;
 }
 
 export function fakeNowPlaying(initial: NowPlaying = { trackId: null, paused: true }): PlayingNow {
   let shown = initial;
+  let subscribed = 0;
   const listeners = new Set<() => void>();
   return {
+    subscriptions: () => subscribed,
     store: {
       subscribe: (listener) => {
+        subscribed += 1;
         listeners.add(listener);
         return () => {
           listeners.delete(listener);

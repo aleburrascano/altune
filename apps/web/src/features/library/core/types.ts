@@ -8,6 +8,7 @@ export interface LibraryTrack {
   readonly artworkUrl: string | null;
   readonly durationSeconds: number | null;
   readonly trackNumber: number | null;
+  readonly year: number | null;
   readonly albumKey: string | null;
   readonly artistKey: string | null;
   readonly status: AcquisitionStatus;

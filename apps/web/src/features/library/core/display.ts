@@ -46,11 +46,16 @@ export function groupMeta(
   return parts.filter((part) => part !== null && part !== '').join(' · ');
 }
 
-const FOUR_DIGIT_YEAR = /^\d{4}$/;
+export interface GroupFacts {
+  readonly artworkUrl: string | null;
+  readonly year: number | null;
+}
 
-export function yearOf(text: string | null): number | null {
-  if (text === null || !FOUR_DIGIT_YEAR.test(text)) return null;
-  return Number(text);
+export function groupFacts(tracks: readonly LibraryTrack[]): GroupFacts {
+  return {
+    artworkUrl: tracks.find((track) => track.artworkUrl !== null)?.artworkUrl ?? null,
+    year: tracks[0]?.year ?? null,
+  };
 }
 
 export function playlistLine(playlist: Playlist): string {

@@ -1060,10 +1060,7 @@ describe('the library albums and artists', () => {
 
     const link = await screen.findByRole('link', { name: 'Dawn' });
 
-    expect(link).toHaveAttribute(
-      'href',
-      '/library/albums/alb%2F1?title=Dawn&by=Ada+Artist&year=1999',
-    );
+    expect(link).toHaveAttribute('href', '/library/albums/alb%2F1?title=Dawn&by=Ada+Artist');
     expect(rowOf('Dawn')).toHaveTextContent('Ada Artist · 1999 · 3 songs');
     expect(asked[0]).toMatchObject({ sort: 'az', q: '', offset: 0 });
   });

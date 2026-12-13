@@ -132,30 +132,36 @@ describe('the library page of an artist', () => {
 });
 
 const ART = 'https://img.example.com/dawn.jpg';
+const TOTAL = 10;
+const FIRST_YEAR = 1999;
+const OTHER_YEAR = 2001;
+
+function groupTracks(tracks: ReturnType<typeof trackOf>[]) {
+  return () => Promise.resolve(trackPageOf(tracks, { total: TOTAL }));
+}
 
 function twoTracks() {
-  return () =>
-    Promise.resolve(
-      trackPageOf(
-        [trackOf({ id: 'a', title: 'First Light' }), trackOf({ id: 'b', title: 'Dusk' })],
-        {
-          total: 10,
-        },
-      ),
-    );
+  return groupTracks([
+    trackOf({ id: 'a', title: 'First Light', year: FIRST_YEAR }),
+    trackOf({ id: 'b', title: 'Dusk', year: OTHER_YEAR, artworkUrl: ART }),
+  ]);
+}
+
+function headArtwork(): Element | null {
+  return document.querySelector('.col-head img');
 }
 
 describe('the header of an album or artist page', () => {
-  it('shows the artist, the year and the song count the server reports', async () => {
+  it('shows the artist, the first track year and the song count the server reports', async () => {
     renderLibrary(
       portsWith({ library: { tracks: twoTracks() } }),
-      albumPath(albumOf({ year: 1999 })),
+      albumPath(albumOf({ year: OTHER_YEAR })),
     );
 
     expect(await screen.findByText('Ada Artist · 1999 · 10 songs')).toBeInTheDocument();
   });
 
-  it('shows only the song count of an artist', async () => {
+  it('shows only the song count of an artist, with no year', async () => {
     renderLibrary(
       portsWith({ library: { tracks: twoTracks() } }),
       artistPath(artistOf({ artist: 'Ada Artist' })),
@@ -164,31 +170,35 @@ describe('the header of an album or artist page', () => {
     expect(await screen.findByText('10 songs', { selector: '.meta' })).toBeInTheDocument();
   });
 
-  it('draws the group artwork when the link carried it, and nothing unsafe', async () => {
-    const { container } = renderWithArt(albumPath(albumOf({ artworkUrl: ART })));
+  it('draws the artwork of the first track that has one, from the tracks the page fetched', async () => {
+    renderLibrary(portsWith({ library: { tracks: twoTracks() } }), '/library/albums/alb-1');
     await screen.findByText('First Light');
 
-    expect(container()?.getAttribute('src')).toBe(ART);
+    expect(headArtwork()?.getAttribute('src')).toBe(ART);
   });
 
-  it('ignores an artwork address that is not http or https', async () => {
-    const { container } = renderWithArt(
-      '/library/albums/alb-1?title=Dawn&art=javascript%3Aalert(1)',
+  it('draws it on the artist page of a direct address too', async () => {
+    renderLibrary(portsWith({ library: { tracks: twoTracks() } }), '/library/artists/art-1');
+    await screen.findByText('First Light');
+
+    expect(headArtwork()?.getAttribute('src')).toBe(ART);
+  });
+
+  it('never takes an image or a year from the query string', async () => {
+    renderLibrary(
+      portsWith({ library: { tracks: groupTracks([trackOf({ title: 'First Light' })]) } }),
+      '/library/albums/alb-1?title=Dawn&art=https%3A%2F%2Fevil.example.com%2Fx.jpg&year=1066',
     );
     await screen.findByText('First Light');
 
-    expect(container()).toBeNull();
+    expect(headArtwork()).toBeNull();
+    expect(screen.queryByText('1066', { exact: false })).toBeNull();
   });
 
   it('a11y: the album page with artwork and counts has no axe violations', async () => {
-    renderWithArt(albumPath(albumOf({ artworkUrl: ART })));
+    renderLibrary(portsWith({ library: { tracks: twoTracks() } }), albumPath(albumOf()));
     await screen.findByText('First Light');
 
     await expectAccessible();
   });
 });
-
-function renderWithArt(path: string) {
-  renderLibrary(portsWith({ library: { tracks: twoTracks() } }), path);
-  return { container: () => document.querySelector('.col-head img') };
-}
