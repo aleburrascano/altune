@@ -169,17 +169,9 @@ func retireExtras(dto *ExtrasDTO) {
 	dto.ResolutionTier = ""
 	dto.TopPick = false
 	dto.UPC = ""
-	dto.FeaturedArtists = withoutDeezerIDs(dto.FeaturedArtists)
 	for i := range dto.CollapsedArtists {
 		retireExtras(&dto.CollapsedArtists[i].Extras)
 	}
-}
-
-func withoutDeezerIDs(artists []SearchFeaturedArtistDTO) []SearchFeaturedArtistDTO {
-	for i := range artists {
-		artists[i].DeezerID = 0
-	}
-	return artists
 }
 
 type SourceRefDTO struct {
@@ -191,8 +183,8 @@ type SourceRefDTO struct {
 type ProviderStatusDTO struct {
 	Provider    domain.Provider    `json:"provider"`
 	Status      ProviderStatusName `json:"status"`
-	LatencyMs   int64              `json:"latency_ms,omitempty"`
-	ResultCount int                `json:"result_count,omitempty"`
+	LatencyMs   int64              `json:"latency_ms"`
+	ResultCount int                `json:"result_count"`
 }
 
 type RelatedGroupDTO struct {
@@ -209,7 +201,7 @@ type ResultSectionDTO struct {
 
 type DiscoverySearchResponse struct {
 	Query          string              `json:"query"`
-	QueryNorm      string              `json:"query_norm,omitempty"`
+	QueryNorm      string              `json:"query_norm"`
 	SearchID       domain.SearchID     `json:"search_id"`
 	Results        []SearchResultDTO   `json:"results"`
 	TopResult      *SearchResultDTO    `json:"top_result,omitempty"`
@@ -217,7 +209,7 @@ type DiscoverySearchResponse struct {
 	Providers      []ProviderStatusDTO `json:"providers"`
 	Partial        bool                `json:"partial"`
 	Exploration    bool                `json:"exploration,omitempty"`
-	Cache          *CacheDTO           `json:"cache,omitempty"`
+	Cache          CacheDTO            `json:"cache"`
 	CorrectedQuery string              `json:"corrected_query,omitempty"`
 	OriginalQuery  string              `json:"original_query,omitempty"`
 	Related        []RelatedGroupDTO   `json:"related,omitempty"`
@@ -227,13 +219,13 @@ type DiscoverySearchResponse struct {
 }
 
 type CacheDTO struct {
-	Hit       bool    `json:"hit,omitempty"`
-	FetchedAt *string `json:"fetched_at,omitempty"`
+	Hit       bool    `json:"hit"`
+	FetchedAt *string `json:"fetched_at"`
 }
 
 type SearchHistoryItemDTO struct {
 	Query      string `json:"query"`
-	QueryNorm  string `json:"query_norm,omitempty"`
+	QueryNorm  string `json:"query_norm"`
 	ExecutedAt string `json:"executed_at"`
 }
 
@@ -296,7 +288,7 @@ type DiscoveryEventRequest struct {
 type SuggestionDTO struct {
 	Text       string                   `json:"text"`
 	Kind       domain.SpellingHintsKind `json:"kind"`
-	Popularity int64                    `json:"popularity,omitempty"`
+	Popularity int64                    `json:"popularity"`
 }
 
 type SuggestResponse struct {
@@ -371,8 +363,10 @@ func providerStatusesToDTOs(statuses []domain.ProviderSearchResponse) []Provider
 	dtos := make([]ProviderStatusDTO, len(statuses))
 	for i, ps := range statuses {
 		dtos[i] = ProviderStatusDTO{
-			Provider: ps.Provider,
-			Status:   providerStatusToWire(ps.Status),
+			Provider:    ps.Provider,
+			Status:      providerStatusToWire(ps.Status),
+			LatencyMs:   ps.LatencyMs,
+			ResultCount: ps.ResultCount,
 		}
 	}
 	return dtos
@@ -399,20 +393,20 @@ type EnrichmentResponseDTO struct {
 	RatingVotes    int                        `json:"rating_votes"`
 	PrimaryType    string                     `json:"primary_type" format:"text"`
 	SecondaryTypes []string                   `json:"secondary_types"`
-	ExternalIDs    map[domain.Provider]string `json:"external_ids,omitempty"`
+	ExternalIDs    map[domain.Provider]string `json:"external_ids"`
 	ArtworkURL     string                     `json:"artwork_url"`
 	HasContent     bool                       `json:"has_content"`
 	Degraded       bool                       `json:"degraded"`
 }
 
 type DeezerEnrichmentResponseDTO struct {
-	BPM             int                       `json:"bpm,omitempty"`
-	Gain            float64                   `json:"gain,omitempty"`
+	BPM             int                       `json:"bpm"`
+	Gain            float64                   `json:"gain"`
 	Explicit        bool                      `json:"explicit"`
 	Label           string                    `json:"label"`
 	Genres          []string                  `json:"genres"`
-	UPC             string                    `json:"upc,omitempty"`
-	RecordType      domain.RecordType         `json:"record_type,omitempty"`
+	UPC             string                    `json:"upc"`
+	RecordType      domain.RecordType         `json:"record_type"`
 	FeaturedArtists []SearchFeaturedArtistDTO `json:"featured_artists,omitempty"`
 	HasContent      bool                      `json:"has_content"`
 	Degraded        bool                      `json:"degraded"`
@@ -427,7 +421,7 @@ type LyricsResponseDTO struct {
 }
 
 type SyncedLineDTO struct {
-	Timecode     string `json:"timecode,omitempty"`
+	Timecode     string `json:"timecode"`
 	Line         string `json:"line"`
 	Milliseconds int64  `json:"milliseconds"`
 	Duration     int64  `json:"duration"`
@@ -454,15 +448,15 @@ type UnreleasedSearchItemDTO struct {
 }
 
 type UnreleasedItemDTO struct {
-	GeniusID         *domain.GeniusID       `json:"genius_id,omitempty"`
+	GeniusID         *domain.GeniusID       `json:"genius_id"`
 	Title            string                 `json:"title"`
 	CoverURL         *string                `json:"cover_url"`
 	GeniusURL        *string                `json:"genius_url"`
 	ReleaseDate      *string                `json:"release_date"`
 	HasMedia         *bool                  `json:"has_media"`
 	Quality          *string                `json:"quality" format:"text"`
-	QualityRank      int                    `json:"quality_rank,omitempty"`
-	TrackerKey       *string                `json:"tracker_key,omitempty"`
+	QualityRank      int                    `json:"quality_rank"`
+	TrackerKey       *string                `json:"tracker_key"`
 	OffStreaming     bool                   `json:"off_streaming"`
 	OpenURL          *string                `json:"open_url,omitempty"`
 	OpenHost         *string                `json:"open_host,omitempty"`

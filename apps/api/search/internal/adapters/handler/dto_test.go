@@ -135,7 +135,7 @@ func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `[{"mbid":"6b1c1b3e-0000-4000-8000-000000000001","name":"Guest","role":"featured"},{"name":"X","role":"featured"}]`
+	const want = `[{"deezer_id":42,"mbid":"6b1c1b3e-0000-4000-8000-000000000001","name":"Guest","role":"featured"},{"name":"X","role":"featured"}]`
 	if string(body) != want {
 		t.Errorf("featured_artists = %s, want %s", body, want)
 	}

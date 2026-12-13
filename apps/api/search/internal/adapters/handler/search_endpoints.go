@@ -54,8 +54,9 @@ func (h *searchHandler) handleSuggest(w http.ResponseWriter, r *http.Request) {
 	dtos := make([]SuggestionDTO, len(entries))
 	for i, e := range entries {
 		dtos[i] = SuggestionDTO{
-			Text: e.Term,
-			Kind: e.Kind,
+			Text:       e.Term,
+			Kind:       e.Kind,
+			Popularity: e.Popularity,
 		}
 	}
 	httpserver.WriteJSON(w, http.StatusOK, SuggestResponse{Suggestions: dtos})
@@ -118,12 +119,14 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	httpserver.WriteJSON(w, http.StatusOK, DiscoverySearchResponse{
 		Query:          q,
+		QueryNorm:      result.QueryNorm,
 		SearchID:       domain.SearchID(result.SearchId),
 		Results:        results,
 		TopResult:      topResult,
 		Sections:       sections,
 		Providers:      providerStatusesToDTOs(result.ProviderStatuses),
 		Partial:        result.Partial,
+		Cache:          CacheDTO{Hit: result.Cached, FetchedAt: nil},
 		CorrectedQuery: result.CorrectedQuery,
 		OriginalQuery:  result.OriginalQuery,
 		Related:        relatedGroupsToDTOs(result.Related),
@@ -180,6 +183,7 @@ func (h *searchHandler) handleSearchHistory(w http.ResponseWriter, r *http.Reque
 	items := httpserver.MapSlice(entries, func(e *domain.SearchHistoryEntry) SearchHistoryItemDTO {
 		return SearchHistoryItemDTO{
 			Query:      e.Query,
+			QueryNorm:  e.QueryNorm,
 			ExecutedAt: e.ExecutedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
 		}
 	})

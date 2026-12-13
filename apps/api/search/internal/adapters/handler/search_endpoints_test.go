@@ -385,11 +385,8 @@ func TestHandleSuggest(t *testing.T) {
 			t.Fatalf("len(Suggestions) = %d, want 1", len(resp.Suggestions))
 		}
 		got := resp.Suggestions[0]
-		if got.Text != "Kendrick Lamar" || got.Popularity != 0 {
-			t.Errorf("suggestion = %+v, want the text and no popularity", got)
-		}
-		if strings.Contains(rec.Body.String(), "popularity") {
-			t.Errorf("the response carries the retired popularity: %s", rec.Body.String())
+		if got.Text != "Kendrick Lamar" || got.Popularity != 99 {
+			t.Errorf("suggestion = %+v", got)
 		}
 	})
 }
@@ -550,8 +547,8 @@ func TestHandleSearch_UnicodeQueryEchoedDecoded(t *testing.T) {
 	if resp.Query != "Beyoncé & Jay" {
 		t.Errorf("Query = %q, want the URL-decoded unicode query", resp.Query)
 	}
-	if resp.QueryNorm != "" {
-		t.Errorf("query_norm = %q, want it left out", resp.QueryNorm)
+	if resp.QueryNorm == "" {
+		t.Error("expected non-empty query_norm")
 	}
 }
 
@@ -602,20 +599,6 @@ func TestHandleSearchHistory_UTCTimestampFormat(t *testing.T) {
 	}
 	if got, want := resp.Items[0].ExecutedAt, "2026-07-24T13:30:45.123Z"; got != want {
 		t.Errorf("ExecutedAt = %q, want %q (UTC-converted, millisecond Z layout)", got, want)
-	}
-}
-
-func TestHandleSearchHistory_LeavesQueryNormOut(t *testing.T) {
-	historyRepo := &fakeSearchHistoryRepo{entries: []*domain.SearchHistoryEntry{{
-		ID: ids.NewEntityId(), UserId: discTestUserId, Query: "Radiohead", QueryNorm: "radiohead", ExecutedAt: clock.Now().UTC(),
-	}}}
-	router := buildDiscoveryRouter(t, nil, historyRepo, nil, nil)
-
-	rec := discServe(t, router, http.MethodGet, "/discovery/search-history?limit=10", nil)
-
-	discAssertStatus(t, rec, http.StatusOK)
-	if strings.Contains(rec.Body.String(), "query_norm") || !strings.Contains(rec.Body.String(), `"query":"Radiohead"`) {
-		t.Errorf("body = %s, want the query and no query_norm", rec.Body.String())
 	}
 }
 
@@ -1177,7 +1160,7 @@ func buildQueryNormRouter(t *testing.T, history *fakeSearchHistoryRepo) chi.Rout
 	return r
 }
 
-func TestHandleSearch_QueryNorm_StaysInHistoryAndLeavesTheResponse(t *testing.T) {
+func TestHandleSearch_QueryNorm_MatchesServiceCanonicalValue(t *testing.T) {
 	cases := []struct{ name, raw string }{
 		{"noise stripped", "Humble Official Video"},
 		{"trailing feat stripped", "Humble feat."},
@@ -1197,21 +1180,16 @@ func TestHandleSearch_QueryNorm_StaysInHistoryAndLeavesTheResponse(t *testing.T)
 			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			assertQueryNormOnlyInHistory(t, history, rec.Body.String())
+			if len(history.entries) != 1 {
+				t.Fatalf("history entries = %d, want 1", len(history.entries))
+			}
+			if got, want := resp.QueryNorm, history.entries[0].QueryNorm; got != want {
+				t.Errorf("response query_norm = %q, service canonical queryNorm = %q", got, want)
+			}
 			if resp.Query != tc.raw {
 				t.Errorf("response query = %q, want raw %q", resp.Query, tc.raw)
 			}
 		})
-	}
-}
-
-func assertQueryNormOnlyInHistory(t *testing.T, history *fakeSearchHistoryRepo, body string) {
-	t.Helper()
-	if len(history.entries) != 1 || history.entries[0].QueryNorm == "" {
-		t.Fatalf("history entries = %+v, want one with its query_norm", history.entries)
-	}
-	if strings.Contains(body, "query_norm") {
-		t.Errorf("the response carries the retired query_norm: %s", body)
 	}
 }
 
@@ -1736,7 +1714,7 @@ func TestHandleRecordEvent_NearMissUserTelemetryTypesAreRejected(t *testing.T) {
 	}
 }
 
-func TestHandleSearch_LeavesTheCacheDiagnosticOutOfTheResponse(t *testing.T) {
+func TestHandleSearch_CacheHitReflectsTheResultCache(t *testing.T) {
 	bg := memory.NewTracker(t)
 	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: searchSlate("c-", 3)}
 	searchSvc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
@@ -1748,11 +1726,12 @@ func TestHandleSearch_LeavesTheCacheDiagnosticOutOfTheResponse(t *testing.T) {
 	router.Mount("/discovery", h.Routes())
 
 	first := searchPageOverHTTP(t, router, "/discovery/search?q=humble")
+	if first.Cache.Hit {
+		t.Error("first query reported cache.hit = true")
+	}
 	second := searchPageOverHTTP(t, router, "/discovery/search?q=humble")
-	for name, page := range map[string]handler.DiscoverySearchResponse{"first": first, "repeated": second} {
-		if page.Cache != nil {
-			t.Errorf("%s query carries cache %+v", name, *page.Cache)
-		}
+	if !second.Cache.Hit {
+		t.Error("repeated query reported cache.hit = false")
 	}
 }
 

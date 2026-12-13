@@ -137,6 +137,10 @@ func enrichmentToDTO(e domain.MusicBrainzEnrichment) EnrichmentResponseDTO {
 	if secondary == nil {
 		secondary = []string{}
 	}
+	ids := e.ExternalIDs
+	if ids == nil {
+		ids = map[domain.Provider]string{}
+	}
 	return EnrichmentResponseDTO{
 		MBID:           e.MBID,
 		Genres:         genres,
@@ -145,6 +149,7 @@ func enrichmentToDTO(e domain.MusicBrainzEnrichment) EnrichmentResponseDTO {
 		RatingVotes:    e.RatingVotes,
 		PrimaryType:    e.PrimaryType,
 		SecondaryTypes: secondary,
+		ExternalIDs:    ids,
 		ArtworkURL:     e.ArtworkURL,
 		HasContent:     e.HasRenderableContent(),
 	}
@@ -197,10 +202,14 @@ func (h *enrichmentHandler) handleDeezerEnrichment(w http.ResponseWriter, r *htt
 
 func deezerEnrichmentToDTO(e domain.DeezerEnrichment) DeezerEnrichmentResponseDTO {
 	return DeezerEnrichmentResponseDTO{
+		BPM:             e.BPM,
+		Gain:            e.Gain,
 		Explicit:        e.Explicit,
 		Label:           e.Label,
 		Genres:          nonNilStrings(e.Genres),
-		FeaturedArtists: withoutDeezerIDs(mirror[[]SearchFeaturedArtistDTO](e.Featured)),
+		UPC:             e.UPC,
+		RecordType:      e.RecordType,
+		FeaturedArtists: mirror[[]SearchFeaturedArtistDTO](e.Featured),
 		HasContent:      e.HasRenderableContent(),
 	}
 }
@@ -228,6 +237,7 @@ func lyricsToDTO(l domain.DeezerLyrics) LyricsResponseDTO {
 	lines := make([]SyncedLineDTO, len(l.SyncedLines))
 	for i, ln := range l.SyncedLines {
 		lines[i] = SyncedLineDTO{
+			Timecode:     ln.Timecode,
 			Line:         ln.Line,
 			Milliseconds: ln.Milliseconds,
 			Duration:     ln.Duration,
