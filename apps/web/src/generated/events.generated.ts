@@ -279,6 +279,7 @@ const SCREEN_NAMES = [
   'library_artist',
   'library_playlist',
   'library_featuring',
+  'favorites',
   'settings',
   'player',
   'queue',
@@ -306,6 +307,7 @@ const SCREEN_ROUTE: Readonly<Record<ScreenName, string>> = {
   library_artist: '/library/artists/:identityKey',
   library_playlist: '/library/playlists/:playlistId',
   library_featuring: '/library/featuring',
+  favorites: '/favorites',
   settings: '/settings',
   player: '/player',
   queue: '/player/queue',
@@ -336,6 +338,7 @@ export const SCREEN_ROUTE_PATTERNS: readonly string[] = [
   '/library/artists/:identityKey',
   '/library/playlists/:playlistId',
   '/library/featuring',
+  '/favorites',
   '/settings',
   '/player',
   '/player/queue',
@@ -361,6 +364,7 @@ export const WEB_SCREEN_ROUTES: readonly string[] = [
   '/library/artists/:identityKey',
   '/library/playlists/:playlistId',
   '/library/featuring',
+  '/favorites',
   '/settings',
   '/player',
   '/player/queue',
@@ -466,6 +470,9 @@ export type ActionName =
   | 'discover.retry'
   | 'discover.see-all.open'
   | 'discover.suggestion.pick'
+  | 'favorites.item.open'
+  | 'favorites.item.remove'
+  | 'favorites.list.retry'
   | 'featuring.back'
   | 'featuring.explore'
   | 'featuring.load.retry'
@@ -1203,6 +1210,7 @@ export const SCREEN_VIEW_SCREEN = [
   'library_artist',
   'library_playlist',
   'library_featuring',
+  'favorites',
   'settings',
   'player',
   'queue',

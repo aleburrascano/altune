@@ -36,6 +36,22 @@ interface DownloadRetryLabelArgs {
   readonly title: string;
 }
 
+interface FavoritesCountLabelArgs {
+  readonly count: number;
+}
+
+interface FavoritesLoadFailedArgs {
+  readonly reason: string;
+}
+
+interface FavoritesRemoveFailedArgs {
+  readonly reason: string;
+}
+
+interface FavoritesRemoveLabelArgs {
+  readonly title: string;
+}
+
 interface LibraryAddToPlaylistAddedStatusArgs {
   readonly count: number;
   readonly name: string;
@@ -952,6 +968,45 @@ export const strings = {
       unknown: {
         body: 'Something went wrong.',
       },
+    },
+  },
+  favorites: {
+    count: {
+      label: (a: FavoritesCountLabelArgs) =>
+        a.count === 1 ? `${a.count} favourite` : `${a.count} favourites`,
+    },
+    empty: {
+      body: 'Tap the heart on an artist, album or song to keep it here.',
+      title: 'No favourites yet',
+    },
+    group: {
+      albums: {
+        title: 'Albums',
+      },
+      artists: {
+        title: 'Artists',
+      },
+      playlists: {
+        title: 'Playlists',
+      },
+      tracks: {
+        title: 'Songs',
+      },
+    },
+    load: {
+      failed: (a: FavoritesLoadFailedArgs) =>
+        `Couldn't load your favourites. ${a.reason} Try again.`,
+    },
+    loading: {
+      status: 'Loading favourites…',
+    },
+    remove: {
+      failed: (a: FavoritesRemoveFailedArgs) =>
+        `Couldn't remove the favourite. ${a.reason} Try again.`,
+      label: (a: FavoritesRemoveLabelArgs) => `Remove ${a.title} from favourites`,
+    },
+    screen: {
+      title: 'Favourites',
     },
   },
   library: {

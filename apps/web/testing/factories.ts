@@ -56,6 +56,18 @@ export const searchResultFactory = Factory.define<Schemas['SearchResultDTO']>(()
   title: 'First Light',
 }));
 
+export const favoriteDtoFactory = Factory.define<Schemas['FavoriteDTO']>(() => ({
+  key: 'fav-1',
+  kind: 'track',
+  title: 'First Light',
+  subtitle: 'Ada Artist',
+}));
+
+export const favoritesResponseFactory = Factory.define<Schemas['FavoritesResponse']>(() => ({
+  items: [],
+  total: 0,
+}));
+
 export const discoverySearchResponseFactory = Factory.define<Schemas['DiscoverySearchResponse']>(
   () => ({
     cache: { fetched_at: null, hit: false },

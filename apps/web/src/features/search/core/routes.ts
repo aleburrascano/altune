@@ -1,4 +1,4 @@
-import type { Hit, HitKind, HitSource } from '@features/search/core/hit';
+import type { FavoriteKind, Hit, HitSource } from '@features/search/core/hit';
 import { SEARCH_QUERY_PARAM } from '@shared/routes';
 
 export { SEARCH_PATH, searchPath } from '@shared/routes';
@@ -12,6 +12,8 @@ export const SEARCH_ROUTE_PATTERNS = {
 
 export const QUERY_PARAM = SEARCH_QUERY_PARAM;
 
+export const FAVORITES_PATH = '/favorites';
+
 const FEATURING_PATH = '/library/featuring';
 
 export function featuringPath(name: string): string {
@@ -20,25 +22,47 @@ export function featuringPath(name: string): string {
 
 export type DetailKind = 'track' | 'album' | 'artist';
 
-function detailKindOf(kind: HitKind): DetailKind | null {
-  return kind === 'other' ? null : kind;
+function detailKindOf(kind: FavoriteKind): DetailKind | null {
+  return kind === 'track' || kind === 'album' || kind === 'artist' ? kind : null;
 }
 
-function sourceOf(hit: Hit): HitSource | null {
-  return hit.sources.find((source) => source.externalId !== '') ?? null;
+const UNKNOWN_PROVIDER = 'unknown';
+
+export function sourceOf(hit: Hit): HitSource | null {
+  return (
+    hit.sources.find(
+      (source) => source.externalId !== '' && source.provider !== UNKNOWN_PROVIDER,
+    ) ?? null
+  );
 }
 
-function recoveryQuery(hit: Hit): string {
-  return hit.subtitle === null ? hit.title : `${hit.title} ${hit.subtitle}`;
+interface Titled {
+  readonly title: string;
+  readonly subtitle: string | null;
+}
+
+export function recoveryQuery(target: Titled): string {
+  return target.subtitle === null ? target.title : `${target.title} ${target.subtitle}`;
 }
 
 export const SEARCH_ID_PARAM = 'sid';
 
+interface DetailTarget {
+  readonly kind: FavoriteKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly source: HitSource | null;
+}
+
 export function detailPath(hit: Hit, searchId: string | null = null): string | null {
-  const kind = detailKindOf(hit.kind);
-  const source = sourceOf(hit);
+  return detailPathOf({ ...hit, source: sourceOf(hit) }, searchId);
+}
+
+export function detailPathOf(target: DetailTarget, searchId: string | null = null): string | null {
+  const kind = detailKindOf(target.kind);
+  const source = target.source;
   if (kind === null || source === null) return null;
-  const params = new URLSearchParams({ [QUERY_PARAM]: recoveryQuery(hit) });
+  const params = new URLSearchParams({ [QUERY_PARAM]: recoveryQuery(target) });
   if (searchId !== null && searchId !== '') params.set(SEARCH_ID_PARAM, searchId);
   const query = params.toString();
   const provider = encodeURIComponent(source.provider);

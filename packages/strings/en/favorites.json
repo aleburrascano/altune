@@ -1,0 +1,35 @@
+{
+  "favorites.screen.title": "Favourites",
+  "favorites.count.label": {
+    "one": "{count} favourite",
+    "other": "{count} favourites",
+    "args": {
+      "count": "int"
+    }
+  },
+  "favorites.empty.title": "No favourites yet",
+  "favorites.empty.body": "Tap the heart on an artist, album or song to keep it here.",
+  "favorites.group.artists.title": "Artists",
+  "favorites.group.albums.title": "Albums",
+  "favorites.group.tracks.title": "Songs",
+  "favorites.group.playlists.title": "Playlists",
+  "favorites.remove.label": {
+    "text": "Remove {title} from favourites",
+    "args": {
+      "title": "string"
+    }
+  },
+  "favorites.loading.status": "Loading favourites…",
+  "favorites.load.failed": {
+    "text": "Couldn't load your favourites. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "favorites.remove.failed": {
+    "text": "Couldn't remove the favourite. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  }
+}

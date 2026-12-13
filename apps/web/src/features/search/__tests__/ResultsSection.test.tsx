@@ -337,16 +337,10 @@ describe('what a person can do with a result', () => {
         { search: () => Promise.resolve(fullPage()) },
         {
           favorites: {
-            list: () => Promise.resolve([...stored]),
+            list: () => Promise.resolve({ items: [...stored], total: stored.length }),
             add: (ref) => {
-              added.push(ref.title);
-              stored.push({
-                key: 'fav-1',
-                kind: ref.kind,
-                title: ref.title,
-                subtitle: ref.subtitle,
-                imageUrl: null,
-              });
+              added.push(`${ref.title}:${ref.source?.provider}:${ref.source?.externalId}`);
+              stored.push({ ...ref, key: 'fav-1', imageUrl: null });
               return Promise.resolve();
             },
             remove: () => Promise.resolve(),
@@ -363,7 +357,7 @@ describe('what a person can do with a result', () => {
     expect(
       await screen.findByRole('button', { name: 'Remove First Light from favourites' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(added).toEqual(['First Light']);
+    expect(added).toEqual(['First Light:deezer:100']);
   });
 
   it('[discover.result.play] plays an owned track through the player port and shows that the player is coming', async () => {

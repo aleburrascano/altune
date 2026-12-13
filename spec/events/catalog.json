@@ -22,6 +22,7 @@
     {"name": "library_artist", "route": "/library/artists/:identityKey", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "library_playlist", "route": "/library/playlists/:playlistId", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "library_featuring", "route": "/library/featuring", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "favorites", "route": "/favorites", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "settings", "route": "/settings", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "player", "route": "/player", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "queue", "route": "/player/queue", "access": "signed_in", "platforms": ["web", "ios"]},

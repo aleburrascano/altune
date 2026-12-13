@@ -180,7 +180,7 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       reportWrongAlbum: () => Promise.resolve(),
     },
     favorites: {
-      list: () => Promise.resolve([]),
+      list: () => Promise.resolve({ items: [], total: 0 }),
       add: () => Promise.resolve(),
       remove: () => Promise.resolve(),
     },

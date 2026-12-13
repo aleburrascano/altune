@@ -1,6 +1,8 @@
 import type {
   ContentFailure,
   FavoriteEntry,
+  FavoriteKind,
+  FavoriteList,
   FeaturedArtist,
   FeaturedRole,
   HistoryEntry,
@@ -29,6 +31,7 @@ import {
   flagOrNull,
   listOf,
   listOrNone,
+  numberOf,
   numberOrNull,
   oneOf,
   textOf,
@@ -240,20 +243,33 @@ export function parseHistory(value: unknown): readonly HistoryEntry[] {
   return listOrNone(fields.items, 'history.items', parseHistoryEntry);
 }
 
+const FAVORITE_KINDS: readonly FavoriteKind[] = ['track', 'album', 'artist', 'playlist', 'other'];
+
+function favoriteSourceOf(fields: Fields, at: string): HitSource | null {
+  const provider = textOrNull(fields.provider, `${at}.provider`);
+  const externalId = textOrNull(fields.external_id, `${at}.external_id`);
+  if (provider === null || provider === UNKNOWN_PROVIDER) return null;
+  return externalId === null || externalId === '' ? null : { provider, externalId };
+}
+
 function parseFavorite(value: unknown, at: string): FavoriteEntry {
   const fields = fieldsOf(value, at);
   return {
     key: textOf(fields.key, `${at}.key`),
-    kind: hitKindOf(fields.kind),
+    kind: oneOf(fields.kind, FAVORITE_KINDS, 'other'),
     title: textOf(fields.title, `${at}.title`),
     subtitle: textOrNull(fields.subtitle, `${at}.subtitle`),
     imageUrl: webUrlOrNull(textOrNull(fields.image_url, `${at}.image_url`)),
+    source: favoriteSourceOf(fields, at),
   };
 }
 
-export function parseFavorites(value: unknown): readonly FavoriteEntry[] {
+export function parseFavorites(value: unknown): FavoriteList {
   const fields = fieldsOf(value, 'favorites');
-  return listOf(fields.items, 'favorites.items', parseFavorite).filter((entry) => entry.key !== '');
+  const items = listOf(fields.items, 'favorites.items', parseFavorite).filter(
+    (entry) => entry.key !== '',
+  );
+  return { items, total: numberOf(fields.total, 'favorites.total') };
 }
 
 function outcomeOf(status: unknown): ProviderOutcome {

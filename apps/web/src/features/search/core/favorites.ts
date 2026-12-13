@@ -1,12 +1,34 @@
-import type { FavoriteEntry, FavoriteRef, Hit } from '@features/search/core/hit';
+import type {
+  FavoriteEntry,
+  FavoriteKind,
+  FavoriteList,
+  FavoriteRef,
+  Hit,
+} from '@features/search/core/hit';
+import { detailPathOf, recoveryQuery, searchPath, sourceOf } from '@features/search/core/routes';
 import { strings } from '@generated/strings';
 
-export function favoriteRefOf(hit: Hit): FavoriteRef {
+function favoriteRefOf(hit: Hit): FavoriteRef {
   return {
     kind: hit.kind,
     title: hit.title,
     subtitle: hit.subtitle,
     imageUrl: hit.imageUrl,
+    source: sourceOf(hit),
+  };
+}
+
+export function favoriteEntryOf(hit: Hit): FavoriteEntry {
+  return { ...favoriteRefOf(hit), key: hit.favoriteKey };
+}
+
+export function favoriteRefOfEntry(entry: FavoriteEntry): FavoriteRef {
+  return {
+    kind: entry.kind,
+    title: entry.title,
+    subtitle: entry.subtitle,
+    imageUrl: entry.imageUrl,
+    source: entry.source,
   };
 }
 
@@ -20,4 +42,49 @@ export function addFavoriteLabel(title: string): string {
 
 export function removeFavoriteLabel(title: string): string {
   return strings.search.favorite.remove.label({ title });
+}
+
+export interface FavoriteChange {
+  readonly entry: FavoriteEntry;
+  readonly wanted: 'add' | 'remove';
+}
+
+export function applyFavoriteChange(list: FavoriteList, { entry, wanted }: FavoriteChange) {
+  const others = list.items.filter((item) => item.key !== entry.key);
+  const present = others.length !== list.items.length;
+  if (wanted === 'add') {
+    return { items: [entry, ...others], total: present ? list.total : list.total + 1 };
+  }
+  return { items: others, total: present ? Math.max(0, list.total - 1) : list.total };
+}
+
+export function favoriteOpenPath(entry: FavoriteEntry): string {
+  return detailPathOf(entry) ?? searchPath(recoveryQuery(entry));
+}
+
+export interface FavoriteGroup {
+  readonly kind: Exclude<FavoriteKind, 'other'>;
+  readonly items: readonly FavoriteEntry[];
+}
+
+const GROUP_ORDER: readonly FavoriteGroup['kind'][] = ['artist', 'album', 'track', 'playlist'];
+
+export function groupFavorites(entries: readonly FavoriteEntry[]): readonly FavoriteGroup[] {
+  return GROUP_ORDER.map((kind) => ({
+    kind,
+    items: entries.filter((entry) => entry.kind === kind),
+  })).filter((group) => group.items.length > 0);
+}
+
+export function favoriteGroupTitle(kind: FavoriteGroup['kind']): string {
+  switch (kind) {
+    case 'artist':
+      return strings.favorites.group.artists.title;
+    case 'album':
+      return strings.favorites.group.albums.title;
+    case 'track':
+      return strings.favorites.group.tracks.title;
+    case 'playlist':
+      return strings.favorites.group.playlists.title;
+  }
 }

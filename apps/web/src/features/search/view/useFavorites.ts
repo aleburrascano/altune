@@ -1,5 +1,11 @@
-import { favoriteRefOf, isFavorite } from '@features/search/core/favorites';
-import type { FavoriteEntry, Hit } from '@features/search/core/hit';
+import {
+  applyFavoriteChange,
+  type FavoriteChange,
+  favoriteEntryOf,
+  favoriteRefOfEntry,
+  isFavorite,
+} from '@features/search/core/favorites';
+import type { FavoriteEntry, FavoriteList, Hit } from '@features/search/core/hit';
 import { favoritesOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { strings } from '@generated/strings';
@@ -9,13 +15,7 @@ import { failureReason } from '@shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-const NO_ENTRIES: readonly FavoriteEntry[] = [];
 const NO_KEYS: readonly string[] = [];
-
-interface FavoriteChange {
-  readonly hit: Hit;
-  readonly wanted: 'add' | 'remove';
-}
 
 export interface FavoritesControl {
   isFavorite: (hit: Hit) => boolean;
@@ -24,39 +24,32 @@ export interface FavoritesControl {
   failure: string | null;
 }
 
-function entryOf(hit: Hit): FavoriteEntry {
-  return {
-    key: hit.favoriteKey,
-    kind: hit.kind,
-    title: hit.title,
-    subtitle: hit.subtitle,
-    imageUrl: hit.imageUrl,
-  };
+export interface FavoritesList {
+  list: FavoriteList | undefined;
+  loading: boolean;
+  loadError: unknown;
+  reload: () => void;
+  isRemoving: (entry: FavoriteEntry) => boolean;
+  remove: (entry: FavoriteEntry) => void;
+  failure: string | null;
 }
 
-function applyChange(
-  entries: readonly FavoriteEntry[],
-  { hit, wanted }: FavoriteChange,
-): readonly FavoriteEntry[] {
-  const others = entries.filter((entry) => entry.key !== hit.favoriteKey);
-  return wanted === 'add' ? [...others, entryOf(hit)] : others;
-}
-
-export function useFavorites(): FavoritesControl {
+function useFavoriteChanges() {
   const { favorites } = useSearchPorts();
   const client = useQueryClient();
-  const list = useQuery(favoritesOptions(favorites));
-  const [busy, setBusy] = useState(NO_KEYS);
   const listKey = favoritesOptions(favorites).queryKey;
+  const [busy, setBusy] = useState(NO_KEYS);
 
   const change = useMutation({
-    mutationFn: ({ hit, wanted }: FavoriteChange) =>
-      wanted === 'add' ? favorites.add(favoriteRefOf(hit)) : favorites.remove(favoriteRefOf(hit)),
+    mutationFn: ({ entry, wanted }: FavoriteChange) =>
+      wanted === 'add'
+        ? favorites.add(favoriteRefOfEntry(entry))
+        : favorites.remove(favoriteRefOfEntry(entry)),
     onMutate: async (request) => {
-      setBusy((keys) => [...keys, request.hit.favoriteKey]);
+      setBusy((keys) => [...keys, request.entry.key]);
       await client.cancelQueries({ queryKey: searchKeys.favorites });
       const before = client.getQueryData(listKey);
-      client.setQueryData(listKey, applyChange(before ?? NO_ENTRIES, request));
+      if (before !== undefined) client.setQueryData(listKey, applyFavoriteChange(before, request));
       return { before };
     },
     onError: (error, _request, context) => {
@@ -64,21 +57,52 @@ export function useFavorites(): FavoritesControl {
       client.setQueryData(listKey, context?.before);
     },
     onSettled: async (_reply, _error, request) => {
-      setBusy((keys) => keys.filter((key) => key !== request.hit.favoriteKey));
+      setBusy((keys) => keys.filter((key) => key !== request.entry.key));
       await client.invalidateQueries({ queryKey: searchKeys.favorites });
     },
   });
+  return { change, busy };
+}
 
-  const entries = list.data;
+export function useFavorites(): FavoritesControl {
+  const { favorites } = useSearchPorts();
+  const list = useQuery(favoritesOptions(favorites));
+  const { change, busy } = useFavoriteChanges();
+
+  const entries = list.data?.items;
   return {
     isFavorite: (hit) => entries !== undefined && isFavorite(entries, hit),
     isBusy: (hit) => busy.includes(hit.favoriteKey),
     toggle: (hit) => {
       if (entries === undefined || hit.favoriteKey === '') return;
-      change.mutate({ hit, wanted: isFavorite(entries, hit) ? 'remove' : 'add' });
+      change.mutate({
+        entry: favoriteEntryOf(hit),
+        wanted: isFavorite(entries, hit) ? 'remove' : 'add',
+      });
     },
     failure: change.isError
       ? strings.search.favorite.failed({ reason: failureReason(failureKindOf(change.error)) })
+      : null,
+  };
+}
+
+export function useFavoritesList(): FavoritesList {
+  const { favorites } = useSearchPorts();
+  const list = useQuery(favoritesOptions(favorites));
+  const { change, busy } = useFavoriteChanges();
+  return {
+    list: list.data,
+    loading: list.isPending,
+    loadError: list.isError ? list.error : null,
+    reload: () => {
+      void list.refetch();
+    },
+    isRemoving: (entry) => busy.includes(entry.key),
+    remove: (entry) => {
+      change.mutate({ entry, wanted: 'remove' });
+    },
+    failure: change.isError
+      ? strings.favorites.remove.failed({ reason: failureReason(failureKindOf(change.error)) })
       : null,
   };
 }

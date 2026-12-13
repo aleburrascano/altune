@@ -8,6 +8,8 @@ import { createApiClient } from '@shared/apiClient';
 import { ContractError } from '@shared/failure';
 import {
   discoverySearchResponseFactory,
+  favoriteDtoFactory,
+  favoritesResponseFactory,
   searchResultFactory,
   trackDtoFactory,
 } from '@testing/factories';
@@ -25,6 +27,7 @@ const OFFSET = 20;
 const DURATION = 215.5;
 const OWNED_COUNT = 3;
 const MB_YEAR = 2019;
+const FAVORITES_TOTAL = 4;
 
 function wired(replies: readonly ScriptedReply[]) {
   const script = scriptedFetch(replies);
@@ -319,26 +322,73 @@ describe('the detail port over HTTP', () => {
 describe('the favourites and library ports over HTTP', () => {
   it('lists favourites, and skips one with an empty key', async () => {
     const { client } = wired([
-      jsonReply(STATUS_OK, {
-        items: [
-          { key: 'k1', kind: 'album', title: 'Dawn' },
-          { key: '', kind: 'track', title: 'Lost' },
-        ],
-        total: 2,
-      }),
+      jsonReply(
+        STATUS_OK,
+        favoritesResponseFactory.build({
+          items: [
+            favoriteDtoFactory.build({ key: 'k1', kind: 'album', title: 'Dawn' }),
+            favoriteDtoFactory.build({
+              key: 'k2',
+              kind: 'playlist',
+              title: 'Mix',
+              provider: 'deezer',
+              external_id: '9',
+            }),
+            favoriteDtoFactory.build({
+              key: 'k3',
+              kind: 'track',
+              title: 'Odd',
+              provider: 'unknown',
+              external_id: '1',
+            }),
+            favoriteDtoFactory.build({ key: '', kind: 'track', title: 'Lost' }),
+          ],
+          total: FAVORITES_TOTAL,
+        }),
+      ),
     ]);
 
-    const entries = await createHttpFavoritesPort(client).list();
+    const list = await createHttpFavoritesPort(client).list();
 
-    expect(entries).toEqual([
-      { key: 'k1', kind: 'album', title: 'Dawn', subtitle: null, imageUrl: null },
+    expect(list.total).toBe(FAVORITES_TOTAL);
+    expect(list.items).toEqual([
+      {
+        key: 'k1',
+        kind: 'album',
+        title: 'Dawn',
+        subtitle: 'Ada Artist',
+        imageUrl: null,
+        source: null,
+      },
+      {
+        key: 'k2',
+        kind: 'playlist',
+        title: 'Mix',
+        subtitle: 'Ada Artist',
+        imageUrl: null,
+        source: { provider: 'deezer', externalId: '9' },
+      },
+      {
+        key: 'k3',
+        kind: 'track',
+        title: 'Odd',
+        subtitle: 'Ada Artist',
+        imageUrl: null,
+        source: null,
+      },
     ]);
   });
 
   it('adds and removes a favourite with the same body', async () => {
     const { script, client } = wired([emptyReply(), emptyReply()]);
     const port = createHttpFavoritesPort(client);
-    const ref = { kind: 'track', title: 'First Light', subtitle: 'Ada', imageUrl: null } as const;
+    const ref = {
+      kind: 'track',
+      title: 'First Light',
+      subtitle: 'Ada',
+      imageUrl: null,
+      source: null,
+    } as const;
 
     await port.add(ref);
     await port.remove(ref);
@@ -349,6 +399,26 @@ describe('the favourites and library ports over HTTP', () => {
       title: 'First Light',
       subtitle: 'Ada',
     });
+  });
+
+  it('sends the source of a favourite, and never the provider "unknown"', async () => {
+    const { script, client } = wired([emptyReply(), emptyReply(), emptyReply()]);
+    const port = createHttpFavoritesPort(client);
+    const base = { kind: 'album', title: 'Dawn', subtitle: null, imageUrl: null } as const;
+
+    await port.add({ ...base, source: { provider: 'deezer', externalId: '55' } });
+    await port.add({ ...base, source: { provider: 'unknown', externalId: '55' } });
+    await port.add({ ...base, source: { provider: 'nowhere', externalId: '55' } });
+
+    expect(script.requests[0]?.body).toEqual({
+      kind: 'album',
+      title: 'Dawn',
+      subtitle: '',
+      provider: 'deezer',
+      external_id: '55',
+    });
+    expect(script.requests[1]?.body).toEqual({ kind: 'album', title: 'Dawn', subtitle: '' });
+    expect(script.requests[2]?.body).toEqual({ kind: 'album', title: 'Dawn', subtitle: '' });
   });
 
   it('saves a track with its sources and reads back the new id and status', async () => {
