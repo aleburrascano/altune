@@ -296,7 +296,7 @@ function FeaturedLinks({ artists }: FeaturedLinksProps) {
     <>
       {` ${strings.library.track.featured.title} `}
       {artists.map((artist, index) => (
-        <span key={featuringPath(artist)}>
+        <span key={`${String(index)}:${featuringPath(artist)}`}>
           {index > 0 && ', '}
           <Link
             to={featuringPath(artist)}
