@@ -126,7 +126,6 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Sections:       sections,
 		Providers:      providerStatusesToDTOs(result.ProviderStatuses),
 		Partial:        result.Partial,
-		Exploration:    result.Explored,
 		Cache:          CacheDTO{Hit: result.Cached, FetchedAt: nil},
 		CorrectedQuery: result.CorrectedQuery,
 		OriginalQuery:  result.OriginalQuery,

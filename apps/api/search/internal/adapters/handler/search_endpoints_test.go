@@ -274,7 +274,6 @@ func TestSearchResultToDTO_ProjectsMetadataIntoExtras(t *testing.T) {
 		"source":       "keep",
 		"album":        "Illmatic",
 		"isrc":         "USIR19400001",
-		"upc":          "074643991124",
 		"mbid":         "abc-123",
 		"year":         1994,
 		"release_date": "1994-04-19",
@@ -858,7 +857,6 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 
 	wantExtras := map[string]any{
 		"isrc":         "USUM71703085",
-		"upc":          "00602557618280",
 		"mbid":         "mbid-1",
 		"year":         2017,
 		"release_date": "2017-04-14",
@@ -877,8 +875,11 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 	if got, ok := gotExtras["nb_fan"]; !ok || !sameJSON(t, got, 1_000_000) {
 		t.Errorf("extras[nb_fan] = %v (present=%v), want 1000000", got, ok)
 	}
-	if dto.ArtworkSource != "deezer" {
-		t.Errorf("ArtworkSource = %q, want deezer", dto.ArtworkSource)
+	if _, ok := gotExtras["upc"]; ok {
+		t.Errorf("extras carry the retired upc")
+	}
+	if dto.ArtworkSource != "" {
+		t.Errorf("ArtworkSource = %q, want it left out", dto.ArtworkSource)
 	}
 }
 

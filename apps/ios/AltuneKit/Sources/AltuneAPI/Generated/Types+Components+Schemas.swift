@@ -1361,27 +1361,30 @@ extension Components {
             case featured = "featured"
         }
         public struct IdentityBody: Codable, Hashable, Sendable {
-            public var createdAt: Foundation.Date
+            public var createdAt: Foundation.Date?
             public var email: Swift.String?
             public var id: Swift.String
-            public var identityId: Swift.String
+            public var identityData: Components.Schemas.MetadataBody?
+            public var identityId: Swift.String?
             public var lastSignInAt: Foundation.Date?
             public var provider: Components.Schemas.IdentityProviderName
-            public var updatedAt: Foundation.Date
-            public var userId: Swift.String
+            public var updatedAt: Foundation.Date?
+            public var userId: Swift.String?
             public init(
-                createdAt: Foundation.Date,
+                createdAt: Foundation.Date? = nil,
                 email: Swift.String? = nil,
                 id: Swift.String,
-                identityId: Swift.String,
+                identityData: Components.Schemas.MetadataBody? = nil,
+                identityId: Swift.String? = nil,
                 lastSignInAt: Foundation.Date? = nil,
                 provider: Components.Schemas.IdentityProviderName,
-                updatedAt: Foundation.Date,
-                userId: Swift.String
+                updatedAt: Foundation.Date? = nil,
+                userId: Swift.String? = nil
             ) {
                 self.createdAt = createdAt
                 self.email = email
                 self.id = id
+                self.identityData = identityData
                 self.identityId = identityId
                 self.lastSignInAt = lastSignInAt
                 self.provider = provider
@@ -1392,6 +1395,7 @@ extension Components {
                 case createdAt = "created_at"
                 case email
                 case id
+                case identityData = "identity_data"
                 case identityId = "identity_id"
                 case lastSignInAt = "last_sign_in_at"
                 case provider
@@ -2147,7 +2151,7 @@ extension Components {
             public var positionMs: Swift.Int
             public var repeatMode: Components.Schemas.RepeatModeName
             public var shuffled: Swift.Bool
-            public var sourceId: Swift.String
+            public var sourceId: Swift.String?
             public var trackIds: [Swift.String]
             public init(
                 currentIndex: Swift.Int,
@@ -2157,7 +2161,7 @@ extension Components {
                 positionMs: Swift.Int,
                 repeatMode: Components.Schemas.RepeatModeName,
                 shuffled: Swift.Bool,
-                sourceId: Swift.String,
+                sourceId: Swift.String? = nil,
                 trackIds: [Swift.String]
             ) {
                 self.currentIndex = currentIndex
@@ -2838,11 +2842,11 @@ extension Components {
             case bearer = "bearer"
         }
         public struct TrackAcquisitionCompleted: Codable, Hashable, Sendable {
-            public var audioRef: Swift.String
+            public var audioRef: Swift.String?
             public var correlationId: Swift.String?
             public var trackId: Swift.String
             public init(
-                audioRef: Swift.String,
+                audioRef: Swift.String? = nil,
                 correlationId: Swift.String? = nil,
                 trackId: Swift.String
             ) {

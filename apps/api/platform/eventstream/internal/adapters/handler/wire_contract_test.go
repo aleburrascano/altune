@@ -30,7 +30,7 @@ func wirePayloads() []events.Payload {
 		events.TrackDeleted{TrackID: wireTrackID},
 		events.TrackAcquisitionStarted{TrackID: wireTrackID, Title: "Paranoid Android", Artist: "Radiohead"},
 		events.TrackAcquisitionProgress{TrackID: wireTrackID, Stage: events.StageTag, Title: "Paranoid Android", Artist: "Radiohead"},
-		events.TrackAcquisitionCompleted{TrackID: wireTrackID, AudioRef: "audio/ref.m4a"},
+		events.TrackAcquisitionCompleted{TrackID: wireTrackID},
 		events.TrackAcquisitionFailed{TrackID: wireTrackID, Reason: "no_source"},
 		events.TrackReplaceFailed{TrackID: wireTrackID, Reason: "no_source"},
 		events.TrackAddedToPlaylist{PlaylistID: wirePlaylistID, TrackID: wireTrackID},
@@ -133,7 +133,7 @@ func TestWire_EveryFrameTheStreamSendsMatchesItsSchemaInTheSpec(t *testing.T) {
 	}
 }
 
-func TestWire_EveryFramePublishedUnderAJourneyCarriesItsIdAndMatchesItsSchema(t *testing.T) {
+func TestWire_EveryFramePublishedUnderAJourneyLeavesOutTheCorrelationIdAndMatchesItsSchema(t *testing.T) {
 	spec := committedSpec(t)
 	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
@@ -150,14 +150,15 @@ func TestWire_EveryFramePublishedUnderAJourneyCarriesItsIdAndMatchesItsSchema(t 
 
 	for range payloads {
 		frame := readFrame(t, stream)
-		var data struct {
-			CorrelationID string `json:"correlation_id"`
-		}
+		var data map[string]json.RawMessage
 		if err := json.Unmarshal([]byte(frame.data), &data); err != nil {
 			t.Fatalf("decode the %s data: %v", frame.event, err)
 		}
-		if data.CorrelationID != journey.String() {
-			t.Errorf("the %s frame carries correlation_id %q, want %q", frame.event, data.CorrelationID, journey)
+		if _, present := data["correlation_id"]; present {
+			t.Errorf("the %s frame carries correlation_id: %s", frame.event, frame.data)
+		}
+		if _, present := data["audio_ref"]; present {
+			t.Errorf("the %s frame carries audio_ref: %s", frame.event, frame.data)
 		}
 		apispectest.StreamFrameConforms(t, spec, eventsPath, frame.json(t))
 	}

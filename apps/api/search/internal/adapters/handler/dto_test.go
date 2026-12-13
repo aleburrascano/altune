@@ -66,7 +66,7 @@ func sameJSON(t *testing.T, got, want any) bool {
 	return bytes.Equal(g, w)
 }
 
-const searchDTOTypedExtrasGolden = `[{"kind":"album","title":"Blue","subtitle":"Band","confidence":"high","result_signature":"album|blue|band","favorite_key":"band|blue","identity_key":"blue|band","sources":[{"provider":"deezer","external_id":"1","url":""},{"provider":"applemusic","external_id":"2","url":""}],"extras":{"genre_id":1,"record_type":"ep","resolution_tier":"upc","track_count":5,"upc":"123"}},{"kind":"album","title":"Red","subtitle":"Band","confidence":"low","result_signature":"album|red|band","favorite_key":"band|red","identity_key":"red|band","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"record_type":"compile"}},{"kind":"artist","title":"Band","confidence":"low","result_signature":"artist|band|","favorite_key":"band","identity_key":"band","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{"collapsed_artists":[{"title":"Band","subtitle":"","sources":[{"Provider":"spotify","ExternalID":"5","URL":""}],"extras":{"mbid":"m1","resolution_tier":"isrc"}}]}}]`
+const searchDTOTypedExtrasGolden = `[{"kind":"album","title":"Blue","subtitle":"Band","confidence":"high","result_signature":"album|blue|band","favorite_key":"band|blue","identity_key":"blue|band","sources":[{"provider":"deezer","external_id":"1","url":""},{"provider":"applemusic","external_id":"2","url":""}],"extras":{"record_type":"ep","track_count":5}},{"kind":"album","title":"Red","subtitle":"Band","confidence":"low","result_signature":"album|red|band","favorite_key":"band|red","identity_key":"red|band","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"record_type":"compile"}},{"kind":"artist","title":"Band","confidence":"low","result_signature":"artist|band|","favorite_key":"band","identity_key":"band","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{"collapsed_artists":[{"title":"Band","subtitle":"","sources":[{"Provider":"spotify","ExternalID":"5","URL":""}],"extras":{"mbid":"m1"}}]}}]`
 
 func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	dz := memory.NewResult(
@@ -180,8 +180,18 @@ func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
 
 	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "T", memory.WithExtras(extras)))
 
-	if got, want := len(wireExtras(t, dto)), reflect.TypeOf(extras).NumField(); got != want {
-		t.Errorf("wire extras carry %d keys, domain.Extras has %d fields", got, want)
+	retired := []string{
+		"apple_digital_master", "artwork_path", "genre_id", "likes_count", "playback_count",
+		"reposts_count", "resolution_tier", "top_pick", "upc",
+	}
+	wire := wireExtras(t, dto)
+	for _, key := range retired {
+		if _, present := wire[key]; present {
+			t.Errorf("wire extras carry the retired key %q", key)
+		}
+	}
+	if got, want := len(wire), reflect.TypeOf(extras).NumField()-len(retired); got != want {
+		t.Errorf("wire extras carry %d keys, domain.Extras has %d fields and %d are retired", got, reflect.TypeOf(extras).NumField(), len(retired))
 	}
 }
 

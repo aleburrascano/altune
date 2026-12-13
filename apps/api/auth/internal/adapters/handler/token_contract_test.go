@@ -57,6 +57,26 @@ func TestPasswordGrant_ReturnsTheTokenResponseTheClientsRead(t *testing.T) {
 	}
 }
 
+func TestPasswordGrant_IdentitiesStillCarryTheFieldsReleasedBuildsDecode(t *testing.T) {
+	h := newHarness(t, options{})
+	h.seedUser(testEmail, oldHash)
+
+	r := h.signIn()
+
+	identities := r.body["user"].(map[string]any)["identities"].([]any)
+	if len(identities) == 0 {
+		t.Fatalf("user has no identities: %s", r.raw)
+	}
+	for _, raw := range identities {
+		identity := raw.(map[string]any)
+		for _, key := range []string{"identity_id", "user_id", "identity_data", "last_sign_in_at", "created_at", "updated_at"} {
+			if _, present := identity[key]; !present {
+				t.Errorf("identity lacks %q, which released builds decode: %v", key, identity)
+			}
+		}
+	}
+}
+
 func TestPasswordGrant_AccessTokenCarriesTheClaimsTheVerifierChecks(t *testing.T) {
 	h := newHarness(t, options{})
 	h.seedUser(testEmail, oldHash)

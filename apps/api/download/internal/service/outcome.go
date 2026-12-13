@@ -103,8 +103,7 @@ func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, track
 		"audio_ref", audioRef,
 	)
 	o.events.Publish(ctx, userId, events.TrackAcquisitionCompleted{
-		TrackID:  trackId.String(),
-		AudioRef: audioRef,
+		TrackID: trackId.String(),
 	})
 }
 

@@ -15066,18 +15066,16 @@
       },
       "IdentityBody": {
         "required": [
-          "identity_id",
           "id",
-          "user_id",
-          "identity_data",
           "provider",
-          "last_sign_in_at",
-          "created_at",
-          "updated_at"
+          "last_sign_in_at"
         ],
         "properties": {
           "created_at": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           },
           "email": {
@@ -15087,17 +15085,13 @@
             "type": "string"
           },
           "identity_data": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/MetadataBody"
-              }
-            ]
+            "$ref": "#/components/schemas/MetadataBody"
           },
           "identity_id": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "last_sign_in_at": {
             "type": [
@@ -15110,7 +15104,10 @@
             "$ref": "#/components/schemas/IdentityProviderName"
           },
           "updated_at": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           },
           "user_id": {
@@ -16089,7 +16086,6 @@
           "position_ms",
           "shuffled",
           "repeat_mode",
-          "source_id",
           "source",
           "natural_order"
         ],
@@ -16129,7 +16125,10 @@
             ]
           },
           "source_id": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "track_ids": {
             "items": {
@@ -16987,8 +16986,7 @@
       },
       "TrackAcquisitionCompleted": {
         "required": [
-          "track_id",
-          "audio_ref"
+          "track_id"
         ],
         "properties": {
           "audio_ref": {

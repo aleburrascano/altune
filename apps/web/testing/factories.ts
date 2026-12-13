@@ -11,7 +11,7 @@ export const identityBodyFactory = Factory.define<Schemas['IdentityBody']>(() =>
   id: 'user-1',
   user_id: 'user-1',
   identity_id: 'identity-1',
-  identity_data: null,
+  identity_data: {},
   provider: 'email',
   email: 'ada@example.com',
   last_sign_in_at: LONG_AGO,

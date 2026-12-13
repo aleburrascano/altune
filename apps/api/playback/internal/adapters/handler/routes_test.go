@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -283,6 +284,46 @@ func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {
 				t.Errorf("the resave stored a source that resumes into another rejected save: %s", got)
 			}
 		})
+	}
+}
+
+func TestHandleGet_StillSendsSourceIdWhichTheSpecNoLongerRequires(t *testing.T) {
+	h := newHandler(&recordingRepo{saved: &domain.QueueState{SourceId: "playlist:abc:Road+trip"}})
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
+	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
+	rec := httptest.NewRecorder()
+
+	h.Routes().ServeHTTP(rec, req)
+
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %q: %v", rec.Body.String(), err)
+	}
+	if string(body["source_id"]) != `"playlist:abc:Road+trip"` {
+		t.Errorf("source_id = %s, want it sent as before for the released builds that decode it", body["source_id"])
+	}
+	if _, present := body["source"]; !present {
+		t.Errorf("the response lost source: %s", rec.Body.String())
+	}
+}
+
+func TestQueueStateSpec_SourceIdIsOptional(t *testing.T) {
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Required   []string                   `json:"required"`
+				Properties map[string]json.RawMessage `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(playbackSpec(t), &doc); err != nil {
+		t.Fatal(err)
+	}
+
+	schema := doc.Components.Schemas["QueueStateResponse"]
+
+	if _, ok := schema.Properties["source_id"]; !ok || slices.Contains(schema.Required, "source_id") {
+		t.Errorf("QueueStateResponse source_id: declared=%v, required=%v; want declared and optional", ok, schema.Required)
 	}
 }
 

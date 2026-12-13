@@ -2308,15 +2308,15 @@ export interface components {
       readonly redis: string;
     };
     readonly IdentityBody: {
-      readonly created_at: string;
+      readonly created_at?: null | string;
       readonly email?: string;
       readonly id: string;
-      readonly identity_data: SharedShape62;
-      readonly identity_id: string;
+      readonly identity_data?: components['schemas']['MetadataBody'];
+      readonly identity_id?: null | string;
       readonly last_sign_in_at: null | string;
       readonly provider: components['schemas']['IdentityProviderName'];
-      readonly updated_at: string;
-      readonly user_id: string;
+      readonly updated_at?: null | string;
+      readonly user_id?: string;
     };
     readonly IdentityProviderName: 'email' | 'google';
     readonly JwkBody: {
@@ -2419,7 +2419,7 @@ export interface components {
       | 'process_started'
       | 'app_usable'
       | 'first_frame';
-    readonly PlaylistCreated: SharedShape63;
+    readonly PlaylistCreated: SharedShape62;
     readonly PlaylistCreatedFrame: {
       readonly data: components['schemas']['PlaylistCreated'];
       readonly event: 'playlist_created';
@@ -2444,13 +2444,13 @@ export interface components {
       readonly tracks: readonly components['schemas']['TrackDTO'][];
       readonly updated_at: string;
     };
-    readonly PlaylistRenamed: SharedShape63;
+    readonly PlaylistRenamed: SharedShape62;
     readonly PlaylistRenamedFrame: {
       readonly data: components['schemas']['PlaylistRenamed'];
       readonly event: 'playlist_renamed';
       readonly id: string;
     };
-    readonly PlaylistReordered: SharedShape64;
+    readonly PlaylistReordered: SharedShape63;
     readonly PlaylistReorderedFrame: {
       readonly data: components['schemas']['PlaylistReordered'];
       readonly event: 'playlist_reordered';
@@ -2564,7 +2564,7 @@ export interface components {
       readonly repeat_mode: components['schemas']['RepeatModeName'];
       readonly shuffled: boolean;
       readonly source: null | components['schemas']['QueueSourceDTO'];
-      readonly source_id: string;
+      readonly source_id?: null | string;
       readonly track_ids: readonly string[];
     };
     readonly RecordSearchHistoryRequest: {
@@ -2665,7 +2665,7 @@ export interface components {
     readonly SignUpRequest: {
       readonly code_challenge?: string;
       readonly code_challenge_method?: string;
-      readonly data?: SharedShape62;
+      readonly data?: SharedShape64;
       readonly email?: string;
       readonly password?: string;
     };
@@ -2761,7 +2761,7 @@ export interface components {
     };
     readonly TokenTypeName: 'bearer';
     readonly TrackAcquisitionCompleted: {
-      readonly audio_ref: string;
+      readonly audio_ref?: string;
       readonly correlation_id?: string;
       readonly track_id: string;
     };
@@ -2856,13 +2856,13 @@ export interface components {
       readonly id: components['schemas']['UUID'];
       readonly server_facts?: components['schemas']['AcquisitionFactsResponse'];
     };
-    readonly TracksAddedToPlaylist: SharedShape64;
+    readonly TracksAddedToPlaylist: SharedShape63;
     readonly TracksAddedToPlaylistFrame: {
       readonly data: components['schemas']['TracksAddedToPlaylist'];
       readonly event: 'tracks_added_to_playlist';
       readonly id: string;
     };
-    readonly TracksRemovedFromPlaylist: SharedShape64;
+    readonly TracksRemovedFromPlaylist: SharedShape63;
     readonly TracksRemovedFromPlaylistFrame: {
       readonly data: components['schemas']['TracksRemovedFromPlaylist'];
       readonly event: 'tracks_removed_from_playlist';
@@ -2913,12 +2913,12 @@ export interface components {
       readonly title: string;
     };
     readonly UpdateUserRequest: {
-      readonly data?: SharedShape62;
+      readonly data?: SharedShape64;
       readonly email?: string;
       readonly password?: null | string;
     };
     readonly UserBody: {
-      readonly app_metadata: SharedShape62;
+      readonly app_metadata: SharedShape64;
       readonly aud: string;
       readonly confirmation_sent_at?: null | string;
       readonly confirmed_at: null | string;
@@ -2933,7 +2933,7 @@ export interface components {
       readonly recovery_sent_at?: null | string;
       readonly role: string;
       readonly updated_at: string;
-      readonly user_metadata: SharedShape62;
+      readonly user_metadata: SharedShape64;
     };
     readonly VerifyRequest: {
       readonly email?: string;
@@ -3458,17 +3458,17 @@ interface SharedShape60 {
 interface SharedShape61 {
   readonly name?: string;
 }
-type SharedShape62 = null | components['schemas']['MetadataBody'];
-interface SharedShape63 {
+interface SharedShape62 {
   readonly correlation_id?: string;
   readonly name: string;
   readonly playlist_id: string;
 }
-interface SharedShape64 {
+interface SharedShape63 {
   readonly correlation_id?: string;
   readonly playlist_id: string;
   readonly track_ids: readonly string[];
 }
+type SharedShape64 = null | components['schemas']['MetadataBody'];
 interface SharedShape65 {
   readonly correlation_id?: string;
   readonly reason: string;

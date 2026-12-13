@@ -125,6 +125,28 @@ func TestExecuteReplace_LogsCarryTheUserTheAcquisitionIsFor(t *testing.T) {
 	}
 }
 
+func TestExecuteReplace_CompletedEventCarriesNoAudioRef(t *testing.T) {
+	ledger, store, userId, trackId, _ := seedReadyTrackWith(t)
+	pub := newRecordingPublisher()
+	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store, withServiceEvents(pub))
+
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+		t.Fatalf("ExecuteReplace: %v", err)
+	}
+
+	completed := events.TrackAcquisitionCompleted{}.EventType()
+	if pub.count(completed) != 1 {
+		t.Fatalf("completed events = %d, want 1", pub.count(completed))
+	}
+	fields := pub.last[completed]
+	if fields["track_id"] != trackId.String() {
+		t.Errorf("completed event fields = %v, want the track id", fields)
+	}
+	if _, present := fields["audio_ref"]; present {
+		t.Errorf("completed event carries audio_ref, which clients fetch through the audio URL route: %v", fields)
+	}
+}
+
 func TestExecuteReplace_KeepsSupersededAudioATwinTrackStillServes(t *testing.T) {
 	ledger, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	twinId := seedTwinTrack(t, ledger, userId, originalRef)

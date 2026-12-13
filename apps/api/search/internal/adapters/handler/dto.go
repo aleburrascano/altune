@@ -154,7 +154,24 @@ type ExtrasDTO struct {
 }
 
 func extrasToDTO(e domain.Extras) ExtrasDTO {
-	return mirror[ExtrasDTO](e)
+	dto := mirror[ExtrasDTO](e)
+	retireExtras(&dto)
+	return dto
+}
+
+func retireExtras(dto *ExtrasDTO) {
+	dto.AppleDigitalMaster = false
+	dto.ArtworkPath = ""
+	dto.GenreID = 0
+	dto.LikesCount = 0
+	dto.PlaybackCount = 0
+	dto.RepostsCount = 0
+	dto.ResolutionTier = ""
+	dto.TopPick = false
+	dto.UPC = ""
+	for i := range dto.CollapsedArtists {
+		retireExtras(&dto.CollapsedArtists[i].Extras)
+	}
 }
 
 type SourceRefDTO struct {
@@ -294,7 +311,6 @@ func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
 		Title:           sr.Title,
 		Subtitle:        sr.Subtitle,
 		ImageURL:        sr.ImageURL,
-		ArtworkSource:   sr.ArtworkSource,
 		Confidence:      confidenceToWire(sr.Confidence),
 		ResultSignature: domain.SignatureOf(sr),
 		FavoriteKey:     domain.FavoriteKeyOf(sr),
