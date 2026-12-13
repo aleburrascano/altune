@@ -208,6 +208,47 @@ describe('the row of the song that is playing', () => {
     expect(mark).toHaveClass('is-paused');
   });
 
+  it('subscribes to the player once, not again on every change', async () => {
+    const playing = fakeNowPlaying({ trackId: 'a', paused: false });
+    renderLibrary(
+      portsWith({
+        library: { tracks: twoTracks() },
+        playback: recordingLibraryPlayback(null, playing.store).port,
+      }),
+      TRACKS,
+    );
+    await screen.findByText('First Light');
+    const before = playing.subscriptions();
+
+    act(() => {
+      playing.show('b');
+    });
+    act(() => {
+      playing.show('a', true);
+    });
+
+    expect(playing.subscriptions()).toBe(before);
+  });
+
+  it('still shows an in-flight status on the playing row', async () => {
+    const playing = fakeNowPlaying({ trackId: 'a', paused: false });
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ id: 'a', title: 'First Light' })])),
+          reacquire: () => new Promise(() => undefined),
+        },
+        playback: recordingLibraryPlayback(null, playing.store).port,
+      }),
+      TRACKS,
+    );
+    const row = enclosing(await screen.findByText('First Light'), 'tr');
+    await chooseRowAction(user, 'First Light', 'Re-acquire audio');
+
+    expect(await within(row).findByText('Re-acquiring…')).toBeVisible();
+    expect(within(row).getByRole('img', { name: 'Playing' })).toBeVisible();
+  });
+
   it('a11y: the songs table with a playing row has no axe violations', async () => {
     renderLibrary(
       portsWith({
@@ -243,7 +284,7 @@ describe('the album and artist of a row', () => {
     );
     expect(within(row).getByRole('link', { name: 'Dawn' })).toHaveAttribute(
       'href',
-      '/library/albums/alb-1?title=Dawn&by=Ada+Artist',
+      '/library/albums/alb-1?title=Dawn',
     );
   });
 

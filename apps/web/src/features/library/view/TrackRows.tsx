@@ -75,15 +75,7 @@ interface StatusCellProps {
   playing: NowPlaying | null;
 }
 
-function StatusCell({ track, retrying, reacquiring, playing }: StatusCellProps) {
-  if (playing !== null) {
-    return (
-      <span className="row-status">
-        <PlayingMark paused={playing.paused} />
-        <span className="caption">{statusText(track.status)}</span>
-      </span>
-    );
-  }
+function StatusPill({ track, retrying, reacquiring }: Omit<StatusCellProps, 'playing'>) {
   if (retrying) {
     return <span className="pill busy">{strings.library.track.retrying.status}</span>;
   }
@@ -109,6 +101,17 @@ function StatusCell({ track, retrying, reacquiring, playing }: StatusCellProps) 
     case 'unknown':
       return <span className="caption">{statusText(track.status)}</span>;
   }
+}
+
+function StatusCell({ track, retrying, reacquiring, playing }: StatusCellProps) {
+  const pill = <StatusPill track={track} retrying={retrying} reacquiring={reacquiring} />;
+  if (playing === null) return pill;
+  return (
+    <span className="row-status">
+      <PlayingMark paused={playing.paused} />
+      {pill}
+    </span>
+  );
 }
 
 interface RowMenuProps {
