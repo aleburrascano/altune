@@ -188,7 +188,7 @@ enum WireMapping {
         case .single:
             return .single
         case .ep:
-            return .ep
+            return .extendedPlay
         case .compilation:
             return .compilation
         case ._empty_, nil:

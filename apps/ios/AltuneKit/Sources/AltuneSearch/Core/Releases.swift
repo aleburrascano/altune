@@ -20,7 +20,7 @@ public enum ReleaseGroup: Equatable, Sendable, CaseIterable {
         switch recordType {
         case .album, .unknown:
             self = .albums
-        case .single, .ep:
+        case .single, .extendedPlay:
             self = .singles
         case .compilation:
             self = .compilations

@@ -17,7 +17,7 @@ public enum OwnedStatus: Equatable, Sendable {
 public enum RecordType: Equatable, Sendable {
     case album
     case single
-    case ep
+    case extendedPlay
     case compilation
     case unknown
 }

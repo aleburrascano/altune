@@ -20,13 +20,14 @@ struct ReleaseSectionsTests {
     func order() {
         let hits = [
             release("c1", .compilation), release("s1", .single), release("a1", .album),
-            release("e1", .ep),
+            release("e1", .extendedPlay),
         ]
 
         let sections = ListView.items(hits).releaseSections
 
         #expect(sections.map(\.group) == [.albums, .singles, .compilations])
-        #expect(sections.map(titles) == [["Release a1"], ["Release s1", "Release e1"], ["Release c1"]])
+        #expect(
+            sections.map(titles) == [["Release a1"], ["Release s1", "Release e1"], ["Release c1"]])
     }
 
     @Test("an unknown type is listed under albums, in the server's order")
@@ -41,7 +42,8 @@ struct ReleaseSectionsTests {
 
     @Test("a section with no releases is left out")
     func emptySectionsDropped() {
-        let sections = ListView.items([release("e1", .ep), release("s1", .single)]).releaseSections
+        let sections = ListView.items([release("e1", .extendedPlay), release("s1", .single)])
+            .releaseSections
 
         #expect(sections.map(\.group) == [.singles])
         #expect(titles(sections[0]) == ["Release e1", "Release s1"])
@@ -58,7 +60,8 @@ struct ReleaseSectionsTests {
 
     @Test("section titles are the shared strings")
     func titlesAreShared() {
-        #expect(ReleaseGroup.allCases.map(\.title) == ["Albums", "Singles and EPs", "Compilations"])
+        #expect(
+            ReleaseGroup.allCases.map(\.title) == ["Albums", "Singles and EPs", "Compilations"])
     }
 
     @Test("the artist model gives its albums as sections")

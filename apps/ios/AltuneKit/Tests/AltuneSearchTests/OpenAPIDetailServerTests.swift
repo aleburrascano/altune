@@ -85,24 +85,6 @@ struct OpenAPIDetailServerTests {
         #expect(sent.query == ["albums_limit": "50", "tracks_limit": "10"])
     }
 
-    @Test("artist albums carry their record type, and a missing or empty one reads unknown")
-    func artistAlbumRecordTypes() async throws {
-        let albums = ["single", "ep", "compilation", "album", ""].enumerated().map {
-            Json.hit(kind: "album", id: "\($0.offset)", extras: "\"record_type\":\"\($0.element)\"")
-        }
-        let transport = StubTransport(
-            json: """
-                {"top_tracks":\(Json.content(items: [])),
-                 "albums":\(Json.content(items: albums + [Json.hit(kind: "album", id: "9")]))}
-                """)
-
-        let content = try await servers(transport).detail.artistContent(of: source)
-
-        #expect(
-            content.albums.items.map(\.recordType)
-                == [.single, .ep, .compilation, .album, .unknown, .unknown])
-    }
-
     @Test("an artist's unreleased hits say whether more are still coming")
     func artistUnreleased() async throws {
         let transport = StubTransport(
@@ -315,5 +297,25 @@ struct OpenAPIDetailServerTests {
         }
 
         #expect(result == .refused(.conflict))
+    }
+}
+
+extension OpenAPIDetailServerTests {
+    @Test("artist albums carry their record type, and a missing or empty one reads unknown")
+    func artistAlbumRecordTypes() async throws {
+        let albums = ["single", "ep", "compilation", "album", ""].enumerated().map {
+            Json.hit(kind: "album", id: "\($0.offset)", extras: "\"record_type\":\"\($0.element)\"")
+        }
+        let transport = StubTransport(
+            json: """
+                {"top_tracks":\(Json.content(items: [])),
+                 "albums":\(Json.content(items: albums + [Json.hit(kind: "album", id: "9")]))}
+                """)
+
+        let content = try await servers(transport).detail.artistContent(of: source)
+
+        #expect(
+            content.albums.items.map(\.recordType)
+                == [.single, .extendedPlay, .compilation, .album, .unknown, .unknown])
     }
 }
