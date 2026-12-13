@@ -15,11 +15,21 @@ refs=$(jq -r '
     (if has("retire") then ["retire", $field, "server", .retire] else empty end)
   | @tsv' "$catalog")
 
+read_forge() {
+  local attempt
+  for attempt in 1 2; do
+    out=$("$forge" "$@" 2>&1) && return 0
+    [[ $out == *"not found"* ]] && return 1
+    [ "$attempt" = 2 ] || sleep "${WIRE_RETRY_SLEEP:-2}"
+  done
+  return 1
+}
+
 declare -A state
 while IFS= read -r number; do
   [ -n "$number" ] || continue
   [[ $number =~ ^[0-9]+$ ]] || continue
-  if out=$("$forge" issue view "$number" --json state 2>&1); then
+  if read_forge issue view "$number" --json state; then
     state[$number]=$(jq -er '.state | ascii_downcase' <<<"$out") || {
       echo "wire-issues: forge answered for #$number but no state could be read from: $out" >&2
       exit 2
@@ -30,11 +40,12 @@ while IFS= read -r number; do
     echo "wire-issues: could not read issue #$number, so no entry was checked: $out" >&2
     exit 2
   fi
-done < <(cut -f4 <<<"$refs" | sed -n 's/^#//p' | sort -un)
+done < <(cut -f4 <<<"$refs" | sed -n 's/^#//p' | sort -u)
 
 closing=" "
 if [ -n "$pr" ]; then
-  view=$("$forge" pr view "$pr" --json title,body 2>&1) || { echo "wire-issues: could not read PR #$pr, so the issues it closes are unknown: $view" >&2; exit 2; }
+  read_forge pr view "$pr" --json title,body || { echo "wire-issues: could not read PR #$pr, so the issues it closes are unknown: $out" >&2; exit 2; }
+  view=$out
   title=$(jq -er '.title // ""' <<<"$view") || { echo "wire-issues: no title in the answer for PR #$pr: $view" >&2; exit 2; }
   nums=$(jq -r '.body // ""' <<<"$view" | FORGE="$forge" bash "$here/close-keywords.sh" --numbers "$title") || { echo "wire-issues: could not parse the closing keywords of PR #$pr" >&2; exit 2; }
   closing=" $(tr '\n' ' ' <<<"$nums") "
