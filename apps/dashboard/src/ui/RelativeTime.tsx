@@ -13,6 +13,15 @@ export function formatAge(atMs: number, nowMs: number): string {
   return `${Math.floor(ageMs / DAY)}d ago`;
 }
 
+export function formatSpan(spanMs: number): string {
+  const ms = Math.max(0, spanMs);
+  if (ms < SECOND) return `${Math.round(ms)} ms`;
+  if (ms < MINUTE) return `${Math.round(ms / SECOND)} s`;
+  if (ms < HOUR) return `${Math.floor(ms / MINUTE)} min`;
+  if (ms < DAY) return `${Math.floor(ms / HOUR)} h`;
+  return `${Math.floor(ms / DAY)} d`;
+}
+
 function parseInstant(at: string): number | null {
   const atMs = Date.parse(at);
   return Number.isNaN(atMs) || atMs <= 0 ? null : atMs;
