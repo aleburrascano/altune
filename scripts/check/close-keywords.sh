@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 set -uo pipefail
-usage="usage: close-keywords.sh <PR title> < <PR body>"
+usage="usage: close-keywords.sh [--numbers] <PR title> < <PR body>"
+numbers=0
+if [ "${1:-}" = --numbers ]; then numbers=1; shift; fi
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 forge=${FORGE:-$(command -v forge || echo /home/ubuntu/.local/bin/forge)}
 closing='(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)'
 start='(^|[[:space:]]|[[(])'
 text="$1"$'\n'"$(cat)"
 refs=$(grep -oiE "${start}${closing}:? #[0-9]+" <<<"$text" | grep -oiE "${closing}:? #[0-9]+" | awk '!seen[$NF]++')
+if [ "$numbers" = 1 ]; then
+  grep -oE '[0-9]+$' <<<"$refs" | sort -un
+  exit 0
+fi
 cross=$(grep -oiE "${start}${closing}:? [^ ]+/[^ ]+#[0-9]+" <<<"$text")
 while IFS= read -r phrase; do
   [ -n "$phrase" ] || continue

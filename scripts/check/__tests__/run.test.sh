@@ -243,6 +243,37 @@ grep -qF "does not end in .sh" <<<"$out" || fail "the stray file is named: $out"
 rm -rf "$repo/apps/demo"
 commit "drop project"
 
+stub swiftish "swift-like failure" "push" "src" 'printf "✘ Test foo() failed\n"; seq -f "Test bar() passed %g" 0 99; echo "error: last thing"; exit 1'
+commit swiftish
+rc=0
+out=$(run push HEAD) || rc=$?
+[ "$rc" = 1 ] || fail "a failing check fails the run (exit $rc): $out"
+grep -qF "      ✘ Test foo() failed" <<<"$out" || fail "a failure line more than 60 lines above the end of the log is shown in the FAIL output: $out"
+[ "$(grep -c "^      error: last thing" <<<"$out")" = 1 ] || fail "a failure line in the last 60 lines is shown once, not twice: $out"
+rm "$repo/scripts/check/checks/swiftish.sh"
+commit drop-swiftish
+
+stub capped "capped failures" "push" "src" 'seq -f "failed case %03g" 0 49; seq -f "pass %g" 0 99; exit 1'
+commit capped
+rc=0
+out=$(run push HEAD) || rc=$?
+[ "$rc" = 1 ] || fail "a capped failure fails the run (exit $rc): $out"
+[ "$(grep -cE "^      failed case [0-9]{3}$" <<<"$out")" = 40 ] || fail "at most 40 failure lines above the tail are shown: $out"
+grep -qE "^      failed case 039$" <<<"$out" || fail "the first 40 failure lines are shown, in order: $out"
+! grep -qE "^      failed case 040$" <<<"$out" || fail "the 41st failure line is not shown: $out"
+rm "$repo/scripts/check/checks/capped.sh"
+commit drop-capped
+
+stub noisy "noisy passes" "push" "src" 'echo "✘ Test foo() failed"; echo "error: quiet"; exit 0'
+commit noisy
+rc=0
+out=$(run push HEAD) || rc=$?
+[ "$rc" = 0 ] || fail "a passing check with failure words in its log stays green (exit $rc): $out"
+grep -qE "^ok    noisy passes \([0-9]+s\)$" <<<"$out" || fail "a passing check prints only its ok line: $out"
+! grep -qF "✘" <<<"$out" || fail "a passing check's log is not printed: $out"
+rm "$repo/scripts/check/checks/noisy.sh"
+commit drop-noisy
+
 rc=0
 out=$(cd "$repo" && bash scripts/check/run.sh 2>&1) || rc=$?
 { [ "$rc" = 2 ] && grep -qF "usage:" <<<"$out"; } || fail "no tier prints the usage and exits 2 (exit $rc): $out"

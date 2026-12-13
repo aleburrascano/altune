@@ -193,7 +193,15 @@ cache_store() {
     || { rm -f "$tmp"; echo "run: could not record the pass in $cache_dir, so this check reruns next time"; }
 }
 
-log_tail() { tail -n 60 "$1"; }
+log_tail() {
+  local log=$1 total tail_lines=60 max_marked=40
+  total=$(awk 'END { print NR }' "$log")
+  awk -v last=$((total - tail_lines)) -v cap="$max_marked" '
+    NR > last { exit }
+    /✘|error:|failed|Fatal error|signal|FAIL/ { print; if (++n == cap) exit }
+  ' "$log"
+  tail -n "$tail_lines" "$log"
+}
 
 run_job() {
   local id=$1 file=$2 key=$3 locks_wanted=$4 name=$5 res lockfd start rc secs log
