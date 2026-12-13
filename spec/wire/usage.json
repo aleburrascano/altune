@@ -718,11 +718,6 @@
   "TokenBody.token_type": {
     "retire": "#4439"
   },
-  "TokenBody.user": {
-    "absent": {
-      "web": "the web reads the user from the session token claims"
-    }
-  },
   "TokenBody.weak_password": {
     "absent": {
       "ios": "iOS reads the weak password reasons from the refusal body, not from a sign-in token"
