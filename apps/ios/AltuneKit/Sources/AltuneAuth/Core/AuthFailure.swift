@@ -2,7 +2,7 @@ import AltuneShared
 
 public enum AuthFailure: Error, Equatable, Sendable {
     case refused(status: Int, code: String?, message: String)
-    case weakPassword(message: String)
+    case weakPassword(message: String, reasons: [String] = [])
     case unreachable(message: String)
     case unreadableReply(status: Int)
     case storage(message: String)

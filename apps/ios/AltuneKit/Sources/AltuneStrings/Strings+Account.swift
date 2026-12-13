@@ -26,6 +26,7 @@ extension Strings.Account {
     public enum SignIn {}
     public enum SignOut {}
     public enum SignUp {}
+    public enum WeakPassword {}
 }
 
 extension Strings.Account.Auth {
@@ -288,4 +289,14 @@ extension Strings.Account.SignUp.Sent {
         We've sent you a link to confirm your account. Open it on this device to finish signing \
         up.
         """
+}
+
+extension Strings.Account.WeakPassword {
+    public enum Characters {}
+    public enum Length {}
+    public enum Unknown {}
+}
+
+extension Strings.Account.WeakPassword.Characters {
+    public static let body = "It is missing a kind of character the server requires."
 }

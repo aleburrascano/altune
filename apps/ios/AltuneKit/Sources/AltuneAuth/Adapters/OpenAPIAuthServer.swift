@@ -143,7 +143,7 @@ public struct OpenAPIAuthServer: AuthServer {
             return .refused(status: status, code: nil, message: defaultRefusal)
         }
         if error.errorCode == .weakPassword || error.weakPassword != nil {
-            return .weakPassword(message: error.msg)
+            return .weakPassword(message: error.msg, reasons: error.weakPassword?.reasons ?? [])
         }
         return .refused(status: status, code: error.errorCode.rawValue, message: error.msg)
     }
