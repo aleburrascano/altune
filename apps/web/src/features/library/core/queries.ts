@@ -32,10 +32,23 @@ export const libraryKeys = {
   artists: (q: string, sort: LibrarySort) => ['library', 'artists', q, sort],
   featuring: (key: string) => ['library', 'featuring', key],
   facts: (trackId: string) => ['library', 'facts', trackId],
+  playlistLists: ['library', 'playlists', 'list'],
   playlists: (q: string, sort: 'recent' | 'az') => ['library', 'playlists', 'list', q, sort],
   sheetPlaylists: ['library', 'playlists', 'sheet'],
   playlist: (playlistId: string) => ['library', 'playlists', 'detail', playlistId],
 } as const;
+
+export interface PlaylistListArgs {
+  readonly q: string;
+  readonly sort: 'recent' | 'az';
+}
+
+export function playlistListArgsOf(key: readonly unknown[]): PlaylistListArgs | null {
+  const [, , , q, sort] = key;
+  if (typeof q !== 'string') return null;
+  if (sort !== 'recent' && sort !== 'az') return null;
+  return { q, sort };
+}
 
 interface Paging {
   readonly offset: number;

@@ -171,7 +171,11 @@ export function unknownStatus(): Promise<TrackStatusReport> {
 }
 
 export function fakeDownloadsService(): DownloadsService {
-  const state = { lifecycle: { entries: {}, statuses: {} }, stream: 'live' } as const;
+  const state = {
+    lifecycle: { entries: {}, statuses: {} },
+    reasons: {},
+    stream: 'live',
+  } as const;
   return {
     getState: () => state,
     subscribe: () => () => undefined,

@@ -17,6 +17,7 @@ import {
   acquisitionFailedFrameFactory,
   acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
+  replaceFailedFrameFactory,
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
@@ -67,6 +68,7 @@ function setup(retry: RetryPort = retryPort(), part: Part = 'card') {
     random: () => 0,
     now: () => 0,
     onLibraryChanged: () => undefined,
+    onLibraryFrame: () => false,
   });
   const queries = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const view = render(
@@ -350,5 +352,56 @@ describe('DownloadsCard retry', () => {
       answer.resolve({ kind: 'started' });
       await flushPromises();
     });
+  });
+});
+
+describe('DownloadsDock failure reasons', () => {
+  async function failedList(frame: WireFrame): Promise<HTMLElement> {
+    const { receive, user } = setup();
+    await receive(acquisitionStartedFrameFactory.build(), frame);
+    await user.click(await screen.findByRole('button', { name: 'See all' }));
+    return screen.getByRole('dialog', { name: 'Downloads' });
+  }
+
+  it.each([
+    ['no_match_found', "Couldn't find this song"],
+    ['no_confident_match: all 3 candidates rejected', "Couldn't find this song"],
+    ['source_unavailable', "Couldn't reach the music source. Try again."],
+    ['download_failed', 'The download failed'],
+    ['storage_failed', "Couldn't save this song"],
+    ['acquisition_cancelled', 'The download was cancelled'],
+    ['ytdlp_error', 'The download hit an error'],
+    ['acquisition_interrupted', 'The download was interrupted'],
+    ['acquisition_refused', 'Too busy to get this song. Try again.'],
+    ['a_code_that_is_new', "Couldn't get this song"],
+  ])('shows why a download failed live: %s', async (reason, text) => {
+    const dialog = await failedList(
+      acquisitionFailedFrameFactory.build({ data: { track_id: 'track-1', reason } }),
+    );
+
+    expect(within(dialog).getByText(text)).toBeInTheDocument();
+  });
+
+  it('shows why a replace failed live', async () => {
+    const dialog = await failedList(
+      replaceFailedFrameFactory.build({ data: { track_id: 'track-1', reason: 'storage_failed' } }),
+    );
+
+    expect(within(dialog).getByText("Couldn't save this song")).toBeInTheDocument();
+  });
+
+  it('drops the reason when the retry starts the track again', async () => {
+    const { receive, user } = setup(retryPort({ kind: 'started' }));
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    await user.click(await screen.findByRole('button', { name: 'See all' }));
+    expect(screen.getByText("Couldn't get this song")).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Downloads' })).getByRole('button', {
+        name: RETRY_NAME,
+      }),
+    );
+
+    expect(screen.queryByText("Couldn't get this song")).not.toBeInTheDocument();
   });
 });

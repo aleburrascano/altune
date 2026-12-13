@@ -26,6 +26,8 @@ export type {
   PlayOutcome,
   PlayRequest,
 } from '@features/library/ports/libraryPorts';
+export type { PlaylistEvents } from '@features/library/shell/playlistEvents';
+export { createPlaylistEvents } from '@features/library/shell/playlistEvents';
 export type { AddToPlaylistSheetProps } from '@features/library/view/AddToPlaylistSheet';
 export { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
 export { FeaturingScreen } from '@features/library/view/FeaturingScreen';

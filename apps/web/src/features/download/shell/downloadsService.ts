@@ -1,3 +1,4 @@
+import { failureNoteOf } from '@features/download/core/failureReason';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { LifecycleEvent } from '@features/download/core/lifecycle';
 import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
@@ -28,6 +29,7 @@ export interface DownloadsServiceDeps {
   readonly random: () => number;
   readonly now: () => number;
   readonly onLibraryChanged: () => void;
+  readonly onLibraryFrame: (frame: ServerFrame) => boolean;
   readonly telemetry: Telemetry;
 }
 
@@ -83,7 +85,10 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     const signal = signalOf(frame);
     if (!signal.recognised) warn(`[download] ignored an unknown ${frame.event} frame`, frame.id);
     if (signal.lifecycle !== null) apply(signal.lifecycle, 'sse');
-    if (signal.libraryChanged) refreshLibrary();
+    const note = failureNoteOf(frame);
+    if (note !== null) store.noteReason(note.trackId, note.reason);
+    const claimed = deps.onLibraryFrame(frame);
+    if (signal.libraryChanged && !claimed) refreshLibrary();
   }
 
   async function pollOne(trackId: string): Promise<void> {

@@ -23,6 +23,7 @@ export function useDownloadsService(): DownloadsService {
 
 export interface DownloadsView {
   readonly items: readonly DownloadEntry[];
+  readonly reasons: Readonly<Record<string, string>>;
   readonly stream: StreamState;
 }
 
@@ -31,5 +32,5 @@ export function useDownloads(): DownloadsView {
   const state = useSyncExternalStore(service.subscribe, service.getState);
   const { entries } = state.lifecycle;
   const items = useMemo(() => Object.values(entries), [entries]);
-  return { items, stream: state.stream };
+  return { items, reasons: state.reasons, stream: state.stream };
 }

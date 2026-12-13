@@ -10,6 +10,7 @@ import {
   acquisitionFailedFrameFactory,
   acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
+  playlistRenamedFrameFactory,
   resyncFrameFactory,
   trackDeletedFrameFactory,
 } from '@testing/factories';
@@ -53,7 +54,8 @@ function connected(outcomes: RetryOutcome[] = []) {
   const wire = fakeOpener({ kind: 'live' });
   const recorded = recordingTelemetry();
   const script: RetryScript = { outcomes, asked: [], reports: [], statusAsked: [] };
-  const refreshes = { count: 0, fail: false };
+  const frames: string[] = [];
+  const refreshes = { count: 0, fail: false, frames, claim: new Set<string>() };
   const service = createDownloadsService({
     opener: wire.opener,
     scheduler: clock.scheduler,
@@ -61,6 +63,10 @@ function connected(outcomes: RetryOutcome[] = []) {
     telemetry: recorded.telemetry,
     random: () => 0,
     now: () => 0,
+    onLibraryFrame: (frame) => {
+      refreshes.frames.push(frame.event);
+      return refreshes.claim.has(frame.event);
+    },
     onLibraryChanged: () => {
       refreshes.count += 1;
       if (refreshes.fail) throw new Error('library refresh broke');
@@ -180,6 +186,26 @@ describe('DownloadsService library refresh', () => {
     );
     expect(refreshes.count).toBe(NO_CALLS);
 
+    clock.advance(REFRESH_MS);
+
+    expect(refreshes.count).toBe(ONE_CALL);
+  });
+
+  it('hands a playlist frame to the library and skips the refresh when the library claims it', async () => {
+    const { clock, refreshes, receive } = connected();
+    refreshes.claim.add('playlist_renamed');
+
+    await receive(playlistRenamedFrameFactory.build());
+    clock.advance(REFRESH_MS);
+
+    expect(refreshes.frames).toEqual(['playlist_renamed']);
+    expect(refreshes.count).toBe(NO_CALLS);
+  });
+
+  it('still refreshes the library for a playlist frame the library does not claim', async () => {
+    const { clock, refreshes, receive } = connected();
+
+    await receive(playlistRenamedFrameFactory.build());
     clock.advance(REFRESH_MS);
 
     expect(refreshes.count).toBe(ONE_CALL);
