@@ -45,8 +45,9 @@ describe('the featuring page', () => {
     expect(asked).toEqual([{ name: 'Guest Star', mbid: 'm-1', deezerId: 42 }]);
     expect(
       screen
-        .getAllByRole('listitem')
-        .map((item) => item.querySelector('.result-title')?.textContent),
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.querySelector('.name')?.textContent),
     ).toEqual(['Duet', 'Remix']);
     expect(screen.getByText('2 songs')).toBeInTheDocument();
   });

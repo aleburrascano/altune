@@ -46,6 +46,12 @@ export function playlistSummary(trackCount: number, totalDurationSeconds: number
   return minutes < 1 ? tracks : strings.library.playlist.summary.body({ tracks, minutes });
 }
 
+const NO_COVERS: readonly string[] = [];
+
+export function coversOf(url: string | null): readonly string[] {
+  return url === null ? NO_COVERS : [url];
+}
+
 const WARM_LIMIT = 10;
 
 export function warmableIds(tracks: readonly LibraryTrack[]): readonly string[] {

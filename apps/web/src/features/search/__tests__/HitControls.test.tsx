@@ -1,4 +1,5 @@
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
+import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -44,7 +45,7 @@ describe('adding a found track to a playlist', () => {
       PATH,
     );
 
-    await screen.findByText('Not Saved');
+    await screen.findByText('Not Saved', OUTSIDE_ARTWORK);
 
     expect(screen.queryByRole('button', { name: ADD_TO_PLAYLIST })).not.toBeInTheDocument();
   });

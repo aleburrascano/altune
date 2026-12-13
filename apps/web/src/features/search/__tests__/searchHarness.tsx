@@ -1,5 +1,5 @@
 import type { SearchPage, SearchPort, SearchPorts } from '@features/search';
-import { SearchProvider, SearchScreen } from '@features/search';
+import { DiscoverLanding, SearchProvider, SearchScreen } from '@features/search';
 import type { Telemetry } from '@shared/telemetry';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -71,6 +71,7 @@ export function renderSearch(ports: SearchPorts, path = '/search', telemetry?: T
                 </>
               }
             />
+            <Route path="/" element={<DiscoverLanding />} />
             <Route path="*" element={<LocationProbe />} />
           </Routes>
         </MemoryRouter>

@@ -1,10 +1,13 @@
 import { CHIP_PARAM } from '@features/library/core/libraryView';
 import { LIBRARY_PATH, SUBTITLE_PARAM, TITLE_PARAM } from '@features/library/core/routes';
 import type { TrackScope } from '@features/library/ports/libraryPorts';
+import { BackLink } from '@features/library/view/BackLink';
+import type { RowNumbering } from '@features/library/view/TrackRows';
 import { TracksSection } from '@features/library/view/TracksSection';
 import { strings } from '@generated/strings';
+import { Notice, Thumb } from '@shared/ui';
 import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 
 type GroupKind = 'album' | 'artist';
 
@@ -19,6 +22,9 @@ const GROUPS: Record<
     readonly chip: string;
     readonly back: string;
     readonly empty: string;
+    readonly shape: 'round' | 'square';
+    readonly numbering: RowNumbering;
+    readonly showAlbum: boolean;
   }
 > = {
   album: {
@@ -26,12 +32,18 @@ const GROUPS: Record<
     chip: 'albums',
     back: strings.library.album.back.action,
     empty: strings.library.album.empty,
+    shape: 'square',
+    numbering: 'track',
+    showAlbum: false,
   },
   artist: {
     fallback: strings.library.artist.fallback.title,
     chip: 'artists',
     back: strings.library.artist.back.action,
     empty: strings.library.artist.empty,
+    shape: 'round',
+    numbering: 'none',
+    showAlbum: true,
   },
 };
 
@@ -48,18 +60,28 @@ function GroupTracksPage({ by }: GroupTracksPageProps) {
   }, [title]);
 
   return (
-    <section aria-labelledby="group-title" className="grid gap-4">
-      <Link to={`${LIBRARY_PATH}?${CHIP_PARAM}=${group.chip}`} className="back-link">
-        {group.back}
-      </Link>
-      <header className="grid gap-1">
-        <h1 id="group-title">{title}</h1>
-        {subtitle !== null && <p className="muted">{subtitle}</p>}
+    <section aria-labelledby="group-title" className="stack">
+      <header className="stack">
+        <BackLink to={`${LIBRARY_PATH}?${CHIP_PARAM}=${group.chip}`}>{group.back}</BackLink>
+        <div className="col-head">
+          <Thumb url={null} round={group.shape} size="head" label={title} />
+          <div className="stack">
+            <h1 id="group-title">{title}</h1>
+            {subtitle !== null && <p className="meta">{subtitle}</p>}
+          </div>
+        </div>
       </header>
       {scope === null ? (
-        <p className="muted">{strings.library.group.unknown.failed}</p>
+        <Notice kind="warn">{strings.library.group.unknown.failed}</Notice>
       ) : (
-        <TracksSection scope={scope} q="" sort={null} emptyText={group.empty} />
+        <TracksSection
+          scope={scope}
+          q=""
+          sort={null}
+          emptyText={group.empty}
+          numbering={group.numbering}
+          showAlbum={group.showAlbum}
+        />
       )}
     </section>
   );

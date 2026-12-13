@@ -4,6 +4,12 @@ The web port of `apps/expo/src/features/search`. The query lives in the URL (`/s
 
 The "Add to playlist" button on a library track opens the sheet that `SearchProvider` receives as its `playlistSheet` prop; `src/web` supplies the `library` one, because a feature never imports another.
 
+## Look
+
+The screens are drawn with the shared vocabulary in `src/styles.css` (`.btn`, `.segments`, `.pill`, `.art`, `.detail`, `.facts`, `.cards`, `.rail-row`, `.section`, `.notice`, `.empty`, `.dialog`) plus the last section of that file, which holds only what these screens add (`sx-` and `hit` classes: the start page hero, result rows and cards, the top result, the unreleased cards, the versions list). The start page is titled "Search" and its field has no tinted backdrop. Result and detail screens show artwork through the shared `Thumb`, which sets the title as a typographic sleeve (initials for an artist) when there is no image.
+
+A button with visible text carries no `aria-label` that leaves the text out: an accessible name must contain what is shown. So the states of Save that are not actions (Saving…, Saved, In library) are a `.pill` that is not a button, the hero buttons of a detail page have their text as their name, and only an icon-only button (a result row's play, add to playlist and favourite) has a label.
+
 ## Must not
 
 - Decide who owns what. A track is in the library when the server sent `owned_track_id`; an album or artist shows the server's `owned_count`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the entity's `identity_key`. Never compare names.

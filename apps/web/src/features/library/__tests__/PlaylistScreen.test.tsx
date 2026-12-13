@@ -1,5 +1,11 @@
 import type { PlaylistDetail } from '@features/library';
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import {
+  choosePlaylistAction,
+  chooseRowAction,
+  openRowMenu,
+  portsWith,
+  renderLibrary,
+} from '@features/library/__tests__/libraryHarness';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
@@ -22,7 +28,6 @@ const ADD_TWO = /Add 2 songs/;
 const FIRST_LIGHT = /First Light/;
 const THIRD_SONG = /Third Song/;
 const FOURTH_SONG = /Fourth Song/;
-const REMOVE_FIRST_LIGHT = /^Remove First Light/;
 const EMPTY_PLAYLIST = /This playlist is empty/;
 
 function morning(): PlaylistDetail {
@@ -34,12 +39,6 @@ function morning(): PlaylistDetail {
       trackOf({ id: 'b', title: 'Slow Tide', status: 'pending' }),
     ],
   });
-}
-
-function rowOf(title: string): HTMLElement {
-  const row = screen.getByText(title).closest('li');
-  if (row === null) throw new Error(`no row for ${title}`);
-  return row;
 }
 
 describe('the playlist page controls', () => {
@@ -67,28 +66,37 @@ describe('the playlist page controls', () => {
     ]);
   });
 
-  it('[playlists.rename.open] opening the rename dialog is recorded', async () => {
+  it('[playlists.menu.open] [playlists.rename.open] opening the rename dialog is recorded', async () => {
     const { user, recorded } = await openPlaylist();
 
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await choosePlaylistAction(user, 'Morning', 'Rename');
 
-    expect(performedActions(recorded)).toEqual([{ action: 'playlists.rename.open' }]);
+    expect(performedActions(recorded)).toEqual([
+      { action: 'playlists.menu.open' },
+      { action: 'playlists.rename.open' },
+    ]);
   });
 
   it('[playlists.delete.open] opening the delete dialog is recorded', async () => {
     const { user, recorded } = await openPlaylist();
 
-    await user.click(screen.getByRole('button', { name: 'Delete playlist' }));
+    await choosePlaylistAction(user, 'Morning', 'Delete playlist');
 
-    expect(performedActions(recorded)).toEqual([{ action: 'playlists.delete.open' }]);
+    expect(performedActions(recorded)).toEqual([
+      { action: 'playlists.menu.open' },
+      { action: 'playlists.delete.open' },
+    ]);
   });
 
   it('[playlists.track-remove.open] asking to remove a track from the playlist is recorded', async () => {
     const { user, recorded } = await openPlaylist();
 
-    await user.click(screen.getByRole('button', { name: REMOVE_FIRST_LIGHT }));
+    await chooseRowAction(user, 'First Light', 'Remove');
 
-    expect(performedActions(recorded)).toEqual([{ action: 'playlists.track-remove.open' }]);
+    expect(performedActions(recorded)).toEqual([
+      { action: 'library-browse.track-menu.open' },
+      { action: 'playlists.track-remove.open' },
+    ]);
   });
 });
 
@@ -115,8 +123,9 @@ describe('the playlist page', () => {
     expect(screen.getByText('2 songs · 10 min')).toBeInTheDocument();
     expect(
       screen
-        .getAllByRole('listitem')
-        .map((item) => item.querySelector('.result-title')?.textContent),
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.querySelector('.name')?.textContent),
     ).toEqual(['First Light', 'Slow Tide']);
     await user.click(screen.getByRole('button', { name: 'Play First Light' }));
     expect(playback.requests[0]?.tracks.map((track) => track.trackId)).toEqual(['a']);
@@ -220,7 +229,7 @@ describe('renaming a playlist', () => {
       PATH,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    await choosePlaylistAction(user, 'Morning', 'Rename');
     const dialog = screen.getByRole('dialog', { name: 'Rename playlist' });
     const field = within(dialog).getByLabelText('Playlist name');
     expect(field).toHaveValue('Morning');
@@ -239,7 +248,7 @@ describe('renaming a playlist', () => {
       renamingPorts(() => Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))),
       PATH,
     );
-    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    await choosePlaylistAction(user, 'Morning', 'Rename');
     const dialog = screen.getByRole('dialog');
     const field = within(dialog).getByLabelText('Playlist name');
     await user.clear(field);
@@ -272,7 +281,7 @@ describe('deleting a playlist', () => {
       recorded.telemetry,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
+    await choosePlaylistAction(user, 'Morning', 'Delete playlist');
     const dialog = screen.getByRole('dialog', { name: 'Delete playlist' });
     expect(dialog).toHaveTextContent('Delete Morning? The songs stay in your library.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -297,7 +306,7 @@ describe('deleting a playlist', () => {
       PATH,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
+    await choosePlaylistAction(user, 'Morning', 'Delete playlist');
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete playlist' }),
     );
@@ -317,7 +326,7 @@ describe('deleting a playlist', () => {
       }),
       PATH,
     );
-    await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
+    await choosePlaylistAction(user, 'Morning', 'Delete playlist');
     const dialog = screen.getByRole('dialog');
 
     await user.click(within(dialog).getByRole('button', { name: 'Delete playlist' }));
@@ -363,9 +372,7 @@ describe('removing a track from a playlist', () => {
     );
     await screen.findByText('First Light');
 
-    await user.click(
-      within(rowOf('First Light')).getByRole('button', { name: 'Remove First Light' }),
-    );
+    await chooseRowAction(user, 'First Light', 'Remove');
     const dialog = screen.getByRole('dialog', { name: 'Remove from playlist' });
     expect(dialog).toHaveTextContent('Remove First Light — Ada Artist from Morning?');
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -389,9 +396,7 @@ describe('removing a track from a playlist', () => {
     );
     await screen.findByText('First Light');
 
-    await user.click(
-      within(rowOf('First Light')).getByRole('button', { name: 'Remove First Light' }),
-    );
+    await chooseRowAction(user, 'First Light', 'Remove');
     await user.click(
       within(screen.getByRole('dialog', { name: 'Remove from playlist' })).getByRole('button', {
         name: 'Cancel',
@@ -409,9 +414,7 @@ describe('removing a track from a playlist', () => {
       PATH,
     );
     await screen.findByText('First Light');
-    await user.click(
-      within(rowOf('First Light')).getByRole('button', { name: 'Remove First Light' }),
-    );
+    await chooseRowAction(user, 'First Light', 'Remove');
     const dialog = screen.getByRole('dialog');
 
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -550,10 +553,14 @@ describe('reordering a playlist', () => {
       PATH,
     );
     await screen.findByText('First Light');
-    expect(within(rowOf('First Light')).getByRole('button', { name: 'Move up' })).toBeDisabled();
-    expect(within(rowOf('Third Song')).getByRole('button', { name: 'Move down' })).toBeDisabled();
+    await openRowMenu(user, 'First Light');
+    expect(screen.getByRole('button', { name: 'Move up' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    await openRowMenu(user, 'Third Song');
+    expect(screen.getByRole('button', { name: 'Move down' })).toBeDisabled();
+    await user.keyboard('{Escape}');
 
-    await user.click(within(rowOf('First Light')).getByRole('button', { name: 'Move down' }));
+    await chooseRowAction(user, 'First Light', 'Move down');
 
     await waitFor(() => {
       expect(sent).toEqual([['b', 'a', 'c']]);
@@ -577,14 +584,15 @@ describe('reordering a playlist', () => {
     );
     await screen.findByText('First Light');
 
-    await user.click(within(rowOf('Slow Tide')).getByRole('button', { name: 'Move up' }));
+    await chooseRowAction(user, 'Slow Tide', 'Move up');
 
-    await waitFor(() => {
-      expect(within(rowOf('Third Song')).getByRole('button', { name: 'Move up' })).toBeDisabled();
-    });
+    await openRowMenu(user, 'Third Song');
+    expect(screen.getByRole('button', { name: 'Move up' })).toBeDisabled();
+    await user.keyboard('{Escape}');
     running.resolve(undefined);
-    await waitFor(() => {
-      expect(within(rowOf('Third Song')).getByRole('button', { name: 'Move up' })).toBeEnabled();
+    await waitFor(async () => {
+      await openRowMenu(user, 'Third Song');
+      expect(screen.getByRole('button', { name: 'Move up' })).toBeEnabled();
     });
     expect(sent).toEqual([['b', 'a', 'c']]);
   });
@@ -607,12 +615,12 @@ describe('reordering a playlist', () => {
     );
     await screen.findByText('First Light');
 
-    await user.click(within(rowOf('Slow Tide')).getByRole('button', { name: 'Move down' }));
+    await chooseRowAction(user, 'Slow Tide', 'Move down');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't reorder Morning. The server took too long to answer. Try again.",
     );
-    await user.click(within(rowOf('Slow Tide')).getByRole('button', { name: 'Move down' }));
+    await chooseRowAction(user, 'Slow Tide', 'Move down');
     await waitFor(() => {
       expect(calls).toBe(ATTEMPTS);
     });

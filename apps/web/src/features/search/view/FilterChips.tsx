@@ -10,12 +10,12 @@ interface FilterChipsProps {
 
 export function FilterChips({ value, onChange }: FilterChipsProps) {
   return (
-    <ul className="chip-row" aria-label={strings.search.filters.label}>
-      {RESULT_FILTERS.map((chip) => (
-        <li key={chip.value}>
+    <div className="sx-chips">
+      <fieldset className="segments" aria-label={strings.search.filters.label}>
+        {RESULT_FILTERS.map((chip) => (
           <ActionButton
+            key={chip.value}
             action="discover.filter.select"
-            className="chip"
             aria-pressed={chip.value === value}
             onAct={() => {
               onChange(chip.value);
@@ -23,8 +23,8 @@ export function FilterChips({ value, onChange }: FilterChipsProps) {
           >
             {chip.label}
           </ActionButton>
-        </li>
-      ))}
-    </ul>
+        ))}
+      </fieldset>
+    </div>
   );
 }

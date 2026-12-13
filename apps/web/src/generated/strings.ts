@@ -127,6 +127,10 @@ interface LibraryPlaylistLoadFailedArgs {
   readonly reason: string;
 }
 
+interface LibraryPlaylistMenuLabelArgs {
+  readonly name: string;
+}
+
 interface LibraryPlaylistNewFailedArgs {
   readonly reason: string;
 }
@@ -138,10 +142,6 @@ interface LibraryPlaylistRemoveTrackConfirmArgs {
 
 interface LibraryPlaylistRemoveTrackFailedArgs {
   readonly reason: string;
-}
-
-interface LibraryPlaylistRemoveTrackLabelArgs {
-  readonly title: string;
 }
 
 interface LibraryPlaylistRenameFailedArgs {
@@ -191,7 +191,7 @@ interface LibraryTrackDeleteFailedArgs {
   readonly reason: string;
 }
 
-interface LibraryTrackDeleteLabelArgs {
+interface LibraryTrackMoreLabelArgs {
   readonly title: string;
 }
 
@@ -204,21 +204,9 @@ interface LibraryTrackPlayLabelArgs {
   readonly title: string;
 }
 
-interface LibraryTrackPlayNextLabelArgs {
-  readonly title: string;
-}
-
-interface LibraryTrackQueueLabelArgs {
-  readonly title: string;
-}
-
 interface LibraryTrackReacquireNamedFailedArgs {
   readonly title: string;
   readonly reason: string;
-}
-
-interface LibraryTrackRetryLabelArgs {
-  readonly title: string;
 }
 
 interface LibraryTrackSelectLabelArgs {
@@ -477,6 +465,15 @@ export const strings = {
     },
     backToSignIn: {
       action: 'Back to sign in',
+    },
+    brand: {
+      claim: {
+        title: 'Your music, in a library you own.',
+      },
+      label: 'About Altune',
+      pitch: {
+        body: 'Find songs across providers, save them to your own server, and stream them anywhere.',
+      },
     },
     checkEmail: {
       title: 'Check your email',
@@ -1033,6 +1030,9 @@ export const strings = {
       loading: {
         status: 'Loading the playlist…',
       },
+      menu: {
+        label: (a: LibraryPlaylistMenuLabelArgs) => `More actions for ${a.name}`,
+      },
       moveDown: {
         action: 'Move down',
       },
@@ -1051,7 +1051,6 @@ export const strings = {
           `Remove ${a.track} from ${a.playlist}?`,
         failed: (a: LibraryPlaylistRemoveTrackFailedArgs) =>
           `Couldn't remove the song. ${a.reason} Try again.`,
-        label: (a: LibraryPlaylistRemoveTrackLabelArgs) => `Remove ${a.title}`,
         title: 'Remove from playlist',
       },
       rename: {
@@ -1150,6 +1149,29 @@ export const strings = {
         title: 'Year',
       },
     },
+    table: {
+      actions: {
+        title: 'Actions',
+      },
+      album: {
+        title: 'Album',
+      },
+      name: {
+        title: 'Title',
+      },
+      selected: {
+        title: 'Selected',
+      },
+      status: {
+        title: 'Status',
+      },
+      time: {
+        title: 'Time',
+      },
+      tracks: {
+        label: 'Songs',
+      },
+    },
     track: {
       addToPlaylist: {
         label: (a: LibraryTrackAddToPlaylistLabelArgs) => `Add ${a.title} to a playlist`,
@@ -1159,11 +1181,13 @@ export const strings = {
           `Delete ${a.track} from your library? This cannot be undone.`,
         failed: (a: LibraryTrackDeleteFailedArgs) =>
           `Couldn't delete the song. ${a.reason} Try again.`,
-        label: (a: LibraryTrackDeleteLabelArgs) => `Delete ${a.title}`,
         title: 'Delete song',
       },
       failed: {
         status: 'Download failed',
+      },
+      more: {
+        label: (a: LibraryTrackMoreLabelArgs) => `More actions for ${a.title}`,
       },
       number: {
         action: 'Set track number',
@@ -1180,12 +1204,6 @@ export const strings = {
         action: 'Play',
         label: (a: LibraryTrackPlayLabelArgs) => `Play ${a.title}`,
       },
-      playNext: {
-        label: (a: LibraryTrackPlayNextLabelArgs) => `Play ${a.title} next`,
-      },
-      queue: {
-        label: (a: LibraryTrackQueueLabelArgs) => `Add ${a.title} to the queue`,
-      },
       reacquire: {
         action: 'Re-acquire audio',
         status: 'Re-acquiring…',
@@ -1199,7 +1217,6 @@ export const strings = {
       },
       retry: {
         action: 'Retry download',
-        label: (a: LibraryTrackRetryLabelArgs) => `Retry downloading ${a.title}`,
       },
       retrying: {
         status: 'Retrying…',
@@ -1434,9 +1451,6 @@ export const strings = {
           'This page was opened without enough to find it again, or it is no longer in the results.',
         title: "We couldn't find that",
       },
-    },
-    discover: {
-      title: 'Discover',
     },
     fact: {
       album: {
@@ -1791,6 +1805,7 @@ export const strings = {
       running: {
         status: 'Resolving…',
       },
+      title: 'Featured artists',
     },
     keyboard: {
       shortcuts: {
@@ -1808,6 +1823,9 @@ export const strings = {
     theme: {
       browser: {
         body: 'Saved on this browser only.',
+      },
+      colour: {
+        title: 'Colour theme',
       },
       dark: {
         title: 'Dark',

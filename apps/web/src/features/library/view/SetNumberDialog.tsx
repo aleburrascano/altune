@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import { useId, useState } from 'react';
 
 interface SetNumberDialogProps {
+  subject: string;
   initial: number | null;
   busy: boolean;
   failure: string | null;
@@ -14,6 +15,7 @@ interface SetNumberDialogProps {
 }
 
 export function SetNumberDialog({
+  subject,
   initial,
   busy,
   failure,
@@ -31,9 +33,9 @@ export function SetNumberDialog({
   }
 
   return (
-    <Dialog title={strings.library.track.number.title} onClose={onClose}>
-      <form onSubmit={submit} className="grid gap-4" noValidate>
-        <div className="grid gap-1">
+    <Dialog title={strings.library.track.number.title} subtitle={subject} onClose={onClose}>
+      <form onSubmit={submit} className="stack" noValidate>
+        <div className="form-field">
           <label htmlFor={`${ids}-number`}>{strings.library.track.number.title}</label>
           <input
             id={`${ids}-number`}
@@ -56,12 +58,12 @@ export function SetNumberDialog({
         <div className="dialog-actions">
           <ActionButton
             action="library-browse.track-number.cancel"
-            className="button"
+            className="btn btn-quiet"
             onAct={onClose}
           >
             {strings.common.cancel.action}
           </ActionButton>
-          <SubmitButton className="button button-primary" disabled={busy || parsed === null}>
+          <SubmitButton className="btn btn-primary" disabled={busy || parsed === null}>
             {busy ? strings.library.name.saving.status : strings.library.track.number.action}
           </SubmitButton>
         </div>

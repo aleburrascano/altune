@@ -5,13 +5,17 @@ import { createLinkCompleter } from '@features/account/core/linkCompleter';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
 import { useAccountFlows } from '@features/account/view/AccountProvider';
+import { AuthDone } from '@features/account/view/auth/Done';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { strings } from '@generated/strings';
 import { ActionLink } from '@shared/actions';
 import { useAuthSource } from '@shared/auth';
+import { Icon } from '@shared/icons';
 import { monotonicNow, wallNow } from '@shared/timing';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+
+const SPINNER_PX = 16;
 
 const PENDING_TEXT: Readonly<Record<LinkKind, string>> = {
   oauth: strings.account.oauthLink.status,
@@ -59,7 +63,10 @@ export function AuthLinkScreen({ kind }: AuthLinkScreenProps) {
   if (failed === null) {
     return (
       <AuthPage>
-        <p role="status" aria-busy="true">
+        <p role="status" aria-busy="true" className="loading">
+          <span className="spin">
+            <Icon name="retry" size={SPINNER_PX} />
+          </span>
           {PENDING_TEXT[kind]}
         </p>
       </AuthPage>
@@ -67,9 +74,16 @@ export function AuthLinkScreen({ kind }: AuthLinkScreenProps) {
   }
   return (
     <AuthPage>
-      <h1>{strings.account.linkFailed.title}</h1>
-      <p role="alert">{linkFailureText(intent, failed)}</p>
-      <ActionLink action="auth-links.failure.leave" to={ACCOUNT_PATH.signIn}>
+      <AuthDone tone="bad" icon="errorCircle" title={strings.account.linkFailed.title}>
+        <p role="alert" className="muted">
+          {linkFailureText(intent, failed)}
+        </p>
+      </AuthDone>
+      <ActionLink
+        action="auth-links.failure.leave"
+        to={ACCOUNT_PATH.signIn}
+        className="btn btn-primary"
+      >
         {strings.account.backToSignIn.action}
       </ActionLink>
     </AuthPage>

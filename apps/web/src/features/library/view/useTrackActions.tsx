@@ -25,7 +25,6 @@ export interface DangerAction {
   readonly cancelAction: ActionName;
   readonly openAction: ActionName;
   readonly label: string;
-  readonly labelFor: (track: LibraryTrack) => string;
   readonly title: string;
   readonly confirmLabel: string;
   readonly messageFor: (track: LibraryTrack) => string;
@@ -65,7 +64,6 @@ export function useDeleteDanger(): DangerAction {
     cancelAction: 'library-browse.track-delete.cancel',
     openAction: 'library-browse.track-delete.open',
     label: strings.library.delete.action,
-    labelFor: (track) => strings.library.track.delete.label({ title: track.title }),
     title: strings.library.track.delete.title,
     confirmLabel: strings.library.delete.action,
     messageFor: (track) => strings.library.track.delete.confirm({ track: trackLabel(track) }),
@@ -209,7 +207,6 @@ export function useTrackActions(
     addToPlaylist: setAdding,
     dangerOpenAction: danger.openAction,
     dangerLabel: danger.label,
-    dangerLabelFor: danger.labelFor,
     askDanger: (track) => {
       remove.reset();
       setAsked(track);
@@ -242,6 +239,7 @@ export function useTrackActions(
       )}
       {numbering !== null && (
         <SetNumberDialog
+          subject={trackLabel(numbering)}
           initial={numbering.trackNumber}
           busy={renumber.isPending}
           failure={

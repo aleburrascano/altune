@@ -1,6 +1,7 @@
 import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 import { expectAccessible } from '@testing/axe';
+import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitListOf, hitOf, libraryPageOf, pageOf, unreleasedHitOf } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -211,7 +212,7 @@ describe('ArtistScreen', () => {
     renderDetail(PATH, ports);
 
     expect(await screen.findByRole('heading', { name: 'Unreleased' })).toBeVisible();
-    expect(screen.getByText('Lost Demo')).toBeVisible();
+    expect(screen.getByText('Lost Demo', OUTSIDE_ARTWORK)).toBeVisible();
     const link = screen.getByRole('link', { name: 'Open Lost Demo on genius.example.com' });
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
     expect(link).toHaveAttribute('target', '_blank');

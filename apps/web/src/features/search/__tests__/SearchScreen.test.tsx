@@ -381,3 +381,28 @@ describe('the events a search action sends', () => {
     });
   });
 });
+
+describe('the start page search', () => {
+  const SEARCH_LABEL = 'Search for songs, albums and artists';
+
+  it('[discover.query.submit] sends search_submitted, records the search and opens the results', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(portsWith({}), '/', telemetry);
+
+    await user.type(screen.getByRole('combobox', { name: SEARCH_LABEL }), 'first light{enter}');
+
+    expect(await screen.findByTestId('location')).toHaveTextContent('/search?q=first+light');
+    expect(typesOf(events)).toEqual(['search_submitted']);
+  });
+
+  it('says a query is too short and sends nothing', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(portsWith({}), '/', telemetry);
+
+    await user.type(screen.getByRole('combobox', { name: SEARCH_LABEL }), 'a{enter}');
+
+    expect(screen.getByText('Type at least 2 characters to search.')).toBeInTheDocument();
+    expect(screen.queryByTestId('location')).not.toBeInTheDocument();
+    expect(typesOf(events)).toEqual([]);
+  });
+});

@@ -1,5 +1,5 @@
 import type { UnreleasedHit } from '@features/search/core/hit';
-import { playableOf, saveActionable, saveLabel, saveText } from '@features/search/core/owned';
+import { playableOf } from '@features/search/core/owned';
 import {
   detailLine,
   hasManyVersions,
@@ -7,6 +7,7 @@ import {
   unreleasedAsHit,
   unreleasedCardState,
 } from '@features/search/core/unreleased';
+import { SaveAction } from '@features/search/view/hit/SaveAction';
 import { VersionsSheet } from '@features/search/view/unreleased/VersionsSheet';
 import { useOriginId } from '@features/search/view/useOriginId';
 import type { PlaybackControl } from '@features/search/view/usePlayback';
@@ -15,8 +16,11 @@ import type { SaveControl } from '@features/search/view/useSaveTrack';
 import { saveActionOf, useSaveTrack } from '@features/search/view/useSaveTrack';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import { Thumb } from '@shared/ui';
 import { useState } from 'react';
+
+const ICON_PX = 16;
 
 interface UnreleasedCardProps {
   hit: UnreleasedHit;
@@ -34,19 +38,20 @@ function CardAction({ hit, artistName, saving, playback }: UnreleasedCardProps) 
     return (
       <ActionButton
         action="artist-unreleased.version.play"
-        className="button button-primary"
+        className="btn btn-sm btn-primary"
         aria-label={strings.library.track.play.label({ title: track.title })}
         onAct={() => {
           playback.play({ kind: 'library', tracks: [playable] });
         }}
       >
+        <Icon name="play" size={ICON_PX} />
         {strings.library.track.play.action}
       </ActionButton>
     );
   }
   if (state === 'genius' && hit.geniusUrl !== null) {
     return (
-      <a href={hit.geniusUrl} target="_blank" rel="noreferrer noopener" className="result-line">
+      <a href={hit.geniusUrl} target="_blank" rel="noreferrer noopener" className="link">
         {strings.search.unreleased.genius.action({ title: hit.title })}
         {hit.hasMedia === false && (
           <span className="muted">
@@ -58,43 +63,49 @@ function CardAction({ hit, artistName, saving, playback }: UnreleasedCardProps) 
     );
   }
   if (!isSaveCardState(state)) return null;
-  const busy = saving.isBusy(track);
-  const shown = busy ? 'saving' : state;
   return (
-    <ActionButton
+    <SaveAction
+      title={track.title}
+      state={state}
+      busy={saving.isBusy(track)}
       action={saveActionOf(track)}
-      className="button button-primary"
-      aria-label={saveLabel(shown, track.title)}
-      disabled={busy || !saveActionable(state)}
-      onGuardedAct={() => {
+      large={false}
+      primary
+      onSave={() => {
         saving.save(track);
       }}
-    >
-      {saveText(shown)}
-    </ActionButton>
+    />
   );
 }
 
-function UnreleasedCard(props: UnreleasedCardProps) {
-  const { hit } = props;
+type TitleLevel = 'h2' | 'h3';
+
+interface UnreleasedCardWithLevelProps extends UnreleasedCardProps {
+  level: TitleLevel;
+}
+
+function UnreleasedCard(props: UnreleasedCardWithLevelProps) {
+  const { hit, level: Title } = props;
   const [showVersions, setShowVersions] = useState(false);
   return (
-    <li className="result-row unreleased-row">
-      <Thumb url={hit.coverUrl} round="square" />
-      <div className="result-main">
-        <span className="result-title">{hit.title}</span>
-        <p className="muted result-line">{detailLine(hit)}</p>
-        {hit.openUrl !== null && (
-          <a href={hit.openUrl} target="_blank" rel="noreferrer noopener" className="result-line">
-            {hit.openHost === null
-              ? strings.search.unreleased.openWeb.label({ title: hit.title })
-              : strings.search.unreleased.open.label({ title: hit.title, host: hit.openHost })}
-          </a>
-        )}
+    <li className="sx-unrel">
+      <Thumb url={hit.coverUrl} label={hit.title} size="head" round="square" />
+      <div className="stack sx-unrel-body">
+        <Title className="t-strong sx-unrel-title">{hit.title}</Title>
+        <p className="hit-line">{detailLine(hit)}</p>
+      </div>
+      {hit.openUrl !== null && (
+        <a href={hit.openUrl} target="_blank" rel="noreferrer noopener" className="link">
+          {hit.openHost === null
+            ? strings.search.unreleased.openWeb.label({ title: hit.title })
+            : strings.search.unreleased.open.label({ title: hit.title, host: hit.openHost })}
+        </a>
+      )}
+      <div className="row">
         {hasManyVersions(hit) && (
           <ActionButton
             action="artist-unreleased.versions.open"
-            className="button"
+            className="btn btn-sm btn-quiet"
             aria-label={strings.search.versions.show.label({
               count: hit.versions.length,
               title: hit.title,
@@ -106,8 +117,6 @@ function UnreleasedCard(props: UnreleasedCardProps) {
             {strings.search.versions.count({ count: hit.versions.length })}
           </ActionButton>
         )}
-      </div>
-      <div className="hit-controls">
         <CardAction {...props} />
       </div>
       {showVersions && (
@@ -125,14 +134,21 @@ function UnreleasedCard(props: UnreleasedCardProps) {
 interface UnreleasedListProps {
   hits: readonly UnreleasedHit[];
   artistName: string | null;
+  layout?: 'grid' | 'rail';
+  titleLevel?: TitleLevel;
 }
 
-export function UnreleasedList({ hits, artistName }: UnreleasedListProps) {
+export function UnreleasedList({
+  hits,
+  artistName,
+  layout = 'grid',
+  titleLevel = 'h3',
+}: UnreleasedListProps) {
   const saving = useSaveTrack(useOriginId());
   const playback = usePlayback();
   return (
     <>
-      <ul className="result-list">
+      <ul className={layout === 'rail' ? 'sx-unrel-rail' : 'cards sx-unrels'}>
         {hits.map((hit) => (
           <UnreleasedCard
             key={hit.identityKey}
@@ -140,10 +156,15 @@ export function UnreleasedList({ hits, artistName }: UnreleasedListProps) {
             artistName={hit.artistName ?? artistName}
             saving={saving}
             playback={playback}
+            level={titleLevel}
           />
         ))}
       </ul>
-      {saving.failure !== null && <p role="alert">{saving.failure}</p>}
+      {saving.failure !== null && (
+        <p role="alert" className="notice alert">
+          {saving.failure}
+        </p>
+      )}
       {playback.notice !== null && <p role="status">{playback.notice}</p>}
     </>
   );

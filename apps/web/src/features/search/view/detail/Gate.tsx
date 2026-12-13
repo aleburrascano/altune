@@ -15,17 +15,27 @@ interface DetailGateProps {
 export function DetailGate({ detail, retryAction, children }: DetailGateProps) {
   switch (detail.status) {
     case 'loading':
-      return <Loading label={strings.library.loading.status} />;
+      return (
+        <div className="sx-wrap">
+          <Loading label={strings.library.loading.status} />
+        </div>
+      );
     case 'failed':
-      return <RetryNotice text={detail.text} action={retryAction} onRetry={detail.retry} />;
+      return (
+        <div className="sx-wrap">
+          <RetryNotice text={detail.text} action={retryAction} onRetry={detail.retry} />
+        </div>
+      );
     case 'missing':
       return (
-        <section aria-labelledby="missing-title" className="grid gap-2">
-          <h1 id="missing-title">{strings.search.detail.missing.title}</h1>
-          <p className="muted">{strings.search.detail.missing.failed}</p>
-          <p>
-            <Link to={detail.backTo}>{strings.search.detail.missing.action}</Link>
-          </p>
+        <section aria-labelledby="missing-title" className="sx-wrap">
+          <div className="empty">
+            <h1 id="missing-title">{strings.search.detail.missing.title}</h1>
+            <p>{strings.search.detail.missing.failed}</p>
+            <Link to={detail.backTo} className="btn">
+              {strings.search.detail.missing.action}
+            </Link>
+          </div>
         </section>
       );
     case 'ready':

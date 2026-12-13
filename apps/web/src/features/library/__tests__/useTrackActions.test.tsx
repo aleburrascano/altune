@@ -1,4 +1,9 @@
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import {
+  chooseRowAction,
+  openRowMenu,
+  portsWith,
+  renderLibrary,
+} from '@features/library/__tests__/libraryHarness';
 import { NetworkFailure } from '@shared/failure';
 import { deferred } from '@testing/fakeAuthSource';
 import { trackOf, trackPageOf } from '@testing/libraryFakes';
@@ -13,7 +18,7 @@ const REACQUIRE = 'Re-acquire audio';
 const SET_NUMBER = 'Set track number';
 
 function rowOf(title: string): HTMLElement {
-  const row = screen.getByText(title).closest('li');
+  const row = screen.getByText(title).closest('tr');
   if (row === null) throw new Error(`no row for ${title}`);
   return row;
 }
@@ -39,18 +44,20 @@ describe('re-acquiring a track', () => {
     );
     await screen.findByText('Worn');
 
-    await user.click(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE }));
+    await chooseRowAction(user, 'Worn', REACQUIRE);
     expect(recorded.events).toContainEqual(
       expect.objectContaining({ payload: { action: 'library-browse.track.reacquire' } }),
     );
 
-    const working = await within(rowOf('Worn')).findByRole('button', { name: 'Re-acquiring…' });
-    expect(working).toBeDisabled();
-    await user.click(working);
+    expect(await within(rowOf('Worn')).findByText('Re-acquiring…')).toBeInTheDocument();
+    await openRowMenu(user, 'Worn');
+    expect(screen.getByRole('button', { name: 'Re-acquiring…' })).toBeDisabled();
+    await user.keyboard('{Escape}');
     running.resolve(undefined);
 
-    await waitFor(() => {
-      expect(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE })).toBeEnabled();
+    await waitFor(async () => {
+      await openRowMenu(user, 'Worn');
+      expect(screen.getByRole('button', { name: REACQUIRE })).toBeEnabled();
     });
     expect(asked).toEqual(['r']);
   });
@@ -67,16 +74,17 @@ describe('re-acquiring a track', () => {
     );
     await screen.findByText('Worn');
 
-    await user.click(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE }));
+    await chooseRowAction(user, 'Worn', REACQUIRE);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't re-acquire Worn. The server took too long to answer. Try again.",
     );
-    expect(within(rowOf('Worn')).getByRole('button', { name: REACQUIRE })).toBeEnabled();
+    await openRowMenu(user, 'Worn');
+    expect(screen.getByRole('button', { name: REACQUIRE })).toBeEnabled();
   });
 
   it('offers no re-acquire for a track that is not ready', async () => {
-    renderLibrary(
+    const user = renderLibrary(
       portsWith({
         library: {
           tracks: () =>
@@ -85,7 +93,7 @@ describe('re-acquiring a track', () => {
       }),
       TRACKS,
     );
-    await screen.findByText('Broken');
+    await openRowMenu(user, 'Broken');
 
     expect(screen.queryByRole('button', { name: REACQUIRE })).not.toBeInTheDocument();
   });
@@ -108,7 +116,7 @@ describe('setting a track number', () => {
     );
     await screen.findByText('Unnumbered');
 
-    await user.click(within(rowOf('Unnumbered')).getByRole('button', { name: SET_NUMBER }));
+    await chooseRowAction(user, 'Unnumbered', SET_NUMBER);
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('textbox'), String(TRACK_NUMBER));
     await user.click(within(dialog).getByRole('button', { name: SET_NUMBER }));
@@ -135,7 +143,7 @@ describe('setting a track number', () => {
     );
     await screen.findByText('Unnumbered');
 
-    await user.click(within(rowOf('Unnumbered')).getByRole('button', { name: SET_NUMBER }));
+    await chooseRowAction(user, 'Unnumbered', SET_NUMBER);
     const dialog = await screen.findByRole('dialog');
     const field = within(dialog).getByRole('textbox');
     const submit = within(dialog).getByRole('button', { name: SET_NUMBER });
@@ -165,7 +173,7 @@ describe('setting a track number', () => {
       TRACKS,
     );
     await screen.findByText('Unnumbered');
-    await user.click(within(rowOf('Unnumbered')).getByRole('button', { name: SET_NUMBER }));
+    await chooseRowAction(user, 'Unnumbered', SET_NUMBER);
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('textbox'), String(TRACK_NUMBER));
 

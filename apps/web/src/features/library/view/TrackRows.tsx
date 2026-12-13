@@ -1,13 +1,15 @@
-import { statusText, trackLine } from '@features/library/core/display';
+import { statusText } from '@features/library/core/display';
 import type { LibraryTrack } from '@features/library/core/types';
 import type { Selection } from '@features/library/view/useSelection';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import type { ActionName } from '@shared/telemetry';
-import { formatDuration, Thumb } from '@shared/ui';
+import { formatDuration, Menu, MenuItem, Thumb } from '@shared/ui';
 
 const UP = -1;
 const DOWN = 1;
+const GLYPH_PX = 16;
 
 export interface RowMove {
   readonly busy: boolean;
@@ -28,163 +30,293 @@ export interface TrackRowActions {
   readonly addToPlaylist: (track: LibraryTrack) => void;
   readonly dangerOpenAction: ActionName;
   readonly dangerLabel: string;
-  readonly dangerLabelFor: (track: LibraryTrack) => string;
   readonly askDanger: (track: LibraryTrack) => void;
 }
 
+export type RowNumbering = 'none' | 'position' | 'track';
+
 interface TrackRowProps {
   track: LibraryTrack;
+  position: number;
+  numbering: RowNumbering;
+  showAlbum: boolean;
   actions: TrackRowActions;
   selection: Selection | null;
 }
 
-function TrackRow({ track, actions, selection }: TrackRowProps) {
-  const retrying = actions.isRetrying(track);
-  const reacquiring = actions.isReacquiring(track);
-  const length =
-    track.durationSeconds === null ? '' : `${formatDuration(track.durationSeconds)} · `;
-  return (
-    <li className="result-row">
-      {selection?.selecting === true && (
-        <input
-          type="checkbox"
-          aria-label={strings.library.track.select.label({ title: track.title })}
-          checked={selection.isChosen(track)}
-          onChange={() => {
-            selection.toggle(track);
-          }}
-        />
-      )}
-      <Thumb url={track.artworkUrl} round="square" />
-      <div className="result-main">
-        <span className="result-title">{track.title}</span>
-        <span className="muted result-line">{trackLine(track)}</span>
-        <span className="muted result-line">
-          {length}
+interface StatusCellProps {
+  track: LibraryTrack;
+  retrying: boolean;
+  reacquiring: boolean;
+}
+
+function StatusCell({ track, retrying, reacquiring }: StatusCellProps) {
+  if (retrying) {
+    return <span className="pill busy">{strings.library.track.retrying.status}</span>;
+  }
+  if (reacquiring) {
+    return <span className="pill busy">{strings.library.track.reacquire.status}</span>;
+  }
+  switch (track.status) {
+    case 'pending':
+      return (
+        <span className="pill busy">
+          <Icon name="download" size={GLYPH_PX} />
           {statusText(track.status)}
         </span>
-      </div>
-      {selection?.selecting !== true && (
-        <div className="hit-controls">
+      );
+    case 'failed':
+      return (
+        <span className="pill bad">
+          <Icon name="errorCircle" size={GLYPH_PX} />
+          {statusText(track.status)}
+        </span>
+      );
+    case 'ready':
+    case 'unknown':
+      return <span className="caption">{statusText(track.status)}</span>;
+  }
+}
+
+interface RowMenuProps {
+  track: LibraryTrack;
+  actions: TrackRowActions;
+  retrying: boolean;
+  reacquiring: boolean;
+}
+
+function RowMenu({ track, actions, retrying, reacquiring }: RowMenuProps) {
+  const { move } = actions;
+  return (
+    <Menu
+      compact
+      label={strings.library.track.more.label({ title: track.title })}
+      action="library-browse.track-menu.open"
+      heading={`${track.title} · ${track.artist}`}
+    >
+      {(close) => (
+        <>
           {track.status === 'ready' && (
             <>
-              <ActionButton
+              <MenuItem
                 action="library-browse.track.play"
-                className="button"
-                aria-label={strings.library.track.play.label({ title: track.title })}
+                icon="play"
                 onAct={() => {
+                  close();
                   actions.play(track);
                 }}
               >
                 {strings.library.track.play.action}
-              </ActionButton>
-              <ActionButton
+              </MenuItem>
+              <MenuItem
                 action="library-browse.track.queue"
-                className="button"
-                aria-label={strings.library.track.playNext.label({ title: track.title })}
+                icon="next"
                 onAct={() => {
+                  close();
                   actions.queueNext(track);
                 }}
               >
                 {strings.library.queue.next.action}
-              </ActionButton>
-              <ActionButton
+              </MenuItem>
+              <MenuItem
                 action="library-browse.track.queue"
-                className="button"
-                aria-label={strings.library.track.queue.label({ title: track.title })}
+                icon="addToQueue"
                 onAct={() => {
+                  close();
                   actions.queueLast(track);
                 }}
               >
                 {strings.library.queue.last.action}
-              </ActionButton>
+              </MenuItem>
+              <MenuItem
+                action="library-browse.track.reacquire"
+                icon="replay"
+                disabled={reacquiring}
+                onGuardedAct={() => {
+                  close();
+                  actions.reacquire(track);
+                }}
+              >
+                {reacquiring
+                  ? strings.library.track.reacquire.status
+                  : strings.library.track.reacquire.action}
+              </MenuItem>
             </>
           )}
           {track.status === 'failed' && (
-            <ActionButton
+            <MenuItem
               action="acquisition.track.retry"
-              className="button"
-              aria-label={strings.library.track.retry.label({ title: track.title })}
+              icon="retry"
               disabled={retrying}
               onGuardedAct={() => {
+                close();
                 actions.retry(track);
               }}
             >
               {retrying
                 ? strings.library.track.retrying.status
                 : strings.library.track.retry.action}
-            </ActionButton>
+            </MenuItem>
           )}
-          {track.status === 'ready' && (
-            <ActionButton
-              action="library-browse.track.reacquire"
-              className="button"
-              disabled={reacquiring}
-              onGuardedAct={() => {
-                actions.reacquire(track);
-              }}
-            >
-              {reacquiring
-                ? strings.library.track.reacquire.status
-                : strings.library.track.reacquire.action}
-            </ActionButton>
-          )}
-          <ActionButton
+          <MenuItem
             action="library-browse.track-number.set"
-            className="button"
+            icon="sort"
             onAct={() => {
+              close();
               actions.editNumber(track);
             }}
           >
             {strings.library.track.number.action}
-          </ActionButton>
-          {actions.move !== undefined && (
+          </MenuItem>
+          {move !== undefined && (
             <>
-              <ActionButton
+              <MenuItem
                 action="playlists.track.reorder"
-                className="button"
-                disabled={actions.move.busy || !actions.move.canMove(track, UP)}
+                icon="chevronUp"
+                disabled={move.busy || !move.canMove(track, UP)}
                 onGuardedAct={() => {
-                  actions.move?.move(track, UP);
+                  close();
+                  move.move(track, UP);
                 }}
               >
                 {strings.library.playlist.moveUp.action}
-              </ActionButton>
-              <ActionButton
+              </MenuItem>
+              <MenuItem
                 action="playlists.track.reorder"
-                className="button"
-                disabled={actions.move.busy || !actions.move.canMove(track, DOWN)}
+                icon="chevronDown"
+                disabled={move.busy || !move.canMove(track, DOWN)}
                 onGuardedAct={() => {
-                  actions.move?.move(track, DOWN);
+                  close();
+                  move.move(track, DOWN);
                 }}
               >
                 {strings.library.playlist.moveDown.action}
-              </ActionButton>
+              </MenuItem>
             </>
           )}
-          <ActionButton
+          <MenuItem
             action="playlists.picker.open"
-            className="button"
-            aria-label={strings.library.track.addToPlaylist.label({ title: track.title })}
+            icon="playlist"
             onAct={() => {
+              close();
               actions.addToPlaylist(track);
             }}
           >
             {strings.library.addToPlaylist.action}
-          </ActionButton>
-          <ActionButton
+          </MenuItem>
+          <hr />
+          <MenuItem
+            danger
             action={actions.dangerOpenAction}
-            className="button"
-            aria-label={actions.dangerLabelFor(track)}
+            icon={
+              actions.dangerOpenAction === 'playlists.track-remove.open' ? 'removeCircle' : 'delete'
+            }
             onAct={() => {
+              close();
               actions.askDanger(track);
             }}
           >
             {actions.dangerLabel}
-          </ActionButton>
-        </div>
+          </MenuItem>
+        </>
       )}
-    </li>
+    </Menu>
+  );
+}
+
+function numberOf(numbering: RowNumbering, position: number, track: LibraryTrack): string {
+  if (numbering === 'position') return String(position);
+  if (numbering === 'track') return track.trackNumber === null ? '' : String(track.trackNumber);
+  return '';
+}
+
+function TrackRow({ track, position, numbering, showAlbum, actions, selection }: TrackRowProps) {
+  const retrying = actions.isRetrying(track);
+  const reacquiring = actions.isReacquiring(track);
+  const selecting = selection?.selecting === true;
+  const chosen = selecting && selection.isChosen(track);
+  const cover = <Thumb url={track.artworkUrl} round="square" size="list" label={track.title} />;
+  return (
+    <tr aria-selected={selecting ? chosen : undefined}>
+      {selecting && (
+        <td className="c-sel">
+          <label className="check">
+            <input
+              type="checkbox"
+              aria-label={strings.library.track.select.label({ title: track.title })}
+              checked={chosen}
+              onChange={() => {
+                selection.toggle(track);
+              }}
+            />
+          </label>
+        </td>
+      )}
+      {numbering !== 'none' && (
+        <td className="c-idx num">{numberOf(numbering, position, track)}</td>
+      )}
+      <td className="c-title">
+        <div className="cell-title">
+          {track.status === 'ready' ? (
+            <ActionButton
+              action="library-browse.track.play"
+              className="art-play"
+              aria-label={strings.library.track.play.label({ title: track.title })}
+              onAct={() => {
+                actions.play(track);
+              }}
+            >
+              {cover}
+              <span className="art-play-glyph">
+                <Icon name="play" size={GLYPH_PX} />
+              </span>
+            </ActionButton>
+          ) : (
+            cover
+          )}
+          <div className="ellipsis">
+            <span className="name ellipsis">{track.title}</span>
+            <span className="sub ellipsis">
+              {track.artist}
+              {track.album !== null && showAlbum && (
+                <span className="phone-only">{` · ${track.album}`}</span>
+              )}
+            </span>
+          </div>
+        </div>
+      </td>
+      {showAlbum && <td className="c-album ellipsis">{track.album}</td>}
+      <td className="c-status">
+        <StatusCell track={track} retrying={retrying} reacquiring={reacquiring} />
+      </td>
+      <td className="c-time num">
+        {track.durationSeconds === null ? '' : formatDuration(track.durationSeconds)}
+      </td>
+      <td className="c-act">
+        {!selecting && (
+          <>
+            <span className="row-hover">
+              <ActionButton
+                action="playlists.picker.open"
+                className="icon-btn sm"
+                aria-label={strings.library.track.addToPlaylist.label({ title: track.title })}
+                onAct={() => {
+                  actions.addToPlaylist(track);
+                }}
+              >
+                <Icon name="add" size={18} />
+              </ActionButton>
+            </span>
+            <RowMenu
+              track={track}
+              actions={actions}
+              retrying={retrying}
+              reacquiring={reacquiring}
+            />
+          </>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -192,14 +324,54 @@ interface TrackRowsProps {
   tracks: readonly LibraryTrack[];
   actions: TrackRowActions;
   selection?: Selection;
+  numbering?: RowNumbering;
+  showAlbum?: boolean;
 }
 
-export function TrackRows({ tracks, actions, selection }: TrackRowsProps) {
+export function TrackRows({
+  tracks,
+  actions,
+  selection,
+  numbering = 'none',
+  showAlbum = true,
+}: TrackRowsProps) {
+  const selecting = selection?.selecting === true;
   return (
-    <ul className="result-list">
-      {tracks.map((track) => (
-        <TrackRow key={track.id} track={track} actions={actions} selection={selection ?? null} />
-      ))}
-    </ul>
+    <div className="table-wrap">
+      <table className="tracks" aria-label={strings.library.table.tracks.label}>
+        <thead>
+          <tr>
+            {selecting && (
+              <th className="c-sel">
+                <span className="sr-only">{strings.library.table.selected.title}</span>
+              </th>
+            )}
+            {numbering !== 'none' && <th className="c-idx">#</th>}
+            <th>{strings.library.table.name.title}</th>
+            {showAlbum && <th className="c-album">{strings.library.table.album.title}</th>}
+            <th className="c-status">
+              <span className="sr-only">{strings.library.table.status.title}</span>
+            </th>
+            <th className="c-time">{strings.library.table.time.title}</th>
+            <th className="c-act">
+              <span className="sr-only">{strings.library.table.actions.title}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {tracks.map((track, index) => (
+            <TrackRow
+              key={track.id}
+              track={track}
+              position={index + 1}
+              numbering={numbering}
+              showAlbum={showAlbum}
+              actions={actions}
+              selection={selection ?? null}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

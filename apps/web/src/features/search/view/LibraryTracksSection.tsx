@@ -4,11 +4,13 @@ import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/Sear
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
+import { Icon } from '@shared/icons';
 import { failureReason, formatDuration, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 
 const NO_IDENTITY = '';
+const ICON_PX = 18;
 
 function statusText(status: OwnedStatus): string {
   switch (status) {
@@ -30,24 +32,25 @@ function LibraryRow({ track }: LibraryRowProps) {
   const openSheet = useOpenPlaylistSheet();
   const detail = [track.artist, track.album].filter((part) => part !== null).join(' · ');
   return (
-    <li className="library-row">
-      <div className="result-main">
-        <span className="result-title">{track.title}</span>
-        <span className="muted result-line">{detail}</span>
+    <li className="hit lib">
+      <div className="hit-body">
+        <span className="hit-title">{track.title}</span>
+        <span className="hit-line">{detail}</span>
       </div>
-      <span className="muted result-line">
+      <span className="hit-line num">
         {track.durationSeconds === null ? '' : `${formatDuration(track.durationSeconds)} · `}
         {statusText(track.status)}
       </span>
       <ActionButton
         action="playlists.picker.open"
-        className="button"
+        className="icon-btn"
         aria-label={strings.library.track.addToPlaylist.label({ title: track.title })}
+        title={strings.library.addToPlaylist.action}
         onAct={() => {
           openSheet({ trackIds: [track.id], label: `${track.title} — ${track.artist}` });
         }}
       >
-        {strings.library.addToPlaylist.action}
+        <Icon name="addCircle" size={ICON_PX} />
       </ActionButton>
     </li>
   );
@@ -59,12 +62,16 @@ interface LibraryListProps {
 
 function LibraryList({ page }: LibraryListProps) {
   if (page.items.length === 0) {
-    return <p className="muted">{strings.search.library.empty}</p>;
+    return (
+      <div className="empty">
+        <p>{strings.search.library.empty}</p>
+      </div>
+    );
   }
   return (
     <>
-      <p className="muted">{strings.search.library.count({ count: page.total })}</p>
-      <ul className="result-list">
+      <p className="muted num">{strings.search.library.count({ count: page.total })}</p>
+      <ul className="hits">
         {page.items.map((track) => (
           <LibraryRow key={track.id} track={track} />
         ))}
@@ -87,10 +94,12 @@ export function LibraryTracksSection({ by, identityKey }: LibraryTracksSectionPr
   });
   if (identityKey === null) return null;
   return (
-    <section aria-labelledby={headingId} className="grid gap-2">
-      <h2 id={headingId} className="section-title">
-        {strings.search.library.title}
-      </h2>
+    <section aria-labelledby={headingId} className="section">
+      <div className="section-head">
+        <h2 id={headingId} className="section-title">
+          {strings.search.library.title}
+        </h2>
+      </div>
       {library.isError && (
         <RetryNotice
           text={strings.search.load.failed({ reason: failureReason(failureKindOf(library.error)) })}

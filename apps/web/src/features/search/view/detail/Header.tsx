@@ -1,8 +1,11 @@
 import { strings } from '@generated/strings';
+import { Icon } from '@shared/icons';
 import { Thumb } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+
+const BACK_ICON_PX = 18;
 
 interface DetailHeaderProps {
   title: string;
@@ -26,18 +29,19 @@ export function DetailHeader({
   }, [title]);
 
   return (
-    <header className="grid gap-4">
-      <Link to={backTo} className="back-link">
+    <header className="sx-head">
+      <Link to={backTo} className="back">
+        <Icon name="chevronDown" size={BACK_ICON_PX} />
         {strings.search.detail.back.action}
       </Link>
-      <div className="detail-header">
-        <Thumb url={imageUrl} round={shape} />
-        <div className="grid gap-1">
+      <div className="detail sx-detail">
+        <Thumb url={imageUrl} label={title} size="head" hero round={shape} />
+        <div className="detail-body">
           <h1>{title}</h1>
-          <p className="muted">{line}</p>
+          <p className="meta">{line}</p>
+          {children}
         </div>
       </div>
-      {children}
     </header>
   );
 }

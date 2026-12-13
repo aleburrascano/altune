@@ -1,17 +1,20 @@
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import type { ActionName } from '@shared/telemetry';
+import { Notice } from '@shared/ui/view/Notices';
 import { useDialogFocus } from '@shared/ui/view/useDialogFocus';
 import type { ReactNode } from 'react';
 import { useId, useRef } from 'react';
 
 interface DialogProps {
   title: string;
+  subtitle?: string;
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({ title, subtitle, wide = false, onClose, children }: DialogProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel, onClose);
@@ -23,11 +26,16 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="dialog grid gap-4"
+        className={wide ? 'dialog wide' : 'dialog'}
       >
-        <h2 id={titleId} className="section-title">
-          {title}
-        </h2>
+        <div className="dialog-head">
+          <div>
+            <h2 id={titleId} className="section-title">
+              {title}
+            </h2>
+            {subtitle !== undefined && <p className="muted wrap">{subtitle}</p>}
+          </div>
+        </div>
         {children}
       </div>
     </div>
@@ -59,19 +67,15 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Dialog title={title} onClose={onClose}>
-      <p>{message}</p>
-      {failure !== null && (
-        <p role="alert" className="alert">
-          {failure}
-        </p>
-      )}
+      <p className="wrap">{message}</p>
+      {failure !== null && <Notice kind="bad">{failure}</Notice>}
       <div className="dialog-actions">
-        <ActionButton action={cancelAction} className="button" onAct={onClose}>
+        <ActionButton action={cancelAction} className="btn btn-quiet" onAct={onClose}>
           {strings.common.cancel.action}
         </ActionButton>
         <ActionButton
           action={confirmAction}
-          className="button button-danger"
+          className="btn btn-danger-solid"
           disabled={busy}
           onAct={onConfirm}
         >

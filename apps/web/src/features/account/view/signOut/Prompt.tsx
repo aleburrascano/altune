@@ -1,14 +1,15 @@
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import { useState } from 'react';
+
+const ERROR_ICON_PX = 16;
 
 interface SignOutPromptProps {
   pending: boolean;
   failed: boolean;
   onConfirm: () => void;
 }
-
-const BUTTON_CLASS = 'button';
 
 export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps) {
   const [asking, setAsking] = useState(false);
@@ -17,45 +18,46 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
     return (
       <ActionButton
         action="settings.sign-out.open"
-        className={BUTTON_CLASS}
+        className="btn"
         onAct={() => {
           setAsking(true);
         }}
       >
+        <Icon name="signOut" />
         {strings.account.signOut.action}
       </ActionButton>
     );
   }
 
   return (
-    <fieldset
-      aria-label={strings.account.signOut.dialog.label}
-      className="flex flex-wrap items-center gap-2"
-    >
-      <p>{strings.account.signOut.confirm}</p>
-      <ActionButton
-        action="settings.sign-out.tap"
-        className={BUTTON_CLASS}
-        disabled={pending}
-        onGuardedAct={onConfirm}
-      >
-        {pending ? strings.account.signOut.pending.status : strings.account.signOut.action}
-      </ActionButton>
-      <ActionButton
-        action="settings.sign-out.cancel"
-        className={BUTTON_CLASS}
-        disabled={pending}
-        onAct={() => {
-          setAsking(false);
-        }}
-      >
-        {strings.common.cancel.action}
-      </ActionButton>
+    <fieldset aria-label={strings.account.signOut.dialog.label} className="so-confirm">
+      <p className="label">{strings.account.signOut.confirm}</p>
       {failed && (
-        <p role="alert" className="alert">
-          {strings.account.signOut.failed}
+        <p role="alert" className="set-error">
+          <Icon name="errorCircle" size={ERROR_ICON_PX} />
+          <span>{strings.account.signOut.failed}</span>
         </p>
       )}
+      <div className="row">
+        <ActionButton
+          action="settings.sign-out.tap"
+          className="btn btn-danger"
+          disabled={pending}
+          onGuardedAct={onConfirm}
+        >
+          {pending ? strings.account.signOut.pending.status : strings.account.signOut.action}
+        </ActionButton>
+        <ActionButton
+          action="settings.sign-out.cancel"
+          className="btn btn-quiet"
+          disabled={pending}
+          onAct={() => {
+            setAsking(false);
+          }}
+        >
+          {strings.common.cancel.action}
+        </ActionButton>
+      </div>
     </fieldset>
   );
 }

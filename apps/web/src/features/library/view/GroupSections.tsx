@@ -1,4 +1,4 @@
-import { albumLine, artistLine, playlistLine } from '@features/library/core/display';
+import { albumLine, artistLine, coversOf, playlistLine } from '@features/library/core/display';
 import type { LibrarySort } from '@features/library/core/libraryView';
 import {
   albumsOptions,
@@ -8,7 +8,7 @@ import {
 } from '@features/library/core/queries';
 import { albumPath, artistPath, playlistPath } from '@features/library/core/routes';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
-import { LinkRows } from '@features/library/view/LinkRows';
+import { LinkCards } from '@features/library/view/LinkCards';
 import { PagedBody } from '@features/library/view/PagedBody';
 import { strings } from '@generated/strings';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -31,14 +31,15 @@ export function AlbumsSection({ q, sort }: GroupSectionProps) {
       loadingText={strings.library.albums.loading.status}
       emptyText={q === '' ? strings.library.albums.empty : strings.library.albums.noMatch.empty}
     >
-      <LinkRows
+      <LinkCards
         shape="square"
+        icon="album"
         items={albums.map((album) => ({
           key: album.key,
           to: albumPath(album),
           title: album.album,
           line: albumLine(album),
-          imageUrl: album.artworkUrl,
+          imageUrls: coversOf(album.artworkUrl),
         }))}
       />
     </PagedBody>
@@ -58,14 +59,15 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
       loadingText={strings.library.artists.loading.status}
       emptyText={q === '' ? strings.library.artists.empty : strings.library.artists.noMatch.empty}
     >
-      <LinkRows
+      <LinkCards
         shape="round"
+        icon="artist"
         items={artists.map((artist) => ({
           key: artist.key,
           to: artistPath(artist),
           title: artist.artist,
           line: artistLine(artist),
-          imageUrl: artist.artworkUrl,
+          imageUrls: coversOf(artist.artworkUrl),
         }))}
       />
     </PagedBody>
@@ -89,14 +91,15 @@ export function PlaylistsSection({ sort }: PlaylistsSectionProps) {
       loadingText={strings.library.playlists.loading.status}
       emptyText={strings.library.playlists.empty}
     >
-      <LinkRows
+      <LinkCards
         shape="square"
+        icon="playlist"
         items={items.map((playlist) => ({
           key: playlist.id,
           to: playlistPath(playlist),
           title: playlist.name,
           line: playlistLine(playlist),
-          imageUrl: playlist.artworkUrls[0] ?? null,
+          imageUrls: playlist.artworkUrls,
         }))}
       />
     </PagedBody>

@@ -126,6 +126,21 @@
     "why": "A web landmark name; the iOS section is not a landmark"
   },
   "account.divider.body": "or",
+  "account.brand.label": {
+    "text": "About Altune",
+    "platforms": ["web"],
+    "why": "A web landmark name for the brand panel beside the signed-out forms; iOS has no such panel"
+  },
+  "account.brand.claim.title": {
+    "text": "Your music, in a library you own.",
+    "platforms": ["web"],
+    "why": "The web brand panel beside the signed-out forms; the iOS lines are account.signIn.welcome.title and account.signUp.pitch.title"
+  },
+  "account.brand.pitch.body": {
+    "text": "Find songs across providers, save them to your own server, and stream them anywhere.",
+    "platforms": ["web"],
+    "why": "The web brand panel beside the signed-out forms; iOS has no such panel"
+  },
   "account.signOut.action": "Sign out",
   "account.signOut.confirm": "Sign out of Altune?",
   "account.signOut.dialog.label": {

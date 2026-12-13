@@ -14,7 +14,8 @@ import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fakeLibraryPorts } from '@testing/libraryFakes';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
@@ -96,4 +97,22 @@ export function renderLibrary(
     </TelemetryProvider>,
   );
   return userEvent.setup();
+}
+
+export async function openRowMenu(user: UserEvent, title: string): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: `More actions for ${title}` }));
+}
+
+export async function chooseRowAction(user: UserEvent, title: string, item: string): Promise<void> {
+  await openRowMenu(user, title);
+  await user.click(screen.getByRole('button', { name: item }));
+}
+
+export async function choosePlaylistAction(
+  user: UserEvent,
+  playlist: string,
+  item: string,
+): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: `More actions for ${playlist}` }));
+  await user.click(screen.getByRole('button', { name: item }));
 }

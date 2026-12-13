@@ -2,6 +2,7 @@ import type { FavoriteEntry, SavedTrack } from '@features/search';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
 import type { FakeIntersection } from '@testing/telemetryFakes';
 import {
@@ -75,7 +76,7 @@ function firstPage() {
 
 function rowOf(title: string): HTMLElement {
   const link = screen.queryByRole('link', { name: title });
-  const row = (link ?? screen.getByText(title)).closest('li');
+  const row = (link ?? screen.getByText(title, OUTSIDE_ARTWORK)).closest('li');
   if (row === null) throw new Error(`no row for ${title}`);
   return row;
 }
@@ -106,6 +107,22 @@ describe('the results', () => {
     await screen.findByRole('heading', { name: 'Top result' });
 
     expect(screen.getByText('3 results')).toBeInTheDocument();
+  });
+
+  it('names every button with visible text by a name that contains that text', async () => {
+    renderSearch(portsWith({ search: () => Promise.resolve(fullPage()) }), PATH);
+    await screen.findByRole('heading', { name: 'Top result' });
+
+    const mismatched = screen
+      .getAllByRole('button')
+      .filter((button) => {
+        const visible = (button.textContent ?? '').trim();
+        const label = button.getAttribute('aria-label');
+        return visible !== '' && label !== null && !label.includes(visible);
+      })
+      .map((button) => button.textContent);
+
+    expect(mismatched).toEqual([]);
   });
 
   it('[discover.retry] says what failed and searches again on request', async () => {
@@ -220,7 +237,7 @@ describe('the results', () => {
       PATH,
     );
 
-    expect(await screen.findByText('Mystery Item')).toBeInTheDocument();
+    expect(await screen.findByText('Mystery Item', OUTSIDE_ARTWORK)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'More results' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mystery Item' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: SEE_ALL })).not.toBeInTheDocument();
@@ -249,10 +266,9 @@ describe('what a person can do with a result', () => {
     const save = await screen.findByRole('button', { name: 'Save First Light to your library' });
 
     await user.click(save);
-    const saving = await screen.findByRole('button', { name: 'First Light is downloading' });
-    await user.click(saving);
+    expect(await screen.findByText('Saving…')).toBeVisible();
 
-    expect(saving).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save First Light to your library' })).toBeNull();
     expect(added).toEqual(['First Light']);
     reply.resolve({ id: 'track-1', status: 'pending' });
   });
@@ -429,6 +445,23 @@ describe('the unreleased tracks', () => {
     expect(link).toHaveAttribute('href', 'https://genius.example/lost-demo');
     expect(rowOf('Lost Demo')).toHaveTextContent('3 versions');
     expect(within(rowOf('Quiet Take')).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('titles each track one level under the page title in the Unreleased view, and under its section heading in the preview', async () => {
+    const user = renderSearch(
+      portsWith({
+        search: () => Promise.resolve(fullPage()),
+        searchUnreleased: () => Promise.resolve([unreleased]),
+      }),
+      PATH,
+    );
+
+    const preview = await screen.findByRole('heading', { name: 'Lost Demo' });
+    expect(preview.tagName).toBe('H3');
+
+    await user.click(await screen.findByRole('button', { name: 'Unreleased' }));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Lost Demo' })).toBeVisible();
   });
 
   it('only notes quietly that they are unavailable when their search fails', async () => {

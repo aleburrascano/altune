@@ -11,7 +11,7 @@ import {
   useTelemetry,
 } from '@shared/telemetry';
 import type { FailedText } from '@shared/ui';
-import { failureReason, Loading, RetryNotice } from '@shared/ui';
+import { EmptyState, failureReason, Loading, RetryNotice } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 
@@ -90,7 +90,7 @@ export function PagedBody({
       />
     );
   }
-  if (count === 0) return <p className="muted">{emptyText}</p>;
+  if (count === 0) return <EmptyState>{emptyText}</EmptyState>;
   return (
     <>
       {children}
@@ -106,7 +106,7 @@ export function PagedBody({
       {query.hasNextPage && !query.isFetchNextPageError && (
         <ActionButton
           action="library-browse.more.load"
-          className="button"
+          className="btn"
           disabled={query.isFetchingNextPage}
           onAct={() => {
             nearEnd();

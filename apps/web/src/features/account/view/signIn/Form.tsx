@@ -50,9 +50,11 @@ export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
         problem={problems.password}
         onChange={setPassword}
       />
-      <ActionLink action="sign-in.forgot-password.open" to={ACCOUNT_PATH.forgotPassword}>
-        {strings.account.forgotPassword.action}
-      </ActionLink>
+      <div className="auth-forgot">
+        <ActionLink action="sign-in.forgot-password.open" to={ACCOUNT_PATH.forgotPassword}>
+          {strings.account.forgotPassword.action}
+        </ActionLink>
+      </div>
     </AuthForm>
   );
 }

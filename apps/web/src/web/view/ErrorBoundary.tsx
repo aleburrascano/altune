@@ -1,9 +1,12 @@
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import type { Telemetry } from '@shared/telemetry';
 import { useTelemetry } from '@shared/telemetry';
 import type { ReactNode } from 'react';
 import { Component } from 'react';
+
+const MARK_PX = 24;
 
 interface CatcherProps {
   reportClientError: Telemetry['reportClientError'];
@@ -28,21 +31,25 @@ class Catcher extends Component<CatcherProps, CatcherState> {
   override render(): ReactNode {
     if (!this.state.failed) return this.props.children;
     return (
-      <section role="alert" className="grid gap-2 p-4">
-        <h1>{strings.app.boundary.title}</h1>
-        <p>{strings.app.boundary.body}</p>
-        <div>
-          <ActionButton
-            action="app-shell.boundary.retry"
-            className="button"
-            onAct={() => {
-              this.setState({ failed: false });
-            }}
-          >
-            {strings.common.retry.action}
-          </ActionButton>
+      <main className="center-page">
+        <div role="alert" className="center-body">
+          <span className="auth-mark bad">
+            <Icon name="errorCircle" size={MARK_PX} />
+          </span>
+          <h1>{strings.app.boundary.title}</h1>
+          <p className="muted">{strings.app.boundary.body}</p>
         </div>
-      </section>
+        <ActionButton
+          action="app-shell.boundary.retry"
+          className="btn btn-primary"
+          onAct={() => {
+            this.setState({ failed: false });
+          }}
+        >
+          <Icon name="retry" />
+          {strings.common.retry.action}
+        </ActionButton>
+      </main>
     );
   }
 }

@@ -43,8 +43,8 @@ export function NameDialog({
   const message = problem ?? failure;
   return (
     <Dialog title={title} onClose={onClose}>
-      <form onSubmit={submit} className="grid gap-4" noValidate>
-        <div className="grid gap-1">
+      <form onSubmit={submit} className="stack" noValidate>
+        <div className="form-field">
           <label htmlFor={`${ids}-name`}>{strings.library.name.field.title}</label>
           <input
             id={`${ids}-name`}
@@ -66,10 +66,10 @@ export function NameDialog({
           )}
         </div>
         <div className="dialog-actions">
-          <ActionButton action="playlists.name.cancel" className="button" onAct={onClose}>
+          <ActionButton action="playlists.name.cancel" className="btn btn-quiet" onAct={onClose}>
             {strings.common.cancel.action}
           </ActionButton>
-          <SubmitButton className="button button-primary" disabled={busy}>
+          <SubmitButton className="btn btn-primary" disabled={busy}>
             {busy ? strings.library.name.saving.status : submitLabel}
           </SubmitButton>
         </div>

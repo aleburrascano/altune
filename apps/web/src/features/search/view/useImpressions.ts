@@ -10,7 +10,7 @@ import {
 import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 
-const RESULT_ROWS = 'li.result-row:not(.unreleased-row)';
+const RESULT_ROWS = '.sx-top, li.hit:not(.lib), li.sx-card';
 
 function impressionOf(hit: Hit): ImpressionHit {
   return {

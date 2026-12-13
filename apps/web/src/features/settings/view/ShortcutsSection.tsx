@@ -1,3 +1,4 @@
+import { SettingRow, SettingSection, useRowIds } from '@features/settings/view/SettingRow';
 import { strings } from '@generated/strings';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { useId } from 'react';
@@ -8,26 +9,27 @@ interface ShortcutsSectionProps {
 }
 
 export function ShortcutsSection({ shortcuts, onChange }: ShortcutsSectionProps) {
-  const hintId = useId();
+  const ids = useRowIds();
+  const switchId = useId();
   return (
-    <section className="grid gap-2" aria-labelledby={`${hintId}-title`}>
-      <h2 id={`${hintId}-title`} className="section-title">
-        {strings.settings.keyboard.title}
-      </h2>
-      <label className="nav-link gap-2">
+    <SettingSection title={strings.settings.keyboard.title}>
+      <SettingRow
+        label={strings.settings.keyboard.shortcuts.title}
+        help={strings.settings.keyboard.shortcuts.body}
+        labelFor={switchId}
+        {...ids}
+      >
         <input
+          id={switchId}
           type="checkbox"
+          className="set-check"
           checked={shortcuts === 'on'}
-          aria-describedby={hintId}
+          aria-describedby={ids.helpId}
           onChange={(event) => {
             onChange(event.target.checked ? 'on' : 'off');
           }}
         />
-        {strings.settings.keyboard.shortcuts.title}
-      </label>
-      <p id={hintId} className="muted">
-        {strings.settings.keyboard.shortcuts.body}
-      </p>
-    </section>
+      </SettingRow>
+    </SettingSection>
   );
 }

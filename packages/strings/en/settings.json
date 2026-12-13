@@ -30,6 +30,11 @@
     "platforms": ["web"],
     "why": "The iOS appearance card does not say where the choice is saved"
   },
+  "settings.theme.colour.title": {
+    "text": "Colour theme",
+    "platforms": ["web"],
+    "why": "The web theme row is named beside its section heading; the iOS appearance card has no row name"
+  },
   "settings.keyboard.title": {
     "text": "Keyboard",
     "platforms": ["web"],
@@ -47,6 +52,11 @@
   },
   "settings.library.title": "Library",
   "settings.featured.action": "Resolve featured artists",
+  "settings.featured.title": {
+    "text": "Featured artists",
+    "platforms": ["web"],
+    "why": "The web library row is named beside its section heading; the iOS row is named by its action"
+  },
   "settings.featured.body": {
     "text": "Looks through your library for songs that credit featured artists and links them up.",
     "platforms": ["web"],

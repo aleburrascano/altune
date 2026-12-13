@@ -5,12 +5,14 @@ import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { PagedBody } from '@features/library/view/PagedBody';
 import { PlayControls } from '@features/library/view/PlayControls';
 import { SelectionBar } from '@features/library/view/SelectionBar';
+import type { RowNumbering } from '@features/library/view/TrackRows';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { usePlayAll } from '@features/library/view/usePlayAll';
 import { useSelection } from '@features/library/view/useSelection';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import { ActionMessages } from '@shared/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -20,9 +22,18 @@ interface TracksSectionProps {
   q: string;
   sort: LibrarySort | null;
   emptyText: string;
+  numbering?: RowNumbering;
+  showAlbum?: boolean;
 }
 
-export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps) {
+export function TracksSection({
+  scope,
+  q,
+  sort,
+  emptyText,
+  numbering = 'none',
+  showAlbum = true,
+}: TracksSectionProps) {
   const { library } = useLibraryPorts();
   const query = useInfiniteQuery(tracksOptions(library, scope, q, sort));
   const tracks = loadedItems(query.data);
@@ -32,7 +43,7 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
   const playAll = usePlayAll(query);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   return (
-    <div className="grid gap-3">
+    <div className="stack">
       <PagedBody
         query={query}
         count={tracks.length}
@@ -41,12 +52,12 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
         loadingText={strings.library.tracks.loading.status}
         emptyText={emptyText}
       >
-        <div className="title-row">
-          <p className="muted" aria-live="polite">
+        <div className="controls">
+          <p className="muted num" aria-live="polite">
             {strings.library.tracks.count({ count: total })}
           </p>
           {!selection.selecting && (
-            <div className="hit-controls">
+            <div className="row">
               <PlayControls
                 busy={playAll.busy}
                 onPlayAll={playAll.playAll}
@@ -54,16 +65,25 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
               />
               <ActionButton
                 action="library-selection.begin"
-                className="button"
+                className="btn btn-quiet"
                 onAct={selection.begin}
               >
+                <Icon name="checkCircle" size={18} />
                 {strings.library.select.action}
               </ActionButton>
             </div>
           )}
         </div>
-        {selection.selecting && <SelectionBar selection={selection} onNotice={setBulkNotice} />}
-        <TrackRows tracks={tracks} actions={actions.rows} selection={selection} />
+        <div className="selectable">
+          {selection.selecting && <SelectionBar selection={selection} onNotice={setBulkNotice} />}
+          <TrackRows
+            tracks={tracks}
+            actions={actions.rows}
+            selection={selection}
+            numbering={numbering}
+            showAlbum={showAlbum}
+          />
+        </div>
       </PagedBody>
       <ActionMessages
         failure={actions.failure}

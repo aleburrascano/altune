@@ -2,17 +2,26 @@ import { featuredArtistOf, featuringTitle } from '@features/library/core/featuri
 import { featuringOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
 import type { FeaturedArtist, LibraryTrack } from '@features/library/core/types';
+import { BackLink as LibraryBackLink } from '@features/library/view/BackLink';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
-import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
+import { Icon } from '@shared/icons';
+import {
+  ActionMessages,
+  EmptyState,
+  failureReason,
+  Loading,
+  Notice,
+  RetryNotice,
+} from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 type ExploreSlot = (name: string) => ReactNode;
 
@@ -31,19 +40,18 @@ function BackLink({ cameFromHere }: BackLinkProps) {
     return (
       <ActionButton
         action="featuring.back"
-        className="button back-link"
+        className="back-link"
         onAct={() => {
           void navigate(-1);
         }}
       >
+        <Icon name="chevronDown" size={18} />
         {strings.library.back.action}
       </ActionButton>
     );
   }
   return (
-    <Link to={LIBRARY_PATH} className="back-link">
-      {strings.library.backToLibrary.action}
-    </Link>
+    <LibraryBackLink to={LIBRARY_PATH}>{strings.library.backToLibrary.action}</LibraryBackLink>
   );
 }
 
@@ -55,7 +63,7 @@ function FeaturingTracks({ tracks }: FeaturingTracksProps) {
   const actions = useTrackActions(tracks, useDeleteDanger());
   return (
     <>
-      <p className="muted" aria-live="polite">
+      <p className="muted num" aria-live="polite">
         {strings.library.tracks.count({ count: tracks.length })}
       </p>
       <TrackRows tracks={tracks} actions={actions.rows} />
@@ -86,10 +94,9 @@ function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
   }
   if (query.data.length === 0) {
     return (
-      <div className="grid gap-3">
-        <p className="muted">{strings.library.featuring.empty({ name: title })}</p>
-        {artist.name !== null && <div>{explore(artist.name)}</div>}
-      </div>
+      <EmptyState action={artist.name !== null && explore(artist.name)}>
+        {strings.library.featuring.empty({ name: title })}
+      </EmptyState>
     );
   }
   return <FeaturingTracks tracks={query.data} />;
@@ -110,14 +117,14 @@ export function FeaturingScreen({ explore }: FeaturingScreenProps) {
   }, [title]);
 
   return (
-    <section aria-labelledby="featuring-title" className="grid gap-4">
+    <section aria-labelledby="featuring-title" className="stack">
       <BackLink cameFromHere={location.key !== 'default'} />
-      <header className="grid gap-1">
-        <p className="muted">{strings.library.featuring.title}</p>
+      <header>
+        <p className="eyebrow">{strings.library.featuring.title}</p>
         <h1 id="featuring-title">{title ?? strings.library.featuring.unknown.title}</h1>
       </header>
       {artist === null ? (
-        <p className="muted">{strings.library.featuring.incomplete.failed}</p>
+        <Notice kind="warn">{strings.library.featuring.incomplete.failed}</Notice>
       ) : (
         <FeaturingBody artist={artist} explore={explore} />
       )}

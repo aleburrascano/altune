@@ -7,6 +7,7 @@ import {
 import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
+import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitListOf, hitOf, libraryPageOf, pageOf, recordingPlayback } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -66,7 +67,7 @@ describe('AlbumScreen', () => {
       detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK])) },
     });
     renderDetail(PATH, ports);
-    await screen.findByText('Closing');
+    await screen.findByText('Closing', OUTSIDE_ARTWORK);
 
     await expectAccessible();
   });
@@ -205,7 +206,7 @@ describe('AlbumScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('Closing')).toBeVisible();
+    expect(await screen.findByText('Closing', OUTSIDE_ARTWORK)).toBeVisible();
     expect(performedActions(recorded)).toEqual([{ action: 'album-detail.list.retry' }]);
   });
 
@@ -322,7 +323,8 @@ describe('AlbumScreen', () => {
 
       await user.click(await screen.findByRole('button', { name: SAVE_ALL }));
 
-      expect(screen.getByRole('button', { name: SAVE_ALL })).toBeDisabled();
+      expect(await screen.findByText('Saving…')).toBeVisible();
+      expect(screen.queryByRole('button', { name: SAVE_ALL })).not.toBeInTheDocument();
       expect(calls).toBe(TWO_TRACKS);
       gate.resolve({ id: 'x', status: 'pending' });
       await screen.findByText('Saved 2 to your library.');
@@ -335,7 +337,7 @@ describe('AlbumScreen', () => {
           detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK])) },
         }),
       );
-      await screen.findByText('Opening');
+      await screen.findByText('Opening', OUTSIDE_ARTWORK);
 
       expect(screen.queryByRole('button', { name: SAVE_ALL })).not.toBeInTheDocument();
       expect(
@@ -373,7 +375,7 @@ describe('the events the album page sends', () => {
       telemetry,
     );
 
-    await screen.findByText('Closing');
+    await screen.findByText('Closing', OUTSIDE_ARTWORK);
 
     await waitFor(() => {
       expect(events.find((event) => event.type === 'detail_settled')).toMatchObject({

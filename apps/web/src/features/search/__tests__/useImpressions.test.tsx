@@ -88,7 +88,9 @@ describe('search impressions', () => {
     renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
     await screen.findByRole('heading', { name: 'Songs' });
 
-    expect(intersection.observed().every((row) => row.matches('li.result-row'))).toBe(true);
+    expect(intersection.observed().every((row) => row.matches('.sx-top, li.hit, li.sx-card'))).toBe(
+      true,
+    );
     expect(intersection.observed().length).toBeGreaterThan(0);
   });
 

@@ -4,6 +4,8 @@ import { playlistOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
 import type { PlaylistDetail } from '@features/library/core/types';
 import { AddTracksDialog } from '@features/library/view/AddTracksDialog';
+import { BackLink } from '@features/library/view/BackLink';
+import { Cover } from '@features/library/view/Cover';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { NameDialog } from '@features/library/view/NameDialog';
 import { PlayControls } from '@features/library/view/PlayControls';
@@ -19,10 +21,21 @@ import { useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
-import { ActionMessages, ConfirmDialog, failureReason, Loading, RetryNotice } from '@shared/ui';
+import { Icon } from '@shared/icons';
+import {
+  ActionMessages,
+  ConfirmDialog,
+  EmptyState,
+  failureReason,
+  Loading,
+  Menu,
+  MenuItem,
+  Notice,
+  RetryNotice,
+} from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 type OpenDialog = 'rename' | 'delete' | 'add' | null;
 
@@ -37,7 +50,6 @@ function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
     cancelAction: 'playlists.track-remove.cancel',
     openAction: 'playlists.track-remove.open',
     label: strings.library.playlist.removeTrack.action,
-    labelFor: (track) => strings.library.playlist.removeTrack.label({ title: track.title }),
     title: strings.library.playlist.removeTrack.title,
     confirmLabel: strings.library.playlist.removeTrack.action,
     messageFor: (track) =>
@@ -83,63 +95,92 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
     setOpen(null);
   }
 
+  const cover = (
+    <Cover
+      imageUrls={playlist.artworkUrls}
+      label={playlist.name}
+      shape="square"
+      icon="playlist"
+      size="cover"
+    />
+  );
+  const hasTracks = playlist.tracks.length > 0;
   return (
-    <div className="grid gap-4">
-      <header className="grid gap-2">
-        <h1>{playlist.name}</h1>
-        <p className="muted">
-          {playlistSummary(playlist.trackCount, playlist.totalDurationSeconds)}
-        </p>
-        <div className="hit-controls">
-          {playlist.tracks.length > 0 && (
-            <PlayControls
-              busy={false}
-              onPlayAll={() => {
-                setPlayNotice(
-                  playback.play({ kind: 'library', tracks: playablesOf(playlist.tracks) }).notice,
-                );
+    <div className="stack">
+      <div className="detail">
+        {cover}
+        <div className="detail-body">
+          <p className="eyebrow">{strings.library.playlist.screen.label}</p>
+          <h1>{playlist.name}</h1>
+          <p className="meta num">
+            {playlistSummary(playlist.trackCount, playlist.totalDurationSeconds)}
+          </p>
+          <div className="detail-actions">
+            {hasTracks && (
+              <PlayControls
+                busy={false}
+                primary
+                onPlayAll={() => {
+                  setPlayNotice(
+                    playback.play({ kind: 'library', tracks: playablesOf(playlist.tracks) }).notice,
+                  );
+                }}
+                onShuffle={() => {
+                  setPlayNotice(
+                    playback.shuffle({ kind: 'library', tracks: playablesOf(playlist.tracks) })
+                      .notice,
+                  );
+                }}
+              />
+            )}
+            <ActionButton
+              action="playlists.add-tracks.open"
+              className={hasTracks ? 'btn' : 'btn btn-primary'}
+              onAct={() => {
+                setOpen('add');
               }}
-              onShuffle={() => {
-                setPlayNotice(
-                  playback.shuffle({ kind: 'library', tracks: playablesOf(playlist.tracks) })
-                    .notice,
-                );
-              }}
-            />
-          )}
-          <ActionButton
-            action="playlists.add-tracks.open"
-            className="button"
-            onAct={() => {
-              setOpen('add');
-            }}
-          >
-            {strings.library.playlist.addTracks.action}
-          </ActionButton>
-          <ActionButton
-            action="playlists.rename.open"
-            className="button"
-            onAct={() => {
-              setOpen('rename');
-            }}
-          >
-            {strings.library.playlist.rename.action}
-          </ActionButton>
-          <ActionButton
-            action="playlists.delete.open"
-            className="button"
-            onAct={() => {
-              setOpen('delete');
-            }}
-          >
-            {strings.library.playlist.delete.action}
-          </ActionButton>
+            >
+              <Icon name="add" size={18} />
+              {strings.library.playlist.addTracks.action}
+            </ActionButton>
+            <Menu
+              label={strings.library.playlist.menu.label({ name: playlist.name })}
+              action="playlists.menu.open"
+            >
+              {(closeMenu) => (
+                <>
+                  <MenuItem
+                    action="playlists.rename.open"
+                    icon="rename"
+                    onAct={() => {
+                      closeMenu();
+                      setOpen('rename');
+                    }}
+                  >
+                    {strings.library.playlist.rename.action}
+                  </MenuItem>
+                  <hr />
+                  <MenuItem
+                    danger
+                    action="playlists.delete.open"
+                    icon="delete"
+                    onAct={() => {
+                      closeMenu();
+                      setOpen('delete');
+                    }}
+                  >
+                    {strings.library.playlist.delete.action}
+                  </MenuItem>
+                </>
+              )}
+            </Menu>
+          </div>
         </div>
-      </header>
-      {playlist.tracks.length === 0 ? (
-        <p className="muted">{strings.library.playlist.empty}</p>
+      </div>
+      {hasTracks ? (
+        <TrackRows tracks={playlist.tracks} actions={rows} numbering="position" />
       ) : (
-        <TrackRows tracks={playlist.tracks} actions={rows} />
+        <EmptyState>{strings.library.playlist.empty}</EmptyState>
       )}
       <ActionMessages
         failure={reorder.failure ?? actions.failure}
@@ -190,14 +231,10 @@ export function PlaylistScreen() {
   });
 
   return (
-    <section aria-label={strings.library.playlist.screen.label} className="grid gap-4">
-      <Link to={LIBRARY_PATH} className="back-link">
-        {strings.library.backToLibrary.action}
-      </Link>
+    <section aria-label={strings.library.playlist.screen.label} className="stack">
+      <BackLink to={LIBRARY_PATH}>{strings.library.backToLibrary.action}</BackLink>
       {query.isError && failureKindOf(query.error) === 'not-found' && (
-        <p role="alert" className="alert">
-          {strings.library.playlist.gone.failed}
-        </p>
+        <Notice kind="bad">{strings.library.playlist.gone.failed}</Notice>
       )}
       {query.isError && failureKindOf(query.error) !== 'not-found' && (
         <RetryNotice

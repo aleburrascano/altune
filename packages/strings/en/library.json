@@ -155,31 +155,7 @@
       "title": "string"
     }
   },
-  "library.track.playNext.label": {
-    "text": "Play {title} next",
-    "args": {
-      "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS row has one More actions menu instead of a button per action"
-  },
-  "library.track.queue.label": {
-    "text": "Add {title} to the queue",
-    "args": {
-      "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS row has one More actions menu instead of a button per action"
-  },
   "library.track.retry.action": "Retry download",
-  "library.track.retry.label": {
-    "text": "Retry downloading {title}",
-    "args": {
-      "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS row has one More actions menu instead of a button per action"
-  },
   "library.track.retrying.status": {
     "text": "Retrying…",
     "platforms": ["web"],
@@ -197,9 +173,50 @@
     "text": "More actions for {title}",
     "args": {
       "title": "string"
+    }
+  },
+  "library.playlist.menu.label": {
+    "text": "More actions for {name}",
+    "args": {
+      "name": "string"
     },
-    "platforms": ["ios"],
-    "why": "The web row has a button per action, so it has no menu to name"
+    "platforms": ["web"],
+    "why": "The iOS playlist screen names its menu with library.playlist.more.action"
+  },
+  "library.table.tracks.label": {
+    "text": "Songs",
+    "platforms": ["web"],
+    "why": "The iOS list is a native list with no table name"
+  },
+  "library.table.name.title": {
+    "text": "Title",
+    "platforms": ["web"],
+    "why": "The iOS list has no column headings"
+  },
+  "library.table.album.title": {
+    "text": "Album",
+    "platforms": ["web"],
+    "why": "The iOS list has no column headings"
+  },
+  "library.table.status.title": {
+    "text": "Status",
+    "platforms": ["web"],
+    "why": "The iOS list has no column headings"
+  },
+  "library.table.time.title": {
+    "text": "Time",
+    "platforms": ["web"],
+    "why": "The iOS list has no column headings"
+  },
+  "library.table.actions.title": {
+    "text": "Actions",
+    "platforms": ["web"],
+    "why": "The iOS list has no column headings"
+  },
+  "library.table.selected.title": {
+    "text": "Selected",
+    "platforms": ["web"],
+    "why": "The iOS list has no column headings"
   },
   "library.track.addToPlaylist.label": {
     "text": "Add {title} to a playlist",
@@ -216,14 +233,6 @@
     },
     "platforms": ["web"],
     "why": "iOS rows are chosen by tapping the row, with no checkbox"
-  },
-  "library.track.delete.label": {
-    "text": "Delete {title}",
-    "args": {
-      "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS row has one More actions menu instead of a button per action"
   },
   "library.track.delete.title": {
     "text": "Delete song",
@@ -315,7 +324,7 @@
   "library.playlist.more.action": {
     "text": "More",
     "platforms": ["ios"],
-    "why": "The web playlist header has a button per action, so it has no menu"
+    "why": "The web playlist menu is named by library.playlist.menu.label, which says which playlist"
   },
   "library.playlist.addTracks.action": "Add songs",
   "library.playlist.delete.action": "Delete playlist",
@@ -355,14 +364,6 @@
     },
     "platforms": ["web"],
     "why": "The iOS dialog names the song in its title and says the song stays in the library"
-  },
-  "library.playlist.removeTrack.label": {
-    "text": "Remove {title}",
-    "args": {
-      "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS row has one More actions menu instead of a button per action"
   },
   "library.playlist.summary.body": {
     "text": "{tracks} · {minutes} min",
