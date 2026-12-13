@@ -124,6 +124,15 @@ func TestContract_SLOsMatchesFixture(t *testing.T) {
 	assertMatchesFixture(t, "observe_slos.json", rec.Body.Bytes())
 }
 
+func TestContract_EvalMatchesFixture(t *testing.T) {
+	rec := serveRead(t, handler.Deps{}, "/eval")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+	assertMatchesFixture(t, "observe_eval.json", rec.Body.Bytes())
+}
+
 func decodeSLOs(t *testing.T, rec *httptest.ResponseRecorder) (evaluating bool, byName map[string]map[string]any) {
 	t.Helper()
 	var body struct {

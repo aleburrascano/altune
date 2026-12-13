@@ -138,7 +138,11 @@ func RankPipeline(perProvider [][]domain.SearchResult, queryNorm string) []domai
 }
 
 func RankAsServed(perProvider [][]domain.SearchResult, queryNorm string, opts RankOptions) []domain.SearchResult {
-	return RankWith(Merge(perProvider), queryNorm, opts)
+	return foldArtistCards(RankWith(Merge(perProvider), queryNorm, opts))
+}
+
+func foldArtistCards(ranked []domain.SearchResult) []domain.SearchResult {
+	return CollapseArtistDuplicates(DropCollabArtistCards(ranked))
 }
 
 type RankOptions struct {

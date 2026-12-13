@@ -2218,7 +2218,7 @@ entities:
         type: unseen
         seen: []
         read: true
-        absent: 'BUG: mapDeezerResult sets FanCount from it and rank.prominenceOf scores albums by FanCount, so Deezer album search results always score 0; sent only by /search/artist'
+        absent: 'mapDeezerResult sets FanCount from it, so Deezer album search results carry FanCount 0; sent only by /search/artist'
       - path: data[].nb_tracks
         type: number
         seen: [live]
