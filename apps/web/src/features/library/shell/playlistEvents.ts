@@ -19,6 +19,7 @@ import type { PlaylistsPort } from '@features/library/ports/libraryPorts';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
+import { isCancelledError } from '@tanstack/react-query';
 
 export interface PlaylistEventsDeps {
   readonly queries: QueryClient;
@@ -36,7 +37,15 @@ interface ListRef {
   readonly write: (pages: readonly PlaylistPage[]) => void;
 }
 
-function keepingStale(queries: QueryClient, key: readonly unknown[], set: () => void): void {
+function restart(queries: QueryClient, key: readonly unknown[]): void {
+  void queries.invalidateQueries({ queryKey: key, exact: true, refetchType: 'all' });
+}
+
+function writing(queries: QueryClient, key: readonly unknown[], set: () => void): void {
+  if (queries.getQueryState(key)?.fetchStatus === 'fetching') {
+    restart(queries, key);
+    return;
+  }
   const wasStale = queries.getQueryState(key)?.isInvalidated === true;
   set();
   if (wasStale) void queries.invalidateQueries({ queryKey: key, exact: true });
@@ -55,7 +64,7 @@ function listsOf(queries: QueryClient): readonly ListRef[] {
       args,
       pages: data.pages,
       write: (pages) => {
-        keepingStale(queries, key, () => {
+        writing(queries, key, () => {
           queries.setQueryData<InfiniteData<PlaylistPage>>(key, { ...data, pages: [...pages] });
         });
       },
@@ -69,7 +78,7 @@ function listsOf(queries: QueryClient): readonly ListRef[] {
       pages: [sheet],
       write: ([first]) => {
         if (first === undefined) return;
-        keepingStale(queries, libraryKeys.sheetPlaylists, () => {
+        writing(queries, libraryKeys.sheetPlaylists, () => {
           queries.setQueryData<PlaylistPage>(libraryKeys.sheetPlaylists, first);
         });
       },
@@ -90,8 +99,10 @@ export function createPlaylistEvents({ queries, playlists }: PlaylistEventsDeps)
     const detail = queries.getQueryData<PlaylistDetail>(libraryKeys.playlist(playlistId));
     if (detail === undefined) return;
     const next = change(detail);
-    if (next !== detail)
+    if (next === detail) return;
+    writing(queries, libraryKeys.playlist(playlistId), () => {
       queries.setQueryData<PlaylistDetail>(libraryKeys.playlist(playlistId), next);
+    });
   }
 
   function isCached(playlistId: string): boolean {
@@ -101,24 +112,8 @@ export function createPlaylistEvents({ queries, playlists }: PlaylistEventsDeps)
     );
   }
 
-  function alreadyHolds(playlistId: string, trackIds: readonly string[]): boolean {
-    const detail = queries.getQueryData<PlaylistDetail>(libraryKeys.playlist(playlistId));
-    if (detail === undefined) return false;
-    return trackIds.every((id) => detail.tracks.some((track) => track.id === id));
-  }
-
   function needsReadBack(event: PlaylistEvent): boolean {
-    switch (event.kind) {
-      case 'created':
-      case 'deleted':
-        return false;
-      case 'added':
-        return !alreadyHolds(event.playlistId, event.trackIds);
-      case 'renamed':
-      case 'reordered':
-      case 'removed':
-        return true;
-    }
+    return event.kind !== 'created' && event.kind !== 'deleted';
   }
 
   function forget(playlistId: string): void {
@@ -130,11 +125,9 @@ export function createPlaylistEvents({ queries, playlists }: PlaylistEventsDeps)
     queries.removeQueries({ queryKey: libraryKeys.playlist(playlistId), exact: true });
   }
 
-  function created(playlistId: string, name: string): void {
+  function created(playlistId: string): void {
     for (const list of listsOf(queries)) {
-      if (holds(list.pages, playlistId) !== null)
-        list.write(withName(list.pages, playlistId, name));
-      else invalidate(list.key);
+      if (holds(list.pages, playlistId) === null) invalidate(list.key);
     }
   }
 
@@ -155,7 +148,7 @@ export function createPlaylistEvents({ queries, playlists }: PlaylistEventsDeps)
   function applyInPlace(event: PlaylistEvent): void {
     switch (event.kind) {
       case 'created':
-        created(event.playlistId, event.name);
+        created(event.playlistId);
         return;
       case 'deleted':
         forget(event.playlistId);
@@ -187,6 +180,7 @@ export function createPlaylistEvents({ queries, playlists }: PlaylistEventsDeps)
         }
       }
     } catch (error) {
+      if (isCancelledError(error)) return;
       if (failureKindOf(error) === 'not-found') {
         forget(playlistId);
         return;

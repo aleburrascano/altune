@@ -1,8 +1,9 @@
 import type { PlaylistDetail, PlaylistPage, PlaylistsPort } from '@features/library';
 import { createPlaylistEvents, libraryKeys } from '@features/library';
+import { playlistsOptions } from '@features/library/core/queries';
 import { ApiError } from '@shared/failure';
 import type { InfiniteData } from '@tanstack/react-query';
-import { QueryClient } from '@tanstack/react-query';
+import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import type { WireFrame } from '@testing/downloadFakes';
 import { serverFrameOf } from '@testing/downloadFakes';
 import {
@@ -24,6 +25,7 @@ const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const LATEST_COUNT = 5;
 const GROWN_COUNT = 3;
+const PAGE = 2;
 
 const MORNING = 'playlist-1';
 const EVENING = 'playlist-2';
@@ -191,13 +193,13 @@ describe('a live playlist event', () => {
     expect(bed.detailOf(MORNING)).toBeUndefined();
   });
 
-  it('marks stale only the lists missing a created playlist, and sets its name where it is held', async () => {
+  it('marks stale only the lists missing a created playlist, and leaves a row a list already holds', async () => {
     const bed = setup();
-    bed.queries.setQueryData(RECENT, pagesOf([playlistOf({ id: MORNING, name: 'Old' })]));
+    bed.queries.setQueryData(RECENT, pagesOf([playlistOf({ id: MORNING, name: 'Newer' })]));
 
     await bed.receive(playlistCreatedFrameFactory.build());
 
-    expect(bed.namesIn(RECENT)).toEqual({ [MORNING]: 'Morning' });
+    expect(bed.namesIn(RECENT)).toEqual({ [MORNING]: 'Newer' });
     expect(bed.stale(RECENT)).toBe(false);
     expect(bed.stale(BY_NAME)).toBe(false);
     expect(bed.stale(TRACKS)).toBe(false);
@@ -234,19 +236,60 @@ describe('a live playlist event', () => {
     expect(bed.stale(TRACKS)).toBe(false);
   });
 
-  it('does not read a playlist back again for an add it already shows', async () => {
+  it('still reads a playlist back for an add the open detail already shows, so the list rows follow', async () => {
     const bed = setup();
-    bed.server.set(MORNING, {
+    const grown = {
       ...bed.morningDetail,
       trackCount: GROWN_COUNT,
       tracks: [...bed.morningDetail.tracks, trackOf({ id: 'track-3' })],
-    });
-    const frame = trackAddedToPlaylistFrameFactory.build();
-    await bed.receive(frame);
+    };
+    bed.server.set(MORNING, grown);
+    bed.queries.setQueryData(libraryKeys.playlist(MORNING), grown);
 
-    await bed.receive(frame);
+    await bed.receive(trackAddedToPlaylistFrameFactory.build());
 
     expect(bed.asked).toEqual([MORNING]);
+    const recent = bed.queries.getQueryData<InfiniteData<PlaylistPage>>(RECENT);
+    expect(recent?.pages[0]?.items.map((item) => item.trackCount)).toEqual([GROWN_COUNT, 1]);
+  });
+
+  it('keeps a deleted playlist gone when a list page that was loading lands after the event', async () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const everyone = [
+      playlistOf({ id: MORNING, name: 'Morning' }),
+      playlistOf({ id: EVENING, name: 'Evening' }),
+      playlistOf({ id: 'playlist-3', name: 'Night' }),
+    ];
+    const gate: { release: () => void; hold: Promise<void> } = {
+      release: () => undefined,
+      hold: Promise.resolve(),
+    };
+    gate.hold = new Promise((resolve) => {
+      gate.release = resolve;
+    });
+    const playlists: PlaylistsPort = {
+      ...fakeLibraryPorts().playlists,
+      list: async ({ offset }) => {
+        if (offset > 0) await gate.hold;
+        return { items: everyone.slice(offset, offset + PAGE), total: everyone.length };
+      },
+    };
+    const events = createPlaylistEvents({ queries, playlists });
+    const observer = new InfiniteQueryObserver(queries, playlistsOptions(playlists, '', 'recent'));
+    const unsubscribe = observer.subscribe(() => undefined);
+    await observer.refetch();
+    const next = observer.fetchNextPage();
+    await flushPromises();
+
+    everyone.shift();
+    events.handle(serverFrameOf(playlistDeletedFrameFactory.build()));
+    gate.release();
+    await next;
+    await flushPromises();
+
+    const shown = observer.getCurrentResult().data?.pages.flatMap((page) => page.items);
+    expect(shown?.map((item) => item.id)).toEqual([EVENING, 'playlist-3']);
+    unsubscribe();
   });
 
   it('takes removed tracks out of the open playlist at once, then reads it back', async () => {
@@ -312,7 +355,7 @@ describe('a live playlist event', () => {
     expect(bed.asked).toEqual([]);
   });
 
-  it('reads a burst of events for one playlist back at most twice, and keeps the last answer', async () => {
+  it('reads a burst of events for one playlist back one at a time, then once more, and keeps the last answer', async () => {
     const bed = setup();
     const release: (() => void)[] = [];
     bed.gate.hold = new Promise((resolve) => {
