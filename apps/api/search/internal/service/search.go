@@ -393,11 +393,8 @@ func (s *SearchService) RefreshBehavioralScores(ctx context.Context) error {
 	return nil
 }
 
-func (s *SearchService) RankVariantsForEval(
-	ctx context.Context,
-	query *domain.SearchQuery,
-) (withReshape, withoutReshape []domain.SearchResult) {
-	return s.resolver.rankVariants(ctx, query)
+func (s *SearchService) ProviderAnswers(ctx context.Context, query *domain.SearchQuery) [][]domain.SearchResult {
+	return s.resolver.providerAnswers(ctx, query)
 }
 
 func (s *SearchService) InspectSearchWithStatuses(

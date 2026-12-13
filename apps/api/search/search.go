@@ -38,6 +38,7 @@ type (
 	OwnershipEnrichmentService = service.OwnershipEnrichmentService
 	NoActivityFeed             = service.NoopActivityFeed
 	SmokeResult                = service.SmokeResult
+	RankOptions                = service.RankOptions
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
@@ -59,6 +60,9 @@ var (
 	NewOwnershipEnrichmentService = service.NewOwnershipEnrichmentService
 	NewOwnershipReader            = service.NewOwnershipReader
 	RunSmokeEval                  = service.RunSmokeEval
+	RankAsServed                  = service.RankPipelineWith
+	RankByProviderOrder           = service.RankByProviderOrder
+	ResultSignature               = domain.ResultSignature
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
 	NewCountingTransport          = searchtelemetry.NewCountingTransport
 	ReadProviderMetricsSnapshot   = searchtelemetry.ReadSnapshot

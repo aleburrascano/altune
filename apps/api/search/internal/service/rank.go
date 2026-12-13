@@ -207,6 +207,14 @@ func RankPipelineWith(
 	return Reshape(RankWith(Merge(perProvider), queryNorm, opts))
 }
 
+func RankByProviderOrder(perProvider [][]domain.SearchResult) []domain.SearchResult {
+	entities := Merge(perProvider)
+	sort.SliceStable(entities, func(i, j int) bool {
+		return rrfScore(entities[i].BestRank) > rrfScore(entities[j].BestRank)
+	})
+	return resultsOf(entities)
+}
+
 func RankPipelineNoReshape(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
 	return Rank(Merge(perProvider), queryNorm)
 }

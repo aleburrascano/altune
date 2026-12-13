@@ -591,6 +591,23 @@ func TestRank_CorroboratedResultOutranksABetterSingleProviderRank(t *testing.T) 
 	}
 }
 
+func TestRankByProviderOrder_PutsWhatProvidersAgreeIsFirstOnTop(t *testing.T) {
+	deezer := []domain.SearchResult{
+		memory.DeezerTrack("Halo", "Beyoncé", 10),
+		memory.DeezerArtist("Beyoncé", 99),
+	}
+	itunes := []domain.SearchResult{
+		memory.Track("Halo", "Beyoncé", domain.ProviderITunes),
+		memory.Track("Single Ladies", "Beyoncé", domain.ProviderITunes),
+	}
+
+	got := service.RankByProviderOrder([][]domain.SearchResult{deezer, itunes})
+
+	if len(got) != 3 || got[0].Title != "Halo" {
+		t.Fatalf("ranking = %v, want the Halo both providers put first, then the rest", memory.Titles(got))
+	}
+}
+
 func TestRankPipeline_KeepsTheArtistAProviderMatchedToAMisspelledQuery(t *testing.T) {
 	providerAnswer := [][]domain.SearchResult{{
 		memory.DeezerArtist("Beyoncé", 95),

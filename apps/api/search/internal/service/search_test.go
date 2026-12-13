@@ -382,37 +382,24 @@ func TestEmitSearchEvent_ZeroResultPayload(t *testing.T) {
 	}
 }
 
-func TestRankVariantsForEval_WithAndWithoutReshape(t *testing.T) {
+func TestProviderAnswers_ReturnsEachProvidersAnswerUnrankedAndUncached(t *testing.T) {
 	bg := memory.NewTracker(t)
 	results := []domain.SearchResult{
-		memory.DeezerTrack("Humble One", "Kendrick Lamar", 90),
-		memory.DeezerTrack("Humble Two", "Kendrick Lamar", 80),
-		memory.DeezerTrack("Humble Three", "Kendrick Lamar", 70),
-		memory.DeezerTrack("Humble Four", "Kendrick Lamar", 60),
 		memory.DeezerTrack("Humble Five", "Other Artist", 50),
+		memory.DeezerTrack("Humble", "Kendrick Lamar", 90),
 	}
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: results}
 	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	query := memory.NewQuery(t, "humble")
 
-	with, without := svc.RankVariantsForEval(t.Context(), memory.NewQuery(t, "humble"))
+	svc.ProviderAnswers(t.Context(), query)
+	got := svc.ProviderAnswers(t.Context(), query)
 
-	if p.Calls != 1 {
-		t.Fatalf("provider fan-outs = %d, want exactly 1 (shared by both variants)", p.Calls)
+	if p.Calls != 2 {
+		t.Fatalf("provider calls = %d, want 2 (a capture never reads the provider cache)", p.Calls)
 	}
-	if len(with) == 0 || len(without) == 0 {
-		t.Fatalf("variants empty: with=%d without=%d", len(with), len(without))
-	}
-	if len(without) != len(results) {
-		t.Errorf("no-reshape variant = %d results, want all %d", len(without), len(results))
-	}
-	seen := map[string]bool{}
-	for _, r := range without {
-		seen[r.Title] = true
-	}
-	for _, r := range with {
-		if !seen[r.Title] {
-			t.Errorf("reshaped variant invented %q", r.Title)
-		}
+	if len(got) != 1 || len(got[0]) != 2 || got[0][0].Title != "Humble Five" {
+		t.Fatalf("answers = %v, want the one provider's two results in its own order", got)
 	}
 }
 
