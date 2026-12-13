@@ -102,6 +102,7 @@ func PlaylistRepositoryContract(t *testing.T, newRepo func(t *testing.T) Playlis
 	t.Run("reorder refuses a plan that is not exactly the members", suite.reorderRefusesPlanThatIsNotTheMembers)
 	t.Run("list pages newest first and counts", suite.listPagesNewestFirstAndCounts)
 	t.Run("list sorts by name ignoring case and pages in that order", suite.listSortsByNameIgnoringCaseAndPagesInThatOrder)
+	t.Run("list searches names ignoring case before the window", suite.listSearchesNamesIgnoringCaseBeforeTheWindow)
 	t.Run("delete removes the playlist once", suite.deleteRemovesPlaylistOnce)
 }
 
@@ -411,30 +412,7 @@ func (s *playlistContractSuite) reorderRefusesPlanThatIsNotTheMembers(t *testing
 }
 
 func (s *playlistContractSuite) listSortsByNameIgnoringCaseAndPagesInThatOrder(t *testing.T) {
-	repo := s.newRepo(t)
-	userId := randomIDs.NewUserId()
-	for i, name := range []string{"banana", "Apple", "cherry"} {
-		pl, err := domain.NewPlaylist(userId, name, s.now.Add(time.Duration(i)*time.Minute), randomIDs)
-		if err != nil {
-			t.Fatalf("NewPlaylist %q: %v", name, err)
-		}
-		if err := repo.Create(t.Context(), pl); err != nil {
-			t.Fatalf("Create %q: %v", name, err)
-		}
-	}
-
-	names := func(order domain.PlaylistSort, search string, limit, offset int) []string {
-		rows, err := repo.ListForUser(t.Context(), userId, order, search, limit, offset)
-		if err != nil {
-			t.Fatalf("ListForUser: %v", err)
-		}
-		out := make([]string, len(rows))
-		for i, row := range rows {
-			out[i] = row.Playlist.Name
-		}
-		return out
-	}
-
+	names := s.seedFruitPlaylists(t)
 	if got := names(domain.PlaylistSortAlphabetical, "", 10, 0); !slices.Equal(got, []string{"Apple", "banana", "cherry"}) {
 		t.Errorf("az order = %v, want Apple banana cherry", got)
 	}
@@ -444,6 +422,10 @@ func (s *playlistContractSuite) listSortsByNameIgnoringCaseAndPagesInThatOrder(t
 	if got := names(domain.PlaylistSortRecent, "", 10, 0); !slices.Equal(got, []string{"cherry", "Apple", "banana"}) {
 		t.Errorf("recent order = %v, want cherry Apple banana", got)
 	}
+}
+
+func (s *playlistContractSuite) listSearchesNamesIgnoringCaseBeforeTheWindow(t *testing.T) {
+	names := s.seedFruitPlaylists(t)
 	if got := names(domain.PlaylistSortAlphabetical, "AN", 10, 0); !slices.Equal(got, []string{"banana"}) {
 		t.Errorf("search AN = %v, want banana (case-insensitive substring)", got)
 	}
@@ -455,6 +437,32 @@ func (s *playlistContractSuite) listSortsByNameIgnoringCaseAndPagesInThatOrder(t
 	}
 	if got := names(domain.PlaylistSortAlphabetical, "%", 10, 0); len(got) != 0 {
 		t.Errorf("search %% = %v, want none (wildcards are literal)", got)
+	}
+}
+
+func (s *playlistContractSuite) seedFruitPlaylists(t *testing.T) func(domain.PlaylistSort, string, int, int) []string {
+	t.Helper()
+	repo := s.newRepo(t)
+	userId := randomIDs.NewUserId()
+	for i, name := range []string{"banana", "Apple", "cherry"} {
+		pl, err := domain.NewPlaylist(userId, name, s.now.Add(time.Duration(i)*time.Minute), randomIDs)
+		if err != nil {
+			t.Fatalf("NewPlaylist %q: %v", name, err)
+		}
+		if err := repo.Create(t.Context(), pl); err != nil {
+			t.Fatalf("Create %q: %v", name, err)
+		}
+	}
+	return func(order domain.PlaylistSort, search string, limit, offset int) []string {
+		rows, err := repo.ListForUser(t.Context(), userId, order, search, limit, offset)
+		if err != nil {
+			t.Fatalf("ListForUser: %v", err)
+		}
+		out := make([]string, len(rows))
+		for i, row := range rows {
+			out[i] = row.Playlist.Name
+		}
+		return out
 	}
 }
 
