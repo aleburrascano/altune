@@ -9,6 +9,48 @@ export interface HitSource {
   readonly externalId: string;
 }
 
+export interface SourceLink {
+  readonly provider: string;
+  readonly url: string;
+}
+
+export type FeaturedRole = 'featured' | 'unknown';
+
+export interface FeaturedArtist {
+  readonly name: string;
+  readonly role: FeaturedRole;
+}
+
+export interface HitDetails {
+  readonly disambiguation: string | null;
+  readonly composer: string | null;
+  readonly copyright: string | null;
+  readonly discNumber: number | null;
+  readonly recordLabel: string | null;
+  readonly releaseDate: string | null;
+  readonly secondaryTypes: string | null;
+  readonly tags: string | null;
+  readonly area: string | null;
+  readonly artistType: string | null;
+  readonly bio: string | null;
+  readonly fanCount: number | null;
+}
+
+export const NO_DETAILS: HitDetails = {
+  disambiguation: null,
+  composer: null,
+  copyright: null,
+  discNumber: null,
+  recordLabel: null,
+  releaseDate: null,
+  secondaryTypes: null,
+  tags: null,
+  area: null,
+  artistType: null,
+  bio: null,
+  fanCount: null,
+};
+
 export interface Hit {
   readonly kind: HitKind;
   readonly title: string;
@@ -26,7 +68,12 @@ export interface Hit {
   readonly mbid: string | null;
   readonly trackNumber: number | null;
   readonly previewUrl: string | null;
-  readonly featuredArtists: readonly string[];
+  readonly featuredArtists: readonly FeaturedArtist[];
+  readonly links: readonly SourceLink[];
+  readonly details: HitDetails;
+  readonly hasLyrics: boolean;
+  readonly inLibrary: boolean;
+  readonly collapsedArtists: number;
   readonly trackCount: number | null;
   readonly recordType: RecordType;
   readonly ownedTrackId: string | null;
@@ -42,12 +89,30 @@ export interface HitSection {
   readonly items: readonly Hit[];
 }
 
+export type ProviderStatus =
+  | 'ok'
+  | 'timeout'
+  | 'error'
+  | 'rate_limited'
+  | 'circuit_open'
+  | 'pending'
+  | 'unknown';
+
 export interface SearchProviderOutcome {
   readonly provider: string;
-  readonly status: string;
+  readonly status: ProviderStatus;
+}
+
+export type RelationshipKind = 'library_matches' | 'album_tracks' | 'artist_albums' | 'other';
+
+export interface RelatedGroup {
+  readonly relationship: RelationshipKind;
+  readonly relatedTo: string;
+  readonly items: readonly Hit[];
 }
 
 export interface SearchPage {
+  readonly related: readonly RelatedGroup[];
   readonly providers: readonly SearchProviderOutcome[];
   readonly query: string;
   readonly offset: number;
@@ -91,9 +156,20 @@ export interface FavoriteRef {
 
 export type ProviderOutcome = 'ok' | 'pending' | 'failed';
 
+export type ContentFailure =
+  | 'unserved'
+  | 'timeout'
+  | 'rate_limited'
+  | 'circuit_open'
+  | 'error'
+  | 'unknown';
+
 export interface HitList {
   readonly items: readonly Hit[];
   readonly outcome: ProviderOutcome;
+  readonly failure: ContentFailure | null;
+  readonly partial: boolean;
+  readonly provider: string | null;
 }
 
 export interface ArtistContent {
@@ -105,6 +181,11 @@ export interface UnreleasedVersion {
   readonly title: string;
   readonly label: string | null;
   readonly quality: string | null;
+  readonly openUrl: string | null;
+  readonly openHost: string | null;
+  readonly audioLinks: readonly SourceLink[];
+  readonly durationSeconds: number | null;
+  readonly releaseDate: string | null;
 }
 
 export interface UnreleasedHit {
@@ -133,10 +214,21 @@ export interface UnreleasedList {
 
 export interface MusicBrainzEnrichment {
   readonly year: number | null;
+  readonly genres: readonly string[];
+  readonly rating: number | null;
+  readonly ratingVotes: number;
+  readonly primaryType: string | null;
+  readonly secondaryTypes: readonly string[];
+  readonly artworkUrl: string | null;
+  readonly degraded: boolean;
 }
 
 export interface DeezerEnrichment {
-  readonly featuredArtists: readonly string[];
+  readonly featuredArtists: readonly FeaturedArtist[];
+  readonly genres: readonly string[];
+  readonly label: string | null;
+  readonly explicit: boolean;
+  readonly degraded: boolean;
 }
 
 export interface WrongAlbumReport {

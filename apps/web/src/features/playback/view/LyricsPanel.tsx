@@ -109,6 +109,11 @@ export function LyricsPanel({ track, positionMs, onSeek }: LyricsPanelProps) {
       )}
       {view === 'plain' && lyrics !== null && <p className="lyrics-plain">{lyrics.plain.trim()}</p>}
       {(view === 'synced' || view === 'plain') && lyrics !== null && <Credits lyrics={lyrics} />}
+      {lyrics?.degraded === true && (
+        <p role="status" className="muted">
+          {strings.playback.lyrics.degraded.status}
+        </p>
+      )}
     </>
   );
 }

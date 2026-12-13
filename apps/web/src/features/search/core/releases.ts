@@ -28,3 +28,21 @@ export function releaseSections(releases: readonly Hit[]): readonly ReleaseSecti
     items: releases.filter((hit) => releaseGroupOf(hit.recordType) === group),
   })).filter((section) => section.items.length > 0);
 }
+
+export interface DiscSection {
+  readonly disc: number | null;
+  readonly items: readonly Hit[];
+}
+
+export function discSections(tracks: readonly Hit[]): readonly DiscSection[] {
+  const discs = new Set(tracks.map((track) => track.details.discNumber));
+  if (discs.size <= 1) return [{ disc: null, items: tracks }];
+  return tracks.reduce<readonly DiscSection[]>((sections, track) => {
+    const disc = track.details.discNumber;
+    const last = sections.at(-1);
+    if (last?.disc === disc) {
+      return [...sections.slice(0, -1), { disc, items: [...last.items, track] }];
+    }
+    return [...sections, { disc, items: [track] }];
+  }, []);
+}

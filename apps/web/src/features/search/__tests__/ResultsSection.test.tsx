@@ -3,7 +3,7 @@ import { portsWith, renderSearch, scriptedSearch } from '@features/search/__test
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
+import { hitOf, pageOf, recordingPlayback, unreleasedHitOf, versionOf } from '@testing/searchFakes';
 import type { FakeIntersection } from '@testing/telemetryFakes';
 import {
   installFakeIntersection,
@@ -413,9 +413,9 @@ describe('the unreleased tracks', () => {
     artistName: 'Ada Artist',
     releaseDate: '2026-12-24',
     versions: [
-      { title: 'Demo', label: 'Early demo', quality: 'Low' },
-      { title: 'Mix', label: null, quality: null },
-      { title: 'Final', label: null, quality: null },
+      versionOf({ title: 'Demo', label: 'Early demo', quality: 'Low' }),
+      versionOf({ title: 'Mix' }),
+      versionOf({ title: 'Final' }),
     ],
     openUrl: 'https://genius.example/lost-demo',
     openHost: 'genius.example',

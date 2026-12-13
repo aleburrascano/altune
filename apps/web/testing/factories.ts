@@ -248,3 +248,49 @@ export const resyncFrameFactory = Factory.define<Schemas['ResyncFrame']>(() => (
   event: 'resync',
   data: {},
 }));
+
+export const contentFetchFactory = Factory.define<Schemas['ContentFetchResponseDTO']>(() => ({
+  items: [],
+  partial: false,
+  provider_name: 'deezer',
+  status: 'ok',
+}));
+
+export const enrichmentFactory = Factory.define<Schemas['EnrichmentResponseDTO']>(() => ({
+  artwork_url: '',
+  degraded: false,
+  external_ids: null,
+  genres: [],
+  has_content: true,
+  mbid: 'mb-1',
+  primary_type: '',
+  rating: 0,
+  rating_votes: 0,
+  secondary_types: [],
+  year: 0,
+}));
+
+export const deezerEnrichmentFactory = Factory.define<Schemas['DeezerEnrichmentResponseDTO']>(
+  () => ({
+    bpm: 0,
+    degraded: false,
+    explicit: false,
+    gain: 0,
+    genres: [],
+    has_content: true,
+    label: '',
+    record_type: 'album',
+    upc: '',
+  }),
+);
+
+export const relatedGroupFactory = Factory.define<Schemas['RelatedGroupDTO']>(() => ({
+  items: [],
+  related_to: 'Dawn',
+  relationship: 'album_tracks',
+}));
+
+export const unreleasedVersionFactory = Factory.define<Schemas['UnreleasedVersionDTO']>(() => ({
+  extras: {},
+  title: 'Demo',
+}));

@@ -533,5 +533,317 @@
     },
     "platforms": ["ios"],
     "why": "The web results list shows search.load.failed when a later page fails"
+  },
+  "search.list.unserved.empty": {
+    "text": "This source has nothing for this one.",
+    "platforms": ["web"],
+    "why": "The iOS lists do not word the source's reason yet"
+  },
+  "search.list.timeout.failed": {
+    "text": "The source took too long to answer. Try again.",
+    "platforms": ["web"],
+    "why": "The iOS lists do not word the source's reason yet"
+  },
+  "search.list.rateLimited.failed": {
+    "text": "The source is busy right now. Try again in a moment.",
+    "platforms": ["web"],
+    "why": "The iOS lists do not word the source's reason yet"
+  },
+  "search.list.circuitOpen.failed": {
+    "text": "The source is paused after repeated errors. Try again later.",
+    "platforms": ["web"],
+    "why": "The iOS lists do not word the source's reason yet"
+  },
+  "search.list.partial.status": {
+    "text": "Some items may be missing.",
+    "platforms": ["web"],
+    "why": "The iOS lists do not say a list is incomplete yet"
+  },
+  "search.list.provider.status": {
+    "text": "From {provider}",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS lists do not name the source that answered yet"
+  },
+  "search.provider.deezer.title": {
+    "text": "Deezer",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.musicbrainz.title": {
+    "text": "MusicBrainz",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.soundcloud.title": {
+    "text": "SoundCloud",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.itunes.title": {
+    "text": "iTunes",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.theaudiodb.title": {
+    "text": "TheAudioDB",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.discogs.title": {
+    "text": "Discogs",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.youtube.title": {
+    "text": "YouTube",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.applemusic.title": {
+    "text": "Apple Music",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.spotify.title": {
+    "text": "Spotify",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.wikidata.title": {
+    "text": "Wikidata",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.coverartarchive.title": {
+    "text": "Cover Art Archive",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.fanart.title": {
+    "text": "Fanart.tv",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.genius.title": {
+    "text": "Genius",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.ytmusic.title": {
+    "text": "YouTube Music",
+    "platforms": ["web"],
+    "why": "The iOS app does not name sources yet"
+  },
+  "search.provider.timeout.failed": {
+    "text": "{provider} did not answer in time.",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not say which source failed yet"
+  },
+  "search.provider.error.failed": {
+    "text": "{provider} had an error.",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not say which source failed yet"
+  },
+  "search.provider.rateLimited.failed": {
+    "text": "{provider} is busy right now.",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not say which source failed yet"
+  },
+  "search.provider.circuitOpen.failed": {
+    "text": "{provider} is paused after repeated errors.",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not say which source failed yet"
+  },
+  "search.provider.pending.status": {
+    "text": "{provider} is still loading.",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not say which source failed yet"
+  },
+  "search.provider.unknown.failed": {
+    "text": "{provider} did not answer well.",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not say which source failed yet"
+  },
+  "search.related.libraryMatches.title": {
+    "text": "In your library, matching {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not show related groups yet"
+  },
+  "search.related.albumTracks.title": {
+    "text": "Songs on {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not show related groups yet"
+  },
+  "search.related.artistAlbums.title": {
+    "text": "Albums by {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not show related groups yet"
+  },
+  "search.related.other.title": {
+    "text": "Related to {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not show related groups yet"
+  },
+  "search.mark.inLibrary.status": {
+    "text": "In your library",
+    "platforms": ["web"],
+    "why": "The iOS results do not mark library matches yet"
+  },
+  "search.mark.lyrics.status": {
+    "text": "Lyrics",
+    "platforms": ["web"],
+    "why": "The iOS results do not mark songs with lyrics yet"
+  },
+  "search.mark.explicit.status": {
+    "text": "Explicit",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the explicit mark yet"
+  },
+  "search.collapsed.count.body": {
+    "one": "and {count} more with this name",
+    "other": "and {count} more with this name",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS results do not show collapsed artists yet"
+  },
+  "search.fact.releaseDate.title": {
+    "text": "Release date",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the full date yet"
+  },
+  "search.fact.label.title": {
+    "text": "Label",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the label yet"
+  },
+  "search.fact.genres.title": {
+    "text": "Genres",
+    "platforms": ["web"],
+    "why": "The iOS album and artist pages do not show genres yet"
+  },
+  "search.fact.kind.title": {
+    "text": "Type",
+    "platforms": ["web"],
+    "why": "The iOS album and artist pages do not show the type yet"
+  },
+  "search.fact.rating.title": {
+    "text": "Rating",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the rating yet"
+  },
+  "search.fact.copyright.title": {
+    "text": "Copyright",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the copyright yet"
+  },
+  "search.fact.composer.title": {
+    "text": "Composer",
+    "platforms": ["web"],
+    "why": "The iOS song page does not show the composer yet"
+  },
+  "search.fact.area.title": {
+    "text": "Area",
+    "platforms": ["web"],
+    "why": "The iOS artist page does not show the area yet"
+  },
+  "search.fact.fans.title": {
+    "text": "Fans",
+    "platforms": ["web"],
+    "why": "The iOS artist page does not show the fan count yet"
+  },
+  "search.rating.value.body": {
+    "one": "{rating} of 5, {count} vote",
+    "other": "{rating} of 5, {count} votes",
+    "args": {
+      "rating": "string",
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the rating yet"
+  },
+  "search.rating.unvoted.body": {
+    "text": "{rating} of 5",
+    "args": {
+      "rating": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the rating yet"
+  },
+  "search.artist.bio.title": {
+    "text": "About",
+    "platforms": ["web"],
+    "why": "The iOS artist page does not show the biography yet"
+  },
+  "search.album.disc.title": {
+    "text": "Disc {number}",
+    "args": {
+      "number": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS album track list is not grouped by disc yet"
+  },
+  "search.enrichment.degraded.status": {
+    "text": "Some details could not be loaded right now.",
+    "platforms": ["web"],
+    "why": "The iOS detail pages do not say when details are missing yet"
+  },
+  "search.source.open.action": {
+    "text": "Open in {provider}",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS detail pages open sources through the system share sheet"
+  },
+  "search.versions.open.action": {
+    "text": "Open on {host}",
+    "args": {
+      "host": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS version list does not link each version yet"
+  },
+  "search.versions.listen.action": {
+    "text": "Listen on {provider}",
+    "args": {
+      "provider": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS version list does not link each version yet"
   }
 }

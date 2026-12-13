@@ -1,6 +1,12 @@
 import type { Lyrics, LyricsPort, Player, PlayerSnapshot } from '@features/playback';
 
-export const NO_LYRICS: Lyrics = { plain: '', syncedLines: [], writers: [], copyright: '' };
+export const NO_LYRICS: Lyrics = {
+  plain: '',
+  syncedLines: [],
+  writers: [],
+  copyright: '',
+  degraded: false,
+};
 
 export function fakeLyricsPort(result: Lyrics | Error = NO_LYRICS): LyricsPort {
   return {

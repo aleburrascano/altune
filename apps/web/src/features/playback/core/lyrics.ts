@@ -3,6 +3,7 @@ import { strings } from '@generated/strings';
 export interface SyncedLine {
   readonly line: string;
   readonly milliseconds: number;
+  readonly durationMs: number;
 }
 
 export interface Lyrics {
@@ -10,6 +11,7 @@ export interface Lyrics {
   readonly syncedLines: readonly SyncedLine[];
   readonly writers: readonly string[];
   readonly copyright: string;
+  readonly degraded: boolean;
 }
 
 export interface LyricsRequest {
@@ -36,6 +38,10 @@ export function activeLineIndex(lines: readonly SyncedLine[], positionMs: number
     if (!Number.isFinite(line.milliseconds)) continue;
     if (line.milliseconds > positionMs) break;
     active = index;
+  }
+  const current = lines[active];
+  if (current !== undefined && current.durationMs > 0) {
+    return positionMs >= current.milliseconds + current.durationMs ? -1 : active;
   }
   return active;
 }

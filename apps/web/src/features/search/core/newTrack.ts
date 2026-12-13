@@ -31,7 +31,7 @@ export function toNewTrack(hit: Hit): NewTrack {
     trackNumber: hit.trackNumber,
     mbid: hit.mbid,
     explicit: hit.explicit,
-    featuredArtists: hit.featuredArtists,
+    featuredArtists: hit.featuredArtists.map((artist) => artist.name),
     sources: hit.sources.filter((source) => source.externalId !== '').slice(0, MAX_CATALOG_SOURCES),
   };
 }

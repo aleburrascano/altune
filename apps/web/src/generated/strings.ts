@@ -262,6 +262,10 @@ interface PlaybackSleepPausingStatusArgs {
   readonly minutes: number;
 }
 
+interface SearchAlbumDiscTitleArgs {
+  readonly number: number;
+}
+
 interface SearchAlbumPlayAllActionArgs {
   readonly count: number;
 }
@@ -287,6 +291,10 @@ interface SearchAlbumSavedStatusArgs {
   readonly count: number;
 }
 
+interface SearchCollapsedCountBodyArgs {
+  readonly count: number;
+}
+
 interface SearchFavoriteAddLabelArgs {
   readonly title: string;
 }
@@ -307,6 +315,10 @@ interface SearchLibraryCountArgs {
   readonly count: number;
 }
 
+interface SearchListProviderStatusArgs {
+  readonly provider: string;
+}
+
 interface SearchLoadFailedArgs {
   readonly reason: string;
 }
@@ -320,8 +332,57 @@ interface SearchOwnedPartialBodyArgs {
   readonly total: number;
 }
 
+interface SearchProviderCircuitOpenFailedArgs {
+  readonly provider: string;
+}
+
+interface SearchProviderErrorFailedArgs {
+  readonly provider: string;
+}
+
+interface SearchProviderPendingStatusArgs {
+  readonly provider: string;
+}
+
+interface SearchProviderRateLimitedFailedArgs {
+  readonly provider: string;
+}
+
+interface SearchProviderTimeoutFailedArgs {
+  readonly provider: string;
+}
+
+interface SearchProviderUnknownFailedArgs {
+  readonly provider: string;
+}
+
+interface SearchRatingUnvotedBodyArgs {
+  readonly rating: string;
+}
+
+interface SearchRatingValueBodyArgs {
+  readonly rating: string;
+  readonly count: number;
+}
+
 interface SearchRecentClearFailedArgs {
   readonly reason: string;
+}
+
+interface SearchRelatedAlbumTracksTitleArgs {
+  readonly name: string;
+}
+
+interface SearchRelatedArtistAlbumsTitleArgs {
+  readonly name: string;
+}
+
+interface SearchRelatedLibraryMatchesTitleArgs {
+  readonly name: string;
+}
+
+interface SearchRelatedOtherTitleArgs {
+  readonly name: string;
 }
 
 interface SearchResultsCorrectedStatusArgs {
@@ -372,6 +433,10 @@ interface SearchSaveSavingLabelArgs {
   readonly title: string;
 }
 
+interface SearchSourceOpenActionArgs {
+  readonly provider: string;
+}
+
 interface SearchTopMatchFailedArgs {
   readonly name: string;
   readonly reason: string;
@@ -420,6 +485,14 @@ interface SearchVersionsCountArgs {
 
 interface SearchVersionsListLabelArgs {
   readonly title: string;
+}
+
+interface SearchVersionsListenActionArgs {
+  readonly provider: string;
+}
+
+interface SearchVersionsOpenActionArgs {
+  readonly host: string;
 }
 
 interface SearchVersionsShowLabelArgs {
@@ -1267,6 +1340,9 @@ export const strings = {
           body: (a: PlaybackLyricsCreditsWritersBodyArgs) => `Written by ${a.writers}`,
         },
       },
+      degraded: {
+        status: 'The lyrics source had a problem, so these lyrics may be incomplete.',
+      },
       instrumental: {
         label: 'Instrumental',
       },
@@ -1426,6 +1502,9 @@ export const strings = {
   },
   search: {
     album: {
+      disc: {
+        title: (a: SearchAlbumDiscTitleArgs) => `Disc ${a.number}`,
+      },
       playAll: {
         action: (a: SearchAlbumPlayAllActionArgs) => `Play ${a.count}`,
       },
@@ -1455,6 +1534,9 @@ export const strings = {
       albums: {
         empty: 'No albums found.',
       },
+      bio: {
+        title: 'About',
+      },
       compilations: {
         title: 'Compilations',
       },
@@ -1469,6 +1551,14 @@ export const strings = {
     checkAgain: {
       action: 'Check again',
     },
+    collapsed: {
+      count: {
+        body: (a: SearchCollapsedCountBodyArgs) =>
+          a.count === 1
+            ? `and ${a.count} more with this name`
+            : `and ${a.count} more with this name`,
+      },
+    },
     detail: {
       back: {
         action: 'Back to search',
@@ -1480,15 +1570,47 @@ export const strings = {
         title: "We couldn't find that",
       },
     },
+    enrichment: {
+      degraded: {
+        status: 'Some details could not be loaded right now.',
+      },
+    },
     fact: {
       album: {
         title: 'Album',
       },
+      area: {
+        title: 'Area',
+      },
+      composer: {
+        title: 'Composer',
+      },
+      copyright: {
+        title: 'Copyright',
+      },
+      fans: {
+        title: 'Fans',
+      },
       genre: {
         title: 'Genre',
       },
+      genres: {
+        title: 'Genres',
+      },
+      kind: {
+        title: 'Type',
+      },
+      label: {
+        title: 'Label',
+      },
       length: {
         title: 'Length',
+      },
+      rating: {
+        title: 'Rating',
+      },
+      releaseDate: {
+        title: 'Release date',
       },
       year: {
         title: 'Year',
@@ -1545,11 +1667,29 @@ export const strings = {
       title: 'In your library',
     },
     list: {
+      circuitOpen: {
+        failed: 'The source is paused after repeated errors. Try again later.',
+      },
+      partial: {
+        status: 'Some items may be missing.',
+      },
       pending: {
         status: 'Still loading, check back in a moment.',
       },
+      provider: {
+        status: (a: SearchListProviderStatusArgs) => `From ${a.provider}`,
+      },
+      rateLimited: {
+        failed: 'The source is busy right now. Try again in a moment.',
+      },
       source: {
         failed: "Couldn't load this from its source right now. Try again.",
+      },
+      timeout: {
+        failed: 'The source took too long to answer. Try again.',
+      },
+      unserved: {
+        empty: 'This source has nothing for this one.',
       },
     },
     load: {
@@ -1561,6 +1701,17 @@ export const strings = {
       },
       retry: {
         action: 'Try loading more again',
+      },
+    },
+    mark: {
+      explicit: {
+        status: 'Explicit',
+      },
+      inLibrary: {
+        status: 'In your library',
+      },
+      lyrics: {
+        status: 'Lyrics',
       },
     },
     owned: {
@@ -1585,6 +1736,69 @@ export const strings = {
         status: 'Downloading to your library…',
       },
     },
+    provider: {
+      applemusic: {
+        title: 'Apple Music',
+      },
+      circuitOpen: {
+        failed: (a: SearchProviderCircuitOpenFailedArgs) =>
+          `${a.provider} is paused after repeated errors.`,
+      },
+      coverartarchive: {
+        title: 'Cover Art Archive',
+      },
+      deezer: {
+        title: 'Deezer',
+      },
+      discogs: {
+        title: 'Discogs',
+      },
+      error: {
+        failed: (a: SearchProviderErrorFailedArgs) => `${a.provider} had an error.`,
+      },
+      fanart: {
+        title: 'Fanart.tv',
+      },
+      genius: {
+        title: 'Genius',
+      },
+      itunes: {
+        title: 'iTunes',
+      },
+      musicbrainz: {
+        title: 'MusicBrainz',
+      },
+      pending: {
+        status: (a: SearchProviderPendingStatusArgs) => `${a.provider} is still loading.`,
+      },
+      rateLimited: {
+        failed: (a: SearchProviderRateLimitedFailedArgs) => `${a.provider} is busy right now.`,
+      },
+      soundcloud: {
+        title: 'SoundCloud',
+      },
+      spotify: {
+        title: 'Spotify',
+      },
+      theaudiodb: {
+        title: 'TheAudioDB',
+      },
+      timeout: {
+        failed: (a: SearchProviderTimeoutFailedArgs) => `${a.provider} did not answer in time.`,
+      },
+      unknown: {
+        failed: (a: SearchProviderUnknownFailedArgs) => `${a.provider} did not answer well.`,
+      },
+      wikidata: {
+        title: 'Wikidata',
+      },
+      youtube: {
+        title: 'YouTube',
+      },
+      ytmusic: {
+        title: 'YouTube Music',
+      },
+    },
     query: {
       clear: {
         action: 'Clear',
@@ -1593,6 +1807,17 @@ export const strings = {
         label: 'Search for songs, albums and artists',
       },
       placeholder: 'Search songs, albums, artists',
+    },
+    rating: {
+      unvoted: {
+        body: (a: SearchRatingUnvotedBodyArgs) => `${a.rating} of 5`,
+      },
+      value: {
+        body: (a: SearchRatingValueBodyArgs) =>
+          a.count === 1
+            ? `${a.rating} of 5, ${a.count} vote`
+            : `${a.rating} of 5, ${a.count} votes`,
+      },
     },
     recent: {
       clear: {
@@ -1610,6 +1835,20 @@ export const strings = {
         status: 'Loading recent searches…',
       },
       title: 'Recent searches',
+    },
+    related: {
+      albumTracks: {
+        title: (a: SearchRelatedAlbumTracksTitleArgs) => `Songs on ${a.name}`,
+      },
+      artistAlbums: {
+        title: (a: SearchRelatedArtistAlbumsTitleArgs) => `Albums by ${a.name}`,
+      },
+      libraryMatches: {
+        title: (a: SearchRelatedLibraryMatchesTitleArgs) => `In your library, matching ${a.name}`,
+      },
+      other: {
+        title: (a: SearchRelatedOtherTitleArgs) => `Related to ${a.name}`,
+      },
     },
     results: {
       albums: {
@@ -1693,6 +1932,11 @@ export const strings = {
     },
     seeAll: {
       action: 'See all',
+    },
+    source: {
+      open: {
+        action: (a: SearchSourceOpenActionArgs) => `Open in ${a.provider}`,
+      },
     },
     start: {
       lede: {
@@ -1806,6 +2050,12 @@ export const strings = {
         a.count === 1 ? `${a.count} version` : `${a.count} versions`,
       list: {
         label: (a: SearchVersionsListLabelArgs) => `Versions of ${a.title}`,
+      },
+      listen: {
+        action: (a: SearchVersionsListenActionArgs) => `Listen on ${a.provider}`,
+      },
+      open: {
+        action: (a: SearchVersionsOpenActionArgs) => `Open on ${a.host}`,
       },
       show: {
         label: (a: SearchVersionsShowLabelArgs) =>

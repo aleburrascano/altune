@@ -1,18 +1,23 @@
 import { hitLine } from '@features/search/core/display';
 import type { Enrichment } from '@features/search/core/enrichment';
-import { guestsOf, releasedYear } from '@features/search/core/enrichment';
+import { guestsOf } from '@features/search/core/enrichment';
+import { detailsDegraded, trackFacts } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
 import { relatedTracksOptions } from '@features/search/core/queries';
 import { featuringPath } from '@features/search/core/routes';
+import type { FactRow } from '@features/search/view/detail/Facts';
+import { Facts } from '@features/search/view/detail/Facts';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
 import type { OwnTone } from '@features/search/view/detail/OwnLine';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
+import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
+import { HitNotes } from '@features/search/view/hit/Notes';
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import {
@@ -26,9 +31,8 @@ import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { strings } from '@generated/strings';
 import { ActionButton, ActionLink } from '@shared/actions';
 import type { IconName } from '@shared/icons';
-import { ActionMessages, formatDuration } from '@shared/ui';
+import { ActionMessages } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 
 interface Ownership {
   readonly text: string;
@@ -66,11 +70,6 @@ function ownershipOf(state: SaveState): Ownership {
   }
 }
 
-interface Fact {
-  readonly label: string;
-  readonly value: ReactNode;
-}
-
 interface FeaturedLinksProps {
   names: readonly string[];
 }
@@ -94,23 +93,17 @@ function FeaturedLinks({ names }: FeaturedLinksProps) {
   );
 }
 
-function factsOf(hit: Hit, enrichment: Enrichment): readonly Fact[] {
-  const facts: Fact[] = [];
-  const year = releasedYear(hit, enrichment);
+function factsOf(hit: Hit, enrichment: Enrichment): readonly FactRow[] {
   const guests = guestsOf(hit, enrichment);
-  if (hit.album !== null) facts.push({ label: strings.search.fact.album.title, value: hit.album });
-  if (year !== null) facts.push({ label: strings.search.fact.year.title, value: String(year) });
-  if (hit.durationSeconds !== null) {
-    facts.push({
-      label: strings.search.fact.length.title,
-      value: formatDuration(hit.durationSeconds),
-    });
-  }
-  if (hit.genre !== null) facts.push({ label: strings.search.fact.genre.title, value: hit.genre });
-  if (guests.length > 0) {
-    facts.push({ label: strings.library.featuring.title, value: <FeaturedLinks names={guests} /> });
-  }
-  return facts;
+  const facts = trackFacts(hit, enrichment);
+  if (guests.length === 0) return facts;
+  return [
+    ...facts,
+    {
+      label: strings.library.featuring.title,
+      value: <FeaturedLinks names={guests.map((guest) => guest.name)} />,
+    },
+  ];
 }
 
 interface TrackBodyProps {
@@ -144,6 +137,8 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         backTo={backTo}
       >
         <OwnLine icon={ownership.icon} tone={ownership.tone} text={ownership.text} />
+        <HitNotes hit={hit} variant="line" withOwned={false} />
+        <SourceLinks links={hit.links} />
         <div className="detail-actions">
           <HitControls hit={hit} actions={actions} size="hero" />
           {hit.album !== null && (
@@ -166,15 +161,11 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
           </p>
         )}
       </DetailHeader>
-      {facts.length > 0 && (
-        <dl className="facts">
-          {facts.map((fact) => (
-            <div key={fact.label}>
-              <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
+      <Facts facts={facts} />
+      {detailsDegraded(enrichment) && (
+        <p role="status" className="muted">
+          {strings.search.enrichment.degraded.status}
+        </p>
       )}
       <HitListSection
         title={strings.search.track.related.title}

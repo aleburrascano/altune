@@ -1,4 +1,5 @@
 import type { Hit, HitKind, SearchPage } from '@features/search/core/hit';
+import { providerNote } from '@features/search/core/providers';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
 
@@ -37,6 +38,13 @@ export function resultsOf(pages: readonly SearchPage[]): readonly Hit[] {
 export function ofKind(hits: readonly Hit[], kind: HitKind): readonly Hit[] {
   return hits.filter((hit) => hit.kind === kind);
 }
+
+export function providerNotes(page: SearchPage | undefined): readonly string[] {
+  if (page === undefined) return NO_NOTES;
+  return page.providers.map(providerNote).filter((note) => note !== null);
+}
+
+const NO_NOTES: readonly string[] = [];
 
 export type Completeness = 'complete' | 'incomplete';
 

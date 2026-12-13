@@ -8,7 +8,14 @@ import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
+import {
+  deezerOf,
+  hitListOf,
+  hitOf,
+  musicBrainzOf,
+  pageOf,
+  recordingPlayback,
+} from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -80,7 +87,17 @@ describe('TrackScreen', () => {
   });
 
   it('[track-detail.featuring.open] links each featured artist to the featuring page', async () => {
-    renderDetail(PATH, portsResolving(hitOf({ featuredArtists: ['Bo Guest', 'Cy & Co'] })));
+    renderDetail(
+      PATH,
+      portsResolving(
+        hitOf({
+          featuredArtists: [
+            { name: 'Bo Guest', role: 'featured' },
+            { name: 'Cy & Co', role: 'featured' },
+          ],
+        }),
+      ),
+    );
 
     const first = await screen.findByRole('link', { name: 'Songs featuring Bo Guest' });
     expect(first).toHaveAttribute('href', '/library/featuring?name=Bo+Guest');
@@ -277,7 +294,7 @@ describe('TrackScreen', () => {
   it('says related tracks are still loading when the source has not answered yet', async () => {
     renderDetail(
       PATH,
-      portsResolving(UNOWNED, { detail: relatedOf({ items: [], outcome: 'pending' }) }),
+      portsResolving(UNOWNED, { detail: relatedOf(hitListOf([], { outcome: 'pending' })) }),
     );
 
     expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
@@ -292,7 +309,7 @@ describe('TrackScreen', () => {
           attempts += 1;
           return Promise.resolve(
             attempts === 1
-              ? { items: [], outcome: 'failed' }
+              ? hitListOf([], { outcome: 'failed' })
               : hitListOf([hitOf({ title: 'Second Light', sources: [] })]),
           );
         },
@@ -413,8 +430,11 @@ describe('TrackScreen', () => {
       PATH,
       portsResolving(hitOf({ year: 2021 }), {
         detail: {
-          musicBrainz: () => Promise.resolve({ year: 2019 }),
-          deezer: () => Promise.resolve({ featuredArtists: ['Bo Guest'] }),
+          musicBrainz: () => Promise.resolve(musicBrainzOf({ year: 2019 })),
+          deezer: () =>
+            Promise.resolve(
+              deezerOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
+            ),
         },
       }),
     );

@@ -76,6 +76,11 @@ export function playableTracks(hits: readonly Hit[]): readonly PlayTrack[] {
   return hits.map(playableOf).filter((track) => track !== null);
 }
 
+export function collapsedText(hit: Hit): string | null {
+  if (hit.collapsedArtists === 0) return null;
+  return strings.search.collapsed.count.body({ count: hit.collapsedArtists });
+}
+
 export function libraryCountText(hit: Hit): string | null {
   if (hit.kind === 'track' || hit.ownedCount === null || hit.ownedCount === 0) return null;
   if (hit.trackCount !== null && hit.trackCount > 0) {

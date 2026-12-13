@@ -1,8 +1,8 @@
 import { hitLine } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
-import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
+import { HitNotes } from '@features/search/view/hit/Notes';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
@@ -17,7 +17,6 @@ interface TopResultProps {
 
 export function TopResult({ hit, actions, tap }: TopResultProps) {
   const path = detailPath(hit, tap.searchId);
-  const owned = libraryCountText(hit);
   return (
     <section aria-label={strings.search.results.top.title} className="sx-top">
       <Thumb
@@ -47,7 +46,7 @@ export function TopResult({ hit, actions, tap }: TopResultProps) {
           {hitLine(hit)}
           {hit.durationSeconds !== null && ` · ${formatDuration(hit.durationSeconds)}`}
         </p>
-        {owned !== null && <p className="hit-line owned-note">{owned}</p>}
+        <HitNotes hit={hit} variant="line" />
         <div className="hit-actions">
           <HitControls hit={hit} actions={actions} />
         </div>

@@ -27,6 +27,7 @@ const NOW = Date.parse('2026-06-01T00:00:00Z');
 const PLAY_START_EVENT_ID = '3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c';
 const POSITION_MS = 61_000;
 const SECOND_LINE_MS = 5000;
+const LINE_DURATION_MS = 2000;
 
 function wired(replies: readonly ScriptedReply[]) {
   const script = scriptedFetch(replies);
@@ -246,10 +247,28 @@ describe('the lyrics port', () => {
       copyright: '(c) Example',
       writers: ['Ada'],
       syncedLines: [
-        { line: 'one', milliseconds: 1000 },
-        { line: 'two', milliseconds: SECOND_LINE_MS },
+        { line: 'one', milliseconds: 1000, durationMs: LINE_DURATION_MS },
+        { line: 'two', milliseconds: SECOND_LINE_MS, durationMs: LINE_DURATION_MS },
       ],
+      degraded: false,
     });
+  });
+
+  it('reads the degraded mark and each line duration', async () => {
+    const { lyrics } = wired([
+      jsonReply(
+        STATUS_OK,
+        lyricsFactory.build({
+          degraded: true,
+          synced_lines: [syncedLineFactory.build({ duration: LINE_DURATION_MS })],
+        }),
+      ),
+    ]);
+
+    const found = await lyrics.get({ title: 'Song', artist: 'Ada' });
+
+    expect(found.degraded).toBe(true);
+    expect(found.syncedLines[0]?.durationMs).toBe(LINE_DURATION_MS);
   });
 
   it('leaves out the artist when there is none', async () => {

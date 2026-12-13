@@ -1,7 +1,14 @@
-import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
+import type {
+  Hit,
+  UnreleasedHit,
+  UnreleasedList,
+  UnreleasedVersion,
+} from '@features/search/core/hit';
+import { NO_DETAILS } from '@features/search/core/hit';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
 import { strings } from '@generated/strings';
+import { formatDuration } from '@shared/ui';
 
 const UNRELEASED_ALBUM = 'UNRELEASED';
 const MIN_GROUPED_VERSIONS = 2;
@@ -52,6 +59,11 @@ export function unreleasedAsHit(hit: UnreleasedHit, artistName: string | null): 
     trackNumber: null,
     previewUrl: null,
     featuredArtists: [],
+    links: [],
+    details: NO_DETAILS,
+    hasLyrics: false,
+    inLibrary: false,
+    collapsedArtists: 0,
     trackCount: null,
     recordType: 'unknown',
     ownedTrackId: hit.ownedTrackId,
@@ -80,6 +92,14 @@ export function unreleasedCardState(
   if (hit.ownedStatus === 'ready' && hit.ownedTrackId !== null) return 'play';
   if (hit.audioLinks.length === 0) return fallbackState(hit);
   return artistName === null || artistName === '' ? 'disabled' : saveCardState(track);
+}
+
+export function versionLine(version: UnreleasedVersion): string | null {
+  const parts = [
+    version.durationSeconds === null ? null : formatDuration(version.durationSeconds),
+    version.releaseDate,
+  ].filter((part) => part !== null && part !== '');
+  return parts.length === 0 ? null : parts.join(' · ');
 }
 
 export function detailLine(hit: UnreleasedHit): string {

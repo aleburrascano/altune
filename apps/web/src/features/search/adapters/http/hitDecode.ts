@@ -1,16 +1,24 @@
 import type {
+  ContentFailure,
   FavoriteEntry,
+  FeaturedArtist,
+  FeaturedRole,
   HistoryEntry,
   Hit,
+  HitDetails,
   HitKind,
   HitList,
   HitSection,
   HitSource,
   OwnedStatus,
   ProviderOutcome,
+  ProviderStatus,
   RecordType,
+  RelatedGroup,
+  RelationshipKind,
   SearchPage,
   SearchProviderOutcome,
+  SourceLink,
   Suggestion,
   SuggestionKind,
 } from '@features/search/core/hit';
@@ -46,8 +54,59 @@ function parseSource(value: unknown, at: string): HitSource {
   };
 }
 
-function parseFeaturedName(value: unknown, at: string): string {
-  return textOf(fieldsOf(value, at).name, `${at}.name`);
+const FEATURED_ROLES: readonly FeaturedRole[] = ['featured', 'unknown'];
+const PROVIDER_STATUSES: readonly ProviderStatus[] = [
+  'ok',
+  'timeout',
+  'error',
+  'rate_limited',
+  'circuit_open',
+  'pending',
+  'unknown',
+];
+const RELATIONSHIPS: readonly RelationshipKind[] = [
+  'library_matches',
+  'album_tracks',
+  'artist_albums',
+  'other',
+];
+
+export function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist {
+  const fields = fieldsOf(value, at);
+  return {
+    name: textOf(fields.name, `${at}.name`),
+    role: oneOf(fields.role, FEATURED_ROLES, 'unknown'),
+  };
+}
+
+const UNKNOWN_PROVIDER = 'unknown';
+
+function parseLink(value: unknown, at: string): SourceLink | null {
+  const fields = fieldsOf(value, at);
+  const url = webUrlOrNull(textOrNull(fields.url, `${at}.url`));
+  const provider = textOf(fields.provider, `${at}.provider`);
+  return url === null || provider === UNKNOWN_PROVIDER ? null : { provider, url };
+}
+
+export function parseLinks(value: unknown, at: string): readonly SourceLink[] {
+  return listOrNone(value, at, parseLink).filter((link) => link !== null);
+}
+
+function parseDetails(extras: Fields, at: string): HitDetails {
+  return {
+    disambiguation: textOrNull(extras.disambiguation, `${at}.disambiguation`),
+    composer: textOrNull(extras.composer, `${at}.composer`),
+    copyright: textOrNull(extras.copyright, `${at}.copyright`),
+    discNumber: numberOrNull(extras.disc_number, `${at}.disc_number`),
+    recordLabel: textOrNull(extras.record_label, `${at}.record_label`),
+    releaseDate: textOrNull(extras.release_date, `${at}.release_date`),
+    secondaryTypes: textOrNull(extras.secondary_types, `${at}.secondary_types`),
+    tags: textOrNull(extras.mb_tags, `${at}.mb_tags`),
+    area: textOrNull(extras.area, `${at}.area`),
+    artistType: textOrNull(extras.artist_type, `${at}.artist_type`),
+    bio: textOrNull(extras.bio, `${at}.bio`),
+    fanCount: numberOrNull(extras.nb_fan, `${at}.nb_fan`),
+  };
 }
 
 export function ownedStatusOf(extras: Fields, at: string): OwnedStatus | null {
@@ -83,8 +142,17 @@ function parseHit(value: unknown, at: string): Hit {
     featuredArtists: listOrNone(
       extras.featured_artists,
       `${extraAt}.featured_artists`,
-      parseFeaturedName,
+      parseFeaturedArtist,
     ),
+    links: parseLinks(fields.sources, `${at}.sources`),
+    details: parseDetails(extras, extraAt),
+    hasLyrics: flagOrNull(extras.has_lyrics, `${extraAt}.has_lyrics`) ?? false,
+    inLibrary: extras.source === 'library',
+    collapsedArtists: listOrNone(
+      extras.collapsed_artists,
+      `${extraAt}.collapsed_artists`,
+      (value, collapsedAt) => fieldsOf(value, collapsedAt),
+    ).length,
     trackCount: numberOrNull(extras.track_count, `${extraAt}.track_count`),
     recordType: oneOf(extras.record_type, RECORD_TYPES, 'unknown'),
     ownedTrackId: textOrNull(extras.owned_track_id, `${extraAt}.owned_track_id`),
@@ -112,7 +180,16 @@ function parseProviderOutcome(value: unknown, at: string): SearchProviderOutcome
   const fields = fieldsOf(value, at);
   return {
     provider: textOf(fields.provider, `${at}.provider`),
-    status: textOf(fields.status, `${at}.status`),
+    status: oneOf(fields.status, PROVIDER_STATUSES, 'unknown'),
+  };
+}
+
+function parseRelatedGroup(value: unknown, at: string): RelatedGroup {
+  const fields = fieldsOf(value, at);
+  return {
+    relationship: oneOf(fields.relationship, RELATIONSHIPS, 'other'),
+    relatedTo: textOf(fields.related_to, `${at}.related_to`),
+    items: listOrNone(fields.items, `${at}.items`, parseHit),
   };
 }
 
@@ -121,6 +198,7 @@ export function parseSearchPage(value: unknown): SearchPage {
   const fields = fieldsOf(value, at);
   const results = listOrNone(fields.results, `${at}.results`, parseHit);
   return {
+    related: listOrNone(fields.related, `${at}.related`, parseRelatedGroup),
     providers: listOrNone(fields.providers, `${at}.providers`, parseProviderOutcome),
     query: textOf(fields.query, `${at}.query`),
     offset: numberOrNull(fields.offset, `${at}.offset`) ?? 0,
@@ -183,10 +261,28 @@ function outcomeOf(status: unknown): ProviderOutcome {
   return status === 'pending' ? 'pending' : 'failed';
 }
 
+const FAILURE_NAMES: Readonly<Record<string, ContentFailure>> = {
+  content_unserved: 'unserved',
+  provider_timeout: 'timeout',
+  provider_rate_limited: 'rate_limited',
+  provider_circuit_open: 'circuit_open',
+  provider_error: 'error',
+};
+
+function failureOf(value: unknown, at: string): ContentFailure | null {
+  const code = textOrNull(value, at);
+  if (code === null || code === '') return null;
+  return FAILURE_NAMES[code.slice(code.lastIndexOf('.') + 1)] ?? 'unknown';
+}
+
 export function parseHitList(value: unknown, at: string): HitList {
   const fields = fieldsOf(value, at);
+  const provider = textOrNull(fields.provider_name, `${at}.provider_name`);
   return {
     items: listOrNone(fields.items, `${at}.items`, parseHit),
     outcome: outcomeOf(fields.status),
+    failure: failureOf(fields.code, `${at}.code`),
+    partial: flagOrNull(fields.partial, `${at}.partial`) ?? false,
+    provider: provider === UNKNOWN_PROVIDER ? null : provider,
   };
 }

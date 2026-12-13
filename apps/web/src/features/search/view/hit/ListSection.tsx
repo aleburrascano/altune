@@ -1,6 +1,6 @@
 import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
-import type { ListView } from '@features/search/view/listView';
+import type { ItemsView, ListView } from '@features/search/view/listView';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
@@ -17,6 +17,27 @@ interface HitListSectionProps {
   retryAction: ActionName;
   onRetry: () => void;
   shape?: ListShape;
+}
+
+interface ListCaptionsProps {
+  view: ItemsView;
+}
+
+export function ListCaptions({ view }: ListCaptionsProps) {
+  return (
+    <>
+      {view.provider !== null && (
+        <p className="caption">
+          {strings.search.list.provider.status({ provider: view.provider })}
+        </p>
+      )}
+      {view.partial && (
+        <p role="note" className="caption">
+          {strings.search.list.partial.status}
+        </p>
+      )}
+    </>
+  );
 }
 
 function Body({
@@ -42,21 +63,20 @@ function Body({
         </div>
       );
     case 'failed':
-      return (
-        <RetryNotice
-          text={strings.search.list.source.failed}
-          action={retryAction}
-          onRetry={onRetry}
-        />
-      );
+      return <RetryNotice text={view.text} action={retryAction} onRetry={onRetry} />;
     case 'empty':
       return (
         <div className="empty">
-          <p>{emptyText}</p>
+          <p>{view.why ?? emptyText}</p>
         </div>
       );
     case 'items':
-      return <HitList hits={view.items} actions={actions} shape={shape} />;
+      return (
+        <>
+          <HitList hits={view.items} actions={actions} shape={shape} />
+          <ListCaptions view={view} />
+        </>
+      );
   }
 }
 

@@ -8,7 +8,15 @@ import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import { hitListOf, hitOf, libraryPageOf, pageOf, recordingPlayback } from '@testing/searchFakes';
+import {
+  deezerOf,
+  hitListOf,
+  hitOf,
+  libraryPageOf,
+  musicBrainzOf,
+  pageOf,
+  recordingPlayback,
+} from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -182,7 +190,7 @@ describe('AlbumScreen', () => {
 
   it('says the tracks are still loading when the source has not answered', async () => {
     const ports = portsResolving(ALBUM, {
-      detail: { albumTracks: () => Promise.resolve({ items: [], outcome: 'pending' }) },
+      detail: { albumTracks: () => Promise.resolve(hitListOf([], { outcome: 'pending' })) },
     });
     renderDetail(PATH, ports);
 
@@ -197,7 +205,7 @@ describe('AlbumScreen', () => {
         albumTracks: () => {
           attempts += 1;
           return Promise.resolve(
-            attempts === 1 ? { items: [], outcome: 'failed' } : hitListOf([OTHER_TRACK]),
+            attempts === 1 ? hitListOf([], { outcome: 'failed' }) : hitListOf([OTHER_TRACK]),
           );
         },
       },
@@ -351,8 +359,11 @@ describe('AlbumScreen', () => {
       PATH,
       portsResolving(ALBUM, {
         detail: {
-          musicBrainz: () => Promise.resolve({ year: 2019 }),
-          deezer: () => Promise.resolve({ featuredArtists: ['Bo Guest'] }),
+          musicBrainz: () => Promise.resolve(musicBrainzOf({ year: 2019 })),
+          deezer: () =>
+            Promise.resolve(
+              deezerOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
+            ),
         },
       }),
     );
