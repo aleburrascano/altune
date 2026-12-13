@@ -408,11 +408,6 @@
       "ios": "#4436"
     }
   },
-  "ExtrasDTO.record_type": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
   "ExtrasDTO.release_date": {
     "absent": {
       "ios": "iOS shows release dates on unreleased cards, not from a result extras"

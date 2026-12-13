@@ -1,3 +1,16 @@
+extension Strings.Search.Query.Clear {
+    public static let label = "Clear search"
+}
+
+extension Strings.Search.Recent {
+    public enum Clear {}
+    public enum ClearDialog {}
+    public enum Load {}
+    public enum Loading {}
+    public enum Start {}
+    public static let title = "Recent searches"
+}
+
 extension Strings.Search.Recent.Clear {
     public static let action = "Clear history"
     public static let confirm = "Clear recent searches"
@@ -283,18 +296,5 @@ extension Strings.Search.Unreleased.OffStreaming {
 extension Strings.Search.Unreleased.Open {
     public static func label(title: String, host: String) -> String {
         "Open \(title) on \(host)"
-    }
-}
-
-extension Strings.Search.Unreleased.OpenWeb {
-    public static func label(title: String) -> String {
-        "Open \(title) on the web"
-    }
-}
-
-extension Strings.Search.Unreleased.Retry {
-    public static let action = "Try saving again"
-    public static func label(title: String) -> String {
-        "Try saving \(title) again"
     }
 }

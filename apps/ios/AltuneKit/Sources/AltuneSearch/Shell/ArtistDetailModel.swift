@@ -34,6 +34,10 @@ public final class ArtistDetailModel {
         content.state.map(\.albums).listView
     }
 
+    public var releaseSections: [ReleaseSection] {
+        albums.releaseSections
+    }
+
     public var unreleasedRail: [UnreleasedRowValue] {
         (unreleased?.value?.items ?? []).prefix(UnreleasedQuery.railLimit).map(
             UnreleasedRowValue.init)

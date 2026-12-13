@@ -45,6 +45,7 @@ enum WireMapping {
             previewURL: webURL(extras.previewUrl),
             featuredArtists: (extras.featuredArtists ?? []).map(\.name),
             trackCount: extras.trackCount,
+            recordType: recordType(extras.recordType),
             ownership: ownership(extras),
             ownedCount: extras.ownedCount,
             resultSignature: nonEmpty(wire.resultSignature),
@@ -178,6 +179,21 @@ enum WireMapping {
     private static func source(_ wire: Wire.SourceRefDTO) -> HitSource? {
         guard wire.provider != .unknown else { return nil }
         return HitSource(provider: wire.provider.rawValue, externalID: wire.externalId)
+    }
+
+    private static func recordType(_ wire: Wire.RecordType?) -> RecordType {
+        switch wire {
+        case .album:
+            return .album
+        case .single:
+            return .single
+        case .ep:
+            return .ep
+        case .compilation:
+            return .compilation
+        case ._empty_, nil:
+            return .unknown
+        }
     }
 
     private static func ownership(_ extras: Wire.ExtrasDTO) -> Ownership? {

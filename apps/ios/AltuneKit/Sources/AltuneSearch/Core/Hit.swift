@@ -14,6 +14,14 @@ public enum OwnedStatus: Equatable, Sendable {
     case unknown
 }
 
+public enum RecordType: Equatable, Sendable {
+    case album
+    case single
+    case ep
+    case compilation
+    case unknown
+}
+
 public enum Confidence: String, Equatable, Sendable {
     case low
     case medium
@@ -59,6 +67,7 @@ public struct Hit: Equatable, Sendable {
     public let previewURL: URL?
     public let featuredArtists: [String]
     public let trackCount: Int?
+    public let recordType: RecordType
     public let ownership: Ownership?
     public let ownedCount: Int?
     public let resultSignature: String?
@@ -83,6 +92,7 @@ public struct Hit: Equatable, Sendable {
         previewURL: URL? = nil,
         featuredArtists: [String] = [],
         trackCount: Int? = nil,
+        recordType: RecordType = .unknown,
         ownership: Ownership? = nil,
         ownedCount: Int? = nil,
         resultSignature: String? = nil,
@@ -107,6 +117,7 @@ public struct Hit: Equatable, Sendable {
         self.previewURL = previewURL
         self.featuredArtists = featuredArtists
         self.trackCount = trackCount
+        self.recordType = recordType
         self.ownership = ownership
         self.ownedCount = ownedCount
         self.resultSignature = resultSignature
