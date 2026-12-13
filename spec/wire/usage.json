@@ -10,7 +10,10 @@
     }
   },
   "AcquisitionFactsResponse.elapsed_ms": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "AcquisitionFactsResponse.measured_seconds": {
     "pending": {
@@ -90,19 +93,34 @@
     "retire": "#4439"
   },
   "CollapsedArtistDTO.extras": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "CollapsedArtistDTO.image_url": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "CollapsedArtistDTO.sources": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "CollapsedArtistDTO.subtitle": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "CollapsedArtistDTO.title": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "ContentFetchResponseDTO.code": {
     "absent": {
@@ -274,7 +292,10 @@
     }
   },
   "EnrichmentResponseDTO.mbid": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "EnrichmentResponseDTO.primary_type": {
     "pending": {
@@ -377,7 +398,10 @@
     "retire": "#4439"
   },
   "ExtrasDTO.rank": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "ExtrasDTO.record_label": {
     "pending": {
@@ -458,7 +482,10 @@
     "retire": "#4439"
   },
   "FeaturedArtistDTO.mbid": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "FeaturedArtistDTO.name": {
     "absent": {
@@ -488,7 +515,10 @@
     "retire": "#4439"
   },
   "IdentityBody.provider": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "IdentityBody.updated_at": {
     "retire": "#4439"
@@ -497,7 +527,10 @@
     "retire": "#4439"
   },
   "ListTracksResponse.limit": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "LyricsResponseDTO.degraded": {
     "pending": {
@@ -680,7 +713,10 @@
     "retire": "#4439"
   },
   "SearchFeaturedArtistDTO.mbid": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "SearchFeaturedArtistDTO.role": {
     "pending": {
@@ -691,7 +727,10 @@
     "retire": "#4439"
   },
   "SearchHistoryResponse.total": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "SearchResultDTO.artwork_source": {
     "retire": "#4439"
@@ -809,10 +848,16 @@
     }
   },
   "TrackDTO.identity_key": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "TrackDTO.isrc": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "TrackDTO.track_number": {
     "absent": {
@@ -837,13 +882,22 @@
     "retire": "#4439"
   },
   "TrackStatusResponse.id": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "UnreleasedArtistDTO.external_id": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "UnreleasedArtistDTO.provider": {
-    "retire": "#4439"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
   },
   "UnreleasedItemDTO.genius_id": {
     "retire": "#4439"
