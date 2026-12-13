@@ -39,24 +39,6 @@ run_script() {
     RC=$?
 }
 
-stub_audit_tools() {
-    cat >"$WORK/bin/psql" <<'STUBPSQL'
-#!/usr/bin/env bash
-sep=$(printf '\t')
-while [ $# -gt 0 ]; do
-    [ "$1" = -F ] && sep=$2
-    shift
-done
-cat >/dev/null
-printf 'id1%s%s%s%s%shttps://youtube.com/x\n' "$sep" "$ROW_TITLE" "$sep" "$ROW_ARTIST" "$sep"
-STUBPSQL
-    printf '#!/bin/sh\nexit 22\n' >"$WORK/bin/curl"
-    printf '#!/bin/sh\nexit 0\n' >"$WORK/bin/sleep"
-    printf $'#!/bin/sh\nprintf "#!/bin/sh\\\\ncat\\\\n" > "$3"\nchmod +x "$3"\n' >"$WORK/bin/go"
-    chmod +x "$WORK/bin/psql" "$WORK/bin/curl" "$WORK/bin/sleep" "$WORK/bin/go"
-    printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/apps/api/.env.production"
-}
-
 fail() {
     printf 'FAIL: %s\n      %s\n' "$CASE" "$1"
     FAILURES=$((FAILURES + 1))
@@ -83,17 +65,8 @@ expect_not_out() {
     true
 }
 
-CASE="capture with no DATABASE_URL in the env file exits 3, reports the cause on stderr, prints nothing on stdout, and never falls through to 'no track matches'"
+CASE="logs reads the stopped blue/green colour too, so a line logged before the last deploy is shown"
 new_stub_bin
-run_script capture foo
-expect_rc 3
-expect_err "acq-debug: no DATABASE_URL in .env.production"
-expect_no_out
-expect_not_out "no track matches"
-
-CASE="capture reads the stopped blue/green colour too, so a candidate line logged before the last deploy reaches the dump"
-new_stub_bin
-stub_audit_tools
 cat >"$WORK/bin/docker" <<'STUBDOCKER'
 #!/usr/bin/env bash
 case "$1 $2" in
@@ -101,41 +74,15 @@ case "$1 $2" in
     ps*) echo altune-go-api-green ;;
     logs*)
         case "${!#}" in
-            altune-go-api-blue) echo '{"time":"2026-10-16T04:29:14Z","msg":"candidate_evaluated","track_id":"03ae722b-52e2-4c42-a89b-5b7751020358","source":"ytdlp","candidate_title":"Smaxk Or Die"}' ;;
+            altune-go-api-blue) echo '{"time":"2026-10-16T04:29:14Z","msg":"candidate_evaluated","candidate_title":"Smaxk Or Die"}' ;;
             altune-go-api-green) echo '{"time":"2026-10-16T05:00:00Z","msg":"redis connected"}' ;;
         esac ;;
 esac
 STUBDOCKER
-cat >"$WORK/bin/psql" <<'STUBPSQL'
-#!/usr/bin/env bash
-if grep -q json_build_object; then echo '{"id":"03ae722b-52e2-4c42-a89b-5b7751020358"}'; else echo 03ae722b-52e2-4c42-a89b-5b7751020358; fi
-STUBPSQL
-chmod +x "$WORK/bin/docker" "$WORK/bin/psql"
-run_script capture 03ae722b-52e2-4c42-a89b-5b7751020358
+chmod +x "$WORK/bin/docker"
+run_script logs 1h
 expect_rc 0
 expect_out '"candidate_title":"Smaxk Or Die"'
-
-CASE="capture reads ~/altune-logs archives, so a candidate line from before a container was recreated reaches the dump"
-new_stub_bin
-stub_audit_tools
-mkdir -p "$WORK/home/altune-logs"
-echo '{"time":"2026-09-20T04:29:14Z","msg":"candidate_evaluated","track_id":"03ae722b-52e2-4c42-a89b-5b7751020358","source":"ytdlp","candidate_title":"Only In The Archive"}' |
-    gzip >"$WORK/home/altune-logs/go-api-green-20260920T050000Z.log.gz"
-cat >"$WORK/bin/docker" <<'STUBDOCKER'
-#!/usr/bin/env bash
-case "$1 $2" in
-    "ps -a") echo altune-go-api-green ;;
-    ps*) echo altune-go-api-green ;;
-esac
-STUBDOCKER
-cat >"$WORK/bin/psql" <<'STUBPSQL'
-#!/usr/bin/env bash
-if grep -q json_build_object; then echo '{"id":"03ae722b-52e2-4c42-a89b-5b7751020358"}'; else echo 03ae722b-52e2-4c42-a89b-5b7751020358; fi
-STUBPSQL
-chmod +x "$WORK/bin/docker" "$WORK/bin/psql"
-STUB_HOME="$WORK/home" run_script capture 03ae722b-52e2-4c42-a89b-5b7751020358
-expect_rc 0
-expect_out '"candidate_title":"Only In The Archive"'
 
 CASE="logs <since> keeps archived lines inside the window and drops older ones, and an unparseable window drops all archived lines"
 new_stub_bin
@@ -228,7 +175,7 @@ expect_rc 3
 expect_err "acq-debug: no checkout at $missing_dir on the VM"
 expect_no_out
 
-CASE="db() with no DATABASE_URL, reached directly (not through capture's pre-check), exits 3 with db()'s own message on stderr"
+CASE="db() with no DATABASE_URL, reached through summary, exits 3 with db()'s own message on stderr"
 new_stub_bin
 run_script summary
 expect_rc 3
@@ -241,44 +188,6 @@ run_script sql "delete from tracks"
 expect_rc 3
 expect_err "acq-debug: sql only runs SELECT / WITH / EXPLAIN / SHOW / TABLE / VALUES"
 expect_no_out
-
-CASE="audit-qualifiers with an empty artist keeps the url in column 4"
-new_stub_bin
-stub_audit_tools
-ROW_TITLE=T ROW_ARTIST='' run_script audit-qualifiers
-expect_rc 0
-[ "$(cat "$WORK/out.log")" = "$(printf 'id1\tT\t\thttps://youtube.com/x\t')" ] || fail "columns shifted: $(cat "$WORK/out.log")"
-
-CASE="audit-qualifiers with an empty title keeps the artist in column 3 and the url in column 4"
-new_stub_bin
-stub_audit_tools
-ROW_TITLE='' ROW_ARTIST=A run_script audit-qualifiers
-expect_rc 0
-[ "$(cat "$WORK/out.log")" = "$(printf 'id1\t\tA\thttps://youtube.com/x\t')" ] || fail "columns shifted: $(cat "$WORK/out.log")"
-
-CASE="export-tracks with a non-numeric window exits 3 with the usage on stderr and nothing on stdout"
-new_stub_bin
-run_script export-tracks soon
-expect_rc 3
-expect_err "usage: export-tracks [days]"
-expect_no_out
-
-CASE="export-tracks prints the psql rows through the read-only session and passes the window"
-new_stub_bin
-printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/apps/api/.env.production"
-cat >"$WORK/bin/psql" <<'STUBPSQL'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >"$WORK/psql.args"
-cat >"$WORK/psql.sql"
-printf '{"id":"t1"}\n'
-STUBPSQL
-chmod +x "$WORK/bin/psql"
-WORK=$WORK run_script export-tracks 30
-expect_rc 0
-[ "$(cat "$WORK/out.log")" = '{"id":"t1"}' ] || fail "rows not passed through: $(cat "$WORK/out.log")"
-grep -qF "days=30" "$WORK/psql.args" || fail "window not passed to psql: $(cat "$WORK/psql.args")"
-[ "$(head -1 "$WORK/psql.sql")" = "BEGIN READ ONLY;" ] || fail "export-tracks query not in a read-only transaction"
-grep -qiE '\b(insert|update|delete|drop)\b' "$WORK/psql.sql" && fail "export query must be read-only"
 
 CASE="sql pipes its statement inside a read-only transaction with a local timeout and no session read-only SET"
 new_stub_bin
