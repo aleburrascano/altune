@@ -15,7 +15,7 @@ function globToRegExp(glob) {
   return new RegExp(`^${glob.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`);
 }
 
-export function webStatuses(root, fields, readers) {
+export function webStatuses(root, fields, readers, routes) {
   const schemaProps = schemaPropsOf(fields);
   const { ts, checker, files } = loadProgram(root, 'web');
   const sources = files.filter(
@@ -54,6 +54,7 @@ export function webStatuses(root, fields, readers) {
     });
   }
 
+  const routeCallCache = new Map();
   const outcomes = new Map();
   for (const read of reads) {
     const trace = { terminal: false, targets: new Set(), seen: new Set() };
@@ -73,7 +74,10 @@ export function webStatuses(root, fields, readers) {
   };
   for (const [base, members] of groups) {
     const names = new Set(members.map((read) => read.name));
-    const owners = payloadOwners(base) ?? ownersOf(names, schemaProps);
+    const owners =
+      payloadOwners(base) ??
+      ownersByRoute(names, routeSchemasOf(members), schemaProps) ??
+      ownersOf(names, schemaProps);
     for (const schema of owners) {
       for (const read of members) {
         if (schemaProps.get(schema).has(read.name))
@@ -111,6 +115,87 @@ export function webStatuses(root, fields, readers) {
       }
     }
     return { schemas, properties };
+  }
+
+  function routeSchemasOf(members) {
+    const found = new Set();
+    for (const read of members) {
+      for (const schema of schemasAround(read.node, new Set())) found.add(schema);
+    }
+    return found;
+  }
+
+  function schemasAround(start, seen) {
+    for (let node = start; node; node = node.parent) {
+      const calls = routeCallsIn(node);
+      if (calls.length > 0) return new Set(calls.flatMap(schemasOfRouteCall));
+      const symbol = nameOfFunction(node);
+      if (symbol && node !== start) return schemasCalling(node, symbol, seen);
+    }
+    return new Set();
+  }
+
+  function schemasCalling(fn, symbol, seen) {
+    const found = new Set();
+    if (seen.has(fn)) return found;
+    seen.add(fn);
+    for (const ref of referencesTo.get(symbol) ?? []) {
+      if (ref.parent === fn || ts.isVariableDeclaration(ref.parent)) continue;
+      for (const schema of schemasAround(ref, seen)) found.add(schema);
+    }
+    return found;
+  }
+
+  function nameOfFunction(node) {
+    if (ts.isFunctionDeclaration(node) && node.name) return resolveSymbol(ts, checker, node.name);
+    if (
+      (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) &&
+      ts.isVariableDeclaration(node.parent) &&
+      ts.isIdentifier(node.parent.name)
+    ) {
+      return resolveSymbol(ts, checker, node.parent.name);
+    }
+    return undefined;
+  }
+
+  function routeCallsIn(root) {
+    if (routeCallCache.has(root)) return routeCallCache.get(root);
+    const calls = [];
+    walk(ts, root, (node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'route' &&
+        node.arguments.length > 0 &&
+        ts.isStringLiteralLike(node.arguments[0])
+      ) {
+        calls.push({ path: node.arguments[0].text, method: methodOf(node) });
+      }
+    });
+    routeCallCache.set(root, calls);
+    return calls;
+  }
+
+  function methodOf(routeCall) {
+    const call = routeCall.parent;
+    if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
+      return undefined;
+    }
+    const verb = call.expression.name.text;
+    if (verb === 'get') return 'GET';
+    if (verb === 'send' && call.arguments[0] && ts.isStringLiteralLike(call.arguments[0])) {
+      return call.arguments[0].text.toUpperCase();
+    }
+    return undefined;
+  }
+
+  function schemasOfRouteCall({ path, method }) {
+    const found = [];
+    for (const [id, schemas] of routes) {
+      const [verb, routePath] = id.split(' ');
+      if (routePath === path && (method === undefined || verb === method)) found.push(...schemas);
+    }
+    return found;
   }
 
   function payloadOwners(base) {
@@ -268,6 +353,17 @@ export function webStatuses(root, fields, readers) {
 
 function settle(trace) {
   trace.terminal = true;
+}
+
+function ownersByRoute(names, candidates, schemaProps) {
+  const owners = [...candidates].filter((schema) => {
+    const props = schemaProps.get(schema);
+    if (!props) return false;
+    let overlap = 0;
+    for (const name of names) if (props.has(name)) overlap += 1;
+    return overlap / names.size >= MIN_EXPLAINED;
+  });
+  return owners.length > 0 ? owners : undefined;
 }
 
 function ownersOf(names, schemaProps) {

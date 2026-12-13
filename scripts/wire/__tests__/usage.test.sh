@@ -330,6 +330,31 @@ mkdir -p "$t/scripts/ops/__tests__"; mv "$t/scripts/ops/check.sh" "$t/scripts/op
 start script-only-in-tests "$t"
 t=$(tree script-is-not-obliged); catalog "$t" 'data["HealthDTO.status"] = {absent: {ops: "the script reads only some fields"}}'; start script-is-not-obliged "$t"
 
+shelf() {
+  local dir=$1 calls=$2
+  edit_json "$dir/apps/api/openapi.json" '
+    const body = (name) => ({get: {responses: {200: {content: {"application/json": {schema: {$ref: "#/components/schemas/" + name}}}}}}});
+    data.paths["/v1/singles"] = body("SingleDTO");
+    data.paths["/v1/bundles"] = body("BundleDTO");
+    data.components.schemas.SingleDTO = {type: "object", properties: {name: {type: "string"}, label: {type: "string"}, owner: {type: "string"}}};
+    data.components.schemas.BundleDTO = {type: "object", properties: {name: {type: "string"}, label: {type: "string"}}};
+  '
+  printf '%s\n' '{"says": "shelves", "absent": {"ios": "the iOS app has no shelves yet"}, "code": {"web": ["apps/web/src/features/shelf"]}, "routes": [{"id": "GET /v1/singles"}, {"id": "GET /v1/bundles"}]}' >"$dir/spec/features/shelf.json"
+  local shelf=$dir/apps/web/src/features/shelf
+  mkdir -p "$shelf/core" "$shelf/adapters/http" "$shelf/view"
+  printf 'export interface Shelf {\n  readonly name: string;\n  readonly label: string;\n  readonly owner: string;\n}\n' >"$shelf/core/types.ts"
+  printf "import type { Shelf } from '../../core/types';\n\ntype Fields = Readonly<Record<string, unknown>>;\n\nexport function parseShelf(fields: Fields): Shelf {\n  return { name: String(fields.name), label: String(fields.label), owner: String(fields.owner) };\n}\n" >"$shelf/adapters/http/shelfDecode.ts"
+  printf "import type { Shelf } from '../core/types';\n\nexport const line = (shelf: Shelf): string => \`\${shelf.name} \${shelf.label} \${shelf.owner}\`;\n" >"$shelf/view/Shelf.ts"
+  printf "import { parseShelf } from './shelfDecode';\n\ndeclare function route(path: string): string;\ndeclare function send(path: string): Promise<Record<string, unknown>>;\n%b" "$calls" >"$shelf/adapters/http/shelfHttp.ts"
+}
+
+t=$(tree route-shared-parser)
+shelf "$t" "export const single = async () => parseShelf(await send(route('/v1/singles')));\nexport const bundle = async () => parseShelf(await send(route('/v1/bundles')));\n"
+start route-shared-parser "$t"
+t=$(tree route-one-schema)
+shelf "$t" "export const single = async () => parseShelf(await send(route('/v1/singles')));\n"
+start route-one-schema "$t"
+
 wait
 
 expect base 0 "a tree where every consumer uses each field or declares it absent passes" "16 response fields, 1 of them on routes no client consumes"
@@ -376,6 +401,8 @@ expect error-code-unread 1 "an error field decoded through a helper and a constr
 expect script-saves-field 1 "a field an ops script reads is not one the server should stop sending" "HealthDTO.uptime: absent on every client that consumes it (overseer)"
 grep -q "HealthDTO.status: absent on every" "$work/script-saves-field.out" && fail "a field an ops script reads was reported as one to stop sending: $(cat "$work/script-saves-field.out")"
 expect script-only-in-tests 1 "a script under __tests__ is no consumer" "HealthDTO.status: absent on every client that consumes it (overseer)"
+expect route-shared-parser 0 "a parser called for two routes gives its reads to both response schemas"
+expect route-one-schema 1 "a schema whose route no decoder is called for is not decoded" "BundleDTO.name: web does not use it (not-decoded)"
 expect script-is-not-obliged 1 "an absent for the supplementary ops client is not a client declaration" "absent.ops is not a client"
 
 row=$(grep -F "AlbumDTO.track_count" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')

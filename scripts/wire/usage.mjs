@@ -87,7 +87,7 @@ try {
   const status = {
     web: complete(
       fields,
-      webStatuses(options.root, fields, readReaders(options.root).web).status,
+      webStatuses(options.root, fields, readReaders(options.root).web, read.routes).status,
       'not-decoded',
     ),
     ios: complete(fields, iosStatuses(options.root, props).status, 'unused'),
