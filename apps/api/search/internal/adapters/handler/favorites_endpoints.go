@@ -58,7 +58,8 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 		Provider:   req.Provider,
 		ExternalID: req.ExternalID,
 	}
-	if err := h.favoritesSvc.Add(r.Context(), userId, fav); err != nil {
+	stored, err := h.favoritesSvc.Add(r.Context(), userId, fav)
+	if err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -70,8 +71,8 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 		Subtitle: req.Subtitle,
 		ImageURL: req.ImageURL,
 
-		Provider:   req.Provider,
-		ExternalID: req.ExternalID,
+		Provider:   stored.Provider,
+		ExternalID: stored.ExternalID,
 	})
 }
 

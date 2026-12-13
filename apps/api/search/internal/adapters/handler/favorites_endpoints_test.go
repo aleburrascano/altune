@@ -23,8 +23,8 @@ import (
 
 type erroringFavoritesRepo struct{ err error }
 
-func (r erroringFavoritesRepo) Add(context.Context, ids.UserId, domain.Favorite) error {
-	return r.err
+func (r erroringFavoritesRepo) Add(context.Context, ids.UserId, domain.Favorite) (domain.Favorite, error) {
+	return domain.Favorite{}, r.err
 }
 
 func (r erroringFavoritesRepo) Remove(context.Context, ids.UserId, domain.ResultKind, string) error {
@@ -271,6 +271,17 @@ func TestFavoritesEndpoints_RefavoriteWithoutSourceKeepsTheStoredOne(t *testing.
 	items := listedFavorites(t, router)
 	if len(items) != 1 || items[0]["provider"] != "deezer" || items[0]["external_id"] != "42" {
 		t.Errorf("list = %v, want the stored source kept", items)
+	}
+}
+
+func TestFavoritesEndpoints_RefavoriteWithoutSourceResponseCarriesTheStoredOne(t *testing.T) {
+	router := buildStoredFavoritesRouter(t)
+	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+
+	again := putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`)
+
+	if again["provider"] != "deezer" || again["external_id"] != "42" {
+		t.Errorf("PUT response = %v, want the stored source", again)
 	}
 }
 

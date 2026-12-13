@@ -58,7 +58,7 @@ func TestPostgresFavoritesRepo_AddRefusesANewRowAtThePerUserCap(t *testing.T) {
 	pool, repo, userId := favoritesRepoForUser(t)
 	seedFavorites(t, pool, userId, ports.MaxFavoritesPerUser)
 
-	err := repo.Add(t.Context(), userId, albumFavorite("one too many"))
+	_, err := repo.Add(t.Context(), userId, albumFavorite("one too many"))
 
 	if !errors.Is(err, domain.ErrFavoritesFull) {
 		t.Fatalf("Add at the cap = %v, want ErrFavoritesFull", err)
@@ -73,13 +73,13 @@ func TestPostgresFavoritesRepo_AddUpdatesAnExistingRowAtTheCap(t *testing.T) {
 	pool, repo, userId := favoritesRepoForUser(t)
 	ctx := t.Context()
 	fav := albumFavorite("kept")
-	if err := repo.Add(ctx, userId, fav); err != nil {
+	if _, err := repo.Add(ctx, userId, fav); err != nil {
 		t.Fatalf("first Add: %v", err)
 	}
 	seedFavorites(t, pool, userId, ports.MaxFavoritesPerUser-1)
 
 	fav.ImageURL = "https://img.example/new.jpg"
-	if err := repo.Add(ctx, userId, fav); err != nil {
+	if _, err := repo.Add(ctx, userId, fav); err != nil {
 		t.Fatalf("re-Add of an existing favorite at the cap: %v", err)
 	}
 	var imageURL string
@@ -98,7 +98,7 @@ func TestPostgresFavoritesRepo_AddBelowTheCapInserts(t *testing.T) {
 	pool, repo, userId := favoritesRepoForUser(t)
 	seedFavorites(t, pool, userId, ports.MaxFavoritesPerUser-1)
 
-	if err := repo.Add(t.Context(), userId, albumFavorite("last slot")); err != nil {
+	if _, err := repo.Add(t.Context(), userId, albumFavorite("last slot")); err != nil {
 		t.Fatalf("Add below the cap: %v", err)
 	}
 	if got := countFavorites(t, pool, userId); got != ports.MaxFavoritesPerUser {

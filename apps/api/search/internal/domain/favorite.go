@@ -16,6 +16,13 @@ type Favorite struct {
 	CreatedAt  time.Time
 }
 
+func (f Favorite) WithKnownSource() Favorite {
+	if _, err := ParseProvider(string(f.Provider)); err != nil || f.ExternalID == "" {
+		f.Provider, f.ExternalID = "", ""
+	}
+	return f
+}
+
 func FavoriteKey(kind ResultKind, title, subtitle string) string {
 	if kind == ResultKindArtist {
 		return music.NormalizeForMatch(title)

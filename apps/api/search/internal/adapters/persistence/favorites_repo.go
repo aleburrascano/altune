@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -25,17 +26,22 @@ func NewPostgresFavoritesRepository(pool *pgxpool.Pool) *PostgresFavoritesReposi
 	return &PostgresFavoritesRepository{pool: pool}
 }
 
-func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) error {
-	tag, err := r.pool.Exec(ctx, addFavoriteBelowCapSQL,
+func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
+	rows, err := r.pool.Query(ctx, addFavoriteBelowCapSQL,
 		userId.UUID(), fav.Kind.String(), fav.Key, fav.Title, fav.Subtitle, fav.ImageURL, fav.Provider.String(), string(fav.ExternalID), ports.MaxFavoritesPerUser,
 	)
 	if err != nil {
-		return fmt.Errorf("insert favorite: %w", err)
+		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("insert favorite: %w", domain.ErrFavoritesFull)
+	stored, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[storedFavorite])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", domain.ErrFavoritesFull)
 	}
-	return nil
+	if err != nil {
+		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", err)
+	}
+	added, _ := stored.favorite()
+	return added, nil
 }
 
 const addFavoriteBelowCapSQL = `
@@ -48,7 +54,8 @@ const addFavoriteBelowCapSQL = `
 	ON CONFLICT (user_id, kind, entity_key) DO UPDATE
 	SET title = EXCLUDED.title, subtitle = EXCLUDED.subtitle, image_url = EXCLUDED.image_url,
 	    provider = COALESCE(EXCLUDED.provider, search_favorites.provider),
-	    external_id = COALESCE(EXCLUDED.external_id, search_favorites.external_id)`
+	    external_id = COALESCE(EXCLUDED.external_id, search_favorites.external_id)
+	RETURNING kind, entity_key, title, subtitle, image_url, provider, external_id, created_at`
 
 func (r *PostgresFavoritesRepository) Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, key string) error {
 	_, err := r.pool.Exec(ctx,
@@ -121,5 +128,5 @@ func (f storedFavorite) favorite() (domain.Favorite, bool) {
 	if f.Provider != nil && f.ExternalID != nil {
 		fav.Provider, fav.ExternalID = domain.Provider(*f.Provider), domain.ProviderExternalID(*f.ExternalID)
 	}
-	return fav, true
+	return fav.WithKnownSource(), true
 }

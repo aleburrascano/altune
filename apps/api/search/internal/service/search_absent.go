@@ -41,7 +41,9 @@ func (NoHistoryWriter) TrimToN(context.Context, ids.UserId, int) error { return 
 
 type NoFavorites struct{}
 
-func (NoFavorites) Add(context.Context, ids.UserId, domain.Favorite) error { return nil }
+func (NoFavorites) Add(_ context.Context, _ ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
+	return fav, nil
+}
 
 func (NoFavorites) Remove(context.Context, ids.UserId, domain.ResultKind, string) error {
 	return nil

@@ -78,28 +78,28 @@ func NewFavoritesService(repo ports.FavoritesRepository) (*FavoritesService, err
 	return &FavoritesService{repo: repo}, nil
 }
 
-func (s *FavoritesService) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) error {
+func (s *FavoritesService) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
 	if err := validateFavoriteText(fav.Title, fav.Subtitle); err != nil {
-		return err
+		return domain.Favorite{}, err
 	}
 	if err := validateFavoriteImageURL(fav.ImageURL); err != nil {
-		return err
+		return domain.Favorite{}, err
 	}
 	if err := validateFavoriteSource(fav.Provider, fav.ExternalID); err != nil {
-		return err
+		return domain.Favorite{}, err
 	}
 	fav.Key = domain.FavoriteKey(fav.Kind, fav.Title, fav.Subtitle)
 	if !hasTitleKey(fav.Kind, fav.Key) {
-		return domain.NewInvalidFavoriteError("favorite needs a title")
+		return domain.Favorite{}, domain.NewInvalidFavoriteError("favorite needs a title")
 	}
-	err := s.repo.Add(ctx, userId, fav)
+	stored, err := s.repo.Add(ctx, userId, fav)
 	if errors.Is(err, domain.ErrFavoritesFull) {
-		return domain.NewFavoritesFullError(ports.MaxFavoritesPerUser)
+		return domain.Favorite{}, domain.NewFavoritesFullError(ports.MaxFavoritesPerUser)
 	}
 	if err != nil {
-		return fmt.Errorf("add favorite: %w", err)
+		return domain.Favorite{}, fmt.Errorf("add favorite: %w", err)
 	}
-	return nil
+	return stored, nil
 }
 
 func (s *FavoritesService) Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, title, subtitle string) error {
