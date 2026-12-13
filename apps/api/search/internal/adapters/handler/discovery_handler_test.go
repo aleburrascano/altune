@@ -463,12 +463,11 @@ func TestHandleSearch_ResponseShape(t *testing.T) {
 	}
 }
 
-func TestHandleSearch_ExploredSlateStillLeavesExplorationOffTheWire(t *testing.T) {
+func TestHandleSearch_ResponseCarriesNoExploration(t *testing.T) {
 	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: searchSlate("x-", 4)}
 	bg := memory.NewTracker(t)
 	searchSvc := searchtest.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now),
-		func(c *service.Collaborators) { c.ExplorationDraw = func() float64 { return 0 } },
-		service.SearchSettings{ExplorationRate: 1.0})
+		func(*service.Collaborators) {}, service.SearchSettings{})
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -481,7 +480,7 @@ func TestHandleSearch_ExploredSlateStillLeavesExplorationOffTheWire(t *testing.T
 	discDecodeJSON(t, rec, &raw)
 	var results []json.RawMessage
 	if err := json.Unmarshal(raw["results"], &results); err != nil || len(results) < 2 {
-		t.Fatalf("want at least 2 results so the slate can be explored, got %d (%v)", len(results), err)
+		t.Fatalf("want at least 2 results, got %d (%v)", len(results), err)
 	}
 	if _, ok := raw["exploration"]; ok {
 		t.Errorf("response carries the retired exploration: %s", rec.Body.String())

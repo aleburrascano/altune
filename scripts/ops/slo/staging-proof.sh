@@ -67,7 +67,7 @@ observe() {
     code=$(curl -s -o "$body" -w '%{http_code}' --max-time 30 --retry 2 -H @- "${base}/observe/slos" <<<"Authorization: Bearer ${token}") || code=000
     if [ "$code" != 200 ]; then
         rm -f "$body"
-        die "GET /observe/slos answered HTTP ${code}; the observe account must be the tier's OVERSEER_PRINCIPAL_ID user and SLO_EVAL must be on" 1
+        die "GET /observe/slos answered HTTP ${code}; the observe account must be the tier's OVERSEER_PRINCIPAL_ID user" 1
     fi
     jq -ce 'select((.slos | type) == "array")' "$body" || {
         rm -f "$body"

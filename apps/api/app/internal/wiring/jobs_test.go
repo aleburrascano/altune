@@ -177,9 +177,8 @@ func TestSourceCanary_RegisteredWhenYouTubeMusicIsEnabled(t *testing.T) {
 	}
 }
 
-func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlushWhenOn(t *testing.T) {
+func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlush(t *testing.T) {
 	cfg := jwksConfig(t)
-	cfg.SLOEval = "on"
 
 	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
 	if err != nil {
@@ -189,20 +188,7 @@ func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlushWhenOn(t *testing.
 	want := []string{string(jobs.RouteOutcomeFlush), string(jobs.SLOLive), string(jobs.SLORollup)}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
-		t.Errorf("jobs registered with SLO_EVAL=on = %v, want %v", got, want)
-	}
-}
-
-func TestSLOEval_RegistersNoJobWhenOff(t *testing.T) {
-	cfg := jwksConfig(t)
-	cfg.SLOEval = "off"
-
-	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
-	if err != nil {
-		t.Fatalf("SLOJobsRegistered: %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("jobs registered with SLO_EVAL=off = %v, want none", got)
+		t.Errorf("jobs registered = %v, want %v", got, want)
 	}
 }
 
@@ -469,8 +455,6 @@ func newJobWorld(t *testing.T) *jobWorld {
 	f := newJWKSFixture(t)
 	cfg := f.cfg
 	cfg.YtMusicEnabled, cfg.YtDLPEnabled = true, true
-	cfg.BehavioralRankingEnabled = true
-	cfg.SLOEval = "on"
 	cfg.AcquisitionUpgradePerHour = 30
 	cfg.AcquisitionUpgradeMaxTries = 3
 	cfg.AcquisitionUpgradeVerifyPerHour = 60
@@ -554,24 +538,22 @@ type jobProof struct {
 
 func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 	return map[jobs.Name]jobProof{
-		jobs.OrphanedAudioReconcile:   {seed: w.seedOrphanedAudio, state: w.orphanedAudioState, shows: []string{"orphans=[]", "files=[orphan-kept.mp3 upgrade.mp3]"}},
-		jobs.DiscographyEventPrune:    {seed: w.seedStaleEvents, state: w.staleEventsState, shows: []string{"search_events/prune-new=1", "client_events/prune-new=1", "open_client_events/prune-new=1", "telemetry_refusals/prune-new=1"}, hidden: []string{"prune-old"}},
-		jobs.DeletedUserDataErasure:   {seed: w.seedDeletedIdentityRows, state: w.deletedIdentityState, shows: []string{"gone{" + erasedRows + "} live{" + keptRows + "}"}},
-		jobs.AcquisitionPrune:         {seed: w.seedStaleAcquisitionRows, state: w.staleAcquisitionState, shows: []string{"outcomes=[prune-new]", "rejections=[prune-new]", "sent_events=[prune-new]"}},
-		jobs.PipelineEventRelay:       {seed: w.seedUnsentPipelineEvent, state: w.relayedEventState, shows: []string{"relayed=1 sent=1 pending=0"}},
-		jobs.AcquisitionRequeue:       {seed: w.seedUnqueuedTrack, state: w.unqueuedTrackState, shows: []string{"jobs=1"}},
-		jobs.AcquisitionUpgrade:       {seed: w.seedUpgradableTrack, state: w.upgradableTrackState, shows: []string{"jobs=1"}},
-		jobs.StreamRecovery:           {seed: w.seedMissingAudioTrack, act: w.recoverMissingAudio(rig), state: w.missingAudioState, shows: []string{"audio_ref=none", "jobs=1"}},
-		jobs.UnreleasedRefresh:        {seed: w.seedDueUnreleasedArtist, state: w.unreleasedState, shows: []string{"song_count=1"}},
-		jobs.SpellingHintsRefresh:     {state: w.vocabularyState, shows: []string{"discovery:vocab:v1:"}},
-		jobs.BehavioralRankingRefresh: {seed: w.seedListeningSignals, state: behavioralState(rig), shows: []string{"signatures=1"}},
-		jobs.AcquisitionSourceCanary:  {state: canaryState(rig), shows: []string{"ok=true"}, hidden: []string{"ok=false"}},
-		jobs.AlertMonitor:             {seed: w.seedZeroResultSearches, state: alertState(rig), shows: []string{"coverage_zero_result fired=1"}},
-		jobs.EvalMeter:                {state: evalState(rig), shows: []string{"ran=true"}},
-		jobs.RouteOutcomeFlush:        {act: w.flushProbeOutcome(rig), state: w.flushedOutcomeState, shows: []string{"probe routes=1"}},
-		jobs.TelemetryRefusalFlush:    {act: w.refuseOneEvent(rig), state: w.refusalState, shows: []string{"refusal rows=1"}},
-		jobs.SLOLive:                  {state: w.sloState(rig), shows: []string{"evaluating=true live=true"}},
-		jobs.SLORollup:                {seed: w.seedGoodSearch, state: w.sloState(rig), shows: []string{"rollup=true", "search-fanout-cost=1/1", "search-zero-results-rare=1/1"}},
+		jobs.OrphanedAudioReconcile:  {seed: w.seedOrphanedAudio, state: w.orphanedAudioState, shows: []string{"orphans=[]", "files=[orphan-kept.mp3 upgrade.mp3]"}},
+		jobs.DiscographyEventPrune:   {seed: w.seedStaleEvents, state: w.staleEventsState, shows: []string{"search_events/prune-new=1", "client_events/prune-new=1", "open_client_events/prune-new=1", "telemetry_refusals/prune-new=1"}, hidden: []string{"prune-old"}},
+		jobs.DeletedUserDataErasure:  {seed: w.seedDeletedIdentityRows, state: w.deletedIdentityState, shows: []string{"gone{" + erasedRows + "} live{" + keptRows + "}"}},
+		jobs.AcquisitionPrune:        {seed: w.seedStaleAcquisitionRows, state: w.staleAcquisitionState, shows: []string{"outcomes=[prune-new]", "rejections=[prune-new]", "sent_events=[prune-new]"}},
+		jobs.PipelineEventRelay:      {seed: w.seedUnsentPipelineEvent, state: w.relayedEventState, shows: []string{"relayed=1 sent=1 pending=0"}},
+		jobs.AcquisitionRequeue:      {seed: w.seedUnqueuedTrack, state: w.unqueuedTrackState, shows: []string{"jobs=1"}},
+		jobs.AcquisitionUpgrade:      {seed: w.seedUpgradableTrack, state: w.upgradableTrackState, shows: []string{"jobs=1"}},
+		jobs.StreamRecovery:          {seed: w.seedMissingAudioTrack, act: w.recoverMissingAudio(rig), state: w.missingAudioState, shows: []string{"audio_ref=none", "jobs=1"}},
+		jobs.UnreleasedRefresh:       {seed: w.seedDueUnreleasedArtist, state: w.unreleasedState, shows: []string{"song_count=1"}},
+		jobs.SpellingHintsRefresh:    {state: w.vocabularyState, shows: []string{"discovery:vocab:v1:"}},
+		jobs.AcquisitionSourceCanary: {state: canaryState(rig), shows: []string{"ok=true"}, hidden: []string{"ok=false"}},
+		jobs.AlertMonitor:            {seed: w.seedZeroResultSearches, state: alertState(rig), shows: []string{"coverage_zero_result fired=1"}},
+		jobs.RouteOutcomeFlush:       {act: w.flushProbeOutcome(rig), state: w.flushedOutcomeState, shows: []string{"probe routes=1"}},
+		jobs.TelemetryRefusalFlush:   {act: w.refuseOneEvent(rig), state: w.refusalState, shows: []string{"refusal rows=1"}},
+		jobs.SLOLive:                 {state: w.sloState(rig), shows: []string{"evaluating=true live=true"}},
+		jobs.SLORollup:               {seed: w.seedGoodSearch, state: w.sloState(rig), shows: []string{"rollup=true", "search-fanout-cost=1/1", "search-zero-results-rare=1/1"}},
 	}
 }
 
@@ -800,25 +782,6 @@ func (w *jobWorld) redisValue(t *testing.T, key string) string {
 	return fmt.Sprint(value)
 }
 
-func (w *jobWorld) seedListeningSignals(t *testing.T) {
-	t.Helper()
-	w.seedSearchEvent(t, w.live, "search_performed", "10 seconds", `{"shown_signatures":["signature-a"],"seed":"listening"}`)
-	w.seedSearchEvent(t, w.live, "play", "0 seconds", `{"result_signature":"signature-a","seed":"listening"}`)
-}
-
-var scoresRefreshed = regexp.MustCompile(`msg=discovery\.behavioral_scores_refreshed consumer=\S+ signatures=(\d+)`)
-
-func behavioralState(rig *jobRig) func(t *testing.T) string {
-	return func(t *testing.T) string {
-		t.Helper()
-		all := scoresRefreshed.FindAllStringSubmatch(rig.logs.String(), -1)
-		if len(all) == 0 {
-			return "no refresh logged"
-		}
-		return "signatures=" + all[len(all)-1][1]
-	}
-}
-
 var canaryResult = regexp.MustCompile(`msg=acquisition\.source_canary source=(\S+) ok=(true|false)`)
 
 func canaryState(rig *jobRig) func(t *testing.T) string {
@@ -866,27 +829,6 @@ func alertState(rig *jobRig) func(t *testing.T) string {
 			t.Fatalf("encode the alert monitor stats: %v", err)
 		}
 		return fmt.Sprintf("coverage_zero_result fired=%d monitor=%s", strings.Count(rig.logs.String(), "msg=alert.fired key=coverage_zero_result"), encoded)
-	}
-}
-
-func evalState(rig *jobRig) func(t *testing.T) string {
-	return func(t *testing.T) string {
-		t.Helper()
-		code, body := getAs(t, rig.handler(), "/observe/eval", rig.operator)
-		if code != http.StatusOK {
-			t.Fatalf("GET /observe/eval = %d: %s", code, body)
-		}
-		var status map[string]any
-		if err := json.Unmarshal(body, &status); err != nil {
-			t.Fatalf("decode the eval status: %v", err)
-		}
-		delete(status, "last_run")
-		encoded, err := json.Marshal(status)
-		if err != nil {
-			t.Fatalf("encode the eval status: %v", err)
-		}
-		state, _ := status["state"].(string)
-		return fmt.Sprintf("ran=%t status=%s", state == "ok" || state == "regression", encoded)
 	}
 }
 

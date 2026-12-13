@@ -115,7 +115,15 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	for _, e := range service.Merge([][]domain.SearchResult{{dz, solo}, {am}}) {
 		results = append(results, e.Result)
 	}
-	results = append(results, service.CollapseArtistDuplicates([]domain.SearchResult{primary, dup})...)
+	dup.Extras = dup.Extras.WithResult(dup)
+	primary.Extras.CollapsedArtists = []domain.CollapsedArtistSummary{{
+		Title:    dup.Title,
+		Subtitle: dup.Subtitle,
+		ImageURL: dup.ImageURL,
+		Sources:  dup.Sources,
+		Extras:   dup.Extras,
+	}}
+	results = append(results, primary)
 
 	got, err := json.Marshal(servedItems(t, results...))
 	if err != nil {

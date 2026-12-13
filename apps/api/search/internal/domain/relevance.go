@@ -7,6 +7,11 @@ import (
 
 const minQueryWordLen = 2
 
+const (
+	meilisearchDefaultOneTypoMinLen = 5
+	meilisearchDefaultTwoTypoMinLen = 9
+)
+
 type Scorer struct {
 	query  string
 	tokens []string
@@ -40,12 +45,28 @@ func SharesQueryWord(r SearchResult, queryNorm string) bool {
 		return true
 	}
 	haystack := wordSet(haystackOf(r))
-	for w := range queryWords {
-		if haystack[w] {
-			return true
+	for queryWord := range queryWords {
+		for word := range haystack {
+			if withinTypos(queryWord, word) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+func withinTypos(queryWord, word string) bool {
+	return queryWord == word || music.LevenshteinDistance(queryWord, word) <= typosAllowed(queryWord)
+}
+
+func typosAllowed(queryWord string) int {
+	switch n := len([]rune(queryWord)); {
+	case n >= meilisearchDefaultTwoTypoMinLen:
+		return 2
+	case n >= meilisearchDefaultOneTypoMinLen:
+		return 1
+	}
+	return 0
 }
 
 func tokenRarity(queryNorm string, candidates []SearchResult) map[string]float64 {

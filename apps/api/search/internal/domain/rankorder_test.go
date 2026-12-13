@@ -14,13 +14,7 @@ type tier struct {
 var tiersInPrecedence = []tier{
 	{"not demoted", func(_, l *domain.Key) { l.Demoted = true }},
 	{"top pick", func(w, _ *domain.Key) { w.TopPick = true }},
-	{"credits the picked artist", func(w, _ *domain.Key) { w.OfPick = true }},
 	{"relevance", func(w, l *domain.Key) { w.Relevance, l.Relevance = 2, 1 }},
-	{"named artist", func(w, _ *domain.Key) { w.NamedArtist = true }},
-	{"prominence", func(w, l *domain.Key) { w.Prominence, l.Prominence = 2, 1 }},
-	{"behavioral", func(w, l *domain.Key) { w.Behavioral, l.Behavioral = 2, 1 }},
-	{"popularity", func(w, l *domain.Key) { w.Popularity, l.Popularity = 2, 1 }},
-	{"multi-provider", func(w, _ *domain.Key) { w.MultiProvider = true }},
 	{"reciprocal rank", func(w, l *domain.Key) { w.RRF, l.RRF = 2, 1 }},
 	{"subtitle A to Z", func(w, l *domain.Key) { w.Subtitle, l.Subtitle = "a", "b" }},
 	{"title A to Z", func(w, l *domain.Key) { w.Title, l.Title = "a", "b" }},
@@ -61,13 +55,9 @@ func TestLess_ExperimentTierMatrix(t *testing.T) {
 	}{
 		{"demotion overrides higher relevance", domain.Key{Relevance: 0.2}, domain.Key{Relevance: 1.0, Demoted: true}},
 		{"both demoted fall through to relevance", domain.Key{Relevance: 1.0, Demoted: true}, domain.Key{Relevance: 0.5, Demoted: true}},
-		{"relevance dominates prominence", domain.Key{Relevance: 1.0}, domain.Key{Relevance: 0.5, Prominence: 99}},
-		{"prominence breaks a relevance tie before behavioral", domain.Key{Relevance: 1.0, Prominence: 5, Behavioral: -3}, domain.Key{Relevance: 1.0, Prominence: 1, Behavioral: 3}},
-		{"equal prominence falls through to behavioral", domain.Key{Relevance: 1.0, Prominence: 5, Behavioral: 2}, domain.Key{Relevance: 1.0, Prominence: 5, Behavioral: -1}},
-		{"behavioral dominates popularity", domain.Key{Relevance: 1.0, Behavioral: 1}, domain.Key{Relevance: 1.0, Popularity: 99}},
-		{"demoted-but-prominent still loses to a plain result", domain.Key{Relevance: 0.1}, domain.Key{Relevance: 1.0, Prominence: 99, Behavioral: 9, Demoted: true}},
-		{"higher relevance beats a behavioral boost", domain.Key{Relevance: 2.0, Behavioral: -5.0}, domain.Key{Relevance: 1.0, Behavioral: 5.0}},
-		{"with no behavioral score popularity decides", domain.Key{Relevance: 1.0, Popularity: 5}, domain.Key{Relevance: 1.0, Popularity: 1}},
+		{"demoted-but-well-ranked still loses to a plain result", domain.Key{Relevance: 0.1}, domain.Key{Relevance: 1.0, RRF: 9, Demoted: true}},
+		{"higher relevance beats a better reciprocal rank", domain.Key{Relevance: 2.0, RRF: 1}, domain.Key{Relevance: 1.0, RRF: 5}},
+		{"reciprocal rank breaks a relevance tie", domain.Key{Relevance: 1.0, RRF: 5}, domain.Key{Relevance: 1.0, RRF: 1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -88,8 +78,8 @@ func TestLess_StrictWeakOrdering(t *testing.T) {
 	flip := func() bool { return rng.Intn(2) == 0 }
 	randomKey := func() domain.Key {
 		return domain.Key{
-			Demoted: flip(), TopPick: flip(), OfPick: flip(), NamedArtist: flip(), MultiProvider: flip(),
-			Relevance: pick(), Prominence: pick(), Behavioral: pick(), Popularity: pick(), RRF: pick(),
+			Demoted: flip(), TopPick: flip(),
+			Relevance: pick(), RRF: pick(),
 			Subtitle: string(rune('a' + rng.Intn(3))), Title: string(rune('a' + rng.Intn(3))),
 		}
 	}

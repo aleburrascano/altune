@@ -64,23 +64,6 @@ func TestStartupSwitches_AnUnknownDisabledJobFailsAssembly(t *testing.T) {
 	}
 }
 
-func TestStartupSwitches_ADisabledRankingRefreshSkipsInsteadOfRunning(t *testing.T) {
-	cfg := jwksConfig(t)
-	cfg.BehavioralRankingEnabled = true
-	cfg.DisabledJobs = []string{string(jobs.BehavioralRankingRefresh)}
-	assembly := assembleLogging(t, cfg).assembly
-
-	var h background.JobHealth
-	timingtest.Within(3*time.Second, func() bool {
-		h = jobHealth(t, assembly, jobs.BehavioralRankingRefresh)
-		return h.Skipped != 0
-	})
-
-	if h.Skipped == 0 || h.Failures != 0 || !h.LastSuccess.IsZero() {
-		t.Errorf("ranking refresh health = %+v, want a skipped pass and no run against the store", h)
-	}
-}
-
 type refuseEgress struct{}
 
 func (refuseEgress) RoundTrip(*http.Request) (*http.Response, error) {

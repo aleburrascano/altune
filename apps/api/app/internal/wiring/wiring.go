@@ -299,7 +299,6 @@ func (a *Module) wireFeatures(ctx context.Context, transport http.RoundTripper) 
 	if err != nil {
 		return features{}, fmt.Errorf("discovery: %w", err)
 	}
-	a.searchWiring.keepSearches(disc)
 	a.jobStarter.startDiscoveryBackgroundJobs(ctx, disc)
 	cat, err := a.libraryWiring.wireCatalog(ctx, transport, a.eventTap, disc)
 	if err != nil {

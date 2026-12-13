@@ -7,13 +7,11 @@ import (
 	"altune/api/search"
 	"altune/api/shared/background"
 	"altune/api/shared/config"
-	"altune/api/shared/ids"
 	"altune/api/shared/telemetry"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -56,8 +54,7 @@ func NewProviderTransport(metrics *telemetry.Registry) (http.RoundTripper, error
 
 type searchWiring struct {
 	infra
-	eventTap   *monitoring.EventTap
-	evalSearch *search.SearchService
+	eventTap *monitoring.EventTap
 }
 
 func (a *searchWiring) discoveryDeps(ctx context.Context, transport http.RoundTripper) search.Deps {
@@ -69,21 +66,6 @@ func (a *searchWiring) discoveryDeps(ctx context.Context, transport http.RoundTr
 	deps.ClientEvents = clientEventSink(a.cfg)
 	deps.Activity = a.eventTap
 	return deps
-}
-
-const behavioralRankingRefreshInterval = 30 * time.Minute
-
-type evalRunner func(ctx context.Context) (search.SmokeResult, error)
-
-func (a *searchWiring) keepSearches(disc *search.Module) {
-	a.evalSearch = disc.RankingOnlySearch()
-}
-
-func (a *searchWiring) buildEvalRunner() evalRunner {
-	evalSvc := a.evalSearch
-	return func(ctx context.Context) (search.SmokeResult, error) {
-		return search.RunSmokeEval(ctx, evalSvc, ids.SystemUserId())
-	}
 }
 
 func newOwnershipEnrichment(cat catalogWiring, bg *background.Tracker) (*search.OwnershipEnrichmentService, error) {

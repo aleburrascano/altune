@@ -139,10 +139,6 @@ func (a *jobStarter) startAcquisitionUpgrade(ctx context.Context, module *downlo
 
 func (a *jobStarter) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
 	a.startUnreleasedRefresh(ctx, disc)
-	if a.cfg.BehavioralRankingEnabled {
-		a.jobs.EveryInstance(ctx, jobs.BehavioralRankingRefresh, behavioralRankingRefreshInterval,
-			jobs.WarnOnFailure(jobs.BehavioralRankingRefresh, disc.Search.RefreshBehavioralScores))
-	}
 	a.startDiscographyPrune(ctx, disc)
 	a.startVocabularyRefresh(ctx, disc.SpellingHints, disc.Charts)
 }

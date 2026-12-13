@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 )
 
 const itunesAPIBaseURL = "https://itunes.apple.com"
@@ -23,40 +22,9 @@ func NewITunesAdapter(client *http.Client) *ITunesAdapter {
 	return &ITunesAdapter{client: client}
 }
 
-const itunesSearchTimeout = 4 * time.Second
-
 const itunesUserAgent = "Altune/1.0 (music manager; self-hosted)"
 
-func (a *ITunesAdapter) SearchTimeout() time.Duration { return itunesSearchTimeout }
-
 func (a *ITunesAdapter) Name() domain.Provider { return domain.ProviderITunes }
-
-func (a *ITunesAdapter) SupportedKinds() map[domain.ResultKind]bool {
-	return providers.AllSearchKinds()
-}
-
-func (a *ITunesAdapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
-	return providers.SearchAcrossKinds(ctx, a.Name().String(), query, kinds, a.SupportedKinds(),
-		func(ctx context.Context, kind domain.ResultKind) ([]domain.SearchResult, error) {
-			return a.searchKind(ctx, query, kind)
-		})
-}
-
-func (a *ITunesAdapter) searchKind(ctx context.Context, query string, kind domain.ResultKind) ([]domain.SearchResult, error) {
-	entity := itunesEntity(kind)
-	u := fmt.Sprintf(itunesAPIBaseURL+"/search?term=%s&entity=%s&country=US&limit=200", url.QueryEscape(query), entity)
-
-	var body itunesResponse
-	if err := a.getJSON(ctx, u, &body); err != nil {
-		return nil, err
-	}
-
-	var results []domain.SearchResult
-	for _, item := range body.Results {
-		results = append(results, mapITunesResult(item, kind))
-	}
-	return results, nil
-}
 
 func itunesEntity(kind domain.ResultKind) string {
 	switch kind {

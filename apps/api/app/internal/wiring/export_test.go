@@ -22,7 +22,6 @@ var (
 	Assemble        = assemble
 	ClientEventSink = clientEventSink
 	NewAlertMonitor = newAlertMonitor
-	NewEvalMeter    = newEvalMeter
 	SearchBaseDeps  = searchBaseDeps
 )
 

@@ -126,7 +126,7 @@ func (s *slateResolver) mergeRankEnrich(
 	stages *stageTimings,
 ) []domain.SearchResult {
 	_, rankDone := timeStage(ctx, s.now, "rank", &stages.rank)
-	ranked := RankPipelineWith(perProvider, queryNorm, s.ranking.RankOptions())
+	ranked := RankAsServed(perProvider, queryNorm, s.ranking.RankOptions())
 
 	for i := range ranked {
 		ranked[i].Signature = domain.ResultSignature(ranked[i])
@@ -139,14 +139,9 @@ func (s *slateResolver) mergeRankEnrich(
 	return ranked
 }
 
-func (s *slateResolver) rankVariants(
-	ctx context.Context,
-	query *domain.SearchQuery,
-) (withReshape, withoutReshape []domain.SearchResult) {
-	searchQuery := domain.SearchText(query.Raw)
-	queryNorm := music.NormalizeForMatch(searchQuery)
-	perProvider, _ := s.fan.fanOutLive(ctx, searchQuery, query.Kinds)
-	return RankPipeline(perProvider, queryNorm), RankPipelineNoReshape(perProvider, queryNorm)
+func (s *slateResolver) providerAnswers(ctx context.Context, query *domain.SearchQuery) [][]domain.SearchResult {
+	perProvider, _ := s.fan.fanOutLive(ctx, domain.SearchText(query.Raw), query.Kinds)
+	return perProvider
 }
 
 func (s *slateResolver) inspect(

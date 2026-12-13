@@ -8,7 +8,6 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
-	"altune/api/shared/random"
 	"context"
 	"fmt"
 	"log/slog"
@@ -32,7 +31,6 @@ type SearchService struct {
 type SearchOutput struct {
 	SearchId         string
 	QueryNorm        string
-	Explored         bool
 	Results          []domain.SearchResult
 	ProviderStatuses []domain.ProviderSearchResponse
 	Partial          bool
@@ -65,12 +63,10 @@ type Collaborators struct {
 	ResultCache   ports.ResultCache
 	ProviderCache ports.ProviderResultCache
 	HeldSlates    ports.HeldResultsCache
-	Behavior      BehavioralScorer
 
-	ExplorationDraw random.Unit
-	DeadlineTimer   clock.TimerFunc
-	Now             clock.Func
-	IDs             ids.Source
+	DeadlineTimer clock.TimerFunc
+	Now           clock.Func
+	IDs           ids.Source
 }
 
 func (c Collaborators) missing(bg *background.Tracker, breaker *CircuitBreaker) []string {
@@ -91,8 +87,6 @@ func (c Collaborators) missing(bg *background.Tracker, breaker *CircuitBreaker) 
 		{"resultCache", c.ResultCache == nil},
 		{"providerCache", c.ProviderCache == nil},
 		{"heldSlates", c.HeldSlates == nil},
-		{"behavior", c.Behavior == nil},
-		{"explorationDraw", c.ExplorationDraw == nil},
 		{"deadlineTimer", c.DeadlineTimer == nil},
 		{"now", c.Now == nil},
 		{"ids", c.IDs == nil},
@@ -112,17 +106,12 @@ type serviceConfig struct {
 }
 
 type SearchSettings struct {
-	TailDemotion        bool
-	CrossKindProminence bool
-	ExplorationRate     float64
-	Deadline            time.Duration
-	ProviderTimeouts    map[domain.Provider]time.Duration
+	TailDemotion     bool
+	Deadline         time.Duration
+	ProviderTimeouts map[domain.Provider]time.Duration
 }
 
 func (s SearchSettings) apply(cfg *serviceConfig) error {
-	if s.ExplorationRate < 0 {
-		return fmt.Errorf("%w: exploration rate must not be negative, got %v", domain.ErrInvalidSearchOption, s.ExplorationRate)
-	}
 	if s.Deadline < 0 {
 		return fmt.Errorf("%w: search deadline must not be negative, got %s", domain.ErrInvalidSearchOption, s.Deadline)
 	}
@@ -132,15 +121,9 @@ func (s SearchSettings) apply(cfg *serviceConfig) error {
 		}
 	}
 	cfg.ranking.TailDemotion = s.TailDemotion
-	cfg.ranking.CrossKindProminence = s.CrossKindProminence
-	cfg.ranking.ExplorationRate = s.ExplorationRate
 	cfg.deadline = s.Deadline
 	cfg.timeouts = s.ProviderTimeouts
 	return nil
-}
-
-func (s *SearchService) MaybeExplore(ranked []domain.SearchResult) ([]domain.SearchResult, bool) {
-	return s.ranking.MaybeExplore(ranked)
 }
 
 func (s *SearchService) CircuitBreaker() *CircuitBreaker {
@@ -151,7 +134,7 @@ func NewSearchService(bg *background.Tracker, providers []ports.SearchProvider, 
 	if missing := c.missing(bg, circuitBreaker); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s", domain.ErrSearchCollaboratorRequired, strings.Join(missing, ", "))
 	}
-	cfg := serviceConfig{awaitDeadline: noDeadline, ranking: RankingConfig{Behavior: c.Behavior, ExplorationDraw: c.ExplorationDraw}}
+	cfg := serviceConfig{awaitDeadline: noDeadline}
 	if err := settings.apply(&cfg); err != nil {
 		return nil, err
 	}
@@ -178,10 +161,7 @@ func assembleService(providers []ports.SearchProvider, circuitBreaker *CircuitBr
 	if err != nil {
 		return nil, fmt.Errorf("vocabulary ingestor: %w", err)
 	}
-	ranking, err := NewRankingExperiments(cfg.ranking, bg)
-	if err != nil {
-		return nil, fmt.Errorf("ranking experiments: %w", err)
-	}
+	ranking := NewRankingExperiments(cfg.ranking, bg)
 	cache := newSearchResultCache(c.ResultCache, c.HeldSlates)
 	return &SearchService{
 		circuitBreaker: circuitBreaker,
@@ -308,17 +288,14 @@ func (s *SearchService) execute(
 	}
 
 	shown := organic
-	explored := false
 	var slate BlendedSlate
 	if query.Offset == 0 {
-		shown, explored = s.MaybeExplore(organic)
 		slate = BuildBlendedSlate(shown, fullSlate)
 		s.recordFirstPageSideEffects(ctx, run, firstPage{
 			shown:     shown,
 			organic:   organic,
 			fullSlate: fullSlate,
 			related:   relatedGroups,
-			explored:  explored,
 			timing:    searchTiming{stages: stages, total: s.now().Sub(startedAt), cached: resolution.cached, partial: resolution.partial},
 		})
 	}
@@ -339,7 +316,6 @@ func (s *SearchService) execute(
 	return &SearchOutput{
 		SearchId:         run.searchId,
 		QueryNorm:        run.queryNorm,
-		Explored:         explored,
 		Results:          shown,
 		Total:            total,
 		Offset:           query.Offset,
@@ -359,7 +335,6 @@ type firstPage struct {
 	organic   []domain.SearchResult
 	fullSlate []domain.SearchResult
 	related   []domain.RelatedGroup
-	explored  bool
 	timing    searchTiming
 }
 
@@ -371,7 +346,7 @@ func (s *SearchService) recordFirstPageSideEffects(
 	if run.history == recordHistory {
 		s.history.Record(ctx, run.userId, run.query, run.queryNorm, run.startedAt)
 	}
-	s.telemetry.emit(ctx, run, page, s.ranking.ExplorationRate)
+	s.telemetry.emit(ctx, run, page)
 	s.vocab.Ingest(ctx, page.organic)
 }
 
@@ -386,18 +361,8 @@ func pageOf(ranked []domain.SearchResult, offset, limit int) []domain.SearchResu
 	return ranked[offset:end]
 }
 
-func (s *SearchService) RefreshBehavioralScores(ctx context.Context) error {
-	if err := s.ranking.RefreshBehavioralScores(ctx); err != nil {
-		return fmt.Errorf("refresh behavioral scores: %w", err)
-	}
-	return nil
-}
-
-func (s *SearchService) RankVariantsForEval(
-	ctx context.Context,
-	query *domain.SearchQuery,
-) (withReshape, withoutReshape []domain.SearchResult) {
-	return s.resolver.rankVariants(ctx, query)
+func (s *SearchService) ProviderAnswers(ctx context.Context, query *domain.SearchQuery) [][]domain.SearchResult {
+	return s.resolver.providerAnswers(ctx, query)
 }
 
 func (s *SearchService) InspectSearchWithStatuses(

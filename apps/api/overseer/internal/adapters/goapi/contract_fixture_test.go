@@ -95,17 +95,11 @@ func TestContract_EvalFixtureDecodes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AdminEval: %v", err)
 	}
-	if !got.Scored() {
-		t.Error("Scored() = false, want true")
+	if got.Enabled || got.State != "disabled" {
+		t.Errorf("got enabled=%v state=%q, want the eval reported disabled", got.Enabled, got.State)
 	}
-	if got.Baseline == nil {
-		t.Error("Baseline is nil")
-	}
-	if got.LastRun == nil {
-		t.Error("LastRun is nil")
-	}
-	if len(got.Queries) != 1 {
-		t.Errorf("len(Queries) = %d, want 1", len(got.Queries))
+	if got.Scored() {
+		t.Error("Scored() = true, want false for a disabled eval")
 	}
 }
 

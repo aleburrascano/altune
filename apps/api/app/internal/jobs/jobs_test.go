@@ -28,10 +28,10 @@ import (
 	"time"
 )
 
-var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.BehavioralRankingRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
+var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
-	want := map[jobs.Name]string{jobs.EvalMeter: "eval meter", jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.BehavioralRankingRefresh: "behavioral ranking refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
+	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
 	for name, wire := range want {
 		if string(name) != wire {
 			t.Errorf("job %q goes on the wire as %q, want %q", wire, name, wire)
@@ -56,20 +56,21 @@ func TestDisableAtStartup_AcceptsEveryJobButTheAlwaysOnErasure(t *testing.T) {
 }
 
 func TestAlertable_PinnedInOrder(t *testing.T) {
-	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.BehavioralRankingRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
+	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.TelemetryRefusalFlush}
 	if got := jobs.AlertableJobs(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Alertable() = %v, want %v", got, want)
 	}
 }
 
-func TestAlertable_OnlyStreamRecoveryIsExcluded(t *testing.T) {
+func TestAlertable_StreamRecoveryAndTheSLOJobsAreExcluded(t *testing.T) {
+	excludedJobs := map[jobs.Name]bool{jobs.StreamRecovery: true, jobs.SLOLive: true, jobs.SLORollup: true, jobs.RouteOutcomeFlush: true}
 	alertable := map[jobs.Name]bool{}
 	for _, name := range jobs.AlertableJobs() {
 		alertable[name] = true
 	}
 	for _, name := range everyName {
-		if excluded := name == jobs.StreamRecovery; alertable[name] == excluded {
-			t.Errorf("job %q alertable=%v excluded=%v: exactly one must hold", name, alertable[name], excluded)
+		if alertable[name] == excludedJobs[name] {
+			t.Errorf("job %q alertable=%v excluded=%v: exactly one must hold", name, alertable[name], excludedJobs[name])
 		}
 	}
 }
@@ -102,7 +103,7 @@ func TestDisableAtStartup_LogsEachJobItTurnsOffOnce(t *testing.T) {
 }
 
 func TestDisableAtStartup_AnUnknownOrAlwaysOnJobFailsStartup(t *testing.T) {
-	for _, raw := range []string{"nope", "alert monitor", "eval meter", "deleted identity erasure"} {
+	for _, raw := range []string{"nope", "alert monitor", "deleted identity erasure"} {
 		var r jobs.Runner
 		err := r.DisableAtStartup(t.Context(), []string{raw})
 		if err == nil || !strings.Contains(err.Error(), "DISABLED_JOBS: unknown job") || !strings.Contains(err.Error(), raw) {
@@ -295,14 +296,14 @@ func TestEveryInstance_RunsWithoutLeadershipAndHonoursItsKillSwitch(t *testing.T
 		t.Cleanup(cancel)
 
 		var runs atomic.Int32
-		r.EveryInstance(ctx, jobs.BehavioralRankingRefresh, time.Millisecond, func(context.Context) error {
+		r.EveryInstance(ctx, jobs.RouteOutcomeFlush, time.Millisecond, func(context.Context) error {
 			runs.Add(1)
 			return nil
 		})
 
 		waitForAtLeast(t, &runs, 3)
-		if _, ok := r.SetEnabled(jobs.BehavioralRankingRefresh, false); !ok {
-			t.Fatal("SetEnabled must find the behavioral ranking refresh job")
+		if _, ok := r.SetEnabled(jobs.RouteOutcomeFlush, false); !ok {
+			t.Fatal("SetEnabled must find the route outcome flush job")
 		}
 		time.Sleep(30 * time.Millisecond)
 		baseline := runs.Load()
@@ -348,7 +349,7 @@ func TestWait_BlocksWhileAJobRunIsInFlight(t *testing.T) {
 		started := make(chan struct{})
 		release := make(chan struct{})
 		var once sync.Once
-		r.EveryInstance(ctx, jobs.BehavioralRankingRefresh, time.Hour, func(context.Context) error {
+		r.EveryInstance(ctx, jobs.RouteOutcomeFlush, time.Hour, func(context.Context) error {
 			once.Do(func() { close(started) })
 			<-release
 			return nil
@@ -606,42 +607,18 @@ func TestTicker_TheAlertMonitorEvaluatesOnlyDuringItsTerm(t *testing.T) {
 	})
 }
 
-func TestTicker_TheEvalMeterRunsOnlyDuringItsTerm(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := leading()
-		r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-
-		var runs atomic.Int32
-		meter, err := monitoring.NewEvalMeter(clock.Now, func(context.Context) (monitoring.EvalMeterResult, error) {
-			runs.Add(1)
-			return monitoring.EvalMeterResult{}, nil
-		}, r.Control(jobs.EvalMeter).Disabled)
-		if err != nil {
-			t.Fatalf("NewEvalMeter: %v", err)
-		}
-		r.Ticker(jobs.EvalMeter, leaderLoopTick, meter.Pass)
-		lead(t, &r, e)
-
-		assertPassesFollowTheTerm(t, e, &runs, time.Sleep)
-	})
-}
-
-func TestTicker_LosingTheTermCutsOffAnEvalMidRun(t *testing.T) {
+func TestTicker_LosingTheTermCutsOffAPassMidRun(t *testing.T) {
 	e := leading()
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
 
 	started := make(chan struct{})
 	stoppedBecause := make(chan error, 1)
-	meter, err := monitoring.NewEvalMeter(clock.Now, func(runCtx context.Context) (monitoring.EvalMeterResult, error) {
+	r.Ticker(jobs.AlertMonitor, time.Hour, func(runCtx context.Context) error {
 		close(started)
 		<-runCtx.Done()
 		stoppedBecause <- context.Cause(runCtx)
-		return monitoring.EvalMeterResult{}, runCtx.Err()
-	}, r.Control(jobs.EvalMeter).Disabled)
-	if err != nil {
-		t.Fatalf("NewEvalMeter: %v", err)
-	}
-	r.Ticker(jobs.EvalMeter, time.Hour, meter.Pass)
+		return runCtx.Err()
+	})
 	lead(t, &r, e)
 	<-started
 
@@ -797,11 +774,11 @@ func TestTicker_RefusesAJobTheTableRunsOnEveryInstance(t *testing.T) {
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
 
 	msg := registrationPanic(func() {
-		r.Ticker(jobs.BehavioralRankingRefresh, time.Hour, func(context.Context) error { return nil })
+		r.Ticker(jobs.RouteOutcomeFlush, time.Hour, func(context.Context) error { return nil })
 	})
 
-	if !strings.Contains(msg, string(jobs.BehavioralRankingRefresh)) {
-		t.Fatalf("Ticker(%q) panic = %q, want a refusal naming the job", jobs.BehavioralRankingRefresh, msg)
+	if !strings.Contains(msg, string(jobs.RouteOutcomeFlush)) {
+		t.Fatalf("Ticker(%q) panic = %q, want a refusal naming the job", jobs.RouteOutcomeFlush, msg)
 	}
 }
 
@@ -812,7 +789,7 @@ func TestRunner_RefusesToRegisterAJobWithoutATicker(t *testing.T) {
 		r.Ticker("rollup", time.Hour, func(context.Context) error { return nil })
 	})
 	everyMsg := registrationPanic(func() {
-		r.EveryInstance(t.Context(), jobs.BehavioralRankingRefresh, time.Hour, func(context.Context) error { return nil })
+		r.EveryInstance(t.Context(), jobs.RouteOutcomeFlush, time.Hour, func(context.Context) error { return nil })
 	})
 
 	noClock := jobs.Runner{NewTicker: clock.NewTicker}
@@ -828,7 +805,7 @@ func TestRunner_RefusesToRegisterAJobWithoutATicker(t *testing.T) {
 }
 
 func TestEveryInstance_RefusesEveryLeaderOnlyJob(t *testing.T) {
-	leaderOnly := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.EvalMeter, jobs.AlertMonitor}
+	leaderOnly := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.AlertMonitor}
 	for _, name := range leaderOnly {
 		t.Run(string(name), func(t *testing.T) {
 			r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}

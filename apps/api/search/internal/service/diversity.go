@@ -5,40 +5,6 @@ import (
 	"altune/api/shared/music"
 )
 
-const (
-	diversityWindow   = 10
-	maxPerArtistInTop = 3
-)
-
-func EnforceDiversity(results []domain.SearchResult) []domain.SearchResult {
-	windowSize := diversityWindow
-	if len(results) < windowSize {
-		windowSize = len(results)
-	}
-	window := results[:windowSize]
-	rest := results[windowSize:]
-
-	artistCount := make(map[string]int)
-	kept := make([]domain.SearchResult, 0, diversityWindow)
-	overflow := make([]domain.SearchResult, 0)
-
-	for _, r := range window {
-		artist := music.NormalizeForMatch(r.Subtitle)
-		if artist != "" && artistCount[artist] >= maxPerArtistInTop {
-			overflow = append(overflow, r)
-			continue
-		}
-		artistCount[artist]++
-		kept = append(kept, r)
-	}
-
-	out := make([]domain.SearchResult, 0, len(results))
-	out = append(out, kept...)
-	out = append(out, overflow...)
-	out = append(out, rest...)
-	return out
-}
-
 func DropCollabArtistCards(results []domain.SearchResult) []domain.SearchResult {
 	fans := make(map[string]int64)
 	for _, r := range results {

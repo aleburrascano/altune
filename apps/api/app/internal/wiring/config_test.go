@@ -30,7 +30,6 @@ func TestDeps_CopiesEachConfigValueIntoItsOwnField(t *testing.T) {
 	}
 	wantSearch := search.SearchSettings{
 		Deadline:         1 * time.Second,
-		ExplorationRate:  0.25,
 		ProviderCacheTTL: 2 * time.Minute,
 	}
 	if deps.Search != wantSearch {
@@ -54,9 +53,6 @@ func TestDeps_EachConfigSwitchTurnsOnOnlyItsOwnSetting(t *testing.T) {
 		wantUnreleased search.UnreleasedSettings
 	}{
 		{"TailDemotionEnabled", func(c *config.Config) { c.TailDemotionEnabled = true }, search.ProviderSettings{}, search.SearchSettings{TailDemotion: true}, search.UnreleasedSettings{}},
-		{"CrossKindProminenceEnabled", func(c *config.Config) { c.CrossKindProminenceEnabled = true }, search.ProviderSettings{}, search.SearchSettings{CrossKindProminence: true}, search.UnreleasedSettings{}},
-		{"ExplorationEnabled", func(c *config.Config) { c.ExplorationEnabled = true }, search.ProviderSettings{}, search.SearchSettings{Exploration: true}, search.UnreleasedSettings{}},
-		{"BehavioralRankingEnabled", func(c *config.Config) { c.BehavioralRankingEnabled = true }, search.ProviderSettings{}, search.SearchSettings{BehavioralRanking: true}, search.UnreleasedSettings{}},
 		{"UnreleasedSource=cache", func(c *config.Config) { c.UnreleasedSource = "cache" }, search.ProviderSettings{}, search.SearchSettings{}, search.UnreleasedSettings{ServeFromCache: true}},
 	}
 	for _, tt := range tests {
@@ -82,7 +78,6 @@ func distinctDiscoveryConfig() *config.Config {
 		GoogleSheetsAPIKey:                "sheets-key",
 		TrackerHubSheetID:                 "hub-sheet",
 		DiscoverySearchDeadline:           1 * time.Second,
-		ExplorationRate:                   0.25,
 		DiscoveryProviderCacheTTL:         2 * time.Minute,
 		GeniusUnreleasedMaxPages:          4,
 		GeniusUnreleasedMaxDetails:        5,

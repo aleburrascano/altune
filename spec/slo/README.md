@@ -48,14 +48,14 @@ A key under `metricSource.spec` names a field of the end event, or of the start 
 
 An event an SLO names that no client sends yet is `planned` in the catalog, and the mark is removed the day the event ships. `node scripts/spec/genspec.mjs --uses <event>` lists the SLOs that name an event, which is what to read before changing or removing one.
 
-## Alerts
+## Burn status
 
-`_global.yaml` is the one source of every alert number. The go-api email notifier sends the alert to `ALERT_EMAIL_TO`; the overseer has no notifier and only shows the result.
+SLOs are measured and reported, never alerted: nothing pages or emails when one burns, and a failing SLO job raises no alert either. `_global.yaml` keeps its OpenSLO alert policy because it is the one source of the numbers that set an SLO's `burning` status on `/observe/slos`.
 
-- `budget-burning-fast` fires when the burn rate is at least `threshold` (14.4, which is 2% of a 30 day budget and 2.14% of this 4 week window) over both `lookbackWindow` (1 h) and `alertAfter` (5 min).
-- No SLO can burn faster than `1 / (1 - target)` times, so the evaluator pages at the lower of `threshold` and that number. An SLO with a target under about 93% therefore pages only when every event in both windows is bad.
-- The evidence floor keeps one person's handful of events from paging: the long window needs at least `altune.app/min-total` events, and at least `altune.app/min-bad` of them bad. Both are annotations on the condition, written as strings.
-- `alertWhenNoData: true` means the evaluator is stale or failing. It never means that no events arrived: nobody uses the app for 8 hours a night, so a quiet night stays silent.
+- An SLO reports `burning` when the burn rate is at least `threshold` (14.4, which is 2% of a 30 day budget and 2.14% of this 4 week window) over both `lookbackWindow` (1 h) and `alertAfter` (5 min).
+- No SLO can burn faster than `1 / (1 - target)` times, so the evaluator uses the lower of `threshold` and that number. An SLO with a target under about 93% therefore reports `burning` only when every event in both windows is bad.
+- The evidence floor keeps one person's handful of events from marking an SLO `burning`: the long window needs at least `altune.app/min-total` events, and at least `altune.app/min-bad` of them bad. Both are annotations on the condition, written as strings.
+- An evaluator that is stale or failing shows the SLO as stale. No events arriving never does: nobody uses the app for 8 hours a night.
 
 ## Check
 

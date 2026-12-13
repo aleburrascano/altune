@@ -26,7 +26,6 @@ type (
 	DeezerArtistID          = domain.DeezerArtistID
 	ProviderMetricsSnapshot = telemetry.Snapshot
 	SearchProvider          = ports.SearchProvider
-	SmokeQueryResult        = service.SmokeQueryResult
 	UnreleasedDueArtist     = ports.UnreleasedDueArtist
 	UnreleasedStore         = memory.UnreleasedStore
 )

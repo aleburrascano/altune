@@ -38,10 +38,6 @@ func (p BurnPolicy) EffectiveThreshold(target float64) float64 {
 	return math.Min(p.Threshold, 1/(1-target))
 }
 
-func (p BurnPolicy) Latch() time.Duration {
-	return p.Long
-}
-
 func (p BurnPolicy) SampleRetention() time.Duration {
 	return p.Long + time.Minute
 }

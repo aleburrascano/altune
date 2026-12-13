@@ -30,15 +30,11 @@ func newSearchTelemetry(eventStore ports.EventStore, activity ports.ActivityFeed
 	return &SearchTelemetry{eventStore: eventStore, activity: activity, bg: bg}
 }
 
-func (t *SearchTelemetry) emit(parentCtx context.Context, run searchRun, page firstPage, explorationRate float64) {
+func (t *SearchTelemetry) emit(parentCtx context.Context, run searchRun, page firstPage) {
 	if err := ids.GuardNotSystem(run.userId); err != nil {
 		return
 	}
 	fields := searchPerformedPayload(page.shown, shownSignatures(page.fullSlate, page.related))
-	if page.explored {
-		fields.Exploration = true
-		fields.ExplorationRate = &explorationRate
-	}
 	page.timing.addTo(&fields)
 	payload, err := fields.payload()
 	if err != nil {
@@ -65,8 +61,6 @@ type searchPerformedFields struct {
 	PipelineVersion string
 	ShownSignatures []string
 	Top             []shownTop
-	Exploration     bool
-	ExplorationRate *float64
 	FanoutMs        int64
 	RankMs          int64
 	ArtworkMs       int64
@@ -103,12 +97,6 @@ func (f searchPerformedFields) payload() (domain.EventPayload, error) {
 	}
 	if len(top) > 0 {
 		fields = append(fields, domain.Field("top", top))
-	}
-	if f.Exploration {
-		fields = append(fields, domain.Field("exploration", f.Exploration))
-	}
-	if f.ExplorationRate != nil {
-		fields = append(fields, domain.Field("exploration_rate", *f.ExplorationRate))
 	}
 	return eventPayload(fields...)
 }

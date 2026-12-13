@@ -85,10 +85,7 @@ type SLOEvaluator struct {
 	slowestTook time.Duration
 }
 
-var (
-	_ ports.SLOBurnReader   = (*SLOEvaluator)(nil)
-	_ ports.SLOReportReader = (*SLOEvaluator)(nil)
-)
+var _ ports.SLOReportReader = (*SLOEvaluator)(nil)
 
 func NewSLOEvaluator(d SLOEvalDeps) (*SLOEvaluator, error) {
 	if d.Store == nil || d.Clock == nil {
@@ -262,27 +259,6 @@ func (e *SLOEvaluator) liveGroup(ctx context.Context, g liveGroup, now time.Time
 		r.liveAt, r.liveStale = now, false
 	}
 	return max(tookLong, tookShort), err
-}
-
-func (e *SLOEvaluator) BurnWindows(slo string) (long, short domain.WindowCounts, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	r := e.results[slo]
-	if r == nil || r.liveAt.IsZero() {
-		return long, short, ErrSLONotEvaluated
-	}
-	if r.liveStale {
-		return r.long, r.short, ErrSLOStale
-	}
-	return r.long, r.short, nil
-}
-
-func (e *SLOEvaluator) Conditions() []domain.Condition {
-	var members []sloMember
-	for _, g := range e.live {
-		members = append(members, g.members...)
-	}
-	return featureBurnConditions(members, e, e.clock)
 }
 
 func dayStart(t time.Time) time.Time {

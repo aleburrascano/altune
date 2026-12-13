@@ -72,13 +72,9 @@ type ProviderSettings struct {
 }
 
 type SearchSettings struct {
-	Deadline            time.Duration
-	TailDemotion        bool
-	CrossKindProminence bool
-	Exploration         bool
-	ExplorationRate     float64
-	BehavioralRanking   bool
-	ProviderCacheTTL    time.Duration
+	Deadline         time.Duration
+	TailDemotion     bool
+	ProviderCacheTTL time.Duration
 }
 
 type UnreleasedSettings struct {
@@ -941,7 +937,7 @@ func (p *searchPlan) choose(name string) {
 func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBreaker) (*service.SearchService, error) {
 	p := newSearchPlan()
 	planRanking(p, w.deps.Search, w.stores)
-	planExplorationAndDeadline(p, w.deps.Search)
+	planDeadline(p, w.deps.Search)
 	if err := planArtworkAndRelated(p, w, breaker); err != nil {
 		return nil, err
 	}
@@ -982,17 +978,9 @@ func planRanking(p *searchPlan, settings SearchSettings, s storeSet) {
 		p.settings.TailDemotion = true
 		p.choose("tail_demotion")
 	}
-	if settings.CrossKindProminence {
-		p.settings.CrossKindProminence = true
-		p.choose("cross_kind_prominence")
-	}
 }
 
-func planExplorationAndDeadline(p *searchPlan, settings SearchSettings) {
-	if settings.Exploration && settings.ExplorationRate > 0 {
-		p.settings.ExplorationRate = settings.ExplorationRate
-		p.choose("exploration")
-	}
+func planDeadline(p *searchPlan, settings SearchSettings) {
 	if settings.Deadline > 0 {
 		p.settings.Deadline = settings.Deadline
 		p.choose("deadline")
@@ -1116,24 +1104,8 @@ func planVocabulary(p *searchPlan, s storeSet) {
 func planRecording(p *searchPlan, w wiring) error {
 	p.collaborators.Events = w.stores.Events
 	p.choose("event_store")
-	if err := planBehavioralRanking(p, w); err != nil {
-		return err
-	}
 	p.collaborators.Activity = w.deps.Activity
 	p.choose("activity")
-	return nil
-}
-
-func planBehavioralRanking(p *searchPlan, w wiring) error {
-	if !w.deps.Search.BehavioralRanking {
-		return nil
-	}
-	scoring, err := service.NewBehavioralScoring(service.NewSatisfactionConsumer(w.stores.Events), clock.Now)
-	if err != nil {
-		return fmt.Errorf("build behavioral ranking: %w", err)
-	}
-	p.collaborators.Behavior = scoring
-	p.choose("behavioral_ranking")
 	return nil
 }
 

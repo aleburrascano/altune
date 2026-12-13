@@ -265,73 +265,6 @@ func TestLoad_CORSOriginsAccepted(t *testing.T) {
 	}
 }
 
-func TestLoad_ExplorationRateOutOfRange(t *testing.T) {
-	tests := []struct {
-		name string
-		rate string
-	}{
-		{name: "percent mistaken for fraction", rate: "3"},
-		{name: "just above one", rate: "1.5"},
-		{name: "negative", rate: "-0.1"},
-		{name: "not a number", rate: "NaN"},
-		{name: "infinite", rate: "Inf"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			setEnv(t, validConfigEnv(map[string]string{
-				"EXPLORATION_RATE": tt.rate,
-			}))
-
-			_, err := config.Load()
-			if err == nil {
-				t.Fatalf("expected error for EXPLORATION_RATE=%s", tt.rate)
-			}
-			if !searchString(err.Error(), "EXPLORATION_RATE") {
-				t.Errorf("expected error to name EXPLORATION_RATE, got: %v", err)
-			}
-		})
-	}
-}
-
-func TestLoad_ExplorationRateInRange(t *testing.T) {
-	tests := []struct {
-		name string
-		rate string
-		want float64
-	}{
-		{name: "off", rate: "0", want: 0},
-		{name: "three percent", rate: "0.03", want: 0.03},
-		{name: "always explore", rate: "1", want: 1},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			setEnv(t, validConfigEnv(map[string]string{
-				"EXPLORATION_RATE": tt.rate,
-			}))
-
-			cfg, err := config.Load()
-			if err != nil {
-				t.Fatalf("unexpected error for EXPLORATION_RATE=%s: %v", tt.rate, err)
-			}
-			if cfg.ExplorationRate != tt.want {
-				t.Errorf("expected ExplorationRate=%v, got %v", tt.want, cfg.ExplorationRate)
-			}
-		})
-	}
-}
-
-func TestLoad_ExplorationRateDefault(t *testing.T) {
-	setEnv(t, validConfigEnv(nil))
-
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("unexpected error with default EXPLORATION_RATE: %v", err)
-	}
-	if cfg.ExplorationRate != 0.03 {
-		t.Errorf("expected default exploration_rate=0.03, got %v", cfg.ExplorationRate)
-	}
-}
-
 func TestLoad_MusicBrainzUAWithoutContact(t *testing.T) {
 	setEnv(t, validConfigEnv(map[string]string{
 		"MUSICBRAINZ_USER_AGENT": "altune/0.1",
@@ -633,7 +566,6 @@ func setEnv(t *testing.T, vars map[string]string) {
 		"OCI_S3_SECRET_KEY", "OCI_S3_BUCKET", "OCI_S3_REGION",
 		"MUSIC_DIR", "MUSIC_DIR_TIMEOUT", "FFMPEG_LOCATION", "YTDLP_COOKIE_FILE",
 		"ACQUISITION_CONCURRENCY", "ACQUISITION_DRAIN_BUDGET_SECONDS",
-		"EXPLORATION_RATE",
 		"DB_POOL_MAX_CONNS", "PLAYBACK_QUEUE_RATE_EVERY", "PLAYBACK_QUEUE_RATE_BURST", "PLAYBACK_ERASURE_SCAN_TIMEOUT", "PLAYBACK_NOW_PLAYING_LOOKUP_TIMEOUT", "ACQUISITION_FILE_HOST_PAGE_TIMEOUT", "ACQUISITION_DEEZER_PREVIEW_TIMEOUT", "REDIS_POOL_SIZE", "YTDLP_JS_RUNTIME", "YTDLP_REMOTE_COMPONENTS",
 		"ALERT_WEBHOOK_URL", "RESEND_API_KEY", "ALERT_EMAIL_TO",
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
@@ -1244,7 +1176,7 @@ func TestLoad_DisabledJobs(t *testing.T) {
 	}{
 		{name: "unset", set: false, want: nil},
 		{name: "empty", env: "", set: true, want: nil},
-		{name: "trims whitespace", env: "eval meter, stream recovery", set: true, want: []string{"eval meter", "stream recovery"}},
+		{name: "trims whitespace", env: "slo rollup, stream recovery", set: true, want: []string{"slo rollup", "stream recovery"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2275,37 +2207,6 @@ func TestValidate_UnreleasedSourceIsStoreOrCache(t *testing.T) {
 			_, err := config.Load()
 			if (err != nil) != wantErr || (err != nil && !strings.Contains(err.Error(), source)) {
 				t.Fatalf("Load err = %v, wantErr %v (an error must name %q)", err, wantErr, source)
-			}
-		})
-	}
-}
-
-func TestLoad_SLOEvalIsOffUnlessOn(t *testing.T) {
-	for value, want := range map[string]bool{"unset": false, "off": false, "on": true} {
-		t.Run(value, func(t *testing.T) {
-			overrides := map[string]string{}
-			if value != "unset" {
-				overrides["SLO_EVAL"] = value
-			}
-			setEnv(t, validConfigEnv(overrides))
-			cfg, err := config.Load()
-			if err != nil {
-				t.Fatalf("Load = %v", err)
-			}
-			if got := cfg.Capabilities().HasSLOEval(); got != want {
-				t.Errorf("HasSLOEval = %v, want %v", got, want)
-			}
-		})
-	}
-}
-
-func TestValidate_SLOEvalRefusesAnythingButOnAndOff(t *testing.T) {
-	for _, value := range []string{"true", "ON", "1", " "} {
-		t.Run(value, func(t *testing.T) {
-			setEnv(t, validConfigEnv(map[string]string{"SLO_EVAL": value}))
-			_, err := config.Load()
-			if err == nil || !strings.Contains(err.Error(), "SLO_EVAL") {
-				t.Errorf("Load err = %v, want an error naming SLO_EVAL", err)
 			}
 		})
 	}

@@ -8,44 +8,6 @@ import (
 	"testing"
 )
 
-const diversityWindow = 10
-
-func TestEnforceDiversity(t *testing.T) {
-	var results []domain.SearchResult
-	for i := 0; i < 6; i++ {
-		results = append(results, memory.TrackResult(domain.ProviderDeezer, "",
-			"Song "+string(rune('A'+i)), "Same Artist", memory.WithPopularity(float64(90-i))))
-	}
-	for i := 0; i < 8; i++ {
-		results = append(results, memory.TrackResult(domain.ProviderDeezer, "",
-			"Other "+string(rune('A'+i)), "Other Artist "+string(rune('A'+i)), memory.WithPopularity(50)))
-	}
-
-	diverse := service.EnforceDiversity(results)
-
-	firstFourPos := []int{}
-	for i, r := range diverse {
-		if r.Subtitle == "Same Artist" {
-			firstFourPos = append(firstFourPos, i)
-		}
-		if len(firstFourPos) == 4 {
-			break
-		}
-	}
-	if len(firstFourPos) < 4 {
-		t.Fatalf("expected at least 4 Same Artist results, got %d", len(firstFourPos))
-	}
-	if firstFourPos[3] <= firstFourPos[2] {
-		t.Errorf("4th Same Artist at pos %d should be after 3rd at pos %d (overflow pushed down)",
-			firstFourPos[3], firstFourPos[2])
-	}
-	for i := 0; i < 3; i++ {
-		if firstFourPos[i] >= diversityWindow {
-			t.Errorf("expected first 3 Same Artist within window, #%d at position %d", i+1, firstFourPos[i])
-		}
-	}
-}
-
 func TestCollapseArtistDuplicates(t *testing.T) {
 	t.Run("groups same-name artists keeping highest popularity", func(t *testing.T) {
 		results := []domain.SearchResult{
@@ -153,12 +115,28 @@ func TestDropCollabArtistCards_LeavesSongsWithCollabCreditsAlone(t *testing.T) {
 	}
 }
 
-func TestReshape_DropsCollabArtistCards(t *testing.T) {
+func TestRankAsServed_DropsCollabArtistCards(t *testing.T) {
 	yachty := memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty", memory.WithFanCount(5_000_000))
 	collab := memory.ArtistResult(domain.ProviderDeezer, "10", "DDG, Lil Yachty")
 
-	if got := service.Reshape([]domain.SearchResult{yachty, collab}); len(got) != 1 {
+	got := service.RankAsServed([][]domain.SearchResult{{yachty, collab}}, "lil yachty", service.RankOptions{})
+	if len(got) != 1 {
 		t.Fatalf("got %v, want only Lil Yachty", memory.Titles(got))
+	}
+}
+
+func TestRankAsServed_ShowsSameNameArtistsAsOneCard(t *testing.T) {
+	big := memory.ArtistResult(domain.ProviderDeezer, "1", "Nirvana", memory.WithFanCount(5_000_000))
+	small := memory.ArtistResult(domain.ProviderDeezer, "2", "Nirvana", memory.WithFanCount(1_200))
+	song := memory.TrackResult(domain.ProviderDeezer, "t1", "Lithium", "Nirvana")
+
+	got := service.RankAsServed([][]domain.SearchResult{{big, small, song}}, "nirvana", service.RankOptions{})
+	cards := slices.DeleteFunc(slices.Clone(got), func(r domain.SearchResult) bool { return r.Kind != domain.ResultKindArtist })
+	if len(cards) != 1 {
+		t.Fatalf("got %d Nirvana cards in %v, want 1", len(cards), memory.Titles(got))
+	}
+	if n := len(cards[0].Extras.CollapsedArtists); n != 1 {
+		t.Errorf("the Nirvana card lists %d similarly named artists, want 1", n)
 	}
 }
 

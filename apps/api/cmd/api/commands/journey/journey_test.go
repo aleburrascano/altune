@@ -221,8 +221,8 @@ func TestRankingOnlySearcherComesFromTheDiscoveryTable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RankingOnlySearcher: %v", err)
 	}
-	if _, ok := searcher.(*search.SearchService); !ok {
-		t.Errorf("searcher = %T, want the table's ranking-only search service", searcher)
+	if searcher == nil {
+		t.Error("searcher = nil, want the table's ranking-only search service")
 	}
 }
 

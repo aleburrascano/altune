@@ -37,7 +37,7 @@ type Downloader interface {
 	Download(ctx context.Context, url string, outDir string) (download.FetchedAudio, error)
 }
 
-func RankingOnlySearcher(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (Searcher, error) {
+func RankingOnlySearcher(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.SearchService, error) {
 	tracker, err := app.NewTracker(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("new tracker: %w", err)

@@ -481,9 +481,6 @@ func TestSearchSettings_EachSwitchAddsItsOptionOnlyWhenOn(t *testing.T) {
 		option  string
 	}{
 		{"TailDemotion", func(h *harness) { h.deps.Search.TailDemotion = true }, "tail_demotion"},
-		{"CrossKindProminence", func(h *harness) { h.deps.Search.CrossKindProminence = true }, "cross_kind_prominence"},
-		{"Exploration", func(h *harness) { h.deps.Search.Exploration, h.deps.Search.ExplorationRate = true, 0.1 }, "exploration"},
-		{"BehavioralRanking", func(h *harness) { h.deps.Search.BehavioralRanking = true }, "behavioral_ranking"},
 		{"Pool", func(h *harness) { h.deps.Pool = unreachablePool(h.t) }, "favorites"},
 		{"Redis", func(h *harness) {
 			h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
@@ -503,50 +500,6 @@ func TestSearchSettings_EachSwitchAddsItsOptionOnlyWhenOn(t *testing.T) {
 				t.Errorf("%s on, yet search was not given %q; options %v", tt.setting, tt.option, on.searchOptions())
 			}
 		})
-	}
-}
-
-func twoResults() []domain.SearchResult {
-	return []domain.SearchResult{memory.NewResult(0, "First"), memory.NewResult(0, "Second")}
-}
-
-func TestSearchSettings_ExplorationUsesTheConfiguredRate(t *testing.T) {
-	tests := []struct {
-		name        string
-		exploration bool
-		rate        float64
-		want        bool
-	}{
-		{"on at rate 1 always explores", true, 1, true},
-		{"on at rate 0 never explores", true, 0, false},
-		{"off ignores the rate", false, 1, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			h := newHarness(t, everyProviderOff())
-			h.deps.Search.Exploration = tt.exploration
-			h.deps.Search.ExplorationRate = tt.rate
-
-			if _, explored := h.start().Search.MaybeExplore(twoResults()); explored != tt.want {
-				t.Errorf("explored = %v, want %v", explored, tt.want)
-			}
-		})
-	}
-}
-
-func TestSearchSettings_BehavioralRankingReadsTheEventStoreOnlyWhenOn(t *testing.T) {
-	for _, on := range []bool{false, true} {
-		h := newHarness(t, everyProviderOff())
-		h.deps.Pool = unreachablePool(t)
-		h.deps.Search.BehavioralRanking = on
-
-		err := h.start().Search.RefreshBehavioralScores(t.Context())
-		if on && err == nil {
-			t.Error("behavioral ranking on, yet refreshing never asked the unreachable event store")
-		}
-		if !on && err != nil {
-			t.Errorf("behavioral ranking off, yet refreshing asked the event store: %v", err)
-		}
 	}
 }
 
@@ -934,9 +887,6 @@ func everySearchSettingOn(h *harness) {
 	h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
 	h.deps.Activity = &activityRecorder{}
 	h.deps.Search.TailDemotion = true
-	h.deps.Search.CrossKindProminence = true
-	h.deps.Search.Exploration = true
-	h.deps.Search.BehavioralRanking = true
 }
 
 func TestRankingOnlySearch_RanksWithoutDeadlineArtworkResultCachesOrRecording(t *testing.T) {
@@ -945,7 +895,7 @@ func TestRankingOnlySearch_RanksWithoutDeadlineArtworkResultCachesOrRecording(t 
 	h.start().RankingOnlySearch()
 
 	assertLines(t, h.optionsLoggedAs("discovery.ranking_only_search"), []string{
-		"history", "tail_demotion", "cross_kind_prominence", "vocabulary",
+		"history", "tail_demotion", "vocabulary",
 	})
 }
 
@@ -1045,15 +995,6 @@ func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T)
 	}
 	if got[0].ISRC != "" {
 		t.Errorf("ISRC = %q, want none: the merged track cannot prove the ISRC is its own", got[0].ISRC)
-	}
-}
-
-func TestCollapseArtistDuplicates_FoldsCardsWhoseNamesDifferOnlyInCaseAndAccents(t *testing.T) {
-	accented := memory.ArtistResult(domain.ProviderDeezer, "1", "Beyoncé")
-	plain := memory.ArtistResult(domain.ProviderSpotify, "2", "BEYONCE")
-
-	if got := service.CollapseArtistDuplicates([]domain.SearchResult{accented, plain}); len(got) != 1 {
-		t.Fatalf("got %d artist cards, want one", len(got))
 	}
 }
 
