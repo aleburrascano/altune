@@ -1631,7 +1631,7 @@ export interface components {
       readonly artwork_url: null | string;
       readonly identity_key: string;
       readonly key: string;
-      readonly most_recent_added_at?: string;
+      readonly most_recent_added_at: string;
       readonly track_count: number;
       readonly year: null | number;
     };
@@ -1644,7 +1644,7 @@ export interface components {
       readonly artwork_url: null | string;
       readonly identity_key: string;
       readonly key: string;
-      readonly most_recent_added_at?: string;
+      readonly most_recent_added_at: string;
       readonly track_count: number;
     };
     readonly ArtworkPath:
@@ -1679,8 +1679,8 @@ export interface components {
       readonly le_ms: string;
     };
     readonly CacheDTO: {
-      readonly fetched_at?: null | string;
-      readonly hit?: boolean;
+      readonly fetched_at: null | string;
+      readonly hit: boolean;
     };
     readonly CapturedRecord: {
       readonly attrs?: Record<string, string>;
@@ -1874,16 +1874,16 @@ export interface components {
       readonly title: string;
     };
     readonly DeezerEnrichmentResponseDTO: {
-      readonly bpm?: number;
+      readonly bpm: number;
       readonly degraded: boolean;
       readonly explicit: boolean;
       readonly featured_artists?: readonly components['schemas']['SearchFeaturedArtistDTO'][];
-      readonly gain?: number;
+      readonly gain: number;
       readonly genres: readonly string[];
       readonly has_content: boolean;
       readonly label: string;
-      readonly record_type?: components['schemas']['RecordType'];
-      readonly upc?: string;
+      readonly record_type: components['schemas']['RecordType'];
+      readonly upc: string;
     };
     readonly DependencyDetailDTO: {
       readonly auth_error?: string;
@@ -1920,7 +1920,7 @@ export interface components {
       readonly type?: components['schemas']['EventTypeName'];
     };
     readonly DiscoverySearchResponse: {
-      readonly cache?: components['schemas']['CacheDTO'];
+      readonly cache: components['schemas']['CacheDTO'];
       readonly corrected_query?: string;
       readonly exploration?: boolean;
       readonly has_more: boolean;
@@ -1929,7 +1929,7 @@ export interface components {
       readonly partial: boolean;
       readonly providers: readonly components['schemas']['ProviderStatusDTO'][];
       readonly query: string;
-      readonly query_norm?: string;
+      readonly query_norm: string;
       readonly related?: readonly components['schemas']['RelatedGroupDTO'][];
       readonly results: readonly components['schemas']['SearchResultDTO'][];
       readonly search_id: string;
@@ -1941,7 +1941,7 @@ export interface components {
     readonly EnrichmentResponseDTO: {
       readonly artwork_url: string;
       readonly degraded: boolean;
-      readonly external_ids?: Record<string, string>;
+      readonly external_ids: Record<string, string> | null;
       readonly genres: readonly string[];
       readonly has_content: boolean;
       readonly mbid: string;
@@ -2512,9 +2512,9 @@ export interface components {
       readonly quota: number;
     };
     readonly ProviderStatusDTO: {
-      readonly latency_ms?: number;
+      readonly latency_ms: number;
       readonly provider: components['schemas']['Provider'];
-      readonly result_count?: number;
+      readonly result_count: number;
       readonly status: components['schemas']['ProviderStatusName'];
     };
     readonly ProviderStatusName:
@@ -2640,7 +2640,7 @@ export interface components {
     readonly SearchHistoryItemDTO: {
       readonly executed_at: string;
       readonly query: string;
-      readonly query_norm?: string;
+      readonly query_norm: string;
     };
     readonly SearchHistoryResponse: {
       readonly items: readonly components['schemas']['SearchHistoryItemDTO'][];
@@ -2725,14 +2725,14 @@ export interface components {
     };
     readonly SuggestionDTO: {
       readonly kind: components['schemas']['SpellingHintsKind'];
-      readonly popularity?: number;
+      readonly popularity: number;
       readonly text: string;
     };
     readonly SyncedLineDTO: {
       readonly duration: number;
       readonly line: string;
       readonly milliseconds: number;
-      readonly timecode?: string;
+      readonly timecode: string;
     };
     readonly TapEventDTO: {
       readonly corr_id?: string;
@@ -2879,7 +2879,7 @@ export interface components {
       readonly best_version_title: string;
       readonly cover_url: null | string;
       readonly extras: components['schemas']['ExtrasDTO'];
-      readonly genius_id?: null | number;
+      readonly genius_id: null | number;
       readonly genius_url: null | string;
       readonly has_media: null | boolean;
       readonly identity_key: string;
@@ -2887,10 +2887,10 @@ export interface components {
       readonly open_host?: null | string;
       readonly open_url?: null | string;
       readonly quality: null | string;
-      readonly quality_rank?: number;
+      readonly quality_rank: number;
       readonly release_date: null | string;
       readonly title: string;
-      readonly tracker_key?: null | string;
+      readonly tracker_key: null | string;
       readonly versions?: readonly components['schemas']['UnreleasedVersionDTO'][];
     };
     readonly UnreleasedResponseDTO: {
