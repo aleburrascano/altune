@@ -69,7 +69,7 @@ struct LibraryDestination: View {
 struct LibraryScreen: View {
     let model: LibraryModel
     let confirmingDelete: Bool
-    let onOpen: (LibraryRoute) -> Void
+    let onOpen: @MainActor (LibraryRoute) -> Void
 
     @State private var text = ""
     @State private var notice: String?

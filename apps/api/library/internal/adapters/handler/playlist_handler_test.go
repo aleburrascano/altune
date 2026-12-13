@@ -796,7 +796,6 @@ func TestHandleRemoveTracks(t *testing.T) {
 			}
 		})
 	}
-
 }
 
 func TestHandleReorder(t *testing.T) {
