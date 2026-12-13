@@ -243,7 +243,7 @@ grep -qF "does not end in .sh" <<<"$out" || fail "the stray file is named: $out"
 rm -rf "$repo/apps/demo"
 commit "drop project"
 
-stub swiftish "swift-like failure" "push" "src" 'printf "✘ Test foo() failed\n"; i=0; while [ $i -lt 100 ]; do echo "Test bar() passed $i"; i=$((i + 1)); done; echo "error: last thing"; exit 1'
+stub swiftish "swift-like failure" "push" "src" 'printf "✘ Test foo() failed\n"; seq -f "Test bar() passed %g" 0 99; echo "error: last thing"; exit 1'
 commit swiftish
 rc=0
 out=$(run push HEAD) || rc=$?
@@ -253,7 +253,7 @@ grep -qF "      ✘ Test foo() failed" <<<"$out" || fail "a failure line more th
 rm "$repo/scripts/check/checks/swiftish.sh"
 commit drop-swiftish
 
-stub capped "capped failures" "push" "src" 'i=0; while [ $i -lt 50 ]; do printf "failed case %03d\n" $i; i=$((i + 1)); done; i=0; while [ $i -lt 100 ]; do echo "pass $i"; i=$((i + 1)); done; exit 1'
+stub capped "capped failures" "push" "src" 'seq -f "failed case %03g" 0 49; seq -f "pass %g" 0 99; exit 1'
 commit capped
 rc=0
 out=$(run push HEAD) || rc=$?
