@@ -79,10 +79,12 @@ struct FavoritesTests {
 
     @Test("each kind with a detail screen opens it")
     func opensEachDetailKind() {
-        let kinds = [(FavoriteSection.artist, DetailKind.artist), (.album, .album), (.track, .track)]
+        let kinds = [
+            (FavoriteSection.artist, DetailKind.artist), (.album, .album), (.track, .track),
+        ]
         for (section, detail) in kinds {
-            guard case .detail(let target) = Self.entry("Name", section, source: Self.source).opening
-            else {
+            let opening = Self.entry("Name", section, source: Self.source).opening
+            guard case .detail(let target) = opening else {
                 Issue.record("\(section) did not open a detail")
                 continue
             }
@@ -141,7 +143,8 @@ struct FavoritesTests {
 
     @Test("removing a favourite sends it to the server and reloads the list")
     func modelRemoves() async {
-        let kept = FavoriteEntry(key: "k1", kind: .track, title: "Keep", subtitle: nil, imageURL: nil)
+        let kept = FavoriteEntry(
+            key: "k1", kind: .track, title: "Keep", subtitle: nil, imageURL: nil)
         let gone = FavoriteEntry(
             key: "k2", kind: .album, title: "Gone", subtitle: "Ada", imageURL: nil,
             source: Self.source)
@@ -158,7 +161,8 @@ struct FavoritesTests {
 
     @Test("a removal the server refuses keeps the list and says so")
     func modelRemoveFails() async {
-        let entry = FavoriteEntry(key: "k1", kind: .track, title: "Song", subtitle: nil, imageURL: nil)
+        let entry = FavoriteEntry(
+            key: "k1", kind: .track, title: "Song", subtitle: nil, imageURL: nil)
         await rig.favorites.holding([entry])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
