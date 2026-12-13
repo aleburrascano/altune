@@ -66,15 +66,12 @@ func unreleasedSongToDTO(s domain.UnreleasedSong, artistName string) UnreleasedI
 	return UnreleasedItemDTO{
 		BestVersionTitle: ownedTitle(s),
 		IdentityKey:      music.TrackIdentityKey(ownedTitle(s), artistName),
-		GeniusID:         nonZero(s.GeniusID),
 		Title:            s.Title,
 		CoverURL:         nonEmpty(s.CoverURL),
 		GeniusURL:        nonEmpty(s.GeniusURL),
 		ReleaseDate:      nonEmpty(s.ReleaseDate),
 		HasMedia:         s.HasMedia,
 		Quality:          nonEmpty(s.Quality),
-		QualityRank:      s.QualityRank(),
-		TrackerKey:       nonEmpty(s.TrackerKey),
 		OffStreaming:     s.OffStreaming,
 		OpenURL:          nonEmpty(s.OpenURL),
 		OpenHost:         nonEmpty(s.OpenHost),
@@ -150,13 +147,6 @@ func (h *unreleasedHandler) writeUnreleased(w http.ResponseWriter, r *http.Reque
 	dto := unreleasedToDTO(found, artistName)
 	h.ownership.stampOwnership(r.Context(), requestuser.UserID(r), unreleasedOwnableItems(artistName, dto.Items))
 	httpserver.WriteJSON(w, http.StatusOK, dto)
-}
-
-func nonZero[T ~int](n T) *T {
-	if n == 0 {
-		return nil
-	}
-	return &n
 }
 
 func nonEmpty(s string) *string {

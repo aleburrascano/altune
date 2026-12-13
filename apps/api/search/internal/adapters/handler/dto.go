@@ -154,7 +154,32 @@ type ExtrasDTO struct {
 }
 
 func extrasToDTO(e domain.Extras) ExtrasDTO {
-	return mirror[ExtrasDTO](e)
+	dto := mirror[ExtrasDTO](e)
+	retireExtras(&dto)
+	return dto
+}
+
+func retireExtras(dto *ExtrasDTO) {
+	dto.AppleDigitalMaster = false
+	dto.ArtworkPath = ""
+	dto.GenreID = 0
+	dto.LikesCount = 0
+	dto.PlaybackCount = 0
+	dto.RepostsCount = 0
+	dto.ResolutionTier = ""
+	dto.TopPick = false
+	dto.UPC = ""
+	dto.FeaturedArtists = withoutDeezerIDs(dto.FeaturedArtists)
+	for i := range dto.CollapsedArtists {
+		retireExtras(&dto.CollapsedArtists[i].Extras)
+	}
+}
+
+func withoutDeezerIDs(artists []SearchFeaturedArtistDTO) []SearchFeaturedArtistDTO {
+	for i := range artists {
+		artists[i].DeezerID = 0
+	}
+	return artists
 }
 
 type SourceRefDTO struct {
@@ -166,8 +191,8 @@ type SourceRefDTO struct {
 type ProviderStatusDTO struct {
 	Provider    domain.Provider    `json:"provider"`
 	Status      ProviderStatusName `json:"status"`
-	LatencyMs   int64              `json:"latency_ms"`
-	ResultCount int                `json:"result_count"`
+	LatencyMs   int64              `json:"latency_ms,omitempty"`
+	ResultCount int                `json:"result_count,omitempty"`
 }
 
 type RelatedGroupDTO struct {
@@ -184,7 +209,7 @@ type ResultSectionDTO struct {
 
 type DiscoverySearchResponse struct {
 	Query          string              `json:"query"`
-	QueryNorm      string              `json:"query_norm"`
+	QueryNorm      string              `json:"query_norm,omitempty"`
 	SearchID       domain.SearchID     `json:"search_id"`
 	Results        []SearchResultDTO   `json:"results"`
 	TopResult      *SearchResultDTO    `json:"top_result,omitempty"`
@@ -192,7 +217,7 @@ type DiscoverySearchResponse struct {
 	Providers      []ProviderStatusDTO `json:"providers"`
 	Partial        bool                `json:"partial"`
 	Exploration    bool                `json:"exploration,omitempty"`
-	Cache          CacheDTO            `json:"cache"`
+	Cache          *CacheDTO           `json:"cache,omitempty"`
 	CorrectedQuery string              `json:"corrected_query,omitempty"`
 	OriginalQuery  string              `json:"original_query,omitempty"`
 	Related        []RelatedGroupDTO   `json:"related,omitempty"`
@@ -202,13 +227,13 @@ type DiscoverySearchResponse struct {
 }
 
 type CacheDTO struct {
-	Hit       bool    `json:"hit"`
-	FetchedAt *string `json:"fetched_at"`
+	Hit       bool    `json:"hit,omitempty"`
+	FetchedAt *string `json:"fetched_at,omitempty"`
 }
 
 type SearchHistoryItemDTO struct {
 	Query      string `json:"query"`
-	QueryNorm  string `json:"query_norm"`
+	QueryNorm  string `json:"query_norm,omitempty"`
 	ExecutedAt string `json:"executed_at"`
 }
 
@@ -271,7 +296,7 @@ type DiscoveryEventRequest struct {
 type SuggestionDTO struct {
 	Text       string                   `json:"text"`
 	Kind       domain.SpellingHintsKind `json:"kind"`
-	Popularity int64                    `json:"popularity"`
+	Popularity int64                    `json:"popularity,omitempty"`
 }
 
 type SuggestResponse struct {
@@ -294,7 +319,6 @@ func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
 		Title:           sr.Title,
 		Subtitle:        sr.Subtitle,
 		ImageURL:        sr.ImageURL,
-		ArtworkSource:   sr.ArtworkSource,
 		Confidence:      confidenceToWire(sr.Confidence),
 		ResultSignature: domain.SignatureOf(sr),
 		FavoriteKey:     domain.FavoriteKeyOf(sr),
@@ -347,10 +371,8 @@ func providerStatusesToDTOs(statuses []domain.ProviderSearchResponse) []Provider
 	dtos := make([]ProviderStatusDTO, len(statuses))
 	for i, ps := range statuses {
 		dtos[i] = ProviderStatusDTO{
-			Provider:    ps.Provider,
-			Status:      providerStatusToWire(ps.Status),
-			LatencyMs:   ps.LatencyMs,
-			ResultCount: ps.ResultCount,
+			Provider: ps.Provider,
+			Status:   providerStatusToWire(ps.Status),
 		}
 	}
 	return dtos
@@ -377,20 +399,20 @@ type EnrichmentResponseDTO struct {
 	RatingVotes    int                        `json:"rating_votes"`
 	PrimaryType    string                     `json:"primary_type" format:"text"`
 	SecondaryTypes []string                   `json:"secondary_types"`
-	ExternalIDs    map[domain.Provider]string `json:"external_ids"`
+	ExternalIDs    map[domain.Provider]string `json:"external_ids,omitempty"`
 	ArtworkURL     string                     `json:"artwork_url"`
 	HasContent     bool                       `json:"has_content"`
 	Degraded       bool                       `json:"degraded"`
 }
 
 type DeezerEnrichmentResponseDTO struct {
-	BPM             int                       `json:"bpm"`
-	Gain            float64                   `json:"gain"`
+	BPM             int                       `json:"bpm,omitempty"`
+	Gain            float64                   `json:"gain,omitempty"`
 	Explicit        bool                      `json:"explicit"`
 	Label           string                    `json:"label"`
 	Genres          []string                  `json:"genres"`
-	UPC             string                    `json:"upc"`
-	RecordType      domain.RecordType         `json:"record_type"`
+	UPC             string                    `json:"upc,omitempty"`
+	RecordType      domain.RecordType         `json:"record_type,omitempty"`
 	FeaturedArtists []SearchFeaturedArtistDTO `json:"featured_artists,omitempty"`
 	HasContent      bool                      `json:"has_content"`
 	Degraded        bool                      `json:"degraded"`
@@ -405,7 +427,7 @@ type LyricsResponseDTO struct {
 }
 
 type SyncedLineDTO struct {
-	Timecode     string `json:"timecode"`
+	Timecode     string `json:"timecode,omitempty"`
 	Line         string `json:"line"`
 	Milliseconds int64  `json:"milliseconds"`
 	Duration     int64  `json:"duration"`
@@ -432,15 +454,15 @@ type UnreleasedSearchItemDTO struct {
 }
 
 type UnreleasedItemDTO struct {
-	GeniusID         *domain.GeniusID       `json:"genius_id"`
+	GeniusID         *domain.GeniusID       `json:"genius_id,omitempty"`
 	Title            string                 `json:"title"`
 	CoverURL         *string                `json:"cover_url"`
 	GeniusURL        *string                `json:"genius_url"`
 	ReleaseDate      *string                `json:"release_date"`
 	HasMedia         *bool                  `json:"has_media"`
 	Quality          *string                `json:"quality" format:"text"`
-	QualityRank      int                    `json:"quality_rank"`
-	TrackerKey       *string                `json:"tracker_key"`
+	QualityRank      int                    `json:"quality_rank,omitempty"`
+	TrackerKey       *string                `json:"tracker_key,omitempty"`
 	OffStreaming     bool                   `json:"off_streaming"`
 	OpenURL          *string                `json:"open_url,omitempty"`
 	OpenHost         *string                `json:"open_host,omitempty"`

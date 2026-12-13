@@ -306,6 +306,52 @@ func TestHandleDeezerEnrichment(t *testing.T) {
 	})
 }
 
+func assertKeysAbsent(t *testing.T, body []byte, keys ...string) {
+	t.Helper()
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(body, &raw); err != nil {
+		t.Fatalf("decode %s: %v", body, err)
+	}
+	for _, key := range keys {
+		if _, present := raw[key]; present {
+			t.Errorf("the response carries the retired %q: %s", key, body)
+		}
+	}
+}
+
+func TestHandleDeezerEnrichment_LeavesOutTheRetiredFields(t *testing.T) {
+	e := domain.EmptyDeezerEnrichment()
+	e.BPM, e.Gain, e.UPC, e.RecordType, e.Label = 90, -9.5, "0123", "album", "Def Jam"
+	e.Featured = []domain.FeaturedArtist{{Name: "Guest", DeezerID: 42, Role: domain.RoleFeatured}}
+	svc := memory.NewDeezerEnrichment(t, &scriptedDeezerEnricher{id: "dz-1", found: &e}, service.NoNameKeyedCache[domain.DeezerEnrichment]{})
+	router := buildEnrichersRouter(t, handler.DetailEnrichers{Deezer: svc})
+
+	rec := discServe(t, router, http.MethodGet, "/discovery/enrichment/deezer?kind=track&title=N.Y.", nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	assertKeysAbsent(t, rec.Body.Bytes(), "bpm", "gain", "upc", "record_type")
+	if !strings.Contains(rec.Body.String(), `"label":"Def Jam"`) || !strings.Contains(rec.Body.String(), `"name":"Guest"`) {
+		t.Errorf("the response lost a kept field: %s", rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "deezer_id") {
+		t.Errorf("a featured artist carries the retired deezer_id: %s", rec.Body.String())
+	}
+}
+
+func TestHandleLyrics_LeavesOutTheTimecode(t *testing.T) {
+	l := domain.EmptyDeezerLyrics()
+	l.SyncedLines = []domain.SyncedLyricLine{{Timecode: "[00:12.30]", Line: "I never sleep", Milliseconds: 12300, Duration: 2100}}
+	svc := memory.NewLyrics(t, &scriptedLyricsProvider{id: "t-1", found: &l}, service.NoNameKeyedCache[domain.DeezerLyrics]{})
+	router := buildEnrichersRouter(t, handler.DetailEnrichers{Lyrics: svc})
+
+	rec := discServe(t, router, http.MethodGet, "/discovery/lyrics?title=N.Y.&subtitle=Nas", nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "timecode") || !strings.Contains(rec.Body.String(), `"milliseconds":12300`) {
+		t.Errorf("synced line = %s, want milliseconds and no timecode", rec.Body.String())
+	}
+}
+
 func TestHandleLyrics(t *testing.T) {
 	t.Run("missing title returns 400", func(t *testing.T) {
 		router := buildEnrichersRouter(t, handler.DetailEnrichers{})
@@ -378,7 +424,7 @@ func TestEnrichmentEndpoints_NilCollectionsServeAsEmpty(t *testing.T) {
 			name:   "musicbrainz",
 			router: buildEnrichmentRouter(t, mustEnrichment(service.NewEnrichmentService(bareMBEnricher{}, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{}))),
 			path:   "/discovery/enrichment?kind=album&title=Illmatic",
-			want:   map[string]string{"genres": "[]", "secondary_types": "[]", "external_ids": "{}"},
+			want:   map[string]string{"genres": "[]", "secondary_types": "[]"},
 		},
 	}
 	for _, tc := range cases {
@@ -391,6 +437,9 @@ func TestEnrichmentEndpoints_NilCollectionsServeAsEmpty(t *testing.T) {
 				if string(raw[key]) != want {
 					t.Errorf("%s = %s, want %s (body %s)", key, raw[key], want, rec.Body.String())
 				}
+			}
+			if _, present := raw["external_ids"]; present {
+				t.Errorf("the response carries the retired external_ids: %s", rec.Body.String())
 			}
 		})
 	}

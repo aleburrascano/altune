@@ -455,10 +455,24 @@ func TestHandleSearch_ResponseShape(t *testing.T) {
 	var raw map[string]json.RawMessage
 	discDecodeJSON(t, rec, &raw)
 
-	requiredFields := []string{"query", "query_norm", "results", "providers", "partial", "cache"}
+	requiredFields := []string{"query", "results", "providers", "partial"}
 	for _, f := range requiredFields {
 		if _, ok := raw[f]; !ok {
 			t.Errorf("response missing required field %q", f)
+		}
+	}
+	for _, f := range []string{"query_norm", "cache", "exploration"} {
+		if _, ok := raw[f]; ok {
+			t.Errorf("response carries the retired field %q: %s", f, rec.Body.String())
+		}
+	}
+	var providers []map[string]json.RawMessage
+	if err := json.Unmarshal(raw["providers"], &providers); err != nil || len(providers) == 0 {
+		t.Fatalf("providers = %s (%v), want a non-empty list", raw["providers"], err)
+	}
+	for _, f := range []string{"latency_ms", "result_count"} {
+		if _, ok := providers[0][f]; ok {
+			t.Errorf("a provider status carries the retired field %q: %s", f, raw["providers"])
 		}
 	}
 }

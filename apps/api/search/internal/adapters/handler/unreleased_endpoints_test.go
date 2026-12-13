@@ -255,7 +255,7 @@ func TestHandleArtistUnreleased_LeavesSongsUnstampedForAUserWhoOwnsNone(t *testi
 	}
 }
 
-func TestHandleArtistUnreleased_TrackerOnlyItemHasNullGeniusFieldsOnTheWire(t *testing.T) {
+func TestHandleArtistUnreleased_TrackerOnlyItemLeavesOutTheRetiredFieldsOnTheWire(t *testing.T) {
 	trackers := &memory.TrackerSongs{Songs: []domain.UnreleasedSong{{
 		Title: "Dream [V2]", Quality: "High Quality", TrackerKey: "ken-carson:dream-v2", HasMedia: new(true), OffStreaming: true,
 		AudioLinks: []domain.AudioLink{{Provider: "pixeldrain", ExternalID: "ozSpSjn7", URL: "https://pixeldrain.com/u/ozSpSjn7"}},
@@ -269,13 +269,13 @@ func TestHandleArtistUnreleased_TrackerOnlyItemHasNullGeniusFieldsOnTheWire(t *t
 	rec := discServe(t, r, http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Ken+Carson", nil)
 
 	discAssertStatus(t, rec, http.StatusOK)
-	want := `{"items":[{"genius_id":null,"title":"Dream [V2]","cover_url":null,"genius_url":null,"release_date":null,"has_media":true,"quality":"High Quality","quality_rank":3,"tracker_key":"ken-carson:dream-v2","off_streaming":true,"audio_links":[{"provider":"pixeldrain","external_id":"ozSpSjn7","url":"https://pixeldrain.com/u/ozSpSjn7"}],"extras":{},"best_version_title":"Dream [V2]","identity_key":"dream v2|ken carson"}],"pending":false}` + "\n"
+	want := `{"items":[{"title":"Dream [V2]","cover_url":null,"genius_url":null,"release_date":null,"has_media":true,"quality":"High Quality","off_streaming":true,"audio_links":[{"provider":"pixeldrain","external_id":"ozSpSjn7","url":"https://pixeldrain.com/u/ozSpSjn7"}],"extras":{},"best_version_title":"Dream [V2]","identity_key":"dream v2|ken carson"}],"pending":false}` + "\n"
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body = %s, want %s", got, want)
 	}
 }
 
-func TestHandleArtistUnreleased_QualityRankIsTheServersRankAndZeroWhenUnknown(t *testing.T) {
+func TestHandleArtistUnreleased_LeavesOutTheQualityRankAndTheGeniusId(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []domain.UnreleasedSong{
 		{GeniusID: 1, Title: "Ranked", Quality: "Lossless"},
 		{GeniusID: 2, Title: "Unranked"},
@@ -284,25 +284,30 @@ func TestHandleArtistUnreleased_QualityRankIsTheServersRankAndZeroWhenUnknown(t 
 
 	discAssertStatus(t, rec, http.StatusOK)
 	var wire struct {
-		Items []struct {
-			QualityRank int `json:"quality_rank"`
-		} `json:"items"`
+		Items []map[string]json.RawMessage `json:"items"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil {
 		t.Fatal(err)
 	}
-	if len(wire.Items) != 2 || wire.Items[0].QualityRank != 5 || wire.Items[1].QualityRank != 0 {
-		t.Errorf("items = %+v, want ranks 5 then 0", wire.Items)
+	if len(wire.Items) != 2 {
+		t.Fatalf("items = %s, want 2", rec.Body.String())
+	}
+	for _, item := range wire.Items {
+		for _, key := range []string{"quality_rank", "genius_id", "tracker_key"} {
+			if _, present := item[key]; present {
+				t.Errorf("item carries the retired %q: %s", key, rec.Body.String())
+			}
+		}
 	}
 }
 
-func TestHandleArtistUnreleased_GeniusItemKeepsItsIDAndURLAndNullTrackerFields(t *testing.T) {
+func TestHandleArtistUnreleased_GeniusItemKeepsItsURLAndLeavesOutTheIDs(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []domain.UnreleasedSong{{GeniusID: 9, Title: "Leak", GeniusURL: "https://genius.com/l"}}}
 	rec := discServe(t, unreleasedRouter(t, genius, nil), http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Artist", nil)
 
 	discAssertStatus(t, rec, http.StatusOK)
 	item := decodeUnreleased(t, rec.Body.Bytes()).Items[0]
-	if item.GeniusID == nil || *item.GeniusID != 9 || item.GeniusURL == nil || item.Quality != nil || item.TrackerKey != nil {
+	if item.GeniusID != nil || item.GeniusURL == nil || item.Quality != nil || item.TrackerKey != nil {
 		t.Errorf("item = %+v", item)
 	}
 }
@@ -496,8 +501,11 @@ func TestHandleUnreleasedSearch_ReturnsHitsInStoreOrderWithTheirArtist(t *testin
 	if got, want := body.Items[0].Artist, (handler.UnreleasedArtistDTO{Provider: "deezer", ExternalID: "42", Name: "Playboi Carti"}); got != want {
 		t.Errorf("artist = %+v, want %+v", got, want)
 	}
-	if body.Items[0].QualityRank != 5 || body.Items[0].AudioLinks == nil {
-		t.Errorf("item = %+v, want the artist endpoint's item shape", body.Items[0])
+	if body.Items[0].QualityRank != 0 || body.Items[0].GeniusID != nil || body.Items[0].AudioLinks == nil {
+		t.Errorf("item = %+v, want the artist endpoint's item shape without the retired fields", body.Items[0])
+	}
+	if strings.Contains(rec.Body.String(), "quality_rank") || strings.Contains(rec.Body.String(), "genius_id") {
+		t.Errorf("the search response carries a retired field: %s", rec.Body.String())
 	}
 	if got := store.Queries(); !reflect.DeepEqual(got, []string{"cancun"}) {
 		t.Errorf("store queries = %v, want [cancun]", got)
