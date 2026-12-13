@@ -105,9 +105,41 @@ type CollapsedArtistDTO struct {
 }
 
 type ProviderLink struct {
-	Provider   domain.Provider           `json:"Provider"`
-	ExternalID domain.ProviderExternalID `json:"ExternalID"`
-	URL        string                    `json:"URL"`
+	Provider   domain.Provider           `json:"provider"`
+	ExternalID domain.ProviderExternalID `json:"external_id"`
+	URL        string                    `json:"url"`
+}
+
+func (l ProviderLink) MarshalJSON() ([]byte, error) {
+	body, err := json.Marshal(struct {
+		Provider       domain.Provider           `json:"provider"`
+		ExternalID     domain.ProviderExternalID `json:"external_id"`
+		URL            string                    `json:"url"`
+		LegacyProvider domain.Provider           `json:"Provider"`
+		LegacyExternal domain.ProviderExternalID `json:"ExternalID"`
+		LegacyURL      string                    `json:"URL"`
+	}{l.Provider, l.ExternalID, l.URL, l.Provider, l.ExternalID, l.URL})
+	if err != nil {
+		return nil, fmt.Errorf("encode a provider link: %w", err)
+	}
+	return body, nil
+}
+
+func (ProviderLink) JSONSchema() (jsonschema.Schema, error) {
+	provider := "#/components/schemas/Provider"
+	var providerSchema, externalID, url jsonschema.Schema
+	providerSchema.Ref = &provider
+	externalID.AddType(jsonschema.String)
+	url.AddType(jsonschema.String)
+	var s jsonschema.Schema
+	s.AddType(jsonschema.Object)
+	s.Properties = map[string]jsonschema.SchemaOrBool{
+		"provider":    providerSchema.ToSchemaOrBool(),
+		"external_id": externalID.ToSchemaOrBool(),
+		"url":         url.ToSchemaOrBool(),
+	}
+	s.Required = []string{"provider", "external_id", "url"}
+	return s, nil
 }
 
 type ExtrasDTO struct {

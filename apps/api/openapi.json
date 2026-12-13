@@ -15876,18 +15876,18 @@
       },
       "ProviderLink": {
         "required": [
-          "Provider",
-          "ExternalID",
-          "URL"
+          "provider",
+          "external_id",
+          "url"
         ],
         "properties": {
-          "ExternalID": {
+          "external_id": {
             "type": "string"
           },
-          "Provider": {
+          "provider": {
             "$ref": "#/components/schemas/Provider"
           },
-          "URL": {
+          "url": {
             "type": "string"
           }
         },

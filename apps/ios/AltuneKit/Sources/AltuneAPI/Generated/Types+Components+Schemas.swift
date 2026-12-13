@@ -1975,22 +1975,22 @@ extension Components {
             case ytmusic = "ytmusic"
         }
         public struct ProviderLink: Codable, Hashable, Sendable {
-            public var externalID: Swift.String
+            public var externalId: Swift.String
             public var provider: Components.Schemas.Provider
             public var url: Swift.String
             public init(
-                externalID: Swift.String,
+                externalId: Swift.String,
                 provider: Components.Schemas.Provider,
                 url: Swift.String
             ) {
-                self.externalID = externalID
+                self.externalId = externalId
                 self.provider = provider
                 self.url = url
             }
             public enum CodingKeys: String, CodingKey {
-                case externalID = "ExternalID"
-                case provider = "Provider"
-                case url = "URL"
+                case externalId = "external_id"
+                case provider
+                case url
             }
         }
         public struct ProviderStatusDTO: Codable, Hashable, Sendable {

@@ -66,7 +66,7 @@ func sameJSON(t *testing.T, got, want any) bool {
 	return bytes.Equal(g, w)
 }
 
-const searchDTOTypedExtrasGolden = `[{"kind":"album","title":"Blue","subtitle":"Band","confidence":"high","result_signature":"album|blue|band","favorite_key":"band|blue","identity_key":"blue|band","sources":[{"provider":"deezer","external_id":"1","url":""},{"provider":"applemusic","external_id":"2","url":""}],"extras":{"record_type":"ep","track_count":5}},{"kind":"album","title":"Red","subtitle":"Band","confidence":"low","result_signature":"album|red|band","favorite_key":"band|red","identity_key":"red|band","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"record_type":"compile"}},{"kind":"artist","title":"Band","confidence":"low","result_signature":"artist|band|","favorite_key":"band","identity_key":"band","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{"collapsed_artists":[{"title":"Band","subtitle":"","sources":[{"Provider":"spotify","ExternalID":"5","URL":""}],"extras":{"mbid":"m1"}}]}}]`
+const searchDTOTypedExtrasGolden = `[{"kind":"album","title":"Blue","subtitle":"Band","confidence":"high","result_signature":"album|blue|band","favorite_key":"band|blue","identity_key":"blue|band","sources":[{"provider":"deezer","external_id":"1","url":""},{"provider":"applemusic","external_id":"2","url":""}],"extras":{"record_type":"ep","track_count":5}},{"kind":"album","title":"Red","subtitle":"Band","confidence":"low","result_signature":"album|red|band","favorite_key":"band|red","identity_key":"red|band","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"record_type":"compile"}},{"kind":"artist","title":"Band","confidence":"low","result_signature":"artist|band|","favorite_key":"band","identity_key":"band","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{"collapsed_artists":[{"title":"Band","subtitle":"","sources":[{"provider":"spotify","external_id":"5","url":"","Provider":"spotify","ExternalID":"5","URL":""}],"extras":{"mbid":"m1"}}]}}]`
 
 func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	dz := memory.NewResult(
@@ -123,6 +123,40 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	}
 	if string(got) != searchDTOTypedExtrasGolden {
 		t.Errorf("search DTO JSON drifted.\n got: %s\nwant: %s", got, searchDTOTypedExtrasGolden)
+	}
+}
+
+func TestProviderLink_SendsBothSpellingsWithEqualValues(t *testing.T) {
+	link := handler.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: "5", URL: "https://open.spotify.com/artist/5"}
+	raw, err := json.Marshal(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]string
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	if len(wire) != 6 {
+		t.Fatalf("keys = %v, want the three snake case and the three Go-named keys", wire)
+	}
+	for current, legacy := range map[string]string{"provider": "Provider", "external_id": "ExternalID", "url": "URL"} {
+		if wire[current] == "" || wire[current] != wire[legacy] {
+			t.Errorf("%s = %q, %s = %q, want equal and non-empty", current, wire[current], legacy, wire[legacy])
+		}
+	}
+}
+
+func TestProviderLink_DecodesFromBothSpellings(t *testing.T) {
+	raw, err := json.Marshal(handler.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: "7", URL: "u"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back handler.ProviderLink
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Provider != domain.ProviderDeezer || back.ExternalID != "7" || back.URL != "u" {
+		t.Errorf("decoded %+v", back)
 	}
 }
 

@@ -2501,11 +2501,7 @@ export interface components {
       | 'fanart'
       | 'genius'
       | 'ytmusic';
-    readonly ProviderLink: {
-      readonly ExternalID: string;
-      readonly Provider: components['schemas']['Provider'];
-      readonly URL: string;
-    };
+    readonly ProviderLink: SharedShape60;
     readonly ProviderOutcomesDTO: {
       readonly error: number;
       readonly ok: number;
