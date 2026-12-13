@@ -55,7 +55,7 @@
   "playback.source.library.label": {
     "text": "Playing from your library",
     "platforms": ["web"],
-    "why": "The iOS player does not say where the queue came from yet"
+    "why": "The iOS player does not say where the queue came from yet (#4437)"
   },
   "playback.source.playlist.label": {
     "text": "Playing from {name}",
@@ -63,12 +63,12 @@
       "name": "string"
     },
     "platforms": ["web"],
-    "why": "The iOS player does not say where the queue came from yet"
+    "why": "The iOS player does not say where the queue came from yet (#4437)"
   },
   "playback.source.unnamedPlaylist.label": {
     "text": "Playing from a playlist",
     "platforms": ["web"],
-    "why": "The iOS player does not say where the queue came from yet"
+    "why": "The iOS player does not say where the queue came from yet (#4437)"
   },
   "playback.current.unavailable.status": {
     "text": "The song you were playing can't be played right now.",
