@@ -32,6 +32,11 @@ struct LibraryActionEventsTests {
         ActionEventAssert.recorded("library-browse.track-delete.open")
     }
 
+    @Test("[library-browse.track-details.close] the control records its catalog id")
+    func libraryBrowseTrackDetailsClose() {
+        ActionEventAssert.recorded("library-browse.track-details.close")
+    }
+
     @Test("[library-browse.track-number.save] the control records its catalog id")
     func libraryBrowseTrackNumberSave() {
         ActionEventAssert.recorded("library-browse.track-number.save")

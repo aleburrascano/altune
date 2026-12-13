@@ -12,7 +12,22 @@ enum WireMapping {
             album: wire.album,
             artworkURL: webURL(wire.artworkUrl),
             durationSeconds: wire.durationSeconds.flatMap(seconds),
-            status: status(wire.acquisitionStatus)
+            status: status(wire.acquisitionStatus),
+            addedAt: wire.addedAt,
+            albumArtist: wire.albumArtist,
+            albumIdentityKey: wire.albumIdentityKey,
+            artistIdentityKey: wire.artistIdentityKey
+        )
+    }
+
+    static func facts(_ wire: Wire.AcquisitionFactsResponse) -> TrackFacts {
+        TrackFacts(
+            completedAt: wire.completedAt,
+            measuredSeconds: wire.measuredSeconds,
+            targetSeconds: wire.targetSeconds,
+            codec: wire.sourceCodec,
+            kbps: wire.sourceKbps,
+            storedBytes: wire.storedBytes
         )
     }
 
@@ -52,7 +67,9 @@ enum WireMapping {
             id: wire.id,
             name: wire.name,
             trackCount: wire.trackCount,
-            artworkURLs: wire.previewArtworkUrls.compactMap { webURL($0) }
+            artworkURLs: wire.previewArtworkUrls.compactMap { webURL($0) },
+            createdAt: wire.createdAt,
+            updatedAt: wire.updatedAt
         )
     }
 
@@ -62,7 +79,9 @@ enum WireMapping {
                 id: wire.id,
                 name: wire.name,
                 trackCount: wire.trackCount,
-                artworkURLs: wire.previewArtworkUrls.compactMap { webURL($0) }
+                artworkURLs: wire.previewArtworkUrls.compactMap { webURL($0) },
+                createdAt: wire.createdAt,
+                updatedAt: wire.updatedAt
             ),
             totalDurationSeconds: seconds(wire.totalDurationSeconds) ?? 0,
             tracks: wire.tracks.map(track)

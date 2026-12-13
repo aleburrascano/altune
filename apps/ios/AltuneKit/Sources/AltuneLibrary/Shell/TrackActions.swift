@@ -22,6 +22,10 @@ public final class TrackActions {
         busy.contains(trackID)
     }
 
+    public func details(of track: LibraryEntry, in zone: TimeZone = .current) -> TrackDetailsModel {
+        TrackDetailsModel(track: track, library: library, zone: zone)
+    }
+
     @discardableResult
     public func delete(_ track: LibraryEntry) async -> Bool {
         guard busy.insert(track.id).inserted else { return false }

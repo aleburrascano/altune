@@ -9,7 +9,8 @@ struct DetailHeader<Controls: View>: View {
     private static var artworkSize: CGFloat { 200 }
 
     let title: String
-    let line: String
+    let line: String?
+    var note: String?
     let imageURL: URL?
     var isRound = false
     @ViewBuilder let controls: Controls
@@ -31,10 +32,18 @@ struct DetailHeader<Controls: View>: View {
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
-            Text(line)
-                .textStyle(.body)
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
+            if let line {
+                Text(line)
+                    .textStyle(.body)
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let note {
+                Text(note)
+                    .textStyle(.label)
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
             controls
         }
         .frame(maxWidth: .infinity)

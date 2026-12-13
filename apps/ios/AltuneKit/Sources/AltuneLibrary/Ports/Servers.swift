@@ -8,6 +8,7 @@ public protocol LibraryContentServer: Sendable {
     func albums(_ request: PageRequest) async throws(RequestFailure) -> GroupPage<AlbumGroup>
     func artists(_ request: PageRequest) async throws(RequestFailure) -> GroupPage<ArtistGroup>
     func featuring(_ artist: FeaturedArtist) async throws(RequestFailure) -> FeaturingList
+    func facts(trackID: String) async throws(RequestFailure) -> TrackFacts?
     func deleteTrack(id: String) async throws(RequestFailure)
     func retryDownload(trackID: String) async throws(RequestFailure)
     func reacquire(trackID: String) async throws(RequestFailure)
@@ -24,7 +25,10 @@ public protocol PlaylistsServer: Sendable {
         _ trackIDs: [String],
         to playlistID: String
     ) async throws(RequestFailure) -> AddOutcome
-    func removeTracks(_ trackIDs: [String], from playlistID: String) async throws(RequestFailure)
+    func removeTracks(
+        _ trackIDs: [String],
+        from playlistID: String
+    ) async throws(RequestFailure) -> Int
     func reorder(_ trackIDs: [String], in playlistID: String) async throws(RequestFailure)
 }
 

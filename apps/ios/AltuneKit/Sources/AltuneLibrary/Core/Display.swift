@@ -1,5 +1,6 @@
 import AltuneShared
 import AltuneStrings
+import Foundation
 
 extension AcquisitionStatus {
     public var text: String {
@@ -27,8 +28,30 @@ public enum LibraryDisplay {
         Strings.Library.Tracks.count(count: artist.trackCount)
     }
 
-    public static func line(_ playlist: Playlist) -> String {
-        Strings.Library.Tracks.count(count: playlist.trackCount)
+    public static func line(_ playlist: Playlist, in zone: TimeZone = .current) -> String {
+        var parts = [Strings.Library.Tracks.count(count: playlist.trackCount)]
+        if let updated = playlist.updatedAt {
+            parts.append(
+                Strings.Library.Playlist.Updated.body(date: LibraryFormat.day(updated, in: zone)))
+        }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    public static func dates(_ playlist: Playlist, in zone: TimeZone = .current) -> String? {
+        var parts: [String] = []
+        if let created = playlist.createdAt {
+            parts.append(
+                Strings.Library.Playlist.Created.body(date: LibraryFormat.day(created, in: zone)))
+        }
+        if let updated = playlist.updatedAt {
+            parts.append(
+                Strings.Library.Playlist.Updated.body(date: LibraryFormat.day(updated, in: zone)))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
+    }
+
+    public static func removed(_ count: Int, from playlist: String) -> String {
+        Strings.Library.Playlist.RemoveTrack.Done.status(count: count, playlist: playlist)
     }
 
     public static func summary(trackCount: Int, totalDurationSeconds: Int) -> String {

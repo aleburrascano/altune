@@ -14,6 +14,10 @@ public struct LibraryEntry: Equatable, Hashable, Sendable, Identifiable {
     public let artworkURL: URL?
     public let durationSeconds: Int?
     public let status: AcquisitionStatus
+    public let addedAt: Date?
+    public let albumArtist: String?
+    public let albumIdentityKey: String?
+    public let artistIdentityKey: String?
 
     public init(
         id: String,
@@ -22,7 +26,11 @@ public struct LibraryEntry: Equatable, Hashable, Sendable, Identifiable {
         album: String? = nil,
         artworkURL: URL? = nil,
         durationSeconds: Int? = nil,
-        status: AcquisitionStatus = .ready
+        status: AcquisitionStatus = .ready,
+        addedAt: Date? = nil,
+        albumArtist: String? = nil,
+        albumIdentityKey: String? = nil,
+        artistIdentityKey: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -31,6 +39,59 @@ public struct LibraryEntry: Equatable, Hashable, Sendable, Identifiable {
         self.artworkURL = artworkURL
         self.durationSeconds = durationSeconds
         self.status = status
+        self.addedAt = addedAt
+        self.albumArtist = albumArtist
+        self.albumIdentityKey = albumIdentityKey
+        self.artistIdentityKey = artistIdentityKey
+    }
+}
+
+public struct TrackFacts: Equatable, Sendable {
+    public let completedAt: Date
+    public let measuredSeconds: Double?
+    public let targetSeconds: Double?
+    public let codec: String?
+    public let kbps: Int?
+    public let storedBytes: Int?
+
+    public init(
+        completedAt: Date,
+        measuredSeconds: Double? = nil,
+        targetSeconds: Double? = nil,
+        codec: String? = nil,
+        kbps: Int? = nil,
+        storedBytes: Int? = nil
+    ) {
+        self.completedAt = completedAt
+        self.measuredSeconds = measuredSeconds
+        self.targetSeconds = targetSeconds
+        self.codec = codec
+        self.kbps = kbps
+        self.storedBytes = storedBytes
+    }
+}
+
+public struct GroupLink: Equatable, Hashable, Sendable {
+    public let identityKey: String
+    public let title: String
+    public let subtitle: String?
+
+    public init(identityKey: String, title: String, subtitle: String? = nil) {
+        self.identityKey = identityKey
+        self.title = title
+        self.subtitle = subtitle
+    }
+}
+
+extension LibraryEntry {
+    public var albumLink: GroupLink? {
+        guard let key = albumIdentityKey, !key.isEmpty, let album else { return nil }
+        return GroupLink(identityKey: key, title: album, subtitle: albumArtist)
+    }
+
+    public var artistLink: GroupLink? {
+        guard let key = artistIdentityKey, !key.isEmpty else { return nil }
+        return GroupLink(identityKey: key, title: artist)
     }
 }
 
@@ -117,12 +178,23 @@ public struct Playlist: Equatable, Sendable, Identifiable {
     public let name: String
     public let trackCount: Int
     public let artworkURLs: [URL]
+    public let createdAt: Date?
+    public let updatedAt: Date?
 
-    public init(id: String, name: String, trackCount: Int, artworkURLs: [URL] = []) {
+    public init(
+        id: String,
+        name: String,
+        trackCount: Int,
+        artworkURLs: [URL] = [],
+        createdAt: Date? = nil,
+        updatedAt: Date? = nil
+    ) {
         self.id = id
         self.name = name
         self.trackCount = trackCount
         self.artworkURLs = artworkURLs
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 }
 

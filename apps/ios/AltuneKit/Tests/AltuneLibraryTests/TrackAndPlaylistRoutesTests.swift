@@ -37,9 +37,10 @@ struct TrackAndPlaylistRoutesTests {
         let playlists = servers(transport).playlists
 
         let outcome = try await playlists.addTracks(["a"], to: "p1")
-        try await playlists.removeTracks(["a"], from: "p1")
+        let removed = try await playlists.removeTracks(["a"], from: "p1")
 
         #expect(outcome == AddOutcome(added: 1, skipped: 0))
+        #expect(removed == 1)
         let sent = transport.requests.map { "\($0.method) \($0.path) \($0.body)" }
         #expect(
             sent == [

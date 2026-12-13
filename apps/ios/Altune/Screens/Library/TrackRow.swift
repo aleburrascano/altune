@@ -114,6 +114,8 @@ struct TrackMenuItems: View {
     var onSelect: (@MainActor () -> Void)?
     var onAddToPlaylist: (@MainActor () -> Void)?
     var onSetTrackNumber: (@MainActor () -> Void)?
+    var onShowDetails: (@MainActor () -> Void)?
+    var linksToLibrary = false
     var move: Move?
     let removal: Removal
 
@@ -141,6 +143,23 @@ struct TrackMenuItems: View {
         if let onAddToPlaylist {
             ActionButton(.playlistsPickerOpen, perform: onAddToPlaylist) {
                 Label(Strings.Library.AddToPlaylist.action, systemImage: Icon.addCircle.systemName)
+            }
+        }
+        if let onShowDetails {
+            ActionButton(.libraryBrowseTrackDetailsOpen, perform: onShowDetails) {
+                Label(Strings.Library.Track.Details.action, systemImage: Icon.track.systemName)
+            }
+        }
+        if linksToLibrary {
+            if let link = track.albumLink {
+                NavigationLink(value: LibraryRoute.album(GroupTarget(link))) {
+                    Label(Strings.Library.Track.Album.action, systemImage: Icon.album.systemName)
+                }
+            }
+            if let link = track.artistLink {
+                NavigationLink(value: LibraryRoute.artist(GroupTarget(link))) {
+                    Label(Strings.Library.Track.Artist.action, systemImage: Icon.artist.systemName)
+                }
             }
         }
         if track.status == .ready, let offline {

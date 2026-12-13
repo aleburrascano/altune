@@ -71,6 +71,14 @@ struct OpenAPILibraryServer: LibraryContentServer {
         return FeaturingList(items: wire.items.map(WireMapping.track), total: wire.total)
     }
 
+    func facts(trackID: String) async throws(RequestFailure) -> TrackFacts? {
+        let input = Operations.GetV1TracksTrackIdStatus.Input(path: .init(trackId: trackID))
+        let wire = try await api.call {
+            try await api.client.getV1TracksTrackIdStatus(input).ok.body.json
+        }
+        return wire.serverFacts.map(WireMapping.facts)
+    }
+
     func deleteTrack(id: String) async throws(RequestFailure) {
         let input = Operations.DeleteV1TracksTrackId.Input(path: .init(trackId: id))
         _ = try await api.call { try await api.client.deleteV1TracksTrackId(input).noContent }

@@ -5,8 +5,15 @@ import Foundation
 struct GroupTarget: Hashable {
     let identityKey: String
     let title: String
-    let line: String
+    let line: String?
     let artworkURL: URL?
+
+    init(_ link: GroupLink) {
+        identityKey = link.identityKey
+        title = link.title
+        line = link.subtitle
+        artworkURL = nil
+    }
 
     init(_ album: AlbumGroup) {
         identityKey = album.identityKey
