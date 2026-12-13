@@ -4,6 +4,11 @@ import AltuneShared
 import Foundation
 import Testing
 
+private actor Counter {
+    private(set) var value = 0
+    func bump() { value += 1 }
+}
+
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct FavoritesTests {
@@ -175,6 +180,34 @@ struct FavoritesTests {
             model.removeFailure
                 == "Couldn't remove the favourite. The server had a problem. Try again.")
         #expect(!model.isRemoving(entry))
+    }
+
+    @Test("a fallback search leaves Discover at its root, and a detail leaves it as it is")
+    func searchResetsDiscoverPath() {
+        let open = ["track", "album"]
+        let target = DetailTarget(kind: .album, source: Self.source, query: "Discovery")
+
+        #expect(FavoriteOpening.search("Mix").discoverPath(from: open).isEmpty)
+        #expect(FavoriteOpening.detail(target).discoverPath(from: open) == open)
+    }
+
+    @Test("a removal tells Discover's favourites to look again, and a refused one does not")
+    func removalNotifies() async {
+        let entry = FavoriteEntry(
+            key: "k1", kind: .track, title: "Song", subtitle: nil, imageURL: nil)
+        await rig.favorites.holding([entry])
+        let model = rig.feature.makeFavoritesModel()
+        let told = Counter()
+        model.onRemoved = { await told.bump() }
+        await model.load()
+
+        await rig.favorites.failChanges(with: .refused(.server))
+        await model.remove(entry)
+        #expect(await told.value == 0)
+
+        await rig.favorites.failChanges(with: nil)
+        await model.remove(entry)
+        #expect(await told.value == 1)
     }
 
     @Test("a playlist is removed under its own kind, never as unknown")

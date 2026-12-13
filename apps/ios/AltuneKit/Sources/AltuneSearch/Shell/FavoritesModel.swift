@@ -8,6 +8,7 @@ public final class FavoritesModel {
     public private(set) var state: Load<FavoritesView> = .loading
     public private(set) var removeFailure: String?
 
+    @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored private let favorites: any FavoritesServer
     private var removing: Set<String> = []
 
@@ -43,6 +44,7 @@ public final class FavoritesModel {
             return
         }
         await fetch()
+        await onRemoved?()
     }
 
     private func fetch() async {

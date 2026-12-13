@@ -7,6 +7,11 @@ struct FavoritesActionEventsTests {
         ActionEventAssert.recorded("favorites.item.open")
     }
 
+    @Test("[favorites.list.retry] the control records its catalog id")
+    func favoritesListRetry() {
+        ActionEventAssert.recorded("favorites.list.retry")
+    }
+
     @Test("[favorites.item.remove] the control records its catalog id")
     func favoritesItemRemove() {
         ActionEventAssert.recorded("favorites.item.remove")

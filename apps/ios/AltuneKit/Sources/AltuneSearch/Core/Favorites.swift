@@ -83,6 +83,15 @@ public struct FavoritesView: Equatable, Sendable {
 public enum FavoriteOpening: Equatable, Sendable {
     case detail(DetailTarget)
     case search(String)
+
+    public func discoverPath<Route>(from current: [Route]) -> [Route] {
+        switch self {
+        case .detail:
+            return current
+        case .search:
+            return []
+        }
+    }
 }
 
 extension FavoriteEntry {

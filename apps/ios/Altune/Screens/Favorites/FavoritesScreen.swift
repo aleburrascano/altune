@@ -17,13 +17,16 @@ struct FavoritesTab: View {
         feature: SearchFeature,
         library: LibraryFeature,
         onSearch: @escaping @MainActor (String) -> Void,
+        onRemoved: (@MainActor @Sendable () async -> Void)? = nil,
         model: FavoritesModel? = nil,
         path: [SearchRoute] = []
     ) {
         self.feature = feature
         self.library = library
         self.onSearch = onSearch
-        _model = State(initialValue: model ?? feature.makeFavoritesModel())
+        let made = model ?? feature.makeFavoritesModel()
+        made.onRemoved = onRemoved
+        _model = State(initialValue: made)
         _path = State(initialValue: path)
     }
 
@@ -77,7 +80,7 @@ struct FavoritesScreen: View {
             ErrorNotice(
                 message: Strings.Favorites.Load.failed(reason: failure.reason),
                 onRetry: { Task { await model.load() } },
-                retryAction: .discoverRetry
+                retryAction: .favoritesListRetry
             )
         case .loaded(let view):
             loaded(view)

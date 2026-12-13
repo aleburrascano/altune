@@ -18,7 +18,7 @@
   "actions": [
     {"id": "favorites.item.open", "screen": "favorites", "event": "action_performed"},
     {"id": "favorites.item.remove", "screen": "favorites", "event": "action_performed"},
-    {"id": "favorites.list.retry", "screen": "favorites", "event": "action_performed", "absent": {"ios": "the iOS list shows its load failure with the shared error view, whose retry records no action of its own"}}
+    {"id": "favorites.list.retry", "screen": "favorites", "event": "action_performed"}
   ],
   "strings": [
     "favorites"

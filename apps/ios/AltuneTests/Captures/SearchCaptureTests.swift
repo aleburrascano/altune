@@ -32,8 +32,11 @@ final class SearchCaptureTests: CaptureTestCase {
         model: SearchModel,
         path: [SearchRoute] = []
     ) -> some View {
-        DiscoverTab(feature: services.search, library: services.library, model: model, path: path)
-            .appEnvironment(services)
+        DiscoverTab(
+            feature: services.search, library: services.library, model: model,
+            path: .constant(path)
+        )
+        .appEnvironment(services)
     }
 
     func testCapturesTheFeaturingPage() async throws {
