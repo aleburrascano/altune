@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aliasPattern, operationBodies, readsOf, schemaMembers } from './swiftflow.mjs';
+import { aliasPattern, operationBodies, readsOf, schemaMembers, schemaVariants } from './swiftflow.mjs';
 
 const GENERATED_SCHEMAS =
   'apps/ios/AltuneKit/Sources/AltuneAPI/Generated/Types+Components+Schemas.swift';
@@ -82,6 +82,7 @@ export function iosStatuses(root, schemaProps, readers = {}) {
   const bodies = operationBodies(root);
   const model = {
     members: schemaMembers(root),
+    variants: schemaVariants(root),
     alias: aliasPattern(texts),
     bodies,
     operations: new Set([...bodies.keys()].map((key) => key.split('.')[0])),

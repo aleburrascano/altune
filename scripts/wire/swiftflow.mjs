@@ -55,6 +55,21 @@ export function schemaMembers(root) {
   return members;
 }
 
+export function schemaVariants(root) {
+  const text = readFileSync(join(root, SCHEMAS_FILE), 'utf8');
+  const variants = new Map();
+  let inUnion = false;
+  for (const line of text.split('\n')) {
+    if (/^ {8}(?:@frozen )?public (?:enum|struct) /.test(line)) inUnion = /^ {8}@frozen public enum /.test(line);
+    const variant = inUnion && /^ {12}case (\w+)\(Components\.Schemas\.(\w+)\)\s*$/.exec(line);
+    if (!variant) continue;
+    const known = variants.get(variant[1]);
+    variants.set(variant[1], known === undefined || known === variant[2] ? variant[2] : null);
+  }
+  for (const [name, schema] of variants) if (schema === null) variants.delete(name);
+  return variants;
+}
+
 export function operationBodies(root) {
   const path = join(root, OPERATIONS_FILE);
   const bodies = new Map();
@@ -151,7 +166,9 @@ function each(text, from, env, model, reads) {
 function variant(text, from, env, model) {
   VARIANT.lastIndex = from;
   const match = VARIANT.exec(text);
-  if (match && model.members.has(match[1])) env.set(match[2], { schema: match[1] });
+  if (!match) return;
+  const schema = model.members.has(match[1]) ? match[1] : model.variants?.get(match[1]);
+  if (schema && model.members.has(schema)) env.set(match[2], { schema });
 }
 
 function skipEffects(text, from) {

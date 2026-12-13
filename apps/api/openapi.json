@@ -15900,7 +15900,6 @@
           "position_ms",
           "shuffled",
           "repeat_mode",
-          "source",
           "natural_order"
         ],
         "properties": {
@@ -15929,14 +15928,7 @@
             "type": "boolean"
           },
           "source": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/QueueSourceDTO"
-              }
-            ]
+            "$ref": "#/components/schemas/QueueSourceDTO"
           },
           "source_id": {
             "type": [
@@ -16235,14 +16227,7 @@
             "type": "boolean"
           },
           "source": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/QueueSourceRequest"
-              }
-            ]
+            "$ref": "#/components/schemas/QueueSourceRequest"
           },
           "source_id": {
             "type": "string"

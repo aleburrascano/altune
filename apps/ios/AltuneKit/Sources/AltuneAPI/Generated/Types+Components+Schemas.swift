@@ -2167,6 +2167,7 @@ extension Components {
             public var positionMs: Swift.Int
             public var repeatMode: Components.Schemas.RepeatModeName
             public var shuffled: Swift.Bool
+            public var source: Components.Schemas.QueueSourceDTO?
             public var sourceId: Swift.String?
             public var trackIds: [Swift.String]
             public init(
@@ -2177,6 +2178,7 @@ extension Components {
                 positionMs: Swift.Int,
                 repeatMode: Components.Schemas.RepeatModeName,
                 shuffled: Swift.Bool,
+                source: Components.Schemas.QueueSourceDTO? = nil,
                 sourceId: Swift.String? = nil,
                 trackIds: [Swift.String]
             ) {
@@ -2187,6 +2189,7 @@ extension Components {
                 self.positionMs = positionMs
                 self.repeatMode = repeatMode
                 self.shuffled = shuffled
+                self.source = source
                 self.sourceId = sourceId
                 self.trackIds = trackIds
             }
@@ -2198,6 +2201,7 @@ extension Components {
                 case positionMs = "position_ms"
                 case repeatMode = "repeat_mode"
                 case shuffled
+                case source
                 case sourceId = "source_id"
                 case trackIds = "track_ids"
             }
@@ -2403,6 +2407,7 @@ extension Components {
             public var positionMs: Swift.Int?
             public var repeatMode: Swift.String?
             public var shuffled: Swift.Bool?
+            public var source: Components.Schemas.QueueSourceRequest?
             public var sourceId: Swift.String?
             public var trackIds: [Swift.String]?
             public init(
@@ -2411,6 +2416,7 @@ extension Components {
                 positionMs: Swift.Int? = nil,
                 repeatMode: Swift.String? = nil,
                 shuffled: Swift.Bool? = nil,
+                source: Components.Schemas.QueueSourceRequest? = nil,
                 sourceId: Swift.String? = nil,
                 trackIds: [Swift.String]? = nil
             ) {
@@ -2419,6 +2425,7 @@ extension Components {
                 self.positionMs = positionMs
                 self.repeatMode = repeatMode
                 self.shuffled = shuffled
+                self.source = source
                 self.sourceId = sourceId
                 self.trackIds = trackIds
             }
@@ -2428,6 +2435,7 @@ extension Components {
                 case positionMs = "position_ms"
                 case repeatMode = "repeat_mode"
                 case shuffled
+                case source
                 case sourceId = "source_id"
                 case trackIds = "track_ids"
             }

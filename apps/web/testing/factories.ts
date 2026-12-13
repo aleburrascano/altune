@@ -188,7 +188,6 @@ export const queueStateFactory = Factory.define<Schemas['QueueStateResponse']>((
   position_ms: 0,
   repeat_mode: 'off',
   shuffled: false,
-  source: null,
   source_id: 'source-1',
   track_ids: ['track-1'],
 }));

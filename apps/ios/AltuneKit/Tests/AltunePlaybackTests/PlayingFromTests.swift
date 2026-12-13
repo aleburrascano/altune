@@ -70,6 +70,50 @@ struct QueueSourceWireTests {
         #expect(queue?.source == .playlist(id: "p-1", name: nil))
     }
 
+    @Test("an absent source is no line")
+    func absent() async throws {
+        let reply = """
+            {"track_ids":["a"],"natural_order":["a"],"current_index":0,"position_ms":0,
+             "shuffled":false,"repeat_mode":"off"}
+            """
+        let servers = LivePlayback.servers(
+            serverURL: try #require(URL(string: "https://api.altune.test")),
+            transport: StubTransport(json: reply),
+            tokens: FixedTokens(token: "tok"),
+            playStarts: RecordingPlayStartSink())
+        #expect(try await servers.queueState.load()?.source == nil)
+    }
+
+    private func saved(_ source: QueueSource?) async throws -> String {
+        let transport = StubTransport(status: 204, json: "")
+        let servers = LivePlayback.servers(
+            serverURL: try #require(URL(string: "https://api.altune.test")),
+            transport: transport,
+            tokens: FixedTokens(token: "tok"),
+            playStarts: RecordingPlayStartSink())
+        try await servers.queueState.save(
+            QueueToSave(
+                trackIDs: ["a"], naturalOrder: ["a"], currentIndex: 0, positionMs: 0,
+                shuffled: false, repeatMode: .off, source: source))
+        return try #require(transport.requests.first).body
+    }
+
+    @Test("a saved playlist, library or search source is sent in the body")
+    func sendsSource() async throws {
+        let playlist = try await saved(.playlist(id: "p-1", name: "Road trip"))
+        let library = try await saved(.library)
+        let search = try await saved(.search(query: "x"))
+        let named = #""source":{"kind":"playlist","name":"Road trip","playlist_id":"p-1"}"#
+        #expect(playlist.contains(named))
+        #expect(library.contains(#""source":{"kind":"library"}"#))
+        #expect(search.contains(#""source":{"kind":"search","query":"x"}"#))
+    }
+
+    @Test("a queue with no source sends none")
+    func sendsNoSource() async throws {
+        #expect(try await saved(nil).contains("source") == false)
+    }
+
     @Test("a null, search or unknown source is no line")
     func noSource() async throws {
         #expect(try await load("null")?.source == nil)
@@ -240,25 +284,5 @@ struct SavedSourceTests {
         rig.time.advance(byMs: 1_500)
         try await rig.queueState.log.waitForCalls(1, matching: isSave)
         #expect(await saves(rig).map(\.source) == [nil])
-    }
-}
-
-@Suite(.timeLimit(.minutes(1)))
-struct SaveBodySourceTests {
-    @Test("the saved body names the source the wire expects")
-    func body() throws {
-        let body = Data(#"{"track_ids":["a"]}"#.utf8)
-        let cases: [(QueueSource?, String)] = [
-            (.library, #""source":{"kind":"library"}"#),
-            (.playlist(id: "p-1", name: "Road trip"), #""playlist_id":"p-1""#),
-            (.search(query: "x"), #""query":"x""#),
-            (nil, #""source":null"#),
-        ]
-        for (source, expected) in cases {
-            let sent =
-                String(bytes: QueueSourceWire.inject(source, into: body), encoding: .utf8) ?? ""
-            #expect(sent.contains(expected))
-            #expect(sent.contains(#""track_ids":["a"]"#))
-        }
     }
 }

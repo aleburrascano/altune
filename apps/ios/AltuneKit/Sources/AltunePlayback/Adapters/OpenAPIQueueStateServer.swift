@@ -7,15 +7,12 @@ struct OpenAPIQueueStateServer: QueueStateServer {
     static let maxLibraryPages = 5
 
     let api: PlaybackAPI
-    let sourceTap: QueueSourceTap
 
     func load() async throws(RequestFailure) -> SavedQueue? {
         let input = Operations.GetV1PlaybackQueueState.Input()
-        _ = await sourceTap.take()
         let wire = try await api.call {
             try await api.client.getV1PlaybackQueueState(input).ok.body.json
         }
-        let source = await sourceTap.take()
         guard !wire.trackIds.isEmpty else { return nil }
         return SavedQueue(
             trackIDs: wire.trackIds,
@@ -25,7 +22,7 @@ struct OpenAPIQueueStateServer: QueueStateServer {
             shuffled: wire.shuffled,
             repeatMode: Self.repeatMode(wire.repeatMode),
             currentTrack: wire.currentTrack.flatMap(Self.queueTrack),
-            source: source,
+            source: QueueSourceMapping.queueSource(wire.source),
             currentTrackUnavailable: wire.currentTrackUnavailable ?? false
         )
     }
@@ -37,10 +34,10 @@ struct OpenAPIQueueStateServer: QueueStateServer {
             positionMs: queue.positionMs,
             repeatMode: queue.repeatMode.rawValue,
             shuffled: queue.shuffled,
+            source: QueueSourceMapping.request(queue.source),
             trackIds: queue.trackIDs
         )
         let input = Operations.PutV1PlaybackQueueState.Input(body: .json(body))
-        await sourceTap.willSave(queue.source)
         _ = try await api.call { try await api.client.putV1PlaybackQueueState(input).noContent }
     }
 

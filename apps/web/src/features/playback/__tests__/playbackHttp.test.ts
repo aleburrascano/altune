@@ -203,9 +203,20 @@ describe('the queue state port', () => {
         position_ms: POSITION_MS,
         shuffled: true,
         repeat_mode: 'one',
-        source: null,
       },
     });
+    expect(script.requests[0]?.body).not.toHaveProperty('source');
+  });
+
+  it('reads an absent or a null source as no source', async () => {
+    const base = queueStateFactory.build({ track_ids: ['a'], natural_order: ['a'] });
+    const { queue } = wired([
+      jsonReply(STATUS_OK, { ...base, source: undefined }),
+      jsonReply(STATUS_OK, { ...base, source: null }),
+    ]);
+
+    expect(await queue.load()).toMatchObject({ source: null });
+    expect(await queue.load()).toMatchObject({ source: null });
   });
 
   it('lists the library tracks that can be played and says when the list was cut short', async () => {

@@ -142,8 +142,8 @@ const getAllTracks = jest.fn<Promise<{ items: TrackResponse[]; truncated: boolea
 const getTracks = jest.fn();
 const fetchAudioUrls = jest.fn(async (): Promise<ResolvedAudioUrl[]> => []);
 
-function sourceAsServed(source: QueueSourceRequestWire | null): QueueSourceWire | null {
-  if (source === null) return null;
+function sourceAsServed(source: QueueSourceRequestWire | undefined): QueueSourceWire | undefined {
+  if (source === undefined) return undefined;
   switch (source.kind) {
     case 'library':
       return { kind: 'library' };
@@ -168,10 +168,12 @@ function repeatModeAsServed(mode: string): QueueStateResponse['repeat_mode'] {
 }
 
 function queueStateAsServed(body: SaveQueueStateRequest): QueueStateResponse {
+  const { source: requested, ...rest } = body;
+  const source = sourceAsServed(requested);
   return {
-    ...body,
+    ...rest,
     repeat_mode: repeatModeAsServed(body.repeat_mode),
-    source: sourceAsServed(body.source),
+    ...(source ? { source } : undefined),
   };
 }
 

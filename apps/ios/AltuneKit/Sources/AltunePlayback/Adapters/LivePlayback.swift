@@ -10,7 +10,6 @@ public enum LivePlayback {
         tokens: any AccessTokenSource,
         playStarts: any PlayStartSink
     ) -> PlaybackServers {
-        let sourceTap = QueueSourceTap()
         let client = Client(
             serverURL: serverURL,
             transport: transport,
@@ -18,13 +17,12 @@ public enum LivePlayback {
                 AccessTokenMiddleware(tokens: tokens),
                 RefusalMiddleware(),
                 EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
-                QueueSourceMiddleware(tap: sourceTap),
             ]
         )
         let api = PlaybackAPI(client: client)
         return PlaybackServers(
             urls: OpenAPIAudioURLServer(api: api),
-            queueState: OpenAPIQueueStateServer(api: api, sourceTap: sourceTap),
+            queueState: OpenAPIQueueStateServer(api: api),
             recovery: OpenAPIAudioRecoveryServer(api: api),
             lyrics: OpenAPILyricsServer(api: api),
             playStarts: playStarts
