@@ -41,6 +41,32 @@ export function webStatuses(root, fields, readers, routes) {
     });
   }
 
+  const readMembers = new Map();
+  for (const declaration of declared) {
+    if (!isInterfaceMember(declaration)) continue;
+    const name = declaration.name.text;
+    if (!readMembers.has(name)) readMembers.set(name, []);
+    readMembers.get(name).push(declaration);
+  }
+  const viaSupertype = new Map();
+  const isUsed = (declaration) => {
+    if (declared.has(declaration)) return true;
+    if (!isInterfaceMember(declaration)) return false;
+    if (!viaSupertype.has(declaration)) {
+      const owner = interfaceType(declaration.parent);
+      viaSupertype.set(
+        declaration,
+        (readMembers.get(declaration.name.text) ?? []).some(
+          (read) =>
+            read.parent !== declaration.parent &&
+            sameMembers(read.parent, declaration.parent) &&
+            checker.isTypeAssignableTo(owner, interfaceType(read.parent)),
+        ),
+      );
+    }
+    return viaSupertype.get(declaration);
+  };
+
   const bridges = Object.entries(readers).map(([typeName, glob]) => bridgeOf(typeName, glob));
 
   const reads = [];
@@ -59,7 +85,7 @@ export function webStatuses(root, fields, readers, routes) {
   for (const read of reads) {
     const trace = { terminal: false, targets: new Set(), seen: new Set() };
     follow(read.node, trace);
-    outcomes.set(read, trace.terminal || [...trace.targets].some((target) => declared.has(target)));
+    outcomes.set(read, trace.terminal || [...trace.targets].some(isUsed));
   }
 
   const groups = new Map();
@@ -88,11 +114,32 @@ export function webStatuses(root, fields, readers, routes) {
   for (const bridge of bridges) {
     for (const [name, declaration] of bridge.properties) {
       for (const schema of bridge.schemas) {
-        if (schemaProps.get(schema).has(name)) mark(`${schema}.${name}`, declared.has(declaration));
+        if (schemaProps.get(schema).has(name)) mark(`${schema}.${name}`, isUsed(declaration));
       }
     }
   }
   return { status };
+
+  function isInterfaceMember(declaration) {
+    return (
+      ts.isPropertySignature(declaration) &&
+      ts.isIdentifier(declaration.name) &&
+      ts.isInterfaceDeclaration(declaration.parent)
+    );
+  }
+
+  function sameMembers(left, right) {
+    const names = (declaration) =>
+      declaration.members
+        .map((member) => member.name?.text)
+        .sort()
+        .join(',');
+    return names(left) === names(right);
+  }
+
+  function interfaceType(declaration) {
+    return checker.getDeclaredTypeOfSymbol(checker.getSymbolAtLocation(declaration.name));
+  }
 
   function bridgeOf(typeName, glob) {
     const pattern = globToRegExp(glob);

@@ -348,6 +348,48 @@ shelf() {
   printf "import { parseShelf } from './shelfDecode';\n\ndeclare function route(path: string): string;\ndeclare function send(path: string): Promise<Record<string, unknown>>;\n%b" "$calls" >"$shelf/adapters/http/shelfHttp.ts"
 }
 
+twin() {
+  local dir=$1 like=$2
+  edit_json "$dir/apps/api/openapi.json" '
+    data.paths["/v1/pages"] = {get: {responses: {200: {content: {"application/json": {schema: {$ref: "#/components/schemas/PageDTO"}}}}}}};
+    data.components.schemas.PageDTO = {type: "object", properties: {items: {type: "array", items: {type: "string"}}, total: {type: "integer"}}};
+  '
+  printf '%s\n' '{"says": "pages", "absent": {"ios": "the iOS app has no pages yet"}, "code": {"web": ["apps/web/src/features/pager"]}, "routes": [{"id": "GET /v1/pages"}]}' >"$dir/spec/features/pager.json"
+  local pager=$dir/apps/web/src/features/pager
+  mkdir -p "$pager/core" "$pager/adapters/http"
+  printf 'export interface Page {\n  readonly items: readonly string[];\n  readonly total: number;\n}\n' >"$pager/core/types.ts"
+  printf "import type { Page } from '../../core/types';\n\ntype Fields = Readonly<Record<string, unknown>>;\n\nexport function parsePage(fields: Fields): Page {\n  return { items: [String(fields.items)], total: Number(fields.total) };\n}\n" >"$pager/adapters/http/pagerDecode.ts"
+  printf '%b' "$like" >"$pager/core/more.ts"
+}
+
+t=$(tree twin-read)
+twin "$t" "interface PageLike {\n  readonly items: readonly unknown[];\n  readonly total: number;\n}\n\nexport const more = (last: PageLike): boolean => last.items.length < last.total;\n"
+printf "import type { Page } from '../core/types';\n\nexport const next = (page: Page): number => page.items.length;\n" >"$t/apps/web/src/features/pager/core/use.ts"
+start twin-read "$t"
+t=$(tree twin-partial)
+twin "$t" "interface PageLike {\n  readonly total: number;\n}\n\nexport const more = (last: PageLike): number => last.total;\n"
+start twin-partial "$t"
+
+dead() {
+  local dir=$1 entry=$2
+  edit_json "$dir/apps/api/openapi.json" 'data.components.schemas.AlbumDTO.properties.dead = {type: "string"}'
+  catalog "$dir" "data[\"AlbumDTO.dead\"] = $entry"
+}
+
+t=$(tree pending-ok); catalog "$t" 'data["AlbumDTO.year"] = {pending: {web: "#12"}}'; start pending-ok "$t"
+t=$(tree pending-stale); catalog "$t" 'data["AlbumDTO.title"] = {pending: {web: "#12"}}'; start pending-stale "$t"
+t=$(tree pending-bad); catalog "$t" 'data["AlbumDTO.year"] = {pending: {web: "12"}}'; start pending-bad "$t"
+t=$(tree pending-and-absent); catalog "$t" 'data["AlbumDTO.year"] = {pending: {web: "#12"}, absent: {web: "the web album card shows no year yet"}}'; start pending-and-absent "$t"
+t=$(tree pending-everywhere); dead "$t" '{pending: {web: "#12", ios: "#13"}}'; start pending-everywhere "$t"
+t=$(tree retire-ok); dead "$t" '{retire: "#9"}'; start retire-ok "$t"
+t=$(tree retire-used); catalog "$t" 'data["AlbumDTO.title"] = {retire: "#9"}'; start retire-used "$t"
+t=$(tree retire-bad); dead "$t" '{retire: "soon"}'; start retire-bad "$t"
+t=$(tree keep-ok); dead "$t" '{keep: "an RFC 9457 member that a generic client expects"}'; start keep-ok "$t"
+t=$(tree keep-used); catalog "$t" 'data["AlbumDTO.title"] = {keep: "an RFC 9457 member that a generic client expects"}'; start keep-used "$t"
+t=$(tree keep-placeholder); dead "$t" '{keep: "todo"}'; start keep-placeholder "$t"
+t=$(tree keep-and-absent); dead "$t" '{keep: "an RFC 9457 member that a generic client expects", absent: {web: "the web never shows it at all"}}'; start keep-and-absent "$t"
+t=$(tree absent-everywhere-retire-hint); dead "$t" '{absent: {web: "no web screen needs it", ios: "no ios screen needs it"}}'; start absent-everywhere-retire-hint "$t"
+
 t=$(tree route-shared-parser)
 shelf "$t" "export const single = async () => parseShelf(await send(route('/v1/singles')));\nexport const bundle = async () => parseShelf(await send(route('/v1/bundles')));\n"
 start route-shared-parser "$t"
@@ -367,8 +409,8 @@ expect stale 1 "an absent declaration for a field the client uses fails" "AlbumD
 expect stale-ios 1 "a stale absent on ios fails" "AlbumDTO.year: ios uses it, so absent.ios is stale"
 expect no-consumer-entry 1 "an entry for a field no client consumes fails" "KeyDTO.kid: no client consumes a route that returns it"
 expect non-consuming-client 1 "an absent for a client that consumes no route returning the field fails" "CoverDTO.url: ios consumes no route that returns it"
-expect every-client 1 "a field absent on every consuming client fails" "AlbumDTO.dead: absent on every client that consumes it (web, ios); the server should stop sending it"
-expect empty-entry 1 "an entry that declares nothing fails" "AlbumDTO.title: the entry declares nothing absent"
+expect every-client 1 "a field absent on every consuming client fails" "AlbumDTO.dead: absent on every client that consumes it (web, ios); retire it with"
+expect empty-entry 1 "an entry that declares nothing fails" "AlbumDTO.title: absent declares nothing"
 expect why-todo 1 "a todo reason fails" "AlbumDTO.year: absent.web has no real reason"
 expect why-later 1 "a placeholder-only reason fails" "AlbumDTO.year: absent.web has no real reason"
 expect why-short 1 "a reason under 15 characters fails" "AlbumDTO.year: absent.web has no real reason"
@@ -401,6 +443,21 @@ expect error-code-unread 1 "an error field decoded through a helper and a constr
 expect script-saves-field 1 "a field an ops script reads is not one the server should stop sending" "HealthDTO.uptime: absent on every client that consumes it (overseer)"
 grep -q "HealthDTO.status: absent on every" "$work/script-saves-field.out" && fail "a field an ops script reads was reported as one to stop sending: $(cat "$work/script-saves-field.out")"
 expect script-only-in-tests 1 "a script under __tests__ is no consumer" "HealthDTO.status: absent on every client that consumes it (overseer)"
+expect pending-ok 0 "a pending issue stands in for the declaration of a field a client will use"
+expect pending-stale 1 "a pending for a field the client already uses is stale" "AlbumDTO.title: web uses it, so pending.web is stale"
+expect pending-bad 1 "a pending that is not an issue number fails" 'AlbumDTO.year: pending.web must be an issue number like "#123"'
+expect pending-and-absent 1 "a client cannot be both absent and pending" "AlbumDTO.year: web is both absent and pending"
+expect pending-everywhere 0 "pending on every consumer is not a reason to stop sending the field"
+expect retire-ok 0 "a retire replaces the stop-sending failure"
+expect retire-used 1 "a retire for a field a client uses is stale" "AlbumDTO.title: web uses it, so retire is stale"
+expect retire-bad 1 "a retire that is not an issue number fails" 'AlbumDTO.dead: retire must be an issue number like "#123"'
+expect keep-ok 0 "a keep with a real reason passes"
+expect keep-used 1 "a keep for a field a client uses is stale" "AlbumDTO.title: web uses it, so keep is stale"
+expect keep-placeholder 1 "a keep with a placeholder reason fails" "AlbumDTO.dead: keep has no real reason"
+expect keep-and-absent 1 "a keep covers every client and holds nothing else" "AlbumDTO.dead: keep covers every client"
+expect absent-everywhere-retire-hint 1 "absent on every consumer says to retire it" 'retire it with "retire"'
+expect twin-read 0 "a read on an interface with the same members counts for the decoded type"
+expect twin-partial 1 "a read on an interface with fewer members does not" "PageDTO.total: web does not use it (decoded-unused)"
 expect route-shared-parser 0 "a parser called for two routes gives its reads to both response schemas"
 expect route-one-schema 1 "a schema whose route no decoder is called for is not decoded" "BundleDTO.name: web does not use it (not-decoded)"
 expect script-is-not-obliged 1 "an absent for the supplementary ops client is not a client declaration" "absent.ops is not a client"
