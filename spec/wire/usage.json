@@ -1,0 +1,1000 @@
+{
+  "AcquisitionFactsResponse.completed_at": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "AcquisitionFactsResponse.download_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.elapsed_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.measured_seconds": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "AcquisitionFactsResponse.queue_wait_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.search_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.select_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.source_codec": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "AcquisitionFactsResponse.source_kbps": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "AcquisitionFactsResponse.store_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.stored_bytes": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "AcquisitionFactsResponse.tag_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.target_seconds": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "AcquisitionFactsResponse.update_track_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AcquisitionFactsResponse.verify_ms": {
+    "absent": {
+      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    }
+  },
+  "AlbumGroupDTO.most_recent_added_at": {
+    "retire": "#4439"
+  },
+  "ArtistGroupDTO.most_recent_added_at": {
+    "retire": "#4439"
+  },
+  "AudioURLDTO.version": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "BackfillFeaturedResponse.failed": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "CacheDTO.fetched_at": {
+    "retire": "#4439"
+  },
+  "CacheDTO.hit": {
+    "absent": {
+      "web": "diagnostic: cache hit; belongs in logs and telemetry"
+    }
+  },
+  "ContentFetchResponseDTO.code": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "ContentFetchResponseDTO.partial": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "ContentFetchResponseDTO.provider_name": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "CoverageChannelDTO.channel": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageChannelDTO.event_types": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoveragePlatformDTO.channels": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoveragePlatformDTO.events_total": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoveragePlatformDTO.platform": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoveragePlatformDTO.refusals": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoveragePlatformDTO.refusals_total": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageRefusalsDTO.invalid": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageRefusalsDTO.rate_limited": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageRefusalsDTO.too_large": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageRefusalsDTO.unauthorized": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageRefusalsDTO.unavailable": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageResponse.platforms": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageResponse.query_ms": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageResponse.since": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageResponse.until": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "CoverageResponse.window_hours": {
+    "absent": {
+      "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
+    }
+  },
+  "DeezerEnrichmentResponseDTO.bpm": {
+    "retire": "#4439"
+  },
+  "DeezerEnrichmentResponseDTO.degraded": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "DeezerEnrichmentResponseDTO.explicit": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "DeezerEnrichmentResponseDTO.gain": {
+    "retire": "#4439"
+  },
+  "DeezerEnrichmentResponseDTO.genres": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "DeezerEnrichmentResponseDTO.label": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "DeezerEnrichmentResponseDTO.record_type": {
+    "retire": "#4439"
+  },
+  "DeezerEnrichmentResponseDTO.upc": {
+    "retire": "#4439"
+  },
+  "DiscoverySearchResponse.cache": {
+    "retire": "#4439"
+  },
+  "DiscoverySearchResponse.exploration": {
+    "retire": "#4439"
+  },
+  "DiscoverySearchResponse.providers": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "DiscoverySearchResponse.query_norm": {
+    "retire": "#4439"
+  },
+  "DiscoverySearchResponse.related": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "DiscoverySearchResponse.total": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "EnrichmentResponseDTO.artwork_url": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "EnrichmentResponseDTO.degraded": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "EnrichmentResponseDTO.external_ids": {
+    "retire": "#4439"
+  },
+  "EnrichmentResponseDTO.genres": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "EnrichmentResponseDTO.mbid": {
+    "absent": {
+      "web": "the web never links out to MusicBrainz; iOS does"
+    }
+  },
+  "EnrichmentResponseDTO.primary_type": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "EnrichmentResponseDTO.rating": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "EnrichmentResponseDTO.rating_votes": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "EnrichmentResponseDTO.secondary_types": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ErrorBody.weak_password": {
+    "pending": {
+      "web": "#4433"
+    }
+  },
+  "ExtrasDTO.apple_digital_master": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.area": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.artist_type": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.artwork_path": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.bio": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.collapsed_artists": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.composer": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.copyright": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "ExtrasDTO.disambiguation": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.disc_number": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.genre_id": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.has_lyrics": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.likes_count": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.mb_tags": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.nb_fan": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.playback_count": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.rank": {
+    "absent": {
+      "web": "the server orders results; iOS shows the chart rank"
+    }
+  },
+  "ExtrasDTO.record_label": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.record_type": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.release_date": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "ExtrasDTO.reposts_count": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.resolution_tier": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.secondary_types": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.source": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "ExtrasDTO.top_pick": {
+    "retire": "#4439"
+  },
+  "ExtrasDTO.upc": {
+    "retire": "#4439"
+  },
+  "FavoriteDTO.image_url": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "FavoriteDTO.kind": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "FavoriteDTO.subtitle": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "FavoriteDTO.title": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "FavoritesResponse.total": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "FeaturedArtistDTO.deezer_id": {
+    "retire": "#4439"
+  },
+  "FeaturedArtistDTO.mbid": {
+    "absent": {
+      "web": "the web never links out to MusicBrainz; iOS does"
+    }
+  },
+  "FeaturedArtistDTO.name": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "IdentityBody.created_at": {
+    "retire": "#4439"
+  },
+  "IdentityBody.identity_data": {
+    "retire": "#4439"
+  },
+  "IdentityBody.identity_id": {
+    "retire": "#4439"
+  },
+  "IdentityBody.last_sign_in_at": {
+    "retire": "#4439"
+  },
+  "IdentityBody.provider": {
+    "absent": {
+      "web": "the web has no linked-accounts screen; iOS shows the sign-in providers"
+    }
+  },
+  "IdentityBody.updated_at": {
+    "retire": "#4439"
+  },
+  "IdentityBody.user_id": {
+    "retire": "#4439"
+  },
+  "ListFeaturingResponse.total": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "ListTracksResponse.limit": {
+    "absent": {
+      "web": "the web sent the limit and pages by next offset; iOS reads it back"
+    }
+  },
+  "LyricsResponseDTO.degraded": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "PlaylistCreated.correlation_id": {
+    "retire": "#4439"
+  },
+  "PlaylistCreated.name": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "PlaylistCreated.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "PlaylistDeleted.correlation_id": {
+    "retire": "#4439"
+  },
+  "PlaylistDeleted.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "PlaylistDetailResponse.created_at": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "PlaylistDetailResponse.updated_at": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "PlaylistRenamed.correlation_id": {
+    "retire": "#4439"
+  },
+  "PlaylistRenamed.name": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "PlaylistRenamed.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "PlaylistReordered.correlation_id": {
+    "retire": "#4439"
+  },
+  "PlaylistReordered.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "PlaylistReordered.track_ids": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "PlaylistResponse.created_at": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "PlaylistResponse.updated_at": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "Problem.code": {
+    "absent": {
+      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs"
+    }
+  },
+  "Problem.detail": {
+    "absent": {
+      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs"
+    }
+  },
+  "Problem.instance": {
+    "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
+  },
+  "Problem.status": {
+    "absent": {
+      "overseer": "overseer reads the status from the HTTP response line"
+    }
+  },
+  "Problem.title": {
+    "pending": {
+      "web": "#4433"
+    },
+    "absent": {
+      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs"
+    }
+  },
+  "Problem.type": {
+    "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
+  },
+  "ProviderLink.ExternalID": {
+    "pending": {
+      "web": "#4440"
+    }
+  },
+  "ProviderLink.Provider": {
+    "pending": {
+      "web": "#4440"
+    }
+  },
+  "ProviderLink.URL": {
+    "pending": {
+      "web": "#4440"
+    }
+  },
+  "ProviderStatusDTO.latency_ms": {
+    "retire": "#4439"
+  },
+  "ProviderStatusDTO.result_count": {
+    "retire": "#4439"
+  },
+  "QueueSourceLibraryDTO.kind": {
+    "pending": {
+      "web": "#4432"
+    }
+  },
+  "QueueSourcePlaylistDTO.playlist_id": {
+    "pending": {
+      "ios": "#4437"
+    }
+  },
+  "QueueStateResponse.current_track_unavailable": {
+    "pending": {
+      "web": "#4432",
+      "ios": "#4437"
+    }
+  },
+  "QueueStateResponse.source": {
+    "pending": {
+      "web": "#4432"
+    }
+  },
+  "QueueStateResponse.source_id": {
+    "retire": "#4439"
+  },
+  "RelatedGroupDTO.items": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "RelatedGroupDTO.related_to": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "RelatedGroupDTO.relationship": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "RemoveTracksFromPlaylistResponse.removed": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "SearchFeaturedArtistDTO.deezer_id": {
+    "retire": "#4439"
+  },
+  "SearchFeaturedArtistDTO.mbid": {
+    "absent": {
+      "web": "the web never links out to MusicBrainz; iOS does"
+    }
+  },
+  "SearchFeaturedArtistDTO.role": {
+    "pending": {
+      "web": "#4431",
+      "ios": "#4436"
+    }
+  },
+  "SearchHistoryItemDTO.query_norm": {
+    "retire": "#4439"
+  },
+  "SearchHistoryResponse.total": {
+    "absent": {
+      "web": "the web shows the recent searches, not their count; iOS shows the count"
+    }
+  },
+  "SearchResultDTO.artwork_source": {
+    "retire": "#4439"
+  },
+  "SourceRefDTO.url": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "SuggestionDTO.popularity": {
+    "retire": "#4439"
+  },
+  "SyncedLineDTO.duration": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "SyncedLineDTO.timecode": {
+    "retire": "#4439"
+  },
+  "TokenBody.expires_in": {
+    "absent": {
+      "ios": "iOS reads the expiry from the token claims (expires_at)"
+    }
+  },
+  "TokenBody.provider_refresh_token": {
+    "retire": "#4439"
+  },
+  "TokenBody.provider_token": {
+    "retire": "#4439"
+  },
+  "TokenBody.refresh_token": {
+    "absent": {
+      "web": "the web gets the refresh token as the __Secure-refresh cookie, never in the body"
+    }
+  },
+  "TokenBody.token_type": {
+    "retire": "#4439"
+  },
+  "TokenBody.user": {
+    "absent": {
+      "web": "the web reads the user from the session token claims"
+    }
+  },
+  "TokenBody.weak_password": {
+    "pending": {
+      "web": "#4433"
+    }
+  },
+  "TrackAcquisitionCompleted.audio_ref": {
+    "retire": "#4439"
+  },
+  "TrackAcquisitionCompleted.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackAcquisitionFailed.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackAcquisitionFailed.reason": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TrackAcquisitionProgress.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackAcquisitionStarted.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackAddedToLibraryData.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackAddedToPlaylist.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackAddedToPlaylist.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TrackDeleted.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackDTO.added_at": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "TrackDTO.album_artist": {
+    "pending": {
+      "web": "#4430",
+      "ios": "#4435"
+    }
+  },
+  "TrackDTO.album_identity_key": {
+    "pending": {
+      "ios": "#4435"
+    }
+  },
+  "TrackDTO.artist_identity_key": {
+    "pending": {
+      "ios": "#4435"
+    }
+  },
+  "TrackDTO.failure_message": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "TrackDTO.failure_reason": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "TrackDTO.featured_artists": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "TrackDTO.genre": {
+    "pending": {
+      "web": "#4430"
+    }
+  },
+  "TrackDTO.identity_key": {
+    "absent": {
+      "web": "the web identifies tracks by id; iOS dedupes offline copies by it"
+    }
+  },
+  "TrackDTO.isrc": {
+    "absent": {
+      "web": "the web never matches tracks across services; iOS shows it in song details"
+    }
+  },
+  "TrackRemovedFromPlaylist.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackRemovedFromPlaylist.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TrackReplaceFailed.correlation_id": {
+    "retire": "#4439"
+  },
+  "TrackReplaceFailed.reason": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TracksAddedToPlaylist.correlation_id": {
+    "retire": "#4439"
+  },
+  "TracksAddedToPlaylist.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TracksAddedToPlaylist.track_ids": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TracksRemovedFromPlaylist.correlation_id": {
+    "retire": "#4439"
+  },
+  "TracksRemovedFromPlaylist.playlist_id": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TracksRemovedFromPlaylist.track_ids": {
+    "pending": {
+      "web": "#4434"
+    }
+  },
+  "TrackStatusResponse.id": {
+    "absent": {
+      "web": "the web asked for this track by id and already holds it"
+    }
+  },
+  "UnreleasedItemDTO.genius_id": {
+    "retire": "#4439"
+  },
+  "UnreleasedItemDTO.has_media": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "UnreleasedItemDTO.quality_rank": {
+    "retire": "#4439"
+  },
+  "UnreleasedItemDTO.tracker_key": {
+    "retire": "#4439"
+  },
+  "UnreleasedSearchItemDTO.genius_id": {
+    "retire": "#4439"
+  },
+  "UnreleasedSearchItemDTO.has_media": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "UnreleasedSearchItemDTO.quality_rank": {
+    "retire": "#4439"
+  },
+  "UnreleasedSearchItemDTO.tracker_key": {
+    "retire": "#4439"
+  },
+  "UnreleasedVersionDTO.audio_links": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "UnreleasedVersionDTO.extras": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "UnreleasedVersionDTO.open_host": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "UnreleasedVersionDTO.open_url": {
+    "pending": {
+      "web": "#4431"
+    }
+  },
+  "UserBody.app_metadata": {
+    "retire": "#4439"
+  },
+  "UserBody.aud": {
+    "retire": "#4439"
+  },
+  "UserBody.confirmation_sent_at": {
+    "retire": "#4439"
+  },
+  "UserBody.confirmed_at": {
+    "retire": "#4439"
+  },
+  "UserBody.created_at": {
+    "retire": "#4439"
+  },
+  "UserBody.email": {
+    "absent": {
+      "web": "the web reads the account email from the session token claims"
+    }
+  },
+  "UserBody.email_confirmed_at": {
+    "retire": "#4439"
+  },
+  "UserBody.id": {
+    "absent": {
+      "web": "the web reads the user id from the session token claims"
+    }
+  },
+  "UserBody.identities": {
+    "absent": {
+      "web": "the web has no linked-accounts screen; iOS shows the sign-in providers"
+    }
+  },
+  "UserBody.is_anonymous": {
+    "retire": "#4439"
+  },
+  "UserBody.last_sign_in_at": {
+    "retire": "#4439"
+  },
+  "UserBody.phone": {
+    "retire": "#4439"
+  },
+  "UserBody.recovery_sent_at": {
+    "retire": "#4439"
+  },
+  "UserBody.role": {
+    "retire": "#4439"
+  },
+  "UserBody.updated_at": {
+    "retire": "#4439"
+  },
+  "UserBody.user_metadata": {
+    "retire": "#4439"
+  },
+  "WeakPassword.reasons": {
+    "pending": {
+      "web": "#4433",
+      "ios": "#4438"
+    }
+  }
+}
