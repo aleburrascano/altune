@@ -154,7 +154,7 @@ export function createPlayer(deps: PlayerDeps): Player {
   let rate = NORMAL_RATE;
   let volume = FULL_VOLUME;
   let playingFrom: SavedSource | null = null;
-  let currentUnavailable = false;
+  let unavailableKey: string | null = null;
   const sleep = createSleepTimer({
     now: clock.monotonicNow,
     timers: deps.timers,
@@ -169,7 +169,7 @@ export function createPlayer(deps: PlayerDeps): Player {
 
   const saver = createQueueSaver({
     port: queueState,
-    snapshot: () => (restoring ? null : queueToSave(queue, entries, positionMs, null)),
+    snapshot: () => (restoring ? null : queueToSave(queue, entries, positionMs, playingFrom)),
   });
 
   function buildSnapshot(): PlayerSnapshot {
@@ -188,7 +188,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       volume,
       sleepMinutesLeft: sleep.minutesLeft(),
       playingFrom,
-      currentUnavailable,
+      currentUnavailable: unavailableKey !== null && unavailableKey === key,
     };
   }
 
@@ -199,8 +199,6 @@ export function createPlayer(deps: PlayerDeps): Player {
 
   function setQueue(next: QueueState, nextEntries: ReadonlyMap<string, QueueTrack>): void {
     queue = next;
-    playingFrom = null;
-    currentUnavailable = false;
     entries = nextEntries;
     ordered = queue.order.map((key) => entries.get(key)).filter((track) => track !== undefined);
   }
@@ -363,6 +361,7 @@ export function createPlayer(deps: PlayerDeps): Player {
   function onPlaying(): void {
     phase = 'playing';
     failure = null;
+    unavailableKey = null;
     if (source !== null) source.retried = false;
     const prefetched = tracker.wasUrlPrefetched();
     tracker.notePlaying();
@@ -506,6 +505,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     if (tracks.length === 0) return;
     takeOver();
     const wasEmpty = queue.order.length === 0;
+    if (wasEmpty) playingFrom = null;
     let next = queue;
     for (const track of tracks) next = apply(next, track.key);
     setQueue(next, withTracks(entries, tracks));
@@ -519,8 +519,6 @@ export function createPlayer(deps: PlayerDeps): Player {
     if (step.play === null) return;
     takeOver();
     queue = step.state;
-    playingFrom = null;
-    currentUnavailable = false;
     startMeasured(trigger, 0);
     saver.request();
   }
@@ -556,7 +554,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       const sameCurrent = currentKey(restored.state) === currentKey(queue);
       setQueue(restored.state, entriesOf(library.tracks));
       playingFrom = saved.source;
-      currentUnavailable = saved.currentUnavailable;
+      unavailableKey = saved.currentUnavailable ? currentKey(restored.state) : null;
       publish();
       if (!sameCurrent) {
         await startCurrent({
@@ -594,6 +592,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     playTracks: (tracks, startIndex) => {
       if (tracks.length === 0) return;
       takeOver();
+      playingFrom = null;
       setQueue(
         loadQueue(
           queue,
@@ -669,6 +668,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         publish();
         if (phase === 'playing') prefetchAhead();
       } else if (next.order.length === 0) {
+        playingFrom = null;
         stopAudio();
         publish();
       } else {
@@ -729,6 +729,8 @@ export function createPlayer(deps: PlayerDeps): Player {
     },
     reset: () => {
       takeOver();
+      playingFrom = null;
+      unavailableKey = null;
       started = false;
       sleep.cancel();
       rate = NORMAL_RATE;

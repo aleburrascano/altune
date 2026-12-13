@@ -417,7 +417,7 @@ describe('saving and restoring the queue', () => {
     expect(harness.telemetry).toEqual([]);
   });
 
-  it('keeps the restored source and unavailable flag until the queue changes', async () => {
+  async function restoredFromLibrary(unavailable: boolean): Promise<Harness> {
     const harness = harnessOf();
     harness.library.tracks = [trackOf('a'), trackOf('b')];
     harness.restore.from = {
@@ -429,22 +429,84 @@ describe('saving and restoring the queue', () => {
       repeat: 'off',
       source: { kind: 'library' },
       currentTrack: null,
-      currentUnavailable: true,
+      currentUnavailable: unavailable,
     };
     harness.player.start();
     await settle();
+    return harness;
+  }
+
+  it('shows the restored source and unavailable flag', async () => {
+    const harness = await restoredFromLibrary(true);
 
     expect(harness.player.getSnapshot()).toMatchObject({
       playingFrom: { kind: 'library' },
       currentUnavailable: true,
     });
+  });
 
-    harness.player.playTracks([trackOf('b')], 0);
+  it('clears the unavailable flag when the restored song ends and another starts', async () => {
+    const harness = await restoredFromLibrary(true);
+
+    harness.engine.emit({ type: 'ended' });
 
     expect(harness.player.getSnapshot()).toMatchObject({
-      playingFrom: null,
+      current: { key: 'b' },
       currentUnavailable: false,
     });
+  });
+
+  it('clears the unavailable flag when the restored song starts playing', async () => {
+    const harness = await restoredFromLibrary(true);
+
+    harness.engine.emit({ type: 'playing' });
+
+    expect(harness.player.getSnapshot()).toMatchObject({
+      current: { key: 'a' },
+      currentUnavailable: false,
+    });
+  });
+
+  it('keeps the restored source through shuffle, repeat and skip, and saves it', async () => {
+    const harness = await restoredFromLibrary(false);
+
+    harness.player.toggleShuffle();
+    harness.player.cycleRepeat();
+    harness.player.skipNext();
+    harness.player.flush();
+    await settle();
+
+    expect(harness.player.getSnapshot().playingFrom).toEqual({ kind: 'library' });
+    expect(harness.saved.at(-1)).toMatchObject({ source: { kind: 'library' } });
+  });
+
+  it('sends the restored source with the first position save after a restore', async () => {
+    const harness = await restoredFromLibrary(false);
+
+    harness.engine.emit({ type: 'playing' });
+    harness.player.pause();
+    await settle();
+
+    expect(harness.saved.at(-1)).toMatchObject({ source: { kind: 'library' } });
+  });
+
+  it('forgets the restored source when a new queue is played', async () => {
+    const harness = await restoredFromLibrary(false);
+
+    harness.player.playTracks([trackOf('b')], 0);
+    harness.player.flush();
+    await settle();
+
+    expect(harness.player.getSnapshot().playingFrom).toBeNull();
+    expect(harness.saved.at(-1)).toMatchObject({ source: null });
+  });
+
+  it('keeps the restored source when a song is added to the queue', async () => {
+    const harness = await restoredFromLibrary(false);
+
+    harness.player.enqueue([trackOf('c')]);
+
+    expect(harness.player.getSnapshot().playingFrom).toEqual({ kind: 'library' });
   });
 
   it('forgets the queue and the local copies on sign out', async () => {
