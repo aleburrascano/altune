@@ -257,6 +257,33 @@
       ]
     },
     {
+      "name": "search-pick-first",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "pick_made",
+          "correlation_id": "18273347-34a5-46dd-827b-96090f161019",
+          "search_id": "18273347-34a5-46dd-827b-96090f161019",
+          "offset_ms": 0,
+          "payload": {
+            "position": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "pick_made",
+          "correlation_id": "56fea4ca-11fd-4a26-8591-f978fd176b00",
+          "search_id": "56fea4ca-11fd-4a26-8591-f978fd176b00",
+          "offset_ms": 0,
+          "payload": {
+            "position": 1
+          }
+        }
+      ]
+    },
+    {
       "name": "search-results-few",
       "good": [
         {

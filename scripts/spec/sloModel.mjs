@@ -298,6 +298,8 @@ function verdictSql(group, goods) {
   const [end, otherwise] = group.events;
   const first = `e.event_type = '${end}' AND ${predicatesSql(group.total)}`;
   const instead = `e.event_type = '${otherwise}' AND ${predicatesSql(group.otherwiseWhen)}`;
+  const earlierFirst = `p.event_type = '${end}' AND ${predicatesSql(group.total, 'p')}`;
+  const earlierInstead = `p.event_type = '${otherwise}' AND ${predicatesSql(group.otherwiseWhen, 'p')}`;
   const columns = goods.map(
     (good, i) => `count(*) FILTER (WHERE e.event_type = '${end}' AND ${good}) AS good_${i}`,
   );
@@ -309,6 +311,7 @@ function verdictSql(group, goods) {
     `FROM ${group.sources[0]} e`,
     `WHERE e.search_id IS NOT NULL AND NOT e.synced_from_prod AND e.occurred_at >= $1::timestamptz AND e.occurred_at < $2::timestamptz${platformSql('e', group.platform)}`,
     `AND ((${first}) OR (${instead}))`,
+    `AND NOT EXISTS (SELECT 1 FROM ${group.sources[0]} p WHERE p.search_id = e.search_id AND p.user_id = e.user_id AND NOT p.synced_from_prod AND p.occurred_at < $1::timestamptz AND ((${earlierFirst}) OR (${earlierInstead})))`,
     `ORDER BY e.user_id, e.search_id, (e.event_type = '${end}') DESC, e.occurred_at, e.id) e`,
     'GROUP BY 1, 2',
   ].join(' ');

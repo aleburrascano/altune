@@ -100,3 +100,48 @@ func TestSLOQueries_TopResultRightCountsAPickBeforeARefineOnce(t *testing.T) {
 		t.Errorf("%s counted good=%d total=%d, want good=0 total=1", verdictSLO, good, total)
 	}
 }
+
+func verdictOverWindow(t *testing.T, tx pgx.Tx, from, to time.Time) (good, total int64) {
+	t.Helper()
+	spec := verdictSpec(t)
+	rows, err := tx.Query(t.Context(), queriesByID()[spec.Query], from, to)
+	if err != nil {
+		t.Fatalf("run the query: %v", err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowToMap)
+	if err != nil {
+		t.Fatalf("read the query result: %v", err)
+	}
+	for _, row := range got {
+		good += row[spec.Column].(int64)
+		total += row["total"].(int64)
+	}
+	return good, total
+}
+
+func TestSLOQueries_TopResultRightCountsASearchThatCrossesMidnightInTheDayOfItsFirstVerdictRow(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	const (
+		crossing  = "00000000-0000-4000-8000-0000000000e1"
+		notJudged = "00000000-0000-4000-8000-0000000000e2"
+	)
+	boundary := synthSince.Add(24 * time.Hour)
+	before := boundary.Sub(synthBase)
+	tx := inTx(t, dbtest.Pool(t))
+	seedSearchRows(t, tx, []searchRow{
+		{crossing, "result_picked", `{"position":3}`, before - 10*time.Second},
+		{crossing, "result_picked", `{"position":0}`, before + 10*time.Second},
+		{notJudged, "search_ended", `{"no_pick":false}`, before - 10*time.Second},
+		{notJudged, "result_picked", `{"position":0}`, before + 10*time.Second},
+	})
+
+	dayOneGood, dayOneTotal := verdictOverWindow(t, tx, synthSince, boundary)
+	dayTwoGood, dayTwoTotal := verdictOverWindow(t, tx, boundary, boundary.Add(24*time.Hour))
+
+	if dayOneGood != 0 || dayOneTotal != 1 {
+		t.Errorf("day one counted good=%d total=%d, want good=0 total=1", dayOneGood, dayOneTotal)
+	}
+	if dayTwoGood != 1 || dayTwoTotal != 1 {
+		t.Errorf("day two counted good=%d total=%d, want good=1 total=1 (only the search with no earlier verdict row)", dayTwoGood, dayTwoTotal)
+	}
+}
