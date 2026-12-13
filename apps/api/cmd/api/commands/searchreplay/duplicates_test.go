@@ -1,0 +1,96 @@
+package searchreplay_test
+
+import (
+	"altune/api/cmd/api/commands/searchreplay"
+	"altune/api/search"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func fromProvider(t *testing.T, kind search.ResultKind, title, provider, isrc, upc string) search.SearchResult {
+	t.Helper()
+	var r search.SearchResult
+	raw := fmt.Sprintf(`{"Title":%q,"Subtitle":"Artist","ISRC":%q,"UPC":%q,"Sources":[{"Provider":%q}]}`, title, isrc, upc, provider)
+	if err := json.Unmarshal([]byte(raw), &r); err != nil {
+		t.Fatal(err)
+	}
+	r.Kind = kind
+	return r
+}
+
+func recordLine(t *testing.T, query string, tapped search.SearchResult, groups ...[]search.SearchResult) string {
+	t.Helper()
+	line, err := json.Marshal(searchreplay.Record{
+		Tap:       searchreplay.Tap{QueryNorm: query, Title: tapped.Title, Subtitle: tapped.Subtitle, Signature: search.ResultSignature(tapped)},
+		Providers: groups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(line) + "\n"
+}
+
+var concat = searchreplay.Ranker{Name: "concat", Rank: func(groups [][]search.SearchResult, _ string) []search.SearchResult {
+	var out []search.SearchResult
+	for _, g := range groups {
+		out = append(out, g...)
+	}
+	return out
+}}
+
+func TestScoreRecords_CountsQueriesWhereTheSameRecordingAppearsTwice(t *testing.T) {
+	track := search.ResultKindTrack
+	album := search.ResultKindAlbum
+	shared := recordLine(t, "shared isrc", fromProvider(t, track, "One", "deezer", "ISRC1", ""),
+		[]search.SearchResult{fromProvider(t, track, "One", "deezer", "ISRC1", "")},
+		[]search.SearchResult{fromProvider(t, track, "One (Remastered)", "spotify", "ISRC1", "")})
+	late := recordLine(t, "late upc", fromProvider(t, album, "A1", "deezer", "", "UPC1"),
+		[]search.SearchResult{
+			fromProvider(t, album, "A1", "deezer", "", "UPC1"), fromProvider(t, album, "A2", "deezer", "", "UPC2"),
+			fromProvider(t, album, "A3", "deezer", "", "UPC3"), fromProvider(t, album, "A1 deluxe", "deezer", "", "UPC1"),
+		})
+	clean := recordLine(t, "no ids", fromProvider(t, track, "Same title", "deezer", "", ""),
+		[]search.SearchResult{fromProvider(t, track, "Same title", "deezer", "", ""), fromProvider(t, track, "Same title", "spotify", "", "")})
+	kindsDiffer := recordLine(t, "kinds", fromProvider(t, track, "T", "deezer", "X", ""),
+		[]search.SearchResult{fromProvider(t, track, "T", "deezer", "X", ""), fromProvider(t, album, "T", "deezer", "", "X")})
+
+	got, err := searchreplay.ScoreRecords(strings.NewReader(shared+late+clean+kindsDiffer), concat, nil)
+	if err != nil {
+		t.Fatalf("ScoreRecords: %v", err)
+	}
+
+	d := got.Duplicates
+	if d.Queries != 4 || d.InTop3 != 1 || d.InTop10 != 2 {
+		t.Errorf("duplicates = %+v, want 4 queries, 1 with a duplicate in the top 3, 2 in the top 10", d)
+	}
+	if len(d.Examples) != 2 || d.Examples[0].QueryNorm != "shared isrc" || d.Examples[0].AbovePos != 1 || d.Examples[0].BelowPos != 2 {
+		t.Fatalf("examples = %+v, want the shared-ISRC query first at #1 and #2", d.Examples)
+	}
+	if !strings.Contains(d.Examples[0].Above, "[deezer]") || !strings.Contains(d.Examples[0].Below, "[spotify]") {
+		t.Errorf("example = %+v, want both providers named", d.Examples[0])
+	}
+}
+
+func TestReport_PrintsTheDuplicateCountsAndExamples(t *testing.T) {
+	track := search.ResultKindTrack
+	line := recordLine(t, "shared isrc", fromProvider(t, track, "One", "deezer", "ISRC1", ""),
+		[]search.SearchResult{fromProvider(t, track, "One", "deezer", "ISRC1", ""), fromProvider(t, track, "One again", "spotify", "ISRC1", "")})
+	c, err := searchreplay.ScoreRecords(strings.NewReader(line), concat, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+
+	if err := searchreplay.Report(&out, c); err != nil {
+		t.Fatalf("Report: %v", err)
+	}
+
+	for _, want := range []string{"1 of 1 queries in the top 3, 1 in the top 10", "One again — Artist [spotify]"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("report lacks %q:\n%s", want, out.String())
+		}
+	}
+}
