@@ -47,6 +47,7 @@ function FileFacts({ trackId }: FileFactsProps) {
           reason: failureReason(failureKindOf(query.error)),
         })}
         action="library-browse.track-details.retry"
+        error={query.error}
         onRetry={() => {
           void query.refetch();
         }}

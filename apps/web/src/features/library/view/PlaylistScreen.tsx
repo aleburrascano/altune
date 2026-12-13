@@ -252,6 +252,7 @@ export function PlaylistScreen() {
             reason: failureReason(failureKindOf(query.error)),
           })}
           action="playlists.load.retry"
+          error={query.error}
           onRetry={() => {
             void query.refetch();
           }}

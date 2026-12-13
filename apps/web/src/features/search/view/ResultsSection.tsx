@@ -177,6 +177,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
           reason: failureReason(failureKindOf(results.error)),
         })}
         action="discover.retry"
+        error={results.error}
         onRetry={() => {
           void results.refetch();
         }}

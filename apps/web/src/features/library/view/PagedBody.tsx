@@ -88,6 +88,7 @@ export function PagedBody({
       <RetryNotice
         text={loadFailureText(query.error, failed)}
         action={retryAction}
+        error={query.error}
         onRetry={() => {
           void query.refetch();
         }}
@@ -108,6 +109,7 @@ export function PagedBody({
         <RetryNotice
           text={loadFailureText(query.error, failed)}
           action={retryAction}
+          error={query.error}
           onRetry={() => {
             void query.fetchNextPage();
           }}

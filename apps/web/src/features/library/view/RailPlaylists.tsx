@@ -63,6 +63,7 @@ export function RailPlaylists() {
       {list.status === 'error' && (
         <RetryNotice
           action="library-browse.playlists.retry"
+          error={list.error}
           text={strings.library.playlists.failed({
             reason: failureReason(failureKindOf(list.error)),
           })}

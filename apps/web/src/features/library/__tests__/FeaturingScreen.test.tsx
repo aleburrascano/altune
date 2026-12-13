@@ -7,6 +7,7 @@ import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+const BAD_REQUEST = 400;
 const SERVER_ERROR = 500;
 const SERVER_TOTAL = 7;
 const NOTHING_FEATURING = /Nothing in your library featuring Guest Star/;
@@ -126,5 +127,41 @@ describe('the featuring page', () => {
 
     expect(await screen.findByText('Duet')).toBeInTheDocument();
     expect(performedActions(recorded)).toEqual([{ action: 'featuring.load.retry' }]);
+  });
+
+  it('heads the failure with the title of the problem when the server gave no specific message', async () => {
+    renderLibrary(
+      portsWith({
+        library: {
+          featuring: () =>
+            Promise.reject(
+              new ApiError(BAD_REQUEST, 'bad', undefined, undefined, 'Featuring is not ready'),
+            ),
+        },
+      }),
+      PATH,
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Featuring is not ready')).toBeVisible();
+    expect(alert).toHaveTextContent("Couldn't load songs. Something went wrong. Try again.");
+  });
+
+  it('adds no heading when the failure has its own message', async () => {
+    renderLibrary(
+      portsWith({
+        library: {
+          featuring: () =>
+            Promise.reject(
+              new ApiError(SERVER_ERROR, 'boom', undefined, undefined, 'Internal Server Error'),
+            ),
+        },
+      }),
+      PATH,
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load songs. The server had a problem.");
+    expect(within(alert).queryByText('Internal Server Error')).not.toBeInTheDocument();
   });
 });
