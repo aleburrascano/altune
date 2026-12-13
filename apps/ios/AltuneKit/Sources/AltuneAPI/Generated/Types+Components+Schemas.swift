@@ -1255,51 +1255,67 @@ extension Components {
             case library = "library"
         }
         public struct FavoriteDTO: Codable, Hashable, Sendable {
+            public var externalId: Swift.String?
             public var imageUrl: Swift.String?
             public var key: Swift.String
             public var kind: Components.Schemas.ResultKindName
+            public var provider: Components.Schemas.Provider?
             public var subtitle: Swift.String?
             public var title: Swift.String
             public init(
+                externalId: Swift.String? = nil,
                 imageUrl: Swift.String? = nil,
                 key: Swift.String,
                 kind: Components.Schemas.ResultKindName,
+                provider: Components.Schemas.Provider? = nil,
                 subtitle: Swift.String? = nil,
                 title: Swift.String
             ) {
+                self.externalId = externalId
                 self.imageUrl = imageUrl
                 self.key = key
                 self.kind = kind
+                self.provider = provider
                 self.subtitle = subtitle
                 self.title = title
             }
             public enum CodingKeys: String, CodingKey {
+                case externalId = "external_id"
                 case imageUrl = "image_url"
                 case key
                 case kind
+                case provider
                 case subtitle
                 case title
             }
         }
         public struct FavoriteRequest: Codable, Hashable, Sendable {
+            public var externalId: Swift.String?
             public var imageUrl: Swift.String?
             public var kind: Swift.String?
+            public var provider: Components.Schemas.Provider?
             public var subtitle: Swift.String?
             public var title: Swift.String?
             public init(
+                externalId: Swift.String? = nil,
                 imageUrl: Swift.String? = nil,
                 kind: Swift.String? = nil,
+                provider: Components.Schemas.Provider? = nil,
                 subtitle: Swift.String? = nil,
                 title: Swift.String? = nil
             ) {
+                self.externalId = externalId
                 self.imageUrl = imageUrl
                 self.kind = kind
+                self.provider = provider
                 self.subtitle = subtitle
                 self.title = title
             }
             public enum CodingKeys: String, CodingKey {
+                case externalId = "external_id"
                 case imageUrl = "image_url"
                 case kind
+                case provider
                 case subtitle
                 case title
             }

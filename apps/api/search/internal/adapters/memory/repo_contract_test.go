@@ -19,7 +19,7 @@ func (f favoritesUnderContract) SeedFavorites(t *testing.T, user ids.UserId, cou
 	t.Helper()
 	for i := range count {
 		key := "seed|" + strconv.Itoa(i)
-		if err := f.Add(t.Context(), user, domain.Favorite{Kind: domain.ResultKindAlbum, Key: key, Title: key}); err != nil {
+		if _, err := f.Add(t.Context(), user, domain.Favorite{Kind: domain.ResultKindAlbum, Key: key, Title: key}); err != nil {
 			t.Fatalf("seed favorite %d: %v", i, err)
 		}
 	}

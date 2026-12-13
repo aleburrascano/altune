@@ -354,6 +354,11 @@
   "ExtrasDTO.upc": {
     "retire": "#4439"
   },
+  "FavoriteDTO.external_id": {
+    "pending": {
+      "web": "#4451"
+    }
+  },
   "FavoriteDTO.image_url": {
     "pending": {
       "web": "#4431"
@@ -362,6 +367,11 @@
   "FavoriteDTO.kind": {
     "pending": {
       "web": "#4431"
+    }
+  },
+  "FavoriteDTO.provider": {
+    "pending": {
+      "web": "#4451"
     }
   },
   "FavoriteDTO.subtitle": {

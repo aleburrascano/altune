@@ -18,12 +18,15 @@ type FavoritesRepoUnderTest interface {
 func FavoritesRepoContract(t *testing.T, newRepo func(t *testing.T) FavoritesRepoUnderTest) {
 	t.Helper()
 	contracts := map[string]func(*testing.T, FavoritesRepoUnderTest){
-		"favorites list newest first":                            contractFavoritesListNewestFirst,
-		"adding a favorite again updates it without duplicating": contractFavoriteAddIsAnUpsert,
-		"removing a favorite drops only that one":                contractFavoriteRemove,
-		"one user's favorites are invisible to another":          contractFavoritesAreUserScoped,
-		"a full list refuses a new favorite":                     contractFavoritesFullRefusesNew,
-		"a full list still updates a favorite it holds":          contractFavoritesFullUpdatesExisting,
+		"favorites list newest first":                             contractFavoritesListNewestFirst,
+		"adding a favorite again updates it without duplicating":  contractFavoriteAddIsAnUpsert,
+		"a favorite's source reads back and a plain one has none": contractFavoriteSourceReadsBack,
+		"a re-add without a source keeps it, with one replaces":   contractFavoriteSourceUpsert,
+		"a provider outside the known set reads as no source":     contractFavoriteRetiredProviderReadsAsNoSource,
+		"removing a favorite drops only that one":                 contractFavoriteRemove,
+		"one user's favorites are invisible to another":           contractFavoritesAreUserScoped,
+		"a full list refuses a new favorite":                      contractFavoritesFullRefusesNew,
+		"a full list still updates a favorite it holds":           contractFavoritesFullUpdatesExisting,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newRepo(t)) })
@@ -38,11 +41,13 @@ func favoriteKeys(favorites []domain.Favorite) []string {
 	return keys
 }
 
-func addFavoriteOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId, fav domain.Favorite) {
+func addFavoriteOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId, fav domain.Favorite) domain.Favorite {
 	t.Helper()
-	if err := r.Add(t.Context(), user, fav); err != nil {
+	stored, err := r.Add(t.Context(), user, fav)
+	if err != nil {
 		t.Fatalf("Add(%q): %v", fav.Key, err)
 	}
+	return stored
 }
 
 func listFavoritesOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId) []domain.Favorite {
@@ -77,6 +82,61 @@ func contractFavoriteAddIsAnUpsert(t *testing.T, r FavoritesRepoUnderTest) {
 	got := listFavoritesOrFail(t, r, user)
 	if len(got) != 1 || got[0].Title != "New" || got[0].Subtitle != "Sub" || got[0].ImageURL != "http://img" {
 		t.Errorf("list = %+v, want one favorite carrying the latest fields", got)
+	}
+}
+
+func sourcedFav(key string, provider domain.Provider, externalID domain.ProviderExternalID) domain.Favorite {
+	fav := albumFav(key, key)
+	fav.Provider, fav.ExternalID = provider, externalID
+	return fav
+}
+
+func contractFavoriteSourceReadsBack(t *testing.T, r FavoritesRepoUnderTest) {
+	user := r.NewUser(t)
+	addFavoriteOrFail(t, r, user, albumFav("plain", "plain"))
+	addFavoriteOrFail(t, r, user, sourcedFav("sourced", domain.ProviderDeezer, "42"))
+
+	byKey := map[string]domain.Favorite{}
+	for _, f := range listFavoritesOrFail(t, r, user) {
+		byKey[f.Key] = f
+	}
+	if got := byKey["sourced"]; got.Provider != domain.ProviderDeezer || got.ExternalID != "42" {
+		t.Errorf("sourced = %+v, want deezer/42", got)
+	}
+	if got := byKey["plain"]; got.Provider != "" || got.ExternalID != "" {
+		t.Errorf("plain = %+v, want no source", got)
+	}
+}
+
+func contractFavoriteSourceUpsert(t *testing.T, r FavoritesRepoUnderTest) {
+	user := r.NewUser(t)
+	addFavoriteOrFail(t, r, user, sourcedFav("k", domain.ProviderDeezer, "42"))
+	if kept := addFavoriteOrFail(t, r, user, albumFav("k", "k")); kept.Provider != domain.ProviderDeezer || kept.ExternalID != "42" {
+		t.Errorf("Add without a source returned %+v, want the stored deezer/42", kept)
+	}
+	got := listFavoritesOrFail(t, r, user)
+	if len(got) != 1 || got[0].Provider != domain.ProviderDeezer || got[0].ExternalID != "42" {
+		t.Fatalf("after a re-add without a source: %+v, want deezer/42 kept", got)
+	}
+
+	addFavoriteOrFail(t, r, user, sourcedFav("k", domain.ProviderITunes, "99"))
+	got = listFavoritesOrFail(t, r, user)
+	if len(got) != 1 || got[0].Provider != domain.ProviderITunes || got[0].ExternalID != "99" {
+		t.Errorf("after a re-add with a source: %+v, want itunes/99", got)
+	}
+}
+
+func contractFavoriteRetiredProviderReadsAsNoSource(t *testing.T, r FavoritesRepoUnderTest) {
+	user := r.NewUser(t)
+
+	added := addFavoriteOrFail(t, r, user, sourcedFav("k", domain.Provider("retired"), "7"))
+
+	got := listFavoritesOrFail(t, r, user)
+	if len(got) != 1 || got[0].Provider != "" || got[0].ExternalID != "" {
+		t.Errorf("list = %+v, want one favorite with no source", got)
+	}
+	if added.Provider != "" || added.ExternalID != "" {
+		t.Errorf("Add returned %+v, want no source", added)
 	}
 }
 
@@ -116,7 +176,7 @@ func contractFavoritesFullRefusesNew(t *testing.T, r FavoritesRepoUnderTest) {
 	user := r.NewUser(t)
 	r.SeedFavorites(t, user, ports.MaxFavoritesPerUser)
 
-	err := r.Add(t.Context(), user, albumFav("one-too-many", "x"))
+	_, err := r.Add(t.Context(), user, albumFav("one-too-many", "x"))
 
 	if !errors.Is(err, domain.ErrFavoritesFull) {
 		t.Errorf("Add past the cap = %v, want ErrFavoritesFull", err)
@@ -128,7 +188,7 @@ func contractFavoritesFullUpdatesExisting(t *testing.T, r FavoritesRepoUnderTest
 	addFavoriteOrFail(t, r, user, albumFav("held", "Old"))
 	r.SeedFavorites(t, user, ports.MaxFavoritesPerUser-1)
 
-	if err := r.Add(t.Context(), user, albumFav("held", "New")); err != nil {
+	if _, err := r.Add(t.Context(), user, albumFav("held", "New")); err != nil {
 		t.Errorf("Add of a held favorite at the cap = %v, want nil", err)
 	}
 }

@@ -14930,6 +14930,9 @@
           "title"
         ],
         "properties": {
+          "external_id": {
+            "type": "string"
+          },
           "image_url": {
             "type": "string"
           },
@@ -14938,6 +14941,9 @@
           },
           "kind": {
             "$ref": "#/components/schemas/ResultKindName"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
           },
           "subtitle": {
             "type": "string"
@@ -14950,11 +14956,17 @@
       },
       "FavoriteRequest": {
         "properties": {
+          "external_id": {
+            "type": "string"
+          },
           "image_url": {
             "type": "string"
           },
           "kind": {
             "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
           },
           "subtitle": {
             "type": "string"

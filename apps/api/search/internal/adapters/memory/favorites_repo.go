@@ -31,12 +31,12 @@ type storedFavorite struct {
 	order    int64
 }
 
-func (r *FavoritesRepo) Add(_ context.Context, userId ids.UserId, fav domain.Favorite) error {
+func (r *FavoritesRepo) Add(_ context.Context, userId ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	k := favoriteKey{userId, fav.Kind, fav.Key}
 	if _, exists := r.byKey[k]; !exists && r.countLocked(userId) >= ports.MaxFavoritesPerUser {
-		return fmt.Errorf("insert favorite: %w", domain.ErrFavoritesFull)
+		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", domain.ErrFavoritesFull)
 	}
 	if r.byKey == nil {
 		r.byKey = map[favoriteKey]storedFavorite{}
@@ -47,8 +47,11 @@ func (r *FavoritesRepo) Add(_ context.Context, userId ids.UserId, fav domain.Fav
 		stored = storedFavorite{order: r.seq, favorite: domain.Favorite{Kind: fav.Kind, Key: fav.Key, CreatedAt: clock.Now()}}
 	}
 	stored.favorite.Title, stored.favorite.Subtitle, stored.favorite.ImageURL = fav.Title, fav.Subtitle, fav.ImageURL
+	if fav.Provider != "" {
+		stored.favorite.Provider, stored.favorite.ExternalID = fav.Provider, fav.ExternalID
+	}
 	r.byKey[k] = stored
-	return nil
+	return stored.favorite.WithKnownSource(), nil
 }
 
 func (r *FavoritesRepo) Remove(_ context.Context, userId ids.UserId, kind domain.ResultKind, key string) error {
@@ -70,7 +73,7 @@ func (r *FavoritesRepo) ListForUser(_ context.Context, userId ids.UserId) ([]dom
 	slices.SortFunc(ordered, func(a, b storedFavorite) int { return cmp.Compare(b.order, a.order) })
 	out := make([]domain.Favorite, 0, len(ordered))
 	for _, s := range ordered {
-		out = append(out, s.favorite)
+		out = append(out, s.favorite.WithKnownSource())
 	}
 	return out, nil
 }

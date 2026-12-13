@@ -6,12 +6,21 @@ import (
 )
 
 type Favorite struct {
-	Kind      ResultKind
-	Key       string
-	Title     string
-	Subtitle  string
-	ImageURL  string
-	CreatedAt time.Time
+	Kind       ResultKind
+	Key        string
+	Title      string
+	Subtitle   string
+	ImageURL   string
+	Provider   Provider
+	ExternalID ProviderExternalID
+	CreatedAt  time.Time
+}
+
+func (f Favorite) WithKnownSource() Favorite {
+	if _, err := ParseProvider(string(f.Provider)); err != nil || f.ExternalID == "" {
+		f.Provider, f.ExternalID = "", ""
+	}
+	return f
 }
 
 func FavoriteKey(kind ResultKind, title, subtitle string) string {

@@ -530,6 +530,9 @@ type FavoriteDTO struct {
 	Title    string         `json:"title"`
 	Subtitle string         `json:"subtitle,omitempty"`
 	ImageURL string         `json:"image_url,omitempty"`
+
+	Provider   domain.Provider           `json:"provider,omitempty"`
+	ExternalID domain.ProviderExternalID `json:"external_id,omitempty"`
 }
 
 type FavoriteRequest struct {
@@ -537,6 +540,9 @@ type FavoriteRequest struct {
 	Title    string `json:"title"`
 	Subtitle string `json:"subtitle"`
 	ImageURL string `json:"image_url"`
+
+	Provider   domain.Provider           `json:"provider,omitempty"`
+	ExternalID domain.ProviderExternalID `json:"external_id,omitempty"`
 }
 
 type SearchHistoryResponse httpserver.List[SearchHistoryItemDTO]

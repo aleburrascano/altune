@@ -230,7 +230,7 @@ type EventQuery interface {
 const MaxFavoritesPerUser = 1000
 
 type FavoritesRepository interface {
-	Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) error
+	Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) (domain.Favorite, error)
 	Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, key string) error
 	ListForUser(ctx context.Context, userId ids.UserId) ([]domain.Favorite, error)
 }

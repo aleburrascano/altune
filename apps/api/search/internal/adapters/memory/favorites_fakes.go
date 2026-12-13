@@ -16,9 +16,9 @@ type FakeFavoritesRepo struct {
 	ListCalls int
 }
 
-func (f *FakeFavoritesRepo) Add(_ context.Context, _ ids.UserId, fav domain.Favorite) error {
+func (f *FakeFavoritesRepo) Add(_ context.Context, _ ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
 	f.Added = append(f.Added, fav)
-	return f.Err
+	return fav, f.Err
 }
 
 func (f *FakeFavoritesRepo) Remove(_ context.Context, _ ids.UserId, kind domain.ResultKind, key string) error {

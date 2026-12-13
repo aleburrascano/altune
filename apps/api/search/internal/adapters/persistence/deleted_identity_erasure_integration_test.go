@@ -107,7 +107,7 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 	}
 
 	favorites := persistence.NewPostgresFavoritesRepository(pool)
-	if err := favorites.Add(ctx, owner, domain.Favorite{
+	if _, err := favorites.Add(ctx, owner, domain.Favorite{
 		Kind:  domain.ResultKindArtist,
 		Key:   seededQuery,
 		Title: "Mac DeMarco",

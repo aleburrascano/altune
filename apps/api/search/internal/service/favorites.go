@@ -18,6 +18,7 @@ const (
 	favoriteLiftWindow       = 40
 	maxFavoriteTextRunes     = 200
 	maxFavoriteImageURLBytes = 2048
+	maxFavoriteExternalIDLen = 256
 )
 
 func validateFavoriteText(title, subtitle string) error {
@@ -46,6 +47,22 @@ func validateFavoriteImageURL(imageURL string) error {
 	return nil
 }
 
+func validateFavoriteSource(provider domain.Provider, externalID domain.ProviderExternalID) error {
+	if provider == "" && externalID == "" {
+		return nil
+	}
+	if provider == domain.ProviderUnknown {
+		return domain.NewInvalidFavoriteError("provider is not a known provider")
+	}
+	if provider == "" || externalID == "" {
+		return domain.NewInvalidFavoriteError("provider and external_id must be sent together")
+	}
+	if len(externalID) > maxFavoriteExternalIDLen || !domain.IsStorableText(string(externalID)) {
+		return domain.NewInvalidFavoriteError(fmt.Sprintf("external_id must be valid text of at most %d bytes", maxFavoriteExternalIDLen))
+	}
+	return nil
+}
+
 func hasTitleKey(kind domain.ResultKind, key string) bool {
 	return key != "" && key != domain.FavoriteKey(kind, "", "")
 }
@@ -61,25 +78,28 @@ func NewFavoritesService(repo ports.FavoritesRepository) (*FavoritesService, err
 	return &FavoritesService{repo: repo}, nil
 }
 
-func (s *FavoritesService) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) error {
+func (s *FavoritesService) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
 	if err := validateFavoriteText(fav.Title, fav.Subtitle); err != nil {
-		return err
+		return domain.Favorite{}, err
 	}
 	if err := validateFavoriteImageURL(fav.ImageURL); err != nil {
-		return err
+		return domain.Favorite{}, err
+	}
+	if err := validateFavoriteSource(fav.Provider, fav.ExternalID); err != nil {
+		return domain.Favorite{}, err
 	}
 	fav.Key = domain.FavoriteKey(fav.Kind, fav.Title, fav.Subtitle)
 	if !hasTitleKey(fav.Kind, fav.Key) {
-		return domain.NewInvalidFavoriteError("favorite needs a title")
+		return domain.Favorite{}, domain.NewInvalidFavoriteError("favorite needs a title")
 	}
-	err := s.repo.Add(ctx, userId, fav)
+	stored, err := s.repo.Add(ctx, userId, fav)
 	if errors.Is(err, domain.ErrFavoritesFull) {
-		return domain.NewFavoritesFullError(ports.MaxFavoritesPerUser)
+		return domain.Favorite{}, domain.NewFavoritesFullError(ports.MaxFavoritesPerUser)
 	}
 	if err != nil {
-		return fmt.Errorf("add favorite: %w", err)
+		return domain.Favorite{}, fmt.Errorf("add favorite: %w", err)
 	}
-	return nil
+	return stored, nil
 }
 
 func (s *FavoritesService) Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, title, subtitle string) error {
