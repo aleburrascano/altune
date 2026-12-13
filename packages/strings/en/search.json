@@ -382,16 +382,8 @@
   "search.artist.topTracks.title": "Top songs",
   "search.artist.topTracks.empty": "No top songs found.",
   "search.artist.albums.empty": "No albums found.",
-  "search.artist.singles.title": {
-    "text": "Singles and EPs",
-    "platforms": ["web"],
-    "why": "The iOS artist page lists every release under one Albums heading, without grouping by release type"
-  },
-  "search.artist.compilations.title": {
-    "text": "Compilations",
-    "platforms": ["web"],
-    "why": "The iOS artist page lists every release under one Albums heading, without grouping by release type"
-  },
+  "search.artist.singles.title": "Singles and EPs",
+  "search.artist.compilations.title": "Compilations",
   "search.library.title": "In your library",
   "search.library.empty": "Nothing from here is in your library yet.",
   "search.library.count": {

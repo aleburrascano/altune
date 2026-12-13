@@ -60,14 +60,16 @@ private struct ArtistBody: View {
                 settles: .artistContent,
                 onRetry: { Task { await model.content.load() } }
             )
-            HitListSection(
-                title: Strings.Library.Chip.Albums.title,
-                view: model.albums,
-                emptyText: Strings.Search.Artist.Albums.empty,
-                actions: model.rows,
-                retryAction: .artistDetailListRetry,
-                onRetry: { Task { await model.content.load() } }
-            )
+            ForEach(model.releaseSections) { section in
+                HitListSection(
+                    title: section.group.title,
+                    view: section.view,
+                    emptyText: Strings.Search.Artist.Albums.empty,
+                    actions: model.rows,
+                    retryAction: .artistDetailListRetry,
+                    onRetry: { Task { await model.content.load() } }
+                )
+            }
             UnreleasedRail(model: model, target: target)
             LibraryTracksSection(loader: model.library)
         }

@@ -74,11 +74,21 @@ extension Strings.Search.Album.Tracks {
 
 extension Strings.Search.Artist {
     public enum Albums {}
+    public enum Compilations {}
+    public enum Singles {}
     public enum TopTracks {}
 }
 
 extension Strings.Search.Artist.Albums {
     public static let empty = "No albums found."
+}
+
+extension Strings.Search.Artist.Compilations {
+    public static let title = "Compilations"
+}
+
+extension Strings.Search.Artist.Singles {
+    public static let title = "Singles and EPs"
 }
 
 extension Strings.Search.Artist.TopTracks {
@@ -284,17 +294,4 @@ extension Strings.Search.Ownership.Saving {
 extension Strings.Search.Query {
     public enum Clear {}
     public static let placeholder = "Search songs, albums, artists"
-}
-
-extension Strings.Search.Query.Clear {
-    public static let label = "Clear search"
-}
-
-extension Strings.Search.Recent {
-    public enum Clear {}
-    public enum ClearDialog {}
-    public enum Load {}
-    public enum Loading {}
-    public enum Start {}
-    public static let title = "Recent searches"
 }

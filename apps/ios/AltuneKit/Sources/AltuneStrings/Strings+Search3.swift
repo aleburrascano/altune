@@ -1,3 +1,16 @@
+extension Strings.Search.Unreleased.OpenWeb {
+    public static func label(title: String) -> String {
+        "Open \(title) on the web"
+    }
+}
+
+extension Strings.Search.Unreleased.Retry {
+    public static let action = "Try saving again"
+    public static func label(title: String) -> String {
+        "Try saving \(title) again"
+    }
+}
+
 extension Strings.Search.Unreleased.Save {
     public static let action = "Save to library"
     public static func label(title: String) -> String {
