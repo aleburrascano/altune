@@ -8,6 +8,7 @@ export const EVENT_SOURCE = 'client-events';
 
 const GLOBAL_FILE = '_global.yaml';
 const PROSE_KEY = 'journey';
+const OTHERWISE_KEY = 'otherwise';
 const TIERS = ['headline', 'diagnostic', 'aspirational'];
 const NAME_PATTERN = /^[a-z][a-z0-9-]{0,127}$/;
 const WINDOW_PATTERN = /^([1-9][0-9]*)([dw])$/;
@@ -91,8 +92,22 @@ function readSide(where, side, problems) {
     problems.push(`${where}: must hold a metricSource with a spec`);
     return undefined;
   }
-  const entries = Object.entries(source.spec).filter(([key]) => key !== PROSE_KEY);
-  return { ref: source.metricSourceRef, entries: entries.map(([key, value]) => ({ key, value })) };
+  const entries = Object.entries(source.spec).filter(
+    ([key]) => key !== PROSE_KEY && key !== OTHERWISE_KEY,
+  );
+  const otherwise = source.spec[OTHERWISE_KEY];
+  if (otherwise !== undefined && !isObject(otherwise)) {
+    problems.push(`${where}: ${OTHERWISE_KEY} must hold the keys that pick its rows`);
+    return undefined;
+  }
+  return {
+    ref: source.metricSourceRef,
+    entries: entries.map(([key, value]) => ({ key, value })),
+    otherwise:
+      otherwise === undefined
+        ? undefined
+        : Object.entries(otherwise).map(([key, value]) => ({ key, value })),
+  };
 }
 
 function readSlo(file, doc, problems) {
@@ -141,6 +156,8 @@ function readSlo(file, doc, problems) {
       : {};
   const good = readSide(`${where}: good`, ratio.good, problems);
   const total = readSide(`${where}: total`, ratio.total, problems);
+  if (good?.otherwise !== undefined)
+    problems.push(`${where}: good: ${OTHERWISE_KEY} belongs on total, which counts the searches`);
   if (good !== undefined && total !== undefined && good.ref !== total.ref)
     problems.push(`${where}: good and total must read the same metricSourceRef`);
   if (good !== undefined && ![EVENT_SOURCE, ROUTE_SOURCE].includes(good.ref))
@@ -158,11 +175,14 @@ function readSlo(file, doc, problems) {
     policy: policies.length === 1 ? policies[0].alertPolicyRef : '',
     start: annotations['altune.app/start'],
     end: annotations['altune.app/end'],
+    per: annotations['altune.app/per'],
+    otherwise: annotations['altune.app/otherwise'],
     platform: annotations['altune.app/platform'],
     hold: annotations['altune.app/pending'],
     source: good.ref,
     good: good.entries,
     total: total.entries,
+    otherwiseWhen: total.otherwise,
     file,
   };
 }

@@ -639,9 +639,6 @@ var specs = map[string][]fieldSpec{
 		{Name: "refined_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "no_pick", Kind: kindBoolean},
 	},
-	"correction_resolved": {
-		{Name: "kept_corrected", Kind: kindBoolean},
-	},
 	"scrolled_to_end_of_page": {},
 	"result_tapped":           {},
 	"detail_shown": {

@@ -222,10 +222,13 @@ metadata:
   annotations:
     altune.app/says: the thing I searched for is at the top
     altune.app/end: result_picked
-    altune.app/valid: the search ended in a pick; searches with no pick are counted in search-found-something instead
+    altune.app/per: search_id
+    altune.app/otherwise: search_ended
+    altune.app/valid: 'one verdict per search: the search ended in a pick (the first pick counts), or in a refine with no pick (search_ended with no_pick and refined_ms);
+      a search left with no pick and no refine is counted in search-found-something instead'
     altune.app/source: 'Success@1 and MRR as click-based relevance measures: https://meilisearch.com/blog/search-relevance-metrics'
-    altune.app/judge: 'the person: the position they tapped or added. A pick on the first result (position 0) is right; a pick lower down is a
-      miss the ranking should fix; a refine within 30 s with no pick is also a miss'
+    altune.app/judge: 'the person: the first result they picked in the search. A first pick on the first result (position 0) is right; a first pick lower down
+      is a miss the ranking should fix; a search that ended in a refine with no pick is also a miss, as search_ended already records the refine'
   labels:
     feature: discover
     tier: headline
@@ -252,8 +255,11 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
+              otherwise:
+                noPick: true
+                refinedMsMin: 0
   objectives:
-  - displayName: 80% of picks are the first result (success@1)
+  - displayName: 80% of searches end on the first result (success@1)
     target: 0.8
   alertPolicies:
   - alertPolicyRef: default
@@ -266,7 +272,10 @@ metadata:
   annotations:
     altune.app/says: I never have to scroll for it
     altune.app/end: result_picked
+    altune.app/per: search_id
+    altune.app/otherwise: search_ended
     altune.app/valid: as search-top-result-right
+    altune.app/judge: 'as search-top-result-right, except that a first pick in the first three results (position 0 to 2) is right'
   labels:
     feature: discover
     tier: diagnostic
@@ -293,8 +302,11 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
+              otherwise:
+                noPick: true
+                refinedMsMin: 0
   objectives:
-  - displayName: 95% of picks in the first three
+  - displayName: 95% of searches end on a pick in the first three
     target: 0.95
 ---
 apiVersion: openslo/v1
@@ -308,6 +320,8 @@ metadata:
   annotations:
     altune.app/says: it is always the first one
     altune.app/end: result_picked
+    altune.app/per: search_id
+    altune.app/otherwise: search_ended
     altune.app/valid: as search-top-result-right
     altune.app/judge: as search-top-result-right
 spec:
@@ -333,8 +347,11 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
+              otherwise:
+                noPick: true
+                refinedMsMin: 0
   objectives:
-  - displayName: 92% are the first result
+  - displayName: 92% of searches end on the first result
     target: 0.92
 ---
 apiVersion: openslo/v1
@@ -379,49 +396,6 @@ spec:
   objectives:
   - displayName: at most 10% are refined with no pick
     target: 0.9
----
-apiVersion: openslo/v1
-kind: SLO
-metadata:
-  name: search-correction-right
-  displayName: A correction is the one I wanted
-  annotations:
-    altune.app/says: when it fixes my typo it is right
-    altune.app/start: results_shown
-    altune.app/end: correction_resolved
-    altune.app/valid: a response carried corrected_query
-    altune.app/judge: 'the person: a tap on ''Search for <original>'' (the CorrectionBanner link) means the correction was
-      wrong'
-  labels:
-    feature: discover
-    tier: diagnostic
-spec:
-  service: search
-  budgetingMethod: Occurrences
-  timeWindow:
-  - duration: 4w
-    isRolling: true
-  indicator:
-    metadata:
-      name: search-correction-right-sli
-    spec:
-      ratioMetric:
-        counter: true
-        good:
-          metricSource:
-            metricSourceRef: client-events
-            spec:
-              journey: correction
-              keptCorrected: true
-        total:
-          metricSource:
-            metricSourceRef: client-events
-            spec:
-              journey: correction
-              corrected: true
-  objectives:
-  - displayName: 95% keep the corrected query
-    target: 0.95
 ---
 apiVersion: openslo/v1
 kind: SLO

@@ -98,15 +98,18 @@ type Disagreement struct {
 }
 
 type Comparison struct {
-	Scores   []Score
-	Disagree []Disagreement
+	Scores     []Score
+	Disagree   []Disagreement
+	Duplicates Duplicates
+	Without    []Score
 }
 
-func ScoreRecords(in io.Reader, rankers []Ranker) (Comparison, error) {
+func ScoreRecords(in io.Reader, served Ranker, others []Ranker) (Comparison, error) {
 	records, err := readLines[Record](in)
 	if err != nil {
 		return Comparison{}, err
 	}
+	rankers := append([]Ranker{served}, others...)
 	c := Comparison{Scores: make([]Score, len(rankers))}
 	for i, r := range rankers {
 		c.Scores[i] = Score{Name: r.Name, Taps: len(records)}
@@ -114,7 +117,11 @@ func ScoreRecords(in io.Reader, rankers []Ranker) (Comparison, error) {
 	for _, rec := range records {
 		positions := make([]int, len(rankers))
 		for i, r := range rankers {
-			positions[i] = positionOf(r.Rank(rec.Providers, rec.QueryNorm), rec.Signature)
+			ranked := r.Rank(rec.Providers, rec.QueryNorm)
+			if i == 0 {
+				c.Duplicates.observe(rec.QueryNorm, ranked)
+			}
+			positions[i] = positionOf(ranked, rec.Signature)
 			c.Scores[i].add(positions[i])
 		}
 		if !allEqual(positions) {
@@ -124,14 +131,20 @@ func ScoreRecords(in io.Reader, rankers []Ranker) (Comparison, error) {
 	for i := range c.Scores {
 		c.Scores[i].MRR /= float64(max(c.Scores[i].Taps, 1))
 	}
+	c.Without = scoreWithout(records, served)
 	return c, nil
 }
 
 func Report(out io.Writer, c Comparison) error {
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintln(w, "ranking\ttapped result at #1\tfound at all\tMRR")
-	for _, s := range c.Scores {
-		_, _ = fmt.Fprintf(w, "%s\t%d of %d (%.0f%%)\t%d\t%.3f\n", s.Name, s.AtOne, s.Taps, percent(s.AtOne, s.Taps), s.Found, s.MRR)
+	writeScores(w, "ranking", c.Scores)
+	_, _ = fmt.Fprintln(w, "\nsearch without each provider (as served)")
+	writeScores(w, "providers", append([]Score{renamed(c.Scores[0], "all")}, c.Without...))
+	d := c.Duplicates
+	_, _ = fmt.Fprintf(w, "\nsame recording shown twice (as served, by ISRC or UPC): %d of %d queries in the top %d, %d in the top %d\n",
+		d.InTop3, d.Queries, duplicateTop, d.InTop10, servedTop)
+	for _, e := range d.Examples {
+		_, _ = fmt.Fprintf(w, "%q\t#%d %s\t#%d %s\n", e.QueryNorm, e.AbovePos, e.Above, e.BelowPos, e.Below)
 	}
 	_, _ = fmt.Fprintf(w, "\nqueries where the rankings place the tapped result differently: %d\n", len(c.Disagree))
 	for _, d := range c.Disagree {
@@ -141,6 +154,18 @@ func Report(out io.Writer, c Comparison) error {
 		return fmt.Errorf("write report: %w", err)
 	}
 	return nil
+}
+
+func writeScores(w io.Writer, first string, scores []Score) {
+	_, _ = fmt.Fprintf(w, "%s\ttapped result at #1\tfound at all\tMRR\n", first)
+	for _, s := range scores {
+		_, _ = fmt.Fprintf(w, "%s\t%d of %d (%.0f%%)\t%d\t%.3f\n", s.Name, s.AtOne, s.Taps, percent(s.AtOne, s.Taps), s.Found, s.MRR)
+	}
+}
+
+func renamed(s Score, name string) Score {
+	s.Name = name
+	return s
 }
 
 func percent(part, whole int) float64 {

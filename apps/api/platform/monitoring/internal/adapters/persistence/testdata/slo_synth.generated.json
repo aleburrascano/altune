@@ -4506,66 +4506,6 @@
       ]
     },
     {
-      "name": "search-correction-right",
-      "good": [
-        {
-          "table": "search_events",
-          "event_type": "results_shown",
-          "correlation_id": "661235ac-2b33-4699-8741-bcb0efbb5287",
-          "offset_ms": 0,
-          "payload": {
-            "results": [
-              {
-                "result_signature": "track|first light|ada artist",
-                "position": 0,
-                "provider": "deezer",
-                "confidence": "high"
-              }
-            ],
-            "corrected": true
-          }
-        },
-        {
-          "table": "search_events",
-          "event_type": "correction_resolved",
-          "correlation_id": "661235ac-2b33-4699-8741-bcb0efbb5287",
-          "offset_ms": 1,
-          "payload": {
-            "kept_corrected": true
-          }
-        }
-      ],
-      "bad": [
-        {
-          "table": "search_events",
-          "event_type": "results_shown",
-          "correlation_id": "1ff412ae-7089-44f7-8af2-3a2d3b80d25b",
-          "offset_ms": 0,
-          "payload": {
-            "results": [
-              {
-                "result_signature": "track|first light|ada artist",
-                "position": 0,
-                "provider": "deezer",
-                "confidence": "high"
-              }
-            ],
-            "corrected": true
-          }
-        },
-        {
-          "table": "search_events",
-          "event_type": "correction_resolved",
-          "correlation_id": "1ff412ae-7089-44f7-8af2-3a2d3b80d25b",
-          "offset_ms": 1,
-          "payload": {
-            "kept_corrected": false
-          }
-        }
-      ],
-      "held": true
-    },
-    {
       "name": "search-detail-1s",
       "good": [
         {
@@ -5350,6 +5290,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "79699a76-8d32-4750-866b-5c7a07509e8a",
+          "search_id": "79699a76-8d32-4750-866b-5c7a07509e8a",
           "offset_ms": 0,
           "payload": {
             "position": 0,
@@ -5363,6 +5304,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "c77dc155-f75c-451f-8747-83ca27ab59dc",
+          "search_id": "c77dc155-f75c-451f-8747-83ca27ab59dc",
           "offset_ms": 0,
           "payload": {
             "position": 1,
@@ -5379,6 +5321,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "8c6f9f33-0b4a-431c-80c4-23995f307fbc",
+          "search_id": "8c6f9f33-0b4a-431c-80c4-23995f307fbc",
           "offset_ms": 0,
           "payload": {
             "position": 0,
@@ -5392,6 +5335,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "8dd3d510-27b1-4a0b-87c0-b88f18199740",
+          "search_id": "8dd3d510-27b1-4a0b-87c0-b88f18199740",
           "offset_ms": 0,
           "payload": {
             "position": 1,
@@ -5408,6 +5352,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "31c4d1d5-c3fc-41e2-83fd-1a1df8ddefcf",
+          "search_id": "31c4d1d5-c3fc-41e2-83fd-1a1df8ddefcf",
           "offset_ms": 0,
           "payload": {
             "position": 0,
@@ -5421,6 +5366,7 @@
           "table": "search_events",
           "event_type": "result_picked",
           "correlation_id": "1a96ceaa-37cb-496a-8ffd-f4d9a6e9da0d",
+          "search_id": "1a96ceaa-37cb-496a-8ffd-f4d9a6e9da0d",
           "offset_ms": 0,
           "payload": {
             "position": 3,

@@ -242,3 +242,42 @@ spec:
   objectives:
     - displayName: 90% instant
       target: 0.9
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-pick-first
+  annotations:
+    altune.app/end: pick_made
+    altune.app/per: search_id
+    altune.app/otherwise: search_left
+  labels:
+    tier: diagnostic
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+    - duration: 4w
+      isRolling: true
+  indicator:
+    metadata:
+      name: search-pick-first-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              positionMax: 0
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: pick
+              otherwise:
+                noPick: true
+                refinedMsMin: 0
+  objectives:
+    - displayName: 80% first
+      target: 0.8

@@ -83,15 +83,6 @@ func newPendingFiller(t memory.TB, bg *background.Tracker) *service.ArtworkFille
 	return pending
 }
 
-func NewCorrection(t memory.TB, vocab ports.SpellingHintsReader) *service.CorrectionService {
-	t.Helper()
-	svc, err := service.NewCorrectionService(vocab)
-	if err != nil {
-		t.Fatalf("vocabulary.NewCorrectionService: %v", err)
-	}
-	return svc
-}
-
 func NewHistoryRecorder(t memory.TB, repo ports.HistoryWriter) *service.RecordSearchHistoryService {
 	t.Helper()
 	svc, err := service.NewRecordSearchHistoryService(repo, clock.Now, ids.Real)

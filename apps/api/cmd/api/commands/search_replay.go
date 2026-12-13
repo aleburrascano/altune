@@ -36,14 +36,13 @@ func RunSearchReplayCapture(cfg *config.Config, in io.Reader, out, report io.Wri
 
 func RunSearchReplayScore(cfg *config.Config, in io.Reader, out io.Writer) error {
 	asServed := search.RankOptions{TailDemotion: cfg.TailDemotionEnabled}
-	comparison, err := searchreplay.ScoreRecords(in, []searchreplay.Ranker{
-		{Name: "as served", Rank: func(perProvider [][]search.SearchResult, queryNorm string) []search.SearchResult {
-			return search.RankAsServed(perProvider, queryNorm, asServed)
-		}},
-		{Name: "provider order", Rank: func(perProvider [][]search.SearchResult, _ string) []search.SearchResult {
-			return search.RankByProviderOrder(perProvider)
-		}},
-	})
+	served := searchreplay.Ranker{Name: "as served", Rank: func(perProvider [][]search.SearchResult, queryNorm string) []search.SearchResult {
+		return search.RankAsServed(perProvider, queryNorm, asServed)
+	}}
+	providerOrder := searchreplay.Ranker{Name: "provider order", Rank: func(perProvider [][]search.SearchResult, _ string) []search.SearchResult {
+		return search.RankByProviderOrder(perProvider)
+	}}
+	comparison, err := searchreplay.ScoreRecords(in, served, []searchreplay.Ranker{providerOrder})
 	if err != nil {
 		return fmt.Errorf("search-replay score: %w", err)
 	}

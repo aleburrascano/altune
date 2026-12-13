@@ -293,15 +293,3 @@ func anyProviderPending(statuses []domain.ProviderSearchResponse) bool {
 	}
 	return false
 }
-
-func AllProvidersFailed(statuses []domain.ProviderSearchResponse) bool {
-	if len(statuses) == 0 {
-		return false
-	}
-	for _, st := range statuses {
-		if st.Status == domain.ProviderStatusOK {
-			return false
-		}
-	}
-	return true
-}

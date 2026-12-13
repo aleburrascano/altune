@@ -13,6 +13,7 @@ const README = 'README.md';
 const EVENT_SOURCE = 'client-events';
 const START_KEY = 'altune.app/start';
 const END_KEY = 'altune.app/end';
+const OTHERWISE_KEY = 'altune.app/otherwise';
 const TIERS = ['headline', 'diagnostic', 'aspirational'];
 const MAX_HEADLINE = 5;
 const REF_KINDS = { metricSourceRef: 'DataSource', alertPolicyRef: 'AlertPolicy' };
@@ -128,8 +129,13 @@ function checkEvents(label, spec, annotations, catalog, named, fail) {
   const start = hasStart
     ? namedEvent(label, START_KEY, annotations[START_KEY], catalog, fail)
     : undefined;
+  const otherwise =
+    OTHERWISE_KEY in annotations
+      ? namedEvent(label, OTHERWISE_KEY, annotations[OTHERWISE_KEY], catalog, fail)
+      : undefined;
   if (end !== undefined) named.add(end);
   if (start !== undefined) named.add(start);
+  if (otherwise !== undefined) named.add(otherwise);
   if (start !== undefined && start === end)
     fail(`${label}: ${START_KEY} and ${END_KEY} both name ${end}; a timed pair needs two events`);
 }

@@ -114,7 +114,6 @@ extension EventType {
         case .suggestionPicked: return false
         case .resultPicked: return false
         case .searchEnded: return false
-        case .correctionResolved: return false
         case .scrolledToEndOfPage: return false
         case .resultTapped: return false
         case .detailShown: return false

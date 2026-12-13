@@ -10,7 +10,7 @@ function slo(name) {
 
 const unanswered = new Set(['play-start-answered']);
 
-if (out.slos.length !== 11) bad.push(`want 11 SLOs, got ${out.slos.length}`);
+if (out.slos.length !== 12) bad.push(`want 12 SLOs, got ${out.slos.length}`);
 for (const item of out.slos) {
   if (unanswered.has(item.name)) {
     const only = item.bad.length === 1 && item.bad[0].event_type === item.good[0].event_type;
@@ -56,6 +56,20 @@ const few = slo('search-results-few');
 const count = few.good[0].payload.count;
 if (count < 1 || count > 4 || few.bad[0].payload.count !== 0)
   bad.push('search-results-few: the range is not respected');
+
+const first = slo('search-pick-first');
+const goodPick = first.good[0];
+const badPick = first.bad[0];
+if (first.good.length !== 1 || first.bad.length !== 1)
+  bad.push('search-pick-first: a per-search journey must be the one end row');
+if (goodPick.event_type !== 'pick_made' || goodPick.payload.position !== 0)
+  bad.push('search-pick-first: the good row is not a pick at position 0');
+if (badPick.payload.position !== 1)
+  bad.push('search-pick-first: the bad row is not a pick one below the top');
+if (goodPick.search_id !== goodPick.correlation_id || goodPick.search_id === badPick.search_id)
+  bad.push('search-pick-first: each journey must carry its own search id');
+if (slo('search-results-ok').good[0].search_id !== undefined)
+  bad.push('search-results-ok: a journey that is not per search carries a search id');
 
 if (slo('search-route-token') !== undefined) bad.push('a route SLO was synthesised');
 

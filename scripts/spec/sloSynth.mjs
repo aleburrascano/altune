@@ -69,6 +69,7 @@ function eventRow(slo, side, payload, outcome, offsetMs) {
     table,
     event_type: side.event.name,
     correlation_id: correlationOf(slo, outcome),
+    ...(slo.shape === 'verdict' ? { search_id: correlationOf(slo, outcome) } : undefined),
     offset_ms: offsetMs,
     payload,
     ...(slo.platform === undefined ? undefined : { platform: slo.platform }),

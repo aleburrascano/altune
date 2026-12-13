@@ -1820,18 +1820,6 @@
       "example": {"refined_ms": 250, "no_pick": true}
     },
     {
-      "name": "correction_resolved",
-      "channel": "discovery",
-      "status": "planned",
-      "senders": {},
-      "aliases": [],
-      "meaning": "The person resolved a corrected query: picked, or chose to search for the original.",
-      "fields": {
-        "kept_corrected": {"type": "boolean"}
-      },
-      "example": {"kept_corrected": true}
-    },
-    {
       "name": "scrolled_to_end_of_page",
       "channel": "discovery",
       "status": "live",

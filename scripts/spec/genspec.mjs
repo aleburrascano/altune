@@ -354,6 +354,7 @@ function uses(args) {
   const found = slos.flatMap((slo) => [
     ...(slo.start === name ? [{ slo: slo.name, role: 'start', file: slo.file }] : []),
     ...(slo.end === name ? [{ slo: slo.name, role: 'end', file: slo.file }] : []),
+    ...(slo.otherwise === name ? [{ slo: slo.name, role: 'otherwise', file: slo.file }] : []),
   ]);
   if (found.length === 0) console.log(`genspec: no SLO names ${name}`);
   for (const { slo, file, role } of found) console.log(`${slo}\t${role}\t${file}`);

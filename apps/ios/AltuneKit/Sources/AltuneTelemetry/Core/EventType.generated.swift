@@ -112,7 +112,6 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
     case suggestionPicked = "suggestion_picked"
     case resultPicked = "result_picked"
     case searchEnded = "search_ended"
-    case correctionResolved = "correction_resolved"
     case scrolledToEndOfPage = "scrolled_to_end_of_page"
     case resultTapped = "result_tapped"
     case detailShown = "detail_shown"

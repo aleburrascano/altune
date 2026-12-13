@@ -118,21 +118,19 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, DiscoverySearchResponse{
-		Query:          q,
-		QueryNorm:      result.QueryNorm,
-		SearchID:       domain.SearchID(result.SearchId),
-		Results:        results,
-		TopResult:      topResult,
-		Sections:       sections,
-		Providers:      providerStatusesToDTOs(result.ProviderStatuses),
-		Partial:        result.Partial,
-		Cache:          CacheDTO{Hit: result.Cached, FetchedAt: nil},
-		CorrectedQuery: result.CorrectedQuery,
-		OriginalQuery:  result.OriginalQuery,
-		Related:        relatedGroupsToDTOs(result.Related),
-		Total:          result.Total,
-		Offset:         result.Offset,
-		HasMore:        result.HasMore,
+		Query:     q,
+		QueryNorm: result.QueryNorm,
+		SearchID:  domain.SearchID(result.SearchId),
+		Results:   results,
+		TopResult: topResult,
+		Sections:  sections,
+		Providers: providerStatusesToDTOs(result.ProviderStatuses),
+		Partial:   result.Partial,
+		Cache:     CacheDTO{Hit: result.Cached, FetchedAt: nil},
+		Related:   relatedGroupsToDTOs(result.Related),
+		Total:     result.Total,
+		Offset:    result.Offset,
+		HasMore:   result.HasMore,
 	})
 	h.warmUnreleased(r.Context(), result.Results)
 }

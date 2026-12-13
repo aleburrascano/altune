@@ -67,7 +67,7 @@ func TestScoreRecords_CountsWhereEachRankingPutsTheTappedResult(t *testing.T) {
 		return []search.SearchResult{p[0][1], p[0][0]}
 	}}
 
-	got, err := searchreplay.ScoreRecords(bytes.NewReader(record), []searchreplay.Ranker{keep, flip})
+	got, err := searchreplay.ScoreRecords(bytes.NewReader(record), keep, []searchreplay.Ranker{flip})
 	if err != nil {
 		t.Fatalf("ScoreRecords: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestScoreRecords_CountsWhereEachRankingPutsTheTappedResult(t *testing.T) {
 
 func TestScoreRecords_RefusesEmptyAndMalformedInput(t *testing.T) {
 	for name, in := range map[string]string{"empty": "", "malformed": "{not json\n"} {
-		if _, err := searchreplay.ScoreRecords(strings.NewReader(in), nil); err == nil {
+		if _, err := searchreplay.ScoreRecords(strings.NewReader(in), concat, nil); err == nil {
 			t.Errorf("%s input: ScoreRecords err = nil, want an error", name)
 		}
 	}

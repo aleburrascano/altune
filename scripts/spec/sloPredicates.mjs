@@ -4,7 +4,7 @@ const IDENTIFIER = /^[a-z][a-z0-9_]*$/;
 const RANGE = /^(\d+)-(\d+)$/;
 const COMPARABLE = ['boolean', 'integer', 'number', 'enum'];
 const ORDERED = ['integer', 'number'];
-const ALIAS = { start: 's', end: 'e' };
+const ALIAS = { start: 's', end: 'e', otherwise: 'e' };
 
 function snake(stem) {
   return stem.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`).replace(/^_/, '');
@@ -105,11 +105,11 @@ export function resolvePredicates(where, entries, sides, idKinds, problems) {
   return resolved.filter((p) => p !== undefined);
 }
 
-function expression(predicate) {
+function expression(predicate, alias) {
   const { field, role } = predicate;
   if (!IDENTIFIER.test(field.name))
     throw new Error(`field name ${JSON.stringify(field.name)} is not a safe SQL identifier`);
-  const text = `${ALIAS[role]}.payload->>'${field.name}'`;
+  const text = `${alias ?? ALIAS[role]}.payload->>'${field.name}'`;
   if (field.type === 'integer') return `(${text})::bigint`;
   if (field.type === 'number') return `(${text})::double precision`;
   if (field.type === 'boolean') return `(${text})::boolean`;
@@ -121,14 +121,17 @@ function literal(field, value) {
   return String(value);
 }
 
-function conditionOf(predicate) {
+function conditionOf(predicate, alias) {
   const { field, op, value } = predicate;
-  if (op === 'between') return `(${expression(predicate)} BETWEEN ${value[0]} AND ${value[1]})`;
-  return `(${expression(predicate)} ${op} ${literal(field, value)})`;
+  if (op === 'between')
+    return `(${expression(predicate, alias)} BETWEEN ${value[0]} AND ${value[1]})`;
+  return `(${expression(predicate, alias)} ${op} ${literal(field, value)})`;
 }
 
-export function predicatesSql(predicates) {
-  return predicates.length === 0 ? 'TRUE' : predicates.map(conditionOf).join(' AND ');
+export function predicatesSql(predicates, alias) {
+  return predicates.length === 0
+    ? 'TRUE'
+    : predicates.map((predicate) => conditionOf(predicate, alias)).join(' AND ');
 }
 
 export function holds(predicate, value) {

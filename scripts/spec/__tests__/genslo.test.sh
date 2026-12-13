@@ -40,7 +40,7 @@ expect() {
 root=$(tree)
 expect 0 "a valid tree is generated" "wrote $generated" "$root"
 expect 0 "a second generation finds the file current" "was already current" "$root"
-expect 0 "--check passes on a fresh file" "12 SLOs and 7 queries" --check "$root"
+expect 0 "--check passes on a fresh file" "13 SLOs and 8 queries" --check "$root"
 file=$root/$generated
 journeys=$root/apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json
 [ -s "$journeys" ] || fail "the generated journeys file is missing or empty"
@@ -79,7 +79,14 @@ grep -qF "FROM search_events e WHERE e.event_type = " "$file" || fail "a single 
 fast=$(grep -o 'Name: "play-start-fast".*Query: "q[0-9]*"' "$file" | grep -o 'Query: "q[0-9]*"')
 slow=$(grep -o 'Name: "play-start-tail".*Query: "q[0-9]*"' "$file" | grep -o 'Query: "q[0-9]*"')
 if [ -z "$fast" ] || [ "$fast" != "$slow" ]; then fail "two SLOs on one pair with one total filter did not share a query ($fast, $slow)"; fi
-[ "$(grep -c '{ID: "q' "$file")" = 7 ] || fail "the 11 event SLOs should make 7 queries"
+[ "$(grep -c '{ID: "q' "$file")" = 8 ] || fail "the 12 event SLOs should make 8 queries"
+grep -qF 'Name: "search-pick-first", Feature: "search", Tier: "diagnostic", Shape: "verdict"' "$file" || fail "a per-search SLO is not of the verdict shape"
+grep -qF 'Events: []string{"pick_made", "search_left"}' "$file" || fail "a per-search SLO does not list both its events"
+grep -qF "FROM (SELECT DISTINCT ON (e.user_id, e.search_id) e.event_type, e.payload, e.platform, e.app_version FROM search_events e WHERE e.search_id IS NOT NULL AND NOT e.synced_from_prod" "$file" || fail "a per-search query does not keep one row per search from search_events"
+grep -qF "AND ((e.event_type = 'pick_made' AND TRUE) OR (e.event_type = 'search_left' AND ((e.payload->>'no_pick')::boolean = true) AND ((e.payload->>'refined_ms')::bigint >= 0)))" "$file" || fail "a per-search query does not pick the rows of the otherwise event by its keys"
+grep -qF "AND NOT EXISTS (SELECT 1 FROM search_events p WHERE p.search_id = e.search_id AND p.user_id = e.user_id AND NOT p.synced_from_prod AND p.occurred_at < \$1::timestamptz AND ((p.event_type = 'pick_made' AND TRUE) OR (p.event_type = 'search_left' AND ((p.payload->>'no_pick')::boolean = true) AND ((p.payload->>'refined_ms')::bigint >= 0))))" "$file" || fail "a per-search query counts a search again in a later window instead of leaving out one with an earlier qualifying row"
+grep -qF "ORDER BY e.user_id, e.search_id, (e.event_type = 'pick_made') DESC, e.occurred_at, e.id) e" "$file" || fail "a per-search query does not let the earliest end row win over the otherwise row"
+grep -qF "count(*) FILTER (WHERE e.event_type = 'pick_made' AND ((e.payload->>'position')::bigint <= 0)) AS good_0" "$file" || fail "a per-search good count is not limited to the end event"
 
 module=$work/module
 mkdir -p "$module/domain"
@@ -113,7 +120,7 @@ mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/e
 expect 0 "an SLO scoped to a platform is generated" "wrote $generated" "$root"
 scoped=$root/$generated
 grep -qF "s.platform = 'ios'" "$scoped" || fail "the start of a platform-scoped SLO is not filtered to its platform"
-[ "$(grep -c '{ID: "q' "$scoped")" = 8 ] || fail "a platform-scoped SLO must not share a query with an unscoped one"
+[ "$(grep -c '{ID: "q' "$scoped")" = 9 ] || fail "a platform-scoped SLO must not share a query with an unscoped one"
 
 root=$(tree)
 mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/platform: desktop'
@@ -231,6 +238,46 @@ tables=$(node -e '
   process.stdout.write([row(slo.good[0]), row(slo.bad[0])].join(" "));
 ' "$conditional")
 [ "$tables" = "open_client_events ok client_events error" ] || fail "an event whose payload meets its none_when goes to the open table and one that does not stays signed in, got: $tables"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "altune.app/per: search_id" "altune.app/per: user_id"
+expect 1 "a per-search SLO on another key fails" "annotation altune.app/per must be search_id" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "altune.app/per: search_id" $'altune.app/per: search_id\n    altune.app/start: suggest_requested'
+expect 1 "a per-search SLO with a start fails" "takes no altune.app/start" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "altune.app/otherwise: search_left" "altune.app/otherwise: search_lft"
+expect 1 "an otherwise event that is not in the catalog fails" 'annotation altune.app/otherwise must name an event in the catalog exactly, got "search_lft"' "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "altune.app/otherwise: search_left" "altune.app/otherwise: play_requested"
+expect 1 "an otherwise event of the operational channel fails" "altune.app/otherwise play_requested must be a discovery event" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "altune.app/otherwise: search_left" "altune.app/otherwise: pick_made"
+expect 1 "an otherwise event equal to the end fails" "altune.app/otherwise and altune.app/end must name two events" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "    altune.app/per: search_id"$'\n' ""
+expect 1 "an otherwise event without per fails" "annotation altune.app/per must be search_id" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" $'\n              otherwise:\n                noPick: true\n                refinedMsMin: 0' ""
+expect 1 "a per-search SLO without otherwise keys fails" "total.otherwise must name the keys" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "noPick: true" "noPick: nope"
+expect 1 "an otherwise key that is not a field of its event fails" "total.otherwise.noPick: no_pick" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "noPick: true" "bogusMax: 3"
+expect 1 "an otherwise key that names no field fails" "total.otherwise.bogusMax: no field bogus or bogus_max on search_left" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "              positionMax: 0" $'              positionMax: 0\n              otherwise:\n                noPick: true'
+expect 1 "otherwise on good fails" "good: otherwise belongs on total" "$root"
 
 expect 2 "an unknown option is a usage error" "usage:" --nope
 expect 2 "two roots are a usage error" "usage:" "$root" "$root"
