@@ -2,7 +2,7 @@ import { TelemetryProvider } from '@shared/telemetry';
 import { Menu, MenuItem } from '@shared/ui';
 import { expectAccessible } from '@testing/axe';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -110,5 +110,32 @@ describe('Menu', () => {
     await user.click(screen.getByRole('button', { name: 'Set number' }));
 
     expect(picked).toEqual([]);
+  });
+
+  it('stays open when the menu itself scrolls, and closes when the page does', async () => {
+    const { user } = renderMenu([]);
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const item = screen.getByRole('button', { name: 'Delete' });
+
+    fireEvent.scroll(item.closest('.menu') ?? item);
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible();
+
+    fireEvent.scroll(document.body);
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('records the opening and not the closing when its button is pressed again', async () => {
+    const { user, recorded } = renderMenu([]);
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+
+    await user.click(trigger);
+    await user.click(trigger);
+    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
+    await user.click(trigger);
+
+    expect(performedActions(recorded)).toEqual([
+      { action: 'library-browse.track-menu.open' },
+      { action: 'library-browse.track-menu.open' },
+    ]);
   });
 });

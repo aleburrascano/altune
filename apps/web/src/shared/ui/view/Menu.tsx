@@ -1,4 +1,4 @@
-import { ActionButton } from '@shared/actions';
+import { ActionButton, usePerformAction } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
 import type { ActionName } from '@shared/telemetry';
@@ -54,6 +54,7 @@ export function Menu({ label, action, heading, compact = false, children }: Menu
   const anchor = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const perform = usePerformAction();
 
   function close(): void {
     setOpen(false);
@@ -72,6 +73,11 @@ export function Menu({ label, action, heading, compact = false, children }: Menu
     if (!open) return undefined;
     function leave(): void {
       setOpen(false);
+    }
+    function onScroll(event: Event): void {
+      const target = event.target;
+      if (target instanceof Node && menu.current?.contains(target) === true) return;
+      leave();
     }
     function onPointerDown(event: PointerEvent): void {
       const target = event.target;
@@ -98,12 +104,12 @@ export function Menu({ label, action, heading, compact = false, children }: Menu
     }
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
-    window.addEventListener('scroll', leave, true);
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', leave);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('scroll', leave, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', leave);
     };
   }, [open]);
@@ -116,8 +122,9 @@ export function Menu({ label, action, heading, compact = false, children }: Menu
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onAct={() => {
-          setOpen((was) => !was);
+        onGuardedAct={() => {
+          if (!open) perform(action);
+          setOpen(!open);
         }}
       >
         <Icon name="more" size={ICON_PX} />
