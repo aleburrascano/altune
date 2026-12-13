@@ -60,7 +60,7 @@ public protocol DetailServer: Sendable {
 }
 
 public protocol FavoritesServer: Sendable {
-    func list() async throws(RequestFailure) -> [FavoriteEntry]
+    func list() async throws(RequestFailure) -> FavoriteList
     func add(_ ref: FavoriteRef) async throws(RequestFailure)
     func remove(_ ref: FavoriteRef) async throws(RequestFailure)
 }

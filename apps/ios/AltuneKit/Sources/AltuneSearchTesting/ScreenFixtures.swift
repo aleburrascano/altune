@@ -167,12 +167,13 @@ struct CannedDetailServer: DetailServer {
 }
 
 struct CannedFavoritesServer: FavoritesServer {
-    func list() async throws(RequestFailure) -> [FavoriteEntry] {
-        [
-            FavoriteEntry(
-                key: "fav-lucky", kind: .track, title: ScreenFixtures.trackTitle,
-                subtitle: ScreenFixtures.artistName, imageURL: nil)
-        ]
+    func list() async throws(RequestFailure) -> FavoriteList {
+        FavoriteList(
+            entries: [
+                FavoriteEntry(
+                    key: "fav-lucky", kind: .track, title: ScreenFixtures.trackTitle,
+                    subtitle: ScreenFixtures.artistName, imageURL: nil)
+            ], total: 1)
     }
 
     func add(_ ref: FavoriteRef) async throws(RequestFailure) {}

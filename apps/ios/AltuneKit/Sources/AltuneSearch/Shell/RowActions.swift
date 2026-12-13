@@ -100,7 +100,8 @@ public final class RowActions {
         apply(hit, adding: adding)
         do throws(RequestFailure) {
             let ref = FavoriteRef(
-                kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL)
+                kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
+                source: hit.favoriteSource)
             if adding { try await favorites.add(ref) } else { try await favorites.remove(ref) }
         } catch {
             apply(hit, adding: !adding)
@@ -174,7 +175,7 @@ public final class RowActions {
 
     private func fetchFavorites() async -> RequestFailure? {
         do throws(RequestFailure) {
-            favoriteEntries = try await favorites.list()
+            favoriteEntries = try await favorites.list().entries
             return nil
         } catch {
             return error

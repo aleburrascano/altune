@@ -1,0 +1,182 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import Foundation
+import Testing
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct FavoritesTests {
+    let rig = Rig()
+
+    private static func entry(
+        _ title: String,
+        _ section: FavoriteSection?,
+        subtitle: String? = nil,
+        source: HitSource? = nil
+    ) -> FavoriteEntry {
+        FavoriteEntry(
+            key: "fav-\(title)", kind: .other, title: title, subtitle: subtitle, imageURL: nil,
+            source: source, section: section)
+    }
+
+    private static let source = HitSource(provider: "deezer", externalID: "42")
+
+    @Test("favourites are grouped as artists, albums, songs, playlists, in the server's order")
+    func groupsInOrder() {
+        let list = FavoriteList(
+            entries: [
+                Self.entry("Song B", .track), Self.entry("Playlist", .playlist),
+                Self.entry("Artist", .artist), Self.entry("Song A", .track),
+                Self.entry("Album", .album),
+            ], total: 5)
+
+        let view = FavoritesView(list: list)
+
+        #expect(view.groups.map(\.section) == [.artist, .album, .track, .playlist])
+        #expect(view.groups[2].entries.map(\.title) == ["Song B", "Song A"])
+        #expect(
+            view.groups.map(\.title) == ["Artists", "Albums", "Songs", "Playlists"])
+    }
+
+    @Test("a group with no favourites is left out, and an unknown kind is skipped")
+    func dropsEmptyGroups() {
+        let list = FavoriteList(
+            entries: [Self.entry("Song", .track), Self.entry("Mystery", nil)], total: 2)
+
+        let view = FavoritesView(list: list)
+
+        #expect(view.groups.map(\.section) == [.track])
+        #expect(view.groups[0].entries.map(\.title) == ["Song"])
+        #expect(!view.isEmpty)
+    }
+
+    @Test("no favourites is an empty view")
+    func empty() {
+        #expect(FavoritesView(list: FavoriteList(entries: [], total: 0)).isEmpty)
+    }
+
+    @Test("the count comes from the server's total")
+    func countFromTotal() {
+        let one = FavoritesView(list: FavoriteList(entries: [Self.entry("Song", .track)], total: 1))
+        let many = FavoritesView(
+            list: FavoriteList(entries: [Self.entry("Song", .track)], total: 12))
+
+        #expect(one.countText == "1 favourite")
+        #expect(many.countText == "12 favourites")
+    }
+
+    @Test("a favourite with a source opens its detail screen")
+    func opensDetail() {
+        let opening = Self.entry("Discovery", .album, subtitle: "Daft Punk", source: Self.source)
+            .opening
+
+        #expect(
+            opening
+                == .detail(
+                    DetailTarget(kind: .album, source: Self.source, query: "Discovery Daft Punk")))
+    }
+
+    @Test("each kind with a detail screen opens it")
+    func opensEachDetailKind() {
+        let kinds = [(FavoriteSection.artist, DetailKind.artist), (.album, .album), (.track, .track)]
+        for (section, detail) in kinds {
+            guard case .detail(let target) = Self.entry("Name", section, source: Self.source).opening
+            else {
+                Issue.record("\(section) did not open a detail")
+                continue
+            }
+            #expect(target.kind == detail)
+        }
+    }
+
+    @Test("a favourite saved with no source opens a search for its title and subtitle")
+    func opensSearchWithoutSource() {
+        let opening = Self.entry("Discovery", .album, subtitle: "Daft Punk").opening
+
+        #expect(opening == .search("Discovery Daft Punk"))
+    }
+
+    @Test("a favourite with no subtitle searches for its title alone")
+    func searchesTitleAlone() {
+        #expect(Self.entry("Daft Punk", .artist).opening == .search("Daft Punk"))
+    }
+
+    @Test("a playlist opens a search even when it has a source")
+    func playlistOpensSearch() {
+        let opening = Self.entry("Mix", .playlist, subtitle: "Me", source: Self.source).opening
+
+        #expect(opening == .search("Mix Me"))
+    }
+
+    @Test("the model loads the groups and the total")
+    func modelLoads() async {
+        await rig.favorites.holding([
+            FavoriteEntry(
+                key: "k1", kind: .track, title: "Song", subtitle: "Ada", imageURL: nil),
+            FavoriteEntry(
+                key: "k2", kind: .artist, title: "Ada", subtitle: nil, imageURL: nil),
+        ])
+        let model = rig.feature.makeFavoritesModel()
+        #expect(model.state == .loading)
+
+        await model.load()
+
+        #expect(model.state.value?.total == 2)
+        #expect(model.state.value?.groups.map(\.section) == [.artist, .track])
+    }
+
+    @Test("a failed load says so, and a retry loads")
+    func modelFailsThenRetries() async {
+        await rig.favorites.failList(with: .timedOut)
+        let model = rig.feature.makeFavoritesModel()
+
+        await model.load()
+        #expect(model.state == .failed(.timedOut))
+
+        await rig.favorites.failList(with: nil)
+        await model.load()
+        #expect(model.state.value?.isEmpty == true)
+    }
+
+    @Test("removing a favourite sends it to the server and reloads the list")
+    func modelRemoves() async {
+        let kept = FavoriteEntry(key: "k1", kind: .track, title: "Keep", subtitle: nil, imageURL: nil)
+        let gone = FavoriteEntry(
+            key: "k2", kind: .album, title: "Gone", subtitle: "Ada", imageURL: nil,
+            source: Self.source)
+        await rig.favorites.holding([kept, gone])
+        let model = rig.feature.makeFavoritesModel()
+        await model.load()
+
+        await model.remove(gone)
+
+        #expect(await rig.favorites.log.calls.contains(.remove(FavoriteRef(gone))))
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Keep"])
+        #expect(model.removeFailure == nil)
+    }
+
+    @Test("a removal the server refuses keeps the list and says so")
+    func modelRemoveFails() async {
+        let entry = FavoriteEntry(key: "k1", kind: .track, title: "Song", subtitle: nil, imageURL: nil)
+        await rig.favorites.holding([entry])
+        let model = rig.feature.makeFavoritesModel()
+        await model.load()
+        await rig.favorites.failChanges(with: .refused(.server))
+
+        await model.remove(entry)
+
+        #expect(model.state.value?.total == 1)
+        #expect(
+            model.removeFailure
+                == "Couldn't remove the favourite. The server had a problem. Try again.")
+        #expect(!model.isRemoving(entry))
+    }
+
+    @Test("a playlist is removed under its own kind, never as unknown")
+    func playlistRemoveKind() {
+        let ref = FavoriteRef(Self.entry("Mix", .playlist))
+
+        #expect(ref.section == .playlist)
+    }
+}

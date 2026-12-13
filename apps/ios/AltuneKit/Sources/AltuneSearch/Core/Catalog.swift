@@ -34,13 +34,35 @@ public struct FavoriteEntry: Equatable, Sendable {
     public let title: String
     public let subtitle: String?
     public let imageURL: URL?
+    public let source: HitSource?
+    public let section: FavoriteSection?
 
-    public init(key: String, kind: HitKind, title: String, subtitle: String?, imageURL: URL?) {
+    public init(
+        key: String,
+        kind: HitKind,
+        title: String,
+        subtitle: String?,
+        imageURL: URL?,
+        source: HitSource? = nil,
+        section: FavoriteSection? = nil
+    ) {
         self.key = key
         self.kind = kind
         self.title = title
         self.subtitle = subtitle
         self.imageURL = imageURL
+        self.source = source
+        self.section = section ?? FavoriteSection(kind)
+    }
+}
+
+public struct FavoriteList: Equatable, Sendable {
+    public let entries: [FavoriteEntry]
+    public let total: Int
+
+    public init(entries: [FavoriteEntry], total: Int) {
+        self.entries = entries
+        self.total = total
     }
 }
 
@@ -49,12 +71,33 @@ public struct FavoriteRef: Equatable, Sendable {
     public let title: String
     public let subtitle: String?
     public let imageURL: URL?
+    public let source: HitSource?
+    public let section: FavoriteSection?
 
-    public init(kind: HitKind, title: String, subtitle: String?, imageURL: URL?) {
+    public init(
+        kind: HitKind,
+        title: String,
+        subtitle: String?,
+        imageURL: URL?,
+        source: HitSource? = nil,
+        section: FavoriteSection? = nil
+    ) {
         self.kind = kind
         self.title = title
         self.subtitle = subtitle
         self.imageURL = imageURL
+        self.source = source
+        self.section = section ?? FavoriteSection(kind)
+    }
+
+    public init(_ entry: FavoriteEntry) {
+        self.init(
+            kind: entry.kind, title: entry.title, subtitle: entry.subtitle,
+            imageURL: entry.imageURL, source: entry.source, section: entry.section)
+    }
+
+    var wireKind: String {
+        section?.rawValue ?? kind.rawValue
     }
 }
 
