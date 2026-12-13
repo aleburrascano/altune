@@ -160,7 +160,6 @@ type PlaylistMembershipRepository interface {
 	Holding(ctx context.Context, playlistId domain.PlaylistId, userId ids.UserId, candidates []domain.TrackId) (holding domain.PlaylistHolding, found bool, err error)
 	AddTrack(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error
 	AddTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) (added []domain.TrackId, err error)
-	RemoveTrack(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) (removed bool, err error)
 	RemoveTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) (removed []domain.TrackId, err error)
 	ReorderTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, tracks []domain.PlaylistTrack) error
 }

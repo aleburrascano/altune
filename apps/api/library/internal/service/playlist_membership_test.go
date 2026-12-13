@@ -729,7 +729,7 @@ func (r *playlistEditedAfterRead) GetTrackOrder(ctx context.Context, playlistId 
 	if err != nil || !found {
 		return ids, found, errtest.Surface(err)
 	}
-	if _, err := r.RemoveTrack(ctx, userId, playlistId, ids[0]); err != nil {
+	if _, err := r.RemoveTracks(ctx, userId, playlistId, ids[:1]); err != nil {
 		return nil, false, errtest.Surface(err)
 	}
 	if err := r.AddTrack(ctx, userId, playlistId, r.added); err != nil {

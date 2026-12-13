@@ -29,7 +29,6 @@ type PlaylistRepo struct {
 	ErrOnUpdate        error
 	ErrOnAddTrack      error
 	ErrOnAddTracks     error
-	ErrOnRemoveTrack   error
 	ErrOnRemoveTracks  error
 	ErrOnReorder       error
 
@@ -316,17 +315,6 @@ func (r *PlaylistRepo) appendTrack(p *domain.Playlist, trackId domain.TrackId) e
 	}
 	r.Added = append(r.Added, p.Tracks[len(p.Tracks)-1])
 	return nil
-}
-
-func (r *PlaylistRepo) RemoveTrack(_ context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) (bool, error) {
-	if r.ErrOnRemoveTrack != nil {
-		return false, r.ErrOnRemoveTrack
-	}
-	p, err := r.ownedBy(playlistId, userId)
-	if err != nil {
-		return false, err
-	}
-	return r.removeTrack(p, trackId), nil
 }
 
 func (r *PlaylistRepo) RemoveTracks(_ context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error) {
