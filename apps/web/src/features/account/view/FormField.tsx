@@ -1,6 +1,9 @@
+import { Icon } from '@shared/icons';
 import { useId } from 'react';
 
 type FieldAutoComplete = 'email' | 'current-password' | 'new-password';
+
+const PROBLEM_ICON_PX = 16;
 
 interface FormFieldProps {
   label: string;
@@ -28,7 +31,7 @@ export function FormField({
     .filter((part) => part !== null)
     .join(' ');
   return (
-    <div className="grid gap-1">
+    <div className="form-field">
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
@@ -40,16 +43,17 @@ export function FormField({
         }}
         aria-invalid={problem !== null}
         aria-describedby={describedBy === '' ? undefined : describedBy}
-        className="field"
+        className="input"
       />
       {hint !== undefined && (
-        <p id={hintId} className="muted">
+        <p id={hintId} className="hint">
           {hint}
         </p>
       )}
       {problem !== null && (
-        <p id={problemId} className="problem">
-          {problem}
+        <p id={problemId} className="problem field-problem">
+          <Icon name="errorCircle" size={PROBLEM_ICON_PX} />
+          <span>{problem}</span>
         </p>
       )}
     </div>

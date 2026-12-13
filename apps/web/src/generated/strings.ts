@@ -466,6 +466,15 @@ export const strings = {
     backToSignIn: {
       action: 'Back to sign in',
     },
+    brand: {
+      claim: {
+        title: 'Your music, in a library you own.',
+      },
+      label: 'About Altune',
+      pitch: {
+        body: 'Find songs across providers, save them to your own server, and stream them anywhere.',
+      },
+    },
     checkEmail: {
       title: 'Check your email',
     },
@@ -1799,6 +1808,7 @@ export const strings = {
       running: {
         status: 'Resolving…',
       },
+      title: 'Featured artists',
     },
     keyboard: {
       shortcuts: {
@@ -1816,6 +1826,9 @@ export const strings = {
     theme: {
       browser: {
         body: 'Saved on this browser only.',
+      },
+      colour: {
+        title: 'Colour theme',
       },
       dark: {
         title: 'Dark',

@@ -2,6 +2,7 @@ import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { emailProblem, newPasswordProblems } from '@features/account/core/validation';
 import type { SignUpOutcome } from '@features/account/ports/accountFlows';
 import { useAccountFlows } from '@features/account/view/AccountProvider';
+import { AuthDone } from '@features/account/view/auth/Done';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
@@ -86,9 +87,16 @@ function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
 function CheckEmailNotice() {
   return (
     <AuthPage>
-      <h1>{strings.account.checkEmail.title}</h1>
-      <p role="status">{strings.account.signUp.sent.body}</p>
-      <ActionLink action="sign-up.notice.leave" to={ACCOUNT_PATH.signIn}>
+      <AuthDone tone="ok" icon="checkCircle" title={strings.account.checkEmail.title}>
+        <p role="status" className="muted">
+          {strings.account.signUp.sent.body}
+        </p>
+      </AuthDone>
+      <ActionLink
+        action="sign-up.notice.leave"
+        to={ACCOUNT_PATH.signIn}
+        className="btn btn-primary"
+      >
         {strings.account.backToSignIn.action}
       </ActionLink>
     </AuthPage>
@@ -119,7 +127,7 @@ export function SignUpScreen() {
         onSubmit={run}
       />
       <OAuthButtons action="sign-up.google.start" />
-      <p>
+      <p className="auth-switch">
         {strings.account.signUp.prompt.body}{' '}
         <ActionLink action="sign-up.sign-in.open" to={ACCOUNT_PATH.signIn}>
           {strings.account.signIn.action}

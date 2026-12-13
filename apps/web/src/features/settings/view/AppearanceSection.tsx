@@ -1,3 +1,4 @@
+import { SettingRow, SettingSection, useRowIds } from '@features/settings/view/SettingRow';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import type { ThemePreference } from '@shared/devicePrefs';
@@ -16,25 +17,32 @@ interface AppearanceSectionProps {
 
 export function AppearanceSection({ theme, onChange }: AppearanceSectionProps) {
   const perform = usePerformAction();
+  const ids = useRowIds();
   return (
-    <fieldset className="grid gap-2">
-      <legend className="section-title">{strings.settings.theme.title}</legend>
-      <p className="muted">{strings.settings.theme.browser.body}</p>
-      {THEME_CHOICES.map((choice) => (
-        <label key={choice} className="nav-link gap-2">
-          <input
-            type="radio"
-            name="theme"
-            value={choice}
-            checked={theme === choice}
-            onChange={() => {
-              perform('settings.theme.pick');
-              onChange(choice);
-            }}
-          />
-          {THEME_LABELS[choice]}
-        </label>
-      ))}
-    </fieldset>
+    <SettingSection title={strings.settings.theme.title}>
+      <SettingRow
+        label={strings.settings.theme.colour.title}
+        help={strings.settings.theme.browser.body}
+        {...ids}
+      >
+        <div className="set-radios" role="radiogroup" aria-labelledby={ids.labelId}>
+          {THEME_CHOICES.map((choice) => (
+            <label key={choice} className="check">
+              <input
+                type="radio"
+                name="theme"
+                value={choice}
+                checked={theme === choice}
+                onChange={() => {
+                  perform('settings.theme.pick');
+                  onChange(choice);
+                }}
+              />
+              {THEME_LABELS[choice]}
+            </label>
+          ))}
+        </div>
+      </SettingRow>
+    </SettingSection>
   );
 }

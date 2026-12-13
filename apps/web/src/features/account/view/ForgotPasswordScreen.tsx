@@ -1,6 +1,7 @@
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { emailProblem } from '@features/account/core/validation';
 import { useAccountFlows } from '@features/account/view/AccountProvider';
+import { AuthDone } from '@features/account/view/auth/Done';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
@@ -73,10 +74,11 @@ export function ForgotPasswordScreen() {
   return (
     <AuthPage>
       {sent ? (
-        <>
-          <h1>{strings.account.checkEmail.title}</h1>
-          <p role="status">{strings.account.resetRequest.sent.body}</p>
-        </>
+        <AuthDone tone="ok" icon="checkCircle" title={strings.account.checkEmail.title}>
+          <p role="status" className="muted">
+            {strings.account.resetRequest.sent.body}
+          </p>
+        </AuthDone>
       ) : (
         <ForgotPasswordForm
           pending={state.kind === 'pending'}
@@ -84,7 +86,11 @@ export function ForgotPasswordScreen() {
           onSubmit={run}
         />
       )}
-      <ActionLink action="password-recovery.sign-in.open" to={ACCOUNT_PATH.signIn}>
+      <ActionLink
+        action="password-recovery.sign-in.open"
+        to={ACCOUNT_PATH.signIn}
+        className={sent ? 'btn btn-primary' : 'btn btn-quiet'}
+      >
         {strings.account.backToSignIn.action}
       </ActionLink>
     </AuthPage>

@@ -1,18 +1,20 @@
+import {
+  SettingOutcome,
+  SettingRow,
+  SettingSection,
+  useRowIds,
+} from '@features/settings/view/SettingRow';
 import { useClearHistory } from '@features/settings/view/useClearHistory';
 import { strings } from '@generated/strings';
-import { ActionButton, usePerformAction } from '@shared/actions';
-import { ActionMessages, ConfirmDialog } from '@shared/ui';
-import type { ReactNode } from 'react';
+import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
+import { ConfirmDialog } from '@shared/ui';
 import { useState } from 'react';
 
-interface DangerSectionProps {
-  signOut: (confirmed: () => void) => ReactNode;
-}
-
-export function DangerSection({ signOut }: DangerSectionProps) {
+export function DangerSection() {
   const [asking, setAsking] = useState(false);
   const history = useClearHistory();
-  const perform = usePerformAction();
+  const ids = useRowIds();
 
   function done(): void {
     setAsking(false);
@@ -24,31 +26,30 @@ export function DangerSection({ signOut }: DangerSectionProps) {
   }
 
   return (
-    <section className="grid gap-2" aria-labelledby="settings-danger-title">
-      <h2 id="settings-danger-title" className="section-title">
-        {strings.settings.danger.title}
-      </h2>
-      <div>
+    <SettingSection title={strings.settings.danger.title}>
+      <SettingRow
+        label={strings.settings.clearHistory.action}
+        help={strings.settings.clearHistory.confirm.body}
+        outcome={
+          <SettingOutcome
+            failure={null}
+            notice={history.cleared ? strings.library.searchHistory.cleared.status : null}
+          />
+        }
+        {...ids}
+      >
         <ActionButton
           action="settings.clear-history.open"
-          className="button button-danger"
+          className="btn btn-danger"
           disabled={history.clearing}
           onAct={() => {
             setAsking(true);
           }}
         >
+          <Icon name="erase" />
           {strings.settings.clearHistory.action}
         </ActionButton>
-      </div>
-      <ActionMessages
-        failure={null}
-        notice={history.cleared ? strings.library.searchHistory.cleared.status : null}
-      />
-      <div>
-        {signOut(() => {
-          perform('settings.sign-out.tap');
-        })}
-      </div>
+      </SettingRow>
       {asking && (
         <ConfirmDialog
           title={strings.settings.clearHistory.confirm.title}
@@ -64,6 +65,6 @@ export function DangerSection({ signOut }: DangerSectionProps) {
           onClose={cancel}
         />
       )}
-    </section>
+    </SettingSection>
   );
 }

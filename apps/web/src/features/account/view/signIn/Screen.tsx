@@ -17,7 +17,7 @@ export function SignInScreen() {
         onSubmit={run}
       />
       <OAuthButtons action="sign-in.google.start" />
-      <p>
+      <p className="auth-switch">
         {strings.account.signIn.prompt.body}{' '}
         <ActionLink action="sign-in.sign-up.open" to={ACCOUNT_PATH.signUp}>
           {strings.account.signUp.action}

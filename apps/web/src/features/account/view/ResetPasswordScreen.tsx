@@ -1,6 +1,7 @@
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { newPasswordProblems } from '@features/account/core/validation';
 import { useAccountFlows } from '@features/account/view/AccountProvider';
+import { AuthDone } from '@features/account/view/auth/Done';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
@@ -68,9 +69,16 @@ function NewPasswordForm({ pending, failure, onSubmit }: NewPasswordFormProps) {
 function InvalidRecoveryLinkNotice() {
   return (
     <AuthPage>
-      <h1>{strings.account.invalidLink.title}</h1>
-      <p role="alert">{strings.account.invalidLink.body}</p>
-      <ActionLink action="password-recovery.expired-link.leave" to={ACCOUNT_PATH.forgotPassword}>
+      <AuthDone tone="warn" icon="errorCircle" title={strings.account.invalidLink.title}>
+        <p role="alert" className="muted">
+          {strings.account.invalidLink.body}
+        </p>
+      </AuthDone>
+      <ActionLink
+        action="password-recovery.expired-link.leave"
+        to={ACCOUNT_PATH.forgotPassword}
+        className="btn btn-primary"
+      >
         {strings.account.invalidLink.action}
       </ActionLink>
     </AuthPage>
@@ -80,9 +88,14 @@ function InvalidRecoveryLinkNotice() {
 function PasswordUpdatedNotice() {
   return (
     <AuthPage>
-      <h1>{strings.account.passwordUpdated.title}</h1>
-      <p role="alert">{strings.account.newPassword.revokeOthers.failed}</p>
-      <Link to="/">{strings.account.passwordUpdated.action}</Link>
+      <AuthDone tone="ok" icon="checkCircle" title={strings.account.passwordUpdated.title}>
+        <p role="alert" className="notice warn">
+          {strings.account.newPassword.revokeOthers.failed}
+        </p>
+      </AuthDone>
+      <Link to="/" className="btn btn-primary">
+        {strings.account.passwordUpdated.action}
+      </Link>
     </AuthPage>
   );
 }

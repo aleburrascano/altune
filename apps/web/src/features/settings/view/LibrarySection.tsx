@@ -1,20 +1,27 @@
+import {
+  SettingOutcome,
+  SettingRow,
+  SettingSection,
+  useRowIds,
+} from '@features/settings/view/SettingRow';
 import { useBackfill } from '@features/settings/view/useBackfill';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
-import { ActionMessages } from '@shared/ui';
 
 export function LibrarySection() {
   const backfill = useBackfill();
+  const ids = useRowIds();
   return (
-    <section className="grid gap-2" aria-labelledby="settings-library-title">
-      <h2 id="settings-library-title" className="section-title">
-        {strings.settings.library.title}
-      </h2>
-      <p className="muted">{strings.settings.featured.body}</p>
-      <div>
+    <SettingSection title={strings.settings.library.title}>
+      <SettingRow
+        label={strings.settings.featured.title}
+        help={strings.settings.featured.body}
+        outcome={<SettingOutcome failure={backfill.failure} notice={backfill.notice} />}
+        {...ids}
+      >
         <ActionButton
           action="settings.backfill.run"
-          className="button"
+          className="btn"
           disabled={backfill.running}
           aria-busy={backfill.running}
           onGuardedAct={backfill.run}
@@ -23,8 +30,7 @@ export function LibrarySection() {
             ? strings.settings.featured.running.status
             : strings.settings.featured.action}
         </ActionButton>
-      </div>
-      <ActionMessages failure={backfill.failure} notice={backfill.notice} />
-    </section>
+      </SettingRow>
+    </SettingSection>
   );
 }

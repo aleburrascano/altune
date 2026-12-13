@@ -1,3 +1,4 @@
+import { AccountSection } from '@features/settings/view/AccountSection';
 import { AppearanceSection } from '@features/settings/view/AppearanceSection';
 import { DangerSection } from '@features/settings/view/DangerSection';
 import { LibrarySection } from '@features/settings/view/LibrarySection';
@@ -15,16 +16,13 @@ export function SettingsScreen({ email, signOut }: SettingsScreenProps) {
   const prefs = useDevicePrefs();
   const store = useDevicePrefsStore();
   return (
-    <section aria-labelledby="settings-title" className="grid gap-6">
+    <section aria-labelledby="settings-title" className="set">
       <h1 id="settings-title">{strings.settings.screen.title}</h1>
-      <div>
-        <h2 className="section-title">{strings.settings.account.title}</h2>
-        <p className="muted">{email ?? strings.settings.account.signedOut.body}</p>
-      </div>
+      <AccountSection email={email} signOut={signOut} />
       <AppearanceSection theme={prefs.theme} onChange={store.setTheme} />
       <ShortcutsSection shortcuts={prefs.shortcuts} onChange={store.setShortcuts} />
       <LibrarySection />
-      <DangerSection signOut={signOut} />
+      <DangerSection />
     </section>
   );
 }

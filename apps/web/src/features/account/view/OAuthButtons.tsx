@@ -2,9 +2,12 @@ import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
 import { ActionButton, useJourneyAction, usePerformAction } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import type { Journey } from '@shared/telemetry';
 import { beginOauthStarted, useTelemetry } from '@shared/telemetry';
 import { useEffect } from 'react';
+
+const SPINNER_PX = 16;
 
 type GoogleAction = 'sign-in.google.start' | 'sign-up.google.start';
 
@@ -47,14 +50,22 @@ export function OAuthButtons({ action }: OAuthButtonsProps) {
   }
 
   return (
-    <section aria-label={strings.account.otherWays.label} className="grid gap-2">
-      <p className="muted">{strings.account.divider.body}</p>
-      <ActionButton action={action} className="button" disabled={pending} onGuardedAct={start}>
+    <section aria-label={strings.account.otherWays.label} className="stack auth-other">
+      <p className="auth-or">
+        <span>{strings.account.divider.body}</span>
+      </p>
+      <ActionButton action={action} className="btn" disabled={pending} onGuardedAct={start}>
+        {pending && (
+          <span className="spin">
+            <Icon name="retry" size={SPINNER_PX} />
+          </span>
+        )}
         {pending ? strings.account.google.pending.status : strings.account.google.action}
       </ActionButton>
       {state.kind === 'failed' && (
-        <p role="alert" className="alert">
-          {state.text}
+        <p role="alert" className="problem field-problem">
+          <Icon name="errorCircle" size={SPINNER_PX} />
+          <span>{state.text}</span>
         </p>
       )}
     </section>
