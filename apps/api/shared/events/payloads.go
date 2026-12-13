@@ -85,7 +85,7 @@ func (p TrackAcquisitionProgress) Subject() string { return p.TrackID }
 type TrackAcquisitionCompleted struct {
 	correlated
 	TrackID  string `json:"track_id"`
-	AudioRef string `json:"audio_ref"`
+	AudioRef string `json:"audio_ref,omitempty"`
 }
 
 func (TrackAcquisitionCompleted) EventType() EventType { return typeTrackAcquisitionCompleted }

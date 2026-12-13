@@ -38,7 +38,7 @@ func frameFields(t *testing.T, evt events.Event) map[string]string {
 	return fields
 }
 
-func TestFrameData_CarriesTheCorrelationIdOfThePublishingContext(t *testing.T) {
+func TestFrameData_LeavesTheCorrelationIdOutEvenWhenTheEventHasOne(t *testing.T) {
 	id, err := correlation.Parse("journey-1")
 	if err != nil {
 		t.Fatal(err)
@@ -46,8 +46,8 @@ func TestFrameData_CarriesTheCorrelationIdOfThePublishingContext(t *testing.T) {
 
 	fields := frameFields(t, publishedEvent(t, events.TrackAcquisitionStarted{TrackID: "t1", Title: "a", Artist: "b"}, id))
 
-	if fields["correlation_id"] != "journey-1" {
-		t.Errorf("correlation_id = %q, want journey-1", fields["correlation_id"])
+	if _, present := fields["correlation_id"]; present {
+		t.Errorf("the frame carries correlation_id %q", fields["correlation_id"])
 	}
 	if fields["track_id"] != "t1" || fields["title"] != "a" || fields["artist"] != "b" {
 		t.Errorf("the payload fields were lost: %v", fields)
@@ -68,7 +68,7 @@ func TestFrameData_KeepsThePayloadsOwnMarshalling(t *testing.T) {
 
 	fields := frameFields(t, publishedEvent(t, payload, id))
 
-	if fields["track_id"] != "t1" || fields["title"] != "a" || fields["correlation_id"] != id.String() {
-		t.Errorf("fields = %v, want the track fields, track_id and the correlation id", fields)
+	if fields["track_id"] != "t1" || fields["title"] != "a" {
+		t.Errorf("fields = %v, want the track fields and track_id", fields)
 	}
 }

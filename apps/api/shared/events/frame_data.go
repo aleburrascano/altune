@@ -20,26 +20,9 @@ func NewFrame(evt Event) json.Marshaler {
 }
 
 func (f frame) MarshalJSON() ([]byte, error) {
-	evt := f.evt
-	body, err := json.Marshal(evt.Payload)
+	body, err := json.Marshal(f.evt.Payload)
 	if err != nil {
-		return nil, fmt.Errorf("marshal the %s payload: %w", evt.Type, err)
+		return nil, fmt.Errorf("marshal the %s payload: %w", f.evt.Type, err)
 	}
-	if evt.CorrelationID.IsZero() {
-		return body, nil
-	}
-	fields := map[string]json.RawMessage{}
-	if err := json.Unmarshal(body, &fields); err != nil {
-		return nil, fmt.Errorf("read the %s payload fields: %w", evt.Type, err)
-	}
-	id, err := json.Marshal(evt.CorrelationID)
-	if err != nil {
-		return nil, fmt.Errorf("marshal the correlation id: %w", err)
-	}
-	fields[correlationIDField] = id
-	out, err := json.Marshal(fields)
-	if err != nil {
-		return nil, fmt.Errorf("marshal the %s frame data: %w", evt.Type, err)
-	}
-	return out, nil
+	return body, nil
 }
