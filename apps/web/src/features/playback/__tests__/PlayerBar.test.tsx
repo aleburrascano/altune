@@ -172,15 +172,35 @@ describe('the player bar', () => {
     expect(screen.queryByText(PLAYING_FROM_TEXT)).not.toBeInTheDocument();
   });
 
+  it('a11y: the notice that the current song cannot play has no axe violations', async () => {
+    renderPlayback(recording({ ...WITH_QUEUE, currentUnavailable: true }).player);
+    await screen.findByText(UNAVAILABLE_TEXT);
+
+    await expectAccessible();
+  });
+
   it('says the current song cannot play, in the bar and, once open, in the panel only', async () => {
     renderPlayback(recording({ ...WITH_QUEUE, currentUnavailable: true }).player);
 
     expect(screen.getAllByText(UNAVAILABLE_TEXT)).toHaveLength(1);
-    await expectAccessible();
     cleanup();
     await openNowPlaying(recording({ ...WITH_QUEUE, currentUnavailable: true }).player);
 
     expect(screen.getAllByText(UNAVAILABLE_TEXT)).toHaveLength(1);
+  });
+
+  it('lets a failure of the song win over the notice that it cannot play', () => {
+    renderPlayback(
+      recording({
+        ...WITH_QUEUE,
+        phase: 'failed',
+        failure: 'offline',
+        currentUnavailable: true,
+      }).player,
+    );
+
+    expect(screen.getByText(PLAY_FAILURE_TEXT)).toBeVisible();
+    expect(screen.queryByText(UNAVAILABLE_TEXT)).not.toBeInTheDocument();
   });
 
   it('shows the failure once, in the panel, while the panel is open', async () => {

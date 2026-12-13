@@ -116,7 +116,7 @@ function OpenPanel({ current }: OpenPanelProps) {
         <ArtistLine track={current} />
         {playingFrom !== null && <p className="muted">{playingFrom}</p>}
       </div>
-      {snapshot.currentUnavailable && <UnavailableNotice />}
+      {snapshot.currentUnavailable && failure === null && <UnavailableNotice />}
       {failure !== null && <FailureNotice failure={failure} onRetry={player.retry} />}
       <div className="tabs" role="tablist" aria-label={strings.playback.nowPlaying.title}>
         {tabs.map(({ tab, id, title }) => (

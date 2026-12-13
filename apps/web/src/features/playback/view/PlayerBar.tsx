@@ -123,7 +123,7 @@ export function PlayerBar() {
             value={Math.min(snapshot.positionMs, snapshot.durationMs)}
           />
         )}
-        {snapshot.currentUnavailable && !panel.open && (
+        {snapshot.currentUnavailable && failure === null && !panel.open && (
           <div className="player-failure">
             <UnavailableNotice />
           </div>
