@@ -6,17 +6,22 @@ import {
   resolveSymbol,
   walk,
 } from './program.mjs';
+import { schemaProps as schemaPropsOf } from './spec.mjs';
 
 const DECODER_PATH = /(^|\/)adapters\/http\//;
-const ADAPTER_PATH = /(^|\/)adapters\//;
+const MIN_EXPLAINED = 0.5;
 
-export function webStatuses(root, schemaProps) {
+function globToRegExp(glob) {
+  return new RegExp(`^${glob.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`);
+}
+
+export function webStatuses(root, fields, readers) {
+  const schemaProps = schemaPropsOf(fields);
   const { ts, checker, files } = loadProgram(root, 'web');
   const sources = files.filter(
     ({ rel }) => rel.startsWith('src/') && !isTestPath(rel) && !isGeneratedPath(rel),
   );
-  const decoders = sources.filter(({ rel }) => DECODER_PATH.test(rel));
-  const consumers = sources.filter(({ rel }) => !ADAPTER_PATH.test(rel));
+  const decoders = sources;
 
   const referencesTo = new Map();
   for (const { file } of decoders) {
@@ -30,17 +35,22 @@ export function webStatuses(root, schemaProps) {
   }
 
   const declared = new Set();
-  for (const { file } of consumers) {
+  for (const { file } of sources) {
     walk(ts, file, (node) => {
       for (const declaration of declarationsRead(ts, checker, node)) declared.add(declaration);
     });
   }
 
+  const bridges = Object.entries(readers).map(([typeName, glob]) => bridgeOf(typeName, glob));
+
   const reads = [];
   for (const { file, rel } of decoders) {
     walk(ts, file, (node) => {
       const read = fieldsRead(node);
-      if (read) reads.push({ ...read, rel });
+      const helper = read && ts.isCallExpression(read.node);
+      if (read && (DECODER_PATH.test(rel) || helper || payloadOwners(read.group) !== undefined)) {
+        reads.push({ ...read, rel });
+      }
     });
   }
 
@@ -58,18 +68,65 @@ export function webStatuses(root, schemaProps) {
   }
 
   const status = new Map();
-  for (const members of groups.values()) {
+  const mark = (key, used) => {
+    status.set(key, status.get(key) === 'used' || used ? 'used' : 'decoded-unused');
+  };
+  for (const [base, members] of groups) {
     const names = new Set(members.map((read) => read.name));
-    for (const schema of ownersOf(names, schemaProps)) {
+    const owners = payloadOwners(base) ?? ownersOf(names, schemaProps);
+    for (const schema of owners) {
       for (const read of members) {
-        if (!schemaProps.get(schema).has(read.name)) continue;
-        const key = `${schema}.${read.name}`;
-        const was = status.get(key);
-        status.set(key, was === 'used' || outcomes.get(read) ? 'used' : 'decoded-unused');
+        if (schemaProps.get(schema).has(read.name))
+          mark(`${schema}.${read.name}`, outcomes.get(read));
+      }
+    }
+  }
+  for (const bridge of bridges) {
+    for (const [name, declaration] of bridge.properties) {
+      for (const schema of bridge.schemas) {
+        if (schemaProps.get(schema).has(name)) mark(`${schema}.${name}`, declared.has(declaration));
       }
     }
   }
   return { status };
+
+  function bridgeOf(typeName, glob) {
+    const pattern = globToRegExp(glob);
+    const schemas = [...schemaProps.keys()].filter((name) => pattern.test(name));
+    let found;
+    for (const { file } of sources) {
+      walk(ts, file, (node) => {
+        if (ts.isInterfaceDeclaration(node) && node.name.text === typeName) found = node;
+      });
+    }
+    if (!found)
+      throw new Error(
+        `spec/wire/readers.json names ${typeName}, which apps/web does not declare as an interface`,
+      );
+    if (schemas.length === 0) throw new Error(`spec/wire/readers.json: no schema matches ${glob}`);
+    const properties = new Map();
+    for (const member of found.members) {
+      if (ts.isPropertySignature(member) && ts.isIdentifier(member.name)) {
+        properties.set(member.name.text, member);
+      }
+    }
+    return { schemas, properties };
+  }
+
+  function payloadOwners(base) {
+    const declarations = typeof base === 'object' && base.declarations ? base.declarations : [];
+    const owners = new Set();
+    for (const bridge of bridges) {
+      for (const [name, declaration] of bridge.properties) {
+        if (!declarations.includes(declaration)) continue;
+        for (const schema of bridge.schemas) {
+          const ref = fields.get(`${schema}.${name}`)?.definition.$ref;
+          if (ref) owners.add(ref.split('/').pop());
+        }
+      }
+    }
+    return owners.size > 0 ? [...owners].filter((schema) => schemaProps.has(schema)) : undefined;
+  }
 
   function follow(start, trace) {
     let current = start;
@@ -83,7 +140,10 @@ export function webStatuses(root, schemaProps) {
         return followVariable(parent.name, trace);
       }
       if (ts.isBinaryExpression(parent) && isAssignment(ts, parent) && parent.right === current) {
-        return ts.isIdentifier(parent.left) ? followSymbol(parent.left, trace) : settle(trace);
+        return followAssignment(parent.left, trace);
+      }
+      if (ts.isNewExpression(parent) && parent.arguments?.includes(current)) {
+        return followConstructor(parent, parent.arguments.indexOf(current), trace);
       }
       if (ts.isReturnStatement(parent)) return followFunction(enclosingFunction(ts, parent), trace);
       if (ts.isArrowFunction(parent) && parent.body === current)
@@ -103,8 +163,21 @@ export function webStatuses(root, schemaProps) {
     followRefs(symbol, name, trace);
   }
 
-  function followSymbol(identifier, trace) {
-    followRefs(resolveSymbol(ts, checker, identifier), identifier, trace);
+  function followAssignment(left, trace) {
+    if (ts.isIdentifier(left)) return followRefs(resolveSymbol(ts, checker, left), left, trace);
+    const declarations = ts.isPropertyAccessExpression(left)
+      ? (checker.getSymbolAtLocation(left.name)?.declarations ?? [])
+      : [];
+    if (declarations.length === 0) return settle(trace);
+    for (const declaration of declarations) trace.targets.add(declaration);
+  }
+
+  function followConstructor(call, index, trace) {
+    const declaration = checker.getResolvedSignature(call)?.declaration;
+    const parameter = declaration?.body ? declaration.parameters[index] : undefined;
+    if (!parameter || !ts.isIdentifier(parameter.name)) return settle(trace);
+    if (parameter.modifiers?.length > 0) trace.targets.add(parameter);
+    followRefs(resolveSymbol(ts, checker, parameter.name), parameter.name, trace);
   }
 
   function followRefs(symbol, declaredAt, trace) {
@@ -139,32 +212,52 @@ export function webStatuses(root, schemaProps) {
     for (const declaration of found) trace.targets.add(declaration);
   }
 
-  function fieldsRead(node) {
-    let name;
-    if (ts.isPropertyAccessExpression(node)) name = node.name.text;
-    else if (
-      ts.isElementAccessExpression(node) &&
-      ts.isStringLiteralLike(node.argumentExpression)
-    ) {
-      name = node.argumentExpression.text;
-    } else return undefined;
-    const type = checker.getTypeAtLocation(node.expression);
-    if (checker.getPropertyOfType(type, name)) return undefined;
-    const open = checker
+  function isOpen(type) {
+    return checker
       .getIndexInfosOfType(type)
       .some(
         (info) =>
           info.keyType.flags & ts.TypeFlags.String &&
           info.type.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any),
       );
-    if (!open) return undefined;
-    const base = ts.isIdentifier(node.expression)
-      ? resolveSymbol(ts, checker, node.expression)
-      : undefined;
-    return { node, name, group: base ?? node.expression };
+  }
+
+  function baseOf(expression) {
+    if (ts.isIdentifier(expression)) return resolveSymbol(ts, checker, expression);
+    if (ts.isPropertyAccessExpression(expression))
+      return checker.getSymbolAtLocation(expression.name);
+    return undefined;
+  }
+
+  function fieldsRead(node) {
+    let name;
+    let from;
+    if (ts.isPropertyAccessExpression(node)) {
+      name = node.name.text;
+      from = node.expression;
+    } else if (
+      ts.isElementAccessExpression(node) &&
+      ts.isStringLiteralLike(node.argumentExpression)
+    ) {
+      name = node.argumentExpression.text;
+      from = node.expression;
+    } else if (
+      ts.isCallExpression(node) &&
+      node.arguments.length >= 2 &&
+      ts.isStringLiteralLike(node.arguments[1])
+    ) {
+      name = node.arguments[1].text;
+      from = node.arguments[0];
+    } else return undefined;
+    const type = checker.getTypeAtLocation(from);
+    if (!ts.isCallExpression(node) && checker.getPropertyOfType(type, name)) return undefined;
+    if (!isOpen(type)) return undefined;
+    return { node, name, group: baseOf(from) ?? from };
   }
 
   function isFieldsBase(parent, current) {
+    if (ts.isCallExpression(parent))
+      return parent.arguments[0] === current && fieldsRead(parent) !== undefined;
     return (
       (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) &&
       parent.expression === current &&
@@ -179,18 +272,22 @@ function settle(trace) {
 
 function ownersOf(names, schemaProps) {
   let best = 0;
+  let bestOverlap = 0;
   let owners = [];
+  const touched = [];
   for (const [schema, props] of schemaProps) {
     let overlap = 0;
     for (const name of names) if (props.has(name)) overlap += 1;
     if (overlap === 0) continue;
+    touched.push(schema);
     const score = overlap / (names.size + props.size - overlap);
     if (score > best + 1e-9) {
       best = score;
+      bestOverlap = overlap;
       owners = [schema];
     } else if (Math.abs(score - best) <= 1e-9) owners.push(schema);
   }
-  return owners;
+  return bestOverlap / names.size < MIN_EXPLAINED ? touched : owners;
 }
 
 function isImportName(ts, identifier) {
@@ -199,6 +296,15 @@ function isImportName(ts, identifier) {
     ts.isImportClause(identifier.parent) ||
     ts.isNamespaceImport(identifier.parent) ||
     ts.isExportSpecifier(identifier.parent)
+  );
+}
+
+function isWrite(ts, identifier) {
+  const access = identifier.parent;
+  if (!ts.isPropertyAccessExpression(access) || access.name !== identifier) return false;
+  const assignment = access.parent;
+  return (
+    ts.isBinaryExpression(assignment) && isAssignment(ts, assignment) && assignment.left === access
   );
 }
 
@@ -256,6 +362,7 @@ function functionName(ts, fn) {
 
 function declarationsRead(ts, checker, node) {
   if (ts.isIdentifier(node) && !isImportName(ts, node)) {
+    if (isWrite(ts, node)) return [];
     const symbol = checker.getSymbolAtLocation(node);
     return (symbol?.declarations ?? []).filter((declaration) => declaration !== node.parent);
   }

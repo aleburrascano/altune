@@ -17,7 +17,11 @@ build() {
   cat >"$dir/apps/api/openapi.json" <<'JSON'
 {
   "paths": {
-    "/v1/albums": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/AlbumDTO"}}}}}}},
+    "/v1/albums": {"get": {"responses": {
+      "200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/AlbumDTO"}}}},
+      "400": {"content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ProblemDTO"}}}}
+    }}},
+    "/v1/events": {"get": {"responses": {"200": {"content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/TickFrame"}}}}}}},
     "/v1/covers": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/CoverDTO"}}}}}}},
     "/v1/jwks": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/KeyDTO"}}}}}}},
     "/observe/health": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/HealthDTO"}}}}}}}
@@ -29,6 +33,9 @@ build() {
       "year": {"type": ["integer", "null"]},
       "checksum": {"type": "string"}
     }},
+    "ProblemDTO": {"type": "object", "properties": {"code": {"type": "string"}, "detail": {"type": "string"}, "hint": {"type": "string"}}},
+    "TickFrame": {"type": "object", "properties": {"id": {"type": "string"}, "event": {"type": "string"}, "data": {"$ref": "#/components/schemas/TickData"}}},
+    "TickData": {"type": "object", "properties": {"track_id": {"type": "string"}, "note": {"type": "string"}}},
     "CoverDTO": {"type": "object", "properties": {"url": {"type": "string"}}},
     "KeyDTO": {"type": "object", "properties": {"kid": {"type": "string"}}},
     "HealthDTO": {"type": "object", "properties": {"status": {"type": "string"}, "uptime": {"type": "integer"}}}
@@ -39,12 +46,15 @@ JSON
   printf '%s\n' '{"says": "see covers", "absent": {"ios": "the iOS app draws covers from the album artwork"}, "code": {"web": ["apps/web/src/features/album"]}, "routes": [{"id": "GET /v1/covers"}]}' >"$dir/spec/features/covers.json"
   printf '%s\n' '{"says": "third parties verify tokens", "absent": {"web": "only other servers call it", "ios": "only other servers call it"}, "code": {"server": ["apps/api/keys"]}, "routes": [{"id": "GET /v1/jwks"}]}' >"$dir/spec/features/keys.json"
   printf '%s\n' '{"says": "the operator sees health", "absent": {"web": "operators use the dashboard", "ios": "operators use the dashboard"}, "code": {"server": ["apps/api/overseer"]}, "routes": [{"id": "GET /observe/health"}]}' >"$dir/spec/features/observe.json"
+  printf '%s\n' '{"says": "live changes", "absent": {"ios": "iOS reads the stream with its own opener"}, "code": {"web": ["apps/web/src/features/album"]}, "routes": [{"id": "GET /v1/events"}]}' >"$dir/spec/features/events.json"
   cat >"$dir/spec/wire/usage.json" <<'JSON'
 {
   "AlbumDTO.year": {"absent": {"web": "the web album card shows no year yet"}},
-  "AlbumDTO.checksum": {"absent": {"ios": "ios never verifies a download"}}
+  "AlbumDTO.checksum": {"absent": {"ios": "ios never verifies a download"}},
+  "ProblemDTO.hint": {"absent": {"web": "the web shows the detail and never the hint"}}
 }
 JSON
+  printf '{"web": {"ServerFrame": "*Frame"}}\n' >"$dir/spec/wire/readers.json"
 
   mkdir -p "$dir/apps/web"
   ln -s "$repo/apps/web/node_modules" "$dir/apps/web/node_modules"
@@ -91,6 +101,48 @@ import type { Album, Cover } from '../core/types';
 export const line = (album: Album): string => `${album.title} ${album.trackCount}`;
 export const image = (cover: Cover): string => cover.address;
 TS
+  cat >"$web/core/frames.ts" <<'TS'
+export interface ServerFrame {
+  readonly id: string;
+  readonly event: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+TS
+  cat >"$web/core/signal.ts" <<'TS'
+import type { ServerFrame } from './frames';
+
+export function signalOf(frame: ServerFrame): string {
+  if (frame.event === 'tick') return `${String(frame.data.track_id)} ${String(frame.data.note)}`;
+  return frame.id;
+}
+TS
+  cat >"$web/core/failure.ts" <<'TS'
+export class ApiFailure extends Error {
+  readonly code: string | undefined;
+
+  constructor(message: string, code: string | undefined) {
+    super(message);
+    this.code = code;
+  }
+}
+TS
+  cat >"$web/adapters/http/problem.ts" <<'TS'
+import { ApiFailure } from '../../core/failure';
+
+function textField(record: Readonly<Record<string, unknown>>, key: string): string | undefined {
+  const value = record[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+export function problemOf(body: Readonly<Record<string, unknown>>): ApiFailure {
+  return new ApiFailure(textField(body, 'detail') ?? 'failed', textField(body, 'code'));
+}
+TS
+  cat >"$web/view/Failure.ts" <<'TS'
+import type { ApiFailure } from '../core/failure';
+
+export const show = (failure: ApiFailure): string => `${failure.message} ${failure.code}`;
+TS
   cat >"$web/__tests__/card.test.ts" <<'TS'
 import type { Album } from '../core/types';
 
@@ -121,6 +173,10 @@ SWIFT
 func line(album: Components.Schemas.AlbumDTO) -> String {
     "\(album.title) \(album.trackCount) \(album.releaseYear ?? 0)"
 }
+
+func failure(problem: Components.Schemas.ProblemDTO) -> String {
+    "\(problem.code) \(problem.detail) \(problem.hint)"
+}
 SWIFT
   printf 'func c(a: Components.Schemas.AlbumDTO) -> String { a.checksum }\n' >"$dir/apps/ios/AltuneKit/Tests/CardTests.swift"
 
@@ -139,6 +195,8 @@ package service
 
 func healthy(h goapi.HealthDTO) bool { return h.Status == "ok" && h.Uptime > 0 }
 GO
+  mkdir -p "$dir/scripts/ops"
+  printf '#!/usr/bin/env bash\ncurl -s "$base/observe/health" | jq -r ".status"\n' >"$dir/scripts/ops/check.sh"
   printf 'package service\n\nfunc seen(h goapi.HealthDTO) string { return h.Status }\n' >"$dir/apps/api/overseer/internal/service/health_test.go"
 }
 
@@ -232,7 +290,7 @@ catalog "$t" 'delete data["AlbumDTO.checksum"]'
 start route-excused-for-ios "$t"
 t=$(tree legacy-route)
 feature "$t" album 'data.routes[0].callers = ["expo"]'
-catalog "$t" 'for (const key of Object.keys(data)) if (key.startsWith("AlbumDTO")) delete data[key]'
+catalog "$t" 'for (const key of Object.keys(data)) if (key.startsWith("AlbumDTO") || key.startsWith("ProblemDTO")) delete data[key]'
 start legacy-route "$t"
 t=$(tree route-gets-web)
 feature "$t" keys 'delete data.absent.web'
@@ -245,10 +303,37 @@ t=$(tree overseer-stale)
 catalog "$t" 'data["HealthDTO.status"] = {absent: {overseer: "the overseer ignores the status string"}}'
 start overseer-stale "$t"
 
+web=apps/web/src/features/album
+t=$(tree frame-id-unused)
+printf "import type { ServerFrame } from './frames';\n\nexport function signalOf(frame: ServerFrame): string {\n  if (frame.event === 'tick') return \`\${String(frame.data.track_id)} \${String(frame.data.note)}\`;\n  return 'none';\n}\n" >"$t/$web/core/signal.ts"
+start frame-id-unused "$t"
+t=$(tree frame-payload-unread)
+printf "import type { ServerFrame } from './frames';\n\nexport function signalOf(frame: ServerFrame): string {\n  if (frame.event === 'tick') return String(frame.data.track_id);\n  return frame.id;\n}\n" >"$t/$web/core/signal.ts"
+start frame-payload-unread "$t"
+t=$(tree frame-payload-read-elsewhere)
+printf "import type { ServerFrame } from './frames';\n\nexport function signalOf(frame: ServerFrame): string {\n  if (frame.event === 'tick') return String(frame.data.track_id);\n  return frame.id;\n}\n" >"$t/$web/core/signal.ts"
+printf "export const noteOf = (record: Readonly<Record<string, unknown>>): string => String(record.note);\n" >"$t/$web/core/other.ts"
+start frame-payload-read-elsewhere "$t"
+t=$(tree readers-bad-type); printf '{"web": {"NoSuchFrame": "*Frame"}}\n' >"$t/spec/wire/readers.json"; start readers-bad-type "$t"
+t=$(tree readers-absent); rm "$t/spec/wire/readers.json"; start readers-absent "$t"
+t=$(tree error-code-unread)
+printf "import type { ApiFailure } from '../core/failure';\n\nexport const show = (failure: ApiFailure): string => failure.message;\n" >"$t/$web/view/Failure.ts"
+start error-code-unread "$t"
+t=$(tree script-saves-field)
+printf 'package service\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/service/health.go"
+catalog "$t" 'data["HealthDTO.status"] = {absent: {overseer: "the overseer shows no health status yet"}}; data["HealthDTO.uptime"] = {absent: {overseer: "the overseer shows no uptime yet"}}'
+start script-saves-field "$t"
+t=$(tree script-only-in-tests)
+printf 'package service\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/service/health.go"
+catalog "$t" 'data["HealthDTO.status"] = {absent: {overseer: "the overseer shows no health status yet"}}'
+mkdir -p "$t/scripts/ops/__tests__"; mv "$t/scripts/ops/check.sh" "$t/scripts/ops/__tests__/check.sh"
+start script-only-in-tests "$t"
+t=$(tree script-is-not-obliged); catalog "$t" 'data["HealthDTO.status"] = {absent: {ops: "the script reads only some fields"}}'; start script-is-not-obliged "$t"
+
 wait
 
-expect base 0 "a tree where every consumer uses each field or declares it absent passes" "8 response fields, 1 of them on routes no client consumes"
-for line in "web: 5 fields it consumes: used 4, not-decoded 1" "ios: 4 fields it consumes: used 3, unused 1" "overseer: 2 fields it consumes: used 2"; do
+expect base 0 "a tree where every consumer uses each field or declares it absent passes" "16 response fields, 1 of them on routes no client consumes"
+for line in "web: 13 fields it consumes: used 11, not-decoded 2" "ios: 7 fields it consumes: used 6, unused 1" "overseer: 2 fields it consumes: used 2" "ops: 2 fields it consumes: used 1, unused 1"; do
   grep -qF "$line" "$work/base.out" || fail "the report counts statuses ('$line'): $(cat "$work/base.out")"
 done
 expect missing-absent 1 "a consuming client that does not use a field and does not declare it fails" "AlbumDTO.year: web does not use it (not-decoded) and the catalog does not declare it absent"
@@ -282,13 +367,24 @@ expect route-gets-web 1 "a route a client starts to consume asks that client for
 expect overseer-unread 1 "a field the overseer never reads fails" "HealthDTO.status: overseer does not use it (unused)"
 expect overseer-stale 1 "an absent for a field the overseer reads fails" "HealthDTO.status: overseer uses it, so absent.overseer is stale"
 
+expect frame-id-unused 1 "a frame property no file outside the adapters reads is decoded but unused" "TickFrame.id: web does not use it (decoded-unused)"
+expect frame-payload-unread 1 "a frame payload field no shared code reads is not decoded" "TickData.note: web does not use it (not-decoded)"
+expect frame-payload-read-elsewhere 1 "a read of the same name on another record is not a frame read" "TickData.note: web does not use it (not-decoded)"
+expect readers-bad-type 2 "a reader that names a type the app lacks stops the run" "names NoSuchFrame"
+expect readers-absent 1 "without the reader declaration the frame is not decoded" "TickFrame.id: web does not use it (not-decoded)"
+expect error-code-unread 1 "an error field decoded through a helper and a constructor into a property no view reads fails" "ProblemDTO.code: web does not use it (decoded-unused)"
+expect script-saves-field 1 "a field an ops script reads is not one the server should stop sending" "HealthDTO.uptime: absent on every client that consumes it (overseer)"
+grep -q "HealthDTO.status: absent on every" "$work/script-saves-field.out" && fail "a field an ops script reads was reported as one to stop sending: $(cat "$work/script-saves-field.out")"
+expect script-only-in-tests 1 "a script under __tests__ is no consumer" "HealthDTO.status: absent on every client that consumes it (overseer)"
+expect script-is-not-obliged 1 "an absent for the supplementary ops client is not a client declaration" "absent.ops is not a client"
+
 row=$(grep -F "AlbumDTO.track_count" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
 [ "$row" = "AlbumDTO.track_count web,ios used used n/a" ] || fail "the triage file lists the consumers and statuses: $row"
 row=$(grep -F "AlbumDTO.year" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
 [ "$row" = "AlbumDTO.year web,ios not-decoded used n/a" ] || fail "the triage file lists a not-decoded field: $row"
 row=$(grep -F "KeyDTO.kid" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
 [ "$row" = "KeyDTO.kid none n/a n/a n/a" ] || fail "the triage file marks a field on a route nobody consumes: $row"
-head -1 "$work/base.tsv" | grep -qxF "$(printf 'field\tconsumers\tweb\tios\toverseer\tnote')" || fail "the triage file has a header"
+head -1 "$work/base.tsv" | grep -qxF "$(printf 'field\tconsumers\tweb\tios\toverseer\tops\tnote')" || fail "the triage file has a header"
 
 [ "$failures" = 0 ] || { echo "$failures wire usage test(s) failed"; exit 1; }
 echo "wire usage tests passed"
