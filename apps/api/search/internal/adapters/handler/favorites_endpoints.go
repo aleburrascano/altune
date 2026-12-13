@@ -34,6 +34,9 @@ func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 			Title:    f.Title,
 			Subtitle: f.Subtitle,
 			ImageURL: f.ImageURL,
+
+			Provider:   f.Provider,
+			ExternalID: f.ExternalID,
 		}
 	})
 
@@ -51,6 +54,9 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 		Title:    req.Title,
 		Subtitle: req.Subtitle,
 		ImageURL: req.ImageURL,
+
+		Provider:   req.Provider,
+		ExternalID: req.ExternalID,
 	}
 	if err := h.favoritesSvc.Add(r.Context(), userId, fav); err != nil {
 		handleError(w, r, err)
@@ -63,6 +69,9 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 		Title:    req.Title,
 		Subtitle: req.Subtitle,
 		ImageURL: req.ImageURL,
+
+		Provider:   req.Provider,
+		ExternalID: req.ExternalID,
 	})
 }
 

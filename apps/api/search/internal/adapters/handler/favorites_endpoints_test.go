@@ -201,3 +201,115 @@ func TestFavoritesEndpoints_UnparseableBodyKeepsTheDiscoveryCode(t *testing.T) {
 	rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader("{not json"))
 	assertErrorCode(t, rec, http.StatusBadRequest, "discovery.invalid_body")
 }
+
+func buildStoredFavoritesRouter(t *testing.T) chi.Router {
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Favorites: memory.NewFavorites(t, &memory.FavoritesRepo{}),
+	}), clock.Now)
+	r := chi.NewRouter()
+	r.Use(discAsTestUser)
+	r.Mount("/discovery", h.Routes())
+	return r
+}
+
+func listedFavorites(t *testing.T, router chi.Router) []map[string]any {
+	t.Helper()
+	rec := discServe(t, router, http.MethodGet, "/discovery/favorites", nil)
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	discDecodeJSON(t, rec, &body)
+	return body.Items
+}
+
+func putFavorite(t *testing.T, router chi.Router, body string) map[string]any {
+	t.Helper()
+	rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(body))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT = %d, body %s", rec.Code, rec.Body.String())
+	}
+	var out map[string]any
+	discDecodeJSON(t, rec, &out)
+	return out
+}
+
+func TestFavoritesEndpoints_SourceReadsBackWhenSaved(t *testing.T) {
+	router := buildStoredFavoritesRouter(t)
+	saved := putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+
+	items := listedFavorites(t, router)
+	if len(items) != 1 || items[0]["provider"] != "deezer" || items[0]["external_id"] != "42" {
+		t.Errorf("list = %v, want one favorite with provider deezer and external_id 42", items)
+	}
+	if saved["provider"] != "deezer" || saved["external_id"] != "42" {
+		t.Errorf("PUT response = %v, want the source echoed", saved)
+	}
+}
+
+func TestFavoritesEndpoints_NoSourceLeavesTheKeysAbsent(t *testing.T) {
+	router := buildStoredFavoritesRouter(t)
+	saved := putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`)
+
+	items := listedFavorites(t, router)
+	if len(items) != 1 {
+		t.Fatalf("list = %v, want one favorite", items)
+	}
+	for _, got := range []map[string]any{items[0], saved} {
+		for _, key := range []string{"provider", "external_id"} {
+			if _, present := got[key]; present {
+				t.Errorf("%v carries %q, want it absent", got, key)
+			}
+		}
+	}
+}
+
+func TestFavoritesEndpoints_RefavoriteWithoutSourceKeepsTheStoredOne(t *testing.T) {
+	router := buildStoredFavoritesRouter(t)
+	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`)
+
+	items := listedFavorites(t, router)
+	if len(items) != 1 || items[0]["provider"] != "deezer" || items[0]["external_id"] != "42" {
+		t.Errorf("list = %v, want the stored source kept", items)
+	}
+}
+
+func TestFavoritesEndpoints_RefavoriteWithASourceReplacesIt(t *testing.T) {
+	router := buildStoredFavoritesRouter(t)
+	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"itunes","external_id":"99"}`)
+
+	items := listedFavorites(t, router)
+	if len(items) != 1 || items[0]["provider"] != "itunes" || items[0]["external_id"] != "99" {
+		t.Errorf("list = %v, want the new source", items)
+	}
+}
+
+func TestFavoritesEndpoints_DeleteIgnoresTheSource(t *testing.T) {
+	router := buildStoredFavoritesRouter(t)
+	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+
+	rec := discServe(t, router, http.MethodDelete, "/discovery/favorites",
+		strings.NewReader(`{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"itunes","external_id":"other"}`))
+
+	if rec.Code != http.StatusNoContent || len(listedFavorites(t, router)) != 0 {
+		t.Errorf("DELETE = %d, want 204 and the favorite gone", rec.Code)
+	}
+}
+
+func TestFavoritesEndpoints_BadSourceIsA400(t *testing.T) {
+	router := buildStoredFavoritesRouter(t)
+	cases := map[string]struct{ body, code string }{
+		"unknown provider":          {`{"kind":"album","title":"x","provider":"nope","external_id":"1"}`, "discovery.invalid_favorite"},
+		"provider without id":       {`{"kind":"album","title":"x","provider":"deezer"}`, "discovery.invalid_favorite"},
+		"id without provider":       {`{"kind":"album","title":"x","external_id":"1"}`, "discovery.invalid_favorite"},
+		"oversize external id":      {`{"kind":"album","title":"x","provider":"deezer","external_id":"` + strings.Repeat("a", 257) + `"}`, "discovery.invalid_favorite"},
+		"external id with NUL byte": {`{"kind":"album","title":"x","provider":"deezer","external_id":"a\u0000b"}`, "discovery.invalid_favorite"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(tc.body))
+			assertErrorCode(t, rec, http.StatusBadRequest, tc.code)
+		})
+	}
+}

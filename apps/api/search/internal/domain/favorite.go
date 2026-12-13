@@ -6,12 +6,14 @@ import (
 )
 
 type Favorite struct {
-	Kind      ResultKind
-	Key       string
-	Title     string
-	Subtitle  string
-	ImageURL  string
-	CreatedAt time.Time
+	Kind       ResultKind
+	Key        string
+	Title      string
+	Subtitle   string
+	ImageURL   string
+	Provider   Provider
+	ExternalID ProviderExternalID
+	CreatedAt  time.Time
 }
 
 func FavoriteKey(kind ResultKind, title, subtitle string) string {

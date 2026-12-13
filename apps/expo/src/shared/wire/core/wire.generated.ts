@@ -2272,15 +2272,19 @@ export interface components {
     };
     readonly ExtrasSourceName: 'library';
     readonly FavoriteDTO: {
+      readonly external_id?: string;
       readonly image_url?: string;
       readonly key: string;
       readonly kind: components['schemas']['ResultKindName'];
+      readonly provider?: components['schemas']['Provider'];
       readonly subtitle?: string;
       readonly title: string;
     };
     readonly FavoriteRequest: {
+      readonly external_id?: string;
       readonly image_url?: string;
       readonly kind?: string;
+      readonly provider?: components['schemas']['Provider'];
       readonly subtitle?: string;
       readonly title?: string;
     };

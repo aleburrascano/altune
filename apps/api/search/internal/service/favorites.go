@@ -18,6 +18,7 @@ const (
 	favoriteLiftWindow       = 40
 	maxFavoriteTextRunes     = 200
 	maxFavoriteImageURLBytes = 2048
+	maxFavoriteExternalIDLen = 256
 )
 
 func validateFavoriteText(title, subtitle string) error {
@@ -46,6 +47,22 @@ func validateFavoriteImageURL(imageURL string) error {
 	return nil
 }
 
+func validateFavoriteSource(provider domain.Provider, externalID domain.ProviderExternalID) error {
+	if provider == "" && externalID == "" {
+		return nil
+	}
+	if provider == domain.ProviderUnknown {
+		return domain.NewInvalidFavoriteError("provider is not a known provider")
+	}
+	if provider == "" || externalID == "" {
+		return domain.NewInvalidFavoriteError("provider and external_id must be sent together")
+	}
+	if len(externalID) > maxFavoriteExternalIDLen || !domain.IsStorableText(string(externalID)) {
+		return domain.NewInvalidFavoriteError(fmt.Sprintf("external_id must be valid text of at most %d bytes", maxFavoriteExternalIDLen))
+	}
+	return nil
+}
+
 func hasTitleKey(kind domain.ResultKind, key string) bool {
 	return key != "" && key != domain.FavoriteKey(kind, "", "")
 }
@@ -66,6 +83,9 @@ func (s *FavoritesService) Add(ctx context.Context, userId ids.UserId, fav domai
 		return err
 	}
 	if err := validateFavoriteImageURL(fav.ImageURL); err != nil {
+		return err
+	}
+	if err := validateFavoriteSource(fav.Provider, fav.ExternalID); err != nil {
 		return err
 	}
 	fav.Key = domain.FavoriteKey(fav.Kind, fav.Title, fav.Subtitle)

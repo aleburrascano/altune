@@ -27,7 +27,7 @@ func NewPostgresFavoritesRepository(pool *pgxpool.Pool) *PostgresFavoritesReposi
 
 func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) error {
 	tag, err := r.pool.Exec(ctx, addFavoriteBelowCapSQL,
-		userId.UUID(), fav.Kind.String(), fav.Key, fav.Title, fav.Subtitle, fav.ImageURL, ports.MaxFavoritesPerUser,
+		userId.UUID(), fav.Kind.String(), fav.Key, fav.Title, fav.Subtitle, fav.ImageURL, fav.Provider.String(), string(fav.ExternalID), ports.MaxFavoritesPerUser,
 	)
 	if err != nil {
 		return fmt.Errorf("insert favorite: %w", err)
@@ -39,14 +39,16 @@ func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId
 }
 
 const addFavoriteBelowCapSQL = `
-	INSERT INTO search_favorites (user_id, kind, entity_key, title, subtitle, image_url)
-	SELECT $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text
-	WHERE (SELECT count(*) FROM search_favorites WHERE user_id = $1::uuid) < $7::int
+	INSERT INTO search_favorites (user_id, kind, entity_key, title, subtitle, image_url, provider, external_id)
+	SELECT $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, NULLIF($7::text, ''), NULLIF($8::text, '')
+	WHERE (SELECT count(*) FROM search_favorites WHERE user_id = $1::uuid) < $9::int
 	   OR EXISTS (
 		SELECT 1 FROM search_favorites
 		WHERE user_id = $1::uuid AND kind = $2::text AND entity_key = $3::text)
 	ON CONFLICT (user_id, kind, entity_key) DO UPDATE
-	SET title = EXCLUDED.title, subtitle = EXCLUDED.subtitle, image_url = EXCLUDED.image_url`
+	SET title = EXCLUDED.title, subtitle = EXCLUDED.subtitle, image_url = EXCLUDED.image_url,
+	    provider = COALESCE(EXCLUDED.provider, search_favorites.provider),
+	    external_id = COALESCE(EXCLUDED.external_id, search_favorites.external_id)`
 
 func (r *PostgresFavoritesRepository) Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, key string) error {
 	_, err := r.pool.Exec(ctx,
@@ -72,7 +74,7 @@ func (r *PostgresFavoritesRepository) EraseRowsOfDeletedIdentities(ctx context.C
 
 func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId ids.UserId) ([]domain.Favorite, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT kind, entity_key, title, subtitle, image_url, created_at
+		`SELECT kind, entity_key, title, subtitle, image_url, provider, external_id, created_at
 		FROM search_favorites WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
 		userId.UUID(), ports.MaxFavoritesPerUser,
 	)
@@ -93,12 +95,14 @@ func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId id
 }
 
 type storedFavorite struct {
-	Kind      string
-	EntityKey string
-	Title     string
-	Subtitle  string
-	ImageURL  string
-	CreatedAt time.Time
+	Kind       string
+	EntityKey  string
+	Title      string
+	Subtitle   string
+	ImageURL   string
+	Provider   *string
+	ExternalID *string
+	CreatedAt  time.Time
 }
 
 func (f storedFavorite) favorite() (domain.Favorite, bool) {
@@ -106,12 +110,16 @@ func (f storedFavorite) favorite() (domain.Favorite, bool) {
 	if err != nil {
 		return domain.Favorite{}, false
 	}
-	return domain.Favorite{
+	fav := domain.Favorite{
 		Kind:      kind,
 		Key:       f.EntityKey,
 		Title:     f.Title,
 		Subtitle:  f.Subtitle,
 		ImageURL:  f.ImageURL,
 		CreatedAt: f.CreatedAt,
-	}, true
+	}
+	if f.Provider != nil && f.ExternalID != nil {
+		fav.Provider, fav.ExternalID = domain.Provider(*f.Provider), domain.ProviderExternalID(*f.ExternalID)
+	}
+	return fav, true
 }

@@ -47,6 +47,9 @@ func (r *FavoritesRepo) Add(_ context.Context, userId ids.UserId, fav domain.Fav
 		stored = storedFavorite{order: r.seq, favorite: domain.Favorite{Kind: fav.Kind, Key: fav.Key, CreatedAt: clock.Now()}}
 	}
 	stored.favorite.Title, stored.favorite.Subtitle, stored.favorite.ImageURL = fav.Title, fav.Subtitle, fav.ImageURL
+	if fav.Provider != "" {
+		stored.favorite.Provider, stored.favorite.ExternalID = fav.Provider, fav.ExternalID
+	}
 	r.byKey[k] = stored
 	return nil
 }
