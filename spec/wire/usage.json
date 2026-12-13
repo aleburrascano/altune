@@ -516,21 +516,6 @@
   "Problem.type": {
     "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
-  "ProviderLink.ExternalID": {
-    "pending": {
-      "web": "#4440"
-    }
-  },
-  "ProviderLink.Provider": {
-    "pending": {
-      "web": "#4440"
-    }
-  },
-  "ProviderLink.URL": {
-    "pending": {
-      "web": "#4440"
-    }
-  },
   "ProviderStatusDTO.latency_ms": {
     "retire": "#4439"
   },
