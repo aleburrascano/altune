@@ -2,6 +2,7 @@ import type { FavoriteEntry, SavedTrack } from '@features/search';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
 import type { FakeIntersection } from '@testing/telemetryFakes';
 import {
@@ -75,7 +76,7 @@ function firstPage() {
 
 function rowOf(title: string): HTMLElement {
   const link = screen.queryByRole('link', { name: title });
-  const row = (link ?? screen.getByText(title)).closest('li');
+  const row = (link ?? screen.getByText(title, OUTSIDE_ARTWORK)).closest('li');
   if (row === null) throw new Error(`no row for ${title}`);
   return row;
 }
@@ -236,7 +237,7 @@ describe('the results', () => {
       PATH,
     );
 
-    expect(await screen.findByText('Mystery Item')).toBeInTheDocument();
+    expect(await screen.findByText('Mystery Item', OUTSIDE_ARTWORK)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'More results' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mystery Item' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: SEE_ALL })).not.toBeInTheDocument();

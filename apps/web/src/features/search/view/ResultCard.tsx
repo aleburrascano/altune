@@ -2,11 +2,11 @@ import { hitLine } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
 import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
-import { Artwork } from '@features/search/view/Artwork';
 import { FavoriteToggle } from '@features/search/view/hit/Controls';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
+import { Thumb } from '@shared/ui';
 
 interface ResultCardProps {
   hit: Hit;
@@ -27,7 +27,12 @@ export function ResultCard({ hit, actions, position, tap }: ResultCardProps) {
   return (
     <li className="sx-card">
       <div className={round ? 'card center' : 'card'}>
-        <Artwork url={hit.imageUrl} title={hit.title} round={round} />
+        <Thumb
+          url={hit.imageUrl}
+          label={hit.title}
+          size="fill"
+          round={round ? 'round' : 'square'}
+        />
         <div>
           {path === null ? (
             <span className="name">{hit.title}</span>

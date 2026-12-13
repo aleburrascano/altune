@@ -7,7 +7,6 @@ import {
   unreleasedAsHit,
   unreleasedCardState,
 } from '@features/search/core/unreleased';
-import { Artwork } from '@features/search/view/Artwork';
 import { SaveAction } from '@features/search/view/hit/SaveAction';
 import { VersionsSheet } from '@features/search/view/unreleased/VersionsSheet';
 import { useOriginId } from '@features/search/view/useOriginId';
@@ -18,6 +17,7 @@ import { saveActionOf, useSaveTrack } from '@features/search/view/useSaveTrack';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
+import { Thumb } from '@shared/ui';
 import { useState } from 'react';
 
 const ICON_PX = 16;
@@ -83,7 +83,7 @@ function UnreleasedCard(props: UnreleasedCardProps) {
   const [showVersions, setShowVersions] = useState(false);
   return (
     <li className="sx-unrel">
-      <Artwork url={hit.coverUrl} title={hit.title} round={false} />
+      <Thumb url={hit.coverUrl} label={hit.title} size="head" round="square" />
       <div className="stack sx-unrel-body">
         <h3 className="t-strong sx-unrel-title">{hit.title}</h3>
         <p className="hit-line">{detailLine(hit)}</p>

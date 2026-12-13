@@ -3,6 +3,7 @@ import { portsResolving, renderDetail } from '@features/search/__tests__/detailH
 import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { flushPromises } from '@testing/flushPromises';
+import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, screen, within } from '@testing-library/react';
@@ -41,7 +42,7 @@ describe('UnreleasedScreen', () => {
         detail: { artistUnreleased: () => Promise.resolve(listOf([demo()])) },
       }),
     );
-    await screen.findByText('Lost Demo');
+    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
 
     await expectAccessible();
   });
@@ -56,7 +57,7 @@ describe('UnreleasedScreen', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Not on streaming' })).toBeVisible();
-    await screen.findByText('Second Idea');
+    await screen.findByText('Second Idea', OUTSIDE_ARTWORK);
     expect(
       screen
         .getAllByRole('listitem')
@@ -82,7 +83,7 @@ describe('UnreleasedScreen', () => {
         },
       }),
     );
-    await screen.findByText('Lost Demo');
+    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
 
     await user.type(screen.getByLabelText('Search these songs'), 'zzz');
 
@@ -128,7 +129,7 @@ describe('UnreleasedScreen', () => {
     const alert = await screen.findByRole('alert');
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('Lost Demo')).toBeVisible();
+    expect(await screen.findByText('Lost Demo', OUTSIDE_ARTWORK)).toBeVisible();
     expect(performedActions(recorded)).toEqual([{ action: 'artist-unreleased.list.retry' }]);
   });
 
@@ -381,7 +382,7 @@ describe('UnreleasedScreen', () => {
         detail: { artistUnreleased: () => Promise.resolve(listOf([demo({ versions: [] })])) },
       }),
     );
-    await screen.findByText('Lost Demo');
+    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
 
     expect(
       screen.queryByRole('button', { name: 'Show 1 version of Lost Demo' }),

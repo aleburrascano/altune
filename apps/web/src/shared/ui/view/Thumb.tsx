@@ -8,6 +8,7 @@ interface ThumbProps {
   url: string | null;
   round: 'round' | 'square';
   large?: boolean;
+  hero?: boolean;
   placeholder?: IconName;
   label?: string;
   size?: ThumbSize;
@@ -21,11 +22,19 @@ function placeholderOf(round: ThumbProps['round'], chosen: IconName | undefined)
   return round === 'round' ? 'artist' : 'album';
 }
 
-export function Thumb({ url, round, large = false, placeholder, label, size }: ThumbProps) {
+export function Thumb({
+  url,
+  round,
+  large = false,
+  hero = false,
+  placeholder,
+  label,
+  size,
+}: ThumbProps) {
   const classes = ['thumb', 'art'];
   if (round === 'round') classes.push('thumb-round', 'round');
   if (large) classes.push('np-cover');
-  if (large && url === null) classes.push('thumb-hero');
+  if ((large || hero) && url === null) classes.push('thumb-hero');
   if (size !== undefined) classes.push(`thumb-${size}`);
   if (size === 'fill') classes.push('fill');
   const sleeve = label !== undefined && size !== undefined && SIZES_WITH_SLEEVE.includes(size);

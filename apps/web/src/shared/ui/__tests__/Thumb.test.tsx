@@ -43,6 +43,16 @@ describe('Thumb', () => {
     expect(plain.container.querySelector('svg')).not.toBeNull();
   });
 
+  it('gets the hero gradient with no image when asked, and none with an image', () => {
+    const bare = render(<Thumb url={null} round="square" size="cover" label="Dawn" hero />);
+    expect(thumbOf(bare.container)).toHaveClass('thumb-hero');
+
+    const covered = render(
+      <Thumb url="https://img.example/a.jpg" round="square" size="cover" hero />,
+    );
+    expect(thumbOf(covered.container)).not.toHaveClass('thumb-hero');
+  });
+
   it('is hidden from assistive technology', () => {
     const { container } = render(<Thumb url={null} round="square" />);
 

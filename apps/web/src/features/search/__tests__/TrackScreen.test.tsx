@@ -7,6 +7,7 @@ import {
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -35,7 +36,7 @@ describe('TrackScreen events', () => {
       recorded.telemetry,
     );
 
-    await screen.findByText('Second Light');
+    await screen.findByText('Second Light', OUTSIDE_ARTWORK);
 
     await waitFor(() => {
       expect(recorded.events.map((event) => event.type)).toEqual(
@@ -301,7 +302,7 @@ describe('TrackScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('Second Light')).toBeVisible();
+    expect(await screen.findByText('Second Light', OUTSIDE_ARTWORK)).toBeVisible();
     expect(performedActions(recorded)).toEqual([{ action: 'track-detail.list.retry' }]);
   });
 

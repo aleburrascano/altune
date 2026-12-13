@@ -548,16 +548,6 @@ label {
   border-radius: var(--radius-full);
 }
 
-.art.hero {
-  border: 0;
-  background: linear-gradient(
-    135deg,
-    var(--color-hero-gradient-start),
-    var(--color-hero-gradient-end)
-  );
-  color: var(--color-on-accent);
-}
-
 .art.fill {
   width: auto;
   max-width: none;
@@ -600,7 +590,7 @@ label {
   text-wrap: balance;
 }
 
-.art.hero .sleeve {
+.thumb-hero .sleeve {
   color: var(--color-on-accent);
 }
 
@@ -2162,12 +2152,6 @@ kbd {
   display: none;
 }
 
-.art.round .sleeve {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
 .sx-search {
   display: block;
   width: 100%;
@@ -2397,7 +2381,7 @@ kbd {
   background-color: var(--color-surface1);
 }
 
-.hit .art {
+.hit .thumb.thumb-head {
   --size: 56px;
 }
 
@@ -2482,15 +2466,8 @@ a.hit-title:hover {
   background-color: var(--color-surface1);
 }
 
-.sx-top .art {
+.sx-top .thumb.thumb-cover {
   --size: 144px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-cover);
-}
-
-.sx-top .art.round {
-  border-radius: var(--radius-full);
 }
 
 .sx-top-body {
@@ -2532,10 +2509,6 @@ a.hit-title:hover {
   position: relative;
   min-width: 0;
   list-style: none;
-}
-
-.sleeve::before {
-  content: attr(data-title);
 }
 
 .sx-card .card .name,
@@ -2588,7 +2561,7 @@ a.hit-title:hover {
   list-style: none;
 }
 
-.sx-detail .art {
+.sx-detail .thumb.thumb-head {
   --size: 232px;
 }
 
@@ -2658,7 +2631,7 @@ a.hit-title:hover {
   background-color: var(--color-surface1);
 }
 
-.sx-unrel .art {
+.sx-unrel .thumb.thumb-head {
   --size: 100%;
   max-width: 160px;
   border: 0;
@@ -2762,7 +2735,7 @@ a.hit-title:hover {
     padding: var(--spacing-xl);
   }
 
-  .sx-top .art {
+  .sx-top .thumb.thumb-cover {
     --size: 112px;
   }
 
@@ -2772,7 +2745,7 @@ a.hit-title:hover {
       var(--ff-display-medium);
   }
 
-  .sx-detail .art {
+  .sx-detail .thumb.thumb-head {
     --size: 200px;
   }
 
@@ -2780,7 +2753,7 @@ a.hit-title:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sx-unrel .art {
+  .sx-unrel .thumb.thumb-head {
     max-width: 128px;
   }
 }

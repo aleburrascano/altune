@@ -1,6 +1,6 @@
-import { Artwork } from '@features/search/view/Artwork';
 import { strings } from '@generated/strings';
 import { Icon } from '@shared/icons';
+import { Thumb } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -35,7 +35,7 @@ export function DetailHeader({
         {strings.search.detail.back.action}
       </Link>
       <div className="detail sx-detail">
-        <Artwork url={imageUrl} title={title} round={shape === 'round'} hero />
+        <Thumb url={imageUrl} label={title} size="head" hero round={shape} />
         <div className="detail-body">
           <h1>{title}</h1>
           <p className="meta">{line}</p>
