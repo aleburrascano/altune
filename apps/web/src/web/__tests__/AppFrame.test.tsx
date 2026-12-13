@@ -15,7 +15,7 @@ import { fakeSearchPorts } from '@testing/searchFakes';
 import { ShellProviders } from '@testing/shellProviders';
 import type { RecordingTelemetry } from '@testing/telemetryFakes';
 import { performedActions, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -307,6 +307,21 @@ describe('AppFrame while the now playing panel covers the page', () => {
 
     expect(await screen.findByRole('complementary', { name: 'Now playing' })).toBeVisible();
     expect(document.querySelector('[inert]')).toBeNull();
+  });
+
+  it('moves focus into the open panel when the window narrows until it covers the page', async () => {
+    const media = fakeMedia(WIDE_PX);
+    const user = renderFrame('/library', { snapshot: PLAYING, media });
+    const panel = await screen.findByRole('complementary', { name: 'Now playing' });
+    await user.click(screen.getByRole('button', { name: 'Account' }));
+    expect(screen.getByRole('button', { name: 'Account' })).toHaveFocus();
+
+    act(() => {
+      media.setWidth(DRAWER_PX);
+    });
+
+    expect(isInert(screen.getByRole('heading', { name: 'Screen' }))).toBe(true);
+    expect(panel).toHaveFocus();
   });
 
   it('gives the page back once the panel closes, and focus to the opener', async () => {

@@ -2,7 +2,7 @@ import { SHORTCUT_HELP } from '@features/playback/core/shortcuts';
 import type { QueueTrack } from '@features/playback/core/track';
 import { FailureNotice } from '@features/playback/view/FailureNotice';
 import { LyricsPanel } from '@features/playback/view/LyricsPanel';
-import type { PanelTab } from '@features/playback/view/PanelProvider';
+import type { PanelCover, PanelTab } from '@features/playback/view/PanelProvider';
 import { usePlayerPanel } from '@features/playback/view/PanelProvider';
 import { usePlayer, usePlayerSnapshot } from '@features/playback/view/PlayerProvider';
 import { QueueList } from '@features/playback/view/QueueList';
@@ -26,10 +26,9 @@ function ArtistLine({ track }: ArtistLineProps) {
   return <Link to={searchPath(track.artist)}>{track.artist}</Link>;
 }
 
-function useEscapeToClose(onClose: () => void, takeFocus: boolean) {
+function useEscapeToClose(onClose: () => void, cover: PanelCover) {
   const ref = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
-  const takeFocusRef = useRef(takeFocus);
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
@@ -37,7 +36,6 @@ function useEscapeToClose(onClose: () => void, takeFocus: boolean) {
     const panel = ref.current;
     if (panel === null) return undefined;
     const opener = document.activeElement;
-    if (takeFocusRef.current) panel.focus();
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
@@ -50,6 +48,11 @@ function useEscapeToClose(onClose: () => void, takeFocus: boolean) {
       if (focusLost && opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, []);
+  useEffect(() => {
+    const panel = ref.current;
+    if (cover === 'none' || panel === null || panel.contains(document.activeElement)) return;
+    panel.focus();
+  }, [cover]);
   return ref;
 }
 
@@ -70,7 +73,7 @@ function OpenPanel({ current }: OpenPanelProps) {
   const panel = usePlayerPanel();
   const { shortcuts } = useDevicePrefs();
   const ids = useId();
-  const ref = useEscapeToClose(panel.close, panel.cover !== 'none');
+  const ref = useEscapeToClose(panel.close, panel.cover);
   const { failure } = snapshot;
   const labelId = `${ids}-label`;
   const tabs: readonly { tab: PanelTab; id: string; title: string }[] = [
