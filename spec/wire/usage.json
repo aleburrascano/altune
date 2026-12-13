@@ -99,6 +99,11 @@
   "CacheDTO.fetched_at": {
     "retire": "#4439"
   },
+  "CacheDTO.hit": {
+    "absent": {
+      "web": "diagnostic: cache hit; belongs in logs and telemetry"
+    }
+  },
   "ContentFetchResponseDTO.code": {
     "pending": {
       "web": "#4431"
