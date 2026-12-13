@@ -1452,9 +1452,6 @@ export const strings = {
         title: "We couldn't find that",
       },
     },
-    discover: {
-      title: 'Discover',
-    },
     fact: {
       album: {
         title: 'Album',

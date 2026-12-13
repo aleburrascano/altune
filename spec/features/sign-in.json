@@ -48,6 +48,7 @@
   ],
   "strings": [
     "account.signIn",
+    "account.brand",
     "account.emailField",
     "account.passwordField",
     "account.google",

@@ -4,7 +4,11 @@
     "platforms": ["web"],
     "why": "The iOS search results share the Discover screen, which has no Search title"
   },
-  "search.discover.title": "Discover",
+  "search.discover.title": {
+    "text": "Discover",
+    "platforms": ["ios"],
+    "why": "The web start page is titled with search.screen.title, the same word as its nav item"
+  },
   "search.query.placeholder": "Search songs, albums, artists",
   "search.query.field.label": {
     "text": "Search for songs, albums and artists",
