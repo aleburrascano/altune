@@ -1,6 +1,7 @@
 import {
   albumPath,
   artistPath,
+  featuringPath,
   playlistPath,
   trackAlbumPath,
   trackArtistPath,
@@ -38,8 +39,24 @@ describe('the addresses of the album and artist of a track', () => {
     );
   });
 
-  it('sends no album artist from a song row, which may be a compilation', () => {
-    expect(trackAlbumPath(trackOf({ artist: 'Various Artists' }))).not.toContain('by=');
+  it('hints the album artist the server sent, so a compilation is not titled by one song artist', () => {
+    const compilation = trackOf({ artist: 'Ada', albumArtist: 'Various Artists' });
+
+    expect(trackAlbumPath(compilation)).toContain('by=Various+Artists');
+    expect(trackAlbumPath(compilation)).not.toContain('by=Ada');
+  });
+
+  it('sends no album artist hint when the server sent none', () => {
+    expect(trackAlbumPath(trackOf({ artist: 'Ada', albumArtist: null }))).not.toContain('by=');
+  });
+
+  it('addresses a featured artist by every key the server sent', () => {
+    expect(featuringPath({ name: 'Guest Star', mbid: 'm-1', deezerId: 42 })).toBe(
+      '/library/featuring?name=Guest+Star&mbid=m-1&deezer_id=42',
+    );
+    expect(featuringPath({ name: 'Solo', mbid: null, deezerId: null })).toBe(
+      '/library/featuring?name=Solo',
+    );
   });
 
   it('has no address for a key the server did not send', () => {

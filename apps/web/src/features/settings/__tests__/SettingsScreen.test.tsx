@@ -21,7 +21,13 @@ const SHORTCUTS_HINT =
   'Single keys such as K, N, P, J, L, S, R, Q and the space bar control the player. Turn them off if they get in the way of speech input or a screen reader. Saved on this browser only.';
 const STATUS_COOLDOWN = 429;
 const STATUS_SERVER = 503;
-const ONE_PAGE: BackfillPage = { scanned: 40, updated: 6, truncated: false, nextOffset: 40 };
+const ONE_PAGE: BackfillPage = {
+  scanned: 40,
+  updated: 6,
+  failed: 0,
+  truncated: false,
+  nextOffset: 40,
+};
 
 interface Calls {
   backfills: number[];
@@ -224,6 +230,18 @@ describe('resolving featured artists', () => {
     expect(events[1]).toMatchObject({ payload: { outcome: 'done', updated: 6, scanned: 40 } });
     expect(calls.backfills).toEqual([0]);
     expect(calls.libraryChanged).toBe(1);
+  });
+
+  it('says how many songs could not be resolved when the server counted failures', async () => {
+    const { user } = renderSettings(() => ({
+      backfillFeatured: () => Promise.resolve({ ...ONE_PAGE, failed: 4 }),
+    }));
+
+    await user.click(screen.getByRole('button', { name: 'Resolve featured artists' }));
+
+    expect(
+      await screen.findByText('Updated 6 of 40 songs. 4 could not be resolved.'),
+    ).toBeVisible();
   });
 
   it('cannot run twice while it is running', async () => {

@@ -6,6 +6,8 @@ const PROGRESS_STEP_MS = 1000;
 const SETTLE_MS = 6000;
 const ONE_DAY_MS = 86_400_000;
 const SEEK_TARGET_MS = 42_000;
+const REFETCH_AFTER_MS = 3_360_000;
+const SOURCES_AFTER_RELOAD_AND_RETRY = 3;
 const LAST_INDEX = 3;
 const SOURCES_AFTER_ONE_RETRY = 2;
 const FAST = 1.5;
@@ -208,6 +210,83 @@ describe('moving through the queue', () => {
       'c',
       'd',
     ]);
+  });
+});
+
+describe('when the audio version of the playing track changes', () => {
+  it('loads the track again from the refetched url and keeps the position', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+    harness.player.warm(['a']);
+    expect(harness.engine.loaded).toHaveLength(1);
+
+    harness.audio.version = 'v2';
+    harness.clock.at += REFETCH_AFTER_MS;
+    await vi.advanceTimersByTimeAsync(REFETCH_AFTER_MS);
+
+    expect(harness.engine.loaded).toHaveLength(SOURCES_AFTER_ONE_RETRY);
+    expect(harness.player.getSnapshot().current).toMatchObject({ key: 'a' });
+  });
+
+  it('keeps the one network retry of the source after a version reload', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+    harness.player.warm(['a']);
+    harness.audio.version = 'v2';
+    harness.clock.at += REFETCH_AFTER_MS;
+    await vi.advanceTimersByTimeAsync(REFETCH_AFTER_MS);
+    expect(harness.engine.loaded).toHaveLength(SOURCES_AFTER_ONE_RETRY);
+    harness.cached.clear();
+
+    harness.engine.emit({ type: 'failed', reason: 'network' });
+    await settle();
+
+    expect(harness.engine.loaded).toHaveLength(SOURCES_AFTER_RELOAD_AND_RETRY);
+  });
+
+  it('does not reload for a track that is not the one playing', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a'), trackOf('b')], 0);
+    await startPlaying(harness);
+    harness.player.warm(['b']);
+    await settle();
+
+    harness.audio.version = 'v2';
+    harness.clock.at += REFETCH_AFTER_MS;
+    await vi.advanceTimersByTimeAsync(REFETCH_AFTER_MS);
+
+    expect(harness.resolved.at(-1)).toEqual(['b']);
+    expect(harness.engine.loaded).toHaveLength(1);
+  });
+
+  it('does not reload a source that plays from the local copy', async () => {
+    const harness = harnessOf();
+    harness.cached.add('a');
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+    harness.player.warm(['a']);
+    await settle();
+
+    harness.audio.version = 'v2';
+    harness.clock.at += REFETCH_AFTER_MS;
+    await vi.advanceTimersByTimeAsync(REFETCH_AFTER_MS);
+
+    expect(harness.resolved.at(-1)).toEqual(['a']);
+    expect(harness.engine.loaded).toEqual(['blob:a']);
+  });
+
+  it('does not reload when a refetched url has the same version', async () => {
+    const harness = harnessOf();
+    harness.player.playTracks([trackOf('a')], 0);
+    await startPlaying(harness);
+    harness.player.warm(['a']);
+
+    harness.clock.at += REFETCH_AFTER_MS;
+    await vi.advanceTimersByTimeAsync(REFETCH_AFTER_MS);
+
+    expect(harness.engine.loaded).toHaveLength(1);
   });
 });
 

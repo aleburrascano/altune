@@ -1,4 +1,9 @@
-import { playablesOf, playlistSummary, trackLabel } from '@features/library/core/display';
+import {
+  playablesOf,
+  playlistDates,
+  playlistSummary,
+  trackLabel,
+} from '@features/library/core/display';
 import { movedIds } from '@features/library/core/playlistRules';
 import { playlistOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
@@ -58,7 +63,11 @@ function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
         playlist: playlist.name,
       }),
     failed: strings.library.playlist.removeTrack.failed,
-    run: (track) => playlists.removeTracks(playlist.id, [track.id]),
+    run: async (track) =>
+      strings.library.playlist.removeTrack.done.status({
+        count: await playlists.removeTracks(playlist.id, [track.id]),
+        playlist: playlist.name,
+      }),
   };
 }
 
@@ -115,6 +124,7 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
           <p className="meta num">
             {playlistSummary(playlist.trackCount, playlist.totalDurationSeconds)}
           </p>
+          <p className="meta num">{playlistDates(playlist)}</p>
           <div className="detail-actions">
             {hasTracks && (
               <PlayControls

@@ -1,6 +1,6 @@
-import { statusText } from '@features/library/core/display';
-import { trackAlbumPath, trackArtistPath } from '@features/library/core/routes';
-import type { LibraryTrack } from '@features/library/core/types';
+import { failureNote, statusText } from '@features/library/core/display';
+import { featuringPath, trackAlbumPath, trackArtistPath } from '@features/library/core/routes';
+import type { FeaturedArtist, LibraryTrack } from '@features/library/core/types';
 import type { NowPlaying } from '@features/library/ports/libraryPorts';
 import { useNowPlaying } from '@features/library/view/useNowPlaying';
 import type { Selection } from '@features/library/view/useSelection';
@@ -8,7 +8,7 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import type { ActionName } from '@shared/telemetry';
-import { formatDuration, Menu, MenuItem, Thumb } from '@shared/ui';
+import { formatDate, formatDuration, Menu, MenuItem, Thumb } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -33,6 +33,7 @@ export interface TrackRowActions {
   readonly editNumber: (track: LibraryTrack) => void;
   readonly move?: RowMove;
   readonly addToPlaylist: (track: LibraryTrack) => void;
+  readonly showDetails: (track: LibraryTrack) => void;
   readonly dangerOpenAction: ActionName;
   readonly dangerLabel: string;
   readonly askDanger: (track: LibraryTrack) => void;
@@ -45,6 +46,7 @@ interface TrackRowProps {
   position: number;
   numbering: RowNumbering;
   showAlbum: boolean;
+  showAdded: boolean;
   actions: TrackRowActions;
   selection: Selection | null;
   playing: NowPlaying | null;
@@ -240,6 +242,16 @@ function RowMenu({ track, actions, retrying, reacquiring }: RowMenuProps) {
           >
             {strings.library.addToPlaylist.action}
           </MenuItem>
+          <MenuItem
+            action="library-browse.track-details.open"
+            icon="track"
+            onAct={() => {
+              close();
+              actions.showDetails(track);
+            }}
+          >
+            {strings.library.track.details.action}
+          </MenuItem>
           <hr />
           <MenuItem
             danger
@@ -274,6 +286,31 @@ function MaybeLink({ to, children }: MaybeLinkProps) {
   );
 }
 
+interface FeaturedLinksProps {
+  artists: readonly FeaturedArtist[];
+}
+
+function FeaturedLinks({ artists }: FeaturedLinksProps) {
+  if (artists.length === 0) return null;
+  return (
+    <>
+      {` ${strings.library.track.featured.title} `}
+      {artists.map((artist, index) => (
+        <span key={`${String(index)}:${featuringPath(artist)}`}>
+          {index > 0 && ', '}
+          <Link
+            to={featuringPath(artist)}
+            className="quiet-link"
+            aria-label={strings.library.track.featured.label({ name: artist.name ?? '' })}
+          >
+            {artist.name}
+          </Link>
+        </span>
+      ))}
+    </>
+  );
+}
+
 function numberOf(numbering: RowNumbering, position: number, track: LibraryTrack): string {
   if (numbering === 'position') return String(position);
   if (numbering === 'track') return track.trackNumber === null ? '' : String(track.trackNumber);
@@ -285,10 +322,12 @@ function TrackRow({
   position,
   numbering,
   showAlbum,
+  showAdded,
   actions,
   selection,
   playing,
 }: TrackRowProps) {
+  const note = failureNote(track);
   const retrying = actions.isRetrying(track);
   const reacquiring = actions.isReacquiring(track);
   const selecting = selection?.selecting === true;
@@ -345,10 +384,12 @@ function TrackRow({
             <span className="name ellipsis">{track.title}</span>
             <span className="sub ellipsis">
               <MaybeLink to={trackArtistPath(track)}>{track.artist}</MaybeLink>
+              <FeaturedLinks artists={track.featuredArtists} />
               {track.album !== null && showAlbum && (
                 <span className="phone-only">{` · ${track.album}`}</span>
               )}
             </span>
+            {note !== null && <span className="sub fail-note ellipsis">{note}</span>}
           </div>
         </div>
       </td>
@@ -357,6 +398,7 @@ function TrackRow({
           <MaybeLink to={trackAlbumPath(track)}>{track.album}</MaybeLink>
         </td>
       )}
+      {showAdded && <td className="c-added num">{formatDate(track.addedAt)}</td>}
       <td className="c-status">
         <StatusCell
           track={track}
@@ -402,6 +444,7 @@ interface TrackRowsProps {
   selection?: Selection;
   numbering?: RowNumbering;
   showAlbum?: boolean;
+  showAdded?: boolean;
 }
 
 export function TrackRows({
@@ -410,6 +453,7 @@ export function TrackRows({
   selection,
   numbering = 'none',
   showAlbum = true,
+  showAdded = true,
 }: TrackRowsProps) {
   const selecting = selection?.selecting === true;
   const nowPlaying = useNowPlaying();
@@ -426,6 +470,7 @@ export function TrackRows({
             {numbering !== 'none' && <th className="c-idx">#</th>}
             <th>{strings.library.table.name.title}</th>
             {showAlbum && <th className="c-album">{strings.library.table.album.title}</th>}
+            {showAdded && <th className="c-added">{strings.library.table.added.title}</th>}
             <th className="c-status">
               <span className="sr-only">{strings.library.table.status.title}</span>
             </th>
@@ -443,6 +488,7 @@ export function TrackRows({
               position={index + 1}
               numbering={numbering}
               showAlbum={showAlbum}
+              showAdded={showAdded}
               actions={actions}
               selection={selection ?? null}
               playing={nowPlaying.trackId === track.id ? nowPlaying : null}

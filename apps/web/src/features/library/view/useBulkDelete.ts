@@ -38,9 +38,9 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
   const sending = useRef(false);
   const mutation = useMutation({
     mutationFn: async (tracks: readonly LibraryTrack[]): Promise<Failed | null> => {
-      const results = await settleBounded(tracks, BULK_DELETE_CONCURRENCY, (track) =>
-        danger.run(track),
-      );
+      const results = await settleBounded(tracks, BULK_DELETE_CONCURRENCY, async (track) => {
+        await danger.run(track);
+      });
       const failed = tracks.filter((_, at) => results[at]?.status === 'rejected');
       const first = results.find((outcome) => outcome.status === 'rejected');
       return first === undefined ? null : { tracks: failed, kind: failureKindOf(first.reason) };

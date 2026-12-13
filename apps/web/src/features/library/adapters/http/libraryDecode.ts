@@ -3,17 +3,21 @@ import type {
   AddOutcome,
   AlbumGroup,
   ArtistGroup,
+  FeaturedArtist,
+  FeaturingPage,
   GroupPage,
   LibraryTrack,
   Playlist,
   PlaylistDetail,
   PlaylistPage,
+  TrackFacts,
   TrackPage,
 } from '@features/library/core/types';
 import {
   fieldsOf,
   flagOf,
   listOf,
+  listOrNone,
   numberOf,
   numberOrNull,
   oneOf,
@@ -24,9 +28,28 @@ import { webUrlOrNull } from '@shared/ui';
 
 const STATUSES: readonly AcquisitionStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
+function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist {
+  const fields = fieldsOf(value, at);
+  return {
+    name: textOf(fields.name, `${at}.name`),
+    mbid: null,
+    deezerId: null,
+  };
+}
+
 function parseTrack(value: unknown, at: string): LibraryTrack {
   const fields = fieldsOf(value, at);
   return {
+    addedAt: textOf(fields.added_at, `${at}.added_at`),
+    albumArtist: textOrNull(fields.album_artist, `${at}.album_artist`),
+    genre: textOrNull(fields.genre, `${at}.genre`),
+    featuredArtists: listOrNone(
+      fields.featured_artists,
+      `${at}.featured_artists`,
+      parseFeaturedArtist,
+    ),
+    failureMessage: textOrNull(fields.failure_message, `${at}.failure_message`),
+    failureReason: textOrNull(fields.failure_reason, `${at}.failure_reason`),
     status: oneOf(fields.acquisition_status, STATUSES, 'unknown'),
     artworkUrl: webUrlOrNull(textOrNull(fields.artwork_url, `${at}.artwork_url`)),
     id: textOf(fields.id, `${at}.id`),
@@ -51,9 +74,27 @@ export function parseTrackPage(value: unknown): TrackPage {
   };
 }
 
-export function parseFeaturing(value: unknown): readonly LibraryTrack[] {
+export function parseFeaturing(value: unknown): FeaturingPage {
   const fields = fieldsOf(value, 'featuring');
-  return listOf(fields.items, 'featuring.items', parseTrack);
+  return {
+    items: listOf(fields.items, 'featuring.items', parseTrack),
+    total: numberOf(fields.total, 'featuring.total'),
+  };
+}
+
+export function parseTrackFacts(value: unknown): TrackFacts | null {
+  const status = fieldsOf(value, 'status');
+  if (status.server_facts === undefined || status.server_facts === null) return null;
+  const at = 'status.server_facts';
+  const fields = fieldsOf(status.server_facts, at);
+  return {
+    completedAt: textOf(fields.completed_at, `${at}.completed_at`),
+    measuredSeconds: numberOrNull(fields.measured_seconds, `${at}.measured_seconds`),
+    targetSeconds: numberOrNull(fields.target_seconds, `${at}.target_seconds`),
+    codec: textOrNull(fields.source_codec, `${at}.source_codec`),
+    kbps: numberOrNull(fields.source_kbps, `${at}.source_kbps`),
+    storedBytes: numberOrNull(fields.stored_bytes, `${at}.stored_bytes`),
+  };
 }
 
 function parseAlbum(value: unknown, at: string): AlbumGroup {
@@ -110,6 +151,8 @@ function parsePlaylistFields(fields: Readonly<Record<string, unknown>>, at: stri
       `${at}.preview_artwork_urls`,
       parseArtworkUrl,
     ).filter((url) => url !== null),
+    createdAt: textOf(fields.created_at, `${at}.created_at`),
+    updatedAt: textOf(fields.updated_at, `${at}.updated_at`),
   };
 }
 
@@ -135,6 +178,10 @@ export function parsePlaylistDetail(value: unknown): PlaylistDetail {
     ),
     tracks: listOf(fields.tracks, 'playlist.tracks', parseTrack),
   };
+}
+
+export function parseRemoved(value: unknown): number {
+  return numberOf(fieldsOf(value, 'removed').removed, 'removed.removed');
 }
 
 export function parseAddOutcome(value: unknown): AddOutcome {

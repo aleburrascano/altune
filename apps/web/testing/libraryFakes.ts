@@ -11,6 +11,9 @@ import type {
   TrackPage,
 } from '@features/library';
 
+export const ADDED_AT = '2026-03-05T12:00:00Z';
+export const UPDATED_AT = '2026-04-09T12:00:00Z';
+
 export function trackOf(overrides: Partial<LibraryTrack> = {}): LibraryTrack {
   return {
     id: 'track-1',
@@ -24,6 +27,12 @@ export function trackOf(overrides: Partial<LibraryTrack> = {}): LibraryTrack {
     albumKey: 'album-identity-1',
     artistKey: 'artist-identity-1',
     status: 'ready',
+    addedAt: ADDED_AT,
+    albumArtist: null,
+    genre: null,
+    featuredArtists: [],
+    failureMessage: null,
+    failureReason: null,
     ...overrides,
   };
 }
@@ -57,7 +66,15 @@ export function artistOf(overrides: Partial<ArtistGroup> = {}): ArtistGroup {
 }
 
 export function playlistOf(overrides: Partial<Playlist> = {}): Playlist {
-  return { id: 'playlist-1', name: 'Morning', trackCount: 2, artworkUrls: [], ...overrides };
+  return {
+    id: 'playlist-1',
+    name: 'Morning',
+    trackCount: 2,
+    artworkUrls: [],
+    createdAt: ADDED_AT,
+    updatedAt: UPDATED_AT,
+    ...overrides,
+  };
 }
 
 export function playlistDetailOf(overrides: Partial<PlaylistDetail> = {}): PlaylistDetail {
@@ -150,7 +167,8 @@ export function fakeLibraryPorts(overrides: Partial<LibraryPorts> = {}): Library
       tracks: () => Promise.resolve(trackPageOf([])),
       albums: () => Promise.resolve({ items: [], total: 0 }),
       artists: () => Promise.resolve({ items: [], total: 0 }),
-      featuring: () => Promise.resolve([]),
+      featuring: () => Promise.resolve({ items: [], total: 0 }),
+      facts: () => Promise.resolve(null),
       deleteTrack: unscripted('library.deleteTrack'),
       retryDownload: unscripted('library.retryDownload'),
       reacquire: unscripted('library.reacquire'),

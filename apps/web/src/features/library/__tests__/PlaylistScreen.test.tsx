@@ -14,6 +14,7 @@ import {
   recordingLibraryPlayback,
   trackOf,
   trackPageOf,
+  UPDATED_AT,
 } from '@testing/libraryFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -40,6 +41,28 @@ function morning(): PlaylistDetail {
     ],
   });
 }
+
+describe('the playlist header', () => {
+  it('shows when the playlist was created and last updated', async () => {
+    renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () =>
+            Promise.resolve(
+              playlistDetailOf({
+                createdAt: '2026-03-05T12:00:00Z',
+                updatedAt: UPDATED_AT,
+                tracks: [trackOf()],
+              }),
+            ),
+        },
+      }),
+      PATH,
+    );
+
+    expect(await screen.findByText('Created Mar 5, 2026 · Updated Apr 9, 2026')).toBeVisible();
+  });
+});
 
 describe('the playlist page controls', () => {
   async function openPlaylist() {
@@ -339,7 +362,7 @@ describe('deleting a playlist', () => {
 });
 
 describe('removing a track from a playlist', () => {
-  function removingPorts(removeTracks: (ids: readonly string[]) => Promise<void>) {
+  function removingPorts(removeTracks: (ids: readonly string[]) => Promise<number>) {
     let removed = false;
     return portsWith({
       playlists: {
@@ -354,8 +377,9 @@ describe('removing a track from a playlist', () => {
               : morning(),
           ),
         removeTracks: async (_id, ids) => {
-          await removeTracks(ids);
+          const count = await removeTracks(ids);
           removed = true;
+          return count;
         },
       },
     });
@@ -366,7 +390,7 @@ describe('removing a track from a playlist', () => {
     const user = renderLibrary(
       removingPorts((ids) => {
         calls.push(ids);
-        return Promise.resolve();
+        return Promise.resolve(ids.length);
       }),
       PATH,
     );
@@ -378,6 +402,7 @@ describe('removing a track from a playlist', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
     expect(await screen.findByText('1 song · 10 min')).toBeInTheDocument();
+    expect(screen.getByText('Removed 1 song from Morning.')).toBeInTheDocument();
     expect(screen.queryByText('First Light')).not.toBeInTheDocument();
     expect(calls).toEqual([['a']]);
   });
@@ -388,7 +413,7 @@ describe('removing a track from a playlist', () => {
     const user = renderLibrary(
       removingPorts((ids) => {
         calls.push(ids);
-        return Promise.resolve();
+        return Promise.resolve(ids.length);
       }),
       PATH,
       null,

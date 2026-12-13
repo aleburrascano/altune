@@ -7,6 +7,7 @@ import type {
   PlayTrack,
 } from '@features/library/core/types';
 import { strings } from '@generated/strings';
+import { formatDate } from '@shared/ui';
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -20,6 +21,12 @@ export function statusText(status: AcquisitionStatus): string {
     case 'unknown':
       return strings.library.track.ready.status;
   }
+}
+
+export function failureNote(track: LibraryTrack): string | null {
+  if (track.status !== 'failed') return null;
+  const note = track.failureMessage ?? track.failureReason;
+  return note === null || note === '' ? null : note;
 }
 
 export function trackLine(track: LibraryTrack): string {
@@ -59,7 +66,17 @@ export function groupFacts(tracks: readonly LibraryTrack[]): GroupFacts {
 }
 
 export function playlistLine(playlist: Playlist): string {
-  return strings.library.tracks.count({ count: playlist.trackCount });
+  return [
+    strings.library.tracks.count({ count: playlist.trackCount }),
+    strings.library.playlist.updated.body({ date: formatDate(playlist.updatedAt) }),
+  ].join(' · ');
+}
+
+export function playlistDates(playlist: Playlist): string {
+  return [
+    strings.library.playlist.created.body({ date: formatDate(playlist.createdAt) }),
+    strings.library.playlist.updated.body({ date: formatDate(playlist.updatedAt) }),
+  ].join(' · ');
 }
 
 export function playlistSummary(trackCount: number, totalDurationSeconds: number): string {

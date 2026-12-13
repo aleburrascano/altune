@@ -29,6 +29,7 @@ describe('the settings port over HTTP', () => {
     const body = backfillFeaturedResponseFactory.build({
       scanned: 500,
       updated: 12,
+      failed: 3,
       truncated: true,
       next_offset: NEXT_OFFSET,
     });
@@ -36,7 +37,13 @@ describe('the settings port over HTTP', () => {
 
     const page = await port.backfillFeatured(0);
 
-    expect(page).toEqual({ scanned: 500, updated: 12, truncated: true, nextOffset: NEXT_OFFSET });
+    expect(page).toEqual({
+      scanned: 500,
+      updated: 12,
+      failed: 3,
+      truncated: true,
+      nextOffset: NEXT_OFFSET,
+    });
     expect(script.requests[0]?.method).toBe('POST');
     expect(script.requests[0]?.url).toBe('https://api.example.com/v1/tracks/featured-backfill');
   });

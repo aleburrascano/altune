@@ -7,6 +7,7 @@ function parseBackfillPage(value: unknown): BackfillPage {
   return {
     scanned: numberOf(fields.scanned, 'featured-backfill.scanned'),
     updated: numberOf(fields.updated, 'featured-backfill.updated'),
+    failed: numberOf(fields.failed, 'featured-backfill.failed'),
     truncated: flagOf(fields.truncated, 'featured-backfill.truncated'),
     nextOffset: numberOf(fields.next_offset, 'featured-backfill.next_offset'),
   };

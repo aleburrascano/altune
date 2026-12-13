@@ -15,6 +15,7 @@ import {
   recordingLibraryPlayback,
   trackOf,
   trackPageOf,
+  UPDATED_AT,
 } from '@testing/libraryFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -26,6 +27,7 @@ const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const TOTAL_TRACKS = 60;
 const PAGE_SIZE = 50;
+const SERVER_PLAYLISTS = 12;
 const TWO_ALBUMS = 2;
 const PLAYER_NOTICE = 'Player coming soon';
 const HEADER_AND_EMPTY = 2;
@@ -126,6 +128,23 @@ describe('the library playlists', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  it('shows how many playlists the server counted, and when each was last updated', async () => {
+    renderLibrary(
+      portsWith({
+        playlists: {
+          list: () =>
+            Promise.resolve({
+              items: [playlistOf({ name: 'Morning', trackCount: 2, updatedAt: UPDATED_AT })],
+              total: SERVER_PLAYLISTS,
+            }),
+        },
+      }),
+    );
+
+    expect(await screen.findByText('12 playlists')).toBeVisible();
+    expect(rowOf('Morning')).toHaveTextContent('2 songs · Updated Apr 9, 2026');
   });
 
   it('asks the server for A to Z when the person picks it, and keeps the pick in the address', async () => {

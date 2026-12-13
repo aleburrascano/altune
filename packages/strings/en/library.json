@@ -838,5 +838,163 @@
       "name": "string",
       "reason": "string"
     }
+  },
+  "library.track.details.action": {
+    "text": "Song details",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details item"
+  },
+  "library.track.details.title": {
+    "text": "Song details",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.close.action": {
+    "text": "Close",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.loading.status": {
+    "text": "Loading the file details…",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.failed": {
+    "text": "Couldn't load the file details. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.none.empty": {
+    "text": "No file details are recorded for this song yet.",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.album.title": {
+    "text": "Album",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.genre.title": {
+    "text": "Genre",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.added.title": {
+    "text": "Added to your library",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.downloaded.title": {
+    "text": "Downloaded",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.length.title": {
+    "text": "Length",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.length.body": {
+    "text": "{measured} (expected {expected})",
+    "args": {
+      "measured": "string",
+      "expected": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.codec.title": {
+    "text": "Codec",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.bitrate.title": {
+    "text": "Bitrate",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.bitrate.body": {
+    "text": "{kbps} kbps",
+    "args": {
+      "kbps": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.size.title": {
+    "text": "File size",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.track.details.failure.title": {
+    "text": "Why the download failed",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no details sheet"
+  },
+  "library.table.added.title": {
+    "text": "Added",
+    "platforms": ["web"],
+    "why": "The iOS list has no column headings"
+  },
+  "library.track.featured.title": {
+    "text": "feat.",
+    "platforms": ["web"],
+    "why": "The iOS row shows the featured artists in its own subtitle"
+  },
+  "library.track.featured.label": {
+    "text": "Songs featuring {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row shows the featured artists in its own subtitle"
+  },
+  "library.playlists.count": {
+    "one": "{count} playlist",
+    "other": "{count} playlists",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS playlist list reads total only to page and draws no count header (#4435 may add one)"
+  },
+  "library.playlist.created.body": {
+    "text": "Created {date}",
+    "args": {
+      "date": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS client does not read created_at or updated_at of a playlist yet (#4435)"
+  },
+  "library.playlist.updated.body": {
+    "text": "Updated {date}",
+    "args": {
+      "date": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS client does not read created_at or updated_at of a playlist yet (#4435)"
+  },
+  "library.playlist.removeTrack.done.status": {
+    "one": "Removed {count} song from {playlist}.",
+    "other": "Removed {count} songs from {playlist}.",
+    "args": {
+      "count": "int",
+      "playlist": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS client does not read the removed count yet (#4435); its playlist screen only updates its list"
+  },
+  "library.featuredArtists.partial.status": {
+    "text": "Updated {updated} of {scanned} songs. {failed} could not be resolved.",
+    "args": {
+      "updated": "int",
+      "scanned": "int",
+      "failed": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS backfill page does not read failed, so its summary is updated and scanned alone"
   }
 }

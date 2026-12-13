@@ -8,6 +8,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const SERVER_ERROR = 500;
+const SERVER_TOTAL = 7;
 const NOTHING_FEATURING = /Nothing in your library featuring Guest Star/;
 const INCOMPLETE_LINK = /This link is incomplete/;
 const PATH = '/library/featuring?name=Guest+Star&mbid=m-1&deezer_id=42';
@@ -15,7 +16,11 @@ const PATH = '/library/featuring?name=Guest+Star&mbid=m-1&deezer_id=42';
 describe('the featuring page', () => {
   it('a11y: the featuring page has no axe violations', async () => {
     renderLibrary(
-      portsWith({ library: { featuring: () => Promise.resolve([trackOf({ title: 'Duet' })]) } }),
+      portsWith({
+        library: {
+          featuring: () => Promise.resolve({ items: [trackOf({ title: 'Duet' })], total: 1 }),
+        },
+      }),
       PATH,
     );
     await screen.findByText('Duet');
@@ -30,10 +35,10 @@ describe('the featuring page', () => {
         library: {
           featuring: (artist) => {
             asked.push(artist);
-            return Promise.resolve([
-              trackOf({ id: 'a', title: 'Duet' }),
-              trackOf({ id: 'b', title: 'Remix' }),
-            ]);
+            return Promise.resolve({
+              items: [trackOf({ id: 'a', title: 'Duet' }), trackOf({ id: 'b', title: 'Remix' })],
+              total: SERVER_TOTAL,
+            });
           },
         },
       }),
@@ -49,7 +54,7 @@ describe('the featuring page', () => {
         .slice(1)
         .map((row) => row.querySelector('.name')?.textContent),
     ).toEqual(['Duet', 'Remix']);
-    expect(screen.getByText('2 songs')).toBeInTheDocument();
+    expect(screen.getByText('7 songs')).toBeInTheDocument();
   });
 
   it('[featuring.explore] says nothing is featuring them and hands the name to the top-match opener', async () => {
@@ -85,7 +90,7 @@ describe('the featuring page', () => {
         library: {
           featuring: (artist) => {
             asked.push(artist);
-            return Promise.resolve([]);
+            return Promise.resolve({ items: [], total: 0 });
           },
         },
       }),
@@ -106,7 +111,7 @@ describe('the featuring page', () => {
             attempts += 1;
             return attempts === 1
               ? Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))
-              : Promise.resolve([trackOf({ title: 'Duet' })]);
+              : Promise.resolve({ items: [trackOf({ title: 'Duet' })], total: 1 });
           },
         },
       }),

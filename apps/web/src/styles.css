@@ -3668,3 +3668,29 @@ button.back-link {
   flex-wrap: wrap;
   gap: var(--spacing-xs) var(--spacing-md);
 }
+
+.tracks .c-added {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.tracks .c-album .quiet-link {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
+.cell-title .sub.fail-note {
+  color: var(--color-danger);
+}
+
+.dialog .facts {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+@media (max-width: 760px) {
+  .tracks .c-added {
+    display: none;
+  }
+}
