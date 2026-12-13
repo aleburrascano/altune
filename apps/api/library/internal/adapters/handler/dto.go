@@ -56,6 +56,7 @@ type rawTrackID string
 
 type playlistPageQuery struct {
 	Sort   PlaylistSortName `query:"sort"`
+	Search string           `query:"q"`
 	Limit  int              `query:"limit" minimum:"0" maximum:"2000" description:"Page size; 0 selects the default page size of 50."`
 	Offset int              `query:"offset" minimum:"0" maximum:"2147483647"`
 }
@@ -322,6 +323,8 @@ type TrackDTO struct {
 	Title           string                      `json:"title"`
 	Artist          string                      `json:"artist"`
 	IdentityKey     string                      `json:"identity_key"`
+	AlbumKey        *string                     `json:"album_identity_key,omitempty"`
+	ArtistKey       string                      `json:"artist_identity_key,omitempty"`
 	Album           *string                     `json:"album"`
 	DurationSeconds *float64                    `json:"duration_seconds"`
 	AddedAt         time.Time                   `json:"added_at"`
@@ -346,9 +349,11 @@ type FeaturedArtistDTO struct {
 }
 
 func TrackToDTO(t *domain.Track) TrackDTO {
-	var album *string
+	var album, albumKey *string
 	if name := t.Album(); name != "" {
 		album = &name
+		key := music.AlbumIdentityKey(name, t.AlbumGroupArtist())
+		albumKey = &key
 	}
 	var failureMessage *string
 	if t.DownloadStatus() == domain.AcquisitionFailed {
@@ -360,6 +365,8 @@ func TrackToDTO(t *domain.Track) TrackDTO {
 		Title:           t.Title(),
 		Artist:          t.Artist(),
 		IdentityKey:     music.TrackIdentityKey(t.Title(), t.Artist()),
+		AlbumKey:        albumKey,
+		ArtistKey:       music.ArtistIdentityKey(t.Artist()),
 		Album:           album,
 		DurationSeconds: t.Duration().OptionalSeconds(),
 		AddedAt:         t.AddedAt(),

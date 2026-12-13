@@ -173,7 +173,7 @@ func TestPostgresPlaylistRepo_ListForUser(t *testing.T) {
 		}
 	}
 
-	got, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, 10, 0)
+	got, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 10, 0)
 	if err != nil {
 		t.Fatalf("ListForUser() error = %v", err)
 	}
@@ -206,11 +206,11 @@ func TestPostgresPlaylistRepo_ListForUserPagesWithoutRepeatingARow(t *testing.T)
 		}
 	}
 
-	first, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, 2, 0)
+	first, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 2, 0)
 	if err != nil {
 		t.Fatalf("ListForUser(limit=2, offset=0): %v", err)
 	}
-	second, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, 2, 2)
+	second, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 2, 2)
 	if err != nil {
 		t.Fatalf("ListForUser(limit=2, offset=2): %v", err)
 	}
@@ -1450,7 +1450,7 @@ func TestPostgresPlaylistRepo_TransientFailuresAreClassified(t *testing.T) {
 		call func() error
 	}{
 		{"list", func() error {
-			_, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, 10, 0)
+			_, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 10, 0)
 			return errtest.Surface(err)
 		}},
 		{"get with tracks", func() error { _, _, err := repo.GetWithTracks(ctx, playlistId, userId); return errtest.Surface(err) }},

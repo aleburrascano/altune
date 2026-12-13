@@ -111,10 +111,14 @@ func playlistOrderBy(order domain.PlaylistSort) string {
 	return `ORDER BY p.created_at DESC, p.id DESC`
 }
 
-func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sharedids.UserId, order domain.PlaylistSort, limit, offset int) ([]domain.PlaylistWithSummary, error) {
+func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sharedids.UserId, order domain.PlaylistSort, search string, limit, offset int) ([]domain.PlaylistWithSummary, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
+	pattern := "%"
+	if search != "" {
+		pattern = likePattern(search)
+	}
 	rows, err := r.pool.Query(ctx,
 		`SELECT p.id, p.user_id, p.name, p.created_at, p.updated_at,
 			`+playlistTrackCountSubquery+` AS track_count,
@@ -130,10 +134,10 @@ func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sha
 				) sub
 			), '{}') AS preview_artwork
 		FROM playlists p
-		WHERE p.user_id = $1
+		WHERE p.user_id = $1 AND p.name ILIKE $5
 		`+playlistOrderBy(order)+`
 		LIMIT $3 OFFSET $4`,
-		userId.UUID(), domain.PreviewArtworkLimit, limit, offset,
+		userId.UUID(), domain.PreviewArtworkLimit, limit, offset, pattern,
 	)
 	if err != nil {
 		return nil, classifyDBError(err)

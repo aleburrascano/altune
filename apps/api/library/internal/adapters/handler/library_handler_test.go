@@ -6,6 +6,8 @@ import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
 	"altune/api/library/librarytest"
+	"altune/api/shared/clock"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -47,6 +49,68 @@ func TestLibraryHandler_GroupsCarryIdentityKeysAndAlbumsFilterByArtistKey(t *tes
 	}
 	if !keys["beyonce"] || !keys["someone else"] || len(keys) != 2 {
 		t.Errorf("artist keys = %v, want beyonce and someone else", keys)
+	}
+}
+
+func TestLibraryHandler_TrackGroupKeysEqualTheKeysOfTheGroupsListingEachTrack(t *testing.T) {
+	repo := memory.NewTrackRepo()
+	user := librarytest.UserId()
+	for _, track := range []*domain.Track{
+		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Dreams"), librarytest.WithArtist("Beyoncé"), librarytest.WithAlbum("Lemonade")),
+		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Hold Up"), librarytest.WithArtist("BEYONCÉ"), librarytest.WithAlbum("  LEMONADE ")),
+		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Run"), librarytest.WithArtist("Guest  Star"), librarytest.WithAlbum("Compilation"), librarytest.WithAlbumArtist("Various Artists")),
+		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Walk"), librarytest.WithArtist("Other Guest"), librarytest.WithAlbum("compilation"), librarytest.WithAlbumArtist("various artists")),
+		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Song"), librarytest.WithArtist("Drake"), librarytest.WithAlbum("Views"), librarytest.WithFeatured("Rihanna")),
+		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Lonely Single"), librarytest.WithArtist("Solo Act"), librarytest.WithAlbum("")),
+	} {
+		repo.Seed(track)
+	}
+	router := newRouter()
+	mountTracks(router, repo, trackDeps{}, clock.Now)
+	router.Mount("/library", handler.NewLibraryHandler(service.NewLibraryLensService(repo)).Routes())
+
+	var tracks handler.ListTracksResponse
+	rec := request(t, router, http.MethodGet, "/tracks?limit=2000", nil)
+	assertStatus(t, rec, http.StatusOK)
+	decodeJSON(t, rec, &tracks)
+	if len(tracks.Items) != 6 {
+		t.Fatalf("tracks = %d, want 6", len(tracks.Items))
+	}
+
+	var albums handler.ListAlbumsResponse
+	rec = request(t, router, http.MethodGet, "/library/albums?limit=2000", nil)
+	assertStatus(t, rec, http.StatusOK)
+	decodeJSON(t, rec, &albums)
+	var artists handler.ListArtistsResponse
+	rec = request(t, router, http.MethodGet, "/library/artists?limit=2000", nil)
+	assertStatus(t, rec, http.StatusOK)
+	decodeJSON(t, rec, &artists)
+	albumSize := map[string]int{}
+	for _, a := range albums.Items {
+		albumSize[a.IdentityKey] += a.TrackCount
+	}
+	artistSize := map[string]int{}
+	for _, a := range artists.Items {
+		artistSize[a.IdentityKey] += a.TrackCount
+	}
+
+	albumTracks, artistTracks := map[string]int{}, map[string]int{}
+	for _, track := range tracks.Items {
+		artistTracks[track.ArtistKey]++
+		if track.AlbumKey == nil {
+			t.Errorf("%q: album_identity_key is null, want the key of its album group", track.Title)
+			continue
+		}
+		albumTracks[*track.AlbumKey]++
+	}
+	if !maps.Equal(albumTracks, albumSize) {
+		t.Errorf("tracks per album_identity_key = %v, album groups hold %v", albumTracks, albumSize)
+	}
+	if !maps.Equal(artistTracks, artistSize) {
+		t.Errorf("tracks per artist_identity_key = %v, artist groups hold %v", artistTracks, artistSize)
+	}
+	if len(albumSize) != 4 {
+		t.Errorf("album groups = %v, want 4 (case and whitespace variants merge; the single is its own album)", albumSize)
 	}
 }
 

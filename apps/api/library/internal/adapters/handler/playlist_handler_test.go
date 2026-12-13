@@ -330,6 +330,49 @@ func TestHandleListPlaylistsSortsByTheSortParameter(t *testing.T) {
 	}
 }
 
+func TestHandleListPlaylistsSearchesByNameLikeTheLibrarySearches(t *testing.T) {
+	plRepo := memory.NewPlaylistRepo()
+	for _, name := range []string{"Road Trip", "road songs", "Workout"} {
+		librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), name)
+	}
+	router := playlistRoutes(plRepo, memory.NewTrackRepo())
+
+	tests := []struct {
+		name  string
+		query string
+		want  []string
+	}{
+		{"match ignores case", "?q=ROAD&sort=az", []string{"road songs", "Road Trip"}},
+		{"match is a substring", "?q=orko", []string{"Workout"}},
+		{"surrounding space is trimmed", "?q=%20trip%20", []string{"Road Trip"}},
+		{"no match", "?q=nothing", []string{}},
+		{"empty q lists all", "?q=", []string{"Workout", "road songs", "Road Trip"}},
+		{"blank q lists all", "?q=%20%20", []string{"Workout", "road songs", "Road Trip"}},
+		{"wildcard is literal", "?q=%25", []string{}},
+		{"filter applies before the window", "?q=road&sort=az&limit=1&offset=1", []string{"Road Trip"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := listedPlaylistNames(t, router, tt.query)
+
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("names = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHandleListPlaylistsRejectsAMalformedSearchTerm(t *testing.T) {
+	router := playlistRoutes(seededPlaylistRepo(t, 1), memory.NewTrackRepo())
+	overCap := strings.Repeat("a", domain.MaxLibrarySearchLength+1)
+
+	for _, q := range []string{"%00", overCap} {
+		rec := request(t, router, http.MethodGet, "/playlists?q="+q, nil)
+
+		assertStatus(t, rec, http.StatusBadRequest)
+	}
+}
+
 func TestHandleListPlaylistsRejectsAnUnknownSort(t *testing.T) {
 	router := playlistRoutes(seededPlaylistRepo(t, 2), memory.NewTrackRepo())
 
