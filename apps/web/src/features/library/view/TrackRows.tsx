@@ -90,7 +90,7 @@ function RowMenu({ track, actions, retrying, reacquiring }: RowMenuProps) {
   return (
     <Menu
       compact
-      label={strings.library.track.menu.label({ title: track.title })}
+      label={strings.library.track.more.label({ title: track.title })}
       action="library-browse.track-menu.open"
       heading={`${track.title} · ${track.artist}`}
     >

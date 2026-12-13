@@ -173,17 +173,7 @@
     "text": "More actions for {title}",
     "args": {
       "title": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web row has a button per action, so it has no menu to name"
-  },
-  "library.track.menu.label": {
-    "text": "More actions for {title}",
-    "args": {
-      "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS row names its menu library.track.more.label"
+    }
   },
   "library.playlist.menu.label": {
     "text": "More actions for {name}",
@@ -334,7 +324,7 @@
   "library.playlist.more.action": {
     "text": "More",
     "platforms": ["ios"],
-    "why": "The web playlist header has a button per action, so it has no menu"
+    "why": "The web playlist menu is named by library.playlist.menu.label, which says which playlist"
   },
   "library.playlist.addTracks.action": "Add songs",
   "library.playlist.delete.action": "Delete playlist",

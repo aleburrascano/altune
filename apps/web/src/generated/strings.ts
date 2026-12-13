@@ -191,7 +191,7 @@ interface LibraryTrackDeleteFailedArgs {
   readonly reason: string;
 }
 
-interface LibraryTrackMenuLabelArgs {
+interface LibraryTrackMoreLabelArgs {
   readonly title: string;
 }
 
@@ -1186,8 +1186,8 @@ export const strings = {
       failed: {
         status: 'Download failed',
       },
-      menu: {
-        label: (a: LibraryTrackMenuLabelArgs) => `More actions for ${a.title}`,
+      more: {
+        label: (a: LibraryTrackMoreLabelArgs) => `More actions for ${a.title}`,
       },
       number: {
         action: 'Set track number',
