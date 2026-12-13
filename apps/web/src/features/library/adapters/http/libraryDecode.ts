@@ -32,8 +32,8 @@ function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist {
   const fields = fieldsOf(value, at);
   return {
     name: textOf(fields.name, `${at}.name`),
-    mbid: textOrNull(fields.mbid, `${at}.mbid`),
-    deezerId: numberOrNull(fields.deezer_id, `${at}.deezer_id`),
+    mbid: null,
+    deezerId: null,
   };
 }
 

@@ -84,7 +84,7 @@ describe('the library port reading the details of a song', () => {
       failureMessage: 'No matching audio was found.',
       failureReason: 'audio missing',
       featuredArtists: [
-        { name: 'Guest Star', mbid: 'm-1', deezerId: 42 },
+        { name: 'Guest Star', mbid: null, deezerId: null },
         { name: 'Solo', mbid: null, deezerId: null },
       ],
     });

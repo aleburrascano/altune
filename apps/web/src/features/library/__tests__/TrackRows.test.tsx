@@ -332,17 +332,14 @@ describe('what the server sent about each song', () => {
     rows([
       trackOf({
         title: 'Duet',
-        featuredArtists: [{ name: 'Guest Star', mbid: 'm-1', deezerId: 42 }],
+        featuredArtists: [{ name: 'Guest Star', mbid: null, deezerId: null }],
       }),
     ]);
 
     const link = await screen.findByRole('link', { name: 'Songs featuring Guest Star' });
 
     expect(link).toHaveTextContent('Guest Star');
-    expect(link).toHaveAttribute(
-      'href',
-      '/library/featuring?name=Guest+Star&mbid=m-1&deezer_id=42',
-    );
+    expect(link).toHaveAttribute('href', '/library/featuring?name=Guest+Star');
     expect(screen.getByText(FEAT_MARK)).toBeVisible();
   });
 

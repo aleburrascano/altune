@@ -1,7 +1,6 @@
 {
   "AcquisitionFactsResponse.completed_at": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -17,7 +16,6 @@
   },
   "AcquisitionFactsResponse.measured_seconds": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -38,13 +36,11 @@
   },
   "AcquisitionFactsResponse.source_codec": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
   "AcquisitionFactsResponse.source_kbps": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -55,7 +51,6 @@
   },
   "AcquisitionFactsResponse.stored_bytes": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -66,7 +61,6 @@
   },
   "AcquisitionFactsResponse.target_seconds": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -85,16 +79,6 @@
   },
   "ArtistGroupDTO.most_recent_added_at": {
     "retire": "#4439"
-  },
-  "AudioURLDTO.version": {
-    "pending": {
-      "web": "#4430"
-    }
-  },
-  "BackfillFeaturedResponse.failed": {
-    "pending": {
-      "web": "#4430"
-    }
   },
   "CacheDTO.fetched_at": {
     "retire": "#4439"
@@ -403,11 +387,6 @@
       "web": "the web never links out to MusicBrainz; iOS does"
     }
   },
-  "FeaturedArtistDTO.name": {
-    "pending": {
-      "web": "#4430"
-    }
-  },
   "IdentityBody.created_at": {
     "retire": "#4439"
   },
@@ -430,11 +409,6 @@
   },
   "IdentityBody.user_id": {
     "retire": "#4439"
-  },
-  "ListFeaturingResponse.total": {
-    "pending": {
-      "web": "#4430"
-    }
   },
   "ListTracksResponse.limit": {
     "absent": {
@@ -469,13 +443,11 @@
   },
   "PlaylistDetailResponse.created_at": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
   "PlaylistDetailResponse.updated_at": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -507,13 +479,11 @@
   },
   "PlaylistResponse.created_at": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
   "PlaylistResponse.updated_at": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -603,7 +573,6 @@
   },
   "RemoveTracksFromPlaylistResponse.removed": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -702,13 +671,11 @@
   },
   "TrackDTO.added_at": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
   "TrackDTO.album_artist": {
     "pending": {
-      "web": "#4430",
       "ios": "#4435"
     }
   },
@@ -720,26 +687,6 @@
   "TrackDTO.artist_identity_key": {
     "pending": {
       "ios": "#4435"
-    }
-  },
-  "TrackDTO.failure_message": {
-    "pending": {
-      "web": "#4430"
-    }
-  },
-  "TrackDTO.failure_reason": {
-    "pending": {
-      "web": "#4430"
-    }
-  },
-  "TrackDTO.featured_artists": {
-    "pending": {
-      "web": "#4430"
-    }
-  },
-  "TrackDTO.genre": {
-    "pending": {
-      "web": "#4430"
     }
   },
   "TrackDTO.identity_key": {
