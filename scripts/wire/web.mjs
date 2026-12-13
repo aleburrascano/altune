@@ -21,10 +21,9 @@ export function webStatuses(root, fields, readers, routes) {
   const sources = files.filter(
     ({ rel }) => rel.startsWith('src/') && !isTestPath(rel) && !isGeneratedPath(rel),
   );
-  const decoders = sources;
 
   const referencesTo = new Map();
-  for (const { file } of decoders) {
+  for (const { file } of sources) {
     walk(ts, file, (node) => {
       if (!ts.isIdentifier(node) || isImportName(ts, node)) return;
       const symbol = resolveSymbol(ts, checker, node);
@@ -70,7 +69,7 @@ export function webStatuses(root, fields, readers, routes) {
   const bridges = Object.entries(readers).map(([typeName, glob]) => bridgeOf(typeName, glob));
 
   const reads = [];
-  for (const { file, rel } of decoders) {
+  for (const { file, rel } of sources) {
     walk(ts, file, (node) => {
       const read = fieldsRead(node);
       const helper = read && ts.isCallExpression(read.node);

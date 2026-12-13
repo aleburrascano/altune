@@ -26,39 +26,15 @@ export function readSpec(root) {
     return reached;
   };
 
-  const rootsOf = (schema) => {
-    if (!schema) return [];
-    if (typeof schema.$ref === 'string') return [schema.$ref.split('/').pop()];
-    const members = [
-      schema.items,
-      ...(schema.allOf ?? []),
-      ...(schema.oneOf ?? []),
-      ...(schema.anyOf ?? []),
-    ];
-    return members.flatMap(rootsOf);
-  };
-
   const routes = new Map();
-  const roots = new Map();
   for (const [path, item] of Object.entries(spec.paths ?? {})) {
     for (const method of METHODS) {
-      if (!item[method]) continue;
-      const id = `${method.toUpperCase()} ${path}`;
-      routes.set(id, reachedFrom(item[method].responses));
-      const success = Object.entries(item[method].responses ?? {}).filter(([status]) =>
-        status.startsWith('2'),
-      );
-      roots.set(
-        id,
-        new Set(
-          success.flatMap(([, response]) =>
-            Object.values(response.content ?? {}).flatMap((media) => rootsOf(media.schema)),
-          ),
-        ),
-      );
+      if (item[method]) {
+        routes.set(`${method.toUpperCase()} ${path}`, reachedFrom(item[method].responses));
+      }
     }
   }
-  return { spec, routes, roots };
+  return { spec, routes };
 }
 
 export function responseFields({ spec, routes }) {
