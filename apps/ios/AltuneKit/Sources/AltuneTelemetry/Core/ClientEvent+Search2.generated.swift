@@ -34,10 +34,6 @@ public protocol SearchEndedStarts: JourneyStart {}
 
 extension ResultsShownStart: SearchEndedStarts {}
 
-public protocol CorrectionResolvedStarts: JourneyStart {}
-
-extension ResultsShownStart: CorrectionResolvedStarts {}
-
 public enum ScrolledToEndOfPageStart: JourneyStart {
     public typealias Step = ScrolledToEndOfPageStep
     public static let eventType = EventType.scrolledToEndOfPage
@@ -197,22 +193,6 @@ extension ClientEvent {
             ])
         )
         return journey.withSteps(event, limits: Self.searchEndedStepLimits)
-    }
-
-    public static func endCorrectionResolved<Start: CorrectionResolvedStarts>(
-        journey: Journey<Start>,
-        keptCorrected: Bool?? = nil,
-        searchID: String? = nil
-    ) -> ClientEvent? {
-        guard journey.finish() != nil else { return nil }
-        return ClientEvent(
-            type: .correctionResolved,
-            searchID: searchID,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "kept_corrected": EventPayload.field(keptCorrected)
-            ])
-        )
     }
 
     public static func beginScrolledToEndOfPage(

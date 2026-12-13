@@ -118,7 +118,6 @@ export const EVENT_TYPES = [
   'suggestion_picked',
   'result_picked',
   'search_ended',
-  'correction_resolved',
   'scrolled_to_end_of_page',
   'result_tapped',
   'detail_shown',
@@ -248,7 +247,6 @@ const EVENT_CHANNEL: Readonly<Record<ClientEventType, EventChannel>> = {
   suggestion_picked: 'discovery',
   result_picked: 'discovery',
   search_ended: 'discovery',
-  correction_resolved: 'discovery',
   scrolled_to_end_of_page: 'discovery',
   result_tapped: 'discovery',
   detail_shown: 'discovery',
@@ -3283,20 +3281,6 @@ export function endSearchEnded(
     searchId,
     journey.correlationId,
   );
-}
-
-export type CorrectionResolvedFields = Readonly<{
-  kept_corrected?: boolean | null | undefined;
-}>;
-type CorrectionResolvedStart = 'results_shown';
-export function endCorrectionResolved(
-  journey: Journey<CorrectionResolvedStart>,
-  fields: CorrectionResolvedFields = {},
-  searchId?: string,
-): BuiltEvent<'correction_resolved'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event('correction_resolved', fields, searchId, journey.correlationId);
 }
 
 export function beginScrolledToEndOfPage(

@@ -389,49 +389,6 @@ spec:
 apiVersion: openslo/v1
 kind: SLO
 metadata:
-  name: search-correction-right
-  displayName: A correction is the one I wanted
-  annotations:
-    altune.app/says: when it fixes my typo it is right
-    altune.app/start: results_shown
-    altune.app/end: correction_resolved
-    altune.app/valid: a response carried corrected_query
-    altune.app/judge: 'the person: a tap on ''Search for <original>'' (the CorrectionBanner link) means the correction was
-      wrong'
-  labels:
-    feature: discover
-    tier: diagnostic
-spec:
-  service: search
-  budgetingMethod: Occurrences
-  timeWindow:
-  - duration: 4w
-    isRolling: true
-  indicator:
-    metadata:
-      name: search-correction-right-sli
-    spec:
-      ratioMetric:
-        counter: true
-        good:
-          metricSource:
-            metricSourceRef: client-events
-            spec:
-              journey: correction
-              keptCorrected: true
-        total:
-          metricSource:
-            metricSourceRef: client-events
-            spec:
-              journey: correction
-              corrected: true
-  objectives:
-  - displayName: 95% keep the corrected query
-    target: 0.95
----
-apiVersion: openslo/v1
-kind: SLO
-metadata:
   name: search-zero-results-rare
   displayName: A search finds something
   annotations:

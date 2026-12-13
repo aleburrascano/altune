@@ -4506,66 +4506,6 @@
       ]
     },
     {
-      "name": "search-correction-right",
-      "good": [
-        {
-          "table": "search_events",
-          "event_type": "results_shown",
-          "correlation_id": "661235ac-2b33-4699-8741-bcb0efbb5287",
-          "offset_ms": 0,
-          "payload": {
-            "results": [
-              {
-                "result_signature": "track|first light|ada artist",
-                "position": 0,
-                "provider": "deezer",
-                "confidence": "high"
-              }
-            ],
-            "corrected": true
-          }
-        },
-        {
-          "table": "search_events",
-          "event_type": "correction_resolved",
-          "correlation_id": "661235ac-2b33-4699-8741-bcb0efbb5287",
-          "offset_ms": 1,
-          "payload": {
-            "kept_corrected": true
-          }
-        }
-      ],
-      "bad": [
-        {
-          "table": "search_events",
-          "event_type": "results_shown",
-          "correlation_id": "1ff412ae-7089-44f7-8af2-3a2d3b80d25b",
-          "offset_ms": 0,
-          "payload": {
-            "results": [
-              {
-                "result_signature": "track|first light|ada artist",
-                "position": 0,
-                "provider": "deezer",
-                "confidence": "high"
-              }
-            ],
-            "corrected": true
-          }
-        },
-        {
-          "table": "search_events",
-          "event_type": "correction_resolved",
-          "correlation_id": "1ff412ae-7089-44f7-8af2-3a2d3b80d25b",
-          "offset_ms": 1,
-          "payload": {
-            "kept_corrected": false
-          }
-        }
-      ],
-      "held": true
-    },
-    {
       "name": "search-detail-1s",
       "good": [
         {
