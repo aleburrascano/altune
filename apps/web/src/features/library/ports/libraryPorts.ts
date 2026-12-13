@@ -79,8 +79,8 @@ export interface NowPlaying {
 }
 
 export interface NowPlayingStore {
-  subscribe(listener: () => void): () => void;
-  getSnapshot(): NowPlaying;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly getSnapshot: () => NowPlaying;
 }
 
 export interface PlaybackPort {
