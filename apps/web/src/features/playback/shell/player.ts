@@ -437,25 +437,23 @@ export function createPlayer(deps: PlayerDeps): Player {
 
   function resumeWithFreshSource(loaded: LoadedSource): void {
     if (loaded.trackId !== null) book.forget(loaded.trackId);
-    reloadAtPosition();
+    void startCurrent({ ...resumeOptions(), afterRetry: true });
   }
 
   function reloadOnNewVersion(trackId: string, version: string): void {
     if (source?.trackId !== trackId || source.version === null || source.version === version) {
       return;
     }
-    reloadAtPosition();
+    void startCurrent(resumeOptions());
   }
 
-  function reloadAtPosition(): void {
-    const resumeAt = engine.positionMs();
-    void startCurrent({
+  function resumeOptions(): StartOptions {
+    return {
       trigger: 'resume',
       measure: false,
       autoplay: isPlayingOrLoading(),
-      startMs: resumeAt,
-      afterRetry: true,
-    });
+      startMs: engine.positionMs(),
+    };
   }
 
   function onEngine(event: EngineEvent): void {
