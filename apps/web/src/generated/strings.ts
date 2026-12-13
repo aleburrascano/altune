@@ -86,6 +86,12 @@ interface LibraryDocumentTitleArgs {
   readonly title: string;
 }
 
+interface LibraryFeaturedArtistsPartialStatusArgs {
+  readonly updated: number;
+  readonly scanned: number;
+  readonly failed: number;
+}
+
 interface LibraryFeaturedArtistsUpdatedStatusArgs {
   readonly updated: number;
   readonly scanned: number;
@@ -115,6 +121,10 @@ interface LibraryPlayAllPartialFailedArgs {
   readonly count: number;
 }
 
+interface LibraryPlaylistCreatedBodyArgs {
+  readonly date: string;
+}
+
 interface LibraryPlaylistDeleteConfirmArgs {
   readonly name: string;
 }
@@ -140,6 +150,11 @@ interface LibraryPlaylistRemoveTrackConfirmArgs {
   readonly playlist: string;
 }
 
+interface LibraryPlaylistRemoveTrackDoneStatusArgs {
+  readonly count: number;
+  readonly playlist: string;
+}
+
 interface LibraryPlaylistRemoveTrackFailedArgs {
   readonly reason: string;
 }
@@ -156,6 +171,14 @@ interface LibraryPlaylistReorderFailedArgs {
 interface LibraryPlaylistSummaryBodyArgs {
   readonly tracks: string;
   readonly minutes: number;
+}
+
+interface LibraryPlaylistUpdatedBodyArgs {
+  readonly date: string;
+}
+
+interface LibraryPlaylistsCountArgs {
+  readonly count: number;
 }
 
 interface LibraryPlaylistsFailedArgs {
@@ -189,6 +212,23 @@ interface LibraryTrackDeleteConfirmArgs {
 
 interface LibraryTrackDeleteFailedArgs {
   readonly reason: string;
+}
+
+interface LibraryTrackDetailsBitrateBodyArgs {
+  readonly kbps: number;
+}
+
+interface LibraryTrackDetailsFailedArgs {
+  readonly reason: string;
+}
+
+interface LibraryTrackDetailsLengthBodyArgs {
+  readonly measured: string;
+  readonly expected: string;
+}
+
+interface LibraryTrackFeaturedLabelArgs {
+  readonly name: string;
 }
 
 interface LibraryTrackMoreLabelArgs {
@@ -1011,6 +1051,10 @@ export const strings = {
       title: (a: LibraryDocumentTitleArgs) => `${a.title} · Altune`,
     },
     featuredArtists: {
+      partial: {
+        status: (a: LibraryFeaturedArtistsPartialStatusArgs) =>
+          `Updated ${a.updated} of ${a.scanned} songs. ${a.failed} could not be resolved.`,
+      },
       updated: {
         status: (a: LibraryFeaturedArtistsUpdatedStatusArgs) =>
           `Updated ${a.updated} of ${a.scanned} songs.`,
@@ -1093,6 +1137,9 @@ export const strings = {
       addTracks: {
         action: 'Add songs',
       },
+      created: {
+        body: (a: LibraryPlaylistCreatedBodyArgs) => `Created ${a.date}`,
+      },
       delete: {
         action: 'Delete playlist',
         confirm: (a: LibraryPlaylistDeleteConfirmArgs) =>
@@ -1131,6 +1178,12 @@ export const strings = {
         action: 'Remove',
         confirm: (a: LibraryPlaylistRemoveTrackConfirmArgs) =>
           `Remove ${a.track} from ${a.playlist}?`,
+        done: {
+          status: (a: LibraryPlaylistRemoveTrackDoneStatusArgs) =>
+            a.count === 1
+              ? `Removed ${a.count} song from ${a.playlist}.`
+              : `Removed ${a.count} songs from ${a.playlist}.`,
+        },
         failed: (a: LibraryPlaylistRemoveTrackFailedArgs) =>
           `Couldn't remove the song. ${a.reason} Try again.`,
         title: 'Remove from playlist',
@@ -1151,8 +1204,13 @@ export const strings = {
       summary: {
         body: (a: LibraryPlaylistSummaryBodyArgs) => `${a.tracks} · ${a.minutes} min`,
       },
+      updated: {
+        body: (a: LibraryPlaylistUpdatedBodyArgs) => `Updated ${a.date}`,
+      },
     },
     playlists: {
+      count: (a: LibraryPlaylistsCountArgs) =>
+        a.count === 1 ? `${a.count} playlist` : `${a.count} playlists`,
       empty: 'No playlists yet. Make one with New playlist.',
       failed: (a: LibraryPlaylistsFailedArgs) =>
         `Couldn't load your playlists. ${a.reason} Try again.`,
@@ -1242,6 +1300,9 @@ export const strings = {
       actions: {
         title: 'Actions',
       },
+      added: {
+        title: 'Added',
+      },
       album: {
         title: 'Album',
       },
@@ -1272,8 +1333,56 @@ export const strings = {
           `Couldn't delete the song. ${a.reason} Try again.`,
         title: 'Delete song',
       },
+      details: {
+        action: 'Song details',
+        added: {
+          title: 'Added to your library',
+        },
+        album: {
+          title: 'Album',
+        },
+        bitrate: {
+          body: (a: LibraryTrackDetailsBitrateBodyArgs) => `${a.kbps} kbps`,
+          title: 'Bitrate',
+        },
+        close: {
+          action: 'Close',
+        },
+        codec: {
+          title: 'Codec',
+        },
+        downloaded: {
+          title: 'Downloaded',
+        },
+        failed: (a: LibraryTrackDetailsFailedArgs) =>
+          `Couldn't load the file details. ${a.reason} Try again.`,
+        failure: {
+          title: 'Why the download failed',
+        },
+        genre: {
+          title: 'Genre',
+        },
+        length: {
+          body: (a: LibraryTrackDetailsLengthBodyArgs) => `${a.measured} (expected ${a.expected})`,
+          title: 'Length',
+        },
+        loading: {
+          status: 'Loading the file details…',
+        },
+        none: {
+          empty: 'No file details are recorded for this song yet.',
+        },
+        size: {
+          title: 'File size',
+        },
+        title: 'Song details',
+      },
       failed: {
         status: 'Download failed',
+      },
+      featured: {
+        label: (a: LibraryTrackFeaturedLabelArgs) => `Songs featuring ${a.name}`,
+        title: 'feat.',
       },
       more: {
         label: (a: LibraryTrackMoreLabelArgs) => `More actions for ${a.title}`,
