@@ -356,6 +356,10 @@ interface SearchProviderUnknownFailedArgs {
   readonly provider: string;
 }
 
+interface SearchRatingUnvotedBodyArgs {
+  readonly rating: string;
+}
+
 interface SearchRatingValueBodyArgs {
   readonly rating: string;
   readonly count: number;
@@ -1805,6 +1809,9 @@ export const strings = {
       placeholder: 'Search songs, albums, artists',
     },
     rating: {
+      unvoted: {
+        body: (a: SearchRatingUnvotedBodyArgs) => `${a.rating} of 5`,
+      },
       value: {
         body: (a: SearchRatingValueBodyArgs) =>
           a.count === 1

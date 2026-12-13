@@ -796,6 +796,14 @@
     "platforms": ["web"],
     "why": "The iOS album page does not show the rating yet"
   },
+  "search.rating.unvoted.body": {
+    "text": "{rating} of 5",
+    "args": {
+      "rating": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the rating yet"
+  },
   "search.artist.bio.title": {
     "text": "About",
     "platforms": ["web"],

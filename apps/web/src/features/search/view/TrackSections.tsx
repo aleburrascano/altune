@@ -1,5 +1,5 @@
 import { discSections } from '@features/search/core/releases';
-import { HitListSection } from '@features/search/view/hit/ListSection';
+import { HitListSection, ListCaptions } from '@features/search/view/hit/ListSection';
 import type { ListView } from '@features/search/view/listView';
 import { groupView } from '@features/search/view/listView';
 import type { RowActions } from '@features/search/view/useRowActions';
@@ -34,19 +34,24 @@ export function TrackSections({
       />
     );
   }
-  return discs.map((section, index) => (
-    <HitListSection
-      key={section.disc ?? 'none'}
-      title={
-        section.disc === null
-          ? strings.library.chip.tracks.title
-          : strings.search.album.disc.title({ number: section.disc })
-      }
-      view={groupView(view, section.items, index)}
-      emptyText={emptyText}
-      actions={actions}
-      retryAction={retryAction}
-      onRetry={onRetry}
-    />
-  ));
+  return (
+    <>
+      {discs.map((section, index) => (
+        <HitListSection
+          key={`${String(index)}:${String(section.disc)}`}
+          title={
+            section.disc === null
+              ? strings.library.chip.tracks.title
+              : strings.search.album.disc.title({ number: section.disc })
+          }
+          view={groupView(section.items)}
+          emptyText={emptyText}
+          actions={actions}
+          retryAction={retryAction}
+          onRetry={onRetry}
+        />
+      ))}
+      <ListCaptions view={view} />
+    </>
+  );
 }

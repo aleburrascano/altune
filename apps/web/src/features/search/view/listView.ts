@@ -19,13 +19,8 @@ export type ListView =
   | { readonly kind: 'empty'; readonly why: string | null }
   | ItemsView;
 
-export function groupView(view: ItemsView, items: readonly Hit[], index: number): ItemsView {
-  return {
-    kind: 'items',
-    items,
-    partial: index === 0 && view.partial,
-    provider: index === 0 ? view.provider : null,
-  };
+export function groupView(items: readonly Hit[]): ItemsView {
+  return { kind: 'items', items, partial: false, provider: null };
 }
 
 export interface ListInput {

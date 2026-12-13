@@ -14,7 +14,7 @@ import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
-import { HitListSection } from '@features/search/view/hit/ListSection';
+import { HitListSection, ListCaptions } from '@features/search/view/hit/ListSection';
 import { HitNotes } from '@features/search/view/hit/Notes';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
 import type { ListView } from '@features/search/view/listView';
@@ -64,18 +64,23 @@ function ReleaseSections({ view, actions, onRetry }: ReleaseSectionsProps) {
       />
     );
   }
-  return releaseSections(view.items).map((section, index) => (
-    <HitListSection
-      key={section.group}
-      title={RELEASE_TITLES[section.group]}
-      view={groupView(view, section.items, index)}
-      emptyText={strings.search.artist.albums.empty}
-      shape="cards"
-      actions={actions}
-      retryAction="artist-detail.list.retry"
-      onRetry={onRetry}
-    />
-  ));
+  return (
+    <>
+      {releaseSections(view.items).map((section) => (
+        <HitListSection
+          key={section.group}
+          title={RELEASE_TITLES[section.group]}
+          view={groupView(section.items)}
+          emptyText={strings.search.artist.albums.empty}
+          shape="cards"
+          actions={actions}
+          retryAction="artist-detail.list.retry"
+          onRetry={onRetry}
+        />
+      ))}
+      <ListCaptions view={view} />
+    </>
+  );
 }
 
 function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {

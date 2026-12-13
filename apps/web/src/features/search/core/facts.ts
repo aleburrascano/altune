@@ -4,6 +4,8 @@ import type { Hit } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
 import { formatDuration } from '@shared/ui';
 
+const FAN_COUNT = new Intl.NumberFormat();
+
 export interface Fact {
   readonly label: string;
   readonly value: string;
@@ -48,13 +50,21 @@ function kindOf(hit: Hit, enrichment: Enrichment): string | null {
   return parts.length === 0 ? null : parts.join(' · ');
 }
 
+export function originalYearNote(hit: Hit, enrichment: Enrichment): string | null {
+  const year = releasedYear(hit, enrichment);
+  if (year === null || year === hit.year) return null;
+  if (hit.details.releaseDate?.startsWith(String(year)) === true) return null;
+  return strings.search.album.released.body({ year: String(year) });
+}
+
 function ratingOf(enrichment: Enrichment): string | null {
   const rating = enrichment.musicBrainz?.rating ?? null;
   if (rating === null) return null;
-  return strings.search.rating.value.body({
-    rating: rating.toFixed(1),
-    count: enrichment.musicBrainz?.ratingVotes ?? 0,
-  });
+  const votes = enrichment.musicBrainz?.ratingVotes ?? 0;
+  const score = rating.toFixed(1);
+  return votes > 0
+    ? strings.search.rating.value.body({ rating: score, count: votes })
+    : strings.search.rating.unvoted.body({ rating: score });
 }
 
 export function trackFacts(hit: Hit, enrichment: Enrichment): readonly Fact[] {
@@ -87,7 +97,7 @@ export function artistFacts(hit: Hit): readonly Fact[] {
   return compact([
     [strings.search.fact.kind.title, artistType],
     [strings.search.fact.area.title, area],
-    [strings.search.fact.fans.title, fanCount === null ? null : String(fanCount)],
+    [strings.search.fact.fans.title, fanCount === null ? null : FAN_COUNT.format(fanCount)],
     [strings.search.fact.genres.title, tags],
   ]);
 }

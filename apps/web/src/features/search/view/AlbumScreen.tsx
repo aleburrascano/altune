@@ -1,6 +1,12 @@
 import { hitLine } from '@features/search/core/display';
-import { guestsOf, releasedYear } from '@features/search/core/enrichment';
-import { albumFacts, artworkOf, detailsDegraded, isExplicit } from '@features/search/core/facts';
+import { guestsOf } from '@features/search/core/enrichment';
+import {
+  albumFacts,
+  artworkOf,
+  detailsDegraded,
+  isExplicit,
+  originalYearNote,
+} from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { libraryCountText, playableTracks } from '@features/search/core/owned';
 import { albumTracksOptions } from '@features/search/core/queries';
@@ -60,7 +66,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
   const owned = libraryCountText(hit);
   const enrichment = useEnrichment(hit);
   const saveAll = useSaveAll(hit, tracks.data?.items ?? NO_TRACKS);
-  const year = releasedYear(hit, enrichment);
+  const originalYear = originalYearNote(hit, enrichment);
   return (
     <div className="sx-wrap">
       <DetailHeader
@@ -114,9 +120,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
             <p className="caption sx-wide">{strings.search.album.saveToPlay.body}</p>
           )}
         </div>
-        {year !== null && year !== hit.year && hit.details.releaseDate === null && (
-          <p className="muted">{strings.search.album.released.body({ year: String(year) })}</p>
-        )}
+        {originalYear !== null && <p className="muted">{originalYear}</p>}
         {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
         <ActionMessages failure={failure} notice={playback.notice ?? notice} />
       </DetailHeader>

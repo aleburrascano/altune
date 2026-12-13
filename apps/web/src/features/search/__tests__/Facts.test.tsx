@@ -13,6 +13,9 @@ const VOTES = 120;
 const RATING = 4.25;
 const FANS = 5300;
 const DISC_TWO = 2;
+const ORIGINAL_YEAR = 2019;
+const VOTE_WORD = /vote/;
+const DISC_TITLE = /^Disc/;
 const SOURCE_LINK = { provider: 'deezer', url: 'https://deezer.example/album/100' };
 
 const ALBUM: Hit = hitOf({
@@ -99,6 +102,33 @@ describe('the album page shows what the server sent about the album', () => {
     expect(screen.getByText('4.3 of 5, 120 votes')).toBeVisible();
     expect(screen.getByText('(c) 2019 Example Records')).toBeVisible();
     expect(screen.queryByText('Released 2019')).not.toBeInTheDocument();
+  });
+
+  it('keeps the original year when the release date shown is a reissue from another year', async () => {
+    const reissue: Hit = { ...ALBUM, details: { ...ALBUM.details, releaseDate: '2021-03-01' } };
+    renderDetail(
+      ALBUM_PATH,
+      portsResolving(reissue, {
+        detail: { musicBrainz: () => Promise.resolve(musicBrainzOf({ year: ORIGINAL_YEAR })) },
+      }),
+    );
+
+    expect(await screen.findByText('Released 2019')).toBeVisible();
+    expect(screen.getByText('2021-03-01')).toBeVisible();
+  });
+
+  it('shows the rating without a vote count when nobody has voted', async () => {
+    renderDetail(
+      ALBUM_PATH,
+      portsResolving(ALBUM, {
+        detail: {
+          musicBrainz: () => Promise.resolve(musicBrainzOf({ rating: RATING, ratingVotes: 0 })),
+        },
+      }),
+    );
+
+    expect(await screen.findByText('4.3 of 5')).toBeVisible();
+    expect(screen.queryByText(VOTE_WORD)).not.toBeInTheDocument();
   });
 
   it('falls back to the Deezer genres, then to the tags, and to the kind the result carried', async () => {
@@ -211,6 +241,48 @@ describe('the album page shows what the server sent about the album', () => {
     expect(within(second).getByRole('link', { name: 'Reprise' })).toBeVisible();
   });
 
+  it('keeps every group when the server repeats a disc number later in the list', async () => {
+    renderDetail(
+      ALBUM_PATH,
+      portsResolving(ALBUM, {
+        detail: {
+          albumTracks: () =>
+            Promise.resolve(
+              hitListOf([onDisc('Opening', 1), onDisc('Middle', DISC_TWO), onDisc('Again', 1)]),
+            ),
+        },
+      }),
+    );
+
+    await screen.findByRole('link', { name: 'Again' });
+    expect(screen.getAllByRole('region', { name: 'Disc 1' })).toHaveLength(DISC_TWO);
+  });
+
+  it('says where the songs came from once, after every disc', async () => {
+    renderDetail(
+      ALBUM_PATH,
+      portsResolving(ALBUM, {
+        detail: {
+          albumTracks: () =>
+            Promise.resolve(
+              hitListOf([onDisc('Opening', 1), onDisc('Reprise', DISC_TWO)], {
+                provider: 'deezer',
+                partial: true,
+              }),
+            ),
+        },
+      }),
+    );
+
+    const caption = await screen.findByText('From Deezer');
+    expect(screen.getAllByText('From Deezer')).toHaveLength(1);
+    expect(screen.getAllByText('Some items may be missing.')).toHaveLength(1);
+    for (const disc of screen.getAllByRole('region', { name: DISC_TITLE })) {
+      expect(within(disc).queryByText('From Deezer')).not.toBeInTheDocument();
+      expect(disc.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
   it('keeps one list when the tracks carry no disc or only one', async () => {
     renderDetail(
       ALBUM_PATH,
@@ -240,7 +312,7 @@ describe('the artist page shows what the server sent about the artist', () => {
 
     expect(await screen.findByText('Group')).toBeVisible();
     expect(screen.getByText('Leeds')).toBeVisible();
-    expect(screen.getByText('5300')).toBeVisible();
+    expect(screen.getByText('5,300')).toBeVisible();
     expect(screen.getByText('rock, indie')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'About' })).toBeVisible();
     expect(screen.getByText('Formed in a garage.', { exact: false })).toBeVisible();
