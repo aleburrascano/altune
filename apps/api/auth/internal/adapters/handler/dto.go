@@ -187,12 +187,12 @@ type weakPassword struct {
 }
 
 type identityBody struct {
-	IdentityID   domain.IdentityID      `json:"identity_id,omitempty"`
+	IdentityID   *domain.IdentityID     `json:"identity_id,omitempty"`
 	ID           domain.ProviderSubject `json:"id"`
-	UserID       domain.UserID          `json:"user_id,omitempty"`
-	IdentityData metadataBody           `json:"identity_data,omitempty"`
+	UserID       *domain.UserID         `json:"user_id,omitempty"`
+	IdentityData *metadataBody          `json:"identity_data,omitempty"`
 	Provider     IdentityProviderName   `json:"provider"`
-	LastSignInAt *time.Time             `json:"last_sign_in_at,omitempty"`
+	LastSignInAt *time.Time             `json:"last_sign_in_at"`
 	CreatedAt    *time.Time             `json:"created_at,omitempty"`
 	UpdatedAt    *time.Time             `json:"updated_at,omitempty"`
 	Email        string                 `json:"email,omitempty"`
@@ -249,8 +249,10 @@ func metadataOrEmpty(m domain.Metadata) metadataBody {
 func toUserBody(u domain.User) userBody {
 	identities := make([]identityBody, 0, len(u.Identities))
 	for _, i := range u.Identities {
+		identityData := metadataOrEmpty(i.Data)
 		identities = append(identities, identityBody{
-			ID: i.ProviderID, Provider: IdentityProviderName(i.Provider), Email: string(i.Email),
+			IdentityID: &i.ID, ID: i.ProviderID, UserID: &i.UserID, IdentityData: &identityData,
+			Provider: IdentityProviderName(i.Provider), LastSignInAt: i.LastSignInAt, CreatedAt: &i.CreatedAt, UpdatedAt: &i.UpdatedAt, Email: string(i.Email),
 		})
 	}
 	return userBody{

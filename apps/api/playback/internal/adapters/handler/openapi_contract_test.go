@@ -93,13 +93,14 @@ func drawCurrentTrack(t *rapid.T) *handler.CurrentTrackResponse {
 }
 
 func drawResponse(t *rapid.T) handler.QueueStateResponse {
+	sourceID := domain.SourceID(rapid.String().Draw(t, "source_id"))
 	resp := handler.QueueStateResponse{
 		TrackIds:                drawStrings(t, "track_ids"),
 		CurrentIdx:              rapid.Int().Draw(t, "current_index"),
 		PositionMs:              rapid.Int64().Draw(t, "position_ms"),
 		Shuffled:                rapid.Bool().Draw(t, "shuffled"),
 		RepeatMode:              rapid.SampledFrom([]handler.RepeatModeName{handler.RepeatModeOff, handler.RepeatModeAll, handler.RepeatModeOne}).Draw(t, "repeat_mode"),
-		SourceId:                domain.SourceID(rapid.String().Draw(t, "source_id")),
+		SourceId:                &sourceID,
 		NaturalOrder:            drawStrings(t, "natural_order"),
 		CurrentTrackUnavailable: rapid.Bool().Draw(t, "unavailable"),
 	}

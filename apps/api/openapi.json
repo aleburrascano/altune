@@ -15067,7 +15067,8 @@
       "IdentityBody": {
         "required": [
           "id",
-          "provider"
+          "provider",
+          "last_sign_in_at"
         ],
         "properties": {
           "created_at": {
@@ -15087,7 +15088,10 @@
             "$ref": "#/components/schemas/MetadataBody"
           },
           "identity_id": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "last_sign_in_at": {
             "type": [
@@ -16121,7 +16125,10 @@
             ]
           },
           "source_id": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "track_ids": {
             "items": {

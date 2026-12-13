@@ -57,7 +57,7 @@ func TestPasswordGrant_ReturnsTheTokenResponseTheClientsRead(t *testing.T) {
 	}
 }
 
-func TestPasswordGrant_IdentitiesLeaveOutTheFieldsNoClientReads(t *testing.T) {
+func TestPasswordGrant_IdentitiesStillCarryTheFieldsReleasedBuildsDecode(t *testing.T) {
 	h := newHarness(t, options{})
 	h.seedUser(testEmail, oldHash)
 
@@ -70,12 +70,9 @@ func TestPasswordGrant_IdentitiesLeaveOutTheFieldsNoClientReads(t *testing.T) {
 	for _, raw := range identities {
 		identity := raw.(map[string]any)
 		for _, key := range []string{"identity_id", "user_id", "identity_data", "last_sign_in_at", "created_at", "updated_at"} {
-			if _, present := identity[key]; present {
-				t.Errorf("identity carries retired field %q: %v", key, identity)
+			if _, present := identity[key]; !present {
+				t.Errorf("identity lacks %q, which released builds decode: %v", key, identity)
 			}
-		}
-		if identity["provider"] == nil || identity["id"] == nil {
-			t.Errorf("identity lost provider or id: %v", identity)
 		}
 	}
 }

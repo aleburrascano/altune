@@ -2312,8 +2312,8 @@ export interface components {
       readonly email?: string;
       readonly id: string;
       readonly identity_data?: components['schemas']['MetadataBody'];
-      readonly identity_id?: string;
-      readonly last_sign_in_at?: null | string;
+      readonly identity_id?: null | string;
+      readonly last_sign_in_at: null | string;
       readonly provider: components['schemas']['IdentityProviderName'];
       readonly updated_at?: null | string;
       readonly user_id?: string;
@@ -2564,7 +2564,7 @@ export interface components {
       readonly repeat_mode: components['schemas']['RepeatModeName'];
       readonly shuffled: boolean;
       readonly source: null | components['schemas']['QueueSourceDTO'];
-      readonly source_id?: string;
+      readonly source_id?: null | string;
       readonly track_ids: readonly string[];
     };
     readonly RecordSearchHistoryRequest: {
