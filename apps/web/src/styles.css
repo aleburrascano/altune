@@ -3065,6 +3065,10 @@ button.back-link {
     width: 76px;
   }
 
+  .tracks:not(:has(.c-status .pill)) .c-status {
+    display: none;
+  }
+
   .tracks .c-act {
     width: 84px;
   }
