@@ -47,6 +47,8 @@
     "playback.transport",
     "playback.scrubber",
     "playback.options",
-    "playback.shortcuts"
+    "playback.shortcuts",
+    "playback.source",
+    "playback.current"
   ]
 }
