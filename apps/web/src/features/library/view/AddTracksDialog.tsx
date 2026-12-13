@@ -7,7 +7,7 @@ import { PagedBody } from '@features/library/view/PagedBody';
 import { useAddToPlaylist } from '@features/library/view/usePlaylistMutations';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
-import { Dialog, useDebouncedValue } from '@shared/ui';
+import { Dialog, Notice, Thumb, useDebouncedValue } from '@shared/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 
@@ -38,8 +38,8 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
   }
 
   return (
-    <Dialog title={strings.library.addTracks.title({ name: playlist.name })} onClose={onClose}>
-      <div className="grid gap-1">
+    <Dialog title={strings.library.addTracks.title({ name: playlist.name })} wide onClose={onClose}>
+      <div className="form-field">
         <label htmlFor={`${ids}-q`}>{strings.library.addTracks.search.title}</label>
         <input
           id={`${ids}-q`}
@@ -52,7 +52,7 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
           }}
         />
       </div>
-      <div className="dialog-scroll grid gap-2">
+      <div className="dialog-scroll stack">
         <PagedBody
           query={query}
           count={tracks.length}
@@ -63,25 +63,27 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
             q === '' ? strings.library.addTracks.empty : strings.library.tracks.noMatch.empty
           }
         >
-          <ul className="result-list">
+          <ul className="pick-list">
             {tracks.map((track) => {
               const already = inPlaylist.has(track.id);
               return (
-                <li key={track.id} className="library-row">
-                  <input
-                    id={`${ids}-${track.id}`}
-                    type="checkbox"
-                    checked={already || picked.includes(track.id)}
-                    disabled={already}
-                    onChange={() => {
-                      toggle(track.id);
-                    }}
-                  />
-                  <label htmlFor={`${ids}-${track.id}`} className="pick-label">
-                    <span className="result-title">{track.title}</span>
-                    <span className="muted result-line">
-                      {trackLine(track)}
-                      {already && ` · ${strings.library.addTracks.inPlaylist.status}`}
+                <li key={track.id}>
+                  <label className="check pick-row">
+                    <input
+                      type="checkbox"
+                      checked={already || picked.includes(track.id)}
+                      disabled={already}
+                      onChange={() => {
+                        toggle(track.id);
+                      }}
+                    />
+                    <Thumb url={track.artworkUrl} round="square" size="list" />
+                    <span className="pick-text">
+                      <span className="pick-name ellipsis">{track.title}</span>
+                      <span className="pick-sub ellipsis">
+                        {trackLine(track)}
+                        {already && ` · ${strings.library.addTracks.inPlaylist.status}`}
+                      </span>
                     </span>
                   </label>
                 </li>
@@ -90,18 +92,18 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
           </ul>
         </PagedBody>
       </div>
-      {add.failure !== null && (
-        <p role="alert" className="alert">
-          {add.failure}
-        </p>
-      )}
+      {add.failure !== null && <Notice kind="bad">{add.failure}</Notice>}
       <div className="dialog-actions">
-        <ActionButton action="playlists.add-tracks.cancel" className="button" onAct={onClose}>
+        <ActionButton
+          action="playlists.add-tracks.cancel"
+          className="btn btn-quiet"
+          onAct={onClose}
+        >
           {strings.common.cancel.action}
         </ActionButton>
         <ActionButton
           action="playlists.track.add"
-          className="button button-primary"
+          className="btn btn-primary"
           disabled={picked.length === 0 || add.busy}
           onGuardedAct={() => {
             add.run({ playlistId: playlist.id, trackIds: picked }, onClose);

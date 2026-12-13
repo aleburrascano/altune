@@ -16,6 +16,7 @@ import { NewPlaylistDialog } from '@features/library/view/NewPlaylistDialog';
 import { TracksSection } from '@features/library/view/TracksSection';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import { beginLibraryOpened, recordStarted, useTelemetry } from '@shared/telemetry';
 import { useDebouncedValue } from '@shared/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -87,24 +88,29 @@ export function LibraryScreen() {
 
   const typed = text.trim();
   return (
-    <section aria-labelledby="library-title" className="grid gap-4">
-      <div className="title-row">
+    <section aria-labelledby="library-title" className="stack">
+      <header className="page-head">
         <h1 id="library-title">{strings.library.screen.title}</h1>
         <ActionButton
           action="playlists.new.open"
-          className="button button-primary"
+          className="btn btn-primary"
           onAct={() => {
             setCreating(true);
           }}
         >
+          <Icon name="add" size={18} />
           {strings.library.playlist.new.action}
         </ActionButton>
-      </div>
+      </header>
       <LibraryControls
         chip={params.chip}
         sort={params.sort}
         text={text}
-        hint={typed !== '' && typed.length < MIN_QUERY_LENGTH ? SHORT_HINT : null}
+        hint={
+          params.chip !== 'playlists' && typed !== '' && typed.length < MIN_QUERY_LENGTH
+            ? SHORT_HINT
+            : null
+        }
         onText={setText}
         onSubmit={() => {
           change({ q: searchableText(text) }, 'replace');

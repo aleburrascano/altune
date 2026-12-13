@@ -1,0 +1,77 @@
+import { TelemetryProvider } from '@shared/telemetry';
+import { ActionMessages, EmptyState, Loading, Notice, RetryNotice } from '@shared/ui';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+describe('Notice', () => {
+  it('announces a bad notice as an alert and leaves the others quiet', () => {
+    render(
+      <>
+        <Notice kind="bad">It broke.</Notice>
+        <Notice kind="ok">It worked.</Notice>
+        <Notice kind="info">Already there.</Notice>
+        <Notice kind="warn">Careful.</Notice>
+      </>,
+    );
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('It broke.');
+    expect(screen.getByText('It worked.')).toBeVisible();
+  });
+});
+
+describe('RetryNotice', () => {
+  it('says what failed and records the retry', async () => {
+    const recorded = recordingTelemetry();
+    const retried: string[] = [];
+    render(
+      <TelemetryProvider telemetry={recorded.telemetry}>
+        <RetryNotice
+          text="Couldn't load your songs. Try again."
+          action="library-browse.tracks.retry"
+          onRetry={() => {
+            retried.push('retry');
+          }}
+        />
+      </TelemetryProvider>,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your songs. Try again.");
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(retried).toEqual(['retry']);
+    expect(performedActions(recorded)).toEqual([{ action: 'library-browse.tracks.retry' }]);
+  });
+});
+
+describe('Loading and EmptyState', () => {
+  it('shows a busy status with its words', () => {
+    render(<Loading label="Loading your songs…" />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your songs…');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('shows an optional title, the words and an action', () => {
+    render(
+      <EmptyState title="No songs yet" action={<a href="/search">Find music</a>}>
+        Save a song to see it here.
+      </EmptyState>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'No songs yet' })).toBeVisible();
+    expect(screen.getByText('Save a song to see it here.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Find music' })).toBeVisible();
+  });
+});
+
+describe('ActionMessages', () => {
+  it('keeps a status region for the notice and shows a failure as an alert', () => {
+    render(<ActionMessages notice="Added to the queue." failure="Couldn't do it." />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Added to the queue.');
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't do it.");
+  });
+});

@@ -1,4 +1,10 @@
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import {
+  chooseRowAction,
+  openRowMenu,
+  portsWith,
+  renderLibrary,
+} from '@features/library/__tests__/libraryHarness';
+import { expectAccessible } from '@testing/axe';
 import { playlistOf, recordingLibraryPlayback, trackOf, trackPageOf } from '@testing/libraryFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, within } from '@testing-library/react';
@@ -36,14 +42,16 @@ describe('the track row controls', () => {
     expect(performedActions(recorded)).toEqual([{ action: 'library-browse.track.play' }]);
   });
 
-  it('[library-browse.track.queue] queue next and queue last each record it', async () => {
+  it('[library-browse.track-menu.open] [library-browse.track.queue] queue next and queue last each record it', async () => {
     const { user, recorded } = await onTracks();
 
-    await user.click(screen.getByRole('button', { name: 'Play First Light next' }));
-    await user.click(screen.getByRole('button', { name: 'Add First Light to the queue' }));
+    await chooseRowAction(user, 'First Light', 'Play next');
+    await chooseRowAction(user, 'First Light', 'Add to queue');
 
     expect(performedActions(recorded)).toEqual([
+      { action: 'library-browse.track-menu.open' },
       { action: 'library-browse.track.queue' },
+      { action: 'library-browse.track-menu.open' },
       { action: 'library-browse.track.queue' },
     ]);
   });
@@ -51,10 +59,11 @@ describe('the track row controls', () => {
   it('[library-browse.track-number.set] [library-browse.track-number.cancel] opening and cancelling the number dialog are recorded', async () => {
     const { user, recorded } = await onTracks();
 
-    await user.click(screen.getByRole('button', { name: 'Set track number' }));
+    await chooseRowAction(user, 'First Light', 'Set track number');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
 
     expect(performedActions(recorded)).toEqual([
+      { action: 'library-browse.track-menu.open' },
       { action: 'library-browse.track-number.set' },
       { action: 'library-browse.track-number.cancel' },
     ]);
@@ -63,10 +72,13 @@ describe('the track row controls', () => {
   it('[library-browse.track-delete.open] asking to delete a track is recorded', async () => {
     const { user, recorded } = await onTracks();
 
-    await user.click(screen.getByRole('button', { name: 'Delete First Light' }));
+    await chooseRowAction(user, 'First Light', 'Delete');
 
     expect(screen.getByRole('dialog')).toBeVisible();
-    expect(performedActions(recorded)).toEqual([{ action: 'library-browse.track-delete.open' }]);
+    expect(performedActions(recorded)).toEqual([
+      { action: 'library-browse.track-menu.open' },
+      { action: 'library-browse.track-delete.open' },
+    ]);
   });
 
   it('[playlists.picker.open] [playlists.new.open] [playlists.name.cancel] [playlists.picker.cancel] the playlist picker, its new playlist button and its Done button are recorded', async () => {
@@ -84,5 +96,39 @@ describe('the track row controls', () => {
       { action: 'playlists.name.cancel' },
       { action: 'playlists.picker.cancel' },
     ]);
+  });
+
+  it('a11y: the rows with their menu open have no axe violations', async () => {
+    const { user } = await onTracks();
+    await openRowMenu(user, 'First Light');
+
+    await expectAccessible();
+  });
+
+  it('names every button by text that contains the text it shows', async () => {
+    const { user } = await onTracks();
+    await openRowMenu(user, 'First Light');
+
+    const mismatched = screen
+      .getAllByRole('button')
+      .filter((button) => {
+        const shown = button.textContent.trim();
+        const name = button.getAttribute('aria-label');
+        return shown !== '' && name !== null && !name.includes(shown);
+      })
+      .map((button) => button.textContent);
+
+    expect(mismatched).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Play next' })).toBeVisible();
+  });
+
+  it('shows the row actions in a menu that names its song, not as a button row', async () => {
+    const { user } = await onTracks();
+    expect(screen.queryByRole('button', { name: 'Play next' })).not.toBeInTheDocument();
+
+    await openRowMenu(user, 'First Light');
+
+    expect(screen.getByText('First Light · Ada Artist')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Set track number' })).toBeVisible();
   });
 });

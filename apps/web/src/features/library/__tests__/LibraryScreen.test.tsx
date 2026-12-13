@@ -1,4 +1,9 @@
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import {
+  chooseRowAction,
+  openRowMenu,
+  portsWith,
+  renderLibrary,
+} from '@features/library/__tests__/libraryHarness';
 import type { PageRequest, TrackRequest } from '@features/library/ports/libraryPorts';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
@@ -31,7 +36,9 @@ const PARTIAL_LOAD = /so only 1 song loaded so far will play/;
 const PARTIAL_LOAD_ANY = /loaded so far will play/;
 
 function rowOf(title: string): HTMLElement {
-  const row = screen.getByText(title).closest('li');
+  const row = (
+    screen.queryByRole('link', { name: title }) ?? screen.getByText(title)
+  ).closest<HTMLElement>('tr, .card');
   if (row === null) throw new Error(`no row for ${title}`);
   return row;
 }
@@ -112,6 +119,7 @@ describe('the library playlists', () => {
     expect(link).toHaveAttribute('href', '/library/playlists/p%201');
     expect(rowOf('Morning')).toHaveTextContent('2 songs');
     expect(asked).toEqual(['recent']);
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Playlists' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -195,7 +203,7 @@ describe('the library playlists', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText(albumOf().album)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: albumOf().album })).toBeInTheDocument();
     expect(performedActions(recorded)).toEqual([{ action: 'library-browse.albums.retry' }]);
   });
 
@@ -308,7 +316,8 @@ describe('the library tracks', () => {
 
     expect(await screen.findByText('First Light')).toBeInTheDocument();
     expect(asked[0]).toMatchObject({ scope: { by: 'all' }, q: 'light', sort: 'year', offset: 0 });
-    expect(rowOf('First Light')).toHaveTextContent('3:35 · In library');
+    expect(rowOf('First Light')).toHaveTextContent('3:35');
+    expect(rowOf('First Light')).toHaveTextContent('In library');
     expect(rowOf('Slow Tide')).toHaveTextContent('Downloading…');
     expect(rowOf('Odd One')).toHaveTextContent('In library');
     expect(screen.getByText('3 songs')).toBeInTheDocument();
@@ -493,16 +502,15 @@ describe('the library tracks', () => {
     );
     await screen.findByText('First Light');
 
-    await user.click(screen.getByRole('button', { name: 'Play First Light next' }));
-    await user.click(screen.getByRole('button', { name: 'Add First Light to the queue' }));
+    await chooseRowAction(user, 'First Light', 'Play next');
+    await chooseRowAction(user, 'First Light', 'Add to queue');
 
     expect(playback.queued.map((request) => [request.where, request.track.trackId])).toEqual([
       ['next', 'a'],
       ['last', 'a'],
     ]);
-    expect(
-      within(rowOf('Not Yet')).queryByRole('button', { name: 'Add Not Yet to the queue' }),
-    ).not.toBeInTheDocument();
+    await openRowMenu(user, 'Not Yet');
+    expect(screen.queryByRole('button', { name: 'Add to queue' })).not.toBeInTheDocument();
   });
 
   it('tells the player which downloaded tracks are on screen so it can get them ready', async () => {
@@ -548,10 +556,12 @@ describe('the library tracks', () => {
     await screen.findByText('Broken');
     expect(rowOf('Broken')).toHaveTextContent('Download failed');
 
-    await user.click(screen.getByRole('button', { name: 'Retry downloading Broken' }));
+    await chooseRowAction(user, 'Broken', 'Retry download');
 
-    expect(await screen.findByRole('button', { name: 'Retry downloading Broken' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Retry downloading Broken' }));
+    expect(await within(rowOf('Broken')).findByText('Retrying…')).toBeInTheDocument();
+    await openRowMenu(user, 'Broken');
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeDisabled();
+    await user.keyboard('{Escape}');
     retried.resolve(undefined);
 
     await waitFor(() => {
@@ -572,12 +582,13 @@ describe('the library tracks', () => {
       TRACKS,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Retry downloading Broken' }));
+    await chooseRowAction(user, 'Broken', 'Retry download');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't retry the download. The server took too long to answer. Try again.",
     );
-    expect(screen.getByRole('button', { name: 'Retry downloading Broken' })).toBeEnabled();
+    await openRowMenu(user, 'Broken');
+    expect(screen.getByRole('button', { name: 'Retry download' })).toBeEnabled();
   });
 });
 
@@ -612,7 +623,7 @@ describe('deleting a track', () => {
       recorded.telemetry,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete Doomed' }));
+    await chooseRowAction(user, 'Doomed', 'Delete');
     const dialog = screen.getByRole('dialog', { name: 'Delete song' });
     expect(dialog).toHaveTextContent('Delete Doomed — Ada Artist from your library?');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -635,7 +646,7 @@ describe('deleting a track', () => {
       TRACKS,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete Doomed' }));
+    await chooseRowAction(user, 'Doomed', 'Delete');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();
@@ -651,7 +662,7 @@ describe('deleting a track', () => {
       TRACKS,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete Doomed' }));
+    await chooseRowAction(user, 'Doomed', 'Delete');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();
@@ -669,7 +680,7 @@ describe('deleting a track', () => {
       }),
       TRACKS,
     );
-    await user.click(await screen.findByRole('button', { name: 'Delete Doomed' }));
+    await chooseRowAction(user, 'Doomed', 'Delete');
     const dialog = screen.getByRole('dialog');
 
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));

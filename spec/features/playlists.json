@@ -33,6 +33,7 @@
     {"id": "playlists.picker.cancel", "screen": "library", "event": "action_performed"},
     {"id": "playlists.add-tracks.open", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.add-tracks.cancel", "screen": "library_playlist", "event": "action_performed"},
+    {"id": "playlists.menu.open", "screen": "library_playlist", "event": "action_performed", "absent": {"ios": "the iOS playlist menu is a system menu that cannot report its opening; each of its items records its own action"}},
     {"id": "playlists.rename.open", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.delete.open", "screen": "library_playlist", "event": "action_performed"},
     {"id": "playlists.track-remove.open", "screen": "library_playlist", "event": "action_performed"},

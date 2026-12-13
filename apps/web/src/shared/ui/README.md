@@ -1,6 +1,6 @@
-`ui` owns the small pieces every feature words and draws the same way: the loading and retry notices, the thumbnail, the modal dialog, how a length and a failure reason read, and which image addresses a page may load.
+`ui` owns the small pieces every feature words and draws the same way: the notices (loading, retry, empty, and the inline `Notice`), the thumbnail, the modal dialog, the row menu, how a length and a failure reason read, and which image addresses a page may load.
 
-A piece here takes plain props and knows no feature. The thumbnail draws a centred icon (album, artist, or the one a caller names) while it has no image, and the large cover then gets the hero gradient. A feature's own screens stay in the feature; a piece moves here when a second feature needs it, so two copies never drift.
+A piece here takes plain props and knows no feature. The thumbnail draws a centred icon (album, artist, or the one a caller names) while it has no image, and the large cover then gets the hero gradient. A thumb given a `label` and a big `size` (`head`, `cover` or `fill`) sets the name as a typographic sleeve (initials when round) instead of an icon; the small `list` size keeps the icon. `Menu` is a button that opens a list of `MenuItem`s in a fixed-position popover on the page body, so a table that scrolls sideways cannot clip it; it takes focus in, moves with the arrow keys, closes on Escape, Tab or a press outside, gives focus back to its button, and hands its items a `close()` to call before they act. An item's accessible name is its visible text. A feature's own screens stay in the feature; a piece moves here when a second feature needs it, so two copies never drift.
 
 ## Must not
 

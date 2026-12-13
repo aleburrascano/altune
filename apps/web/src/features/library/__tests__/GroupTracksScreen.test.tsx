@@ -52,7 +52,7 @@ describe('the library page of an album', () => {
       sort: null,
     });
     expect(screen.getByRole('heading', { name: 'Dawn' })).toBeInTheDocument();
-    expect(screen.getByText('Ada Artist')).toBeInTheDocument();
+    expect(screen.getByText('Ada Artist', { selector: '.meta' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to albums' })).toHaveAttribute(
       'href',
       '/library?view=albums',

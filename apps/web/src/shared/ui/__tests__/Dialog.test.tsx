@@ -69,6 +69,24 @@ describe('Dialog', () => {
   });
 });
 
+describe('Dialog heading and width', () => {
+  it('shows what it is about under the title and widens on request', () => {
+    render(
+      <Dialog
+        title="Add to playlist"
+        subtitle="First Light — Ada Artist"
+        wide
+        onClose={() => undefined}
+      >
+        <p>Body</p>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Add to playlist' })).toHaveClass('wide');
+    expect(screen.getByText('First Light — Ada Artist')).toBeVisible();
+  });
+});
+
 function Rerendering() {
   const [count, setCount] = useState(0);
   return (
