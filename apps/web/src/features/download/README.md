@@ -6,14 +6,14 @@ Retry is `POST /v1/tracks/{trackId}/retry`, as in Expo: it restarts a failed tra
 
 The frame parser, the lifecycle table, the frame-to-signal table, the bar heading and the reconnect arithmetic are held to `spec/cases/download/*.json` (the `frames`, `lifecycle`, `signals`, `barDisplay` and `stream` tests, loading through `__tests__/sharedCases.ts`), which the Swift app runs too; change a rule there first.
 
-A frame the module does not know is ignored and logged; a progress stage it does not know is ignored; library queries are refreshed through the `onLibraryChanged` callback that `src/web` fills, never by importing `library`.
+A frame the module does not know is ignored and logged; a progress stage it does not know is ignored; a playlist frame is offered first to the `onLibraryFrame` callback that `src/web` fills from `library`, which answers whether it applied the frame in place; only an unclaimed library frame refreshes the library queries through `onLibraryChanged`, never by importing `library`. The `reason` of a failed or replace-failed frame is kept beside the lifecycle (`reasons`, only while the entry is failed), and the list shows it in words (`core/failureReason.ts`: a known code gets its sentence, anything else the generic one, and the detail after the code is never shown).
 
 ## Must not
 
 - Keep a second guard for stale events outside `nextLifecycle`.
 - Hold state at module level: the store, its timers and the stream belong to one `DownloadsService`, so sign-out clears them for the next account.
 - Let a view import the network layer or touch timers: views get a `DownloadsService`.
-- Import another feature: the library refresh goes out through `onLibraryChanged`.
+- Import another feature: the library refresh goes out through `onLibraryChanged` and `onLibraryFrame`.
 - Show a failed download as done, or drop it while another is running: it lingers for a few seconds.
 - Send one retry twice: the service shares the running call for the same track and the button is disabled while it runs.
 - Not ported: the audio-cache invalidation listener, telemetry, artwork (the events carry none), the offline downloads (`offline`).

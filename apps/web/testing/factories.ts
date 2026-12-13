@@ -244,6 +244,64 @@ export const trackDeletedFrameFactory = Factory.define<Schemas['TrackDeletedFram
   data: { track_id: 'track-1' },
 }));
 
+export const playlistCreatedFrameFactory = Factory.define<Schemas['PlaylistCreatedFrame']>(() => ({
+  id: '11',
+  event: 'playlist_created',
+  data: { playlist_id: 'playlist-1', name: 'Morning' },
+}));
+
+export const playlistDeletedFrameFactory = Factory.define<Schemas['PlaylistDeletedFrame']>(() => ({
+  id: '12',
+  event: 'playlist_deleted',
+  data: { playlist_id: 'playlist-1' },
+}));
+
+export const playlistRenamedFrameFactory = Factory.define<Schemas['PlaylistRenamedFrame']>(() => ({
+  id: '13',
+  event: 'playlist_renamed',
+  data: { playlist_id: 'playlist-1', name: 'Evening' },
+}));
+
+export const playlistReorderedFrameFactory = Factory.define<Schemas['PlaylistReorderedFrame']>(
+  () => ({
+    id: '14',
+    event: 'playlist_reordered',
+    data: { playlist_id: 'playlist-1', track_ids: ['track-2', 'track-1'] },
+  }),
+);
+
+export const trackAddedToPlaylistFrameFactory = Factory.define<
+  Schemas['TrackAddedToPlaylistFrame']
+>(() => ({
+  id: '15',
+  event: 'track_added_to_playlist',
+  data: { playlist_id: 'playlist-1', track_id: 'track-3' },
+}));
+
+export const trackRemovedFromPlaylistFrameFactory = Factory.define<
+  Schemas['TrackRemovedFromPlaylistFrame']
+>(() => ({
+  id: '16',
+  event: 'track_removed_from_playlist',
+  data: { playlist_id: 'playlist-1', track_id: 'track-1' },
+}));
+
+export const tracksAddedToPlaylistFrameFactory = Factory.define<
+  Schemas['TracksAddedToPlaylistFrame']
+>(() => ({
+  id: '17',
+  event: 'tracks_added_to_playlist',
+  data: { playlist_id: 'playlist-1', track_ids: ['track-3', 'track-4'] },
+}));
+
+export const tracksRemovedFromPlaylistFrameFactory = Factory.define<
+  Schemas['TracksRemovedFromPlaylistFrame']
+>(() => ({
+  id: '18',
+  event: 'tracks_removed_from_playlist',
+  data: { playlist_id: 'playlist-1', track_ids: ['track-1', 'track-2'] },
+}));
+
 export const resyncFrameFactory = Factory.define<Schemas['ResyncFrame']>(() => ({
   event: 'resync',
   data: {},

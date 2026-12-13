@@ -27,6 +27,7 @@ export interface AcquisitionPort {
 
 export interface DownloadsState {
   readonly lifecycle: LifecycleState;
+  readonly reasons: Readonly<Record<string, string>>;
   readonly stream: StreamState;
 }
 

@@ -1,3 +1,4 @@
+import { failureText } from '@features/download/core/failureReason';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
 import { phaseLabel } from '@features/download/core/phase';
@@ -32,9 +33,10 @@ interface DownloadsSheetProps {
 
 interface DownloadRowProps {
   entry: DownloadEntry;
+  reason: string | undefined;
 }
 
-function DownloadRow({ entry }: DownloadRowProps) {
+function DownloadRow({ entry, reason }: DownloadRowProps) {
   const look = PHASE_LOOK[entry.phase];
   return (
     <li className="dl-item">
@@ -44,6 +46,9 @@ function DownloadRow({ entry }: DownloadRowProps) {
           {entry.title ?? strings.download.entry.untitled.title}
         </span>
         <span className="sub ellipsis">{entry.artist ?? ''}</span>
+        {entry.phase === 'failed' && reason !== undefined && (
+          <span className="sub">{failureText(reason)}</span>
+        )}
       </div>
       <span className={`pill ${look.tone}`}>
         <Icon name={look.icon} size={PILL_ICON_PX} />
@@ -56,7 +61,7 @@ function DownloadRow({ entry }: DownloadRowProps) {
 }
 
 export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
-  const { stream } = useDownloads();
+  const { stream, reasons } = useDownloads();
   return (
     <Dialog title={strings.download.list.title} onClose={onClose}>
       {stream === 'down' && (
@@ -66,7 +71,7 @@ export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
       )}
       <ul className="dl-list" aria-live="polite">
         {items.map((entry) => (
-          <DownloadRow key={entry.trackId} entry={entry} />
+          <DownloadRow key={entry.trackId} entry={entry} reason={reasons[entry.trackId]} />
         ))}
       </ul>
       <div className="dialog-actions">

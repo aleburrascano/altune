@@ -423,23 +423,8 @@
   "PlaylistCreated.correlation_id": {
     "retire": "#4439"
   },
-  "PlaylistCreated.name": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
-  "PlaylistCreated.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
   "PlaylistDeleted.correlation_id": {
     "retire": "#4439"
-  },
-  "PlaylistDeleted.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
   },
   "PlaylistDetailResponse.created_at": {
     "pending": {
@@ -454,28 +439,8 @@
   "PlaylistRenamed.correlation_id": {
     "retire": "#4439"
   },
-  "PlaylistRenamed.name": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
-  "PlaylistRenamed.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
   "PlaylistReordered.correlation_id": {
     "retire": "#4439"
-  },
-  "PlaylistReordered.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
-  "PlaylistReordered.track_ids": {
-    "pending": {
-      "web": "#4434"
-    }
   },
   "PlaylistResponse.created_at": {
     "pending": {
@@ -629,11 +594,6 @@
   "TrackAcquisitionFailed.correlation_id": {
     "retire": "#4439"
   },
-  "TrackAcquisitionFailed.reason": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
   "TrackAcquisitionProgress.correlation_id": {
     "retire": "#4439"
   },
@@ -645,11 +605,6 @@
   },
   "TrackAddedToPlaylist.correlation_id": {
     "retire": "#4439"
-  },
-  "TrackAddedToPlaylist.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
   },
   "TrackDeleted.correlation_id": {
     "retire": "#4439"
@@ -687,44 +642,14 @@
   "TrackRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
-  "TrackRemovedFromPlaylist.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
   "TrackReplaceFailed.correlation_id": {
     "retire": "#4439"
-  },
-  "TrackReplaceFailed.reason": {
-    "pending": {
-      "web": "#4434"
-    }
   },
   "TracksAddedToPlaylist.correlation_id": {
     "retire": "#4439"
   },
-  "TracksAddedToPlaylist.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
-  "TracksAddedToPlaylist.track_ids": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
   "TracksRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
-  },
-  "TracksRemovedFromPlaylist.playlist_id": {
-    "pending": {
-      "web": "#4434"
-    }
-  },
-  "TracksRemovedFromPlaylist.track_ids": {
-    "pending": {
-      "web": "#4434"
-    }
   },
   "TrackStatusResponse.id": {
     "absent": {

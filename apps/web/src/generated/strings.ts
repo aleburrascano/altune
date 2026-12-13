@@ -827,6 +827,35 @@ export const strings = {
         title: 'Song',
       },
     },
+    failure: {
+      cancelled: {
+        status: 'The download was cancelled',
+      },
+      downloadFailed: {
+        status: 'The download failed',
+      },
+      error: {
+        status: 'The download hit an error',
+      },
+      generic: {
+        status: "Couldn't get this song",
+      },
+      interrupted: {
+        status: 'The download was interrupted',
+      },
+      noMatch: {
+        status: "Couldn't find this song",
+      },
+      refused: {
+        status: 'Too busy to get this song. Try again.',
+      },
+      sourceUnavailable: {
+        status: "Couldn't reach the music source. Try again.",
+      },
+      storageFailed: {
+        status: "Couldn't save this song",
+      },
+    },
     list: {
       close: {
         action: 'Close',

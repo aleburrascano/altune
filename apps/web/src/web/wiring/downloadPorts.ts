@@ -5,6 +5,7 @@ import {
   createHttpAcquisitionPort,
   createHttpStreamOpener,
 } from '@features/download';
+import { createHttpPlaylistsPort, createPlaylistEvents } from '@features/library';
 import type { ApiClient, ApiFetch } from '@shared/apiClient';
 import type { AuthSource } from '@shared/auth';
 import type { Telemetry } from '@shared/telemetry';
@@ -29,6 +30,10 @@ export function createAppDownloads({
   queries,
   telemetry,
 }: AppDownloadsDeps): DownloadsService {
+  const playlistEvents = createPlaylistEvents({
+    queries,
+    playlists: createHttpPlaylistsPort(client),
+  });
   return createDownloadsService({
     opener: createHttpStreamOpener({
       origin,
@@ -40,6 +45,7 @@ export function createAppDownloads({
     telemetry,
     random: () => Math.random(),
     now: wallNow,
+    onLibraryFrame: (frame) => playlistEvents.handle(frame),
     onLibraryChanged: () => {
       void queries.invalidateQueries();
     },

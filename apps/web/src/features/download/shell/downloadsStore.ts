@@ -7,11 +7,22 @@ export interface DownloadsStore {
   getState(): DownloadsState;
   subscribe(listener: () => void): () => void;
   send(event: LifecycleEvent): void;
+  noteReason(trackId: string, reason: string): void;
   setStream(stream: StreamState): void;
   reset(): void;
 }
 
-const INITIAL: DownloadsState = { lifecycle: EMPTY_LIFECYCLE, stream: 'connecting' };
+const INITIAL: DownloadsState = { lifecycle: EMPTY_LIFECYCLE, reasons: {}, stream: 'connecting' };
+
+function stillFailed(
+  reasons: DownloadsState['reasons'],
+  lifecycle: DownloadsState['lifecycle'],
+): DownloadsState['reasons'] {
+  const kept = Object.entries(reasons).filter(
+    ([trackId]) => lifecycle.entries[trackId]?.phase === 'failed',
+  );
+  return kept.length === Object.keys(reasons).length ? reasons : Object.fromEntries(kept);
+}
 
 export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
   let state = INITIAL;
@@ -60,7 +71,17 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
     const step = nextLifecycle(state.lifecycle, event);
     if (step === null) return;
     step.commands.forEach(run);
-    publish({ ...state, lifecycle: step.state });
+    publish({
+      ...state,
+      lifecycle: step.state,
+      reasons: stillFailed(state.reasons, step.state),
+    });
+  }
+
+  function noteReason(trackId: string, reason: string): void {
+    if (state.lifecycle.entries[trackId]?.phase !== 'failed') return;
+    if (state.reasons[trackId] === reason) return;
+    publish({ ...state, reasons: { ...state.reasons, [trackId]: reason } });
   }
 
   return {
@@ -72,6 +93,7 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
       };
     },
     send,
+    noteReason,
     setStream: (stream) => {
       if (stream !== state.stream) publish({ ...state, stream });
     },
