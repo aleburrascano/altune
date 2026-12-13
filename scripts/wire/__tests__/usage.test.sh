@@ -406,8 +406,9 @@ start route-one-schema "$t"
 twins() {
   local dir=$1
   edit_json "$dir/apps/api/openapi.json" '
-    const body = (name) => ({get: {responses: {200: {content: {"application/json": {schema: {"$ref": "#/components/schemas/" + name}}}}}}});
-    const list = (name) => ({type: "array", items: {"$ref": "#/components/schemas/" + name}});
+    const ref = (name) => ({"\x24ref": "#/components/schemas/" + name});
+    const body = (name) => ({get: {responses: {200: {content: {"application/json": {schema: ref(name)}}}}}});
+    const list = (name) => ({type: "array", items: ref(name)});
     data.paths["/v1/lefts"] = body("LeftDTO");
     data.paths["/v1/rights"] = body("RightDTO");
     data.paths["/v1/crates"] = body("CrateDTO");

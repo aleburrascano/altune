@@ -184,7 +184,11 @@ export function webStatuses(root, fields, readers, routes) {
       for (const use of referencesTo.get(symbol) ?? []) {
         if (use !== name && ts.isCallExpression(use.parent)) feeds.push(...use.parent.arguments);
       }
-      if (!name && ts.isCallExpression(fn.parent) && ts.isPropertyAccessExpression(fn.parent.expression)) {
+      if (
+        !name &&
+        ts.isCallExpression(fn.parent) &&
+        ts.isPropertyAccessExpression(fn.parent.expression)
+      ) {
         feeds.push(fn.parent.expression.expression);
       }
       for (const argument of feeds) {

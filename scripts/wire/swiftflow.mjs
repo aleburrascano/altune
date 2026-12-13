@@ -25,10 +25,10 @@ const INIT_OPEN = /[?!]?\s*(?:<[^>]*>)?\s*\(/y;
 const MEMBER = /\s*[?!]?\s*\.(\w+)/y;
 const CALL = /\s*\(/y;
 const DEFAULTED = /\s*\?\?\s*(?:\[\]|nil)\s*\)/y;
-const SUBSCRIPT =/\s*\[/y;
+const SUBSCRIPT = /\s*\[/y;
 const BINDING = /\s+(\w+)(?:\s*:\s*([^=\n{,]+))?\s*(=\s*)?/y;
 const VARIANT = /\s*\.(\w+)\(\s*let\s+(\w+)\s*\)/y;
-const EACH =/\s+(\w+)\s+in\s+/y;
+const EACH = /\s+(\w+)\s+in\s+/y;
 const TRAILING = /\s*(?=\{)/y;
 const CLOSURE_HEAD = /^\{\s*(?:\[[^\]]*\]\s*)?(?:(\w+)(?:\s*,\s*\w+)*\s+in\b)?/;
 const EFFECTS = /^(?:try[?!]?\s+|await\s+)+/;
@@ -240,7 +240,10 @@ function step(current, name, model, reads, following) {
   if (current?.operation) {
     if (!current.response) return { operation: current.operation, response: name };
     if (name === 'body') return { ...current, body: true };
-    const schema = name === 'json' && current.body ? model.bodies.get(`${current.operation}.${current.response}`) : undefined;
+    const schema =
+      name === 'json' && current.body
+        ? model.bodies.get(`${current.operation}.${current.response}`)
+        : undefined;
     return schema ? { schema } : undefined;
   }
   return !current && model.operations.has(name) ? { operation: name } : undefined;
