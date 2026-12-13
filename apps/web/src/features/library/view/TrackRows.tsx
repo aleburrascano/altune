@@ -1,4 +1,5 @@
 import { statusText } from '@features/library/core/display';
+import { trackAlbumPath, trackArtistPath } from '@features/library/core/routes';
 import type { LibraryTrack } from '@features/library/core/types';
 import type { NowPlaying } from '@features/library/ports/libraryPorts';
 import { useNowPlaying } from '@features/library/view/useNowPlaying';
@@ -8,6 +9,8 @@ import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import type { ActionName } from '@shared/telemetry';
 import { formatDuration, Menu, MenuItem, Thumb } from '@shared/ui';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 const UP = -1;
 const DOWN = 1;
@@ -254,6 +257,20 @@ function RowMenu({ track, actions, retrying, reacquiring }: RowMenuProps) {
   );
 }
 
+interface MaybeLinkProps {
+  to: string | null;
+  children: ReactNode;
+}
+
+function MaybeLink({ to, children }: MaybeLinkProps) {
+  if (to === null) return children;
+  return (
+    <Link to={to} className="quiet-link">
+      {children}
+    </Link>
+  );
+}
+
 function numberOf(numbering: RowNumbering, position: number, track: LibraryTrack): string {
   if (numbering === 'position') return String(position);
   if (numbering === 'track') return track.trackNumber === null ? '' : String(track.trackNumber);
@@ -324,7 +341,7 @@ function TrackRow({
           <div className="ellipsis">
             <span className="name ellipsis">{track.title}</span>
             <span className="sub ellipsis">
-              {track.artist}
+              <MaybeLink to={trackArtistPath(track)}>{track.artist}</MaybeLink>
               {track.album !== null && showAlbum && (
                 <span className="phone-only">{` · ${track.album}`}</span>
               )}
@@ -332,7 +349,11 @@ function TrackRow({
           </div>
         </div>
       </td>
-      {showAlbum && <td className="c-album ellipsis">{track.album}</td>}
+      {showAlbum && (
+        <td className="c-album ellipsis">
+          <MaybeLink to={trackAlbumPath(track)}>{track.album}</MaybeLink>
+        </td>
+      )}
       <td className="c-status">
         <StatusCell
           track={track}

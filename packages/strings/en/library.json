@@ -200,6 +200,11 @@
     "platforms": ["web"],
     "why": "The iOS empty state is one line"
   },
+  "library.playlists.noMatch.empty": {
+    "text": "No playlists match.",
+    "platforms": ["web"],
+    "why": "The iOS playlist list does not send the playlist search q yet"
+  },
   "library.playlists.loading.status": {
     "text": "Loading your playlists…",
     "platforms": ["web"],

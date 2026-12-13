@@ -95,6 +95,7 @@ export function createHttpPlaylistsPort(client: ApiClient): PlaylistsPort {
         await client.get(
           route('/v1/playlists'),
           {
+            q: request.q === '' ? undefined : request.q,
             sort: request.sort,
             limit: request.limit,
             offset: request.offset > 0 ? request.offset : undefined,

@@ -121,7 +121,7 @@ describe('the library playlists', () => {
     expect(link).toHaveAttribute('href', '/library/playlists/p%201');
     expect(rowOf('Morning')).toHaveTextContent('2 songs');
     expect(asked).toEqual(['recent']);
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Playlists' })).toHaveAttribute(
       'aria-pressed',
       'true',

@@ -782,6 +782,16 @@ label {
   text-decoration: none;
 }
 
+.quiet-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.quiet-link:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
 .cell-title a.name:hover {
   text-decoration: underline;
 }

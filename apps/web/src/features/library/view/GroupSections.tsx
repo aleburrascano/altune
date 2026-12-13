@@ -119,13 +119,14 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
 }
 
 interface PlaylistsSectionProps {
+  q: string;
   sort: 'recent' | 'az';
   onNew: () => void;
 }
 
-export function PlaylistsSection({ sort, onNew }: PlaylistsSectionProps) {
+export function PlaylistsSection({ q, sort, onNew }: PlaylistsSectionProps) {
   const { playlists } = useLibraryPorts();
-  const query = useInfiniteQuery(playlistsOptions(playlists, sort));
+  const query = useInfiniteQuery(playlistsOptions(playlists, q, sort));
   const items = loadedItems(query.data);
   return (
     <PagedBody
@@ -134,13 +135,17 @@ export function PlaylistsSection({ sort, onNew }: PlaylistsSectionProps) {
       failed={strings.library.playlists.failed}
       retryAction="library-browse.playlists.retry"
       loadingText={strings.library.playlists.loading.status}
-      emptyTitle={strings.library.playlists.none.title}
-      emptyText={strings.library.playlists.none.body}
+      emptyTitle={q === '' ? strings.library.playlists.none.title : undefined}
+      emptyText={
+        q === '' ? strings.library.playlists.none.body : strings.library.playlists.noMatch.empty
+      }
       emptyAction={
-        <ActionButton action="playlists.new.open" className="btn" onAct={onNew}>
-          <Icon name="add" size={18} />
-          {strings.library.playlist.new.action}
-        </ActionButton>
+        q === '' ? (
+          <ActionButton action="playlists.new.open" className="btn" onAct={onNew}>
+            <Icon name="add" size={18} />
+            {strings.library.playlist.new.action}
+          </ActionButton>
+        ) : undefined
       }
     >
       <LinkCards

@@ -37,7 +37,11 @@ function Section({ params, onNewPlaylist }: SectionProps) {
   switch (params.chip) {
     case 'playlists':
       return (
-        <PlaylistsSection sort={params.sort === 'az' ? 'az' : 'recent'} onNew={onNewPlaylist} />
+        <PlaylistsSection
+          q={params.q}
+          sort={params.sort === 'az' ? 'az' : 'recent'}
+          onNew={onNewPlaylist}
+        />
       );
     case 'tracks':
       return (
@@ -114,11 +118,7 @@ export function LibraryScreen() {
         chip={params.chip}
         sort={params.sort}
         text={text}
-        hint={
-          params.chip !== 'playlists' && typed !== '' && typed.length < MIN_QUERY_LENGTH
-            ? SHORT_HINT
-            : null
-        }
+        hint={typed !== '' && typed.length < MIN_QUERY_LENGTH ? SHORT_HINT : null}
         onText={setText}
         onSubmit={() => {
           change({ q: searchableText(text) }, 'replace');

@@ -20,6 +20,8 @@ export function trackOf(overrides: Partial<LibraryTrack> = {}): LibraryTrack {
     artworkUrl: null,
     durationSeconds: 215,
     trackNumber: null,
+    albumKey: 'album-identity-1',
+    artistKey: 'artist-identity-1',
     status: 'ready',
     ...overrides,
   };

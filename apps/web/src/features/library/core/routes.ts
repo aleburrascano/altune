@@ -1,4 +1,4 @@
-import type { AlbumGroup, ArtistGroup, Playlist } from '@features/library/core/types';
+import type { AlbumGroup, ArtistGroup, LibraryTrack, Playlist } from '@features/library/core/types';
 
 export const LIBRARY_PATH = '/library';
 
@@ -44,6 +44,26 @@ export function artistPath(artist: ArtistGroup): string {
     subtitle: null,
     year: null,
     artworkUrl: artist.artworkUrl,
+  });
+}
+
+export function trackAlbumPath(track: LibraryTrack): string | null {
+  if (track.albumKey === null || track.album === null) return null;
+  return withHint(`${LIBRARY_PATH}/albums/${encodeURIComponent(track.albumKey)}`, {
+    title: track.album,
+    subtitle: track.artist,
+    year: null,
+    artworkUrl: null,
+  });
+}
+
+export function trackArtistPath(track: LibraryTrack): string | null {
+  if (track.artistKey === null) return null;
+  return withHint(`${LIBRARY_PATH}/artists/${encodeURIComponent(track.artistKey)}`, {
+    title: track.artist,
+    subtitle: null,
+    year: null,
+    artworkUrl: null,
   });
 }
 

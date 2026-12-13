@@ -1086,6 +1086,9 @@ export const strings = {
       loading: {
         status: 'Loading your playlists…',
       },
+      noMatch: {
+        empty: 'No playlists match.',
+      },
       none: {
         body: 'Make one with New playlist, then add songs from your library.',
         title: 'No playlists yet',

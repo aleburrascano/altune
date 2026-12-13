@@ -212,7 +212,12 @@ describe('the playlists port over HTTP', () => {
       }),
     ]);
 
-    const page = await playlists.list({ sort: 'az', offset: SECOND_PAGE, limit: PAGE_SIZE });
+    const page = await playlists.list({
+      q: '',
+      sort: 'az',
+      offset: SECOND_PAGE,
+      limit: PAGE_SIZE,
+    });
 
     expect(script.requests[0]?.url).toBe(`${BASE}/v1/playlists?sort=az&limit=50&offset=50`);
     expect(page.items[0]).toEqual({
@@ -221,6 +226,19 @@ describe('the playlists port over HTTP', () => {
       trackCount: 2,
       artworkUrls: ['https://img.example.com/1.jpg'],
     });
+  });
+
+  it('sends the search text as q, and none when it is blank', async () => {
+    const { script, playlists } = wired([
+      jsonReply(STATUS_OK, { items: [], total: 0 }),
+      jsonReply(STATUS_OK, { items: [], total: 0 }),
+    ]);
+
+    await playlists.list({ q: 'morning', sort: 'recent', offset: 0, limit: PAGE_SIZE });
+    await playlists.list({ q: '', sort: 'recent', offset: 0, limit: PAGE_SIZE });
+
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/playlists?q=morning&sort=recent&limit=50`);
+    expect(script.requests[1]?.url).toBe(`${BASE}/v1/playlists?sort=recent&limit=50`);
   });
 
   it('reads a playlist with its tracks and length', async () => {
@@ -358,5 +376,36 @@ describe('reordering a playlist over HTTP', () => {
     const { playlists } = wired([jsonReply(STATUS_INVALID, { detail: 'bad', code: 'bad' })]);
 
     await expect(playlists.reorder('p-1', ['a'])).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('the group keys of a track over HTTP', () => {
+  it('reads the album and artist keys, and none for a legacy track', async () => {
+    const { library } = wired([
+      jsonReply(STATUS_OK, {
+        items: [
+          trackDtoFactory.build({ id: 'a' }),
+          { ...trackDtoFactory.build({ id: 'b' }), album_identity_key: null },
+        ],
+        total: 2,
+        offset: 0,
+        limit: 50,
+        has_more: false,
+      }),
+    ]);
+
+    const page = await library.tracks({
+      q: '',
+      sort: null,
+      offset: 0,
+      limit: PAGE_SIZE,
+      scope: { by: 'all' },
+    });
+
+    expect(page.items[0]).toMatchObject({
+      albumKey: 'album-identity-1',
+      artistKey: 'artist-identity-1',
+    });
+    expect(page.items[1]).toMatchObject({ albumKey: null, artistKey: 'artist-identity-1' });
   });
 });

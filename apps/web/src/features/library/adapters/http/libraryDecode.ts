@@ -35,6 +35,8 @@ function parseTrack(value: unknown, at: string): LibraryTrack {
     durationSeconds: numberOrNull(fields.duration_seconds, `${at}.duration_seconds`),
     album: textOrNull(fields.album, `${at}.album`),
     trackNumber: numberOrNull(fields.track_number, `${at}.track_number`),
+    albumKey: textOrNull(fields.album_identity_key, `${at}.album_identity_key`),
+    artistKey: textOrNull(fields.artist_identity_key, `${at}.artist_identity_key`),
   };
 }
 

@@ -2,12 +2,17 @@ import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHar
 import type { AlbumRequest } from '@features/library/ports/libraryPorts';
 import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
-import { albumOf, trackOf, trackPageOf } from '@testing/libraryFakes';
-import { screen, within } from '@testing-library/react';
+import { albumOf, playlistOf, trackOf, trackPageOf } from '@testing/libraryFakes';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const SERVER_ERROR = 500;
 const ARTIST = '/library/artists/art-1?title=Ada+Artist';
+
+async function findAlbumCard(name: string): Promise<HTMLElement> {
+  const section = await screen.findByRole('region', { name: 'Albums' });
+  return within(section).findByRole('link', { name });
+}
 
 function songs() {
   return () => Promise.resolve(trackPageOf([trackOf({ id: 'a', title: 'First Light' })]));
@@ -29,7 +34,7 @@ describe('the albums section of an artist page', () => {
       ARTIST,
     );
 
-    const link = await screen.findByRole('link', { name: 'Dawn' });
+    const link = await findAlbumCard('Dawn');
 
     expect(asked[0]).toMatchObject({ artistKey: 'art-1', q: '', sort: null });
     expect(link.getAttribute('href')).toContain('/library/albums/album-identity-1?');
@@ -64,7 +69,7 @@ describe('the albums section of an artist page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your albums.");
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByRole('link', { name: 'Dawn' })).toBeVisible();
+    expect(await findAlbumCard('Dawn')).toBeVisible();
   });
 
   it('does not ask for albums on an album page', async () => {
@@ -97,7 +102,7 @@ describe('the albums section of an artist page', () => {
       }),
       ARTIST,
     );
-    await screen.findByRole('link', { name: 'Dawn' });
+    await findAlbumCard('Dawn');
     await screen.findByText('First Light');
 
     await expectAccessible();
@@ -149,5 +154,47 @@ describe('the empty states', () => {
     await screen.findByRole('heading', { name: 'No songs yet' });
 
     await expectAccessible();
+  });
+});
+
+describe('the search of the playlists', () => {
+  it('shows the search box on the Playlists chip and sends what is typed as q', async () => {
+    const asked: string[] = [];
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          list: (request) => {
+            asked.push(request.q);
+            return Promise.resolve({ items: [playlistOf({ name: 'Morning' })], total: 1 });
+          },
+        },
+      }),
+      '/library',
+    );
+    await screen.findByRole('link', { name: 'Morning' });
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search your library' }), 'mor{Enter}');
+
+    await waitFor(() => {
+      expect(asked).toContain('mor');
+    });
+    expect(asked[0]).toBe('');
+  });
+
+  it('keeps what the address carries, and says nothing matched without offering New playlist', async () => {
+    renderLibrary(portsWith({}), '/library?q=zzz');
+
+    expect(await screen.findByText('No playlists match.')).toBeVisible();
+    expect(screen.getByRole('searchbox')).toHaveValue('zzz');
+    expect(screen.getAllByRole('button', { name: 'New playlist' })).toHaveLength(1);
+  });
+
+  it('asks for two characters, as the other searches do', async () => {
+    const user = renderLibrary(portsWith({}), '/library');
+    await screen.findByRole('heading', { name: 'No playlists yet' });
+
+    await user.type(screen.getByRole('searchbox'), 'a');
+
+    expect(screen.getByText('Type at least 2 characters to search.')).toBeVisible();
   });
 });

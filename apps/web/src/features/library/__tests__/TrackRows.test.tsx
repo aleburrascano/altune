@@ -224,3 +224,41 @@ describe('the row of the song that is playing', () => {
     await expectAccessible();
   });
 });
+
+describe('the album and artist of a row', () => {
+  function rows(tracks: ReturnType<typeof trackOf>[]) {
+    return renderLibrary(
+      portsWith({ library: { tracks: () => Promise.resolve(trackPageOf(tracks)) } }),
+      TRACKS,
+    );
+  }
+
+  it('link to the library album and artist pages from the track keys', async () => {
+    rows([trackOf({ id: 'a', albumKey: 'alb-1', artistKey: 'art-1' })]);
+    const row = enclosing(await screen.findByText('First Light'), 'tr');
+
+    expect(within(row).getByRole('link', { name: 'Ada Artist' })).toHaveAttribute(
+      'href',
+      '/library/artists/art-1?title=Ada+Artist',
+    );
+    expect(within(row).getByRole('link', { name: 'Dawn' })).toHaveAttribute(
+      'href',
+      '/library/albums/alb-1?title=Dawn&by=Ada+Artist',
+    );
+  });
+
+  it('are plain text when the server sent no key', async () => {
+    rows([trackOf({ id: 'a', albumKey: null, artistKey: null })]);
+    const row = enclosing(await screen.findByText('First Light'), 'tr');
+
+    expect(within(row).queryByRole('link')).toBeNull();
+    expect(within(row).getByText('Dawn')).toBeVisible();
+  });
+
+  it('a11y: a table with album and artist links has no axe violations', async () => {
+    rows([trackOf({ id: 'a' })]);
+    await screen.findByText('First Light');
+
+    await expectAccessible();
+  });
+});

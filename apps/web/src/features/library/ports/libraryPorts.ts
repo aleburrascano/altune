@@ -46,6 +46,7 @@ export interface LibraryPort {
 }
 
 export interface PlaylistListRequest {
+  readonly q: string;
   readonly sort: 'recent' | 'az';
   readonly offset: number;
   readonly limit: number;
