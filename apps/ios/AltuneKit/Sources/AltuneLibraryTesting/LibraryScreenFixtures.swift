@@ -97,6 +97,8 @@ struct CannedLibraryContentServer: LibraryContentServer {
         return FeaturingList(items: items, total: items.count)
     }
 
+    func facts(trackID: String) async throws(RequestFailure) -> TrackFacts? { nil }
+
     func deleteTrack(id: String) async throws(RequestFailure) {}
 
     func retryDownload(trackID: String) async throws(RequestFailure) {}
@@ -140,7 +142,12 @@ struct CannedPlaylistsServer: PlaylistsServer {
         AddOutcome(added: trackIDs.count, skipped: 0)
     }
 
-    func removeTracks(_ trackIDs: [String], from playlistID: String) async throws(RequestFailure) {}
+    func removeTracks(
+        _ trackIDs: [String],
+        from playlistID: String
+    ) async throws(RequestFailure) -> Int {
+        trackIDs.count
+    }
 
     func reorder(_ trackIDs: [String], in playlistID: String) async throws(RequestFailure) {}
 }

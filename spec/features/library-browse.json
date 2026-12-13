@@ -40,9 +40,11 @@
     {"id": "library-browse.track-delete.open", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.track-number.save", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.track-number.cancel", "screen": "library", "event": "action_performed"},
-    {"id": "library-browse.track-details.open", "screen": "library", "event": "action_performed", "absent": {"ios": "the iOS row menu has no song details sheet"}},
-    {"id": "library-browse.track-details.close", "screen": "library", "event": "action_performed", "absent": {"ios": "the iOS row menu has no song details sheet"}},
-    {"id": "library-browse.track-details.retry", "screen": "library", "event": "action_performed", "absent": {"ios": "the iOS row menu has no song details sheet"}},
+    {"id": "library-browse.track-details.open", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-details.close", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-details.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-album.open", "screen": "library", "event": "action_performed", "absent": {"web": "a web track row links the album name itself, a link records no action"}},
+    {"id": "library-browse.track-artist.open", "screen": "library", "event": "action_performed", "absent": {"web": "a web track row links the artist name itself, a link records no action"}},
     {"id": "library-browse.more.load", "screen": "library", "event": "action_performed", "absent": {"ios": "the iOS library loads the next page as the end of the list scrolls into view, with no button"}}
   ],
   "routes": [

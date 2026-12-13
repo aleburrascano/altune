@@ -93,9 +93,11 @@ public final class PlaylistDetailModel {
         return await playlists.delete(playlist)
     }
 
-    public func remove(_ track: LibraryEntry) async -> PlaylistOutcome<Void> {
+    public func remove(_ track: LibraryEntry) async -> PlaylistOutcome<String> {
         guard let playlist else { return .rejected(Self.notLoaded) }
-        return await refreshing(await playlists.removeTracks([track.id], from: playlist))
+        let name = playlist.name
+        let outcome = await refreshing(await playlists.removeTracks([track.id], from: playlist))
+        return outcome.map { LibraryDisplay.removed($0, from: name) }
     }
 
     public func canMove(_ track: LibraryEntry, by step: Int) -> Bool {

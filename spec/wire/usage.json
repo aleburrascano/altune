@@ -1,9 +1,4 @@
 {
-  "AcquisitionFactsResponse.completed_at": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
   "AcquisitionFactsResponse.download_ms": {
     "absent": {
       "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
@@ -13,11 +8,6 @@
     "pending": {
       "ios": "#4455",
       "web": "#4455"
-    }
-  },
-  "AcquisitionFactsResponse.measured_seconds": {
-    "pending": {
-      "ios": "#4435"
     }
   },
   "AcquisitionFactsResponse.queue_wait_ms": {
@@ -35,34 +25,14 @@
       "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
     }
   },
-  "AcquisitionFactsResponse.source_codec": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
-  "AcquisitionFactsResponse.source_kbps": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
   "AcquisitionFactsResponse.store_ms": {
     "absent": {
       "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
     }
   },
-  "AcquisitionFactsResponse.stored_bytes": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
   "AcquisitionFactsResponse.tag_ms": {
     "absent": {
       "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
-    }
-  },
-  "AcquisitionFactsResponse.target_seconds": {
-    "pending": {
-      "ios": "#4435"
     }
   },
   "AcquisitionFactsResponse.update_track_ms": {
@@ -500,31 +470,11 @@
   "PlaylistDeleted.correlation_id": {
     "retire": "#4439"
   },
-  "PlaylistDetailResponse.created_at": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
-  "PlaylistDetailResponse.updated_at": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
   "PlaylistRenamed.correlation_id": {
     "retire": "#4439"
   },
   "PlaylistReordered.correlation_id": {
     "retire": "#4439"
-  },
-  "PlaylistResponse.created_at": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
-  "PlaylistResponse.updated_at": {
-    "pending": {
-      "ios": "#4435"
-    }
   },
   "Problem.code": {
     "absent": {
@@ -660,11 +610,6 @@
       "ios": "#4436"
     }
   },
-  "RemoveTracksFromPlaylistResponse.removed": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
   "SearchFeaturedArtistDTO.deezer_id": {
     "retire": "#4439"
   },
@@ -762,26 +707,6 @@
   },
   "TrackDeleted.correlation_id": {
     "retire": "#4439"
-  },
-  "TrackDTO.added_at": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
-  "TrackDTO.album_artist": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
-  "TrackDTO.album_identity_key": {
-    "pending": {
-      "ios": "#4435"
-    }
-  },
-  "TrackDTO.artist_identity_key": {
-    "pending": {
-      "ios": "#4435"
-    }
   },
   "TrackDTO.failure_message": {
     "absent": {

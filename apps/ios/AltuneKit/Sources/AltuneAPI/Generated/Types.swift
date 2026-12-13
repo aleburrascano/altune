@@ -49,7 +49,6 @@ public protocol APIProtocol: Sendable {
     func deleteV1PlaylistsPlaylistIdTracks(_ input: Operations.DeleteV1PlaylistsPlaylistIdTracks.Input) async throws -> Operations.DeleteV1PlaylistsPlaylistIdTracks.Output
     func postV1PlaylistsPlaylistIdTracksBatch(_ input: Operations.PostV1PlaylistsPlaylistIdTracksBatch.Input) async throws -> Operations.PostV1PlaylistsPlaylistIdTracksBatch.Output
     func patchV1PlaylistsPlaylistIdTracksReorder(_ input: Operations.PatchV1PlaylistsPlaylistIdTracksReorder.Input) async throws -> Operations.PatchV1PlaylistsPlaylistIdTracksReorder.Output
-    func deleteV1PlaylistsPlaylistIdTracksTrackId(_ input: Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Input) async throws -> Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Output
     func postV1PublicAuthFailures(_ input: Operations.PostV1PublicAuthFailures.Input) async throws -> Operations.PostV1PublicAuthFailures.Output
     func postV1TelemetryEvents(_ input: Operations.PostV1TelemetryEvents.Input) async throws -> Operations.PostV1TelemetryEvents.Output
     func getV1Tracks(_ input: Operations.GetV1Tracks.Input) async throws -> Operations.GetV1Tracks.Output
@@ -430,15 +429,6 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
-        ))
-    }
-    public func deleteV1PlaylistsPlaylistIdTracksTrackId(
-        path: Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Input.Path,
-        headers: Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Input.Headers = .init()
-    ) async throws -> Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Output {
-        try await deleteV1PlaylistsPlaylistIdTracksTrackId(Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Input(
-            path: path,
-            headers: headers
         ))
     }
     public func postV1PublicAuthFailures(

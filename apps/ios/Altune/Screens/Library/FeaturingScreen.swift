@@ -13,6 +13,7 @@ struct FeaturingScreen: View {
     @State private var topMatch: TopMatchModel
     @State private var playlists: PlaylistsModel
     @State private var removing: LibraryEntry?
+    @State private var detailing: LibraryEntry?
     @State private var adding: [String] = []
     @State private var isAdding = false
     @State private var notice: String?
@@ -72,6 +73,9 @@ struct FeaturingScreen: View {
             }
         } message: { _ in
             Text(Strings.Library.Track.DeleteDialog.body)
+        }
+        .sheet(item: $detailing) { track in
+            TrackDetailsSheet(model: model.actions.details(of: track))
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
@@ -168,6 +172,7 @@ struct FeaturingScreen: View {
                         adding = [track.id]
                         isAdding = true
                     },
+                    onShowDetails: { detailing = track },
                     removal: TrackMenuItems.Removal(
                         name: .libraryBrowseTrackDeleteOpen,
                         title: Strings.Library.Track.DeleteFromLibrary.action, icon: Icon.delete,

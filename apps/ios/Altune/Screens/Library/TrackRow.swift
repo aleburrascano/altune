@@ -99,6 +99,11 @@ struct TrackRow<MenuItems: View>: View {
     }
 }
 
+struct TrackLinks {
+    let scope: TrackScope
+    let onOpen: @MainActor (LibraryRoute) -> Void
+}
+
 struct TrackMenuItems: View {
     struct Removal {
         let name: ActionName
@@ -114,6 +119,8 @@ struct TrackMenuItems: View {
     var onSelect: (@MainActor () -> Void)?
     var onAddToPlaylist: (@MainActor () -> Void)?
     var onSetTrackNumber: (@MainActor () -> Void)?
+    var onShowDetails: (@MainActor () -> Void)?
+    var links: TrackLinks?
     var move: Move?
     let removal: Removal
 
@@ -141,6 +148,27 @@ struct TrackMenuItems: View {
         if let onAddToPlaylist {
             ActionButton(.playlistsPickerOpen, perform: onAddToPlaylist) {
                 Label(Strings.Library.AddToPlaylist.action, systemImage: Icon.addCircle.systemName)
+            }
+        }
+        if let onShowDetails {
+            ActionButton(.libraryBrowseTrackDetailsOpen, perform: onShowDetails) {
+                Label(Strings.Library.Track.Details.action, systemImage: Icon.track.systemName)
+            }
+        }
+        if let links {
+            if let link = track.albumLink(outside: links.scope) {
+                ActionButton(.libraryBrowseTrackAlbumOpen) {
+                    links.onOpen(.album(GroupTarget(link)))
+                } label: {
+                    Label(Strings.Library.Track.Album.action, systemImage: Icon.album.systemName)
+                }
+            }
+            if let link = track.artistLink(outside: links.scope) {
+                ActionButton(.libraryBrowseTrackArtistOpen) {
+                    links.onOpen(.artist(GroupTarget(link)))
+                } label: {
+                    Label(Strings.Library.Track.Artist.action, systemImage: Icon.artist.systemName)
+                }
             }
         }
         if track.status == .ready, let offline {

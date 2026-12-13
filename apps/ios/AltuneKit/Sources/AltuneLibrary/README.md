@@ -13,7 +13,7 @@ The order of every list is the `sort` the server was asked for (`recent`, `az`, 
 
 ## Playlist writes
 
-- Adding and removing are one batch call each (`POST .../tracks/batch`, `DELETE .../tracks`), so the count the server returns stays right. Exactly one track goes through its own route (`POST .../tracks`, `DELETE .../tracks/{trackId}`); a 409 on the single add reads as skipped.
+- Adding and removing are one batch call each (`POST .../tracks/batch`, `DELETE .../tracks`), so the count the server returns stays right. Exactly one track is added through its own route (`POST .../tracks`; a 409 reads as skipped), but one removal is still the batch `DELETE .../tracks`, as on the web, so the toast shows the count the server returns.
 - `PlaylistDetailModel.move` sends the whole new order to `PATCH .../tracks/reorder`, one step up or down, and reads the playlist again.
 - A create always sends an `Idempotency-Key`. `PlaylistsModel` keeps the key of a create that has not succeeded, so the same name sent again after a lost answer makes no second playlist; a different name gets a new key, and a success retires the key. The OpenAPI spec declares the header on `POST /v1/playlists`, so the generated client sends it.
 - One playlist change runs at a time; a second one sends nothing and says `busy`.

@@ -485,6 +485,8 @@ export type ActionName =
   | 'library-browse.query.clear'
   | 'library-browse.query.submit'
   | 'library-browse.shuffle'
+  | 'library-browse.track-album.open'
+  | 'library-browse.track-artist.open'
   | 'library-browse.track-delete.cancel'
   | 'library-browse.track-delete.open'
   | 'library-browse.track-details.close'

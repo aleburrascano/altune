@@ -265,6 +265,7 @@ extension Strings.Library.Playlist {
     public enum AddTracks {}
     public enum Busy {}
     public enum CreateNamed {}
+    public enum Created {}
     public enum Delete {}
     public enum DeleteDialog {}
     public enum DeleteNamed {}
@@ -282,6 +283,7 @@ extension Strings.Library.Playlist {
     public enum RenameNamed {}
     public enum Reorder {}
     public enum Summary {}
+    public enum Updated {}
     public static let empty = "This playlist is empty. Add songs from your library."
 }
 

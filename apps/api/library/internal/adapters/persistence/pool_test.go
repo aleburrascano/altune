@@ -648,9 +648,6 @@ func playlistRepoMethods(f repoFixture) []repoCall {
 		{"PostgresPlaylistRepository.ListForUser", func(ctx context.Context, p *pgxpool.Pool) error {
 			return errOf(repo(p).ListForUser(ctx, u, domain.PlaylistSortRecent, "", 10, 0))
 		}},
-		{"PostgresPlaylistRepository.RemoveTrack", func(ctx context.Context, p *pgxpool.Pool) error {
-			return errOf(repo(p).RemoveTrack(ctx, u, pl.ID, tr.ID()))
-		}},
 		{"PostgresPlaylistRepository.RemoveTracks", func(ctx context.Context, p *pgxpool.Pool) error {
 			return errOf(repo(p).RemoveTracks(ctx, u, pl.ID, ids))
 		}},

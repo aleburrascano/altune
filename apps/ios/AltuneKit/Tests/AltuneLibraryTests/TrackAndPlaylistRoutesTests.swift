@@ -31,20 +31,23 @@ struct TrackAndPlaylistRoutesTests {
         #expect(numbered.requests.first?.body == "{\"track_number\":7}")
     }
 
-    @Test("[playlists.track.add] [playlists.track.remove] one track goes through its own routes")
+    @Test("[playlists.track.add] [playlists.track.remove] one song: added alone, removed in batch")
     func singleRoutes() async throws {
-        let transport = StubTransport(status: 204, json: "")
+        let transport = StubTransport { sent in
+            sent.method == "DELETE" ? .json(200, "{\"removed\":1}") : .json(204, "")
+        }
         let playlists = servers(transport).playlists
 
         let outcome = try await playlists.addTracks(["a"], to: "p1")
-        try await playlists.removeTracks(["a"], from: "p1")
+        let removed = try await playlists.removeTracks(["a"], from: "p1")
 
         #expect(outcome == AddOutcome(added: 1, skipped: 0))
+        #expect(removed == 1)
         let sent = transport.requests.map { "\($0.method) \($0.path) \($0.body)" }
         #expect(
             sent == [
                 "POST /v1/playlists/p1/tracks {\"track_id\":\"a\"}",
-                "DELETE /v1/playlists/p1/tracks/a ",
+                "DELETE /v1/playlists/p1/tracks {\"track_ids\":[\"a\"]}",
             ])
     }
 

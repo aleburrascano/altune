@@ -32,7 +32,7 @@ struct OpenAPIServersTests {
                 LibraryEntry(
                     id: "t1", title: "Song", artist: "Daft Punk", album: "Discovery",
                     artworkURL: URL(string: "https://img.altune.test/a.jpg"),
-                    durationSeconds: 246, status: .ready)
+                    durationSeconds: 246, status: .ready, addedAt: Self.jan1)
             ])
     }
 
@@ -164,7 +164,8 @@ struct OpenAPIServersTests {
             playlist
                 == Playlist(
                     id: "p1", name: "Road", trackCount: 2,
-                    artworkURLs: [URL(string: "https://img.altune.test/a.jpg")!]))
+                    artworkURLs: [URL(string: "https://img.altune.test/a.jpg")!],
+                    createdAt: Self.jan1, updatedAt: Self.jan1))
     }
 
     @Test("other calls carry no idempotency key, and two creates at once keep their own keys")
@@ -198,9 +199,10 @@ struct OpenAPIServersTests {
         _ = try await playlists.rename(id: "p1", to: "Gym")
         try await playlists.delete(id: "p1")
         let outcome = try await playlists.addTracks(["a", "b", "c"], to: "p1")
-        try await playlists.removeTracks(["a", "b"], from: "p1")
+        let removed = try await playlists.removeTracks(["a", "b"], from: "p1")
 
         #expect(outcome == AddOutcome(added: 2, skipped: 1))
+        #expect(removed == 2)
         let sent = transport.requests.map { "\($0.method) \($0.path) \($0.body)" }
         #expect(
             sent == [
@@ -255,5 +257,54 @@ struct OpenAPIServersTests {
         try await servers(transport).maintenance.clearSearchHistory()
         #expect(transport.requests.first?.method == "DELETE")
         #expect(transport.requests.first?.path == "/v1/discovery/search-history")
+    }
+}
+
+extension OpenAPIServersTests {
+    fileprivate static let jan1 = Date(timeIntervalSince1970: 1_767_225_600)
+
+    @Test("a track row keeps the date added, the album artist and the album and artist keys")
+    func trackLinksAndDates() async throws {
+        let transport = StubTransport(
+            json: Json.tracks([
+                """
+                {"id":"t9","title":"Song","artist":"Ada","identity_key":"k","album":"Dawn",
+                 "album_artist":"Various Artists","album_identity_key":"alb/1",
+                 "artist_identity_key":"art 1","duration_seconds":10,
+                 "added_at":"2026-03-05T12:00:00Z","acquisition_status":"ready"}
+                """
+            ]))
+
+        let page = try await servers(transport).library.tracks(in: .all, PageRequest())
+
+        let track = try #require(page.items.first)
+        #expect(track.addedAt == Date(timeIntervalSince1970: 1_772_712_000))
+        #expect(track.albumArtist == "Various Artists")
+        #expect(
+            track.albumLink
+                == GroupLink(identityKey: "alb/1", title: "Dawn", subtitle: "Various Artists"))
+        #expect(track.artistLink == GroupLink(identityKey: "art 1", title: "Ada"))
+    }
+
+    @Test("the file facts of a song come from its status, and none when the server sent none")
+    func facts() async throws {
+        let withFacts = StubTransport(
+            json: """
+                {"id":"t1","acquisition_status":"ready","server_facts":
+                 {"completed_at":"2026-03-06T08:00:00Z","elapsed_ms":9000,"measured_seconds":214.6,
+                  "target_seconds":215,"source_codec":"opus","source_kbps":160,"stored_bytes":4250000}}
+                """)
+        let found = try await servers(withFacts).library.facts(trackID: "t1")
+        #expect(withFacts.requests.first?.method == "GET")
+        #expect(withFacts.requests.first?.path == "/v1/tracks/t1/status")
+        #expect(
+            found
+                == TrackFacts(
+                    completedAt: Date(timeIntervalSince1970: 1_772_784_000),
+                    measuredSeconds: 214.6, targetSeconds: 215, codec: "opus", kbps: 160,
+                    storedBytes: 4_250_000))
+
+        let without = StubTransport(json: "{\"id\":\"t1\",\"acquisition_status\":\"pending\"}")
+        #expect(try await servers(without).library.facts(trackID: "t1") == nil)
     }
 }

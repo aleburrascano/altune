@@ -497,39 +497,6 @@ func (r *PostgresPlaylistRepository) AddTracks(ctx context.Context, userId share
 	return added, nil
 }
 
-func (r *PostgresPlaylistRepository) RemoveTrack(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) (bool, error) {
-	ctx, cancel := withDBTimeout(ctx, r.metrics)
-	defer cancel()
-
-	removed := false
-	err := r.withOwnedPlaylistLock(ctx, playlistId, userId, func(tx pgx.Tx) error {
-		var position int
-		err := tx.QueryRow(ctx,
-			`DELETE FROM playlist_tracks WHERE playlist_id = $1 AND track_id = $2 RETURNING position`,
-			playlistId.UUID(), trackId.UUID(),
-		).Scan(&position)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("remove track %s from playlist %s: %w", trackId.UUID(), playlistId.UUID(), err)
-		}
-		removed = true
-		_, err = tx.Exec(ctx,
-			`UPDATE playlist_tracks SET position = position - 1 WHERE playlist_id = $1 AND position > $2`,
-			playlistId.UUID(), position,
-		)
-		if err != nil {
-			return fmt.Errorf("close the position gap in playlist %s: %w", playlistId.UUID(), err)
-		}
-		return nil
-	})
-	if err != nil {
-		return false, err
-	}
-	return removed, nil
-}
-
 func (r *PostgresPlaylistRepository) RemoveTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()

@@ -173,23 +173,6 @@ func (s *PlaylistMembershipService) ownedDistinct(ctx context.Context, userId sh
 	return out, nil
 }
 
-func (s *PlaylistMembershipService) RemoveTrack(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error {
-	removed, err := s.playlistRepo.RemoveTrack(ctx, userId, playlistId, trackId)
-	if err != nil {
-		return membershipWriteError(ctx, "remove track from playlist", err)
-	}
-	if !removed {
-		return nil
-	}
-	slog.InfoContext(ctx, "track removed from playlist",
-		"playlist_id", playlistId.String(), logging.KeyTrackID, trackId.String())
-	s.events.Publish(ctx, userId, events.TrackRemovedFromPlaylist{
-		PlaylistID: playlistId.String(),
-		TrackID:    trackId.String(),
-	})
-	return nil
-}
-
 func (s *PlaylistMembershipService) RemoveTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) (int, error) {
 	if len(trackIds) > MaxPlaylistBatchSize {
 		return 0, domain.NewValidationError("too many tracks in one request")

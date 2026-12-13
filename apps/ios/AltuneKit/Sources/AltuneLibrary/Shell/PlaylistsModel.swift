@@ -12,6 +12,14 @@ public enum PlaylistOutcome<Value: Sendable>: Sendable {
 extension PlaylistOutcome: Equatable where Value: Equatable {}
 
 extension PlaylistOutcome {
+    func map<Mapped: Sendable>(_ transform: (Value) -> Mapped) -> PlaylistOutcome<Mapped> {
+        switch self {
+        case .done(let value): .done(transform(value))
+        case .rejected(let text): .rejected(text)
+        case .busy: .busy
+        }
+    }
+
     public static var busyText: String {
         Strings.Library.Playlist.Busy.failed
     }
@@ -159,14 +167,14 @@ public final class PlaylistsModel {
     public func removeTracks(
         _ trackIDs: [String],
         from playlist: Playlist
-    ) async -> PlaylistOutcome<Void> {
+    ) async -> PlaylistOutcome<Int> {
         guard !trackIDs.isEmpty else {
             return .rejected(Strings.Library.Playlist.RemoveTrack.None.failed)
         }
         let failed = {
             Strings.Library.Playlist.RemoveFromNamed.failed(name: playlist.name, reason: $0)
         }
-        return await change(.remove, failed) { () throws(RequestFailure) in
+        return await change(.remove, failed) { () throws(RequestFailure) -> Int in
             try await server.removeTracks(trackIDs, from: playlist.id)
         }
     }

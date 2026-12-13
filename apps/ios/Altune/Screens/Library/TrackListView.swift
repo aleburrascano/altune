@@ -8,6 +8,7 @@ struct TrackListView: View {
     let tracks: TrackListModel
     let playlists: PlaylistsModel
     let emptyText: String
+    let links: TrackLinks
     let onNotice: (String?) -> Void
 
     @State private var removing: LibraryEntry?
@@ -15,6 +16,7 @@ struct TrackListView: View {
     @State private var isAdding = false
     @State private var numbering: LibraryEntry?
     @State private var numberText = ""
+    @State private var detailing: LibraryEntry?
 
     var body: some View {
         PagedBody(
@@ -67,6 +69,9 @@ struct TrackListView: View {
                 role: .cancel
             ) {}
         }
+        .sheet(item: $detailing) { track in
+            TrackDetailsSheet(model: tracks.actions.details(of: track))
+        }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
                 onNotice(text)
@@ -107,6 +112,8 @@ struct TrackListView: View {
                         numberText = ""
                         numbering = track
                     },
+                    onShowDetails: { detailing = track },
+                    links: links,
                     removal: TrackMenuItems.Removal(
                         name: .libraryBrowseTrackDeleteOpen,
                         title: Strings.Library.Track.DeleteFromLibrary.action, icon: Icon.delete,

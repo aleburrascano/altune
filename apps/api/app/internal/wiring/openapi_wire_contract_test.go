@@ -363,7 +363,6 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	add(http.MethodPost, "/v1/playlists/{playlistId}/tracks", tracksPath, `{"track_id":"`+d+`"}`, playlistRows(tracksPlaylist))
 	add(http.MethodPost, "/v1/playlists/{playlistId}/tracks/batch", tracksPath+"/batch", `{"track_ids":`+ids3(e)+`}`, playlistRows(tracksPlaylist))
 	add(http.MethodPatch, "/v1/playlists/{playlistId}/tracks/reorder", tracksPath+"/reorder", `{"track_ids":`+ids3(e, d, c, b)+`}`, playlistRows(tracksPlaylist))
-	add(http.MethodDelete, "/v1/playlists/{playlistId}/tracks/{trackId}", tracksPath+"/"+b, ``, playlistRows(tracksPlaylist))
 	replays["POST /v1/public/telemetry/events"] = open
 	add(http.MethodPost, "/v1/tracks", "/v1/tracks", `{"title":"Created Once","artist":"Replay Artist"}`, catalogAndJobs)
 	add(http.MethodPost, "/v1/tracks/featured-backfill", "/v1/tracks/featured-backfill?limit=10&offset=0", ``, catalogAndJobs)

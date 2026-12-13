@@ -486,56 +486,6 @@ func TestPlaylistMembershipService_AddTracks_SendsEachRepeatedTrackOnce(t *testi
 	}
 }
 
-func TestPlaylistMembershipService_RemoveTrack(t *testing.T) {
-	ctx := t.Context()
-	userId := librarytest.UserId()
-	errRepo := errors.New("db error")
-
-	tests := []struct {
-		name    string
-		setup   func(*memory.PlaylistRepo) (domain.PlaylistId, domain.TrackId)
-		wantErr error
-	}{
-		{
-			name: "track removed from playlist",
-			setup: func(plRepo *memory.PlaylistRepo) (domain.PlaylistId, domain.TrackId) {
-				pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
-				trackId := librarytest.NewTrackId()
-				return pl.ID, trackId
-			},
-			wantErr: nil,
-		},
-		{
-			name: "playlist not found returns ErrPlaylistNotFound",
-			setup: func(plRepo *memory.PlaylistRepo) (domain.PlaylistId, domain.TrackId) {
-				return librarytest.NewPlaylistId(), librarytest.NewTrackId()
-			},
-			wantErr: domain.ErrPlaylistNotFound,
-		},
-		{
-			name: "repo error propagates",
-			setup: func(plRepo *memory.PlaylistRepo) (domain.PlaylistId, domain.TrackId) {
-				plRepo.ErrOnRemoveTrack = errRepo
-				return librarytest.NewPlaylistId(), librarytest.NewTrackId()
-			},
-			wantErr: errRepo,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			plRepo := memory.NewPlaylistRepo()
-			trRepo := memory.NewTrackRepo()
-			playlistId, trackId := tt.setup(plRepo)
-			svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
-
-			err := svc.RemoveTrack(ctx, userId, playlistId, trackId)
-
-			librarytest.RefusedWith(t, err, tt.wantErr)
-		})
-	}
-}
-
 func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 	ctx := t.Context()
 	userId := librarytest.UserId()
@@ -614,8 +564,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		plRepo.ErrOnGetTrackOrder = errRepo
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{first}, 1)
-		requireNoError(t, svc.RemoveTrack(ctx, userId, pl.ID, second))
+		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{first, second}, 2)
 		if len(pl.Tracks) != 0 {
 			t.Fatalf("tracks = %v, want none", pl.Tracks)
 		}
@@ -780,7 +729,7 @@ func (r *playlistEditedAfterRead) GetTrackOrder(ctx context.Context, playlistId 
 	if err != nil || !found {
 		return ids, found, errtest.Surface(err)
 	}
-	if _, err := r.RemoveTrack(ctx, userId, playlistId, ids[0]); err != nil {
+	if _, err := r.RemoveTracks(ctx, userId, playlistId, ids[:1]); err != nil {
 		return nil, false, errtest.Surface(err)
 	}
 	if err := r.AddTrack(ctx, userId, playlistId, r.added); err != nil {
@@ -873,9 +822,6 @@ func TestPlaylistMembershipService_ForeignWriteRefusedBelowLoadCheck(t *testing.
 			_, err := s.AddTracks(ctx, attacker, pl, []domain.TrackId{own})
 			return errtest.Surface(err)
 		}},
-		{"RemoveTrack", func(s *service.PlaylistMembershipService, pl domain.PlaylistId, members []domain.TrackId, _ domain.TrackId) error {
-			return s.RemoveTrack(ctx, attacker, pl, members[0])
-		}},
 		{"RemoveTracks", func(s *service.PlaylistMembershipService, pl domain.PlaylistId, members []domain.TrackId, _ domain.TrackId) error {
 			_, err := s.RemoveTracks(ctx, attacker, pl, members)
 			return errtest.Surface(err)
@@ -909,27 +855,6 @@ func TestPlaylistMembershipService_ForeignWriteRefusedBelowLoadCheck(t *testing.
 			}
 		})
 	}
-}
-
-func TestPlaylistMembershipService_RemoveTrack_LogsThePlaylistAndTrack(t *testing.T) {
-	logs := memory.CaptureAuditLogs(t)
-	userId := librarytest.UserId()
-	plRepo := memory.NewPlaylistRepo()
-	pl := librarytest.SeedPlaylist(t, plRepo, userId, "Mix")
-	trackId := librarytest.NewTrackId()
-	if err := pl.AddTrack(trackId, clock.Now()); err != nil {
-		t.Fatalf("seed track: %v", err)
-	}
-
-	svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
-	if err := svc.RemoveTrack(t.Context(), userId, pl.ID, trackId); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	memory.AssertAttrs(t, logs.Find(t, "track removed from playlist"), map[string]string{
-		"playlist_id": pl.ID.String(),
-		"track_id":    trackId.String(),
-	})
 }
 
 func TestPlaylistMembershipService_RemoveTracks_LogsThePlaylistAndTrack(t *testing.T) {
@@ -991,22 +916,6 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 
-	t.Run("remove track", func(t *testing.T) {
-		pub := &memory.RecordingPlaylistPublisher{}
-		plRepo := memory.NewPlaylistRepo()
-		track := librarytest.Track(t, librarytest.WithUser(userId))
-		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
-		_ = pl.AddTrack(track.ID(), clock.Now())
-		plRepo.SeedWithTracks(t, pl, []*domain.Track{track})
-		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, clock.Now)
-
-		requireNoError(t, svc.RemoveTrack(ctx, userId, pl.ID, track.ID()))
-		p := pub.LastFields("track_removed_from_playlist")
-		if p == nil || p["playlist_id"] != pl.ID.String() || p["track_id"] != track.ID().String() {
-			t.Fatalf("track_removed_from_playlist payload = %v", p)
-		}
-	})
-
 	t.Run("reorder", func(t *testing.T) {
 		pub := &memory.RecordingPlaylistPublisher{}
 		plRepo := memory.NewPlaylistRepo()
@@ -1066,7 +975,6 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 
 		_ = svc.AddTrack(ctx, userId, pl.ID, member.ID())
 		_, _ = svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{member.ID()})
-		_ = svc.RemoveTrack(ctx, userId, pl.ID, librarytest.NewTrackId())
 		_, _ = svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{librarytest.NewTrackId()})
 
 		if len(pub.Events) != 0 {

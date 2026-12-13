@@ -311,12 +311,12 @@ func TestPostgresPlaylistRepo_AddAndRemoveTrack(t *testing.T) {
 		t.Errorf("track position = %d, want 0", gotPl.Tracks[0].Position)
 	}
 
-	removed, err := playlistRepo.RemoveTrack(ctx, userId, pl.ID, track.ID())
+	removed, err := playlistRepo.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID()})
 	if err != nil {
-		t.Fatalf("RemoveTrack() error = %v", err)
+		t.Fatalf("RemoveTracks() error = %v", err)
 	}
-	if !removed {
-		t.Fatal("RemoveTrack() removed = false, want true for a member")
+	if len(removed) != 1 {
+		t.Fatalf("RemoveTracks() removed = %v, want the one member", removed)
 	}
 
 	gotPl2, gotTracks2, err := playlistRepo.GetWithTracks(ctx, pl.ID, userId)
@@ -516,9 +516,9 @@ func TestPostgresPlaylistRepo_OverCapPlaylist_StaysReadableAndStopsGrowing(t *te
 	})
 
 	t.Run("still removes", func(t *testing.T) {
-		removed, err := playlistRepo.RemoveTrack(ctx, userId, pl.ID, ids[0])
-		if err != nil || !removed {
-			t.Fatalf("RemoveTrack = %v, %v; want true, nil", removed, err)
+		removed, err := playlistRepo.RemoveTracks(ctx, userId, pl.ID, ids[:1])
+		if err != nil || len(removed) != 1 {
+			t.Fatalf("RemoveTracks = %v, %v; want one removed, nil", removed, err)
 		}
 	})
 }
@@ -562,10 +562,6 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 		}},
 		{"AddTracks", func() error {
 			_, err := playlistRepo.AddTracks(ctx, attacker, pl.ID, []domain.TrackId{outsider})
-			return errtest.Surface(err)
-		}},
-		{"RemoveTrack", func() error {
-			_, err := playlistRepo.RemoveTrack(ctx, attacker, pl.ID, tracks[0])
 			return errtest.Surface(err)
 		}},
 		{"RemoveTracks", func() error {
@@ -939,8 +935,8 @@ func TestPostgresPlaylistRepo_ReorderTracks_RefusesAPlanStaleFromARemoveAndAdd(t
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, 3)
 	plan := positionPlan(ids)
 
-	if _, err := repo.RemoveTrack(ctx, userId, pl.ID, ids[0]); err != nil {
-		t.Fatalf("RemoveTrack: %v", err)
+	if _, err := repo.RemoveTracks(ctx, userId, pl.ID, ids[:1]); err != nil {
+		t.Fatalf("RemoveTracks: %v", err)
 	}
 	addTrackToPlaylist(ctx, t, pool, userId, pl.ID)
 
@@ -960,8 +956,8 @@ func TestPostgresPlaylistRepo_ReorderTracks_RefusesAPlanStaleFromARemove(t *test
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, 3)
 	plan := positionPlan(ids)
 
-	if _, err := repo.RemoveTrack(ctx, userId, pl.ID, ids[0]); err != nil {
-		t.Fatalf("RemoveTrack: %v", err)
+	if _, err := repo.RemoveTracks(ctx, userId, pl.ID, ids[:1]); err != nil {
+		t.Fatalf("RemoveTracks: %v", err)
 	}
 
 	err := repo.ReorderTracks(ctx, userId, pl.ID, plan)
@@ -1261,22 +1257,6 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})
 
-	t.Run("RemoveTrack rewrites only the tail", func(t *testing.T) {
-		victim := order[len(order)-4]
-		counter.reset()
-		requireNoError(t, "RemoveTrack", svc.RemoveTrack(ctx, userId, pl.ID, victim))
-		counter.requireCost(t, "RemoveTrack near the end", len(order), 1, 4)
-		order = without(order, victim)
-		assertContiguousOrder(ctx, t, pool, pl.ID, order)
-	})
-
-	t.Run("RemoveTrack of a non-member writes nothing", func(t *testing.T) {
-		counter.reset()
-		requireNoError(t, "RemoveTrack(non-member)", svc.RemoveTrack(ctx, userId, pl.ID, librarytest.NewTrackId()))
-		counter.requireCost(t, "RemoveTrack(non-member)", len(order), 1, 0)
-		assertContiguousOrder(ctx, t, pool, pl.ID, order)
-	})
-
 	t.Run("RemoveTracks rewrites only the tail behind the first removed slot", func(t *testing.T) {
 		last := len(order) - 1
 		first, second := order[last-6], order[last-2]
@@ -1385,13 +1365,13 @@ func TestPostgresPlaylistRepo_RemoveTracks_KeepsOrderAcrossGaps(t *testing.T) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 
-	gone, err := playlistRepo.RemoveTrack(ctx, userId, pl.ID, ids[3])
-	if err != nil || !gone {
-		t.Fatalf("RemoveTrack(member) = %v, %v; want true, nil", gone, err)
+	gone, err := playlistRepo.RemoveTracks(ctx, userId, pl.ID, ids[3:4])
+	if err != nil || len(gone) != 1 {
+		t.Fatalf("RemoveTracks(one member) = %v, %v; want one removed, nil", gone, err)
 	}
 	want = []domain.TrackId{ids[0], ids[6], ids[7]}
 	if got := fetchOrder(ctx, t, pool, pl.ID); !sameOrder(got, want) {
-		t.Fatalf("order after RemoveTrack = %v, want %v", got, want)
+		t.Fatalf("order after the single removal = %v, want %v", got, want)
 	}
 }
 

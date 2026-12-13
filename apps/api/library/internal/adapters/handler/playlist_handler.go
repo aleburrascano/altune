@@ -214,25 +214,6 @@ func (h *PlaylistHandler) handleAddTracks(w http.ResponseWriter, r *http.Request
 	})
 }
 
-func (h *PlaylistHandler) handleRemoveTrack(w http.ResponseWriter, r *http.Request) {
-	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
-	if !ok {
-		return
-	}
-	trackId, ok := httpserver.PathID(w, r, "trackId", domain.ParseTrackId, "invalid track ID")
-	if !ok {
-		return
-	}
-
-	if err := h.membership.RemoveTrack(r.Context(), userId, playlistId, trackId); err != nil {
-		HandleError(w, r, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
 func (h *PlaylistHandler) handleRemoveTracks(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
@@ -311,8 +292,6 @@ func (h *PlaylistHandler) Routes() chi.Router {
 		asUser(), unlimited(), natural(),
 		apispec.Returns[PlaylistResponse](http.StatusOK), playlistBodyErrors())
 	apispec.Delete(r, "/{playlistId}", h.handleDelete, asUser(), unlimited(), natural(),
-		apispec.Status(http.StatusNoContent), playlistErrors())
-	apispec.Delete(r, "/{playlistId}/tracks/{trackId}", h.handleRemoveTrack, asUser(), unlimited(), natural(),
 		apispec.Status(http.StatusNoContent), playlistErrors())
 	apispec.Delete(r, "/{playlistId}/tracks", h.handleRemoveTracks, apispec.Body[RemoveTracksFromPlaylistRequest](),
 		asUser(), unlimited(), natural(),

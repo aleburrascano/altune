@@ -33,7 +33,8 @@ struct LibraryTab: View {
             .shellChrome()
             .navigationDestination(for: LibraryRoute.self) { route in
                 LibraryDestination(
-                    route: route, feature: feature, playlists: model.playlistsModel)
+                    route: route, feature: feature, playlists: model.playlistsModel,
+                    onOpen: { path.append($0) })
             }
         }
     }
@@ -43,6 +44,7 @@ struct LibraryDestination: View {
     let route: LibraryRoute
     let feature: LibraryFeature
     let playlists: PlaylistsModel
+    let onOpen: @MainActor (LibraryRoute) -> Void
 
     var body: some View {
         destination.screenView(route.screen)
@@ -51,15 +53,15 @@ struct LibraryDestination: View {
     @ViewBuilder private var destination: some View {
         switch route {
         case .playlist(let id):
-            PlaylistScreen(id: id, feature: feature, playlists: playlists)
+            PlaylistScreen(id: id, feature: feature, playlists: playlists, onOpen: onOpen)
         case .album(let target):
             GroupTracksScreen(
                 target: target, scope: .album(identityKey: target.identityKey), isArtist: false,
-                feature: feature, playlists: playlists)
+                feature: feature, playlists: playlists, onOpen: onOpen)
         case .artist(let target):
             GroupTracksScreen(
                 target: target, scope: .artist(identityKey: target.identityKey), isArtist: true,
-                feature: feature, playlists: playlists)
+                feature: feature, playlists: playlists, onOpen: onOpen)
         }
     }
 }
@@ -67,7 +69,7 @@ struct LibraryDestination: View {
 struct LibraryScreen: View {
     let model: LibraryModel
     let confirmingDelete: Bool
-    let onOpen: (LibraryRoute) -> Void
+    let onOpen: @MainActor (LibraryRoute) -> Void
 
     @State private var text = ""
     @State private var notice: String?
@@ -191,6 +193,7 @@ struct LibraryScreen: View {
             playlists: model.playlistsModel,
             emptyText: model.query.isEmpty
                 ? Strings.Library.Tracks.empty : Strings.Library.Tracks.NoMatch.empty,
+            links: TrackLinks(scope: .all, onOpen: onOpen),
             onNotice: { notice = $0 }
         )
     }

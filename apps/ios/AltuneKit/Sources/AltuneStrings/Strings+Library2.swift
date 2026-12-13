@@ -1,3 +1,9 @@
+extension Strings.Library.Playlist.Created {
+    public static func body(date: String) -> String {
+        "Created \(date)"
+    }
+}
+
 extension Strings.Library.Playlist.Delete {
     public static let action = "Delete playlist"
 }
@@ -58,9 +64,17 @@ extension Strings.Library.Playlist.RemoveFromNamed {
 }
 
 extension Strings.Library.Playlist.RemoveTrack {
+    public enum Done {}
     public enum None {}
     public static let action = "Remove"
     public static let title = "Remove from playlist"
+}
+
+extension Strings.Library.Playlist.RemoveTrack.Done {
+    public static func status(count: Int, playlist: String) -> String {
+        count == 1
+            ? "Removed \(count) song from \(playlist)." : "Removed \(count) songs from \(playlist)."
+    }
 }
 
 extension Strings.Library.Playlist.RemoveTrack.None {
@@ -87,6 +101,12 @@ extension Strings.Library.Playlist.Reorder {
 extension Strings.Library.Playlist.Summary {
     public static func body(tracks: String, minutes: Int) -> String {
         "\(tracks) · \(minutes) min"
+    }
+}
+
+extension Strings.Library.Playlist.Updated {
+    public static func body(date: String) -> String {
+        "Updated \(date)"
     }
 }
 
@@ -209,8 +229,11 @@ extension Strings.Library.Sort.Year {
 }
 
 extension Strings.Library.Track {
+    public enum Album {}
+    public enum Artist {}
     public enum DeleteDialog {}
     public enum DeleteFromLibrary {}
+    public enum Details {}
     public enum Failed {}
     public enum More {}
     public enum Number {}
@@ -227,6 +250,14 @@ extension Strings.Library.Track {
     public enum Working {}
 }
 
+extension Strings.Library.Track.Album {
+    public static let action = "Go to album"
+}
+
+extension Strings.Library.Track.Artist {
+    public static let action = "Go to artist"
+}
+
 extension Strings.Library.Track.DeleteDialog {
     public static let body = "It leaves your library. This cannot be undone."
     public static func title(title: String) -> String {
@@ -238,61 +269,28 @@ extension Strings.Library.Track.DeleteFromLibrary {
     public static let action = "Delete from library"
 }
 
-extension Strings.Library.Track.Failed {
-    public static let status = "Download failed"
-}
-
-extension Strings.Library.Track.More {
-    public static func label(title: String) -> String {
-        "More actions for \(title)"
+extension Strings.Library.Track.Details {
+    public enum Added {}
+    public enum Album {}
+    public enum Bitrate {}
+    public enum Close {}
+    public enum Codec {}
+    public enum Downloaded {}
+    public enum Length {}
+    public enum Loading {}
+    public enum None {}
+    public enum Size {}
+    public static let action = "Song details"
+    public static func failed(reason: String) -> String {
+        "Couldn't load the file details. \(reason) Try again."
     }
+    public static let title = "Song details"
 }
 
-extension Strings.Library.Track.Number {
-    public static let action = "Set track number"
-    public static let title = "Track number"
+extension Strings.Library.Track.Details.Added {
+    public static let title = "Added to your library"
 }
 
-extension Strings.Library.Track.NumberNamed {
-    public static func failed(title: String, reason: String) -> String {
-        "Couldn't set the track number of \(title). \(reason) Try again."
-    }
-}
-
-extension Strings.Library.Track.Pending {
-    public static let status = "Downloading…"
-}
-
-extension Strings.Library.Track.Play {
-    public static let action = "Play"
-    public static func label(title: String) -> String {
-        "Play \(title)"
-    }
-}
-
-extension Strings.Library.Track.Reacquire {
-    public static let action = "Re-acquire audio"
-}
-
-extension Strings.Library.Track.ReacquireNamed {
-    public static func failed(title: String, reason: String) -> String {
-        "Couldn't re-acquire \(title). \(reason) Try again."
-    }
-}
-
-extension Strings.Library.Track.Ready {
-    public static let status = "In library"
-}
-
-extension Strings.Library.Track.RemoveDialog {
-    public static let body = "It stays in your library."
-    public static func title(title: String) -> String {
-        "Remove \(title)?"
-    }
-}
-
-extension Strings.Library.Track.RemoveNamed {
-    public static func failed(title: String, reason: String) -> String {
-        "Couldn't remove \(title). \(reason) Try again."
-    }
+extension Strings.Library.Track.Details.Album {
+    public static let title = "Album"
 }

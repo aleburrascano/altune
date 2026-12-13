@@ -8,20 +8,28 @@ import SwiftUI
 
 struct PlaylistScreen: View {
     let feature: LibraryFeature
+    let onOpen: @MainActor (LibraryRoute) -> Void
 
     @State private var page: PlaylistDetailModel
     @State private var isRenaming = false
     @State private var isAddingTracks = false
     @State private var isDeleting = false
     @State private var removing: LibraryEntry?
+    @State private var detailing: LibraryEntry?
     @State private var notice: String?
     @State private var failure: String?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.offline) private var offline
 
-    init(id: String, feature: LibraryFeature, playlists: PlaylistsModel) {
+    init(
+        id: String,
+        feature: LibraryFeature,
+        playlists: PlaylistsModel,
+        onOpen: @escaping @MainActor (LibraryRoute) -> Void
+    ) {
         self.feature = feature
+        self.onOpen = onOpen
         _page = State(initialValue: feature.makePlaylistDetail(id: id, playlists: playlists))
     }
 
@@ -47,6 +55,9 @@ struct PlaylistScreen: View {
             ) { name in
                 await page.rename(to: name).failureText
             }
+        }
+        .sheet(item: $detailing) { track in
+            TrackDetailsSheet(model: page.actions.details(of: track))
         }
         .sheet(isPresented: $isAddingTracks) {
             AddTracksSheet(feature: feature, page: page) { text in
@@ -79,7 +90,7 @@ struct PlaylistScreen: View {
                 Strings.Library.Playlist.RemoveTrack.action, action: .playlistsTrackRemove,
                 role: .destructive
             ) {
-                Task { failure = await page.remove(track).failureText }
+                Task { await remove(track) }
             }
             ActionButton(
                 Strings.Common.Cancel.action, action: .playlistsTrackRemoveCancel, role: .cancel
@@ -115,6 +126,7 @@ struct PlaylistScreen: View {
             line: LibraryDisplay.summary(
                 trackCount: detail.playlist.trackCount,
                 totalDurationSeconds: detail.totalDurationSeconds),
+            note: LibraryDisplay.dates(detail.playlist),
             imageURL: detail.playlist.artworkURLs.first
         ) {
             if !detail.tracks.isEmpty {
@@ -195,6 +207,8 @@ struct PlaylistScreen: View {
                     among: tracks,
                     playback: page.playback,
                     actions: page.actions,
+                    onShowDetails: { detailing = track },
+                    links: TrackLinks(scope: .all, onOpen: onOpen),
                     move: TrackMenuItems.Move(
                         canMoveUp: page.canMove(track, by: -1),
                         canMoveDown: page.canMove(track, by: 1),
@@ -208,6 +222,12 @@ struct PlaylistScreen: View {
                 )
             }
         )
+    }
+
+    private func remove(_ track: LibraryEntry) async {
+        let outcome = await page.remove(track)
+        failure = outcome.failureText
+        if case .done(let text) = outcome { notice = text }
     }
 
     private func delete() async {
