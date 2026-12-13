@@ -11,7 +11,7 @@ An entry exists only where a gap is real: `"Schema.field": {...}` holding one or
 
 `absent` and `pending` may mix per client (pending for ios, absent for web) but not for the same client. `retire` and `keep` stand alone. A client is `web`, `ios` or `overseer`. A field every consuming client uses has no entry, and neither does a field of a route no client consumes: `spec/features` says who consumes which route (its `code` and `absent`), and `scripts/wire/README.md` says how.
 
-`spec/wire/readers.json` names the hand-written web types that carry a family of schemas the shared stream code reads as one (`"ServerFrame": "*Frame"`); `scripts/wire/README.md` says what it means. It holds no reasons and no gaps.
+`spec/wire/readers.json` names the hand-written web types (and, under `ios`, the hand-written Swift `Decodable` structs) that carry a family of schemas the shared stream code reads as one (`"ServerFrame": "*Frame"`); `scripts/wire/README.md` says what it means. It holds no reasons and no gaps.
 
 ## Rules
 

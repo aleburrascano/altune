@@ -97,13 +97,25 @@ export function webStatuses(root, fields, readers, routes) {
   const mark = (key, used) => {
     status.set(key, status.get(key) === 'used' || used ? 'used' : 'decoded-unused');
   };
+  const readsByNode = new Map(reads.map((read) => [read.node, read]));
+  const ownerCache = new Map();
+  const ownersOfGroup = (base) => {
+    if (!ownerCache.has(base)) {
+      ownerCache.set(base, []);
+      const members = groups.get(base);
+      const names = new Set(members.map((read) => read.name));
+      ownerCache.set(
+        base,
+        payloadOwners(base) ??
+          ownersByRoute(names, nestedSchemasOf(members), schemaProps) ??
+          ownersByRoute(names, routeSchemasOf(members), schemaProps) ??
+          ownersOf(names, schemaProps),
+      );
+    }
+    return ownerCache.get(base);
+  };
   for (const [base, members] of groups) {
-    const names = new Set(members.map((read) => read.name));
-    const owners =
-      payloadOwners(base) ??
-      ownersByRoute(names, routeSchemasOf(members), schemaProps) ??
-      ownersOf(names, schemaProps);
-    for (const schema of owners) {
+    for (const schema of ownersOfGroup(base)) {
       for (const read of members) {
         if (schemaProps.get(schema).has(read.name))
           mark(`${schema}.${read.name}`, outcomes.get(read));
@@ -161,6 +173,57 @@ export function webStatuses(root, fields, readers, routes) {
       }
     }
     return { schemas, properties };
+  }
+
+  function nestedSchemasOf(members) {
+    const found = new Set();
+    for (const fn of new Set(members.map((read) => enclosingFunction(ts, read.node)))) {
+      const name = functionName(ts, fn);
+      const symbol = name && resolveSymbol(ts, checker, name);
+      const feeds = [];
+      for (const use of referencesTo.get(symbol) ?? []) {
+        const call = use.parent;
+        if (use === name || !ts.isCallExpression(call)) continue;
+        if (call.expression === use) feeds.push(call.arguments[0]);
+        else feeds.push(...call.arguments.filter((argument) => argument !== use));
+      }
+      if (
+        !name &&
+        ts.isCallExpression(fn.parent) &&
+        ts.isPropertyAccessExpression(fn.parent.expression)
+      ) {
+        feeds.push(fn.parent.expression.expression);
+      }
+      for (const argument of feeds) {
+        for (const parent of readsFeeding(argument, new Set())) {
+          if (parent.group === members[0].group) continue;
+          for (const schema of ownersOfGroup(parent.group)) {
+            const definition = fields.get(`${schema}.${parent.name}`)?.definition;
+            const target = definition?.$ref ?? definition?.items?.$ref;
+            if (target) found.add(target.split('/').pop());
+          }
+        }
+      }
+    }
+    return found;
+  }
+
+  function readsFeeding(argument, seen) {
+    if (!argument) return [];
+    if (readsByNode.has(argument)) return [readsByNode.get(argument)];
+    if (!ts.isIdentifier(argument)) return [];
+    const parameter = resolveSymbol(ts, checker, argument)?.declarations?.find(ts.isParameter);
+    const fn = parameter?.parent;
+    if (!fn || seen.has(fn)) return [];
+    seen.add(fn);
+    const name = functionName(ts, fn);
+    const symbol = name && resolveSymbol(ts, checker, name);
+    const index = fn.parameters.indexOf(parameter);
+    return (referencesTo.get(symbol) ?? []).flatMap((use) =>
+      use !== name && ts.isCallExpression(use.parent) && use.parent.expression === use
+        ? readsFeeding(use.parent.arguments[index], seen)
+        : [],
+    );
   }
 
   function routeSchemasOf(members) {

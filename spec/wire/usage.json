@@ -10,8 +10,9 @@
     }
   },
   "AcquisitionFactsResponse.elapsed_ms": {
-    "absent": {
-      "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "AcquisitionFactsResponse.measured_seconds": {
@@ -80,12 +81,55 @@
   "ArtistGroupDTO.most_recent_added_at": {
     "retire": "#4439"
   },
+  "BackfillFeaturedResponse.failed": {
+    "absent": {
+      "ios": "the featured-artist backfill report shows what was scanned and updated, and where to resume"
+    }
+  },
   "CacheDTO.fetched_at": {
     "retire": "#4439"
   },
   "CacheDTO.hit": {
+    "retire": "#4439"
+  },
+  "CollapsedArtistDTO.extras": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "CollapsedArtistDTO.image_url": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "CollapsedArtistDTO.sources": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "CollapsedArtistDTO.subtitle": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "CollapsedArtistDTO.title": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "ContentFetchResponseDTO.code": {
     "absent": {
-      "web": "diagnostic: cache hit; belongs in logs and telemetry"
+      "ios": "iOS reads a content fetch by its items and status only"
+    }
+  },
+  "ContentFetchResponseDTO.partial": {
+    "absent": {
+      "ios": "iOS reads a content fetch by its items and status only"
     }
   },
   "ContentFetchResponseDTO.provider_name": {
@@ -186,12 +230,22 @@
       "ios": "#4436"
     }
   },
+  "DeezerEnrichmentResponseDTO.explicit": {
+    "absent": {
+      "ios": "iOS reads only the guest artists of the Deezer enrichment"
+    }
+  },
   "DeezerEnrichmentResponseDTO.gain": {
     "retire": "#4439"
   },
   "DeezerEnrichmentResponseDTO.genres": {
     "pending": {
       "ios": "#4436"
+    }
+  },
+  "DeezerEnrichmentResponseDTO.label": {
+    "absent": {
+      "ios": "iOS reads only the guest artists of the Deezer enrichment"
     }
   },
   "DeezerEnrichmentResponseDTO.record_type": {
@@ -214,6 +268,16 @@
   "DiscoverySearchResponse.query_norm": {
     "retire": "#4439"
   },
+  "DiscoverySearchResponse.related": {
+    "absent": {
+      "ios": "iOS maps a search page without its related groups"
+    }
+  },
+  "EnrichmentResponseDTO.artwork_url": {
+    "absent": {
+      "ios": "iOS reads only the year of an enrichment"
+    }
+  },
   "EnrichmentResponseDTO.degraded": {
     "pending": {
       "ios": "#4436"
@@ -228,8 +292,9 @@
     }
   },
   "EnrichmentResponseDTO.mbid": {
-    "absent": {
-      "web": "the web never links out to MusicBrainz; iOS does"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "EnrichmentResponseDTO.primary_type": {
@@ -250,6 +315,11 @@
   "EnrichmentResponseDTO.secondary_types": {
     "pending": {
       "ios": "#4436"
+    }
+  },
+  "ErrorBody.code": {
+    "absent": {
+      "ios": "iOS reads the refusal by its error_code and msg, not by the numeric code"
     }
   },
   "ErrorBody.weak_password": {
@@ -288,6 +358,11 @@
       "ios": "#4436"
     }
   },
+  "ExtrasDTO.copyright": {
+    "absent": {
+      "ios": "iOS shows the copyright on the lyrics sheet only, from the lyrics response"
+    }
+  },
   "ExtrasDTO.disambiguation": {
     "pending": {
       "ios": "#4436"
@@ -323,8 +398,9 @@
     "retire": "#4439"
   },
   "ExtrasDTO.rank": {
-    "absent": {
-      "web": "the server orders results; iOS shows the chart rank"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "ExtrasDTO.record_label": {
@@ -335,6 +411,11 @@
   "ExtrasDTO.record_type": {
     "pending": {
       "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.release_date": {
+    "absent": {
+      "ios": "iOS shows release dates on unreleased cards, not from a result extras"
     }
   },
   "ExtrasDTO.reposts_count": {
@@ -348,6 +429,11 @@
       "ios": "#4436"
     }
   },
+  "ExtrasDTO.source": {
+    "absent": {
+      "ios": "iOS reads ownership from owned_track_id and owned_acquisition_status, not from the source marker"
+    }
+  },
   "ExtrasDTO.top_pick": {
     "retire": "#4439"
   },
@@ -356,7 +442,8 @@
   },
   "FavoriteDTO.external_id": {
     "pending": {
-      "web": "#4451"
+      "web": "#4451",
+      "ios": "#4451"
     }
   },
   "FavoriteDTO.image_url": {
@@ -371,7 +458,8 @@
   },
   "FavoriteDTO.provider": {
     "pending": {
-      "web": "#4451"
+      "web": "#4451",
+      "ios": "#4451"
     }
   },
   "FavoriteDTO.subtitle": {
@@ -386,19 +474,36 @@
   },
   "FavoritesResponse.total": {
     "pending": {
-      "web": "#4431"
+      "web": "#4431",
+      "ios": "#4451"
     }
   },
   "FeaturedArtistDTO.deezer_id": {
     "retire": "#4439"
   },
   "FeaturedArtistDTO.mbid": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "FeaturedArtistDTO.name": {
     "absent": {
-      "web": "the web never links out to MusicBrainz; iOS does"
+      "ios": "iOS takes guest artists from the search extras and the Deezer enrichment, never from a library track"
     }
   },
   "IdentityBody.created_at": {
     "retire": "#4439"
+  },
+  "IdentityBody.email": {
+    "absent": {
+      "ios": "iOS reads the signed-in user from UserBody; the linked identities are only checked for being empty"
+    }
+  },
+  "IdentityBody.id": {
+    "absent": {
+      "ios": "iOS reads the signed-in user from UserBody; the linked identities are only checked for being empty"
+    }
   },
   "IdentityBody.identity_data": {
     "retire": "#4439"
@@ -410,8 +515,9 @@
     "retire": "#4439"
   },
   "IdentityBody.provider": {
-    "absent": {
-      "web": "the web has no linked-accounts screen; iOS shows the sign-in providers"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "IdentityBody.updated_at": {
@@ -421,8 +527,9 @@
     "retire": "#4439"
   },
   "ListTracksResponse.limit": {
-    "absent": {
-      "web": "the web sent the limit and pages by next offset; iOS reads it back"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "LyricsResponseDTO.degraded": {
@@ -469,42 +576,99 @@
   },
   "Problem.detail": {
     "absent": {
-      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs"
+      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs",
+      "ios": "iOS reads a refusal by its HTTP status and decodes only the code of a retry refusal"
     }
   },
   "Problem.instance": {
     "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
   "Problem.status": {
-    "absent": {
-      "overseer": "overseer reads the status from the HTTP response line"
-    }
+    "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
   "Problem.title": {
     "pending": {
       "web": "#4433"
     },
     "absent": {
-      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs"
+      "overseer": "overseer reports a failed read by its status; the text stays in go-api logs",
+      "ios": "iOS reads a refusal by its HTTP status and decodes only the code of a retry refusal"
     }
   },
   "Problem.type": {
     "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
+  "ProviderLink.external_id": {
+    "pending": {
+      "web": "#4440"
+    },
+    "absent": {
+      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
+    }
+  },
+  "ProviderLink.provider": {
+    "pending": {
+      "web": "#4440"
+    },
+    "absent": {
+      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
+    }
+  },
+  "ProviderLink.url": {
+    "pending": {
+      "web": "#4440"
+    },
+    "absent": {
+      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
+    }
+  },
   "ProviderStatusDTO.latency_ms": {
     "retire": "#4439"
+  },
+  "ProviderStatusDTO.provider": {
+    "pending": {
+      "ios": "#4436"
+    }
   },
   "ProviderStatusDTO.result_count": {
     "retire": "#4439"
   },
+  "ProviderStatusDTO.status": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
   "QueueSourceLibraryDTO.kind": {
     "pending": {
       "web": "#4432"
+    },
+    "absent": {
+      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
+    }
+  },
+  "QueueSourcePlaylistDTO.kind": {
+    "absent": {
+      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
+    }
+  },
+  "QueueSourcePlaylistDTO.name": {
+    "absent": {
+      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
     }
   },
   "QueueSourcePlaylistDTO.playlist_id": {
     "pending": {
       "ios": "#4437"
+    }
+  },
+  "QueueSourceSearchDTO.kind": {
+    "absent": {
+      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
+    }
+  },
+  "QueueSourceSearchDTO.query": {
+    "absent": {
+      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
     }
   },
   "QueueStateResponse.current_track_unavailable": {
@@ -516,10 +680,18 @@
   "QueueStateResponse.source": {
     "pending": {
       "web": "#4432"
+    },
+    "absent": {
+      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
     }
   },
   "QueueStateResponse.source_id": {
     "retire": "#4439"
+  },
+  "RelatedGroupDTO.items": {
+    "absent": {
+      "ios": "iOS maps a search page without its related groups"
+    }
   },
   "RelatedGroupDTO.related_to": {
     "pending": {
@@ -540,8 +712,9 @@
     "retire": "#4439"
   },
   "SearchFeaturedArtistDTO.mbid": {
-    "absent": {
-      "web": "the web never links out to MusicBrainz; iOS does"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "SearchFeaturedArtistDTO.role": {
@@ -553,15 +726,26 @@
     "retire": "#4439"
   },
   "SearchHistoryResponse.total": {
-    "absent": {
-      "web": "the web shows the recent searches, not their count; iOS shows the count"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "SearchResultDTO.artwork_source": {
     "retire": "#4439"
   },
+  "SourceRefDTO.url": {
+    "absent": {
+      "ios": "iOS opens a result by its provider and external id, and builds no link from the url"
+    }
+  },
   "SuggestionDTO.popularity": {
     "retire": "#4439"
+  },
+  "SyncedLineDTO.duration": {
+    "absent": {
+      "ios": "iOS highlights a lyric line from its start time only"
+    }
   },
   "SyncedLineDTO.timecode": {
     "retire": "#4439"
@@ -593,6 +777,9 @@
   "TokenBody.weak_password": {
     "pending": {
       "web": "#4433"
+    },
+    "absent": {
+      "ios": "iOS reads the weak password reasons from the refusal body, not from a sign-in token"
     }
   },
   "TrackAcquisitionCompleted.audio_ref": {
@@ -639,14 +826,46 @@
       "ios": "#4435"
     }
   },
-  "TrackDTO.identity_key": {
+  "TrackDTO.failure_message": {
     "absent": {
-      "web": "the web identifies tracks by id; iOS dedupes offline copies by it"
+      "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
+    }
+  },
+  "TrackDTO.failure_reason": {
+    "absent": {
+      "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
+    }
+  },
+  "TrackDTO.featured_artists": {
+    "absent": {
+      "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
+    }
+  },
+  "TrackDTO.genre": {
+    "absent": {
+      "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
+    }
+  },
+  "TrackDTO.identity_key": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "TrackDTO.isrc": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "TrackDTO.track_number": {
     "absent": {
-      "web": "the web never matches tracks across services; iOS shows it in song details"
+      "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
+    }
+  },
+  "TrackDTO.year": {
+    "absent": {
+      "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
     }
   },
   "TrackRemovedFromPlaylist.correlation_id": {
@@ -662,8 +881,21 @@
     "retire": "#4439"
   },
   "TrackStatusResponse.id": {
-    "absent": {
-      "web": "the web asked for this track by id and already holds it"
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "UnreleasedArtistDTO.external_id": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
+    }
+  },
+  "UnreleasedArtistDTO.provider": {
+    "pending": {
+      "ios": "#4455",
+      "web": "#4455"
     }
   },
   "UnreleasedItemDTO.genius_id": {
@@ -693,6 +925,26 @@
   },
   "UnreleasedSearchItemDTO.tracker_key": {
     "retire": "#4439"
+  },
+  "UnreleasedVersionDTO.audio_links": {
+    "absent": {
+      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
+    }
+  },
+  "UnreleasedVersionDTO.extras": {
+    "absent": {
+      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
+    }
+  },
+  "UnreleasedVersionDTO.open_host": {
+    "absent": {
+      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
+    }
+  },
+  "UnreleasedVersionDTO.open_url": {
+    "absent": {
+      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
+    }
   },
   "UserBody.app_metadata": {
     "retire": "#4439"

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { aliasPattern, operationBodies, readsOf, schemaMembers } from './swiftflow.mjs';
 
 const GENERATED_SCHEMAS =
   'apps/ios/AltuneKit/Sources/AltuneAPI/Generated/Types+Components+Schemas.swift';
@@ -7,7 +8,6 @@ const SOURCE_ROOTS = ['apps/ios/Altune', 'apps/ios/AltuneKit/Sources'];
 const SKIPPED_DIR = /^(Generated|\.build|node_modules|Tests|AltuneTests|AltuneUITests)$/;
 const STRUCT = /^ {8}public struct (\w+)\b/;
 const KEY_CASE = /^ {16}case (\w+)(?: = "([^"]+)")?\s*$/;
-const MEMBER = /\.(\w+)\b(?!\s*=[^=])/g;
 
 export function swiftNames(root) {
   const text = readFileSync(join(root, GENERATED_SCHEMAS), 'utf8');
@@ -46,21 +46,54 @@ function swiftSources(root, dir, out = []) {
   return out;
 }
 
-export function iosStatuses(root, schemaProps) {
-  const generated = swiftNames(root);
-  const members = new Set();
-  for (const source of SOURCE_ROOTS) {
-    for (const file of swiftSources(root, source)) {
-      const text = readFileSync(join(root, file), 'utf8').replaceAll(/\/\/.*$/gm, '');
-      for (const match of text.matchAll(MEMBER)) members.add(match[1]);
+function decoderReads(texts, readers, schemaProps) {
+  const reads = new Set();
+  for (const [typeName, schema] of Object.entries(readers)) {
+    if (!schemaProps.has(schema)) {
+      throw new Error(`spec/wire/readers.json: ios reader ${typeName} names no schema ${schema}`);
+    }
+    const declaration = new RegExp(`\\bstruct\\s+${typeName}\\b[^{]*\\{`);
+    const text = texts.find((candidate) => declaration.test(candidate));
+    if (!text) {
+      throw new Error(`spec/wire/readers.json: apps/ios declares no struct ${typeName}`);
+    }
+    const start = text.search(declaration) + text.match(declaration)[0].length;
+    let depth = 1;
+    let end = start;
+    while (end < text.length && depth > 0) {
+      if (text[end] === '{') depth += 1;
+      else if (text[end] === '}') depth -= 1;
+      end += 1;
+    }
+    const body = text.slice(start, end);
+    const outside = text.slice(0, start) + text.slice(start + body.length);
+    for (const member of body.matchAll(/\b(?:let|var)\s+(\w+)\s*:/g)) {
+      if (new RegExp(`\\.${member[1]}\\b`).test(outside)) reads.add(`${schema}.${member[1]}`);
     }
   }
+  return reads;
+}
+
+export function iosStatuses(root, schemaProps, readers = {}) {
+  const generated = swiftNames(root);
+  const texts = SOURCE_ROOTS.flatMap((source) => swiftSources(root, source)).map((file) =>
+    readFileSync(join(root, file), 'utf8').replaceAll(/\/\/.*$/gm, ''),
+  );
+  const bodies = operationBodies(root);
+  const model = {
+    members: schemaMembers(root),
+    alias: aliasPattern(texts),
+    bodies,
+    operations: new Set([...bodies.keys()].map((key) => key.split('.')[0])),
+  };
+  const reads = decoderReads(texts, readers, schemaProps);
+  for (const text of texts) for (const read of readsOf(text, model)) reads.add(read);
   const status = new Map();
   for (const [schema, props] of schemaProps) {
     for (const field of props) {
       const key = `${schema}.${field}`;
       const name = generated.get(key) ?? camelCase(field);
-      status.set(key, members.has(name) ? 'used' : 'unused');
+      status.set(key, reads.has(`${schema}.${name}`) ? 'used' : 'unused');
     }
   }
   return { status };

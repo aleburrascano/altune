@@ -84,13 +84,14 @@ try {
   const scripts = opsRoutes(options.root, read.routes);
   for (const id of scripts.keys()) byRoute.set(id, new Set([...(byRoute.get(id) ?? []), 'ops']));
   const consumers = fieldConsumers(fields, read.routes, byRoute);
+  const readers = readReaders(options.root);
   const status = {
     web: complete(
       fields,
-      webStatuses(options.root, fields, readReaders(options.root).web, read.routes).status,
+      webStatuses(options.root, fields, readers.web, read.routes).status,
       'not-decoded',
     ),
-    ios: complete(fields, iosStatuses(options.root, props).status, 'unused'),
+    ios: complete(fields, iosStatuses(options.root, props, readers.ios).status, 'unused'),
     overseer: complete(fields, overseerStatuses(options.root, props).status, 'unused'),
     ops: complete(fields, opsStatuses(fields, read.routes, scripts), 'unused'),
   };

@@ -403,6 +403,172 @@ t=$(tree route-one-schema)
 shelf "$t" "export const single = async () => parseShelf(await send(route('/v1/singles')));\n"
 start route-one-schema "$t"
 
+twins() {
+  local dir=$1
+  edit_json "$dir/apps/api/openapi.json" '
+    const ref = (name) => ({"\x24ref": "#/components/schemas/" + name});
+    const body = (name) => ({get: {responses: {200: {content: {"application/json": {schema: ref(name)}}}}}});
+    const list = (name) => ({type: "array", items: ref(name)});
+    data.paths["/v1/lefts"] = body("LeftDTO");
+    data.paths["/v1/rights"] = body("RightDTO");
+    data.paths["/v1/crates"] = body("CrateDTO");
+    data.components.schemas.LeftDTO = {type: "object", properties: {title: {type: "string"}, items: list("InnerDTO")}};
+    data.components.schemas.RightDTO = {type: "object", properties: {title: {type: "string"}, items: list("OtherDTO")}};
+    data.components.schemas.InnerDTO = {type: "object", properties: {label: {type: "string"}}};
+    data.components.schemas.OtherDTO = {type: "object", properties: {label: {type: "string"}}};
+    data.components.schemas.CrateDTO = {type: "object", properties: {items: list("LinkDTO"), mirrors: list("MirrorDTO")}};
+    data.components.schemas.LinkDTO = {type: "object", properties: {provider: {type: "string"}, url: {type: "string"}}};
+    data.components.schemas.MirrorDTO = {type: "object", properties: {provider: {type: "string"}, url: {type: "string"}}};
+  '
+  printf '%s\n' '{"says": "pairs", "absent": {"web": "the web has no pairs screen yet"}, "code": {"ios": ["apps/ios/Altune"]}, "routes": [{"id": "GET /v1/lefts"}, {"id": "GET /v1/rights"}]}' >"$dir/spec/features/pairs.json"
+  printf '%s\n' '{"says": "crates", "absent": {"ios": "the iOS app has no crates yet"}, "code": {"web": ["apps/web/src/features/crate"]}, "routes": [{"id": "GET /v1/crates"}]}' >"$dir/spec/features/crates.json"
+  local gen=$dir/apps/ios/AltuneKit/Sources/AltuneAPI/Generated
+  cat >"$gen/Types+Components+Schemas.swift" <<'SWIFT'
+public enum Components {
+    public enum Schemas {
+        public struct AlbumDTO: Codable, Hashable, Sendable {
+            public var checksum: Swift.String
+            public var releaseYear: Swift.Int?
+            public var title: Swift.String
+            public var trackCount: Swift.Int
+            public enum CodingKeys: String, CodingKey {
+                case checksum
+                case releaseYear = "year"
+                case title
+                case trackCount = "track_count"
+            }
+        }
+        public struct LeftDTO: Codable, Hashable, Sendable {
+            public var items: [Components.Schemas.InnerDTO]
+            public var title: Swift.String
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case title
+            }
+        }
+        public struct RightDTO: Codable, Hashable, Sendable {
+            public var items: [Components.Schemas.OtherDTO]
+            public var title: Swift.String
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case title
+            }
+        }
+        public struct InnerDTO: Codable, Hashable, Sendable {
+            public var label: Swift.String
+            public enum CodingKeys: String, CodingKey {
+                case label
+            }
+        }
+        public struct OtherDTO: Codable, Hashable, Sendable {
+            public var label: Swift.String
+            public enum CodingKeys: String, CodingKey {
+                case label
+            }
+        }
+    }
+}
+SWIFT
+  cat >"$dir/apps/ios/Altune/Pairs.swift" <<'SWIFT'
+struct Row {
+    let title: String
+    let label: String
+}
+
+func show(row: Row) -> String { "\(row.title) \(row.label)" }
+
+func left(wire: Components.Schemas.LeftDTO) -> [String] {
+    [wire.title] + wire.items.map { $0.label }
+}
+
+func right(wire: Components.Schemas.RightDTO) -> Int { 1 }
+
+extension Row {
+    var shown: String { wire.title }
+}
+SWIFT
+  local crate=$dir/apps/web/src/features/crate
+  mkdir -p "$crate/core" "$crate/adapters/http"
+  cat >"$crate/core/types.ts" <<'TS'
+export interface Link {
+  readonly provider: string;
+  readonly url: string;
+}
+
+export interface Crate {
+  readonly links: readonly Link[];
+  readonly mirrors: number;
+}
+
+export const describe = (crate: Crate): string =>
+  crate.links.map((link) => `${link.provider} ${link.url}`).join(', ') + String(crate.mirrors);
+TS
+  cat >"$crate/adapters/http/crateDecode.ts" <<'TS'
+import type { Crate, Link } from '../../core/types';
+
+type Fields = Readonly<Record<string, unknown>>;
+
+function fieldsOf(value: unknown): Fields {
+  if (typeof value !== 'object' || value === null) throw new Error('not an object');
+  return value as Fields;
+}
+
+function listOf<T>(value: unknown, parse: (item: unknown) => T): readonly T[] {
+  return Array.isArray(value) ? value.map(parse) : [];
+}
+
+function parseLink(value: unknown): Link {
+  const fields = fieldsOf(value);
+  return { provider: String(fields.provider), url: String(fields.url) };
+}
+
+export function parseCrate(value: unknown): Crate {
+  const fields = fieldsOf(value);
+  return {
+    links: listOf(fields.items, parseLink),
+    mirrors: listOf(fields.mirrors, (mirror) => mirror).length,
+  };
+}
+TS
+}
+
+t=$(tree twin-schemas); twins "$t"; start twin-schemas "$t"
+t=$(tree ios-decoder-reader); twins "$t"
+cat >"$t/apps/ios/Altune/Refusal.swift" <<'SWIFT'
+struct Refusal: Decodable {
+    let title: String
+}
+
+func titleOf(body: Data) -> String? {
+    (try? JSONDecoder().decode(Refusal.self, from: body))?.title
+}
+SWIFT
+printf '{"web": {"ServerFrame": "*Frame"}, "ios": {"Refusal": "RightDTO"}}\n' >"$t/spec/wire/readers.json"
+start ios-decoder-reader "$t"
+t=$(tree ios-reader-bad-type); printf '{"ios": {"NoSuchStruct": "AlbumDTO"}}\n' >"$t/spec/wire/readers.json"; start ios-reader-bad-type "$t"
+t=$(tree web-argument-position); twins "$t"
+cat >"$t/apps/web/src/features/crate/adapters/http/crateDecode.ts" <<'TS'
+import type { Crate, Link } from '../../core/types';
+
+type Fields = Readonly<Record<string, unknown>>;
+
+function fieldsOf(value: unknown): Fields {
+  if (typeof value !== 'object' || value === null) throw new Error('not an object');
+  return value as Fields;
+}
+
+function parseLink(value: unknown, extra: unknown): Link {
+  const fields = fieldsOf(value);
+  return { provider: String(fields.provider) + String(extra), url: String(fields.url) };
+}
+
+export function parseCrate(value: unknown): Crate {
+  const fields = fieldsOf(value);
+  return { links: [parseLink(fields.items, fields.mirrors)], mirrors: 0 };
+}
+TS
+start web-argument-position "$t"
+
 wait
 
 expect base 0 "a tree where every consumer uses each field or declares it absent passes" "16 response fields, 1 of them on routes no client consumes"
@@ -468,6 +634,17 @@ expect twin-read 0 "a read on an interface with the same members counts for the 
 expect twin-partial 1 "a read on an interface with fewer members does not" "PageDTO.total: web does not use it (decoded-unused)"
 expect route-shared-parser 0 "a parser called for two routes gives its reads to both response schemas"
 expect route-one-schema 1 "a schema whose route no decoder is called for is not decoded" "BundleDTO.name: web does not use it (not-decoded)"
+expect twin-schemas 1 "two iOS schemas with the same field names: only the one whose type is read counts" "RightDTO.title: ios does not use it (unused)"
+expect twin-schemas 1 "a read through a property type counts for the schema the property names, not for one with the same field" "OtherDTO.label: ios does not use it (unused)"
+grep -qE "(LeftDTO|InnerDTO)\.[a-z]+: ios" "$work/twin-schemas.out" && fail "a field iOS reads through its own type was reported as unused: $(cat "$work/twin-schemas.out")"
+expect twin-schemas 1 "two web schemas of one shape: only the one whose decoder is reached counts" "MirrorDTO.provider: web does not use it (not-decoded)"
+grep -qE "(LinkDTO|CrateDTO)\.[a-z]+: web" "$work/twin-schemas.out" && fail "a field the web decodes was reported as unused: $(cat "$work/twin-schemas.out")"
+grep -qF "RightDTO.title: ios does not use it" "$work/twin-schemas.out" || fail "a binding outlived its function body and counted for a later read: $(cat "$work/twin-schemas.out")"
+expect ios-decoder-reader 1 "a hand-written Decodable named in readers.json reads the schema's fields" "OtherDTO.label: ios does not use it (unused)"
+grep -qF "RightDTO.title: ios does not use it" "$work/ios-decoder-reader.out" && fail "a field a declared iOS decoder reads was reported as unused: $(cat "$work/ios-decoder-reader.out")"
+expect ios-reader-bad-type 2 "an iOS reader that names a struct the app lacks stops the run" "declares no struct NoSuchStruct"
+expect web-argument-position 1 "a parser called with two reads takes the one at its parameter" "MirrorDTO.provider: web does not use it (not-decoded)"
+grep -qE "LinkDTO\.[a-z]+: web" "$work/web-argument-position.out" && fail "the parser's own argument was not attributed to its schema: $(cat "$work/web-argument-position.out")"
 expect script-is-not-obliged 1 "an absent for the supplementary ops client is not a client declaration" "absent.ops is not a client"
 
 row=$(grep -F "AlbumDTO.track_count" "$work/base.tsv" | cut -f1-5 | tr '\t' ' ')
