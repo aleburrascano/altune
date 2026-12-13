@@ -1,4 +1,10 @@
-import type { AlbumGroup, ArtistGroup, LibraryTrack, Playlist } from '@features/library/core/types';
+import type {
+  AlbumGroup,
+  ArtistGroup,
+  FeaturedArtist,
+  LibraryTrack,
+  Playlist,
+} from '@features/library/core/types';
 
 export const LIBRARY_PATH = '/library';
 
@@ -41,8 +47,16 @@ export function trackAlbumPath(track: LibraryTrack): string | null {
   if (track.albumKey === null || track.album === null) return null;
   return withHint(`${LIBRARY_PATH}/albums/${encodeURIComponent(track.albumKey)}`, {
     title: track.album,
-    subtitle: null,
+    subtitle: track.albumArtist,
   });
+}
+
+export function featuringPath(artist: FeaturedArtist): string {
+  const query = new URLSearchParams();
+  if (artist.name !== null) query.set('name', artist.name);
+  if (artist.mbid !== null) query.set('mbid', artist.mbid);
+  if (artist.deezerId !== null) query.set('deezer_id', String(artist.deezerId));
+  return `${LIBRARY_ROUTE_PATTERNS.featuring}?${query.toString()}`;
 }
 
 export function trackArtistPath(track: LibraryTrack): string | null {

@@ -148,6 +148,9 @@ export function PlaylistsSection({ q, sort, onNew }: PlaylistsSectionProps) {
         ) : undefined
       }
     >
+      <p className="muted num" aria-live="polite">
+        {strings.library.playlists.count({ count: query.data?.pages[0]?.total ?? 0 })}
+      </p>
       <LinkCards
         shape="square"
         icon="playlist"

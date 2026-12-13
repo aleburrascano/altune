@@ -6,6 +6,8 @@ import {
   parsePlaylist,
   parsePlaylistDetail,
   parsePlaylistPage,
+  parseRemoved,
+  parseTrackFacts,
   parseTrackPage,
 } from '@features/library/adapters/http/libraryDecode';
 import type {
@@ -72,6 +74,10 @@ export function createHttpLibraryPort(client: ApiClient): LibraryPort {
           signal,
         ),
       ),
+    facts: async (trackId, signal) =>
+      parseTrackFacts(
+        await client.get(route('/v1/tracks/{trackId}/status', { trackId }), {}, signal),
+      ),
     deleteTrack: async (trackId) => {
       await client.send('DELETE', route('/v1/tracks/{trackId}', { trackId }));
     },
@@ -136,7 +142,13 @@ export function createHttpPlaylistsPort(client: ApiClient): PlaylistsPort {
     },
     removeTracks: async (playlistId, trackIds) => {
       const body: Schemas['RemoveTracksFromPlaylistRequest'] = { track_ids: trackIds };
-      await client.send('DELETE', route('/v1/playlists/{playlistId}/tracks', { playlistId }), body);
+      return parseRemoved(
+        await client.send(
+          'DELETE',
+          route('/v1/playlists/{playlistId}/tracks', { playlistId }),
+          body,
+        ),
+      );
     },
     reorder: async (playlistId, trackIds) => {
       const body: Schemas['ReorderTracksRequest'] = { track_ids: trackIds };

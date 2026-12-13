@@ -12,6 +12,26 @@ export interface LibraryTrack {
   readonly albumKey: string | null;
   readonly artistKey: string | null;
   readonly status: AcquisitionStatus;
+  readonly addedAt: string;
+  readonly albumArtist: string | null;
+  readonly genre: string | null;
+  readonly featuredArtists: readonly FeaturedArtist[];
+  readonly failureMessage: string | null;
+  readonly failureReason: string | null;
+}
+
+export interface TrackFacts {
+  readonly completedAt: string;
+  readonly measuredSeconds: number | null;
+  readonly targetSeconds: number | null;
+  readonly codec: string | null;
+  readonly kbps: number | null;
+  readonly storedBytes: number | null;
+}
+
+export interface FeaturingPage {
+  readonly items: readonly LibraryTrack[];
+  readonly total: number;
 }
 
 export interface TrackPage {
@@ -49,6 +69,8 @@ export interface Playlist {
   readonly name: string;
   readonly trackCount: number;
   readonly artworkUrls: readonly string[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
 }
 
 export interface PlaylistPage {

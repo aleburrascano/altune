@@ -18,6 +18,7 @@ import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const TRACKS = '/library?view=tracks';
+const FEAT_MARK = /feat\./;
 
 async function onTracks() {
   const recorded = recordingTelemetry();
@@ -301,5 +302,65 @@ describe('the album and artist of a row', () => {
     await screen.findByText('First Light');
 
     await expectAccessible();
+  });
+
+  it('link the album of a compilation song with the album artist the server sent', async () => {
+    rows([trackOf({ title: 'Cut', album: 'Hits', artist: 'Ada', albumArtist: 'Various Artists' })]);
+
+    const link = await screen.findByRole('link', { name: 'Hits' });
+
+    expect(link.getAttribute('href')).toContain('by=Various+Artists');
+  });
+});
+
+describe('what the server sent about each song', () => {
+  function rows(tracks: ReturnType<typeof trackOf>[]) {
+    return renderLibrary(
+      portsWith({ library: { tracks: () => Promise.resolve(trackPageOf(tracks)) } }),
+      TRACKS,
+    );
+  }
+
+  it('shows the date each song was added', async () => {
+    rows([trackOf({ title: 'First Light', addedAt: '2026-03-05T12:00:00Z' })]);
+
+    expect(await screen.findByRole('columnheader', { name: 'Added' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'Mar 5, 2026' })).toBeVisible();
+  });
+
+  it('names the featured artists next to the artist, each linking to the songs featuring them', async () => {
+    rows([
+      trackOf({
+        title: 'Duet',
+        featuredArtists: [{ name: 'Guest Star', mbid: 'm-1', deezerId: 42 }],
+      }),
+    ]);
+
+    const link = await screen.findByRole('link', { name: 'Songs featuring Guest Star' });
+
+    expect(link).toHaveTextContent('Guest Star');
+    expect(link).toHaveAttribute(
+      'href',
+      '/library/featuring?name=Guest+Star&mbid=m-1&deezer_id=42',
+    );
+    expect(screen.getByText(FEAT_MARK)).toBeVisible();
+  });
+
+  it('says why a failed song failed, the message before the reason, and nothing for a song that did not fail', async () => {
+    rows([
+      trackOf({
+        id: 'a',
+        title: 'Lost',
+        status: 'failed',
+        failureMessage: 'No matching audio was found.',
+        failureReason: 'audio missing',
+      }),
+      trackOf({ id: 'b', title: 'Odd', status: 'failed', failureReason: 'audio missing' }),
+      trackOf({ id: 'c', title: 'Fine', status: 'ready', failureReason: 'old reason' }),
+    ]);
+
+    expect(await screen.findByText('No matching audio was found.')).toBeVisible();
+    expect(screen.getByText('audio missing')).toBeVisible();
+    expect(screen.queryByText('old reason')).not.toBeInTheDocument();
   });
 });

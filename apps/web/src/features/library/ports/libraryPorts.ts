@@ -4,13 +4,14 @@ import type {
   AlbumGroup,
   ArtistGroup,
   FeaturedArtist,
+  FeaturingPage,
   GroupPage,
-  LibraryTrack,
   Playlist,
   PlaylistDetail,
   PlaylistPage,
   PlayTrack,
   QueueRequest,
+  TrackFacts,
   TrackPage,
 } from '@features/library/core/types';
 
@@ -38,7 +39,8 @@ export interface LibraryPort {
   tracks(request: TrackRequest, signal?: AbortSignal): Promise<TrackPage>;
   albums(request: AlbumRequest, signal?: AbortSignal): Promise<GroupPage<AlbumGroup>>;
   artists(request: PageRequest, signal?: AbortSignal): Promise<GroupPage<ArtistGroup>>;
-  featuring(artist: FeaturedArtist, signal?: AbortSignal): Promise<readonly LibraryTrack[]>;
+  featuring(artist: FeaturedArtist, signal?: AbortSignal): Promise<FeaturingPage>;
+  facts(trackId: string, signal?: AbortSignal): Promise<TrackFacts | null>;
   deleteTrack(trackId: string): Promise<void>;
   retryDownload(trackId: string): Promise<void>;
   reacquire(trackId: string): Promise<void>;
@@ -59,7 +61,7 @@ export interface PlaylistsPort {
   rename(playlistId: string, name: string): Promise<Playlist>;
   remove(playlistId: string): Promise<void>;
   addTracks(playlistId: string, trackIds: readonly string[]): Promise<AddOutcome>;
-  removeTracks(playlistId: string, trackIds: readonly string[]): Promise<void>;
+  removeTracks(playlistId: string, trackIds: readonly string[]): Promise<number>;
   reorder(playlistId: string, trackIds: readonly string[]): Promise<void>;
 }
 

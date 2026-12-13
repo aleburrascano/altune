@@ -31,6 +31,7 @@ export const libraryKeys = {
   ],
   artists: (q: string, sort: LibrarySort) => ['library', 'artists', q, sort],
   featuring: (key: string) => ['library', 'featuring', key],
+  facts: (trackId: string) => ['library', 'facts', trackId],
   playlists: (q: string, sort: 'recent' | 'az') => ['library', 'playlists', 'list', q, sort],
   sheetPlaylists: ['library', 'playlists', 'sheet'],
   playlist: (playlistId: string) => ['library', 'playlists', 'detail', playlistId],
@@ -99,9 +100,16 @@ export function featuringOptions(port: LibraryPort, artist: FeaturedArtist) {
     queryKey: libraryKeys.featuring(featuringKey(artist)),
     queryFn: ({ signal }) => port.featuring(artist, signal),
     refetchInterval: (query) =>
-      query.state.data !== undefined && anyDownloading(query.state.data)
+      query.state.data !== undefined && anyDownloading(query.state.data.items)
         ? ACQUISITION_POLL_MS
         : false,
+  });
+}
+
+export function trackFactsOptions(port: LibraryPort, trackId: string) {
+  return queryOptions({
+    queryKey: libraryKeys.facts(trackId),
+    queryFn: ({ signal }) => port.facts(trackId, signal),
   });
 }
 

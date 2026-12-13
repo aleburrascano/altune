@@ -12,6 +12,7 @@ import {
   playlistDetailFactory,
   playlistResponseFactory,
   trackDtoFactory,
+  trackStatusFactory,
 } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
@@ -23,6 +24,7 @@ const STATUS_NOT_FOUND = 404;
 const STATUS_CONFLICT = 409;
 const STATUS_INVALID = 400;
 const TRACK_NUMBER = 7;
+const TWO_REMOVED = 2;
 const BASE = 'https://api.example.com';
 const PAGE_SIZE = 50;
 const SECOND_PAGE = 50;
@@ -46,6 +48,109 @@ function wired(replies: readonly ScriptedReply[]) {
     playlists: createHttpPlaylistsPort(client),
   };
 }
+
+describe('the library port reading the details of a song', () => {
+  it('reads the date added, album artist, genre, featured artists and why a download failed', async () => {
+    const body = listTracksResponseFactory.build({
+      items: [
+        trackDtoFactory.build({
+          id: 't-1',
+          added_at: '2026-03-05T12:00:00Z',
+          album_artist: 'Various Artists',
+          genre: 'Dance',
+          acquisition_status: 'failed',
+          failure_message: 'No matching audio was found.',
+          failure_reason: 'audio missing',
+          featured_artists: [{ name: 'Guest Star', mbid: 'm-1', deezer_id: 42 }, { name: 'Solo' }],
+        }),
+        trackDtoFactory.build({ id: 't-2' }),
+      ],
+      total: 2,
+    });
+    const { library } = wired([jsonReply(STATUS_OK, body)]);
+
+    const page = await library.tracks({
+      scope: { by: 'all' },
+      q: '',
+      sort: null,
+      offset: 0,
+      limit: PAGE_SIZE,
+    });
+
+    expect(page.items[0]).toMatchObject({
+      addedAt: '2026-03-05T12:00:00Z',
+      albumArtist: 'Various Artists',
+      genre: 'Dance',
+      failureMessage: 'No matching audio was found.',
+      failureReason: 'audio missing',
+      featuredArtists: [
+        { name: 'Guest Star', mbid: 'm-1', deezerId: 42 },
+        { name: 'Solo', mbid: null, deezerId: null },
+      ],
+    });
+    expect(page.items[1]).toMatchObject({
+      albumArtist: null,
+      genre: null,
+      failureMessage: null,
+      featuredArtists: [],
+    });
+  });
+
+  it('reads the file facts of a song from its status', async () => {
+    const { script, library } = wired([
+      jsonReply(
+        STATUS_OK,
+        trackStatusFactory.build({
+          server_facts: {
+            completed_at: '2026-03-06T08:00:00Z',
+            elapsed_ms: 9000,
+            measured_seconds: 214.6,
+            target_seconds: 215,
+            source_codec: 'opus',
+            source_kbps: 160,
+            stored_bytes: 4_250_000,
+          },
+        }),
+      ),
+    ]);
+
+    const facts = await library.facts('t-1');
+
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/tracks/t-1/status`);
+    expect(facts).toEqual({
+      completedAt: '2026-03-06T08:00:00Z',
+      measuredSeconds: 214.6,
+      targetSeconds: 215,
+      codec: 'opus',
+      kbps: 160,
+      storedBytes: 4_250_000,
+    });
+  });
+
+  it('says there are no facts when the server sent none', async () => {
+    const { library } = wired([jsonReply(STATUS_OK, { id: 't-1', acquisition_status: 'pending' })]);
+
+    expect(await library.facts('t-1')).toBeNull();
+  });
+
+  it('refuses a status whose facts are not the documented shape', async () => {
+    const { library } = wired([
+      jsonReply(STATUS_OK, { id: 't-1', acquisition_status: 'ready', server_facts: {} }),
+    ]);
+
+    await expect(library.facts('t-1')).rejects.toBeInstanceOf(ContractError);
+  });
+
+  it('reads the total of the featuring list the server counted', async () => {
+    const { library } = wired([
+      jsonReply(STATUS_OK, listFeaturingResponseFactory.build({ items: [], total: TOTAL })),
+    ]);
+
+    const page = await library.featuring({ name: 'Guest Star', mbid: null, deezerId: null });
+
+    expect(page.total).toBe(TOTAL);
+  });
+});
 
 describe('the library port over HTTP', () => {
   it('asks for tracks with the search and the sort the server should apply, and reads the page', async () => {
@@ -177,7 +282,8 @@ describe('the library port over HTTP', () => {
     const tracks = await library.featuring({ name: 'Guest Star', mbid: 'm-1', deezerId: 42 });
     await library.featuring({ name: null, mbid: null, deezerId: 7 });
 
-    expect(tracks.map((track) => track.title)).toEqual(['Duet']);
+    expect(tracks.items.map((track) => track.title)).toEqual(['Duet']);
+    expect(tracks.total).toBe(1);
     expect(script.requests.map((sent) => sent.url)).toEqual([
       `${BASE}/v1/tracks/featuring?name=Guest+Star&mbid=m-1&deezer_id=42`,
       `${BASE}/v1/tracks/featuring?deezer_id=7`,
@@ -225,6 +331,8 @@ describe('the playlists port over HTTP', () => {
       name: 'Morning',
       trackCount: 2,
       artworkUrls: ['https://img.example.com/1.jpg'],
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
     });
   });
 
@@ -287,9 +395,10 @@ describe('the playlists port over HTTP', () => {
     ]);
 
     const outcome = await playlists.addTracks('p-1', ['t-1', 't-2', 't-3']);
-    await playlists.removeTracks('p-1', ['t-1', 't-2']);
+    const removed = await playlists.removeTracks('p-1', ['t-1', 't-2']);
 
     expect(outcome).toEqual({ added: 2, skipped: 1 });
+    expect(removed).toBe(TWO_REMOVED);
     expect(script.requests[0]).toMatchObject({
       method: 'POST',
       url: `${BASE}/v1/playlists/p-1/tracks/batch`,

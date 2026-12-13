@@ -57,14 +57,15 @@ function BackLink({ cameFromHere }: BackLinkProps) {
 
 interface FeaturingTracksProps {
   tracks: readonly LibraryTrack[];
+  total: number;
 }
 
-function FeaturingTracks({ tracks }: FeaturingTracksProps) {
+function FeaturingTracks({ tracks, total }: FeaturingTracksProps) {
   const actions = useTrackActions(tracks, useDeleteDanger());
   return (
     <>
       <p className="muted num" aria-live="polite">
-        {strings.library.tracks.count({ count: tracks.length })}
+        {strings.library.tracks.count({ count: total })}
       </p>
       <TrackRows tracks={tracks} actions={actions.rows} />
       <ActionMessages failure={actions.failure} notice={actions.notice} />
@@ -92,14 +93,14 @@ function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
       />
     );
   }
-  if (query.data.length === 0) {
+  if (query.data.items.length === 0) {
     return (
       <EmptyState action={artist.name !== null && explore(artist.name)}>
         {strings.library.featuring.empty({ name: title })}
       </EmptyState>
     );
   }
-  return <FeaturingTracks tracks={query.data} />;
+  return <FeaturingTracks tracks={query.data.items} total={query.data.total} />;
 }
 
 interface FeaturingScreenProps {

@@ -21,7 +21,7 @@ function settingsPorts(): SettingsPorts {
   return {
     settings: {
       backfillFeatured: () =>
-        Promise.resolve({ scanned: 0, updated: 0, truncated: false, nextOffset: 0 }),
+        Promise.resolve({ scanned: 0, updated: 0, failed: 0, truncated: false, nextOffset: 0 }),
       clearSearchHistory: () => Promise.resolve(),
     },
     libraryChanged: () => undefined,

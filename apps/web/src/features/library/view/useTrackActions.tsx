@@ -5,6 +5,7 @@ import type { LibraryTrack, QueueRequest } from '@features/library/core/types';
 import { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { SetNumberDialog } from '@features/library/view/SetNumberDialog';
+import { DetailsSheet } from '@features/library/view/DetailsSheet';
 import type { TrackRowActions } from '@features/library/view/TrackRows';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
@@ -29,7 +30,7 @@ export interface DangerAction {
   readonly confirmLabel: string;
   readonly messageFor: (track: LibraryTrack) => string;
   readonly failed: FailedText;
-  readonly run: (track: LibraryTrack) => Promise<void>;
+  readonly run: (track: LibraryTrack) => Promise<string | null>;
 }
 
 interface RenumberRequest {
@@ -75,6 +76,7 @@ export function useDeleteDanger(): DangerAction {
         if (!isTrackGone(error)) throw error;
         warn('[library] deleted a track that was already gone', error);
       }
+      return null;
     },
   };
 }
@@ -113,6 +115,7 @@ export function useTrackActions(
   const [numbering, setNumbering] = useState<LibraryTrack | null>(null);
   const [asked, setAsked] = useState<LibraryTrack | null>(null);
   const [adding, setAdding] = useState<LibraryTrack | null>(null);
+  const [detailing, setDetailing] = useState<LibraryTrack | null>(null);
 
   const warmIds = useMemo(() => warmableIds(tracks), [tracks]);
   useEffect(() => {
@@ -166,8 +169,9 @@ export function useTrackActions(
 
   const remove = useMutation({
     mutationFn: (track: LibraryTrack) => danger.run(track),
-    onSuccess: () => {
+    onSuccess: (done) => {
       setAsked(null);
+      setNotice(done);
     },
     onSettled: () => {
       inFlight.leave('remove');
@@ -205,6 +209,7 @@ export function useTrackActions(
       setNumbering(track);
     },
     addToPlaylist: setAdding,
+    showDetails: setDetailing,
     dangerOpenAction: danger.openAction,
     dangerLabel: danger.label,
     askDanger: (track) => {
@@ -257,6 +262,14 @@ export function useTrackActions(
           }}
           onClose={() => {
             setNumbering(null);
+          }}
+        />
+      )}
+      {detailing !== null && (
+        <DetailsSheet
+          track={detailing}
+          onClose={() => {
+            setDetailing(null);
           }}
         />
       )}

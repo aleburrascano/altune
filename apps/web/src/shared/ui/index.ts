@@ -1,6 +1,6 @@
 export type { FailedText } from '@shared/ui/core/failureReason';
 export { failureReason } from '@shared/ui/core/failureReason';
-export { formatDuration } from '@shared/ui/core/format';
+export { formatBytes, formatDate, formatDuration } from '@shared/ui/core/format';
 export { webUrlOrNull } from '@shared/ui/core/webUrl';
 export { ConfirmDialog, Dialog } from '@shared/ui/view/Dialog';
 export { Menu, MenuItem } from '@shared/ui/view/Menu';
