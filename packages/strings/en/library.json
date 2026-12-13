@@ -959,7 +959,7 @@
       "count": "int"
     },
     "platforms": ["web"],
-    "why": "The iOS playlist list has no count header"
+    "why": "The iOS playlist list reads total only to page and draws no count header (#4435 may add one)"
   },
   "library.playlist.created.body": {
     "text": "Created {date}",
@@ -967,7 +967,7 @@
       "date": "string"
     },
     "platforms": ["web"],
-    "why": "The iOS playlist header does not show dates"
+    "why": "The iOS client does not read created_at or updated_at of a playlist yet (#4435)"
   },
   "library.playlist.updated.body": {
     "text": "Updated {date}",
@@ -975,7 +975,7 @@
       "date": "string"
     },
     "platforms": ["web"],
-    "why": "The iOS playlist header does not show dates"
+    "why": "The iOS client does not read created_at or updated_at of a playlist yet (#4435)"
   },
   "library.playlist.removeTrack.done.status": {
     "one": "Removed {count} song from {playlist}.",
@@ -985,7 +985,7 @@
       "playlist": "string"
     },
     "platforms": ["web"],
-    "why": "The iOS playlist screen confirms a removal by updating its list"
+    "why": "The iOS client does not read the removed count yet (#4435); its playlist screen only updates its list"
   },
   "library.featuredArtists.partial.status": {
     "text": "Updated {updated} of {scanned} songs. {failed} could not be resolved.",
@@ -995,6 +995,6 @@
       "failed": "int"
     },
     "platforms": ["web"],
-    "why": "The iOS summary shows the updated and scanned counts alone"
+    "why": "The iOS backfill page does not read failed, so its summary is updated and scanned alone"
   }
 }
