@@ -60,6 +60,7 @@ func fromEvalStatus(d EvalStatusDTO) domain.EvalStatus {
 		Baseline: d.Baseline,
 		LastRun:  d.LastRun,
 		Error:    d.Error,
+		Errored:  int(d.Errored),
 		Queries:  mapSlice(d.Queries, fromEvalQuery),
 	}
 }
@@ -76,14 +77,57 @@ func fromAcquisitionStatus(d AcquisitionStatusDTO) domain.AcquisitionStatus {
 		Rejected:      d.Rejected,
 		QueueDepth:    int(d.QueueDepth),
 		QueueCapacity: int(d.QueueCapacity),
+
+		QueueDepthKnown:  d.QueueDepthKnown,
+		OldestPendingAge: time.Duration(d.OldestPendingAgeMs) * time.Millisecond,
+		Jobs:             mapSlice(d.Jobs, fromAcquisitionJob),
+		Recent:           mapSlice(d.Recent, fromAcquisitionJob),
+		Tools: domain.AcquisitionTools{
+			YtDlp:   d.Verification.YtDlp,
+			Ffmpeg:  d.Verification.Ffmpeg,
+			Ffprobe: d.Verification.Ffprobe,
+			Fpcalc:  d.Verification.Fpcalc,
+		},
+	}
+}
+
+func fromAcquisitionJob(d AcquisitionJobDTO) domain.AcquisitionJob {
+	return domain.AcquisitionJob{
+		Track:       domain.TrackID(d.TrackID),
+		Title:       d.Title,
+		Artist:      d.Artist,
+		Album:       d.Album,
+		Source:      d.Source,
+		SourceURL:   d.SourceURL,
+		Provenance:  d.Provenance,
+		Reason:      d.Reason,
+		Stage:       d.Stage,
+		State:       d.State,
+		ScheduledAt: d.ScheduledAt,
+		Elapsed:     time.Duration(d.ElapsedMs) * time.Millisecond,
 	}
 }
 
 func fromSLOs(d SlosResponse) domain.SLOReport {
 	return domain.SLOReport{
 		Evaluating: d.Evaluating,
-		Statuses:   mapSlice(d.Slos, fromSLOStatus),
+		Cadence: domain.SLOCadence{
+			LastLive:         instantFromMs(d.LastLiveMs),
+			LastRollup:       instantFromMs(d.LastRollupMs),
+			Lowered:          d.LiveCadenceLowered,
+			LiveInterval:     time.Duration(d.LiveIntervalSeconds) * time.Second,
+			SlowestQuery:     d.SlowestLiveQuery,
+			SlowestQueryTook: time.Duration(d.SlowestLiveQueryMs) * time.Millisecond,
+		},
+		Statuses: mapSlice(d.Slos, fromSLOStatus),
 	}
+}
+
+func instantFromMs(ms int64) time.Time {
+	if ms <= 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
 }
 
 func fromSLOStatus(d SloStatusDTO) domain.SLOStatus {
@@ -100,6 +144,7 @@ func fromSLOStatus(d SloStatusDTO) domain.SLOStatus {
 		Burn1h:          d.Burn1h,
 		Burn24h:         d.Burn24h,
 		State:           domain.SLOState(d.Status),
+		EvaluatedAt:     instantFromMs(d.EvaluatedAtMs),
 	}
 }
 

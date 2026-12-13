@@ -630,6 +630,60 @@ func TestSLOsAreAbsentWithoutAnSLOReader(t *testing.T) {
 	}
 }
 
+func cadenceReport(lastLive time.Time) domain.SLOReport {
+	report := twoSLOReport()
+	report.Cadence = domain.SLOCadence{
+		LastLive: lastLive, LastRollup: lastLive.Add(-time.Hour), Lowered: true, LiveInterval: time.Minute,
+		SlowestQuery: "q084", SlowestQueryTook: 4 * time.Second,
+	}
+	return report
+}
+
+func sloBucketAt(now time.Time, report domain.SLOReport) *service.DomainQualityBucket {
+	return service.NewDomainQualityBucket(service.DomainQualityDeps{
+		Now:    func() time.Time { return now },
+		Reader: domainQualityFakeReader{eval: scoredEval(), disco: domain.DiscographyQuality{SuspectRate: 0.01}},
+		SLOs:   &fakeSLOReader{report: report},
+	})
+}
+
+func TestSLOCadenceReachesTheSnapshotAndIsFreshWithinThreeIntervals(t *testing.T) {
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	b := sloBucketAt(now, cadenceReport(now.Add(-2*time.Minute)))
+
+	collectN(t, b, 1)
+	d := domainQualitySnapData(t, b.Snapshot())
+
+	if d.SLOCadence == nil || !d.SLOCadence.Lowered || d.SLOCadence.SlowestQuery != "q084" || d.SLOCadence.LiveInterval != time.Minute {
+		t.Fatalf("cadence = %+v, want the served cadence", d.SLOCadence)
+	}
+	if d.SLOLiveStale {
+		t.Error("live evaluation flagged stale at 2 intervals, want fresh")
+	}
+}
+
+func TestSLOLiveEvaluationIsStaleAfterMoreThanThreeIntervals(t *testing.T) {
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	b := sloBucketAt(now, cadenceReport(now.Add(-4*time.Minute)))
+
+	collectN(t, b, 1)
+
+	if !domainQualitySnapData(t, b.Snapshot()).SLOLiveStale {
+		t.Error("live evaluation not flagged stale at 4 intervals")
+	}
+}
+
+func TestSLOLiveEvaluationThatNeverRanIsNotCalledStale(t *testing.T) {
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	b := sloBucketAt(now, cadenceReport(time.Time{}))
+
+	collectN(t, b, 1)
+
+	if domainQualitySnapData(t, b.Snapshot()).SLOLiveStale {
+		t.Error("a never-run live evaluation was flagged stale, want unknown")
+	}
+}
+
 func TestAnEvaluatorThatIsOffIsReportedAsNotEvaluating(t *testing.T) {
 	report := twoSLOReport()
 	report.Evaluating = false

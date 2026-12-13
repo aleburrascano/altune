@@ -12,6 +12,7 @@ type EvalStatus struct {
 	Baseline *float64
 	LastRun  *time.Time
 	Error    string
+	Errored  int
 	Queries  []EvalQuery
 }
 
@@ -37,12 +38,41 @@ func (e EvalStatus) StaleByAge(now time.Time, threshold time.Duration) bool {
 }
 
 type AcquisitionStatus struct {
-	InFlight      int
-	Succeeded     uint64
-	Failed        uint64
-	Rejected      uint64
-	QueueDepth    int
-	QueueCapacity int
+	InFlight         int
+	Succeeded        uint64
+	Failed           uint64
+	Rejected         uint64
+	QueueDepth       int
+	QueueCapacity    int
+	QueueDepthKnown  bool
+	OldestPendingAge time.Duration
+	Jobs             []AcquisitionJob
+	Recent           []AcquisitionJob
+	Tools            AcquisitionTools
+}
+
+type TrackID string
+
+type AcquisitionJob struct {
+	Track       TrackID
+	Title       string
+	Artist      string
+	Album       string
+	Source      string
+	SourceURL   string
+	Provenance  string
+	Reason      string
+	Stage       string
+	State       string
+	ScheduledAt time.Time
+	Elapsed     time.Duration
+}
+
+type AcquisitionTools struct {
+	YtDlp   bool
+	Ffmpeg  bool
+	Ffprobe bool
+	Fpcalc  bool
 }
 
 func (a AcquisitionStatus) SuccessRateSince(prev AcquisitionStatus) (float64, bool) {

@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "paused": false,
+  "state": "scored",
+  "score": 0.7,
+  "baseline": 0.8,
+  "last_run": "2026-12-13T08:00:00Z",
+  "errored": 3,
+  "queries": []
+}

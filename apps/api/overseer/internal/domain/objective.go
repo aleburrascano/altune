@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 type SLOName string
 
 type SLOFeature string
@@ -21,9 +23,27 @@ type SLOStatus struct {
 	Burn1h          float64
 	Burn24h         float64
 	State           SLOState
+	EvaluatedAt     time.Time
 }
 
 type SLOReport struct {
 	Evaluating bool
+	Cadence    SLOCadence
 	Statuses   []SLOStatus
+}
+
+type SLOCadence struct {
+	LastLive         time.Time
+	LastRollup       time.Time
+	Lowered          bool
+	LiveInterval     time.Duration
+	SlowestQuery     string
+	SlowestQueryTook time.Duration
+}
+
+func (c SLOCadence) LiveStale(now time.Time, missedIntervals int) bool {
+	if c.LastLive.IsZero() || c.LiveInterval <= 0 {
+		return false
+	}
+	return now.Sub(c.LastLive) > time.Duration(missedIntervals)*c.LiveInterval
 }
