@@ -276,7 +276,6 @@ commit drop-noisy
 
 rc=0
 out=$(cd "$repo" && bash scripts/check/run.sh 2>&1) || rc=$?
-out=$(cd "$repo" && bash scripts/check/run.sh 2>&1) || rc=$?
 { [ "$rc" = 2 ] && grep -qF "usage:" <<<"$out"; } || fail "no tier prints the usage and exits 2 (exit $rc): $out"
 rc=0
 out=$(cd "$repo" && bash scripts/check/run.sh bogus 2>&1) || rc=$?
