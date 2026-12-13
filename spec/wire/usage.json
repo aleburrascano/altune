@@ -104,19 +104,8 @@
       "web": "diagnostic: cache hit; belongs in logs and telemetry"
     }
   },
-  "ContentFetchResponseDTO.code": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "ContentFetchResponseDTO.partial": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
   "ContentFetchResponseDTO.provider_name": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -210,13 +199,7 @@
   },
   "DeezerEnrichmentResponseDTO.degraded": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
-    }
-  },
-  "DeezerEnrichmentResponseDTO.explicit": {
-    "pending": {
-      "web": "#4431"
     }
   },
   "DeezerEnrichmentResponseDTO.gain": {
@@ -224,13 +207,7 @@
   },
   "DeezerEnrichmentResponseDTO.genres": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
-    }
-  },
-  "DeezerEnrichmentResponseDTO.label": {
-    "pending": {
-      "web": "#4431"
     }
   },
   "DeezerEnrichmentResponseDTO.record_type": {
@@ -253,24 +230,8 @@
   "DiscoverySearchResponse.query_norm": {
     "retire": "#4439"
   },
-  "DiscoverySearchResponse.related": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "DiscoverySearchResponse.total": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "EnrichmentResponseDTO.artwork_url": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
   "EnrichmentResponseDTO.degraded": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -279,7 +240,6 @@
   },
   "EnrichmentResponseDTO.genres": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -290,25 +250,21 @@
   },
   "EnrichmentResponseDTO.primary_type": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "EnrichmentResponseDTO.rating": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "EnrichmentResponseDTO.rating_votes": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "EnrichmentResponseDTO.secondary_types": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -322,13 +278,11 @@
   },
   "ExtrasDTO.area": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "ExtrasDTO.artist_type": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -337,36 +291,26 @@
   },
   "ExtrasDTO.bio": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "ExtrasDTO.collapsed_artists": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "ExtrasDTO.composer": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.copyright": {
-    "pending": {
-      "web": "#4431"
     }
   },
   "ExtrasDTO.disambiguation": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "ExtrasDTO.disc_number": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -375,7 +319,6 @@
   },
   "ExtrasDTO.has_lyrics": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -384,13 +327,11 @@
   },
   "ExtrasDTO.mb_tags": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "ExtrasDTO.nb_fan": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -404,18 +345,12 @@
   },
   "ExtrasDTO.record_label": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "ExtrasDTO.record_type": {
     "pending": {
       "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.release_date": {
-    "pending": {
-      "web": "#4431"
     }
   },
   "ExtrasDTO.reposts_count": {
@@ -426,13 +361,7 @@
   },
   "ExtrasDTO.secondary_types": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.source": {
-    "pending": {
-      "web": "#4431"
     }
   },
   "ExtrasDTO.top_pick": {
@@ -514,7 +443,6 @@
   },
   "LyricsResponseDTO.degraded": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -663,20 +591,13 @@
   "QueueStateResponse.source_id": {
     "retire": "#4439"
   },
-  "RelatedGroupDTO.items": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
   "RelatedGroupDTO.related_to": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
   "RelatedGroupDTO.relationship": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -696,7 +617,6 @@
   },
   "SearchFeaturedArtistDTO.role": {
     "pending": {
-      "web": "#4431",
       "ios": "#4436"
     }
   },
@@ -711,18 +631,8 @@
   "SearchResultDTO.artwork_source": {
     "retire": "#4439"
   },
-  "SourceRefDTO.url": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
   "SuggestionDTO.popularity": {
     "retire": "#4439"
-  },
-  "SyncedLineDTO.duration": {
-    "pending": {
-      "web": "#4431"
-    }
   },
   "SyncedLineDTO.timecode": {
     "retire": "#4439"
@@ -916,26 +826,6 @@
   },
   "UnreleasedSearchItemDTO.tracker_key": {
     "retire": "#4439"
-  },
-  "UnreleasedVersionDTO.audio_links": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "UnreleasedVersionDTO.extras": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "UnreleasedVersionDTO.open_host": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "UnreleasedVersionDTO.open_url": {
-    "pending": {
-      "web": "#4431"
-    }
   },
   "UserBody.app_metadata": {
     "retire": "#4439"
