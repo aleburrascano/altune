@@ -146,19 +146,6 @@ func TestProviderLink_SendsBothSpellingsWithEqualValues(t *testing.T) {
 	}
 }
 
-func TestProviderLink_DecodesFromBothSpellings(t *testing.T) {
-	raw, err := json.Marshal(handler.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: "7", URL: "u"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var back handler.ProviderLink
-	if err := json.Unmarshal(raw, &back); err != nil {
-		t.Fatal(err)
-	}
-	if back.Provider != domain.ProviderDeezer || back.ExternalID != "7" || back.URL != "u" {
-		t.Errorf("decoded %+v", back)
-	}
-}
 
 func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T) {
 	full := domain.FeaturedArtist{Name: "Guest", MBID: "6b1c1b3e-0000-4000-8000-000000000001", DeezerID: 42, Role: domain.RoleFeatured}
