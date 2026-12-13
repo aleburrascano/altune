@@ -4,7 +4,7 @@ import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
+import { hitOf, pageOf, recordingPlayback, unreleasedHitOf, versionOf } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,8 +23,8 @@ function demo(overrides: Partial<UnreleasedHit> = {}): UnreleasedHit {
   return unreleasedHitOf({
     quality: 'Studio',
     versions: [
-      { title: 'Demo', label: 'Early demo', quality: 'Low' },
-      { title: 'Final', label: null, quality: null },
+      versionOf({ title: 'Demo', label: 'Early demo', quality: 'Low' }),
+      versionOf({ title: 'Final' }),
     ],
     ...overrides,
   });

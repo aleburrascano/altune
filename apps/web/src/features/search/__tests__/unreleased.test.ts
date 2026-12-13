@@ -1,5 +1,5 @@
 import { guestsOf, releasedYear } from '@features/search/core/enrichment';
-import type { OwnedStatus } from '@features/search/core/hit';
+import type { FeaturedArtist, OwnedStatus } from '@features/search/core/hit';
 import { artistUnreleasedPath } from '@features/search/core/routes';
 import {
   pendingPollInterval,
@@ -9,7 +9,7 @@ import {
 } from '@features/search/core/unreleased';
 import type { Fields } from '@shared/apiClient';
 import { fieldsOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
-import { hitOf, unreleasedHitOf } from '@testing/searchFakes';
+import { deezerOf, hitOf, musicBrainzOf, unreleasedHitOf } from '@testing/searchFakes';
 import { loadCases, namedRows } from '@testing/testCases';
 import { describe, expect, it } from 'vitest';
 
@@ -106,18 +106,24 @@ describe('enrichment', () => {
   it('prefers the MusicBrainz year, then the result year', () => {
     const hit = hitOf({ year: HIT_YEAR });
 
-    expect(releasedYear(hit, { musicBrainz: { year: MB_YEAR }, deezer: undefined })).toBe(MB_YEAR);
-    expect(releasedYear(hit, { musicBrainz: { year: null }, deezer: undefined })).toBe(HIT_YEAR);
+    expect(
+      releasedYear(hit, { musicBrainz: musicBrainzOf({ year: MB_YEAR }), deezer: undefined }),
+    ).toBe(MB_YEAR);
+    expect(
+      releasedYear(hit, { musicBrainz: musicBrainzOf({ year: null }), deezer: undefined }),
+    ).toBe(HIT_YEAR);
     expect(releasedYear(hit, { musicBrainz: undefined, deezer: undefined })).toBe(HIT_YEAR);
   });
 
   it('prefers the guests the result carries, then Deezer', () => {
-    const deezer = { featuredArtists: ['Dee'] };
+    const dee: FeaturedArtist = { name: 'Dee', role: 'featured' };
+    const own: FeaturedArtist = { name: 'Own', role: 'featured' };
+    const deezer = deezerOf({ featuredArtists: [dee] });
 
-    expect(
-      guestsOf(hitOf({ featuredArtists: ['Own'] }), { musicBrainz: undefined, deezer }),
-    ).toEqual(['Own']);
-    expect(guestsOf(hitOf(), { musicBrainz: undefined, deezer })).toEqual(['Dee']);
+    expect(guestsOf(hitOf({ featuredArtists: [own] }), { musicBrainz: undefined, deezer })).toEqual(
+      [own],
+    );
+    expect(guestsOf(hitOf(), { musicBrainz: undefined, deezer })).toEqual([dee]);
     expect(guestsOf(hitOf(), { musicBrainz: undefined, deezer: undefined })).toEqual([]);
   });
 });

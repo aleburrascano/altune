@@ -3643,3 +3643,28 @@ button.back-link {
     margin-inline: 16px;
   }
 }
+
+.sx-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+}
+
+.sx-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm) var(--spacing-md);
+}
+
+.sx-bio {
+  max-width: 68ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+
+.ver-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs) var(--spacing-md);
+}

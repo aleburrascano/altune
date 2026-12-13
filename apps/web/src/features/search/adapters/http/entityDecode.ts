@@ -1,11 +1,14 @@
 import {
   optionalFields,
   ownedStatusOf,
+  parseFeaturedArtist,
   parseHitList,
+  parseLinks,
 } from '@features/search/adapters/http/hitDecode';
 import type {
   ArtistContent,
   DeezerEnrichment,
+  FeaturedArtist,
   HitSource,
   LibraryTrack,
   LibraryTrackPage,
@@ -31,6 +34,7 @@ import {
 import { webUrlOrNull } from '@shared/ui';
 
 const NO_NAMES: readonly string[] = [];
+const NO_ARTISTS: readonly FeaturedArtist[] = [];
 const ACQUISITION_STATUSES: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
 function acquisitionOf(value: unknown): OwnedStatus {
@@ -39,10 +43,16 @@ function acquisitionOf(value: unknown): OwnedStatus {
 
 function parseVersion(value: unknown, at: string): UnreleasedVersion {
   const fields = fieldsOf(value, at);
+  const extras = optionalFields(fields.extras, `${at}.extras`);
   return {
     title: textOf(fields.title, `${at}.title`),
     label: textOrNull(fields.label, `${at}.label`),
     quality: textOrNull(fields.quality, `${at}.quality`),
+    openUrl: webUrlOrNull(textOrNull(fields.open_url, `${at}.open_url`)),
+    openHost: textOrNull(fields.open_host, `${at}.open_host`),
+    audioLinks: parseLinks(fields.audio_links, `${at}.audio_links`),
+    durationSeconds: numberOrNull(extras.duration, `${at}.extras.duration`),
+    releaseDate: textOrNull(extras.release_date, `${at}.extras.release_date`),
   };
 }
 
@@ -146,21 +156,36 @@ export function parseSavedTrack(value: unknown): SavedTrack {
 export function parseMusicBrainz(value: unknown): MusicBrainzEnrichment {
   const fields = fieldsOf(value, 'enrichment');
   const year = numberOrNull(fields.year, 'enrichment.year');
-  const usable = flagOf(fields.has_content, 'enrichment.has_content') && year !== null;
-  return { year: usable && year > 0 ? year : null };
-}
-
-function parseFeaturedName(value: unknown, at: string): string {
-  return textOf(fieldsOf(value, at).name, `${at}.name`);
+  const has = flagOf(fields.has_content, 'enrichment.has_content');
+  const rating = numberOrNull(fields.rating, 'enrichment.rating');
+  return {
+    year: has && year !== null && year > 0 ? year : null,
+    genres: has ? listOrNone(fields.genres, 'enrichment.genres', textOf) : NO_NAMES,
+    rating: has && rating !== null && rating > 0 ? rating : null,
+    ratingVotes: numberOrNull(fields.rating_votes, 'enrichment.rating_votes') ?? 0,
+    primaryType: has ? textOrNull(fields.primary_type, 'enrichment.primary_type') : null,
+    secondaryTypes: has
+      ? listOrNone(fields.secondary_types, 'enrichment.secondary_types', textOf)
+      : NO_NAMES,
+    artworkUrl: has ? webUrlOrNull(textOrNull(fields.artwork_url, 'enrichment.artwork_url')) : null,
+    degraded: flagOrNull(fields.degraded, 'enrichment.degraded') ?? false,
+  };
 }
 
 export function parseDeezer(value: unknown): DeezerEnrichment {
   const fields = fieldsOf(value, 'deezer-enrichment');
   const has = flagOf(fields.has_content, 'deezer-enrichment.has_content');
-  const names = listOrNone(
-    fields.featured_artists,
-    'deezer-enrichment.featured_artists',
-    parseFeaturedName,
-  );
-  return { featuredArtists: has ? names : NO_NAMES };
+  return {
+    featuredArtists: has
+      ? listOrNone(
+          fields.featured_artists,
+          'deezer-enrichment.featured_artists',
+          parseFeaturedArtist,
+        )
+      : NO_ARTISTS,
+    genres: has ? listOrNone(fields.genres, 'deezer-enrichment.genres', textOf) : NO_NAMES,
+    label: has ? textOrNull(fields.label, 'deezer-enrichment.label') : null,
+    explicit: has && flagOrNull(fields.explicit, 'deezer-enrichment.explicit') === true,
+    degraded: flagOrNull(fields.degraded, 'deezer-enrichment.degraded') ?? false,
+  };
 }

@@ -1,8 +1,8 @@
 import { hitLine } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
-import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
 import { FavoriteToggle } from '@features/search/view/hit/Controls';
+import { HitNotes } from '@features/search/view/hit/Notes';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
@@ -22,7 +22,6 @@ function cardLine(hit: Hit): string {
 export function ResultCard({ hit, actions, position, tap }: ResultCardProps) {
   const path = detailPath(hit, tap?.searchId ?? null);
   const round = hit.kind === 'artist';
-  const owned = libraryCountText(hit);
   const line = cardLine(hit);
   return (
     <li className="sx-card">
@@ -49,7 +48,7 @@ export function ResultCard({ hit, actions, position, tap }: ResultCardProps) {
             </ActionLink>
           )}
           {line !== '' && <span className="sub">{line}</span>}
-          {owned !== null && <span className="sub num">{owned}</span>}
+          <HitNotes hit={hit} variant="sub" />
         </div>
       </div>
       <FavoriteToggle hit={hit} actions={actions} size="row" />

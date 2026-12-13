@@ -110,6 +110,7 @@ function syncedLineOf(value: unknown, at: string): SyncedLine {
   return {
     line: textOf(fields.line, `${at}.line`),
     milliseconds: numberOf(fields.milliseconds, `${at}.milliseconds`),
+    durationMs: numberOrNull(fields.duration, `${at}.duration`) ?? 0,
   };
 }
 
@@ -120,6 +121,7 @@ export function parseLyrics(value: unknown): Lyrics {
     syncedLines: listOrNone(fields.synced_lines, 'lyrics.synced_lines', syncedLineOf),
     writers: listOrNone(fields.writers, 'lyrics.writers', textOf),
     copyright: textOf(fields.copyright, 'lyrics.copyright'),
+    degraded: flagOrNull(fields.degraded, 'lyrics.degraded') ?? false,
   };
 }
 

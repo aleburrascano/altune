@@ -24,6 +24,7 @@ const PAGE_SIZE = 20;
 const OFFSET = 20;
 const DURATION = 215.5;
 const OWNED_COUNT = 3;
+const MB_YEAR = 2019;
 
 function wired(replies: readonly ScriptedReply[]) {
   const script = scriptedFetch(replies);
@@ -83,7 +84,7 @@ describe('the search port over HTTP', () => {
       ownedTrackId: 'lib-1',
       ownedStatus: 'ready',
       durationSeconds: DURATION,
-      featuredArtists: ['Bo'],
+      featuredArtists: [{ name: 'Bo', role: 'featured' }],
       ownedCount: OWNED_COUNT,
       sources: [{ provider: 'deezer', externalId: '100' }],
     });
@@ -256,9 +257,9 @@ describe('the detail port over HTTP', () => {
     const port = detailPort(client);
     const lookup = { kind: 'track', title: 'Dawn', subtitle: 'Ada', mbid: 'mb-1' } as const;
 
-    expect(await port.musicBrainz(lookup)).toEqual({ year: 2019 });
-    expect(await port.musicBrainz(lookup)).toEqual({ year: null });
-    expect(await port.deezer(lookup)).toEqual({ featuredArtists: ['Bo'] });
+    expect((await port.musicBrainz(lookup)).year).toBe(MB_YEAR);
+    expect((await port.musicBrainz(lookup)).year).toBeNull();
+    expect((await port.deezer(lookup)).featuredArtists).toEqual([{ name: 'Bo', role: 'featured' }]);
     expect(script.requests[0]?.url).toBe(
       `${BASE}/v1/discovery/enrichment?kind=track&title=Dawn&subtitle=Ada&mbid=mb-1`,
     );

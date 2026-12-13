@@ -42,21 +42,29 @@ function Body({
         </div>
       );
     case 'failed':
-      return (
-        <RetryNotice
-          text={strings.search.list.source.failed}
-          action={retryAction}
-          onRetry={onRetry}
-        />
-      );
+      return <RetryNotice text={view.text} action={retryAction} onRetry={onRetry} />;
     case 'empty':
       return (
         <div className="empty">
-          <p>{emptyText}</p>
+          <p>{view.why ?? emptyText}</p>
         </div>
       );
     case 'items':
-      return <HitList hits={view.items} actions={actions} shape={shape} />;
+      return (
+        <>
+          <HitList hits={view.items} actions={actions} shape={shape} />
+          {view.provider !== null && (
+            <p className="caption">
+              {strings.search.list.provider.status({ provider: view.provider })}
+            </p>
+          )}
+          {view.partial && (
+            <p role="note" className="caption">
+              {strings.search.list.partial.status}
+            </p>
+          )}
+        </>
+      );
   }
 }
 

@@ -1,18 +1,22 @@
 import { hitLine } from '@features/search/core/display';
 import { guestsOf, releasedYear } from '@features/search/core/enrichment';
+import { albumFacts, artworkOf, detailsDegraded, isExplicit } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { libraryCountText, playableTracks } from '@features/search/core/owned';
 import { albumTracksOptions } from '@features/search/core/queries';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
+import { Facts } from '@features/search/view/detail/Facts';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
+import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
-import { HitListSection } from '@features/search/view/hit/ListSection';
+import { HitNotes } from '@features/search/view/hit/Notes';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { TrackSections } from '@features/search/view/TrackSections';
 import {
   subjectOf,
   useDetailSession,
@@ -62,11 +66,18 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
       <DetailHeader
         title={hit.title}
         line={hitLine(hit, guestsOf(hit, enrichment))}
-        imageUrl={hit.imageUrl}
+        imageUrl={artworkOf(hit, enrichment)}
         shape="square"
         backTo={backTo}
       >
+        {isExplicit(hit, enrichment) && (
+          <p>
+            <span className="pill">{strings.search.mark.explicit.status}</span>
+          </p>
+        )}
         {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
+        <HitNotes hit={hit} variant="line" withOwned={false} />
+        <SourceLinks links={hit.links} />
         <div className="detail-actions">
           <ActionButton
             action="album-detail.tracks.play-all"
@@ -103,14 +114,19 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
             <p className="caption sx-wide">{strings.search.album.saveToPlay.body}</p>
           )}
         </div>
-        {year !== null && year !== hit.year && (
+        {year !== null && year !== hit.year && hit.details.releaseDate === null && (
           <p className="muted">{strings.search.album.released.body({ year: String(year) })}</p>
         )}
         {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
         <ActionMessages failure={failure} notice={playback.notice ?? notice} />
       </DetailHeader>
-      <HitListSection
-        title={strings.library.chip.tracks.title}
+      <Facts facts={albumFacts(hit, enrichment)} />
+      {detailsDegraded(enrichment) && (
+        <p role="status" className="muted">
+          {strings.search.enrichment.degraded.status}
+        </p>
+      )}
+      <TrackSections
         view={listViewOf({ status: tracks.status, list: tracks.data, error: tracks.error })}
         emptyText={strings.search.album.tracks.empty}
         actions={actions}

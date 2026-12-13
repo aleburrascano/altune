@@ -1,12 +1,16 @@
 import type {
+  DeezerEnrichment,
   Hit,
   HitList,
   LibraryTrackPage,
+  MusicBrainzEnrichment,
   PlaybackPort,
   SearchPage,
   SearchPorts,
   UnreleasedHit,
+  UnreleasedVersion,
 } from '@features/search';
+import { NO_DETAILS } from '@features/search';
 
 export function hitOf(overrides: Partial<Hit> = {}): Hit {
   return {
@@ -27,6 +31,11 @@ export function hitOf(overrides: Partial<Hit> = {}): Hit {
     trackNumber: null,
     previewUrl: null,
     featuredArtists: [],
+    links: [],
+    details: NO_DETAILS,
+    hasLyrics: false,
+    inLibrary: false,
+    collapsedArtists: 0,
     trackCount: null,
     recordType: 'unknown',
     ownedTrackId: null,
@@ -60,13 +69,55 @@ export function unreleasedHitOf(overrides: Partial<UnreleasedHit> = {}): Unrelea
   };
 }
 
+export function musicBrainzOf(
+  overrides: Partial<MusicBrainzEnrichment> = {},
+): MusicBrainzEnrichment {
+  return {
+    year: null,
+    genres: [],
+    rating: null,
+    ratingVotes: 0,
+    primaryType: null,
+    secondaryTypes: [],
+    artworkUrl: null,
+    degraded: false,
+    ...overrides,
+  };
+}
+
+export function deezerOf(overrides: Partial<DeezerEnrichment> = {}): DeezerEnrichment {
+  return {
+    featuredArtists: [],
+    genres: [],
+    label: null,
+    explicit: false,
+    degraded: false,
+    ...overrides,
+  };
+}
+
+export function versionOf(overrides: Partial<UnreleasedVersion> = {}): UnreleasedVersion {
+  return {
+    title: 'Demo take',
+    label: null,
+    quality: null,
+    openUrl: null,
+    openHost: null,
+    audioLinks: [],
+    durationSeconds: null,
+    releaseDate: null,
+    ...overrides,
+  };
+}
+
 export function pageOf(overrides: Partial<SearchPage> = {}): SearchPage {
   return {
+    related: [],
     providers: [],
     query: 'first light',
     offset: 0,
     hasMore: false,
-    total: 0,
+    total: overrides.results?.length ?? 0,
     partial: false,
     searchId: null,
     correctedQuery: null,
@@ -78,8 +129,8 @@ export function pageOf(overrides: Partial<SearchPage> = {}): SearchPage {
   };
 }
 
-export function hitListOf(items: readonly Hit[]): HitList {
-  return { items, outcome: 'ok' };
+export function hitListOf(items: readonly Hit[], overrides: Partial<HitList> = {}): HitList {
+  return { items, outcome: 'ok', failure: null, partial: false, provider: null, ...overrides };
 }
 
 export function libraryPageOf(overrides: Partial<LibraryTrackPage> = {}): LibraryTrackPage {
@@ -124,8 +175,8 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       artistContent: () => Promise.resolve({ topTracks: hitListOf([]), albums: hitListOf([]) }),
       artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
-      musicBrainz: () => Promise.resolve({ year: null }),
-      deezer: () => Promise.resolve({ featuredArtists: [] }),
+      musicBrainz: () => Promise.resolve(musicBrainzOf()),
+      deezer: () => Promise.resolve(deezerOf()),
       reportWrongAlbum: () => Promise.resolve(),
     },
     favorites: {

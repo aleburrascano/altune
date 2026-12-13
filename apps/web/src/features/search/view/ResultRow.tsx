@@ -1,8 +1,8 @@
 import { hitLine } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
-import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
+import { HitNotes } from '@features/search/view/hit/Notes';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
@@ -17,7 +17,6 @@ interface ResultRowProps {
 
 export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
   const path = detailPath(hit, tap?.searchId ?? null);
-  const owned = libraryCountText(hit);
   return (
     <li className="hit">
       <Thumb
@@ -45,7 +44,7 @@ export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
           {hitLine(hit)}
           {hit.durationSeconds !== null && ` · ${formatDuration(hit.durationSeconds)}`}
         </p>
-        {owned !== null && <p className="hit-line owned-note">{owned}</p>}
+        <HitNotes hit={hit} variant="line" />
       </div>
       <div className="hit-actions">
         <HitControls hit={hit} actions={actions} />

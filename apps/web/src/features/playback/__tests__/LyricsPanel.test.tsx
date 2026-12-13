@@ -14,12 +14,13 @@ import { describe, expect, it } from 'vitest';
 const SYNCED: Lyrics = {
   plain: 'one\ntwo\nthree',
   syncedLines: [
-    { line: 'one', milliseconds: 1000 },
-    { line: 'two', milliseconds: 4000 },
-    { line: '', milliseconds: 9000 },
+    { line: 'one', milliseconds: 1000, durationMs: 0 },
+    { line: 'two', milliseconds: 4000, durationMs: 0 },
+    { line: '', milliseconds: 9000, durationMs: 0 },
   ],
   writers: ['Ada Writer', 'Bo Writer'],
   copyright: '(c) Example Music',
+  degraded: false,
 };
 
 const PLAIN: Lyrics = { ...NO_LYRICS, plain: '  la la la\nlo lo  ' };
@@ -46,6 +47,30 @@ describe('lyrics', () => {
     expect(within(lines[2] ?? document.body).getByText('♪')).toBeVisible();
     expect(screen.getByText('Written by Ada Writer, Bo Writer')).toBeVisible();
     expect(screen.getByText('(c) Example Music')).toBeVisible();
+  });
+
+  it('says quietly that the lyrics source failed when the server marked them degraded', async () => {
+    await openLyrics(recording(PLAYING).player, fakeLyricsPort({ ...SYNCED, degraded: true }));
+
+    expect(
+      await screen.findByText(
+        'The lyrics source had a problem, so these lyrics may be incomplete.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('marks a line only for its duration, so no line is marked in the gap before the next', async () => {
+    const timed: Lyrics = {
+      ...SYNCED,
+      syncedLines: [
+        { line: 'one', milliseconds: 1000, durationMs: 2000 },
+        { line: 'two', milliseconds: 4000, durationMs: 0 },
+      ],
+    };
+    await openLyrics(recording({ ...PLAYING, positionMs: 3500 }).player, fakeLyricsPort(timed));
+
+    const lines = await screen.findAllByRole('button', { name: LYRIC_LINE_NAME });
+    expect(lines.map((line) => line.getAttribute('aria-current'))).toEqual([null, null]);
   });
 
   it('[player-ui.lyrics.seek-line] seeks to a line when it is pressed', async () => {

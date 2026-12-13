@@ -1,5 +1,5 @@
 import { kindPlural, noneFoundText, seeAllLabel } from '@features/search/core/display';
-import type { HitKind, HitSection, SearchPage } from '@features/search/core/hit';
+import type { HitKind, HitSection, RelatedGroup, SearchPage } from '@features/search/core/hit';
 import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import {
@@ -14,12 +14,14 @@ import {
   completenessOf,
   correctionOf,
   ofKind,
+  providerNotes,
   resultsOf,
   viewOf,
 } from '@features/search/core/searchView';
 import { FilterChips } from '@features/search/view/FilterChips';
 import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
+import { RelatedGroups } from '@features/search/view/RelatedGroups';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { TopResult } from '@features/search/view/TopResult';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
@@ -42,6 +44,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 const NO_PAGES: readonly SearchPage[] = [];
+const NO_GROUPS: readonly RelatedGroup[] = [];
 
 interface SectionBlockProps {
   section: HitSection;
@@ -164,6 +167,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   useReportDegradedSearch(view === 'results' || view === 'empty' ? first : undefined);
   const all = resultsOf(pages);
   const correction = correctionOf(first);
+  const notes = providerNotes(first);
   const kind = filter === 'all' || filter === 'unreleased' ? null : filter;
 
   if (view === 'error') {
@@ -182,8 +186,11 @@ export function ResultsSection({ query }: ResultsSectionProps) {
 
   return (
     <div ref={impressions} className="sx-results">
-      <p aria-live="polite" className="sr-only">
-        {announcement(view, all.length, completenessOf(first))}
+      <p
+        aria-live="polite"
+        className={view === 'results' && filter === 'all' ? 'caption num' : 'sr-only'}
+      >
+        {announcement(view, first?.total ?? all.length, completenessOf(first))}
       </p>
       {view === 'loading' && <Loading label={strings.search.results.loading.status} />}
       {view === 'empty' && (
@@ -203,10 +210,17 @@ export function ResultsSection({ query }: ResultsSectionProps) {
           </ActionLink>
         </p>
       )}
-      {view === 'results' && first?.partial === true && (
-        <p role="note" className="notice">
-          {strings.search.results.partial.failed}
-        </p>
+      {view === 'results' && (first?.partial === true || notes.length > 0) && (
+        <div role="note" className="notice">
+          {first?.partial === true && <p>{strings.search.results.partial.failed}</p>}
+          {notes.length > 0 && (
+            <ul>
+              {notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       {view !== 'loading' && <FilterChips value={filter} onChange={setFilter} />}
       <ActionMessages failure={failure} notice={notice} />
@@ -227,6 +241,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
               onSeeAll={setFilter}
             />
           ))}
+          <RelatedGroups groups={first?.related ?? NO_GROUPS} actions={actions} />
           <UnreleasedBlock query={query} preview="preview" onSeeAll={setFilter} />
         </>
       )}

@@ -120,7 +120,7 @@ describe('ArtistScreen', () => {
     const ports = portsResolving(ARTIST, {
       detail: {
         artistContent: () =>
-          Promise.resolve(content({ albums: { items: [], outcome: 'pending' } })),
+          Promise.resolve(content({ albums: hitListOf([], { outcome: 'pending' }) })),
       },
     });
     renderDetail(PATH, ports);
@@ -132,7 +132,8 @@ describe('ArtistScreen', () => {
   it('says albums could not be loaded from their source', async () => {
     const ports = portsResolving(ARTIST, {
       detail: {
-        artistContent: () => Promise.resolve(content({ albums: { items: [], outcome: 'failed' } })),
+        artistContent: () =>
+          Promise.resolve(content({ albums: hitListOf([], { outcome: 'failed' }) })),
       },
     });
     renderDetail(PATH, ports);

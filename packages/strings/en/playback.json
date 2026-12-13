@@ -452,5 +452,10 @@
     "platforms": ["ios"],
     "why": "The web wiring always supplies a player, so only the iOS stand-in players show this notice"
   },
-  "playback.lyrics.load.failed": "Couldn't load lyrics."
+  "playback.lyrics.load.failed": "Couldn't load lyrics.",
+  "playback.lyrics.degraded.status": {
+    "text": "The lyrics source had a problem, so these lyrics may be incomplete.",
+    "platforms": ["web"],
+    "why": "The iOS lyrics panel does not say when the source failed yet"
+  }
 }

@@ -1,5 +1,24 @@
-import type { Hit, HitKind, SuggestionKind } from '@features/search/core/hit';
+import type {
+  FeaturedArtist,
+  Hit,
+  HitKind,
+  RelatedGroup,
+  SuggestionKind,
+} from '@features/search/core/hit';
 import { strings } from '@generated/strings';
+
+export function relatedTitle({ relationship, relatedTo }: RelatedGroup): string {
+  switch (relationship) {
+    case 'library_matches':
+      return strings.search.related.libraryMatches.title({ name: relatedTo });
+    case 'album_tracks':
+      return strings.search.related.albumTracks.title({ name: relatedTo });
+    case 'artist_albums':
+      return strings.search.related.artistAlbums.title({ name: relatedTo });
+    case 'other':
+      return strings.search.related.other.title({ name: relatedTo });
+  }
+}
 
 function kindLabel(kind: HitKind): string {
   switch (kind) {
@@ -65,22 +84,30 @@ export function suggestionLabel(kind: SuggestionKind): string {
   }
 }
 
-function withFeaturing(artist: string, guests: readonly string[]): string {
-  return guests.length === 0 ? artist : `${artist} feat. ${guests.join(', ')}`;
+function withFeaturing(artist: string, guests: readonly FeaturedArtist[]): string {
+  const featured = guests.filter((guest) => guest.role === 'featured').map((guest) => guest.name);
+  const others = guests.filter((guest) => guest.role !== 'featured').map((guest) => guest.name);
+  const named = featured.length === 0 ? artist : `${artist} feat. ${featured.join(', ')}`;
+  return others.length === 0 ? named : `${named}, ${others.join(', ')}`;
 }
 
-const NO_GUESTS: readonly string[] = [];
+const NO_GUESTS: readonly FeaturedArtist[] = [];
 
 export function hitLine(
   hit: Hit,
-  guests: readonly string[] = hit.kind === 'track' ? hit.featuredArtists : NO_GUESTS,
+  guests: readonly FeaturedArtist[] = hit.kind === 'track' ? hit.featuredArtists : NO_GUESTS,
 ): string {
   const parts: string[] = [kindLabel(hit.kind)];
-  if (hit.kind === 'artist') return parts.join(' · ');
-  if (hit.subtitle !== null && hit.subtitle !== '') {
+  if (hit.subtitle !== null && hit.subtitle !== '' && hit.kind !== 'artist') {
     parts.push(withFeaturing(hit.subtitle, guests));
   }
   if (hit.kind === 'album' && hit.year !== null) parts.push(String(hit.year));
+  if (hit.kind === 'album' && hit.details.secondaryTypes !== null) {
+    parts.push(hit.details.secondaryTypes);
+  }
+  if (hit.details.disambiguation !== null && hit.details.disambiguation !== '') {
+    parts.push(hit.details.disambiguation);
+  }
   return parts.join(' · ');
 }
 
