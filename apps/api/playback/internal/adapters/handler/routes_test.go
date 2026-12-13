@@ -286,6 +286,26 @@ func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {
 	}
 }
 
+func TestHandleGet_LeavesSourceIdOutOfTheResponse(t *testing.T) {
+	h := newHandler(&recordingRepo{saved: &domain.QueueState{SourceId: "playlist:abc:Road+trip"}})
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
+	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
+	rec := httptest.NewRecorder()
+
+	h.Routes().ServeHTTP(rec, req)
+
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %q: %v", rec.Body.String(), err)
+	}
+	if _, present := body["source_id"]; present {
+		t.Errorf("the response carries source_id: %s", rec.Body.String())
+	}
+	if _, present := body["source"]; !present {
+		t.Errorf("the response lost source: %s", rec.Body.String())
+	}
+}
+
 func TestHandleGet_IdlessPlaylistRowResumesWithNoSource(t *testing.T) {
 	h := newHandler(&recordingRepo{saved: &domain.QueueState{SourceId: "playlist::"}})
 

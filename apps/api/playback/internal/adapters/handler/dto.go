@@ -80,7 +80,7 @@ type queueStateResponse struct {
 	PositionMs              int64                 `json:"position_ms"`
 	Shuffled                bool                  `json:"shuffled"`
 	RepeatMode              repeatModeName        `json:"repeat_mode"`
-	SourceId                domain.SourceID       `json:"source_id"`
+	SourceId                domain.SourceID       `json:"source_id,omitempty"`
 	Source                  *queueSourceDTO       `json:"source"`
 	NaturalOrder            []domain.TrackID      `json:"natural_order"`
 	CurrentTrack            *currentTrackResponse `json:"current_track,omitempty"`
@@ -104,7 +104,6 @@ func toResponse(view *service.ResumeView) queueStateResponse {
 		PositionMs:   state.PositionMs,
 		Shuffled:     state.Shuffled,
 		RepeatMode:   repeatModeToWire(state.RepeatMode),
-		SourceId:     state.SourceId,
 		Source:       sourceToDTO(domain.ParseQueueSource(state.SourceId)),
 		NaturalOrder: nonNil(state.NaturalOrder),
 
