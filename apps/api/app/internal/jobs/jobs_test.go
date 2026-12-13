@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.TelemetryRefusalFlush}
+var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
 	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
