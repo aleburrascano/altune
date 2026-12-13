@@ -97,6 +97,16 @@ rm -rf "$results"
 mkdir -p "$derived" "$results" "$screens"
 echo "xcodebuild-ios: $(xcodebuild -version | tr '\n' ' ')on simulator $udid, $shard_name, ${#filters[@]} test filters"
 
+tail_marked() {
+  local log=$1 total
+  total=$(awk 'END { print NR }' "$log")
+  awk -v last=$((total - log_tail_lines)) -v cap=40 '
+    NR > last { exit }
+    /✘|error:|failed|Fatal error|signal|FAIL/ { print; if (++n == cap) exit }
+  ' "$log"
+  tail -n "$log_tail_lines" "$log"
+}
+
 run_action() {
   local action=$1 log=$derived/$1.log
   shift
@@ -117,7 +127,7 @@ run_action() {
     return 0
   fi
   echo "xcodebuild-ios: xcodebuild $action FAILED after $((SECONDS - started))s; the last $log_tail_lines lines of $log:" >&2
-  tail -n "$log_tail_lines" "$log" >&2
+  tail_marked "$log" >&2
   return 1
 }
 
@@ -139,7 +149,7 @@ export_screens() {
   [ -d "$bundle" ] || { echo "xcodebuild-ios: no test result bundle, so there are no screen captures"; return 0; }
   if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" >"$results/export.log" 2>&1; then
     echo "xcodebuild-ios: exporting the screen captures FAILED:" >&2
-    tail -n "$log_tail_lines" "$results/export.log" >&2
+    tail_marked "$results/export.log" >&2
     return 1
   fi
   if [ -f "$out/manifest.json" ]; then
@@ -164,7 +174,7 @@ warm_simulator() {
     return 0
   fi
   echo "xcodebuild-ios: the simulator did not finish booting; the last $log_tail_lines lines of $log:" >&2
-  tail -n "$log_tail_lines" "$log" >&2
+  tail_marked "$log" >&2
   return 1
 }
 
