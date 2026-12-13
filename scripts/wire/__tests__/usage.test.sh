@@ -281,6 +281,39 @@ t=$(tree ios-wire-name)
 printf 'func line(album: Components.Schemas.AlbumDTO) -> String {\n    "\\(album.title) \\(album.trackCount) \\(album.year ?? 0)"\n}\n' >"$t/apps/ios/Altune/Card.swift"
 start ios-wire-name "$t"
 
+union() {
+  local dir=$1 reads=$2
+  edit_json "$dir/apps/api/openapi.json" '
+    data.paths["/v1/choices"] = {get: {responses: {200: {content: {"application/json": {schema: {"\x24ref": "#/components/schemas/ChoiceDTO"}}}}}}};
+    data.components.schemas.ChoiceDTO = {type: "object", properties: {label: {type: "string"}}};
+  '
+  printf '%s\n' '{"says": "choices", "absent": {"web": "the web app has no choices yet"}, "code": {"ios": ["apps/ios/Altune"]}, "routes": [{"id": "GET /v1/choices"}]}' >"$dir/spec/features/choices.json"
+  cat >>"$dir/apps/ios/AltuneKit/Sources/AltuneAPI/Generated/Types+Components+Schemas.swift" <<'SWIFT'
+extension Components.Schemas {
+        public struct ChoiceDTO: Codable, Hashable, Sendable {
+            public var label: Swift.String
+            public enum CodingKeys: String, CodingKey {
+                case label
+            }
+        }
+        @frozen public enum PickDTO: Codable, Hashable, Sendable {
+            case first(Components.Schemas.ChoiceDTO)
+            public enum CodingKeys: String, CodingKey {
+                case kind
+            }
+        }
+}
+SWIFT
+  printf '%s\n' "func pick(value: Components.Schemas.PickDTO?) -> String {" "    switch value {" "    case .first(let choice):" "        return $reads" "    case nil:" "        return \"\"" "    }" "}" >"$dir/apps/ios/Altune/Pick.swift"
+}
+
+t=$(tree ios-union-variant)
+union "$t" "choice.label"
+start ios-union-variant "$t"
+t=$(tree ios-union-variant-unread)
+union "$t" "String(describing: choice)"
+start ios-union-variant-unread "$t"
+
 t=$(tree web-only-route-gets-ios)
 feature "$t" covers 'delete data.absent; data.code.ios = ["apps/ios/Altune"]'
 start web-only-route-gets-ios "$t"
@@ -597,6 +630,8 @@ expect hop-by-core-rule 0 "a field read only by a core rule passes"
 expect not-decoded 1 "a field the decoder no longer reads is not decoded (the base checksum, read only in a branch, counted as used)" "AlbumDTO.checksum: web does not use it (not-decoded)"
 expect ios-test-only 1 "a field iOS reads only in a test fails" "AlbumDTO.track_count: ios does not use it (unused)"
 expect ios-wire-name 1 "iOS reads the generated name, not the wire name" "AlbumDTO.year: ios does not use it (unused)"
+expect ios-union-variant 0 "a field read through a union case whose name differs from its schema counts as read"
+expect ios-union-variant-unread 1 "a union case that binds a schema but never reads its field leaves the field unused" "ChoiceDTO.label: ios does not use it (unused)"
 
 expect web-only-route-gets-ios 1 "a route consumed by web only asks nothing of iOS, until iOS consumes it" "CoverDTO.url: ios does not use it (unused)"
 expect route-excused-for-ios 1 "a route a feature excuses iOS from leaves web its only consumer" "AlbumDTO.year: absent on every client that consumes it (web)"

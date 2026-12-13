@@ -60,7 +60,8 @@ export function schemaVariants(root) {
   const variants = new Map();
   let inUnion = false;
   for (const line of text.split('\n')) {
-    if (/^ {8}(?:@frozen )?public (?:enum|struct) /.test(line)) inUnion = /^ {8}@frozen public enum /.test(line);
+    if (/^ {8}(?:@frozen )?public (?:enum|struct) /.test(line))
+      inUnion = /^ {8}@frozen public enum /.test(line);
     const variant = inUnion && /^ {12}case (\w+)\(Components\.Schemas\.(\w+)\)\s*$/.exec(line);
     if (!variant) continue;
     const known = variants.get(variant[1]);

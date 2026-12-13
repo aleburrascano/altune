@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aliasPattern, operationBodies, readsOf, schemaMembers, schemaVariants } from './swiftflow.mjs';
+import {
+  aliasPattern,
+  operationBodies,
+  readsOf,
+  schemaMembers,
+  schemaVariants,
+} from './swiftflow.mjs';
 
 const GENERATED_SCHEMAS =
   'apps/ios/AltuneKit/Sources/AltuneAPI/Generated/Types+Components+Schemas.swift';
