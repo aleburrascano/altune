@@ -3115,7 +3115,9 @@ extension Components {
             public var addedAt: Foundation.Date
             public var album: Swift.String?
             public var albumArtist: Swift.String?
+            public var albumIdentityKey: Swift.String?
             public var artist: Swift.String
+            public var artistIdentityKey: Swift.String?
             public var artworkUrl: Swift.String?
             public var durationSeconds: Swift.Double?
             public var failureMessage: Swift.String?
@@ -3133,7 +3135,9 @@ extension Components {
                 addedAt: Foundation.Date,
                 album: Swift.String? = nil,
                 albumArtist: Swift.String? = nil,
+                albumIdentityKey: Swift.String? = nil,
                 artist: Swift.String,
+                artistIdentityKey: Swift.String? = nil,
                 artworkUrl: Swift.String? = nil,
                 durationSeconds: Swift.Double? = nil,
                 failureMessage: Swift.String? = nil,
@@ -3151,7 +3155,9 @@ extension Components {
                 self.addedAt = addedAt
                 self.album = album
                 self.albumArtist = albumArtist
+                self.albumIdentityKey = albumIdentityKey
                 self.artist = artist
+                self.artistIdentityKey = artistIdentityKey
                 self.artworkUrl = artworkUrl
                 self.durationSeconds = durationSeconds
                 self.failureMessage = failureMessage
@@ -3170,7 +3176,9 @@ extension Components {
                 case addedAt = "added_at"
                 case album
                 case albumArtist = "album_artist"
+                case albumIdentityKey = "album_identity_key"
                 case artist
+                case artistIdentityKey = "artist_identity_key"
                 case artworkUrl = "artwork_url"
                 case durationSeconds = "duration_seconds"
                 case failureMessage = "failure_message"

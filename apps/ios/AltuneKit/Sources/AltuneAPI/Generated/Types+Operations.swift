@@ -13077,6 +13077,7 @@ public enum Operations {
             public struct Query: Sendable, Hashable {
                 public var limit: Swift.Int?
                 public var offset: Swift.Int?
+                public var q: Swift.String?
                 @frozen public enum SortPayload: String, Codable, Hashable, Sendable, CaseIterable {
                     case recent = "recent"
                     case az = "az"
@@ -13085,10 +13086,12 @@ public enum Operations {
                 public init(
                     limit: Swift.Int? = nil,
                     offset: Swift.Int? = nil,
+                    q: Swift.String? = nil,
                     sort: Operations.GetV1Playlists.Input.Query.SortPayload? = nil
                 ) {
                     self.limit = limit
                     self.offset = offset
+                    self.q = q
                     self.sort = sort
                 }
             }
