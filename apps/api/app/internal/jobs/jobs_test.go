@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
+var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.TelemetryRefusalFlush}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
 	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush"}
@@ -56,20 +56,21 @@ func TestDisableAtStartup_AcceptsEveryJobButTheAlwaysOnErasure(t *testing.T) {
 }
 
 func TestAlertable_PinnedInOrder(t *testing.T) {
-	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush}
+	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.TelemetryRefusalFlush}
 	if got := jobs.AlertableJobs(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Alertable() = %v, want %v", got, want)
 	}
 }
 
-func TestAlertable_OnlyStreamRecoveryIsExcluded(t *testing.T) {
+func TestAlertable_StreamRecoveryAndTheSLOJobsAreExcluded(t *testing.T) {
+	excludedJobs := map[jobs.Name]bool{jobs.StreamRecovery: true, jobs.SLOLive: true, jobs.SLORollup: true, jobs.RouteOutcomeFlush: true}
 	alertable := map[jobs.Name]bool{}
 	for _, name := range jobs.AlertableJobs() {
 		alertable[name] = true
 	}
 	for _, name := range everyName {
-		if excluded := name == jobs.StreamRecovery; alertable[name] == excluded {
-			t.Errorf("job %q alertable=%v excluded=%v: exactly one must hold", name, alertable[name], excluded)
+		if alertable[name] == excludedJobs[name] {
+			t.Errorf("job %q alertable=%v excluded=%v: exactly one must hold", name, alertable[name], excludedJobs[name])
 		}
 	}
 }

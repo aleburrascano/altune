@@ -149,7 +149,7 @@ func decodeSLOs(t *testing.T, rec *httptest.ResponseRecorder) (evaluating bool, 
 	return body.Evaluating, byName
 }
 
-func TestSLOs_WithTheFlagOffEverySLOIsListedAsNotEvaluatingOrPendingAndNothingRuns(t *testing.T) {
+func TestSLOs_WithNoEvaluatorEverySLOIsListedAsNotEvaluatingOrPendingAndNothingRuns(t *testing.T) {
 	rec := serveRead(t, handler.Deps{}, "/slos")
 
 	evaluating, byName := decodeSLOs(t, rec)

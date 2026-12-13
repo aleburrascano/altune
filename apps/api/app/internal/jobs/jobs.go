@@ -51,9 +51,9 @@ var jobTable = []jobSpec{
 	{name: UnreleasedRefresh, alertable: true, switchable: true},
 	{name: AcquisitionRequeue, alertable: true, switchable: true},
 	{name: PipelineEventRelay, alertable: true, switchable: true},
-	{name: SLOLive, alertable: true, switchable: true},
-	{name: SLORollup, alertable: true, switchable: true},
-	{name: RouteOutcomeFlush, alertable: true, switchable: true, everyInstance: true},
+	{name: SLOLive, alertable: false, switchable: true},
+	{name: SLORollup, alertable: false, switchable: true},
+	{name: RouteOutcomeFlush, alertable: false, switchable: true, everyInstance: true},
 	{name: TelemetryRefusalFlush, alertable: true, switchable: true, everyInstance: true},
 }
 
