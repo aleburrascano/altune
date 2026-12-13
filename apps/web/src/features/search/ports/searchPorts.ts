@@ -1,7 +1,7 @@
 import type {
   ArtistContent,
   DeezerEnrichment,
-  FavoriteEntry,
+  FavoriteList,
   FavoriteRef,
   HistoryEntry,
   HitKind,
@@ -68,7 +68,7 @@ export interface DetailPort {
 }
 
 export interface FavoritesPort {
-  list(signal?: AbortSignal): Promise<readonly FavoriteEntry[]>;
+  list(signal?: AbortSignal): Promise<FavoriteList>;
   add(ref: FavoriteRef): Promise<void>;
   remove(ref: FavoriteRef): Promise<void>;
 }

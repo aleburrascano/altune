@@ -19,6 +19,8 @@ import {
 import {
   AlbumScreen,
   ArtistScreen,
+  FAVORITES_PATH,
+  FavoritesScreen,
   SEARCH_PATH,
   SEARCH_ROUTE_PATTERNS,
   SearchScreen,
@@ -96,6 +98,7 @@ export function AppRoutes() {
           element={<FeaturingScreen explore={(name) => <TopMatchButton name={name} />} />}
         />
         <Route path={LIBRARY_ROUTE_PATTERNS.playlist} element={<PlaylistScreen />} />
+        <Route path={FAVORITES_PATH} element={<FavoritesScreen />} />
         <Route path={SETTINGS_PATH} element={settingsPage} />
         <Route path="*" element={<NotFoundScreen />} />
       </Route>

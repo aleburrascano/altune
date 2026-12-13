@@ -142,9 +142,53 @@ struct RowActionsTests {
         await toggle.value
 
         let ref = FavoriteRef(
-            kind: .track, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL)
+            kind: .track, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
+            source: Fixture.source("t1"))
         #expect(await rig.favorites.log.calls.contains(.add(ref)))
         #expect(rows.failure == nil)
+    }
+
+    @Test("a favourite is sent with the source of its first source that has an external id")
+    func favouriteSendsSource() async {
+        let rows = rig.rowActions()
+        let hit = Hit(
+            kind: .album, title: "Discovery", favoriteKey: "fav-discovery",
+            sources: [
+                HitSource(provider: "deezer", externalID: ""),
+                HitSource(provider: "unknown", externalID: "x1"),
+                HitSource(provider: "itunes", externalID: "i9"),
+                HitSource(provider: "deezer", externalID: "d2"),
+            ])
+        await rows.loadFavorites()
+
+        await rows.toggleFavorite(hit)
+
+        let sent = await rig.favorites.log.calls.compactMap { call -> HitSource? in
+            if case .add(let ref) = call { return ref.source }
+            return nil
+        }
+        #expect(sent == [HitSource(provider: "itunes", externalID: "i9")])
+    }
+
+    @Test("a hit whose sources are all unknown or empty is favourited with no source")
+    func favouriteWithoutSource() async {
+        let rows = rig.rowActions()
+        let hit = Hit(
+            kind: .track, title: "Odd", favoriteKey: "fav-odd",
+            sources: [
+                HitSource(provider: "unknown", externalID: "x1"),
+                HitSource(provider: "deezer", externalID: ""),
+            ])
+        await rows.loadFavorites()
+
+        await rows.toggleFavorite(hit)
+
+        let sent = await rig.favorites.log.calls.compactMap { call -> FavoriteRef? in
+            if case .add(let ref) = call { return ref }
+            return nil
+        }
+        #expect(sent.map(\.source) == [nil])
+        #expect(hit.favoriteSource == nil)
     }
 
     @Test("a favourite the server refuses goes back and says so")

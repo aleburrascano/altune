@@ -8,6 +8,7 @@ export type {
   ArtistContent,
   DeezerEnrichment,
   FavoriteEntry,
+  FavoriteList,
   HistoryEntry,
   Hit,
   HitList,
@@ -26,7 +27,12 @@ export type {
 } from '@features/search/core/hit';
 export { NO_DETAILS } from '@features/search/core/hit';
 export { searchKeys } from '@features/search/core/queries';
-export { SEARCH_PATH, SEARCH_ROUTE_PATTERNS, searchPath } from '@features/search/core/routes';
+export {
+  FAVORITES_PATH,
+  SEARCH_PATH,
+  SEARCH_ROUTE_PATTERNS,
+  searchPath,
+} from '@features/search/core/routes';
 export type {
   DetailPort,
   FavoritesPort,
@@ -39,6 +45,7 @@ export type {
 export { AlbumScreen } from '@features/search/view/AlbumScreen';
 export { ArtistScreen } from '@features/search/view/ArtistScreen';
 export { DiscoverLanding } from '@features/search/view/DiscoverLanding';
+export { FavoritesScreen } from '@features/search/view/FavoritesScreen';
 export { FrameSearch } from '@features/search/view/FrameSearch';
 export { SearchProvider } from '@features/search/view/SearchProvider';
 export { SearchScreen } from '@features/search/view/SearchScreen';

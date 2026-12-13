@@ -251,16 +251,10 @@ describe('TrackScreen', () => {
     const added: string[] = [];
     const ports = portsResolving(UNOWNED, {
       favorites: {
-        list: () => Promise.resolve([...entries]),
+        list: () => Promise.resolve({ items: [...entries], total: entries.length }),
         add: (ref) => {
           added.push(`${ref.kind}:${ref.title}:${ref.subtitle ?? ''}`);
-          entries.push({
-            key: 'fav-1',
-            kind: ref.kind,
-            title: ref.title,
-            subtitle: ref.subtitle,
-            imageUrl: null,
-          });
+          entries.push({ ...ref, key: 'fav-1', imageUrl: null });
           return Promise.resolve();
         },
       },

@@ -59,6 +59,11 @@ public struct SearchFeature: Sendable {
     }
 
     @MainActor
+    public func makeFavoritesModel() -> FavoritesModel {
+        FavoritesModel(favorites: servers.favorites)
+    }
+
+    @MainActor
     public func makeTopMatch() -> TopMatchModel {
         TopMatchModel(search: servers.search)
     }

@@ -7,6 +7,10 @@ It is the Swift port of `apps/web/src/features/search` (which ported `apps/expo/
 - `Shell/`: the observable models. `SearchModel` owns the text, the committed query, the suggestions and the recent searches, and makes one `ResultsModel` per committed query. `TrackDetailModel`, `AlbumDetailModel` and `ArtistDetailModel` each resolve their hit again with one kind-filtered search of the recovery query, as the web pages do. `RowActions` owns save, retry, favourite and play, and builds the row values. `TopMatchModel` finds the page a name leads to (one artist-or-track search, limit 1, the first hit), which the library's empty featuring page opens.
 - `Adapters/`: the only part that knows the generated client. `LiveSearch.servers` builds the four servers on one client.
 
+## Favourites
+
+`FavoritesModel` lists the person's favourites (the count is the server's `total`) and removes one. `FavoritesView` groups them as artists, albums, songs and playlists, keeps the server's order inside a group and leaves out an empty group and a kind it does not know. `FavoriteEntry.opening` says where a row goes: the detail screen when it has a source and its kind has one, otherwise a search for "title subtitle" (a playlist, or a favourite saved before sources were stored). A favourite toggled anywhere sends `Hit.favoriteSource`: the first source with an external id, never provider "unknown".
+
 ## Ownership comes from the server
 
 A track is in the library when the server sent `owned_track_id`; an album or artist shows the server's `owned_count`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the hit's `identity_key`. Nothing compares names.

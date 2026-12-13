@@ -1,5 +1,5 @@
 import { LIBRARY_PATH } from '@features/library';
-import { SEARCH_PATH } from '@features/search';
+import { FAVORITES_PATH, SEARCH_PATH } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { strings } from '@generated/strings';
 import type { IconName } from '@shared/icons';
@@ -16,6 +16,7 @@ interface Destination {
 const DESTINATIONS: readonly Destination[] = [
   { to: SEARCH_PATH, icon: 'search', title: strings.search.screen.title },
   { to: LIBRARY_PATH, icon: 'library', title: strings.library.screen.title },
+  { to: FAVORITES_PATH, icon: 'favorite', title: strings.favorites.screen.title },
   { to: SETTINGS_PATH, icon: 'settings', title: strings.settings.screen.title },
 ];
 

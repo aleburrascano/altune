@@ -435,44 +435,6 @@
   "ExtrasDTO.upc": {
     "retire": "#4439"
   },
-  "FavoriteDTO.external_id": {
-    "pending": {
-      "web": "#4451",
-      "ios": "#4451"
-    }
-  },
-  "FavoriteDTO.image_url": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "FavoriteDTO.kind": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "FavoriteDTO.provider": {
-    "pending": {
-      "web": "#4451",
-      "ios": "#4451"
-    }
-  },
-  "FavoriteDTO.subtitle": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "FavoriteDTO.title": {
-    "pending": {
-      "web": "#4431"
-    }
-  },
-  "FavoritesResponse.total": {
-    "pending": {
-      "web": "#4431",
-      "ios": "#4451"
-    }
-  },
   "FeaturedArtistDTO.deezer_id": {
     "retire": "#4439"
   },

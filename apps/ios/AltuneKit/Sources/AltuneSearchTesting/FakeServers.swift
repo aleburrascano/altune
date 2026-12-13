@@ -250,10 +250,10 @@ public actor FakeFavoritesServer: FavoritesServer {
     public func failChanges(with failure: RequestFailure?) { changeFailure = failure }
     public func holdChanges(behind gate: Gate) { changeGate = gate }
 
-    public func list() async throws(RequestFailure) -> [FavoriteEntry] {
+    public func list() async throws(RequestFailure) -> FavoriteList {
         await log.record(.list)
         if let listFailure { throw listFailure }
-        return entries
+        return FavoriteList(entries: entries, total: entries.count)
     }
 
     public func add(_ ref: FavoriteRef) async throws(RequestFailure) {
@@ -266,7 +266,9 @@ public actor FakeFavoritesServer: FavoritesServer {
                 kind: ref.kind,
                 title: ref.title,
                 subtitle: ref.subtitle,
-                imageURL: ref.imageURL
+                imageURL: ref.imageURL,
+                source: ref.source,
+                section: ref.section
             )
         )
     }

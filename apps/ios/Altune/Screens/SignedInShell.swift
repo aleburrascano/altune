@@ -8,10 +8,12 @@ struct SignedInShell: View {
     let signOutMessage: String?
     let search: SearchFeature
     let library: LibraryFeature
-    let discover: SearchModel?
     let onSignOut: @MainActor @Sendable () -> Void
 
     @State private var selection: AppTab
+    @State private var discoverModel: SearchModel
+    @State private var discoverPath: [SearchRoute] = []
+    @State private var switchedByApp = false
     @Environment(PlayerPresentation.self) private var presentation
     @Environment(\.telemetry) private var telemetry
     @Environment(\.navTaps) private var navTaps
@@ -30,9 +32,9 @@ struct SignedInShell: View {
         self.signOutMessage = signOutMessage
         self.search = search
         self.library = library
-        self.discover = discover
         self.onSignOut = onSignOut
         _selection = State(initialValue: initialTab)
+        _discoverModel = State(initialValue: discover ?? search.makeSearchModel())
         _maintenance = State(initialValue: library.makeMaintenanceModel())
     }
 
@@ -50,6 +52,10 @@ struct SignedInShell: View {
         .onActionChange(
             of: selection, .appShellTabSelect,
             journey: { tab in
+                if switchedByApp {
+                    switchedByApp = false
+                    return
+                }
                 let route = tab.route
                 let journey = telemetry.begin {
                     ClientEvent.beginNavTapped(env: $0, revisit: navTaps.revisit(route))
@@ -68,10 +74,17 @@ struct SignedInShell: View {
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .discover:
-            DiscoverTab(feature: search, library: library, model: discover)
+            DiscoverTab(
+                feature: search, library: library, model: discoverModel, path: $discoverPath)
         case .library:
             LibraryTab(feature: library)
                 .screenView(.library)
+        case .favorites:
+            FavoritesTab(
+                feature: search, library: library, onSearch: searchFor,
+                onRemoved: { [discoverModel] in await discoverModel.rows.loadFavorites() }
+            )
+            .screenView(.favorites)
         case .settings:
             stack {
                 SettingsScreen(
@@ -83,6 +96,13 @@ struct SignedInShell: View {
                 .screenView(.settings)
             }
         }
+    }
+
+    private func searchFor(_ query: String) {
+        discoverPath = FavoriteOpening.search(query).discoverPath(from: discoverPath)
+        if selection != .discover { switchedByApp = true }
+        selection = .discover
+        Task { await discoverModel.submit(query) }
     }
 
     private func stack<Content: View>(@ViewBuilder content: () -> Content) -> some View {

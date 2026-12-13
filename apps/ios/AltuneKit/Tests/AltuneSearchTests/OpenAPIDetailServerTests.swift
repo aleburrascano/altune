@@ -183,10 +183,11 @@ struct OpenAPIDetailServerTests {
                  {"kind":"album","key":"","title":"No key"}],"total":3}
                 """)
 
-        let entries = try await servers(transport).favorites.list()
+        let list = try await servers(transport).favorites.list()
 
-        #expect(entries.map(\.key) == ["fav-1", "fav-2"])
-        #expect(entries.map(\.kind) == [.track, .other])
+        #expect(list.entries.map(\.key) == ["fav-1", "fav-2"])
+        #expect(list.entries.map(\.kind) == [.track, .other])
+        #expect(list.total == 3)
     }
 
     @Test("adding and removing a favourite send the same body")

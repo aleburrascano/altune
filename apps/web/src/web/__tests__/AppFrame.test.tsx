@@ -127,14 +127,19 @@ describe('AppFrame', () => {
     await expectAccessible();
   });
 
-  it('names the three places, Search first, and marks the one the person is on', async () => {
+  it('names the four places, Search first, and marks the one the person is on', async () => {
     renderFrame('/library');
 
     const rail = await screen.findByRole('complementary', { name: 'Main' });
     const links = within(within(rail).getByRole('navigation', { name: 'Sections' })).getAllByRole(
       'link',
     );
-    expect(links.map((link) => link.textContent)).toEqual(['Search', 'Library', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Search',
+      'Library',
+      'Favourites',
+      'Settings',
+    ]);
     expect(within(rail).getByRole('link', { name: 'Library' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -142,7 +147,7 @@ describe('AppFrame', () => {
     expect(within(rail).queryByRole('link', { name: 'Discover' })).not.toBeInTheDocument();
   });
 
-  it('repeats the three places in the phone tab bar', async () => {
+  it('repeats the four places in the phone tab bar', async () => {
     renderFrame('/library');
     await screen.findByRole('heading', { name: 'Screen' });
 

@@ -9,6 +9,7 @@ public enum Screen: String, CaseIterable, Sendable {
     case libraryArtist = "library_artist"
     case libraryPlaylist = "library_playlist"
     case libraryFeaturing = "library_featuring"
+    case favorites
     case settings
     case player
     case queue
@@ -34,6 +35,7 @@ public enum Screen: String, CaseIterable, Sendable {
         case .libraryArtist: return "/library/artists/:identityKey"
         case .libraryPlaylist: return "/library/playlists/:playlistId"
         case .libraryFeaturing: return "/library/featuring"
+        case .favorites: return "/favorites"
         case .settings: return "/settings"
         case .player: return "/player"
         case .queue: return "/player/queue"
@@ -61,6 +63,7 @@ public enum Screen: String, CaseIterable, Sendable {
         case .libraryArtist: return true
         case .libraryPlaylist: return true
         case .libraryFeaturing: return true
+        case .favorites: return true
         case .settings: return true
         case .player: return true
         case .queue: return true

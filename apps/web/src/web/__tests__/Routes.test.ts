@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ACCOUNT_PATH } from '@features/account';
 import { LIBRARY_PATH, LIBRARY_ROUTE_PATTERNS } from '@features/library';
 import { PLAYER_OVERLAY_ROUTES } from '@features/playback';
-import { SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search';
+import { FAVORITES_PATH, SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { AUTH_LANDING_PATH } from '@shared/auth';
 import { WEB_SCREEN_ROUTES } from '@shared/telemetry';
@@ -27,6 +27,7 @@ const KNOWN_EXPRESSIONS: ReadonlyMap<string, string> = new Map([
   ...expressionsOf('SEARCH_ROUTE_PATTERNS', SEARCH_ROUTE_PATTERNS),
   ...expressionsOf('LIBRARY_ROUTE_PATTERNS', LIBRARY_ROUTE_PATTERNS),
   ['SEARCH_PATH', SEARCH_PATH],
+  ['FAVORITES_PATH', FAVORITES_PATH],
   ['LIBRARY_PATH', LIBRARY_PATH],
   ['SETTINGS_PATH', SETTINGS_PATH],
 ]);

@@ -1,5 +1,7 @@
 export type HitKind = 'track' | 'album' | 'artist' | 'other';
 
+export type FavoriteKind = HitKind | 'playlist';
+
 export type RecordType = 'album' | 'single' | 'ep' | 'compilation' | 'unknown';
 
 export type OwnedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
@@ -141,17 +143,24 @@ export interface HistoryEntry {
 
 export interface FavoriteEntry {
   readonly key: string;
-  readonly kind: HitKind;
+  readonly kind: FavoriteKind;
   readonly title: string;
   readonly subtitle: string | null;
   readonly imageUrl: string | null;
+  readonly source: HitSource | null;
+}
+
+export interface FavoriteList {
+  readonly items: readonly FavoriteEntry[];
+  readonly total: number;
 }
 
 export interface FavoriteRef {
-  readonly kind: HitKind;
+  readonly kind: FavoriteKind;
   readonly title: string;
   readonly subtitle: string | null;
   readonly imageUrl: string | null;
+  readonly source: HitSource | null;
 }
 
 export type ProviderOutcome = 'ok' | 'pending' | 'failed';

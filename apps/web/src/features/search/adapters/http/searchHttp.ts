@@ -14,7 +14,7 @@ import {
   parseSearchPage,
   parseSuggestions,
 } from '@features/search/adapters/http/hitDecode';
-import type { FavoriteRef, WrongAlbumReport } from '@features/search/core/hit';
+import type { FavoriteRef, HitSource, WrongAlbumReport } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import type {
   DetailPort,
@@ -166,11 +166,35 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
   };
 }
 
+const SENDABLE_PROVIDERS: readonly Schemas['Provider'][] = [
+  'deezer',
+  'musicbrainz',
+  'soundcloud',
+  'itunes',
+  'theaudiodb',
+  'discogs',
+  'youtube',
+  'applemusic',
+  'spotify',
+  'wikidata',
+  'coverartarchive',
+  'fanart',
+  'genius',
+  'ytmusic',
+];
+
+function favoriteSourceBody(source: HitSource | null): Schemas['FavoriteRequest'] {
+  const provider = SENDABLE_PROVIDERS.find((known) => known === source?.provider);
+  if (source === null || provider === undefined || source.externalId === '') return {};
+  return { provider, external_id: source.externalId };
+}
+
 function favoriteBody(ref: FavoriteRef): Schemas['FavoriteRequest'] {
   const body: Schemas['FavoriteRequest'] = {
     kind: ref.kind,
     title: ref.title,
     subtitle: ref.subtitle ?? '',
+    ...favoriteSourceBody(ref.source),
   };
   return ref.imageUrl === null ? body : { ...body, image_url: ref.imageUrl };
 }

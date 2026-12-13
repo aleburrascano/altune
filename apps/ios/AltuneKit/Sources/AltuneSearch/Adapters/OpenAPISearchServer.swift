@@ -84,11 +84,12 @@ struct OpenAPISearchServer: SearchServer {
 struct OpenAPIFavoritesServer: FavoritesServer {
     let api: SearchAPI
 
-    func list() async throws(RequestFailure) -> [FavoriteEntry] {
+    func list() async throws(RequestFailure) -> FavoriteList {
         let wire = try await api.call {
             try await api.client.getV1DiscoveryFavorites(.init()).ok.body.json
         }
-        return wire.items.map(WireMapping.favorite).filter { !$0.key.isEmpty }
+        let entries = wire.items.map(WireMapping.favorite).filter { !$0.key.isEmpty }
+        return FavoriteList(entries: entries, total: wire.total)
     }
 
     func add(_ ref: FavoriteRef) async throws(RequestFailure) {
@@ -102,12 +103,24 @@ struct OpenAPIFavoritesServer: FavoritesServer {
     }
 
     private static func body(_ ref: FavoriteRef) -> Wire.FavoriteRequest {
-        Wire.FavoriteRequest(
+        let source = wireSource(ref.source)
+        return Wire.FavoriteRequest(
+            externalId: source?.externalID,
             imageUrl: ref.imageURL?.absoluteString,
-            kind: ref.kind.rawValue,
+            kind: ref.wireKind,
+            provider: source?.provider,
             subtitle: ref.subtitle ?? "",
             title: ref.title
         )
+    }
+
+    private static func wireSource(
+        _ source: HitSource?
+    ) -> (provider: Wire.Provider, externalID: String)? {
+        guard let source, !source.externalID.isEmpty,
+            let provider = Wire.Provider(rawValue: source.provider), provider != .unknown
+        else { return nil }
+        return (provider, source.externalID)
     }
 }
 
