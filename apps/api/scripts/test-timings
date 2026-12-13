@@ -10,7 +10,6 @@
 ./shared/database 13
 ./platform/auth/internal/adapters/tokenverify 12
 ./shared/logging 12
-./download/internal/adapters/qualitycheck 11
 ./overseer/internal/adapters/history 9
 ./platform/leader/internal/service 9
 ./platform/outbound/internal/adapters/egress 8

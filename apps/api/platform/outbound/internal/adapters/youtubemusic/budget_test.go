@@ -133,70 +133,6 @@ func TestBudgetTransport_FailsClosedWhenRedisIsDown(t *testing.T) {
 	}
 }
 
-func TestToolClient_SettingsFromEnv(t *testing.T) {
-	cases := []struct {
-		name    string
-		env     map[string]string
-		want    youtubemusic.Settings
-		wantErr bool
-	}{
-		{"defaults", nil, youtubemusic.Settings{MinInterval: 2 * time.Second, Cooldown: 10 * time.Minute}, false},
-		{"both set", map[string]string{minIntervalVar: "5s", cooldownVar: "1m"}, youtubemusic.Settings{MinInterval: 5 * time.Second, Cooldown: time.Minute}, false},
-		{"bad interval", map[string]string{minIntervalVar: "fast"}, youtubemusic.Settings{}, true},
-		{"negative cooldown", map[string]string{cooldownVar: "-1s"}, youtubemusic.Settings{}, true},
-	}
-	server := miniredis.RunT(t)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			env := func(k string) string {
-				if k == redisURLVar {
-					return "redis://" + server.Addr()
-				}
-				return tc.env[k]
-			}
-			_, got, err := youtubemusic.ToolClient(t.Context(), env, time.Second)
-			if (err != nil) != tc.wantErr || got != tc.want {
-				t.Fatalf("got %+v, %v", got, err)
-			}
-		})
-	}
-}
-
-func TestToolClient_RefusesToRunWithoutRedis(t *testing.T) {
-	_, _, err := youtubemusic.ToolClient(t.Context(), func(string) string { return "" }, time.Second)
-	if err == nil || !strings.Contains(err.Error(), redisURLVar+" is not set") {
-		t.Fatalf("got %v, want the missing REDIS_URL refusal", err)
-	}
-}
-
-func TestToolClient_PacesThroughTheSharedBucket(t *testing.T) {
-	server := miniredis.RunT(t)
-	env := func(key string) string {
-		return map[string]string{redisURLVar: "redis://" + server.Addr(), minIntervalVar: "300ms"}[key]
-	}
-	client, settings, err := youtubemusic.ToolClient(t.Context(), env, 30*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	t.Cleanup(upstream.Close)
-	app := budgetOn(t, server, settings)
-	if err := app.Wait(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	start := clock.Now()
-	resp, err := timingtest.GetVia(t, client, upstream.URL)
-	if err == nil {
-		_ = resp.Body.Close()
-	}
-	if !errors.Is(err, egress.ErrNonPublicAddr) {
-		t.Fatalf("err = %v, want the tool client to refuse a loopback dial", err)
-	}
-	if elapsed := clock.Now().Sub(start); elapsed < 250*time.Millisecond {
-		t.Fatalf("tool call went out %v after the app's, want the shared 300ms spacing", elapsed)
-	}
-}
-
 func TestNewBudget_NeedsARedisClient(t *testing.T) {
 	if _, err := youtubemusic.NewBudget(nil, youtubemusic.Settings{}, clock.Now, clock.Sleep); err == nil {
 		t.Fatal("expected an error for a nil client")
@@ -249,14 +185,6 @@ func TestBudget_WaitsThroughTheSleeperItWasGiven(t *testing.T) {
 
 	if len(asked) != 2 || asked[0] != 0 || asked[1] <= 0 {
 		t.Fatalf("the sleeper was asked for %v, want a zero wait then a positive one", asked)
-	}
-}
-
-func TestSettings_DescribeNamesTheSharedPaceAndCooldown(t *testing.T) {
-	got := youtubemusic.Settings{MinInterval: 2 * time.Second, Cooldown: 10 * time.Minute}.Describe()
-	want := "shared InnerTube budget: one call per 2s across the app and the tools, 10m0s cooldown after a 403"
-	if got != want {
-		t.Fatalf("Describe() = %q, want %q", got, want)
 	}
 }
 
@@ -350,16 +278,5 @@ func TestBudget_CoolDownSucceedsOnALiveRedisAndNamesTheScriptWhenRedisIsDown(t *
 	err := budget.CoolDown(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "cooldown script") {
 		t.Fatalf("CoolDown with redis down = %v, want an error naming the cooldown script", err)
-	}
-}
-
-func TestToolClient_RefusesANonPositiveTimeout(t *testing.T) {
-	server := miniredis.RunT(t)
-	env := func(key string) string { return map[string]string{redisURLVar: "redis://" + server.Addr()}[key] }
-
-	_, _, err := youtubemusic.ToolClient(t.Context(), env, 0)
-
-	if !errors.Is(err, egress.ErrClientTimeoutRequired) {
-		t.Fatalf("got %v, want ErrClientTimeoutRequired", err)
 	}
 }

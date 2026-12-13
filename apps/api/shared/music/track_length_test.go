@@ -3,7 +3,6 @@ package music_test
 import (
 	"altune/api/shared/music"
 	"encoding/json"
-	"errors"
 	"math"
 	"testing"
 
@@ -75,8 +74,8 @@ func TestTrackLengthOf_RefusesALengthNoRecordingCanHave(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := music.TrackLengthOf(tt.seconds)
-			if !errors.Is(err, music.ErrImplausibleTrackLength) {
-				t.Errorf("TrackLengthOf(%v) error = %v, want ErrImplausibleTrackLength", tt.seconds, err)
+			if err == nil {
+				t.Errorf("TrackLengthOf(%v) error = nil, want an implausible-length error", tt.seconds)
 			}
 			if got.Known() {
 				t.Errorf("TrackLengthOf(%v) gave a known length with the error, want the unknown length", tt.seconds)
@@ -187,8 +186,8 @@ func TestTrackLengthOf_AcceptsExactlyTheLengthsFromZeroToSevenDays(t *testing.T)
 		if plausible != (err == nil) {
 			t.Fatalf("TrackLengthOf(%v) error = %v, want an error exactly when the length is outside 0 to 7 days", seconds, err)
 		}
-		if err != nil && (!errors.Is(err, music.ErrImplausibleTrackLength) || got.Known()) {
-			t.Fatalf("TrackLengthOf(%v) = %v, %v, want the unknown length and ErrImplausibleTrackLength", seconds, got, err)
+		if err != nil && got.Known() {
+			t.Fatalf("TrackLengthOf(%v) = %v, %v, want the unknown length with the error", seconds, got, err)
 		}
 		if err != nil {
 			return

@@ -16,7 +16,6 @@ script-tests-check 48
 apps/expo/script-tests 47
 apps/dashboard/quality 45
 apps/web/lint 42
-apps/api/acquisition-gate 37
 apps/web/test 33
 script-tests-runner 26
 script-tests-codemod 23

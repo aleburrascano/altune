@@ -12,19 +12,11 @@ import (
 	"net/http"
 	"time"
 
-	sharedRedis "altune/api/shared/redis"
-
 	goredis "github.com/redis/go-redis/v9"
 )
 
 const (
 	budgetKey            = "ytminnertube:budget"
-	minIntervalVarName   = "YTM_INNERTUBE_MIN_INTERVAL"
-	cooldownVarName      = "YTM_INNERTUBE_COOLDOWN"
-	redisURLVarName      = "REDIS_URL"
-	toolRedisPoolSize    = 2
-	defaultMinInterval   = 2 * time.Second
-	defaultCooldown      = 10 * time.Minute
 	unlimitedWaitMillis  = -1
 	refusedWaitMillis    = -1
 	redisCommandDeadline = 3 * time.Second
@@ -33,9 +25,6 @@ const (
 
 var (
 	ErrBudgetRefused   = errors.New("ytminnertube: the shared budget cannot serve this call before its deadline")
-	errBadMinInterval  = errors.New(minIntervalVarName + " must be a duration of zero or more, like 2s")
-	errBadCooldown     = errors.New(cooldownVarName + " must be a duration of zero or more, like 10m")
-	errNoRedisForTool  = errors.New(redisURLVarName + " is not set: the shared InnerTube budget lives in Redis")
 	errBudgetNeedsHost = errors.New("ytminnertube: a budget needs a redis client")
 	errSleeperRequired = errors.New("ytminnertube: the budget requires a sleeper")
 	errClockRequired   = errors.New("ytminnertube: the budget requires a clock")
@@ -68,56 +57,6 @@ return 0
 type Settings struct {
 	MinInterval time.Duration
 	Cooldown    time.Duration
-}
-
-func settingsFromEnv(env func(string) string) (Settings, error) {
-	interval, err := durationFromEnv(env, minIntervalVarName, defaultMinInterval, errBadMinInterval)
-	if err != nil {
-		return Settings{}, err
-	}
-	cooldown, err := durationFromEnv(env, cooldownVarName, defaultCooldown, errBadCooldown)
-	if err != nil {
-		return Settings{}, err
-	}
-	return Settings{MinInterval: interval, Cooldown: cooldown}, nil
-}
-
-func durationFromEnv(env func(string) string, name string, fallback time.Duration, bad error) (time.Duration, error) {
-	raw := env(name)
-	if raw == "" {
-		return fallback, nil
-	}
-	d, err := time.ParseDuration(raw)
-	if err != nil || d < 0 {
-		return 0, bad
-	}
-	return d, nil
-}
-
-func ToolClient(ctx context.Context, env func(string) string, timeout time.Duration) (*http.Client, Settings, error) {
-	if timeout <= 0 {
-		return nil, Settings{}, egress.ErrClientTimeoutRequired
-	}
-	settings, err := settingsFromEnv(env)
-	if err != nil {
-		return nil, Settings{}, err
-	}
-	if env(redisURLVarName) == "" {
-		return nil, Settings{}, errNoRedisForTool
-	}
-	budget, err := NewBudget(sharedRedis.NewClient(ctx, env(redisURLVarName), toolRedisPoolSize), settings, clock.Now, clock.Sleep)
-	if err != nil {
-		return nil, Settings{}, err
-	}
-	client, err := egress.NewClient("youtube-music-tool", egress.Policy{Timeout: timeout, Retry: egress.RetryNone, Breaker: egress.BreakerNone}, budget.Transport(nil))
-	if err != nil {
-		return nil, Settings{}, fmt.Errorf("new client: %w", err)
-	}
-	return client, settings, nil
-}
-
-func (s Settings) Describe() string {
-	return fmt.Sprintf("shared InnerTube budget: one call per %v across the app and the tools, %v cooldown after a 403", s.MinInterval, s.Cooldown)
 }
 
 type sharedBudget struct {
