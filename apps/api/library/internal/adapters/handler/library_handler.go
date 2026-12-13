@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -100,10 +99,6 @@ func optionalIntParam(r *http.Request, name string, lo, hi int) (int, error) {
 	return n, nil
 }
 
-func formatAddedAt(t time.Time) string {
-	return t.UTC().Format(time.RFC3339)
-}
-
 func (h *LibraryHandler) handleAlbums(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 	query, err := libraryQuery(r)
@@ -120,14 +115,13 @@ func (h *LibraryHandler) handleAlbums(w http.ResponseWriter, r *http.Request) {
 
 	items := httpserver.MapSlice(albums, func(a domain.AlbumGroup) AlbumGroupDTO {
 		return AlbumGroupDTO{
-			Key:               a.Key,
-			IdentityKey:       music.AlbumIdentityKey(a.Album, a.Artist),
-			Album:             a.Album,
-			Artist:            a.Artist,
-			ArtworkURL:        a.ArtworkURL,
-			Year:              a.Year,
-			TrackCount:        a.TrackCount,
-			MostRecentAddedAt: formatAddedAt(a.MostRecentAddedAt),
+			Key:         a.Key,
+			IdentityKey: music.AlbumIdentityKey(a.Album, a.Artist),
+			Album:       a.Album,
+			Artist:      a.Artist,
+			ArtworkURL:  a.ArtworkURL,
+			Year:        a.Year,
+			TrackCount:  a.TrackCount,
 		}
 	})
 	httpserver.WriteJSON(w, http.StatusOK, ListAlbumsResponse(httpserver.NewList(items)))
@@ -149,12 +143,11 @@ func (h *LibraryHandler) handleArtists(w http.ResponseWriter, r *http.Request) {
 
 	items := httpserver.MapSlice(artists, func(a domain.ArtistGroup) ArtistGroupDTO {
 		return ArtistGroupDTO{
-			Key:               a.Key,
-			IdentityKey:       music.ArtistIdentityKey(a.Artist),
-			Artist:            a.Artist,
-			ArtworkURL:        a.ArtworkURL,
-			TrackCount:        a.TrackCount,
-			MostRecentAddedAt: formatAddedAt(a.MostRecentAddedAt),
+			Key:         a.Key,
+			IdentityKey: music.ArtistIdentityKey(a.Artist),
+			Artist:      a.Artist,
+			ArtworkURL:  a.ArtworkURL,
+			TrackCount:  a.TrackCount,
 		}
 	})
 	httpserver.WriteJSON(w, http.StatusOK, ListArtistsResponse(httpserver.NewList(items)))
