@@ -3,10 +3,23 @@ import type { BackfillPage, SettingsPort } from '@features/settings/ports/settin
 import { ContractError } from '@shared/failure';
 import { describe, expect, it } from 'vitest';
 
-const FIRST_PAGE: BackfillPage = { scanned: 500, updated: 4, truncated: true, nextOffset: 500 };
-const LAST_PAGE: BackfillPage = { scanned: 30, updated: 1, truncated: false, nextOffset: 530 };
+const FIRST_PAGE: BackfillPage = {
+  scanned: 500,
+  updated: 4,
+  failed: 2,
+  truncated: true,
+  nextOffset: 500,
+};
+const LAST_PAGE: BackfillPage = {
+  scanned: 30,
+  updated: 1,
+  failed: 1,
+  truncated: false,
+  nextOffset: 530,
+};
 const SCANNED_ALL = 530;
 const UPDATED_ALL = 5;
+const FAILED_ALL = 3;
 
 interface PagedPort {
   port: SettingsPort;
@@ -34,7 +47,7 @@ describe('backfilling the whole library', () => {
     const total = await backfillWholeLibrary(port);
 
     expect(offsets).toEqual([0, FIRST_PAGE.nextOffset]);
-    expect(total).toEqual({ scanned: SCANNED_ALL, updated: UPDATED_ALL });
+    expect(total).toEqual({ scanned: SCANNED_ALL, updated: UPDATED_ALL, failed: FAILED_ALL });
   });
 
   it('fails instead of looping when a page does not move the offset on', async () => {
@@ -50,8 +63,14 @@ describe('backfilling the whole library', () => {
   });
 
   it('words the total', () => {
-    expect(backfillSummary({ scanned: SCANNED_ALL, updated: UPDATED_ALL })).toBe(
+    expect(backfillSummary({ scanned: SCANNED_ALL, updated: UPDATED_ALL, failed: 0 })).toBe(
       'Updated 5 of 530 songs.',
     );
+  });
+
+  it('says how many songs could not be resolved when any failed', () => {
+    expect(
+      backfillSummary({ scanned: SCANNED_ALL, updated: UPDATED_ALL, failed: FAILED_ALL }),
+    ).toBe('Updated 5 of 530 songs. 3 could not be resolved.');
   });
 });

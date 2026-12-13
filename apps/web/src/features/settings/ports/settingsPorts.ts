@@ -1,6 +1,7 @@
 export interface BackfillPage {
   readonly scanned: number;
   readonly updated: number;
+  readonly failed: number;
   readonly truncated: boolean;
   readonly nextOffset: number;
 }
