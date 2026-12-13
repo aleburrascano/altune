@@ -9,8 +9,8 @@ import {
 import { trackOf } from '@features/playback/__tests__/playerHarness';
 import type { PlayerSnapshot } from '@features/playback/ports/player';
 import { expectAccessible } from '@testing/axe';
-import { DRAWER_PX, fakeMedia, WIDE_PX } from '@testing/screenWidth';
 import { fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
+import { DRAWER_PX, fakeMedia, WIDE_PX } from '@testing/screenWidth';
 import { recordingTelemetry } from '@testing/telemetryFakes';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
