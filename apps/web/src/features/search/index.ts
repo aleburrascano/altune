@@ -13,6 +13,7 @@ export type {
   HitSection,
   HitSource,
   LibraryTrackPage,
+  RecordType,
   SavedTrack,
   SearchPage,
   Suggestion,

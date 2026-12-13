@@ -11,27 +11,40 @@ export const LIBRARY_ROUTE_PATTERNS = {
 
 export const TITLE_PARAM = 'title';
 export const SUBTITLE_PARAM = 'by';
+export const YEAR_PARAM = 'year';
+export const ARTWORK_PARAM = 'art';
 
-function withHint(path: string, title: string, subtitle: string | null): string {
-  const hint = new URLSearchParams({ [TITLE_PARAM]: title });
-  if (subtitle !== null) hint.set(SUBTITLE_PARAM, subtitle);
+interface GroupHint {
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly year: number | null;
+  readonly artworkUrl: string | null;
+}
+
+function withHint(path: string, group: GroupHint): string {
+  const hint = new URLSearchParams({ [TITLE_PARAM]: group.title });
+  if (group.subtitle !== null) hint.set(SUBTITLE_PARAM, group.subtitle);
+  if (group.year !== null) hint.set(YEAR_PARAM, String(group.year));
+  if (group.artworkUrl !== null) hint.set(ARTWORK_PARAM, group.artworkUrl);
   return `${path}?${hint.toString()}`;
 }
 
 export function albumPath(album: AlbumGroup): string {
-  return withHint(
-    `${LIBRARY_PATH}/albums/${encodeURIComponent(album.identityKey)}`,
-    album.album,
-    album.artist,
-  );
+  return withHint(`${LIBRARY_PATH}/albums/${encodeURIComponent(album.identityKey)}`, {
+    title: album.album,
+    subtitle: album.artist,
+    year: album.year,
+    artworkUrl: album.artworkUrl,
+  });
 }
 
 export function artistPath(artist: ArtistGroup): string {
-  return withHint(
-    `${LIBRARY_PATH}/artists/${encodeURIComponent(artist.identityKey)}`,
-    artist.artist,
-    null,
-  );
+  return withHint(`${LIBRARY_PATH}/artists/${encodeURIComponent(artist.identityKey)}`, {
+    title: artist.artist,
+    subtitle: null,
+    year: null,
+    artworkUrl: artist.artworkUrl,
+  });
 }
 
 export function playlistPath(playlist: Playlist): string {

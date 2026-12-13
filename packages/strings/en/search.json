@@ -9,6 +9,31 @@
     "platforms": ["ios"],
     "why": "The web start page is titled with search.screen.title, the same word as its nav item"
   },
+  "search.start.lede.body": {
+    "text": "Search across music sources, save what you find to a library you own, then stream it from there.",
+    "platforms": ["web"],
+    "why": "The iOS Discover screen has no intro"
+  },
+  "search.start.steps.label": {
+    "text": "How it works",
+    "platforms": ["web"],
+    "why": "The iOS Discover screen has no intro"
+  },
+  "search.start.steps.find.title": {
+    "text": "Search every source",
+    "platforms": ["web"],
+    "why": "The iOS Discover screen has no intro"
+  },
+  "search.start.steps.save.title": {
+    "text": "Save to your library",
+    "platforms": ["web"],
+    "why": "The iOS Discover screen has no intro"
+  },
+  "search.start.steps.stream.title": {
+    "text": "Stream it from there",
+    "platforms": ["web"],
+    "why": "The iOS Discover screen has no intro"
+  },
   "search.query.placeholder": "Search songs, albums, artists",
   "search.query.field.label": {
     "text": "Search for songs, albums and artists",
@@ -357,6 +382,16 @@
   "search.artist.topTracks.title": "Top songs",
   "search.artist.topTracks.empty": "No top songs found.",
   "search.artist.albums.empty": "No albums found.",
+  "search.artist.singles.title": {
+    "text": "Singles and EPs",
+    "platforms": ["web"],
+    "why": "The iOS artist page lists every release under one Albums heading, without grouping by release type"
+  },
+  "search.artist.compilations.title": {
+    "text": "Compilations",
+    "platforms": ["web"],
+    "why": "The iOS artist page lists every release under one Albums heading, without grouping by release type"
+  },
   "search.library.title": "In your library",
   "search.library.empty": "Nothing from here is in your library yet.",
   "search.library.count": {

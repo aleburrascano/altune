@@ -8,6 +8,7 @@ import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useSearchHistory } from '@features/search/view/useQueryHistory';
 import { tooShortHint, useSubmitSearch } from '@features/search/view/useSubmitSearch';
 import { strings } from '@generated/strings';
+import { Icon } from '@shared/icons';
 import { useDebouncedValue } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -37,6 +38,7 @@ export function DiscoverLanding() {
     <div className="sx-wrap">
       <section aria-labelledby="discover-title" className="sx-hero">
         <h1 id="discover-title">{strings.search.screen.title}</h1>
+        <p className="sx-lede">{strings.search.start.lede.body}</p>
         <SearchBox
           value={text}
           hint={tooShortHint(text)}
@@ -50,6 +52,20 @@ export function DiscoverLanding() {
             setText('');
           }}
         />
+        <ol className="sx-steps" aria-label={strings.search.start.steps.label}>
+          <li>
+            <Icon name="search" size={18} />
+            {strings.search.start.steps.find.title}
+          </li>
+          <li>
+            <Icon name="download" size={18} />
+            {strings.search.start.steps.save.title}
+          </li>
+          <li>
+            <Icon name="play" size={18} />
+            {strings.search.start.steps.stream.title}
+          </li>
+        </ol>
       </section>
       <RecentSearches
         items={history.items}

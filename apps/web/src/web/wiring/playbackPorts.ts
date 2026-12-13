@@ -1,4 +1,10 @@
-import type { PlaybackPort as LibraryPlayback, PlayOutcome, PlayRequest } from '@features/library';
+import type {
+  PlaybackPort as LibraryPlayback,
+  NowPlaying,
+  NowPlayingStore,
+  PlayOutcome,
+  PlayRequest,
+} from '@features/library';
 import type { Player } from '@features/playback';
 import { libraryQueueTrack, previewQueueTrack } from '@features/playback';
 import type { PlaybackPort as SearchPlayback } from '@features/search';
@@ -12,11 +18,26 @@ function playLibrary(player: Player, request: PlayRequest, startIndex: number): 
   return { started: true, notice: null };
 }
 
+function createNowPlaying(player: Player): NowPlayingStore {
+  let last: NowPlaying = { trackId: null, paused: true };
+  return {
+    subscribe: player.subscribe,
+    getSnapshot: () => {
+      const { current, phase } = player.getSnapshot();
+      const trackId = current?.trackId ?? null;
+      const paused = phase !== 'playing' && phase !== 'loading';
+      if (last.trackId !== trackId || last.paused !== paused) last = { trackId, paused };
+      return last;
+    },
+  };
+}
+
 export function createLibraryPlayback(
   player: Player,
   random: () => number = Math.random,
 ): LibraryPlayback {
   return {
+    nowPlaying: createNowPlaying(player),
     play: (request) => playLibrary(player, request, 0),
     shuffle: (request) => {
       const start = Math.floor(random() * request.tracks.length);

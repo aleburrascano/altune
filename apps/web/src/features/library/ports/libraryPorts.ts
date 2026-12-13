@@ -30,9 +30,13 @@ export interface TrackRequest extends PageRequest {
   readonly scope: TrackScope;
 }
 
+export interface AlbumRequest extends PageRequest {
+  readonly artistKey?: string;
+}
+
 export interface LibraryPort {
   tracks(request: TrackRequest, signal?: AbortSignal): Promise<TrackPage>;
-  albums(request: PageRequest, signal?: AbortSignal): Promise<GroupPage<AlbumGroup>>;
+  albums(request: AlbumRequest, signal?: AbortSignal): Promise<GroupPage<AlbumGroup>>;
   artists(request: PageRequest, signal?: AbortSignal): Promise<GroupPage<ArtistGroup>>;
   featuring(artist: FeaturedArtist, signal?: AbortSignal): Promise<readonly LibraryTrack[]>;
   deleteTrack(trackId: string): Promise<void>;
@@ -68,7 +72,18 @@ export interface PlayOutcome {
   readonly notice: string | null;
 }
 
+export interface NowPlaying {
+  readonly trackId: string | null;
+  readonly paused: boolean;
+}
+
+export interface NowPlayingStore {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): NowPlaying;
+}
+
 export interface PlaybackPort {
+  readonly nowPlaying: NowPlayingStore;
   play(request: PlayRequest): PlayOutcome;
   shuffle(request: PlayRequest): PlayOutcome;
   queue(request: QueueRequest): PlayOutcome;

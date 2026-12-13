@@ -1,8 +1,9 @@
 import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { albumPath, artistPath } from '@features/library/core/routes';
 import type { TrackRequest } from '@features/library/ports/libraryPorts';
 import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
-import { trackOf, trackPageOf } from '@testing/libraryFakes';
+import { albumOf, artistOf, trackOf, trackPageOf } from '@testing/libraryFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -52,7 +53,7 @@ describe('the library page of an album', () => {
       sort: null,
     });
     expect(screen.getByRole('heading', { name: 'Dawn' })).toBeInTheDocument();
-    expect(screen.getByText('Ada Artist', { selector: '.meta' })).toBeInTheDocument();
+    expect(screen.getByText('Ada Artist · 1 song', { selector: '.meta' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to albums' })).toHaveAttribute(
       'href',
       '/library?view=albums',
@@ -129,3 +130,65 @@ describe('the library page of an artist', () => {
     ).toBeInTheDocument();
   });
 });
+
+const ART = 'https://img.example.com/dawn.jpg';
+
+function twoTracks() {
+  return () =>
+    Promise.resolve(
+      trackPageOf(
+        [trackOf({ id: 'a', title: 'First Light' }), trackOf({ id: 'b', title: 'Dusk' })],
+        {
+          total: 10,
+        },
+      ),
+    );
+}
+
+describe('the header of an album or artist page', () => {
+  it('shows the artist, the year and the song count the server reports', async () => {
+    renderLibrary(
+      portsWith({ library: { tracks: twoTracks() } }),
+      albumPath(albumOf({ year: 1999 })),
+    );
+
+    expect(await screen.findByText('Ada Artist · 1999 · 10 songs')).toBeInTheDocument();
+  });
+
+  it('shows only the song count of an artist', async () => {
+    renderLibrary(
+      portsWith({ library: { tracks: twoTracks() } }),
+      artistPath(artistOf({ artist: 'Ada Artist' })),
+    );
+
+    expect(await screen.findByText('10 songs', { selector: '.meta' })).toBeInTheDocument();
+  });
+
+  it('draws the group artwork when the link carried it, and nothing unsafe', async () => {
+    const { container } = renderWithArt(albumPath(albumOf({ artworkUrl: ART })));
+    await screen.findByText('First Light');
+
+    expect(container()?.getAttribute('src')).toBe(ART);
+  });
+
+  it('ignores an artwork address that is not http or https', async () => {
+    const { container } = renderWithArt(
+      '/library/albums/alb-1?title=Dawn&art=javascript%3Aalert(1)',
+    );
+    await screen.findByText('First Light');
+
+    expect(container()).toBeNull();
+  });
+
+  it('a11y: the album page with artwork and counts has no axe violations', async () => {
+    renderWithArt(albumPath(albumOf({ artworkUrl: ART })));
+    await screen.findByText('First Light');
+
+    await expectAccessible();
+  });
+});
+
+function renderWithArt(path: string) {
+  renderLibrary(portsWith({ library: { tracks: twoTracks() } }), path);
+  return { container: () => document.querySelector('.col-head img') };
+}

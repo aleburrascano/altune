@@ -5,9 +5,16 @@ import {
   renderLibrary,
 } from '@features/library/__tests__/libraryHarness';
 import { expectAccessible } from '@testing/axe';
-import { playlistOf, recordingLibraryPlayback, trackOf, trackPageOf } from '@testing/libraryFakes';
+import {
+  fakeNowPlaying,
+  playlistDetailOf,
+  playlistOf,
+  recordingLibraryPlayback,
+  trackOf,
+  trackPageOf,
+} from '@testing/libraryFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const TRACKS = '/library?view=tracks';
@@ -130,5 +137,90 @@ describe('the track row controls', () => {
 
     expect(screen.getByText('First Light · Ada Artist')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Set track number' })).toBeVisible();
+  });
+});
+
+function enclosing(element: HTMLElement, selector: string): HTMLElement {
+  const found = element.closest<HTMLElement>(selector);
+  if (found === null) throw new Error(`no ${selector} around the element`);
+  return found;
+}
+
+function twoTracks() {
+  return () =>
+    Promise.resolve(
+      trackPageOf(
+        [trackOf({ id: 'a', title: 'First Light' }), trackOf({ id: 'b', title: 'Dusk' })],
+        {
+          total: 10,
+        },
+      ),
+    );
+}
+
+describe('the row of the song that is playing', () => {
+  it('marks it in the songs table and follows the player', async () => {
+    const playing = fakeNowPlaying({ trackId: 'a', paused: false });
+    renderLibrary(
+      portsWith({
+        library: { tracks: twoTracks() },
+        playback: recordingLibraryPlayback(null, playing.store).port,
+      }),
+      '/library?view=tracks',
+    );
+    const first = enclosing(await screen.findByText('First Light'), 'tr');
+    const second = enclosing(screen.getByText('Dusk'), 'tr');
+
+    expect(first).toHaveClass('playing');
+    expect(within(first).getByRole('img', { name: 'Playing' })).toBeVisible();
+    expect(second).not.toHaveClass('playing');
+    expect(within(second).queryByRole('img', { name: 'Playing' })).toBeNull();
+
+    act(() => {
+      playing.show('b');
+    });
+
+    expect(first).not.toHaveClass('playing');
+    expect(second).toHaveClass('playing');
+  });
+
+  it('marks it in the numbered cell of a playlist and pauses the bars when paused', async () => {
+    const playing = fakeNowPlaying({ trackId: 'a', paused: true });
+    renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () =>
+            Promise.resolve(
+              playlistDetailOf({
+                tracks: [trackOf({ id: 'a', title: 'First Light' })],
+                trackCount: 1,
+              }),
+            ),
+        },
+        playback: recordingLibraryPlayback(null, playing.store).port,
+      }),
+      '/library/playlists/playlist-1',
+    );
+    const row = enclosing(await screen.findByText('First Light'), 'tr');
+
+    const mark = within(row).getByRole('img', { name: 'Playing' });
+    expect(mark.closest('td')).toHaveClass('c-idx');
+    expect(mark).toHaveClass('is-paused');
+  });
+
+  it('a11y: the songs table with a playing row has no axe violations', async () => {
+    renderLibrary(
+      portsWith({
+        library: { tracks: twoTracks() },
+        playback: recordingLibraryPlayback(
+          null,
+          fakeNowPlaying({ trackId: 'a', paused: false }).store,
+        ).port,
+      }),
+      '/library?view=tracks',
+    );
+    await screen.findByText('First Light');
+
+    await expectAccessible();
   });
 });

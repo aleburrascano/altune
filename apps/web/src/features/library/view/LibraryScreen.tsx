@@ -7,6 +7,7 @@ import {
   searchOf,
 } from '@features/library/core/libraryView';
 import { LibraryControls } from '@features/library/view/Controls';
+import { FindMusicLink } from '@features/library/view/FindMusicLink';
 import {
   AlbumsSection,
   ArtistsSection,
@@ -29,21 +30,28 @@ const SHORT_HINT = strings.library.search.short.body({ count: MIN_QUERY_LENGTH }
 
 interface SectionProps {
   params: LibraryParams;
+  onNewPlaylist: () => void;
 }
 
-function Section({ params }: SectionProps) {
+function Section({ params, onNewPlaylist }: SectionProps) {
   switch (params.chip) {
     case 'playlists':
-      return <PlaylistsSection sort={params.sort === 'az' ? 'az' : 'recent'} />;
+      return (
+        <PlaylistsSection sort={params.sort === 'az' ? 'az' : 'recent'} onNew={onNewPlaylist} />
+      );
     case 'tracks':
       return (
         <TracksSection
           scope={ALL_TRACKS}
           q={params.q}
           sort={params.sort}
+          emptyTitle={params.q === '' ? strings.library.tracks.none.title : undefined}
           emptyText={
-            params.q === '' ? strings.library.tracks.empty : strings.library.tracks.noMatch.empty
+            params.q === ''
+              ? strings.library.tracks.none.body
+              : strings.library.tracks.noMatch.empty
           }
+          emptyAction={params.q === '' ? <FindMusicLink /> : undefined}
         />
       );
     case 'albums':
@@ -126,7 +134,12 @@ export function LibraryScreen() {
           change({ sort }, 'push');
         }}
       />
-      <Section params={params} />
+      <Section
+        params={params}
+        onNewPlaylist={() => {
+          setCreating(true);
+        }}
+      />
       {creating && (
         <NewPlaylistDialog
           onClose={() => {

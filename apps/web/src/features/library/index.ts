@@ -19,6 +19,8 @@ export type {
 export type {
   LibraryPort,
   LibraryPorts,
+  NowPlaying,
+  NowPlayingStore,
   PlaybackPort,
   PlaylistsPort,
   PlayOutcome,

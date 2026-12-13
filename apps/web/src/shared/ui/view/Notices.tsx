@@ -88,7 +88,7 @@ export function Loading({ label }: LoadingProps) {
 }
 
 interface EmptyStateProps {
-  title?: string;
+  title?: string | undefined;
   children: ReactNode;
   action?: ReactNode;
 }

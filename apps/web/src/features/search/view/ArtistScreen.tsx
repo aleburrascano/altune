@@ -2,6 +2,8 @@ import { hitLine } from '@features/search/core/display';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { libraryCountText } from '@features/search/core/owned';
 import { artistContentOptions } from '@features/search/core/queries';
+import type { ReleaseGroup } from '@features/search/core/releases';
+import { releaseSections } from '@features/search/core/releases';
 import { detailPath } from '@features/search/core/routes';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
@@ -10,6 +12,7 @@ import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
+import type { ListView } from '@features/search/view/listView';
 import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
@@ -18,6 +21,7 @@ import {
   useDetailSession,
   useDetailSettled,
 } from '@features/search/view/useDiscoverySignals';
+import type { RowActions } from '@features/search/view/useRowActions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionMessages } from '@shared/ui';
@@ -27,6 +31,47 @@ interface ArtistBodyProps {
   hit: Hit;
   source: HitSource;
   backTo: string;
+}
+
+const RELEASE_TITLES: Record<ReleaseGroup, string> = {
+  albums: strings.library.chip.albums.title,
+  singles: strings.search.artist.singles.title,
+  compilations: strings.search.artist.compilations.title,
+};
+
+interface ReleaseSectionsProps {
+  view: ListView;
+  actions: RowActions;
+  onRetry: () => void;
+}
+
+function ReleaseSections({ view, actions, onRetry }: ReleaseSectionsProps) {
+  const groups = view.kind === 'items' ? releaseSections(view.items) : null;
+  if (groups === null) {
+    return (
+      <HitListSection
+        title={RELEASE_TITLES.albums}
+        view={view}
+        emptyText={strings.search.artist.albums.empty}
+        shape="cards"
+        actions={actions}
+        retryAction="artist-detail.list.retry"
+        onRetry={onRetry}
+      />
+    );
+  }
+  return groups.map((section) => (
+    <HitListSection
+      key={section.group}
+      title={RELEASE_TITLES[section.group]}
+      view={{ kind: 'items', items: section.items }}
+      emptyText={strings.search.artist.albums.empty}
+      shape="cards"
+      actions={actions}
+      retryAction="artist-detail.list.retry"
+      onRetry={onRetry}
+    />
+  ));
 }
 
 function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
@@ -71,17 +116,13 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         retryAction="artist-detail.list.retry"
         onRetry={retry}
       />
-      <HitListSection
-        title={strings.library.chip.albums.title}
+      <ReleaseSections
         view={listViewOf({
           status: content.status,
           list: content.data?.albums,
           error: content.error,
         })}
-        emptyText={strings.search.artist.albums.empty}
-        shape="cards"
         actions={actions}
-        retryAction="artist-detail.list.retry"
         onRetry={retry}
       />
       <ArtistUnreleased source={source} artistName={hit.title} artistPath={detailPath(hit)} />

@@ -3,6 +3,8 @@ import type {
   ArtistGroup,
   LibraryPorts,
   LibraryTrack,
+  NowPlaying,
+  NowPlayingStore,
   PlaybackPort,
   Playlist,
   PlaylistDetail,
@@ -72,7 +74,35 @@ export interface PlayedTracks {
   readonly warmed: (readonly string[])[];
 }
 
-export function recordingLibraryPlayback(notice: string | null): PlayedTracks {
+export interface PlayingNow {
+  readonly store: NowPlayingStore;
+  readonly show: (trackId: string | null, paused?: boolean) => void;
+}
+
+export function fakeNowPlaying(initial: NowPlaying = { trackId: null, paused: true }): PlayingNow {
+  let shown = initial;
+  const listeners = new Set<() => void>();
+  return {
+    store: {
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      getSnapshot: () => shown,
+    },
+    show: (trackId, paused = false) => {
+      shown = { trackId, paused };
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+export function recordingLibraryPlayback(
+  notice: string | null,
+  nowPlaying: NowPlayingStore = fakeNowPlaying().store,
+): PlayedTracks {
   const requests: PlayedTracks['requests'] = [];
   const shuffles: PlayedTracks['shuffles'] = [];
   const queued: PlayedTracks['queued'] = [];
@@ -83,6 +113,7 @@ export function recordingLibraryPlayback(notice: string | null): PlayedTracks {
     queued,
     warmed,
     port: {
+      nowPlaying,
       play: (request) => {
         requests.push(request);
         return { started: false, notice };

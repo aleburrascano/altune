@@ -15,6 +15,7 @@ import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import { ActionMessages } from '@shared/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 interface TracksSectionProps {
@@ -22,6 +23,8 @@ interface TracksSectionProps {
   q: string;
   sort: LibrarySort | null;
   emptyText: string;
+  emptyTitle?: string | undefined;
+  emptyAction?: ReactNode | undefined;
   numbering?: RowNumbering;
   showAlbum?: boolean;
 }
@@ -31,6 +34,8 @@ export function TracksSection({
   q,
   sort,
   emptyText,
+  emptyTitle,
+  emptyAction,
   numbering = 'none',
   showAlbum = true,
 }: TracksSectionProps) {
@@ -51,6 +56,8 @@ export function TracksSection({
         retryAction="library-browse.tracks.retry"
         loadingText={strings.library.tracks.loading.status}
         emptyText={emptyText}
+        emptyTitle={emptyTitle}
+        emptyAction={emptyAction}
       >
         <div className="controls">
           <p className="muted num" aria-live="polite">

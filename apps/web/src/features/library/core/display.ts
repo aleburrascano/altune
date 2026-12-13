@@ -36,6 +36,23 @@ export function artistLine(artist: ArtistGroup): string {
   return strings.library.tracks.count({ count: artist.trackCount });
 }
 
+export function groupMeta(
+  subtitle: string | null,
+  year: number | null,
+  total: number | null,
+): string {
+  const parts = [subtitle, year === null ? null : String(year)];
+  if (total !== null && total > 0) parts.push(strings.library.tracks.count({ count: total }));
+  return parts.filter((part) => part !== null && part !== '').join(' · ');
+}
+
+const FOUR_DIGIT_YEAR = /^\d{4}$/;
+
+export function yearOf(text: string | null): number | null {
+  if (text === null || !FOUR_DIGIT_YEAR.test(text)) return null;
+  return Number(text);
+}
+
 export function playlistLine(playlist: Playlist): string {
   return strings.library.tracks.count({ count: playlist.trackCount });
 }

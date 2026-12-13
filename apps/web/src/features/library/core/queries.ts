@@ -22,7 +22,13 @@ export const libraryKeys = {
     q,
     sort,
   ],
-  albums: (q: string, sort: LibrarySort) => ['library', 'albums', q, sort],
+  albums: (q: string, sort: LibrarySort | null, artistKey: string | null) => [
+    'library',
+    'albums',
+    q,
+    sort,
+    artistKey,
+  ],
   artists: (q: string, sort: LibrarySort) => ['library', 'artists', q, sort],
   featuring: (key: string) => ['library', 'featuring', key],
   playlists: (sort: 'recent' | 'az') => ['library', 'playlists', 'list', sort],
@@ -99,10 +105,21 @@ export function featuringOptions(port: LibraryPort, artist: FeaturedArtist) {
   });
 }
 
-export function albumsOptions(port: LibraryPort, q: string, sort: LibrarySort) {
+export function albumsOptions(
+  port: LibraryPort,
+  q: string,
+  sort: LibrarySort | null,
+  artistKey: string | null = null,
+) {
   return infiniteQueryOptions({
-    queryKey: libraryKeys.albums(q, sort),
-    queryFn: ({ pageParam, signal }) => port.albums(pageRequest(q, sort, pageParam), signal),
+    queryKey: libraryKeys.albums(q, sort, artistKey),
+    queryFn: ({ pageParam, signal }) =>
+      port.albums(
+        artistKey === null
+          ? pageRequest(q, sort, pageParam)
+          : { ...pageRequest(q, sort, pageParam), artistKey },
+        signal,
+      ),
     initialPageParam: FIRST_PAGE,
     getNextPageParam: nextGroupPage,
   });

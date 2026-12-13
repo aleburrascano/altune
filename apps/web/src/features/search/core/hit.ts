@@ -1,5 +1,7 @@
 export type HitKind = 'track' | 'album' | 'artist' | 'other';
 
+export type RecordType = 'album' | 'single' | 'ep' | 'compilation' | 'unknown';
+
 export type OwnedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
 
 export interface HitSource {
@@ -26,6 +28,7 @@ export interface Hit {
   readonly previewUrl: string | null;
   readonly featuredArtists: readonly string[];
   readonly trackCount: number | null;
+  readonly recordType: RecordType;
   readonly ownedTrackId: string | null;
   readonly ownedStatus: OwnedStatus | null;
   readonly ownedCount: number | null;

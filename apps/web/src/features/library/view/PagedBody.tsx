@@ -35,6 +35,8 @@ interface PagedBodyProps {
   retryAction: ActionName;
   loadingText: string;
   emptyText: string;
+  emptyTitle?: string | undefined;
+  emptyAction?: ReactNode | undefined;
   children: ReactNode;
 }
 
@@ -75,6 +77,8 @@ export function PagedBody({
   retryAction,
   loadingText,
   emptyText,
+  emptyTitle,
+  emptyAction,
   children,
 }: PagedBodyProps) {
   const nearEnd = usePagingEvents(query, count);
@@ -90,7 +94,13 @@ export function PagedBody({
       />
     );
   }
-  if (count === 0) return <EmptyState>{emptyText}</EmptyState>;
+  if (count === 0) {
+    return (
+      <EmptyState title={emptyTitle} action={emptyAction}>
+        {emptyText}
+      </EmptyState>
+    );
+  }
   return (
     <>
       {children}

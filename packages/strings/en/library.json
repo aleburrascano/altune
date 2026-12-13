@@ -121,21 +121,68 @@
       "count": "int"
     }
   },
-  "library.tracks.empty": "No songs yet. Search for music and save it.",
+  "library.tracks.empty": {
+    "text": "No songs yet. Search for music and save it.",
+    "platforms": ["ios"],
+    "why": "The web empty state has a title, a longer body and a Find music link"
+  },
+  "library.tracks.none.title": {
+    "text": "No songs yet",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
+  "library.tracks.none.body": {
+    "text": "Search for music and save it. Saved songs download to your library and show up here.",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
+  "library.find.action": {
+    "text": "Find music",
+    "platforms": ["web"],
+    "why": "The iOS empty states have no action button"
+  },
   "library.tracks.noMatch.empty": "No songs match.",
   "library.tracks.loading.status": {
     "text": "Loading your songs…",
     "platforms": ["web"],
     "why": "iOS shows a plain Loading… row for every list"
   },
-  "library.albums.empty": "No albums yet. Save an album to see it.",
+  "library.albums.empty": {
+    "text": "No albums yet. Save an album to see it.",
+    "platforms": ["ios"],
+    "why": "The web empty state has a title, its own body and a Find music link"
+  },
+  "library.albums.none.title": {
+    "text": "No albums yet",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
+  "library.albums.none.body": {
+    "text": "Save an album to see it here.",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
   "library.albums.noMatch.empty": "No albums match.",
   "library.albums.loading.status": {
     "text": "Loading your albums…",
     "platforms": ["web"],
     "why": "iOS shows a plain Loading… row for every list"
   },
-  "library.artists.empty": "No artists yet. Save a song to see its artist.",
+  "library.artists.empty": {
+    "text": "No artists yet. Save a song to see its artist.",
+    "platforms": ["ios"],
+    "why": "The web empty state has a title, its own body and a Find music link"
+  },
+  "library.artists.none.title": {
+    "text": "No artists yet",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
+  "library.artists.none.body": {
+    "text": "Save a song to see its artist here.",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
   "library.artists.noMatch.empty": "No artists match.",
   "library.artists.loading.status": {
     "text": "Loading your artists…",
@@ -143,6 +190,16 @@
     "why": "iOS shows a plain Loading… row for every list"
   },
   "library.playlists.empty": "No playlists yet. Make one with New playlist.",
+  "library.playlists.none.title": {
+    "text": "No playlists yet",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
+  "library.playlists.none.body": {
+    "text": "Make one with New playlist, then add songs from your library.",
+    "platforms": ["web"],
+    "why": "The iOS empty state is one line"
+  },
   "library.playlists.loading.status": {
     "text": "Loading your playlists…",
     "platforms": ["web"],
@@ -272,6 +329,11 @@
     "text": "It stays in your library.",
     "platforms": ["ios"],
     "why": "The web dialog names the song and the playlist in its message and does not say the song stays"
+  },
+  "library.track.playing.label": {
+    "text": "Playing",
+    "platforms": ["web"],
+    "why": "The iOS rows show no playing indicator"
   },
   "library.track.pending.status": "Downloading…",
   "library.track.failed.status": "Download failed",
