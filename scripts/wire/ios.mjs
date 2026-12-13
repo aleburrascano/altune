@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { aliasPattern, operationBodies, readsOf, schemaMembers } from './swiftflow.mjs';
 
 const GENERATED_SCHEMAS =
   'apps/ios/AltuneKit/Sources/AltuneAPI/Generated/Types+Components+Schemas.swift';
@@ -7,7 +8,6 @@ const SOURCE_ROOTS = ['apps/ios/Altune', 'apps/ios/AltuneKit/Sources'];
 const SKIPPED_DIR = /^(Generated|\.build|node_modules|Tests|AltuneTests|AltuneUITests)$/;
 const STRUCT = /^ {8}public struct (\w+)\b/;
 const KEY_CASE = /^ {16}case (\w+)(?: = "([^"]+)")?\s*$/;
-const MEMBER = /\.(\w+)\b(?!\s*=[^=])/g;
 
 export function swiftNames(root) {
   const text = readFileSync(join(root, GENERATED_SCHEMAS), 'utf8');
@@ -48,19 +48,24 @@ function swiftSources(root, dir, out = []) {
 
 export function iosStatuses(root, schemaProps) {
   const generated = swiftNames(root);
-  const members = new Set();
-  for (const source of SOURCE_ROOTS) {
-    for (const file of swiftSources(root, source)) {
-      const text = readFileSync(join(root, file), 'utf8').replaceAll(/\/\/.*$/gm, '');
-      for (const match of text.matchAll(MEMBER)) members.add(match[1]);
-    }
-  }
+  const texts = SOURCE_ROOTS.flatMap((source) => swiftSources(root, source)).map((file) =>
+    readFileSync(join(root, file), 'utf8').replaceAll(/\/\/.*$/gm, ''),
+  );
+  const bodies = operationBodies(root);
+  const model = {
+    members: schemaMembers(root),
+    alias: aliasPattern(texts),
+    bodies,
+    operations: new Set([...bodies.keys()].map((key) => key.split('.')[0])),
+  };
+  const reads = new Set();
+  for (const text of texts) for (const read of readsOf(text, model)) reads.add(read);
   const status = new Map();
   for (const [schema, props] of schemaProps) {
     for (const field of props) {
       const key = `${schema}.${field}`;
       const name = generated.get(key) ?? camelCase(field);
-      status.set(key, members.has(name) ? 'used' : 'unused');
+      status.set(key, reads.has(`${schema}.${name}`) ? 'used' : 'unused');
     }
   }
   return { status };
