@@ -113,6 +113,45 @@ describe('SignUpScreen', () => {
     },
   );
 
+  it('says why the server finds the password weak, one line per reason it sent', async () => {
+    const fake = fakeAuthSource({
+      signUp: () =>
+        Promise.resolve({
+          ok: false,
+          reason: 'weak_password',
+          weakReasons: ['length', 'characters'],
+        }),
+    });
+    const user = renderAccount(fake, <SignUpScreen />);
+    await fill(user);
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('It is too short.');
+    expect(alert).toHaveTextContent('It is missing a kind of character the server requires.');
+  });
+
+  it('shows a reason it has no words for in a generic line instead of dropping it', async () => {
+    const fake = fakeAuthSource({
+      signUp: () =>
+        Promise.resolve({
+          ok: false,
+          reason: 'weak_password',
+          weakReasons: ['pwned', '<b>x</b>'],
+        }),
+    });
+    const user = renderAccount(fake, <SignUpScreen />);
+    await fill(user);
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('It does not meet a requirement (code: pwned).');
+    expect(alert).toHaveTextContent('(code: <b>x</b>)');
+    expect(alert.querySelector('b')).toBeNull();
+  });
+
   it('keeps what was typed after a failure and can try again', async () => {
     let attempts = 0;
     const fake = fakeAuthSource({

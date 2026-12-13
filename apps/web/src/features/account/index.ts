@@ -11,3 +11,4 @@ export { ResetPasswordScreen } from '@features/account/view/ResetPasswordScreen'
 export { SignUpScreen } from '@features/account/view/SignUpScreen';
 export { SignInScreen } from '@features/account/view/signIn/Screen';
 export { SignOutButton } from '@features/account/view/signOut/Button';
+export { WeakPasswordNotice } from '@features/account/view/WeakPasswordNotice';

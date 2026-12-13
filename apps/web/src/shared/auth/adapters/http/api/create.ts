@@ -70,7 +70,9 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
         query: { grant_type: 'password' },
         body: { email, password },
       });
-      return keepSignedIn(keeper, outcome, signInReasonOf);
+      const kept = await keepSignedIn(keeper, outcome, signInReasonOf);
+      if (!kept.ok) return kept;
+      return { ok: true, session: kept.session, weakPassword: kept.weakPassword };
     },
 
     ...createAccountCalls({

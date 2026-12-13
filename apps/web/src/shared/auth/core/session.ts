@@ -1,5 +1,5 @@
 import type { AuthApiError, AuthSession, AuthUser } from '@shared/auth/core/authTypes';
-import { isRecord, numberField, textField } from '@shared/auth/core/fields';
+import { isRecord, numberField, recordField, textField } from '@shared/auth/core/fields';
 import type { FailureKind } from '@shared/failure';
 import { kindOfStatus } from '@shared/failure';
 
@@ -37,6 +37,12 @@ export function readSession(value: unknown, nowMs: number): AuthSession | null {
     token_type: TOKEN_TYPE,
     user,
   };
+}
+
+export function isWeakPasswordSession(value: unknown): boolean {
+  if (!isRecord(value) || textField(value, 'access_token') === undefined) return false;
+  if (recordField(value, 'user') === undefined) return false;
+  return recordField(value, 'weak_password') !== undefined;
 }
 
 export function isFresh(session: AuthSession, nowMs: number): boolean {

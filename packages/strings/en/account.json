@@ -171,6 +171,39 @@
     "platforms": ["web"],
     "why": "The iOS sign-in falls back to account.auth.refused.failed when no reason matches"
   },
+  "account.signIn.weakPassword.title": {
+    "text": "Your password is weak",
+    "platforms": ["web"],
+    "why": "The iOS sign-in does not read the weak_password field of the token reply"
+  },
+  "account.signIn.weakPassword.body": {
+    "text": "It signed you in, but it is easy to guess. Choose a stronger one.",
+    "platforms": ["web"],
+    "why": "The iOS sign-in does not read the weak_password field of the token reply"
+  },
+  "account.signIn.weakPassword.action": {
+    "text": "Change password",
+    "platforms": ["web"],
+    "why": "The iOS sign-in does not read the weak_password field of the token reply"
+  },
+  "account.weakPassword.length.body": {
+    "text": "It is too short.",
+    "platforms": ["web"],
+    "why": "The iOS password forms show the server message, not one line per reason"
+  },
+  "account.weakPassword.characters.body": {
+    "text": "It is missing a kind of character the server requires.",
+    "platforms": ["web"],
+    "why": "The iOS password forms show the server message, not one line per reason"
+  },
+  "account.weakPassword.unknown.body": {
+    "text": "It does not meet a requirement (code: {code}).",
+    "args": {
+      "code": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS password forms show the server message, not one line per reason"
+  },
   "account.signUp.failed": "Couldn't create your account. Please try again.",
   "account.resetRequest.failed": "Couldn't send the reset email. Please try again.",
   "account.newPassword.failed": "Couldn't update your password. Please try again.",

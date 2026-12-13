@@ -10,7 +10,27 @@ export type AuthFailureReason =
   | SignUpFailureReason
   | UpdatePasswordFailureReason;
 
-export function authFailureText(reason: AuthFailureReason, generic: string): string {
+function weakReasonText(code: string): string {
+  switch (code) {
+    case 'length':
+      return strings.account.weakPassword.length.body;
+    case 'characters':
+      return strings.account.weakPassword.characters.body;
+    default:
+      return strings.account.weakPassword.unknown.body({ code });
+  }
+}
+
+function requirementsText(weakReasons: readonly string[]): string {
+  if (weakReasons.length === 0) return strings.account.passwordRequirements.body;
+  return weakReasons.map(weakReasonText).join(' ');
+}
+
+export function authFailureText(
+  reason: AuthFailureReason,
+  generic: string,
+  weakReasons: readonly string[] = [],
+): string {
   switch (reason) {
     case 'network':
       return strings.account.auth.network.failed;
@@ -24,7 +44,7 @@ export function authFailureText(reason: AuthFailureReason, generic: string): str
       return strings.account.auth.signUpClosed.failed;
     case 'weak_password':
       return strings.account.auth.weakPassword.failed({
-        requirements: strings.account.passwordRequirements.body,
+        requirements: requirementsText(weakReasons),
       });
     case 'already_registered':
     case 'unknown':

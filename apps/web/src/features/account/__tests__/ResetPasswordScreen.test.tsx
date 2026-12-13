@@ -165,6 +165,19 @@ describe('ResetPasswordScreen', () => {
     },
   );
 
+  it('says why the server finds the new password weak', async () => {
+    const fake = fakeAuthSource({
+      updatePassword: () =>
+        Promise.resolve({ ok: false, reason: 'weak_password', weakReasons: ['length'] }),
+    });
+    const user = renderReset(fake);
+
+    await fillAndSubmit(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Choose a stronger password. It is too short.');
+  });
+
   it('says so when the update call itself throws', async () => {
     const fake = fakeAuthSource({ updatePassword: () => Promise.reject(new Error('boom')) });
     const user = renderReset(fake);

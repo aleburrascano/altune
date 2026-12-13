@@ -54,7 +54,8 @@ async function problemOf(response: Response): Promise<ApiError> {
     const fields = fieldsOf(await readJson(response), 'problem');
     const detail = textOrNull(fields.detail, 'detail') ?? response.statusText;
     const code = textOrNull(fields.code, 'code') ?? undefined;
-    return new ApiError(response.status, detail, code, correlationId);
+    const title = textOrNull(fields.title, 'title') ?? undefined;
+    return new ApiError(response.status, detail, code, correlationId, title);
   } catch (cause) {
     if (cause instanceof ApiError) throw cause;
     return new ApiError(response.status, response.statusText, undefined, correlationId);

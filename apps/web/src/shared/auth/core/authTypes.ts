@@ -18,17 +18,20 @@ type AuthApiErrorName = 'AuthApiError' | 'AuthRetryableFetchError' | 'AuthUnknow
 export class AuthApiError extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
+  readonly weakReasons: readonly string[];
 
   constructor(
     name: AuthApiErrorName,
     message: string,
     status: number | undefined,
     code: string | undefined,
+    weakReasons: readonly string[] = [],
   ) {
     super(message);
     this.name = name;
     this.status = status;
     this.code = code;
+    this.weakReasons = weakReasons;
   }
 }
 
@@ -73,12 +76,20 @@ export interface CurrentSession {
 }
 
 export type SignInReply =
-  | { readonly ok: true; readonly session: AuthSession }
+  | {
+      readonly ok: true;
+      readonly session: AuthSession;
+      readonly weakPassword?: boolean | undefined;
+    }
   | { readonly ok: false; readonly reason: SignInFailureReason };
 
 export type SignUpReply =
   | { readonly ok: true; readonly outcome: 'signed-in' | 'awaiting-confirmation' }
-  | { readonly ok: false; readonly reason: SignUpFailureReason };
+  | {
+      readonly ok: false;
+      readonly reason: SignUpFailureReason;
+      readonly weakReasons?: readonly string[] | undefined;
+    };
 
 export type TransientReply =
   | { readonly ok: true }
@@ -86,7 +97,11 @@ export type TransientReply =
 
 export type PasswordUpdateReply =
   | { readonly ok: true }
-  | { readonly ok: false; readonly reason: UpdatePasswordFailureReason };
+  | {
+      readonly ok: false;
+      readonly reason: UpdatePasswordFailureReason;
+      readonly weakReasons?: readonly string[] | undefined;
+    };
 
 export type LinkReply =
   | { readonly ok: true; readonly session: AuthSession }

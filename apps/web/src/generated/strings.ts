@@ -6,6 +6,10 @@ interface AccountLinkDeclinedFailedArgs {
   readonly description: string;
 }
 
+interface AccountWeakPasswordUnknownBodyArgs {
+  readonly code: string;
+}
+
 interface DownloadBarAllFailedTitleArgs {
   readonly count: number;
 }
@@ -724,6 +728,11 @@ export const strings = {
         body: 'No account?',
       },
       title: 'Sign in',
+      weakPassword: {
+        action: 'Change password',
+        body: 'It signed you in, but it is easy to guess. Choose a stronger one.',
+        title: 'Your password is weak',
+      },
     },
     signOut: {
       action: 'Sign out',
@@ -749,6 +758,18 @@ export const strings = {
         body: "We've sent you a link to confirm your account. Open it on this device to finish signing up.",
       },
       title: 'Create your account',
+    },
+    weakPassword: {
+      characters: {
+        body: 'It is missing a kind of character the server requires.',
+      },
+      length: {
+        body: 'It is too short.',
+      },
+      unknown: {
+        body: (a: AccountWeakPasswordUnknownBodyArgs) =>
+          `It does not meet a requirement (code: ${a.code}).`,
+      },
     },
   },
   app: {

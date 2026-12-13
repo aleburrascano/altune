@@ -21,7 +21,7 @@ export interface LinkRun {
 }
 
 export interface AccountFlows {
-  signIn(journey: Journey<'signin_submitted'>, credentials: Credentials): Promise<Attempt<null>>;
+  signIn(journey: Journey<'signin_submitted'>, credentials: Credentials): Promise<Attempt<boolean>>;
   signUp(
     journey: Journey<'signup_submitted'>,
     credentials: Credentials,

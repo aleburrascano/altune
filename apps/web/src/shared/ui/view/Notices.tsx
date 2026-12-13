@@ -3,6 +3,7 @@ import { ActionButton } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
 import type { ActionName } from '@shared/telemetry';
+import { failureHeading } from '@shared/ui/core/failureHeading';
 import type { ReactNode } from 'react';
 
 export type NoticeKind = 'info' | 'ok' | 'warn' | 'bad';
@@ -20,13 +21,15 @@ interface NoticeProps {
   kind: NoticeKind;
   children: ReactNode;
   action?: ReactNode;
+  heading?: string | null;
 }
 
-export function Notice({ kind, children, action }: NoticeProps) {
+export function Notice({ kind, children, action, heading = null }: NoticeProps) {
   return (
     <div role={kind === 'bad' ? 'alert' : undefined} className={`notice ${kind}`}>
       <Icon name={NOTICE_GLYPH[kind]} size={GLYPH_PX} />
       <div className="notice-body">
+        {heading !== null && <strong>{heading}</strong>}
         <span>{children}</span>
         {action !== undefined && <div>{action}</div>}
       </div>
@@ -54,12 +57,14 @@ interface RetryNoticeProps {
   text: string;
   action: ActionName;
   onRetry: () => void;
+  error?: unknown;
 }
 
-export function RetryNotice({ text, action, onRetry }: RetryNoticeProps) {
+export function RetryNotice({ text, action, onRetry, error }: RetryNoticeProps) {
   return (
     <Notice
       kind="bad"
+      heading={failureHeading(error)}
       action={
         <ActionButton action={action} className="btn btn-sm" onAct={onRetry}>
           <Icon name="retry" size={16} />

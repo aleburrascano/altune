@@ -34,7 +34,7 @@ export async function attemptSignUp(
   if (MAIL_NOT_ACCEPTED.has(reply.reason)) {
     emit(telemetry, endMailHandoffReported(mail.journey, { accepted: false }));
   }
-  const text = authFailureText(reply.reason, strings.account.signUp.failed);
+  const text = authFailureText(reply.reason, strings.account.signUp.failed, reply.weakReasons);
   recordFailure(telemetry, 'signup', causeOfReason(reply.reason), text);
   return { ok: false, text };
 }

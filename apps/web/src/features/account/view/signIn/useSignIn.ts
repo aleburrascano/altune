@@ -1,5 +1,5 @@
 import { signInFailureText } from '@features/account/core/signIn';
-import { useAccountFlows } from '@features/account/view/AccountProvider';
+import { useAccountFlows, useWeakPasswordMark } from '@features/account/view/AccountProvider';
 import { useAction } from '@features/account/view/useAction';
 import { useJourneyAction } from '@shared/actions';
 import type { Credentials } from '@shared/auth';
@@ -13,11 +13,13 @@ interface SignInRun {
 
 export function useSignIn() {
   const flows = useAccountFlows();
+  const { setWeak } = useWeakPasswordMark();
   const startJourney = useJourneyAction();
-  const control = useAction<SignInRun, null>(
-    ({ credentials, journey }) => flows.signIn(journey, credentials),
-    signInFailureText('unknown'),
-  );
+  const control = useAction<SignInRun, boolean>(async ({ credentials, journey }) => {
+    const answer = await flows.signIn(journey, credentials);
+    setWeak(answer.ok && answer.done);
+    return answer;
+  }, signInFailureText('unknown'));
   return {
     state: control.state,
     run: (credentials: Credentials): void => {
