@@ -79,11 +79,16 @@ func (r *PlaylistRepo) GetByIdempotencyKey(_ context.Context, userId sharedids.U
 	return existing, ok, nil
 }
 
-func (r *PlaylistRepo) ListForUser(_ context.Context, userId sharedids.UserId, order domain.PlaylistSort, limit, offset int) ([]domain.PlaylistWithSummary, error) {
+func (r *PlaylistRepo) ListForUser(_ context.Context, userId sharedids.UserId, order domain.PlaylistSort, search string, limit, offset int) ([]domain.PlaylistWithSummary, error) {
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
 	owned := r.summariesOwnedBy(userId)
+	if needle := strings.ToLower(search); needle != "" {
+		owned = slices.DeleteFunc(owned, func(ps domain.PlaylistWithSummary) bool {
+			return !containsFold(ps.Playlist.Name, needle)
+		})
+	}
 	sort.Slice(owned, func(i, j int) bool { return playlistBefore(order, owned[i].Playlist, owned[j].Playlist) })
 	return playlistWindow(owned, limit, offset), nil
 }

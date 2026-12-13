@@ -1,11 +1,16 @@
 import { statusText } from '@features/library/core/display';
+import { trackAlbumPath, trackArtistPath } from '@features/library/core/routes';
 import type { LibraryTrack } from '@features/library/core/types';
+import type { NowPlaying } from '@features/library/ports/libraryPorts';
+import { useNowPlaying } from '@features/library/view/useNowPlaying';
 import type { Selection } from '@features/library/view/useSelection';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import type { ActionName } from '@shared/telemetry';
 import { formatDuration, Menu, MenuItem, Thumb } from '@shared/ui';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 const UP = -1;
 const DOWN = 1;
@@ -42,15 +47,35 @@ interface TrackRowProps {
   showAlbum: boolean;
   actions: TrackRowActions;
   selection: Selection | null;
+  playing: NowPlaying | null;
+}
+
+interface PlayingMarkProps {
+  paused: boolean;
+}
+
+function PlayingMark({ paused }: PlayingMarkProps) {
+  return (
+    <span
+      className={paused ? 'eq is-paused' : 'eq'}
+      role="img"
+      aria-label={strings.library.track.playing.label}
+    >
+      <i />
+      <i />
+      <i />
+    </span>
+  );
 }
 
 interface StatusCellProps {
   track: LibraryTrack;
   retrying: boolean;
   reacquiring: boolean;
+  playing: NowPlaying | null;
 }
 
-function StatusCell({ track, retrying, reacquiring }: StatusCellProps) {
+function StatusPill({ track, retrying, reacquiring }: Omit<StatusCellProps, 'playing'>) {
   if (retrying) {
     return <span className="pill busy">{strings.library.track.retrying.status}</span>;
   }
@@ -76,6 +101,17 @@ function StatusCell({ track, retrying, reacquiring }: StatusCellProps) {
     case 'unknown':
       return <span className="caption">{statusText(track.status)}</span>;
   }
+}
+
+function StatusCell({ track, retrying, reacquiring, playing }: StatusCellProps) {
+  const pill = <StatusPill track={track} retrying={retrying} reacquiring={reacquiring} />;
+  if (playing === null) return pill;
+  return (
+    <span className="row-status">
+      <PlayingMark paused={playing.paused} />
+      {pill}
+    </span>
+  );
 }
 
 interface RowMenuProps {
@@ -224,20 +260,45 @@ function RowMenu({ track, actions, retrying, reacquiring }: RowMenuProps) {
   );
 }
 
+interface MaybeLinkProps {
+  to: string | null;
+  children: ReactNode;
+}
+
+function MaybeLink({ to, children }: MaybeLinkProps) {
+  if (to === null) return children;
+  return (
+    <Link to={to} className="quiet-link">
+      {children}
+    </Link>
+  );
+}
+
 function numberOf(numbering: RowNumbering, position: number, track: LibraryTrack): string {
   if (numbering === 'position') return String(position);
   if (numbering === 'track') return track.trackNumber === null ? '' : String(track.trackNumber);
   return '';
 }
 
-function TrackRow({ track, position, numbering, showAlbum, actions, selection }: TrackRowProps) {
+function TrackRow({
+  track,
+  position,
+  numbering,
+  showAlbum,
+  actions,
+  selection,
+  playing,
+}: TrackRowProps) {
   const retrying = actions.isRetrying(track);
   const reacquiring = actions.isReacquiring(track);
   const selecting = selection?.selecting === true;
   const chosen = selecting && selection.isChosen(track);
   const cover = <Thumb url={track.artworkUrl} round="square" size="list" label={track.title} />;
   return (
-    <tr aria-selected={selecting ? chosen : undefined}>
+    <tr
+      aria-selected={selecting ? chosen : undefined}
+      className={playing === null ? undefined : 'playing'}
+    >
       {selecting && (
         <td className="c-sel">
           <label className="check">
@@ -253,7 +314,13 @@ function TrackRow({ track, position, numbering, showAlbum, actions, selection }:
         </td>
       )}
       {numbering !== 'none' && (
-        <td className="c-idx num">{numberOf(numbering, position, track)}</td>
+        <td className="c-idx num">
+          {playing === null ? (
+            numberOf(numbering, position, track)
+          ) : (
+            <PlayingMark paused={playing.paused} />
+          )}
+        </td>
       )}
       <td className="c-title">
         <div className="cell-title">
@@ -277,7 +344,7 @@ function TrackRow({ track, position, numbering, showAlbum, actions, selection }:
           <div className="ellipsis">
             <span className="name ellipsis">{track.title}</span>
             <span className="sub ellipsis">
-              {track.artist}
+              <MaybeLink to={trackArtistPath(track)}>{track.artist}</MaybeLink>
               {track.album !== null && showAlbum && (
                 <span className="phone-only">{` · ${track.album}`}</span>
               )}
@@ -285,9 +352,18 @@ function TrackRow({ track, position, numbering, showAlbum, actions, selection }:
           </div>
         </div>
       </td>
-      {showAlbum && <td className="c-album ellipsis">{track.album}</td>}
+      {showAlbum && (
+        <td className="c-album ellipsis">
+          <MaybeLink to={trackAlbumPath(track)}>{track.album}</MaybeLink>
+        </td>
+      )}
       <td className="c-status">
-        <StatusCell track={track} retrying={retrying} reacquiring={reacquiring} />
+        <StatusCell
+          track={track}
+          retrying={retrying}
+          reacquiring={reacquiring}
+          playing={numbering === 'none' ? playing : null}
+        />
       </td>
       <td className="c-time num">
         {track.durationSeconds === null ? '' : formatDuration(track.durationSeconds)}
@@ -336,6 +412,7 @@ export function TrackRows({
   showAlbum = true,
 }: TrackRowsProps) {
   const selecting = selection?.selecting === true;
+  const nowPlaying = useNowPlaying();
   return (
     <div className="table-wrap">
       <table className="tracks" aria-label={strings.library.table.tracks.label}>
@@ -368,6 +445,7 @@ export function TrackRows({
               showAlbum={showAlbum}
               actions={actions}
               selection={selection ?? null}
+              playing={nowPlaying.trackId === track.id ? nowPlaying : null}
             />
           ))}
         </tbody>

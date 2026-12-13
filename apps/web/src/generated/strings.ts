@@ -874,13 +874,16 @@ export const strings = {
       },
     },
     albums: {
-      empty: 'No albums yet. Save an album to see it.',
       failed: (a: LibraryAlbumsFailedArgs) => `Couldn't load your albums. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your albums…',
       },
       noMatch: {
         empty: 'No albums match.',
+      },
+      none: {
+        body: 'Save an album to see it here.',
+        title: 'No albums yet',
       },
     },
     artist: {
@@ -893,13 +896,16 @@ export const strings = {
       },
     },
     artists: {
-      empty: 'No artists yet. Save a song to see its artist.',
       failed: (a: LibraryArtistsFailedArgs) => `Couldn't load your artists. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your artists…',
       },
       noMatch: {
         empty: 'No artists match.',
+      },
+      none: {
+        body: 'Save a song to see its artist here.',
+        title: 'No artists yet',
       },
     },
     back: {
@@ -962,6 +968,9 @@ export const strings = {
       unknown: {
         title: 'Unknown artist',
       },
+    },
+    find: {
+      action: 'Find music',
     },
     group: {
       unknown: {
@@ -1076,6 +1085,13 @@ export const strings = {
         `Couldn't load your playlists. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your playlists…',
+      },
+      noMatch: {
+        empty: 'No playlists match.',
+      },
+      none: {
+        body: 'Make one with New playlist, then add songs from your library.',
+        title: 'No playlists yet',
       },
     },
     queue: {
@@ -1204,6 +1220,9 @@ export const strings = {
         action: 'Play',
         label: (a: LibraryTrackPlayLabelArgs) => `Play ${a.title}`,
       },
+      playing: {
+        label: 'Playing',
+      },
       reacquire: {
         action: 'Re-acquire audio',
         status: 'Re-acquiring…',
@@ -1228,13 +1247,16 @@ export const strings = {
     tracks: {
       count: (a: LibraryTracksCountArgs) =>
         a.count === 1 ? `${a.count} song` : `${a.count} songs`,
-      empty: 'No songs yet. Search for music and save it.',
       failed: (a: LibraryTracksFailedArgs) => `Couldn't load your songs. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your songs…',
       },
       noMatch: {
         empty: 'No songs match.',
+      },
+      none: {
+        body: 'Search for music and save it. Saved songs download to your library and show up here.',
+        title: 'No songs yet',
       },
     },
   },
@@ -1432,6 +1454,12 @@ export const strings = {
     artist: {
       albums: {
         empty: 'No albums found.',
+      },
+      compilations: {
+        title: 'Compilations',
+      },
+      singles: {
+        title: 'Singles and EPs',
       },
       topTracks: {
         empty: 'No top songs found.',
@@ -1665,6 +1693,23 @@ export const strings = {
     },
     seeAll: {
       action: 'See all',
+    },
+    start: {
+      lede: {
+        body: 'Search across music sources, save what you find to a library you own, then stream it from there.',
+      },
+      steps: {
+        find: {
+          title: 'Search every source',
+        },
+        label: 'How it works',
+        save: {
+          title: 'Save to your library',
+        },
+        stream: {
+          title: 'Stream it from there',
+        },
+      },
     },
     suggestion: {
       query: {

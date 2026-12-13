@@ -7,15 +7,63 @@ import {
   playlistsOptions,
 } from '@features/library/core/queries';
 import { albumPath, artistPath, playlistPath } from '@features/library/core/routes';
+import type { AlbumGroup } from '@features/library/core/types';
+import { FindMusicLink } from '@features/library/view/FindMusicLink';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { LinkCards } from '@features/library/view/LinkCards';
 import { PagedBody } from '@features/library/view/PagedBody';
 import { strings } from '@generated/strings';
+import { ActionButton } from '@shared/actions';
+import { Icon } from '@shared/icons';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 interface GroupSectionProps {
   q: string;
   sort: LibrarySort;
+}
+
+function albumCards(albums: readonly AlbumGroup[]) {
+  return (
+    <LinkCards
+      shape="square"
+      icon="album"
+      items={albums.map((album) => ({
+        key: album.key,
+        to: albumPath(album),
+        title: album.album,
+        line: albumLine(album),
+        imageUrls: coversOf(album.artworkUrl),
+      }))}
+    />
+  );
+}
+
+interface ArtistAlbumsSectionProps {
+  artistKey: string;
+}
+
+export function ArtistAlbumsSection({ artistKey }: ArtistAlbumsSectionProps) {
+  const { library } = useLibraryPorts();
+  const query = useInfiniteQuery(albumsOptions(library, '', null, artistKey));
+  const albums = loadedItems(query.data);
+  if (query.status === 'success' && albums.length === 0) return null;
+  return (
+    <section aria-label={strings.library.chip.albums.title} className="section">
+      <div className="section-head">
+        <h2 className="section-title">{strings.library.chip.albums.title}</h2>
+      </div>
+      <PagedBody
+        query={query}
+        count={albums.length}
+        failed={strings.library.albums.failed}
+        retryAction="library-browse.albums.retry"
+        loadingText={strings.library.albums.loading.status}
+        emptyText={strings.library.albums.none.body}
+      >
+        {albumCards(albums)}
+      </PagedBody>
+    </section>
+  );
 }
 
 export function AlbumsSection({ q, sort }: GroupSectionProps) {
@@ -29,19 +77,11 @@ export function AlbumsSection({ q, sort }: GroupSectionProps) {
       failed={strings.library.albums.failed}
       retryAction="library-browse.albums.retry"
       loadingText={strings.library.albums.loading.status}
-      emptyText={q === '' ? strings.library.albums.empty : strings.library.albums.noMatch.empty}
+      emptyTitle={q === '' ? strings.library.albums.none.title : undefined}
+      emptyText={q === '' ? strings.library.albums.none.body : strings.library.albums.noMatch.empty}
+      emptyAction={q === '' ? <FindMusicLink /> : undefined}
     >
-      <LinkCards
-        shape="square"
-        icon="album"
-        items={albums.map((album) => ({
-          key: album.key,
-          to: albumPath(album),
-          title: album.album,
-          line: albumLine(album),
-          imageUrls: coversOf(album.artworkUrl),
-        }))}
-      />
+      {albumCards(albums)}
     </PagedBody>
   );
 }
@@ -57,7 +97,11 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
       failed={strings.library.artists.failed}
       retryAction="library-browse.artists.retry"
       loadingText={strings.library.artists.loading.status}
-      emptyText={q === '' ? strings.library.artists.empty : strings.library.artists.noMatch.empty}
+      emptyTitle={q === '' ? strings.library.artists.none.title : undefined}
+      emptyText={
+        q === '' ? strings.library.artists.none.body : strings.library.artists.noMatch.empty
+      }
+      emptyAction={q === '' ? <FindMusicLink /> : undefined}
     >
       <LinkCards
         shape="round"
@@ -75,12 +119,14 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
 }
 
 interface PlaylistsSectionProps {
+  q: string;
   sort: 'recent' | 'az';
+  onNew: () => void;
 }
 
-export function PlaylistsSection({ sort }: PlaylistsSectionProps) {
+export function PlaylistsSection({ q, sort, onNew }: PlaylistsSectionProps) {
   const { playlists } = useLibraryPorts();
-  const query = useInfiniteQuery(playlistsOptions(playlists, sort));
+  const query = useInfiniteQuery(playlistsOptions(playlists, q, sort));
   const items = loadedItems(query.data);
   return (
     <PagedBody
@@ -89,7 +135,18 @@ export function PlaylistsSection({ sort }: PlaylistsSectionProps) {
       failed={strings.library.playlists.failed}
       retryAction="library-browse.playlists.retry"
       loadingText={strings.library.playlists.loading.status}
-      emptyText={strings.library.playlists.empty}
+      emptyTitle={q === '' ? strings.library.playlists.none.title : undefined}
+      emptyText={
+        q === '' ? strings.library.playlists.none.body : strings.library.playlists.noMatch.empty
+      }
+      emptyAction={
+        q === '' ? (
+          <ActionButton action="playlists.new.open" className="btn" onAct={onNew}>
+            <Icon name="add" size={18} />
+            {strings.library.playlist.new.action}
+          </ActionButton>
+        ) : undefined
+      }
     >
       <LinkCards
         shape="square"

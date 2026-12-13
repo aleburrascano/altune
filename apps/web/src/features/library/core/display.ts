@@ -36,6 +36,28 @@ export function artistLine(artist: ArtistGroup): string {
   return strings.library.tracks.count({ count: artist.trackCount });
 }
 
+export function groupMeta(
+  subtitle: string | null,
+  year: number | null,
+  total: number | null,
+): string {
+  const parts = [subtitle, year === null ? null : String(year)];
+  if (total !== null && total > 0) parts.push(strings.library.tracks.count({ count: total }));
+  return parts.filter((part) => part !== null && part !== '').join(' · ');
+}
+
+export interface GroupFacts {
+  readonly artworkUrl: string | null;
+  readonly year: number | null;
+}
+
+export function groupFacts(tracks: readonly LibraryTrack[]): GroupFacts {
+  return {
+    artworkUrl: tracks.find((track) => track.artworkUrl !== null)?.artworkUrl ?? null,
+    year: tracks[0]?.year ?? null,
+  };
+}
+
 export function playlistLine(playlist: Playlist): string {
   return strings.library.tracks.count({ count: playlist.trackCount });
 }

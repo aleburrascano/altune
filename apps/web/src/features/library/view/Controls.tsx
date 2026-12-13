@@ -59,38 +59,36 @@ export function LibraryControls({
           ))}
         </ul>
         <div className="row filters">
-          {chip !== 'playlists' && (
-            <search>
-              <form onSubmit={submit} className="filter">
-                <Icon name="search" size={GLYPH_PX} />
-                <label htmlFor={`${ids}-q`} className="sr-only">
-                  {strings.library.search.field.label}
-                </label>
-                <input
-                  id={`${ids}-q`}
-                  type="search"
-                  autoComplete="off"
-                  enterKeyHint="search"
-                  maxLength={MAX_QUERY_LENGTH}
-                  placeholder={strings.library.search.placeholder}
-                  value={text}
-                  aria-describedby={hint === null ? undefined : `${ids}-hint`}
-                  onChange={(event) => {
-                    onText(event.target.value);
-                  }}
-                />
-                {text !== '' && (
-                  <ActionButton
-                    action="library-browse.query.clear"
-                    className="btn btn-quiet btn-sm"
-                    onAct={onClear}
-                  >
-                    {strings.library.search.clear.action}
-                  </ActionButton>
-                )}
-              </form>
-            </search>
-          )}
+          <search>
+            <form onSubmit={submit} className="filter">
+              <Icon name="search" size={GLYPH_PX} />
+              <label htmlFor={`${ids}-q`} className="sr-only">
+                {strings.library.search.field.label}
+              </label>
+              <input
+                id={`${ids}-q`}
+                type="search"
+                autoComplete="off"
+                enterKeyHint="search"
+                maxLength={MAX_QUERY_LENGTH}
+                placeholder={strings.library.search.placeholder}
+                value={text}
+                aria-describedby={hint === null ? undefined : `${ids}-hint`}
+                onChange={(event) => {
+                  onText(event.target.value);
+                }}
+              />
+              {text !== '' && (
+                <ActionButton
+                  action="library-browse.query.clear"
+                  className="btn btn-quiet btn-sm"
+                  onAct={onClear}
+                >
+                  {strings.library.search.clear.action}
+                </ActionButton>
+              )}
+            </form>
+          </search>
           <div className="filter">
             <Icon name="sort" size={GLYPH_PX} />
             <label htmlFor={`${ids}-sort`} className="sr-only">

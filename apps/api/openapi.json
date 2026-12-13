@@ -7536,6 +7536,14 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -17254,7 +17262,16 @@
               "string"
             ]
           },
+          "album_identity_key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "artist": {
+            "type": "string"
+          },
+          "artist_identity_key": {
             "type": "string"
           },
           "artwork_url": {

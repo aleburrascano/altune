@@ -395,6 +395,13 @@ func (t *Track) TrackNumber() *int { return clonePtr(t.trackNumber) }
 
 func (t *Track) AlbumArtist() *string { return clonePtr(t.albumArtist) }
 
+func (t *Track) AlbumGroupArtist() string {
+	if t.albumArtist != nil {
+		return *t.albumArtist
+	}
+	return t.artist
+}
+
 func (t *Track) ISRC() *string { return clonePtr(t.isrc) }
 
 func (t *Track) FeaturedArtists() []FeaturedArtist { return slices.Clone(t.featuredArtists) }

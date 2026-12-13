@@ -979,6 +979,7 @@ export interface paths {
         readonly query?: {
           readonly limit?: number;
           readonly offset?: number;
+          readonly q?: string;
           readonly sort?: 'recent' | 'az';
         };
       };
@@ -2815,7 +2816,9 @@ export interface components {
       readonly added_at: string;
       readonly album: null | string;
       readonly album_artist?: null | string;
+      readonly album_identity_key?: null | string;
       readonly artist: string;
+      readonly artist_identity_key?: string;
       readonly artwork_url: null | string;
       readonly duration_seconds: null | number;
       readonly failure_message?: null | string;

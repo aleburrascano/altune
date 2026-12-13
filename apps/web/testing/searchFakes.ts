@@ -28,6 +28,7 @@ export function hitOf(overrides: Partial<Hit> = {}): Hit {
     previewUrl: null,
     featuredArtists: [],
     trackCount: null,
+    recordType: 'unknown',
     ownedTrackId: null,
     ownedStatus: null,
     ownedCount: null,

@@ -27,6 +27,18 @@ func WithAlbum(album string) TrackOption {
 	return func(in *domain.NewTrackInput) { in.Album = album }
 }
 
+func WithAlbumArtist(albumArtist string) TrackOption {
+	return func(in *domain.NewTrackInput) { in.AlbumArtist = &albumArtist }
+}
+
+func WithFeatured(names ...string) TrackOption {
+	return func(in *domain.NewTrackInput) {
+		for _, name := range names {
+			in.FeaturedArtists = append(in.FeaturedArtists, domain.FeaturedArtist{Name: name, Role: domain.RoleFeatured})
+		}
+	}
+}
+
 func Track(t memory.TB, opts ...TrackOption) *domain.Track {
 	t.Helper()
 	suffix := randomIDs().String()[:8]

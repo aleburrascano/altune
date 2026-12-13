@@ -28,6 +28,7 @@ const TOTAL_TRACKS = 60;
 const PAGE_SIZE = 50;
 const TWO_ALBUMS = 2;
 const PLAYER_NOTICE = 'Player coming soon';
+const HEADER_AND_EMPTY = 2;
 const NO_PLAYLISTS = /No playlists yet/;
 const NO_TRACKS = /No songs yet/;
 const NO_ALBUMS = /No albums yet/;
@@ -120,7 +121,7 @@ describe('the library playlists', () => {
     expect(link).toHaveAttribute('href', '/library/playlists/p%201');
     expect(rowOf('Morning')).toHaveTextContent('2 songs');
     expect(asked).toEqual(['recent']);
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Playlists' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -152,7 +153,7 @@ describe('the library playlists', () => {
     renderLibrary(portsWith({}));
 
     expect(await screen.findByText(NO_PLAYLISTS)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'New playlist' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'New playlist' })).toHaveLength(HEADER_AND_EMPTY);
   });
 
   it('[library-browse.playlists.retry] says what failed and retries on request', async () => {
@@ -1114,7 +1115,7 @@ describe('the library albums and artists', () => {
 
     await user.click(screen.getByRole('button', { name: 'Albums' }));
 
-    expect(await screen.findByText('No albums yet. Save an album to see it.')).toBeInTheDocument();
+    expect(await screen.findByText('Save an album to see it here.')).toBeInTheDocument();
     expect(locationText()).toBe('/library?view=albums');
     await user.click(screen.getByRole('button', { name: 'Songs' }));
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();

@@ -80,12 +80,17 @@ func (h *PlaylistHandler) handleList(w http.ResponseWriter, r *http.Request) {
 		HandleError(w, r, err)
 		return
 	}
+	search, err := librarySearchTerm(httpserver.QueryString(r, "q"))
+	if err != nil {
+		HandleError(w, r, err)
+		return
+	}
 	limit, offset, err := pageBounds(r)
 	if err != nil {
 		HandleError(w, r, err)
 		return
 	}
-	playlists, err := h.lifecycle.List(r.Context(), userId, order, limit, offset)
+	playlists, err := h.lifecycle.List(r.Context(), userId, order, search, limit, offset)
 	if err != nil {
 		HandleError(w, r, err)
 		return

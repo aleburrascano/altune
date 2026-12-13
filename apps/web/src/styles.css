@@ -782,6 +782,23 @@ label {
   text-decoration: none;
 }
 
+.quiet-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.quiet-link:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+.cell-title .sub .quiet-link {
+  display: inline-block;
+  min-height: 24px;
+  margin-block: -3px;
+  line-height: 24px;
+}
+
 .cell-title a.name:hover {
   text-decoration: underline;
 }
@@ -2126,6 +2143,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .spin,
+  .eq i,
   .skeleton,
   .dialog-backdrop,
   .scrim,
@@ -2197,6 +2215,34 @@ kbd {
     var(--text-style-editorial-font-size) / var(--text-style-editorial-line-height)
     var(--ff-display);
   letter-spacing: var(--text-style-editorial-letter-spacing);
+}
+
+.sx-lede {
+  max-width: 46ch;
+  color: var(--color-text-secondary);
+}
+
+.sx-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-sm) var(--spacing-2xl);
+  margin: var(--spacing-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font:
+    var(--text-style-label-font-size) / var(--text-style-label-line-height) var(--ff-body-medium);
+}
+
+.sx-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.sx-steps .icon {
+  color: var(--color-accent-text);
 }
 
 .sx-field {
@@ -2921,8 +2967,55 @@ a.hit-title:hover {
 }
 
 .art-play:hover .art-play-glyph,
-.art-play:focus-visible .art-play-glyph {
+.art-play:focus-visible .art-play-glyph,
+.tracks tr.playing .art-play-glyph {
   opacity: 1;
+}
+
+.eq {
+  display: inline-flex;
+  gap: 2px;
+  align-items: end;
+  height: 14px;
+  color: var(--color-accent-text);
+}
+
+.eq i {
+  width: 3px;
+  border-radius: 1px;
+  background-color: currentcolor;
+  transform-origin: bottom;
+  animation: eq 1s ease-in-out infinite;
+}
+
+.eq i:nth-child(1) {
+  height: 60%;
+}
+
+.eq i:nth-child(2) {
+  height: 100%;
+  animation-delay: -0.4s;
+}
+
+.eq i:nth-child(3) {
+  height: 40%;
+  animation-delay: -0.7s;
+}
+
+.eq.is-paused i {
+  animation-play-state: paused;
+}
+
+@keyframes eq {
+  50% {
+    transform: scaleY(0.35);
+  }
+}
+
+.row-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
 }
 
 .phone-only {

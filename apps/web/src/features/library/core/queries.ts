@@ -22,10 +22,16 @@ export const libraryKeys = {
     q,
     sort,
   ],
-  albums: (q: string, sort: LibrarySort) => ['library', 'albums', q, sort],
+  albums: (q: string, sort: LibrarySort | null, artistKey: string | null) => [
+    'library',
+    'albums',
+    q,
+    sort,
+    artistKey,
+  ],
   artists: (q: string, sort: LibrarySort) => ['library', 'artists', q, sort],
   featuring: (key: string) => ['library', 'featuring', key],
-  playlists: (sort: 'recent' | 'az') => ['library', 'playlists', 'list', sort],
+  playlists: (q: string, sort: 'recent' | 'az') => ['library', 'playlists', 'list', q, sort],
   sheetPlaylists: ['library', 'playlists', 'sheet'],
   playlist: (playlistId: string) => ['library', 'playlists', 'detail', playlistId],
 } as const;
@@ -99,10 +105,21 @@ export function featuringOptions(port: LibraryPort, artist: FeaturedArtist) {
   });
 }
 
-export function albumsOptions(port: LibraryPort, q: string, sort: LibrarySort) {
+export function albumsOptions(
+  port: LibraryPort,
+  q: string,
+  sort: LibrarySort | null,
+  artistKey: string | null = null,
+) {
   return infiniteQueryOptions({
-    queryKey: libraryKeys.albums(q, sort),
-    queryFn: ({ pageParam, signal }) => port.albums(pageRequest(q, sort, pageParam), signal),
+    queryKey: libraryKeys.albums(q, sort, artistKey),
+    queryFn: ({ pageParam, signal }) =>
+      port.albums(
+        artistKey === null
+          ? pageRequest(q, sort, pageParam)
+          : { ...pageRequest(q, sort, pageParam), artistKey },
+        signal,
+      ),
     initialPageParam: FIRST_PAGE,
     getNextPageParam: nextGroupPage,
   });
@@ -117,11 +134,11 @@ export function artistsOptions(port: LibraryPort, q: string, sort: LibrarySort) 
   });
 }
 
-export function playlistsOptions(port: PlaylistsPort, sort: 'recent' | 'az') {
+export function playlistsOptions(port: PlaylistsPort, q: string, sort: 'recent' | 'az') {
   return infiniteQueryOptions({
-    queryKey: libraryKeys.playlists(sort),
+    queryKey: libraryKeys.playlists(q, sort),
     queryFn: ({ pageParam, signal }) =>
-      port.list({ sort, offset: pageParam.offset, limit: PAGE_SIZE }, signal),
+      port.list({ q, sort, offset: pageParam.offset, limit: PAGE_SIZE }, signal),
     initialPageParam: FIRST_PAGE,
     getNextPageParam: nextGroupPage,
   });
@@ -131,7 +148,7 @@ export function sheetPlaylistsOptions(port: PlaylistsPort) {
   return queryOptions({
     queryKey: libraryKeys.sheetPlaylists,
     queryFn: ({ signal }) =>
-      port.list({ sort: 'recent', offset: 0, limit: SHEET_PLAYLIST_LIMIT }, signal),
+      port.list({ q: '', sort: 'recent', offset: 0, limit: SHEET_PLAYLIST_LIMIT }, signal),
   });
 }
 

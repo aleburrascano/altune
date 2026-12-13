@@ -51,7 +51,13 @@ export function createHttpLibraryPort(client: ApiClient): LibraryPort {
         ),
       ),
     albums: async (request, signal) =>
-      parseAlbumPage(await client.get(route('/v1/library/albums'), pageQuery(request), signal)),
+      parseAlbumPage(
+        await client.get(
+          route('/v1/library/albums'),
+          { ...pageQuery(request), artist_key: request.artistKey },
+          signal,
+        ),
+      ),
     artists: async (request, signal) =>
       parseArtistPage(await client.get(route('/v1/library/artists'), pageQuery(request), signal)),
     featuring: async (artist, signal) =>
@@ -89,6 +95,7 @@ export function createHttpPlaylistsPort(client: ApiClient): PlaylistsPort {
         await client.get(
           route('/v1/playlists'),
           {
+            q: request.q === '' ? undefined : request.q,
             sort: request.sort,
             limit: request.limit,
             offset: request.offset > 0 ? request.offset : undefined,

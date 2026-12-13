@@ -53,6 +53,7 @@ export function unreleasedAsHit(hit: UnreleasedHit, artistName: string | null): 
     previewUrl: null,
     featuredArtists: [],
     trackCount: null,
+    recordType: 'unknown',
     ownedTrackId: hit.ownedTrackId,
     ownedStatus: hit.ownedStatus,
     ownedCount: null,
