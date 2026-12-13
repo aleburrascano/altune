@@ -243,8 +243,8 @@ func TestWire_LibraryAlbumsAnswersTheGroupedListEnvelope(t *testing.T) {
 
 	out := rig.exchange(t, http.MethodGet, "/v1/library/albums", "/v1/library/albums", nil, http.StatusOK)
 
-	if !strings.Contains(string(out), `"album":"Album"`) || strings.Contains(string(out), `most_recent_added_at`) {
-		t.Errorf("body = %s, want the album group without most_recent_added_at", out)
+	if !strings.Contains(string(out), `"album":"Album"`) || !strings.Contains(string(out), `"most_recent_added_at":"`) {
+		t.Errorf("body = %s, want the album group", out)
 	}
 }
 
@@ -254,8 +254,8 @@ func TestWire_LibraryArtistsAnswersTheGroupedListEnvelope(t *testing.T) {
 
 	out := rig.exchange(t, http.MethodGet, "/v1/library/artists", "/v1/library/artists", nil, http.StatusOK)
 
-	if !strings.Contains(string(out), `"artist":"Artist"`) || strings.Contains(string(out), `most_recent_added_at`) {
-		t.Errorf("body = %s, want the artist group without most_recent_added_at", out)
+	if !strings.Contains(string(out), `"artist":"Artist"`) {
+		t.Errorf("body = %s, want the artist group", out)
 	}
 }
 

@@ -84,22 +84,6 @@ func TestTrackToDTO_DoesNotSerializeAudioRef(t *testing.T) {
 	}
 }
 
-func TestFeaturedToDTOs_LeavesTheDeezerIdOut(t *testing.T) {
-	artist, ok := domain.NewFeaturedArtist("Guest", "", 42)
-	if !ok {
-		t.Fatal("NewFeaturedArtist refused a named artist")
-	}
-
-	out, err := json.Marshal(handler.FeaturedToDTOs([]domain.FeaturedArtist{artist}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if strings.Contains(string(out), "deezer_id") || !strings.Contains(string(out), `"name":"Guest"`) {
-		t.Errorf("featured artists = %s, want the name and no deezer_id", out)
-	}
-}
-
 func TestTrackToDTO_EmptyAlbumIsNull(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	userId := librarytest.UserId()

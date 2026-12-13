@@ -85,7 +85,7 @@ type AlbumGroupDTO struct {
 	ArtworkURL        *string `json:"artwork_url"`
 	Year              *int    `json:"year"`
 	TrackCount        int     `json:"track_count"`
-	MostRecentAddedAt string  `json:"most_recent_added_at,omitempty"`
+	MostRecentAddedAt string  `json:"most_recent_added_at"`
 }
 
 type ArtistGroupDTO struct {
@@ -94,7 +94,7 @@ type ArtistGroupDTO struct {
 	Artist            string  `json:"artist"`
 	ArtworkURL        *string `json:"artwork_url"`
 	TrackCount        int     `json:"track_count"`
-	MostRecentAddedAt string  `json:"most_recent_added_at,omitempty"`
+	MostRecentAddedAt string  `json:"most_recent_added_at"`
 }
 
 type ListAlbumsResponse httpserver.List[AlbumGroupDTO]
@@ -394,6 +394,10 @@ func FeaturedToDTOs(feats []domain.FeaturedArtist) []FeaturedArtistDTO {
 		if f.MBID != "" {
 			mbid := f.MBID
 			dto.MBID = &mbid
+		}
+		if f.DeezerID != 0 {
+			id := f.DeezerID
+			dto.DeezerID = &id
 		}
 		out = append(out, dto)
 	}
