@@ -3675,6 +3675,12 @@ button.back-link {
   color: var(--color-text-secondary);
 }
 
+.tracks .c-album .quiet-link {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
 .cell-title .sub.fail-note {
   color: var(--color-danger);
 }
