@@ -12,7 +12,7 @@ struct GroupTarget: Hashable {
         identityKey = link.identityKey
         title = link.title
         line = link.subtitle
-        artworkURL = nil
+        artworkURL = link.artworkURL
     }
 
     init(_ album: AlbumGroup) {

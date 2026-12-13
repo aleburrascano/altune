@@ -75,23 +75,45 @@ public struct GroupLink: Equatable, Hashable, Sendable {
     public let identityKey: String
     public let title: String
     public let subtitle: String?
+    public let artworkURL: URL?
 
-    public init(identityKey: String, title: String, subtitle: String? = nil) {
+    public init(
+        identityKey: String,
+        title: String,
+        subtitle: String? = nil,
+        artworkURL: URL? = nil
+    ) {
         self.identityKey = identityKey
         self.title = title
         self.subtitle = subtitle
+        self.artworkURL = artworkURL
     }
 }
 
 extension LibraryEntry {
     public var albumLink: GroupLink? {
         guard let key = albumIdentityKey, !key.isEmpty, let album else { return nil }
-        return GroupLink(identityKey: key, title: album, subtitle: albumArtist)
+        return GroupLink(
+            identityKey: key, title: album, subtitle: albumArtist, artworkURL: artworkURL)
     }
 
     public var artistLink: GroupLink? {
         guard let key = artistIdentityKey, !key.isEmpty else { return nil }
         return GroupLink(identityKey: key, title: artist)
+    }
+
+    public func albumLink(outside scope: TrackScope) -> GroupLink? {
+        guard let link = albumLink, scope != .album(identityKey: link.identityKey) else {
+            return nil
+        }
+        return link
+    }
+
+    public func artistLink(outside scope: TrackScope) -> GroupLink? {
+        guard let link = artistLink, scope != .artist(identityKey: link.identityKey) else {
+            return nil
+        }
+        return link
     }
 }
 

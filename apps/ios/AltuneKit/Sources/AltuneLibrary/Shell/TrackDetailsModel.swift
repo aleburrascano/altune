@@ -30,15 +30,17 @@ public final class TrackDetailsModel {
     }
 
     public func load() async {
+        let before = facts
         facts = .loading
         do throws(RequestFailure) {
             let found = try await library.facts(trackID: trackID)
             facts = found.map { .loaded(TrackDetails.rows(for: $0, in: zone)) } ?? .none
         } catch {
-            facts =
-                error == .cancelled
-                ? .loading
-                : .failed(Strings.Library.Track.Details.failed(reason: error.reason))
+            guard error != .cancelled else {
+                facts = before
+                return
+            }
+            facts = .failed(Strings.Library.Track.Details.failed(reason: error.reason))
         }
     }
 }

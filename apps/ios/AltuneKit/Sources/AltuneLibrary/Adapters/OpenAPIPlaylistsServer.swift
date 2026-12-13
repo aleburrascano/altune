@@ -82,10 +82,6 @@ struct OpenAPIPlaylistsServer: PlaylistsServer {
         _ trackIDs: [String],
         from playlistID: String
     ) async throws(RequestFailure) -> Int {
-        if trackIDs.count == 1, let only = trackIDs.first {
-            try await removeOne(only, from: playlistID)
-            return 1
-        }
         let input = Operations.DeleteV1PlaylistsPlaylistIdTracks.Input(
             path: .init(playlistId: playlistID),
             body: .json(.init(trackIds: trackIDs))
@@ -125,17 +121,5 @@ struct OpenAPIPlaylistsServer: PlaylistsServer {
             return AddOutcome(added: 0, skipped: 1)
         }
         return AddOutcome(added: 1, skipped: 0)
-    }
-
-    private func removeOne(
-        _ trackID: String,
-        from playlistID: String
-    ) async throws(RequestFailure) {
-        let input = Operations.DeleteV1PlaylistsPlaylistIdTracksTrackId.Input(
-            path: .init(playlistId: playlistID, trackId: trackID)
-        )
-        _ = try await api.call {
-            try await api.client.deleteV1PlaylistsPlaylistIdTracksTrackId(input).noContent
-        }
     }
 }

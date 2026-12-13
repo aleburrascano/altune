@@ -8,6 +8,7 @@ struct TrackListView: View {
     let tracks: TrackListModel
     let playlists: PlaylistsModel
     let emptyText: String
+    let links: TrackLinks
     let onNotice: (String?) -> Void
 
     @State private var removing: LibraryEntry?
@@ -112,7 +113,7 @@ struct TrackListView: View {
                         numbering = track
                     },
                     onShowDetails: { detailing = track },
-                    linksToLibrary: true,
+                    links: links,
                     removal: TrackMenuItems.Removal(
                         name: .libraryBrowseTrackDeleteOpen,
                         title: Strings.Library.Track.DeleteFromLibrary.action, icon: Icon.delete,

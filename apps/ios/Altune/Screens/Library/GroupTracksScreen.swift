@@ -6,6 +6,7 @@ struct GroupTracksScreen: View {
     let target: GroupTarget
     let isArtist: Bool
     let playlists: PlaylistsModel
+    let links: TrackLinks
 
     @State private var tracks: TrackListModel
     @State private var notice: String?
@@ -15,11 +16,13 @@ struct GroupTracksScreen: View {
         scope: TrackScope,
         isArtist: Bool,
         feature: LibraryFeature,
-        playlists: PlaylistsModel
+        playlists: PlaylistsModel,
+        onOpen: @escaping @MainActor (LibraryRoute) -> Void
     ) {
         self.target = target
         self.isArtist = isArtist
         self.playlists = playlists
+        links = TrackLinks(scope: scope, onOpen: onOpen)
         _tracks = State(initialValue: feature.makeTrackList(scope: scope))
     }
 
@@ -43,6 +46,7 @@ struct GroupTracksScreen: View {
                 tracks: tracks,
                 playlists: playlists,
                 emptyText: isArtist ? Strings.Library.Artist.empty : Strings.Library.Album.empty,
+                links: links,
                 onNotice: { notice = $0 }
             )
         }

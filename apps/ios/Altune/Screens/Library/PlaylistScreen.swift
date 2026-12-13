@@ -8,6 +8,7 @@ import SwiftUI
 
 struct PlaylistScreen: View {
     let feature: LibraryFeature
+    let onOpen: @MainActor (LibraryRoute) -> Void
 
     @State private var page: PlaylistDetailModel
     @State private var isRenaming = false
@@ -21,8 +22,14 @@ struct PlaylistScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.offline) private var offline
 
-    init(id: String, feature: LibraryFeature, playlists: PlaylistsModel) {
+    init(
+        id: String,
+        feature: LibraryFeature,
+        playlists: PlaylistsModel,
+        onOpen: @escaping @MainActor (LibraryRoute) -> Void
+    ) {
         self.feature = feature
+        self.onOpen = onOpen
         _page = State(initialValue: feature.makePlaylistDetail(id: id, playlists: playlists))
     }
 
@@ -201,7 +208,7 @@ struct PlaylistScreen: View {
                     playback: page.playback,
                     actions: page.actions,
                     onShowDetails: { detailing = track },
-                    linksToLibrary: true,
+                    links: TrackLinks(scope: .all, onOpen: onOpen),
                     move: TrackMenuItems.Move(
                         canMoveUp: page.canMove(track, by: -1),
                         canMoveDown: page.canMove(track, by: 1),

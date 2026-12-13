@@ -56,6 +56,8 @@ public enum ActionName: String, CaseIterable, EventValue, Sendable {
     case libraryBrowseQueryClear = "library-browse.query.clear"
     case libraryBrowseQuerySubmit = "library-browse.query.submit"
     case libraryBrowseShuffle = "library-browse.shuffle"
+    case libraryBrowseTrackAlbumOpen = "library-browse.track-album.open"
+    case libraryBrowseTrackArtistOpen = "library-browse.track-artist.open"
     case libraryBrowseTrackDeleteCancel = "library-browse.track-delete.cancel"
     case libraryBrowseTrackDeleteOpen = "library-browse.track-delete.open"
     case libraryBrowseTrackDetailsClose = "library-browse.track-details.close"

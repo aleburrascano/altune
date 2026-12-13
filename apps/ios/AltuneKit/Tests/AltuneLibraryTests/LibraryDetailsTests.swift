@@ -136,6 +136,17 @@ struct TrackDetailsModelTests {
         )
     }
 
+    @Test("a call that is left keeps what the sheet showed before")
+    func cancelledKeepsPrevious() async {
+        await rig.library.onFacts { _ in .failure(.offline) }
+        let model = rig.feature.makeTrackActions().details(of: track, in: utc)
+        await model.load()
+        let failed = model.facts
+        await rig.library.onFacts { _ in .failure(.cancelled) }
+        await model.load()
+        #expect(model.facts == failed)
+    }
+
     @Test("a call that is left shows nothing")
     func cancelled() async {
         await rig.library.onFacts { _ in .failure(.cancelled) }
@@ -219,6 +230,21 @@ struct TrackLinkTests {
             track.albumLink
                 == GroupLink(identityKey: "alb/1", title: "Dawn", subtitle: "Various Artists"))
         #expect(track.artistLink == GroupLink(identityKey: "art 1", title: "Ada", subtitle: nil))
+    }
+
+    @Test("the album link carries the row's artwork, and the page you are on is not offered again")
+    func scopeAndArtwork() {
+        let art = URL(string: "https://img.altune.test/a.jpg")
+        let track = LibraryEntry(
+            id: "t", title: "S", artist: "Ada", album: "Dawn", artworkURL: art,
+            albumIdentityKey: "alb", artistIdentityKey: "art")
+        #expect(track.albumLink?.artworkURL == art)
+        #expect(track.albumLink(outside: .all)?.identityKey == "alb")
+        #expect(track.artistLink(outside: .all)?.identityKey == "art")
+        #expect(track.albumLink(outside: .album(identityKey: "alb")) == nil)
+        #expect(track.artistLink(outside: .album(identityKey: "alb"))?.identityKey == "art")
+        #expect(track.artistLink(outside: .artist(identityKey: "art")) == nil)
+        #expect(track.albumLink(outside: .artist(identityKey: "art"))?.identityKey == "alb")
     }
 
     @Test("no key, an empty key or no album name means no link")
