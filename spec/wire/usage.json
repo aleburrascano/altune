@@ -538,9 +538,6 @@
     }
   },
   "QueueSourceLibraryDTO.kind": {
-    "pending": {
-      "web": "#4432"
-    },
     "absent": {
       "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
     }
@@ -570,16 +567,7 @@
       "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
     }
   },
-  "QueueStateResponse.current_track_unavailable": {
-    "pending": {
-      "web": "#4432",
-      "ios": "#4437"
-    }
-  },
   "QueueStateResponse.source": {
-    "pending": {
-      "web": "#4432"
-    },
     "absent": {
       "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
     }
