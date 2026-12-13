@@ -37,7 +37,6 @@ filter:
     - /v1/playlists/{playlistId}/tracks
     - /v1/playlists/{playlistId}/tracks/batch
     - /v1/playlists/{playlistId}/tracks/reorder
-    - /v1/playlists/{playlistId}/tracks/{trackId}
     - /v1/public/auth-failures
     - /v1/telemetry/events
     - /v1/tracks

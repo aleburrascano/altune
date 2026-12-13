@@ -1261,22 +1261,6 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})
 
-	t.Run("RemoveTrack rewrites only the tail", func(t *testing.T) {
-		victim := order[len(order)-4]
-		counter.reset()
-		requireNoError(t, "RemoveTrack", svc.RemoveTrack(ctx, userId, pl.ID, victim))
-		counter.requireCost(t, "RemoveTrack near the end", len(order), 1, 4)
-		order = without(order, victim)
-		assertContiguousOrder(ctx, t, pool, pl.ID, order)
-	})
-
-	t.Run("RemoveTrack of a non-member writes nothing", func(t *testing.T) {
-		counter.reset()
-		requireNoError(t, "RemoveTrack(non-member)", svc.RemoveTrack(ctx, userId, pl.ID, librarytest.NewTrackId()))
-		counter.requireCost(t, "RemoveTrack(non-member)", len(order), 1, 0)
-		assertContiguousOrder(ctx, t, pool, pl.ID, order)
-	})
-
 	t.Run("RemoveTracks rewrites only the tail behind the first removed slot", func(t *testing.T) {
 		last := len(order) - 1
 		first, second := order[last-6], order[last-2]

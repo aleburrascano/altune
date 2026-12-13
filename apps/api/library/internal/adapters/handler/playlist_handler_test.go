@@ -725,58 +725,6 @@ func TestHandleAddTracks(t *testing.T) {
 	}
 }
 
-func TestHandleRemoveTrack(t *testing.T) {
-	tests := []struct {
-		name       string
-		setup      func(*testing.T, *memory.PlaylistRepo) (string, string)
-		wantStatus int
-	}{
-		{
-			name: "existing track returns 204",
-			setup: func(t *testing.T, repo *memory.PlaylistRepo) (string, string) {
-				pl := librarytest.SeedPlaylist(t, repo, librarytest.UserId(), "My List")
-				return pl.ID.UUID().String(), sharedids.Real().String()
-			},
-			wantStatus: http.StatusNoContent,
-		},
-		{
-			name: "playlist not found returns 404",
-			setup: func(t *testing.T, repo *memory.PlaylistRepo) (string, string) {
-				return sharedids.Real().String(), sharedids.Real().String()
-			},
-			wantStatus: http.StatusNotFound,
-		},
-		{
-			name: "invalid playlist ID returns 400",
-			setup: func(t *testing.T, repo *memory.PlaylistRepo) (string, string) {
-				return "bad-id", sharedids.Real().String()
-			},
-			wantStatus: http.StatusBadRequest,
-		},
-		{
-			name: "invalid track ID returns 400",
-			setup: func(t *testing.T, repo *memory.PlaylistRepo) (string, string) {
-				pl := librarytest.SeedPlaylist(t, repo, librarytest.UserId(), "My List")
-				return pl.ID.UUID().String(), "bad-id"
-			},
-			wantStatus: http.StatusBadRequest,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			plRepo := memory.NewPlaylistRepo()
-			trRepo := memory.NewTrackRepo()
-			playlistId, trackId := tt.setup(t, plRepo)
-			router := playlistRoutes(plRepo, trRepo)
-
-			rec := request(t, router, http.MethodDelete, "/playlists/"+playlistId+"/tracks/"+trackId, nil)
-
-			assertStatus(t, rec, tt.wantStatus)
-		})
-	}
-}
-
 func TestHandleRemoveTracks(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -849,24 +797,6 @@ func TestHandleRemoveTracks(t *testing.T) {
 		})
 	}
 
-	t.Run("the single-track path still addresses exactly that track", func(t *testing.T) {
-		plRepo := memory.NewPlaylistRepo()
-		trRepo := memory.NewTrackRepo()
-		pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
-		keep := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Keep", "Artist", "Album")
-		drop := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Drop", "Artist", "Album")
-		_ = pl.AddTrack(keep.ID(), sharedclock.Now())
-		_ = pl.AddTrack(drop.ID(), sharedclock.Now())
-		router := playlistRoutes(plRepo, trRepo)
-
-		rec := request(t, router, http.MethodDelete,
-			"/playlists/"+pl.ID.UUID().String()+"/tracks/"+drop.ID().UUID().String(), nil)
-
-		assertStatus(t, rec, http.StatusNoContent)
-		if len(pl.Tracks) != 1 || pl.Tracks[0].TrackId != keep.ID() {
-			t.Fatalf("tracks = %v, want only %v", pl.Tracks, keep.ID())
-		}
-	})
 }
 
 func TestHandleReorder(t *testing.T) {
@@ -1010,12 +940,13 @@ func TestPlaylistWrites_LeaveReadsAndRemovalsUnthrottled(t *testing.T) {
 		t.Fatalf("list with a spent write budget = %d, want 200 (%s)", list.Code, list.Body.String())
 	}
 
-	req = httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/playlists/"+playlistId.String()+"/tracks/"+trackId.String(), nil)
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/playlists/"+playlistId.String()+"/tracks", strings.NewReader(`{"track_ids":["`+trackId.String()+`"]}`))
 	req.Header.Set("Authorization", "Bearer "+user.String())
+	req.Header.Set("Content-Type", "application/json")
 	remove := httptest.NewRecorder()
 	rig.router.ServeHTTP(remove, req)
-	if remove.Code != http.StatusNoContent {
-		t.Fatalf("remove with a spent write budget = %d, want 204 (%s)", remove.Code, remove.Body.String())
+	if remove.Code != http.StatusOK {
+		t.Fatalf("remove with a spent write budget = %d, want 200 (%s)", remove.Code, remove.Body.String())
 	}
 }
 
