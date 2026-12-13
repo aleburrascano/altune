@@ -186,7 +186,8 @@
     "platforms": ["web"],
     "why": "The iOS sign-in does not read the weak_password field of the token reply"
   },
-  "account.weakPassword.length.body": "It is too short.",
+  "account.weakPassword.title": "Choose a stronger password.",
+  "account.weakPassword.length.body":"It is too short.",
   "account.weakPassword.characters.body": "It is missing a kind of character the server requires.",
   "account.weakPassword.unknown.body": {
     "text": "It does not meet a requirement (code: {code}).",

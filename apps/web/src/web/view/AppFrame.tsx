@@ -1,3 +1,4 @@
+import { WeakPasswordNotice } from '@features/account';
 import { DownloadsCard, DownloadsDock, DownloadsStrip } from '@features/download';
 import { RailPlaylists } from '@features/library';
 import type { MediaSource } from '@features/playback';
@@ -77,6 +78,7 @@ export function AppFrame({ email, media }: AppFrameProps) {
   return (
     <div className="app-root">
       <StagingBanner hostname={window.location.hostname} />
+      <WeakPasswordNotice />
       <PlayerPanelProvider media={media}>
         <DownloadsDock>
           <Shell email={email} taps={taps} />

@@ -21,9 +21,13 @@ function weakReasonText(code: string): string {
   }
 }
 
-function requirementsText(weakReasons: readonly string[]): string {
-  if (weakReasons.length === 0) return strings.account.passwordRequirements.body;
-  return weakReasons.map(weakReasonText).join(' ');
+function weakPasswordText(weakReasons: readonly string[]): string {
+  if (weakReasons.length === 0) {
+    return strings.account.auth.weakPassword.failed({
+      requirements: strings.account.passwordRequirements.body,
+    });
+  }
+  return [strings.account.weakPassword.title, ...weakReasons.map(weakReasonText)].join('\n');
 }
 
 export function authFailureText(
@@ -43,9 +47,7 @@ export function authFailureText(
     case 'signup_disabled':
       return strings.account.auth.signUpClosed.failed;
     case 'weak_password':
-      return strings.account.auth.weakPassword.failed({
-        requirements: requirementsText(weakReasons),
-      });
+      return weakPasswordText(weakReasons);
     case 'already_registered':
     case 'unknown':
       return generic;

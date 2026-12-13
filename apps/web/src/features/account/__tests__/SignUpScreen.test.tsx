@@ -4,7 +4,7 @@ import type { SignUpFailureReason, SignUpReply } from '@shared/auth';
 import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const EMAIL = 'ada@example.com';
@@ -128,8 +128,12 @@ describe('SignUpScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Sign up' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('It is too short.');
-    expect(alert).toHaveTextContent('It is missing a kind of character the server requires.');
+    const lines = within(alert).getAllByRole('listitem');
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'It is too short.',
+      'It is missing a kind of character the server requires.',
+    ]);
+    expect(alert).toHaveTextContent('Choose a stronger password.');
   });
 
   it('shows a reason it has no words for in a generic line instead of dropping it', async () => {

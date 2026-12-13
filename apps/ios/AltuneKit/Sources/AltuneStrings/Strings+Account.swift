@@ -295,6 +295,7 @@ extension Strings.Account.WeakPassword {
     public enum Characters {}
     public enum Length {}
     public enum Unknown {}
+    public static let title = "Choose a stronger password."
 }
 
 extension Strings.Account.WeakPassword.Characters {

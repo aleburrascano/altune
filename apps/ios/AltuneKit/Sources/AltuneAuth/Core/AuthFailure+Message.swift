@@ -1,6 +1,5 @@
 import AltuneShared
 import AltuneStrings
-import Foundation
 
 public enum AccountAction: Equatable, Sendable {
     case signUp
@@ -34,9 +33,8 @@ extension AuthFailure {
                 return Strings.Account.Auth.WeakPassword.failed(
                     requirements: Strings.Account.PasswordRequirements.body)
             }
-            let headline = Strings.Account.Auth.WeakPassword.failed(requirements: "")
-                .trimmingCharacters(in: .whitespaces)
-            return ([headline] + WeakPasswordReason.lines(for: reasons)).joined(separator: "\n")
+            return ([Strings.Account.WeakPassword.title] + WeakPasswordReason.lines(for: reasons))
+                .joined(separator: "\n")
         case .unreachable:
             return Strings.Account.Auth.Network.failed
         case .unreadableReply:

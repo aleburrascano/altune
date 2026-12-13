@@ -40,9 +40,10 @@ struct WeakPasswordReasonTests {
                     requirements: Strings.Account.PasswordRequirements.body))
     }
 
-    @Test("the failure message is the headline then one line per reason", arguments: [
-        AccountAction.signUp, .updatePassword,
-    ])
+    @Test(
+        "the failure message is the title then one line per reason",
+        arguments: [AccountAction.signUp, .updatePassword]
+    )
     func messageLines(action: AccountAction) {
         let failure = AuthFailure.weakPassword(message: "x", reasons: ["length", "characters"])
 
@@ -50,7 +51,7 @@ struct WeakPasswordReasonTests {
 
         #expect(
             lines == [
-                "Choose a stronger password.",
+                Strings.Account.WeakPassword.title,
                 Strings.Account.WeakPassword.Length.body,
                 Strings.Account.WeakPassword.Characters.body,
             ])

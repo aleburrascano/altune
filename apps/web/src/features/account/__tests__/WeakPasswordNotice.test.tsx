@@ -4,7 +4,8 @@ import { AccountTestBed } from '@testing/AccountTestBed';
 import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory } from '@testing/factories';
 import { fakeAuthSource } from '@testing/fakeAuthSource';
-import { render, screen } from '@testing-library/react';
+import { flushPromises } from '@testing/flushPromises';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -31,7 +32,7 @@ function renderSignIn(weakPassword: boolean) {
       </MemoryRouter>
     </AccountTestBed>,
   );
-  return userEvent.setup();
+  return Object.assign(userEvent.setup(), { fake, session });
 }
 
 async function signIn(user: ReturnType<typeof renderSignIn>) {
@@ -59,6 +60,35 @@ describe('WeakPasswordNotice', () => {
     await screen.findByText('Your password is weak');
 
     await expectAccessible();
+  });
+
+  it('is announced from a status region that exists before the notice does', async () => {
+    const user = renderSignIn(true);
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+
+    await signIn(user);
+
+    expect(await within(region).findByText('Your password is weak')).toBeVisible();
+  });
+
+  it('does not carry the warning to the next person who signs in on the same page', async () => {
+    const user = renderSignIn(true);
+    await signIn(user);
+    await screen.findByText('Your password is weak');
+
+    act(() => {
+      user.fake.emit('SIGNED_OUT', null);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Your password is weak')).not.toBeInTheDocument();
+    });
+    act(() => {
+      user.fake.emit('SIGNED_IN', user.session);
+    });
+    await flushPromises();
+
+    expect(screen.queryByText('Your password is weak')).not.toBeInTheDocument();
   });
 
   it('stays quiet after a sign-in with a strong password', async () => {

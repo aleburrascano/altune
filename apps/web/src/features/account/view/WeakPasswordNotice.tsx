@@ -9,14 +9,21 @@ export function WeakPasswordNotice() {
   const { weak } = useWeakPasswordMark();
   const session = useSession();
   const location = useLocation();
-  if (!weak || session.status !== 'signed-in' || location.pathname === ACCOUNT_PATH.resetPassword) {
-    return null;
-  }
+  const shown =
+    weak && session.status === 'signed-in' && location.pathname !== ACCOUNT_PATH.resetPassword;
   return (
-    <Notice kind="warn">
-      <strong>{strings.account.signIn.weakPassword.title}</strong>{' '}
-      {strings.account.signIn.weakPassword.body}{' '}
-      <Link to={ACCOUNT_PATH.resetPassword}>{strings.account.signIn.weakPassword.action}</Link>
-    </Notice>
+    <div role="status">
+      {shown && (
+        <div className="staging-banner">
+          <Notice kind="warn">
+            <strong>{strings.account.signIn.weakPassword.title}</strong>{' '}
+            {strings.account.signIn.weakPassword.body}{' '}
+            <Link to={ACCOUNT_PATH.resetPassword}>
+              {strings.account.signIn.weakPassword.action}
+            </Link>
+          </Notice>
+        </div>
+      )}
+    </div>
   );
 }

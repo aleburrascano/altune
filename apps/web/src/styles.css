@@ -910,6 +910,11 @@ label {
   min-width: 0;
 }
 
+.notice-lines {
+  margin: 0;
+  padding-inline-start: 1.25em;
+}
+
 .empty {
   display: grid;
   justify-items: start;

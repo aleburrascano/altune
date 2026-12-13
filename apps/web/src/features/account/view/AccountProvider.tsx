@@ -1,6 +1,7 @@
 import type { AccountFlows } from '@features/account/ports/accountFlows';
+import { useSession } from '@shared/auth';
 import type { ReactNode } from 'react';
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 interface WeakPasswordMark {
   readonly weak: boolean;
@@ -21,6 +22,10 @@ interface AccountProviderProps {
 
 export function AccountProvider({ flows, children }: AccountProviderProps) {
   const [weak, setWeak] = useState(false);
+  const { status } = useSession();
+  useEffect(() => {
+    if (status !== 'signed-in') setWeak(false);
+  }, [status]);
   const value = useMemo(() => ({ flows, mark: { weak, setWeak } }), [flows, weak]);
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }

@@ -8,7 +8,7 @@ import { expectAccessible } from '@testing/axe';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -175,7 +175,8 @@ describe('ResetPasswordScreen', () => {
     await fillAndSubmit(user);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Choose a stronger password. It is too short.');
+    expect(alert).toHaveTextContent('Choose a stronger password.');
+    expect(within(alert).getByRole('listitem')).toHaveTextContent('It is too short.');
   });
 
   it('says so when the update call itself throws', async () => {

@@ -30,10 +30,29 @@ export function Notice({ kind, children, action, heading = null }: NoticeProps) 
       <Icon name={NOTICE_GLYPH[kind]} size={GLYPH_PX} />
       <div className="notice-body">
         {heading !== null && <strong>{heading}</strong>}
-        <span>{children}</span>
+        <NoticeText>{children}</NoticeText>
         {action !== undefined && <div>{action}</div>}
       </div>
     </div>
+  );
+}
+
+interface NoticeTextProps {
+  children: ReactNode;
+}
+
+function NoticeText({ children }: NoticeTextProps) {
+  if (typeof children !== 'string' || !children.includes('\n')) return <span>{children}</span>;
+  const [head = '', ...lines] = children.split('\n');
+  return (
+    <>
+      <span>{head}</span>
+      <ul className="notice-lines">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </>
   );
 }
 

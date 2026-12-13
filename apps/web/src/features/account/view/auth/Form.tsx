@@ -1,9 +1,9 @@
 import { SubmitButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
+import { Notice } from '@shared/ui';
 import type { FormEvent, ReactNode } from 'react';
 import { useId } from 'react';
 
-const NOTICE_ICON_PX = 18;
 const SPINNER_PX = 16;
 
 interface AuthFormProps {
@@ -46,14 +46,7 @@ export function AuthForm({
         <h1 id={titleId}>{title}</h1>
         {intro !== undefined && <p className="muted">{intro}</p>}
       </div>
-      {failure !== null && (
-        <div role="alert" className="notice bad">
-          <Icon name="errorCircle" size={NOTICE_ICON_PX} />
-          <div className="notice-body">
-            <span>{failure}</span>
-          </div>
-        </div>
-      )}
+      {failure !== null && <Notice kind="bad">{failure}</Notice>}
       {children}
       <SubmitButton disabled={pending} className="btn btn-primary">
         {pending && (

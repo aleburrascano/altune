@@ -766,6 +766,7 @@ export const strings = {
       length: {
         body: 'It is too short.',
       },
+      title: 'Choose a stronger password.',
       unknown: {
         body: (a: AccountWeakPasswordUnknownBodyArgs) =>
           `It does not meet a requirement (code: ${a.code}).`,

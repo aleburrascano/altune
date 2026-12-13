@@ -1,5 +1,6 @@
 import AltuneAuth
 import AltuneAuthTesting
+import AltuneStrings
 import AltuneTelemetry
 import Foundation
 import Testing
@@ -67,6 +68,24 @@ struct SignUpEventsTests {
         #expect(rig.events.payloadValue(.failureShown, "cause") == .string("other"))
         #expect(rig.events.payloadValue(.failureShown, "reason_matches_cause") == .bool(true))
         #expect(rig.events.events(.signupResult).isEmpty)
+    }
+
+    @Test("a weak password the server explains gives the screen one line per reason")
+    func weakPasswordReasons() async {
+        let rig = Rig()
+        await rig.server.replyToSignUp(
+            with: .failure(.weakPassword(message: "x", reasons: ["length", "novel"])))
+
+        let result = await submit(rig)
+
+        #expect(
+            result
+                == .failed(
+                    message: [
+                        Strings.Account.WeakPassword.title,
+                        Strings.Account.WeakPassword.Length.body,
+                        Strings.Account.WeakPassword.Unknown.body(code: "novel"),
+                    ].joined(separator: "\n")))
     }
 }
 
