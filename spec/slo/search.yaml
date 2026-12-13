@@ -272,7 +272,10 @@ metadata:
   annotations:
     altune.app/says: I never have to scroll for it
     altune.app/end: result_picked
+    altune.app/per: search_id
+    altune.app/otherwise: search_ended
     altune.app/valid: as search-top-result-right
+    altune.app/judge: 'as search-top-result-right, except that a first pick in the first three results (position 0 to 2) is right'
   labels:
     feature: discover
     tier: diagnostic
@@ -299,8 +302,11 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
+              otherwise:
+                noPick: true
+                refinedMsMin: 0
   objectives:
-  - displayName: 95% of picks in the first three
+  - displayName: 95% of searches end on a pick in the first three
     target: 0.95
 ---
 apiVersion: openslo/v1
@@ -314,6 +320,8 @@ metadata:
   annotations:
     altune.app/says: it is always the first one
     altune.app/end: result_picked
+    altune.app/per: search_id
+    altune.app/otherwise: search_ended
     altune.app/valid: as search-top-result-right
     altune.app/judge: as search-top-result-right
 spec:
@@ -339,8 +347,11 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
+              otherwise:
+                noPick: true
+                refinedMsMin: 0
   objectives:
-  - displayName: 92% are the first result
+  - displayName: 92% of searches end on the first result
     target: 0.92
 ---
 apiVersion: openslo/v1

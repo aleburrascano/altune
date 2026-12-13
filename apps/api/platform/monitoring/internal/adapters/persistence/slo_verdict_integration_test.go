@@ -101,6 +101,45 @@ func TestSLOQueries_TopResultRightCountsAPickBeforeARefineOnce(t *testing.T) {
 	}
 }
 
+func TestSLOQueries_TheThreeTopResultSLOsJudgeTheSameSearches(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	const (
+		first   = "00000000-0000-4000-8000-0000000000d1"
+		third   = "00000000-0000-4000-8000-0000000000d2"
+		fifth   = "00000000-0000-4000-8000-0000000000d3"
+		refined = "00000000-0000-4000-8000-0000000000d4"
+	)
+	tx := inTx(t, dbtest.Pool(t))
+	seedSearchRows(t, tx, []searchRow{
+		{first, "result_picked", `{"position":0}`, time.Second},
+		{third, "result_picked", `{"position":2}`, time.Second},
+		{third, "result_picked", `{"position":0}`, 2 * time.Second},
+		{fifth, "result_picked", `{"position":4}`, time.Second},
+		{refined, "search_ended", `{"no_pick":true,"refined_ms":4000}`, time.Second},
+	})
+	want := map[string]int64{
+		"search-top-result-right":        1,
+		"search-top-result-aspirational": 1,
+		"search-top-three":               2,
+	}
+	queries := queriesByID()
+
+	for _, spec := range domain.SLOSpecs() {
+		wantGood, judged := want[spec.Name]
+		if !judged {
+			continue
+		}
+		good, total := runQuery(t, tx, queries[spec.Query], spec.Column)
+		if good != wantGood || total != 4 {
+			t.Errorf("%s counted good=%d total=%d, want good=%d total=4", spec.Name, good, total, wantGood)
+		}
+		delete(want, spec.Name)
+	}
+	for name := range want {
+		t.Errorf("%s is not a defined SLO", name)
+	}
+}
+
 func verdictOverWindow(t *testing.T, tx pgx.Tx, from, to time.Time) (good, total int64) {
 	t.Helper()
 	spec := verdictSpec(t)
