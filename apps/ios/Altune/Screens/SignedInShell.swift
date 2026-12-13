@@ -82,8 +82,9 @@ struct SignedInShell: View {
                 feature: search, library: library, model: discoverModel, path: $discoverPath)
         case .library:
             LibraryTab(
-                feature: library, requestedPlaylistID: $presentation.requestedPlaylistID)
-                .screenView(.library)
+                feature: library, requestedPlaylistID: $presentation.requestedPlaylistID
+            )
+            .screenView(.library)
         case .favorites:
             FavoritesTab(
                 feature: search, library: library, onSearch: searchFor,
