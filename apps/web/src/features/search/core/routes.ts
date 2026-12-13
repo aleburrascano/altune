@@ -1,6 +1,7 @@
 import type { Hit, HitKind, HitSource } from '@features/search/core/hit';
+import { SEARCH_QUERY_PARAM } from '@shared/routes';
 
-export const SEARCH_PATH = '/search';
+export { SEARCH_PATH, searchPath } from '@shared/routes';
 
 export const SEARCH_ROUTE_PATTERNS = {
   track: '/track/:provider/:externalId',
@@ -9,7 +10,7 @@ export const SEARCH_ROUTE_PATTERNS = {
   artistUnreleased: '/artist/:provider/:externalId/unreleased',
 } as const;
 
-export const QUERY_PARAM = 'q';
+export const QUERY_PARAM = SEARCH_QUERY_PARAM;
 
 const FEATURING_PATH = '/library/featuring';
 
@@ -21,11 +22,6 @@ export type DetailKind = 'track' | 'album' | 'artist';
 
 function detailKindOf(kind: HitKind): DetailKind | null {
   return kind === 'other' ? null : kind;
-}
-
-export function searchPath(query: string): string {
-  const text = new URLSearchParams({ [QUERY_PARAM]: query }).toString();
-  return query === '' ? SEARCH_PATH : `${SEARCH_PATH}?${text}`;
 }
 
 function sourceOf(hit: Hit): HitSource | null {

@@ -1,21 +1,17 @@
 import type { Suggestion } from '@features/search/core/hit';
 import { suggestionsOptions } from '@features/search/core/queries';
 import { QUERY_PARAM } from '@features/search/core/routes';
-import {
-  committableQuery,
-  isSearchableQuery,
-  MIN_QUERY_LENGTH,
-} from '@features/search/core/searchQuery';
+import { committableQuery, isSearchableQuery } from '@features/search/core/searchQuery';
 import { SearchBox } from '@features/search/view/QueryBox';
 import { RecentSearches } from '@features/search/view/RecentSearches';
 import { ResultsSection } from '@features/search/view/ResultsSection';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 import { useSearchHistory } from '@features/search/view/useQueryHistory';
+import { TOO_SHORT_HINT, useSubmitSearch } from '@features/search/view/useSubmitSearch';
 import { useSuggestJourney } from '@features/search/view/useSuggestJourney';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
-import { beginSearchSubmitted, holdStarted, useTelemetry } from '@shared/telemetry';
 import { useDebouncedValue } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -24,7 +20,6 @@ import { useSearchParams } from 'react-router-dom';
 const SEARCH_DEBOUNCE_MS = 300;
 const SUGGEST_DEBOUNCE_MS = 120;
 const NO_SUGGESTIONS: readonly Suggestion[] = [];
-const TOO_SHORT_HINT = strings.library.search.short.body({ count: MIN_QUERY_LENGTH });
 
 type CommitMode = 'push' | 'replace';
 
@@ -40,7 +35,7 @@ export function SearchScreen() {
   const suggestions = useQuery(suggestionsOptions(search, committableQuery(suggestionText)));
   useReportQueryFailure(suggestions.error, 'suggest');
   const perform = usePerformAction();
-  const telemetry = useTelemetry();
+  const submitSearch = useSubmitSearch();
   const typed = committableQuery(text);
   const showSuggestions = isSearchableQuery(typed) && typed !== committed;
   const suggestQuery = committableQuery(suggestionText);
@@ -77,15 +72,10 @@ export function SearchScreen() {
   }, [debounced, text, committed, setParams]);
 
   function submit(raw: string): void {
-    const query = committableQuery(raw);
-    if (!isSearchableQuery(query)) return;
+    const query = submitSearch(raw);
+    if (query === null) return;
     setText(query);
     commit(query, 'push');
-    history.record(query);
-    perform(
-      'discover.query.submit',
-      holdStarted(telemetry, beginSearchSubmitted(telemetry.journeyEnv), query),
-    );
   }
 
   function pickSuggestion(picked: string): void {

@@ -32,7 +32,7 @@
     {"id": "player-ui.queue.open", "screen": "player", "event": "action_performed"},
     {"id": "player-ui.options.open", "screen": "player", "event": "action_performed"},
     {"id": "player-ui.lyrics.open", "screen": "player", "event": "action_performed"},
-    {"id": "player-ui.lyrics.back", "screen": "player", "event": "action_performed"},
+    {"id": "player-ui.lyrics.back", "screen": "player", "event": "action_performed", "absent": {"web": "the lyrics are a tab of the now playing panel, so there is no view to go back from"}},
     {"id": "player-ui.lyrics.seek-line", "screen": "player", "event": "action_performed"},
     {"id": "player-ui.lyrics.retry", "screen": "player", "event": "action_performed"}
   ],
@@ -41,7 +41,6 @@
     "playback.mini",
     "playback.nowPlaying",
     "playback.preview",
-    "playback.progress",
     "playback.sheet",
     "playback.phase",
     "playback.track",

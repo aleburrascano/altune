@@ -31,3 +31,4 @@ export { AlbumLibraryScreen, ArtistLibraryScreen } from '@features/library/view/
 export { LibraryProvider } from '@features/library/view/LibraryProvider';
 export { LibraryScreen } from '@features/library/view/LibraryScreen';
 export { PlaylistScreen } from '@features/library/view/PlaylistScreen';
+export { RailPlaylists } from '@features/library/view/RailPlaylists';

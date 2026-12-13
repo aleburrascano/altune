@@ -23,11 +23,11 @@ export function Scrubber({ positionMs, durationMs, onSeek }: ScrubberProps) {
   }
 
   return (
-    <div className="player-scrubber">
-      <span className="muted result-line">{formatDuration(seconds(shown))}</span>
+    <div className="scrub">
+      <span className="caption num">{formatDuration(seconds(shown))}</span>
       <input
         type="range"
-        className="player-slider"
+        className="slider"
         aria-label={strings.playback.scrubber.seek.label}
         aria-valuetext={strings.playback.scrubber.progress.label({
           position: formatDuration(seconds(shown)),
@@ -45,7 +45,7 @@ export function Scrubber({ positionMs, durationMs, onSeek }: ScrubberProps) {
         onKeyUp={commit}
         onBlur={commit}
       />
-      <span className="muted result-line">{formatDuration(seconds(durationMs))}</span>
+      <span className="caption num">{formatDuration(seconds(durationMs))}</span>
     </div>
   );
 }

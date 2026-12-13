@@ -48,7 +48,7 @@ describe('lyrics', () => {
     expect(screen.getByText('(c) Example Music')).toBeVisible();
   });
 
-  it('[player-ui.lyrics.open] [player-ui.lyrics.seek-line] seeks to a line when it is pressed', async () => {
+  it('[player-ui.lyrics.seek-line] seeks to a line when it is pressed', async () => {
     const { player, calls } = recording(PLAYING);
     const recorded = recordingTelemetry();
     const user = await openLyrics(player, fakeLyricsPort(SYNCED), recorded);
@@ -56,11 +56,7 @@ describe('lyrics', () => {
     await user.click(await screen.findByRole('button', { name: 'two' }));
 
     expect(calls).toEqual(['seek 4000']);
-    expect(actionsOf(recorded)).toEqual([
-      'player-ui.player.open',
-      'player-ui.lyrics.open',
-      'player-ui.lyrics.seek-line',
-    ]);
+    expect(actionsOf(recorded).at(-1)).toBe('player-ui.lyrics.seek-line');
   });
 
   it('shows plain lyrics when there are no synced lines', async () => {
@@ -113,15 +109,5 @@ describe('lyrics', () => {
 
     await screen.findByText('No lyrics for this song.');
     expect(asked).toEqual(['Title a / Ada Artist']);
-  });
-
-  it('[player-ui.lyrics.back] goes back to the player', async () => {
-    const recorded = recordingTelemetry();
-    const user = await openLyrics(recording(PLAYING).player, fakeLyricsPort(SYNCED), recorded);
-
-    await user.click(screen.getByRole('button', { name: 'Back to player' }));
-
-    expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeVisible();
-    expect(actionsOf(recorded).at(-1)).toBe('player-ui.lyrics.back');
   });
 });

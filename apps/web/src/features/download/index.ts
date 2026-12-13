@@ -11,3 +11,5 @@ export type {
 export { createDownloadsService } from '@features/download/shell/downloadsService';
 export { DownloadsDock } from '@features/download/view/DownloadsDock';
 export { DownloadsProvider } from '@features/download/view/DownloadsProvider';
+export { DownloadsStrip } from '@features/download/view/PhoneStrip';
+export { DownloadsCard } from '@features/download/view/RailCard';
