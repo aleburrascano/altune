@@ -40,7 +40,10 @@ func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId
 	if err != nil {
 		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", err)
 	}
-	added, _ := stored.favorite()
+	added, ok := stored.favorite()
+	if !ok {
+		return domain.Favorite{}, fmt.Errorf("insert favorite: stored kind %q does not parse", stored.Kind)
+	}
 	return added, nil
 }
 
