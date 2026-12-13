@@ -1,12 +1,15 @@
+import { SignInScreen } from '@features/account';
 import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
 import type { MediaSource, PlayerSnapshot, QueueTrack } from '@features/playback';
 import { PlayerProvider } from '@features/playback';
 import type { SearchPorts } from '@features/search';
 import { SearchProvider } from '@features/search';
+import type { AuthSource } from '@shared/auth';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AccountTestBed } from '@testing/AccountTestBed';
 import { expectAccessible } from '@testing/axe';
+import { tokenBodyFactory } from '@testing/factories';
 import { fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import { fakeLyricsPort, fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
 import { fakeLibraryPorts } from '@testing/libraryFakes';
@@ -17,6 +20,7 @@ import type { RecordingTelemetry } from '@testing/telemetryFakes';
 import { performedActions, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AppFrame } from '@/web/view/AppFrame';
@@ -54,6 +58,8 @@ interface FrameOptions {
   readonly searchPorts?: SearchPorts;
   readonly snapshot?: PlayerSnapshot;
   readonly media?: MediaSource;
+  readonly source?: AuthSource;
+  readonly page?: ReactNode;
 }
 
 function renderFrame(path: string, options: FrameOptions = {}) {
@@ -62,9 +68,11 @@ function renderFrame(path: string, options: FrameOptions = {}) {
     searchPorts = fakeSearchPorts(),
     snapshot = IDLE_SNAPSHOT,
     media,
+    source = fakeAuthSource({ session: signedOutRead() }).source,
+    page = <h1>Screen</h1>,
   } = options;
   render(
-    <AccountTestBed source={fakeAuthSource({ session: signedOutRead() }).source}>
+    <AccountTestBed source={source}>
       <TelemetryProvider telemetry={recorded.telemetry}>
         <QueryClientProvider
           client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -80,7 +88,7 @@ function renderFrame(path: string, options: FrameOptions = {}) {
                           path="*"
                           element={
                             <>
-                              <h1>Screen</h1>
+                              {page}
                               <Where />
                             </>
                           }
@@ -113,6 +121,22 @@ function searchPortsRecording(recordedQueries: string[]): SearchPorts {
 }
 
 describe('AppFrame', () => {
+  it('holds the weak-password notice inside the frame, so the shell keeps its height', async () => {
+    const session = tokenBodyFactory.build();
+    const fake = fakeAuthSource({
+      session: Promise.resolve({ session, error: null }),
+      signIn: () => Promise.resolve({ ok: true, session, weakPassword: true }),
+    });
+    const user = renderFrame('/library', { source: fake.source, page: <SignInScreen /> });
+    await user.type(await screen.findByLabelText('Email'), 'ada@example.com');
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    const notice = await screen.findByText('Your password is weak');
+    expect(document.querySelector('.app-root')).toContainElement(notice);
+  });
+
   it('a11y: the frame around a screen has no axe violations', async () => {
     renderFrame('/library');
     await screen.findByRole('heading', { name: 'Screen' });
