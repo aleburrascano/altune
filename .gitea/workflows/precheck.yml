@@ -40,6 +40,8 @@ jobs:
           p_shape=$!
           GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" PR_BASE_REF="gitea/$BASE" bash scripts/check/pr-reviewed-head.sh "$PR" >"$out/review.log" 2>&1 &
           p_review=$!
+          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/check/wire-issues.sh "$PR" >"$out/wire-issues.log" 2>&1 &
+          p_wire=$!
           rc=0
           wait "$p_secret" || rc=1
           cat "$out/secret.log"
@@ -47,4 +49,6 @@ jobs:
           cat "$out/shape.log"
           wait "$p_review" || rc=1
           cat "$out/review.log"
+          wait "$p_wire" || rc=1
+          cat "$out/wire-issues.log"
           exit "$rc"

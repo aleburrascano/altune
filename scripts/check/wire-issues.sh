@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: wire-issues.sh [usage.json]"
+usage="usage: wire-issues.sh [<pr number>]"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
-catalog=${1:-spec/wire/usage.json}
+pr=${1:-}
+catalog=${WIRE_USAGE:-spec/wire/usage.json}
+here=$(cd "$(dirname "$0")" && pwd)
 forge=${FORGE:-$(command -v forge || echo /home/ubuntu/.local/bin/forge)}
 [ -r "$catalog" ] || { echo "wire-issues: cannot read $catalog" >&2; exit 2; }
 [ -x "$forge" ] || { echo "wire-issues: forge not found at $forge, so issue states cannot be read" >&2; exit 2; }
@@ -30,6 +32,14 @@ while IFS= read -r number; do
   fi
 done < <(cut -f4 <<<"$refs" | sed -n 's/^#//p' | sort -un)
 
+closing=" "
+if [ -n "$pr" ]; then
+  view=$("$forge" pr view "$pr" --json title,body 2>&1) || { echo "wire-issues: could not read PR #$pr, so the issues it closes are unknown: $view" >&2; exit 2; }
+  title=$(jq -er '.title // ""' <<<"$view") || { echo "wire-issues: no title in the answer for PR #$pr: $view" >&2; exit 2; }
+  nums=$(jq -r '.body // ""' <<<"$view" | FORGE="$forge" bash "$here/close-keywords.sh" --numbers "$title") || { echo "wire-issues: could not parse the closing keywords of PR #$pr" >&2; exit 2; }
+  closing=" $(tr '\n' ' ' <<<"$nums") "
+fi
+
 rc=0
 checked=0
 while IFS=$'\t' read -r kind field client ref; do
@@ -38,6 +48,11 @@ while IFS=$'\t' read -r kind field client ref; do
   number=${ref#\#}
   if ! [[ $ref == \#* && $number =~ ^[0-9]+$ ]]; then
     echo "::error::$field $kind for $client names '$ref', which is not an issue number like \"#123\""
+    rc=1
+    continue
+  fi
+  if [ "${state[$number]}" = open ] && [[ $closing == *" $number "* ]]; then
+    echo "::error::$field $kind for $client names #$number, which PR #$pr closes; drop the entry in this PR or write 'Refs #$number'"
     rc=1
     continue
   fi

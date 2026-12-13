@@ -6,6 +6,14 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
 cat > "$work/forge" <<'STUB'
 #!/usr/bin/env bash
+if [ "$1 $2" = "pr view" ]; then
+  case "$3" in
+    7) jq -n '{title:"fix(web): x",body:"Closes #101. Refs #100."}' ;;
+    9) jq -n '{title:"fix(web): x",body:"Refs #100."}' ;;
+    *) echo "forge: HTTP 500" >&2; exit 1 ;;
+  esac
+  exit 0
+fi
 [ "$1 $2" = "issue view" ] || exit 1
 echo "$3" >> "$CALLS"
 case "$3" in
@@ -46,7 +54,7 @@ JSON
 t() {
   local want=$1 desc=$2 file=$3 pat=$4
   : > "$CALLS"
-  out=$(bash "$script" "$work/$file" 2>&1); got=$?
+  out=$(WIRE_USAGE="$work/$file" bash "$script" ${PR:+"$PR"} 2>&1); got=$?
   [ "$got" = "$want" ] || { echo "FAIL want exit $want got $got: $desc"; printf '    %s\n' "$out"; fail=1; return; }
   grep -qE "$pat" <<<"$out" || { echo "FAIL output lacks /$pat/: $desc"; printf '    %s\n' "$out"; fail=1; return; }
   echo "ok: $desc"
@@ -61,5 +69,10 @@ t 1 "missing issue fails" missing.json "B.y retire for server names #300, which 
 t 2 "unreadable Gitea fails" unreadable.json "could not read issue #999.*unauthorized"
 FORGE="$work/absent" t 2 "forge missing fails" open.json "forge not found"
 t 2 "catalog missing fails" nothing.json "cannot read"
+PR=7 t 1 "an entry naming an issue the PR closes fails" open.json "B.y retire for server names #101, which PR #7 closes"
+grep -q "A.x pending for ios names #101, which PR #7 closes" <<<"$out" || { echo "FAIL pending ios not named"; fail=1; }
+grep -q "names #100" <<<"$out" && { echo "FAIL a Refs issue was reported"; fail=1; }
+PR=9 t 0 "a PR that only says Refs passes" open.json "entries name open issues"
+PR=8 t 2 "an unreadable PR fails" open.json "could not read PR #8"
 
 exit $fail
