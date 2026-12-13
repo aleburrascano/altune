@@ -792,6 +792,13 @@ label {
   text-decoration: underline;
 }
 
+.cell-title .sub .quiet-link {
+  display: inline-block;
+  min-height: 24px;
+  margin-block: -3px;
+  line-height: 24px;
+}
+
 .cell-title a.name:hover {
   text-decoration: underline;
 }
