@@ -12827,8 +12827,7 @@
           "artist",
           "artwork_url",
           "year",
-          "track_count",
-          "most_recent_added_at"
+          "track_count"
         ],
         "properties": {
           "album": {
@@ -12885,8 +12884,7 @@
           "identity_key",
           "artist",
           "artwork_url",
-          "track_count",
-          "most_recent_added_at"
+          "track_count"
         ],
         "properties": {
           "artist": {
@@ -13029,10 +13027,6 @@
         "type": "object"
       },
       "CacheDTO": {
-        "required": [
-          "hit",
-          "fetched_at"
-        ],
         "properties": {
           "fetched_at": {
             "type": [
@@ -13562,13 +13556,9 @@
       },
       "DeezerEnrichmentResponseDTO": {
         "required": [
-          "bpm",
-          "gain",
           "explicit",
           "label",
           "genres",
-          "upc",
-          "record_type",
           "has_content",
           "degraded"
         ],
@@ -13747,13 +13737,11 @@
       "DiscoverySearchResponse": {
         "required": [
           "query",
-          "query_norm",
           "search_id",
           "results",
           "sections",
           "providers",
           "partial",
-          "cache",
           "total",
           "offset",
           "has_more"
@@ -13834,7 +13822,6 @@
           "rating_votes",
           "primary_type",
           "secondary_types",
-          "external_ids",
           "artwork_url",
           "has_content",
           "degraded"
@@ -13850,10 +13837,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "type": [
-              "object",
-              "null"
-            ]
+            "type": "object"
           },
           "genres": {
             "items": {
@@ -15066,18 +15050,15 @@
       },
       "IdentityBody": {
         "required": [
-          "identity_id",
           "id",
-          "user_id",
-          "identity_data",
-          "provider",
-          "last_sign_in_at",
-          "created_at",
-          "updated_at"
+          "provider"
         ],
         "properties": {
           "created_at": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           },
           "email": {
@@ -15087,14 +15068,7 @@
             "type": "string"
           },
           "identity_data": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/MetadataBody"
-              }
-            ]
+            "$ref": "#/components/schemas/MetadataBody"
           },
           "identity_id": {
             "type": "string"
@@ -15110,7 +15084,10 @@
             "$ref": "#/components/schemas/IdentityProviderName"
           },
           "updated_at": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           },
           "user_id": {
@@ -15918,9 +15895,7 @@
       "ProviderStatusDTO": {
         "required": [
           "provider",
-          "status",
-          "latency_ms",
-          "result_count"
+          "status"
         ],
         "properties": {
           "latency_ms": {
@@ -16089,7 +16064,6 @@
           "position_ms",
           "shuffled",
           "repeat_mode",
-          "source_id",
           "source",
           "natural_order"
         ],
@@ -16467,7 +16441,6 @@
       "SearchHistoryItemDTO": {
         "required": [
           "query",
-          "query_norm",
           "executed_at"
         ],
         "properties": {
@@ -16855,8 +16828,7 @@
       "SuggestionDTO": {
         "required": [
           "text",
-          "kind",
-          "popularity"
+          "kind"
         ],
         "properties": {
           "kind": {
@@ -16873,7 +16845,6 @@
       },
       "SyncedLineDTO": {
         "required": [
-          "timecode",
           "line",
           "milliseconds",
           "duration"
@@ -16987,8 +16958,7 @@
       },
       "TrackAcquisitionCompleted": {
         "required": [
-          "track_id",
-          "audio_ref"
+          "track_id"
         ],
         "properties": {
           "audio_ref": {
@@ -17587,15 +17557,12 @@
       },
       "UnreleasedItemDTO": {
         "required": [
-          "genius_id",
           "title",
           "cover_url",
           "genius_url",
           "release_date",
           "has_media",
           "quality",
-          "quality_rank",
-          "tracker_key",
           "off_streaming",
           "audio_links",
           "extras",
@@ -17711,15 +17678,12 @@
       },
       "UnreleasedSearchItemDTO": {
         "required": [
-          "genius_id",
           "title",
           "cover_url",
           "genius_url",
           "release_date",
           "has_media",
           "quality",
-          "quality_rank",
-          "tracker_key",
           "off_streaming",
           "audio_links",
           "extras",

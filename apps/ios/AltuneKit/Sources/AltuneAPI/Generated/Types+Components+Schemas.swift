@@ -127,7 +127,7 @@ extension Components {
             public var artworkUrl: Swift.String?
             public var identityKey: Swift.String
             public var key: Swift.String
-            public var mostRecentAddedAt: Swift.String
+            public var mostRecentAddedAt: Swift.String?
             public var trackCount: Swift.Int
             public var year: Swift.Int?
             public init(
@@ -136,7 +136,7 @@ extension Components {
                 artworkUrl: Swift.String? = nil,
                 identityKey: Swift.String,
                 key: Swift.String,
-                mostRecentAddedAt: Swift.String,
+                mostRecentAddedAt: Swift.String? = nil,
                 trackCount: Swift.Int,
                 year: Swift.Int? = nil
             ) {
@@ -180,14 +180,14 @@ extension Components {
             public var artworkUrl: Swift.String?
             public var identityKey: Swift.String
             public var key: Swift.String
-            public var mostRecentAddedAt: Swift.String
+            public var mostRecentAddedAt: Swift.String?
             public var trackCount: Swift.Int
             public init(
                 artist: Swift.String,
                 artworkUrl: Swift.String? = nil,
                 identityKey: Swift.String,
                 key: Swift.String,
-                mostRecentAddedAt: Swift.String,
+                mostRecentAddedAt: Swift.String? = nil,
                 trackCount: Swift.Int
             ) {
                 self.artist = artist
@@ -302,10 +302,10 @@ extension Components {
         }
         public struct CacheDTO: Codable, Hashable, Sendable {
             public var fetchedAt: Swift.String?
-            public var hit: Swift.Bool
+            public var hit: Swift.Bool?
             public init(
                 fetchedAt: Swift.String? = nil,
-                hit: Swift.Bool
+                hit: Swift.Bool? = nil
             ) {
                 self.fetchedAt = fetchedAt
                 self.hit = hit
@@ -647,27 +647,27 @@ extension Components {
             }
         }
         public struct DeezerEnrichmentResponseDTO: Codable, Hashable, Sendable {
-            public var bpm: Swift.Int
+            public var bpm: Swift.Int?
             public var degraded: Swift.Bool
             public var explicit: Swift.Bool
             public var featuredArtists: [Components.Schemas.SearchFeaturedArtistDTO]?
-            public var gain: Swift.Double
+            public var gain: Swift.Double?
             public var genres: [Swift.String]
             public var hasContent: Swift.Bool
             public var label: Swift.String
-            public var recordType: Components.Schemas.RecordType
-            public var upc: Swift.String
+            public var recordType: Components.Schemas.RecordType?
+            public var upc: Swift.String?
             public init(
-                bpm: Swift.Int,
+                bpm: Swift.Int? = nil,
                 degraded: Swift.Bool,
                 explicit: Swift.Bool,
                 featuredArtists: [Components.Schemas.SearchFeaturedArtistDTO]? = nil,
-                gain: Swift.Double,
+                gain: Swift.Double? = nil,
                 genres: [Swift.String],
                 hasContent: Swift.Bool,
                 label: Swift.String,
-                recordType: Components.Schemas.RecordType,
-                upc: Swift.String
+                recordType: Components.Schemas.RecordType? = nil,
+                upc: Swift.String? = nil
             ) {
                 self.bpm = bpm
                 self.degraded = degraded
@@ -729,7 +729,7 @@ extension Components {
             }
         }
         public struct DiscoverySearchResponse: Codable, Hashable, Sendable {
-            public var cache: Components.Schemas.CacheDTO
+            public var cache: Components.Schemas.CacheDTO?
             public var correctedQuery: Swift.String?
             public var exploration: Swift.Bool?
             public var hasMore: Swift.Bool
@@ -738,7 +738,7 @@ extension Components {
             public var partial: Swift.Bool
             public var providers: [Components.Schemas.ProviderStatusDTO]
             public var query: Swift.String
-            public var queryNorm: Swift.String
+            public var queryNorm: Swift.String?
             public var related: [Components.Schemas.RelatedGroupDTO]?
             public var results: [Components.Schemas.SearchResultDTO]
             public var searchId: Swift.String
@@ -746,7 +746,7 @@ extension Components {
             public var topResult: Components.Schemas.SearchResultDTO?
             public var total: Swift.Int
             public init(
-                cache: Components.Schemas.CacheDTO,
+                cache: Components.Schemas.CacheDTO? = nil,
                 correctedQuery: Swift.String? = nil,
                 exploration: Swift.Bool? = nil,
                 hasMore: Swift.Bool,
@@ -755,7 +755,7 @@ extension Components {
                 partial: Swift.Bool,
                 providers: [Components.Schemas.ProviderStatusDTO],
                 query: Swift.String,
-                queryNorm: Swift.String,
+                queryNorm: Swift.String? = nil,
                 related: [Components.Schemas.RelatedGroupDTO]? = nil,
                 results: [Components.Schemas.SearchResultDTO],
                 searchId: Swift.String,
@@ -1361,27 +1361,30 @@ extension Components {
             case featured = "featured"
         }
         public struct IdentityBody: Codable, Hashable, Sendable {
-            public var createdAt: Foundation.Date
+            public var createdAt: Foundation.Date?
             public var email: Swift.String?
             public var id: Swift.String
-            public var identityId: Swift.String
+            public var identityData: Components.Schemas.MetadataBody?
+            public var identityId: Swift.String?
             public var lastSignInAt: Foundation.Date?
             public var provider: Components.Schemas.IdentityProviderName
-            public var updatedAt: Foundation.Date
-            public var userId: Swift.String
+            public var updatedAt: Foundation.Date?
+            public var userId: Swift.String?
             public init(
-                createdAt: Foundation.Date,
+                createdAt: Foundation.Date? = nil,
                 email: Swift.String? = nil,
                 id: Swift.String,
-                identityId: Swift.String,
+                identityData: Components.Schemas.MetadataBody? = nil,
+                identityId: Swift.String? = nil,
                 lastSignInAt: Foundation.Date? = nil,
                 provider: Components.Schemas.IdentityProviderName,
-                updatedAt: Foundation.Date,
-                userId: Swift.String
+                updatedAt: Foundation.Date? = nil,
+                userId: Swift.String? = nil
             ) {
                 self.createdAt = createdAt
                 self.email = email
                 self.id = id
+                self.identityData = identityData
                 self.identityId = identityId
                 self.lastSignInAt = lastSignInAt
                 self.provider = provider
@@ -1392,6 +1395,7 @@ extension Components {
                 case createdAt = "created_at"
                 case email
                 case id
+                case identityData = "identity_data"
                 case identityId = "identity_id"
                 case lastSignInAt = "last_sign_in_at"
                 case provider
@@ -1990,14 +1994,14 @@ extension Components {
             }
         }
         public struct ProviderStatusDTO: Codable, Hashable, Sendable {
-            public var latencyMs: Swift.Int
+            public var latencyMs: Swift.Int?
             public var provider: Components.Schemas.Provider
-            public var resultCount: Swift.Int
+            public var resultCount: Swift.Int?
             public var status: Components.Schemas.ProviderStatusName
             public init(
-                latencyMs: Swift.Int,
+                latencyMs: Swift.Int? = nil,
                 provider: Components.Schemas.Provider,
-                resultCount: Swift.Int,
+                resultCount: Swift.Int? = nil,
                 status: Components.Schemas.ProviderStatusName
             ) {
                 self.latencyMs = latencyMs
@@ -2147,7 +2151,7 @@ extension Components {
             public var positionMs: Swift.Int
             public var repeatMode: Components.Schemas.RepeatModeName
             public var shuffled: Swift.Bool
-            public var sourceId: Swift.String
+            public var sourceId: Swift.String?
             public var trackIds: [Swift.String]
             public init(
                 currentIndex: Swift.Int,
@@ -2157,7 +2161,7 @@ extension Components {
                 positionMs: Swift.Int,
                 repeatMode: Components.Schemas.RepeatModeName,
                 shuffled: Swift.Bool,
-                sourceId: Swift.String,
+                sourceId: Swift.String? = nil,
                 trackIds: [Swift.String]
             ) {
                 self.currentIndex = currentIndex
@@ -2438,11 +2442,11 @@ extension Components {
         public struct SearchHistoryItemDTO: Codable, Hashable, Sendable {
             public var executedAt: Swift.String
             public var query: Swift.String
-            public var queryNorm: Swift.String
+            public var queryNorm: Swift.String?
             public init(
                 executedAt: Swift.String,
                 query: Swift.String,
-                queryNorm: Swift.String
+                queryNorm: Swift.String? = nil
             ) {
                 self.executedAt = executedAt
                 self.query = query
@@ -2724,11 +2728,11 @@ extension Components {
         }
         public struct SuggestionDTO: Codable, Hashable, Sendable {
             public var kind: Components.Schemas.SpellingHintsKind
-            public var popularity: Swift.Int
+            public var popularity: Swift.Int?
             public var text: Swift.String
             public init(
                 kind: Components.Schemas.SpellingHintsKind,
-                popularity: Swift.Int,
+                popularity: Swift.Int? = nil,
                 text: Swift.String
             ) {
                 self.kind = kind
@@ -2745,12 +2749,12 @@ extension Components {
             public var duration: Swift.Int
             public var line: Swift.String
             public var milliseconds: Swift.Int
-            public var timecode: Swift.String
+            public var timecode: Swift.String?
             public init(
                 duration: Swift.Int,
                 line: Swift.String,
                 milliseconds: Swift.Int,
-                timecode: Swift.String
+                timecode: Swift.String? = nil
             ) {
                 self.duration = duration
                 self.line = line
@@ -2838,11 +2842,11 @@ extension Components {
             case bearer = "bearer"
         }
         public struct TrackAcquisitionCompleted: Codable, Hashable, Sendable {
-            public var audioRef: Swift.String
+            public var audioRef: Swift.String?
             public var correlationId: Swift.String?
             public var trackId: Swift.String
             public init(
-                audioRef: Swift.String,
+                audioRef: Swift.String? = nil,
                 correlationId: Swift.String? = nil,
                 trackId: Swift.String
             ) {
@@ -3450,7 +3454,7 @@ extension Components {
             public var openHost: Swift.String?
             public var openUrl: Swift.String?
             public var quality: Swift.String?
-            public var qualityRank: Swift.Int
+            public var qualityRank: Swift.Int?
             public var releaseDate: Swift.String?
             public var title: Swift.String
             public var trackerKey: Swift.String?
@@ -3468,7 +3472,7 @@ extension Components {
                 openHost: Swift.String? = nil,
                 openUrl: Swift.String? = nil,
                 quality: Swift.String? = nil,
-                qualityRank: Swift.Int,
+                qualityRank: Swift.Int? = nil,
                 releaseDate: Swift.String? = nil,
                 title: Swift.String,
                 trackerKey: Swift.String? = nil,
@@ -3541,7 +3545,7 @@ extension Components {
             public var openHost: Swift.String?
             public var openUrl: Swift.String?
             public var quality: Swift.String?
-            public var qualityRank: Swift.Int
+            public var qualityRank: Swift.Int?
             public var releaseDate: Swift.String?
             public var title: Swift.String
             public var trackerKey: Swift.String?
@@ -3560,7 +3564,7 @@ extension Components {
                 openHost: Swift.String? = nil,
                 openUrl: Swift.String? = nil,
                 quality: Swift.String? = nil,
-                qualityRank: Swift.Int,
+                qualityRank: Swift.Int? = nil,
                 releaseDate: Swift.String? = nil,
                 title: Swift.String,
                 trackerKey: Swift.String? = nil,
