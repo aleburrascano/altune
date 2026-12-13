@@ -126,7 +126,7 @@ run_action() {
     echo "xcodebuild-ios: xcodebuild $action passed in $((SECONDS - started))s"
     return 0
   fi
-  echo "xcodebuild-ios: xcodebuild $action FAILED after $((SECONDS - started))s; the last $log_tail_lines lines of $log:" >&2
+  echo "xcodebuild-ios: xcodebuild $action FAILED after $((SECONDS - started))s; the failure lines of $log, then its last $log_tail_lines lines:" >&2
   tail_marked "$log" >&2
   return 1
 }
@@ -173,7 +173,7 @@ warm_simulator() {
     echo "xcodebuild-ios: the simulator was ready after $((SECONDS - started))s"
     return 0
   fi
-  echo "xcodebuild-ios: the simulator did not finish booting; the last $log_tail_lines lines of $log:" >&2
+  echo "xcodebuild-ios: the simulator did not finish booting; the failure lines of $log, then its last $log_tail_lines lines:" >&2
   tail_marked "$log" >&2
   return 1
 }
