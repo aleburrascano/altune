@@ -74,14 +74,16 @@ export function TracksSection({
             </div>
           )}
         </div>
-        <TrackRows
-          tracks={tracks}
-          actions={actions.rows}
-          selection={selection}
-          numbering={numbering}
-          showAlbum={showAlbum}
-        />
-        {selection.selecting && <SelectionBar selection={selection} onNotice={setBulkNotice} />}
+        <div className="selectable">
+          {selection.selecting && <SelectionBar selection={selection} onNotice={setBulkNotice} />}
+          <TrackRows
+            tracks={tracks}
+            actions={actions.rows}
+            selection={selection}
+            numbering={numbering}
+            showAlbum={showAlbum}
+          />
+        </div>
       </PagedBody>
       <ActionMessages
         failure={actions.failure}

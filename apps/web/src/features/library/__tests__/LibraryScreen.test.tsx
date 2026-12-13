@@ -822,6 +822,18 @@ describe('selecting several tracks', () => {
     await expectAccessible();
   });
 
+  it('puts the selection bar before the rows, so the keyboard reaches its actions without passing every row', async () => {
+    const user = renderLibrary(listing(() => Promise.resolve()).ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+
+    const toolbar = screen.getByRole('toolbar');
+    const firstRow = screen.getByRole('checkbox', { name: 'Select One' });
+
+    expect(toolbar.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
+      0,
+    );
+  });
+
   it('[library-selection.begin] [library-selection.select-all] [library-selection.cancel] counts the picks, selects all, and clears on cancel', async () => {
     const user = renderLibrary(listing(() => Promise.resolve()).ports, TRACKS);
     await user.click(await screen.findByRole('button', { name: 'Select' }));
