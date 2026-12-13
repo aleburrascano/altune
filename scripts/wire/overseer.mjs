@@ -11,7 +11,8 @@ const MEMBER = /\.(\w+)\b(?!\s*=[^=])/g;
 export function goNames(root) {
   const names = new Map();
   let schema;
-  for (const line of readFileSync(join(root, GENERATED), 'utf8').split('\n')) {
+  const text = readFileSync(join(root, GENERATED), 'utf8');
+  for (const line of text.split('\n')) {
     const struct = STRUCT.exec(line);
     if (struct) schema = struct[1];
     else if (line.startsWith('}')) schema = undefined;
@@ -19,6 +20,11 @@ export function goNames(root) {
       const field = FIELD.exec(line);
       if (field) names.set(`${schema}.${field[2]}`, field[1]);
     }
+  }
+  if (names.size === 0 && text.trim() !== '') {
+    throw new Error(
+      `${GENERATED} has no struct fields with a json tag the reader knows; the generator's format changed`,
+    );
   }
   return names;
 }

@@ -10,7 +10,8 @@ const KEY_CASE = /^ {16}case (\w+)(?: = "([^"]+)")?\s*$/;
 const MEMBER = /\.(\w+)\b(?!\s*=[^=])/g;
 
 export function swiftNames(root) {
-  const lines = readFileSync(join(root, GENERATED_SCHEMAS), 'utf8').split('\n');
+  const text = readFileSync(join(root, GENERATED_SCHEMAS), 'utf8');
+  const lines = text.split('\n');
   const names = new Map();
   let schema;
   let inKeys = false;
@@ -23,6 +24,11 @@ export function swiftNames(root) {
       const key = KEY_CASE.exec(line);
       if (key) names.set(`${schema}.${key[2] ?? key[1]}`, key[1]);
     }
+  }
+  if (names.size === 0 && text.trim() !== '') {
+    throw new Error(
+      `${GENERATED_SCHEMAS} has no CodingKeys table the reader knows (a struct at 8 spaces, its cases at 16); the generator's format changed`,
+    );
   }
   return names;
 }

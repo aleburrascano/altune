@@ -314,6 +314,12 @@ t=$(tree frame-payload-read-elsewhere)
 printf "import type { ServerFrame } from './frames';\n\nexport function signalOf(frame: ServerFrame): string {\n  if (frame.event === 'tick') return String(frame.data.track_id);\n  return frame.id;\n}\n" >"$t/$web/core/signal.ts"
 printf "export const noteOf = (record: Readonly<Record<string, unknown>>): string => String(record.note);\n" >"$t/$web/core/other.ts"
 start frame-payload-read-elsewhere "$t"
+t=$(tree ios-generated-format)
+printf 'public enum Components {\n  public enum Schemas {\n    public struct AlbumDTO {\n      public enum CodingKeys: String, CodingKey {\n        case title\n      }\n    }\n  }\n}\n' >"$t/apps/ios/AltuneKit/Sources/AltuneAPI/Generated/Types+Components+Schemas.swift"
+start ios-generated-format "$t"
+t=$(tree overseer-generated-format)
+printf 'package goapi\n\ntype HealthDTO struct { Status string }\n' >"$t/apps/api/overseer/internal/adapters/goapi/wire.generated.go"
+start overseer-generated-format "$t"
 t=$(tree readers-bad-type); printf '{"web": {"NoSuchFrame": "*Frame"}}\n' >"$t/spec/wire/readers.json"; start readers-bad-type "$t"
 t=$(tree readers-absent); rm "$t/spec/wire/readers.json"; start readers-absent "$t"
 t=$(tree error-code-unread)
@@ -437,6 +443,8 @@ expect overseer-stale 1 "an absent for a field the overseer reads fails" "Health
 expect frame-id-unused 1 "a frame property no file outside the adapters reads is decoded but unused" "TickFrame.id: web does not use it (decoded-unused)"
 expect frame-payload-unread 1 "a frame payload field no shared code reads is not decoded" "TickData.note: web does not use it (not-decoded)"
 expect frame-payload-read-elsewhere 1 "a read of the same name on another record is not a frame read" "TickData.note: web does not use it (not-decoded)"
+expect ios-generated-format 2 "a generated Swift file the reader cannot parse stops the run" "Types+Components+Schemas.swift has no CodingKeys table"
+expect overseer-generated-format 2 "a generated Go file the reader cannot parse stops the run" "wire.generated.go has no struct fields with a json tag"
 expect readers-bad-type 2 "a reader that names a type the app lacks stops the run" "names NoSuchFrame"
 expect readers-absent 1 "without the reader declaration the frame is not decoded" "TickFrame.id: web does not use it (not-decoded)"
 expect error-code-unread 1 "an error field decoded through a helper and a constructor into a property no view reads fails" "ProblemDTO.code: web does not use it (decoded-unused)"
