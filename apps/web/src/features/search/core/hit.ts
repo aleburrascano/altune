@@ -1,6 +1,6 @@
-export type HitKind = 'track' | 'album' | 'artist' | 'other';
+export type HitKind = 'track' | 'album' | 'artist' | 'playlist' | 'other';
 
-export type FavoriteKind = HitKind | 'playlist';
+export type FavoriteKind = HitKind;
 
 export type RecordType = 'album' | 'single' | 'ep' | 'compilation' | 'unknown';
 

@@ -13,6 +13,7 @@ interface AuthFormProps {
   pendingLabel: string;
   pending: boolean;
   failure: string | null;
+  failureLines?: readonly string[];
   onSubmit: () => void;
   children: ReactNode;
 }
@@ -24,6 +25,7 @@ export function AuthForm({
   pendingLabel,
   pending,
   failure,
+  failureLines,
   onSubmit,
   children,
 }: AuthFormProps) {
@@ -46,7 +48,11 @@ export function AuthForm({
         <h1 id={titleId}>{title}</h1>
         {intro !== undefined && <p className="muted">{intro}</p>}
       </div>
-      {failure !== null && <Notice kind="bad">{failure}</Notice>}
+      {failure !== null && (
+        <Notice kind="bad" lines={failureLines}>
+          {failure}
+        </Notice>
+      )}
       {children}
       <SubmitButton disabled={pending} className="btn btn-primary">
         {pending && (

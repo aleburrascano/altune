@@ -22,37 +22,26 @@ interface NoticeProps {
   children: ReactNode;
   action?: ReactNode;
   heading?: string | null;
+  lines?: readonly string[] | undefined;
 }
 
-export function Notice({ kind, children, action, heading = null }: NoticeProps) {
+export function Notice({ kind, children, action, heading = null, lines }: NoticeProps) {
   return (
     <div role={kind === 'bad' ? 'alert' : undefined} className={`notice ${kind}`}>
       <Icon name={NOTICE_GLYPH[kind]} size={GLYPH_PX} />
       <div className="notice-body">
         {heading !== null && <strong>{heading}</strong>}
-        <NoticeText>{children}</NoticeText>
+        <span>{children}</span>
+        {lines !== undefined && lines.length > 0 && (
+          <ul className="notice-lines">
+            {lines.map((line, index) => (
+              <li key={`${String(index)}-${line}`}>{line}</li>
+            ))}
+          </ul>
+        )}
         {action !== undefined && <div>{action}</div>}
       </div>
     </div>
-  );
-}
-
-interface NoticeTextProps {
-  children: ReactNode;
-}
-
-function NoticeText({ children }: NoticeTextProps) {
-  if (typeof children !== 'string' || !children.includes('\n')) return <span>{children}</span>;
-  const [head = '', ...lines] = children.split('\n');
-  return (
-    <>
-      <span>{head}</span>
-      <ul className="notice-lines">
-        {lines.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-    </>
   );
 }
 

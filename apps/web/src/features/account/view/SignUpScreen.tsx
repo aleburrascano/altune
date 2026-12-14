@@ -7,7 +7,7 @@ import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
 import { OAuthButtons } from '@features/account/view/OAuthButtons';
-import { failureTextOf, useAction } from '@features/account/view/useAction';
+import { failureLinesOf, failureTextOf, useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
 import { ActionLink, useJourneyAction } from '@shared/actions';
 import type { Credentials } from '@shared/auth';
@@ -23,10 +23,11 @@ interface SignUpRun {
 interface SignUpFormProps {
   pending: boolean;
   failure: string | null;
+  failureLines: readonly string[];
   onSubmit: (credentials: Credentials) => void;
 }
 
-function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
+function SignUpForm({ pending, failure, failureLines, onSubmit }: SignUpFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -53,6 +54,7 @@ function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
       pendingLabel={strings.account.signUp.pending.status}
       pending={pending}
       failure={failure}
+      failureLines={failureLines}
       onSubmit={submit}
     >
       <FormField
@@ -124,6 +126,7 @@ export function SignUpScreen() {
       <SignUpForm
         pending={state.kind === 'pending'}
         failure={failureTextOf(state)}
+        failureLines={failureLinesOf(state)}
         onSubmit={run}
       />
       <OAuthButtons action="sign-up.google.start" />

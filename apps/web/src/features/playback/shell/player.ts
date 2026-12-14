@@ -593,6 +593,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       if (tracks.length === 0) return;
       takeOver();
       playingFrom = null;
+      unavailableKey = null;
       setQueue(
         loadQueue(
           queue,

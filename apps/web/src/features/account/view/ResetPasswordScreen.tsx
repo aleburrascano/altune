@@ -5,7 +5,7 @@ import { AuthDone } from '@features/account/view/auth/Done';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
-import { failureTextOf, useAction } from '@features/account/view/useAction';
+import { failureLinesOf, failureTextOf, useAction } from '@features/account/view/useAction';
 import { useRecoveryOpen } from '@features/account/view/useRecoveryOpen';
 import { strings } from '@generated/strings';
 import { ActionLink, useJourneyAction } from '@shared/actions';
@@ -22,10 +22,11 @@ interface ResetRun {
 interface NewPasswordFormProps {
   pending: boolean;
   failure: string | null;
+  failureLines: readonly string[];
   onSubmit: (password: string) => void;
 }
 
-function NewPasswordForm({ pending, failure, onSubmit }: NewPasswordFormProps) {
+function NewPasswordForm({ pending, failure, failureLines, onSubmit }: NewPasswordFormProps) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [attempted, setAttempted] = useState(false);
@@ -43,6 +44,7 @@ function NewPasswordForm({ pending, failure, onSubmit }: NewPasswordFormProps) {
       pendingLabel={strings.account.newPassword.pending.status}
       pending={pending}
       failure={failure}
+      failureLines={failureLines}
       onSubmit={submit}
     >
       <FormField
@@ -125,6 +127,7 @@ function ChooseNewPassword() {
       <NewPasswordForm
         pending={state.kind === 'pending'}
         failure={failureTextOf(state)}
+        failureLines={failureLinesOf(state)}
         onSubmit={run}
       />
     </AuthPage>

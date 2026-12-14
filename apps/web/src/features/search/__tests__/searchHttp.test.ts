@@ -95,7 +95,8 @@ describe('the search port over HTTP', () => {
 
   it('reads a kind or status it does not know as a fallback, never as a known one', async () => {
     const newerServerResult = {
-      ...searchResultFactory.build({ kind: 'playlist' }),
+      ...searchResultFactory.build(),
+      kind: 'podcast',
       extras: { owned_track_id: 'lib-1', owned_acquisition_status: 'paused' },
     };
     const { client } = wired([
@@ -114,6 +115,25 @@ describe('the search port over HTTP', () => {
     });
 
     expect(page.results[0]).toMatchObject({ kind: 'other', ownedStatus: 'unknown' });
+  });
+
+  it('reads a playlist result as a playlist', async () => {
+    const { client } = wired([
+      jsonReply(STATUS_OK, {
+        ...discoverySearchResponseFactory.build(),
+        results: [searchResultFactory.build({ kind: 'playlist' })],
+      }),
+    ]);
+
+    const page = await createHttpSearchPort(client).search({
+      q: 'x',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(page.results[0]?.kind).toBe('playlist');
   });
 
   it('drops an image address that is not http or https', async () => {

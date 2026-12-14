@@ -14,7 +14,7 @@ export function WeakPasswordNotice() {
   return (
     <div role="status">
       {shown && (
-        <div className="staging-banner">
+        <div className="weak-password-banner">
           <Notice kind="warn">
             <strong>{strings.account.signIn.weakPassword.title}</strong>{' '}
             {strings.account.signIn.weakPassword.body}{' '}

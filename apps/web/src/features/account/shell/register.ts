@@ -1,5 +1,5 @@
 import type { Attempt } from '@features/account/core/attempt';
-import { authFailureText } from '@features/account/core/authText';
+import { authFailureLines, authFailureText } from '@features/account/core/authText';
 import { causeOfReason } from '@features/account/core/failureCause';
 import type { SignUpOutcome } from '@features/account/ports/accountFlows';
 import type { AccountDeps } from '@features/account/shell/deps';
@@ -36,5 +36,5 @@ export async function attemptSignUp(
   }
   const text = authFailureText(reply.reason, strings.account.signUp.failed, reply.weakReasons);
   recordFailure(telemetry, 'signup', causeOfReason(reply.reason), text);
-  return { ok: false, text };
+  return { ok: false, text, lines: authFailureLines(reply.reason, reply.weakReasons) };
 }

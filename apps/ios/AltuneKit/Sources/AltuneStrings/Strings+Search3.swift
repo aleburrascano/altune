@@ -1,3 +1,9 @@
+extension Strings.Search.Unreleased.Open {
+    public static func label(title: String, host: String) -> String {
+        "Open \(title) on \(host)"
+    }
+}
+
 extension Strings.Search.Unreleased.OpenWeb {
     public static func label(title: String) -> String {
         "Open \(title) on the web"

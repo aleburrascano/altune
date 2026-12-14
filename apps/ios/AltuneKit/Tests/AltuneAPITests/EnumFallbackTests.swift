@@ -41,6 +41,23 @@ struct EnumFallbackTests {
         #expect(fixed["title"] as? String == "x")
     }
 
+    @Test("a rule scoped to a parent key drops the source and leaves a kind elsewhere alone")
+    func scopedToParent() throws {
+        let scoped = EnumRule(
+            key: "kind", known: ["library"], fallback: .dropObject, parentKey: "source")
+
+        let fixed = try apply(
+            [scoped],
+            to: """
+                {"source":{"kind":"album"},"current_track":{"kind":"album","id":"t1"}}
+                """)
+
+        #expect(fixed["source"] == nil)
+        let track = try #require(fixed["current_track"] as? [String: Any])
+        #expect(track["id"] as? String == "t1")
+        #expect(track["kind"] as? String == "album")
+    }
+
     @Test("known values, numbers and nulls are left alone")
     func leavesKnownValues() throws {
         let json = "{\"kind\":\"track\",\"status\":null,\"count\":3,\"flag\":true}"

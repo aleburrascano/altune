@@ -1,3 +1,8 @@
+extension Strings.Search.Query {
+    public enum Clear {}
+    public static let placeholder = "Search songs, albums, artists"
+}
+
 extension Strings.Search.Query.Clear {
     public static let label = "Clear search"
 }
@@ -291,10 +296,4 @@ extension Strings.Search.Unreleased.NoRelease {
 
 extension Strings.Search.Unreleased.OffStreaming {
     public static let status = "Not on streaming services"
-}
-
-extension Strings.Search.Unreleased.Open {
-    public static func label(title: String, host: String) -> String {
-        "Open \(title) on \(host)"
-    }
 }

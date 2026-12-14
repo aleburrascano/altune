@@ -1,5 +1,5 @@
 import type { Attempt } from '@features/account/core/attempt';
-import { authFailureText } from '@features/account/core/authText';
+import { authFailureLines, authFailureText } from '@features/account/core/authText';
 import { causeOfReason } from '@features/account/core/failureCause';
 import { revokeOtherSessions } from '@features/account/core/revokeOthers';
 import type { AccountDeps } from '@features/account/shell/deps';
@@ -28,7 +28,7 @@ export async function attemptResetPassword(
       reply.weakReasons,
     );
     recordFailure(telemetry, 'recover', causeOfReason(reply.reason), text);
-    return { ok: false, text };
+    return { ok: false, text, lines: authFailureLines(reply.reason, reply.weakReasons) };
   }
   emit(telemetry, endSessionEstablished(journey, { update_request_ms: updateMs }));
   const updated = beginPasswordUpdated(telemetry.journeyEnv);

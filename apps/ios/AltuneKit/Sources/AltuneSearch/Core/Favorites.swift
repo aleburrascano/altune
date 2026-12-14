@@ -14,6 +14,8 @@ public enum FavoriteSection: String, CaseIterable, Equatable, Hashable, Sendable
             self = .album
         case .track:
             self = .track
+        case .playlist:
+            self = .playlist
         case .other:
             return nil
         }

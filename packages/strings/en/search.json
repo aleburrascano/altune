@@ -59,6 +59,7 @@
   "search.kind.track.title": "Song",
   "search.kind.album.title": "Album",
   "search.kind.artist.title": "Artist",
+  "search.kind.playlist.title": "Playlist",
   "search.kind.other.title": "Result",
   "search.results.more.title": "More results",
   "search.filter.all.title": "All",

@@ -70,7 +70,9 @@ enum WireMapping {
             return .album
         case .artist:
             return .artist
-        case .unknown, .playlist:
+        case .playlist:
+            return .playlist
+        case .unknown:
             return .other
         }
     }

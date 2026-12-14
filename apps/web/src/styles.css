@@ -3449,6 +3449,10 @@ button.back-link {
   margin: 8px var(--gutter) 0;
 }
 
+.weak-password-banner {
+  margin: 8px var(--gutter) 0;
+}
+
 .auth-mark {
   display: inline-flex;
   width: 24px;
@@ -3644,7 +3648,8 @@ button.back-link {
     display: none;
   }
 
-  .staging-banner {
+  .staging-banner,
+  .weak-password-banner {
     margin-inline: 16px;
   }
 }
