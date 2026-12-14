@@ -25,7 +25,13 @@ func NewPostgresTrainingStore(pool *pgxpool.Pool) *PostgresTrainingStore {
 
 const insertTrainingRecordSQL = `
 	INSERT INTO search_training_records (search_id, label, signature, kind, position, tapped_at, query_group, providers, relevance, facts)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb)
+	SELECT $1::uuid, $2::text, $3::text, $4::text, $5::bigint, $6::timestamptz, $7::text, $8::jsonb, $9::jsonb, $10::jsonb
+	WHERE EXISTS (
+		SELECT 1 FROM search_events e
+		WHERE e.search_id = $1::uuid AND e.query_norm IS NOT NULL
+		LIMIT 1
+		FOR SHARE
+	)
 	ON CONFLICT (search_id, signature, label) DO NOTHING`
 
 const trainingKeysSQL = `SELECT search_id, signature, label FROM search_training_records`

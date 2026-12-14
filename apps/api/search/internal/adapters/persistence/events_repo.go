@@ -4,6 +4,8 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
+	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
 	"encoding/json"
@@ -156,24 +158,42 @@ func (r *PostgresEventStore) ZeroResultTotal(ctx context.Context, since time.Tim
 	return total, nil
 }
 
-const eventsOfDeletedIdentitiesPredicate = `EXISTS (SELECT 1 FROM auth_user_ids)
-	  AND e.user_id <> $1
-	  AND NOT EXISTS (SELECT 1 FROM auth_user_ids u WHERE u.id = e.user_id)`
-
 const eraseEventsOfDeletedIdentitiesSQL = `
-	WITH training AS (
-		DELETE FROM search_training_records t
-		WHERE t.search_id IN (
-			SELECT e.search_id FROM search_events e
-			WHERE e.search_id IS NOT NULL AND ` + eventsOfDeletedIdentitiesPredicate + `
-		)
-	)
 	DELETE FROM search_events e
-	WHERE ` + eventsOfDeletedIdentitiesPredicate
+	WHERE EXISTS (SELECT 1 FROM auth_user_ids)
+	  AND e.user_id <> $1
+	  AND NOT EXISTS (SELECT 1 FROM auth_user_ids u WHERE u.id = e.user_id)
+	RETURNING e.search_id`
+
+const eraseTrainingRecordsOfSearchesSQL = `DELETE FROM search_training_records WHERE search_id = ANY($1::uuid[])`
 
 func (r *PostgresEventStore) EraseRowsOfDeletedIdentities(ctx context.Context) (int64, error) {
-	return eraseRowsOfDeletedIdentities(ctx, r.pool,
-		"erase events of deleted identities", eraseEventsOfDeletedIdentitiesSQL)
+	var erased int64
+	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, eraseEventsOfDeletedIdentitiesSQL, ids.SystemUserId().UUID())
+		if err != nil {
+			return fmt.Errorf("delete the events: %w", err)
+		}
+		searches, err := pgx.CollectRows(rows, pgx.RowTo[*uuid.UUID])
+		if err != nil {
+			return fmt.Errorf("collect the deleted events: %w", err)
+		}
+		erased = int64(len(searches))
+		var gone []uuid.UUID
+		for _, id := range searches {
+			if id != nil {
+				gone = append(gone, *id)
+			}
+		}
+		if _, err := tx.Exec(ctx, eraseTrainingRecordsOfSearchesSQL, gone); err != nil {
+			return fmt.Errorf("delete the training records: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, database.WrapUnreadable("erase events of deleted identities", domain.ErrIdentityStoreUnavailable, err)
+	}
+	return erased, nil
 }
 
 const eraseTrainingRecordsOfUserSQL = `

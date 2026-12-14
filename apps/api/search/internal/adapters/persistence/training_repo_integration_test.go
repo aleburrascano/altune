@@ -4,13 +4,16 @@ import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/domain"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -147,6 +150,171 @@ func TestPostgresEventStore_Signals_CountsTapsWhoseSearchWasPrunedBeforeCapture(
 
 	if got := lostTapsNow(ctx, t, store) - before; got != 1 {
 		t.Errorf("lost taps grew by %d, want 1: the orphaned pick, not the readable one and not the one already captured", got)
+	}
+}
+
+const trainingWaitSQL = `SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE $1`
+
+func waitUntilBlocked(t *testing.T, pool *pgxpool.Pool, statement string) {
+	t.Helper()
+	timingtest.Until(t, 10*time.Second, "a statement to wait on a row lock: "+statement, func() bool {
+		var waiting int
+		if err := pool.QueryRow(t.Context(), trainingWaitSQL, "%"+statement+"%").Scan(&waiting); err != nil {
+			t.Fatalf("read the lock waits: %v", err)
+		}
+		return waiting > 0
+	})
+}
+
+func plainTrainingRecord(search domain.SearchID, tag string) domain.TrainingRecord {
+	return domain.TrainingRecord{
+		SearchID: search, Label: domain.TrainingLabelTap, Kind: "track", Signature: "track|" + tag + "|x",
+		At: time.Date(2099, 7, 1, 0, 0, 0, 0, time.UTC), Group: "g-" + tag,
+		Providers: [][]domain.SearchResult{}, Relevance: domain.Relevance{},
+	}
+}
+
+const insertRawTrainingRecordSQL = `INSERT INTO search_training_records (search_id, label, signature, tapped_at, query_group, providers, relevance)
+	VALUES ($1::uuid, 'tap', 'track|raw|x', now(), 'g-raw', '{"groups":[]}', '{}')`
+
+type heldTx struct {
+	release chan struct{}
+	done    chan error
+}
+
+func holdATx(t *testing.T, pool *pgxpool.Pool, work func(ctx context.Context, tx pgx.Tx) error) *heldTx {
+	t.Helper()
+	held := &heldTx{release: make(chan struct{}), done: make(chan error, 1)}
+	ready := make(chan struct{})
+	ctx := t.Context()
+	go func() {
+		held.done <- database.InTx(ctx, pool, func(tx pgx.Tx) error {
+			if err := work(ctx, tx); err != nil {
+				return err
+			}
+			close(ready)
+			<-held.release
+			return nil
+		})
+	}()
+	select {
+	case <-ready:
+	case err := <-held.done:
+		t.Fatalf("the held transaction ended before it was ready: %v", err)
+	}
+	return held
+}
+
+func (h *heldTx) commit(t *testing.T) {
+	t.Helper()
+	close(h.release)
+	if err := <-h.done; err != nil {
+		t.Fatalf("commit the held transaction: %v", err)
+	}
+}
+
+func holdAnInFlightInsert(t *testing.T, pool *pgxpool.Pool, search domain.SearchID) *heldTx {
+	t.Helper()
+	return holdATx(t, pool, func(ctx context.Context, tx pgx.Tx) error {
+		const lockTheSearch = `SELECT 1 FROM search_events WHERE search_id = $1::uuid AND query_norm IS NOT NULL LIMIT 1 FOR SHARE`
+		var one int
+		if err := tx.QueryRow(ctx, lockTheSearch, string(search)).Scan(&one); err != nil {
+			return fmt.Errorf("lock the search the way the insert does: %w", err)
+		}
+		if _, err := tx.Exec(ctx, insertRawTrainingRecordSQL, string(search)); err != nil {
+			return fmt.Errorf("insert a record in flight: %w", err)
+		}
+		return nil
+	})
+}
+
+func TestPostgresTrainingStore_AnEraseThatCommitsBeforeTheInsertWins(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	events := persistence.NewPostgresEventStore(pool, clock.Now)
+	search := startSearch(ctx, t, events, user, "race-"+ids.Real().String()[:8], time.Date(2099, 7, 1, 0, 0, 0, 0, time.UTC), "track|race|x")
+	erase := holdATx(t, pool, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE search_events SET query_norm = NULL WHERE search_id = $1::uuid`, string(search.id)); err != nil {
+			return fmt.Errorf("erase the search text: %w", err)
+		}
+		return nil
+	})
+	stored := make(chan error, 1)
+	go func() {
+		stored <- persistence.NewPostgresTrainingStore(pool).AddRecords(ctx, []domain.TrainingRecord{plainTrainingRecord(search.id, "race")})
+	}()
+	waitUntilBlocked(t, pool, "INSERT INTO search_training_records")
+
+	erase.commit(t)
+
+	if err := <-stored; err != nil {
+		t.Fatalf("AddRecords: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM search_training_records WHERE search_id = $1::uuid`, string(search.id))
+	})
+	if trainingRecordsOf(t, pool, trainedSearch{searchID: search.id})[search.id] {
+		t.Error("a record survived an erase that committed while its insert was waiting, want none")
+	}
+}
+
+func TestPostgresTrainingStore_AHistoryClearThatStartsDuringAnInsertDeletesTheRecordAfterIt(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	events := persistence.NewPostgresEventStore(pool, clock.Now)
+	search := startSearch(ctx, t, events, user, "inflight-"+ids.Real().String()[:8], time.Date(2099, 7, 1, 0, 0, 0, 0, time.UTC), "track|inflight|x")
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM search_training_records WHERE search_id = $1::uuid`, string(search.id))
+	})
+	insert := holdAnInFlightInsert(t, pool, search.id)
+	cleared := make(chan error, 1)
+	go func() {
+		cleared <- persistence.NewPostgresSearchHistoryRepository(pool).EraseSearchTextForUser(ctx, user)
+	}()
+	waitUntilBlocked(t, pool, "UPDATE search_events")
+
+	insert.commit(t)
+
+	if err := <-cleared; err != nil {
+		t.Fatalf("EraseSearchTextForUser: %v", err)
+	}
+	if trainingRecordsOf(t, pool, trainedSearch{searchID: search.id})[search.id] {
+		t.Error("a record inserted while the clear was starting survived it, want none")
+	}
+}
+
+func TestPostgresTrainingStore_ADeletedIdentitySweepThatStartsDuringAnInsertDeletesTheRecordAfterIt(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	standUpIdentityStore(t, pool)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	events := persistence.NewPostgresEventStore(pool, clock.Now)
+	search := startSearch(ctx, t, events, user, "sweeping-"+ids.Real().String()[:8], time.Date(2099, 7, 1, 0, 0, 0, 0, time.UTC), "track|sweeping|x")
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM search_training_records WHERE search_id = $1::uuid`, string(search.id))
+	})
+	adoptStoredOwners(t, pool)
+	forgetIdentity(t, pool, user)
+	insert := holdAnInFlightInsert(t, pool, search.id)
+	swept := make(chan error, 1)
+	go func() {
+		_, err := events.EraseRowsOfDeletedIdentities(ctx)
+		swept <- err
+	}()
+	waitUntilBlocked(t, pool, "DELETE FROM search_events")
+
+	insert.commit(t)
+
+	if err := <-swept; err != nil {
+		t.Fatalf("EraseRowsOfDeletedIdentities: %v", err)
+	}
+	if trainingRecordsOf(t, pool, trainedSearch{searchID: search.id})[search.id] {
+		t.Error("a record inserted while the sweep was starting survived it, want none")
 	}
 }
 

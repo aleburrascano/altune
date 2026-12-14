@@ -122,8 +122,8 @@ var eraseSearchTextOfUserSQL = []string{
 	lockSearchTextOfUserSQL,
 	stampHistoryClearedSQL,
 	`DELETE FROM search_history WHERE user_id = $1`,
-	eraseTrainingRecordsOfUserSQL,
 	eraseEventSearchTextOfUserSQL,
+	eraseTrainingRecordsOfUserSQL,
 }
 
 func (r *PostgresSearchHistoryRepository) EraseSearchTextForUser(ctx context.Context, userId ids.UserId) error {

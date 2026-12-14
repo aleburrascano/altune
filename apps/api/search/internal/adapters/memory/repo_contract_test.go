@@ -57,9 +57,17 @@ func TestModelRegistry_KeepsTheRegistryContract(t *testing.T) {
 	})
 }
 
+type trainingUnderContract struct{ *memory.TrainingStore }
+
+func (trainingUnderContract) NewSearch(*testing.T) domain.SearchID {
+	return domain.SearchID(ids.Real().String())
+}
+
+func (s trainingUnderContract) EraseSearch(_ *testing.T, id domain.SearchID) { s.ForgetSearch(id) }
+
 func TestTrainingStore_KeepsTheTrainingContract(t *testing.T) {
 	contracttest.TrainingStoreContract(t, func(*testing.T) contracttest.TrainingStoreUnderTest {
-		return &memory.TrainingStore{}
+		return trainingUnderContract{&memory.TrainingStore{}}
 	})
 }
 

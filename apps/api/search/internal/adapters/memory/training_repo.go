@@ -15,7 +15,18 @@ type TrainingStore struct {
 	mu      sync.Mutex
 	records []domain.TrainingRecord
 	pages   []domain.TrainingPage
+	erased  map[domain.SearchID]bool
 	Err     error
+}
+
+func (s *TrainingStore) ForgetSearch(id domain.SearchID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.erased == nil {
+		s.erased = map[domain.SearchID]bool{}
+	}
+	s.erased[id] = true
+	s.records = slices.DeleteFunc(s.records, func(rec domain.TrainingRecord) bool { return rec.SearchID == id })
 }
 
 func (s *TrainingStore) CapturedKeys(_ context.Context) (map[domain.TrainingKey]bool, error) {
@@ -45,7 +56,7 @@ func (s *TrainingStore) AddRecords(_ context.Context, records []domain.TrainingR
 		if !rec.Label.Valid() || rec.Signature == "" || rec.Group == "" {
 			return domain.ErrModelInvalid
 		}
-		if !have[rec.Key()] {
+		if !have[rec.Key()] && !s.erased[rec.SearchID] {
 			have[rec.Key()] = true
 			s.records = append(s.records, rec)
 		}
