@@ -93,6 +93,7 @@ func bestOfRelease(a, b SearchResult) SearchResult {
 	a.Album = FirstNonEmpty(a.Album, b.Album)
 	a.ISRC = FirstNonEmpty(a.ISRC, b.ISRC)
 	a.UPC = FirstNonEmpty(a.UPC, b.UPC)
+	a.CarryCodes(a, b)
 	a.RecordingMBID = FirstNonEmpty(a.RecordingMBID, b.RecordingMBID)
 	a.ReleaseMBID = FirstNonEmpty(a.ReleaseMBID, b.ReleaseMBID)
 	a.ReleaseGroupMBID = FirstNonEmpty(a.ReleaseGroupMBID, b.ReleaseGroupMBID)

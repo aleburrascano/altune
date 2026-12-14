@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/domain"
+	"slices"
 	"testing"
 )
 
@@ -55,6 +56,41 @@ func TestFillFacts_LeavesTheProvidersGroupsUntouched(t *testing.T) {
 
 	if filled[0][0].ISRC != "USRC17607839" || groups[0][0].ISRC != "" {
 		t.Fatalf("filled = %q, original = %q, want the copy filled and the original kept", filled[0][0].ISRC, groups[0][0].ISRC)
+	}
+}
+
+func TestFillFacts_GivesAnItemEveryStoredValueAndNotOnlyTheFirst(t *testing.T) {
+	bare := memory.TrackFrom(domain.ProviderMusicBrainz, "m1", "Humble", "Kendrick Lamar")
+	ref := domain.SourceRef{Provider: domain.ProviderMusicBrainz, ExternalID: "m1", Kind: domain.ResultKindTrack}
+	facts := map[domain.SourceRef]domain.ItemFacts{ref: {ISRCs: []string{"USRC17607839", "GBUM71600001", "USUM71600002"}}}
+
+	filled := domain.FillFacts([][]domain.SearchResult{{bare}}, facts)[0][0]
+
+	if got, want := filled.ISRCSet(), []string{"GBUM71600001", "USRC17607839", "USUM71600002"}; !slices.Equal(got, want) {
+		t.Fatalf("ISRCSet = %v, want every stored value %v", got, want)
+	}
+	other := memory.TrackFrom(domain.ProviderDeezer, "d1", "Humble", "Kendrick Lamar")
+	other.ISRC = "USUM71600002"
+	if _, same := domain.SameItem(domain.ProfileOf(filled), domain.ProfileOf(other), domain.Matcher{}); !same {
+		t.Fatal("a match on the last of a recording's ISRCs was not counted")
+	}
+}
+
+func TestFillFacts_GivesAnAlbumEveryStoredUPCAndKeepsAnItemsOwnValue(t *testing.T) {
+	bare := memory.AlbumFrom(domain.ProviderDeezer, "d1", "Fully Loaded")
+	own := memory.AlbumFrom(domain.ProviderSpotify, "s1", "Fully Loaded", memory.WithUPC("012345678905"))
+	facts := map[domain.SourceRef]domain.ItemFacts{
+		{Provider: domain.ProviderDeezer, ExternalID: "d1", Kind: domain.ResultKindAlbum}:  {UPCs: []string{"012345678905", "036000291452"}},
+		{Provider: domain.ProviderSpotify, ExternalID: "s1", Kind: domain.ResultKindAlbum}: {UPCs: []string{"036000291452"}},
+	}
+
+	filled := domain.FillFacts([][]domain.SearchResult{{bare, own}}, facts)[0]
+
+	if got, want := filled[0].UPCSet(), []string{"012345678905", "036000291452"}; !slices.Equal(got, want) {
+		t.Errorf("filled UPCSet = %v, want %v", got, want)
+	}
+	if got, want := filled[1].UPCSet(), []string{"012345678905"}; !slices.Equal(got, want) {
+		t.Errorf("an item with its own UPC has %v, want it left as listed", got)
 	}
 }
 

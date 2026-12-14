@@ -1,9 +1,6 @@
 package domain
 
-import (
-	"altune/api/shared/music"
-	"slices"
-)
+import "slices"
 
 func SameItem(a, b ItemProfile, m Matcher) (EntityResolutionTier, bool) {
 	ra, rb := a.result, b.result
@@ -24,20 +21,30 @@ func SameItem(a, b ItemProfile, m Matcher) (EntityResolutionTier, bool) {
 
 func sharedGlobalID(a, b SearchResult) (EntityResolutionTier, bool) {
 	if a.Kind == ResultKindTrack {
-		isrc := music.CanonicalISRC(a.ISRC)
-		return EntityResolutionISRC, isrc != "" && isrc == music.CanonicalISRC(b.ISRC)
+		return EntityResolutionISRC, sharesAny(a.ISRCSet(), b.ISRCSet())
 	}
-	return EntityResolutionUPC, a.UPC != "" && a.UPC == b.UPC
+	return EntityResolutionUPC, sharesAny(a.UPCSet(), b.UPCSet())
 }
 
 func (m Matcher) recordingVerdict(a, b SearchResult) (same, decided bool) {
 	if id, other := a.IdentityMBID(), b.IdentityMBID(); id != "" && other != "" {
-		return id == other, true
+		if id != other {
+			return false, true
+		}
+		if a.Kind == ResultKindAlbum && differentUPCs(a, b) {
+			return false, false
+		}
+		return true, true
 	}
 	if a.Kind != ResultKindTrack || len(m.recordings) == 0 {
 		return false, false
 	}
-	return m.recordings.Between(a.ISRC, b.ISRC)
+	return m.recordings.BetweenAny(a.ISRCSet(), b.ISRCSet())
+}
+
+func differentUPCs(a, b SearchResult) bool {
+	first, second := a.UPCSet(), b.UPCSet()
+	return len(first) > 0 && len(second) > 0 && !sharesAny(first, second)
 }
 
 type Candidates struct {
@@ -53,7 +60,7 @@ func (c *Candidates) Add(index int, p ItemProfile) {
 	for _, w := range p.words {
 		c.byWord[w] = append(c.byWord[w], index)
 	}
-	if id := globalIDOf(p.result); id != "" {
+	for _, id := range globalIDsOf(p.result) {
 		c.byID[id] = append(c.byID[id], index)
 	}
 }
@@ -63,21 +70,21 @@ func (c *Candidates) Near(p ItemProfile) []int {
 	for _, w := range p.words {
 		near = append(near, c.byWord[w]...)
 	}
-	if id := globalIDOf(p.result); id != "" {
+	for _, id := range globalIDsOf(p.result) {
 		near = append(near, c.byID[id]...)
 	}
 	slices.Sort(near)
 	return slices.Compact(near)
 }
 
-func globalIDOf(r SearchResult) string {
+func globalIDsOf(r SearchResult) []string {
 	switch r.Kind {
 	case ResultKindTrack:
-		return music.CanonicalISRC(r.ISRC)
+		return r.ISRCSet()
 	case ResultKindAlbum:
-		return r.UPC
+		return r.UPCSet()
 	case ResultKindUnknown, ResultKindArtist, ResultKindPlaylist:
-		return ""
+		return nil
 	}
-	return ""
+	return nil
 }

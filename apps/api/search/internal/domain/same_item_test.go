@@ -70,6 +70,93 @@ func TestSameItem_DifferentUPCsWithNoOtherEvidenceFallToTheModel(t *testing.T) {
 	}
 }
 
+func TestSameItem_AReleaseGroupLinkNeverOverridesTwoDifferentUPCs(t *testing.T) {
+	standard := mkAlbum("DAMN.", "Kendrick Lamar", domain.ProviderAppleMusic, "a1", "00602557618280")
+	deluxe := mkAlbum("DAMN. (Deluxe)", "Kendrick Lamar", domain.ProviderDeezer, "d1", "00602557618297")
+	standard.ReleaseGroupMBID, deluxe.ReleaseGroupMBID = "rg-1", "rg-1"
+
+	if _, same := sameItem(standard, deluxe, domain.Matcher{}); same {
+		t.Fatal("one release group folded two albums whose UPCs differ")
+	}
+	if _, same := sameItem(standard, deluxe, memory.SyntheticMatcher()); !same {
+		t.Fatal("two albums with different UPCs and one release group were not left to the model")
+	}
+}
+
+func TestSameItem_AReleaseGroupLinkFoldsAlbumsWhenNeitherSideHasADifferingUPC(t *testing.T) {
+	withUPC := mkAlbum("DAMN.", "Kendrick Lamar", domain.ProviderAppleMusic, "a1", "00602557618280")
+	without := mkAlbum("DAMN.", "Kendrick Lamar", domain.ProviderDeezer, "d1", "")
+	other := mkAlbum("DAMN.", "Kendrick Lamar", domain.ProviderITunes, "i1", "")
+	for _, r := range []*domain.SearchResult{&withUPC, &without, &other} {
+		r.ReleaseGroupMBID = "rg-1"
+	}
+
+	for name, pair := range map[string][2]domain.SearchResult{"one side without a UPC": {withUPC, without}, "neither side with a UPC": {without, other}} {
+		tier, same := sameItem(pair[0], pair[1], domain.Matcher{})
+		if !same || tier != domain.EntityResolutionMBID {
+			t.Errorf("%s: SameItem = (%v, %v), want same at the MusicBrainz tier", name, tier, same)
+		}
+	}
+}
+
+func TestSameItem_ADifferentReleaseGroupStaysDifferentWhateverTheUPCs(t *testing.T) {
+	a := mkAlbum("DAMN.", "Kendrick Lamar", domain.ProviderAppleMusic, "a1", "")
+	b := mkAlbum("DAMN.", "Kendrick Lamar", domain.ProviderDeezer, "d1", "")
+	a.ReleaseGroupMBID, b.ReleaseGroupMBID = "rg-1", "rg-2"
+
+	if _, same := sameItem(a, b, memory.SyntheticMatcher()); same {
+		t.Fatal("two release groups were folded")
+	}
+}
+
+func TestSameItem_ATrackFollowsOnlyItsRecordingLinkSoDifferentISRCsOnOneRecordingFold(t *testing.T) {
+	a := mkTrack("Halo", "Beyonce", domain.ProviderDeezer, "1", "USSM10800001")
+	b := mkTrack("Halo", "Beyonce", domain.ProviderAppleMusic, "2", "USSM10800002")
+	a.ReleaseGroupMBID, b.ReleaseGroupMBID = "rg-1", "rg-2"
+	a.RecordingMBID, b.RecordingMBID = "rec-1", "rec-1"
+
+	tier, same := sameItem(a, b, domain.Matcher{})
+
+	if !same || tier != domain.EntityResolutionMBID {
+		t.Fatalf("SameItem = (%v, %v), want same by the recording link whatever the release groups say", tier, same)
+	}
+}
+
+func TestSameItem_AMatchOnAnyOfAnItemsISRCsCountsAndSoDoesAnyOfItsUPCs(t *testing.T) {
+	a := mkTrack("Halo", "Beyonce", domain.ProviderDeezer, "1", "USSM10800001")
+	a.OtherISRCs = []string{"USSM10800002", "USSM10800003"}
+	b := mkTrack("Other Words", "Someone Else", domain.ProviderAppleMusic, "2", "USSM10800003")
+	c := mkTrack("Other Words", "Someone Else", domain.ProviderAppleMusic, "3", "USSM10800009")
+
+	if tier, same := sameItem(a, b, domain.Matcher{}); !same || tier != domain.EntityResolutionISRC {
+		t.Errorf("SameItem(a, b) = (%v, %v), want same at the ISRC tier through a's third code", tier, same)
+	}
+	if _, same := sameItem(b, a, domain.Matcher{}); !same {
+		t.Error("the match is not symmetric")
+	}
+	if _, same := sameItem(a, c, domain.Matcher{}); same {
+		t.Error("two items sharing no ISRC were folded")
+	}
+
+	x := mkAlbum("Pseudonica", "Artist", domain.ProviderDeezer, "1", "00602557618280")
+	x.OtherUPCs = []string{"00602557618297"}
+	y := mkAlbum("Pseudonica Deluxe", "Artist", domain.ProviderAppleMusic, "2", "00602557618297")
+	if tier, same := sameItem(x, y, domain.Matcher{}); !same || tier != domain.EntityResolutionUPC {
+		t.Errorf("SameItem(x, y) = (%v, %v), want same at the UPC tier through x's second code", tier, same)
+	}
+}
+
+func TestSameItem_MusicBrainzKnowingAnyOfTheISRCsOfAnItemDecidesTheRecording(t *testing.T) {
+	a := mkTrack("Halo", "Beyonce", domain.ProviderDeezer, "1", "USSM10800001")
+	a.OtherISRCs = []string{"USSM10800002"}
+	b := mkTrack("Halo (Remastered)", "Beyonce", domain.ProviderAppleMusic, "2", "USSM10800005")
+	model := domain.Matcher{}.WithRecordings(domain.RecordingIndex{"USSM10800002": {"rec-1"}, "USSM10800005": {"rec-1"}})
+
+	if tier, same := sameItem(a, b, model); !same || tier != domain.EntityResolutionMBID {
+		t.Fatalf("SameItem = (%v, %v), want same at the MusicBrainz tier through a's second ISRC", tier, same)
+	}
+}
+
 func TestSameItem_MusicBrainzLinkingTwoISRCsToOneRecordingMeansSame(t *testing.T) {
 	a := mkTrack("Halo", "Beyonce", domain.ProviderDeezer, "1", "USSM10800001")
 	b := mkTrack("Halo (Remastered)", "Beyonce", domain.ProviderAppleMusic, "2", "USSM10800002")

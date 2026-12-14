@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/api/shared/music"
 	"slices"
 	"strings"
 )
@@ -67,13 +68,6 @@ func (f ItemFacts) ofKind(kind ResultKind) ItemFacts {
 		return ItemFacts{ISRCs: cleanAll(f.ISRCs, ValidISRC)}
 	}
 	return ItemFacts{UPCs: cleanAll(f.UPCs, ValidUPC)}
-}
-
-func (f ItemFacts) first(kind ResultKind) string {
-	if kind == ResultKindTrack {
-		return f.ISRCs[0]
-	}
-	return f.UPCs[0]
 }
 
 func cleanAll(raw []string, valid func(string) string) []string {
@@ -185,23 +179,76 @@ func fillResult(r SearchResult, facts map[SourceRef]ItemFacts) SearchResult {
 	if ownFacts(r).Has(r.Kind) {
 		return r
 	}
+	var stored []string
 	for _, ref := range sourceRefs(r) {
-		stored, ok := facts[ref]
-		if !ok || !stored.Has(r.Kind) {
-			continue
+		if f, ok := facts[ref]; ok {
+			stored = append(stored, f.valuesOf(r.Kind)...)
 		}
-		return withValue(r, stored.first(r.Kind))
 	}
+	slices.Sort(stored)
+	stored = slices.Compact(stored)
+	if len(stored) == 0 {
+		return r
+	}
+	return withValues(r, stored)
+}
+
+func withValues(r SearchResult, values []string) SearchResult {
+	if r.Kind == ResultKindTrack {
+		r.ISRC, r.OtherISRCs = values[0], slices.Clone(values[1:])
+		return r
+	}
+	r.UPC, r.OtherUPCs = values[0], slices.Clone(values[1:])
 	return r
 }
 
-func withValue(r SearchResult, value string) SearchResult {
-	if r.Kind == ResultKindTrack {
-		r.ISRC = value
-		return r
+func (f ItemFacts) valuesOf(kind ResultKind) []string {
+	if kind == ResultKindTrack {
+		return f.ISRCs
 	}
-	r.UPC = value
-	return r
+	return f.UPCs
+}
+
+func (r SearchResult) ISRCSet() []string {
+	return identifierSet(r.ISRC, r.OtherISRCs, music.CanonicalISRC)
+}
+
+func (r SearchResult) UPCSet() []string {
+	return identifierSet(r.UPC, r.OtherUPCs, strings.TrimSpace)
+}
+
+func identifierSet(primary string, others []string, canonical func(string) string) []string {
+	var set []string
+	for _, v := range append([]string{primary}, others...) {
+		if c := canonical(v); c != "" && !slices.Contains(set, c) {
+			set = append(set, c)
+		}
+	}
+	return set
+}
+
+func (r *SearchResult) CarryCodes(from ...SearchResult) {
+	var isrcs, upcs []string
+	for _, f := range from {
+		isrcs = append(isrcs, f.ISRCSet()...)
+		upcs = append(upcs, f.UPCSet()...)
+	}
+	r.OtherISRCs = remainder(music.CanonicalISRC(r.ISRC), isrcs)
+	r.OtherUPCs = remainder(strings.TrimSpace(r.UPC), upcs)
+}
+
+func remainder(primary string, all []string) []string {
+	var out []string
+	for _, v := range all {
+		if v != primary && !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func sharesAny(a, b []string) bool {
+	return slices.ContainsFunc(a, func(v string) bool { return slices.Contains(b, v) })
 }
 
 func DisagreeingSources(merged []SearchResult, known map[SourceRef]ItemFacts) []SourceRef {

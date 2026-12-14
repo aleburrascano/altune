@@ -183,7 +183,20 @@ func mergeInto(canonical, other domain.SearchResult, matchTier domain.EntityReso
 	merged.Explicit = mergedExplicit(canonical.Explicit, other.Explicit)
 	alignExplicitWithISRC(&merged, canonical, other)
 	carryFields(&merged, canonical, other)
+	carryCodes(&merged, canonical, other)
 	return merged
+}
+
+func carryCodes(merged *domain.SearchResult, canonical, other domain.SearchResult) {
+	if !hasConflictingISRCs(canonical, other) {
+		merged.CarryCodes(canonical, other)
+		return
+	}
+	source := canonical
+	if music.CanonicalISRC(merged.ISRC) == music.CanonicalISRC(other.ISRC) {
+		source = other
+	}
+	merged.CarryCodes(source)
 }
 
 func mergedCredit(canonical, other domain.SearchResult) string {

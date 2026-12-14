@@ -26,6 +26,8 @@ type SearchResult struct {
 	ReleaseGroupMBID MusicBrainzID
 	ArtistMBID       MusicBrainzID
 	UPC              string
+	OtherISRCs       []string
+	OtherUPCs        []string
 	Xref             map[Provider]string
 	Year             int
 	ReleaseDate      string
