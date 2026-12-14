@@ -23,12 +23,12 @@ run_build() {
 }
 
 run_build >/dev/null || fail "default build exited non-zero"
-grep -qE "^npx $work/wt/apps/expo expo export -p web( .*)? --clear( |$)" "$TOOL_LOG" ||
-  fail "default build did not run expo export --clear in apps/expo (shared Metro cache reuses another checkout's router root): $(cat "$TOOL_LOG")"
-grep -q '^npm' "$TOOL_LOG" && fail "default build ran npm"
+grep -qE "^npm $work/wt/apps/web run build$" "$TOOL_LOG" || fail "default build did not run npm run build in apps/web: $(cat "$TOOL_LOG")"
+grep -q '^npx' "$TOOL_LOG" && fail "default build ran npx"
 
 run_build APP=expo >/dev/null || fail "APP=expo build exited non-zero"
-grep -q "^npx .*expo export" "$TOOL_LOG" || fail "APP=expo did not export the Expo app"
+grep -qE "^npx $work/wt/apps/expo expo export -p web( .*)? --clear( |$)" "$TOOL_LOG" ||
+  fail "APP=expo did not run expo export --clear in apps/expo (shared Metro cache reuses another checkout's router root): $(cat "$TOOL_LOG")"
 
 run_build APP=web >/dev/null || fail "APP=web build exited non-zero"
 grep -qE "^npm $work/wt/apps/web run build$" "$TOOL_LOG" || fail "APP=web did not run npm run build in apps/web: $(cat "$TOOL_LOG")"

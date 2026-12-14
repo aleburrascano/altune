@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: "Web client to build. web reaches staging only, until the cutover."
+        description: "Web client to build and release to staging, then prod."
         type: choice
         options: [expo, web]
-        default: expo
+        default: web
 
 concurrency:
   group: deploy-web
@@ -29,7 +29,7 @@ jobs:
     runs-on: host
     timeout-minutes: 90
     env:
-      APP: ${{ github.event.inputs.app || 'expo' }}
+      APP: ${{ github.event.inputs.app || 'web' }}
     steps:
       - name: checkout
         run: |
@@ -59,7 +59,6 @@ jobs:
         run: bash "$WT/scripts/release/web/deploy-web-smoke.sh"
 
       - name: build prod
-        if: env.APP == 'expo'
         id: prod_build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
@@ -67,7 +66,6 @@ jobs:
         run: bash "$WT/scripts/release/web/web-build.sh"
 
       - name: record the live prod release
-        if: env.APP == 'expo'
         id: previous
         run: |
           prev=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" 'readlink ~/altune-web/prod/current || true')
@@ -75,11 +73,9 @@ jobs:
           echo "prod serves ${prev##*/}"
 
       - name: release prod
-        if: env.APP == 'expo'
         run: bash "$WT/scripts/release/web/web-ship.sh" prod ${{ github.sha }}
 
       - name: smoke prod
-        if: env.APP == 'expo'
         id: smoke_prod
         env:
           HOSTS: ${{ env.PROD_HOSTS }}
@@ -88,7 +84,7 @@ jobs:
         run: bash "$WT/scripts/release/web/deploy-web-smoke.sh"
 
       - name: roll back prod
-        if: failure() && env.APP == 'expo' && steps.previous.outputs.sha != '' && steps.previous.outputs.sha != github.sha
+        if: failure() && steps.previous.outputs.sha != '' && steps.previous.outputs.sha != github.sha
         run: |
           set -euo pipefail
           . "$WT/scripts/release/web/web-app.sh"
@@ -103,7 +99,8 @@ jobs:
           entry=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
             "grep -oE '$WEB_ANY_ENTRY_ERE' ~/altune-web/prod/current/index.html | head -1")
           [ -n "$entry" ] || { echo "::error::rolled-back release $prev has no entry bundle in index.html"; exit 1; }
-          HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/release/web/deploy-web-smoke.sh"
+          case "$entry" in *_expo/*) prev_app=expo ;; *) prev_app=web ;; esac
+          APP=$prev_app HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/release/web/deploy-web-smoke.sh"
           echo "::warning::prod smoke failed for ${{ github.sha }}; prod is rolled back to $prev and its smoke passed"
 
       - name: clean up

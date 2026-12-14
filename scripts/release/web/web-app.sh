@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export WEB_ANY_ENTRY_ERE='/?(_expo/static/js/web/entry-[0-9a-f]+|assets/index-[A-Za-z0-9_-]+)\.js'
 
-case "${APP:-expo}" in
+case "${APP:-web}" in
   expo)
     export WEB_APP_DIR=apps/expo
     export WEB_ENTRY_ERE='/_expo/static/js/web/entry-[0-9a-f]+\.js'
