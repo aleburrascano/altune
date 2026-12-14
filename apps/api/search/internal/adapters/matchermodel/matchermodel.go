@@ -13,6 +13,8 @@ const FormatVersion = 1
 var errVersion = errors.New("same-item model: unsupported version")
 
 type HeldOut struct {
+	PairSource     string  `json:"pair_metrics_source"`
+	ReplaySource   string  `json:"replay_metrics_source"`
 	Folds          int     `json:"folds"`
 	Lambda         float64 `json:"lambda"`
 	Positives      int     `json:"positives"`
@@ -27,14 +29,14 @@ type HeldOut struct {
 	FalseMerges    int     `json:"false_merges"`
 }
 
-type Floors struct {
-	AtOne              int      `json:"search_at_one"`
-	Found              int      `json:"search_found"`
-	MRR                float64  `json:"search_mrr"`
-	SearchDupTop10     int      `json:"search_oracle_duplicates_top10"`
-	SplitPairs         int      `json:"discography_split_pairs"`
-	FalseMerges        int      `json:"false_merges"`
-	AcceptedRegression []string `json:"accepted_regression,omitempty"`
+const (
+	CrossValidated = "cross_validated"
+	InSample       = "in_sample"
+)
+
+type Gate struct {
+	BootstrapDraws int     `json:"bootstrap_draws"`
+	IntervalLevel  float64 `json:"interval_level"`
 }
 
 type Document struct {
@@ -47,7 +49,7 @@ type Document struct {
 	Cutoff           float64   `json:"cutoff"`
 	TrainingDataHash string    `json:"training_data_hash"`
 	HeldOut          HeldOut   `json:"held_out"`
-	Floors           Floors    `json:"floors"`
+	Gate             Gate      `json:"gate"`
 }
 
 func Parse(raw []byte) (Document, domain.Matcher, error) {

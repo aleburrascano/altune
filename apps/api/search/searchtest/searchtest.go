@@ -44,6 +44,7 @@ var (
 	NewResult            = memory.NewResult
 	NewTracker           = memory.NewTracker
 	NewUnreleasedService = service.NewUnreleasedService
+	ResultSignature      = domain.ResultSignature
 	SearchProviders      = domain.SearchProviders
 	WithAlbum            = memory.WithAlbum
 	WithDuration         = memory.WithDuration
