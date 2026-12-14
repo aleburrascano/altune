@@ -1,9 +1,8 @@
 package wiring
 
 import (
-	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/adapters/votesmodel"
 	"altune/api/search/internal/domain"
+	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/shared/background"
@@ -50,39 +49,39 @@ func (l *modelLoader) sync(ctx context.Context) {
 func (l *modelLoader) syncKind(ctx context.Context, kind domain.ModelKind) {
 	readCtx, cancel := context.WithTimeout(ctx, modelRegistryTimeout)
 	defer cancel()
-	version, found, err := l.registry.Live(readCtx, kind)
+	served, err := learning.ServedModel(readCtx, l.registry, acceptance{live: l.live}, kind)
 	switch {
 	case err != nil:
 		l.keep(ctx, kind, "the registry read failed", err)
-	case !found:
-		l.keep(ctx, kind, "the registry has no live pointer", nil)
-	case l.serving[kind] == version.ID:
+	case served.Embedded():
+		l.keep(ctx, kind, served.Note, nil)
+	case l.serving[kind] == served.Version.ID && served.Note != "":
+		l.keep(ctx, kind, served.Note, nil)
+	case l.serving[kind] == served.Version.ID:
 		delete(l.lastNote, kind)
 	default:
-		if err := l.install(kind, version.Document); err != nil {
-			l.keep(ctx, kind, "the registry model was refused, id "+version.ID.String(), err)
+		if err := l.install(kind, served.Version.Document); err != nil {
+			l.keep(ctx, kind, "the registry model was refused, id "+served.Version.ID.String(), err)
 			return
 		}
-		l.serving[kind] = version.ID
-		l.note(ctx, kind, "loaded:"+version.ID.String(), slog.LevelInfo, "serving the registry model", nil)
+		l.serving[kind] = served.Version.ID
+		l.note(ctx, kind, "loaded:"+served.Version.ID.String()+served.Note, slog.LevelInfo, "serving the registry model", nil)
 	}
 }
 
 func (l *modelLoader) install(kind domain.ModelKind, document []byte) error {
+	accept := acceptance{live: l.live}
 	switch kind {
 	case domain.ModelKindSameItem:
-		_, matcher, err := matchermodel.Parse(document)
+		_, matcher, err := accept.Matcher(document)
 		if err != nil {
-			return fmt.Errorf("parse the registry same-item model: %w", err)
+			return fmt.Errorf("accept the registry same-item model: %w", err)
 		}
 		l.holder.SwapMatcher(matcher)
 	case domain.ModelKindVotes:
-		_, votes, err := votesmodel.Parse(document)
+		_, votes, err := accept.Votes(document)
 		if err != nil {
-			return fmt.Errorf("parse the registry ranking votes: %w", err)
-		}
-		if err := RequireVotesForLiveProviders(votes, l.live); err != nil {
-			return fmt.Errorf("check the registry ranking votes: %w", err)
+			return fmt.Errorf("accept the registry ranking votes: %w", err)
 		}
 		l.holder.SwapVotes(votes)
 	default:

@@ -133,13 +133,13 @@ func fallbackCases() map[string]fallbackCase {
 		}, "registry read failed"},
 		"document that does not parse": {func(t *testing.T, rig loaderRig) {
 			rig.publish(t, domain.ModelKindSameItem, []byte(`{"version":1,"surprise":true}`))
-		}, "was refused"},
+		}, "own acceptance"},
 		"feature list that does not match the code": {func(t *testing.T, rig loaderRig) {
 			rig.publish(t, domain.ModelKindSameItem, []byte(`{"version":1,"features":["nope"],"weights":[1],"means":[0],"scales":[1],"bias":0,"cutoff":0.5,"training_data_hash":"h","held_out":{},"floors":{}}`))
-		}, "was refused"},
+		}, "own acceptance"},
 		"votes without a weight for a live provider": {func(t *testing.T, rig loaderRig) {
 			rig.publishVotes(t, zeroTheSpotifyVote)
-		}, "was refused"},
+		}, "own acceptance"},
 	}
 }
 
@@ -202,8 +202,24 @@ func TestModelLoader_ReloadKeepsTheGoodModelWhenTheNewOneIsBad(t *testing.T) {
 	if got := rig.holder.Current().Matcher.Cutoff(); got != 0.2 {
 		t.Fatalf("cutoff = %v, want the good model's 0.2 kept", got)
 	}
-	if n := strings.Count(rig.logged(), "was refused"); n != 1 {
+	if n := strings.Count(rig.logged(), "own acceptance"); n != 1 {
 		t.Errorf("the refusal was logged %d times, want once", n)
+	}
+}
+
+func TestModelLoader_ABadLiveDocumentAtStartupFallsBackToTheNewestVersionThatPasses(t *testing.T) {
+	rig := newLoaderRig(t)
+	rig.publishMatcher(t, 0.2)
+	good := rig.publishMatcher(t, 0.3)
+	rig.publish(t, domain.ModelKindSameItem, []byte(`{"version":9}`))
+
+	rig.loader.Sync(t.Context())
+
+	if got := rig.holder.Current().Matcher.Cutoff(); got != 0.3 {
+		t.Fatalf("cutoff = %v, want 0.3 of the newest version that passes, not the embedded model's", got)
+	}
+	if !strings.Contains(rig.logged(), "version "+good.String()+" is served") {
+		t.Errorf("the log does not name version %d:\n%s", good, rig.logged())
 	}
 }
 

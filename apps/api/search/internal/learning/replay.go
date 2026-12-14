@@ -12,8 +12,16 @@ import (
 )
 
 type Ranker struct {
-	Name string
-	Rank func(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult
+	Name   string
+	Rank   func(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult
+	Stored func(perProvider [][]domain.SearchResult, relevance domain.Relevance) []domain.SearchResult
+}
+
+func (k Ranker) rankRecord(rec capture.Record, groups [][]domain.SearchResult) []domain.SearchResult {
+	if rec.Relevance != nil && k.Stored != nil {
+		return k.Stored(groups, rec.Relevance)
+	}
+	return k.Rank(groups, rec.QueryNorm)
 }
 
 type Score struct {
@@ -105,7 +113,7 @@ func CompareAgainst(records []capture.Record, served Ranker, others []Ranker, re
 		truth := WithFacts(rec.Providers, rec.Facts)
 		positions := make([]int, len(rankers))
 		for i, r := range rankers {
-			ranked := r.Rank(rec.Providers, rec.QueryNorm)
+			ranked := r.rankRecord(rec, rec.Providers)
 			if i == 0 {
 				c.Duplicates.observe(rec.QueryNorm, ranked, globalID)
 				c.Oracle.observe(rec.QueryNorm, ranked, OracleKey)
@@ -115,7 +123,7 @@ func CompareAgainst(records []capture.Record, served Ranker, others []Ranker, re
 			c.Scores[i].add(positions[i])
 		}
 		if c.WithFacts != nil {
-			ranked := served.Rank(WithFacts(rec.Providers, rec.Facts), rec.QueryNorm)
+			ranked := served.rankRecord(rec, WithFacts(rec.Providers, rec.Facts))
 			c.WithFacts.add(tap.positionIn(ranked))
 			c.DuplicatesWithFacts.observe(rec.QueryNorm, ranked, globalID)
 			c.OracleWithFacts.observe(rec.QueryNorm, ranked, OracleKey)

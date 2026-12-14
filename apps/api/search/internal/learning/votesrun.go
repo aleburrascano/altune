@@ -29,6 +29,7 @@ type VotesLive struct {
 	Document votesmodel.Document
 	Votes    domain.Votes
 	Matcher  domain.Matcher
+	Served   Served
 }
 
 type foldResult struct {

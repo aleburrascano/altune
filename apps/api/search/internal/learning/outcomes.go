@@ -21,6 +21,8 @@ type queryOutcome struct {
 func servedRanker(matcher domain.Matcher, votes domain.Votes) Ranker {
 	return Ranker{Name: "served", Rank: func(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
 		return service.RankAsServed(perProvider, queryNorm, service.RankOptions{Matcher: matcher, Votes: votes})
+	}, Stored: func(perProvider [][]domain.SearchResult, relevance domain.Relevance) []domain.SearchResult {
+		return service.RankAsServed(perProvider, "", service.RankOptions{Matcher: matcher, Votes: votes, Relevance: relevance})
 	}}
 }
 
@@ -44,7 +46,7 @@ func queryOutcomes(records []capture.Record, served Ranker, names []string, reco
 		tap := resolveTap(rec)
 		for _, name := range names {
 			one := Score{Taps: 1}
-			one.add(tap.positionIn(served.Rank(Without(rec.Providers, name), rec.QueryNorm)))
+			one.add(tap.positionIn(served.rankRecord(rec, Without(rec.Providers, name))))
 			o.withoutAtOne = append(o.withoutAtOne, float64(one.AtOne))
 			o.withoutFound = append(o.withoutFound, float64(one.Found))
 			o.withoutRR = append(o.withoutRR, one.MRR)

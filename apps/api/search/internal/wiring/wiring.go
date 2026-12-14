@@ -190,6 +190,7 @@ type recordingAuthority interface {
 
 type Module struct {
 	refit           *learning.Refitter
+	collector       *learning.Collector
 	models          *service.ModelHolder
 	handler         *handler.DiscoveryHandler
 	Search          *service.SearchService
@@ -213,6 +214,15 @@ func (m *Module) ReleaseListings(ctx context.Context, provider, externalID strin
 		byProvider[domain.Provider(name)] = id
 	}
 	return m.artist.AlbumListings(ctx, domain.Provider(provider), externalID, byProvider)
+}
+
+func (m *Module) HasTrainingCapture() bool { return m.collector != nil }
+
+func (m *Module) CaptureTraining(ctx context.Context) error {
+	if err := m.collector.Run(ctx); err != nil {
+		return fmt.Errorf("capture the training records: %w", err)
+	}
+	return nil
 }
 
 func (m *Module) HasModelRefit() bool { return m.refit != nil }
@@ -287,8 +297,13 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil && !errors.Is(err, errRefitUnavailable) {
 		return nil, err
 	}
+	collector, err := newCollector(w, services.Artist)
+	if err != nil && !errors.Is(err, errCaptureUnavailable) {
+		return nil, err
+	}
 	return &Module{
 		refit:           refit,
+		collector:       collector,
 		models:          w.models,
 		handler:         discoveryHandler,
 		Search:          services.Search,

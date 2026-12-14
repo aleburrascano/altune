@@ -22,5 +22,6 @@ func NewRankingExperiments(cfg RankingConfig, bg *background.Tracker) *RankingEx
 }
 
 func (r *RankingExperiments) RankOptions() RankOptions {
-	return RankOptions(r.models.Current())
+	current := r.models.Current()
+	return RankOptions{Matcher: current.Matcher, Votes: current.Votes}
 }

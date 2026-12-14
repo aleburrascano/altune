@@ -90,6 +90,20 @@ func TestPostgresFactsRepository_KeepsTheRepoContract(t *testing.T) {
 	})
 }
 
+func TestPostgresTrainingStore_KeepsTheTrainingContract(t *testing.T) {
+	pool := dbtest.Pool(t)
+	contracttest.TrainingStoreContract(t, func(t *testing.T) contracttest.TrainingStoreUnderTest {
+		wipe := func() {
+			ctx := timingtest.CleanupContext(t)
+			_, _ = pool.Exec(ctx, `DELETE FROM search_training_records WHERE query_group = 'group-1'`)
+			_, _ = pool.Exec(ctx, `DELETE FROM search_training_pages WHERE seed LIKE 'deezer:%' AND tapped_at >= '2099-01-01'`)
+		}
+		wipe()
+		t.Cleanup(wipe)
+		return persistence.NewPostgresTrainingStore(pool)
+	})
+}
+
 func TestPostgresModelRegistry_KeepsTheRegistryContract(t *testing.T) {
 	pool := dbtest.Pool(t)
 	contracttest.ModelRegistryContract(t, func(t *testing.T) contracttest.ModelRegistryUnderTest {

@@ -95,6 +95,7 @@ export function useResultTap(page: SearchPage | undefined): ResultTap {
             kind: enumOf(RESULT_PICKED_KIND, hit.kind),
             was_top_result: top !== null && top === hit.resultSignature,
             via: 'click',
+            result_signature: hit.resultSignature,
           },
           searchId ?? undefined,
         ),

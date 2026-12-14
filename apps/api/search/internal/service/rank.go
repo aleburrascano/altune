@@ -11,7 +11,7 @@ type scored struct {
 }
 
 func RankWith(entities []Entity, queryNorm string, opts RankOptions) []domain.SearchResult {
-	results := rankScored(entities, queryNorm, opts.Votes)
+	results := rankScored(entities, queryNorm, opts)
 	out := make([]domain.SearchResult, len(results))
 	for i, s := range results {
 		out[i] = s.result
@@ -19,14 +19,14 @@ func RankWith(entities []Entity, queryNorm string, opts RankOptions) []domain.Se
 	return out
 }
 
-func rankScored(entities []Entity, queryNorm string, votes domain.Votes) []scored {
-	eligible, rows := VoteRows(entities, queryNorm)
+func rankScored(entities []Entity, queryNorm string, opts RankOptions) []scored {
+	eligible, rows := voteRows(entities, queryNorm, opts.Relevance)
 
 	results := make([]scored, len(eligible))
 	for i, e := range eligible {
 		r := e.Result
 		results[i] = scored{result: r, key: domain.Key{
-			Score:    votes.Score(rows[i]),
+			Score:    opts.Votes.Score(rows[i]),
 			Subtitle: r.Subtitle,
 			Title:    r.Title,
 		}}
@@ -37,14 +37,18 @@ func rankScored(entities []Entity, queryNorm string, votes domain.Votes) []score
 }
 
 func VoteRows(entities []Entity, queryNorm string) ([]Entity, [][]float64) {
+	return voteRows(entities, queryNorm, nil)
+}
+
+func voteRows(entities []Entity, queryNorm string, stored domain.Relevance) ([]Entity, [][]float64) {
 	eligible := make([]Entity, 0, len(entities))
 	for _, e := range entities {
-		if domain.SharesQueryWord(e.Result, queryNorm) && hasBrowseableSource(e.Result) {
+		if eligibleFor(e.Result, queryNorm, stored) && hasBrowseableSource(e.Result) {
 			eligible = append(eligible, e)
 		}
 	}
 
-	scorer := domain.NewScorer(queryNorm, resultsOf(eligible))
+	relevance := relevanceOf(queryNorm, stored, eligible)
 	width := domain.VoteFeatureCount()
 	flat := make([]float64, width*len(eligible))
 	rows := make([][]float64, len(eligible))
@@ -53,15 +57,38 @@ func VoteRows(entities []Entity, queryNorm string) ([]Entity, [][]float64) {
 		domain.FillVoteFeatures(rows[i], domain.VoteInputs{
 			BestRank:          e.BestRank,
 			TopPick:           e.Result.Extras.TopPick,
-			Relevance:         scorer.Score(e.Result),
+			Relevance:         relevance(e.Result),
 			LowConfidenceTail: isLowConfidenceTail(e.Result),
 		})
 	}
 	return eligible, rows
 }
 
+func eligibleFor(r domain.SearchResult, queryNorm string, stored domain.Relevance) bool {
+	if stored == nil {
+		return domain.SharesQueryWord(r, queryNorm)
+	}
+	_, ok := stored.Of(r)
+	return ok
+}
+
+func relevanceOf(queryNorm string, stored domain.Relevance, eligible []Entity) func(domain.SearchResult) float64 {
+	if stored != nil {
+		return func(r domain.SearchResult) float64 {
+			score, _ := stored.Of(r)
+			return score
+		}
+	}
+	return domain.NewScorer(queryNorm, resultsOf(eligible)).Score
+}
+
 func VoteSlate(perProvider [][]domain.SearchResult, queryNorm string, model domain.Matcher) ([]domain.SearchResult, [][]float64) {
 	eligible, rows := VoteRows(Merge(perProvider, model), queryNorm)
+	return resultsOf(eligible), rows
+}
+
+func VoteSlateStored(perProvider [][]domain.SearchResult, stored domain.Relevance, model domain.Matcher) ([]domain.SearchResult, [][]float64) {
+	eligible, rows := voteRows(Merge(perProvider, model), "", stored)
 	return resultsOf(eligible), rows
 }
 
@@ -126,8 +153,9 @@ func foldArtistCards(ranked []domain.SearchResult) []domain.SearchResult {
 }
 
 type RankOptions struct {
-	Matcher domain.Matcher
-	Votes   domain.Votes
+	Matcher   domain.Matcher
+	Votes     domain.Votes
+	Relevance domain.Relevance
 }
 
 func RankByProviderOrder(perProvider [][]domain.SearchResult, model domain.Matcher) []domain.SearchResult {

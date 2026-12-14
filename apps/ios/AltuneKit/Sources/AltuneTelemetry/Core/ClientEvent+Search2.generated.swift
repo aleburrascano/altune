@@ -159,6 +159,7 @@ extension ClientEvent {
         section: EventResultPickedSection?? = nil,
         wasTopResult: Bool?? = nil,
         via: EventResultPickedVia?? = nil,
+        resultSignature: String?? = nil,
         searchID: String? = nil
     ) -> ClientEvent {
         ClientEvent(
@@ -170,6 +171,7 @@ extension ClientEvent {
                 "section": EventPayload.field(section),
                 "was_top_result": EventPayload.field(wasTopResult),
                 "via": EventPayload.field(via),
+                "result_signature": EventPayload.field(resultSignature),
             ])
         )
     }

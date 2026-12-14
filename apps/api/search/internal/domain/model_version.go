@@ -19,6 +19,7 @@ var (
 	ErrModelKindUnknown = errors.New("model registry: unknown model kind")
 	ErrModelNotFound    = errors.New("model registry: no such model version of that kind")
 	ErrModelInvalid     = errors.New("model registry: a model needs a JSON object document, a training data hash, an author and a reason")
+	ErrModelPinned      = errors.New("model registry: the kind is pinned by an operator; unpin it before publishing")
 )
 
 func ParseModelKind(raw string) (ModelKind, error) {
@@ -52,6 +53,7 @@ func (id ModelID) String() string { return strconv.FormatInt(int64(id), 10) }
 type ModelVersion struct {
 	ID       ModelID
 	Document []byte
+	Pinned   bool
 }
 
 type ModelListing struct {
@@ -61,6 +63,7 @@ type ModelListing struct {
 	Reason           string
 	TrainingDataHash string
 	Live             bool
+	Pinned           bool
 }
 
 const MaxModelListing = 200

@@ -61,7 +61,7 @@ func validateDiscoverySearch(c *Config) error {
 		"DISCOVERY_FACTS_TIMEOUT":         c.DiscoveryFactsTimeout,
 		"DISCOVERY_FACTS_WRITE_TIMEOUT":   c.DiscoveryFactsWriteTimeout,
 		"DISCOVERY_MODEL_RELOAD_INTERVAL": c.DiscoveryModelReloadInterval,
-		"DISCOVERY_REFIT_INTERVAL":        c.DiscoveryRefitInterval,
+		"DISCOVERY_CAPTURE_INTERVAL":      c.DiscoveryCaptureInterval,
 	} {
 		if ttl <= 0 {
 			return fmt.Errorf("%s must be positive, got %s", key, ttl)

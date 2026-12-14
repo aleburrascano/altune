@@ -233,9 +233,15 @@ func (s *signalSearch) click(signature string, position int, after time.Duration
 		domain.Field(domain.PayloadKeyResultSignature, signature), domain.Field("kind", "track"), domain.Field("position", position))
 }
 
-func (s *signalSearch) pick(position int, via string, after time.Duration) {
+func (s *signalSearch) pick(signature string, position int, via string, after time.Duration) {
 	s.t.Helper()
-	s.then(domain.InteractionTypeResultPicked, after, domain.Field("position", position), domain.Field("kind", "track"), domain.Field("via", via))
+	s.then(domain.InteractionTypeResultPicked, after,
+		domain.Field(domain.PayloadKeyResultSignature, signature), domain.Field("position", position), domain.Field("kind", "track"), domain.Field("via", via))
+}
+
+func (s *signalSearch) pickWithoutSignature(position int, after time.Duration) {
+	s.t.Helper()
+	s.then(domain.InteractionTypeResultPicked, after, domain.Field("position", position), domain.Field("kind", "track"), domain.Field("via", "click"))
 }
 
 func (s *signalSearch) end(refinedMs int, noPick bool, after time.Duration) {
@@ -273,7 +279,7 @@ func TestPostgresEventStore_Signals_ClickAndPickOfOneResultInOneSearchAreOneTapA
 	base := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
 	first := startSearch(ctx, t, store, user, tag+"a", base, "track|a|x", "track|a|y")
 	first.click("track|a|y", 1, time.Second)
-	first.pick(1, "click", 2*time.Second)
+	first.pick("track|a|y", 1, "click", 2*time.Second)
 	second := startSearch(ctx, t, store, user, tag+"a", base.Add(time.Hour), "track|a|x", "track|a|y")
 	second.click("track|a|y", 1, time.Second)
 
@@ -287,7 +293,7 @@ func TestPostgresEventStore_Signals_ClickAndPickOfOneResultInOneSearchAreOneTapA
 	}
 }
 
-func TestPostgresEventStore_Signals_APickWithoutAClickResolvesToTheShownResultAtItsPosition(t *testing.T) {
+func TestPostgresEventStore_Signals_APickIsNamedByItsSignatureNeverByItsPosition(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
@@ -295,14 +301,14 @@ func TestPostgresEventStore_Signals_APickWithoutAClickResolvesToTheShownResultAt
 	user := newEventTestUser(ctx, t, pool)
 	tag := "pick-" + ids.Real().String() + " "
 	base := time.Date(2099, 2, 1, 0, 0, 0, 0, time.UTC)
-	added := startSearch(ctx, t, store, user, tag+"added", base, "track|p|x", "track|p|y")
-	added.pick(1, "library_add", time.Second)
-	opened := startSearch(ctx, t, store, user, tag+"opened", base.Add(time.Hour), "track|q|x", "track|q|y")
-	opened.pick(0, "click", time.Second)
-	unknown := startSearch(ctx, t, store, user, tag+"unknown via", base.Add(2*time.Hour), "track|r|x")
-	unknown.pick(0, "swipe", time.Second)
-	beyond := startSearch(ctx, t, store, user, tag+"beyond", base.Add(3*time.Hour), "track|s|x")
-	beyond.pick(7, "click", time.Second)
+	sectionRelative := startSearch(ctx, t, store, user, tag+"section", base, "track|p|x", "track|p|y", "track|p|z")
+	sectionRelative.pick("track|p|z", 0, "click", time.Second)
+	added := startSearch(ctx, t, store, user, tag+"added", base.Add(time.Hour), "track|q|x", "track|q|y")
+	added.pick("track|q|y", 0, "library_add", time.Second)
+	noSignature := startSearch(ctx, t, store, user, tag+"nosig", base.Add(2*time.Hour), "track|r|x", "track|r|y")
+	noSignature.pickWithoutSignature(0, time.Second)
+	unknown := startSearch(ctx, t, store, user, tag+"unknown via", base.Add(3*time.Hour), "track|s|x")
+	unknown.pick("track|s|x", 0, "swipe", time.Second)
 
 	got := signalsOf(ctx, t, store, tag)
 
@@ -310,9 +316,9 @@ func TestPostgresEventStore_Signals_APickWithoutAClickResolvesToTheShownResultAt
 	for _, tap := range got.Taps {
 		signatures[tap.QueryNorm] = tap.Signature
 	}
-	want := map[string]string{tag + "added": "track|p|y", tag + "opened": "track|q|x"}
+	want := map[string]string{tag + "section": "track|p|z", tag + "added": "track|q|y"}
 	if !maps.Equal(signatures, want) {
-		t.Errorf("taps by query = %v, want %v: an unknown via and a position past the shown results teach nothing", signatures, want)
+		t.Errorf("taps by query = %v, want %v: a section-relative position, a missing signature and an unknown via name nothing but the signature a pick carries", signatures, want)
 	}
 }
 
@@ -329,7 +335,7 @@ func TestPostgresEventStore_Signals_ARefineWithoutAPickRefusesTheTopShownResult(
 	left := startSearch(ctx, t, store, user, tag+"left", base.Add(time.Hour), "track|left|x")
 	left.then(domain.InteractionTypeSearchEnded, time.Second, domain.Field("no_pick", true))
 	picked := startSearch(ctx, t, store, user, tag+"picked", base.Add(2*time.Hour), "track|picked|x")
-	picked.pick(0, "click", time.Second)
+	picked.pick("track|picked|x", 0, "click", time.Second)
 	picked.end(900, false, 2*time.Second)
 	clickedThenRefined := startSearch(ctx, t, store, user, tag+"clicked", base.Add(3*time.Hour), "track|c|x")
 	clickedThenRefined.click("track|c|x", 0, time.Second)

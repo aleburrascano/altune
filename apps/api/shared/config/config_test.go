@@ -2038,7 +2038,7 @@ func TestLoad_DiscoverySearchProviders(t *testing.T) {
 }
 
 func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
-	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL", "DISCOVERY_REFIT_INTERVAL"} {
+	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL", "DISCOVERY_CAPTURE_INTERVAL"} {
 		for _, value := range []string{"0s", "-1m"} {
 			t.Run(key+"="+value, func(t *testing.T) {
 				setEnv(t, validConfigEnv(nil))
@@ -2052,14 +2052,14 @@ func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
 	}
 }
 
-func TestLoad_DiscoveryRefitRunsDailyByDefault(t *testing.T) {
+func TestLoad_TrainingCaptureRunsHourlyByDefault(t *testing.T) {
 	setEnv(t, validConfigEnv(nil))
 
 	cfg, err := config.Load()
 	requireLoaded(t, err)
 
-	if cfg.DiscoveryRefitInterval != 24*time.Hour {
-		t.Errorf("DiscoveryRefitInterval = %v, want 24h", cfg.DiscoveryRefitInterval)
+	if cfg.DiscoveryCaptureInterval != time.Hour {
+		t.Errorf("DiscoveryCaptureInterval = %v, want 1h", cfg.DiscoveryCaptureInterval)
 	}
 }
 

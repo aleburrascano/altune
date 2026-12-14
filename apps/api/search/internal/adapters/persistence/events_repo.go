@@ -197,16 +197,6 @@ const shownSlatesCTE = `shown AS (
 	)`
 
 var tapsSQL = fmt.Sprintf(`WITH `+shownSlatesCTE+`,
-	picked AS (
-		SELECT search_id,
-			COALESCE(payload->>'kind', '') AS kind,
-			CASE WHEN payload->>'position' ~ '^[0-9]{1,4}$' THEN (payload->>'position')::int END AS position,
-			occurred_at
-		FROM search_events
-		WHERE event_type = $3
-			AND search_id IS NOT NULL
-			AND payload->>'via' IN ('click', 'library_add')
-	),
 	signals AS (
 		SELECT search_id,
 			query_norm,
@@ -221,10 +211,18 @@ var tapsSQL = fmt.Sprintf(`WITH `+shownSlatesCTE+`,
 			AND jsonb_typeof(payload->'%[2]s') = 'string'
 			AND payload->>'%[2]s' <> ''
 		UNION ALL
-		SELECT p.search_id, s.query_norm, p.kind, s.signatures->>p.position, p.position, p.occurred_at
-		FROM picked p
+		SELECT p.search_id,
+			s.query_norm,
+			COALESCE(p.payload->>'kind', ''),
+			p.payload->>'%[2]s',
+			CASE WHEN p.payload->>'position' ~ '^[0-9]{1,4}$' THEN (p.payload->>'position')::int ELSE 0 END,
+			p.occurred_at
+		FROM search_events p
 		JOIN shown s ON s.search_id = p.search_id
-		WHERE p.position IS NOT NULL AND s.signatures->>p.position IS NOT NULL
+		WHERE p.event_type = $3
+			AND p.payload->>'via' IN ('click', 'library_add')
+			AND jsonb_typeof(p.payload->'%[2]s') = 'string'
+			AND p.payload->>'%[2]s' <> ''
 	)
 	SELECT DISTINCT ON (search_id, signature) search_id, query_norm, kind, signature, position, tapped_at
 	FROM signals

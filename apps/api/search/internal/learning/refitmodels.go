@@ -28,35 +28,37 @@ func (r modelSteps) liveModels(ctx context.Context) (MatcherLive, VotesLive, err
 }
 
 func (r modelSteps) liveMatcher(ctx context.Context) (MatcherLive, error) {
-	version, found, err := r.d.Registry.Live(ctx, domain.ModelKindSameItem)
+	served, err := ServedModel(ctx, r.d.Registry, r.d.Accept, domain.ModelKindSameItem)
 	if err != nil {
-		return MatcherLive{}, fmt.Errorf("read the live same-item model: %w", err)
+		return MatcherLive{}, err
 	}
-	if !found {
-		return r.d.Embedded.Matcher, nil
+	if served.Embedded() {
+		embedded := r.d.Embedded.Matcher
+		embedded.Served = served
+		return embedded, nil
 	}
-	doc, matcher, err := matchermodel.Parse(version.Document)
+	doc, matcher, err := r.d.Accept.Matcher(served.Version.Document)
 	if err != nil {
-		return MatcherLive{}, fmt.Errorf("read the live same-item model %s: %w", version.ID, err)
+		return MatcherLive{}, fmt.Errorf("read the served same-item model %s: %w", served.Version.ID, err)
 	}
-	return MatcherLive{Document: doc, Matcher: matcher}, nil
+	return MatcherLive{Document: doc, Matcher: matcher, Served: served}, nil
 }
 
 func (r modelSteps) liveVotes(ctx context.Context, matcher MatcherLive) (VotesLive, error) {
-	version, found, err := r.d.Registry.Live(ctx, domain.ModelKindVotes)
+	served, err := ServedModel(ctx, r.d.Registry, r.d.Accept, domain.ModelKindVotes)
 	if err != nil {
-		return VotesLive{}, fmt.Errorf("read the live votes: %w", err)
+		return VotesLive{}, err
 	}
-	if !found {
+	if served.Embedded() {
 		embedded := r.d.Embedded.Votes
-		embedded.Matcher = matcher.Matcher
+		embedded.Matcher, embedded.Served = matcher.Matcher, served
 		return embedded, nil
 	}
-	doc, votes, err := votesmodel.Parse(version.Document)
+	doc, votes, err := r.d.Accept.Votes(served.Version.Document)
 	if err != nil {
-		return VotesLive{}, fmt.Errorf("read the live votes %s: %w", version.ID, err)
+		return VotesLive{}, fmt.Errorf("read the served votes %s: %w", served.Version.ID, err)
 	}
-	return VotesLive{Document: doc, Votes: votes, Matcher: matcher.Matcher}, nil
+	return VotesLive{Document: doc, Votes: votes, Matcher: matcher.Matcher, Served: served}, nil
 }
 
 func servedMatcherOf(encoded []byte, fallback domain.Matcher) domain.Matcher {
@@ -65,6 +67,11 @@ func servedMatcherOf(encoded []byte, fallback domain.Matcher) domain.Matcher {
 		return fallback
 	}
 	return matcher
+}
+
+func withGate(s step, g Gate) step {
+	s.gate = g
+	return s
 }
 
 func idle(kind domain.ModelKind, p plan) step {
@@ -87,15 +94,15 @@ func (r modelSteps) matcherStep(p plan, live MatcherLive, votes VotesLive, input
 	case planRefit:
 		opt := r.d.Matcher
 		opt.Votes = votes.Votes
-		out, err := RefitMatcher(input.records, live, input.recordings, opt, input.hash)
+		out, err := RefitMatcher(input.records, input.pages, live, input.recordings, opt, input.hash)
 		if err != nil {
 			return failed(domain.ModelKindSameItem, err)
 		}
 		if !out.Gate.Adopt {
-			return step{kind: domain.ModelKindSameItem, verdict: out.Gate.Reason}
+			return step{kind: domain.ModelKindSameItem, verdict: out.Gate.Reason, gate: out.Gate}
 		}
-		return encodeMatcher(out.Document, input.hash, out.Gate.Reason, out.Gate.Reason)
-	case planUnchanged, planNoNewTaps:
+		return withGate(encodeMatcher(out.Document, input.hash, out.Gate.Reason, out.Gate.Reason), out.Gate)
+	case planUnchanged, planNoNewTaps, planPinned:
 		return idle(domain.ModelKindSameItem, p)
 	}
 	return idle(domain.ModelKindSameItem, p)
@@ -124,10 +131,10 @@ func (r modelSteps) votesStep(p plan, live VotesLive, input refitData) step {
 			return failed(domain.ModelKindVotes, err)
 		}
 		if !out.Gate.Adopt {
-			return step{kind: domain.ModelKindVotes, verdict: out.Gate.Reason}
+			return step{kind: domain.ModelKindVotes, verdict: out.Gate.Reason, gate: out.Gate}
 		}
-		return encodeVotes(out.Document, input.hash, out.Gate.Reason, out.Gate.Reason)
-	case planUnchanged, planNoNewTaps:
+		return withGate(encodeVotes(out.Document, input.hash, out.Gate.Reason, out.Gate.Reason), out.Gate)
+	case planUnchanged, planNoNewTaps, planPinned:
 		return idle(domain.ModelKindVotes, p)
 	}
 	return idle(domain.ModelKindVotes, p)

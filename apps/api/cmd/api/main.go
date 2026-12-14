@@ -44,7 +44,7 @@ func writesData(argv []string) bool {
 		return false
 	}
 	switch argv[0] {
-	case "search-replay-capture", "search-replay-facts", "search-replay-score", "search-train-matcher", "search-fit-votes", "search-models", "discography-replay-capture", "discography-replay-score":
+	case "search-replay-capture", "search-replay-facts", "search-replay-score", "search-train-matcher", "search-fit-votes", "search-models", "search-refit", "discography-replay-capture", "discography-replay-score":
 		return true
 	}
 	return false
@@ -80,12 +80,14 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return reportCommand(commands.RunSearchFitVotes(fitVotesRequest(cmd, args), os.Stdout, os.Stderr))
 	case "search-models":
 		return reportCommand(commands.RunSearchModels(cfg, searchModelsRequest(cmd, args), os.Stdout))
+	case "search-refit":
+		return reportCommand(commands.RunSearchRefit(cfg, searchRefitRequest(cmd, args)))
 	case "discography-replay-capture":
 		return reportCommand(commands.RunDiscographyReplayCapture(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "discography-replay-score":
 		return reportCommand(commands.RunDiscographyReplayScore(os.Stdin, os.Stdout))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|search-fit-votes|search-models|discography-replay-capture|discography-replay-score]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|search-fit-votes|search-models|search-refit|discography-replay-capture|discography-replay-score]", cmd)
 	}
 }
 
@@ -132,14 +134,26 @@ func fitVotesRequest(name string, args []string) search.VotesFitRequest {
 	return req
 }
 
-const defaultModelListing = 20
+const (
+	defaultModelListing = 20
+	defaultRefitTimeout = 3 * time.Hour
+)
+
+func searchRefitRequest(name string, args []string) commands.SearchRefitRequest {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	var req commands.SearchRefitRequest
+	fs.DurationVar(&req.Timeout, "timeout", defaultRefitTimeout, "longest the refit may run; it makes no provider calls and reads only the stored training records")
+	_ = fs.Parse(args)
+	return req
+}
 
 func searchModelsRequest(name string, args []string) commands.SearchModelsRequest {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)
 	var req commands.SearchModelsRequest
 	fs.StringVar(&req.Kind, "kind", "", "model kind to list (sameitem or votes); both when empty; with -point, the kind to move")
 	fs.Int64Var(&req.Point, "point", 0, "version id to point the kind back to (a rollback); nothing is deleted, every version stays")
-	fs.StringVar(&req.Reason, "reason", "", "why the pointer moves, kept with the move; required with -point")
+	fs.StringVar(&req.Reason, "reason", "", "why the pointer moves, kept with the move; required with -point and -unpin")
+	fs.BoolVar(&req.Unpin, "unpin", false, "let the scheduled refit move the kind again; -point pins the kind, so a rollback sticks until this")
 	fs.IntVar(&req.Limit, "limit", defaultModelListing, "most versions to list per kind, newest first")
 	_ = fs.Parse(args)
 	return req

@@ -433,6 +433,66 @@ func TestPacer_ABackgroundRequestIsRefusedOnceALiveOneHasTakenFromTheBucket(t *t
 	})
 }
 
+func TestPacer_APatientRequestWaitsForTheBucketToRefillInsteadOfBeingRefused(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		waitOn(t.Context(), t, p, "api.deezer.com")
+
+		r := waitOn(pacing.PatientBackground(t.Context()), t, p, "api.deezer.com")
+
+		if r.err != nil || r.elapsed != 200*time.Millisecond {
+			t.Fatalf("waited %v with err %v, want the 200ms the host takes to refill one token and no error", r.elapsed, r.err)
+		}
+	})
+}
+
+func TestPacer_ThreePatientRequestsInARowAreAllServedAndLeaveALiveBurstItsTokens(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		ctx := pacing.PatientBackground(t.Context())
+
+		for i := range 3 {
+			if r := waitOn(ctx, t, p, "api.deezer.com"); r.err != nil {
+				t.Fatalf("patient request %d: %v", i+1, r.err)
+			}
+		}
+
+		assertLiveBurstDoesNotWait(t, p, 3, 0)
+	})
+}
+
+func TestPacer_APatientRequestGivesUpWhenItsDeadlineIsShorterThanTheRefill(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		waitOn(t.Context(), t, p, "musicbrainz.org")
+		ctx, cancel := context.WithTimeout(pacing.PatientBackground(t.Context()), 100*time.Millisecond)
+		defer cancel()
+
+		r := waitOn(ctx, t, p, "musicbrainz.org")
+
+		if !errors.Is(r.err, pacing.ErrNoSpareCapacity) || r.elapsed != 0 {
+			t.Fatalf("waited %v with err %v, want an immediate ErrNoSpareCapacity", r.elapsed, r.err)
+		}
+	})
+}
+
+func TestPacer_APatientRequestIsNeverSentToAHostThatRefusedUs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Observe(req, http.StatusTooManyRequests)
+
+		r := waitOn(pacing.PatientBackground(t.Context()), t, p, "api.deezer.com")
+
+		if !errors.Is(r.err, pacing.ErrBackgroundHalted) {
+			t.Fatalf("err = %v, want ErrBackgroundHalted", r.err)
+		}
+	})
+}
+
 func TestPacer_ABusyBackgroundQueueNeverMakesLiveBurstsWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)

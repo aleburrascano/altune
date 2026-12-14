@@ -16,6 +16,14 @@ func (BackgroundLane) Enter(ctx context.Context) context.Context {
 	return outbound.BackgroundLane(ctx)
 }
 
+var _ ports.RefitLane = PatientLane{}
+
+type PatientLane struct{ BackgroundLane }
+
+func (PatientLane) Enter(ctx context.Context) context.Context {
+	return outbound.PatientLane(ctx)
+}
+
 func (BackgroundLane) Refused(err error) bool {
 	return errors.Is(err, outbound.ErrNoSpareCapacity) || hostRefused(err)
 }

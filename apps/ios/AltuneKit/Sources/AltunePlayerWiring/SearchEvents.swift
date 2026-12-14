@@ -82,6 +82,7 @@ public final class SearchEvents {
                 kind: EventResultPickedKind(rawValue: hit.kind.rawValue).map { .some($0) },
                 wasTopResult: wasTopResult,
                 via: via,
+                resultSignature: hit.resultSignature.map { .some($0) },
                 searchID: searchID))
     }
 

@@ -38,6 +38,7 @@ type Record struct {
 	Tap
 	Providers [][]domain.SearchResult `json:"providers"`
 	Facts     map[string]Fact         `json:"facts,omitempty"`
+	Relevance domain.Relevance        `json:"relevance,omitempty"`
 }
 
 func (r *Record) Validate() error {

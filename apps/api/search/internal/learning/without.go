@@ -53,7 +53,7 @@ func ScoreWithout(records []capture.Record, served Ranker) []Score {
 	for i, name := range names {
 		scores[i] = Score{Name: "without " + name, Taps: len(records)}
 		for _, rec := range records {
-			scores[i].add(resolveTap(rec).positionIn(served.Rank(Without(rec.Providers, name), rec.QueryNorm)))
+			scores[i].add(resolveTap(rec).positionIn(served.rankRecord(rec, Without(rec.Providers, name))))
 		}
 		scores[i].MRR /= float64(max(len(records), 1))
 	}

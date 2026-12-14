@@ -31,6 +31,8 @@ func ModelRegistryContract(t *testing.T, newRegistry func(t *testing.T) ModelReg
 		"an unknown kind is refused on every call":                  contractModelUnknownKind,
 		"a listing is newest first and marks the live version":      contractModelListing,
 		"a listing is bounded and refuses a limit out of range":     contractModelListingBounds,
+		"pointing pins the kind until it is unpinned":               contractModelPin,
+		"recent versions come newest first with their documents":    contractModelRecent,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newRegistry(t)) })
@@ -39,6 +41,9 @@ func ModelRegistryContract(t *testing.T, newRegistry func(t *testing.T) ModelReg
 
 func publishModel(t *testing.T, r ModelRegistryUnderTest, kind domain.ModelKind, doc string) domain.ModelID {
 	t.Helper()
+	if err := r.Unpin(t.Context(), kind, "contract setup"); err != nil {
+		t.Fatalf("Unpin %s: %v", kind, err)
+	}
 	id, err := r.Publish(t.Context(), kind, []byte(doc), "hash", "contract-test", "contract")
 	if err != nil {
 		t.Fatalf("Publish %s: %v", kind, err)
@@ -183,6 +188,55 @@ func contractModelListing(t *testing.T, r ModelRegistryUnderTest) {
 	}
 }
 
+func contractModelPin(t *testing.T, r ModelRegistryUnderTest) {
+	ctx := t.Context()
+	first := publishModel(t, r, domain.ModelKindSameItem, modelDocA)
+	publishModel(t, r, domain.ModelKindSameItem, modelDocB)
+	if err := r.Point(ctx, domain.ModelKindSameItem, first, "rollback"); err != nil {
+		t.Fatalf("Point: %v", err)
+	}
+	live, _, err := r.Live(ctx, domain.ModelKindSameItem)
+	if err != nil || !live.Pinned {
+		t.Fatalf("after Point: pinned = %v (err %v), want pinned", live.Pinned, err)
+	}
+	if _, err := r.Publish(ctx, domain.ModelKindSameItem, []byte(modelDocB), "h", "refit", "adopted"); !errors.Is(err, domain.ErrModelPinned) {
+		t.Fatalf("Publish while pinned: err = %v, want ErrModelPinned", err)
+	}
+	requireLive(t, r, domain.ModelKindSameItem, first, modelDocA)
+	listing, err := r.List(ctx, domain.ModelKindSameItem, 10)
+	if err != nil || !pinnedIn(listing) {
+		t.Errorf("listing = %+v (err %v), want the live version marked pinned", listing, err)
+	}
+	if err := r.Unpin(ctx, domain.ModelKindSameItem, "back to refits"); err != nil {
+		t.Fatalf("Unpin: %v", err)
+	}
+	if _, err := r.Publish(ctx, domain.ModelKindSameItem, []byte(modelDocB), "h", "refit", "adopted"); err != nil {
+		t.Errorf("Publish after Unpin: %v", err)
+	}
+}
+
+func pinnedIn(listing []domain.ModelListing) bool {
+	for _, m := range listing {
+		if m.Pinned {
+			return true
+		}
+	}
+	return false
+}
+
+func contractModelRecent(t *testing.T, r ModelRegistryUnderTest) {
+	ctx := t.Context()
+	first := publishModel(t, r, domain.ModelKindVotes, modelDocA)
+	second := publishModel(t, r, domain.ModelKindVotes, modelDocB)
+	recent, err := r.Recent(ctx, domain.ModelKindVotes, 2)
+	if err != nil || len(recent) != 2 || recent[0].ID != second || recent[1].ID != first || len(recent[0].Document) == 0 {
+		t.Fatalf("Recent = %+v (err %v), want [%d %d] with documents", recent, err, second, first)
+	}
+	if _, err := r.Recent(ctx, domain.ModelKindVotes, 0); !errors.Is(err, domain.ErrListingLimit) {
+		t.Errorf("Recent with limit 0: err = %v, want ErrListingLimit", err)
+	}
+}
+
 func contractModelListingBounds(t *testing.T, r ModelRegistryUnderTest) {
 	ctx := t.Context()
 	publishModel(t, r, domain.ModelKindVotes, modelDocA)
@@ -215,5 +269,11 @@ func contractModelUnknownKind(t *testing.T, r ModelRegistryUnderTest) {
 	}
 	if _, err := r.List(ctx, "other", 1); !errors.Is(err, domain.ErrModelKindUnknown) {
 		t.Errorf("List: err = %v, want ErrModelKindUnknown", err)
+	}
+	if err := r.Unpin(ctx, "other", "why"); !errors.Is(err, domain.ErrModelKindUnknown) {
+		t.Errorf("Unpin: err = %v, want ErrModelKindUnknown", err)
+	}
+	if _, err := r.Recent(ctx, "other", 1); !errors.Is(err, domain.ErrModelKindUnknown) {
+		t.Errorf("Recent: err = %v, want ErrModelKindUnknown", err)
 	}
 }

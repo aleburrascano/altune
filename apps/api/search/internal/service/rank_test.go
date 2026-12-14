@@ -38,6 +38,25 @@ func pipeline(groups [][]domain.SearchResult, queryNorm string) []domain.SearchR
 	return service.RankAsServed(groups, queryNorm, service.RankOptions{Votes: memory.SyntheticVotes()})
 }
 
+func TestRankAsServed_StoredRelevanceRanksAsTheQueryDoesAndNeedsNoQueryText(t *testing.T) {
+	groups := [][]domain.SearchResult{
+		{memory.DeezerTrack("Humble Beginnings", "Artist B", 99), memory.DeezerTrack("Humble", "Artist A", 10), memory.DeezerTrack("Other", "Artist C", 50)},
+		{memory.TrackFrom(domain.ProviderSpotify, "s1", "Humble", "Artist A")},
+	}
+	byQuery := service.RankAsServed(groups, "humble", service.RankOptions{Votes: memory.SyntheticVotes()})
+
+	stored := service.RankAsServed(groups, "", service.RankOptions{Votes: memory.SyntheticVotes(), Relevance: domain.RelevanceOf("humble", groups)})
+
+	if len(stored) == 0 || len(stored) != len(byQuery) {
+		t.Fatalf("stored ranking has %d results, the query ranking %d", len(stored), len(byQuery))
+	}
+	for i := range stored {
+		if domain.ResultSignature(stored[i]) != domain.ResultSignature(byQuery[i]) {
+			t.Errorf("position %d: stored relevance gives %q, the query gives %q", i, stored[i].Title, byQuery[i].Title)
+		}
+	}
+}
+
 func TestRank_ExactTitleOutranksPartial(t *testing.T) {
 	exact := memory.DeezerTrack("Humble", "Artist A", 10)
 	partial := memory.DeezerTrack("Humble Beginnings", "Artist B", 99)

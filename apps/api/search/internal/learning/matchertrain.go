@@ -23,6 +23,7 @@ const musicBrainzPrefix = "musicbrainz:"
 type MatcherLive struct {
 	Document matchermodel.Document
 	Matcher  domain.Matcher
+	Served   Served
 }
 
 type MatcherOptions struct {

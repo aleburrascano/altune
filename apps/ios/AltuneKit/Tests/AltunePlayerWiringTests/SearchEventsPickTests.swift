@@ -122,4 +122,28 @@ struct SearchEventsPickTests {
         #expect(types == [.resultPicked])
         #expect(sent.events[0].payload?["via"] == .string("click"))
     }
+
+    private func signed(_ id: String, _ signature: String) -> Hit {
+        Hit(
+            kind: .track, title: id, sources: [HitSource(provider: "d", externalID: id)],
+            resultSignature: signature)
+    }
+
+    @Test("a click names the picked result by its signature, whatever position it sends")
+    func clickCarriesSignature() {
+        events.resultPicked(
+            hit: signed("1", "track|a|b"), position: 0, wasTopResult: false, searchID: "s-1")
+
+        #expect(sent.events[0].payload?["result_signature"] == .string("track|a|b"))
+    }
+
+    @Test("an add from results names the picked result by its signature")
+    func addCarriesSignature() {
+        events.signals.resultsListed("s-1", [listed("0"), listed("1")])
+
+        events.signals.resultAdded(signed("1", "track|a|b"), "s-1")
+
+        #expect(sent.events[0].payload?["via"] == .string("library_add"))
+        #expect(sent.events[0].payload?["result_signature"] == .string("track|a|b"))
+    }
 }

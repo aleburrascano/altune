@@ -214,6 +214,14 @@ func (g Gate) Write(out io.Writer) {
 	_ = w.Flush()
 }
 
+func (g Gate) Widths() string {
+	parts := make([]string, 0, len(g.Verdicts))
+	for _, v := range g.Verdicts {
+		parts = append(parts, fmt.Sprintf("%s over %d: %s", v.Name, v.Units, number(v.High-v.Low)))
+	}
+	return fmt.Sprintf("%d window taps; interval widths: %s", g.Window, strings.Join(parts, "; "))
+}
+
 func (g Gate) basis() string {
 	if g.Window > 0 {
 		return fmt.Sprintf("window\t\t%d taps newer than the live model's training, unseen by both models", g.Window)

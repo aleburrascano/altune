@@ -12,7 +12,7 @@ type MatcherRefit struct {
 	Document matchermodel.Document
 }
 
-func RefitMatcher(records []capture.Record, live MatcherLive, recordings domain.RecordingIndex, opt MatcherOptions, hash string) (MatcherRefit, error) {
+func RefitMatcher(records []capture.Record, pages []capture.Page, live MatcherLive, recordings domain.RecordingIndex, opt MatcherOptions, hash string) (MatcherRefit, error) {
 	opt, err := opt.withServedVotes()
 	if err != nil {
 		return MatcherRefit{}, err
@@ -36,6 +36,7 @@ func RefitMatcher(records []capture.Record, live MatcherLive, recordings domain.
 	liveRun := replays.run(func(int) domain.Matcher { return live.Matcher })
 	candidateRun := replays.run(func(int) domain.Matcher { return candidate })
 	measures := append(searchMeasures(liveRun.queries, candidateRun.queries), foundMeasure(liveRun.queries, candidateRun.queries))
+	measures = append(measures, pageMeasuresOf(pages, live.Matcher, candidate)...)
 	gate, err := DecideWindow(measures, hash, len(fresh))
 	if err != nil || !gate.Adopt {
 		return MatcherRefit{Gate: gate}, err
@@ -45,6 +46,13 @@ func RefitMatcher(records []capture.Record, live MatcherLive, recordings domain.
 		return MatcherRefit{Gate: gate}, fmt.Errorf("refit the same-item model on every tap: %w", err)
 	}
 	return MatcherRefit{Gate: gate, Document: all.Document}, nil
+}
+
+func pageMeasuresOf(pages []capture.Page, live, candidate domain.Matcher) []Measure {
+	if len(pages) == 0 {
+		return nil
+	}
+	return pageMeasures(pageOutcomes(pages, live), pageOutcomes(pages, candidate))
 }
 
 func matcherOfDocument(doc matchermodel.Document) (domain.Matcher, error) {

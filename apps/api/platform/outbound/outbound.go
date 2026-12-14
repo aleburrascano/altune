@@ -42,6 +42,7 @@ const (
 
 var (
 	BackgroundLane      = egress.BackgroundLane
+	PatientLane         = egress.PatientLane
 	HostRefused         = egress.HostRefused
 	TrackRefusals       = egress.TrackRefusals
 	OnRefusal           = egress.OnRefusal

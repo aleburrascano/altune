@@ -63,6 +63,13 @@ func providerSubsets(rec capture.Record, matcher domain.Matcher) []slate {
 	return subsets
 }
 
+func voteSlateOf(rec capture.Record, groups [][]domain.SearchResult, matcher domain.Matcher) ([]domain.SearchResult, [][]float64) {
+	if rec.Relevance != nil {
+		return service.VoteSlateStored(groups, rec.Relevance, matcher)
+	}
+	return service.VoteSlate(groups, rec.QueryNorm, matcher)
+}
+
 func slateFor(rec capture.Record, names []string, keep int, matcher domain.Matcher) slate {
 	s := slate{}
 	groups := rec.Providers
@@ -75,7 +82,7 @@ func slateFor(rec capture.Record, names []string, keep int, matcher domain.Match
 		s.lost = name
 		groups = Without(groups, name)
 	}
-	results, rows := service.VoteSlate(groups, rec.QueryNorm, matcher)
+	results, rows := voteSlateOf(rec, groups, matcher)
 	s.targets = TappedIn(rec, results)
 	s.rows = rows
 	return s

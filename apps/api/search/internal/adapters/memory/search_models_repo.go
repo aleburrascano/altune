@@ -17,6 +17,7 @@ type ModelRegistry struct {
 	mu       sync.Mutex
 	versions []storedModel
 	live     map[domain.ModelKind]domain.ModelID
+	pinned   map[domain.ModelKind]bool
 	Err      error
 }
 
@@ -42,7 +43,44 @@ func (r *ModelRegistry) Live(_ context.Context, kind domain.ModelKind) (domain.M
 	if !ok {
 		return domain.ModelVersion{}, false, nil
 	}
-	return domain.ModelVersion{ID: id, Document: slices.Clone(r.versions[id-1].document)}, true, nil
+	return domain.ModelVersion{ID: id, Document: slices.Clone(r.versions[id-1].document), Pinned: r.pinned[kind]}, true, nil
+}
+
+func (r *ModelRegistry) Unpin(_ context.Context, kind domain.ModelKind, reason string) error {
+	if !kind.Valid() {
+		return fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+	}
+	if reason == "" {
+		return domain.ErrModelInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Err != nil {
+		return r.Err
+	}
+	delete(r.pinned, kind)
+	return nil
+}
+
+func (r *ModelRegistry) Recent(_ context.Context, kind domain.ModelKind, limit int) ([]domain.ModelVersion, error) {
+	if !kind.Valid() {
+		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+	}
+	if err := domain.ValidateListingLimit(limit); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var recent []domain.ModelVersion
+	for i := len(r.versions) - 1; i >= 0 && len(recent) < limit; i-- {
+		if r.versions[i].kind == kind {
+			recent = append(recent, domain.ModelVersion{ID: domain.ModelID(i + 1), Document: slices.Clone(r.versions[i].document)})
+		}
+	}
+	return recent, nil
 }
 
 func (r *ModelRegistry) Publish(_ context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error) {
@@ -53,6 +91,9 @@ func (r *ModelRegistry) Publish(_ context.Context, kind domain.ModelKind, docume
 	defer r.mu.Unlock()
 	if r.Err != nil {
 		return 0, r.Err
+	}
+	if r.pinned[kind] {
+		return 0, fmt.Errorf("%w: %s", domain.ErrModelPinned, kind)
 	}
 	r.versions = append(r.versions, storedModel{kind: kind, document: slices.Clone(document), hash: hash, createdBy: createdBy, reason: reason, createdAt: clock.Now()})
 	id := domain.ModelID(len(r.versions))
@@ -76,6 +117,10 @@ func (r *ModelRegistry) Point(_ context.Context, kind domain.ModelKind, id domai
 		return fmt.Errorf("%w: %s %d", domain.ErrModelNotFound, kind, id)
 	}
 	r.pointLocked(kind, id)
+	if r.pinned == nil {
+		r.pinned = make(map[domain.ModelKind]bool)
+	}
+	r.pinned[kind] = true
 	return nil
 }
 
@@ -98,7 +143,7 @@ func (r *ModelRegistry) List(_ context.Context, kind domain.ModelKind, limit int
 			continue
 		}
 		id := domain.ModelID(i + 1)
-		listing = append(listing, domain.ModelListing{ID: id, CreatedAt: v.createdAt, CreatedBy: v.createdBy, Reason: v.reason, TrainingDataHash: v.hash, Live: r.live[kind] == id})
+		listing = append(listing, domain.ModelListing{ID: id, CreatedAt: v.createdAt, CreatedBy: v.createdBy, Reason: v.reason, TrainingDataHash: v.hash, Live: r.live[kind] == id, Pinned: r.live[kind] == id && r.pinned[kind]})
 	}
 	return listing, nil
 }

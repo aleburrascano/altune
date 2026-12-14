@@ -80,6 +80,41 @@ func TestSearchModels_PointingBackMovesTheLiveMarkerAndKeepsEveryVersion(t *test
 	}
 }
 
+func TestSearchModels_ARollbackPinsTheKindAndUnpinLetsARefitPublishAgain(t *testing.T) {
+	registry := publishedModels(t)
+	if _, err := runModels(t, registry, commands.SearchModelsRequest{Kind: "sameitem", Point: 1, Reason: "the refit ranked worse in use"}); err != nil {
+		t.Fatalf("point: %v", err)
+	}
+
+	listed, err := runModels(t, registry, commands.SearchModelsRequest{Kind: "sameitem", Limit: 10})
+	if err != nil || !strings.Contains(listed, "pinned") {
+		t.Fatalf("the listing does not show the pin (err %v):\n%s", err, listed)
+	}
+	if _, err := registry.Publish(t.Context(), search.ModelKindSameItem, []byte(`{"version":1}`), "hash", "refit", "adopted"); err == nil || !strings.Contains(err.Error(), "pinned") {
+		t.Fatalf("a refit publish while pinned: err = %v, want a refusal naming the pin", err)
+	}
+	if _, err := runModels(t, registry, commands.SearchModelsRequest{Kind: "sameitem", Unpin: true, Reason: "refit may run again"}); err != nil {
+		t.Fatalf("unpin: %v", err)
+	}
+	if _, err := registry.Publish(t.Context(), search.ModelKindSameItem, []byte(`{"version":1}`), "hash", "refit", "adopted"); err != nil {
+		t.Errorf("a refit publish after unpin: %v", err)
+	}
+}
+
+func TestSearchModels_UnpinNeedsAKindAndAReason(t *testing.T) {
+	for name, req := range map[string]commands.SearchModelsRequest{
+		"no kind":   {Unpin: true, Reason: "why", Limit: 10},
+		"no reason": {Unpin: true, Kind: "votes", Limit: 10},
+		"a point":   {Unpin: true, Kind: "votes", Reason: "why", Point: 3, Limit: 10},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := runModels(t, publishedModels(t), req); err == nil {
+				t.Fatal("the command accepted the request")
+			}
+		})
+	}
+}
+
 func TestSearchModels_RefusesWhatItCouldMisreadAndChangesNothing(t *testing.T) {
 	tests := map[string]commands.SearchModelsRequest{
 		"a point without a kind":             {Point: 1, Reason: "why", Limit: 10},

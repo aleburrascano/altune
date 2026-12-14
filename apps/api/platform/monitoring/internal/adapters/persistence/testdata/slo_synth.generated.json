@@ -5295,7 +5295,8 @@
           "payload": {
             "position": 0,
             "kind": "track",
-            "section": "top"
+            "section": "top",
+            "result_signature": "track|first light|ada artist"
           }
         }
       ],
@@ -5309,7 +5310,8 @@
           "payload": {
             "position": 1,
             "kind": "track",
-            "section": "top"
+            "section": "top",
+            "result_signature": "track|first light|ada artist"
           }
         }
       ]
@@ -5326,7 +5328,8 @@
           "payload": {
             "position": 0,
             "kind": "track",
-            "section": "top"
+            "section": "top",
+            "result_signature": "track|first light|ada artist"
           }
         }
       ],
@@ -5340,7 +5343,8 @@
           "payload": {
             "position": 1,
             "kind": "track",
-            "section": "top"
+            "section": "top",
+            "result_signature": "track|first light|ada artist"
           }
         }
       ]
@@ -5357,7 +5361,8 @@
           "payload": {
             "position": 0,
             "kind": "track",
-            "section": "top"
+            "section": "top",
+            "result_signature": "track|first light|ada artist"
           }
         }
       ],
@@ -5371,7 +5376,8 @@
           "payload": {
             "position": 3,
             "kind": "track",
-            "section": "top"
+            "section": "top",
+            "result_signature": "track|first light|ada artist"
           }
         }
       ]

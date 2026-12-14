@@ -33,7 +33,7 @@ func TestRefitMatcher_WithNoTapNewerThanTheLiveCutoffThereIsNothingToDo(t *testi
 	records := timedRecords(t, 12)
 	live, opt := matcherRefitInputs(t, records[len(records)-1].TappedAt)
 
-	_, err := learning.RefitMatcher(records, live, domain.RecordingIndex{}, opt, "hash")
+	_, err := learning.RefitMatcher(records, nil, live, domain.RecordingIndex{}, opt, "hash")
 
 	if !errors.Is(err, learning.ErrNoNewTaps) {
 		t.Fatalf("err = %v, want ErrNoNewTaps", err)
@@ -44,7 +44,7 @@ func TestRefitMatcher_WithNoTapAtOrBeforeTheLiveCutoffThereIsNoComparisonModel(t
 	records := timedRecords(t, 12)
 	live, opt := matcherRefitInputs(t, refitBase.Add(-time.Hour))
 
-	_, err := learning.RefitMatcher(records, live, domain.RecordingIndex{}, opt, "hash")
+	_, err := learning.RefitMatcher(records, nil, live, domain.RecordingIndex{}, opt, "hash")
 
 	if !errors.Is(err, learning.ErrNoSeenTaps) {
 		t.Fatalf("err = %v, want ErrNoSeenTaps", err)
@@ -55,7 +55,7 @@ func TestRefitMatcher_TapsThatHoldNoLabeledPairLeaveTheLiveModelAlone(t *testing
 	records := timedRecords(t, 30)
 	live, opt := matcherRefitInputs(t, records[19].TappedAt)
 
-	_, err := learning.RefitMatcher(records, live, domain.RecordingIndex{}, opt, "hash")
+	_, err := learning.RefitMatcher(records, nil, live, domain.RecordingIndex{}, opt, "hash")
 
 	if !errors.Is(err, learning.ErrNoPositives) {
 		t.Fatalf("err = %v, want ErrNoPositives: taps without an ISRC or UPC teach no same-item pair", err)

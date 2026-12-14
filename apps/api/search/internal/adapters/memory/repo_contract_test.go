@@ -57,6 +57,12 @@ func TestModelRegistry_KeepsTheRegistryContract(t *testing.T) {
 	})
 }
 
+func TestTrainingStore_KeepsTheTrainingContract(t *testing.T) {
+	contracttest.TrainingStoreContract(t, func(*testing.T) contracttest.TrainingStoreUnderTest {
+		return &memory.TrainingStore{}
+	})
+}
+
 type eventsUnderContract struct{ *memory.EventRepo }
 
 func (eventsUnderContract) NewUser(t *testing.T) ids.UserId { return newUser(t) }

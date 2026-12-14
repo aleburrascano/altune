@@ -4,7 +4,6 @@ import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
-	"altune/api/shared/clock"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,13 +17,7 @@ import (
 
 const refitAuthor = "refit"
 
-var errRefitDeps = errors.New("refit: a collaborator or setting is missing")
-
-type RefitSettings struct {
-	BusyPause    time.Duration
-	BusyAttempts int
-	CallTimeout  time.Duration
-}
+var errRefitDeps = errors.New("refit: a collaborator is missing")
 
 type RefitEmbedded struct {
 	Matcher MatcherLive
@@ -32,16 +25,12 @@ type RefitEmbedded struct {
 }
 
 type RefitDeps struct {
-	Taps       ports.TapReader
-	Facts      ports.FactsReader
+	Training   ports.TrainingStore
 	Recordings ports.RecordingsReader
 	Registry   ports.ModelRegistry
-	Providers  []ports.SearchProvider
-	Lane       ports.RefitLane
+	Accept     Acceptance
 	Embedded   RefitEmbedded
-	Sleep      clock.Sleeper
 	Logger     *slog.Logger
-	Settings   RefitSettings
 	Matcher    MatcherOptions
 	Votes      VotesOptions
 }
@@ -51,11 +40,7 @@ type Refitter struct {
 }
 
 func NewRefitter(d RefitDeps) (*Refitter, error) {
-	s := d.Settings
-	missing := d.Taps == nil || d.Facts == nil || d.Recordings == nil || d.Registry == nil || d.Lane == nil ||
-		d.Sleep == nil || d.Logger == nil || len(d.Providers) == 0 ||
-		s.BusyAttempts < 1 || s.BusyPause <= 0 || s.CallTimeout <= 0
-	if missing {
+	if d.Training == nil || d.Recordings == nil || d.Registry == nil || d.Accept == nil || d.Logger == nil {
 		return nil, errRefitDeps
 	}
 	return &Refitter{d: d}, nil
@@ -68,6 +53,7 @@ const (
 	planNoNewTaps
 	planBaseline
 	planRefit
+	planPinned
 )
 
 func (p plan) String() string {
@@ -80,12 +66,16 @@ func (p plan) String() string {
 		return "baseline: the live model has no training cutoff, so every tap so far counts as seen"
 	case planRefit:
 		return "refit"
+	case planPinned:
+		return "pinned: an operator pinned this kind, so it is not refit until `api search-models -unpin`"
 	}
 	return "unknown"
 }
 
-func planFor(through time.Time, liveHash, hash string, newest time.Time) plan {
+func planFor(served Served, through time.Time, liveHash, hash string, newest time.Time) plan {
 	switch {
+	case served.Pinned:
+		return planPinned
 	case hash == liveHash:
 		return planUnchanged
 	case through.IsZero():
@@ -100,6 +90,7 @@ func planFor(through time.Time, liveHash, hash string, newest time.Time) plan {
 type refitData struct {
 	records    []capture.Record
 	refusals   []capture.Record
+	pages      []capture.Page
 	recordings domain.RecordingIndex
 	hash       string
 	newest     time.Time
@@ -111,47 +102,47 @@ type step struct {
 	encoded []byte
 	hash    string
 	reason  string
+	gate    Gate
 }
 
 func (s step) publishes() bool { return s.encoded != nil }
 
 type summary struct {
-	taps, captured, skipped int
-	refusals                int
-	capturedRefusals        int
-	matcher, votes          string
-	stopped                 bool
-	published               []string
+	taps, refusals, pages int
+	matcher, votes        string
+	notes                 []string
+	gates                 []string
+	published             []string
 }
 
 func (r *Refitter) Run(ctx context.Context) error {
-	signals, err := r.d.Taps.Signals(ctx)
+	stored, err := r.d.Training.Records(ctx)
 	if err != nil {
-		return fmt.Errorf("read the taps: %w", err)
+		return fmt.Errorf("read the training records: %w", err)
 	}
-	taps := signals.Taps
-	sum := summary{taps: len(taps), refusals: len(signals.Refusals)}
+	taps, refusals := splitLabels(stored)
+	sum := summary{taps: len(taps), refusals: len(refusals)}
 	if len(taps) == 0 {
 		r.report(ctx, sum)
 		return nil
 	}
-	matcher, votes, err := modelSteps{r.d}.liveModels(ctx)
+	models := modelSteps{r.d}
+	matcher, votes, err := models.liveModels(ctx)
 	if err != nil {
 		return err
 	}
-	input := refitData{hash: signalsHash(signals), newest: newestOf(taps)}
-	matcherPlan := planFor(matcher.Document.TrainedThrough, matcher.Document.TrainingDataHash, input.hash, input.newest)
-	votesPlan := planFor(votes.Document.TrainedThrough, votes.Document.TrainingDataHash, input.hash, input.newest)
+	sum.notes = []string{matcher.Served.Note, votes.Served.Note}
+	input := refitData{records: taps, refusals: refusals, hash: recordsHash(taps, refusals), newest: newestTap(taps)}
+	matcherPlan := planFor(matcher.Served, matcher.Document.TrainedThrough, matcher.Document.TrainingDataHash, input.hash, input.newest)
+	votesPlan := planFor(votes.Served, votes.Document.TrainedThrough, votes.Document.TrainingDataHash, input.hash, input.newest)
 	sum.matcher, sum.votes = matcherPlan.String(), votesPlan.String()
-	stopped, err := r.gather(ctx, []plan{matcherPlan, votesPlan}, signals, &input, &sum)
-	if stopped || err != nil {
-		sum.stopped = stopped
-		r.report(ctx, sum)
+	if err := r.load(ctx, &input, []plan{matcherPlan, votesPlan}); err != nil {
 		return err
 	}
+	sum.pages = len(input.pages)
 	steps := r.steps(matcherPlan, votesPlan, matcher, votes, input)
 	for i, s := range steps {
-		sum.set(i, s.verdict)
+		sum.set(i, s)
 	}
 	published, err := r.publish(ctx, steps)
 	sum.published = published
@@ -159,7 +150,23 @@ func (r *Refitter) Run(ctx context.Context) error {
 	return err
 }
 
-func (s *summary) set(index int, verdict string) {
+func splitLabels(stored []domain.TrainingRecord) (taps, refusals []capture.Record) {
+	for _, rec := range stored {
+		converted := recordOf(rec)
+		if rec.Label == domain.TrainingLabelRefusal {
+			refusals = append(refusals, converted)
+			continue
+		}
+		taps = append(taps, converted)
+	}
+	return taps, refusals
+}
+
+func (s *summary) set(index int, built step) {
+	verdict := built.verdict
+	if len(built.gate.Verdicts) > 0 {
+		s.gates = append(s.gates, string(built.kind)+": "+built.gate.Widths())
+	}
 	if index == 0 {
 		s.matcher = verdict
 		return
@@ -167,26 +174,27 @@ func (s *summary) set(index int, verdict string) {
 	s.votes = verdict
 }
 
-func (r *Refitter) gather(ctx context.Context, plans []plan, signals domain.Signals, input *refitData, sum *summary) (bool, error) {
+func (r *Refitter) load(ctx context.Context, input *refitData, plans []plan) error {
 	if !slices.Contains(plans, planRefit) {
-		return false, nil
+		return nil
 	}
-	capt := capturer{r.d}
-	got, err := capt.collect(ctx, signals)
-	sum.skipped = got.skipped
-	if errors.Is(err, errLaneClosed) {
-		return true, nil
-	}
+	stored, err := r.d.Training.Pages(ctx)
 	if err != nil {
-		return false, fmt.Errorf("capture the tapped queries: %w", err)
+		return fmt.Errorf("read the training pages: %w", err)
 	}
-	if input.recordings, err = capt.enrich(ctx, got); err != nil {
-		return false, err
+	input.pages = pagesOf(stored)
+	input.recordings, err = r.recordings(ctx, input.records, input.refusals)
+	return err
+}
+
+func (r *Refitter) recordings(ctx context.Context, taps, refusals []capture.Record) (domain.RecordingIndex, error) {
+	isrcs := map[string]bool{}
+	for _, set := range [][]capture.Record{taps, refusals} {
+		for _, rec := range set {
+			collectISRCs(rec, isrcs)
+		}
 	}
-	input.records, input.refusals = got.taps, got.refusals
-	sum.captured, sum.capturedRefusals = len(got.taps), len(got.refusals)
-	input.hash = recordsHash(got.taps, got.refusals)
-	return false, nil
+	return readRecordings(ctx, r.d.Recordings, isrcs)
 }
 
 func (r *Refitter) steps(matcherPlan, votesPlan plan, matcher MatcherLive, votes VotesLive, input refitData) []step {
@@ -217,29 +225,9 @@ func (r *Refitter) publish(ctx context.Context, steps []step) ([]string, error) 
 
 func (r *Refitter) report(ctx context.Context, s summary) {
 	r.d.Logger.InfoContext(ctx, "search.refit: run finished",
-		"taps", s.taps, "captured", s.captured, "refusals", s.refusals, "captured_refusals", s.capturedRefusals, "skipped", s.skipped,
-		"sameitem", s.matcher, "votes", s.votes, "stopped_by_closed_lane", s.stopped, "published", slices.Clone(s.published))
-}
-
-func newestOf(taps []domain.Tap) time.Time {
-	var newest time.Time
-	for _, t := range taps {
-		if t.At.After(newest) {
-			newest = t.At
-		}
-	}
-	return newest
-}
-
-func signalsHash(signals domain.Signals) string {
-	keys := make([]string, 0, len(signals.Taps)+len(signals.Refusals))
-	for _, t := range signals.Taps {
-		keys = append(keys, keyOf("tap", string(t.SearchID), t.Signature, t.At))
-	}
-	for _, f := range signals.Refusals {
-		keys = append(keys, keyOf("refusal", string(f.SearchID), f.Signature, f.At))
-	}
-	return hashOf(keys)
+		"taps", s.taps, "refusals", s.refusals, "pages", s.pages,
+		"sameitem", s.matcher, "votes", s.votes, "served_notes", slices.DeleteFunc(slices.Clone(s.notes), func(n string) bool { return n == "" }),
+		"gates", slices.Clone(s.gates), "published", slices.Clone(s.published))
 }
 
 func recordsHash(taps, refusals []capture.Record) string {
@@ -260,7 +248,7 @@ func keyOf(kind, searchID, signature string, at time.Time) string {
 func hashOf(keys []string) string {
 	slices.Sort(keys)
 	sum := sha256.New()
-	_, _ = sum.Write([]byte("refit-v2"))
+	_, _ = sum.Write([]byte("refit-v3"))
 	for _, key := range keys {
 		_, _ = sum.Write([]byte{0})
 		_, _ = sum.Write([]byte(key))

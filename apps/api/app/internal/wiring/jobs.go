@@ -137,16 +137,16 @@ func (a *jobStarter) startAcquisitionUpgrade(ctx context.Context, module *downlo
 		"interval", interval.String())
 }
 
-func (a *jobStarter) startModelRefit(ctx context.Context, disc *search.Module) {
-	interval := a.cfg.DiscoveryRefitInterval
-	if !disc.HasModelRefit() || interval <= 0 {
+func (a *jobStarter) startTrainingCapture(ctx context.Context, disc *search.Module) {
+	interval := a.cfg.DiscoveryCaptureInterval
+	if !disc.HasTrainingCapture() || interval <= 0 {
 		return
 	}
-	a.startSimpleJob(ctx, jobs.ModelRefit, interval, disc.RefitModels, "interval", interval.String())
+	a.startSimpleJob(ctx, jobs.TrainingCapture, interval, disc.CaptureTraining, "interval", interval.String())
 }
 
 func (a *jobStarter) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
-	a.startModelRefit(ctx, disc)
+	a.startTrainingCapture(ctx, disc)
 	a.startUnreleasedRefresh(ctx, disc)
 	a.startDiscographyPrune(ctx, disc)
 	a.startVocabularyRefresh(ctx, disc.SpellingHints, disc.Charts)

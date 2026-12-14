@@ -1,21 +1,65 @@
 package learning
 
 import (
-	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
+	"time"
 )
 
-type capturer struct {
-	d RefitDeps
+var (
+	errCaptureDeps = errors.New("capture: a collaborator or setting is missing")
+	errLaneClosed  = errors.New("capture: a host closed its background lane")
+)
+
+const captureBatch = 25
+
+var tappedKinds = domain.ResultKindSet{domain.ResultKindTrack: true, domain.ResultKindAlbum: true, domain.ResultKindArtist: true}
+
+type CaptureDeps struct {
+	Taps        ports.TapReader
+	Training    ports.TrainingStore
+	Facts       ports.FactsReader
+	Providers   []ports.SearchProvider
+	Lister      ports.ReleaseLister
+	Lane        ports.RefitLane
+	Logger      *slog.Logger
+	CallTimeout time.Duration
 }
 
-var errLaneClosed = errors.New("refit: a host closed its background lane")
+type Collector struct {
+	d CaptureDeps
+}
+
+func NewCollector(d CaptureDeps) (*Collector, error) {
+	missing := d.Taps == nil || d.Training == nil || d.Facts == nil || d.Lister == nil || d.Lane == nil ||
+		d.Logger == nil || len(d.Providers) == 0 || d.CallTimeout <= 0
+	if missing {
+		return nil, errCaptureDeps
+	}
+	return &Collector{d: d}, nil
+}
+
+type captureSummary struct {
+	pending, captured, skipped int
+	pages, pagesSkipped        int
+	stopped                    bool
+}
+
+type pendingTap struct {
+	label     domain.TrainingLabel
+	searchID  domain.SearchID
+	queryNorm string
+	kind      string
+	signature string
+	position  int
+	at        time.Time
+}
 
 type answerStatus int
 
@@ -24,160 +68,173 @@ const (
 	incomplete
 )
 
-var tappedKinds = domain.ResultKindSet{domain.ResultKindTrack: true, domain.ResultKindAlbum: true, domain.ResultKindArtist: true}
-
-type captured struct {
-	taps     []capture.Record
-	refusals []capture.Record
-	skipped  int
-}
-
-type answerBook map[string]bookedAnswer
-
 type bookedAnswer struct {
-	groups [][]domain.SearchResult
-	status answerStatus
+	groups    [][]domain.SearchResult
+	status    answerStatus
+	group     string
+	relevance domain.Relevance
 }
 
-func (r capturer) collect(ctx context.Context, signals domain.Signals) (captured, error) {
-	book := answerBook{}
-	taps := make([]capture.Tap, 0, len(signals.Taps))
+func (c *Collector) Run(ctx context.Context) error {
+	signals, err := c.d.Taps.Signals(ctx)
+	if err != nil {
+		return fmt.Errorf("read the taps: %w", err)
+	}
+	have, err := c.d.Training.CapturedKeys(ctx)
+	if err != nil {
+		return fmt.Errorf("read the captured keys: %w", err)
+	}
+	pending := pendingOf(signals, have)
+	sum := captureSummary{pending: len(pending)}
+	err = c.capture(ctx, pending, &sum)
+	if err == nil && !sum.stopped {
+		err = c.capturePages(ctx, &sum)
+	}
+	c.report(ctx, sum)
+	return err
+}
+
+func pendingOf(signals domain.Signals, have map[domain.TrainingKey]bool) []pendingTap {
+	var pending []pendingTap
 	for _, t := range signals.Taps {
-		taps = append(taps, capture.Tap{
-			SearchID: string(t.SearchID), QueryNorm: t.QueryNorm, Kind: t.Kind,
-			Signature: t.Signature, Position: t.Position, TappedAt: t.At,
-		})
+		key := domain.TrainingKey{SearchID: t.SearchID, Signature: t.Signature, Label: domain.TrainingLabelTap}
+		if !have[key] {
+			pending = append(pending, pendingTap{label: domain.TrainingLabelTap, searchID: t.SearchID, queryNorm: t.QueryNorm, kind: t.Kind, signature: t.Signature, position: t.Position, at: t.At})
+		}
 	}
-	refusals := make([]capture.Tap, 0, len(signals.Refusals))
 	for _, f := range signals.Refusals {
-		refusals = append(refusals, capture.Tap{
-			SearchID: string(f.SearchID), QueryNorm: f.QueryNorm, Signature: f.Signature, TappedAt: f.At,
-		})
+		key := domain.TrainingKey{SearchID: f.SearchID, Signature: f.Signature, Label: domain.TrainingLabelRefusal}
+		if !have[key] {
+			pending = append(pending, pendingTap{label: domain.TrainingLabelRefusal, searchID: f.SearchID, queryNorm: f.QueryNorm, signature: f.Signature, at: f.At})
+		}
 	}
-	out := captured{}
-	var err error
-	if out.taps, out.skipped, err = r.recordsOf(ctx, book, taps); err != nil {
-		return captured{}, err
-	}
-	var skippedRefusals int
-	if out.refusals, skippedRefusals, err = r.recordsOf(ctx, book, refusals); err != nil {
-		return captured{}, err
-	}
-	out.skipped += skippedRefusals
-	return out, nil
+	slices.SortStableFunc(pending, func(a, b pendingTap) int { return a.at.Compare(b.at) })
+	return pending
 }
 
-func (r capturer) recordsOf(ctx context.Context, book answerBook, rows []capture.Tap) ([]capture.Record, int, error) {
-	ordered := slices.Clone(rows)
-	slices.SortFunc(ordered, func(a, b capture.Tap) int { return a.TappedAt.Compare(b.TappedAt) })
-	records := make([]capture.Record, 0, len(ordered))
-	skipped := 0
-	for _, row := range ordered {
-		answer, err := r.booked(ctx, book, row.QueryNorm)
-		if err != nil {
-			return nil, skipped, err
+func (c *Collector) capture(ctx context.Context, pending []pendingTap, sum *captureSummary) error {
+	book := map[string]bookedAnswer{}
+	var batch []domain.TrainingRecord
+	for _, p := range pending {
+		rec, err := c.recordOf(ctx, book, p, sum)
+		if sum.stopped {
+			break
 		}
-		if answer.status == incomplete {
-			skipped++
+		if err != nil {
+			return err
+		}
+		if rec.Group == "" {
 			continue
 		}
-		records = append(records, capture.Record{Tap: row, Providers: answer.groups})
+		batch = append(batch, rec)
+		if len(batch) < captureBatch {
+			continue
+		}
+		if err := c.store(ctx, batch, sum); err != nil {
+			return err
+		}
+		batch = nil
 	}
-	return records, skipped, nil
+	return c.store(ctx, batch, sum)
 }
 
-func (r capturer) booked(ctx context.Context, book answerBook, queryNorm string) (bookedAnswer, error) {
+func (c *Collector) recordOf(ctx context.Context, book map[string]bookedAnswer, p pendingTap, sum *captureSummary) (domain.TrainingRecord, error) {
+	answer, err := c.booked(ctx, book, p.queryNorm)
+	if errors.Is(err, errLaneClosed) {
+		sum.stopped = true
+		return domain.TrainingRecord{}, nil
+	}
+	if err != nil {
+		return domain.TrainingRecord{}, err
+	}
+	if answer.status == incomplete {
+		sum.skipped++
+		return domain.TrainingRecord{}, nil
+	}
+	return domain.TrainingRecord{
+		SearchID: p.searchID, Label: p.label, Kind: p.kind, Signature: p.signature, Position: p.position, At: p.at,
+		Group: answer.group, Providers: answer.groups, Relevance: answer.relevance,
+	}, nil
+}
+
+func (c *Collector) store(ctx context.Context, batch []domain.TrainingRecord, sum *captureSummary) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	facts, err := c.factsOf(ctx, batch)
+	if err != nil {
+		return err
+	}
+	for i := range batch {
+		batch[i].Facts = factsAmong(batch[i].Providers, facts)
+	}
+	if err := c.d.Training.AddRecords(ctx, batch); err != nil {
+		return fmt.Errorf("store the training records: %w", err)
+	}
+	sum.captured += len(batch)
+	return nil
+}
+
+func (c *Collector) booked(ctx context.Context, book map[string]bookedAnswer, queryNorm string) (bookedAnswer, error) {
 	if answer, ok := book[queryNorm]; ok {
 		return answer, nil
 	}
-	groups, status, err := r.answersFor(ctx, queryNorm)
+	answer, err := c.answerFor(ctx, queryNorm)
 	if err != nil {
 		return bookedAnswer{}, err
 	}
-	book[queryNorm] = bookedAnswer{groups: groups, status: status}
-	return book[queryNorm], nil
+	book[queryNorm] = answer
+	return answer, nil
 }
 
-func (r capturer) answersFor(ctx context.Context, queryNorm string) ([][]domain.SearchResult, answerStatus, error) {
+func (c *Collector) answerFor(ctx context.Context, queryNorm string) (bookedAnswer, error) {
 	text := domain.SearchText(queryNorm)
 	var groups [][]domain.SearchResult
-	for _, provider := range r.d.Providers {
-		results, status, err := r.ask(ctx, provider, text)
+	for _, provider := range c.d.Providers {
+		results, status, err := c.ask(ctx, provider, text)
 		if err != nil || status == incomplete {
-			return nil, status, err
+			return bookedAnswer{status: incomplete}, err
 		}
 		if len(results) > 0 {
 			groups = append(groups, results)
 		}
 	}
-	return groups, answered, nil
+	return bookedAnswer{groups: groups, status: answered, group: domain.GroupOf(groups), relevance: domain.RelevanceOf(queryNorm, groups)}, nil
 }
 
-func (r capturer) ask(ctx context.Context, provider ports.SearchProvider, text string) ([]domain.SearchResult, answerStatus, error) {
-	for attempt := range r.d.Settings.BusyAttempts {
-		if err := r.pauseBefore(ctx, attempt); err != nil {
-			return nil, incomplete, err
-		}
-		results, err := r.callOnce(ctx, provider, text)
-		switch {
-		case err == nil:
-			return results, answered, nil
-		case r.d.Lane.Closed(err):
-			return nil, incomplete, errLaneClosed
-		case !r.d.Lane.Refused(err):
-			return nil, incomplete, ctx.Err()
-		}
-	}
-	return nil, incomplete, ctx.Err()
-}
-
-func (r capturer) pauseBefore(ctx context.Context, attempt int) error {
-	if attempt == 0 {
-		return nil
-	}
-	if err := r.d.Sleep(ctx, r.d.Settings.BusyPause); err != nil {
-		return fmt.Errorf("wait for spare capacity: %w", err)
-	}
-	return nil
-}
-
-func (r capturer) callOnce(ctx context.Context, provider ports.SearchProvider, text string) ([]domain.SearchResult, error) {
-	callCtx, cancel := context.WithTimeout(r.d.Lane.Enter(ctx), r.d.Settings.CallTimeout)
+func (c *Collector) ask(ctx context.Context, provider ports.SearchProvider, text string) ([]domain.SearchResult, answerStatus, error) {
+	callCtx, cancel := context.WithTimeout(c.d.Lane.Enter(ctx), c.d.CallTimeout)
 	defer cancel()
 	results, err := provider.Search(callCtx, text, tappedKinds)
-	if err != nil {
-		return nil, fmt.Errorf("search %s: %w", provider.Name(), err)
+	switch {
+	case err == nil:
+		return results, answered, nil
+	case ctx.Err() != nil:
+		return nil, incomplete, fmt.Errorf("capture stopped: %w", ctx.Err())
+	case c.d.Lane.Closed(err):
+		return nil, incomplete, errLaneClosed
 	}
-	return results, nil
+	return nil, incomplete, nil
 }
 
-const lookupBatch = 500
-
-func (r capturer) enrich(ctx context.Context, c captured) (domain.RecordingIndex, error) {
-	found, err := r.readFacts(ctx, slices.Concat(c.taps, c.refusals))
-	if err != nil {
-		return nil, err
-	}
-	isrcs := map[string]bool{}
-	for _, set := range [][]capture.Record{c.taps, c.refusals} {
-		for i := range set {
-			set[i].Facts = factsOf(set[i].Providers, found)
-			collectISRCs(set[i], isrcs)
-		}
-	}
-	return r.readRecordings(ctx, isrcs)
-}
-
-func (r capturer) readFacts(ctx context.Context, records []capture.Record) (map[domain.SourceRef]domain.ItemFacts, error) {
+func (c *Collector) factsOf(ctx context.Context, batch []domain.TrainingRecord) (map[domain.SourceRef]domain.ItemFacts, error) {
 	refs := map[domain.SourceRef]bool{}
-	for _, rec := range records {
+	for _, rec := range batch {
 		for _, ref := range domain.MissingFacts(rec.Providers) {
 			refs[ref] = true
 		}
 	}
+	return readFacts(ctx, c.d.Facts, refs)
+}
+
+func (c *Collector) capturePages(ctx context.Context, sum *captureSummary) error {
+	return pageCapturer{c.d}.run(ctx, sum)
+}
+
+func readFacts(ctx context.Context, reader ports.FactsReader, refs map[domain.SourceRef]bool) (map[domain.SourceRef]domain.ItemFacts, error) {
 	found := map[domain.SourceRef]domain.ItemFacts{}
 	for batch := range slices.Chunk(sortedRefs(refs), lookupBatch) {
-		part, err := r.d.Facts.FactsFor(ctx, batch)
+		part, err := reader.FactsFor(ctx, batch)
 		if err != nil {
 			return nil, fmt.Errorf("read the item facts: %w", err)
 		}
@@ -188,34 +245,12 @@ func (r capturer) readFacts(ctx context.Context, records []capture.Record) (map[
 	return found, nil
 }
 
-func (r capturer) readRecordings(ctx context.Context, isrcs map[string]bool) (domain.RecordingIndex, error) {
-	index := domain.RecordingIndex{}
-	for batch := range slices.Chunk(sortedKeys(isrcs), lookupBatch) {
-		part, err := r.d.Recordings.RecordingsOfISRCs(ctx, batch)
-		if err != nil {
-			return nil, fmt.Errorf("read the recordings of ISRCs: %w", err)
-		}
-		for isrc, mbids := range part {
-			for _, mbid := range mbids {
-				index.Add(isrc, mbid)
-			}
-		}
-	}
-	return index, nil
-}
-
-func factsOf(groups [][]domain.SearchResult, found map[domain.SourceRef]domain.ItemFacts) map[string]capture.Fact {
-	facts := map[string]capture.Fact{}
+func factsAmong(groups [][]domain.SearchResult, found map[domain.SourceRef]domain.ItemFacts) map[string]domain.ItemFacts {
+	facts := map[string]domain.ItemFacts{}
 	for _, ref := range domain.MissingFacts(groups) {
-		item, ok := found[ref]
-		if !ok || item.Empty() {
-			continue
+		if item, ok := found[ref]; ok && !item.Empty() {
+			facts[string(ref.Provider)+":"+string(ref.ExternalID)] = item
 		}
-		fact := capture.Fact{ISRC: smallestOf(item.ISRCs), UPC: smallestOf(item.UPCs)}
-		if ref.Provider == domain.ProviderMusicBrainz && len(item.ISRCs) > 1 {
-			fact.ISRCs = item.ISRCs
-		}
-		facts[string(ref.Provider)+":"+string(ref.ExternalID)] = fact
 	}
 	if len(facts) == 0 {
 		return nil
@@ -223,28 +258,10 @@ func factsOf(groups [][]domain.SearchResult, found map[domain.SourceRef]domain.I
 	return facts
 }
 
-func collectISRCs(rec capture.Record, into map[string]bool) {
-	for _, group := range rec.Providers {
-		for _, result := range group {
-			if result.ISRC != "" {
-				into[result.ISRC] = true
-			}
-		}
-	}
-	for _, fact := range rec.Facts {
-		for _, isrc := range append([]string{fact.ISRC}, fact.ISRCs...) {
-			if isrc != "" {
-				into[isrc] = true
-			}
-		}
-	}
-}
-
-func smallestOf(values []string) string {
-	if len(values) == 0 {
-		return ""
-	}
-	return slices.Min(values)
+func (c *Collector) report(ctx context.Context, s captureSummary) {
+	c.d.Logger.InfoContext(ctx, "search.refit: capture finished",
+		"pending", s.pending, "captured", s.captured, "skipped", s.skipped,
+		"pages", s.pages, "pages_skipped", s.pagesSkipped, "stopped_by_closed_lane", s.stopped)
 }
 
 func sortedRefs(set map[domain.SourceRef]bool) []domain.SourceRef {
@@ -260,13 +277,4 @@ func sortedRefs(set map[domain.SourceRef]bool) []domain.SourceRef {
 
 func refKey(ref domain.SourceRef) string {
 	return ref.Provider.String() + "\x00" + string(ref.ExternalID) + "\x00" + ref.Kind.String()
-}
-
-func sortedKeys(set map[string]bool) []string {
-	keys := make([]string, 0, len(set))
-	for key := range set {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	return keys
 }
