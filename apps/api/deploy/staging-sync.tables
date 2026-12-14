@@ -24,3 +24,5 @@ telemetry_refusals skip each tier counts its own refused event requests, and a c
 unreleased_artists skip derived from Genius and tracker sheets, staging rebuilds it on visit
 unreleased_songs skip derived from Genius and tracker sheets, staging rebuilds it on visit
 search_item_facts skip staging fills its own facts from its own searches and fetches, and a copied row would carry prod's observation times
+search_models skip staging serves its embedded models until its own refit publishes, and a copied version would be a prod model nobody on staging chose
+search_model_live skip a copied pointer would move staging onto a prod model, and staging has no search_models rows of its own for it to point at

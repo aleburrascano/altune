@@ -2038,7 +2038,7 @@ func TestLoad_DiscoverySearchProviders(t *testing.T) {
 }
 
 func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
-	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT"} {
+	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL"} {
 		for _, value := range []string{"0s", "-1m"} {
 			t.Run(key+"="+value, func(t *testing.T) {
 				setEnv(t, validConfigEnv(nil))

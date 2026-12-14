@@ -148,6 +148,7 @@ type Config struct {
 	DiscoveryFactsTimeout        time.Duration `env:"DISCOVERY_FACTS_TIMEOUT" envDefault:"50ms"`
 	DiscoveryFactsWriteTimeout   time.Duration `env:"DISCOVERY_FACTS_WRITE_TIMEOUT" envDefault:"250ms"`
 	DiscoveryFactsQueueSize      int           `env:"DISCOVERY_FACTS_QUEUE_SIZE" envDefault:"112"`
+	DiscoveryModelReloadInterval time.Duration `env:"DISCOVERY_MODEL_RELOAD_INTERVAL" envDefault:"5m"`
 
 	SSEMaxConns int `env:"SSE_MAX_CONNS" envDefault:"2048"`
 

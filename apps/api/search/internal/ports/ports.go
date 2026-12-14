@@ -395,6 +395,12 @@ type SpellingHintsStore interface {
 	SpellingHintsWriter
 }
 
+type ModelRegistry interface {
+	Live(ctx context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error)
+	Publish(ctx context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error)
+	Point(ctx context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error
+}
+
 type ChartProvider interface {
 	Name() domain.Provider
 	FetchCharts(ctx context.Context, limit int) ([]domain.SpellingHintsEntry, error)
