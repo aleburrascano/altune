@@ -20,7 +20,10 @@ public final class SearchEvents {
     private let rows = JourneyBook<Journey<TrackSaveRequestedStart>>()
     private let suggestions = JourneyBook<Journey<SuggestRequestedStart>>()
     private let suggestionsOpen = JourneyBook<Journey<SuggestionsShownStart>>()
+    private static let listingsKept = 3
+
     private var listings: [String: [ShownResult]] = [:]
+    private var listingOrder: [String] = []
 
     public init(recorder: TelemetryRecorder, acquisitions: AcquisitionJourneys) {
         self.recorder = recorder
@@ -41,6 +44,7 @@ public final class SearchEvents {
         suggestions.clear()
         suggestionsOpen.clear()
         listings.removeAll()
+        listingOrder.removeAll()
         details.clear()
     }
 
@@ -83,6 +87,11 @@ public final class SearchEvents {
 
     private func resultsListed(_ searchID: String, _ results: [ShownResult]) {
         listings[searchID] = results
+        listingOrder.removeAll { $0 == searchID }
+        listingOrder.append(searchID)
+        while listingOrder.count > Self.listingsKept {
+            listings[listingOrder.removeFirst()] = nil
+        }
     }
 
     private func resultAdded(_ hit: Hit, _ searchID: String) {

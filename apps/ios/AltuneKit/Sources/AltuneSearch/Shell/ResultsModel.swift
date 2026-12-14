@@ -22,8 +22,6 @@ public final class ResultsModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isRefreshing = false
     @ObservationIgnored private var shownFor: String?
-    @ObservationIgnored private var listedFor: String?
-    @ObservationIgnored private var listedCount = 0
 
     init(
         query: String,
@@ -94,6 +92,7 @@ public final class ResultsModel {
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
             pages = .loaded(loadedPages + [page])
+            listLoaded()
             morePages = .idle
             finish()
         } catch .cancelled {
@@ -116,6 +115,7 @@ public final class ResultsModel {
             request = next.request(query: query)
         }
         pages = .loaded(fresh)
+        listLoaded()
         followAcquisitions()
     }
 
@@ -134,6 +134,7 @@ public final class ResultsModel {
     private func loadFirstPage() async {
         do throws(RequestFailure) {
             pages = .loaded([try await search.search(NextPage.firstRequest(query: query))])
+            listLoaded()
             followAcquisitions()
         } catch .cancelled {
             pages = .loading
@@ -143,16 +144,16 @@ public final class ResultsModel {
     }
 
     public func rowAppeared() {
-        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty else { return }
-        let all = hits
-        guard all.count != listedCount || listedFor != searchID else { return }
-        listedFor = searchID
-        listedCount = all.count
-        let listed = all.map { shown($0) }
-        signals.resultsListed(searchID, listed)
-        guard shownFor != searchID else { return }
+        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty,
+            shownFor != searchID
+        else { return }
         shownFor = searchID
-        signals.resultsShown(searchID, listed)
+        signals.resultsShown(searchID, hits.map { shown($0) })
+    }
+
+    private func listLoaded() {
+        guard let searchID = firstPage?.searchID, !searchID.isEmpty else { return }
+        signals.resultsListed(searchID, hits.map { shown($0) })
     }
 
     private func shown(_ hit: Hit) -> ShownResult {

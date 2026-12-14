@@ -250,6 +250,19 @@ struct SearchEventsTests {
         #expect(types.isEmpty)
     }
 
+    @Test("only the newest lists are kept, so an add under a dropped search id sends nothing")
+    func oldListsAreDropped() {
+        let results = [
+            ShownResult(resultSignature: "a", provider: "d", confidence: nil, externalID: "1")
+        ]
+        for id in ["s-1", "s-2", "s-3", "s-4"] { events.signals.resultsListed(id, results) }
+
+        events.signals.resultAdded(hit(.track, "1"), "s-1")
+        events.signals.resultAdded(hit(.track, "1"), "s-4")
+
+        #expect(sent.events.map { $0.searchID } == ["s-4"])
+    }
+
     @Test("[track-detail.result.open] a tap still sends result_picked via click")
     func tapStillSendsClick() {
         events.resultPicked(

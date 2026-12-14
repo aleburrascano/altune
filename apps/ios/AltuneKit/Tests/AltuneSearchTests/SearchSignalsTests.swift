@@ -5,6 +5,18 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
+private final class IssuedIDs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func next() -> String {
+        lock.withLock {
+            count += 1
+            return "id-\(count)"
+        }
+    }
+}
+
 @MainActor
 private final class Seen {
     var typed = 0
@@ -130,7 +142,7 @@ struct SearchSignalsTests {
         #expect(seen.added == ["\(Fixture.track("t1").title)@search-1"])
     }
 
-    @Test("[discover.result.add] an add from outside search and a failed add signal no result")
+    @Test("[discover.result.add] an add that does not come from search signals no result")
     func addOutsideSearchSignalsNothing() async {
         let outside = feature.makeTrackDetail(
             DetailTarget(
@@ -138,24 +150,72 @@ struct SearchSignalsTests {
         ).rows
 
         await outside.save(Fixture.track("t1"))
-        await rig.library.fail(with: .offline)
-        let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t2")], query: request.query)
-        }
-        await model.submit("daft")
-        await model.rows.save(Fixture.track("t2"))
 
+        #expect(seen.created.count == 1)
         #expect(seen.added.isEmpty)
     }
 
-    @Test("the results are listed once per size, however many rows appear")
-    func listedOncePerSize() async {
+    @Test("[discover.result.add] a refused add from search signals no result")
+    func refusedAddSignalsNothing() async {
+        let model = feature.makeSearchModel()
+        await rig.search.onSearch { request in
+            Fixture.page([Fixture.track("t1")], query: request.query)
+        }
+        await model.submit("daft")
+        await rig.library.fail(with: .offline)
+
+        await model.rows.save(Fixture.track("t1"))
+
+        #expect(seen.failed == [.network])
+        #expect(seen.added.isEmpty)
+    }
+
+    @Test("[discover.result.add] every add signals the search id the refresh before it issued")
+    func addsAfterRefreshSignalTheNewSearchID() async {
+        let model = feature.makeSearchModel()
+        let issued = IssuedIDs()
+        await rig.search.onSearch { request in
+            Fixture.page(
+                [Fixture.track("t1"), Fixture.track("t2")], query: request.query,
+                searchID: issued.next())
+        }
+        await model.submit("daft")
+
+        await model.rows.save(Fixture.track("t1"))
+        await model.rows.save(Fixture.track("t2"))
+
+        let title = { Fixture.track($0).title }
+        #expect(seen.added == ["\(title("t1"))@id-1", "\(title("t2"))@id-2"])
+    }
+
+    @Test("[discover.result.add] a detail opened after an add signals its own add")
+    func detailAfterAddSignals() async throws {
+        let model = feature.makeSearchModel()
+        let issued = IssuedIDs()
+        await rig.search.onSearch { request in
+            Fixture.page(
+                [Fixture.track("t1"), Fixture.track("t2")], query: request.query,
+                searchID: issued.next())
+        }
+        await model.submit("daft")
+        await model.rows.save(Fixture.track("t1"))
+        let hit = Fixture.track("t2")
+        let target = DetailTarget(hit: hit, searchID: model.rows.originSearchID)
+
+        await feature.makeTrackDetail(try #require(target)).rows.save(hit)
+
+        #expect(seen.added.last == "\(hit.title)@id-2")
+    }
+
+    @Test("the results are listed when they load, and shown once however many rows appear")
+    func listedOnLoadShownOnce() async {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
             Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query)
         }
         await model.submit("daft")
+        #expect(seen.listed.map(\.count) == [2])
+        #expect(seen.shown.isEmpty)
 
         model.results?.rowAppeared()
         model.results?.rowAppeared()
