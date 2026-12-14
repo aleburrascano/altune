@@ -3,6 +3,7 @@ package main
 import (
 	"altune/api/app"
 	"altune/api/cmd/api/commands"
+	"altune/api/cmd/api/commands/matchertrain"
 	"altune/api/shared/config"
 	"altune/api/shared/logging"
 	"altune/api/shared/telemetry"
@@ -43,7 +44,7 @@ func writesData(argv []string) bool {
 		return false
 	}
 	switch argv[0] {
-	case "search-replay-capture", "search-replay-facts", "search-replay-score", "discography-replay-capture", "discography-replay-score":
+	case "search-replay-capture", "search-replay-facts", "search-replay-score", "search-train-matcher", "discography-replay-capture", "discography-replay-score":
 		return true
 	}
 	return false
@@ -73,12 +74,14 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return reportCommand(commands.RunSearchReplayFacts(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "search-replay-score":
 		return reportCommand(commands.RunSearchReplayScore(cfg, os.Stdin, os.Stdout))
+	case "search-train-matcher":
+		return reportCommand(commands.RunSearchTrainMatcher(trainRequest(cmd, args), os.Stdout))
 	case "discography-replay-capture":
 		return reportCommand(commands.RunDiscographyReplayCapture(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "discography-replay-score":
 		return reportCommand(commands.RunDiscographyReplayScore(os.Stdin, os.Stdout))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|discography-replay-capture|discography-replay-score]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|discography-replay-capture|discography-replay-score]", cmd)
 	}
 }
 
@@ -89,6 +92,20 @@ func stagingUserRequest(name string, args []string) commands.StagingUserRequest 
 	fs.StringVar(&req.OutPath, "out", "", "new file that receives the email and password, mode 600")
 	fs.StringVar(&req.EmailVar, "email-var", "USER_EMAIL", "variable name for the email line")
 	fs.StringVar(&req.PasswordVar, "password-var", "USER_PASSWORD", "variable name for the password line")
+	_ = fs.Parse(args)
+	return req
+}
+
+func trainRequest(name string, args []string) matchertrain.Request {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	req := matchertrain.Request{Options: matchertrain.DefaultOptions()}
+	fs.StringVar(&req.SearchPath, "search", "", "search capture with facts (JSON lines)")
+	fs.StringVar(&req.DiscographyPath, "discography", "", "discography capture with facts (JSON lines)")
+	fs.StringVar(&req.OutPath, "out", "", "model file to write, only when a cutoff keeps the floors")
+	fs.IntVar(&req.Options.Floors.AtOne, "min-at-one", 0, "floor: taps found at #1")
+	fs.IntVar(&req.Options.Floors.Found, "min-found", 0, "floor: taps found at all")
+	fs.Float64Var(&req.Options.Floors.MRR, "min-mrr", 0, "floor: mean reciprocal rank")
+	fs.BoolVar(&req.Options.UnconfirmedNegatives, "unconfirmed-negatives", false, "train on pairs with different ids that MusicBrainz facts do not confirm, as unlabeled negatives")
 	_ = fs.Parse(args)
 	return req
 }

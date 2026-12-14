@@ -3,9 +3,12 @@ package searchreplay
 import "altune/api/search"
 
 type Fact struct {
-	ISRC string `json:"isrc,omitempty"`
-	UPC  string `json:"upc,omitempty"`
+	ISRC  string   `json:"isrc,omitempty"`
+	ISRCs []string `json:"isrcs,omitempty"`
+	UPC   string   `json:"upc,omitempty"`
 }
+
+func (f Fact) Empty() bool { return f.ISRC == "" && len(f.ISRCs) == 0 && f.UPC == "" }
 
 func hasFacts(records []Record) bool {
 	for _, rec := range records {

@@ -9,6 +9,8 @@ import (
 	"slices"
 )
 
+const musicBrainzProvider = "musicbrainz"
+
 type FactCache struct {
 	fetcher search.FactFetcher
 	pacing  Pacing
@@ -29,7 +31,7 @@ func (c *FactCache) Facts(ctx context.Context, groups [][]search.SearchResult, r
 		if err != nil {
 			return nil, err
 		}
-		if fact != (Fact{}) {
+		if !fact.Empty() {
 			facts[string(ref.Provider)+":"+string(ref.ExternalID)] = fact
 		}
 	}
@@ -58,7 +60,11 @@ func (c *FactCache) fetch(ctx context.Context, ref search.SourceRef, report io.W
 		_, _ = fmt.Fprintf(report, "search-replay-facts: %s:%s %s: %v\n", ref.Provider, ref.ExternalID, ref.Kind, err)
 		return Fact{}
 	}
-	return Fact{ISRC: smallest(found.ISRCs), UPC: smallest(found.UPCs)}
+	fact := Fact{ISRC: smallest(found.ISRCs), UPC: smallest(found.UPCs)}
+	if string(ref.Provider) == musicBrainzProvider && len(found.ISRCs) > 1 {
+		fact.ISRCs = found.ISRCs
+	}
+	return fact
 }
 
 func smallest(values []string) string {
