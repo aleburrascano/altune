@@ -46,7 +46,7 @@ check_web_host() {
     status=$(fetch -o route.html -w '%{http_code}' "$base$route") || fail "$host" "GET $route could not connect"
     [ "$status" = 200 ] || fail "$host" "GET $route answered $status, expected 200 with the app shell"
     grep -qi '<html' route.html || fail "$host" "GET $route is not HTML: $(head -c 200 route.html)"
-    if [ "${APP:-expo}" = web ]; then
+    if [ "${APP:-web}" = web ]; then
       cmp -s index.html route.html || fail "$host" "GET $route is not the same index.html as GET /: $(head -c 200 route.html)"
     else
       grep -qF "$ENTRY" route.html || fail "$host" "GET $route does not load the release's entry bundle ($ENTRY)"
