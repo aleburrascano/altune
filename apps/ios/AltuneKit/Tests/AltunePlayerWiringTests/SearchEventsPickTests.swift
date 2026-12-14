@@ -47,7 +47,8 @@ struct SearchEventsPickTests {
         let recorder = TelemetryRecorder(
             journeys: JourneyEnv(clock: FrozenClock(), newCorrelationID: { counter.next() }),
             send: { sent.add($0) })
-        events = SearchEvents(recorder: recorder, acquisitions: AcquisitionJourneys(recorder: recorder))
+        events = SearchEvents(
+            recorder: recorder, acquisitions: AcquisitionJourneys(recorder: recorder))
     }
 
     private var types: [EventType] {
