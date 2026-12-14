@@ -21,6 +21,13 @@ func EmbeddedVotes() (domain.Votes, error) {
 
 var ErrLiveProviderWithoutVote = errors.New("a provider that is live in search has no weight in the ranking votes")
 
+func requireVotesToServe(d Deps, votes domain.Votes, live []domain.Provider) error {
+	if d.Replay {
+		return nil
+	}
+	return RequireVotesForLiveProviders(votes, live)
+}
+
 func RequireVotesForLiveProviders(votes domain.Votes, live []domain.Provider) error {
 	missing := votes.Unweighted(live)
 	if len(missing) == 0 {

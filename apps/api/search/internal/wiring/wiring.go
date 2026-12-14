@@ -59,6 +59,7 @@ type Deps struct {
 	Search          SearchSettings
 	Unreleased      UnreleasedSettings
 	RateLimits      handler.DiscoveryRateLimits
+	Replay          bool
 }
 
 type ProviderSettings struct {
@@ -298,7 +299,7 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 	if err != nil {
 		return wiring{}, err
 	}
-	if err := RequireVotesForLiveProviders(votes, t.liveSearchProviders()); err != nil {
+	if err := requireVotesToServe(d, votes, t.liveSearchProviders()); err != nil {
 		return wiring{}, err
 	}
 	return wiring{deps: d, matcher: matcher, votes: votes, table: t, stores: s, artwork: t.artworkChain()}, nil

@@ -53,6 +53,18 @@ func TestRequireVotesForLiveProviders_RefusesAProviderWithAZeroVoteNamingItAndTh
 	}
 }
 
+func TestRequireVotesToServe_FailsTheServeWiringButNotTheReplayWiringForAProviderWithoutAVote(t *testing.T) {
+	votes := votesWithoutAWeightFor(t, domain.ProviderSpotify)
+	live := []domain.Provider{domain.ProviderDeezer, domain.ProviderSpotify}
+
+	if err := wiring.RequireVotesToServe(wiring.Deps{}, votes, live); !errors.Is(err, wiring.ErrLiveProviderWithoutVote) {
+		t.Errorf("serve wiring: err = %v, want ErrLiveProviderWithoutVote", err)
+	}
+	if err := wiring.RequireVotesToServe(wiring.Deps{Replay: true}, votes, live); err != nil {
+		t.Errorf("replay wiring: err = %v, want the capture that fits the new provider to be allowed", err)
+	}
+}
+
 func TestRequireVotesForLiveProviders_AcceptsProvidersThatAllHaveAVoteAndAProviderThatIsNotLive(t *testing.T) {
 	votes := votesWithoutAWeightFor(t, domain.ProviderDiscogs)
 
