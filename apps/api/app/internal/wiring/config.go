@@ -140,7 +140,6 @@ func searchProviderSettings(cfg *config.Config) search.ProviderSettings {
 func searchSettings(cfg *config.Config) search.SearchSettings {
 	return search.SearchSettings{
 		Deadline:         cfg.DiscoverySearchDeadline,
-		TailDemotion:     cfg.TailDemotionEnabled,
 		ProviderCacheTTL: cfg.DiscoveryProviderCacheTTL,
 		FactsTimeout:     cfg.DiscoveryFactsTimeout,
 		FactsQueueSize:   cfg.DiscoveryFactsQueueSize,

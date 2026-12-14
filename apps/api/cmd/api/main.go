@@ -4,6 +4,7 @@ import (
 	"altune/api/app"
 	"altune/api/cmd/api/commands"
 	"altune/api/cmd/api/commands/matchertrain"
+	"altune/api/cmd/api/commands/votesfit"
 	"altune/api/shared/config"
 	"altune/api/shared/logging"
 	"altune/api/shared/telemetry"
@@ -44,7 +45,7 @@ func writesData(argv []string) bool {
 		return false
 	}
 	switch argv[0] {
-	case "search-replay-capture", "search-replay-facts", "search-replay-score", "search-train-matcher", "discography-replay-capture", "discography-replay-score":
+	case "search-replay-capture", "search-replay-facts", "search-replay-score", "search-train-matcher", "search-fit-votes", "discography-replay-capture", "discography-replay-score":
 		return true
 	}
 	return false
@@ -76,12 +77,14 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return reportCommand(commands.RunSearchReplayScore(cfg, os.Stdin, os.Stdout, recordingsPath(cmd, args)))
 	case "search-train-matcher":
 		return reportCommand(commands.RunSearchTrainMatcher(trainRequest(cmd, args), os.Stdout))
+	case "search-fit-votes":
+		return reportCommand(commands.RunSearchFitVotes(fitVotesRequest(cmd, args), os.Stdout))
 	case "discography-replay-capture":
 		return reportCommand(commands.RunDiscographyReplayCapture(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "discography-replay-score":
 		return reportCommand(commands.RunDiscographyReplayScore(os.Stdin, os.Stdout))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|discography-replay-capture|discography-replay-score]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|search-fit-votes|discography-replay-capture|discography-replay-score]", cmd)
 	}
 }
 
@@ -115,6 +118,26 @@ func trainRequest(name string, args []string) matchertrain.Request {
 	fs.Float64Var(&req.Options.Floors.MRR, "min-mrr", 0, "floor: mean reciprocal rank")
 	fs.BoolVar(&req.Options.UnconfirmedNegatives, "unconfirmed-negatives", false, "train on pairs with different ids that MusicBrainz facts do not confirm, as unlabeled negatives")
 	_ = fs.Parse(args)
+	return req
+}
+
+func fitVotesRequest(name string, args []string) votesfit.Request {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	req := votesfit.Request{Options: votesfit.DefaultOptions()}
+	var without votesfit.WithoutFlag
+	f := &req.Options.Floors
+	fs.StringVar(&req.SearchPath, "search", "", "search capture (JSON lines)")
+	fs.StringVar(&req.OutPath, "out", "", "votes file to write, only when every gate holds")
+	fs.StringVar(&req.RecordingsPath, "recordings", "", "MusicBrainz recordings per ISRC (JSON lines of isrc and mbids), the truth the false merges are counted against")
+	fs.IntVar(&f.AtOne, "min-at-one", 0, "gate: taps found at #1")
+	fs.Float64Var(&f.MRR, "min-mrr", 0, "gate: mean reciprocal rank")
+	fs.IntVar(&f.OracleDuplicates, "max-oracle-duplicates", 0, "gate: queries with a title-oracle duplicate in the top 10")
+	fs.IntVar(&f.FalseMergeQueries, "max-false-merge-queries", 0, "gate: queries with a false merge")
+	fs.Var(&without, "min-without", "gate for one provider's without row as provider=atone:mrr, once for each provider")
+	fs.Var(votesfit.GridFlag{Values: &req.Options.Lambdas}, "lambdas", "L2 strengths to choose from, comma separated")
+	fs.Var(votesfit.GridFlag{Values: &req.Options.Drops}, "drops", "provider drop probabilities to choose from, comma separated")
+	_ = fs.Parse(args)
+	f.Without = without.Floors
 	return req
 }
 

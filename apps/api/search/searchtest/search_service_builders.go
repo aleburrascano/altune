@@ -28,6 +28,9 @@ func NewSearchServiceConfigured(t memory.TB, bg *background.Tracker, providers [
 	t.Helper()
 	collaborators := service.AbsentCollaborators()
 	with(&collaborators)
+	if !settings.Votes.Ready() {
+		settings.Votes = memory.SyntheticVotes()
+	}
 	svc, err := service.NewSearchService(bg, providers, breaker, collaborators, settings)
 	if err != nil {
 		t.Fatalf("query.NewService: %v", err)

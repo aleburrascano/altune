@@ -147,7 +147,7 @@ func ScoreRecordsAgainst(in io.Reader, served Ranker, others []Ranker, recording
 		return Comparison{}, err
 	}
 	c := CompareAgainst(records, served, others, recordings)
-	c.Without = scoreWithout(records, served)
+	c.Without = ScoreWithout(records, served)
 	return c, nil
 }
 

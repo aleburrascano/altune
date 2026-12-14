@@ -480,7 +480,6 @@ func TestSearchSettings_EachSwitchAddsItsOptionOnlyWhenOn(t *testing.T) {
 		turnOn  func(h *harness)
 		option  string
 	}{
-		{"TailDemotion", func(h *harness) { h.deps.Search.TailDemotion = true }, "tail_demotion"},
 		{"Pool", func(h *harness) { h.deps.Pool = unreachablePool(h.t) }, "favorites"},
 		{"Redis", func(h *harness) {
 			h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
@@ -886,7 +885,6 @@ func everySearchSettingOn(h *harness) {
 	h.deps.Pool = unreachablePool(h.t)
 	h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
 	h.deps.Activity = &activityRecorder{}
-	h.deps.Search.TailDemotion = true
 }
 
 func TestRankingOnlySearch_RanksWithoutDeadlineArtworkResultCachesOrRecording(t *testing.T) {
@@ -895,7 +893,7 @@ func TestRankingOnlySearch_RanksWithoutDeadlineArtworkResultCachesOrRecording(t 
 	h.start().RankingOnlySearch()
 
 	assertLines(t, h.optionsLoggedAs("discovery.ranking_only_search"), []string{
-		"history", "tail_demotion", "vocabulary",
+		"history", "vocabulary",
 	})
 }
 

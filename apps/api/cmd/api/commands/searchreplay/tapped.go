@@ -22,6 +22,17 @@ func resolveTap(rec Record) tapped {
 	return t
 }
 
+func (r Record) TappedIn(ranked []search.SearchResult) []int {
+	t := resolveTap(r)
+	var at []int
+	for i, res := range ranked {
+		if t.matches(res) {
+			at = append(at, i)
+		}
+	}
+	return at
+}
+
 func (t tapped) positionIn(ranked []search.SearchResult) int {
 	for i, r := range ranked {
 		if t.matches(r) {

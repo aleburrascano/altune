@@ -27,7 +27,7 @@ type Options struct {
 	Lambdas              []float64
 	Quantiles            []float64
 	UnconfirmedNegatives bool
-	TailDemotion         bool
+	Votes                search.Votes
 }
 
 type Inputs struct {
@@ -89,8 +89,24 @@ func (o Options) validate() error {
 	return nil
 }
 
+func (o Options) withServedVotes() (Options, error) {
+	if err := o.validate(); err != nil {
+		return o, err
+	}
+	if o.Votes.Ready() {
+		return o, nil
+	}
+	votes, err := search.EmbeddedVotes()
+	if err != nil {
+		return o, fmt.Errorf("matchertrain: %w", err)
+	}
+	o.Votes = votes
+	return o, nil
+}
+
 func Train(in Inputs, opt Options) (Outcome, error) {
-	if err := opt.validate(); err != nil {
+	opt, err := opt.withServedVotes()
+	if err != nil {
 		return Outcome{}, err
 	}
 	recordings := recordingsOf(in)

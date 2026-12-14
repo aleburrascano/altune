@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "features": [
+    "rank:applemusic",
+    "rank:deezer",
+    "rank:discogs",
+    "rank:itunes",
+    "rank:musicbrainz",
+    "rank:soundcloud",
+    "rank:spotify",
+    "rank:theaudiodb",
+    "rank:youtube",
+    "top_pick",
+    "relevance",
+    "low_confidence_tail"
+  ],
+  "weights": [
+    0.7132532216090671,
+    2.0375709209565223,
+    0,
+    0,
+    0,
+    0.7912308946378989,
+    1.1971254406642293,
+    0,
+    0.6758293105022233,
+    1.3593960343270577,
+    1.5012772445797802,
+    -1.3184526783265826
+  ],
+  "training_data_hash": "8f896df395dbfef274a3a47432ebb54f577818438c18f4574b6c4c608e7761db",
+  "held_out": {
+    "folds": 5,
+    "lambda": 0.01,
+    "drop_probability": 0.5,
+    "taps": 214,
+    "at_one": 142,
+    "found": 198,
+    "mrr": 0.7123662820566222,
+    "search_oracle_duplicates_top10": 15,
+    "false_merge_queries": 26,
+    "without_provider": [
+      {
+        "name": "deezer",
+        "at_one": 84,
+        "found": 125,
+        "mrr": 0.4328863817022523
+      },
+      {
+        "name": "applemusic",
+        "at_one": 140,
+        "found": 194,
+        "mrr": 0.7108371723619255
+      },
+      {
+        "name": "soundcloud",
+        "at_one": 140,
+        "found": 193,
+        "mrr": 0.7043029869731763
+      },
+      {
+        "name": "youtube",
+        "at_one": 142,
+        "found": 190,
+        "mrr": 0.7019114972263439
+      },
+      {
+        "name": "spotify",
+        "at_one": 109,
+        "found": 177,
+        "mrr": 0.594623787942629
+      }
+    ],
+    "fold_lambdas": [
+      0.001,
+      0.01,
+      0.01,
+      0.01,
+      0.01
+    ],
+    "fold_drop_probabilities": [
+      0.3,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+    ]
+  }
+}

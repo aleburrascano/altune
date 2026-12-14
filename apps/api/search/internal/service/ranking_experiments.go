@@ -6,25 +6,25 @@ import (
 )
 
 type RankingConfig struct {
-	TailDemotion bool
-	Matcher      domain.Matcher
+	Matcher domain.Matcher
+	Votes   domain.Votes
 }
 
 type RankingExperiments struct {
-	TailDemotion bool
-	Matcher      domain.Matcher
+	Matcher domain.Matcher
+	Votes   domain.Votes
 
 	bg *background.Tracker
 }
 
 func NewRankingExperiments(cfg RankingConfig, bg *background.Tracker) *RankingExperiments {
 	return &RankingExperiments{
-		TailDemotion: cfg.TailDemotion,
-		Matcher:      cfg.Matcher,
-		bg:           bg,
+		Matcher: cfg.Matcher,
+		Votes:   cfg.Votes,
+		bg:      bg,
 	}
 }
 
 func (r *RankingExperiments) RankOptions() RankOptions {
-	return RankOptions{TailDemotion: r.TailDemotion, Matcher: r.Matcher}
+	return RankOptions{Matcher: r.Matcher, Votes: r.Votes}
 }

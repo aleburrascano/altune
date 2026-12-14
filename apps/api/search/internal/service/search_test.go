@@ -496,7 +496,19 @@ func rankedArtists(t *testing.T, providers []ports.SearchProvider, settings serv
 	return memory.Subtitles(runSearch(t, searchtest.NewSearchServiceSettings(t, bg, providers, service.NewCircuitBreaker(clock.Now), settings), "humble").Results)
 }
 
-func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
+func tailVotes(t *testing.T, tail float64) domain.Votes {
+	t.Helper()
+	names := domain.VoteFeatureNames()
+	weights := make([]float64, len(names))
+	weights[slices.Index(names, "low_confidence_tail")] = tail
+	votes, err := domain.NewVotes(names, weights)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return votes
+}
+
+func TestSearchSettingsVotes_DecideWhereAnUnidentifiedSoundCloudTrackRanks(t *testing.T) {
 	providers := func() []ports.SearchProvider {
 		return []ports.SearchProvider{
 			&memory.FakeProvider{Provider: domain.ProviderSoundCloud, Results: []domain.SearchResult{
@@ -507,11 +519,11 @@ func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
 			}},
 		}
 	}
-	if got, want := rankedArtists(t, providers(), service.SearchSettings{}), []string{"A Tail Artist", "Solid Artist"}; !slices.Equal(got, want) {
-		t.Fatalf("without the option: %v, want %v (the name tiebreak puts the tail track first)", got, want)
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{Votes: tailVotes(t, 0)}), []string{"A Tail Artist", "Solid Artist"}; !slices.Equal(got, want) {
+		t.Fatalf("with no tail weight: %v, want %v (the name tiebreak puts the tail track first)", got, want)
 	}
-	if got, want := rankedArtists(t, providers(), service.SearchSettings{TailDemotion: true}), []string{"Solid Artist", "A Tail Artist"}; !slices.Equal(got, want) {
-		t.Errorf("with tail demotion: %v, want %v", got, want)
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{Votes: tailVotes(t, -1)}), []string{"Solid Artist", "A Tail Artist"}; !slices.Equal(got, want) {
+		t.Errorf("with a negative tail weight: %v, want %v", got, want)
 	}
 }
 

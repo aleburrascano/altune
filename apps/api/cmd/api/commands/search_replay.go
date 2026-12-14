@@ -62,7 +62,11 @@ func RunSearchReplayScore(cfg *config.Config, in io.Reader, out io.Writer, recor
 	if err != nil {
 		return fmt.Errorf("search-replay score: %w", err)
 	}
-	asServed := search.RankOptions{TailDemotion: cfg.TailDemotionEnabled, Matcher: model}
+	votes, err := search.EmbeddedVotes()
+	if err != nil {
+		return fmt.Errorf("search-replay score: %w", err)
+	}
+	asServed := search.RankOptions{Matcher: model, Votes: votes}
 	served := searchreplay.Ranker{Name: "as served", Rank: func(perProvider [][]search.SearchResult, queryNorm string) []search.SearchResult {
 		return search.RankAsServed(perProvider, queryNorm, asServed)
 	}}

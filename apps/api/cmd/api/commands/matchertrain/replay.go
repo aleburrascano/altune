@@ -60,7 +60,7 @@ type replayData struct {
 	records [][]searchreplay.Record
 	pages   [][]discographyreplay.Page
 	of      folding
-	tail    bool
+	votes   search.Votes
 
 	recordings search.RecordingIndex
 }
@@ -70,7 +70,7 @@ func newReplayData(records []searchreplay.Record, pages []discographyreplay.Page
 		records:    make([][]searchreplay.Record, of.k),
 		pages:      make([][]discographyreplay.Page, of.k),
 		of:         of,
-		tail:       opt.TailDemotion,
+		votes:      opt.Votes,
 		recordings: recordings,
 	}
 	for _, rec := range records {
@@ -98,7 +98,7 @@ func (d replayData) runFold(fold int, model search.Matcher) Replay {
 	var out Replay
 	if recs := d.records[fold]; len(recs) > 0 {
 		served := searchreplay.Ranker{Name: "served", Rank: func(perProvider [][]search.SearchResult, queryNorm string) []search.SearchResult {
-			return search.RankAsServed(perProvider, queryNorm, search.RankOptions{TailDemotion: d.tail, Matcher: model})
+			return search.RankAsServed(perProvider, queryNorm, search.RankOptions{Matcher: model, Votes: d.votes})
 		}}
 		c := searchreplay.CompareAgainst(recs, served, nil, d.recordings)
 		s := c.Scores[0]

@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/persistence"
+	"altune/api/search/internal/adapters/votesmodel"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
@@ -48,6 +49,10 @@ type (
 	MatcherParams              = domain.MatcherParams
 	MatcherDocument            = matchermodel.Document
 	MatcherHeldOut             = matchermodel.HeldOut
+	Votes                      = domain.Votes
+	VotesDocument              = votesmodel.Document
+	VotesHeldOut               = votesmodel.HeldOut
+	VotesRow                   = votesmodel.Row
 	RecordingIndex             = domain.RecordingIndex
 	ItemProfile                = domain.ItemProfile
 	PairFeatures               = domain.PairFeatures
@@ -82,6 +87,12 @@ var (
 	ProfileOf                     = domain.ProfileOf
 	EncodeMatcher                 = matchermodel.Encode
 	ParseMatcher                  = matchermodel.Parse
+	EmbeddedVotes                 = wiring.EmbeddedVotes
+	NewVotes                      = domain.NewVotes
+	VoteFeatureNames              = domain.VoteFeatureNames
+	VoteSlate                     = service.VoteSlate
+	EncodeVotes                   = votesmodel.Encode
+	ParseVotes                    = votesmodel.Parse
 	MissingFacts                  = domain.MissingFacts
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
 	NewCountingTransport          = searchtelemetry.NewCountingTransport

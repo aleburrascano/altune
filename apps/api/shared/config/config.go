@@ -134,7 +134,6 @@ type Config struct {
 	OverseerPrincipalID string `env:"OVERSEER_PRINCIPAL_ID"`
 
 	PostgresHealthEnabled      bool    `env:"POSTGRES_HEALTH_ENABLED" envDefault:"false"`
-	TailDemotionEnabled        bool    `env:"TAIL_DEMOTION_ENABLED" envDefault:"false"`
 	AcquisitionConfidenceFloor float64 `env:"ACQUISITION_CONFIDENCE_FLOOR" envDefault:"0.5"`
 	AlertZeroResultThreshold   int     `env:"ALERT_ZERO_RESULT_THRESHOLD" envDefault:"0"`
 	AlertWebhookURL            string  `env:"ALERT_WEBHOOK_URL"`

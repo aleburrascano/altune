@@ -54,7 +54,6 @@ func TestDeps_EachConfigSwitchTurnsOnOnlyItsOwnSetting(t *testing.T) {
 		wantSearch     search.SearchSettings
 		wantUnreleased search.UnreleasedSettings
 	}{
-		{"TailDemotionEnabled", func(c *config.Config) { c.TailDemotionEnabled = true }, search.ProviderSettings{}, search.SearchSettings{TailDemotion: true}, search.UnreleasedSettings{}},
 		{"UnreleasedSource=cache", func(c *config.Config) { c.UnreleasedSource = "cache" }, search.ProviderSettings{}, search.SearchSettings{}, search.UnreleasedSettings{ServeFromCache: true}},
 	}
 	for _, tt := range tests {

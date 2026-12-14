@@ -73,7 +73,6 @@ type ProviderSettings struct {
 
 type SearchSettings struct {
 	Deadline         time.Duration
-	TailDemotion     bool
 	ProviderCacheTTL time.Duration
 	FactsTimeout     time.Duration
 	FactsQueueSize   int
@@ -229,6 +228,7 @@ func (m *Module) EraseDeletedUserData(ctx context.Context) error {
 type wiring struct {
 	deps    Deps
 	matcher domain.Matcher
+	votes   domain.Votes
 	table   *providerTable
 	stores  storeSet
 	artwork ports.TaggingArtworkLookup
@@ -293,7 +293,11 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 	if err != nil {
 		return wiring{}, err
 	}
-	return wiring{deps: d, matcher: matcher, table: t, stores: s, artwork: t.artworkChain()}, nil
+	votes, err := EmbeddedVotes()
+	if err != nil {
+		return wiring{}, err
+	}
+	return wiring{deps: d, matcher: matcher, votes: votes, table: t, stores: s, artwork: t.artworkChain()}, nil
 }
 
 func (m *Module) RankingOnlySearch() *service.SearchService {
@@ -1006,7 +1010,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 	if w.stores.Pool != nil {
 		p.choose("facts")
 	}
-	planRanking(p, w.deps.Search, w.stores, w.matcher)
+	planRanking(p, w.stores, w.matcher, w.votes)
 	planDeadline(p, w.deps.Search)
 	if err := planArtworkAndRelated(p, w, breaker); err != nil {
 		return nil, err
@@ -1025,7 +1029,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 
 func newRankingOnlySearchService(ctx context.Context, w wiring) (*service.SearchService, error) {
 	p := newSearchPlan()
-	planRanking(p, w.deps.Search, w.stores, w.matcher)
+	planRanking(p, w.stores, w.matcher, w.votes)
 	planVocabulary(p, w.stores)
 	return w.namedSearchService(ctx, "discovery.ranking_only_search", p, service.NewCircuitBreaker(clock.Now))
 }
@@ -1041,14 +1045,11 @@ func (w wiring) namedSearchService(ctx context.Context, message string, p *searc
 	return svc, nil
 }
 
-func planRanking(p *searchPlan, settings SearchSettings, s storeSet, model domain.Matcher) {
+func planRanking(p *searchPlan, s storeSet, model domain.Matcher, votes domain.Votes) {
 	p.settings.Matcher = model
+	p.settings.Votes = votes
 	p.collaborators.History = s.History
 	p.choose("history")
-	if settings.TailDemotion {
-		p.settings.TailDemotion = true
-		p.choose("tail_demotion")
-	}
 }
 
 func planDeadline(p *searchPlan, settings SearchSettings) {
