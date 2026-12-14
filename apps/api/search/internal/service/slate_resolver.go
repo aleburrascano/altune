@@ -15,6 +15,7 @@ type slateResolver struct {
 	artwork ArtworkFill
 	ranking *RankingExperiments
 	cache   *searchResultCache
+	facts   *Facts
 	flights *sharedResolver
 	ids     ids.Source
 	now     clock.Func
@@ -27,10 +28,12 @@ type rankedResolution struct {
 	pending  bool
 	cached   bool
 	stages   stageTimings
+
+	withoutFacts bool
 }
 
 func (r rankedResolution) isAuthoritative() bool {
-	return len(r.ranked) > 0 && !r.partial && !r.pending
+	return len(r.ranked) > 0 && !r.partial && !r.pending && !r.withoutFacts
 }
 
 func (s *slateResolver) slateForPage(
@@ -76,10 +79,13 @@ func (s *slateResolver) resolveCold(
 	fanOutCtx, fanOutDone := timeStage(ctx, s.now, "fanout", &stages.fanOut)
 	perProvider, statuses := s.fan.fanOut(fanOutCtx, searchQuery, query.Kinds)
 	fanOutDone()
+	filled := s.facts.Fill(ctx, perProvider, &stages.facts)
 	resolution := rankedResolution{
-		ranked:   s.mergeRankEnrich(ctx, perProvider, queryNorm, &stages),
-		statuses: statuses,
+		ranked:       s.mergeRankEnrich(ctx, filled.Groups, queryNorm, &stages),
+		statuses:     statuses,
+		withoutFacts: !filled.Complete,
 	}
+	s.facts.Settle(ctx, filled)
 	resolution.stages = stages
 
 	resolution.partial = anyProviderFailed(resolution.statuses)

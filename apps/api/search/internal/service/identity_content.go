@@ -29,6 +29,7 @@ type identityContent struct {
 	anchoring   Anchoring
 	discography DiscographyObserver
 	breaker     *CircuitBreaker
+	facts       *Facts
 }
 
 func (s identityContent) admitIdentityJobs(ctx context.Context, identity ResolvedArtistIdentity) (jobs []identityJob, partial bool) {
@@ -174,7 +175,9 @@ func (s identityContent) identityAlbums(ctx context.Context, identity ResolvedAr
 		return p.GetArtistAlbums(ctx, provider, id)
 	})
 	groups, anchorFailed := s.anchoring.verifyGroups(ctx, identity, groups)
+	groups, filled := s.fillFacts(ctx, groups)
 	merged := domain.MergeReleases(groups)
+	s.facts.Settle(ctx, filled)
 	s.discography.emit(ctx, artistRef, merged)
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
 	out := make([]domain.SearchResult, 0, len(kept))
@@ -193,6 +196,8 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 		return p.GetArtistTopTracks(ctx, provider, id)
 	})
 	groups = s.anchoring.dropMixedPageTracks(ctx, identity, groups, s.albumReleaseGroups)
+	groups, filled := s.fillFacts(ctx, groups)
+	s.facts.Settle(ctx, filled)
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(domain.MergeReleases(groups))))
 	sort.SliceStable(kept, func(i, j int) bool {
 		return len(kept[i].Providers) > len(kept[j].Providers)
@@ -202,6 +207,21 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 		out = append(out, m.Result)
 	}
 	return out, partial
+}
+
+func (s identityContent) fillFacts(ctx context.Context, groups []domain.ReleaseGroup) ([]domain.ReleaseGroup, FactsFilled) {
+	listings := make([][]domain.SearchResult, len(groups))
+	for i, g := range groups {
+		listings[i] = g.Releases
+	}
+	var took time.Duration
+	filled := s.facts.Fill(ctx, listings, &took)
+	withFacts := make([]domain.ReleaseGroup, len(groups))
+	for i, g := range groups {
+		g.Releases = filled.Groups[i]
+		withFacts[i] = g
+	}
+	return withFacts, filled
 }
 
 func (s identityContent) albumReleaseGroups(ctx context.Context, identity ResolvedArtistIdentity) []domain.ReleaseGroup {

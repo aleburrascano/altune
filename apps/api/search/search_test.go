@@ -830,7 +830,7 @@ func newHarness(t *testing.T, providers search.ProviderSettings) *harness {
 		ChartTimeout:    15 * time.Second,
 		CacheOps:        telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"),
 		Providers:       providers,
-		Search:          search.SearchSettings{Deadline: 1500 * time.Millisecond},
+		Search:          search.SearchSettings{Deadline: 1500 * time.Millisecond, FactsTimeout: 50 * time.Millisecond},
 		RateLimits:      search.DefaultDiscoveryRateLimits,
 		Unreleased:      search.UnreleasedSettings{Tuning: service.UnreleasedConfig{MaxPages: 1, MaxDetails: 1, DetailConcurrency: 1, Wait: time.Second, JobTimeout: 5 * time.Second}},
 	}}

@@ -146,6 +146,7 @@ type Config struct {
 	DiscoverySearchDeadline      time.Duration `env:"DISCOVERY_SEARCH_DEADLINE" envDefault:"1500ms"`
 	DiscoveryProviderCacheTTL    time.Duration `env:"DISCOVERY_PROVIDER_CACHE_TTL" envDefault:"10m"`
 	DiscoveryMusicBrainzCacheTTL time.Duration `env:"DISCOVERY_MUSICBRAINZ_CACHE_TTL" envDefault:"6h"`
+	DiscoveryFactsTimeout        time.Duration `env:"DISCOVERY_FACTS_TIMEOUT" envDefault:"50ms"`
 
 	SSEMaxConns int `env:"SSE_MAX_CONNS" envDefault:"2048"`
 

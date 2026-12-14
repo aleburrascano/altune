@@ -41,6 +41,16 @@ func TestHistoryRepo_KeepsTheRepoContract(t *testing.T) {
 	})
 }
 
+type factsUnderContract struct{ *memory.FactsRepo }
+
+func (f factsUnderContract) RowsOf(_ *testing.T, ref domain.SourceRef) int { return f.Rows(ref) }
+
+func TestFactsRepo_KeepsTheRepoContract(t *testing.T) {
+	contracttest.FactsRepoContract(t, func(*testing.T) contracttest.FactsRepoUnderTest {
+		return factsUnderContract{&memory.FactsRepo{}}
+	})
+}
+
 type eventsUnderContract struct{ *memory.EventRepo }
 
 func (eventsUnderContract) NewUser(t *testing.T) ids.UserId { return newUser(t) }

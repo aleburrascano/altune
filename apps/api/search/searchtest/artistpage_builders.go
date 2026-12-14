@@ -16,6 +16,7 @@ type artistContentParts struct {
 	tracker    *background.Tracker
 	breaker    *service.CircuitBreaker
 	tracklists map[domain.Provider]ports.AlbumContentProvider
+	facts      *service.Facts
 }
 
 type ArtistContentPart func(*artistContentParts)
@@ -40,13 +41,17 @@ func ArtistBreaker(breaker *service.CircuitBreaker) ArtistContentPart {
 	return func(p *artistContentParts) { p.breaker = breaker }
 }
 
+func ArtistFacts(facts *service.Facts) ArtistContentPart {
+	return func(p *artistContentParts) { p.facts = facts }
+}
+
 func NewArtistContent(t memory.TB, providers map[domain.Provider]ports.ArtistContentProvider, parts ...ArtistContentPart) *service.GetArtistContentService {
 	t.Helper()
-	p := artistContentParts{identity: service.SeedPathIdentity{}, breaker: service.NewCircuitBreaker(clock.Now), tracklists: map[domain.Provider]ports.AlbumContentProvider{}}
+	p := artistContentParts{identity: service.SeedPathIdentity{}, breaker: service.NewCircuitBreaker(clock.Now), tracklists: map[domain.Provider]ports.AlbumContentProvider{}, facts: service.AbsentFacts()}
 	for _, part := range parts {
 		part(&p)
 	}
-	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity, p.anchoring(t), p.observer(t), p.breaker)
+	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity, p.anchoring(t), p.observer(t), p.breaker, p.facts)
 	if err != nil {
 		t.Fatalf("artistpage.NewGetArtistContentService: %v", err)
 	}

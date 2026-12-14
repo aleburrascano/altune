@@ -61,6 +61,7 @@ type Collaborators struct {
 	ResultCache   ports.ResultCache
 	ProviderCache ports.ProviderResultCache
 	HeldSlates    ports.HeldResultsCache
+	Facts         *Facts
 
 	DeadlineTimer clock.TimerFunc
 	Now           clock.Func
@@ -85,6 +86,7 @@ func (c Collaborators) missing(bg *background.Tracker, breaker *CircuitBreaker) 
 		{"resultCache", c.ResultCache == nil},
 		{"providerCache", c.ProviderCache == nil},
 		{"heldSlates", c.HeldSlates == nil},
+		{"facts", c.Facts == nil},
 		{"deadlineTimer", c.DeadlineTimer == nil},
 		{"now", c.Now == nil},
 		{"ids", c.IDs == nil},
@@ -172,6 +174,7 @@ func assembleService(providers []ports.SearchProvider, circuitBreaker *CircuitBr
 			artwork: c.Artwork,
 			ranking: ranking,
 			cache:   cache,
+			facts:   c.Facts,
 			flights: newSharedResolver(),
 			ids:     c.IDs,
 			now:     c.Now,

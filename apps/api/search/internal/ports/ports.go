@@ -224,6 +224,14 @@ type FavoritesRepository interface {
 	ListForUser(ctx context.Context, userId ids.UserId) ([]domain.Favorite, error)
 }
 
+type FactsReader interface {
+	FactsFor(ctx context.Context, refs []domain.SourceRef) (map[domain.SourceRef]domain.ItemFacts, error)
+}
+
+type FactsWriter interface {
+	Observe(ctx context.Context, observations []domain.Observation) error
+}
+
 type HistoryWriter interface {
 	Insert(ctx context.Context, entry *domain.SearchHistoryEntry) error
 	TrimToN(ctx context.Context, userId ids.UserId, n int) error

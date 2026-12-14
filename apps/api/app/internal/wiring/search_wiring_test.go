@@ -133,7 +133,7 @@ func TestNewEvalDiscovery_RefusesAMissingTransport(t *testing.T) {
 func TestNewEvalDiscovery_SearchesThroughTheGivenTransport(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelInfo)
 
-	disc, err := wiring.NewEvalDiscovery(t.Context(), &config.Config{}, wiring.EvalHandles{Pool: unreachablePool(t), Transport: refuseEgress{}, Tracker: testTracker(t)})
+	disc, err := wiring.NewEvalDiscovery(t.Context(), &config.Config{DiscoveryFactsTimeout: time.Second}, wiring.EvalHandles{Pool: unreachablePool(t), Transport: refuseEgress{}, Tracker: testTracker(t)})
 	if err != nil {
 		t.Fatalf("NewEvalDiscovery: %v", err)
 	}

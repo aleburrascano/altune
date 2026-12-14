@@ -235,6 +235,7 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 		AuthJWTAud:                     "authenticated",
 		OverseerPrincipalID:            operator.String(),
 		BackgroundMaxInFlight:          64,
+		DiscoveryFactsTimeout:          50 * time.Millisecond,
 
 		AcquisitionFileHostPageTimeout:  10 * time.Second,
 		AcquisitionDeezerPreviewTimeout: 20 * time.Second,

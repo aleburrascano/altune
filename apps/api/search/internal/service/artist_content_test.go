@@ -919,6 +919,7 @@ type artistContentArgs struct {
 	anchoring   service.Anchoring
 	discography service.DiscographyObserver
 	breaker     *service.CircuitBreaker
+	facts       *service.Facts
 }
 
 func completeArtistContentArgs() artistContentArgs {
@@ -929,11 +930,12 @@ func completeArtistContentArgs() artistContentArgs {
 		anchoring:   service.NoAnchoring{},
 		discography: service.NoDiscographyObserver{},
 		breaker:     service.NewCircuitBreaker(clock.Now),
+		facts:       service.AbsentFacts(),
 	}
 }
 
 func (a artistContentArgs) build() (*service.GetArtistContentService, error) {
-	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker)
+	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker, a.facts)
 	return svc, errtest.Surface(err)
 }
 
@@ -951,6 +953,7 @@ func TestNewGetArtistContentService_RefusesEveryMissingCollaborator(t *testing.T
 		"anchoring":            {func(a *artistContentArgs) { a.anchoring = nil }, "anchoring strategy"},
 		"discography observer": {func(a *artistContentArgs) { a.discography = nil }, "discography observer"},
 		"breaker":              {func(a *artistContentArgs) { a.breaker = nil }, "circuit breaker"},
+		"facts":                {func(a *artistContentArgs) { a.facts = nil }, "facts service"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -1002,7 +1005,7 @@ func TestNoAnchoring_LeavesTheAnswerAndTheBreakerUntouched(t *testing.T) {
 	svc, err := service.NewGetArtistContentService(
 		map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer},
 		map[domain.Provider]ports.AlbumContentProvider{},
-		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker)
+		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker, service.AbsentFacts())
 	if err != nil {
 		t.Fatalf("NewGetArtistContentService: %v", err)
 	}
