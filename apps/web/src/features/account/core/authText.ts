@@ -27,7 +27,18 @@ function weakPasswordText(weakReasons: readonly string[]): string {
       requirements: strings.account.passwordRequirements.body,
     });
   }
-  return [strings.account.weakPassword.title, ...weakReasons.map(weakReasonText)].join('\n');
+  return strings.account.weakPassword.title;
+}
+
+const NO_LINES: readonly string[] = [];
+
+export function authFailureLines(
+  reason: AuthFailureReason,
+  weakReasons: readonly string[] | undefined,
+): readonly string[] {
+  return reason === 'weak_password' && weakReasons !== undefined
+    ? weakReasons.map(weakReasonText)
+    : NO_LINES;
 }
 
 export function authFailureText(

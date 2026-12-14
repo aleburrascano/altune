@@ -136,6 +136,28 @@ describe('SignUpScreen', () => {
     expect(alert).toHaveTextContent('Choose a stronger password.');
   });
 
+  it('shows every reason, even when the server repeats one', async () => {
+    const fake = fakeAuthSource({
+      signUp: () =>
+        Promise.resolve({
+          ok: false,
+          reason: 'weak_password',
+          weakReasons: ['length', 'length'],
+        }),
+    });
+    const user = renderAccount(fake, <SignUpScreen />);
+    await fill(user);
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((line) => line.textContent),
+    ).toEqual(['It is too short.', 'It is too short.']);
+  });
+
   it('shows a reason it has no words for in a generic line instead of dropping it', async () => {
     const fake = fakeAuthSource({
       signUp: () =>

@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 export type ActionState<Done> =
   | { readonly kind: 'idle' }
   | { readonly kind: 'pending' }
-  | { readonly kind: 'failed'; readonly text: string }
+  | { readonly kind: 'failed'; readonly text: string; readonly lines: readonly string[] }
   | { readonly kind: 'done'; readonly done: Done };
 
 export type { Attempt };
@@ -18,6 +18,7 @@ interface ActionControl<Arg, Done> {
 
 const IDLE = { kind: 'idle' } as const;
 const PENDING = { kind: 'pending' } as const;
+const NO_LINES: readonly string[] = [];
 
 export function useAction<Arg, Done>(
   attempt: (arg: Arg) => Promise<Attempt<Done>>,
@@ -30,11 +31,13 @@ export function useAction<Arg, Done>(
     try {
       const answer = await attempt(arg);
       setState(
-        answer.ok ? { kind: 'done', done: answer.done } : { kind: 'failed', text: answer.text },
+        answer.ok
+          ? { kind: 'done', done: answer.done }
+          : { kind: 'failed', text: answer.text, lines: answer.lines ?? NO_LINES },
       );
     } catch (error) {
       warn('[account] an action threw', error);
-      setState({ kind: 'failed', text: thrownText });
+      setState({ kind: 'failed', text: thrownText, lines: NO_LINES });
     } finally {
       running.current = false;
     }
@@ -57,4 +60,8 @@ export function useAction<Arg, Done>(
 
 export function failureTextOf<Done>(state: ActionState<Done>): string | null {
   return state.kind === 'failed' ? state.text : null;
+}
+
+export function failureLinesOf<Done>(state: ActionState<Done>): readonly string[] {
+  return state.kind === 'failed' ? state.lines : NO_LINES;
 }

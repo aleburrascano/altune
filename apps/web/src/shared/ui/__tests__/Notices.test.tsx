@@ -21,6 +21,28 @@ describe('Notice', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('It broke.');
     expect(screen.getByText('It worked.')).toBeVisible();
   });
+
+  it('lists every line it is given, a repeated one too', () => {
+    render(
+      <Notice kind="bad" lines={['Too short.', 'Too short.', 'No digit.']}>
+        Choose a stronger password.
+      </Notice>,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Too short.',
+      'Too short.',
+      'No digit.',
+    ]);
+  });
+
+  it('keeps a message with a line break as one plain message', () => {
+    render(<Notice kind="warn">{'First\nSecond'}</Notice>);
+
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.getByText('First Second')).toBeVisible();
+  });
 });
 
 describe('RetryNotice', () => {
