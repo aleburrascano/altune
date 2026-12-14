@@ -252,13 +252,12 @@ func (m *Module) EraseDeletedUserData(ctx context.Context) error {
 }
 
 type wiring struct {
-	deps     Deps
-	models   *service.ModelHolder
-	loader   *modelLoader
-	registry ports.ModelRegistry
-	table    *providerTable
-	stores   storeSet
-	artwork  ports.TaggingArtworkLookup
+	deps    Deps
+	models  *service.ModelHolder
+	loader  *modelLoader
+	table   *providerTable
+	stores  storeSet
+	artwork ports.TaggingArtworkLookup
 }
 
 func New(ctx context.Context, d Deps) (*Module, error) {
@@ -346,9 +345,8 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 	if d.Replay {
 		return w, nil
 	}
-	w.registry = modelRegistryOf(d)
-	if w.registry != nil {
-		w.loader = newModelLoader(w.registry, holder, t.liveSearchProviders(), d.Logger)
+	if registry := modelRegistryOf(d); registry != nil {
+		w.loader = newModelLoader(registry, holder, t.liveSearchProviders(), d.Logger)
 		w.loader.sync(ctx)
 	}
 	return w, nil
