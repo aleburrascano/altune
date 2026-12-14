@@ -21,7 +21,7 @@ export const SECTION_PREVIEW_COUNT = 5;
 export const UNRELEASED_PREVIEW_COUNT = 3;
 
 export function filterOfKind(kind: HitKind): ResultsFilter | null {
-  return kind === 'other' ? null : kind;
+  return kind === 'other' || kind === 'playlist' ? null : kind;
 }
 
 export function seeAllOffered(section: HitSection): boolean {

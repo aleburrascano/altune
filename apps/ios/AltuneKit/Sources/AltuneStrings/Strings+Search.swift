@@ -189,6 +189,7 @@ extension Strings.Search.Kind {
     public enum Album {}
     public enum Artist {}
     public enum Other {}
+    public enum Playlist {}
     public enum Track {}
 }
 
@@ -202,6 +203,10 @@ extension Strings.Search.Kind.Artist {
 
 extension Strings.Search.Kind.Other {
     public static let title = "Result"
+}
+
+extension Strings.Search.Kind.Playlist {
+    public static let title = "Playlist"
 }
 
 extension Strings.Search.Kind.Track {
@@ -289,9 +294,4 @@ extension Strings.Search.Ownership.Ready {
 
 extension Strings.Search.Ownership.Saving {
     public static let status = "Downloading to your library…"
-}
-
-extension Strings.Search.Query {
-    public enum Clear {}
-    public static let placeholder = "Search songs, albums, artists"
 }

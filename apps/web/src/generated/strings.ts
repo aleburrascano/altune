@@ -1888,6 +1888,9 @@ export const strings = {
       other: {
         title: 'Result',
       },
+      playlist: {
+        title: 'Playlist',
+      },
       track: {
         title: 'Song',
       },

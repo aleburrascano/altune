@@ -28,6 +28,8 @@ function kindLabel(kind: HitKind): string {
       return strings.search.kind.album.title;
     case 'artist':
       return strings.search.kind.artist.title;
+    case 'playlist':
+      return strings.search.kind.playlist.title;
     case 'other':
       return strings.search.kind.other.title;
   }
@@ -41,6 +43,8 @@ export function kindPlural(kind: HitKind): string {
       return strings.library.chip.albums.title;
     case 'artist':
       return strings.library.chip.artists.title;
+    case 'playlist':
+      return strings.favorites.group.playlists.title;
     case 'other':
       return strings.search.results.more.title;
   }
@@ -54,12 +58,13 @@ export function seeAllLabel(kind: HitKind): string | null {
       return strings.search.results.albums.seeAll.label;
     case 'artist':
       return strings.search.results.artists.seeAll.label;
+    case 'playlist':
     case 'other':
       return null;
   }
 }
 
-export function noneFoundText(kind: Exclude<HitKind, 'other'>): string {
+export function noneFoundText(kind: Exclude<HitKind, 'other' | 'playlist'>): string {
   switch (kind) {
     case 'track':
       return strings.search.results.tracks.empty;

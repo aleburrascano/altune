@@ -39,7 +39,7 @@ import {
 } from '@shared/apiClient';
 import { webUrlOrNull } from '@shared/ui';
 
-const HIT_KINDS: readonly HitKind[] = ['track', 'album', 'artist', 'other'];
+const HIT_KINDS: readonly HitKind[] = ['track', 'album', 'artist', 'playlist', 'other'];
 const OWNED_STATUSES: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 const RECORD_TYPES: readonly RecordType[] = ['album', 'single', 'ep', 'compilation', 'unknown'];
 const SUGGESTION_KINDS: readonly SuggestionKind[] = ['artist', 'track', 'album', 'query', 'other'];
