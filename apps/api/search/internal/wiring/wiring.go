@@ -885,7 +885,7 @@ func newFacts(w wiring, breaker *service.CircuitBreaker) (*service.Facts, error)
 		Reader:   repo,
 		Writer:   repo,
 		Fetchers: w.table.factFetchers(),
-		Lane:     backgroundLane{},
+		Lane:     BackgroundLane{},
 		Breaker:  breaker,
 		Tracker:  w.deps.Tracker,
 		Now:      clock.Now,

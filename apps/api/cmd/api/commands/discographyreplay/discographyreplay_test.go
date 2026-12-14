@@ -108,7 +108,7 @@ func TestCapture_ALineWithKnownIDsSkipsTheLookup(t *testing.T) {
 	names, searcher := &fakeNames{}, &fakeSearch{}
 	var out, report bytes.Buffer
 
-	_, err := discographyreplay.Capture(t.Context(), depsOf(&fixedLister{}, names, searcher), strings.NewReader("deezer:1 spotify:s1\n"), &out, &report)
+	_, err := discographyreplay.Capture(t.Context(), depsOf(&fixedLister{listings: oneListing()}, names, searcher), strings.NewReader("deezer:1 spotify:s1\n"), &out, &report)
 
 	if err != nil || len(searcher.queries) != 0 || len(names.asked) != 0 {
 		t.Errorf("err = %v, searched %v, looked up %v; want no lookup for a line that lists known ids", err, searcher.queries, names.asked)
@@ -134,7 +134,7 @@ func TestCapture_ASeedWhoseNameLookupFailsStaysSeedOnlyAndSaysWhy(t *testing.T) 
 	searcher := &fakeSearch{}
 	var out, report bytes.Buffer
 
-	n, err := discographyreplay.Capture(t.Context(), depsOf(&fixedLister{}, &fakeNames{err: errors.New("provider down")}, searcher), strings.NewReader("deezer:1\n"), &out, &report)
+	n, err := discographyreplay.Capture(t.Context(), depsOf(&fixedLister{listings: oneListing()}, &fakeNames{err: errors.New("provider down")}, searcher), strings.NewReader("deezer:1\n"), &out, &report)
 
 	if err != nil || n != 1 || len(searcher.queries) != 0 {
 		t.Fatalf("Capture = %d, %v, searched %v; want the page written and no search", n, err, searcher.queries)
@@ -151,12 +151,12 @@ func TestCapture_WritesOnePagePerSeedLineWithEachProvidersRawListing(t *testing.
 	}
 	var out bytes.Buffer
 
-	n, err := discographyreplay.Capture(t.Context(), depsOf(lister, &fakeNames{}, &fakeSearch{}), strings.NewReader("deezer:1 spotify:s1\n\napple_music:2\n"), &out, &bytes.Buffer{})
+	n, err := discographyreplay.Capture(t.Context(), depsOf(lister, &fakeNames{}, &fakeSearch{}), strings.NewReader("deezer:1 spotify:s1\n\ndeezer:2\n"), &out, &bytes.Buffer{})
 
 	if err != nil || n != 2 {
 		t.Fatalf("Capture = %d, %v; want 2 pages", n, err)
 	}
-	if lister.asked[0] != "deezer:1" || lister.known[0]["spotify"] != "s1" || lister.asked[1] != "apple_music:2" {
+	if lister.asked[0] != "deezer:1" || lister.known[0]["spotify"] != "s1" || lister.asked[1] != "deezer:2" {
 		t.Errorf("asked %v with known %v, want the first pair as the seed and the rest as known ids", lister.asked, lister.known)
 	}
 	var page discographyreplay.Page
@@ -165,6 +165,61 @@ func TestCapture_WritesOnePagePerSeedLineWithEachProvidersRawListing(t *testing.
 	}
 	if page.Seed != "deezer:1 spotify:s1" || !page.Partial || len(page.Listings) != 1 || page.Listings[0].Provider != "deezer" {
 		t.Errorf("page = %+v, want the seed, the partial flag and the deezer listing", page)
+	}
+}
+
+func oneListing() []search.ReleaseListing {
+	return []search.ReleaseListing{{Provider: "deezer", Releases: []search.SearchResult{{Title: "A"}}}}
+}
+
+type perSeedLister struct {
+	byID map[string][]search.ReleaseListing
+}
+
+func (p perSeedLister) ReleaseListings(_ context.Context, _, id string, _ map[string]string) ([]search.ReleaseListing, bool) {
+	return p.byID[id], false
+}
+
+func TestCapture_ALineWhoseSeedListingIsEmptyWritesNothingSaysWhyAndFailsTheRun(t *testing.T) {
+	lister := perSeedLister{byID: map[string][]search.ReleaseListing{
+		"1": oneListing(),
+		"2": {{Provider: "deezer"}, {Provider: "spotify", Releases: []search.SearchResult{{Title: "B"}}}},
+		"3": oneListing(),
+	}}
+	var out, report bytes.Buffer
+
+	n, err := discographyreplay.Capture(t.Context(), discographyreplay.Deps{
+		Lister: lister, Names: &fakeNames{}, Searcher: &fakeSearch{},
+		Pacing: searchreplay.Pacing{Sleep: func(context.Context, time.Duration) error { return nil }},
+	}, strings.NewReader("deezer:1 spotify:s\ndeezer:2 spotify:s\ndeezer:3 spotify:s\n"), &out, &report)
+
+	if err == nil || !strings.Contains(err.Error(), "1 of 3 lines") {
+		t.Fatalf("err = %v, want the run to fail and count the failed line", err)
+	}
+	if n != 2 || strings.Count(out.String(), "\n") != 2 || strings.Contains(out.String(), "deezer:2") {
+		t.Errorf("captured %d, stdout = %q, want pages for lines 1 and 3 only", n, out.String())
+	}
+	if !strings.Contains(report.String(), "deezer:2 spotify:s wrote no page") || !strings.Contains(report.String(), "deezer listing") {
+		t.Errorf("report = %q, want the failed line and the reason", report.String())
+	}
+}
+
+func TestCapture_StopsAtOnceWhenTheHostRefusesAndWritesNothingForThatLine(t *testing.T) {
+	refused := errors.New("api.deezer.com answered 429")
+	lister := &fixedLister{listings: oneListing()}
+	deps := depsOf(lister, &fakeNames{}, &fakeSearch{})
+	deps.Pacing.Stop = func() error {
+		if len(lister.asked) >= 2 {
+			return refused
+		}
+		return nil
+	}
+	var out bytes.Buffer
+
+	n, err := discographyreplay.Capture(t.Context(), deps, strings.NewReader("deezer:1 spotify:s\ndeezer:2 spotify:s\ndeezer:3 spotify:s\n"), &out, &bytes.Buffer{})
+
+	if !errors.Is(err, refused) || n != 1 || strings.Count(out.String(), "\n") != 1 || len(lister.asked) != 2 {
+		t.Fatalf("n=%d err=%v lines=%d asked=%v, want the run stopped on the second line with only the first written", n, err, strings.Count(out.String(), "\n"), lister.asked)
 	}
 }
 

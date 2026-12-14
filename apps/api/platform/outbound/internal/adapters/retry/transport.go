@@ -57,7 +57,7 @@ func (*Transport) RetriesRequests() bool { return true }
 
 func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	attempts := 1
-	if mayRetry(req) {
+	if mayRetry(req) && !pacing.NeverRetried(req.Context()) {
 		attempts = maxAttempts
 	}
 	var last attemptResult
@@ -99,6 +99,7 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 	if err != nil {
 		return nil, attemptResult{err: err, cause: retryCause{errorClass: transportErrorClass(err)}}, false
 	}
+	t.pacer.Observe(req, resp.StatusCode)
 	if attempt < attempts-1 && retryableStatus(resp.StatusCode) {
 		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"), t.now())
 		_ = resp.Body.Close()

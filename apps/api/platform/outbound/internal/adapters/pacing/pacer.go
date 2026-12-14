@@ -81,6 +81,8 @@ type hostLimiter struct {
 	sleep        clock.Sleeper
 	boundedQueue bool
 	maxWait      time.Duration
+
+	backgroundHalted bool
 }
 
 type Pacer struct {
@@ -115,6 +117,12 @@ func (p *Pacer) Wait(req *http.Request) error {
 
 func (p *Pacer) WaitRetry(req *http.Request) error {
 	return p.pace(req, (*hostLimiter).waitUncapped)
+}
+
+func (p *Pacer) Observe(req *http.Request, status int) {
+	if l := p.limiter(req.URL.Host); l != nil {
+		l.observe(req.Context(), status)
+	}
 }
 
 func (p *Pacer) pace(req *http.Request, wait func(*hostLimiter, context.Context) error) error {

@@ -11,12 +11,13 @@ import (
 
 type FactCache struct {
 	fetcher search.FactFetcher
+	pacing  Pacing
 	asked   map[search.SourceRef]Fact
 	failed  int
 }
 
-func NewFactCache(fetcher search.FactFetcher) *FactCache {
-	return &FactCache{fetcher: fetcher, asked: map[search.SourceRef]Fact{}}
+func NewFactCache(fetcher search.FactFetcher, pacing Pacing) *FactCache {
+	return &FactCache{fetcher: fetcher, pacing: pacing, asked: map[search.SourceRef]Fact{}}
 }
 
 func (c *FactCache) Failed() int { return c.failed }
@@ -43,6 +44,9 @@ func (c *FactCache) factOf(ctx context.Context, ref search.SourceRef, report io.
 		return Fact{}, fmt.Errorf("fill facts: %w", err)
 	}
 	fact := c.fetch(ctx, ref, report)
+	if err := c.pacing.Stopped(); err != nil {
+		return Fact{}, err
+	}
 	c.asked[ref] = fact
 	return fact, nil
 }

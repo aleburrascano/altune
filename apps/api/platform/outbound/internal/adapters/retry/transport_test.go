@@ -160,6 +160,85 @@ func TestTransport_RetriesOn429And500(t *testing.T) {
 	}
 }
 
+func hostReq(t *testing.T, ctx context.Context, host string) *http.Request {
+	t.Helper()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+host+"/album/1", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return req
+}
+
+func errOf(rt http.RoundTripper, req *http.Request) error {
+	resp, err := rt.RoundTrip(req)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	return err
+}
+
+func TestTransport_ABackgroundRequestIsNeverRetriedOnA429(t *testing.T) {
+	f := &fakeRT{steps: []fakeStep{{status: 429}, {status: 200}}}
+	rt := newTransport(t, f, retry.Options{Now: clock.Now})
+
+	status := statusOf(t, rt, hostReq(t, pacing.Background(t.Context()), "api.deezer.com"))
+
+	if status != 429 || f.calls != 1 {
+		t.Fatalf("status=%d calls=%d, want the 429 returned after one call", status, f.calls)
+	}
+}
+
+func TestTransport_ABackgroundHostStopsAfter403AndOpensAgainOnALiveSuccess(t *testing.T) {
+	for _, throttle := range []int{403, 429} {
+		f := &fakeRT{steps: []fakeStep{{status: throttle}, {status: 200}}}
+		rt := newTransport(t, f, retry.Options{Now: clock.Now})
+		background := pacing.Background(t.Context())
+
+		first := statusOf(t, rt, hostReq(t, background, "api.deezer.com"))
+		refused := errOf(rt, hostReq(t, background, "api.deezer.com"))
+		otherHost := statusOf(t, rt, hostReq(t, background, "api.music.apple.com"))
+		callsWhileHalted := f.calls
+		live := statusOf(t, rt, hostReq(t, t.Context(), "api.deezer.com"))
+		again := statusOf(t, rt, hostReq(t, background, "api.deezer.com"))
+
+		if first != throttle || !errors.Is(refused, pacing.ErrBackgroundHalted) || !errors.Is(refused, pacing.ErrNoSpareCapacity) {
+			t.Fatalf("%d: first=%d, second background err=%v, want the host halted for the background lane", throttle, first, refused)
+		}
+		if callsWhileHalted != 2 || otherHost != 200 {
+			t.Fatalf("%d: calls while halted = %d (other host %d), want the halted host not called and another host unaffected", throttle, callsWhileHalted, otherHost)
+		}
+		if live != 200 || again != 200 || f.calls != 4 {
+			t.Fatalf("%d: live=%d background after=%d calls=%d, want a live success to reopen the lane", throttle, live, again, f.calls)
+		}
+	}
+}
+
+func TestTransport_ALiveFailureDoesNotReopenAHaltedBackgroundLane(t *testing.T) {
+	f := &fakeRT{steps: []fakeStep{{status: 403}, {status: 500}, {status: 500}, {status: 500}}}
+	rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: func(context.Context, time.Duration) error { return nil }})
+	background := pacing.Background(t.Context())
+	statusOf(t, rt, hostReq(t, background, "api.deezer.com"))
+	statusOf(t, rt, hostReq(t, t.Context(), "api.deezer.com"))
+	calls := f.calls
+
+	err := errOf(rt, hostReq(t, background, "api.deezer.com"))
+
+	if !errors.Is(err, pacing.ErrBackgroundHalted) || f.calls != calls {
+		t.Fatalf("err=%v calls %d->%d, want the lane still halted after a live 500", err, calls, f.calls)
+	}
+}
+
+func TestTransport_AStrictRequestIsNeverRetriedButStillWaitsItsTurn(t *testing.T) {
+	f := &fakeRT{steps: []fakeStep{{status: 429}, {status: 200}}}
+	rt := newTransport(t, f, retry.Options{Now: clock.Now})
+
+	status := statusOf(t, rt, hostReq(t, pacing.Strict(t.Context()), "api.deezer.com"))
+
+	if status != 429 || f.calls != 1 {
+		t.Fatalf("status=%d calls=%d, want the 429 returned after one call", status, f.calls)
+	}
+}
+
 func TestTransport_NoRetryOnClientErrors(t *testing.T) {
 	for _, clientError := range []int{401, 403, 404, 499} {
 		f := &fakeRT{steps: []fakeStep{{status: clientError}}}

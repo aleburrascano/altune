@@ -99,6 +99,17 @@ func TestScore_ScoresWithFactsNextToWithoutWhenAPageCarriesFacts(t *testing.T) {
 	}
 }
 
+func TestScore_RefusesAPageWhoseSeedListingIsEmptyAndNamesTheLine(t *testing.T) {
+	good := pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})
+	empty := pageLine(t, discographyreplay.Listing{Provider: "deezer"}, discographyreplay.Listing{Provider: "spotify", Releases: []search.SearchResult{album(t, "Solo", "", "spotify", "s1")}})
+
+	_, err := discographyreplay.Score(strings.NewReader(good + empty))
+
+	if err == nil || !strings.Contains(err.Error(), "line 2") || !strings.Contains(err.Error(), "deezer listing") {
+		t.Fatalf("err = %v, want a refusal naming line 2 and the empty seed listing", err)
+	}
+}
+
 func TestScore_ReportLabelsTheTitleOracle(t *testing.T) {
 	got, err := discographyreplay.Score(strings.NewReader(pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})))
 	if err != nil {

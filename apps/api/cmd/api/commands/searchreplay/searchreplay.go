@@ -48,6 +48,17 @@ type Answerer interface {
 type Pacing struct {
 	Gap   time.Duration
 	Sleep clock.Sleeper
+	Stop  func() error
+}
+
+func (p Pacing) Stopped() error {
+	if p.Stop == nil {
+		return nil
+	}
+	if err := p.Stop(); err != nil {
+		return fmt.Errorf("stop the run: %w", err)
+	}
+	return nil
 }
 
 func Capture(ctx context.Context, answerer Answerer, pacing Pacing, in io.Reader, out io.Writer) (int, error) {
@@ -66,6 +77,9 @@ func Capture(ctx context.Context, answerer Answerer, pacing Pacing, in io.Reader
 			return i, fmt.Errorf("query %q: %w", tap.QueryNorm, err)
 		}
 		record := Record{Tap: tap, Providers: answerer.ProviderAnswers(ctx, query)}
+		if err := pacing.Stopped(); err != nil {
+			return i, err
+		}
 		if err := enc.Encode(record); err != nil {
 			return i, fmt.Errorf("write record: %w", err)
 		}
@@ -74,6 +88,9 @@ func Capture(ctx context.Context, answerer Answerer, pacing Pacing, in io.Reader
 }
 
 func (p Pacing) Before(ctx context.Context, index int) error {
+	if err := p.Stopped(); err != nil {
+		return err
+	}
 	if index == 0 {
 		return nil
 	}

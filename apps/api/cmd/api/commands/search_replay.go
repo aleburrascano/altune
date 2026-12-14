@@ -1,12 +1,9 @@
 package commands
 
 import (
-	"altune/api/cmd/api/commands/journey"
 	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/search"
-	"altune/api/shared/clock"
 	"altune/api/shared/config"
-	"context"
 	"fmt"
 	"io"
 	"time"
@@ -15,18 +12,18 @@ import (
 const captureGap = 2 * time.Second
 
 func RunSearchReplayCapture(cfg *config.Config, in io.Reader, out, report io.Writer) error {
-	ctx := context.Background()
+	ctx := replayContext()
 	pool, err := openPool(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("search-replay capture: %w", err)
 	}
 	defer pool.Close()
 
-	searcher, err := journey.RankingOnlySearcher(ctx, cfg, pool)
+	session, err := openReplaySession(ctx, cfg, pool)
 	if err != nil {
 		return fmt.Errorf("search-replay capture: %w", err)
 	}
-	n, err := searchreplay.Capture(ctx, searcher, searchreplay.Pacing{Gap: captureGap, Sleep: clock.Sleep}, in, out)
+	n, err := searchreplay.Capture(ctx, session.module.RankingOnlySearch(), session.pacing, in, out)
 	_, _ = fmt.Fprintf(report, "search-replay: captured %d queries\n", n)
 	if err != nil {
 		return fmt.Errorf("search-replay capture: %w", err)
@@ -35,18 +32,18 @@ func RunSearchReplayCapture(cfg *config.Config, in io.Reader, out, report io.Wri
 }
 
 func RunSearchReplayFacts(cfg *config.Config, in io.Reader, out, report io.Writer) error {
-	ctx := context.Background()
+	ctx := replayContext()
 	pool, err := openPool(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("search-replay facts: %w", err)
 	}
 	defer pool.Close()
 
-	module, err := journey.EvalModule(ctx, cfg, pool)
+	session, err := openReplaySession(ctx, cfg, pool)
 	if err != nil {
 		return fmt.Errorf("search-replay facts: %w", err)
 	}
-	cache := searchreplay.NewFactCache(module.FactFetcher())
+	cache := searchreplay.NewFactCache(session.module.FactFetcher(), session.pacing)
 	n, err := cache.FillCapture(ctx, in, out, report)
 	_, _ = fmt.Fprintf(report, "search-replay: filled facts for %d queries, %d fetches failed\n", n, cache.Failed())
 	if err != nil {

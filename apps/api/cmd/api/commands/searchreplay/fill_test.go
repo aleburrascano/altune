@@ -31,7 +31,7 @@ func captureOf(t *testing.T, groups ...[]search.SearchResult) string {
 func fill(t *testing.T, fetcher *searchtest.StubFactFetcher, in string) (searchreplay.Record, *bytes.Buffer, *searchreplay.FactCache) {
 	t.Helper()
 	var out, report bytes.Buffer
-	cache := searchreplay.NewFactCache(fetcher)
+	cache := searchreplay.NewFactCache(fetcher, searchreplay.Pacing{})
 	if _, err := cache.FillCapture(t.Context(), strings.NewReader(in), &out, &report); err != nil {
 		t.Fatalf("FillCapture: %v", err)
 	}
@@ -96,8 +96,31 @@ func TestFactCache_AFailedFetchIsReportedCountedAndLeftOut(t *testing.T) {
 	}
 }
 
+func TestFactCache_StopsTheRunTheMomentTheHostRefusesAndWritesNothingMore(t *testing.T) {
+	first := sourced(t, search.ResultKindTrack, "Halo", "Beyoncé", "deezer:1")
+	second := sourced(t, search.ResultKindTrack, "Halo", "Beyoncé", "deezer:2")
+	third := sourced(t, search.ResultKindTrack, "Halo", "Beyoncé", "deezer:3")
+	fetcher := &searchtest.StubFactFetcher{ISRC: map[string]string{"deezer:1": fillISRC, "deezer:2": fillISRC, "deezer:3": fillISRC}}
+	refused := errors.New("api.deezer.com answered 403")
+	stop := func() error {
+		if len(fetcher.Calls) >= 2 {
+			return refused
+		}
+		return nil
+	}
+	cache := searchreplay.NewFactCache(fetcher, searchreplay.Pacing{Stop: stop})
+	var out, report bytes.Buffer
+	in := captureOf(t, []search.SearchResult{first, second, third}) + captureOf(t, []search.SearchResult{third})
+
+	n, err := cache.FillCapture(t.Context(), strings.NewReader(in), &out, &report)
+
+	if !errors.Is(err, refused) || n != 0 || out.Len() != 0 || len(fetcher.Calls) != 2 {
+		t.Fatalf("n=%d err=%v written=%d calls=%v, want the run stopped on the second fetch with nothing written", n, err, out.Len(), fetcher.Calls)
+	}
+}
+
 func TestFactCache_RefusesAnInputThatIsNotACapture(t *testing.T) {
-	cache := searchreplay.NewFactCache(&searchtest.StubFactFetcher{})
+	cache := searchreplay.NewFactCache(&searchtest.StubFactFetcher{}, searchreplay.Pacing{})
 
 	_, err := cache.FillCapture(t.Context(), strings.NewReader("not json\n"), &bytes.Buffer{}, &bytes.Buffer{})
 

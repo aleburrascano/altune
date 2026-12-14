@@ -5,16 +5,21 @@ import (
 	"altune/api/search/internal/ports"
 	"context"
 	"errors"
+	"net/http"
 )
 
-var _ ports.FetchLane = backgroundLane{}
+var _ ports.FetchLane = BackgroundLane{}
 
-type backgroundLane struct{}
+type BackgroundLane struct{}
 
-func (backgroundLane) Enter(ctx context.Context) context.Context {
+func (BackgroundLane) Enter(ctx context.Context) context.Context {
 	return outbound.BackgroundLane(ctx)
 }
 
-func (backgroundLane) Refused(err error) bool {
-	return errors.Is(err, outbound.ErrNoSpareCapacity)
+func (BackgroundLane) Refused(err error) bool {
+	if errors.Is(err, outbound.ErrNoSpareCapacity) {
+		return true
+	}
+	var status outbound.StatusError
+	return errors.As(err, &status) && (status.Status == http.StatusForbidden || status.Status == http.StatusTooManyRequests)
 }
