@@ -20,6 +20,7 @@ public final class SearchEvents {
     private let rows = JourneyBook<Journey<TrackSaveRequestedStart>>()
     private let suggestions = JourneyBook<Journey<SuggestRequestedStart>>()
     private let suggestionsOpen = JourneyBook<Journey<SuggestionsShownStart>>()
+    private var listings: [String: [ShownResult]] = [:]
 
     public init(recorder: TelemetryRecorder, acquisitions: AcquisitionJourneys) {
         self.recorder = recorder
@@ -39,6 +40,7 @@ public final class SearchEvents {
         rows.clear()
         suggestions.clear()
         suggestionsOpen.clear()
+        listings.removeAll()
         details.clear()
     }
 
@@ -59,16 +61,43 @@ public final class SearchEvents {
     }
 
     public func resultPicked(hit: Hit, position: Int, wasTopResult: Bool, searchID: String?) {
+        recordPick(
+            hit: hit, position: position, wasTopResult: wasTopResult, via: .click,
+            searchID: searchID)
+        guard let searchID, let shown = shownResults.take(searchID) else { return }
+        recorder.record(
+            ClientEvent.endSearchEnded(journey: shown, noPick: false, searchID: searchID))
+    }
+
+    private func recordPick(
+        hit: Hit, position: Int, wasTopResult: Bool, via: EventResultPickedVia, searchID: String?
+    ) {
         recorder.record(
             ClientEvent.buildResultPicked(
                 position: position,
                 kind: EventResultPickedKind(rawValue: hit.kind.rawValue).map { .some($0) },
                 wasTopResult: wasTopResult,
-                via: .click,
+                via: via,
                 searchID: searchID))
-        guard let searchID, let shown = shownResults.take(searchID) else { return }
-        recorder.record(
-            ClientEvent.endSearchEnded(journey: shown, noPick: false, searchID: searchID))
+    }
+
+    private func resultsListed(_ searchID: String, _ results: [ShownResult]) {
+        listings[searchID] = results
+    }
+
+    private func resultAdded(_ hit: Hit, _ searchID: String) {
+        guard let results = listings[searchID],
+            let position = results.firstIndex(where: { Self.matches($0, hit) })
+        else { return }
+        recordPick(
+            hit: hit, position: position, wasTopResult: results[position].isTop,
+            via: .libraryAdd, searchID: searchID)
+    }
+
+    private static func matches(_ shown: ShownResult, _ hit: Hit) -> Bool {
+        if let signature = shown.resultSignature, signature == hit.resultSignature { return true }
+        guard let externalID = shown.externalID else { return false }
+        return hit.sources.contains { $0.provider == shown.provider && $0.externalID == externalID }
     }
 
     public func detailShown(hit: Hit, kind: EventDetailShownKind) {
@@ -103,7 +132,9 @@ public final class SearchEvents {
                     ClientEvent.buildSearchHistoryRead(
                         reappeared: reappeared, afterClear: afterClear))
             },
-            rowShowsBusy: { [self] key in rowShowsBusy(key) })
+            rowShowsBusy: { [self] key in rowShowsBusy(key) },
+            resultsListed: { [self] searchID, results in resultsListed(searchID, results) },
+            resultAdded: { [self] hit, searchID in resultAdded(hit, searchID) })
     }
 
     private func resultsShown(_ searchID: String, _ results: [ShownResult]) {

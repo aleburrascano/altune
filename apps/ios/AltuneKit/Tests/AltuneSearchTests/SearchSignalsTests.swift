@@ -21,6 +21,8 @@ private final class Seen {
     var pagesFinished = 0
     var history: [String] = []
     var busy: [String] = []
+    var listed: [(searchID: String, count: Int)] = []
+    var added: [String] = []
 
     var signals: SearchSignals {
         SearchSignals(
@@ -41,7 +43,9 @@ private final class Seen {
             historyRead: { [self] reappeared, afterClear in
                 history.append("\(reappeared)/\(afterClear)")
             },
-            rowShowsBusy: { [self] key in busy.append(key) })
+            rowShowsBusy: { [self] key in busy.append(key) },
+            resultsListed: { [self] searchID, results in listed.append((searchID, results.count)) },
+            resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID)") })
     }
 }
 
@@ -111,6 +115,53 @@ struct SearchSignalsTests {
         #expect(seen.rowsShown == [RowActions.saveKey(hit)])
         #expect(seen.failed.isEmpty)
         #expect(seen.retried.isEmpty)
+    }
+
+    @Test("[discover.result.add] an add from a search result tells the port once")
+    func addFromSearchSignalsResultAdded() async {
+        let model = feature.makeSearchModel()
+        await rig.search.onSearch { request in
+            Fixture.page([Fixture.track("t1")], query: request.query)
+        }
+        await model.submit("daft")
+
+        await model.rows.save(Fixture.track("t1"))
+
+        #expect(seen.added == ["\(Fixture.track("t1").title)@search-1"])
+    }
+
+    @Test("[discover.result.add] an add from outside search and a failed add signal no result")
+    func addOutsideSearchSignalsNothing() async {
+        let outside = feature.makeTrackDetail(
+            DetailTarget(
+                kind: .track, source: HitSource(provider: "d", externalID: "t1"), query: "q")
+        ).rows
+
+        await outside.save(Fixture.track("t1"))
+        await rig.library.fail(with: .offline)
+        let model = feature.makeSearchModel()
+        await rig.search.onSearch { request in
+            Fixture.page([Fixture.track("t2")], query: request.query)
+        }
+        await model.submit("daft")
+        await model.rows.save(Fixture.track("t2"))
+
+        #expect(seen.added.isEmpty)
+    }
+
+    @Test("the results are listed once per size, however many rows appear")
+    func listedOncePerSize() async {
+        let model = feature.makeSearchModel()
+        await rig.search.onSearch { request in
+            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query)
+        }
+        await model.submit("daft")
+
+        model.results?.rowAppeared()
+        model.results?.rowAppeared()
+
+        #expect(seen.listed.map(\.count) == [2])
+        #expect(seen.shown.count == 1)
     }
 
     @Test("[discover.result.add] a failed add tells the port why and starts nothing else")

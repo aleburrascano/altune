@@ -22,6 +22,8 @@ public final class ResultsModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isRefreshing = false
     @ObservationIgnored private var shownFor: String?
+    @ObservationIgnored private var listedFor: String?
+    @ObservationIgnored private var listedCount = 0
 
     init(
         query: String,
@@ -141,17 +143,24 @@ public final class ResultsModel {
     }
 
     public func rowAppeared() {
-        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty,
-            shownFor != searchID
-        else { return }
+        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty else { return }
+        let all = hits
+        guard all.count != listedCount || listedFor != searchID else { return }
+        listedFor = searchID
+        listedCount = all.count
+        let listed = all.map { shown($0) }
+        signals.resultsListed(searchID, listed)
+        guard shownFor != searchID else { return }
         shownFor = searchID
-        signals.resultsShown(
-            searchID,
-            hits.map {
-                ShownResult(
-                    resultSignature: $0.resultSignature, provider: $0.sources.first?.provider,
-                    confidence: $0.confidence?.rawValue)
-            })
+        signals.resultsShown(searchID, listed)
+    }
+
+    private func shown(_ hit: Hit) -> ShownResult {
+        let top = firstPage?.topResult?.resultSignature
+        return ShownResult(
+            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
+            confidence: hit.confidence?.rawValue, externalID: hit.sources.first?.externalID,
+            isTop: top != nil && top == hit.resultSignature)
     }
 
     private func followAcquisitions() {
