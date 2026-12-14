@@ -41,7 +41,7 @@ public struct DetailTarget: Equatable, Hashable, Sendable {
             kind = .album
         case .artist:
             kind = .artist
-        case .other:
+        case .playlist, .other:
             return nil
         }
         guard let source = hit.sources.first(where: { !$0.externalID.isEmpty }) else {

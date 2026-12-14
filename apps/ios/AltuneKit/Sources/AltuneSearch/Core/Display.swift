@@ -23,6 +23,8 @@ extension HitKind {
             return Strings.Search.Kind.Album.title
         case .artist:
             return Strings.Search.Kind.Artist.title
+        case .playlist:
+            return Strings.Search.Kind.Playlist.title
         case .other:
             return Strings.Search.Kind.Other.title
         }
@@ -36,6 +38,8 @@ extension HitKind {
             return Strings.Library.Chip.Albums.title
         case .artist:
             return Strings.Library.Chip.Artists.title
+        case .playlist:
+            return Strings.Library.Chip.Playlists.title
         case .other:
             return Strings.Search.Results.More.title
         }
@@ -49,7 +53,7 @@ extension HitKind {
             return Strings.Search.Results.Albums.SeeAll.label
         case .artist:
             return Strings.Search.Results.Artists.SeeAll.label
-        case .other:
+        case .playlist, .other:
             return nil
         }
     }
@@ -62,7 +66,7 @@ extension HitKind {
             return Strings.Search.Results.Albums.empty
         case .artist:
             return Strings.Search.Results.Artists.empty
-        case .other:
+        case .playlist, .other:
             return nil
         }
     }

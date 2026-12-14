@@ -127,7 +127,7 @@ struct OpenAPISearchServerTests {
 
         let page = try await firstPage(transport)
 
-        #expect(page.results.map(\.kind) == [.other, .other, .other])
+        #expect(page.results.map(\.kind) == [.other, .playlist, .other])
         #expect(page.results.compactMap { DetailTarget(hit: $0) }.isEmpty)
     }
 

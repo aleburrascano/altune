@@ -46,7 +46,7 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
             self = .album
         case .artist:
             self = .artist
-        case .other:
+        case .playlist, .other:
             return nil
         }
     }

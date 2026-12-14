@@ -295,3 +295,27 @@ struct RowActionsTests {
         #expect(outcome == PlayOutcome(started: false, notice: "The player is coming soon."))
     }
 }
+
+extension RowActionsTests {
+    @Test("a playlist hit is favourited and unfavourited under kind playlist")
+    func playlistHitFavourite() async {
+        let rows = rig.rowActions()
+        let hit = Hit(kind: .playlist, title: "Mix", favoriteKey: "fav-Mix")
+        await rows.loadFavorites()
+
+        await rows.toggleFavorite(hit)
+        let afterAdd = rows.isFavorite(hit)
+        await rows.toggleFavorite(hit)
+
+        let sent = await rig.favorites.log.calls.compactMap { call -> FavoriteRef? in
+            switch call {
+            case .add(let ref), .remove(let ref): return ref
+            case .list: return nil
+            }
+        }
+        #expect(afterAdd)
+        #expect(!rows.isFavorite(hit))
+        #expect(sent.map(\.kind) == [.playlist, .playlist])
+        #expect(sent.map(\.section) == [.playlist, .playlist])
+    }
+}

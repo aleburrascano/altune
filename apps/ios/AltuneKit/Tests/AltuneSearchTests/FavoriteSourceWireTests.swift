@@ -36,6 +36,21 @@ struct FavoriteSourceWireTests {
         #expect(bodies[1]["external_id"] == nil)
     }
 
+    @Test("a playlist hit is sent as kind playlist when favourited")
+    func playlistHitAdd() async throws {
+        let transport = StubTransport { _ in
+            .json(200, "{\"kind\":\"playlist\",\"key\":\"k\",\"title\":\"Mix\"}")
+        }
+        let ref = FavoriteRef(kind: .playlist, title: "Mix", subtitle: nil, imageURL: nil)
+
+        try await servers(transport).favorites.add(ref)
+
+        let body = try #require(transport.requests.first?.body)
+        let sent = try #require(
+            try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String])
+        #expect(sent["kind"] == "playlist")
+    }
+
     @Test("a playlist is removed under its own kind")
     func playlistKind() async throws {
         let transport = StubTransport { _ in .json(204, "") }
