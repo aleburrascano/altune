@@ -342,19 +342,25 @@ func (a *DeezerAdapter) getJSON(ctx context.Context, u string, dst any) error {
 	if err := outbound.GetJSON(ctx, a.client, u, &raw); err != nil {
 		return err
 	}
-	var envelope struct {
-		Error *deezerAPIError `json:"error"`
+	apiErr := deezerEnvelopeError(raw)
+	if apiErr != nil && apiErr.RateLimited() {
+		refusals.Report()
 	}
-	if err := json.Unmarshal(raw, &envelope); err == nil && envelope.Error != nil {
-		if envelope.Error.RateLimited() {
-			refusals.Report()
-		}
-		return envelope.Error
+	if apiErr != nil {
+		return apiErr
 	}
 	if err := json.Unmarshal(raw, dst); err != nil {
 		return fmt.Errorf("decode deezer response: %w", err)
 	}
 	return nil
+}
+
+func deezerEnvelopeError(raw json.RawMessage) *deezerAPIError {
+	var envelope struct {
+		Error *deezerAPIError `json:"error"`
+	}
+	_ = json.Unmarshal(raw, &envelope)
+	return envelope.Error
 }
 
 func (a *DeezerAdapter) LookupTrackFeatured(ctx context.Context, trackID string) ([]domain.FeaturedArtist, error) {
