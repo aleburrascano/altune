@@ -501,6 +501,18 @@ describe('saving and restoring the queue', () => {
     expect(harness.saved.at(-1)).toMatchObject({ source: null });
   });
 
+  it('forgets the unavailable flag when a new queue plays the same song', async () => {
+    const harness = await restoredFromLibrary(true);
+
+    harness.player.playTracks([trackOf('a')], 0);
+
+    expect(harness.player.getSnapshot()).toMatchObject({
+      current: { key: 'a' },
+      playingFrom: null,
+      currentUnavailable: false,
+    });
+  });
+
   it('keeps the restored source when a song is added to the queue', async () => {
     const harness = await restoredFromLibrary(false);
 
