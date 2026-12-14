@@ -31,13 +31,13 @@ grep -qx 'deploy-web-pack' "$TOOL_LOG" || fail "the build did not run the pack s
 run_build APP=expo >/dev/null || fail "an APP left in the environment broke the build"
 grep -qE "^npm $work/wt/apps/web run build$" "$TOOL_LOG" || fail "an APP left in the environment changed what is built: $(cat "$TOOL_LOG")"
 
-(
-  . "$here/web-app.sh"
+bash -c '
+  . "$1"
   [[ "/_expo/static/js/web/entry-0123abcd.js" =~ $WEB_ANY_ENTRY_ERE ]] || exit 1
   [[ "/assets/index-AbC_-9.js" =~ $WEB_ANY_ENTRY_ERE ]] || exit 2
   [[ "/_expo/static/js/web/entry-0123abcd.js" =~ $WEB_ENTRY_ERE ]] && exit 3
   exit 0
-) || fail "WEB_ANY_ENTRY_ERE must read an old Expo entry and a web entry back, WEB_ENTRY_ERE only a web one (exit $?)"
+' _ "$here/web-app.sh" || fail "WEB_ANY_ENTRY_ERE must read an old Expo entry and a web entry back, WEB_ENTRY_ERE only a web one (exit $?)"
 
 [ "$failures" -eq 0 ] || exit 1
 echo "web-build tests ok"

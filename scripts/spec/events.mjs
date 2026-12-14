@@ -399,7 +399,9 @@ export function isServerSent(event) {
 }
 
 export function isClientSent(event) {
-  return event.status === 'legacy' || Object.keys(event.senders).some((sender) => sender !== SERVER);
+  return (
+    event.status === 'legacy' || Object.keys(event.senders).some((sender) => sender !== SERVER)
+  );
 }
 
 function transportFits(sender, transport) {

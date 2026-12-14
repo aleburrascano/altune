@@ -6,8 +6,8 @@ One `apps.json` on the `altstore` branch lists the apps; `release-ios-beta.yml` 
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `release-ios-version.sh`        | `TAG_PREFIX` (`v`); the version must be MAJOR.MINOR.PATCH                                                                                         |
 | `release-ios-beta-build.sh`     | `VERSION`, `BUILD_NUMBER`, `PROJECT`, `SCHEME`                                                                                                    |
-| `release-ios-package.sh`        | `IPA_NAME` (`Altune.ipa`)                                                                                                          |
-| `release-ios-sign.sh`           | none: signs the app and its frameworks ad hoc, no entitlements                                                              |
+| `release-ios-package.sh`        | `IPA_NAME` (`Altune.ipa`)                                                                                                                         |
+| `release-ios-sign.sh`           | none: signs the app and its frameworks ad hoc, no entitlements                                                                                    |
 | `release-ios-beta-verify.sh`    | `BUNDLE_ID`, `VERSION`, `BUILD_NUMBER`, `MIN_OS`: unzips the `.ipa`, reads `Info.plist`, checks `codesign -dvv`                                   |
 | `update-altstore-source.mjs`    | `BUNDLE_ID` (`com.altune.app`), `MIN_OS` (`15.1`), `APP_NAME`, `APP_SUBTITLE`, `TAG_PREFIX`, `IPA_NAME`; finds the app by bundle id or appends it |
 | `check-altstore-source.mjs`     | the app is listed once at the new version and every other app is unchanged                                                                        |

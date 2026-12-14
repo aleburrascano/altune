@@ -20,7 +20,7 @@ make_app() {
 
 run() {
   : > "$SIGN_LOG"
-  env "$@" PATH="$work/bin:$PATH" bash "$script" "$work/Altune.app" 2>&1
+  PATH="$work/bin:$PATH" bash "$script" "$work/Altune.app" 2>&1
 }
 
 make_app
