@@ -439,7 +439,8 @@ func TestPacer_ABusyBackgroundQueueNeverMakesLiveBurstsWait(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		queue := timingtest.NewGroup(t)
 		var counts queueCounts
-		queue.Go(ctx, func() { counts = busyBackgroundQueue(ctx, t, p) })
+		between := func(c context.Context) { _ = clock.Sleep(c, 20*time.Millisecond) }
+		queue.Go(ctx, func() { counts = busyBackgroundQueue(ctx, t, p, between) })
 
 		for round := 0; round < 5; round++ {
 			if err := clock.Sleep(t.Context(), time.Second); err != nil {
@@ -458,7 +459,7 @@ func TestPacer_ABusyBackgroundQueueNeverMakesLiveBurstsWait(t *testing.T) {
 
 type queueCounts struct{ served, refused int }
 
-func busyBackgroundQueue(ctx context.Context, t *testing.T, p *pacing.Pacer) queueCounts {
+func busyBackgroundQueue(ctx context.Context, t *testing.T, p *pacing.Pacer, between func(context.Context)) queueCounts {
 	var counts queueCounts
 	for ctx.Err() == nil {
 		r := waitOn(pacing.Background(ctx), t, p, "api.deezer.com")
@@ -468,7 +469,7 @@ func busyBackgroundQueue(ctx context.Context, t *testing.T, p *pacing.Pacer) que
 		case errors.Is(r.err, pacing.ErrNoSpareCapacity):
 			counts.refused++
 		}
-		_ = clock.Sleep(ctx, 20*time.Millisecond)
+		between(ctx)
 	}
 	return counts
 }
