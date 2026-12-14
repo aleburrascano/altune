@@ -84,6 +84,18 @@ func NewVotes(features []string, weights []float64) (Votes, error) {
 
 func (v Votes) Ready() bool { return v.weights != nil }
 
+func (v Votes) Unweighted(providers []Provider) []Provider {
+	var out []Provider
+	for _, p := range providers {
+		at := slices.Index(voteNames, rankFeaturePrefix+string(p))
+		if at < 0 || at >= len(v.weights) || v.weights[at] == 0 {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 func (v Votes) Weights() []float64 { return slices.Clone(v.weights) }
 
 func (v Votes) Score(row []float64) float64 {

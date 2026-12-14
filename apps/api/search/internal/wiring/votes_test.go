@@ -4,8 +4,10 @@ import (
 	"altune/api/search/internal/adapters/votesmodel"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/wiring"
+	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -18,6 +20,54 @@ func TestEmbeddedVotes_IsTheCommittedFileAndIsReady(t *testing.T) {
 	}
 	if !votes.Ready() {
 		t.Error("the embedded votes are not ready")
+	}
+}
+
+func votesWithoutAWeightFor(t *testing.T, provider domain.Provider) domain.Votes {
+	t.Helper()
+	names := domain.VoteFeatureNames()
+	weights := make([]float64, len(names))
+	for i, name := range names {
+		weights[i] = 1
+		if name == "rank:"+provider.String() {
+			weights[i] = 0
+		}
+	}
+	votes, err := domain.NewVotes(names, weights)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return votes
+}
+
+func TestRequireVotesForLiveProviders_RefusesAProviderWithAZeroVoteNamingItAndTheRefitCommand(t *testing.T) {
+	votes := votesWithoutAWeightFor(t, domain.ProviderSpotify)
+
+	err := wiring.RequireVotesForLiveProviders(votes, []domain.Provider{domain.ProviderDeezer, domain.ProviderSpotify})
+
+	if !errors.Is(err, wiring.ErrLiveProviderWithoutVote) || !strings.Contains(err.Error(), "spotify") || !strings.Contains(err.Error(), "search-fit-votes") {
+		t.Fatalf("err = %v, want it to wrap ErrLiveProviderWithoutVote, name spotify and name search-fit-votes", err)
+	}
+	if strings.Contains(err.Error(), "deezer") {
+		t.Errorf("err = %v, names a provider that has a vote", err)
+	}
+}
+
+func TestRequireVotesForLiveProviders_AcceptsProvidersThatAllHaveAVoteAndAProviderThatIsNotLive(t *testing.T) {
+	votes := votesWithoutAWeightFor(t, domain.ProviderDiscogs)
+
+	if err := wiring.RequireVotesForLiveProviders(votes, []domain.Provider{domain.ProviderDeezer, domain.ProviderSpotify}); err != nil {
+		t.Fatalf("err = %v, want none while the only unweighted provider is not live", err)
+	}
+}
+
+func TestRequireVotesForLiveProviders_RefusesAProviderTheVotesDoNotKnowAtAll(t *testing.T) {
+	votes := votesWithoutAWeightFor(t, domain.ProviderSpotify)
+
+	err := wiring.RequireVotesForLiveProviders(votes, []domain.Provider{"newprovider"})
+
+	if !errors.Is(err, wiring.ErrLiveProviderWithoutVote) || !strings.Contains(err.Error(), "newprovider") {
+		t.Fatalf("err = %v, want the unknown provider named", err)
 	}
 }
 

@@ -297,6 +297,9 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 	if err != nil {
 		return wiring{}, err
 	}
+	if err := RequireVotesForLiveProviders(votes, t.liveSearchProviders()); err != nil {
+		return wiring{}, err
+	}
 	return wiring{deps: d, matcher: matcher, votes: votes, table: t, stores: s, artwork: t.artworkChain()}, nil
 }
 
@@ -588,6 +591,14 @@ func (t *providerTable) searchProviders() []ports.SearchProvider {
 		}
 	}
 	return searchers
+}
+
+func (t *providerTable) liveSearchProviders() []domain.Provider {
+	var names []domain.Provider
+	for _, p := range t.searchProviders() {
+		names = append(names, p.Name())
+	}
+	return names
 }
 
 func (t *providerTable) searchTimeouts() map[domain.Provider]time.Duration {
