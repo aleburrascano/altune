@@ -8,7 +8,6 @@ export const ACTION_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a
 export const METHODS = ['GET', 'PUT', 'POST', 'DELETE', 'PATCH'];
 export const AUTH_LEVELS = ['public', 'user', 'operator'];
 export const WRITE_MODES = ['key', 'natural'];
-export const LEGACY_CALLER = 'expo';
 const ROUTE_ID = new RegExp(`^(${METHODS.join('|')}) /[^\\s]*$`);
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.:*-]*$/;
 const CASE_PATH = /^[A-Za-z0-9][A-Za-z0-9_./-]*[A-Za-z0-9_]$/;
@@ -30,7 +29,7 @@ const TOP_KEYS = [
 const TOP_REQUIRED = ['says', 'code'];
 const ACTION_KEYS = ['id', 'screen', 'event', 'absent'];
 const ACTION_REQUIRED = ['id', 'screen', 'event'];
-const ROUTE_KEYS = ['id', 'auth', 'rate', 'write', 'absent', 'callers'];
+const ROUTE_KEYS = ['id', 'auth', 'rate', 'write', 'absent'];
 const ROUTE_ABSENT_PLATFORMS = ['web', 'ios'];
 const STRING_KEYS = ['prefix', 'platforms', 'reason'];
 const SERVER_KEYS = ['tables', 'jobs', 'outbound', 'publishes', 'caches', 'config'];
@@ -196,22 +195,6 @@ function checkRoutes(problems, routes) {
         problems.add(
           `${at}.absent`,
           'a route cannot be absent on both clients; the server owns it, so drop it from the feature instead',
-        );
-    }
-    if ('callers' in route) {
-      if (
-        !Array.isArray(route.callers) ||
-        route.callers.length !== 1 ||
-        route.callers[0] !== LEGACY_CALLER
-      )
-        problems.add(
-          `${at}.callers`,
-          `must be ["${LEGACY_CALLER}"]: the only caller is apps/${LEGACY_CALLER}, and the route is removed with it`,
-        );
-      if ('absent' in route)
-        problems.add(
-          `${at}.callers`,
-          'an expo-only route has no web or iOS caller to be absent; remove absent',
         );
     }
     if ('write' in route) {

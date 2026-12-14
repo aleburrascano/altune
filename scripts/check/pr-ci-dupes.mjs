@@ -11,7 +11,7 @@ const GATE_SCRIPT = /bash scripts\/check\/([\w.-]+\.sh)/g;
 
 export const HEAVY = [
   { name: 'go test ./...', re: /\bgo test\b.*\.\/\.\.\.|apps\/api\/scripts\/test-shard\.sh/ },
-  { name: 'jest', re: /\bnpx jest\b|apps\/expo\/scripts\/jest\.sh/ },
+  { name: 'jest', re: /\bnpx jest\b/ },
   {
     name: 'fallow',
     re: /\bnpm run (--silent )?fallow(?![:\w-])|\bfallow dead-code --fail-on-issues/,
@@ -19,7 +19,7 @@ export const HEAVY = [
   { name: 'react-doctor', re: /react-doctor/ },
   {
     name: 'mutation',
-    re: /apps\/api\/scripts\/mutate\.sh|apps\/expo\/scripts\/mutate\.sh|\bstryker\b/,
+    re: /apps\/api\/scripts\/mutate\.sh|\bstryker\b/,
   },
 ];
 

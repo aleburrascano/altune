@@ -248,10 +248,10 @@ func redirectedBase(t *testing.T, h *harness, requested string) string {
 var nativeLinks = []string{"altune-native://auth/callback", "altune-native://auth/confirm", "altune-native://auth/recovery"}
 
 func TestRedirectAllowList_NativeAppLinksNeedTheirOwnScheme(t *testing.T) {
-	expoOnly := newHarness(t, options{google: true, allowList: []string{"altune://**"}})
+	otherScheme := newHarness(t, options{google: true, allowList: []string{"altune://**"}})
 	for _, link := range nativeLinks {
-		if got := redirectedBase(t, expoOnly, link); got != siteURL {
-			t.Errorf("a list with only the Expo scheme sent %q to %q", link, got)
+		if got := redirectedBase(t, otherScheme, link); got != siteURL {
+			t.Errorf("a list with only the other scheme sent %q to %q", link, got)
 		}
 	}
 }

@@ -5,8 +5,6 @@ message: Import through @features/, @shared/, or @/, never a relative parent pat
 files:
   - apps/web/src/**/*.ts
   - apps/web/testing/**/*.ts
-  - apps/expo/src/**/*.ts
-  - apps/expo/__tests__/**/*.ts
 rule:
   kind: string_fragment
   regex: '^\.\.(/|$)'
@@ -42,8 +40,6 @@ message: Import through @features/, @shared/, or @/, never a relative parent pat
 files:
   - apps/web/src/**/*.tsx
   - apps/web/testing/**/*.tsx
-  - apps/expo/src/**/*.tsx
-  - apps/expo/__tests__/**/*.tsx
 rule:
   kind: string_fragment
   regex: '^\.\.(/|$)'

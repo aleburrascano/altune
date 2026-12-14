@@ -6,7 +6,7 @@
 
 The feature catalog says who calls what. A field `Schema.field` is every property of every schema reachable from a route's response (through `$ref`, `allOf`, `oneOf`, `items`). A client must use it only when it consumes a route whose response reaches that schema (`consumers.mjs`):
 
-- `web` and `ios` consume a route of a feature when the feature has code for that platform in `code`, and neither the feature's `absent` nor the route's `absent` names it, and the route is not marked `"callers": ["expo"]` (Expo is not a client of this check: it is being replaced by `apps/web`).
+- `web` and `ios` consume a route of a feature when the feature has code for that platform in `code`, and neither the feature's `absent` nor the route's `absent` names it.
 - `overseer` consumes every route of a feature whose `code.server` holds `apps/api/overseer`.
 - A route no client consumes (every platform absent with a reason in `spec/features`) asks nothing of its fields, and is not "the server should stop sending it": the feature's own `absent` is the reason.
 - A route that no feature lists is not this check's to report: the `catalog` check fails every route without an owner.

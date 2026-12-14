@@ -211,7 +211,7 @@ struct AuthAccountTests {
         #expect(await server.verifications.map(\.type) == [.signup])
     }
 
-    @Test("links that are not this app's are ignored, the Expo scheme included")
+    @Test("links that are not this app's are ignored, the earlier app's scheme included")
     func foreignLinksAreIgnored() async throws {
         let model = makeModel()
 
@@ -319,7 +319,7 @@ extension AuthAccountTests {
         #expect(result == .failed(message: "Sign-ups are closed right now."))
     }
 
-    @Test("the app's URL scheme is registered in the app, apart from the Expo app's")
+    @Test("the app's URL scheme is registered in the app, apart from the earlier app's")
     func schemeIsRegistered() throws {
         let types = try #require(
             Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])

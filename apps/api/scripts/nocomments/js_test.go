@@ -13,8 +13,6 @@ func TestJsMatchExtensionsAndExcludedTrees(t *testing.T) {
 		{"../../dangerfile.js", true},
 		{"a.ts", false},
 		{"a.jsx", false},
-		{"apps/expo/babel.config.js", false},
-		{"../../apps/expo/scripts/module-shape.mjs", false},
 		{"apps/api/client/build.js", true},
 		{"../../tools/client/index.mjs", true},
 		{"/repo/apps/dashboard/vite.config.js", false},

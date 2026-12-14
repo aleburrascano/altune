@@ -60,14 +60,6 @@ const css = {
   shadow: shadowText,
 };
 
-const typescript = {
-  color: (value, token) => colorText(parseColor(value, label(token))),
-  dimension: (value, token) => pixels(value, label(token)),
-  number,
-  fontFamily: text,
-  shadow: shadowText,
-};
-
 function swiftColor(value, token) {
   const { components, alpha } = parseColor(value, label(token));
   const [red, green, blue] = components;
@@ -125,7 +117,6 @@ export function createTransforms(problems) {
   return {
     'altune/name': { type: 'name', transform: label },
     'altune/css': transformFor('css', css, problems),
-    'altune/typescript': transformFor('typescript', typescript, problems),
     'altune/swift': transformFor('swift', swift, problems),
   };
 }

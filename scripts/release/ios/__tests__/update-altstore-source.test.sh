@@ -26,14 +26,14 @@ update "${beta[@]}" >/dev/null || fail "adding the Beta app failed"
 [ "$(field com.altune.app.native minOSVersion)" = "17.0" ] || fail "Beta minOSVersion"
 [ "$(field com.altune.app.native 'versions[0].downloadURL')" = "https://github.com/aleburrascano/altune/releases/download/ios-beta-v0.1.0/AltuneBeta.ipa" ] || fail "Beta downloadURL"
 [ "$(field com.altune.app.native developerName)" = "Alessandro Burrascano" ] || fail "Beta did not take the developer from the source"
-[ "$(field com.altune.app minOSVersion)" = "15.1" ] || fail "Expo minOSVersion changed"
+[ "$(field com.altune.app minOSVersion)" = "15.1" ] || fail "the com.altune.app minOSVersion changed"
 check "$fixture" "$work/apps.json" >/dev/null || fail "check refused a correct source: $(check "$fixture" "$work/apps.json")"
 
 node -e '
 const fs = require("fs");
 const text = (p) => JSON.parse(fs.readFileSync(p, "utf8")).apps[0];
 if (JSON.stringify(text(process.argv[1]), null, 2) !== JSON.stringify(text(process.argv[2]), null, 2)) process.exit(1);
-' "$fixture" "$work/apps.json" || fail "the Expo entry is not byte-identical after the Beta update"
+' "$fixture" "$work/apps.json" || fail "the com.altune.app entry is not byte-identical after the Beta update"
 
 cp "$work/apps.json" "$work/once.json"
 update "${beta[@]}" >/dev/null || fail "a second run failed"
@@ -46,11 +46,11 @@ update "${beta[@]}" VERSION=0.2.0 SIZE=99 >/dev/null || fail "a newer Beta versi
 [ "$(field com.altune.app.native 'version')" = "0.2.0" ] || fail "the Beta top-level version is stale"
 
 cp "$fixture" "$work/apps.json"
-update VERSION=2.2.7 >/dev/null || fail "the Expo defaults failed"
-[ "$(field com.altune.app 'versions[0].version')" = "2.2.7" ] || fail "Expo version was not added"
-[ "$(field com.altune.app 'versions[0].minOSVersion')" = "15.1" ] || fail "Expo default minOS is not 15.1"
-[ "$(field com.altune.app 'versions[0].downloadURL')" = "https://github.com/aleburrascano/altune/releases/download/v2.2.7/Altune.ipa" ] || fail "Expo downloadURL changed shape"
-[ "$(field com.altune.app 'versions.length')" = 3 ] || fail "Expo history was lost"
+update VERSION=2.2.7 >/dev/null || fail "the defaults failed"
+[ "$(field com.altune.app 'versions[0].version')" = "2.2.7" ] || fail "the default version was not added"
+[ "$(field com.altune.app 'versions[0].minOSVersion')" = "15.1" ] || fail "the default minOS is not 15.1"
+[ "$(field com.altune.app 'versions[0].downloadURL')" = "https://github.com/aleburrascano/altune/releases/download/v2.2.7/Altune.ipa" ] || fail "the default downloadURL changed shape"
+[ "$(field com.altune.app 'versions.length')" = 3 ] || fail "the history was lost"
 
 cp "$fixture" "$work/apps.json"
 update "${beta[@]}" SIZE=abc >/dev/null && fail "a bad SIZE was accepted"
@@ -63,8 +63,8 @@ case "$out" in *"lists com.altune.app 2 times"*) ;; *) fail "duplicate gave no c
 cp "$fixture" "$work/apps.json"
 update "${beta[@]}" >/dev/null
 node -e 'const f=JSON.parse(require("fs").readFileSync(process.argv[1]));f.apps[0].size=1;require("fs").writeFileSync(process.argv[1],JSON.stringify(f,null,2))' "$work/apps.json"
-out=$(check "$fixture" "$work/apps.json") && fail "check missed a changed Expo entry"
-case "$out" in *"an app other than com.altune.app.native changed"*) ;; *) fail "changed Expo entry gave no clear error: $out" ;; esac
+out=$(check "$fixture" "$work/apps.json") && fail "check missed a changed com.altune.app entry"
+case "$out" in *"an app other than com.altune.app.native changed"*) ;; *) fail "changed com.altune.app entry gave no clear error: $out" ;; esac
 
 cp "$fixture" "$work/apps.json"
 out=$(check "$fixture" "$work/apps.json") && fail "check passed a source with no Beta entry"

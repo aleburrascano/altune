@@ -115,15 +115,6 @@ root=$(new_tree absent-ios)
 feature "$root" '{"says": "x", "absent": {"ios": "no iOS here"}, "code": {"web": ["apps/web/src/features/feat"], "server": ["apps/api/feat"]}, "screens": ["home"], "routes": [{"id": "GET /v1/x"}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'
 expect 0 "an absent platform is not checked" "" --root "$root"
 
-root=$(new_tree expo-only-route)
-feature "$root" '{"says": "x", "code": {"web": ["apps/web/src/features/feat"], "ios": ["apps/ios/Altune/Feat"], "server": ["apps/api/feat"]}, "screens": ["home"], "routes": [{"id": "GET /v1/x", "callers": ["expo"]}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'
-printf 'struct Feat {\n    func show() { telemetry.screenView(.home) }\n}\n' >"$root/apps/ios/Altune/Feat/Feat.swift"
-printf 'export const none = 1;\n' >"$root/apps/web/src/features/feat/index.ts"
-expect 0 "a route only Expo calls needs no web or iOS call and no absent" "" --root "$root"
-
-shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "callers": ["web"]}]}' 1 "a caller other than expo fails" 'must be ["expo"]'
-shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "callers": ["expo"], "absent": {"web": "no"}}]}' 1 "an expo-only route with absent fails" "remove absent"
-
 action_tree() {
   local root
   root=$(new_tree "$1")

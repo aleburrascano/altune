@@ -307,7 +307,7 @@ func TestHandleRecordEvent_StoresThePlatformAndAppVersionTheClientSent(t *testin
 func TestHandleRecordEvent_KeepsEveryIDAClientHasSentAndDropsOneThatCouldForgeALogLine(t *testing.T) {
 	for name, tc := range map[string]struct{ sent, want string }{
 		"the old 8-hex server id": {"3fa85f64", "3fa85f64"},
-		"an Expo 16-hex id":       {"0123456789abcdef", "0123456789abcdef"},
+		"a 16-hex id":             {"0123456789abcdef", "0123456789abcdef"},
 		"a UUID":                  {"3fa85f64-5717-4562-b3fc-2c963f66afa6", "3fa85f64-5717-4562-b3fc-2c963f66afa6"},
 		"a newline":               {"abc\nlevel=ERROR", ""},
 	} {

@@ -1,8 +1,6 @@
 const SCHEMES = ['light', 'dark'];
 const COLOR_GROUP = 'color';
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const SWIFT_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const TS_INDENT = '  ';
 const SWIFT_INDENT = '    ';
 
 function kebab(segments) {
@@ -54,36 +52,6 @@ function buildTree(tokens) {
 
 function isLeaf(node) {
   return 'value' in node;
-}
-
-function tsKey(key) {
-  return IDENTIFIER.test(key) ? key : `'${key}'`;
-}
-
-function tsLiteral(value) {
-  if (typeof value === 'string') {
-    return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
-  }
-  return String(value);
-}
-
-function tsNode(node, depth) {
-  if (isLeaf(node)) {
-    return tsLiteral(node.value);
-  }
-  const inner = TS_INDENT.repeat(depth + 1);
-  const lines = [...node.entries].map(
-    ([key, child]) => `${inner}${tsKey(key)}: ${tsNode(child, depth + 1)},`,
-  );
-  return `{\n${lines.join('\n')}\n${TS_INDENT.repeat(depth)}}`;
-}
-
-export function typescriptFormat({ dictionary }) {
-  const root = buildTree(readTokens(dictionary));
-  const exports = [...root.entries].map(
-    ([name, node]) => `export const ${name} = ${tsNode(node, 0)} as const;`,
-  );
-  return `${exports.join('\n\n')}\n`;
 }
 
 const HEX_COLOR = /#[0-9A-Fa-f]{3,8}\b/g;
@@ -164,6 +132,5 @@ export function swiftFormat({ dictionary }) {
 
 export const formats = {
   'altune/css': cssFormat,
-  'altune/typescript': typescriptFormat,
   'altune/swift': swiftFormat,
 };

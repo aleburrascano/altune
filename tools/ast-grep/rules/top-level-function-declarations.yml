@@ -4,7 +4,6 @@ severity: error
 message: Write a top-level function as a declaration (`function name() {}`), not a `const` arrow/function expression.
 files:
   - apps/web/src/**/*.ts
-  - apps/expo/src/**/*.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -31,7 +30,6 @@ severity: error
 message: Write a top-level function as a declaration (`function name() {}`), not a `const` arrow/function expression.
 files:
   - apps/web/src/**/*.tsx
-  - apps/expo/src/**/*.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'

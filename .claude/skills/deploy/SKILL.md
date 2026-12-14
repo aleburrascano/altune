@@ -13,7 +13,7 @@ Prod and staging share one VM. The deploy workflows run on the self-hosted `host
 | staging | `https://staging.altune.app` | `altune-staging-go-api-{blue,green}`, `altune-staging-overseer`, `altune-staging-redis`; its database is in `altune-pg` (below) |
 | in-house Postgres | none (no host port) | `altune-pg`, project `pg`, own network `altune-pg` at 172.30.0.2 |
 
-`altune-caddy` writes one line per request to `/var/log/caddy/access.log` (volume `caddy-logs`, rolls at 10 MiB): time, status, `host`, `ua_family` and a coarse `route` (updates, auth, api, web) only, no path, query, address or header. Caddy gzips rolled files, so count over all of them: `docker exec altune-caddy sh -c 'cat /var/log/caddy/access.log; zcat /var/log/caddy/access-*.log.gz'  | jq -r .host | sort | uniq -c`. Ten 10 MiB files must cover the 14 day gate at the real volume; check the oldest line's `ts` before trusting a zero. It is the evidence for cutting a duckdns name.
+`altune-caddy` writes one line per request to `/var/log/caddy/access.log` (volume `caddy-logs`, rolls at 10 MiB): time, status, `host`, `ua_family` and a coarse `route` (auth, api, web) only, no path, query, address or header. Caddy gzips rolled files, so count over all of them: `docker exec altune-caddy sh -c 'cat /var/log/caddy/access.log; zcat /var/log/caddy/access-*.log.gz'  | jq -r .host | sort | uniq -c`. Ten 10 MiB files must cover the 14 day gate at the real volume; check the oldest line's `ts` before trusting a zero. It is the evidence for cutting a duckdns name.
 
 A host cron runs `scripts/ops/uptime/check.sh` every 5 minutes: the health check and the sign-in journey (see its README).
 
@@ -179,4 +179,4 @@ It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) i
 ## VM tools
 
 - `scripts/ops/duckdns` (from the repo root, `~/altune`): A and TXT records for `*.duckdns.org`, which serve the whole VM, not go-api; `scripts/ops/duckdns help` lists commands. New subdomains are made on the duckdns.org site.
-- Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `apps/api`, `bash scripts/release/web/__tests__/<script>.test.sh` for the web release, or `bash apps/expo/deploy/__tests__/<script>.test.sh` for the OTA release.
+- Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `apps/api`, `bash scripts/release/web/__tests__/<script>.test.sh` for the web release.

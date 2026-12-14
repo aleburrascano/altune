@@ -1,7 +1,7 @@
 {
   "says": "I see how much space my saved songs use and remove them all",
   "absent": {
-    "web": "offline saving is iOS only, as in the Expo web build",
+    "web": "offline saving is iOS only, a browser cannot pin audio",
     "server": "saved songs live on the device"
   },
   "code": {

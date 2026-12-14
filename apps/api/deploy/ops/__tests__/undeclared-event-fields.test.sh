@@ -131,8 +131,8 @@ test_it_counts_only_undeclared_keys_of_declared_events() {
     after=$(row_count)
     check "the report writes nothing" "$before" "$after"
     check_row "header" "store${tab}event_type${tab}field${tab}n"
-    check_row "a title Expo still sends is counted per event" "search_events${tab}play${tab}title${tab}3"
-    check_row "an artist Expo still sends is counted" "search_events${tab}play${tab}artist${tab}3"
+    check_row "a title an older build still sends is counted per event" "search_events${tab}play${tab}title${tab}3"
+    check_row "an artist an older build still sends is counted" "search_events${tab}play${tab}artist${tab}3"
     check_row "an extra key on a client event is counted" "client_events${tab}client_error${tab}extra${tab}1"
     check_no_row "a declared key is not counted" "track_id"
     check_no_row "the implicit session id is not counted" "session_id"

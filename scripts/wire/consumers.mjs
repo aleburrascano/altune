@@ -4,7 +4,6 @@ import { join } from 'node:path';
 export const FEATURES = 'spec/features';
 export const OVERSEER = 'apps/api/overseer';
 const APP_CLIENTS = ['web', 'ios'];
-const LEGACY_CALLER = 'expo';
 
 function readFeatures(root) {
   const dir = join(root, FEATURES);
@@ -34,11 +33,10 @@ export function routeConsumers(root) {
   for (const feature of readFeatures(root)) {
     for (const route of feature.routes ?? []) {
       const clients = consumers.get(route.id) ?? new Set();
-      const legacy = (route.callers ?? []).includes(LEGACY_CALLER);
       for (const client of APP_CLIENTS) {
         const present = (feature.code?.[client] ?? []).length > 0;
         const excused = client in (feature.absent ?? {}) || client in (route.absent ?? {});
-        if (present && !excused && !legacy) clients.add(client);
+        if (present && !excused) clients.add(client);
       }
       if (ownsOverseer(feature)) clients.add('overseer');
       consumers.set(route.id, clients);

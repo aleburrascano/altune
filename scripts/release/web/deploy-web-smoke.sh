@@ -46,11 +46,10 @@ check_web_host() {
     status=$(fetch -o route.html -w '%{http_code}' "$base$route") || fail "$host" "GET $route could not connect"
     [ "$status" = 200 ] || fail "$host" "GET $route answered $status, expected 200 with the app shell"
     grep -qi '<html' route.html || fail "$host" "GET $route is not HTML: $(head -c 200 route.html)"
-    if [ "${APP:-web}" = web ]; then
-      cmp -s index.html route.html || fail "$host" "GET $route is not the same index.html as GET /: $(head -c 200 route.html)"
-    else
-      grep -qF "$ENTRY" route.html || fail "$host" "GET $route does not load the release's entry bundle ($ENTRY)"
-    fi
+    case "$ENTRY" in
+      *_expo/*) grep -qF "$ENTRY" route.html || fail "$host" "GET $route does not load the release's entry bundle ($ENTRY)" ;;
+      *) cmp -s index.html route.html || fail "$host" "GET $route is not the same index.html as GET /: $(head -c 200 route.html)" ;;
+    esac
   done
   status=$(fetch -o tracks.json -w '%{http_code}' "$base/v1/tracks") || fail "$host" "GET /v1/tracks could not connect"
   { [ "$status" = 401 ] && jq -e '.status == 401 and has("code")' tracks.json >/dev/null 2>&1; } ||

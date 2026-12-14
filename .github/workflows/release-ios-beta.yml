@@ -57,8 +57,6 @@ jobs:
 
       - name: Package .ipa
         id: pack
-        env:
-          SIGN_WIDGET: 'no'
         run: bash scripts/release/ios/release-ios-package.sh
 
       - name: Verify the .ipa
@@ -75,7 +73,7 @@ jobs:
           prerelease: true
           body: |
             Unsigned native iOS build (bundle `com.altune.app.native`, iOS 17+) for sideloading (AltStore / SideStore).
-            It installs next to the Expo app and keeps its own data. Add the source once, then install/update from there:
+            It keeps its own data. Add the source once, then install/update from there:
             `https://raw.githubusercontent.com/${{ github.repository }}/altstore/apps.json`
 
             There are no over-the-air updates: every change is a new `.ipa` and an AltStore update.
@@ -108,7 +106,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: node scripts/release/ios/update-altstore-source.mjs
 
-      - name: Check the manifest, the Expo entry untouched
+      - name: Check the manifest, every other app untouched
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: node scripts/release/ios/check-altstore-source.mjs "$RUNNER_TEMP/apps.before.json" apps.json

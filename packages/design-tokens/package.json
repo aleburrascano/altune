@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The design tokens in the W3C Design Tokens format, built by Style Dictionary into CSS, TypeScript and Swift.",
+  "description": "The design tokens in the W3C Design Tokens format, built by Style Dictionary into CSS and Swift.",
   "engines": {
     "node": ">=24"
   },

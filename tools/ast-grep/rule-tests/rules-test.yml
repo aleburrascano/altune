@@ -69,14 +69,6 @@ invalid:
     // hello
     module.exports = {};
 ---
-id: one-alias-per-folder-js
-valid:
-  - |
-    const auth = require('@shared/auth');
-invalid:
-  - |
-    const auth = require('@/shared/auth');
----
 id: one-alias-per-folder-tsx
 valid:
   - |

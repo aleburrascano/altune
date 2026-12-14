@@ -9,15 +9,14 @@ trap 'rm -rf "$work"' EXIT
 [ -d "$real/packages/design-tokens/node_modules" ] || { echo "FAIL packages/design-tokens has no node_modules; run bash scripts/runner/worktree-deps.sh packages/design-tokens"; exit 1; }
 
 css=apps/web/src/generated/tokens.css
-ts=apps/expo/src/shared/ui/core/theme/tokens.generated.ts
 swift=packages/design-tokens/generated/swift/Tokens.swift
 
 fresh_copy() {
   local copy=$work/$1
   mkdir -p "$copy/scripts/check"
   cp "$real/scripts/check/lib.sh" "$copy/scripts/check/lib.sh"
-  mkdir -p "$copy/packages" "$copy/apps/web/src" "$copy/apps/expo/src/shared/ui/core/theme"
-  for file in $css $ts $swift; do
+  mkdir -p "$copy/packages" "$copy/apps/web/src"
+  for file in $css $swift; do
     mkdir -p "$copy/$(dirname "$file")"
     cp "$real/$file" "$copy/$file"
   done
@@ -42,9 +41,9 @@ expect_out() {
 copy=$(fresh_copy clean)
 run_check "$copy"
 expect 0 "committed outputs match the tokens"
-expect_out "3 outputs match the tokens"
+expect_out "2 outputs match the tokens"
 
-for output in $css $ts $swift; do
+for output in $css $swift; do
   copy=$(fresh_copy "drift-$(basename "$output")")
   printf '%s\n' 'drift' >>"$copy/$output"
   run_check "$copy"
@@ -54,10 +53,10 @@ for output in $css $ts $swift; do
 done
 
 copy=$(fresh_copy missing)
-rm "$copy/$ts"
+rm "$copy/$swift"
 run_check "$copy"
 expect 1 "a missing output fails the check"
-expect_out "$ts is stale"
+expect_out "$swift is stale"
 
 copy=$(fresh_copy token-changed)
 sed 's/"value": 12, "unit": "px"/"value": 13, "unit": "px"/' "$real/packages/design-tokens/tokens/dimension.json" >"$copy/packages/design-tokens/tokens/dimension.json"

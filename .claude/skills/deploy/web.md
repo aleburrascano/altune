@@ -1,6 +1,6 @@
 # Web app
 
-`deploy-web.yml`, started by hand (`workflow_dispatch`), builds `apps/web`, releases it to staging with `scripts/release/web/web-release.sh` (through `scripts/release/web/web-ship.sh`), smoke-tests it, then does the same for prod straight after, and rolls prod back to the previous release if the prod smoke fails. Its `app` input (`web`, the default, or `expo` for `apps/expo`) picks the client; both go to staging, then prod. Caddy serves a file from `$WEB_ROOT/<tier>/current` when the path matches one, `/index.html` for any other path that is not an API path (`/v1`, `/auth/v1`, `/health`, `/observe`, `/updates`), and go-api otherwise. `<tier>` is `staging` or `prod`. Caddy mounts `~/altune-web` read-only, the default `WEB_ROOT`.
+`deploy-web.yml`, started by hand (`workflow_dispatch`), builds `apps/web`, releases it to staging with `scripts/release/web/web-release.sh` (through `scripts/release/web/web-ship.sh`), smoke-tests it, then does the same for prod straight after, and rolls prod back to the previous release if the prod smoke fails. Caddy serves a file from `$WEB_ROOT/<tier>/current` when the path matches one, `/index.html` for any other path that is not an API path (`/v1`, `/auth/v1`, `/health`, `/observe`), and go-api otherwise. `<tier>` is `staging` or `prod`. Caddy mounts `~/altune-web` read-only, the default `WEB_ROOT`.
 
 ```bash
 ls -t "$WEB_ROOT/<tier>/releases"
@@ -15,4 +15,4 @@ The `apps/web` build has no inline script, so it needs no hash. A build that fai
 
 On a new VM, run `mkdir -p "$WEB_ROOT"` as the deploy user before `docker compose -f deploy/compose.prod.yml up -d caddy`.
 
-To run `npx expo export -p web` locally, copy `apps/expo/.env.example` to the git-ignored `.env` beside it and fill it in. `EXPO_PUBLIC_AUTH_URL` is the base URL of the auth API to sign in against: `https://staging.altune.app` for a staging-like build (the auth SDK adds `/auth/v1`). There is no key to set. A web release carries no API URL: the app calls the origin that served the page, so `deploy-web.yml` sets no `EXPO_PUBLIC_API_URL` and the bundle names no API host. Leave it unset for an export; set it only for a development build or a native one. The export fails at start-up when `EXPO_PUBLIC_AUTH_URL` is unset.
+A rollback can land on an Expo release from before the cutover: `WEB_ANY_ENTRY_ERE` in `scripts/release/web/web-app.sh` still matches its entry bundle, and the smoke test reads it from `index.html`.

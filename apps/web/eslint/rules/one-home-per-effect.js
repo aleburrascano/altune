@@ -4,21 +4,13 @@ const MESSAGES = {
   http: 'Send HTTP only from the adapters/http home of its module, which owns the timeout, the headers and the failure mapping (see apps/web/src/README.md).',
   console:
     'Log through the logger in @shared/log (warn or error), so one place owns where warnings go and tests can record them.',
-  secureStore:
-    'Use the keychain through createAuthStorage in @shared/auth, the only module that imports expo-secure-store.',
   webStorage:
     'Use web storage through browserStorage in @shared/files, the only module that reads localStorage or sessionStorage.',
-  asyncStorage:
-    'This app does not use AsyncStorage: store through createAuthStorage (keychain) or browserStorage (web) instead.',
 };
 
 const GLOBAL_HOSTS = new Set(['globalThis', 'window', 'self']);
 const HTTP_NAMES = new Set(['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket']);
 const WEB_STORAGE_NAMES = new Set(['localStorage', 'sessionStorage']);
-const PACKAGE_EFFECTS = new Map([
-  ['expo-secure-store', 'secureStore'],
-  ['@react-native-async-storage/async-storage', 'asyncStorage'],
-]);
 
 function isGlobalReference(context, node) {
   const scope = context.sourceCode.getScope(node);
@@ -41,10 +33,6 @@ function keyName(key, computed) {
 
 function propertyName(member) {
   return keyName(member.property, member.computed);
-}
-
-function packageEffect(source) {
-  return typeof source === 'string' ? PACKAGE_EFFECTS.get(source) : undefined;
 }
 
 function isGlobalHost(context, node) {
@@ -86,14 +74,6 @@ const KEYED_NODES = new Set([
   'TSPropertySignature',
   'TSMethodSignature',
 ]);
-
-function isTypeOnly(node) {
-  return node.importKind === 'type' || node.exportKind === 'type';
-}
-
-function isTypeOnlyDeclaration(node) {
-  return isTypeOnly(node) || (node.specifiers?.length > 0 && node.specifiers.every(isTypeOnly));
-}
 
 function isModuleSpecifierName(node) {
   const parent = node.parent;
@@ -150,15 +130,6 @@ function effectOfGlobalName(name) {
   return undefined;
 }
 
-function requireSource(node) {
-  return (
-    node.type === 'CallExpression' &&
-    node.callee.type === 'Identifier' &&
-    node.callee.name === 'require' &&
-    node.arguments[0]?.type === 'Literal'
-  );
-}
-
 function homeOf(filename, homes) {
   return homes.some((home) => filename === home || filename.endsWith(`/${home}`));
 }
@@ -186,10 +157,6 @@ export default {
     const report = (node, effect) => {
       if (!homeOf(filename, homes[effect] ?? [])) context.report({ node, messageId: effect });
     };
-    const reportSource = (node, source) => {
-      const effect = packageEffect(source);
-      if (effect !== undefined) report(node, effect);
-    };
 
     return {
       CallExpression(node) {
@@ -202,7 +169,6 @@ export default {
           report(node, 'http');
         }
         if (isGlobalDate(context, callee)) report(node, 'clock');
-        if (requireSource(node)) reportSource(node, node.arguments[0].value);
       },
       MemberExpression(node) {
         if (isTypeHeritage(node)) return;
@@ -237,20 +203,6 @@ export default {
       AssignmentPattern(node) {
         if (node.left.type === 'ObjectPattern')
           checkPattern(node.left, node.right, report, context);
-      },
-      ImportDeclaration(node) {
-        if (!isTypeOnlyDeclaration(node)) reportSource(node, node.source.value);
-      },
-      ExportNamedDeclaration(node) {
-        if (node.source != null && !isTypeOnlyDeclaration(node)) {
-          reportSource(node, node.source.value);
-        }
-      },
-      ExportAllDeclaration(node) {
-        if (node.exportKind !== 'type') reportSource(node, node.source.value);
-      },
-      ImportExpression(node) {
-        if (node.source.type === 'Literal') reportSource(node, node.source.value);
       },
       NewExpression(node) {
         const { callee } = node;

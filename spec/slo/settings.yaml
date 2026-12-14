@@ -16,7 +16,7 @@ metadata:
     altune.app/says: I clear my searches and they are gone
     altune.app/start: clear_history_confirmed
     altune.app/end: history_clear_finished
-    altune.app/valid: the person confirmed. Same on web, iOS and Expo.
+    altune.app/valid: the person confirmed. Same on web and iOS.
   labels:
     feature: settings
     tier: diagnostic
@@ -272,7 +272,7 @@ metadata:
     altune.app/says: I free the space and I can see it freed
     altune.app/start: remove_downloads_confirmed
     altune.app/end: remove_result_shown
-    altune.app/valid: the person confirmed. Expo only; web and iOS have no downloads row.
+    altune.app/valid: the person confirmed. iOS only; the web has no downloads row.
   labels:
     feature: offline-downloads
     tier: diagnostic

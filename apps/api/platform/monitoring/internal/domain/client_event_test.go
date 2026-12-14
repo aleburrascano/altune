@@ -105,9 +105,9 @@ func TestParseClientEventType_AcceptsExactlyTheOperationalEventsSomeoneSends(t *
 	}
 }
 
-func TestParseClientEventType_AcceptsAnEventExpoSendsThatIsStillPlanned(t *testing.T) {
+func TestParseClientEventType_AcceptsALiveEvent(t *testing.T) {
 	if _, ok := domain.ParseClientEventType("failure_shown"); !ok {
-		t.Error("ParseClientEventType(\"failure_shown\") refused an event Expo sends today")
+		t.Error("ParseClientEventType(\"failure_shown\") refused a live event")
 	}
 }
 

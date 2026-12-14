@@ -3,7 +3,7 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct OfflineCopyTests {
-    @Test("each pin state shows the glyph and menu item the Expo app shows")
+    @Test("each pin state shows its glyph and menu item")
     func statusDisplay() {
         let never = SavedStatusDisplay.of(nil)
         #expect(never.glyph == nil)
@@ -68,7 +68,7 @@ struct OfflineCopyTests {
         #expect(group.groupAction.label == "Save rest offline (1)")
     }
 
-    @Test("sizes read as the Expo app reads them")
+    @Test("sizes read in the units the screens show")
     func byteSizes() {
         #expect(ByteSize.label(0) == "0 B")
         #expect(ByteSize.label(1_023) == "1023 B")

@@ -320,7 +320,7 @@ func TestOpenEvents_NoUserIsStoredEvenWhenTheRequestCarriesOne(t *testing.T) {
 func TestOpenEvents_ARequestWithoutAKnownPlatformOrVersionIs400(t *testing.T) {
 	f := newOpenFixture(t, generous())
 	for name, headers := range map[string][2]string{
-		"another platform": {"expo", "1.2.3"},
+		"another platform": {"android", "1.2.3"},
 		"no version":       {"web", ""},
 		"a bad version":    {"web", "1.2 3;drop"},
 	} {

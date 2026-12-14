@@ -26,7 +26,7 @@ Run only what no hook or CI job runs for you, through the machine's `heavy.sh` s
 
 Do not run the rest by hand. The commit hook runs the strict linters on the changed lines and the generated-output, layout and migration checks (`run.sh commit`). The pre-push hook runs the push tier: the narrowed Go tests (`apps/api/scripts/test-shard.sh --related`, which includes the wiring tests when a handler or DTO changed) and the narrowed jest (`--findRelatedTests`). The whole-tree lint, vet and typecheck, the Swift build and the full suites run once, in CI. See `scripts/check/README.md`, "Before you push".
 
-Mutation testing is paused: do not run `apps/api/scripts/mutate.sh` or `apps/expo/scripts/mutate.sh`, except the expo mutate run the review gate asks for and a one-off the owner approved.
+Mutation testing is paused: do not run `apps/api/scripts/mutate.sh`, except a one-off the owner approved.
 
 Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`), then the whole command once more.
 

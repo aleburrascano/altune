@@ -4,7 +4,6 @@ import { join } from 'node:path';
 export const EVENTS_FILE = 'spec/events/catalog.json';
 
 export const PLATFORMS = ['web', 'ios'];
-export const EXPO = 'expo';
 export const SERVER = 'server';
 export const SERVER_TRANSPORT = 'pipeline';
 export const TRANSPORTS = ['outbox', 'api'];
@@ -400,7 +399,7 @@ export function isServerSent(event) {
 }
 
 export function isClientSent(event) {
-  return Object.keys(event.senders).some((sender) => sender !== SERVER);
+  return event.status === 'legacy' || Object.keys(event.senders).some((sender) => sender !== SERVER);
 }
 
 function transportFits(sender, transport) {
@@ -408,7 +407,7 @@ function transportFits(sender, transport) {
 }
 
 function readSenders(where, event, raw, problems) {
-  const senderPlatforms = [...PLATFORMS, EXPO, SERVER];
+  const senderPlatforms = [...PLATFORMS, SERVER];
   const valid =
     isPlainObject(raw.senders) &&
     Object.entries(raw.senders).every(
@@ -423,7 +422,6 @@ function readSenders(where, event, raw, problems) {
   }
   const senders = raw.senders;
   const count = Object.keys(senders).length;
-  const onExpo = EXPO in senders;
   const onServer = SERVER in senders;
   const onWebOrIos = PLATFORMS.some((platform) => platform in senders);
   if (onServer && count > 1)
@@ -435,15 +433,10 @@ function readSenders(where, event, raw, problems) {
     problems.add(`${where}.senders`, 'only a live event can have the server as its sender');
   if (onServer && event.channel !== 'operational')
     problems.add(`${where}.senders`, 'the server sends only operational events');
-  if (onExpo && event.status === 'live')
+  if (event.status === 'legacy' && count > 0)
     problems.add(
       `${where}.senders`,
-      'a live event is sent by web and iOS, not Expo; Expo is listed only on a legacy event or on a planned event Expo already sends',
-    );
-  if (event.status === 'legacy' && !(count === 1 && onExpo))
-    problems.add(
-      `${where}.senders`,
-      'a legacy event is sent by Expo alone, so its senders are exactly expo',
+      'a legacy event is sent by no client in this repo, so its senders are empty',
     );
   if (event.status === 'planned' && onWebOrIos)
     problems.add(
