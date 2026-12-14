@@ -8,6 +8,7 @@ import (
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
 	"context"
+	"errors"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -98,6 +99,53 @@ func TestFacts_AStoredUpcSharedWithAnotherAlbumFoldsTwoAlbumsWithDifferentTitles
 
 	if len(folded) != 1 || len(apart) != 2 {
 		t.Fatalf("albums with facts %v, without %v, want the shared stored UPC to fold what the titles keep apart", folded, apart)
+	}
+}
+
+func artistPagePartial(t *testing.T, facts *memory.FakeFacts) (albums, tracks bool) {
+	t.Helper()
+	bg := memory.NewTracker(t)
+	withFacts := searchtest.NewFacts(t, bg, service.NewCircuitBreaker(clock.Now), facts, factsTimeout)
+	providers := map[domain.Provider]ports.ArtistContentProvider{}
+	for _, name := range []domain.Provider{domain.ProviderSpotify, domain.ProviderDeezer} {
+		id := name.String()
+		providers[name] = artistContentFuncs{
+			albums: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
+				return []domain.SearchResult{memory.AlbumFrom(name, id+"-a", "Fully Loaded")}, nil
+			},
+			topTracks: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
+				return []domain.SearchResult{memory.TrackFrom(name, id+"-t", "Fully Loaded", "Che")}, nil
+			},
+		}
+	}
+	known := map[domain.Provider]string{domain.ProviderSpotify: "sp-che", domain.ProviderDeezer: "dz-che"}
+	svc := searchtest.NewArtistContent(t, providers, searchtest.ArtistFacts(withFacts))
+	albumsResp, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", known, 50)
+	if err != nil {
+		t.Fatalf("GetAlbums: %v", err)
+	}
+	tracksResp, err := svc.GetTopTracks(t.Context(), domain.ProviderSpotify, "abc123", known, 50)
+	if err != nil {
+		t.Fatalf("GetTopTracks: %v", err)
+	}
+	return albumsResp.Partial, tracksResp.Partial
+}
+
+func TestFacts_AnArtistPageWhoseFactsReadFailedIsMarkedPartialAndOneWhoseReadWorkedIsNot(t *testing.T) {
+	for name, store := range map[string]*memory.FakeFacts{
+		"a store that errors": {Err: errors.New("store down")},
+		"a store that hangs":  {Hang: true},
+	} {
+		albums, tracks := artistPagePartial(t, store)
+		if !albums || !tracks {
+			t.Errorf("%s: albums partial %v, top tracks partial %v, want both marked so the client does not take a degraded page as complete", name, albums, tracks)
+		}
+	}
+
+	albums, tracks := artistPagePartial(t, &memory.FakeFacts{})
+
+	if albums || tracks {
+		t.Errorf("a working store: albums partial %v, top tracks partial %v, want neither", albums, tracks)
 	}
 }
 

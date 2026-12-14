@@ -189,7 +189,7 @@ func (s identityContent) identityAlbums(ctx context.Context, identity ResolvedAr
 		out = append(out, r)
 	}
 	domain.SortByReleaseDateDesc(out, domain.AlbumReleaseSortKey)
-	return out, partial || anchorFailed
+	return out, partial || anchorFailed || !filled.Complete
 }
 
 func (s identityContent) identityTopTracks(ctx context.Context, identity ResolvedArtistIdentity) (tracks []domain.SearchResult, partial bool) {
@@ -208,7 +208,7 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 	for _, m := range kept {
 		out = append(out, m.Result)
 	}
-	return out, partial
+	return out, partial || !filled.Complete
 }
 
 func (s identityContent) fillFacts(ctx context.Context, groups []domain.ReleaseGroup) ([]domain.ReleaseGroup, FactsFilled) {
