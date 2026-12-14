@@ -52,7 +52,7 @@ func NewArtistContent(t memory.TB, providers map[domain.Provider]ports.ArtistCon
 	for _, part := range parts {
 		part(&p)
 	}
-	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity, p.anchoring(t), p.observer(t), p.breaker, p.facts, p.matcher)
+	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity, p.anchoring(t), p.observer(t), p.breaker, p.facts, service.NewModelHolder(p.matcher, domain.Votes{}))
 	if err != nil {
 		t.Fatalf("artistpage.NewGetArtistContentService: %v", err)
 	}

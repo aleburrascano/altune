@@ -1,0 +1,81 @@
+package memory
+
+import (
+	"altune/api/search/internal/domain"
+	"altune/api/search/internal/ports"
+	"context"
+	"fmt"
+	"slices"
+	"sync"
+)
+
+var _ ports.ModelRegistry = (*ModelRegistry)(nil)
+
+type ModelRegistry struct {
+	mu       sync.Mutex
+	versions []storedModel
+	live     map[domain.ModelKind]domain.ModelID
+	Err      error
+}
+
+type storedModel struct {
+	kind     domain.ModelKind
+	document []byte
+}
+
+func (r *ModelRegistry) Live(_ context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Err != nil {
+		return domain.ModelVersion{}, false, r.Err
+	}
+	if !kind.Valid() {
+		return domain.ModelVersion{}, false, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+	}
+	id, ok := r.live[kind]
+	if !ok {
+		return domain.ModelVersion{}, false, nil
+	}
+	return domain.ModelVersion{ID: id, Document: slices.Clone(r.versions[id-1].document)}, true, nil
+}
+
+func (r *ModelRegistry) Publish(_ context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error) {
+	if err := domain.ValidateModelPublication(kind, document, hash, createdBy, reason); err != nil {
+		return 0, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Err != nil {
+		return 0, r.Err
+	}
+	r.versions = append(r.versions, storedModel{kind: kind, document: slices.Clone(document)})
+	id := domain.ModelID(len(r.versions))
+	r.pointLocked(kind, id)
+	return id, nil
+}
+
+func (r *ModelRegistry) Point(_ context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error {
+	if !kind.Valid() {
+		return fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+	}
+	if reason == "" {
+		return domain.ErrModelInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Err != nil {
+		return r.Err
+	}
+	if id < 1 || id > domain.ModelID(len(r.versions)) || r.versions[id-1].kind != kind {
+		return fmt.Errorf("%w: %s %d", domain.ErrModelNotFound, kind, id)
+	}
+	r.pointLocked(kind, id)
+	return nil
+}
+
+func (r *ModelRegistry) pointLocked(kind domain.ModelKind, id domain.ModelID) {
+	if r.live == nil {
+		r.live = make(map[domain.ModelKind]domain.ModelID)
+	}
+	r.live[kind] = id
+}

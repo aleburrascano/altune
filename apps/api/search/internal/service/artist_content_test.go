@@ -920,6 +920,7 @@ type artistContentArgs struct {
 	discography service.DiscographyObserver
 	breaker     *service.CircuitBreaker
 	facts       *service.Facts
+	models      *service.ModelHolder
 }
 
 func completeArtistContentArgs() artistContentArgs {
@@ -931,11 +932,12 @@ func completeArtistContentArgs() artistContentArgs {
 		discography: service.NoDiscographyObserver{},
 		breaker:     service.NewCircuitBreaker(clock.Now),
 		facts:       service.AbsentFacts(),
+		models:      service.NewModelHolder(memory.SyntheticMatcher(), domain.Votes{}),
 	}
 }
 
 func (a artistContentArgs) build() (*service.GetArtistContentService, error) {
-	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker, a.facts, memory.SyntheticMatcher())
+	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker, a.facts, a.models)
 	return svc, errtest.Surface(err)
 }
 
@@ -954,6 +956,7 @@ func TestNewGetArtistContentService_RefusesEveryMissingCollaborator(t *testing.T
 		"discography observer": {func(a *artistContentArgs) { a.discography = nil }, "discography observer"},
 		"breaker":              {func(a *artistContentArgs) { a.breaker = nil }, "circuit breaker"},
 		"facts":                {func(a *artistContentArgs) { a.facts = nil }, "facts service"},
+		"models":               {func(a *artistContentArgs) { a.models = nil }, "model holder"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -1005,7 +1008,7 @@ func TestNoAnchoring_LeavesTheAnswerAndTheBreakerUntouched(t *testing.T) {
 	svc, err := service.NewGetArtistContentService(
 		map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer},
 		map[domain.Provider]ports.AlbumContentProvider{},
-		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker, service.AbsentFacts(), memory.SyntheticMatcher())
+		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker, service.AbsentFacts(), service.NewModelHolder(memory.SyntheticMatcher(), domain.Votes{}))
 	if err != nil {
 		t.Fatalf("NewGetArtistContentService: %v", err)
 	}

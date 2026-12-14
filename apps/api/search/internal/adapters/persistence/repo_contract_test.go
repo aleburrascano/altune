@@ -90,6 +90,20 @@ func TestPostgresFactsRepository_KeepsTheRepoContract(t *testing.T) {
 	})
 }
 
+func TestPostgresModelRegistry_KeepsTheRegistryContract(t *testing.T) {
+	pool := dbtest.Pool(t)
+	contracttest.ModelRegistryContract(t, func(t *testing.T) contracttest.ModelRegistryUnderTest {
+		wipe := func() {
+			ctx := timingtest.CleanupContext(t)
+			_, _ = pool.Exec(ctx, `DELETE FROM search_model_live`)
+			_, _ = pool.Exec(ctx, `DELETE FROM search_models WHERE created_by = 'contract-test'`)
+		}
+		wipe()
+		t.Cleanup(wipe)
+		return persistence.NewPostgresModelRegistry(pool)
+	})
+}
+
 type eventsUnderContract struct {
 	*persistence.PostgresEventStore
 	pool *pgxpool.Pool
