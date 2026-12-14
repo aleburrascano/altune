@@ -92,6 +92,7 @@ public final class ResultsModel {
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
             pages = .loaded(loadedPages + [page])
+            listLoaded()
             morePages = .idle
             finish()
         } catch .cancelled {
@@ -114,6 +115,7 @@ public final class ResultsModel {
             request = next.request(query: query)
         }
         pages = .loaded(fresh)
+        listLoaded()
         followAcquisitions()
     }
 
@@ -132,6 +134,7 @@ public final class ResultsModel {
     private func loadFirstPage() async {
         do throws(RequestFailure) {
             pages = .loaded([try await search.search(NextPage.firstRequest(query: query))])
+            listLoaded()
             followAcquisitions()
         } catch .cancelled {
             pages = .loading
@@ -145,13 +148,20 @@ public final class ResultsModel {
             shownFor != searchID
         else { return }
         shownFor = searchID
-        signals.resultsShown(
-            searchID,
-            hits.map {
-                ShownResult(
-                    resultSignature: $0.resultSignature, provider: $0.sources.first?.provider,
-                    confidence: $0.confidence?.rawValue)
-            })
+        signals.resultsShown(searchID, hits.map { shown($0) })
+    }
+
+    private func listLoaded() {
+        guard let searchID = firstPage?.searchID, !searchID.isEmpty else { return }
+        signals.resultsListed(searchID, hits.map { shown($0) })
+    }
+
+    private func shown(_ hit: Hit) -> ShownResult {
+        let top = firstPage?.topResult?.resultSignature
+        return ShownResult(
+            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
+            confidence: hit.confidence?.rawValue, externalID: hit.sources.first?.externalID,
+            isTop: top != nil && top == hit.resultSignature)
     }
 
     private func followAcquisitions() {
