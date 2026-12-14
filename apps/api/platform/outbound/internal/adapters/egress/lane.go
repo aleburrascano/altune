@@ -11,5 +11,3 @@ var (
 	TrackRefusals       = pacing.TrackRefusals
 	OnRefusal           = pacing.OnRefusal
 )
-
-type Refusals = pacing.Refusals

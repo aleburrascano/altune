@@ -24,7 +24,6 @@ type (
 	BadPayloadError            = egress.BadPayloadError
 	PersistentAuthError        = egress.PersistentAuthError
 	Policy                     = egress.Policy
-	Refusals                   = egress.Refusals
 	ReqOption                  = egress.ReqOption
 	StatusError                = egress.StatusError
 	TransportOptions           = egress.TransportOptions
