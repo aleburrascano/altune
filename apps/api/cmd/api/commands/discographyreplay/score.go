@@ -28,6 +28,8 @@ type Result struct {
 	SharedUPCPairs   int
 	OracleFoldPairs  int
 	SplitPairs       int
+	FalseMerges      int
+	FalseMergePages  int
 	SplitPairExample []SplitPair
 	WithFacts        *Result
 }
@@ -95,6 +97,11 @@ func (r *Result) observe(page Page, use factUse, model search.Matcher) {
 		groups = append(groups, search.ReleaseGroup{Releases: releases, IDVerified: true})
 	}
 	merged := search.MergeReleases(groups, model)
+	releases := make([]search.SearchResult, len(merged))
+	for i, m := range merged {
+		releases[i] = m.Result
+	}
+	r.observeFalseMerges(releases, listings)
 	r.Releases += len(merged)
 	for _, m := range merged {
 		if len(m.Providers) == 1 {
@@ -144,6 +151,7 @@ func writeResult(w io.Writer, label string, r Result) {
 	_, _ = fmt.Fprintf(w, "releases after the served merge%s\t%d\n", label, r.Releases)
 	_, _ = fmt.Fprintf(w, "releases from a single provider%s\t%d\n", label, r.SingleProvider)
 	_, _ = fmt.Fprintf(w, "split pairs%s (two merged releases that share a UPC or that the title oracle folds)\t%d\n", label, r.SplitPairs)
+	_, _ = fmt.Fprintf(w, "false merges%s (a merged release that holds two releases of one provider with different UPCs)\t%d in %d pages\n", label, r.FalseMerges, r.FalseMergePages)
 	_, _ = fmt.Fprintf(w, "  sharing a UPC\t%d\n", r.SharedUPCPairs)
 	_, _ = fmt.Fprintf(w, "  folded by the title oracle (an evaluation oracle, not a merge rule)\t%d\n", r.OracleFoldPairs)
 	for _, e := range r.SplitPairExample {

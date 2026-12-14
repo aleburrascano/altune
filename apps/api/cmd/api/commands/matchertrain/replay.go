@@ -13,9 +13,17 @@ type Replay struct {
 	MRR         float64
 	OracleTop10 int
 	SplitPairs  int
+
+	FalseMergeQueries  int
+	FalseMergePages    int
+	FalseMergeReleases int
 }
 
 func (r Replay) Duplicates() int { return r.OracleTop10 + r.SplitPairs }
+
+func (r Replay) FalseMerges() int { return r.FalseMergeQueries + r.FalseMergeReleases }
+
+func (r Replay) Cost() int { return r.Duplicates() + r.FalseMerges() }
 
 func (r Replay) add(o Replay) Replay {
 	total := r.Taps + o.Taps
@@ -30,6 +38,11 @@ func (r Replay) add(o Replay) Replay {
 		MRR:         mrr,
 		OracleTop10: r.OracleTop10 + o.OracleTop10,
 		SplitPairs:  r.SplitPairs + o.SplitPairs,
+
+		FalseMergeQueries: r.FalseMergeQueries + o.FalseMergeQueries,
+		FalseMergePages:   r.FalseMergePages + o.FalseMergePages,
+
+		FalseMergeReleases: r.FalseMergeReleases + o.FalseMergeReleases,
 	}
 }
 
@@ -48,14 +61,17 @@ type replayData struct {
 	pages   [][]discographyreplay.Page
 	of      folding
 	tail    bool
+
+	recordings search.RecordingIndex
 }
 
-func newReplayData(records []searchreplay.Record, pages []discographyreplay.Page, of folding, tailDemotion bool) replayData {
+func newReplayData(records []searchreplay.Record, pages []discographyreplay.Page, of folding, opt Options, recordings search.RecordingIndex) replayData {
 	replays := replayData{
-		records: make([][]searchreplay.Record, of.k),
-		pages:   make([][]discographyreplay.Page, of.k),
-		of:      of,
-		tail:    tailDemotion,
+		records:    make([][]searchreplay.Record, of.k),
+		pages:      make([][]discographyreplay.Page, of.k),
+		of:         of,
+		tail:       opt.TailDemotion,
+		recordings: recordings,
 	}
 	for _, rec := range records {
 		rec.Providers = searchreplay.WithFacts(rec.Providers, rec.Facts)
@@ -84,12 +100,15 @@ func (d replayData) runFold(fold int, model search.Matcher) Replay {
 		served := searchreplay.Ranker{Name: "served", Rank: func(perProvider [][]search.SearchResult, queryNorm string) []search.SearchResult {
 			return search.RankAsServed(perProvider, queryNorm, search.RankOptions{TailDemotion: d.tail, Matcher: model})
 		}}
-		c := searchreplay.Compare(recs, served, nil)
+		c := searchreplay.CompareAgainst(recs, served, nil, d.recordings)
 		s := c.Scores[0]
-		out = Replay{Taps: s.Taps, AtOne: s.AtOne, Found: s.Found, MRR: s.MRR, OracleTop10: c.Oracle.InTop10}
+		out = Replay{Taps: s.Taps, AtOne: s.AtOne, Found: s.Found, MRR: s.MRR, OracleTop10: c.Oracle.InTop10, FalseMergeQueries: c.FalseMerges.Queries}
 	}
 	if pages := d.pages[fold]; len(pages) > 0 {
-		out.SplitPairs = discographyreplay.Evaluate(pages, model).SplitPairs
+		scored := discographyreplay.Evaluate(pages, model)
+		out.SplitPairs = scored.SplitPairs
+		out.FalseMergePages = scored.FalseMergePages
+		out.FalseMergeReleases = scored.FalseMerges
 	}
 	return out
 }

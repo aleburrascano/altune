@@ -73,7 +73,7 @@ func TestSameItem_DifferentUPCsWithNoOtherEvidenceFallToTheModel(t *testing.T) {
 func TestSameItem_MusicBrainzLinkingTwoISRCsToOneRecordingMeansSame(t *testing.T) {
 	a := mkTrack("Halo", "Beyonce", domain.ProviderDeezer, "1", "USSM10800001")
 	b := mkTrack("Halo (Remastered)", "Beyonce", domain.ProviderAppleMusic, "2", "USSM10800002")
-	model := domain.Matcher{}.WithRecordings(domain.RecordingIndex{"USSM10800001": "rec-1", "USSM10800002": "rec-1"})
+	model := domain.Matcher{}.WithRecordings(domain.RecordingIndex{"USSM10800001": {"rec-1"}, "USSM10800002": {"rec-1"}})
 
 	tier, same := sameItem(a, b, model)
 
@@ -85,7 +85,7 @@ func TestSameItem_MusicBrainzLinkingTwoISRCsToOneRecordingMeansSame(t *testing.T
 func TestSameItem_MusicBrainzLinkingTwoISRCsToDifferentRecordingsMeansDifferentWhateverTheModelSays(t *testing.T) {
 	a := mkTrack("Halo", "Beyonce", domain.ProviderDeezer, "1", "USSM10800001")
 	b := mkTrack("Halo", "Beyonce", domain.ProviderAppleMusic, "2", "USSM10800002")
-	model := memory.SyntheticMatcher().WithRecordings(domain.RecordingIndex{"USSM10800001": "rec-1", "USSM10800002": "rec-2"})
+	model := memory.SyntheticMatcher().WithRecordings(domain.RecordingIndex{"USSM10800001": {"rec-1"}, "USSM10800002": {"rec-2"}})
 
 	if _, same := sameItem(a, b, model); same {
 		t.Fatal("two ISRCs MusicBrainz puts on different recordings were folded")
@@ -95,7 +95,7 @@ func TestSameItem_MusicBrainzLinkingTwoISRCsToDifferentRecordingsMeansDifferentW
 func TestSameItem_AnISRCMusicBrainzDoesNotKnowLeavesTheModelToDecide(t *testing.T) {
 	a := mkTrack("Halo", "Beyonce", domain.ProviderDeezer, "1", "USSM10800001")
 	b := mkTrack("Halo", "Beyonce", domain.ProviderAppleMusic, "2", "USSM10800002")
-	model := memory.SyntheticMatcher().WithRecordings(domain.RecordingIndex{"USSM10800001": "rec-1"})
+	model := memory.SyntheticMatcher().WithRecordings(domain.RecordingIndex{"USSM10800001": {"rec-1"}})
 
 	if _, same := sameItem(a, b, model); !same {
 		t.Fatal("a pair MusicBrainz knows only half of was not left to the model")

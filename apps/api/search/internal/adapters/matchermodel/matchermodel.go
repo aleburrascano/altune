@@ -24,6 +24,7 @@ type HeldOut struct {
 	SearchMRR      float64 `json:"search_mrr"`
 	SearchDupTop10 int     `json:"search_oracle_duplicates_top10"`
 	SplitPairs     int     `json:"discography_split_pairs"`
+	FalseMerges    int     `json:"false_merges"`
 }
 
 type Document struct {

@@ -4,7 +4,6 @@ import (
 	"altune/api/cmd/api/commands/discographyreplay"
 	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/search"
-	"altune/api/shared/music"
 	"errors"
 	"fmt"
 	"math"
@@ -35,6 +34,8 @@ type Inputs struct {
 	Records []searchreplay.Record
 	Pages   []discographyreplay.Page
 	Hash    string
+
+	Recordings search.RecordingIndex
 }
 
 type CutoffRow struct {
@@ -92,7 +93,8 @@ func Train(in Inputs, opt Options) (Outcome, error) {
 	if err := opt.validate(); err != nil {
 		return Outcome{}, err
 	}
-	b := newBuilder(recordingsOf(in), opt.UnconfirmedNegatives)
+	recordings := recordingsOf(in)
+	b := newBuilder(recordings, opt.UnconfirmedNegatives)
 	for _, rec := range in.Records {
 		b.addSearch(rec)
 	}
@@ -112,11 +114,16 @@ func Train(in Inputs, opt Options) (Outcome, error) {
 	if out.Positive == len(b.samples) {
 		return out, ErrNoNegatives
 	}
-	return train(in, opt, b.samples, out)
+	return train(in, opt, recordings, b.samples, out)
 }
 
 func recordingsOf(in Inputs) search.RecordingIndex {
 	index := search.RecordingIndex{}
+	for isrc, mbids := range in.Recordings {
+		for _, mbid := range mbids {
+			index.Add(isrc, mbid)
+		}
+	}
 	add := func(facts map[string]searchreplay.Fact) {
 		for key, fact := range facts {
 			mbid, ok := strings.CutPrefix(key, musicBrainzPrefix)
@@ -124,9 +131,7 @@ func recordingsOf(in Inputs) search.RecordingIndex {
 				continue
 			}
 			for _, isrc := range append([]string{fact.ISRC}, fact.ISRCs...) {
-				if c := music.CanonicalISRC(isrc); c != "" {
-					index[c] = mbid
-				}
+				index.Add(isrc, mbid)
 			}
 		}
 	}
@@ -139,13 +144,13 @@ func recordingsOf(in Inputs) search.RecordingIndex {
 	return index
 }
 
-func train(in Inputs, opt Options, rows []sample, out Outcome) (Outcome, error) {
+func train(in Inputs, opt Options, recordings search.RecordingIndex, rows []sample, out Outcome) (Outcome, error) {
 	of := foldGroups(append(groupsOf(rows), replayGroups(in)...), opt.Folds)
 	foldModels, scores, labels, err := outerFolds(rows, of, opt)
 	if err != nil {
 		return out, err
 	}
-	replays := newReplayData(in.Records, in.Pages, of, opt.TailDemotion)
+	replays := newReplayData(in.Records, in.Pages, of, opt, recordings)
 	out.Baseline = replays.run(func(int) search.Matcher { return search.Matcher{} })
 	out.Held = heldOut{labels: labels, scores: scores}.metrics(opt.Folds)
 	positives := positiveScores(labels, scores)
@@ -234,8 +239,8 @@ func cutoffTable(replays replayData, models []fitted, positives []float64, held 
 		if !row.Passes {
 			continue
 		}
-		if chosen < 0 || row.Replay.Duplicates() < table[chosen].Replay.Duplicates() ||
-			(row.Replay.Duplicates() == table[chosen].Replay.Duplicates() && row.Cutoff > table[chosen].Cutoff) {
+		if chosen < 0 || row.Replay.Cost() < table[chosen].Replay.Cost() ||
+			(row.Replay.Cost() == table[chosen].Replay.Cost() && row.Cutoff > table[chosen].Cutoff) {
 			chosen = i
 		}
 	}
@@ -286,6 +291,7 @@ func document(m fitted, row CutoffRow, hash string, held search.MatcherHeldOut, 
 	held.SearchMRR = round(row.Replay.MRR)
 	held.SearchDupTop10 = row.Replay.OracleTop10
 	held.SplitPairs = row.Replay.SplitPairs
+	held.FalseMerges = row.Replay.FalseMerges()
 	return search.MatcherDocument{
 		Weights:          slices.Clone(m.weights[:]),
 		Means:            slices.Clone(m.mean[:]),

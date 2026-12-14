@@ -37,12 +37,7 @@ func (m Matcher) recordingVerdict(a, b SearchResult) (same, decided bool) {
 	if a.Kind != ResultKindTrack || len(m.recordings) == 0 {
 		return false, false
 	}
-	first, known := m.recordings[music.CanonicalISRC(a.ISRC)]
-	second, otherKnown := m.recordings[music.CanonicalISRC(b.ISRC)]
-	if !known || !otherKnown {
-		return false, false
-	}
-	return first == second, true
+	return m.recordings.Between(a.ISRC, b.ISRC)
 }
 
 type Candidates struct {

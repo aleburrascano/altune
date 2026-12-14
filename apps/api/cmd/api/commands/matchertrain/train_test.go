@@ -154,6 +154,42 @@ func TestTrain_CountsThePositivesTheTitleTokenStepWouldMiss(t *testing.T) {
 	}
 }
 
+func recordingsOfSyntheticSearch(t *testing.T) (search.RecordingIndex, []searchreplay.Record) {
+	t.Helper()
+	records := syntheticSearch(t)
+	recordings := search.RecordingIndex{}
+	for q, rec := range records {
+		for k, item := range rec.Providers[1] {
+			other := isrc(5000 + q*10 + k)
+			rec.Providers[1][k] = result(t, search.ResultKindTrack, item.Title, "applemusic", fmt.Sprintf("a%d-%d", q, k), other)
+			recordings.Add(rec.Providers[0][k].ISRC, fmt.Sprintf("rec-%d-%d", q, k))
+			recordings.Add(other, fmt.Sprintf("rec-%d-%d", q, k))
+		}
+	}
+	return recordings, records
+}
+
+func TestTrain_ARecordingsFileGivesPositivesAcrossDifferentISRCsAndConfirmedNegatives(t *testing.T) {
+	recordings, records := recordingsOfSyntheticSearch(t)
+	in := matchertrain.Inputs{Records: records, Pages: syntheticPages(t), Recordings: recordings}
+
+	out, err := matchertrain.Train(in, options())
+	if err != nil {
+		t.Fatalf("Train: %v", err)
+	}
+
+	st := out.Stats["search"]
+	if st.RecordingPositives == 0 || st.RecordingPositives != st.Positives || st.ConfirmedNegatives == 0 {
+		t.Fatalf("search stats = %+v, want every positive a different-ISRC pair on one recording, and confirmed negatives", st)
+	}
+	chosen := out.Table[out.Chosen].Replay.Cost()
+	for _, row := range out.Table {
+		if row.Passes && row.Replay.Cost() < chosen {
+			t.Errorf("cutoff %v costs %d, less than the chosen %d", row.Cutoff, row.Replay.Cost(), chosen)
+		}
+	}
+}
+
 func TestTrain_AFloorNoCutoffMeetsRefusesToProduceAModel(t *testing.T) {
 	in := matchertrain.Inputs{Records: syntheticSearchKnownToMusicBrainz(t), Pages: syntheticPages(t)}
 	opt := options()
@@ -240,6 +276,21 @@ func TestRun_WritesAModelTheCodeParsesAndWritesNothingWhenNoCutoffPasses(t *test
 	}
 	if _, err := os.Stat(failing.OutPath); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a model was written although no cutoff passed: %v", err)
+	}
+}
+
+func TestRun_ARecordingsFileThatCannotBeReadStopsTheRunBeforeAnyModelIsWritten(t *testing.T) {
+	dir := t.TempDir()
+	searchPath, discoPath, outPath := filepath.Join(dir, "s.jsonl"), filepath.Join(dir, "d.jsonl"), filepath.Join(dir, "model.json")
+	writeLines(t, searchPath, syntheticSearchKnownToMusicBrainz(t))
+	writeLines(t, discoPath, syntheticPages(t))
+	req := matchertrain.Request{SearchPath: searchPath, DiscographyPath: discoPath, OutPath: outPath, RecordingsPath: filepath.Join(dir, "missing.jsonl"), Options: options()}
+
+	if err := matchertrain.Run(req, &fakeWriter{}); err == nil {
+		t.Fatal("Run succeeded with a recordings file that does not exist")
+	}
+	if _, err := os.Stat(outPath); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a model was written: %v", err)
 	}
 }
 

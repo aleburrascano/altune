@@ -127,8 +127,10 @@ type Comparison struct {
 	WithFacts  *Score
 	Without    []Score
 
-	DuplicatesWithFacts Duplicates
-	OracleWithFacts     Duplicates
+	DuplicatesWithFacts  Duplicates
+	OracleWithFacts      Duplicates
+	FalseMerges          FalseMerges
+	FalseMergesWithFacts FalseMerges
 }
 
 func ReadRecords(in io.Reader) ([]Record, error) {
@@ -136,16 +138,20 @@ func ReadRecords(in io.Reader) ([]Record, error) {
 }
 
 func ScoreRecords(in io.Reader, served Ranker, others []Ranker) (Comparison, error) {
+	return ScoreRecordsAgainst(in, served, others, nil)
+}
+
+func ScoreRecordsAgainst(in io.Reader, served Ranker, others []Ranker, recordings search.RecordingIndex) (Comparison, error) {
 	records, err := ReadRecords(in)
 	if err != nil {
 		return Comparison{}, err
 	}
-	c := Compare(records, served, others)
+	c := CompareAgainst(records, served, others, recordings)
 	c.Without = scoreWithout(records, served)
 	return c, nil
 }
 
-func Compare(records []Record, served Ranker, others []Ranker) Comparison {
+func CompareAgainst(records []Record, served Ranker, others []Ranker, recordings search.RecordingIndex) Comparison {
 	rankers := append([]Ranker{served}, others...)
 	c := Comparison{Scores: make([]Score, len(rankers))}
 	for i, r := range rankers {
@@ -156,12 +162,14 @@ func Compare(records []Record, served Ranker, others []Ranker) Comparison {
 	}
 	for _, rec := range records {
 		tap := resolveTap(rec)
+		truth := WithFacts(rec.Providers, rec.Facts)
 		positions := make([]int, len(rankers))
 		for i, r := range rankers {
 			ranked := r.Rank(rec.Providers, rec.QueryNorm)
 			if i == 0 {
 				c.Duplicates.observe(rec.QueryNorm, ranked, globalID)
 				c.Oracle.observe(rec.QueryNorm, ranked, titleoracle.Key)
+				c.FalseMerges.observe(rec.QueryNorm, ranked, truth, recordings)
 			}
 			positions[i] = tap.positionIn(ranked)
 			c.Scores[i].add(positions[i])
@@ -171,6 +179,7 @@ func Compare(records []Record, served Ranker, others []Ranker) Comparison {
 			c.WithFacts.add(tap.positionIn(ranked))
 			c.DuplicatesWithFacts.observe(rec.QueryNorm, ranked, globalID)
 			c.OracleWithFacts.observe(rec.QueryNorm, ranked, titleoracle.Key)
+			c.FalseMergesWithFacts.observe(rec.QueryNorm, ranked, truth, recordings)
 		}
 		if !allEqual(positions) {
 			c.Disagree = append(c.Disagree, Disagreement{QueryNorm: rec.QueryNorm, Tapped: rec.Title + " — " + rec.Subtitle, Positions: positions})
@@ -209,10 +218,13 @@ func Report(out io.Writer, c Comparison) error {
 func (c Comparison) writeDuplicateCounts(w io.Writer) {
 	if c.WithFacts == nil {
 		writeDuplicates(w, "", c.Duplicates, c.Oracle)
+		writeFalseMerges(w, "", c.FalseMerges)
 		return
 	}
 	writeDuplicates(w, " (no facts)", c.Duplicates, c.Oracle)
+	writeFalseMerges(w, " (no facts)", c.FalseMerges)
 	writeDuplicates(w, " (with facts)", c.DuplicatesWithFacts, c.OracleWithFacts)
+	writeFalseMerges(w, " (with facts)", c.FalseMergesWithFacts)
 }
 
 func writeDuplicates(w io.Writer, label string, d, o Duplicates) {

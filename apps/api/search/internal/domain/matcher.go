@@ -32,8 +32,6 @@ type Matcher struct {
 	recordings RecordingIndex
 }
 
-type RecordingIndex map[string]string
-
 func NewMatcher(p MatcherParams) (Matcher, error) {
 	if !slices.Equal(p.Features, PairFeatureNames()) {
 		return Matcher{}, fmt.Errorf("%w: model has %v, code has %v", ErrMatcherFeatures, p.Features, PairFeatureNames())

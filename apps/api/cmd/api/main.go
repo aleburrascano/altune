@@ -73,7 +73,7 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 	case "search-replay-facts":
 		return reportCommand(commands.RunSearchReplayFacts(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "search-replay-score":
-		return reportCommand(commands.RunSearchReplayScore(cfg, os.Stdin, os.Stdout))
+		return reportCommand(commands.RunSearchReplayScore(cfg, os.Stdin, os.Stdout, recordingsPath(cmd, args)))
 	case "search-train-matcher":
 		return reportCommand(commands.RunSearchTrainMatcher(trainRequest(cmd, args), os.Stdout))
 	case "discography-replay-capture":
@@ -96,12 +96,20 @@ func stagingUserRequest(name string, args []string) commands.StagingUserRequest 
 	return req
 }
 
+func recordingsPath(name string, args []string) string {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	path := fs.String("recordings", "", "MusicBrainz recordings per ISRC (JSON lines of isrc and mbids), the truth the false merges are counted against")
+	_ = fs.Parse(args)
+	return *path
+}
+
 func trainRequest(name string, args []string) matchertrain.Request {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)
 	req := matchertrain.Request{Options: matchertrain.DefaultOptions()}
 	fs.StringVar(&req.SearchPath, "search", "", "search capture with facts (JSON lines)")
 	fs.StringVar(&req.DiscographyPath, "discography", "", "discography capture with facts (JSON lines)")
 	fs.StringVar(&req.OutPath, "out", "", "model file to write, only when a cutoff keeps the floors")
+	fs.StringVar(&req.RecordingsPath, "recordings", "", "MusicBrainz recordings per ISRC (JSON lines of isrc and mbids), read as MusicBrainz facts")
 	fs.IntVar(&req.Options.Floors.AtOne, "min-at-one", 0, "floor: taps found at #1")
 	fs.IntVar(&req.Options.Floors.Found, "min-found", 0, "floor: taps found at all")
 	fs.Float64Var(&req.Options.Floors.MRR, "min-mrr", 0, "floor: mean reciprocal rank")

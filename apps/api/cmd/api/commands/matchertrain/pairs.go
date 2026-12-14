@@ -6,7 +6,6 @@ import (
 	"altune/api/search"
 	"altune/api/shared/music"
 	"slices"
-	"strconv"
 )
 
 const (
@@ -18,6 +17,7 @@ type SourceStats struct {
 	Groups               int
 	Items                int
 	Positives            int
+	RecordingPositives   int
 	PositivesWithoutWord int
 	ConfirmedNegatives   int
 	UnconfirmedNegatives int
@@ -107,52 +107,57 @@ func (b *builder) addPair(st *SourceStats, group string, x, y labeled) {
 	if kind != y.profile.Result().Kind {
 		return
 	}
-	if x.id == y.id {
-		st.Positives++
+	same, known := b.verdict(x, y)
+	switch {
+	case known && same:
+		st.countPositive(x.id != y.id)
 		b.samples = append(b.samples, sample{x: search.FeaturesOf(x.profile, y.profile), y: 1, group: group})
-		return
-	}
-	if b.confirmedDifferent(x, y) {
+	case known:
 		st.ConfirmedNegatives++
 		b.samples = append(b.samples, sample{x: search.FeaturesOf(x.profile, y.profile), y: 0, group: group})
-		return
-	}
-	st.UnconfirmedNegatives++
-	if b.unconfirmedNegatives {
-		b.samples = append(b.samples, sample{x: search.FeaturesOf(x.profile, y.profile), y: 0, group: group})
+	default:
+		st.UnconfirmedNegatives++
+		if b.unconfirmedNegatives {
+			b.samples = append(b.samples, sample{x: search.FeaturesOf(x.profile, y.profile), y: 0, group: group})
+		}
 	}
 }
 
-func (b *builder) confirmedDifferent(x, y labeled) bool {
+func (b *builder) verdict(x, y labeled) (same, known bool) {
+	if x.id == y.id {
+		return true, true
+	}
 	rx, ry := x.profile.Result(), y.profile.Result()
 	if mx, my := rx.IdentityMBID(), ry.IdentityMBID(); mx != "" && my != "" {
-		return mx != my
+		return mx == my, true
 	}
 	if rx.Kind != search.ResultKindTrack {
-		return false
+		return false, false
 	}
-	first, known := b.recordings[x.id]
-	second, otherKnown := b.recordings[y.id]
-	return known && otherKnown && first != second
+	return b.recordings.Between(x.id, y.id)
 }
 
 func (b *builder) countMissedPositives(st *SourceStats, items []labeled) {
-	byID := map[string][]labeled{}
-	for _, it := range items {
-		key := strconv.Itoa(int(it.profile.Result().Kind)) + it.id
-		byID[key] = append(byID[key], it)
-	}
-	for _, same := range byID {
-		for i := range same {
-			for j := i + 1; j < len(same); j++ {
-				if !sharesWord(same[i].profile.Words(), same[j].profile.Words()) {
-					st.PositivesWithoutWord++
-					st.Positives++
-				}
+	for i := range items {
+		for j := i + 1; j < len(items); j++ {
+			x, y := items[i], items[j]
+			if x.profile.Result().Kind != y.profile.Result().Kind || sharesWord(x.profile.Words(), y.profile.Words()) {
+				continue
+			}
+			if same, known := b.verdict(x, y); known && same {
+				st.PositivesWithoutWord++
+				st.countPositive(x.id != y.id)
 			}
 		}
 	}
 }
+
+func (s *SourceStats) countPositive(byRecording bool) {
+	s.Positives++
+	s.RecordingPositives += recordingStep[byRecording]
+}
+
+var recordingStep = map[bool]int{false: 0, true: 1}
 
 func sharesWord(a, b []string) bool {
 	return slices.ContainsFunc(a, func(w string) bool { return slices.Contains(b, w) })
