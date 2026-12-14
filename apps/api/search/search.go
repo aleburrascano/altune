@@ -49,10 +49,13 @@ type (
 	MatcherParams              = domain.MatcherParams
 	MatcherDocument            = matchermodel.Document
 	MatcherHeldOut             = matchermodel.HeldOut
+	MatcherFloors              = matchermodel.Floors
 	Votes                      = domain.Votes
 	VotesDocument              = votesmodel.Document
 	VotesHeldOut               = votesmodel.HeldOut
 	VotesRow                   = votesmodel.Row
+	VotesFloors                = votesmodel.Floors
+	VotesFloorRow              = votesmodel.FloorRow
 	RecordingIndex             = domain.RecordingIndex
 	ItemProfile                = domain.ItemProfile
 	PairFeatures               = domain.PairFeatures
@@ -81,6 +84,8 @@ var (
 	ResultSignature               = domain.ResultSignature
 	MergeReleases                 = domain.MergeReleases
 	EmbeddedMatcher               = wiring.EmbeddedMatcher
+	EmbeddedMatcherDocument       = wiring.EmbeddedMatcherDocument
+	EmbeddedVotesDocument         = wiring.EmbeddedVotesDocument
 	NewMatcher                    = domain.NewMatcher
 	PairFeatureNames              = domain.PairFeatureNames
 	FeaturesOf                    = domain.FeaturesOf

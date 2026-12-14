@@ -21,6 +21,19 @@ func TestEmbeddedMatcher_IsTheCommittedModelAndItsCutoffIsAProbability(t *testin
 	}
 }
 
+func TestEmbeddedMatcherDocument_RecordsTheFloorsItWasHeldToAndNoRefitMayLoosenThem(t *testing.T) {
+	doc, err := wiring.EmbeddedMatcherDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	h, f := doc.HeldOut, doc.Floors
+	if len(f.AcceptedRegression) == 0 && (f.AtOne != h.SearchAtOne || f.Found != h.SearchFound || f.MRR != h.SearchMRR ||
+		f.SearchDupTop10 != h.SearchDupTop10 || f.SplitPairs != h.SplitPairs || f.FalseMerges != h.FalseMerges) {
+		t.Fatalf("floors %+v differ from the held-out %+v with no accepted regression recorded", f, h)
+	}
+}
+
 func TestCommittedModel_ListsExactlyTheFeaturesTheCodeComputesAndCarriesNoText(t *testing.T) {
 	raw, err := os.ReadFile(committedModel)
 	if err != nil {

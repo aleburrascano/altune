@@ -34,12 +34,28 @@ type HeldOut struct {
 	FoldDrops         []float64 `json:"fold_drop_probabilities"`
 }
 
+type FloorRow struct {
+	Name  string  `json:"name"`
+	AtOne int     `json:"at_one"`
+	MRR   float64 `json:"mrr"`
+}
+
+type Floors struct {
+	AtOne              int        `json:"at_one"`
+	MRR                float64    `json:"mrr"`
+	OracleDuplicates   int        `json:"search_oracle_duplicates_top10"`
+	FalseMergeQueries  int        `json:"false_merge_queries"`
+	WithoutProvider    []FloorRow `json:"without_provider"`
+	AcceptedRegression []string   `json:"accepted_regression,omitempty"`
+}
+
 type Document struct {
 	Version          int       `json:"version"`
 	Features         []string  `json:"features"`
 	Weights          []float64 `json:"weights"`
 	TrainingDataHash string    `json:"training_data_hash"`
 	HeldOut          HeldOut   `json:"held_out"`
+	Floors           Floors    `json:"floors"`
 }
 
 func Parse(raw []byte) (Document, domain.Votes, error) {

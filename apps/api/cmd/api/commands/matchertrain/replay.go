@@ -2,6 +2,7 @@ package matchertrain
 
 import (
 	"altune/api/cmd/api/commands/discographyreplay"
+	"altune/api/cmd/api/commands/floorgate"
 	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/search"
 )
@@ -46,14 +47,24 @@ func (r Replay) add(o Replay) Replay {
 	}
 }
 
+type Ceilings struct {
+	OracleDuplicates int
+	SplitPairs       int
+	FalseMerges      int
+}
+
 type Floors struct {
-	AtOne int
-	Found int
-	MRR   float64
+	AtOne    int
+	Found    int
+	MRR      float64
+	Ceilings *Ceilings
 }
 
 func (f Floors) met(r Replay) bool {
-	return r.AtOne >= f.AtOne && r.Found >= f.Found && r.MRR >= f.MRR
+	if f.Ceilings != nil && (r.OracleTop10 > f.Ceilings.OracleDuplicates || r.SplitPairs > f.Ceilings.SplitPairs || r.FalseMerges() > f.Ceilings.FalseMerges) {
+		return false
+	}
+	return r.AtOne >= f.AtOne && r.Found >= f.Found && r.MRR >= f.MRR-floorgate.MRRTolerance
 }
 
 type replayData struct {

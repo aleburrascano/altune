@@ -13,6 +13,7 @@ type Options struct {
 	Lambdas    []float64
 	Drops      []float64
 	Floors     Floors
+	Accepted   []string
 }
 
 func DefaultOptions() Options {

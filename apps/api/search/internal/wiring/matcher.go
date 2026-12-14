@@ -17,3 +17,11 @@ func EmbeddedMatcher() (domain.Matcher, error) {
 	}
 	return matcher, nil
 }
+
+func EmbeddedMatcherDocument() (matchermodel.Document, error) {
+	doc, _, err := matchermodel.Parse(embeddedMatcher)
+	if err != nil {
+		return matchermodel.Document{}, fmt.Errorf("load the embedded same-item model: %w", err)
+	}
+	return doc, nil
+}

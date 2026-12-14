@@ -84,5 +84,13 @@
     "search_oracle_duplicates_top10": 13,
     "discography_split_pairs": 173,
     "false_merges": 53
+  },
+  "floors": {
+    "search_at_one": 141,
+    "search_found": 198,
+    "search_mrr": 0.714207,
+    "search_oracle_duplicates_top10": 13,
+    "discography_split_pairs": 173,
+    "false_merges": 53
   }
 }

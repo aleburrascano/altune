@@ -2,18 +2,27 @@ package commands
 
 import (
 	"altune/api/cmd/api/commands/matchertrain"
+	"altune/api/search"
 	"errors"
 	"fmt"
 	"io"
 )
 
-var errTrainFlags = errors.New("search-train-matcher: -search, -discography, -out, -min-at-one, -min-found and -min-mrr are required")
+var errTrainFlags = errors.New("search-train-matcher: -search, -discography and -out are required")
 
-func RunSearchTrainMatcher(req matchertrain.Request, report io.Writer) error {
-	f := req.Options.Floors
-	if req.SearchPath == "" || req.DiscographyPath == "" || req.OutPath == "" || f.AtOne <= 0 || f.Found <= 0 || f.MRR <= 0 {
+func RunSearchTrainMatcher(req matchertrain.Request, asked matchertrain.Asked, report io.Writer) error {
+	if req.SearchPath == "" || req.DiscographyPath == "" || req.OutPath == "" {
 		return errTrainFlags
 	}
+	live, err := search.EmbeddedMatcherDocument()
+	if err != nil {
+		return fmt.Errorf("search-train-matcher: %w", err)
+	}
+	floors, accepted, err := matchertrain.ResolveFloors(live, asked)
+	if err != nil {
+		return fmt.Errorf("search-train-matcher: %w", err)
+	}
+	req.Options.Floors, req.Options.Accepted = floors, accepted
 	if err := matchertrain.Run(req, report); err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}

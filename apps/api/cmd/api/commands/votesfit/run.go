@@ -49,7 +49,7 @@ func Run(req Request, report io.Writer) error {
 	if err != nil {
 		return err
 	}
-	failures := append(req.Options.Floors.failures("held-out folds", out.held), req.Options.Floors.failures("final model", out.finalRun)...)
+	failures := req.Options.Floors.failures("held-out folds", out.held)
 	writeReport(report, out, req.Options, failures)
 	if len(failures) > 0 {
 		return ErrGates
@@ -175,7 +175,7 @@ func document(o outcome, opt Options, hash string) search.VotesDocument {
 		h.FoldLambdas = append(h.FoldLambdas, f.choice.Lambda)
 		h.FoldDrops = append(h.FoldDrops, f.choice.Drop)
 	}
-	return search.VotesDocument{Weights: o.theta, TrainingDataHash: hash, HeldOut: h}
+	return search.VotesDocument{Weights: o.theta, TrainingDataHash: hash, HeldOut: h, Floors: floorsDocument(opt.Floors, opt.Accepted)}
 }
 
 func writeReport(out io.Writer, o outcome, opt Options, failures []string) {

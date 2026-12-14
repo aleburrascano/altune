@@ -22,6 +22,7 @@ const musicBrainzPrefix = "musicbrainz:"
 
 type Options struct {
 	Floors               Floors
+	Accepted             []string
 	Folds                int
 	InnerFolds           int
 	Lambdas              []float64
@@ -181,6 +182,7 @@ func train(in Inputs, opt Options, recordings search.RecordingIndex, rows []samp
 	row := out.Table[out.Chosen]
 	out.Lambda = lambda
 	out.Document = document(final, row, in.Hash, out.Held, lambda)
+	out.Document.Floors = floorsDocument(opt.Floors, opt.Accepted)
 	return out, nil
 }
 

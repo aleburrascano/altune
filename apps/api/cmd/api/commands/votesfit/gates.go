@@ -1,11 +1,11 @@
 package votesfit
 
 import (
+	"altune/api/cmd/api/commands/floorgate"
 	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/search"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 )
 
@@ -13,8 +13,6 @@ var (
 	ErrOptions = errors.New("votesfit: the options are invalid")
 	ErrGates   = errors.New("votesfit: a gate failed, so no votes file is written")
 )
-
-const mrrDigits = 1000
 
 type WithoutFloor struct {
 	AtOne int
@@ -92,14 +90,12 @@ func weightedMean(a float64, an int, b float64, bn int) float64 {
 	return (a*float64(an) + b*float64(bn)) / float64(an+bn)
 }
 
-func rounded(mrr float64) float64 { return math.Round(mrr*mrrDigits) / mrrDigits }
-
 func (f Floors) failures(label string, r Replay) []string {
 	var out []string
 	if r.AtOne < f.AtOne {
 		out = append(out, fmt.Sprintf("%s: #1 is %d, the floor is %d", label, r.AtOne, f.AtOne))
 	}
-	if rounded(r.MRR) < f.MRR {
+	if r.MRR < f.MRR-floorgate.MRRTolerance {
 		out = append(out, fmt.Sprintf("%s: MRR is %.3f, the floor is %.3f", label, r.MRR, f.MRR))
 	}
 	if r.OracleDuplicates > f.OracleDuplicates {
@@ -124,7 +120,7 @@ func (f Floors) withoutFailures(label string, row searchreplay.Score) []string {
 	if row.AtOne < floor.AtOne {
 		out = append(out, fmt.Sprintf("%s: %s #1 is %d, the floor is %d", label, row.Name, row.AtOne, floor.AtOne))
 	}
-	if rounded(row.MRR) < floor.MRR {
+	if row.MRR < floor.MRR-floorgate.MRRTolerance {
 		out = append(out, fmt.Sprintf("%s: %s MRR is %.3f, the floor is %.3f", label, row.Name, row.MRR, floor.MRR))
 	}
 	return out

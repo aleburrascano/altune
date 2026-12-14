@@ -85,5 +85,38 @@
       0.5,
       0.5
     ]
+  },
+  "floors": {
+    "at_one": 142,
+    "mrr": 0.7123662820566222,
+    "search_oracle_duplicates_top10": 15,
+    "false_merge_queries": 26,
+    "without_provider": [
+      {
+        "name": "applemusic",
+        "at_one": 140,
+        "mrr": 0.7108371723619255
+      },
+      {
+        "name": "deezer",
+        "at_one": 84,
+        "mrr": 0.4328863817022523
+      },
+      {
+        "name": "soundcloud",
+        "at_one": 140,
+        "mrr": 0.7043029869731763
+      },
+      {
+        "name": "spotify",
+        "at_one": 109,
+        "mrr": 0.594623787942629
+      },
+      {
+        "name": "youtube",
+        "at_one": 142,
+        "mrr": 0.7019114972263439
+      }
+    ]
   }
 }

@@ -117,6 +117,9 @@ func writeTable(w io.Writer, o Outcome, opt Options) {
 	_, _ = fmt.Fprintf(w, "\nheld-out pairs (%d-fold, grouped)\tpositives %d\tnegatives %d\tlog loss %.4f\tAUC %.4f\tlambda %g\n",
 		opt.Folds, h.Positives, h.Negatives, h.LogLoss, h.AUC, o.Lambda)
 	_, _ = fmt.Fprintf(w, "\nfloors\t#1 >= %d\tfound >= %d\tMRR >= %.3f\n", opt.Floors.AtOne, opt.Floors.Found, opt.Floors.MRR)
+	if c := opt.Floors.Ceilings; c != nil {
+		_, _ = fmt.Fprintf(w, "ceilings\toracle duplicates <= %d\tsplit pairs <= %d\tfalse merges <= %d\n", c.OracleDuplicates, c.SplitPairs, c.FalseMerges)
+	}
 	_, _ = fmt.Fprintf(w, "facts only (no model)\t#1 %d\tfound %d\tMRR %.3f\tsearch title-oracle duplicates top 10 %d\tsplit pairs %d\tfalse-merge queries %d\tfalse-merge releases %d (%d pages)\n",
 		o.Baseline.AtOne, o.Baseline.Found, o.Baseline.MRR, o.Baseline.OracleTop10, o.Baseline.SplitPairs, o.Baseline.FalseMergeQueries, o.Baseline.FalseMergeReleases, o.Baseline.FalseMergePages)
 	_, _ = fmt.Fprintln(w, "\nquantile of held-out positive scores\tcutoff\t#1\tfound\tMRR\toracle duplicates top 10\tsplit pairs\tduplicates\tfalse-merge queries\tfalse-merge releases (pages)\tduplicates + false merges\tfloors met\theld-out same pairs kept\theld-out different pairs merged")

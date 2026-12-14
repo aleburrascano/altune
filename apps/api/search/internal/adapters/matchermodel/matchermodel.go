@@ -27,6 +27,16 @@ type HeldOut struct {
 	FalseMerges    int     `json:"false_merges"`
 }
 
+type Floors struct {
+	AtOne              int      `json:"search_at_one"`
+	Found              int      `json:"search_found"`
+	MRR                float64  `json:"search_mrr"`
+	SearchDupTop10     int      `json:"search_oracle_duplicates_top10"`
+	SplitPairs         int      `json:"discography_split_pairs"`
+	FalseMerges        int      `json:"false_merges"`
+	AcceptedRegression []string `json:"accepted_regression,omitempty"`
+}
+
 type Document struct {
 	Version          int       `json:"version"`
 	Features         []string  `json:"features"`
@@ -37,6 +47,7 @@ type Document struct {
 	Cutoff           float64   `json:"cutoff"`
 	TrainingDataHash string    `json:"training_data_hash"`
 	HeldOut          HeldOut   `json:"held_out"`
+	Floors           Floors    `json:"floors"`
 }
 
 func Parse(raw []byte) (Document, domain.Matcher, error) {

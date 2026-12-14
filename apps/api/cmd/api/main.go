@@ -76,9 +76,11 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 	case "search-replay-score":
 		return reportCommand(commands.RunSearchReplayScore(cfg, os.Stdin, os.Stdout, recordingsPath(cmd, args)))
 	case "search-train-matcher":
-		return reportCommand(commands.RunSearchTrainMatcher(trainRequest(cmd, args), os.Stdout))
+		req, asked := trainRequest(cmd, args)
+		return reportCommand(commands.RunSearchTrainMatcher(req, asked, os.Stdout))
 	case "search-fit-votes":
-		return reportCommand(commands.RunSearchFitVotes(fitVotesRequest(cmd, args), os.Stdout))
+		req, asked := fitVotesRequest(cmd, args)
+		return reportCommand(commands.RunSearchFitVotes(req, asked, os.Stdout))
 	case "discography-replay-capture":
 		return reportCommand(commands.RunDiscographyReplayCapture(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "discography-replay-score":
@@ -106,39 +108,70 @@ func recordingsPath(name string, args []string) string {
 	return *path
 }
 
-func trainRequest(name string, args []string) matchertrain.Request {
+const acceptRegressionUsage = "let a floor below what the live model achieves through; the model file records it"
+
+func ifGiven[T any](given map[string]bool, name string, v *T) *T {
+	if given[name] {
+		return v
+	}
+	return nil
+}
+
+func givenFlags(fs *flag.FlagSet) map[string]bool {
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	return given
+}
+
+func trainRequest(name string, args []string) (matchertrain.Request, matchertrain.Asked) {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)
 	req := matchertrain.Request{Options: matchertrain.DefaultOptions()}
+	var atOne, found, oracle, splits, falseMerges int
+	var mrr float64
+	var asked matchertrain.Asked
 	fs.StringVar(&req.SearchPath, "search", "", "search capture with facts (JSON lines)")
 	fs.StringVar(&req.DiscographyPath, "discography", "", "discography capture with facts (JSON lines)")
 	fs.StringVar(&req.OutPath, "out", "", "model file to write, only when a cutoff keeps the floors")
 	fs.StringVar(&req.RecordingsPath, "recordings", "", "MusicBrainz recordings per ISRC (JSON lines of isrc and mbids), read as MusicBrainz facts")
-	fs.IntVar(&req.Options.Floors.AtOne, "min-at-one", 0, "floor: taps found at #1")
-	fs.IntVar(&req.Options.Floors.Found, "min-found", 0, "floor: taps found at all")
-	fs.Float64Var(&req.Options.Floors.MRR, "min-mrr", 0, "floor: mean reciprocal rank")
+	fs.IntVar(&atOne, "min-at-one", 0, "floor: taps found at #1; defaults to the live model's and may only be raised")
+	fs.IntVar(&found, "min-found", 0, "floor: taps found at all; defaults to the live model's and may only be raised")
+	fs.Float64Var(&mrr, "min-mrr", 0, "floor: mean reciprocal rank; defaults to the live model's and may only be raised")
+	fs.IntVar(&oracle, "max-oracle-duplicates", 0, "ceiling: queries with a title-oracle duplicate in the top 10; defaults to the live model's and may only be lowered")
+	fs.IntVar(&splits, "max-split-pairs", 0, "ceiling: discography pairs split across releases; defaults to the live model's and may only be lowered")
+	fs.IntVar(&falseMerges, "max-false-merges", 0, "ceiling: false merges; defaults to the live model's and may only be lowered")
+	fs.BoolVar(&asked.AcceptRegression, "accept-regression", false, acceptRegressionUsage)
 	fs.BoolVar(&req.Options.UnconfirmedNegatives, "unconfirmed-negatives", false, "train on pairs with different ids that MusicBrainz facts do not confirm, as unlabeled negatives")
 	_ = fs.Parse(args)
-	return req
+	given := givenFlags(fs)
+	asked.AtOne, asked.Found, asked.MRR = ifGiven(given, "min-at-one", &atOne), ifGiven(given, "min-found", &found), ifGiven(given, "min-mrr", &mrr)
+	asked.OracleDuplicates, asked.SplitPairs, asked.FalseMerges = ifGiven(given, "max-oracle-duplicates", &oracle), ifGiven(given, "max-split-pairs", &splits), ifGiven(given, "max-false-merges", &falseMerges)
+	return req, asked
 }
 
-func fitVotesRequest(name string, args []string) votesfit.Request {
+func fitVotesRequest(name string, args []string) (votesfit.Request, votesfit.Asked) {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)
 	req := votesfit.Request{Options: votesfit.DefaultOptions()}
 	var without votesfit.WithoutFlag
-	f := &req.Options.Floors
+	var atOne, oracle, falseMerges int
+	var mrr float64
+	var asked votesfit.Asked
 	fs.StringVar(&req.SearchPath, "search", "", "search capture (JSON lines)")
 	fs.StringVar(&req.OutPath, "out", "", "votes file to write, only when every gate holds")
 	fs.StringVar(&req.RecordingsPath, "recordings", "", "MusicBrainz recordings per ISRC (JSON lines of isrc and mbids), the truth the false merges are counted against")
-	fs.IntVar(&f.AtOne, "min-at-one", 0, "gate: taps found at #1")
-	fs.Float64Var(&f.MRR, "min-mrr", 0, "gate: mean reciprocal rank")
-	fs.IntVar(&f.OracleDuplicates, "max-oracle-duplicates", 0, "gate: queries with a title-oracle duplicate in the top 10")
-	fs.IntVar(&f.FalseMergeQueries, "max-false-merge-queries", 0, "gate: queries with a false merge")
-	fs.Var(&without, "min-without", "gate for one provider's without row as provider=atone:mrr, once for each provider")
+	fs.IntVar(&atOne, "min-at-one", 0, "gate: taps found at #1; defaults to the live model's and may only be raised")
+	fs.Float64Var(&mrr, "min-mrr", 0, "gate: mean reciprocal rank; defaults to the live model's and may only be raised")
+	fs.IntVar(&oracle, "max-oracle-duplicates", 0, "gate: queries with a title-oracle duplicate in the top 10; defaults to the live model's and may only be lowered, to 0 at most")
+	fs.IntVar(&falseMerges, "max-false-merge-queries", 0, "gate: queries with a false merge; defaults to the live model's and may only be lowered")
+	fs.Var(&without, "min-without", "gate for one provider's without row as provider=atone:mrr, once for each provider; defaults to the live model's and may only be raised")
+	fs.BoolVar(&asked.AcceptRegression, "accept-regression", false, acceptRegressionUsage)
 	fs.Var(votesfit.GridFlag{Values: &req.Options.Lambdas}, "lambdas", "L2 strengths to choose from, comma separated")
 	fs.Var(votesfit.GridFlag{Values: &req.Options.Drops}, "drops", "provider drop probabilities to choose from, comma separated")
 	_ = fs.Parse(args)
-	f.Without = without.Floors
-	return req
+	given := givenFlags(fs)
+	asked.AtOne, asked.MRR = ifGiven(given, "min-at-one", &atOne), ifGiven(given, "min-mrr", &mrr)
+	asked.OracleDuplicates, asked.FalseMergeQueries = ifGiven(given, "max-oracle-duplicates", &oracle), ifGiven(given, "max-false-merge-queries", &falseMerges)
+	asked.Without = without.Floors
+	return req, asked
 }
 
 func reportCommand(err error) error {

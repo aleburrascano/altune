@@ -71,6 +71,27 @@ func TestRequireVotesForLiveProviders_RefusesAProviderTheVotesDoNotKnowAtAll(t *
 	}
 }
 
+func TestEmbeddedVotesDocument_RecordsTheFloorsItWasHeldToAndNoRefitMayLoosenThem(t *testing.T) {
+	doc, err := wiring.EmbeddedVotesDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	h, f := doc.HeldOut, doc.Floors
+	if len(f.AcceptedRegression) > 0 {
+		return
+	}
+	if f.AtOne != h.AtOne || f.MRR != h.MRR || f.OracleDuplicates != h.OracleDuplicates || f.FalseMergeQueries != h.FalseMergeQueries || len(f.WithoutProvider) != len(h.WithoutProvider) {
+		t.Fatalf("floors %+v differ from the held-out %+v with no accepted regression recorded", f, h)
+	}
+	for _, row := range h.WithoutProvider {
+		i := slices.IndexFunc(f.WithoutProvider, func(r votesmodel.FloorRow) bool { return r.Name == row.Name })
+		if i < 0 || f.WithoutProvider[i].AtOne != row.AtOne || f.WithoutProvider[i].MRR != row.MRR {
+			t.Errorf("without %s: floors %+v, held-out %+v", row.Name, f.WithoutProvider, row)
+		}
+	}
+}
+
 func TestCommittedVotes_ListExactlyTheFeaturesTheCodeComputesAndCarryNoText(t *testing.T) {
 	raw, err := os.ReadFile(committedVotes)
 	if err != nil {
