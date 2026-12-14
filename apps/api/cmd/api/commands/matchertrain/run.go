@@ -21,6 +21,7 @@ type Request struct {
 	DiscographyPath string
 	OutPath         string
 	RecordingsPath  string
+	Remeasure       bool
 	Options         Options
 }
 
@@ -34,17 +35,21 @@ func Run(req Request, report io.Writer) error {
 	if err != nil {
 		return err
 	}
-	encoded, err := search.EncodeMatcher(outcome.Document)
+	return writeModel(req.OutPath, outcome.Document, report)
+}
+
+func writeModel(path string, doc search.MatcherDocument, report io.Writer) error {
+	encoded, err := search.EncodeMatcher(doc)
 	if err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
 	if _, _, err := search.ParseMatcher(encoded); err != nil {
 		return fmt.Errorf("search-train-matcher: the model it would write does not parse: %w", err)
 	}
-	if err := os.WriteFile(req.OutPath, encoded, modelFileMode); err != nil {
+	if err := os.WriteFile(path, encoded, modelFileMode); err != nil {
 		return fmt.Errorf("search-train-matcher: write the model: %w", err)
 	}
-	_, _ = fmt.Fprintf(report, "\nwrote %s\n", req.OutPath)
+	_, _ = fmt.Fprintf(report, "\nwrote %s\n", path)
 	return nil
 }
 

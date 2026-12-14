@@ -140,6 +140,7 @@ func trainRequest(name string, args []string) (matchertrain.Request, matchertrai
 	fs.IntVar(&splits, "max-split-pairs", 0, "ceiling: discography pairs split across releases; defaults to the live model's and may only be lowered")
 	fs.IntVar(&falseMerges, "max-false-merges", 0, "ceiling: false merges; defaults to the live model's and may only be lowered")
 	fs.BoolVar(&asked.AcceptRegression, "accept-regression", false, acceptRegressionUsage)
+	fs.BoolVar(&req.Remeasure, "remeasure", false, "keep the live model's weights and cutoff, replay it as served on the captures, and write its held-out search and discography numbers and floors; nothing is refit")
 	fs.BoolVar(&req.Options.UnconfirmedNegatives, "unconfirmed-negatives", false, "train on pairs with different ids that MusicBrainz facts do not confirm, as unlabeled negatives")
 	_ = fs.Parse(args)
 	given := givenFlags(fs)

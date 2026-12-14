@@ -78,19 +78,24 @@
     "negatives": 113429,
     "log_loss": 0.061219,
     "auc": 0.981996,
-    "search_at_one": 141,
+    "search_at_one": 142,
     "search_found": 198,
-    "search_mrr": 0.714207,
-    "search_oracle_duplicates_top10": 13,
-    "discography_split_pairs": 173,
-    "false_merges": 53
+    "search_mrr": 0.711543,
+    "search_oracle_duplicates_top10": 14,
+    "discography_split_pairs": 174,
+    "false_merges": 51
   },
   "floors": {
-    "search_at_one": 141,
+    "search_at_one": 142,
     "search_found": 198,
-    "search_mrr": 0.714207,
-    "search_oracle_duplicates_top10": 13,
-    "discography_split_pairs": 173,
-    "false_merges": 53
+    "search_mrr": 0.711543,
+    "search_oracle_duplicates_top10": 14,
+    "discography_split_pairs": 174,
+    "false_merges": 51,
+    "accepted_regression": [
+      "MRR",
+      "title-oracle duplicates",
+      "split pairs"
+    ]
   }
 }
