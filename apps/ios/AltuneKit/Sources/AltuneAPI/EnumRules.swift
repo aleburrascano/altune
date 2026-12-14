@@ -33,7 +33,7 @@ public enum EnumRules {
         ],
         Operations.GetV1PlaybackQueueState.id: acquisitionFamily + [
             rule("repeat_mode", ["all", "off", "one"], .use("off")),
-            rule("kind", ["library", "playlist", "search"], .dropObject),
+            rule("kind", ["library", "playlist", "search"], .dropObject, parentKey: "source"),
         ],
     ]
 
@@ -96,8 +96,9 @@ public enum EnumRules {
     private static func rule(
         _ key: String,
         _ known: [String],
-        _ fallback: EnumRule.Fallback
+        _ fallback: EnumRule.Fallback,
+        parentKey: String? = nil
     ) -> EnumRule {
-        EnumRule(key: key, known: known, fallback: fallback)
+        EnumRule(key: key, known: known, fallback: fallback, parentKey: parentKey)
     }
 }

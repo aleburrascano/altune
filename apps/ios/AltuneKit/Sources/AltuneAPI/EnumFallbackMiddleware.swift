@@ -12,11 +12,19 @@ public struct EnumRule: Equatable, Sendable {
     public let key: String
     public let known: Set<String>
     public let fallback: Fallback
+    public let parentKey: String?
 
-    public init(key: String, known: some Sequence<String>, fallback: Fallback) {
+    public init(
+        key: String, known: some Sequence<String>, fallback: Fallback, parentKey: String? = nil
+    ) {
         self.key = key
         self.known = Set(known)
         self.fallback = fallback
+        self.parentKey = parentKey
+    }
+
+    func applies(under parent: String?) -> Bool {
+        parentKey == nil || parentKey == parent
     }
 }
 
@@ -27,7 +35,7 @@ public enum EnumFallback {
         else { return body }
         var changed = false
         let keyed = Dictionary(rules.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        guard let fixed = fix(tree, keyed, &changed), changed,
+        guard let fixed = fix(tree, keyed, parent: nil, &changed), changed,
             let data = try? JSONSerialization.data(
                 withJSONObject: fixed, options: [.fragmentsAllowed])
         else { return body }
@@ -37,15 +45,16 @@ public enum EnumFallback {
     private static func fix(
         _ value: Any,
         _ rules: [String: EnumRule],
+        parent: String?,
         _ changed: inout Bool
     ) -> Any? {
         if let object = value as? [String: Any] {
             var result: [String: Any] = [:]
             for (key, child) in object {
-                guard let rule = rules[key], let text = child as? String,
-                    !rule.known.contains(text)
+                guard let rule = rules[key], rule.applies(under: parent),
+                    let text = child as? String, !rule.known.contains(text)
                 else {
-                    result[key] = fix(child, rules, &changed)
+                    result[key] = fix(child, rules, parent: key, &changed)
                     continue
                 }
                 changed = true
@@ -58,7 +67,7 @@ public enum EnumFallback {
             return result
         }
         if let array = value as? [Any] {
-            return array.compactMap { fix($0, rules, &changed) }
+            return array.compactMap { fix($0, rules, parent: parent, &changed) }
         }
         return value
     }
