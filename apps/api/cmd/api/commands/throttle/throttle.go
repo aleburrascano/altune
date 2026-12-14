@@ -13,6 +13,9 @@ type RefusalError struct {
 }
 
 func (r RefusalError) Error() string {
+	if r.Status == http.StatusOK {
+		return fmt.Sprintf("%s refused in the body of a 200 answer: the host is limiting this address, so the run stopped before it asks again; wait for the host to recover and rerun", r.Host)
+	}
 	return fmt.Sprintf("%s answered %d: the host is limiting or blocking this address, so the run stopped before it asks again; wait for the host to recover and rerun", r.Host, r.Status)
 }
 
@@ -32,9 +35,6 @@ func (w *Watch) Wrap(base http.RoundTripper) http.RoundTripper {
 }
 
 func (w *Watch) note(host string, status int) {
-	if status != http.StatusForbidden && status != http.StatusTooManyRequests {
-		return
-	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.refused == nil {
@@ -50,7 +50,10 @@ type watched struct {
 func (t watched) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.base.RoundTrip(req)
 	if resp != nil {
-		t.watch.note(req.URL.Host, resp.StatusCode)
+		if outbound.HostRefused(req.URL.Host, resp.StatusCode) {
+			t.watch.note(req.URL.Host, resp.StatusCode)
+		}
+		outbound.OnRefusal(req.Context(), func() { t.watch.note(req.URL.Host, http.StatusOK) })
 	}
 	if err != nil {
 		return resp, fmt.Errorf("round trip %s: %w", req.URL.Host, err)

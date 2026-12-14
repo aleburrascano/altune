@@ -1,6 +1,7 @@
 package deezer_test
 
 import (
+	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/deezer"
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/domain"
@@ -407,6 +408,67 @@ func TestDeezerAdapter_Search_QuotaErrorBodySurfaces(t *testing.T) {
 	}
 	if len(results) != 0 {
 		t.Errorf("expected 0 results, got %d", len(results))
+	}
+}
+
+type refusalProbe struct {
+	base      http.RoundTripper
+	reported  *int
+	attempted *int
+}
+
+func (p refusalProbe) RoundTrip(req *http.Request) (*http.Response, error) {
+	*p.attempted++
+	outbound.OnRefusal(req.Context(), func() { *p.reported++ })
+	resp, err := p.base.RoundTrip(req)
+	if err != nil {
+		return nil, fmt.Errorf("probe round trip: %w", err)
+	}
+	return resp, nil
+}
+
+func TestDeezerAdapter_AnErrorInA200BodyIsReportedToTheLaneOnlyWhenItIsTheQuota(t *testing.T) {
+	cases := map[string]struct {
+		body string
+		want int
+	}{
+		"quota":          {deezerQuotaErrorJSON, 1},
+		"not found":      {`{"error":{"type":"DataException","message":"no data","code":800}}`, 0},
+		"no error":       {`{"upc":"1","label":"L"}`, 0},
+		"permission":     {`{"error":{"type":"OAuthException","message":"denied","code":200}}`, 0},
+		"item limit hit": {`{"error":{"type":"Exception","message":"Item limit exceeded","code":100}}`, 0},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			var reported, attempted int
+			client := contracttest.NewClient(server.URL)
+			client.Transport = refusalProbe{base: client.Transport, reported: &reported, attempted: &attempted}
+
+			_, _ = deezer.NewDeezerAdapter(client).LookupTrackFeatured(t.Context(), "1")
+
+			if attempted == 0 || reported != tc.want {
+				t.Fatalf("attempted %d requests and reported %d refusals, want %d", attempted, reported, tc.want)
+			}
+		})
+	}
+}
+
+func TestDeezerAdapter_TheQuotaErrorReadsAsARateLimitAndAnUpstream429(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(deezerQuotaErrorJSON))
+	}))
+	defer server.Close()
+
+	_, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).LookupTrackFeatured(t.Context(), "1")
+
+	var limited interface{ RateLimited() bool }
+	var upstream interface{ UpstreamStatus() int }
+	if !errors.As(err, &limited) || !limited.RateLimited() || !errors.As(err, &upstream) || upstream.UpstreamStatus() != http.StatusTooManyRequests {
+		t.Fatalf("err = %v, want it to read as rate limited with an upstream status of 429", err)
 	}
 }
 

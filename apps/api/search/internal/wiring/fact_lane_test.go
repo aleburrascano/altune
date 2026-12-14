@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+type upstreamStatusError int
+
+func (u upstreamStatusError) Error() string       { return "refused upstream" }
+func (u upstreamStatusError) UpstreamStatus() int { return int(u) }
+
 func TestBackgroundLane_RefusesWhatTheHostRefusedOrThePacerHeldBack(t *testing.T) {
 	lane := wiring.BackgroundLane{}
 	refused := []error{
@@ -15,6 +20,7 @@ func TestBackgroundLane_RefusesWhatTheHostRefusedOrThePacerHeldBack(t *testing.T
 		fmt.Errorf("pace: %w", outbound.ErrNoSpareCapacity),
 		fmt.Errorf("deezer album 1 detail: %w", outbound.StatusError{Status: 403}),
 		fmt.Errorf("deezer album 1 detail: %w", outbound.StatusError{Status: 429}),
+		fmt.Errorf("a quota error in a 200 body: %w", upstreamStatusError(429)),
 	}
 	for _, err := range refused {
 		if !lane.Refused(err) {

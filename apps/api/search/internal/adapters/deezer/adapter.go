@@ -117,6 +117,17 @@ func (e *deezerAPIError) Error() string {
 	return fmt.Sprintf("deezer api error %d (%s): %s", e.Code, e.Type, e.Message)
 }
 
+const deezerQuotaErrorCode = 4
+
+func (e *deezerAPIError) RateLimited() bool { return e.Code == deezerQuotaErrorCode }
+
+func (e *deezerAPIError) UpstreamStatus() int {
+	if e.RateLimited() {
+		return http.StatusTooManyRequests
+	}
+	return 0
+}
+
 func (a *DeezerAdapter) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
 	query := title
 	if subtitle != "" {
@@ -326,6 +337,7 @@ func (a *DeezerAdapter) lookupAlbumDetail(ctx context.Context, id string) (domai
 }
 
 func (a *DeezerAdapter) getJSON(ctx context.Context, u string, dst any) error {
+	ctx, refusals := outbound.TrackRefusals(ctx)
 	var raw json.RawMessage
 	if err := outbound.GetJSON(ctx, a.client, u, &raw); err != nil {
 		return err
@@ -334,6 +346,9 @@ func (a *DeezerAdapter) getJSON(ctx context.Context, u string, dst any) error {
 		Error *deezerAPIError `json:"error"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err == nil && envelope.Error != nil {
+		if envelope.Error.RateLimited() {
+			refusals.Report()
+		}
 		return envelope.Error
 	}
 	if err := json.Unmarshal(raw, dst); err != nil {

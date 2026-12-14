@@ -5,16 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 )
 
 var (
 	ErrNoSpareCapacity  = errors.New("no spare pacing capacity for a background request")
-	ErrBackgroundHalted = fmt.Errorf("%w: the host refused with 403 or 429 and no live request has succeeded since", ErrNoSpareCapacity)
+	ErrBackgroundHalted = fmt.Errorf("%w: the host refused the address and no live request has succeeded since", ErrNoSpareCapacity)
 )
 
 type laneKey struct{}
 
 type strictKey struct{}
+
+type refusalsKey struct{}
 
 func Background(ctx context.Context) context.Context {
 	return context.WithValue(ctx, laneKey{}, struct{}{})
@@ -34,33 +37,45 @@ func NeverRetried(ctx context.Context) bool {
 	return strict || isBackground(ctx)
 }
 
-func throttled(status int) bool {
-	return status == http.StatusForbidden || status == http.StatusTooManyRequests
+var hostRefusalStatuses = map[string][]int{
+	"musicbrainz.org": {http.StatusServiceUnavailable},
 }
 
-func (l *hostLimiter) takeSpare(ctx context.Context) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return err
+func Refused(host string, status int) bool {
+	if status == http.StatusForbidden || status == http.StatusTooManyRequests {
+		return true
 	}
-	if l.backgroundHalted {
-		return ErrBackgroundHalted
+	for _, s := range hostRefusalStatuses[host] {
+		if s == status {
+			return true
+		}
 	}
-	now := l.now()
-	if l.limiter.TokensAt(now) < float64(l.limiter.Burst()) || !l.limiter.AllowN(now, 1) {
-		return ErrNoSpareCapacity
-	}
-	return nil
+	return false
 }
 
-func (l *hostLimiter) observe(ctx context.Context, status int) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	switch {
-	case throttled(status):
-		l.backgroundHalted = true
-	case status < http.StatusBadRequest && !isBackground(ctx):
-		l.backgroundHalted = false
+type Refusals struct {
+	mu    sync.Mutex
+	hooks []func()
+}
+
+func TrackRefusals(ctx context.Context) (context.Context, *Refusals) {
+	r := &Refusals{}
+	return context.WithValue(ctx, refusalsKey{}, r), r
+}
+
+func OnRefusal(ctx context.Context, hook func()) {
+	if r, ok := ctx.Value(refusalsKey{}).(*Refusals); ok {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.hooks = append(r.hooks, hook)
+	}
+}
+
+func (r *Refusals) Report() {
+	r.mu.Lock()
+	hooks := append([]func(){}, r.hooks...)
+	r.mu.Unlock()
+	for _, hook := range hooks {
+		hook()
 	}
 }

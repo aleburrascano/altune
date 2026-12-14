@@ -121,7 +121,40 @@ func (p *Pacer) WaitRetry(req *http.Request) error {
 
 func (p *Pacer) Observe(req *http.Request, status int) {
 	if l := p.limiter(req.URL.Host); l != nil {
-		l.observe(req.Context(), status)
+		l.observe(req.Context(), status, Refused(req.URL.Host, status))
+	}
+}
+
+func (p *Pacer) Refuse(req *http.Request) {
+	if l := p.limiter(req.URL.Host); l != nil {
+		l.observe(req.Context(), http.StatusOK, true)
+	}
+}
+
+func (l *hostLimiter) takeSpare(ctx context.Context) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if l.backgroundHalted {
+		return ErrBackgroundHalted
+	}
+	now := l.now()
+	if l.limiter.TokensAt(now) < float64(l.limiter.Burst()) || !l.limiter.AllowN(now, 1) {
+		return ErrNoSpareCapacity
+	}
+	return nil
+}
+
+func (l *hostLimiter) observe(ctx context.Context, status int, refused bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	switch {
+	case refused:
+		l.backgroundHalted = true
+	case status < http.StatusBadRequest && !isBackground(ctx):
+		l.backgroundHalted = false
 	}
 }
 

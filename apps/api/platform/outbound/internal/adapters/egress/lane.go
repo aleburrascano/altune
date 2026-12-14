@@ -7,4 +7,9 @@ var (
 	StrictLane          = pacing.Strict
 	ErrNoSpareCapacity  = pacing.ErrNoSpareCapacity
 	ErrBackgroundHalted = pacing.ErrBackgroundHalted
+	HostRefused         = pacing.Refused
+	TrackRefusals       = pacing.TrackRefusals
+	OnRefusal           = pacing.OnRefusal
 )
+
+type Refusals = pacing.Refusals

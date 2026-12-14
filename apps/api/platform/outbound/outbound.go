@@ -24,6 +24,7 @@ type (
 	BadPayloadError            = egress.BadPayloadError
 	PersistentAuthError        = egress.PersistentAuthError
 	Policy                     = egress.Policy
+	Refusals                   = egress.Refusals
 	ReqOption                  = egress.ReqOption
 	StatusError                = egress.StatusError
 	TransportOptions           = egress.TransportOptions
@@ -42,6 +43,9 @@ const (
 
 var (
 	BackgroundLane      = egress.BackgroundLane
+	HostRefused         = egress.HostRefused
+	TrackRefusals       = egress.TrackRefusals
+	OnRefusal           = egress.OnRefusal
 	StrictLane          = egress.StrictLane
 	ErrNoSpareCapacity  = egress.ErrNoSpareCapacity
 	DefaultTransport    = egress.DefaultTransport

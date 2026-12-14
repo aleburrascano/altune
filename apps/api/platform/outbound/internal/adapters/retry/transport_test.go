@@ -213,6 +213,36 @@ func TestTransport_ABackgroundHostStopsAfter403AndOpensAgainOnALiveSuccess(t *te
 	}
 }
 
+func TestTransport_AMusicBrainz503HaltsTheBackgroundLaneButAnotherHosts503DoesNot(t *testing.T) {
+	for host, halted := range map[string]bool{"musicbrainz.org": true, "api.deezer.com": false} {
+		f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
+		rt := newTransport(t, f, retry.Options{Now: clock.Now})
+		background := pacing.Background(t.Context())
+
+		first := statusOf(t, rt, hostReq(t, background, host))
+		next := errOf(rt, hostReq(t, background, host))
+
+		if first != 503 || errors.Is(next, pacing.ErrBackgroundHalted) != halted {
+			t.Fatalf("%s: first=%d next=%v, want the lane halted=%v after a 503", host, first, next, halted)
+		}
+	}
+}
+
+func TestTransport_ARefusalAnAdapterReportsFromAnAnswerBodyHaltsTheBackgroundLane(t *testing.T) {
+	f := &fakeRT{steps: []fakeStep{{status: 200}, {status: 200}}}
+	rt := newTransport(t, f, retry.Options{Now: clock.Now})
+	ctx, refusals := pacing.TrackRefusals(pacing.Background(t.Context()))
+
+	statusOf(t, rt, hostReq(t, ctx, "api.deezer.com"))
+	before := errOf(rt, hostReq(t, ctx, "api.deezer.com"))
+	refusals.Report()
+	after := errOf(rt, hostReq(t, ctx, "api.deezer.com"))
+
+	if errors.Is(before, pacing.ErrBackgroundHalted) || !errors.Is(after, pacing.ErrBackgroundHalted) {
+		t.Fatalf("before the report err=%v, after err=%v, want the lane halted only after the report", before, after)
+	}
+}
+
 func TestTransport_ALiveFailureDoesNotReopenAHaltedBackgroundLane(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{status: 403}, {status: 500}, {status: 500}, {status: 500}}}
 	rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: func(context.Context, time.Duration) error { return nil }})
