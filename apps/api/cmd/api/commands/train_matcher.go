@@ -1,19 +1,18 @@
 package commands
 
 import (
-	"altune/api/cmd/api/commands/matchertrain"
 	"altune/api/search"
 	"errors"
 	"fmt"
 	"io"
 )
 
-func remeasureMatcher(req matchertrain.Request, live search.MatcherDocument, asked matchertrain.Asked, report io.Writer) error {
+func remeasureMatcher(req search.MatcherTrainRequest, live search.MatcherDocument, asked search.MatcherAsked, report io.Writer) error {
 	model, err := search.EmbeddedMatcher()
 	if err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
-	if err := matchertrain.RunRemeasure(req, live, model, asked.AcceptRegression, report); err != nil {
+	if err := search.RemeasureMatcher(req, live, model, asked.AcceptRegression, report); err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
 	return nil
@@ -21,7 +20,7 @@ func remeasureMatcher(req matchertrain.Request, live search.MatcherDocument, ask
 
 var errTrainFlags = errors.New("search-train-matcher: -search, -discography and -out are required")
 
-func RunSearchTrainMatcher(req matchertrain.Request, asked matchertrain.Asked, report io.Writer) error {
+func RunSearchTrainMatcher(req search.MatcherTrainRequest, asked search.MatcherAsked, report io.Writer) error {
 	if req.SearchPath == "" || req.DiscographyPath == "" || req.OutPath == "" {
 		return errTrainFlags
 	}
@@ -29,15 +28,20 @@ func RunSearchTrainMatcher(req matchertrain.Request, asked matchertrain.Asked, r
 	if err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
+	votes, err := search.EmbeddedVotes()
+	if err != nil {
+		return fmt.Errorf("search-train-matcher: %w", err)
+	}
+	req.Options.Votes = votes
 	if req.Remeasure {
 		return remeasureMatcher(req, live, asked, report)
 	}
-	floors, accepted, err := matchertrain.ResolveFloors(live, asked)
+	floors, accepted, err := search.ResolveMatcherFloors(live, asked)
 	if err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
 	req.Options.Floors, req.Options.Accepted = floors, accepted
-	if err := matchertrain.Run(req, report); err != nil {
+	if err := search.TrainMatcher(req, report); err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
 	return nil

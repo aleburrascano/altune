@@ -1,11 +1,13 @@
 package search
 
 import (
+	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/adapters/votesmodel"
 	"altune/api/search/internal/domain"
+	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/search/internal/wiring"
@@ -45,20 +47,18 @@ type (
 	RankOptions                = service.RankOptions
 	ReleaseListing             = service.ReleaseListing
 	ReleaseGroup               = domain.ReleaseGroup
-	Matcher                    = domain.Matcher
-	MatcherParams              = domain.MatcherParams
 	MatcherDocument            = matchermodel.Document
-	MatcherHeldOut             = matchermodel.HeldOut
-	MatcherFloors              = matchermodel.Floors
-	Votes                      = domain.Votes
 	VotesDocument              = votesmodel.Document
-	VotesHeldOut               = votesmodel.HeldOut
-	VotesRow                   = votesmodel.Row
-	VotesFloors                = votesmodel.Floors
-	VotesFloorRow              = votesmodel.FloorRow
-	RecordingIndex             = domain.RecordingIndex
-	ItemProfile                = domain.ItemProfile
-	PairFeatures               = domain.PairFeatures
+	ReplayTap                  = capture.Tap
+	ReplayRecord               = capture.Record
+	ReplayFact                 = capture.Fact
+	ReplayPage                 = capture.Page
+	ReplayListing              = capture.Listing
+	VotesFitRequest            = learning.VotesRequest
+	VotesAsked                 = learning.VotesAsked
+	VotesWithoutFloor          = learning.VotesWithoutFloor
+	MatcherTrainRequest        = learning.MatcherRequest
+	MatcherAsked               = learning.MatcherAsked
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
@@ -79,26 +79,23 @@ var (
 	NewVocabularyRefreshService   = service.NewVocabularyRefreshService
 	NewOwnershipEnrichmentService = service.NewOwnershipEnrichmentService
 	NewOwnershipReader            = service.NewOwnershipReader
-	RankAsServed                  = service.RankAsServed
-	RankByProviderOrder           = service.RankByProviderOrder
 	ResultSignature               = domain.ResultSignature
-	MergeReleases                 = domain.MergeReleases
 	EmbeddedMatcher               = wiring.EmbeddedMatcher
 	EmbeddedMatcherDocument       = wiring.EmbeddedMatcherDocument
 	EmbeddedVotesDocument         = wiring.EmbeddedVotesDocument
-	NewMatcher                    = domain.NewMatcher
-	PairFeatureNames              = domain.PairFeatureNames
-	FeaturesOf                    = domain.FeaturesOf
-	ProfileOf                     = domain.ProfileOf
-	EncodeMatcher                 = matchermodel.Encode
-	ParseMatcher                  = matchermodel.Parse
 	EmbeddedVotes                 = wiring.EmbeddedVotes
-	NewVotes                      = domain.NewVotes
-	VoteFeatureNames              = domain.VoteFeatureNames
-	VoteSlate                     = service.VoteSlate
-	EncodeVotes                   = votesmodel.Encode
-	ParseVotes                    = votesmodel.Parse
 	MissingFacts                  = domain.MissingFacts
+	ReadReplayTaps                = capture.ReadTaps
+	ReadReplayRecords             = capture.ReadRecords
+	FitVotes                      = learning.FitVotes
+	DefaultVotesOptions           = learning.DefaultVotesOptions
+	ResolveVotesFloors            = learning.ResolveVotesFloors
+	TrainMatcher                  = learning.TrainMatcher
+	RemeasureMatcher              = learning.RemeasureMatcher
+	DefaultMatcherOptions         = learning.DefaultMatcherOptions
+	ResolveMatcherFloors          = learning.ResolveMatcherFloors
+	ScoreSearchReplay             = learning.ScoreSearchReplay
+	ScoreDiscographyReplay        = learning.ScoreDiscographyReplay
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
 	NewCountingTransport          = searchtelemetry.NewCountingTransport
 	ReadProviderMetricsSnapshot   = searchtelemetry.ReadSnapshot

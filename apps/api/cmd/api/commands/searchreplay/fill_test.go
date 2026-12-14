@@ -129,47 +129,21 @@ func TestFactCache_RefusesAnInputThatIsNotACapture(t *testing.T) {
 	}
 }
 
-func TestScoreRecords_CountsTheDuplicatesWithAndWithoutFacts(t *testing.T) {
-	a := sourced(t, search.ResultKindTrack, "Halo", "Beyoncé", "deezer:1")
-	b := sourced(t, search.ResultKindTrack, "Halo", "Beyoncé", "applemusic:1")
-	b.ISRC = fillISRC
-	line := captureOfFacts(t, map[string]searchreplay.Fact{"deezer:1": {ISRC: fillISRC}}, []search.SearchResult{a, b})
-	inOrder := searchreplay.Ranker{Name: "in order", Rank: func(groups [][]search.SearchResult, _ string) []search.SearchResult {
-		var out []search.SearchResult
-		for _, g := range groups {
-			out = append(out, g...)
-		}
-		return out
-	}}
-
-	got, err := searchreplay.ScoreRecords(strings.NewReader(line), inOrder, nil)
-	if err != nil {
-		t.Fatalf("ScoreRecords: %v", err)
-	}
-	var report bytes.Buffer
-	if err := searchreplay.Report(&report, got); err != nil {
-		t.Fatalf("Report: %v", err)
-	}
-
-	if got.Duplicates.InTop3 != 0 || got.DuplicatesWithFacts.InTop3 != 1 {
-		t.Fatalf("duplicates without facts %+v, with facts %+v, want the filled ISRC to expose the pair", got.Duplicates, got.DuplicatesWithFacts)
-	}
-	for _, want := range []string{"as served (no facts), by ISRC or UPC", "as served (with facts), by ISRC or UPC"} {
-		if !strings.Contains(report.String(), want) {
-			t.Errorf("report lacks %q:\n%s", want, report.String())
-		}
-	}
-}
-
-func captureOfFacts(t *testing.T, facts map[string]searchreplay.Fact, groups ...[]search.SearchResult) string {
+func sourced(t *testing.T, kind search.ResultKind, title, artist string, sources ...string) search.SearchResult {
 	t.Helper()
-	line, err := json.Marshal(searchreplay.Record{
-		Tap:       searchreplay.Tap{QueryNorm: "halo", Title: "Halo", Signature: "track|halo|beyonce"},
-		Providers: groups,
-		Facts:     facts,
-	})
+	links := make([]map[string]string, 0, len(sources))
+	for _, s := range sources {
+		provider, id, _ := strings.Cut(s, ":")
+		links = append(links, map[string]string{"Provider": provider, "ExternalID": id})
+	}
+	raw, err := json.Marshal(map[string]any{"Title": title, "Subtitle": artist, "Sources": links})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(line) + "\n"
+	var r search.SearchResult
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	r.Kind = kind
+	return r
 }

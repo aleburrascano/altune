@@ -3,8 +3,7 @@ package main
 import (
 	"altune/api/app"
 	"altune/api/cmd/api/commands"
-	"altune/api/cmd/api/commands/matchertrain"
-	"altune/api/cmd/api/commands/votesfit"
+	"altune/api/search"
 	"altune/api/shared/config"
 	"altune/api/shared/logging"
 	"altune/api/shared/telemetry"
@@ -123,12 +122,12 @@ func givenFlags(fs *flag.FlagSet) map[string]bool {
 	return given
 }
 
-func trainRequest(name string, args []string) (matchertrain.Request, matchertrain.Asked) {
+func trainRequest(name string, args []string) (search.MatcherTrainRequest, search.MatcherAsked) {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)
-	req := matchertrain.Request{Options: matchertrain.DefaultOptions()}
+	req := search.MatcherTrainRequest{Options: search.DefaultMatcherOptions()}
 	var atOne, found, oracle, splits, falseMerges int
 	var mrr float64
-	var asked matchertrain.Asked
+	var asked search.MatcherAsked
 	fs.StringVar(&req.SearchPath, "search", "", "search capture with facts (JSON lines)")
 	fs.StringVar(&req.DiscographyPath, "discography", "", "discography capture with facts (JSON lines)")
 	fs.StringVar(&req.OutPath, "out", "", "model file to write, only when a cutoff keeps the floors")
@@ -149,13 +148,13 @@ func trainRequest(name string, args []string) (matchertrain.Request, matchertrai
 	return req, asked
 }
 
-func fitVotesRequest(name string, args []string) (votesfit.Request, votesfit.Asked) {
+func fitVotesRequest(name string, args []string) (search.VotesFitRequest, search.VotesAsked) {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)
-	req := votesfit.Request{Options: votesfit.DefaultOptions()}
-	var without votesfit.WithoutFlag
+	req := search.VotesFitRequest{Options: search.DefaultVotesOptions()}
+	var without commands.WithoutFlag
 	var atOne, oracle, falseMerges int
 	var mrr float64
-	var asked votesfit.Asked
+	var asked search.VotesAsked
 	fs.StringVar(&req.SearchPath, "search", "", "search capture (JSON lines)")
 	fs.StringVar(&req.OutPath, "out", "", "votes file to write, only when every gate holds")
 	fs.StringVar(&req.RecordingsPath, "recordings", "", "MusicBrainz recordings per ISRC (JSON lines of isrc and mbids), the truth the false merges are counted against")
@@ -165,8 +164,8 @@ func fitVotesRequest(name string, args []string) (votesfit.Request, votesfit.Ask
 	fs.IntVar(&falseMerges, "max-false-merge-queries", 0, "gate: queries with a false merge; defaults to the live model's and may only be lowered")
 	fs.Var(&without, "min-without", "gate for one provider's without row as provider=atone:mrr, once for each provider; defaults to the live model's and may only be raised")
 	fs.BoolVar(&asked.AcceptRegression, "accept-regression", false, acceptRegressionUsage)
-	fs.Var(votesfit.GridFlag{Values: &req.Options.Lambdas}, "lambdas", "L2 strengths to choose from, comma separated")
-	fs.Var(votesfit.GridFlag{Values: &req.Options.Drops}, "drops", "provider drop probabilities to choose from, comma separated")
+	fs.Var(commands.GridFlag{Values: &req.Options.Lambdas}, "lambdas", "L2 strengths to choose from, comma separated")
+	fs.Var(commands.GridFlag{Values: &req.Options.Drops}, "drops", "provider drop probabilities to choose from, comma separated")
 	_ = fs.Parse(args)
 	given := givenFlags(fs)
 	asked.AtOne, asked.MRR = ifGiven(given, "min-at-one", &atOne), ifGiven(given, "min-mrr", &mrr)
