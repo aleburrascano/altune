@@ -26,29 +26,76 @@ const (
 
 var tappedKinds = domain.ResultKindSet{domain.ResultKindTrack: true, domain.ResultKindAlbum: true, domain.ResultKindArtist: true}
 
-func (r capturer) collect(ctx context.Context, taps []domain.Tap) ([]capture.Record, int, error) {
-	ordered := slices.Clone(taps)
-	slices.SortFunc(ordered, func(a, b domain.Tap) int { return a.At.Compare(b.At) })
+type captured struct {
+	taps     []capture.Record
+	refusals []capture.Record
+	skipped  int
+}
+
+type answerBook map[string]bookedAnswer
+
+type bookedAnswer struct {
+	groups [][]domain.SearchResult
+	status answerStatus
+}
+
+func (r capturer) collect(ctx context.Context, signals domain.Signals) (captured, error) {
+	book := answerBook{}
+	taps := make([]capture.Tap, 0, len(signals.Taps))
+	for _, t := range signals.Taps {
+		taps = append(taps, capture.Tap{
+			SearchID: string(t.SearchID), QueryNorm: t.QueryNorm, Kind: t.Kind,
+			Signature: t.Signature, Position: t.Position, TappedAt: t.At,
+		})
+	}
+	refusals := make([]capture.Tap, 0, len(signals.Refusals))
+	for _, f := range signals.Refusals {
+		refusals = append(refusals, capture.Tap{
+			SearchID: string(f.SearchID), QueryNorm: f.QueryNorm, Signature: f.Signature, TappedAt: f.At,
+		})
+	}
+	out := captured{}
+	var err error
+	if out.taps, out.skipped, err = r.recordsOf(ctx, book, taps); err != nil {
+		return captured{}, err
+	}
+	var skippedRefusals int
+	if out.refusals, skippedRefusals, err = r.recordsOf(ctx, book, refusals); err != nil {
+		return captured{}, err
+	}
+	out.skipped += skippedRefusals
+	return out, nil
+}
+
+func (r capturer) recordsOf(ctx context.Context, book answerBook, rows []capture.Tap) ([]capture.Record, int, error) {
+	ordered := slices.Clone(rows)
+	slices.SortFunc(ordered, func(a, b capture.Tap) int { return a.TappedAt.Compare(b.TappedAt) })
 	records := make([]capture.Record, 0, len(ordered))
 	skipped := 0
-	for _, tap := range ordered {
-		groups, status, err := r.answersFor(ctx, tap.QueryNorm)
+	for _, row := range ordered {
+		answer, err := r.booked(ctx, book, row.QueryNorm)
 		if err != nil {
 			return nil, skipped, err
 		}
-		if status == incomplete {
+		if answer.status == incomplete {
 			skipped++
 			continue
 		}
-		records = append(records, capture.Record{
-			Tap: capture.Tap{
-				SearchID: string(tap.SearchID), QueryNorm: tap.QueryNorm, Kind: tap.Kind,
-				Signature: tap.Signature, Position: tap.Position, TappedAt: tap.At,
-			},
-			Providers: groups,
-		})
+		records = append(records, capture.Record{Tap: row, Providers: answer.groups})
 	}
 	return records, skipped, nil
+}
+
+func (r capturer) booked(ctx context.Context, book answerBook, queryNorm string) (bookedAnswer, error) {
+	if answer, ok := book[queryNorm]; ok {
+		return answer, nil
+	}
+	groups, status, err := r.answersFor(ctx, queryNorm)
+	if err != nil {
+		return bookedAnswer{}, err
+	}
+	book[queryNorm] = bookedAnswer{groups: groups, status: status}
+	return book[queryNorm], nil
 }
 
 func (r capturer) answersFor(ctx context.Context, queryNorm string) ([][]domain.SearchResult, answerStatus, error) {
@@ -106,15 +153,17 @@ func (r capturer) callOnce(ctx context.Context, provider ports.SearchProvider, t
 
 const lookupBatch = 500
 
-func (r capturer) enrich(ctx context.Context, records []capture.Record) (domain.RecordingIndex, error) {
-	found, err := r.readFacts(ctx, records)
+func (r capturer) enrich(ctx context.Context, c captured) (domain.RecordingIndex, error) {
+	found, err := r.readFacts(ctx, slices.Concat(c.taps, c.refusals))
 	if err != nil {
 		return nil, err
 	}
 	isrcs := map[string]bool{}
-	for i := range records {
-		records[i].Facts = factsOf(records[i].Providers, found)
-		collectISRCs(records[i], isrcs)
+	for _, set := range [][]capture.Record{c.taps, c.refusals} {
+		for i := range set {
+			set[i].Facts = factsOf(set[i].Providers, found)
+			collectISRCs(set[i], isrcs)
+		}
 	}
 	return r.readRecordings(ctx, isrcs)
 }

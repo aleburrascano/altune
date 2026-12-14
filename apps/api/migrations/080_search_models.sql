@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS search_models (
     document           JSONB       NOT NULL CHECK (jsonb_typeof(document) = 'object'),
     training_data_hash TEXT        NOT NULL,
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    created_by         TEXT        NOT NULL CHECK (created_by <> '')
+    created_by         TEXT        NOT NULL CHECK (created_by <> ''),
+    reason             TEXT        NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS search_model_live (

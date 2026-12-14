@@ -17,6 +17,12 @@ func GateMatcherCandidate(in MatcherInputs, opt MatcherOptions, candidate domain
 	return Decide(cand.measures(live), in.Hash, 1, 1)
 }
 
+func ChosenRefusalWeight(records, refusals []capture.Record, matcher domain.Matcher, opt VotesOptions) (float64, error) {
+	taps := append(buildTaps(records, matcher), buildRefusals(refusals, matcher)...)
+	c, err := choose(taps, opt, opt.Folds, len(domain.VoteFeatureNames()))
+	return c.Refusal, err
+}
+
 func GateVotesCandidate(records []capture.Record, live VotesLive, candidate domain.Votes, theta []float64, recordings domain.RecordingIndex, hash string) (Gate, error) {
 	names := providerNames(records)
 	out := outcome{

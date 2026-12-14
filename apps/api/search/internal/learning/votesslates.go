@@ -10,33 +10,60 @@ import (
 type slate struct {
 	rows    [][]float64
 	targets []int
+	refused []int
 	dropped int
 	kept    int
 	lost    string
 }
 
 type tap struct {
-	group  string
-	slates []slate
+	group   string
+	slates  []slate
+	refusal bool
 }
 
 func buildTaps(records []capture.Record, matcher domain.Matcher) []tap {
 	taps := make([]tap, 0, len(records))
 	for _, rec := range records {
-		names := GroupNames(rec)
-		slices.Sort(names)
-		t := tap{group: rec.QueryNorm}
-		for keep := 1; keep < 1<<len(names); keep++ {
-			if s, ok := slateFor(rec, names, keep, matcher); ok {
-				t.slates = append(t.slates, s)
+		var found []slate
+		for _, s := range providerSubsets(rec, matcher) {
+			if len(s.targets) > 0 {
+				found = append(found, s)
 			}
 		}
-		taps = append(taps, t)
+		taps = append(taps, tap{group: rec.QueryNorm, slates: found})
 	}
 	return taps
 }
 
-func slateFor(rec capture.Record, names []string, keep int, matcher domain.Matcher) (slate, bool) {
+func buildRefusals(records []capture.Record, matcher domain.Matcher) []tap {
+	refusals := make([]tap, 0, len(records))
+	for _, rec := range records {
+		var found []slate
+		for _, s := range providerSubsets(rec, matcher) {
+			if s.dropped == 0 && len(s.targets) > 0 && len(s.targets) < len(s.rows) {
+				s.refused, s.targets = s.targets, nil
+				found = append(found, s)
+			}
+		}
+		if len(found) > 0 {
+			refusals = append(refusals, tap{group: rec.QueryNorm, slates: found, refusal: true})
+		}
+	}
+	return refusals
+}
+
+func providerSubsets(rec capture.Record, matcher domain.Matcher) []slate {
+	names := GroupNames(rec)
+	slices.Sort(names)
+	subsets := make([]slate, 0, 1<<len(names))
+	for keep := 1; keep < 1<<len(names); keep++ {
+		subsets = append(subsets, slateFor(rec, names, keep, matcher))
+	}
+	return subsets
+}
+
+func slateFor(rec capture.Record, names []string, keep int, matcher domain.Matcher) slate {
 	s := slate{}
 	groups := rec.Providers
 	for i, name := range names {
@@ -51,5 +78,5 @@ func slateFor(rec capture.Record, names []string, keep int, matcher domain.Match
 	results, rows := service.VoteSlate(groups, rec.QueryNorm, matcher)
 	s.targets = TappedIn(rec, results)
 	s.rows = rows
-	return s, len(s.targets) > 0
+	return s
 }

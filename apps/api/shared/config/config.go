@@ -150,9 +150,6 @@ type Config struct {
 	DiscoveryFactsQueueSize      int           `env:"DISCOVERY_FACTS_QUEUE_SIZE" envDefault:"112"`
 	DiscoveryModelReloadInterval time.Duration `env:"DISCOVERY_MODEL_RELOAD_INTERVAL" envDefault:"5m"`
 	DiscoveryRefitInterval       time.Duration `env:"DISCOVERY_REFIT_INTERVAL" envDefault:"24h"`
-	DiscoveryRefitMaxTaps        int           `env:"DISCOVERY_REFIT_MAX_TAPS" envDefault:"1000"`
-	DiscoveryRefitBusyPause      time.Duration `env:"DISCOVERY_REFIT_BUSY_PAUSE" envDefault:"5s"`
-	DiscoveryRefitBusyAttempts   int           `env:"DISCOVERY_REFIT_BUSY_ATTEMPTS" envDefault:"6"`
 
 	SSEMaxConns int `env:"SSE_MAX_CONNS" envDefault:"2048"`
 

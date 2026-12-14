@@ -119,7 +119,7 @@ func (r modelSteps) votesStep(p plan, live VotesLive, input refitData) step {
 		doc.TrainedThrough = input.newest
 		return encodeVotes(doc, live.Document.TrainingDataHash, baselineReason, p.String())
 	case planRefit:
-		out, err := RefitVotes(input.records, live, input.recordings, r.d.Votes, input.hash)
+		out, err := RefitVotes(input.records, input.refusals, live, input.recordings, r.d.Votes, input.hash)
 		if err != nil {
 			return failed(domain.ModelKindVotes, err)
 		}

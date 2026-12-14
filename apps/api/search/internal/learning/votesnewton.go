@@ -3,6 +3,7 @@ package learning
 import (
 	"errors"
 	"math"
+	"slices"
 )
 
 const (
@@ -19,22 +20,38 @@ type weighted struct {
 	coef  float64
 }
 
-func weigh(taps []tap, drop float64) []weighted {
+func weigh(taps []tap, drop, refusal float64) []weighted {
 	var items []weighted
+	positives := 0
 	for _, t := range taps {
-		mass := make([]float64, len(t.slates))
-		total := 0.0
-		for i, s := range t.slates {
-			mass[i] = math.Pow(drop, float64(s.dropped)) * math.Pow(1-drop, float64(s.kept))
-			total += mass[i]
+		if !t.refusal {
+			positives++
 		}
-		if total == 0 {
-			continue
+	}
+	for _, t := range taps {
+		scale := 1.0
+		if t.refusal {
+			scale = refusal
 		}
-		for i := range t.slates {
-			if mass[i] > 0 {
-				items = append(items, weighted{slate: &t.slates[i], coef: mass[i] / total / float64(len(taps))})
-			}
+		items = append(items, weighTap(t, drop, scale/float64(max(positives, 1)))...)
+	}
+	return items
+}
+
+func weighTap(t tap, drop, scale float64) []weighted {
+	if scale == 0 {
+		return nil
+	}
+	mass := make([]float64, len(t.slates))
+	total := 0.0
+	for i, s := range t.slates {
+		mass[i] = math.Pow(drop, float64(s.dropped)) * math.Pow(1-drop, float64(s.kept))
+		total += mass[i]
+	}
+	var items []weighted
+	for i := range t.slates {
+		if mass[i] > 0 && total > 0 {
+			items = append(items, weighted{slate: &t.slates[i], coef: scale * mass[i] / total})
 		}
 	}
 	return items
@@ -85,12 +102,36 @@ func dot(theta, x []float64) float64 {
 	return s
 }
 
-func listLoss(s *slate, theta []float64) float64 {
-	scores := make([]float64, len(s.rows))
-	top := math.Inf(-1)
+func scoresOf(s *slate, theta []float64) (scores []float64, top float64) {
+	scores = make([]float64, len(s.rows))
+	top = math.Inf(-1)
 	for i, x := range s.rows {
 		scores[i] = dot(theta, x)
 		top = math.Max(top, scores[i])
+	}
+	return scores, top
+}
+
+func logSumExp(scores []float64, skip []int) float64 {
+	top := math.Inf(-1)
+	for i, v := range scores {
+		if !slices.Contains(skip, i) {
+			top = math.Max(top, v)
+		}
+	}
+	z := 0.0
+	for i, v := range scores {
+		if !slices.Contains(skip, i) {
+			z += math.Exp(v - top)
+		}
+	}
+	return top + math.Log(z)
+}
+
+func listLoss(s *slate, theta []float64) float64 {
+	scores, top := scoresOf(s, theta)
+	if len(s.refused) > 0 {
+		return logSumExp(scores, nil) - logSumExp(scores, s.refused)
 	}
 	z := 0.0
 	for _, v := range scores {
@@ -163,13 +204,40 @@ func accumulate(it weighted, theta, grad []float64, hess [][]float64) {
 			hess[a][b] -= it.coef * mean[a] * mean[b]
 		}
 	}
+	if len(s.refused) > 0 {
+		accumulateRefusedGradient(it, probs, mean, grad)
+		return
+	}
+	accumulateTargetGradient(it, mean, grad)
+}
+
+func accumulateTargetGradient(it weighted, mean, grad []float64) {
+	s := it.slate
 	for _, i := range s.targets {
-		for a := range width {
+		for a := range grad {
 			grad[a] -= it.coef * s.rows[i][a] / float64(len(s.targets))
 		}
 	}
-	for a := range width {
+	for a := range grad {
 		grad[a] += it.coef * mean[a]
+	}
+}
+
+func accumulateRefusedGradient(it weighted, probs, mean, grad []float64) {
+	s := it.slate
+	kept := make([]float64, len(mean))
+	total := 0.0
+	for i, x := range s.rows {
+		if slices.Contains(s.refused, i) {
+			continue
+		}
+		total += probs[i]
+		for a := range kept {
+			kept[a] += probs[i] * x[a]
+		}
+	}
+	for a := range grad {
+		grad[a] += it.coef * (mean[a] - kept[a]/total)
 	}
 }
 

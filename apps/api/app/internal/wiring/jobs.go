@@ -138,10 +138,10 @@ func (a *jobStarter) startAcquisitionUpgrade(ctx context.Context, module *downlo
 }
 
 func (a *jobStarter) startModelRefit(ctx context.Context, disc *search.Module) {
-	if !disc.HasModelRefit() {
+	interval := a.cfg.DiscoveryRefitInterval
+	if !disc.HasModelRefit() || interval <= 0 {
 		return
 	}
-	interval := a.cfg.DiscoveryRefitInterval
 	a.startSimpleJob(ctx, jobs.ModelRefit, interval, disc.RefitModels, "interval", interval.String())
 }
 

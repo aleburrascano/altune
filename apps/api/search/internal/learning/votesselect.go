@@ -2,6 +2,7 @@ package learning
 
 import (
 	"fmt"
+	"slices"
 )
 
 type VotesOptions struct {
@@ -9,6 +10,7 @@ type VotesOptions struct {
 	InnerFolds int
 	Lambdas    []float64
 	Drops      []float64
+	Refusals   []float64
 }
 
 func DefaultVotesOptions() VotesOptions {
@@ -17,6 +19,7 @@ func DefaultVotesOptions() VotesOptions {
 		InnerFolds: 3,
 		Lambdas:    []float64{1e-4, 1e-3, 1e-2, 1e-1, 1},
 		Drops:      []float64{0, 0.1, 0.2, 0.3, 0.4, 0.5},
+		Refusals:   []float64{0.25, 0.5, 1, 2},
 	}
 }
 
@@ -27,6 +30,11 @@ func (o VotesOptions) validate() error {
 	for _, d := range o.Drops {
 		if d < 0 || d >= 1 {
 			return fmt.Errorf("%w: a drop probability is at least 0 and below 1, got %v", ErrVotesOptions, d)
+		}
+	}
+	for _, w := range o.Refusals {
+		if w <= 0 {
+			return fmt.Errorf("%w: a refusal weight is above 0 (0 is always tried), got %v", ErrVotesOptions, w)
 		}
 	}
 	return nil
@@ -45,8 +53,9 @@ func splitTaps(f folding, taps []tap, held int) (train, test []tap) {
 }
 
 type choice struct {
-	Lambda float64
-	Drop   float64
+	Lambda  float64
+	Drop    float64
+	Refusal float64
 }
 
 type tally struct {
@@ -70,6 +79,24 @@ func choose(taps []tap, opt VotesOptions, folds, width int) (choice, error) {
 			}
 		}
 	}
+	return chooseRefusal(taps, cv, opt, width, best, bestLoss)
+}
+
+func chooseRefusal(taps []tap, cv folding, opt VotesOptions, width int, best choice, bestLoss float64) (choice, error) {
+	if !slices.ContainsFunc(taps, func(t tap) bool { return t.refusal }) {
+		return best, nil
+	}
+	for _, weight := range opt.Refusals {
+		candidate := best
+		candidate.Refusal = weight
+		loss, err := heldOutLoss(taps, cv, width, candidate)
+		if err != nil {
+			return choice{}, err
+		}
+		if loss < bestLoss {
+			best, bestLoss = candidate, loss
+		}
+	}
 	return best, nil
 }
 
@@ -77,7 +104,7 @@ func heldOutLoss(taps []tap, cv folding, width int, c choice) (float64, error) {
 	conditions := map[string]*tally{}
 	for held := range cv.k {
 		train, test := splitTaps(cv, taps, held)
-		theta, err := fitVotes(weigh(train, c.Drop), width, c.Lambda)
+		theta, err := fitVotes(weigh(train, c.Drop, c.Refusal), width, c.Lambda)
 		if err != nil {
 			return 0, err
 		}
@@ -92,6 +119,9 @@ func heldOutLoss(taps []tap, cv folding, width int, c choice) (float64, error) {
 
 func addConditionLoss(conditions map[string]*tally, taps []tap, theta []float64) {
 	for _, t := range taps {
+		if t.refusal {
+			continue
+		}
 		for i := range t.slates {
 			s := &t.slates[i]
 			if s.dropped > 1 {

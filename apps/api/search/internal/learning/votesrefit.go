@@ -12,7 +12,7 @@ type VotesRefit struct {
 	Document votesmodel.Document
 }
 
-func RefitVotes(records []capture.Record, live VotesLive, recordings domain.RecordingIndex, opt VotesOptions, hash string) (VotesRefit, error) {
+func RefitVotes(records, refusals []capture.Record, live VotesLive, recordings domain.RecordingIndex, opt VotesOptions, hash string) (VotesRefit, error) {
 	if err := opt.validate(); err != nil {
 		return VotesRefit{}, err
 	}
@@ -21,7 +21,8 @@ func RefitVotes(records []capture.Record, live VotesLive, recordings domain.Reco
 		return VotesRefit{}, err
 	}
 	names := providerNames(records)
-	comparison, err := trainVotes(buildTaps(seen, live.Matcher), opt, opt.Folds)
+	seenRefusals, _ := splitByTime(refusals, live.Document.TrainedThrough)
+	comparison, err := trainVotes(append(buildTaps(seen, live.Matcher), buildRefusals(seenRefusals, live.Matcher)...), opt, opt.Folds)
 	if err != nil {
 		return VotesRefit{}, err
 	}
@@ -32,7 +33,7 @@ func RefitVotes(records []capture.Record, live VotesLive, recordings domain.Reco
 	if err != nil || !gate.Adopt {
 		return VotesRefit{Gate: gate}, err
 	}
-	all, err := fitAll(records, live.Matcher, recordings, opt)
+	all, err := fitAll(records, refusals, live.Matcher, recordings, opt)
 	if err != nil {
 		return VotesRefit{Gate: gate}, fmt.Errorf("refit the votes on every tap: %w", err)
 	}

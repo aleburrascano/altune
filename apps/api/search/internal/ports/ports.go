@@ -403,7 +403,7 @@ type ModelRegistry interface {
 }
 
 type TapReader interface {
-	NewestTaps(ctx context.Context, limit int) ([]domain.Tap, error)
+	Signals(ctx context.Context) (domain.Signals, error)
 }
 
 type RecordingsReader interface {

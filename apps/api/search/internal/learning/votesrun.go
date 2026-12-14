@@ -54,7 +54,7 @@ func FitVotes(req VotesRequest, live VotesLive, report, gateReport io.Writer) er
 	if err != nil {
 		return err
 	}
-	out, err := fitAll(records, live.Matcher, recordings, req.Options)
+	out, err := fitAll(records, nil, live.Matcher, recordings, req.Options)
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func trainVotes(taps []tap, opt VotesOptions, selectFolds int) (trained, error) 
 	if err != nil {
 		return trained{}, err
 	}
-	theta, err := fitVotes(weigh(taps, c.Drop), len(names), c.Lambda)
+	theta, err := fitVotes(weigh(taps, c.Drop, c.Refusal), len(names), c.Lambda)
 	if err != nil {
 		return trained{}, err
 	}
@@ -117,13 +117,13 @@ func trainVotes(taps []tap, opt VotesOptions, selectFolds int) (trained, error) 
 	return trained{choice: c, theta: theta, votes: votes}, nil
 }
 
-func fitAll(records []capture.Record, matcher domain.Matcher, recordings domain.RecordingIndex, opt VotesOptions) (outcome, error) {
+func fitAll(records, refusals []capture.Record, matcher domain.Matcher, recordings domain.RecordingIndex, opt VotesOptions) (outcome, error) {
 	if err := opt.validate(); err != nil {
 		return outcome{}, err
 	}
-	taps := buildTaps(records, matcher)
+	taps := append(buildTaps(records, matcher), buildRefusals(refusals, matcher)...)
 	cv := foldTaps(taps, opt.Folds)
-	out := outcome{taps: len(taps), names: providerNames(records), through: newestTap(records)}
+	out := outcome{taps: len(records), names: providerNames(records), through: newestTap(records)}
 	for held := range cv.k {
 		trainTaps, _ := splitTaps(cv, taps, held)
 		m, err := trainVotes(trainTaps, opt, opt.InnerFolds)
@@ -193,7 +193,7 @@ func loadVotesRecordings(path string, sum io.Writer) (domain.RecordingIndex, err
 func votesDocument(o outcome, opt VotesOptions, hash string) votesmodel.Document {
 	h := votesmodel.HeldOut{
 		Source: votesmodel.CrossValidated,
-		Folds:  opt.Folds, Lambda: o.final.Lambda, DropProbability: o.final.Drop,
+		Folds:  opt.Folds, Lambda: o.final.Lambda, DropProbability: o.final.Drop, RefusalWeight: o.final.Refusal,
 		Taps: o.held.Taps, AtOne: o.held.AtOne, Found: o.held.Found, MRR: o.held.MRR,
 		OracleDuplicates: o.held.OracleDuplicates, FalseMergeQueries: o.held.FalseMergeQueries,
 	}

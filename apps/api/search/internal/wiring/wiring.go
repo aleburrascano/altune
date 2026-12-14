@@ -81,9 +81,6 @@ type SearchSettings struct {
 	FactsWriteTimeout time.Duration
 	FactsQueueSize    int
 	ModelReload       time.Duration
-	RefitMaxTaps      int
-	RefitBusyPause    time.Duration
-	RefitBusyAttempts int
 }
 
 type UnreleasedSettings struct {

@@ -25,6 +25,7 @@ type HeldOut struct {
 	Folds             int       `json:"folds"`
 	Lambda            float64   `json:"lambda"`
 	DropProbability   float64   `json:"drop_probability"`
+	RefusalWeight     float64   `json:"refusal_weight,omitempty"`
 	Taps              int       `json:"taps"`
 	AtOne             int       `json:"at_one"`
 	Found             int       `json:"found"`

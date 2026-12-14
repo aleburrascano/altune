@@ -2038,7 +2038,7 @@ func TestLoad_DiscoverySearchProviders(t *testing.T) {
 }
 
 func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
-	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL", "DISCOVERY_REFIT_INTERVAL", "DISCOVERY_REFIT_BUSY_PAUSE"} {
+	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL", "DISCOVERY_REFIT_INTERVAL"} {
 		for _, value := range []string{"0s", "-1m"} {
 			t.Run(key+"="+value, func(t *testing.T) {
 				setEnv(t, validConfigEnv(nil))
@@ -2052,29 +2052,14 @@ func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
 	}
 }
 
-func TestLoad_DiscoveryRefitCountsMustBePositive(t *testing.T) {
-	for _, key := range []string{"DISCOVERY_REFIT_MAX_TAPS", "DISCOVERY_REFIT_BUSY_ATTEMPTS"} {
-		for _, value := range []string{"0", "-3"} {
-			t.Run(key+"="+value, func(t *testing.T) {
-				setEnv(t, validConfigEnv(nil))
-				t.Setenv(key, value)
-
-				if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), key) {
-					t.Fatalf("err = %v, want an error naming %s", err, key)
-				}
-			})
-		}
-	}
-}
-
-func TestLoad_DiscoveryRefitDefaultsRunDailyOnSpareCapacityOnly(t *testing.T) {
+func TestLoad_DiscoveryRefitRunsDailyByDefault(t *testing.T) {
 	setEnv(t, validConfigEnv(nil))
 
 	cfg, err := config.Load()
 	requireLoaded(t, err)
 
-	if cfg.DiscoveryRefitInterval != 24*time.Hour || cfg.DiscoveryRefitMaxTaps != 1000 || cfg.DiscoveryRefitBusyPause != 5*time.Second || cfg.DiscoveryRefitBusyAttempts != 6 {
-		t.Errorf("refit settings = %v %d %v %d", cfg.DiscoveryRefitInterval, cfg.DiscoveryRefitMaxTaps, cfg.DiscoveryRefitBusyPause, cfg.DiscoveryRefitBusyAttempts)
+	if cfg.DiscoveryRefitInterval != 24*time.Hour {
+		t.Errorf("DiscoveryRefitInterval = %v, want 24h", cfg.DiscoveryRefitInterval)
 	}
 }
 

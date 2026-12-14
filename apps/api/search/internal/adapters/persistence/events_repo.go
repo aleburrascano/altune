@@ -186,28 +186,79 @@ func scanQueryCounts(rows pgx.Rows) ([]ports.QueryCount, error) {
 	return collected, nil
 }
 
-var newestTapsSQL = fmt.Sprintf(`SELECT search_id, query_norm, kind, signature, position, tapped_at
-	FROM (
-		SELECT DISTINCT ON (query_norm, payload->>'%[1]s')
-			search_id,
-			query_norm,
-			COALESCE(payload->>'kind', '') AS kind,
-			payload->>'%[1]s' AS signature,
-			CASE WHEN jsonb_typeof(payload->'position') = 'number' THEN (payload->>'position')::int ELSE 0 END AS position,
-			occurred_at AS tapped_at
+const shownSlatesCTE = `shown AS (
+		SELECT DISTINCT ON (search_id) search_id, query_norm, payload->'%[1]s' AS signatures
 		FROM search_events
 		WHERE event_type = $1
+			AND search_id IS NOT NULL
+			AND query_norm IS NOT NULL
+			AND jsonb_typeof(payload->'%[1]s') = 'array'
+		ORDER BY search_id, occurred_at
+	)`
+
+var tapsSQL = fmt.Sprintf(`WITH `+shownSlatesCTE+`,
+	picked AS (
+		SELECT search_id,
+			COALESCE(payload->>'kind', '') AS kind,
+			CASE WHEN payload->>'position' ~ '^[0-9]{1,4}$' THEN (payload->>'position')::int END AS position,
+			occurred_at
+		FROM search_events
+		WHERE event_type = $3
+			AND search_id IS NOT NULL
+			AND payload->>'via' IN ('click', 'library_add')
+	),
+	signals AS (
+		SELECT search_id,
+			query_norm,
+			COALESCE(payload->>'kind', '') AS kind,
+			payload->>'%[2]s' AS signature,
+			CASE WHEN payload->>'position' ~ '^[0-9]{1,4}$' THEN (payload->>'position')::int ELSE 0 END AS position,
+			occurred_at AS tapped_at
+		FROM search_events
+		WHERE event_type = $2
 			AND query_norm IS NOT NULL
 			AND search_id IS NOT NULL
-			AND jsonb_typeof(payload->'%[1]s') = 'string'
-			AND payload->>'%[1]s' <> ''
-		ORDER BY query_norm, payload->>'%[1]s', occurred_at ASC, search_id
-	) earliest
-	ORDER BY tapped_at DESC, search_id
-	LIMIT $2`, domain.PayloadKeyResultSignature)
+			AND jsonb_typeof(payload->'%[2]s') = 'string'
+			AND payload->>'%[2]s' <> ''
+		UNION ALL
+		SELECT p.search_id, s.query_norm, p.kind, s.signatures->>p.position, p.position, p.occurred_at
+		FROM picked p
+		JOIN shown s ON s.search_id = p.search_id
+		WHERE p.position IS NOT NULL AND s.signatures->>p.position IS NOT NULL
+	)
+	SELECT DISTINCT ON (search_id, signature) search_id, query_norm, kind, signature, position, tapped_at
+	FROM signals
+	ORDER BY search_id, signature, tapped_at`, domain.PayloadKeyShownSignatures, domain.PayloadKeyResultSignature)
 
-func (r *PostgresEventStore) NewestTaps(ctx context.Context, limit int) ([]domain.Tap, error) {
-	rows, err := r.pool.Query(ctx, newestTapsSQL, domain.InteractionTypeResultClicked.String(), limit)
+var refusalsSQL = fmt.Sprintf(`WITH `+shownSlatesCTE+`
+	SELECT DISTINCT ON (e.search_id) e.search_id, s.query_norm, s.signatures->>0, e.occurred_at
+	FROM search_events e
+	JOIN shown s ON s.search_id = e.search_id
+	WHERE e.event_type = $2
+		AND e.payload->>'no_pick' = 'true'
+		AND jsonb_typeof(e.payload->'refined_ms') = 'number'
+		AND s.signatures->>0 IS NOT NULL
+		AND NOT EXISTS (
+			SELECT 1 FROM search_events p
+			WHERE p.search_id = e.search_id AND p.event_type IN ($3, $4)
+		)
+	ORDER BY e.search_id, e.occurred_at`, domain.PayloadKeyShownSignatures)
+
+func (r *PostgresEventStore) Signals(ctx context.Context) (domain.Signals, error) {
+	taps, err := r.readTaps(ctx)
+	if err != nil {
+		return domain.Signals{}, err
+	}
+	refusals, err := r.readRefusals(ctx)
+	if err != nil {
+		return domain.Signals{}, err
+	}
+	return domain.Signals{Taps: taps, Refusals: refusals}, nil
+}
+
+func (r *PostgresEventStore) readTaps(ctx context.Context) ([]domain.Tap, error) {
+	rows, err := r.pool.Query(ctx, tapsSQL,
+		domain.InteractionTypeSearchPerformed.String(), domain.InteractionTypeResultClicked.String(), domain.InteractionTypeResultPicked.String())
 	if err != nil {
 		return nil, fmt.Errorf("query result taps: %w", err)
 	}
@@ -227,6 +278,31 @@ func (r *PostgresEventStore) NewestTaps(ctx context.Context, limit int) ([]domai
 		return nil, fmt.Errorf("collect result taps: %w", err)
 	}
 	return taps, nil
+}
+
+func (r *PostgresEventStore) readRefusals(ctx context.Context) ([]domain.Refusal, error) {
+	rows, err := r.pool.Query(ctx, refusalsSQL,
+		domain.InteractionTypeSearchPerformed.String(), domain.InteractionTypeSearchEnded.String(),
+		domain.InteractionTypeResultClicked.String(), domain.InteractionTypeResultPicked.String())
+	if err != nil {
+		return nil, fmt.Errorf("query refused results: %w", err)
+	}
+	refusals, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Refusal, error) {
+		var (
+			f        domain.Refusal
+			searchID uuid.UUID
+		)
+		if err := row.Scan(&searchID, &f.QueryNorm, &f.Signature, &f.At); err != nil {
+			return domain.Refusal{}, fmt.Errorf("scan a refused result: %w", err)
+		}
+		f.SearchID = domain.SearchID(searchID.String())
+		f.At = f.At.UTC()
+		return f, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("collect refused results: %w", err)
+	}
+	return refusals, nil
 }
 
 var discographyLatestSQL = fmt.Sprintf(`SELECT artist_ref, releases, single_provider, single_provider_no_id, provider_counts, occurred_at

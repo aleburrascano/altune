@@ -169,7 +169,8 @@ func newRefitRig(t *testing.T, order answerOrder) *refitRig {
 func (r *refitRig) clean() {
 	r.t.Helper()
 	for _, sql := range []string{
-		`DELETE FROM search_events WHERE event_type = 'result_clicked'`,
+		`DELETE FROM search_events WHERE event_type IN ('result_clicked', 'result_picked', 'search_ended')
+			OR (event_type = 'search_performed' AND query_norm LIKE 'zqprivate%')`,
 		`DELETE FROM search_model_live`,
 		`DELETE FROM search_models`,
 		`DELETE FROM search_item_facts WHERE provider = 'musicbrainz'`,
@@ -218,7 +219,7 @@ func (r *refitRig) build() *learning.Refitter {
 		},
 		Sleep:    func(context.Context, time.Duration) error { r.sleeps++; return nil },
 		Logger:   slog.New(slog.NewTextHandler(r.logs, nil)),
-		Settings: learning.RefitSettings{MaxTaps: 1000, BusyPause: time.Second, BusyAttempts: 3, CallTimeout: time.Second},
+		Settings: learning.RefitSettings{BusyPause: time.Second, BusyAttempts: 3, CallTimeout: time.Second},
 		Matcher:  matcherOptions,
 		Votes:    votesOptions,
 	})
@@ -240,6 +241,29 @@ func (r *refitRig) tap(index int) time.Time {
 		r.t.Fatalf("seed a tap: %v", err)
 	}
 	return at
+}
+
+func (r *refitRig) refusal(index int) {
+	r.t.Helper()
+	at := firstTap.Add(time.Duration(index) * time.Minute)
+	searchID := ids.Real()
+	shown := fmt.Sprintf(`{"shown_signatures":[%q,%q]}`, domain.ResultSignature(wrongResult(index, domain.ProviderDeezer)), signatureOf(index))
+	inserts := []struct {
+		kind, payload string
+		at            time.Time
+	}{
+		{"search_performed", shown, at},
+		{"search_ended", `{"refined_ms":4000,"no_pick":true}`, at.Add(5 * time.Second)},
+	}
+	for _, in := range inserts {
+		_, err := r.pool.Exec(r.t.Context(),
+			`INSERT INTO search_events (user_id, event_type, query_norm, search_id, payload, occurred_at)
+			 VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+			ids.Real(), in.kind, queryOf(index), searchID, in.payload, in.at)
+		if err != nil {
+			r.t.Fatalf("seed a refusal: %v", err)
+		}
+	}
 }
 
 func (r *refitRig) seedTaps(from, to int) time.Time {
@@ -377,6 +401,26 @@ func (r *refitRig) requireNothingPrivateLogged() {
 			r.t.Errorf("the log holds %q, a query or title:\n%s", secret, logged)
 		}
 	}
+}
+
+func TestRefit_ARefinedSearchWithNoPickIsCapturedAsARefusalAndKeptOutOfTheLog(t *testing.T) {
+	r := newRefitRig(t, bothAgree)
+	r.seedTaps(0, seenTaps)
+	r.run()
+	r.seedTaps(seenTaps, seenTaps+freshTaps)
+	for index := seenTaps + freshTaps; index < seenTaps+freshTaps+4; index++ {
+		r.refusal(index)
+	}
+
+	r.run()
+
+	if !strings.Contains(r.logs.String(), "captured_refusals=4") {
+		t.Errorf("the four refused results were not captured:\n%s", r.logs.String())
+	}
+	if len(r.versions(domain.ModelKindVotes)) != 2 {
+		t.Errorf("votes versions = %+v, want the baseline and an adopted refit\nlogs:\n%s", r.versions(domain.ModelKindVotes), r.logs.String())
+	}
+	r.requireNothingPrivateLogged()
 }
 
 func TestRefit_ARepeatRunDoesNothing(t *testing.T) {
