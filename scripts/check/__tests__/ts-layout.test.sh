@@ -30,14 +30,14 @@ expect() {
 }
 
 repo=$(new_repo clean)
-plant "$repo" apps/expo/src/features/library/view LibraryRow.tsx LibraryGrid.tsx TrackRow.tsx
+plant "$repo" apps/web/src/features/library/view LibraryRow.tsx LibraryGrid.tsx TrackRow.tsx
 expect 0 "two files sharing a prefix pass" "$repo" "no 3 share a name prefix"
 
 repo=$(new_repo planted-camel)
-plant "$repo" apps/expo/src/features/library/view LibraryRow.tsx LibraryGrid.tsx LibraryChips.tsx
+plant "$repo" apps/web/src/features/library/view LibraryRow.tsx LibraryGrid.tsx LibraryChips.tsx
 expect 1 "three PascalCase files sharing a prefix fail" "$repo" 'rule 3: 3 files share the prefix "library"'
-expect 1 "the failure names the README of the app" "$repo" "read File layout in apps/expo/src/README.md"
-expect 1 "the failure names the first file" "$repo" "apps/expo/src/features/library/view/LibraryChips.tsx:"
+expect 1 "the failure names the README of the app" "$repo" "read File layout in apps/web/README.md"
+expect 1 "the failure names the first file" "$repo" "apps/web/src/features/library/view/LibraryChips.tsx:"
 expect 1 "the failure counts violations" "$repo" "file layout violations: 1"
 
 repo=$(new_repo planted-lower)
@@ -60,24 +60,24 @@ plant "$repo" packages/design-tokens/src tokenA.ts tokenB.ts tokenC.ts
 expect 1 "a package folder is scanned" "$repo" "read File layout in packages/design-tokens/README.md"
 
 repo=$(new_repo mixed-case)
-plant "$repo" apps/expo/src/shared/lifecycle/view AppStateProvider.tsx appState.ts useAppState.ts
+plant "$repo" apps/web/src/shared/lifecycle/view AppStateProvider.tsx appState.ts useAppState.ts
 expect 1 "the prefix ignores case, so AppX, appX and useAppX are one group" "$repo" 'share the prefix "app"'
 
 repo=$(new_repo hooks)
-plant "$repo" apps/expo/src/features/library/view useAlpha.ts useBeta.ts useGamma.ts
+plant "$repo" apps/web/src/features/library/view useAlpha.ts useBeta.ts useGamma.ts
 expect 0 "the use marker is not a shared prefix" "$repo" "no 3 share a name prefix"
 
 repo=$(new_repo hooks-same-noun)
-plant "$repo" apps/expo/src/features/library/view useAlbumTracks.ts useAlbumSaveAll.ts AlbumRail.tsx
+plant "$repo" apps/web/src/features/library/view useAlbumTracks.ts useAlbumSaveAll.ts AlbumRail.tsx
 expect 1 "hooks and components of one noun share a prefix" "$repo" 'share the prefix "album"'
 
 repo=$(new_repo variants)
-plant "$repo" apps/expo/src/features/playback/view PlayerBar.tsx PlayerBar.web.tsx PlayerBar.native.tsx
+plant "$repo" apps/web/src/features/playback/view PlayerBar.tsx PlayerBar.web.tsx PlayerBar.native.tsx
 expect 0 "platform variants of one file count once" "$repo" "no 3 share a name prefix"
 
 repo=$(new_repo tests-excluded)
-plant "$repo" apps/expo/src/features/library/view LibraryRow.tsx LibraryRow.test.tsx LibraryRow.spec.tsx LibraryRowX.test.tsx
-plant "$repo" apps/expo/src/features/library/__tests__ libraryA.ts libraryB.ts libraryC.ts
+plant "$repo" apps/web/src/features/library/view LibraryRow.tsx LibraryRow.test.tsx LibraryRow.spec.tsx LibraryRowX.test.tsx
+plant "$repo" apps/web/src/features/library/__tests__ libraryA.ts libraryB.ts libraryC.ts
 expect 0 "test files and __tests__ folders are not counted" "$repo" "no 3 share a name prefix"
 
 repo=$(new_repo other-extensions)

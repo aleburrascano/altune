@@ -1,6 +1,6 @@
 `AltunePlayback` owns how the person's music plays: the queue and its order, the transport state machine over a `PlayerEngine`, how fast a track starts (presigned urls, the play-start timing), the saved queue, and the player extras (speed, volume, sleep timer, lyrics).
 
-It is the Swift port of `apps/web/src/features/playback` (which ported `apps/expo/src/features/playback`), with the same server calls. It has no AVFoundation and no UI: the AVPlayer adapter, the Now Playing and remote-command adapter and the screens are in the app target.
+It is the Swift port of `apps/web/src/features/playback`, with the same server calls. It has no AVFoundation and no UI: the AVPlayer adapter, the Now Playing and remote-command adapter and the screens are in the app target.
 
 - `Core/`: plain values and functions. `PlayQueue` and `SeededShuffle` (the queue rules), `SavedQueueRules`, `AudioURLRules`, `RecoveryBudget`, `PlayStartRules`, `PlaybackRate`, `PlaybackVolume`, `SleepRules`, `LyricsRules`, `InterruptionPolicy`, and the values `QueueTrack`, `PlayerSnapshot`, `NowPlayingSnapshot` and `RemoteCommand`. Imports only `AltuneShared`, `AltuneStrings` and Foundation.
 - `Ports/`: what the player needs from outside. `PlayerEngine` is the thin transport (load, play, pause, seek, rate, volume, release; events are plain `EngineEvent` values for state, time, duration, failure, interruption and route change). The servers are `AudioURLServer`, `QueueStateServer`, `LyricsServer`, `AudioRecoveryServer` and `PlayStartSink`. `MonotonicClock` and `Timers` are the time.

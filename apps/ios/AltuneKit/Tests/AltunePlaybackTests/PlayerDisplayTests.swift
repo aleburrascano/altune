@@ -62,7 +62,7 @@ struct PlayerDisplayTests {
         #expect(snapshot(index: 0, repeatMode: .all).canGoPrevious)
     }
 
-    @Test("the status says preview, finished or error, with the tone the Expo player gives it")
+    @Test("the status says preview, finished or error, with its tone")
     func status() throws {
         let url = try #require(URL(string: "https://previews.altune.test/p.mp3"))
         let clip = QueueTrack.preview(url: url, title: "Clip")

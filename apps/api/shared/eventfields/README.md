@@ -6,6 +6,6 @@ Contracts: `eventfields` holds a client event's payload to the field declaration
 
 ## Must not
 
-- Refuse a field the catalog does not declare in `Check`: old builds still send them, and they are stored until `apps/expo` is deleted.
+- Refuse a field the catalog does not declare in `Check`: released builds still send them, and they are stored.
 - Refuse a null or an event with no declaration in `Check`: a legacy event has none, and a field that is not required may be null.
 - Edit `specs.generated.go` by hand: the next generation overwrites it.

@@ -66,7 +66,7 @@ const CI_TIER = 'ci';
 const LOCAL_TIERS = ['commit', 'push', CI_TIER];
 const SCRIPT_CALL =
   /((?:scripts\/(?:check|runner)|(?:apps|packages)\/[\w-]+\/scripts)\/[\w.-]+\.sh)/g;
-const JEST = /\bnpx jest\b|apps\/expo\/scripts\/jest\.sh/;
+const JEST = /\bnpx jest\b/;
 const FALLOW = /\bnpm run (--silent )?fallow(?![:\w-])/;
 
 export const JUDGES = [
@@ -87,7 +87,6 @@ export const SETUP_SCRIPTS = [
   'scripts/check/changes.sh',
   'scripts/runner/check-setup.sh',
   'scripts/runner/tier-extensions.sh',
-  'apps/expo/scripts/jest-test-names-merge.sh',
   'apps/api/scripts/test-backend-migrate.sh',
   'apps/ios/scripts/xcodebuild.sh',
 ];

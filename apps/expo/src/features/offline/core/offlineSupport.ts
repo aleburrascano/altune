@@ -1,3 +1,0 @@
-import { isWebPlatform } from '@shared/device';
-
-export const offlineDownloadsSupported = !isWebPlatform();

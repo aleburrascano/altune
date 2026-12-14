@@ -3,7 +3,7 @@ cd "$(dirname "$0")/../../.." || exit 1
 root=$PWD
 fail=0
 
-[ -d "$root/apps/expo/node_modules" ] || { echo "check-file.test.sh: apps/expo/node_modules is missing, run bash scripts/runner/worktree-deps.sh apps/expo"; exit 1; }
+[ -d "$root/apps/web/node_modules" ] || { echo "check-file.test.sh: apps/web/node_modules is missing, run bash scripts/runner/worktree-deps.sh apps/web"; exit 1; }
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/check file.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -13,7 +13,7 @@ mkdir -p "$clone/scripts/check" "$clone/scripts/runner"
 cp "$root/scripts/check/check-file.sh" "$root/scripts/check/check-file.mjs" "$root/scripts/check/mise-run.sh" "$clone/scripts/check/"
 cp "$root/mise.toml" "$clone/mise.toml"
 cp "$root/scripts/runner/golangci-cache.sh" "$root/scripts/runner/go-tools.sh" "$root/scripts/runner/require-golangci.sh" "$clone/scripts/runner/"
-ln -s "$root/apps/expo/node_modules" "$clone/apps/expo/node_modules"
+ln -s "$root/apps/web/node_modules" "$clone/apps/web/node_modules"
 script=$clone/scripts/check/check-file.sh
 
 commit() { git -C "$clone" add -A && git -C "$clone" -c user.name=test -c user.email=test@example.com commit -q --no-verify -m "$1"; }
@@ -77,7 +77,7 @@ PATH="$stale_bin:$PATH" run "$go_file"; check 3 "an older golangci-lint first on
 expect_out "go-tools.sh pins v$pin" "the stale failure names the pin"
 expect_out "bash scripts/runner/go-tools.sh" "the stale failure names the install command"
 
-ts_dir=$clone/apps/expo/src/shared
+ts_dir=$clone/apps/web/src/shared
 lint_file=$ts_dir/zzCheckfileLint.ts
 format_file=$ts_dir/zzCheckfileFormat.ts
 printf 'const unusedBefore = 1;\nexport const kept = 1;\n' >"$lint_file"
@@ -170,7 +170,7 @@ git -C "$clone" checkout -q -- "$batch_a" "$batch_b"
 OUT=$(cd "$clone" && CHECK_ROOT=$clone bash scripts/check/checks/staged-files.sh 2>&1); CODE=$?
 check 0 "nothing staged passes the commit check"
 
-rm "$clone/apps/expo/node_modules"
+rm "$clone/apps/web/node_modules"
 run "$clean_file"; check 3 "missing node_modules is reported as a missing tool"
 expect_out "worktree-deps.sh" "the missing-tool message says how to install"
 

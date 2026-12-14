@@ -4,7 +4,6 @@ severity: error
 message: App code must not import __tests__/ or @testing/. Import test fakes inside test files instead.
 files:
   - apps/web/src/**/*.ts
-  - apps/expo/src/**/*.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -35,7 +34,6 @@ severity: error
 message: App code must not import __tests__/ or @testing/. Import test fakes inside test files instead.
 files:
   - apps/web/src/**/*.tsx
-  - apps/expo/src/**/*.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'

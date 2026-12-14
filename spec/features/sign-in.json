@@ -20,12 +20,6 @@
   "routes": [
     {
       "id": "POST /auth/v1/token"
-    },
-    {
-      "id": "POST /v1/public/auth-failures",
-      "callers": [
-        "expo"
-      ]
     }
   ],
   "actions": [

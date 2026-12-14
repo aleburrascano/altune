@@ -460,12 +460,10 @@ const EFFECT_HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
   http: ['src/shared/auth/adapters/http/client.ts'],
   console: ['src/shared/log/shell/log.ts'],
-  secureStore: [],
   webStorage: [
     'src/shared/auth/adapters/storage/authStorage.ts',
     'src/shared/devicePrefs/adapters/storage/localPrefsStorage.ts',
   ],
-  asyncStorage: [],
 };
 
 const oneHomePerEffectRule = {

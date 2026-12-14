@@ -321,10 +321,6 @@ t=$(tree route-excused-for-ios)
 feature "$t" album 'data.routes[0].absent = {ios: "the iOS app has no album screen"}'
 catalog "$t" 'delete data["AlbumDTO.checksum"]'
 start route-excused-for-ios "$t"
-t=$(tree legacy-route)
-feature "$t" album 'data.routes[0].callers = ["expo"]'
-catalog "$t" 'for (const key of Object.keys(data)) if (key.startsWith("AlbumDTO") || key.startsWith("ProblemDTO")) delete data[key]'
-start legacy-route "$t"
 t=$(tree route-gets-web)
 feature "$t" keys 'delete data.absent.web'
 feature "$t" keys 'data.code.web = ["apps/web/src/features/album"]'
@@ -636,7 +632,6 @@ expect ios-union-variant-unread 1 "a union case that binds a schema but never re
 expect web-only-route-gets-ios 1 "a route consumed by web only asks nothing of iOS, until iOS consumes it" "CoverDTO.url: ios does not use it (unused)"
 expect route-excused-for-ios 1 "a route a feature excuses iOS from leaves web its only consumer" "AlbumDTO.year: absent on every client that consumes it (web)"
 grep -q "ios does not use" "$work/route-excused-for-ios.out" && fail "a route excused for iOS still asks iOS for its fields: $(cat "$work/route-excused-for-ios.out")"
-expect legacy-route 0 "a route only expo calls asks nothing of web or iOS"
 expect route-gets-web 1 "a route a client starts to consume asks that client for its fields" "KeyDTO.kid: web does not use it (not-decoded)"
 expect overseer-unread 1 "a field the overseer never reads fails" "HealthDTO.status: overseer does not use it (unused)"
 expect overseer-stale 1 "an absent for a field the overseer reads fails" "HealthDTO.status: overseer uses it, so absent.overseer is stale"

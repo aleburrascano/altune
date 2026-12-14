@@ -3,24 +3,22 @@ import { execFileSync } from 'node:child_process';
 import { posix } from 'node:path';
 
 const usage =
-  'usage: ts-layout.mjs   run inside a checkout: fails when 3 or more source files in one folder of apps/web, apps/expo, apps/dashboard or packages/* share a name prefix (file layout rule 3); exit 0 pass, 1 fail, 2 usage';
+  'usage: ts-layout.mjs   run inside a checkout: fails when 3 or more source files in one folder of apps/web, apps/dashboard or packages/* share a name prefix (file layout rule 3); exit 0 pass, 1 fail, 2 usage';
 if (process.argv.length > 2) {
   console.error(usage);
   process.exit(2);
 }
 
-const ROOTS = ['apps/web', 'apps/expo', 'apps/dashboard', 'packages'];
+const ROOTS = ['apps/web', 'apps/dashboard', 'packages'];
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const NOT_SOURCE_FOLDER = /(^|\/)(__tests__|__mocks__|node_modules|testdata)(\/|$)|(^|\/)\./;
 const TEST_FILE = /\.(test|spec)\.[a-z]+$/;
 const PREFIX_LIMIT = 3;
 const FIRST_HUMP = /^(?:[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z0-9]+|[A-Z]+)/;
 const HOOK_MARKER = /^use(?=[A-Z])/;
-const EXPO_README = 'apps/expo/src/README.md';
 
 function readmeFor(folder) {
   const [top, name] = folder.split('/');
-  if (folder.startsWith('apps/expo')) return EXPO_README;
   return `${top}/${name}/README.md`;
 }
 

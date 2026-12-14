@@ -180,7 +180,7 @@ metadata:
     altune.app/says: after an update the app still opens
     altune.app/start: process_started
     altune.app/end: app_usable
-    altune.app/valid: the first launch after an over-the-air update or install
+    altune.app/valid: the first launch after an update or install
     altune.app/judge: the update log has no error or fatal entry and the launch was not an emergency launch (the existing
       ota.launch failed report)
   labels:
@@ -473,7 +473,7 @@ metadata:
     altune.app/says: everything I tap answers at once
     altune.app/start: tap_received
     altune.app/end: next_frame_painted
-    altune.app/valid: every discrete interaction on web, iOS and Expo
+    altune.app/valid: every discrete interaction on web and iOS
     altune.app/source: Apple, a delay under 100 ms in a discrete interaction is rarely noticeable; tools report a hang past
       250 ms, https://developer.apple.com/documentation/xcode/understanding-hangs-in-your-app
   labels:
@@ -684,7 +684,7 @@ metadata:
     altune.app/says: the app never crashes on me
     altune.app/start: session_started
     altune.app/end: session_ended
-    altune.app/valid: every foreground session on web, iOS and Expo
+    altune.app/valid: every foreground session on web and iOS
     altune.app/judge: a crash is a native crash, an uncaught fatal exception, the full-screen error boundary, or the system
       killing the app for memory
     altune.app/source: published median 99.95% crash-free sessions, and 99.9% as the floor most teams aim for, https://www.instabug.com/mobile-app-stability-outlook-2025

@@ -52,7 +52,9 @@ function actionProblems(actions, catalog) {
     if (event === undefined)
       problems.push(`${where}: the event ${action.event} is not in spec/events/catalog.json`);
     else if (event.status === 'legacy')
-      problems.push(`${where}: the event ${action.event} is legacy, which only Expo sends`);
+      problems.push(
+        `${where}: the event ${action.event} is legacy, which no client in this repo sends`,
+      );
   }
   return problems;
 }

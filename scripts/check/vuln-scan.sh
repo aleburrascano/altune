@@ -64,7 +64,6 @@ scan_lockfiles() {
       --lockfile apps/api/go.mod \
       --lockfile scripts/check/tools/go.mod \
       --lockfile pnpm-lock.yaml \
-      --lockfile apps/expo/package-lock.json \
       --lockfile apps/dashboard/package-lock.json \
       --lockfile packages/design-tokens/package-lock.json \
       --lockfile apps/web/package-lock.json || rc=$?

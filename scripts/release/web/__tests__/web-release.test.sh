@@ -26,9 +26,9 @@ EOF
 
 export_tarball() {
     local sha=$1 src="$WORK/export-$1"
-    mkdir -p "$src/_expo"
+    mkdir -p "$src/static"
     printf '<html>%s</html>\n' "$sha" >"$src/index.html"
-    printf 'bundle %s\n' "$sha" >"$src/_expo/entry.js"
+    printf 'bundle %s\n' "$sha" >"$src/static/entry.js"
     tar -czf "$WORK/tarballs/$sha.tgz" -C "$src" .
     printf '%s' "$WORK/tarballs/$sha.tgz"
 }
@@ -71,7 +71,7 @@ expect_rc 0
 expect_served "$SHA_A"
 [ "$(readlink "$WORK/web/staging/current")" = "releases/$SHA_A" ] ||
     fail "current is not the relative link releases/$SHA_A"
-[ -f "$WORK/web/staging/current/_expo/entry.js" ] || fail "nested bundle files were not unpacked"
+[ -f "$WORK/web/staging/current/static/entry.js" ] || fail "nested bundle files were not unpacked"
 
 CASE="an unpacked release is readable by a Caddy that does not own it"
 fresh_root

@@ -34,7 +34,7 @@ run() {
 out=$(run) || fail "a correct ipa was refused: $out"
 case "$out" in *"Signature=adhoc"*) ;; *) fail "the codesign -dvv output was not printed: $out" ;; esac
 
-out=$(run FAKE_BUNDLE_ID=com.altune.app) && fail "the Expo bundle id was accepted"
+out=$(run FAKE_BUNDLE_ID=com.altune.app) && fail "the other bundle id was accepted"
 case "$out" in *"CFBundleIdentifier is 'com.altune.app', want 'com.altune.app.native'"*) ;; *) fail "wrong bundle id gave no clear error: $out" ;; esac
 
 out=$(run VERSION=0.2.0) && fail "a wrong version was accepted"

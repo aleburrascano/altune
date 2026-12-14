@@ -11,7 +11,7 @@ import (
 func TestParseAcceptsEveryIDAClientHasEverSent(t *testing.T) {
 	cases := map[string]string{
 		"the 8-hex id the server used to mint": "3fa85f64",
-		"the 16-hex id Expo sends":             "0123456789abcdef",
+		"the 16-hex id older builds send":      "0123456789abcdef",
 		"a UUID":                               "3fa85f64-5717-4562-b3fc-2c963f66afa6",
 		"an upper-case UUID":                   "3FA85F64-5717-4562-B3FC-2C963F66AFA6",
 		"a hand-named id":                      "corr-1",

@@ -15,7 +15,7 @@
 
 `scripts/check/error-catalog.mjs` holds the code to the catalog: every code's Go identifier is used outside generated and test files by exactly the modules its `returnedBy` lists, the openapi `Problem.code` enum is the catalog's problem spellings in the catalog's order, and no web or iOS source holds a dotted code as a string literal, compares a plain code to a value whose name contains `code`, or (iOS only) switches on one with `case "…"` (a code is named by `API_ERROR` or `AUTH_ERROR` on web, and by an `ApiErrorCode` or `AuthErrorCode` case on iOS).
 
-`ErrorCodeKinds` is removed in the PR that deletes `apps/expo`; web no longer reads it.
+`ErrorCodeKinds` is in the OpenAPI document for released app builds; web and iOS do not read it.
 
 ## Must not
 

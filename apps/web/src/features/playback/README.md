@@ -1,6 +1,6 @@
 `playback` owns what plays, in what order, and how fast it starts: the queue (play now, play next, add to queue, reorder, shuffle, repeat), the one audio element, the player bar and the now playing panel (and whether the panel is open), keyboard shortcuts, the Media Session, the saved queue, and the `play_start` telemetry.
 
-The web port of the Expo player. The queue is a plain model over string keys (`core/queue.ts`); its rules are the JSON cases in `spec/cases/playback/`, which `__tests__/queue.test.ts` loads by path and which the Swift client runs too. The shuffle is seeded (mulberry32, then a Fisher-Yates swap loop) so both clients agree; the README there defines it. `src/web` builds the player at mount, before anyone taps, and gives `search` and `library` a `PlaybackPort` over it.
+The player. The queue is a plain model over string keys (`core/queue.ts`); its rules are the JSON cases in `spec/cases/playback/`, which `__tests__/queue.test.ts` loads by path and which the Swift client runs too. The shuffle is seeded (mulberry32, then a Fisher-Yates swap loop) so both clients agree; the README there defines it. `src/web` builds the player at mount, before anyone taps, and gives `search` and `library` a `PlaybackPort` over it.
 
 ## Fast start
 
@@ -27,7 +27,7 @@ The door gives `src/web` four pieces that the frame places: `PlayerPanelProvider
 
 ## Player extras
 
-The panel and the options dialog carry the Expo player's extras, in memory only (like Expo, nothing is saved across a reload):
+The panel and the options dialog carry the player's extras, in memory only (nothing is saved across a reload):
 
 - Lyrics: `GET /v1/discovery/lyrics` through `LyricsPort`, cached a day by react-query. Synced lines follow the position and seek when pressed; plain text, credits, loading, empty and error (with a retry) states. The line rules are `core/lyrics.ts`.
 - Playback speed (0.75 to 2) is set on the audio element and as its default, so it survives the next track. The Media Session position state reports it.

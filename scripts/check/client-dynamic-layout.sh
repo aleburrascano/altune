@@ -2,7 +2,7 @@
 set -uo pipefail
 
 SPEC=apps/api/openapi.json
-README=apps/expo/src/README.md
+README=apps/web/src/README.md
 LAYOUT_NAMES='^(layout|screen|component|widget|template|ui|view|blocks)$'
 
 usage() {

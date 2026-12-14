@@ -10,7 +10,6 @@ flag() {
 }
 {
   flag backend '^(apps/api/|scripts/ops/uptime/|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh)'
-  flag mobile '^(apps/expo/|apps/api/(openapi\.json|shared/events/|search/internal/domain/events\.go)|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh)'
   flag overseer '^(apps/dashboard/|apps/api/overseer/|apps/api/cmd/overseer/|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh)'
   flag ios '^(apps/ios/|packages/design-tokens/|packages/icons/|packages/strings/|spec/cases/|apps/api/openapi\.json|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh)'
 } | tee -a "${GITHUB_OUTPUT:-/dev/null}"

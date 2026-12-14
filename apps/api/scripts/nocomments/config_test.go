@@ -13,13 +13,13 @@ func TestGitPatternMatchByBasename(t *testing.T) {
 		want bool
 	}{
 		{".gitignore", true},
-		{"apps/expo/.gitignore", true},
+		{"apps/web/.gitignore", true},
 		{".ignore", true},
 		{".gitattributes", true},
 		{".dockerignore", true},
 		{"apps/api/deploy/Dockerfile.dockerignore", true},
 		{".github/CODEOWNERS", false},
-		{"apps/expo/.npmrc", false},
+		{"apps/web/.npmrc", false},
 		{".gitmessage", false},
 		{"apps/api/.env.example", false},
 		{".claude/slos.tsv", false},
@@ -44,7 +44,7 @@ func TestLineConfigMatchByBasenameAndPattern(t *testing.T) {
 		{".claude/slos.tsv", true},
 		{".gitignore", false},
 		{".gitattributes", false},
-		{"apps/expo/.npmrc", false},
+		{"apps/web/.npmrc", false},
 		{"README.md", false},
 		{"apps/api/deploy/Dockerfile.dockerignore", false},
 		{".envrc", false},
@@ -62,7 +62,7 @@ func TestNpmrcMatchByBasename(t *testing.T) {
 		want bool
 	}{
 		{".npmrc", true},
-		{"apps/expo/.npmrc", true},
+		{"apps/web/.npmrc", true},
 		{".gitignore", false},
 		{"apps/api/.env.example", false},
 	}

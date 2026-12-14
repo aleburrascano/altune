@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 10
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
-      mobile: ${{ steps.filter.outputs.mobile }}
       overseer: ${{ steps.filter.outputs.overseer }}
       ios: ${{ steps.filter.outputs.ios }}
     steps:
@@ -103,112 +102,6 @@ jobs:
         run: |
           echo "backend-tests-shard: $RESULT"
           [ "$RESULT" = success ]
-
-  mobile-tests-shard:
-    needs: changes
-    if: needs.changes.outputs.mobile == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: apps/expo/.nvmrc
-          cache: npm
-          cache-dependency-path: apps/expo/package-lock.json
-      - name: dependencies
-        working-directory: apps/expo
-        run: npm ci --prefer-offline --no-audit --no-fund
-      - name: jest cache (actions/cache 4.2.3, pinned)
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
-        with:
-          path: apps/expo/.cache/jest
-          key: ${{ runner.os }}-jest-${{ matrix.shard }}-${{ hashFiles('apps/expo/package-lock.json', 'apps/expo/babel.config.js', 'apps/expo/jest.config.js') }}
-          restore-keys: |
-            ${{ runner.os }}-jest-${{ matrix.shard }}-
-            ${{ runner.os }}-jest-
-      - name: jest, this shard's test files
-        env:
-          NODE_OPTIONS: --max-old-space-size=3072
-          JEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          JEST_MAX_WORKERS: "100%"
-          JEST_CACHE_DIR: .cache/jest
-        run: bash apps/expo/scripts/jest.sh "$RUNNER_TEMP/jest"
-      - name: keep this shard's test names
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4.6.2
-        with:
-          name: jest-test-names-${{ matrix.shard }}
-          path: ${{ runner.temp }}/jest/jest-test-names.txt
-          if-no-files-found: warn
-          retention-days: 1
-
-  mobile-tests:
-    needs: [changes, mobile-tests-shard]
-    if: always() && needs.changes.outputs.mobile == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - name: fetch the shards' test names (actions/download-artifact 4.3.0, pinned)
-        if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: jest-test-names-*
-          path: ${{ runner.temp }}/shards
-      - name: merge them into one whole-suite list
-        if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
-        run: bash apps/expo/scripts/jest-test-names-merge.sh "$RUNNER_TEMP/shards" "$RUNNER_TEMP/jest-test-names.txt"
-      - name: keep the test names
-        if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
-        uses: actions/upload-artifact@v4.6.2
-        with:
-          name: jest-test-names
-          path: ${{ runner.temp }}/jest-test-names.txt
-          if-no-files-found: error
-          retention-days: 30
-      - name: every jest shard is green
-        if: always()
-        env:
-          RESULT: ${{ needs.mobile-tests-shard.result }}
-        run: |
-          echo "mobile-tests-shard: $RESULT"
-          [ "$RESULT" = success ]
-
-  mobile-quality:
-    needs: changes
-    if: needs.changes.outputs.mobile == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: apps/expo/.nvmrc
-          cache: npm
-          cache-dependency-path: apps/expo/package-lock.json
-      - name: dependencies
-        working-directory: apps/expo
-        run: npm ci --prefer-offline --no-audit --no-fund
-      - name: react-doctor and fallow
-        working-directory: apps/expo
-        run: |
-          out=$(mktemp -d)
-          trap 'rm -rf "$out"' EXIT
-          npm run react-doctor >"$out/doctor.log" 2>&1 &
-          p_doctor=$!
-          npm run fallow >"$out/fallow.log" 2>&1 &
-          p_fallow=$!
-          rc=0
-          wait "$p_doctor" || rc=1
-          cat "$out/doctor.log"
-          wait "$p_fallow" || rc=1
-          cat "$out/fallow.log"
-          exit "$rc"
 
   ios-simulator:
     needs: changes
@@ -296,11 +189,10 @@ jobs:
             scripts/runner/go-tools.sh
       - uses: actions/setup-node@v4
         with:
-          node-version-file: apps/expo/.nvmrc
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: |
             pnpm-lock.yaml
-            apps/expo/package-lock.json
             apps/dashboard/package-lock.json
             packages/design-tokens/package-lock.json
             apps/web/package-lock.json
@@ -362,7 +254,7 @@ jobs:
           key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ steps.swift.outputs.version }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-${{ github.sha }}
 
   pr-checks:
-    needs: [changes, backend-tests, mobile-tests, mobile-quality, ios-simulator, workflow-lint, precheck]
+    needs: [changes, backend-tests, ios-simulator, workflow-lint, precheck]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

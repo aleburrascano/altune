@@ -30,36 +30,33 @@ expect() {
 }
 
 change apps/api/main.go
-expect "a go-api change flags only the backend" $'backend=true\nmobile=false\noverseer=false\nios=false' "$base"
-
-change apps/expo/src/app.ts
-expect "a client change adds the mobile job" $'backend=true\nmobile=true\noverseer=false\nios=false' "$base"
+expect "a go-api change flags only the backend" $'backend=true\noverseer=false\nios=false' "$base"
 
 change apps/dashboard/src/x.tsx
-expect "a dashboard change adds the overseer job" $'backend=true\nmobile=true\noverseer=true\nios=false' "$base"
+expect "a dashboard change adds the overseer job" $'backend=true\noverseer=true\nios=false' "$base"
 
 change apps/ios/Altune/App/AltuneApp.swift
-expect "a Swift app change adds the ios job" $'backend=true\nmobile=true\noverseer=true\nios=true' "$base"
+expect "a Swift app change adds the ios job" $'backend=true\noverseer=true\nios=true' "$base"
 
 before_strings=$(g rev-parse HEAD)
 change packages/strings/en/common.json
-expect "a strings change alone adds the ios job" $'backend=false\nmobile=false\noverseer=false\nios=true' "$before_strings"
+expect "a strings change alone adds the ios job" $'backend=false\noverseer=false\nios=true' "$before_strings"
 
-expect "no base ref runs every job" $'backend=true\nmobile=true\noverseer=true\nios=true'
+expect "no base ref runs every job" $'backend=true\noverseer=true\nios=true'
 
-expect "an unknown base ref runs every job" $'backend=true\nmobile=true\noverseer=true\nios=true' no-such-ref
+expect "an unknown base ref runs every job" $'backend=true\noverseer=true\nios=true' no-such-ref
 
-[ "$(tail -n 4 "$work/output")" = $'backend=true\nmobile=true\noverseer=true\nios=true' ] || fail "the flags are appended to GITHUB_OUTPUT"
+[ "$(tail -n 3 "$work/output")" = $'backend=true\noverseer=true\nios=true' ] || fail "the flags are appended to GITHUB_OUTPUT"
 
 repo=$work/docs-only
 git init -qb main "$repo"
 g commit -q --allow-empty -m base
 base=$(g rev-parse HEAD)
 change docs/readme.md
-expect "a docs change runs no job" $'backend=false\nmobile=false\noverseer=false\nios=false' "$base"
+expect "a docs change runs no job" $'backend=false\noverseer=false\nios=false' "$base"
 
 change scripts/runner/node-deps.sh
-expect "a runner script the jobs use runs them all but ios" $'backend=true\nmobile=true\noverseer=true\nios=false' "$base"
+expect "a runner script the jobs use runs them all but ios" $'backend=true\noverseer=true\nios=false' "$base"
 
 for path in packages/design-tokens/src/tokens.ts packages/icons/icons.json spec/cases/telemetry/events.json apps/api/openapi.json apps/ios/scripts/xcodebuild.sh apps/ios/scripts/app.pin; do
   repo=$work/ios-$(tr '/.' '__' <<<"$path")

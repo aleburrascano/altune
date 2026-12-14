@@ -115,7 +115,7 @@ function namedEvent(label, key, value, catalog, fail) {
   }
   if (event.status === 'legacy') {
     fail(
-      `${label}: ${key} names ${value}, which is legacy: only Expo sends it, so no SLO may measure it`,
+      `${label}: ${key} names ${value}, which is legacy: no client in this repo sends it, so no SLO may measure it`,
     );
     return undefined;
   }

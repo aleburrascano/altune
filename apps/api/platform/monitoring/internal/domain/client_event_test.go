@@ -39,6 +39,7 @@ func TestParseClientEventType_OldNamesAreStoredUnderTheNewOnes(t *testing.T) {
 type catalogEvent struct {
 	Name    string            `json:"name"`
 	Channel string            `json:"channel"`
+	Status  string            `json:"status"`
 	Senders map[string]string `json:"senders"`
 	Aliases []string          `json:"aliases"`
 	Session json.RawMessage   `json:"session"`
@@ -88,6 +89,9 @@ func TestParseClientEventType_AcceptsExactlyTheOperationalEventsSomeoneSends(t *
 		switch {
 		case event.Channel != "operational":
 			checkRefused(t, event, "a discovery event")
+		case event.Status == "legacy":
+			sent++
+			checkAcceptedAsDeclared(t, event)
 		case len(event.Senders) == 0:
 			checkRefused(t, event, "an event no platform sends")
 		case event.Senders["server"] != "":
@@ -105,9 +109,9 @@ func TestParseClientEventType_AcceptsExactlyTheOperationalEventsSomeoneSends(t *
 	}
 }
 
-func TestParseClientEventType_AcceptsAnEventExpoSendsThatIsStillPlanned(t *testing.T) {
+func TestParseClientEventType_AcceptsALiveEvent(t *testing.T) {
 	if _, ok := domain.ParseClientEventType("failure_shown"); !ok {
-		t.Error("ParseClientEventType(\"failure_shown\") refused an event Expo sends today")
+		t.Error("ParseClientEventType(\"failure_shown\") refused a live event")
 	}
 }
 

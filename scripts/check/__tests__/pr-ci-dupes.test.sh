@@ -99,7 +99,7 @@ jobs:
   mobile-tests:
     steps:
       - name: jest
-        run: bash apps/expo/scripts/jest.sh out
+        run: npx jest
   precheck:
     steps:
       - name: checks
@@ -149,12 +149,12 @@ jobs:
   mobile-tests-shard:
     steps:
       - name: jest
-        run: bash apps/expo/scripts/jest.sh out
+        run: npx jest
   mobile-tests:
     needs: mobile-tests-shard
     steps:
       - name: merge
-        run: bash apps/expo/scripts/jest-test-names-merge.sh in out.txt
+        run: bash scripts/check/changes.sh in
 YML
 t 0 "a sharded suite is one job group, and its summary job runs none of it"
 

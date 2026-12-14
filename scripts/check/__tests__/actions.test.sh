@@ -18,7 +18,7 @@ event_json() {
 new_tree() {
   local root=$work/$1
   local events
-  events="$(event_json signin_submitted planned '{}'),$(event_json user_action legacy '{"expo": "outbox"}')"
+  events="$(event_json signin_submitted planned '{}'),$(event_json user_action legacy '{}')"
   [ "${2:-performed}" = "none" ] || events="$events,$(event_json action_performed planned '{}' "\"action\": $PERFORMED_FIELD" '"action": "x"')"
   mkdir -p "$root/spec/events" "$root/spec/features"
   printf '{"idKinds": {}, "screens": [%s], "events": [%s]}\n' "$SCREEN_JSON" "$events" >"$root/spec/events/catalog.json"

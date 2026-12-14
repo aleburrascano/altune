@@ -1,6 +1,6 @@
 `settings` owns what a person can change about the app: the theme and the player shortcuts switch (both stored on this browser only, by `@shared/devicePrefs`), the library maintenance action that resolves featured artists, and the danger zone that clears the search history. The account section holds the email and the sign-out button. The screen is calm grouped rows (name and help left, control right, `SettingRow`) styled at the end of `src/styles.css`.
 
-The web port of the Expo settings screen. Expo's offline-downloads card and "remove all downloads" row do not exist here: Expo hides them on web (`offlineDownloadsSupported` is false), because a browser cannot pin audio files. The app version line is not ported; this client has no release version yet. Account email and the sign-out button belong to `account`: `src/web` hands the email and the button in as props. After a backfill or a history clear, `src/web` refreshes the cached lists (`libraryChanged`, `historyCleared`), since a feature never imports another.
+The settings screen. The offline-downloads card and "remove all downloads" row do not exist here, because a browser cannot pin audio files. The app version line is not ported; this client has no release version yet. Account email and the sign-out button belong to `account`: `src/web` hands the email and the button in as props. After a backfill or a history clear, `src/web` refreshes the cached lists (`libraryChanged`, `historyCleared`), since a feature never imports another.
 
 ## Must not
 

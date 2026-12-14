@@ -5,9 +5,6 @@ message: Use @features/ or @shared/ directly instead of @/features/ or @/shared/
 files:
   - apps/web/src/**/*.ts
   - apps/web/testing/**/*.ts
-  - apps/expo/src/**/*.ts
-  - apps/expo/jest/**/*.ts
-  - apps/expo/__tests__/**/*.ts
 rule:
   kind: string_fragment
   regex: '^@/(features|shared)/'
@@ -19,19 +16,6 @@ message: Use @features/ or @shared/ directly instead of @/features/ or @/shared/
 files:
   - apps/web/src/**/*.tsx
   - apps/web/testing/**/*.tsx
-  - apps/expo/src/**/*.tsx
-  - apps/expo/jest/**/*.tsx
-  - apps/expo/__tests__/**/*.tsx
-rule:
-  kind: string_fragment
-  regex: '^@/(features|shared)/'
----
-id: one-alias-per-folder-js
-language: javascript
-severity: error
-message: Use @features/ or @shared/ directly instead of @/features/ or @/shared/.
-files:
-  - apps/expo/jest/**/*.js
 rule:
   kind: string_fragment
   regex: '^@/(features|shared)/'

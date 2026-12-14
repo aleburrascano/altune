@@ -1,6 +1,6 @@
 `AltuneLibrary` owns the person's saved library: how its tracks, albums, artists and playlists are listed, searched and paged, how playlists are made and changed, the featuring list, deleting tracks one at a time or many at once, and the two Settings actions that change data on the server (the featured-artist backfill and clearing the search history).
 
-It is the Swift port of `apps/web/src/features/library` and `apps/web/src/features/settings` (which ported `apps/expo/src/features/library`), with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
+It is the Swift port of `apps/web/src/features/library` and `apps/web/src/features/settings`, with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
 
 - `Core/`: plain values and functions (`LibraryEntry`, `LibraryChip`, `LibrarySort`, `PlaylistRules`, `LibraryDisplay`, and `ChangeWatch`, which tells a screen whether the server's change count moved since it last looked, so it reloads once per change). Imports only `AltuneShared`, `AltuneStrings` and Foundation.
 - `Ports/`: what the models need from outside: `LibraryContentServer`, `PlaylistsServer` and `MaintenanceServer`.
@@ -26,7 +26,7 @@ The screens ask the player through `LibraryPlayback` (play a track among its lis
 
 ## Bulk delete
 
-`BulkDelete` keeps at most 4 requests in flight, as the Expo app does, and starts none after 60 seconds (read from the `WallClock`, never slept on). A track the server says is already gone counts as deleted. Tracks that failed stay selected so the person can try again, and the message counts what is left and says why. Stopping the run (cancelling its task) sends no more and shows no failure. The confirm step is the screen's.
+`BulkDelete` keeps at most 4 requests in flight, and starts none after 60 seconds (read from the `WallClock`, never slept on). A track the server says is already gone counts as deleted. Tracks that failed stay selected so the person can try again, and the message counts what is left and says why. Stopping the run (cancelling its task) sends no more and shows no failure. The confirm step is the screen's.
 
 ## Unknown values from the server
 
@@ -47,6 +47,6 @@ A reply that is not a success becomes a `RequestFailure` from `AltuneShared`, th
 
 ## Not ported yet
 
-Playing (the hooks are there, the player is not: `AltunePlayback` and the player screens), offline pinning (`AltuneOffline`) and favourites (the Expo library does not list them).
+Playing (the hooks are there, the player is not: `AltunePlayback` and the player screens), offline pinning (`AltuneOffline`) and favourites (the library does not list them).
 
 The fakes for the screen tests are in `AltuneLibraryTesting` (with `CallLog` and `Gate` from `AltuneTestSupport`).

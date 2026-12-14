@@ -1,0 +1,17 @@
+{
+  "says": "The server counts a sign-in failure that a released app build reports",
+  "absent": {
+    "web": "no script of the web app calls this route: it reports sign-in failures as telemetry events",
+    "ios": "no call of the iOS app uses this route: it reports sign-in failures as telemetry events"
+  },
+  "code": {
+    "server": [
+      "apps/api/search/internal/adapters/handler"
+    ]
+  },
+  "routes": [
+    {
+      "id": "POST /v1/public/auth-failures"
+    }
+  ]
+}

@@ -13,13 +13,11 @@ const HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
   http: ['src/shared/apiClient/adapters/http.ts'],
   console: ['src/shared/log/shell/log.ts'],
-  secureStore: ['src/shared/auth/adapters/storage/authStorage.ts'],
   webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
-  asyncStorage: [],
 };
-const elsewhere = 'apps/expo/src/features/library/view/Screen.tsx';
+const elsewhere = 'apps/web/src/features/library/view/Screen.tsx';
 const inHome = (effect) => ({
-  filename: `apps/expo/${HOMES[effect][0]}`,
+  filename: `apps/web/${HOMES[effect][0]}`,
   options: [{ homes: HOMES }],
 });
 const outside = { filename: elsewhere, options: [{ homes: HOMES }] };
@@ -27,9 +25,7 @@ const outside = { filename: elsewhere, options: [{ homes: HOMES }] };
 const clock = [{ messageId: 'clock' }];
 const http = [{ messageId: 'http' }];
 const consoleUse = [{ messageId: 'console' }];
-const secureStore = [{ messageId: 'secureStore' }];
 const webStorage = [{ messageId: 'webStorage' }];
-const asyncStorage = [{ messageId: 'asyncStorage' }];
 
 ruleTester.run('one-home-per-effect', rule, {
   valid: [
@@ -63,19 +59,15 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'console.warn("x");', ...inHome('console') },
     {
       code: 'console.warn("x");',
-      filename: `/repo/apps/expo/${HOMES.console[0]}`,
+      filename: `/repo/apps/web/${HOMES.console[0]}`,
       options: [{ homes: HOMES }],
     },
     { code: 'const local = { localStorageKey: 1 };', ...outside },
     { code: 'const o = { localStorage: 1 }; void o.localStorage;', ...outside },
     { code: 'function f(localStorage) { return localStorage.getItem("k"); }', ...outside },
     { code: 'const store = createAuthStorage();', ...outside },
-    { code: 'import * as SecureStore from "expo-secure-store";', ...inHome('secureStore') },
     { code: 'localStorage.clear();', ...inHome('webStorage') },
     { code: 'const x = window.localStorage;', ...inHome('webStorage') },
-    { code: 'import { x } from "expo-secure-store-like";', ...outside },
-    { code: 'import type { SecureStoreOptions } from "expo-secure-store";', ...outside },
-    { code: 'export type { SecureStoreOptions } from "expo-secure-store";', ...outside },
     { code: 'const { log } = logger;', ...outside },
     { code: 'type Config = { fetch: (x: number) => Promise<number> };', ...outside },
     { code: 'interface Port { fetch(x: number): number; }', ...outside },
@@ -88,7 +80,6 @@ ruleTester.run('one-home-per-effect', rule, {
       ...outside,
     },
     { code: 'enum Verb { fetch, localStorage }', ...outside },
-    { code: 'import { type SecureStoreOptions } from "expo-secure-store";', ...outside },
     { code: 'const { a, ...rest } = globalThis;', ...outside },
     { code: 'function g({ fetch }) { return fetch; }', ...outside },
     { code: '(() => 1)(); (0, run)();', ...outside },
@@ -118,28 +109,9 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const { log } = console;', ...outside, errors: consoleUse },
     {
       code: 'console.log("x");',
-      filename: 'apps/expo/src/x/log.ts',
+      filename: 'apps/web/src/x/log.ts',
       options: [{ homes: HOMES }],
       errors: consoleUse,
-    },
-    { code: 'import * as SecureStore from "expo-secure-store";', ...outside, errors: secureStore },
-    {
-      code: 'import type { X } from "x"; import * as S from "expo-secure-store";',
-      ...outside,
-      errors: secureStore,
-    },
-    { code: 'const SecureStore = require("expo-secure-store");', ...outside, errors: secureStore },
-    { code: 'export * from "expo-secure-store";', ...outside, errors: secureStore },
-    { code: 'export { getItemAsync } from "expo-secure-store";', ...outside, errors: secureStore },
-    {
-      code: 'const SecureStore = await import("expo-secure-store");',
-      ...outside,
-      errors: secureStore,
-    },
-    {
-      code: 'import AsyncStorage from "@react-native-async-storage/async-storage";',
-      ...outside,
-      errors: asyncStorage,
     },
     { code: 'localStorage.getItem("k");', ...outside, errors: webStorage },
     { code: 'sessionStorage.clear();', ...outside, errors: webStorage },
@@ -148,7 +120,6 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const { localStorage } = window;', ...outside, errors: webStorage },
     { code: 'localStorage.getItem("k");', filename: 'src/a.web.ts', errors: webStorage },
     { code: 'const x = window.localStorage;', ...inHome('clock'), errors: webStorage },
-    { code: 'const x = window.localStorage;', ...inHome('secureStore'), errors: webStorage },
     { code: 'Date();', ...outside, errors: clock },
     { code: 'Date(5);', ...outside, errors: clock },
     { code: 'export { fetch };', ...outside, errors: http },

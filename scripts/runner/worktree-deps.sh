@@ -55,10 +55,10 @@ find_node_bin() {
   elif nvm_node_bin is_wanted; then
     :
   elif is_newer "$major"; then
-    log "Node $want_major (.nvmrc) not found; falling back to Node $major on PATH, where mobile jest may fail (nvm install $want_major)"
+    log "Node $want_major (.nvmrc) not found; falling back to Node $major on PATH, where the tests may fail (nvm install $want_major)"
     dirname "$(command -v node)"
   elif nvm_node_bin is_newer; then
-    log "Node $want_major (.nvmrc) not found; falling back to a newer Node under ~/.nvm, where mobile jest may fail (nvm install $want_major)"
+    log "Node $want_major (.nvmrc) not found; falling back to a newer Node under ~/.nvm, where the tests may fail (nvm install $want_major)"
   else
     return 1
   fi
@@ -88,7 +88,7 @@ echo "export PATH=$node_bin:\$PATH"
 
 main_tree=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}')
 
-[ $# -eq 0 ] && set -- . apps/expo apps/dashboard packages/design-tokens apps/web
+[ $# -eq 0 ] && set -- . apps/dashboard packages/design-tokens apps/web
 
 borrow_allowed() {
   [ -n "$main_tree" ] && [ "$(cd "$main_tree" && pwd -P)" != "$(pwd -P)" ]

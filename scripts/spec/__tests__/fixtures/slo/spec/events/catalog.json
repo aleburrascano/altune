@@ -140,7 +140,7 @@
       "name": "user_action",
       "channel": "operational",
       "status": "legacy",
-      "senders": { "expo": "outbox" },
+      "senders": {},
       "aliases": [],
       "meaning": "The old catch-all event.",
       "fields": {},

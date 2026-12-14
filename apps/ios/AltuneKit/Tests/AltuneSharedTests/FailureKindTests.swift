@@ -3,7 +3,7 @@ import Testing
 
 struct FailureKindTests {
     @Test(
-        "an HTTP status maps to the kind the Expo client gives it",
+        "an HTTP status maps to its failure kind",
         arguments: [
             (401, FailureKind.unauthorized),
             (403, .unauthorized),

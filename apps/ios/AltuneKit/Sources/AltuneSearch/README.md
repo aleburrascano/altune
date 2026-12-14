@@ -1,6 +1,6 @@
 `AltuneSearch` owns how a query becomes the suggestions, recent searches and sectioned results a person sees, and what the track, album and artist pages show and let them do: favourite, save to the library, retry a failed download and ask the player to play.
 
-It is the Swift port of `apps/web/src/features/search` (which ported `apps/expo/src/features/search`), with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
+It is the Swift port of `apps/web/src/features/search`, with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
 
 - `Core/`: plain values and functions (`Hit`, `SearchQuery`, `SaveState`, `NextPage`, `ResultRowValue`). Imports only `AltuneShared`, `AltuneStrings` and Foundation.
 - `Ports/`: what the models need from outside, named for the need: `SearchServer`, `DetailServer`, `FavoritesServer`, `LibraryServer` and `PlaybackPort`. `PlayerComingSoon` is the playback port until the player exists.
@@ -52,4 +52,4 @@ A reply that is not a success becomes a `RequestFailure` (from `AltuneShared`) i
 
 ## Not ported yet
 
-The featuring pages (a guest on a track page searches for that name for now), "add to playlist" (it belongs to `library`), and the Expo search state that survives a restart.
+The featuring pages (a guest on a track page searches for that name for now), "add to playlist" (it belongs to `library`), and a search state that survives a restart.

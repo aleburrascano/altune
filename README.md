@@ -4,7 +4,8 @@ Self-hosted music manager: discover music across providers, build a library you 
 
 ## Stack
 
-- **Mobile:** Expo (React Native + TypeScript) — [`apps/expo/`](apps/expo/)
+- **Web:** React, TypeScript and Vite — [`apps/web/`](apps/web/)
+- **iOS:** SwiftUI — [`apps/ios/`](apps/ios/)
 - **API:** Go, hexagonal modular monolith — [`apps/api/`](apps/api/)
 - **Data:** our own Postgres 17 (`altune-pg`, on the VM) + Redis; sign-in is go-api's own `auth` module (`/auth/v1`)
 - **Prod:** single OCI VM, Caddy in front, blue-green deploys from `main`
@@ -18,24 +19,24 @@ cd apps/api
 cp .env.example .env.development   # fill the blanks; every other setting has a default in config.go
 go build -o ./tmp/api.exe ./cmd/api && ./tmp/api.exe
 
-cd apps/expo && npm start
+cd apps/web && npm run dev
 ```
 
 ## Layout
 
 ```
 .
-├── apps/expo/           # Expo app; vertical slices under src/features/
+├── apps/web/            # web app (React and Vite); vertical slices under src/features/
 ├── apps/ios/            # native SwiftUI app (see apps/ios/README.md), checked on Linux and on a CI iOS simulator
 ├── apps/dashboard/      # overseer web UI (Vite and React), built into the overseer binary
 ├── apps/api/            # Go API, features at apps/api/<feature>; hexagonal, deploy/ holds everything Docker; overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
 ├── docs/                # durable docs: features and provider notes (see docs/README.md)
-├── scripts/             # repo tooling by job: check (the runner and its checks), release/{ios,ota,web}, runner (CI machine setup), ops
+├── scripts/             # repo tooling by job: check (the runner and its checks), release/{ios,web}, runner (CI machine setup), ops
 ├── .gitea/workflows/    # all CI and deploys, on the self-hosted Gitea
 └── .github/workflows/   # the iOS release only (needs a macOS runner); GitHub is otherwise a read mirror of main
 ```
 
-**`apps/expo/` and `apps/api/` are comment-free.** If code needs explaining, it gets renamed or split — durable rationale goes in `docs/`.
+**`apps/web/`, `apps/dashboard/` and `apps/api/` are comment-free.** If code needs explaining, it gets renamed or split — durable rationale goes in `docs/`.
 
 ## Conventions
 

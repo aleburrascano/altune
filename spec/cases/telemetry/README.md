@@ -1,6 +1,6 @@
 Plain JSON cases for the telemetry rules: what is sent and where, how the outbox keeps, batches and retries events, which errors are reported, and when a search impression counts. They are the one source of the rules: the web tests (`apps/web/src/shared/telemetry/__tests__/`, loading through `sharedCases.ts`) and the Swift tests load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
 
-Event bodies use the wire keys of `apps/api/openapi.json` (`DiscoveryEventRequest`, `ClientEventRequest`), which the Expo app sends too. The server owns what it does with them. Every file is a set of named sections, each a list of `{ name, ... }` rows. A text field may be `{ "repeat": "x", "count": 600, "suffix": "…" }`, which stands for `x` repeated `count` times followed by the optional `suffix`.
+Event bodies use the wire keys of `apps/api/openapi.json` (`DiscoveryEventRequest`, `ClientEventRequest`). The server owns what it does with them. Every file is a set of named sections, each a list of `{ name, ... }` rows. A text field may be `{ "repeat": "x", "count": 600, "suffix": "…" }`, which stands for `x` repeated `count` times followed by the optional `suffix`.
 
 ## `outbox.json`
 
@@ -28,7 +28,7 @@ Event bodies use the wire keys of `apps/api/openapi.json` (`DiscoveryEventReques
 
 ## `discovery-events.json`
 
-The events a client builds from what the person did, with Expo's payload keys. A key with no value is left out, never sent as null, except the ones a row shows as null.
+The events a client builds from what the person did, with the wire payload keys. A key with no value is left out, never sent as null, except the ones a row shows as null.
 
 - `resultClicked`: `{ searchId, tapped, rowPosition, ranked, expect }`. `position` is the tapped result's index in `ranked` (the whole result list), else `rowPosition`.
 - `rank`: `{ tapped, ranked, expect }`. The same kind and source (a non-empty external id) wins, else the same non-empty `resultSignature`, else -1.

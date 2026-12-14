@@ -76,7 +76,7 @@ struct CoreTests {
             ).text == "Created Road. Added to Road.")
     }
 
-    @Test("rows read as the web and Expo rows do")
+    @Test("rows read as the web rows do")
     func lines() {
         #expect(LibraryDisplay.line(Fixture.track("1")) == "Artist")
         let withAlbum = LibraryEntry(id: "1", title: "T", artist: "Artist", album: "Disc")
