@@ -118,6 +118,32 @@ func TestFacts_AnOpenBreakerSkipsTheStoreAndDoesNotCache(t *testing.T) {
 	}
 }
 
+func TestFacts_TheWriteRunsUnderItsOwnTimeoutNotTheReadTimeout(t *testing.T) {
+	facts := &memory.FakeFacts{ObserveDelay: 5 * factsTimeout}
+	carried := memory.Track("Humble", "Kendrick Lamar", domain.ProviderDeezer, memory.WithSource(domain.ProviderDeezer, "d1", ""), memory.WithISRCCode(factsISRC))
+	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{carried}}
+	bg := memory.NewTracker(t)
+	breaker := service.NewCircuitBreaker(clock.Now)
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, breaker, func(c *service.Collaborators) {
+		c.Facts = searchtest.NewFacts(t, bg, breaker, facts, factsTimeout)
+	})
+
+	runSearch(t, svc, "humble")
+	bg.Wait()
+
+	if len(facts.Observed()) == 0 {
+		t.Fatalf("a write that takes %v was cut off at the %v read timeout, want it to run under the write timeout", facts.ObserveDelay, factsTimeout)
+	}
+}
+
+func TestNewFacts_RefusesANonPositiveWriteTimeout(t *testing.T) {
+	_, err := service.NewFacts(searchtest.FactsDepsWith(t, service.FactsSettings{Timeout: time.Second, WriteTimeout: 0, QueueSize: 1, FetchBudget: time.Second}))
+
+	if !errors.Is(err, domain.ErrInvalidSearchOption) {
+		t.Fatalf("err = %v, want ErrInvalidSearchOption", err)
+	}
+}
+
 func TestFacts_TheIdsAnAnswerCarriedAreObservedInTheBackground(t *testing.T) {
 	facts := &memory.FakeFacts{}
 	carried := memory.Track("Humble", "Kendrick Lamar", domain.ProviderDeezer, memory.WithSource(domain.ProviderDeezer, "d1", ""), memory.WithISRCCode(factsISRC))

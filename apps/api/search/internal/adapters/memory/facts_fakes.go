@@ -2,15 +2,20 @@ package memory
 
 import (
 	"altune/api/search/internal/domain"
+	"altune/api/shared/clock"
 	"context"
 	"errors"
+	"fmt"
 	"sync"
+	"time"
 )
 
 type FakeFacts struct {
 	Found map[domain.SourceRef]domain.ItemFacts
 	Err   error
 	Hang  bool
+
+	ObserveDelay time.Duration
 
 	mu       sync.Mutex
 	reads    int
@@ -28,7 +33,10 @@ func (f *FakeFacts) FactsFor(ctx context.Context, _ []domain.SourceRef) (map[dom
 	return f.Found, f.Err
 }
 
-func (f *FakeFacts) Observe(_ context.Context, observations []domain.Observation) error {
+func (f *FakeFacts) Observe(ctx context.Context, observations []domain.Observation) error {
+	if err := clock.Sleep(ctx, f.ObserveDelay); err != nil {
+		return fmt.Errorf("fake facts observe: %w", err)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.observed = append(f.observed, observations...)

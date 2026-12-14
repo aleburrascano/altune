@@ -44,7 +44,21 @@ func NewFacts(t memory.TB, bg *background.Tracker, breaker *service.CircuitBreak
 
 func NewFactsFetching(t memory.TB, bg *background.Tracker, breaker *service.CircuitBreaker, facts *memory.FakeFacts, timeout time.Duration, fetcher ports.FactFetcher) *service.Facts {
 	t.Helper()
-	svc, err := service.NewFacts(service.FactsDeps{
+	settings := service.FactsSettings{Timeout: timeout, WriteTimeout: time.Second, QueueSize: factsQueueSize, FetchBudget: time.Second}
+	svc, err := service.NewFacts(factsDeps(bg, breaker, facts, fetcher, settings))
+	if err != nil {
+		t.Fatalf("service.NewFacts: %v", err)
+	}
+	return svc
+}
+
+func FactsDepsWith(t memory.TB, settings service.FactsSettings) service.FactsDeps {
+	t.Helper()
+	return factsDeps(memory.NewTracker(t), service.NewCircuitBreaker(clock.Now), &memory.FakeFacts{}, &memory.FakeFetcher{}, settings)
+}
+
+func factsDeps(bg *background.Tracker, breaker *service.CircuitBreaker, facts *memory.FakeFacts, fetcher ports.FactFetcher, settings service.FactsSettings) service.FactsDeps {
+	return service.FactsDeps{
 		Reader: facts,
 		Writer: facts,
 		Fetchers: service.NewFactFetchers(map[service.FetchKey]ports.FactFetcher{
@@ -55,10 +69,6 @@ func NewFactsFetching(t memory.TB, bg *background.Tracker, breaker *service.Circ
 		Breaker:  breaker,
 		Tracker:  bg,
 		Now:      clock.Now,
-		Settings: service.FactsSettings{Timeout: timeout, QueueSize: factsQueueSize, FetchBudget: time.Second},
-	})
-	if err != nil {
-		t.Fatalf("service.NewFacts: %v", err)
+		Settings: settings,
 	}
-	return svc
 }

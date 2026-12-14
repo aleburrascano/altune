@@ -15,9 +15,10 @@ import (
 const factsCircuit domain.Provider = "facts_store"
 
 type FactsSettings struct {
-	Timeout     time.Duration
-	QueueSize   int
-	FetchBudget time.Duration
+	Timeout      time.Duration
+	WriteTimeout time.Duration
+	QueueSize    int
+	FetchBudget  time.Duration
 }
 
 type FactsDeps struct {
@@ -39,6 +40,7 @@ type Facts struct {
 	bg       *background.Tracker
 	now      clock.Func
 	timeout  time.Duration
+	write    time.Duration
 	disabled bool
 }
 
@@ -55,9 +57,9 @@ func NewFacts(d FactsDeps) (*Facts, error) {
 		return nil, err
 	}
 	s := d.Settings
-	if s.Timeout <= 0 || s.QueueSize <= 0 || s.FetchBudget <= 0 {
-		return nil, fmt.Errorf("%w: facts timeout, queue size and fetch budget must be positive, got %s, %d, %s",
-			domain.ErrInvalidSearchOption, s.Timeout, s.QueueSize, s.FetchBudget)
+	if s.Timeout <= 0 || s.WriteTimeout <= 0 || s.QueueSize <= 0 || s.FetchBudget <= 0 {
+		return nil, fmt.Errorf("%w: facts read timeout, write timeout, queue size and fetch budget must be positive, got %s, %s, %d, %s",
+			domain.ErrInvalidSearchOption, s.Timeout, s.WriteTimeout, s.QueueSize, s.FetchBudget)
 	}
 	return &Facts{
 		reader:  d.Reader,
@@ -67,6 +69,7 @@ func NewFacts(d FactsDeps) (*Facts, error) {
 		bg:      d.Tracker,
 		now:     d.Now,
 		timeout: s.Timeout,
+		write:   s.WriteTimeout,
 	}, nil
 }
 
@@ -126,7 +129,7 @@ func (f *Facts) Settle(ctx context.Context, filled FactsFilled, merged []domain.
 	if len(filled.observed) == 0 && len(unknown) == 0 && len(conflicts) == 0 {
 		return
 	}
-	f.bg.LaunchWithin(ctx, "search.facts.observe", f.timeout, func(ctx context.Context) {
+	f.bg.LaunchWithin(ctx, "search.facts.observe", f.write, func(ctx context.Context) {
 		if err := f.writer.Observe(ctx, filled.observed); err != nil {
 			slog.WarnContext(ctx, "search.facts.observe_failed", logging.KeyError, err)
 		}

@@ -5,8 +5,10 @@ import (
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -78,11 +80,19 @@ const (
 	schemeUPC  = "upc"
 )
 
+const lockFactsSQL = `
+	SELECT pg_advisory_xact_lock(hashtextextended(g.key, 0))
+	FROM (
+		SELECT DISTINCT o.provider || E'\x1f' || o.external_id || E'\x1f' || o.item_kind || E'\x1f' || o.scheme AS key
+		FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) AS o(provider, external_id, item_kind, scheme)
+		ORDER BY key) AS g`
+
 const upsertFactsSQL = `
 	INSERT INTO search_item_facts (provider, external_id, item_kind, scheme, value, origin, first_seen, last_seen)
 	SELECT o.provider, o.external_id, o.item_kind, o.scheme, o.value, o.origin, $7, $7
 	FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
 	  AS o(provider, external_id, item_kind, scheme, value, origin)
+	ORDER BY o.provider, o.external_id, o.item_kind, o.scheme, o.value
 	ON CONFLICT (provider, external_id, item_kind, scheme, value)
 	DO UPDATE SET last_seen = EXCLUDED.last_seen, origin = EXCLUDED.origin, retracted_at = NULL`
 
@@ -118,6 +128,32 @@ func (c *factColumns) add(o domain.Observation, scheme, value string) {
 	c.origin = append(c.origin, string(o.Origin))
 }
 
+func (c *factColumns) sorted() *factColumns {
+	order := make([]int, len(c.value))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int {
+		return cmp.Or(
+			cmp.Compare(c.provider[a], c.provider[b]),
+			cmp.Compare(c.externalID[a], c.externalID[b]),
+			cmp.Compare(c.kind[a], c.kind[b]),
+			cmp.Compare(c.scheme[a], c.scheme[b]),
+			cmp.Compare(c.value[a], c.value[b]),
+		)
+	})
+	out := &factColumns{seen: c.seen}
+	for _, i := range order {
+		out.provider = append(out.provider, c.provider[i])
+		out.externalID = append(out.externalID, c.externalID[i])
+		out.kind = append(out.kind, c.kind[i])
+		out.scheme = append(out.scheme, c.scheme[i])
+		out.value = append(out.value, c.value[i])
+		out.origin = append(out.origin, c.origin[i])
+	}
+	return out
+}
+
 func columnsOf(observations []domain.Observation) *factColumns {
 	columns := &factColumns{seen: make(map[[5]string]bool)}
 	for _, o := range observations {
@@ -136,12 +172,15 @@ func columnsOf(observations []domain.Observation) *factColumns {
 }
 
 func (r *PostgresFactsRepository) Observe(ctx context.Context, observations []domain.Observation) error {
-	c := columnsOf(observations)
+	c := columnsOf(observations).sorted()
 	if len(c.value) == 0 {
 		return nil
 	}
 	args := []any{c.provider, c.externalID, c.kind, c.scheme, c.value, c.origin, r.now().UTC()}
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, lockFactsSQL, c.provider, c.externalID, c.kind, c.scheme); err != nil {
+			return fmt.Errorf("lock item facts: %w", err)
+		}
 		if _, err := tx.Exec(ctx, upsertFactsSQL, args...); err != nil {
 			return fmt.Errorf("upsert item facts: %w", err)
 		}

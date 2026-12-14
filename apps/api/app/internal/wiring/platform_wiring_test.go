@@ -236,6 +236,7 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 		OverseerPrincipalID:            operator.String(),
 		BackgroundMaxInFlight:          64,
 		DiscoveryFactsTimeout:          50 * time.Millisecond,
+		DiscoveryFactsWriteTimeout:     250 * time.Millisecond,
 		DiscoveryFactsQueueSize:        8,
 
 		AcquisitionFileHostPageTimeout:  10 * time.Second,

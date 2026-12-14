@@ -72,10 +72,11 @@ type ProviderSettings struct {
 }
 
 type SearchSettings struct {
-	Deadline         time.Duration
-	ProviderCacheTTL time.Duration
-	FactsTimeout     time.Duration
-	FactsQueueSize   int
+	Deadline          time.Duration
+	ProviderCacheTTL  time.Duration
+	FactsTimeout      time.Duration
+	FactsWriteTimeout time.Duration
+	FactsQueueSize    int
 }
 
 type UnreleasedSettings struct {
@@ -910,9 +911,10 @@ func newFacts(w wiring, breaker *service.CircuitBreaker) (*service.Facts, error)
 		Tracker:  w.deps.Tracker,
 		Now:      clock.Now,
 		Settings: service.FactsSettings{
-			Timeout:     w.deps.Search.FactsTimeout,
-			QueueSize:   w.deps.Search.FactsQueueSize,
-			FetchBudget: w.deps.ProviderTimeout + w.deps.Search.FactsTimeout,
+			Timeout:      w.deps.Search.FactsTimeout,
+			WriteTimeout: w.deps.Search.FactsWriteTimeout,
+			QueueSize:    w.deps.Search.FactsQueueSize,
+			FetchBudget:  w.deps.ProviderTimeout + w.deps.Search.FactsTimeout,
 		},
 	})
 	if err != nil {
