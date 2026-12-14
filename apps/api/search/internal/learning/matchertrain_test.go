@@ -6,12 +6,16 @@ import (
 	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/learning"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -192,18 +196,51 @@ func TestTrain_ARecordingsFileGivesPositivesAcrossDifferentISRCsAndConfirmedNega
 	}
 }
 
-func TestTrain_AFloorNoCutoffMeetsRefusesToProduceAModel(t *testing.T) {
-	in := learning.MatcherInputs{Records: syntheticSearchKnownToMusicBrainz(t), Pages: syntheticPages(t)}
+func TestGateMatcherCandidate_RefusesAMatcherThatFoldsEveryPairBecauseFalseMergesRiseBeyondTheNoise(t *testing.T) {
+	in, doc, model := trainedModel(t)
 	opt := options()
-	opt.Floors = learning.MatcherFloors{AtOne: 1_000_000}
+	opt.Live = learning.MatcherLive{Document: doc, Matcher: model}
+
+	g, err := learning.GateMatcherCandidate(in, opt, foldEverything(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	i := slices.IndexFunc(g.Verdicts, func(v learning.Verdict) bool { return v.Name == "false-merge queries" })
+	if g.Adopt || i < 0 || g.Verdicts[i].Outcome != learning.Worse {
+		t.Errorf("gate = %+v, want a refusal with false-merge queries worse", g)
+	}
+}
+
+func TestTrain_RefitOnTheDataTheLiveModelWasFitOnIsNoChange(t *testing.T) {
+	in, doc, model := trainedModel(t)
+	opt := options()
+	opt.Live = learning.MatcherLive{Document: doc, Matcher: model}
 
 	out, err := learning.FitMatcher(in, opt)
-
-	if !errors.Is(err, learning.ErrNoCutoff) {
-		t.Fatalf("Train err = %v, want ErrNoCutoff", err)
+	if err != nil {
+		t.Fatalf("Train: %v", err)
 	}
-	if len(out.Table) == 0 {
-		t.Error("the refusal carries no per-cutoff table to read")
+
+	if !out.Gate.NoChange || out.Gate.Adopt {
+		t.Errorf("gate = %+v, want no change and no adoption", out.Gate)
+	}
+}
+
+func TestTrain_AChosenCutoffIsOneThatIsNotWorseThanTheLiveModelWhenAnyIs(t *testing.T) {
+	in, doc, model := trainedModel(t)
+	opt := options()
+	opt.Live = learning.MatcherLive{Document: doc, Matcher: model}
+	opt.Lambdas = []float64{1e-2}
+
+	out, err := learning.FitMatcher(in, opt)
+	if err != nil {
+		t.Fatalf("Train: %v", err)
+	}
+
+	anyPasses := slices.ContainsFunc(out.Table, func(r learning.CutoffRow) bool { return r.Passes })
+	if anyPasses && !out.Table[out.Chosen].Passes {
+		t.Errorf("chose cutoff %v that is worse than live although another passes: %+v", out.Table[out.Chosen].Cutoff, out.Table)
 	}
 }
 
@@ -248,36 +285,58 @@ func writeLines[T any](t *testing.T, path string, rows []T) {
 	}
 }
 
-func TestRun_WritesAModelTheCodeParsesAndWritesNothingWhenNoCutoffPasses(t *testing.T) {
-	dir := t.TempDir()
-	searchPath, discoPath, outPath := filepath.Join(dir, "s.jsonl"), filepath.Join(dir, "d.jsonl"), filepath.Join(dir, "model.json")
+func capturesOnDisk(t *testing.T) (dir, searchPath, discoPath string) {
+	t.Helper()
+	dir = t.TempDir()
+	searchPath, discoPath = filepath.Join(dir, "s.jsonl"), filepath.Join(dir, "d.jsonl")
 	writeLines(t, searchPath, syntheticSearchKnownToMusicBrainz(t))
 	writeLines(t, discoPath, syntheticPages(t))
-	req := learning.MatcherRequest{SearchPath: searchPath, DiscographyPath: discoPath, OutPath: outPath, Options: options()}
+	return dir, searchPath, discoPath
+}
 
-	var report fakeWriter
-	if err := learning.TrainMatcher(req, &report); err != nil {
-		t.Fatalf("Run: %v", err)
+func TestTrainMatcher_WritesAModelTheCodeParsesWhenTheGateAdoptsIt(t *testing.T) {
+	dir, searchPath, discoPath := capturesOnDisk(t)
+	req := learning.MatcherRequest{SearchPath: searchPath, DiscographyPath: discoPath, OutPath: filepath.Join(dir, "model.json"), Options: options()}
+
+	var report, gate bytes.Buffer
+	if err := learning.TrainMatcher(req, &report, &gate); err != nil {
+		t.Fatalf("TrainMatcher: %v", err)
 	}
-	raw, err := os.ReadFile(outPath)
+
+	raw, err := os.ReadFile(req.OutPath)
 	if err != nil {
 		t.Fatalf("no model written: %v", err)
 	}
-	if _, _, err := matchermodel.Parse(raw); err != nil {
-		t.Errorf("the written model does not parse: %v", err)
+	doc, _, err := matchermodel.Parse(raw)
+	if err != nil {
+		t.Fatalf("the written model does not parse: %v", err)
 	}
-	if report.len() == 0 {
-		t.Error("the run printed no report")
+	if doc.HeldOut.PairSource != matchermodel.CrossValidated || doc.HeldOut.ReplaySource != matchermodel.CrossValidated || doc.Gate.BootstrapDraws != learning.BootstrapDraws {
+		t.Errorf("the model does not label its metrics and record its gate: %+v", doc)
+	}
+	if report.Len() == 0 || !strings.Contains(gate.String(), "adopted") {
+		t.Errorf("report %d bytes, gate report %q", report.Len(), gate.String())
+	}
+}
+
+func TestTrainMatcher_WritesNothingWhenTheCandidateIsTheLiveModel(t *testing.T) {
+	dir, searchPath, discoPath := capturesOnDisk(t)
+	in, doc, model := trainedModel(t)
+	doc.TrainingDataHash = in.Hash
+	opt := options()
+	opt.Live = learning.MatcherLive{Document: doc, Matcher: model}
+	req := learning.MatcherRequest{SearchPath: searchPath, DiscographyPath: discoPath, OutPath: filepath.Join(dir, "none.json"), Options: opt}
+
+	var report, gate bytes.Buffer
+	if err := learning.TrainMatcher(req, &report, &gate); err != nil {
+		t.Fatalf("TrainMatcher: %v", err)
 	}
 
-	failing := req
-	failing.OutPath = filepath.Join(dir, "none.json")
-	failing.Options.Floors = learning.MatcherFloors{AtOne: 1_000_000}
-	if err := learning.TrainMatcher(failing, &report); !errors.Is(err, learning.ErrNoCutoff) {
-		t.Fatalf("Run err = %v, want ErrNoCutoff", err)
+	if _, err := os.Stat(req.OutPath); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a model was written although the gate refused it: %v", err)
 	}
-	if _, err := os.Stat(failing.OutPath); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a model was written although no cutoff passed: %v", err)
+	if !strings.Contains(gate.String(), "no change") {
+		t.Errorf("the gate report does not say so:\n%s", gate.String())
 	}
 }
 
@@ -288,16 +347,10 @@ func TestRun_ARecordingsFileThatCannotBeReadStopsTheRunBeforeAnyModelIsWritten(t
 	writeLines(t, discoPath, syntheticPages(t))
 	req := learning.MatcherRequest{SearchPath: searchPath, DiscographyPath: discoPath, OutPath: outPath, RecordingsPath: filepath.Join(dir, "missing.jsonl"), Options: options()}
 
-	if err := learning.TrainMatcher(req, &fakeWriter{}); err == nil {
+	if err := learning.TrainMatcher(req, io.Discard, io.Discard); err == nil {
 		t.Fatal("Run succeeded with a recordings file that does not exist")
 	}
 	if _, err := os.Stat(outPath); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a model was written: %v", err)
 	}
 }
-
-type fakeWriter struct{ n int }
-
-func (w *fakeWriter) Write(p []byte) (int, error) { w.n += len(p); return len(p), nil }
-
-func (w *fakeWriter) len() int { return w.n }

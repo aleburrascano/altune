@@ -3,9 +3,7 @@ package search
 import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/handler"
-	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/adapters/votesmodel"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
@@ -46,19 +44,15 @@ type (
 	NoActivityFeed             = service.NoopActivityFeed
 	RankOptions                = service.RankOptions
 	ReleaseListing             = service.ReleaseListing
-	ReleaseGroup               = domain.ReleaseGroup
-	MatcherDocument            = matchermodel.Document
-	VotesDocument              = votesmodel.Document
 	ReplayTap                  = capture.Tap
 	ReplayRecord               = capture.Record
 	ReplayFact                 = capture.Fact
 	ReplayPage                 = capture.Page
 	ReplayListing              = capture.Listing
 	VotesFitRequest            = learning.VotesRequest
-	VotesAsked                 = learning.VotesAsked
-	VotesWithoutFloor          = learning.VotesWithoutFloor
+	VotesLive                  = learning.VotesLive
 	MatcherTrainRequest        = learning.MatcherRequest
-	MatcherAsked               = learning.MatcherAsked
+	MatcherLive                = learning.MatcherLive
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
@@ -79,7 +73,6 @@ var (
 	NewVocabularyRefreshService   = service.NewVocabularyRefreshService
 	NewOwnershipEnrichmentService = service.NewOwnershipEnrichmentService
 	NewOwnershipReader            = service.NewOwnershipReader
-	ResultSignature               = domain.ResultSignature
 	EmbeddedMatcher               = wiring.EmbeddedMatcher
 	EmbeddedMatcherDocument       = wiring.EmbeddedMatcherDocument
 	EmbeddedVotesDocument         = wiring.EmbeddedVotesDocument
@@ -89,11 +82,9 @@ var (
 	ReadReplayRecords             = capture.ReadRecords
 	FitVotes                      = learning.FitVotes
 	DefaultVotesOptions           = learning.DefaultVotesOptions
-	ResolveVotesFloors            = learning.ResolveVotesFloors
 	TrainMatcher                  = learning.TrainMatcher
 	RemeasureMatcher              = learning.RemeasureMatcher
 	DefaultMatcherOptions         = learning.DefaultMatcherOptions
-	ResolveMatcherFloors          = learning.ResolveMatcherFloors
 	ScoreSearchReplay             = learning.ScoreSearchReplay
 	ScoreDiscographyReplay        = learning.ScoreDiscographyReplay
 	NewPostgresEventStore         = persistence.NewPostgresEventStore

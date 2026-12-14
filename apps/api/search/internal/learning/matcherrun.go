@@ -25,7 +25,7 @@ type MatcherRequest struct {
 	Options         MatcherOptions
 }
 
-func TrainMatcher(req MatcherRequest, report io.Writer) error {
+func TrainMatcher(req MatcherRequest, report, gateReport io.Writer) error {
 	in, err := loadMatcherInputs(req)
 	if err != nil {
 		return err
@@ -34,6 +34,10 @@ func TrainMatcher(req MatcherRequest, report io.Writer) error {
 	writeMatcherReport(report, outcome, req.Options)
 	if err != nil {
 		return err
+	}
+	outcome.Gate.Write(gateReport)
+	if !outcome.Gate.Adopt {
+		return nil
 	}
 	return writeModel(req.OutPath, outcome.Document, report)
 }
@@ -117,17 +121,18 @@ func writeMatcherReport(out io.Writer, o MatcherOutcome, opt MatcherOptions) {
 	_ = w.Flush()
 }
 
+func writeReplayLine(w io.Writer, label string, r MatcherReplay) {
+	_, _ = fmt.Fprintf(w, "%s\t#1 %d\tfound %d\tMRR %.3f\tsearch title-oracle duplicates top 10 %d\tsplit pairs %d\tfalse-merge queries %d\tfalse-merge releases %d (%d pages)\n",
+		label, r.AtOne, r.Found, r.MRR, r.OracleTop10, r.SplitPairs, r.FalseMergeQueries, r.FalseMergeReleases, r.FalseMergePages)
+}
+
 func writeMatcherTable(w io.Writer, o MatcherOutcome, opt MatcherOptions) {
 	h := o.Held
 	_, _ = fmt.Fprintf(w, "\nheld-out pairs (%d-fold, grouped)\tpositives %d\tnegatives %d\tlog loss %.4f\tAUC %.4f\tlambda %g\n",
 		opt.Folds, h.Positives, h.Negatives, h.LogLoss, h.AUC, o.Lambda)
-	_, _ = fmt.Fprintf(w, "\nfloors\t#1 >= %d\tfound >= %d\tMRR >= %.3f\n", opt.Floors.AtOne, opt.Floors.Found, opt.Floors.MRR)
-	if c := opt.Floors.Ceilings; c != nil {
-		_, _ = fmt.Fprintf(w, "ceilings\toracle duplicates <= %d\tsplit pairs <= %d\tfalse merges <= %d\n", c.OracleDuplicates, c.SplitPairs, c.FalseMerges)
-	}
-	_, _ = fmt.Fprintf(w, "facts only (no model)\t#1 %d\tfound %d\tMRR %.3f\tsearch title-oracle duplicates top 10 %d\tsplit pairs %d\tfalse-merge queries %d\tfalse-merge releases %d (%d pages)\n",
-		o.Baseline.AtOne, o.Baseline.Found, o.Baseline.MRR, o.Baseline.OracleTop10, o.Baseline.SplitPairs, o.Baseline.FalseMergeQueries, o.Baseline.FalseMergeReleases, o.Baseline.FalseMergePages)
-	_, _ = fmt.Fprintln(w, "\nquantile of held-out positive scores\tcutoff\t#1\tfound\tMRR\toracle duplicates top 10\tsplit pairs\tduplicates\tfalse-merge queries\tfalse-merge releases (pages)\tduplicates + false merges\tfloors met\theld-out same pairs kept\theld-out different pairs merged")
+	writeReplayLine(w, "\nfacts only (no model)", o.Baseline)
+	writeReplayLine(w, "live model as served", o.Live)
+	_, _ = fmt.Fprintln(w, "\nquantile of held-out positive scores\tcutoff\t#1\tfound\tMRR\toracle duplicates top 10\tsplit pairs\tduplicates\tfalse-merge queries\tfalse-merge releases (pages)\tduplicates + false merges\tnot worse than live\theld-out same pairs kept\theld-out different pairs merged")
 	for i, row := range o.Table {
 		mark := ""
 		if i == o.Chosen {

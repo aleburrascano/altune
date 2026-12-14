@@ -83,24 +83,17 @@ func TestRequireVotesForLiveProviders_RefusesAProviderTheVotesDoNotKnowAtAll(t *
 	}
 }
 
-func TestEmbeddedVotesDocument_RecordsTheFloorsItWasHeldToAndNoRefitMayLoosenThem(t *testing.T) {
+func TestEmbeddedVotesDocument_RecordsTheGateItWasMeasuredWithAndTheSourceOfItsMetrics(t *testing.T) {
 	doc, err := wiring.EmbeddedVotesDocument()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	h, f := doc.HeldOut, doc.Floors
-	if len(f.AcceptedRegression) > 0 {
-		return
+	if doc.Gate.BootstrapDraws <= 0 || doc.Gate.IntervalLevel <= 0 || doc.Gate.IntervalLevel >= 1 {
+		t.Errorf("gate = %+v, want a positive draw count and a level strictly between 0 and 1", doc.Gate)
 	}
-	if f.AtOne != h.AtOne || f.MRR != h.MRR || f.OracleDuplicates != h.OracleDuplicates || f.FalseMergeQueries != h.FalseMergeQueries || len(f.WithoutProvider) != len(h.WithoutProvider) {
-		t.Fatalf("floors %+v differ from the held-out %+v with no accepted regression recorded", f, h)
-	}
-	for _, row := range h.WithoutProvider {
-		i := slices.IndexFunc(f.WithoutProvider, func(r votesmodel.FloorRow) bool { return r.Name == row.Name })
-		if i < 0 || f.WithoutProvider[i].AtOne != row.AtOne || f.WithoutProvider[i].MRR != row.MRR {
-			t.Errorf("without %s: floors %+v, held-out %+v", row.Name, f.WithoutProvider, row)
-		}
+	if doc.HeldOut.Source != votesmodel.CrossValidated {
+		t.Errorf("metrics source = %q, want %q", doc.HeldOut.Source, votesmodel.CrossValidated)
 	}
 }
 

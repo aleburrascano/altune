@@ -14,16 +14,19 @@ import (
 var (
 	ErrNoPositives    = errors.New("matchertrain: the captures hold no pair that shares an ISRC or UPC, so there is nothing to learn from")
 	ErrNoNegatives    = errors.New("matchertrain: the captures hold no pair that MusicBrainz facts confirm different, so there is no negative to learn from; the pairs with different ids that it does not know are left out (run with unconfirmed negatives to train on them as unlabeled)")
-	ErrNoCutoff       = errors.New("matchertrain: no cutoff keeps the search and discography replays at their floors, so no model is written")
 	ErrMatcherOptions = errors.New("matchertrain: the options are invalid")
 	errNoServedVotes  = errors.New("matchertrain: the options carry no votes model to replay the search with")
 )
 
 const musicBrainzPrefix = "musicbrainz:"
 
+type MatcherLive struct {
+	Document matchermodel.Document
+	Matcher  domain.Matcher
+}
+
 type MatcherOptions struct {
-	Floors               MatcherFloors
-	Accepted             []string
+	Live                 MatcherLive
 	Folds                int
 	InnerFolds           int
 	Lambdas              []float64
@@ -45,6 +48,7 @@ type CutoffRow struct {
 	Cutoff   float64
 	Replay   MatcherReplay
 	Passes   bool
+	Gate     Gate
 	Merged   PairCounts
 }
 
@@ -79,9 +83,11 @@ type MatcherOutcome struct {
 	Positive int
 	Lambda   float64
 	Baseline MatcherReplay
+	Live     MatcherReplay
 	Table    []CutoffRow
 	Chosen   int
 	Held     matchermodel.HeldOut
+	Gate     Gate
 }
 
 func (o MatcherOptions) validate() error {
@@ -164,10 +170,13 @@ func trainMatcher(in MatcherInputs, opt MatcherOptions, recordings domain.Record
 		return out, err
 	}
 	replays := newReplayData(in.Records, in.Pages, of, opt, recordings)
-	out.Baseline = replays.run(func(int) domain.Matcher { return domain.Matcher{} })
+	out.Baseline = replays.run(func(int) domain.Matcher { return domain.Matcher{} }).replay()
+	live := replays.run(func(int) domain.Matcher { return opt.Live.Matcher })
+	out.Live = live.replay()
 	out.Held = heldOut{labels: labels, scores: scores}.metrics(opt.Folds)
 	positives := positiveScores(labels, scores)
-	out.Table, out.Chosen, err = cutoffTable(replays, foldModels.models, positives, heldOut{labels: labels, scores: scores}, opt)
+	sizes := trainingSizes{live: opt.Live.Document.HeldOut.Positives + opt.Live.Document.HeldOut.Negatives, candidate: len(rows)}
+	out.Table, out.Chosen, err = cutoffTable(replays, foldModels.models, positives, heldOut{labels: labels, scores: scores}, opt, cutoffGate{live: live, hash: in.Hash, sizes: sizes})
 	if err != nil {
 		return out, err
 	}
@@ -178,8 +187,15 @@ func trainMatcher(in MatcherInputs, opt MatcherOptions, recordings domain.Record
 	row := out.Table[out.Chosen]
 	out.Lambda = lambda
 	out.Document = matcherDocument(final, row, in.Hash, out.Held, lambda)
-	out.Document.Floors = matcherFloorsDocument(opt.Floors, opt.Accepted)
+	out.Gate = row.Gate
+	if sameMatcher(out.Document, opt.Live.Document) {
+		out.Gate = NoChange()
+	}
 	return out, nil
+}
+
+func sameMatcher(a, b matchermodel.Document) bool {
+	return slices.Equal(a.Weights, b.Weights) && slices.Equal(a.Means, b.Means) && slices.Equal(a.Scales, b.Scales) && a.Bias == b.Bias && a.Cutoff == b.Cutoff
 }
 
 func replayGroups(in MatcherInputs) []string {
@@ -236,7 +252,18 @@ func finalModel(rows []sample, opt MatcherOptions) (fitted, float64, error) {
 	return m, lambda, err
 }
 
-func cutoffTable(replays replayData, models []fitted, positives []float64, held heldOut, opt MatcherOptions) ([]CutoffRow, int, error) {
+type trainingSizes struct {
+	live      int
+	candidate int
+}
+
+type cutoffGate struct {
+	live  matcherRun
+	hash  string
+	sizes trainingSizes
+}
+
+func cutoffTable(replays replayData, models []fitted, positives []float64, held heldOut, opt MatcherOptions, g cutoffGate) ([]CutoffRow, int, error) {
 	var table []CutoffRow
 	seen := map[float64]bool{}
 	for _, q := range opt.Quantiles {
@@ -245,12 +272,21 @@ func cutoffTable(replays replayData, models []fitted, positives []float64, held 
 			continue
 		}
 		seen[cutoff] = true
-		replay := replays.run(func(fold int) domain.Matcher { return matcherOf(models[fold], cutoff) })
-		table = append(table, CutoffRow{Quantile: q, Cutoff: cutoff, Replay: replay, Passes: opt.Floors.met(replay), Merged: countPairs(held.labels, held.scores, cutoff)})
+		run := replays.run(func(fold int) domain.Matcher { return matcherOf(models[fold], cutoff) })
+		gate, err := Decide(run.measures(g.live), g.hash, g.sizes.live, g.sizes.candidate)
+		if err != nil {
+			return nil, 0, err
+		}
+		table = append(table, CutoffRow{Quantile: q, Cutoff: cutoff, Replay: run.replay(), Passes: gate.NotWorse(), Gate: gate, Merged: countPairs(held.labels, held.scores, cutoff)})
 	}
+	return table, cheapest(table), nil
+}
+
+func cheapest(table []CutoffRow) int {
+	notWorse := slices.ContainsFunc(table, func(r CutoffRow) bool { return r.Passes })
 	chosen := -1
 	for i, row := range table {
-		if !row.Passes {
+		if notWorse && !row.Passes {
 			continue
 		}
 		if chosen < 0 || row.Replay.Cost() < table[chosen].Replay.Cost() ||
@@ -258,10 +294,7 @@ func cutoffTable(replays replayData, models []fitted, positives []float64, held 
 			chosen = i
 		}
 	}
-	if chosen < 0 {
-		return table, chosen, ErrNoCutoff
-	}
-	return table, chosen, nil
+	return chosen
 }
 
 func matcherOf(m fitted, cutoff float64) domain.Matcher {
@@ -300,6 +333,7 @@ func (h heldOut) metrics(folds int) matchermodel.HeldOut {
 
 func matcherDocument(m fitted, row CutoffRow, hash string, held matchermodel.HeldOut, lambda float64) matchermodel.Document {
 	held.Lambda = lambda
+	held.PairSource, held.ReplaySource = matchermodel.CrossValidated, matchermodel.CrossValidated
 	held.SearchAtOne = row.Replay.AtOne
 	held.SearchFound = row.Replay.Found
 	held.SearchMRR = round(row.Replay.MRR)
@@ -314,6 +348,7 @@ func matcherDocument(m fitted, row CutoffRow, hash string, held matchermodel.Hel
 		Cutoff:           row.Cutoff,
 		TrainingDataHash: hash,
 		HeldOut:          held,
+		Gate:             matchermodel.Gate{BootstrapDraws: BootstrapDraws, IntervalLevel: IntervalLevel},
 	}
 }
 

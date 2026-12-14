@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"altune/api/search"
 	"errors"
 	"fmt"
 	"strconv"
@@ -31,37 +30,5 @@ func (g GridFlag) Set(value string) error {
 		out = append(out, v)
 	}
 	*g.Values = out
-	return nil
-}
-
-type WithoutFlag struct {
-	Floors map[string]search.VotesWithoutFloor
-}
-
-func (f *WithoutFlag) String() string {
-	if f == nil {
-		return ""
-	}
-	return fmt.Sprint(f.Floors)
-}
-
-func (f *WithoutFlag) Set(value string) error {
-	name, rest, ok := strings.Cut(value, "=")
-	atOne, mrr, ok2 := strings.Cut(rest, ":")
-	if !ok || !ok2 || name == "" {
-		return fmt.Errorf("%w: want provider=atone:mrr, got %q", ErrFlagValue, value)
-	}
-	n, err := strconv.Atoi(atOne)
-	if err != nil {
-		return fmt.Errorf("%w: %q is not a count of taps: %w", ErrFlagValue, atOne, err)
-	}
-	m, err := strconv.ParseFloat(mrr, 64)
-	if err != nil {
-		return fmt.Errorf("%w: %q is not an MRR: %w", ErrFlagValue, mrr, err)
-	}
-	if f.Floors == nil {
-		f.Floors = map[string]search.VotesWithoutFloor{}
-	}
-	f.Floors[name] = search.VotesWithoutFloor{AtOne: n, MRR: m}
 	return nil
 }

@@ -3,7 +3,6 @@ package learning
 import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
 )
 
 type MatcherReplay struct {
@@ -25,45 +24,31 @@ func (r MatcherReplay) FalseMerges() int { return r.FalseMergeQueries + r.FalseM
 
 func (r MatcherReplay) Cost() int { return r.Duplicates() + r.FalseMerges() }
 
-func (r MatcherReplay) add(o MatcherReplay) MatcherReplay {
-	total := r.Taps + o.Taps
-	mrr := 0.0
-	if total > 0 {
-		mrr = (r.MRR*float64(r.Taps) + o.MRR*float64(o.Taps)) / float64(total)
-	}
+type matcherRun struct {
+	queries []queryOutcome
+	pages   []pageOutcome
+}
+
+func (m matcherRun) replay() MatcherReplay {
 	return MatcherReplay{
-		Taps:        total,
-		AtOne:       r.AtOne + o.AtOne,
-		Found:       r.Found + o.Found,
-		MRR:         mrr,
-		OracleTop10: r.OracleTop10 + o.OracleTop10,
-		SplitPairs:  r.SplitPairs + o.SplitPairs,
+		Taps:        len(m.queries),
+		AtOne:       sum(queryColumn(m.queries, atOne)),
+		Found:       sum(queryColumn(m.queries, found)),
+		MRR:         mean(queryColumn(m.queries, reciprocal)),
+		OracleTop10: sum(queryColumn(m.queries, oracle)),
+		SplitPairs:  sum(pageColumn(m.pages, func(p pageOutcome) float64 { return p.splits })),
 
-		FalseMergeQueries: r.FalseMergeQueries + o.FalseMergeQueries,
-		FalseMergePages:   r.FalseMergePages + o.FalseMergePages,
+		FalseMergeQueries: sum(queryColumn(m.queries, falseMerge)),
+		FalseMergePages:   sum(pageColumn(m.pages, func(p pageOutcome) float64 { return p.falsePages })),
 
-		FalseMergeReleases: r.FalseMergeReleases + o.FalseMergeReleases,
+		FalseMergeReleases: sum(pageColumn(m.pages, func(p pageOutcome) float64 { return p.falseReleases })),
 	}
 }
 
-type MatcherCeilings struct {
-	OracleDuplicates int
-	SplitPairs       int
-	FalseMerges      int
-}
-
-type MatcherFloors struct {
-	AtOne    int
-	Found    int
-	MRR      float64
-	Ceilings *MatcherCeilings
-}
-
-func (f MatcherFloors) met(r MatcherReplay) bool {
-	if f.Ceilings != nil && (r.OracleTop10 > f.Ceilings.OracleDuplicates || r.SplitPairs > f.Ceilings.SplitPairs || r.FalseMerges() > f.Ceilings.FalseMerges) {
-		return false
-	}
-	return r.AtOne >= f.AtOne && r.Found >= f.Found && r.MRR >= f.MRR-MRRTolerance
+func (m matcherRun) measures(live matcherRun) []Measure {
+	measures := searchMeasures(live.queries, m.queries)
+	measures = append(measures, foundMeasure(live.queries, m.queries))
+	return append(measures, pageMeasures(live.pages, m.pages)...)
 }
 
 type replayData struct {
@@ -96,29 +81,12 @@ func newReplayData(records []capture.Record, pages []capture.Page, of folding, o
 	return replays
 }
 
-func (d replayData) run(matcherOf func(fold int) domain.Matcher) MatcherReplay {
-	var total MatcherReplay
+func (d replayData) run(matcherOf func(fold int) domain.Matcher) matcherRun {
+	var total matcherRun
 	for fold := range d.of.k {
-		total = total.add(d.runFold(fold, matcherOf(fold)))
+		model := matcherOf(fold)
+		total.queries = append(total.queries, queryOutcomes(d.records[fold], servedRanker(model, d.votes), nil, d.recordings)...)
+		total.pages = append(total.pages, pageOutcomes(d.pages[fold], model)...)
 	}
 	return total
-}
-
-func (d replayData) runFold(fold int, model domain.Matcher) MatcherReplay {
-	var out MatcherReplay
-	if recs := d.records[fold]; len(recs) > 0 {
-		served := Ranker{Name: "served", Rank: func(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
-			return service.RankAsServed(perProvider, queryNorm, service.RankOptions{Matcher: model, Votes: d.votes})
-		}}
-		c := CompareAgainst(recs, served, nil, d.recordings)
-		s := c.Scores[0]
-		out = MatcherReplay{Taps: s.Taps, AtOne: s.AtOne, Found: s.Found, MRR: s.MRR, OracleTop10: c.Oracle.InTop10, FalseMergeQueries: c.FalseMerges.Queries}
-	}
-	if pages := d.pages[fold]; len(pages) > 0 {
-		scored := evaluateDiscography(pages, model)
-		out.SplitPairs = scored.SplitPairs
-		out.FalseMergePages = scored.FalseMergePages
-		out.FalseMergeReleases = scored.FalseMerges
-	}
-	return out
 }

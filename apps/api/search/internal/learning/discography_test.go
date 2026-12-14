@@ -68,7 +68,7 @@ func TestScore_CountsMergedReleasesSingleProviderReleasesAndTheSplitPairsThatSta
 }
 
 func TestScore_ScoresWithFactsNextToWithoutWhenAPageCarriesFacts(t *testing.T) {
-	page := capture.Page{
+	page := search.ReplayPage{
 		Seed: "deezer:1",
 		Listings: []capture.Listing{
 			{Provider: "deezer", Releases: []search.SearchResult{album(t, "Night Songs", "", "deezer", "d1")}},

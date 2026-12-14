@@ -9,8 +9,6 @@ type VotesOptions struct {
 	InnerFolds int
 	Lambdas    []float64
 	Drops      []float64
-	Floors     VotesFloors
-	Accepted   []string
 }
 
 func DefaultVotesOptions() VotesOptions {

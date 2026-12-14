@@ -3,6 +3,7 @@ package searchreplay_test
 import (
 	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/search"
+	"altune/api/search/searchtest"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -23,7 +24,7 @@ func track(title, artist string) search.SearchResult {
 
 func tapLine(t *testing.T, query string, tapped search.SearchResult) string {
 	t.Helper()
-	line, err := json.Marshal(search.ReplayTap{QueryNorm: query, Title: tapped.Title, Subtitle: tapped.Subtitle, Signature: search.ResultSignature(tapped)})
+	line, err := json.Marshal(search.ReplayTap{QueryNorm: query, Title: tapped.Title, Subtitle: tapped.Subtitle, Signature: searchtest.ResultSignature(tapped)})
 	if err != nil {
 		t.Fatal(err)
 	}

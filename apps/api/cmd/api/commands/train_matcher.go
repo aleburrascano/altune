@@ -7,24 +7,17 @@ import (
 	"io"
 )
 
-func remeasureMatcher(req search.MatcherTrainRequest, live search.MatcherDocument, asked search.MatcherAsked, report io.Writer) error {
-	model, err := search.EmbeddedMatcher()
-	if err != nil {
-		return fmt.Errorf("search-train-matcher: %w", err)
-	}
-	if err := search.RemeasureMatcher(req, live, model, asked.AcceptRegression, report); err != nil {
-		return fmt.Errorf("search-train-matcher: %w", err)
-	}
-	return nil
-}
-
 var errTrainFlags = errors.New("search-train-matcher: -search, -discography and -out are required")
 
-func RunSearchTrainMatcher(req search.MatcherTrainRequest, asked search.MatcherAsked, report io.Writer) error {
+func RunSearchTrainMatcher(req search.MatcherTrainRequest, report, gateReport io.Writer) error {
 	if req.SearchPath == "" || req.DiscographyPath == "" || req.OutPath == "" {
 		return errTrainFlags
 	}
-	live, err := search.EmbeddedMatcherDocument()
+	doc, err := search.EmbeddedMatcherDocument()
+	if err != nil {
+		return fmt.Errorf("search-train-matcher: %w", err)
+	}
+	model, err := search.EmbeddedMatcher()
 	if err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
@@ -33,15 +26,16 @@ func RunSearchTrainMatcher(req search.MatcherTrainRequest, asked search.MatcherA
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
 	req.Options.Votes = votes
+	req.Options.Live = search.MatcherLive{Document: doc, Matcher: model}
+	return trainOrRemeasure(req, report, gateReport)
+}
+
+func trainOrRemeasure(req search.MatcherTrainRequest, report, gateReport io.Writer) error {
+	run := func() error { return search.TrainMatcher(req, report, gateReport) }
 	if req.Remeasure {
-		return remeasureMatcher(req, live, asked, report)
+		run = func() error { return search.RemeasureMatcher(req, report) }
 	}
-	floors, accepted, err := search.ResolveMatcherFloors(live, asked)
-	if err != nil {
-		return fmt.Errorf("search-train-matcher: %w", err)
-	}
-	req.Options.Floors, req.Options.Accepted = floors, accepted
-	if err := search.TrainMatcher(req, report); err != nil {
+	if err := run(); err != nil {
 		return fmt.Errorf("search-train-matcher: %w", err)
 	}
 	return nil

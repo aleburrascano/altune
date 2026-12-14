@@ -20,6 +20,7 @@ type Row struct {
 }
 
 type HeldOut struct {
+	Source            string    `json:"metrics_source"`
 	Folds             int       `json:"folds"`
 	Lambda            float64   `json:"lambda"`
 	DropProbability   float64   `json:"drop_probability"`
@@ -34,19 +35,11 @@ type HeldOut struct {
 	FoldDrops         []float64 `json:"fold_drop_probabilities"`
 }
 
-type FloorRow struct {
-	Name  string  `json:"name"`
-	AtOne int     `json:"at_one"`
-	MRR   float64 `json:"mrr"`
-}
+const CrossValidated = "cross_validated"
 
-type Floors struct {
-	AtOne              int        `json:"at_one"`
-	MRR                float64    `json:"mrr"`
-	OracleDuplicates   int        `json:"search_oracle_duplicates_top10"`
-	FalseMergeQueries  int        `json:"false_merge_queries"`
-	WithoutProvider    []FloorRow `json:"without_provider"`
-	AcceptedRegression []string   `json:"accepted_regression,omitempty"`
+type Gate struct {
+	BootstrapDraws int     `json:"bootstrap_draws"`
+	IntervalLevel  float64 `json:"interval_level"`
 }
 
 type Document struct {
@@ -55,7 +48,7 @@ type Document struct {
 	Weights          []float64 `json:"weights"`
 	TrainingDataHash string    `json:"training_data_hash"`
 	HeldOut          HeldOut   `json:"held_out"`
-	Floors           Floors    `json:"floors"`
+	Gate             Gate      `json:"gate"`
 }
 
 func Parse(raw []byte) (Document, domain.Votes, error) {

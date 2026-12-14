@@ -72,6 +72,8 @@
   "cutoff": 0.16385103792813627,
   "training_data_hash": "fb5029392fcf46dde952fc85611d7a8f5284b6e860723986b79ff66a797a3f41",
   "held_out": {
+    "pair_metrics_source": "cross_validated",
+    "replay_metrics_source": "in_sample",
     "folds": 5,
     "lambda": 0.001,
     "positives": 6090,
@@ -85,17 +87,8 @@
     "discography_split_pairs": 174,
     "false_merges": 51
   },
-  "floors": {
-    "search_at_one": 142,
-    "search_found": 198,
-    "search_mrr": 0.711543,
-    "search_oracle_duplicates_top10": 14,
-    "discography_split_pairs": 174,
-    "false_merges": 51,
-    "accepted_regression": [
-      "MRR",
-      "title-oracle duplicates",
-      "split pairs"
-    ]
+  "gate": {
+    "bootstrap_draws": 10000,
+    "interval_level": 0.95
   }
 }

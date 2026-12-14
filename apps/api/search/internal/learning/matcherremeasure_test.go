@@ -1,6 +1,8 @@
 package learning_test
 
 import (
+	"altune/api/search"
+	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/learning"
@@ -27,12 +29,14 @@ func trainedModel(t *testing.T) (learning.MatcherInputs, matchermodel.Document, 
 	return in, doc, model
 }
 
-func TestRemeasure_KeepsTheWeightsAndCutoffAndWritesWhatTheModelNowScores(t *testing.T) {
+func TestRemeasure_KeepsTheWeightsAndCutoffAndWritesWhatTheModelNowScoresLabeledInSample(t *testing.T) {
 	in, live, model := trainedModel(t)
 	live.HeldOut.SearchAtOne, live.HeldOut.SearchFound, live.HeldOut.SearchMRR = 0, 0, 0
 	live.HeldOut.SearchDupTop10, live.HeldOut.SplitPairs, live.HeldOut.FalseMerges = 1000, 1000, 1000
+	opt := options()
+	opt.Live = learning.MatcherLive{Document: live, Matcher: model}
 
-	out, err := learning.Remeasure(in, live, model, options(), false)
+	out, err := learning.Remeasure(in, opt)
 	if err != nil {
 		t.Fatalf("Remeasure: %v", err)
 	}
@@ -48,25 +52,51 @@ func TestRemeasure_KeepsTheWeightsAndCutoffAndWritesWhatTheModelNowScores(t *tes
 	if r.Taps == 0 || got.HeldOut.SearchAtOne != r.AtOne || got.HeldOut.SearchFound != r.Found || got.HeldOut.SearchDupTop10 != r.OracleTop10 || got.HeldOut.SplitPairs != r.SplitPairs || got.HeldOut.FalseMerges != r.FalseMerges() {
 		t.Errorf("held_out %+v does not hold the replay %+v", got.HeldOut, r)
 	}
-	f := got.Floors
-	if f.AtOne != r.AtOne || f.Found != r.Found || f.SearchDupTop10 != r.OracleTop10 || f.SplitPairs != r.SplitPairs || f.FalseMerges != r.FalseMerges() || len(f.AcceptedRegression) != 0 {
-		t.Errorf("floors %+v are not the replay %+v", f, r)
+	if got.HeldOut.ReplaySource != matchermodel.InSample || got.HeldOut.PairSource != matchermodel.CrossValidated {
+		t.Errorf("sources = %q and %q, want the replay in_sample beside cross_validated pair metrics", got.HeldOut.ReplaySource, got.HeldOut.PairSource)
+	}
+	if got.Gate.BootstrapDraws != learning.BootstrapDraws || got.Gate.IntervalLevel != learning.IntervalLevel {
+		t.Errorf("gate = %+v, want the constants the gate runs with", got.Gate)
 	}
 }
 
-func TestRemeasure_AModelThatNowScoresBelowItsRecordedNumbersNeedsAcceptRegressionAndTheDocumentRecordsIt(t *testing.T) {
-	in, live, model := trainedModel(t)
-	live.HeldOut.SearchAtOne = 1_000_000
-
-	if _, err := learning.Remeasure(in, live, model, options(), false); !errors.Is(err, learning.ErrLoosened) {
-		t.Fatalf("err = %v, want ErrLoosened", err)
+func TestRemeasure_AQueryThatAppearsTwiceInTheCaptureCountsItsDuplicatesOnce(t *testing.T) {
+	rec := capture.Record{
+		Tap: capture.Tap{QueryNorm: "same title", Signature: "sig", Title: "Same Title"},
+		Providers: [][]search.SearchResult{
+			{result(t, search.ResultKindTrack, "Same Title", "deezer", "d1", isrc(1))},
+			{result(t, search.ResultKindTrack, "Same Title", "applemusic", "a1", isrc(2))},
+		},
 	}
+	opt := options()
+	opt.Live = learning.MatcherLive{Document: matchermodel.Document{TrainingDataHash: "h"}}
 
-	out, err := learning.Remeasure(in, live, model, options(), true)
+	once, err := learning.Remeasure(learning.MatcherInputs{Records: []capture.Record{rec}, Hash: "h"}, opt)
 	if err != nil {
-		t.Fatalf("Remeasure with accept: %v", err)
+		t.Fatal(err)
 	}
-	if len(out.Document.Floors.AcceptedRegression) == 0 {
-		t.Error("the document does not record the accepted regression")
+	twice, err := learning.Remeasure(learning.MatcherInputs{Records: []capture.Record{rec, rec}, Hash: "h"}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if once.Replay.OracleTop10 != 1 || twice.Replay.OracleTop10 != 1 || twice.Replay.Taps != 2 {
+		t.Errorf("duplicates once %d, twice %d, taps %d, want 1, 1 and 2", once.Replay.OracleTop10, twice.Replay.OracleTop10, twice.Replay.Taps)
+	}
+}
+
+func TestRemeasure_RefusesCapturesThatAreNotTheOnesTheModelWasTrainedOn(t *testing.T) {
+	in, live, model := trainedModel(t)
+	in.Hash = "another capture"
+	opt := options()
+	opt.Live = learning.MatcherLive{Document: live, Matcher: model}
+
+	out, err := learning.Remeasure(in, opt)
+
+	if !errors.Is(err, learning.ErrCapturesChanged) {
+		t.Fatalf("err = %v, want ErrCapturesChanged", err)
+	}
+	if out.Document.Weights != nil {
+		t.Errorf("a document came back with the refusal: %+v", out.Document)
 	}
 }

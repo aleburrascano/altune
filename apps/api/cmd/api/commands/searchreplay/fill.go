@@ -75,6 +75,7 @@ func smallest(values []string) string {
 }
 
 func (c *FactCache) FillCapture(ctx context.Context, in io.Reader, out, report io.Writer) (int, error) {
+	var records []Record
 	records, err := search.ReadReplayRecords(in)
 	if err != nil {
 		return 0, fmt.Errorf("read the capture: %w", err)
