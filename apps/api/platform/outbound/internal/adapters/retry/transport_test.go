@@ -199,7 +199,7 @@ func TestTransport_ABackgroundHostStopsAfter403AndOpensAgainOnALiveSuccess(t *te
 		otherHost := statusOf(t, rt, hostReq(t, background, "api.music.apple.com"))
 		callsWhileHalted := f.calls
 		live := statusOf(t, rt, hostReq(t, t.Context(), "api.deezer.com"))
-		again := statusOf(t, rt, hostReq(t, background, "api.deezer.com"))
+		again := errOf(rt, hostReq(t, background, "api.deezer.com"))
 
 		if first != throttle || !errors.Is(refused, pacing.ErrBackgroundHalted) || !errors.Is(refused, pacing.ErrNoSpareCapacity) {
 			t.Fatalf("%d: first=%d, second background err=%v, want the host halted for the background lane", throttle, first, refused)
@@ -207,8 +207,8 @@ func TestTransport_ABackgroundHostStopsAfter403AndOpensAgainOnALiveSuccess(t *te
 		if callsWhileHalted != 2 || otherHost != 200 {
 			t.Fatalf("%d: calls while halted = %d (other host %d), want the halted host not called and another host unaffected", throttle, callsWhileHalted, otherHost)
 		}
-		if live != 200 || again != 200 || f.calls != 4 {
-			t.Fatalf("%d: live=%d background after=%d calls=%d, want a live success to reopen the lane", throttle, live, again, f.calls)
+		if live != 200 || errors.Is(again, pacing.ErrBackgroundHalted) || !errors.Is(again, pacing.ErrNoSpareCapacity) || f.calls != 3 {
+			t.Fatalf("%d: live=%d background after=%v calls=%d, want a live success to reopen the lane, which then refuses only for want of a full bucket", throttle, live, again, f.calls)
 		}
 	}
 }

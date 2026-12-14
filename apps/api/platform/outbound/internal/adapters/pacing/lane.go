@@ -47,7 +47,8 @@ func (l *hostLimiter) takeSpare(ctx context.Context) error {
 	if l.backgroundHalted {
 		return ErrBackgroundHalted
 	}
-	if !l.limiter.AllowN(l.now(), 1) {
+	now := l.now()
+	if l.limiter.TokensAt(now) < float64(l.limiter.Burst()) || !l.limiter.AllowN(now, 1) {
 		return ErrNoSpareCapacity
 	}
 	return nil

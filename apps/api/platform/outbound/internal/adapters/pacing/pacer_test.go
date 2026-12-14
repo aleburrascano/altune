@@ -402,20 +402,84 @@ func TestPacer_ABackgroundRequestIsRefusedWhenItWouldHaveToWait(t *testing.T) {
 	})
 }
 
-func TestPacer_ABackgroundRequestTakesASpareSlotAndLeavesTheNextLiveOneItsWait(t *testing.T) {
+func TestPacer_ALiveRequestAfterABackgroundOneWaitsNoLongerThanWithNoBackgroundTraffic(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
+		alone := newPacer(t)
+		baseline := waitOn(t.Context(), t, alone, "api.deezer.com")
+
 		p := newPacer(t)
+		background := waitOn(pacing.Background(t.Context()), t, p, "api.deezer.com")
+		live := waitOn(t.Context(), t, p, "api.deezer.com")
 
-		first := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
-		live := waitOn(t.Context(), t, p, "musicbrainz.org")
-
-		if first.err != nil || first.elapsed != 0 {
-			t.Fatalf("background request with spare capacity: waited %v, err %v", first.elapsed, first.err)
+		if background.err != nil || background.elapsed != 0 {
+			t.Fatalf("background request on a full bucket: waited %v, err %v", background.elapsed, background.err)
 		}
-		if live.err != nil || live.elapsed != time.Second {
-			t.Fatalf("live request after it waited %v (err %v), want one interval", live.elapsed, live.err)
+		if live.err != nil || live.elapsed > baseline.elapsed {
+			t.Fatalf("live request after a background one waited %v (err %v), want no more than the %v it waits with no background traffic", live.elapsed, live.err, baseline.elapsed)
 		}
 	})
+}
+
+func TestPacer_ABackgroundRequestIsRefusedOnceALiveOneHasTakenFromTheBucket(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		waitOn(t.Context(), t, p, "api.deezer.com")
+
+		r := waitOn(pacing.Background(t.Context()), t, p, "api.deezer.com")
+
+		if !errors.Is(r.err, pacing.ErrNoSpareCapacity) || r.elapsed != 0 {
+			t.Fatalf("waited %v with err %v, want an immediate ErrNoSpareCapacity while the bucket is not full", r.elapsed, r.err)
+		}
+	})
+}
+
+func TestPacer_ABusyBackgroundQueueNeverMakesLiveBurstsWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		ctx, stop := context.WithCancel(t.Context())
+		queue := timingtest.NewGroup(t)
+		var counts queueCounts
+		queue.Go(ctx, func() { counts = busyBackgroundQueue(ctx, t, p) })
+
+		for round := 0; round < 5; round++ {
+			if err := clock.Sleep(t.Context(), time.Second); err != nil {
+				t.Fatal(err)
+			}
+			assertLiveBurstDoesNotWait(t, p, 3, round)
+		}
+		stop()
+		queue.Wait()
+
+		if counts.served == 0 || counts.refused == 0 {
+			t.Fatalf("background requests served %d and refused %d, want the queue to use spare capacity and be refused when there is none", counts.served, counts.refused)
+		}
+	})
+}
+
+type queueCounts struct{ served, refused int }
+
+func busyBackgroundQueue(ctx context.Context, t *testing.T, p *pacing.Pacer) queueCounts {
+	var counts queueCounts
+	for ctx.Err() == nil {
+		r := waitOn(pacing.Background(ctx), t, p, "api.deezer.com")
+		switch {
+		case r.err == nil:
+			counts.served++
+		case errors.Is(r.err, pacing.ErrNoSpareCapacity):
+			counts.refused++
+		}
+		_ = clock.Sleep(ctx, 20*time.Millisecond)
+	}
+	return counts
+}
+
+func assertLiveBurstDoesNotWait(t *testing.T, p *pacing.Pacer, size, round int) {
+	t.Helper()
+	for i := 0; i < size; i++ {
+		if r := waitOn(t.Context(), t, p, "api.deezer.com"); r.err != nil || r.elapsed != 0 {
+			t.Fatalf("round %d: live request %d waited %v (err %v) behind a busy background queue, want no wait", round, i+1, r.elapsed, r.err)
+		}
+	}
 }
 
 func TestPacer_ARefusedBackgroundRequestKeepsNoSlotFromALiveOne(t *testing.T) {
