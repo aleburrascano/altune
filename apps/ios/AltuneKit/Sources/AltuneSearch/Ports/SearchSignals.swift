@@ -4,11 +4,21 @@ public struct ShownResult: Equatable, Sendable {
     public let resultSignature: String?
     public let provider: String?
     public let confidence: String?
+    public let externalID: String?
+    public let isTop: Bool
 
-    public init(resultSignature: String?, provider: String?, confidence: String?) {
+    public init(
+        resultSignature: String?,
+        provider: String?,
+        confidence: String?,
+        externalID: String? = nil,
+        isTop: Bool = false
+    ) {
         self.resultSignature = resultSignature
         self.provider = provider
         self.confidence = confidence
+        self.externalID = externalID
+        self.isTop = isTop
     }
 }
 
@@ -49,6 +59,9 @@ public struct SearchSignals: Sendable {
     public var pageRequested: @MainActor @Sendable (_ searchID: String?) -> SignalFinish
     public var historyRead: @MainActor @Sendable (_ reappeared: Int, _ afterClear: Bool) -> Void
     public var rowShowsBusy: @MainActor @Sendable (_ key: String) -> Void
+    public var resultsListed:
+        @MainActor @Sendable (_ searchID: String, _ results: [ShownResult]) -> Void
+    public var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: String) -> Void
 
     public init(
         resultsShown: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
@@ -63,9 +76,13 @@ public struct SearchSignals: Sendable {
         searchLeft: @escaping @MainActor @Sendable (String) -> Void = { _ in },
         pageRequested: @escaping @MainActor @Sendable (String?) -> SignalFinish = { _ in {} },
         historyRead: @escaping @MainActor @Sendable (Int, Bool) -> Void = { _, _ in },
-        rowShowsBusy: @escaping @MainActor @Sendable (String) -> Void = { _ in }
+        rowShowsBusy: @escaping @MainActor @Sendable (String) -> Void = { _ in },
+        resultsListed: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
+        resultAdded: @escaping @MainActor @Sendable (Hit, String) -> Void = { _, _ in }
     ) {
         self.rowShowsBusy = rowShowsBusy
+        self.resultsListed = resultsListed
+        self.resultAdded = resultAdded
         self.resultsShown = resultsShown
         self.trackCreated = trackCreated
         self.addFailed = addFailed

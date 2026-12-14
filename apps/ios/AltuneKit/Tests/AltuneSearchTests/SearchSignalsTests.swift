@@ -5,8 +5,20 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
+final class IssuedIDs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func next() -> String {
+        lock.withLock {
+            count += 1
+            return "id-\(count)"
+        }
+    }
+}
+
 @MainActor
-private final class Seen {
+final class Seen {
     var typed = 0
     var shown: [(searchID: String, count: Int)] = []
     var created: [String] = []
@@ -21,6 +33,8 @@ private final class Seen {
     var pagesFinished = 0
     var history: [String] = []
     var busy: [String] = []
+    var listed: [(searchID: String, count: Int)] = []
+    var added: [String] = []
 
     var signals: SearchSignals {
         SearchSignals(
@@ -41,7 +55,9 @@ private final class Seen {
             historyRead: { [self] reappeared, afterClear in
                 history.append("\(reappeared)/\(afterClear)")
             },
-            rowShowsBusy: { [self] key in busy.append(key) })
+            rowShowsBusy: { [self] key in busy.append(key) },
+            resultsListed: { [self] searchID, results in listed.append((searchID, results.count)) },
+            resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID)") })
     }
 }
 

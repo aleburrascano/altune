@@ -125,6 +125,7 @@ public final class RowActions {
             } else {
                 let saved = try await addTrack(hit, key: key)
                 signals.trackCreated(key, saved.id)
+                if let searchID = originID() { signals.resultAdded(hit, searchID) }
                 added = true
             }
         } catch {
