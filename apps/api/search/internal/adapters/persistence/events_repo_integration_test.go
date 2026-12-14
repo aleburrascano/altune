@@ -11,10 +11,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -194,6 +196,183 @@ func newEventTestUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool) ids
 			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 	return userId
+}
+
+type signalSearch struct {
+	t     *testing.T
+	store *persistence.PostgresEventStore
+	user  ids.UserId
+	id    domain.SearchID
+	query string
+	at    time.Time
+}
+
+func startSearch(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, user ids.UserId, query string, at time.Time, shown ...string) *signalSearch {
+	t.Helper()
+	s := &signalSearch{t: t, store: store, user: user, id: domain.SearchID(ids.Real().String()), query: query, at: at}
+	payload, err := domain.NewEventPayload(domain.Field(domain.PayloadKeyShownSignatures, shown))
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendOrFatal(ctx, t, store, domain.InteractionEvent{UserId: user, Type: domain.InteractionTypeSearchPerformed, SearchId: s.id, QueryNorm: query, OccurredAt: at, Payload: payload})
+	return s
+}
+
+func (s *signalSearch) then(kind domain.InteractionType, after time.Duration, fields ...domain.PayloadField) {
+	s.t.Helper()
+	payload, err := domain.NewEventPayload(fields...)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	appendOrFatal(s.t.Context(), s.t, s.store, domain.InteractionEvent{UserId: s.user, Type: kind, SearchId: s.id, QueryNorm: s.query, Payload: payload, OccurredAt: s.at.Add(after)})
+}
+
+func (s *signalSearch) click(signature string, position int, after time.Duration) {
+	s.t.Helper()
+	s.then(domain.InteractionTypeResultClicked, after,
+		domain.Field(domain.PayloadKeyResultSignature, signature), domain.Field("kind", "track"), domain.Field("position", position))
+}
+
+func (s *signalSearch) pick(signature string, position int, via string, after time.Duration) {
+	s.t.Helper()
+	s.then(domain.InteractionTypeResultPicked, after,
+		domain.Field(domain.PayloadKeyResultSignature, signature), domain.Field("position", position), domain.Field("kind", "track"), domain.Field("via", via))
+}
+
+func (s *signalSearch) pickWithoutSignature(position int, after time.Duration) {
+	s.t.Helper()
+	s.then(domain.InteractionTypeResultPicked, after, domain.Field("position", position), domain.Field("kind", "track"), domain.Field("via", "click"))
+}
+
+func (s *signalSearch) end(refinedMs int, noPick bool, after time.Duration) {
+	s.t.Helper()
+	s.then(domain.InteractionTypeSearchEnded, after, domain.Field("refined_ms", refinedMs), domain.Field("no_pick", noPick))
+}
+
+func signalsOf(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, tag string) domain.Signals {
+	t.Helper()
+	all, err := store.Signals(ctx)
+	if err != nil {
+		t.Fatalf("Signals: %v", err)
+	}
+	var mine domain.Signals
+	for _, tap := range all.Taps {
+		if strings.HasPrefix(tap.QueryNorm, tag) {
+			mine.Taps = append(mine.Taps, tap)
+		}
+	}
+	for _, refusal := range all.Refusals {
+		if strings.HasPrefix(refusal.QueryNorm, tag) {
+			mine.Refusals = append(mine.Refusals, refusal)
+		}
+	}
+	return mine
+}
+
+func TestPostgresEventStore_Signals_ClickAndPickOfOneResultInOneSearchAreOneTapAndTwoSearchesAreTwo(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	tag := "tap-" + ids.Real().String() + " "
+	base := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
+	first := startSearch(ctx, t, store, user, tag+"a", base, "track|a|x", "track|a|y")
+	first.click("track|a|y", 1, time.Second)
+	first.pick("track|a|y", 1, "click", 2*time.Second)
+	second := startSearch(ctx, t, store, user, tag+"a", base.Add(time.Hour), "track|a|x", "track|a|y")
+	second.click("track|a|y", 1, time.Second)
+
+	got := signalsOf(ctx, t, store, tag)
+
+	if len(got.Taps) != 2 {
+		t.Fatalf("taps = %+v, want one per search and result", got.Taps)
+	}
+	if !got.Taps[0].At.Equal(base.Add(time.Second)) && !got.Taps[1].At.Equal(base.Add(time.Second)) {
+		t.Errorf("taps = %+v, want the earliest event of the click and pick kept", got.Taps)
+	}
+}
+
+func TestPostgresEventStore_Signals_APickIsNamedByItsSignatureNeverByItsPosition(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	tag := "pick-" + ids.Real().String() + " "
+	base := time.Date(2099, 2, 1, 0, 0, 0, 0, time.UTC)
+	sectionRelative := startSearch(ctx, t, store, user, tag+"section", base, "track|p|x", "track|p|y", "track|p|z")
+	sectionRelative.pick("track|p|z", 0, "click", time.Second)
+	added := startSearch(ctx, t, store, user, tag+"added", base.Add(time.Hour), "track|q|x", "track|q|y")
+	added.pick("track|q|y", 0, "library_add", time.Second)
+	noSignature := startSearch(ctx, t, store, user, tag+"nosig", base.Add(2*time.Hour), "track|r|x", "track|r|y")
+	noSignature.pickWithoutSignature(0, time.Second)
+	unknown := startSearch(ctx, t, store, user, tag+"unknown via", base.Add(3*time.Hour), "track|s|x")
+	unknown.pick("track|s|x", 0, "swipe", time.Second)
+
+	got := signalsOf(ctx, t, store, tag)
+
+	signatures := map[string]string{}
+	for _, tap := range got.Taps {
+		signatures[tap.QueryNorm] = tap.Signature
+	}
+	want := map[string]string{tag + "section": "track|p|z", tag + "added": "track|q|y"}
+	if !maps.Equal(signatures, want) {
+		t.Errorf("taps by query = %v, want %v: a section-relative position, a missing signature and an unknown via name nothing but the signature a pick carries", signatures, want)
+	}
+}
+
+func TestPostgresEventStore_Signals_ARefineWithoutAPickRefusesTheTopShownResult(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	tag := "refine-" + ids.Real().String() + " "
+	base := time.Date(2099, 3, 1, 0, 0, 0, 0, time.UTC)
+	refined := startSearch(ctx, t, store, user, tag+"refined", base, "track|top|x", "track|next|x")
+	refined.end(4200, true, 5*time.Second)
+	left := startSearch(ctx, t, store, user, tag+"left", base.Add(time.Hour), "track|left|x")
+	left.then(domain.InteractionTypeSearchEnded, time.Second, domain.Field("no_pick", true))
+	picked := startSearch(ctx, t, store, user, tag+"picked", base.Add(2*time.Hour), "track|picked|x")
+	picked.pick("track|picked|x", 0, "click", time.Second)
+	picked.end(900, false, 2*time.Second)
+	clickedThenRefined := startSearch(ctx, t, store, user, tag+"clicked", base.Add(3*time.Hour), "track|c|x")
+	clickedThenRefined.click("track|c|x", 0, time.Second)
+	clickedThenRefined.end(900, true, 2*time.Second)
+
+	got := signalsOf(ctx, t, store, tag)
+
+	if len(got.Refusals) != 1 {
+		t.Fatalf("refusals = %+v, want only the search that was refined with no pick", got.Refusals)
+	}
+	refusal := got.Refusals[0]
+	if refusal.QueryNorm != tag+"refined" || refusal.Signature != "track|top|x" || !refusal.At.Equal(base.Add(5*time.Second)) || refusal.SearchID != refined.id {
+		t.Errorf("refusal = %+v, want the top shown result of the refined search at the time it ended", refusal)
+	}
+}
+
+func TestPostgresEventStore_Signals_SkipsAClickWhoseQueryTextIsGone(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	tag := "erased-" + ids.Real().String() + " "
+	base := time.Date(2099, 6, 1, 0, 0, 0, 0, time.UTC)
+	kept := startSearch(ctx, t, store, user, tag+"kept", base, "track|k|x")
+	kept.click("track|k|x", 0, time.Second)
+	erased := startSearch(ctx, t, store, user, tag+"erased", base.Add(time.Hour), "track|e|x")
+	erased.click("track|e|x", 0, time.Second)
+	if _, err := pool.Exec(ctx, `UPDATE search_events SET query_norm = NULL WHERE user_id = $1 AND query_norm = $2`, user.UUID(), tag+"erased"); err != nil {
+		t.Fatal(err)
+	}
+
+	taps := signalsOf(ctx, t, store, tag).Taps
+
+	if len(taps) != 1 || taps[0].QueryNorm != tag+"kept" {
+		t.Errorf("taps = %+v, want the erased query skipped", taps)
+	}
 }
 
 func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {

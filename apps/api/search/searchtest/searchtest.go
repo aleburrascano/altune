@@ -23,6 +23,7 @@ type (
 	ProviderLink            = domain.ProviderLink
 	ProviderExternalID      = domain.ProviderExternalID
 	MusicBrainzID           = domain.MusicBrainzID
+	ModelRegistry           = memory.ModelRegistry
 	DeezerArtistID          = domain.DeezerArtistID
 	ProviderMetricsSnapshot = telemetry.Snapshot
 	SearchProvider          = ports.SearchProvider
@@ -44,6 +45,7 @@ var (
 	NewResult            = memory.NewResult
 	NewTracker           = memory.NewTracker
 	NewUnreleasedService = service.NewUnreleasedService
+	ResultSignature      = domain.ResultSignature
 	SearchProviders      = domain.SearchProviders
 	WithAlbum            = memory.WithAlbum
 	WithDuration         = memory.WithDuration

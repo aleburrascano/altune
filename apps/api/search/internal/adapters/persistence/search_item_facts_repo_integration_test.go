@@ -77,6 +77,45 @@ func TestPostgresFactsRepository_TwoOverlappingObservesInOppositeOrdersNeitherDe
 	}
 }
 
+func TestPostgresFactsRepository_RecordingsOfISRCs_ReadsOnlyMusicBrainzTrackRecordingsOfTheAskedCodes(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	repo := persistence.NewPostgresFactsRepository(pool, clock.Now)
+	ctx := t.Context()
+	cleanup := func() {
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_item_facts WHERE external_id LIKE 'recording-%'`)
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	observe := func(provider domain.Provider, id, isrc string) domain.Observation {
+		return domain.Observation{
+			Ref:    domain.SourceRef{Provider: provider, ExternalID: domain.ProviderExternalID(id), Kind: domain.ResultKindTrack},
+			Origin: domain.FactOriginDetail, Facts: domain.ItemFacts{ISRCs: []string{isrc}},
+		}
+	}
+	err := repo.Observe(ctx, []domain.Observation{
+		observe(domain.ProviderMusicBrainz, "recording-a", "USRC17000001"),
+		observe(domain.ProviderMusicBrainz, "recording-b", "USRC17000002"),
+		observe(domain.ProviderDeezer, "recording-deezer", "USRC17000001"),
+	})
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+
+	got, err := repo.RecordingsOfISRCs(ctx, []string{"USRC17000001", "USRC17000099"})
+	if err != nil {
+		t.Fatalf("RecordingsOfISRCs: %v", err)
+	}
+
+	if len(got) != 1 || !slices.Equal(got["USRC17000001"], []string{"recording-a"}) {
+		t.Errorf("index = %v, want only the MusicBrainz recording of the one known code", got)
+	}
+	empty, err := repo.RecordingsOfISRCs(ctx, nil)
+	if err != nil || len(empty) != 0 {
+		t.Errorf("no codes gave %v, %v, want an empty index", empty, err)
+	}
+}
+
 func TestPostgresFactsRepository_TwoOverlappingObservesOfDifferentValuesLeaveOneActiveValuePerItem(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	repo := persistence.NewPostgresFactsRepository(dbtest.Pool(t), clock.Now)

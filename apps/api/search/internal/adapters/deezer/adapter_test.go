@@ -703,8 +703,12 @@ func TestDeezerAdapter_LookupTrackFeatured_malformedErrorFieldDecodesTheBody(t *
 			defer server.Close()
 
 			adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-			if _, err := adapter.LookupTrackFeatured(t.Context(), "123"); err != nil {
+			featured, err := adapter.LookupTrackFeatured(t.Context(), "123")
+			if err != nil {
 				t.Fatalf("a malformed error field must not be read as a Deezer error, got %v", err)
+			}
+			if len(featured) != 1 || featured[0].Name != "Guest" || featured[0].DeezerID != 7 {
+				t.Errorf("featured = %+v, want the one featured artist Guest (7) decoded from the body", featured)
 			}
 		})
 	}

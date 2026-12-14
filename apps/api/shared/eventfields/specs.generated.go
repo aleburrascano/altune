@@ -634,6 +634,7 @@ var specs = map[string][]fieldSpec{
 		{Name: "section", Kind: kindEnum, Values: []string{"top", "tracks", "albums", "artists", "discover"}},
 		{Name: "was_top_result", Kind: kindBoolean},
 		{Name: "via", Kind: kindEnum, Values: []string{"click", "library_add"}},
+		{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096},
 	},
 	"search_ended": {
 		{Name: "refined_ms", Kind: kindInteger, Min: 0, Max: 86400000},

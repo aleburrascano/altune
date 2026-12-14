@@ -30,7 +30,7 @@ type identityContent struct {
 	discography DiscographyObserver
 	breaker     *CircuitBreaker
 	facts       *Facts
-	model       domain.Matcher
+	models      *ModelHolder
 }
 
 func (s identityContent) admitIdentityJobs(ctx context.Context, identity ResolvedArtistIdentity) (jobs []identityJob, partial bool) {
@@ -55,7 +55,7 @@ type ReleaseListing struct {
 	Releases []domain.SearchResult
 }
 
-func (s identityContent) albumListings(ctx context.Context, identity ResolvedArtistIdentity) (listings []ReleaseListing, partial bool) {
+func (s identityContent) albumListings(ctx context.Context, identity ResolvedArtistIdentity) (listings []ReleaseListing, partial bool, firstErr error) {
 	callerCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, detailFanOutTimeout)
 	defer cancel()
@@ -67,11 +67,14 @@ func (s identityContent) albumListings(ctx context.Context, identity ResolvedArt
 	for i, j := range jobs {
 		o := outcomes[i]
 		partial = partial || o.failed || o.truncated
+		if firstErr == nil {
+			firstErr = o.err
+		}
 		if len(o.results) > 0 {
 			listings = append(listings, ReleaseListing{Provider: j.provider, Releases: o.results})
 		}
 	}
-	return listings, partial
+	return listings, partial, firstErr
 }
 
 func (s identityContent) fanOutByIdentity(ctx context.Context, identity ResolvedArtistIdentity, fetch identityContentFetch) (groups [][]domain.SearchResult, partial bool) {
@@ -177,7 +180,7 @@ func (s identityContent) identityAlbums(ctx context.Context, identity ResolvedAr
 	})
 	groups, anchorFailed := s.anchoring.verifyGroups(ctx, identity, groups)
 	groups, filled := s.fillFacts(ctx, groups)
-	merged := domain.MergeReleases(groups, s.model)
+	merged := domain.MergeReleases(groups, s.models.Current().Matcher)
 	s.facts.Settle(ctx, filled, mergedResults(merged))
 	s.discography.emit(ctx, artistRef, merged)
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
@@ -198,7 +201,7 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 	})
 	groups = s.anchoring.dropMixedPageTracks(ctx, identity, groups, s.albumReleaseGroups)
 	groups, filled := s.fillFacts(ctx, groups)
-	merged := domain.MergeReleases(groups, s.model)
+	merged := domain.MergeReleases(groups, s.models.Current().Matcher)
 	s.facts.Settle(ctx, filled, mergedResults(merged))
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
 	sort.SliceStable(kept, func(i, j int) bool {

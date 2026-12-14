@@ -20,6 +20,7 @@ import (
 	"altune/api/search/internal/adapters/theaudiodb"
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/domain"
+	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/shared/background"
@@ -51,6 +52,7 @@ type Deps struct {
 	ProviderTimeout time.Duration
 	ChartTimeout    time.Duration
 	Pool            persistence.Database
+	Registry        ports.ModelRegistry
 	Redis           *goredis.Client
 	CacheOps        *telemetry.LabeledCounter
 	Activity        ports.ActivityFeed
@@ -78,6 +80,7 @@ type SearchSettings struct {
 	FactsTimeout      time.Duration
 	FactsWriteTimeout time.Duration
 	FactsQueueSize    int
+	ModelReload       time.Duration
 }
 
 type UnreleasedSettings struct {
@@ -186,6 +189,9 @@ type recordingAuthority interface {
 }
 
 type Module struct {
+	refit           *learning.Refitter
+	collector       *learning.Collector
+	models          *service.ModelHolder
 	handler         *handler.DiscoveryHandler
 	Search          *service.SearchService
 	FeaturedArtists *service.FeaturedArtistResolver
@@ -210,6 +216,24 @@ func (m *Module) ReleaseListings(ctx context.Context, provider, externalID strin
 	return m.artist.AlbumListings(ctx, domain.Provider(provider), externalID, byProvider)
 }
 
+func (m *Module) HasTrainingCapture() bool { return m.collector != nil }
+
+func (m *Module) CaptureTraining(ctx context.Context) error {
+	if err := m.collector.Run(ctx); err != nil {
+		return fmt.Errorf("capture the training records: %w", err)
+	}
+	return nil
+}
+
+func (m *Module) HasModelRefit() bool { return m.refit != nil }
+
+func (m *Module) RefitModels(ctx context.Context) error {
+	if err := m.refit.Run(ctx); err != nil {
+		return fmt.Errorf("refit the search models: %w", err)
+	}
+	return nil
+}
+
 func (m *Module) HasUnreleasedRefresh() bool { return m.unreleased != nil }
 
 func (m *Module) RefreshDueUnreleased(ctx context.Context) error {
@@ -229,8 +253,8 @@ func (m *Module) EraseDeletedUserData(ctx context.Context) error {
 
 type wiring struct {
 	deps    Deps
-	matcher domain.Matcher
-	votes   domain.Votes
+	models  *service.ModelHolder
+	loader  *modelLoader
 	table   *providerTable
 	stores  storeSet
 	artwork ports.TaggingArtworkLookup
@@ -265,7 +289,21 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	if w.loader != nil {
+		w.loader.start(ctx, d.Tracker, d.Shutdown, d.Search.ModelReload)
+	}
+	refit, err := newRefitter(w)
+	if err != nil && !errors.Is(err, errRefitUnavailable) {
+		return nil, err
+	}
+	collector, err := newCollector(w, services.Artist)
+	if err != nil && !errors.Is(err, errCaptureUnavailable) {
+		return nil, err
+	}
 	return &Module{
+		refit:           refit,
+		collector:       collector,
+		models:          w.models,
 		handler:         discoveryHandler,
 		Search:          services.Search,
 		FeaturedArtists: featuredArtists,
@@ -302,7 +340,26 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 	if err := requireVotesToServe(d, votes, t.liveSearchProviders()); err != nil {
 		return wiring{}, err
 	}
-	return wiring{deps: d, matcher: matcher, votes: votes, table: t, stores: s, artwork: t.artworkChain()}, nil
+	holder := service.NewModelHolder(matcher, votes)
+	w := wiring{deps: d, models: holder, table: t, stores: s, artwork: t.artworkChain()}
+	if d.Replay {
+		return w, nil
+	}
+	if registry := modelRegistryOf(d); registry != nil {
+		w.loader = newModelLoader(registry, holder, t.liveSearchProviders(), d.Logger)
+		w.loader.sync(ctx)
+	}
+	return w, nil
+}
+
+func modelRegistryOf(d Deps) ports.ModelRegistry {
+	if d.Registry != nil {
+		return d.Registry
+	}
+	if d.Pool == nil {
+		return nil
+	}
+	return persistence.NewPostgresModelRegistry(d.Pool)
 }
 
 func (m *Module) RankingOnlySearch() *service.SearchService {
@@ -349,7 +406,7 @@ func newHandlerServices(ctx context.Context, w wiring) (handler.DiscoveryService
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the album tracks service: %w", err)
 	}
-	artist, err := newArtistService(t, s, breaker, w.deps.Tracker, facts, w.matcher)
+	artist, err := newArtistService(t, s, breaker, w.deps.Tracker, facts, w.models)
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the artist content service: %w", err)
 	}
@@ -924,7 +981,7 @@ func newFacts(w wiring, breaker *service.CircuitBreaker) (*service.Facts, error)
 	return facts, nil
 }
 
-func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBreaker, bg *background.Tracker, facts *service.Facts, model domain.Matcher) (*service.GetArtistContentService, error) {
+func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBreaker, bg *background.Tracker, facts *service.Facts, models *service.ModelHolder) (*service.GetArtistContentService, error) {
 	anchoring, err := artistAnchoring(t.named(rowMusicBrainz), breaker)
 	if err != nil {
 		return nil, err
@@ -933,7 +990,7 @@ func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBrea
 	if err != nil {
 		return nil, fmt.Errorf("build the discography telemetry: %w", err)
 	}
-	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), service.SeedPathIdentity{}, anchoring, discographyTelemetry, breaker, facts, model)
+	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), service.SeedPathIdentity{}, anchoring, discographyTelemetry, breaker, facts, models)
 	if err != nil {
 		return r0, fmt.Errorf("new get artist content service: %w", err)
 	}
@@ -1024,7 +1081,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 	if w.stores.Pool != nil {
 		p.choose("facts")
 	}
-	planRanking(p, w.stores, w.matcher, w.votes)
+	planRanking(p, w.stores, w.models)
 	planDeadline(p, w.deps.Search)
 	if err := planArtworkAndRelated(p, w, breaker); err != nil {
 		return nil, err
@@ -1043,7 +1100,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 
 func newRankingOnlySearchService(ctx context.Context, w wiring) (*service.SearchService, error) {
 	p := newSearchPlan()
-	planRanking(p, w.stores, w.matcher, w.votes)
+	planRanking(p, w.stores, w.models)
 	planVocabulary(p, w.stores)
 	return w.namedSearchService(ctx, "discovery.ranking_only_search", p, service.NewCircuitBreaker(clock.Now))
 }
@@ -1059,9 +1116,8 @@ func (w wiring) namedSearchService(ctx context.Context, message string, p *searc
 	return svc, nil
 }
 
-func planRanking(p *searchPlan, s storeSet, model domain.Matcher, votes domain.Votes) {
-	p.settings.Matcher = model
-	p.settings.Votes = votes
+func planRanking(p *searchPlan, s storeSet, models *service.ModelHolder) {
+	p.settings.Models = models
 	p.collaborators.History = s.History
 	p.choose("history")
 }

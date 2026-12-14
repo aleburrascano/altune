@@ -52,7 +52,7 @@ var (
 	moduleAfterWord  = regexp.MustCompile("\\b(?:modules?|features?) `([a-z][a-z0-9]*)`")
 )
 
-var layerDirs = map[string]bool{"domain": true, "service": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true}
+var layerDirs = map[string]bool{"domain": true, "service": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true, "learning": true}
 
 var appLayerDirs = map[string]bool{"adapters": true, "wiring": true, "jobs": true, "server": true, "shutdown": true}
 
@@ -281,7 +281,7 @@ func takesDeps(params *ast.FieldList) bool {
 }
 
 func (s *shapeScan) checkLayers(internal, module string) error {
-	layers, section, layerText := layerDirs, sectionLayers, "domain, service, ports, contracttest, wiring or adapters/<outside system>"
+	layers, section, layerText := layerDirs, sectionLayers, "domain, service, ports, contracttest, wiring, learning or adapters/<outside system>"
 	if module == appModule {
 		layers, section, layerText = appLayerDirs, sectionApp, "wiring, jobs, server, shutdown or adapters/<to>from<from>"
 	}

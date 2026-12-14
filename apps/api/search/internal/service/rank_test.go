@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/service"
 	"altune/api/shared/music"
+	"slices"
 	"testing"
 )
 
@@ -36,6 +37,81 @@ func rank(entities []service.Entity, queryNorm string) []domain.SearchResult {
 
 func pipeline(groups [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
 	return service.RankAsServed(groups, queryNorm, service.RankOptions{Votes: memory.SyntheticVotes()})
+}
+
+func TestRankAsServed_StoredRelevanceRanksAsTheQueryDoesAndNeedsNoQueryText(t *testing.T) {
+	groups := [][]domain.SearchResult{
+		{memory.DeezerTrack("Humble Beginnings", "Artist B", 99), memory.DeezerTrack("Humble", "Artist A", 10), memory.DeezerTrack("Other", "Artist C", 50)},
+		{memory.TrackFrom(domain.ProviderSpotify, "s1", "Humble", "Artist A")},
+	}
+	byQuery := service.RankAsServed(groups, "humble", service.RankOptions{Votes: memory.SyntheticVotes()})
+
+	stored := service.RankAsServed(groups, "", service.RankOptions{Votes: memory.SyntheticVotes(), Relevance: domain.RelevanceOf("humble", groups)})
+
+	if len(stored) == 0 || len(stored) != len(byQuery) {
+		t.Fatalf("stored ranking has %d results, the query ranking %d", len(stored), len(byQuery))
+	}
+	for i := range stored {
+		if domain.ResultSignature(stored[i]) != domain.ResultSignature(byQuery[i]) {
+			t.Errorf("position %d: stored relevance gives %q, the query gives %q", i, stored[i].Title, byQuery[i].Title)
+		}
+	}
+}
+
+func multiProviderSlate() [][]domain.SearchResult {
+	deezer := memory.NewResult(domain.ResultKindTrack, "Humble", memory.WithSubtitle("Artist A"),
+		memory.WithISRCCode("USAAA2600001"), memory.WithSource(domain.ProviderDeezer, "d1", ""))
+	spotify := memory.NewResult(domain.ResultKindTrack, "Humble Remastered Edition", memory.WithSubtitle("Artist A"),
+		memory.WithISRCCode("USAAA2600001"), memory.WithSource(domain.ProviderSpotify, "s1", ""))
+	other := memory.NewResult(domain.ResultKindTrack, "Humble Beginnings", memory.WithSubtitle("Artist B"),
+		memory.WithISRCCode("USBBB2600002"), memory.WithSource(domain.ProviderSpotify, "s2", ""))
+	unrelated := memory.NewResult(domain.ResultKindTrack, "Other Song", memory.WithSubtitle("Artist C"),
+		memory.WithISRCCode("USCCC2600003"), memory.WithSource(domain.ProviderDeezer, "d3", ""))
+	return [][]domain.SearchResult{{deezer, unrelated}, {spotify, other}}
+}
+
+func TestVoteSlate_TheRelevanceTheFitSeesForEachEntityIsWhatServingUses(t *testing.T) {
+	groups := multiProviderSlate()
+	stored := domain.RelevanceOf("humble", groups)
+	relevanceColumn := slices.Index(domain.VoteFeatureNames(), "relevance")
+
+	servedResults, servedRows := service.VoteSlate(groups, "humble", memory.SyntheticMatcher())
+	fitResults, fitRows := service.VoteSlateStored(groups, stored, memory.SyntheticMatcher())
+
+	if len(servedResults) != 2 || len(fitResults) != len(servedResults) {
+		t.Fatalf("served %v, fit %v, want the two eligible entities in both: the merged Humble and Humble Beginnings", memory.Titles(servedResults), memory.Titles(fitResults))
+	}
+	for i := range servedResults {
+		if servedRows[i][relevanceColumn] != fitRows[i][relevanceColumn] || domain.ResultSignature(servedResults[i]) != domain.ResultSignature(fitResults[i]) {
+			t.Errorf("entity %q: served relevance %v, fit relevance %v", servedResults[i].Title, servedRows[i][relevanceColumn], fitRows[i][relevanceColumn])
+		}
+		best, _ := stored.Of(fitResults[i])
+		if fitRows[i][relevanceColumn] != best {
+			t.Errorf("entity %q: relevance %v is not the best of its members' stored relevance %v", fitResults[i].Title, fitRows[i][relevanceColumn], best)
+		}
+	}
+	merged := fitResults[0]
+	if len(merged.Sources) != 2 {
+		t.Fatalf("first entity %q has %d sources, want the Deezer and Spotify items merged by ISRC", merged.Title, len(merged.Sources))
+	}
+}
+
+func TestRankAsServed_AStoredRelevanceFromTheCaptureRanksAsTheLiveQueryDoes(t *testing.T) {
+	groups := multiProviderSlate()
+	opts := service.RankOptions{Matcher: memory.SyntheticMatcher(), Votes: memory.SyntheticVotes()}
+	live := service.RankAsServed(groups, "humble", opts)
+	opts.Relevance = domain.RelevanceOf("humble", groups)
+
+	fit := service.RankAsServed(groups, "", opts)
+
+	if len(live) == 0 || len(live) != len(fit) {
+		t.Fatalf("live %v, fit %v", memory.Titles(live), memory.Titles(fit))
+	}
+	for i := range live {
+		if domain.ResultSignature(live[i]) != domain.ResultSignature(fit[i]) {
+			t.Errorf("position %d: live %q, from stored relevance %q", i, live[i].Title, fit[i].Title)
+		}
+	}
 }
 
 func TestRank_ExactTitleOutranksPartial(t *testing.T) {

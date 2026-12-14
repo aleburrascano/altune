@@ -1802,9 +1802,10 @@
         "kind": {"type": "enum", "values": ["track", "album", "artist", "unreleased"]},
         "section": {"type": "enum", "values": ["top", "tracks", "albums", "artists", "discover"]},
         "was_top_result": {"type": "boolean"},
-        "via": {"type": "enum", "values": ["click", "library_add"]}
+        "via": {"type": "enum", "values": ["click", "library_add"]},
+        "result_signature": {"type": "server_key", "maxLength": 4096}
       },
-      "example": {"position": 250, "kind": "track", "section": "top"}
+      "example": {"position": 250, "kind": "track", "section": "top", "result_signature": "track|first light|ada artist"}
     },
     {
       "name": "search_ended",

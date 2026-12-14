@@ -1,0 +1,24 @@
+name: search-refit
+
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: search-refit
+  cancel-in-progress: false
+
+env:
+  VM: ubuntu@altune.app
+  VM_KEY: /home/ubuntu/.ssh/altune-prod.key
+
+jobs:
+  refit:
+    runs-on: host
+    timeout-minutes: 240
+    steps:
+      - name: refit the search models in a container at the lowest CPU weight
+        run: |
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "bash ~/altune/apps/api/deploy/ops/search-refit.sh"

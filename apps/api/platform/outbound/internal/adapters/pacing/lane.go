@@ -19,8 +19,14 @@ type strictKey struct{}
 
 type refusalsKey struct{}
 
+type lane struct{ patient bool }
+
 func Background(ctx context.Context) context.Context {
-	return context.WithValue(ctx, laneKey{}, struct{}{})
+	return context.WithValue(ctx, laneKey{}, lane{})
+}
+
+func PatientBackground(ctx context.Context) context.Context {
+	return context.WithValue(ctx, laneKey{}, lane{patient: true})
 }
 
 func Strict(ctx context.Context) context.Context {
@@ -28,8 +34,13 @@ func Strict(ctx context.Context) context.Context {
 }
 
 func isBackground(ctx context.Context) bool {
-	_, ok := ctx.Value(laneKey{}).(struct{})
+	_, ok := ctx.Value(laneKey{}).(lane)
 	return ok
+}
+
+func isPatient(ctx context.Context) bool {
+	l, ok := ctx.Value(laneKey{}).(lane)
+	return ok && l.patient
 }
 
 func NeverRetried(ctx context.Context) bool {

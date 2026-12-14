@@ -395,6 +395,41 @@ type SpellingHintsStore interface {
 	SpellingHintsWriter
 }
 
+type ModelRegistry interface {
+	Live(ctx context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error)
+	Publish(ctx context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error)
+	Point(ctx context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error
+	Unpin(ctx context.Context, kind domain.ModelKind, reason string) error
+	Versions(ctx context.Context, kind domain.ModelKind) ([]domain.ModelVersion, error)
+	List(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error)
+}
+
+type TapReader interface {
+	Signals(ctx context.Context) (domain.Signals, error)
+}
+
+type TrainingStore interface {
+	CapturedKeys(ctx context.Context) (map[domain.TrainingKey]bool, error)
+	AddRecords(ctx context.Context, records []domain.TrainingRecord) error
+	Records(ctx context.Context) ([]domain.TrainingRecord, error)
+	CapturedSeeds(ctx context.Context) (map[string]bool, error)
+	AddPages(ctx context.Context, pages []domain.TrainingPage) error
+	Pages(ctx context.Context) ([]domain.TrainingPage, error)
+}
+
+type ReleaseLister interface {
+	ReleaseListings(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]domain.ReleaseListing, bool, error)
+}
+
+type RecordingsReader interface {
+	RecordingsOfISRCs(ctx context.Context, isrcs []string) (domain.RecordingIndex, error)
+}
+
+type RefitLane interface {
+	FetchLane
+	Closed(err error) bool
+}
+
 type ChartProvider interface {
 	Name() domain.Provider
 	FetchCharts(ctx context.Context, limit int) ([]domain.SpellingHintsEntry, error)

@@ -48,6 +48,18 @@ describe('discovery events from the search screen', () => {
     await user.click(link);
 
     expect(events).toContainEqual({
+      type: 'result_picked',
+      search_id: 'search-1',
+      payload: {
+        position: 0,
+        kind: 'album',
+        was_top_result: false,
+        via: 'click',
+        result_signature: 'sig-2',
+      },
+    });
+
+    expect(events).toContainEqual({
       type: 'result_clicked',
       search_id: 'search-1',
       payload: {

@@ -132,19 +132,46 @@ func (p *Pacer) Refuse(req *http.Request) {
 }
 
 func (l *hostLimiter) takeSpare(ctx context.Context) error {
+	refill, err := l.trySpare(ctx)
+	if err == nil && refill > 0 {
+		return ErrNoSpareCapacity
+	}
+	return err
+}
+
+func (l *hostLimiter) awaitSpare(ctx context.Context) error {
+	for {
+		refill, err := l.trySpare(ctx)
+		if err != nil || refill == 0 {
+			return err
+		}
+		if wouldPassDeadline(ctx, l.now(), refill) {
+			return ErrNoSpareCapacity
+		}
+		if err := l.sleep(ctx, refill); err != nil {
+			return err
+		}
+	}
+}
+
+func (l *hostLimiter) trySpare(ctx context.Context) (time.Duration, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return err
+		return 0, err
 	}
 	if l.backgroundHalted {
-		return ErrBackgroundHalted
+		return 0, ErrBackgroundHalted
 	}
 	now := l.now()
-	if l.limiter.TokensAt(now) < float64(l.limiter.Burst()) || !l.limiter.AllowN(now, 1) {
-		return ErrNoSpareCapacity
+	missing := float64(l.limiter.Burst()) - l.limiter.TokensAt(now)
+	if missing > 0 {
+		return max(time.Duration(missing/float64(l.limiter.Limit())*float64(time.Second)), time.Millisecond), nil
 	}
-	return nil
+	if !l.limiter.AllowN(now, 1) {
+		return time.Millisecond, nil
+	}
+	return 0, nil
 }
 
 func (l *hostLimiter) observe(ctx context.Context, status int, refused bool) {
@@ -163,7 +190,10 @@ func (p *Pacer) pace(req *http.Request, wait func(*hostLimiter, context.Context)
 	if l == nil {
 		return nil
 	}
-	if isBackground(req.Context()) {
+	switch {
+	case isPatient(req.Context()):
+		wait = (*hostLimiter).awaitSpare
+	case isBackground(req.Context()):
 		wait = (*hostLimiter).takeSpare
 	}
 	if err := wait(l, req.Context()); err != nil {

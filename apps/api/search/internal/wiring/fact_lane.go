@@ -8,7 +8,7 @@ import (
 	"net/http"
 )
 
-var _ ports.FetchLane = BackgroundLane{}
+var _ ports.RefitLane = BackgroundLane{}
 
 type BackgroundLane struct{}
 
@@ -16,10 +16,23 @@ func (BackgroundLane) Enter(ctx context.Context) context.Context {
 	return outbound.BackgroundLane(ctx)
 }
 
+var _ ports.RefitLane = PatientLane{}
+
+type PatientLane struct{ BackgroundLane }
+
+func (PatientLane) Enter(ctx context.Context) context.Context {
+	return outbound.PatientLane(ctx)
+}
+
 func (BackgroundLane) Refused(err error) bool {
-	if errors.Is(err, outbound.ErrNoSpareCapacity) {
-		return true
-	}
+	return errors.Is(err, outbound.ErrNoSpareCapacity) || hostRefused(err)
+}
+
+func (BackgroundLane) Closed(err error) bool {
+	return errors.Is(err, outbound.ErrBackgroundHalted) || hostRefused(err)
+}
+
+func hostRefused(err error) bool {
 	var host interface{ Refused() bool }
 	if errors.As(err, &host) && host.Refused() {
 		return true

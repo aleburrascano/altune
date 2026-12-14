@@ -3255,6 +3255,7 @@ export type ResultPickedFields = Readonly<{
   section?: ResultPickedSection | null | undefined;
   was_top_result?: boolean | null | undefined;
   via?: ResultPickedVia | null | undefined;
+  result_signature?: string | null | undefined;
 }>;
 export function buildResultPicked(
   fields: ResultPickedFields = {},

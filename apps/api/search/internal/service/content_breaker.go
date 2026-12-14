@@ -1,6 +1,7 @@
 package service
 
 import (
+	"altune/api/platform/outbound"
 	"altune/api/search/internal/domain"
 	"context"
 	"errors"
@@ -103,7 +104,7 @@ type badPayload interface {
 }
 
 func isProviderHealthFailure(err error) bool {
-	if errors.Is(err, context.Canceled) || errors.Is(err, domain.ErrProviderRateLimitQueueTimeout) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, domain.ErrProviderRateLimitQueueTimeout) || errors.Is(err, outbound.ErrNoSpareCapacity) {
 		return false
 	}
 	var auth persistentAuthFailure

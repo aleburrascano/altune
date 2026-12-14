@@ -47,6 +47,7 @@ func searchFinding(t *testing.T, p *countingProvider) *search.SearchService {
 		searchtest.WithSubtitle(unfoundArtist),
 		searchtest.WithISRCCode(unfoundISRC),
 		searchtest.WithRecordingMBID(searchOnlyMBID),
+		searchtest.WithSources([]searchtest.ProviderLink{{Provider: searchtest.ProviderDeezer, ExternalID: "unfound-1"}}),
 	)}
 	return searchtest.NewSearchService(t, searchtest.NewTracker(t), []searchtest.SearchProvider{p}, searchtest.NewCircuitBreaker(clock.Now))
 }

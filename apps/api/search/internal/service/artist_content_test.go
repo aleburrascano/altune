@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
@@ -48,6 +49,33 @@ func TestGetArtistContentService_AlbumListingsKeepsEachProvidersReleasesUnmerged
 
 	if partial || len(listings) != 2 || len(listings[0].Releases) != 1 || len(listings[1].Releases) != 2 {
 		t.Errorf("listings = %+v partial = %v, want one unmerged listing per provider", listings, partial)
+	}
+}
+
+func TestGetArtistContentService_ABackgroundLaneRefusalNeverCountsAgainstTheSharedBreaker(t *testing.T) {
+	refusals := map[string]error{
+		"no spare capacity": &url.Error{Op: "Get", URL: "https://api.example.invalid/artist", Err: outbound.ErrNoSpareCapacity},
+		"host halted":       &url.Error{Op: "Get", URL: "https://api.example.invalid/artist", Err: outbound.ErrBackgroundHalted},
+	}
+	for name, refusal := range refusals {
+		t.Run(name, func(t *testing.T) {
+			breaker := service.NewCircuitBreaker(clock.Now)
+			refused := func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) { return nil, refusal }
+			svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
+				domain.ProviderDeezer: &memory.ArtistContentProvider{GetAlbumsFn: refused},
+			}, searchtest.ArtistBreaker(breaker))
+
+			for range 2 * service.FailureThreshold {
+				_, partial, err := svc.AlbumListingsOrError(t.Context(), domain.ProviderDeezer, "d1", nil)
+				if !partial || !errors.Is(err, outbound.ErrNoSpareCapacity) {
+					t.Fatalf("partial = %v, err = %v, want a partial answer that names the lane refusal", partial, err)
+				}
+			}
+
+			if _, ok := breaker.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
+				t.Error("the shared breaker is open after lane refusals, want it closed: a refusal by the background lane says nothing of the provider's health")
+			}
+		})
 	}
 }
 
@@ -920,6 +948,7 @@ type artistContentArgs struct {
 	discography service.DiscographyObserver
 	breaker     *service.CircuitBreaker
 	facts       *service.Facts
+	models      *service.ModelHolder
 }
 
 func completeArtistContentArgs() artistContentArgs {
@@ -931,11 +960,12 @@ func completeArtistContentArgs() artistContentArgs {
 		discography: service.NoDiscographyObserver{},
 		breaker:     service.NewCircuitBreaker(clock.Now),
 		facts:       service.AbsentFacts(),
+		models:      service.NewModelHolder(memory.SyntheticMatcher(), domain.Votes{}),
 	}
 }
 
 func (a artistContentArgs) build() (*service.GetArtistContentService, error) {
-	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker, a.facts, memory.SyntheticMatcher())
+	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker, a.facts, a.models)
 	return svc, errtest.Surface(err)
 }
 
@@ -954,6 +984,7 @@ func TestNewGetArtistContentService_RefusesEveryMissingCollaborator(t *testing.T
 		"discography observer": {func(a *artistContentArgs) { a.discography = nil }, "discography observer"},
 		"breaker":              {func(a *artistContentArgs) { a.breaker = nil }, "circuit breaker"},
 		"facts":                {func(a *artistContentArgs) { a.facts = nil }, "facts service"},
+		"models":               {func(a *artistContentArgs) { a.models = nil }, "model holder"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -1005,7 +1036,7 @@ func TestNoAnchoring_LeavesTheAnswerAndTheBreakerUntouched(t *testing.T) {
 	svc, err := service.NewGetArtistContentService(
 		map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer},
 		map[domain.Provider]ports.AlbumContentProvider{},
-		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker, service.AbsentFacts(), memory.SyntheticMatcher())
+		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker, service.AbsentFacts(), service.NewModelHolder(memory.SyntheticMatcher(), domain.Votes{}))
 	if err != nil {
 		t.Fatalf("NewGetArtistContentService: %v", err)
 	}

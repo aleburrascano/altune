@@ -17,6 +17,8 @@ import (
 var (
 	_ ports.FactsReader = (*PostgresFactsRepository)(nil)
 	_ ports.FactsWriter = (*PostgresFactsRepository)(nil)
+
+	_ ports.RecordingsReader = (*PostgresFactsRepository)(nil)
 )
 
 type PostgresFactsRepository struct {
@@ -65,6 +67,36 @@ func (r *PostgresFactsRepository) FactsFor(ctx context.Context, refs []domain.So
 		found[ref] = found[ref].With(kind, s.Value)
 	}
 	return found, nil
+}
+
+const recordingsOfISRCsSQL = `
+	SELECT f.value, f.external_id
+	FROM search_item_facts f
+	WHERE f.provider = $1 AND f.item_kind = 'track' AND f.scheme = 'isrc'
+	  AND f.value = ANY($2::text[]) AND f.retracted_at IS NULL`
+
+func (r *PostgresFactsRepository) RecordingsOfISRCs(ctx context.Context, isrcs []string) (domain.RecordingIndex, error) {
+	index := domain.RecordingIndex{}
+	if len(isrcs) == 0 {
+		return index, nil
+	}
+	rows, err := r.pool.Query(ctx, recordingsOfISRCsSQL, domain.ProviderMusicBrainz.String(), isrcs)
+	if err != nil {
+		return nil, fmt.Errorf("query the recordings of ISRCs: %w", err)
+	}
+	pairs, err := pgx.CollectRows(rows, pgx.RowToStructByPos[recordingOfISRC])
+	if err != nil {
+		return nil, fmt.Errorf("scan the recordings of ISRCs: %w", err)
+	}
+	for _, p := range pairs {
+		index.Add(p.ISRC, p.Recording)
+	}
+	return index, nil
+}
+
+type recordingOfISRC struct {
+	ISRC      string
+	Recording string
 }
 
 type storedFact struct {

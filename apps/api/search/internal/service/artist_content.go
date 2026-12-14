@@ -22,7 +22,7 @@ func NewGetArtistContentService(
 	discography DiscographyObserver,
 	breaker *CircuitBreaker,
 	facts *Facts,
-	model domain.Matcher,
+	models *ModelHolder,
 ) (*GetArtistContentService, error) {
 	if err := requireCollaborators("the artist content service",
 		collaborator{"providers", providers == nil},
@@ -32,6 +32,7 @@ func NewGetArtistContentService(
 		collaborator{"a discography observer", discography == nil},
 		collaborator{"a circuit breaker", breaker == nil},
 		collaborator{"a facts service", facts == nil},
+		collaborator{"a model holder", models == nil},
 	); err != nil {
 		return nil, err
 	}
@@ -39,7 +40,7 @@ func NewGetArtistContentService(
 		providers:  providers,
 		tracklists: tracklistLister{providers: tracklists},
 		identity:   identity,
-		content:    identityContent{providers: providers, anchoring: anchoring, discography: discography, breaker: breaker, facts: facts, model: model},
+		content:    identityContent{providers: providers, anchoring: anchoring, discography: discography, breaker: breaker, facts: facts, models: models},
 		breaker:    breaker,
 	}, nil
 }
@@ -88,6 +89,11 @@ func (s *GetArtistContentService) GetAlbums(ctx context.Context, providerName do
 }
 
 func (s *GetArtistContentService) AlbumListings(ctx context.Context, providerName domain.Provider, externalID string, known map[domain.Provider]string) (listings []ReleaseListing, partial bool) {
+	listings, partial, _ = s.AlbumListingsOrError(ctx, providerName, externalID, known)
+	return listings, partial
+}
+
+func (s *GetArtistContentService) AlbumListingsOrError(ctx context.Context, providerName domain.Provider, externalID string, known map[domain.Provider]string) (listings []ReleaseListing, partial bool, err error) {
 	identity, _ := s.identity.Identify(ctx, providerName, externalID, known)
 	return s.content.albumListings(ctx, identity)
 }

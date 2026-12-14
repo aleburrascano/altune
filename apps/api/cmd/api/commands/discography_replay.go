@@ -49,11 +49,7 @@ func RunDiscographyReplayScore(in io.Reader, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("discography-replay score: %w", err)
 	}
-	result, err := discographyreplay.Score(in, model)
-	if err != nil {
-		return fmt.Errorf("discography-replay score: %w", err)
-	}
-	if err := discographyreplay.Report(out, result); err != nil {
+	if err := search.ScoreDiscographyReplay(in, out, model); err != nil {
 		return fmt.Errorf("discography-replay score: %w", err)
 	}
 	return nil

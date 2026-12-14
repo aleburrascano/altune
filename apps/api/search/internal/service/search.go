@@ -108,6 +108,7 @@ type serviceConfig struct {
 type SearchSettings struct {
 	Matcher          domain.Matcher
 	Votes            domain.Votes
+	Models           *ModelHolder
 	Deadline         time.Duration
 	ProviderTimeouts map[domain.Provider]time.Duration
 }
@@ -121,8 +122,10 @@ func (s SearchSettings) apply(cfg *serviceConfig) error {
 			return fmt.Errorf("%w: provider %s timeout must be positive, got %s", domain.ErrInvalidSearchOption, name, d)
 		}
 	}
-	cfg.ranking.Matcher = s.Matcher
-	cfg.ranking.Votes = s.Votes
+	cfg.ranking.Models = s.Models
+	if cfg.ranking.Models == nil {
+		cfg.ranking.Models = NewModelHolder(s.Matcher, s.Votes)
+	}
 	cfg.deadline = s.Deadline
 	cfg.timeouts = s.ProviderTimeouts
 	return nil

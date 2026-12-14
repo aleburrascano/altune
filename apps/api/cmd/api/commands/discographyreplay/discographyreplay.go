@@ -19,31 +19,10 @@ var (
 	errNoSeeds    = errors.New("discography-replay: the input holds no provider:id lines")
 )
 
-type Listing struct {
-	Provider string                `json:"provider"`
-	Releases []search.SearchResult `json:"releases"`
-}
-
-type Page struct {
-	Seed     string    `json:"seed"`
-	Partial  bool      `json:"partial,omitempty"`
-	Listings []Listing `json:"listings"`
-
-	Facts map[string]searchreplay.Fact `json:"facts,omitempty"`
-}
-
-func (p *Page) Validate() error {
-	if p.Seed == "" {
-		return errors.New("not an artist page: it has no seed")
-	}
-	seedProvider, _, _ := strings.Cut(strings.Fields(p.Seed)[0], ":")
-	for _, l := range p.Listings {
-		if l.Provider == seedProvider && len(l.Releases) > 0 {
-			return nil
-		}
-	}
-	return fmt.Errorf("the %s listing of the seed holds no releases, so the provider failed or refused: the page would corrupt the score", seedProvider)
-}
+type (
+	Listing = search.ReplayListing
+	Page    = search.ReplayPage
+)
 
 type Lister interface {
 	ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]search.ReleaseListing, bool)

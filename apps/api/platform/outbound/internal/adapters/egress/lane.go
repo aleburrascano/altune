@@ -4,6 +4,7 @@ import "altune/api/platform/outbound/internal/adapters/pacing"
 
 var (
 	BackgroundLane      = pacing.Background
+	PatientLane         = pacing.PatientBackground
 	StrictLane          = pacing.Strict
 	ErrNoSpareCapacity  = pacing.ErrNoSpareCapacity
 	ErrBackgroundHalted = pacing.ErrBackgroundHalted

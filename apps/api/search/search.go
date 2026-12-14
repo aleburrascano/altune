@@ -1,11 +1,11 @@
 package search
 
 import (
+	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/handler"
-	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/adapters/votesmodel"
 	"altune/api/search/internal/domain"
+	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/search/internal/wiring"
@@ -44,26 +44,28 @@ type (
 	NoActivityFeed             = service.NoopActivityFeed
 	RankOptions                = service.RankOptions
 	ReleaseListing             = service.ReleaseListing
-	ReleaseGroup               = domain.ReleaseGroup
-	Matcher                    = domain.Matcher
-	MatcherParams              = domain.MatcherParams
-	MatcherDocument            = matchermodel.Document
-	MatcherHeldOut             = matchermodel.HeldOut
-	MatcherFloors              = matchermodel.Floors
-	Votes                      = domain.Votes
-	VotesDocument              = votesmodel.Document
-	VotesHeldOut               = votesmodel.HeldOut
-	VotesRow                   = votesmodel.Row
-	VotesFloors                = votesmodel.Floors
-	VotesFloorRow              = votesmodel.FloorRow
-	RecordingIndex             = domain.RecordingIndex
-	ItemProfile                = domain.ItemProfile
-	PairFeatures               = domain.PairFeatures
+	ReplayTap                  = capture.Tap
+	ReplayRecord               = capture.Record
+	ReplayFact                 = capture.Fact
+	ReplayPage                 = capture.Page
+	ReplayListing              = capture.Listing
+	VotesFitRequest            = learning.VotesRequest
+	VotesLive                  = learning.VotesLive
+	MatcherTrainRequest        = learning.MatcherRequest
+	MatcherLive                = learning.MatcherLive
+	ModelRegistry              = ports.ModelRegistry
+	ModelKind                  = domain.ModelKind
+	ModelID                    = domain.ModelID
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
 	UnreleasedSettings         = wiring.UnreleasedSettings
 	Module                     = wiring.Module
+)
+
+const (
+	ModelKindSameItem = domain.ModelKindSameItem
+	ModelKindVotes    = domain.ModelKindVotes
 )
 
 const (
@@ -79,27 +81,23 @@ var (
 	NewVocabularyRefreshService   = service.NewVocabularyRefreshService
 	NewOwnershipEnrichmentService = service.NewOwnershipEnrichmentService
 	NewOwnershipReader            = service.NewOwnershipReader
-	RankAsServed                  = service.RankAsServed
-	RankByProviderOrder           = service.RankByProviderOrder
-	ResultSignature               = domain.ResultSignature
-	MergeReleases                 = domain.MergeReleases
 	EmbeddedMatcher               = wiring.EmbeddedMatcher
 	EmbeddedMatcherDocument       = wiring.EmbeddedMatcherDocument
 	EmbeddedVotesDocument         = wiring.EmbeddedVotesDocument
-	NewMatcher                    = domain.NewMatcher
-	PairFeatureNames              = domain.PairFeatureNames
-	FeaturesOf                    = domain.FeaturesOf
-	ProfileOf                     = domain.ProfileOf
-	EncodeMatcher                 = matchermodel.Encode
-	ParseMatcher                  = matchermodel.Parse
 	EmbeddedVotes                 = wiring.EmbeddedVotes
-	NewVotes                      = domain.NewVotes
-	VoteFeatureNames              = domain.VoteFeatureNames
-	VoteSlate                     = service.VoteSlate
-	EncodeVotes                   = votesmodel.Encode
-	ParseVotes                    = votesmodel.Parse
 	MissingFacts                  = domain.MissingFacts
+	ReadReplayTaps                = capture.ReadTaps
+	ReadReplayRecords             = capture.ReadRecords
+	FitVotes                      = learning.FitVotes
+	DefaultVotesOptions           = learning.DefaultVotesOptions
+	TrainMatcher                  = learning.TrainMatcher
+	RemeasureMatcher              = learning.RemeasureMatcher
+	DefaultMatcherOptions         = learning.DefaultMatcherOptions
+	ScoreSearchReplay             = learning.ScoreSearchReplay
+	ScoreDiscographyReplay        = learning.ScoreDiscographyReplay
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
+	NewModelRegistry              = persistence.NewPostgresModelRegistry
+	ParseModelKind                = domain.ParseModelKind
 	NewCountingTransport          = searchtelemetry.NewCountingTransport
 	ReadProviderMetricsSnapshot   = searchtelemetry.ReadSnapshot
 	ProviderRetryRecorder         = searchtelemetry.RetryRecorder

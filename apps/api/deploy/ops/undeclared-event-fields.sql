@@ -660,6 +660,7 @@ WITH declared(event_type, field) AS (VALUES
     ('result_picked', 'section'),
     ('result_picked', 'was_top_result'),
     ('result_picked', 'via'),
+    ('result_picked', 'result_signature'),
     ('result_picked', 'session_id'),
     ('result_picked', 'correlation_id'),
     ('search_ended', 'refined_ms'),
