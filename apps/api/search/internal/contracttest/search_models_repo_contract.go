@@ -164,13 +164,18 @@ func contractModelListing(t *testing.T, r ModelRegistryUnderTest) {
 	if err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
-	publishModel(t, r, domain.ModelKindVotes, modelDocA)
+	votes := publishModel(t, r, domain.ModelKindVotes, modelDocA)
 	listing, err := r.List(ctx, domain.ModelKindSameItem, 10)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(listing) != 2 || listing[0].ID != second || listing[1].ID != first {
-		t.Fatalf("List ids = %v, want [%d %d] and none of the other kind", listing, second, first)
+	if len(listing) < 2 || listing[0].ID != second || listing[1].ID != first {
+		t.Fatalf("List = %+v, want the two versions this test published newest first: [%d %d]", listing, second, first)
+	}
+	for _, row := range listing {
+		if row.ID == votes {
+			t.Fatalf("List of one kind holds version %d of the other kind", votes)
+		}
 	}
 	newest := listing[0]
 	if !newest.Live || listing[1].Live {

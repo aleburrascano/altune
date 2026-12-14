@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS search_training_records (
     label      TEXT        NOT NULL CHECK (label IN ('tap', 'refusal')),
     signature  TEXT        NOT NULL CHECK (signature <> ''),
     kind       TEXT        NOT NULL DEFAULT '',
-    position   INTEGER     NOT NULL DEFAULT 0,
+    position   BIGINT      NOT NULL DEFAULT 0,
     tapped_at  TIMESTAMPTZ NOT NULL,
     query_group TEXT       NOT NULL CHECK (query_group <> ''),
     providers  JSONB       NOT NULL CHECK (jsonb_typeof(providers) = 'object'),
