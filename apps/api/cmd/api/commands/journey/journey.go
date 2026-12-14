@@ -38,6 +38,14 @@ type Downloader interface {
 }
 
 func RankingOnlySearcher(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.SearchService, error) {
+	disc, err := EvalModule(ctx, cfg, pool)
+	if err != nil {
+		return nil, err
+	}
+	return disc.RankingOnlySearch(), nil
+}
+
+func EvalModule(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.Module, error) {
 	tracker, err := app.NewTracker(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("new tracker: %w", err)
@@ -51,7 +59,7 @@ func RankingOnlySearcher(ctx context.Context, cfg *config.Config, pool *pgxpool.
 	if err != nil {
 		return nil, fmt.Errorf("new eval discovery: %w", err)
 	}
-	return disc.RankingOnlySearch(), nil
+	return disc, nil
 }
 
 func Run(ctx context.Context, searcher Searcher, downloader Downloader, out io.Writer) error {

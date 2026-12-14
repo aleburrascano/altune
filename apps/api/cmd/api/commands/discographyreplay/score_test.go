@@ -1,0 +1,88 @@
+package discographyreplay_test
+
+import (
+	"altune/api/cmd/api/commands/discographyreplay"
+	"altune/api/search"
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func album(t *testing.T, title, upc, provider, id string) search.SearchResult {
+	t.Helper()
+	raw, err := json.Marshal(map[string]any{
+		"Kind": search.ResultKindAlbum, "Title": title, "Subtitle": "Some Artist", "UPC": upc,
+		"Sources": []map[string]string{{"Provider": provider, "ExternalID": id}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r search.SearchResult
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func pageLine(t *testing.T, listings ...discographyreplay.Listing) string {
+	t.Helper()
+	line, err := json.Marshal(discographyreplay.Page{Seed: "deezer:1", Listings: listings})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(line) + "\n"
+}
+
+func TestScore_CountsMergedReleasesSingleProviderReleasesAndSplitPairs(t *testing.T) {
+	in := pageLine(t,
+		discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{
+			album(t, "First Light", "111", "deezer", "d1"),
+			album(t, "Night Songs", "222", "deezer", "d2"),
+			album(t, "Echoes of Winter", "", "deezer", "d3"),
+		}},
+		discographyreplay.Listing{Provider: "spotify", Releases: []search.SearchResult{
+			album(t, "First Light", "111", "spotify", "s1"),
+			album(t, "Night Songs Anthology", "222", "spotify", "s2"),
+			album(t, "Echoes of Winter - Live", "", "spotify", "s3"),
+			album(t, "Echoes of Winter (Live)", "", "spotify", "s4"),
+		}},
+	)
+
+	got, err := discographyreplay.Score(strings.NewReader(in))
+	if err != nil {
+		t.Fatalf("Score: %v", err)
+	}
+
+	if got.Pages != 1 {
+		t.Errorf("pages = %d, want 1", got.Pages)
+	}
+	if got.Releases != 6 || got.SingleProvider != 5 {
+		t.Errorf("releases = %d single-provider = %d, want 6 and 5 (only First Light is on both providers): %+v", got.Releases, got.SingleProvider, got)
+	}
+	if got.SharedUPCPairs != 1 || got.OracleFoldPairs != 1 || got.SplitPairs != 2 {
+		t.Errorf("pairs = %+v, want one shared-UPC pair (Night Songs) and one oracle fold (Echoes of Winter - Live)", got)
+	}
+}
+
+func TestScore_ReportLabelsTheTitleOracle(t *testing.T) {
+	got, err := discographyreplay.Score(strings.NewReader(pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})))
+	if err != nil {
+		t.Fatalf("Score: %v", err)
+	}
+	var out bytes.Buffer
+	if err := discographyreplay.Report(&out, got); err != nil {
+		t.Fatalf("Report: %v", err)
+	}
+	if !strings.Contains(out.String(), "evaluation oracle, not a merge rule") {
+		t.Errorf("report does not label the oracle:\n%s", out.String())
+	}
+}
+
+func TestScore_RefusesEmptyAndMalformedInput(t *testing.T) {
+	for name, in := range map[string]string{"empty": "", "malformed": "{not json\n"} {
+		if _, err := discographyreplay.Score(strings.NewReader(in)); err == nil {
+			t.Errorf("%s input: err = nil, want an error", name)
+		}
+	}
+}

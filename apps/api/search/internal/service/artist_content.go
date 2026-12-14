@@ -84,6 +84,11 @@ func (s *GetArtistContentService) GetAlbums(ctx context.Context, providerName do
 	return s.seedAlbums(ctx, providerName, externalID, limit), nil
 }
 
+func (s *GetArtistContentService) AlbumListings(ctx context.Context, providerName domain.Provider, externalID string, known map[domain.Provider]string) (listings []ReleaseListing, partial bool) {
+	identity, _ := s.identity.Identify(ctx, providerName, externalID, known)
+	return s.content.albumListings(ctx, identity)
+}
+
 func (s *GetArtistContentService) seedAlbums(ctx context.Context, providerName domain.Provider, externalID string, limit int) *ContentFetchResponse {
 	provider, ok := s.providers[providerName]
 	if !ok {

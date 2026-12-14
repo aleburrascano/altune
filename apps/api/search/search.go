@@ -38,6 +38,8 @@ type (
 	OwnershipEnrichmentService = service.OwnershipEnrichmentService
 	NoActivityFeed             = service.NoopActivityFeed
 	RankOptions                = service.RankOptions
+	ReleaseListing             = service.ReleaseListing
+	ReleaseGroup               = domain.ReleaseGroup
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
@@ -61,6 +63,7 @@ var (
 	RankAsServed                  = service.RankAsServed
 	RankByProviderOrder           = service.RankByProviderOrder
 	ResultSignature               = domain.ResultSignature
+	MergeReleases                 = domain.MergeReleases
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
 	NewCountingTransport          = searchtelemetry.NewCountingTransport
 	ReadProviderMetricsSnapshot   = searchtelemetry.ReadSnapshot

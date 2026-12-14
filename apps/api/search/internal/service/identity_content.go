@@ -48,6 +48,30 @@ func (s identityContent) admitIdentityJobs(ctx context.Context, identity Resolve
 	return jobs, partial
 }
 
+type ReleaseListing struct {
+	Provider domain.Provider
+	Releases []domain.SearchResult
+}
+
+func (s identityContent) albumListings(ctx context.Context, identity ResolvedArtistIdentity) (listings []ReleaseListing, partial bool) {
+	callerCtx := ctx
+	ctx, cancel := context.WithTimeout(ctx, detailFanOutTimeout)
+	defer cancel()
+
+	jobs, partial := s.admitIdentityJobs(callerCtx, identity)
+	outcomes := runIdentityJobs(ctx, callerCtx, jobs, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.Provider, id string) ([]domain.SearchResult, error) {
+		return p.GetArtistAlbums(ctx, provider, id)
+	})
+	for i, j := range jobs {
+		o := outcomes[i]
+		partial = partial || o.failed || o.truncated
+		if len(o.results) > 0 {
+			listings = append(listings, ReleaseListing{Provider: j.provider, Releases: o.results})
+		}
+	}
+	return listings, partial
+}
+
 func (s identityContent) fanOutByIdentity(ctx context.Context, identity ResolvedArtistIdentity, fetch identityContentFetch) (groups [][]domain.SearchResult, partial bool) {
 	callerCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, detailFanOutTimeout)

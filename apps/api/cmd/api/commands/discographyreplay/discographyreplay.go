@@ -1,0 +1,101 @@
+package discographyreplay
+
+import (
+	"altune/api/cmd/api/commands/searchreplay"
+	"altune/api/search"
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+)
+
+const maxSeedLineBytes = 64 << 10
+
+var errNoSeeds = errors.New("discography-replay: the input holds no provider:id lines")
+
+type Listing struct {
+	Provider string                `json:"provider"`
+	Releases []search.SearchResult `json:"releases"`
+}
+
+type Page struct {
+	Seed     string    `json:"seed"`
+	Partial  bool      `json:"partial,omitempty"`
+	Listings []Listing `json:"listings"`
+}
+
+type Lister interface {
+	ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]search.ReleaseListing, bool)
+}
+
+type seed struct {
+	text     string
+	provider string
+	id       string
+	known    map[string]string
+}
+
+func Capture(ctx context.Context, lister Lister, pacing searchreplay.Pacing, in io.Reader, out io.Writer) (int, error) {
+	seeds, err := readSeeds(in)
+	if err != nil {
+		return 0, err
+	}
+	enc := json.NewEncoder(out)
+	for i, s := range seeds {
+		if err := pacing.Before(ctx, i); err != nil {
+			return i, fmt.Errorf("discography-replay: %w", err)
+		}
+		listings, partial := lister.ReleaseListings(ctx, s.provider, s.id, s.known)
+		page := Page{Seed: s.text, Partial: partial, Listings: make([]Listing, 0, len(listings))}
+		for _, l := range listings {
+			page.Listings = append(page.Listings, Listing{Provider: string(l.Provider), Releases: l.Releases})
+		}
+		if err := enc.Encode(page); err != nil {
+			return i, fmt.Errorf("write page: %w", err)
+		}
+	}
+	return len(seeds), nil
+}
+
+func readSeeds(in io.Reader) ([]seed, error) {
+	scanner := bufio.NewScanner(in)
+	scanner.Buffer(make([]byte, 0, maxSeedLineBytes), maxSeedLineBytes)
+	var seeds []seed
+	for line := 1; scanner.Scan(); line++ {
+		text := strings.TrimSpace(scanner.Text())
+		if text == "" {
+			continue
+		}
+		s, err := parseSeed(text)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %w", line, err)
+		}
+		seeds = append(seeds, s)
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("read input: %w", err)
+	}
+	if len(seeds) == 0 {
+		return nil, errNoSeeds
+	}
+	return seeds, nil
+}
+
+func parseSeed(text string) (seed, error) {
+	s := seed{text: text, known: map[string]string{}}
+	for i, pair := range strings.Fields(text) {
+		provider, id, ok := strings.Cut(pair, ":")
+		if !ok || provider == "" || id == "" {
+			return seed{}, fmt.Errorf("want provider:id, got %q", pair)
+		}
+		if i == 0 {
+			s.provider, s.id = provider, id
+			continue
+		}
+		s.known[provider] = id
+	}
+	return s, nil
+}

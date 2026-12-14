@@ -193,6 +193,15 @@ type Module struct {
 	events          ports.EventRetention
 	erasers         []ports.DeletedUserDataEraser
 	rankingOnly     *service.SearchService
+	artist          *service.GetArtistContentService
+}
+
+func (m *Module) ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]service.ReleaseListing, bool) {
+	byProvider := make(map[domain.Provider]string, len(known))
+	for name, id := range known {
+		byProvider[domain.Provider(name)] = id
+	}
+	return m.artist.AlbumListings(ctx, domain.Provider(provider), externalID, byProvider)
 }
 
 func (m *Module) HasUnreleasedRefresh() bool { return m.unreleased != nil }
@@ -259,6 +268,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		events:          s.Events,
 		erasers:         []ports.DeletedUserDataEraser{s.History, persistence.NewPostgresFavoritesRepository(s.Pool), s.Events},
 		rankingOnly:     rankingOnly,
+		artist:          services.Artist,
 	}, nil
 }
 

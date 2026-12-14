@@ -26,15 +26,23 @@ type Duplicates struct {
 	InTop3   int
 	InTop10  int
 	Examples []Duplicate
+	counted  map[string]bool
 }
 
-func (d *Duplicates) observe(queryNorm string, served []search.SearchResult) {
+func (d *Duplicates) observe(queryNorm string, served []search.SearchResult, keyOf func(search.SearchResult) string) {
+	if d.counted[queryNorm] {
+		return
+	}
+	if d.counted == nil {
+		d.counted = map[string]bool{}
+	}
+	d.counted[queryNorm] = true
 	d.Queries++
 	seen := map[string]int{}
 	first := -1
 	var found Duplicate
 	for i, r := range served[:min(len(served), servedTop)] {
-		id := globalID(r)
+		id := keyOf(r)
 		if id == "" {
 			continue
 		}
