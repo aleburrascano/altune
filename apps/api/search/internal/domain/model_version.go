@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 )
 
 type ModelKind string
@@ -51,4 +52,24 @@ func (id ModelID) String() string { return strconv.FormatInt(int64(id), 10) }
 type ModelVersion struct {
 	ID       ModelID
 	Document []byte
+}
+
+type ModelListing struct {
+	ID               ModelID
+	CreatedAt        time.Time
+	CreatedBy        string
+	Reason           string
+	TrainingDataHash string
+	Live             bool
+}
+
+const MaxModelListing = 200
+
+var ErrListingLimit = errors.New("model registry: a listing needs a limit from 1 to the registry maximum")
+
+func ValidateListingLimit(limit int) error {
+	if limit < 1 || limit > MaxModelListing {
+		return fmt.Errorf("%w: got %d, maximum %d", ErrListingLimit, limit, MaxModelListing)
+	}
+	return nil
 }

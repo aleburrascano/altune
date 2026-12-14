@@ -3,10 +3,12 @@ package memory
 import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
+	"altune/api/shared/clock"
 	"context"
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 )
 
 var _ ports.ModelRegistry = (*ModelRegistry)(nil)
@@ -19,8 +21,12 @@ type ModelRegistry struct {
 }
 
 type storedModel struct {
-	kind     domain.ModelKind
-	document []byte
+	kind      domain.ModelKind
+	document  []byte
+	hash      string
+	createdBy string
+	reason    string
+	createdAt time.Time
 }
 
 func (r *ModelRegistry) Live(_ context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error) {
@@ -48,7 +54,7 @@ func (r *ModelRegistry) Publish(_ context.Context, kind domain.ModelKind, docume
 	if r.Err != nil {
 		return 0, r.Err
 	}
-	r.versions = append(r.versions, storedModel{kind: kind, document: slices.Clone(document)})
+	r.versions = append(r.versions, storedModel{kind: kind, document: slices.Clone(document), hash: hash, createdBy: createdBy, reason: reason, createdAt: clock.Now()})
 	id := domain.ModelID(len(r.versions))
 	r.pointLocked(kind, id)
 	return id, nil
@@ -71,6 +77,30 @@ func (r *ModelRegistry) Point(_ context.Context, kind domain.ModelKind, id domai
 	}
 	r.pointLocked(kind, id)
 	return nil
+}
+
+func (r *ModelRegistry) List(_ context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error) {
+	if !kind.Valid() {
+		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+	}
+	if err := domain.ValidateListingLimit(limit); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var listing []domain.ModelListing
+	for i := len(r.versions) - 1; i >= 0 && len(listing) < limit; i-- {
+		v := r.versions[i]
+		if v.kind != kind {
+			continue
+		}
+		id := domain.ModelID(i + 1)
+		listing = append(listing, domain.ModelListing{ID: id, CreatedAt: v.createdAt, CreatedBy: v.createdBy, Reason: v.reason, TrainingDataHash: v.hash, Live: r.live[kind] == id})
+	}
+	return listing, nil
 }
 
 func (r *ModelRegistry) pointLocked(kind domain.ModelKind, id domain.ModelID) {

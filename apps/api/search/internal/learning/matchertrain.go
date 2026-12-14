@@ -187,6 +187,7 @@ func trainMatcher(in MatcherInputs, opt MatcherOptions, recordings domain.Record
 	row := out.Table[out.Chosen]
 	out.Lambda = lambda
 	out.Document = matcherDocument(final, row, in.Hash, out.Held, lambda)
+	out.Document.TrainedThrough = newestTap(in.Records)
 	out.Gate = row.Gate
 	if sameMatcher(out.Document, opt.Live.Document) {
 		out.Gate = NoChange()

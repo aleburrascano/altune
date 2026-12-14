@@ -29,9 +29,17 @@ const liveModelSQL = `
 	WHERE l.kind = $1`
 
 const insertModelSQL = `
-	INSERT INTO search_models (kind, document, training_data_hash, created_by)
-	VALUES ($1, $2::jsonb, $3, $4)
+	INSERT INTO search_models (kind, document, training_data_hash, created_by, reason)
+	VALUES ($1, $2::jsonb, $3, $4, $5)
 	RETURNING id`
+
+const listModelsSQL = `
+	SELECT m.id, m.created_at, m.created_by, m.reason, m.training_data_hash, COALESCE(l.model_id = m.id, false)
+	FROM search_models m
+	LEFT JOIN search_model_live l ON l.kind = m.kind
+	WHERE m.kind = $1
+	ORDER BY m.id DESC
+	LIMIT $2`
 
 const pointModelSQL = `
 	INSERT INTO search_model_live (kind, model_id, reason)
@@ -62,7 +70,7 @@ func (r *PostgresModelRegistry) Publish(ctx context.Context, kind domain.ModelKi
 	}
 	var id domain.ModelID
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, insertModelSQL, string(kind), string(document), hash, createdBy).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, insertModelSQL, string(kind), string(document), hash, createdBy, reason).Scan(&id); err != nil {
 			return fmt.Errorf("insert the %s model: %w", kind, err)
 		}
 		if _, err := tx.Exec(ctx, pointModelSQL, string(kind), id, reason); err != nil {
@@ -74,6 +82,30 @@ func (r *PostgresModelRegistry) Publish(ctx context.Context, kind domain.ModelKi
 		return 0, fmt.Errorf("publish a %s model: %w", kind, err)
 	}
 	return id, nil
+}
+
+func (r *PostgresModelRegistry) List(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error) {
+	if !kind.Valid() {
+		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+	}
+	if err := domain.ValidateListingLimit(limit); err != nil {
+		return nil, fmt.Errorf("list %s models: %w", kind, err)
+	}
+	rows, err := r.pool.Query(ctx, listModelsSQL, string(kind), limit)
+	if err != nil {
+		return nil, fmt.Errorf("list %s models: %w", kind, err)
+	}
+	listing, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ModelListing, error) {
+		var m domain.ModelListing
+		if err := row.Scan(&m.ID, &m.CreatedAt, &m.CreatedBy, &m.Reason, &m.TrainingDataHash, &m.Live); err != nil {
+			return m, fmt.Errorf("scan a %s model: %w", kind, err)
+		}
+		return m, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("collect the %s models: %w", kind, err)
+	}
+	return listing, nil
 }
 
 func (r *PostgresModelRegistry) Point(ctx context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error {

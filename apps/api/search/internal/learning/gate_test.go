@@ -170,6 +170,49 @@ func TestGateWrite_PrintsEveryMeasureWithLiveCandidateIntervalAndVerdictAndNothi
 	}
 }
 
+func TestDecideWindow_AdoptsWhenNothingIsWorseBecauseTheWindowIsNewData(t *testing.T) {
+	measures := []learning.Measure{{Name: "#1", Live: repeated(40, 1), Candidate: repeated(40, 1)}}
+
+	g, err := learning.DecideWindow(measures, "hash", 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !g.Adopt || !strings.Contains(g.Reason, "40 taps newer than the live model's training") {
+		t.Errorf("gate = %+v, want adopted on a window of 40 new taps", g)
+	}
+}
+
+func TestDecideWindow_RefusesAMeasureWorseBeyondTheNoiseWhateverTheWindowSize(t *testing.T) {
+	measures := []learning.Measure{
+		{Name: "#1", Live: repeated(40, 1), Candidate: repeated(40, 0)},
+		{Name: "duplicates", Lower: true, Live: repeated(40, 1), Candidate: repeated(40, 0)},
+	}
+
+	g, err := learning.DecideWindow(measures, "hash", 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if g.Adopt || !strings.Contains(g.Reason, "#1") {
+		t.Errorf("gate = %+v, want refused naming #1", g)
+	}
+}
+
+func TestDecideWindow_ReportsTheWindowInPlaceOfTheTrainingSets(t *testing.T) {
+	g, err := learning.DecideWindow([]learning.Measure{{Name: "#1", Live: repeated(5, 1), Candidate: repeated(5, 1)}}, "hash", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	g.Write(&out)
+
+	if !strings.Contains(out.String(), "window") || strings.Contains(out.String(), "training set") {
+		t.Errorf("the report does not describe the window:\n%s", out.String())
+	}
+}
+
 func TestNoChange_IsNotAdoptedAndSaysSo(t *testing.T) {
 	g := learning.NoChange()
 

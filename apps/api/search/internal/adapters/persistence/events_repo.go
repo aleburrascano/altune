@@ -21,6 +21,7 @@ var (
 	_ ports.EventQuery               = (*PostgresEventStore)(nil)
 	_ ports.DiscographyQualityReader = (*PostgresEventStore)(nil)
 	_ ports.DeletedUserDataEraser    = (*PostgresEventStore)(nil)
+	_ ports.TapReader                = (*PostgresEventStore)(nil)
 )
 
 type PostgresEventStore struct {
@@ -183,6 +184,49 @@ func scanQueryCounts(rows pgx.Rows) ([]ports.QueryCount, error) {
 		return nil, fmt.Errorf("collect query counts: %w", err)
 	}
 	return collected, nil
+}
+
+var newestTapsSQL = fmt.Sprintf(`SELECT search_id, query_norm, kind, signature, position, tapped_at
+	FROM (
+		SELECT DISTINCT ON (query_norm, payload->>'%[1]s')
+			search_id,
+			query_norm,
+			COALESCE(payload->>'kind', '') AS kind,
+			payload->>'%[1]s' AS signature,
+			CASE WHEN jsonb_typeof(payload->'position') = 'number' THEN (payload->>'position')::int ELSE 0 END AS position,
+			occurred_at AS tapped_at
+		FROM search_events
+		WHERE event_type = $1
+			AND query_norm IS NOT NULL
+			AND search_id IS NOT NULL
+			AND jsonb_typeof(payload->'%[1]s') = 'string'
+			AND payload->>'%[1]s' <> ''
+		ORDER BY query_norm, payload->>'%[1]s', occurred_at ASC, search_id
+	) earliest
+	ORDER BY tapped_at DESC, search_id
+	LIMIT $2`, domain.PayloadKeyResultSignature)
+
+func (r *PostgresEventStore) NewestTaps(ctx context.Context, limit int) ([]domain.Tap, error) {
+	rows, err := r.pool.Query(ctx, newestTapsSQL, domain.InteractionTypeResultClicked.String(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("query result taps: %w", err)
+	}
+	taps, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Tap, error) {
+		var (
+			t        domain.Tap
+			searchID uuid.UUID
+		)
+		if err := row.Scan(&searchID, &t.QueryNorm, &t.Kind, &t.Signature, &t.Position, &t.At); err != nil {
+			return domain.Tap{}, fmt.Errorf("scan a result tap: %w", err)
+		}
+		t.SearchID = domain.SearchID(searchID.String())
+		t.At = t.At.UTC()
+		return t, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("collect result taps: %w", err)
+	}
+	return taps, nil
 }
 
 var discographyLatestSQL = fmt.Sprintf(`SELECT artist_ref, releases, single_provider, single_provider_no_id, provider_counts, occurred_at

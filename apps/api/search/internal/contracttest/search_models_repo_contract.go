@@ -29,6 +29,8 @@ func ModelRegistryContract(t *testing.T, newRegistry func(t *testing.T) ModelReg
 		"pointing at an unknown id or another kind is refused":      contractModelPointRefused,
 		"a bad publication is refused and leaves the pointer alone": contractModelPublishRefused,
 		"an unknown kind is refused on every call":                  contractModelUnknownKind,
+		"a listing is newest first and marks the live version":      contractModelListing,
+		"a listing is bounded and refuses a limit out of range":     contractModelListingBounds,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newRegistry(t)) })
@@ -150,6 +152,56 @@ func contractModelPublishRefused(t *testing.T, r ModelRegistryUnderTest) {
 	requireLive(t, r, domain.ModelKindVotes, id, modelDocA)
 }
 
+func contractModelListing(t *testing.T, r ModelRegistryUnderTest) {
+	ctx := t.Context()
+	first := publishModel(t, r, domain.ModelKindSameItem, modelDocA)
+	second, err := r.Publish(ctx, domain.ModelKindSameItem, []byte(modelDocB), "hash-b", "refit", "adopted: worse on none")
+	if err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	publishModel(t, r, domain.ModelKindVotes, modelDocA)
+	listing, err := r.List(ctx, domain.ModelKindSameItem, 10)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(listing) != 2 || listing[0].ID != second || listing[1].ID != first {
+		t.Fatalf("List ids = %v, want [%d %d] and none of the other kind", listing, second, first)
+	}
+	newest := listing[0]
+	if !newest.Live || listing[1].Live {
+		t.Errorf("live markers = %v %v, want the newest only", newest.Live, listing[1].Live)
+	}
+	if newest.CreatedBy != "refit" || newest.Reason != "adopted: worse on none" || newest.TrainingDataHash != "hash-b" || newest.CreatedAt.IsZero() {
+		t.Errorf("listing row = %+v, want the author, reason, hash and a creation time as published", newest)
+	}
+	if err := r.Point(ctx, domain.ModelKindSameItem, first, "rollback"); err != nil {
+		t.Fatalf("Point: %v", err)
+	}
+	listing, err = r.List(ctx, domain.ModelKindSameItem, 10)
+	if err != nil || !listing[1].Live || listing[0].Live {
+		t.Errorf("after a rollback the live marker = %v %v (err %v), want the first version only", listing[0].Live, listing[1].Live, err)
+	}
+}
+
+func contractModelListingBounds(t *testing.T, r ModelRegistryUnderTest) {
+	ctx := t.Context()
+	publishModel(t, r, domain.ModelKindVotes, modelDocA)
+	publishModel(t, r, domain.ModelKindVotes, modelDocB)
+	listing, err := r.List(ctx, domain.ModelKindVotes, 1)
+	if err != nil || len(listing) != 1 {
+		t.Fatalf("List with limit 1 = %d rows, err %v; want one", len(listing), err)
+	}
+	for _, limit := range []int{0, -1, domain.MaxModelListing + 1} {
+		if _, err := r.List(ctx, domain.ModelKindVotes, limit); !errors.Is(err, domain.ErrListingLimit) {
+			t.Errorf("List with limit %d: err = %v, want ErrListingLimit", limit, err)
+		}
+	}
+	other, err := r.List(ctx, domain.ModelKindSameItem, 5)
+	if err != nil || len(other) > 5 {
+		t.Errorf("List of the other kind = %d rows, err %v; want at most the limit", len(other), err)
+	}
+}
+
 func contractModelUnknownKind(t *testing.T, r ModelRegistryUnderTest) {
 	ctx := t.Context()
 	if _, _, err := r.Live(ctx, "other"); !errors.Is(err, domain.ErrModelKindUnknown) {
@@ -160,5 +212,8 @@ func contractModelUnknownKind(t *testing.T, r ModelRegistryUnderTest) {
 	}
 	if err := r.Point(ctx, "other", 1, "why"); !errors.Is(err, domain.ErrModelKindUnknown) {
 		t.Errorf("Point: err = %v, want ErrModelKindUnknown", err)
+	}
+	if _, err := r.List(ctx, "other", 1); !errors.Is(err, domain.ErrModelKindUnknown) {
+		t.Errorf("List: err = %v, want ErrModelKindUnknown", err)
 	}
 }

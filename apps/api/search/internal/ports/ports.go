@@ -399,6 +399,20 @@ type ModelRegistry interface {
 	Live(ctx context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error)
 	Publish(ctx context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error)
 	Point(ctx context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error
+	List(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error)
+}
+
+type TapReader interface {
+	NewestTaps(ctx context.Context, limit int) ([]domain.Tap, error)
+}
+
+type RecordingsReader interface {
+	RecordingsOfISRCs(ctx context.Context, isrcs []string) (domain.RecordingIndex, error)
+}
+
+type RefitLane interface {
+	FetchLane
+	Closed(err error) bool
 }
 
 type ChartProvider interface {

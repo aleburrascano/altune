@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 )
 
 const votesFileMode = 0o644
@@ -45,6 +46,7 @@ type outcome struct {
 	names     []string
 	ordered   []capture.Record
 	candidate []queryOutcome
+	through   time.Time
 }
 
 func FitVotes(req VotesRequest, live VotesLive, report, gateReport io.Writer) error {
@@ -121,7 +123,7 @@ func fitAll(records []capture.Record, matcher domain.Matcher, recordings domain.
 	}
 	taps := buildTaps(records, matcher)
 	cv := foldTaps(taps, opt.Folds)
-	out := outcome{taps: len(taps), names: providerNames(records)}
+	out := outcome{taps: len(taps), names: providerNames(records), through: newestTap(records)}
 	for held := range cv.k {
 		trainTaps, _ := splitTaps(cv, taps, held)
 		m, err := trainVotes(trainTaps, opt, opt.InnerFolds)
@@ -203,7 +205,7 @@ func votesDocument(o outcome, opt VotesOptions, hash string) votesmodel.Document
 		h.FoldDrops = append(h.FoldDrops, f.choice.Drop)
 	}
 	return votesmodel.Document{
-		Weights: o.theta, TrainingDataHash: hash, HeldOut: h,
+		Weights: o.theta, TrainingDataHash: hash, TrainedThrough: o.through, HeldOut: h,
 		Gate: votesmodel.Gate{BootstrapDraws: BootstrapDraws, IntervalLevel: IntervalLevel},
 	}
 }

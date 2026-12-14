@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 const FormatVersion = 1
@@ -47,6 +48,7 @@ type Document struct {
 	Features         []string  `json:"features"`
 	Weights          []float64 `json:"weights"`
 	TrainingDataHash string    `json:"training_data_hash"`
+	TrainedThrough   time.Time `json:"trained_through,omitzero"`
 	HeldOut          HeldOut   `json:"held_out"`
 	Gate             Gate      `json:"gate"`
 }

@@ -20,6 +20,7 @@ import (
 	"altune/api/search/internal/adapters/theaudiodb"
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/domain"
+	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/shared/background"
@@ -51,6 +52,7 @@ type Deps struct {
 	ProviderTimeout time.Duration
 	ChartTimeout    time.Duration
 	Pool            persistence.Database
+	Registry        ports.ModelRegistry
 	Redis           *goredis.Client
 	CacheOps        *telemetry.LabeledCounter
 	Activity        ports.ActivityFeed
@@ -79,6 +81,9 @@ type SearchSettings struct {
 	FactsWriteTimeout time.Duration
 	FactsQueueSize    int
 	ModelReload       time.Duration
+	RefitMaxTaps      int
+	RefitBusyPause    time.Duration
+	RefitBusyAttempts int
 }
 
 type UnreleasedSettings struct {
@@ -187,6 +192,8 @@ type recordingAuthority interface {
 }
 
 type Module struct {
+	refit           *learning.Refitter
+	models          *service.ModelHolder
 	handler         *handler.DiscoveryHandler
 	Search          *service.SearchService
 	FeaturedArtists *service.FeaturedArtistResolver
@@ -211,6 +218,15 @@ func (m *Module) ReleaseListings(ctx context.Context, provider, externalID strin
 	return m.artist.AlbumListings(ctx, domain.Provider(provider), externalID, byProvider)
 }
 
+func (m *Module) HasModelRefit() bool { return m.refit != nil }
+
+func (m *Module) RefitModels(ctx context.Context) error {
+	if err := m.refit.Run(ctx); err != nil {
+		return fmt.Errorf("refit the search models: %w", err)
+	}
+	return nil
+}
+
 func (m *Module) HasUnreleasedRefresh() bool { return m.unreleased != nil }
 
 func (m *Module) RefreshDueUnreleased(ctx context.Context) error {
@@ -229,12 +245,13 @@ func (m *Module) EraseDeletedUserData(ctx context.Context) error {
 }
 
 type wiring struct {
-	deps    Deps
-	models  *service.ModelHolder
-	loader  *modelLoader
-	table   *providerTable
-	stores  storeSet
-	artwork ports.TaggingArtworkLookup
+	deps     Deps
+	models   *service.ModelHolder
+	loader   *modelLoader
+	registry ports.ModelRegistry
+	table    *providerTable
+	stores   storeSet
+	artwork  ports.TaggingArtworkLookup
 }
 
 func New(ctx context.Context, d Deps) (*Module, error) {
@@ -269,7 +286,13 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if w.loader != nil {
 		w.loader.start(ctx, d.Tracker, d.Shutdown, d.Search.ModelReload)
 	}
+	refit, err := newRefitter(w)
+	if err != nil && !errors.Is(err, errRefitUnavailable) {
+		return nil, err
+	}
 	return &Module{
+		refit:           refit,
+		models:          w.models,
 		handler:         discoveryHandler,
 		Search:          services.Search,
 		FeaturedArtists: featuredArtists,
@@ -308,11 +331,25 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 	}
 	holder := service.NewModelHolder(matcher, votes)
 	w := wiring{deps: d, models: holder, table: t, stores: s, artwork: t.artworkChain()}
-	if !d.Replay && d.Pool != nil {
-		w.loader = newModelLoader(persistence.NewPostgresModelRegistry(d.Pool), holder, t.liveSearchProviders(), d.Logger)
+	if d.Replay {
+		return w, nil
+	}
+	w.registry = modelRegistryOf(d)
+	if w.registry != nil {
+		w.loader = newModelLoader(w.registry, holder, t.liveSearchProviders(), d.Logger)
 		w.loader.sync(ctx)
 	}
 	return w, nil
+}
+
+func modelRegistryOf(d Deps) ports.ModelRegistry {
+	if d.Registry != nil {
+		return d.Registry
+	}
+	if d.Pool == nil {
+		return nil
+	}
+	return persistence.NewPostgresModelRegistry(d.Pool)
 }
 
 func (m *Module) RankingOnlySearch() *service.SearchService {

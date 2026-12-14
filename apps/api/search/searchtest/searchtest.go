@@ -23,6 +23,7 @@ type (
 	ProviderLink            = domain.ProviderLink
 	ProviderExternalID      = domain.ProviderExternalID
 	MusicBrainzID           = domain.MusicBrainzID
+	ModelRegistry           = memory.ModelRegistry
 	DeezerArtistID          = domain.DeezerArtistID
 	ProviderMetricsSnapshot = telemetry.Snapshot
 	SearchProvider          = ports.SearchProvider

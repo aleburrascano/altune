@@ -196,6 +196,70 @@ func newEventTestUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool) ids
 	return userId
 }
 
+func recordTap(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, user ids.UserId, query, signature string, at time.Time) {
+	t.Helper()
+	searchID := domain.SearchID(ids.Real().String())
+	appendOrFatal(ctx, t, store, domain.InteractionEvent{UserId: user, Type: domain.InteractionTypeSearchPerformed, SearchId: searchID, QueryNorm: query, OccurredAt: at})
+	payload, err := domain.NewEventPayload(domain.Field(domain.PayloadKeyResultSignature, signature), domain.Field("kind", "track"), domain.Field("position", 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendOrFatal(ctx, t, store, domain.InteractionEvent{UserId: user, Type: domain.InteractionTypeResultClicked, SearchId: searchID, Payload: payload, OccurredAt: at.Add(time.Second)})
+}
+
+func TestPostgresEventStore_NewestTaps_OneTapPerQueryAndResultKeepingTheEarliestNewestFirst(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	base := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
+	recordTap(ctx, t, store, user, "tap query a", "track|a|x", base)
+	recordTap(ctx, t, store, user, "tap query b", "track|b|x", base.Add(time.Hour))
+	recordTap(ctx, t, store, user, "tap query a", "track|a|x", base.Add(2*time.Hour))
+	recordTap(ctx, t, store, user, "tap query a", "track|a|other", base.Add(3*time.Hour))
+
+	taps, err := store.NewestTaps(ctx, 3)
+	if err != nil {
+		t.Fatalf("NewestTaps: %v", err)
+	}
+
+	if len(taps) != 3 {
+		t.Fatalf("taps = %d, want the 3 distinct (query, result) pairs", len(taps))
+	}
+	got := []string{taps[0].QueryNorm + "|" + taps[0].Signature, taps[1].QueryNorm + "|" + taps[1].Signature, taps[2].QueryNorm + "|" + taps[2].Signature}
+	want := []string{"tap query a|track|a|other", "tap query b|track|b|x", "tap query a|track|a|x"}
+	if !slices.Equal(got, want) {
+		t.Errorf("taps = %v, want newest first %v", got, want)
+	}
+	if !taps[2].At.Equal(base.Add(time.Second)) || taps[2].Kind != "track" || taps[2].Position != 2 || taps[2].SearchID == "" {
+		t.Errorf("the repeated tap = %+v, want the earliest click at %v with its kind, position and search id", taps[2], base.Add(time.Second))
+	}
+}
+
+func TestPostgresEventStore_NewestTaps_IsBoundedAndSkipsAClickWhoseQueryTextIsGone(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	ctx := t.Context()
+	user := newEventTestUser(ctx, t, pool)
+	base := time.Date(2099, 6, 1, 0, 0, 0, 0, time.UTC)
+	recordTap(ctx, t, store, user, "kept query", "track|k|x", base)
+	recordTap(ctx, t, store, user, "erased query", "track|e|x", base.Add(time.Hour))
+	if _, err := pool.Exec(ctx, `UPDATE search_events SET query_norm = NULL WHERE user_id = $1 AND query_norm = 'erased query'`, user.UUID()); err != nil {
+		t.Fatal(err)
+	}
+
+	taps, err := store.NewestTaps(ctx, 1)
+	if err != nil {
+		t.Fatalf("NewestTaps: %v", err)
+	}
+
+	if len(taps) != 1 || taps[0].QueryNorm != "kept query" {
+		t.Errorf("taps = %+v, want the one limit honoured and the erased query skipped", taps)
+	}
+}
+
 func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)

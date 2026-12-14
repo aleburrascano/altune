@@ -47,6 +47,7 @@ var (
 	OnRefusal           = egress.OnRefusal
 	StrictLane          = egress.StrictLane
 	ErrNoSpareCapacity  = egress.ErrNoSpareCapacity
+	ErrBackgroundHalted = egress.ErrBackgroundHalted
 	DefaultTransport    = egress.DefaultTransport
 	TransportRetries    = egress.TransportRetries
 	DoCapped            = egress.DoCapped

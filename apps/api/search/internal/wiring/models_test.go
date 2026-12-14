@@ -1,6 +1,7 @@
 package wiring_test
 
 import (
+	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/votesmodel"
@@ -8,10 +9,13 @@ import (
 	"altune/api/search/internal/service"
 	"altune/api/search/internal/wiring"
 	"altune/api/shared/background"
+	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -233,5 +237,83 @@ func TestModelLoader_ReloadKeepsTheModelWhenTheRegistryIsDown(t *testing.T) {
 
 	if got := rig.holder.Current().Matcher.Cutoff(); got != 0.2 {
 		t.Fatalf("cutoff = %v, want 0.2 kept", got)
+	}
+}
+
+type refusingTransport struct{}
+
+func (refusingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("no network in this test")
+}
+
+func newModule(t *testing.T, rig loaderRig, replay bool) *wiring.Module {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	tracker := &background.Tracker{}
+	t.Cleanup(func() { cancel(); tracker.Wait() })
+	module, err := wiring.New(ctx, wiring.Deps{
+		Shutdown:        ctx.Done(),
+		Background:      tracker,
+		Tracker:         memory.NewTracker(t),
+		Logger:          slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)),
+		Transport:       refusingTransport{},
+		Registry:        rig.registry,
+		Activity:        service.NoopActivityFeed{},
+		ClientEvents:    handler.NoClientEvents{},
+		ProviderTimeout: 10 * time.Second,
+		ChartTimeout:    15 * time.Second,
+		CacheOps:        telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"),
+		RateLimits:      handler.DefaultDiscoveryRateLimits,
+		Replay:          replay,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	return module
+}
+
+func publishedRegistry(t *testing.T) (loaderRig, domain.ModelID, domain.ModelID) {
+	t.Helper()
+	rig := newLoaderRig(t)
+	matcherID := rig.publishMatcher(t, 0.321)
+	votesID := rig.publishVotes(t, func(w []float64) { w[0] += 1 })
+	return rig, matcherID, votesID
+}
+
+func TestNew_ServesTheModelsTheRegistryPointsAt(t *testing.T) {
+	rig, _, _ := publishedRegistry(t)
+
+	served := wiring.ServedModels(newModule(t, rig, false))
+
+	if served.Matcher.Cutoff() != 0.321 {
+		t.Errorf("served matcher cutoff = %v, want the registry model's 0.321", served.Matcher.Cutoff())
+	}
+	if slices.Equal(served.Votes.Weights(), rig.embedded.Votes.Weights()) {
+		t.Error("served votes are the embedded ones, want the registry's")
+	}
+}
+
+func TestNew_RankingReplayWiringServesOnlyTheEmbeddedModels(t *testing.T) {
+	rig, _, _ := publishedRegistry(t)
+
+	served := wiring.ServedModels(newModule(t, rig, true))
+
+	if served.Matcher.Cutoff() != rig.embedded.Matcher.Cutoff() || !slices.Equal(served.Votes.Weights(), rig.embedded.Votes.Weights()) {
+		t.Errorf("replay wiring served cutoff %v and votes %v, want the embedded models whatever the registry points at", served.Matcher.Cutoff(), served.Votes.Weights())
+	}
+}
+
+func TestNew_AfterARollbackItServesTheEarlierVersion(t *testing.T) {
+	rig := newLoaderRig(t)
+	first := rig.publishMatcher(t, 0.11)
+	rig.publishMatcher(t, 0.22)
+	if err := rig.registry.Point(t.Context(), domain.ModelKindSameItem, first, "rollback"); err != nil {
+		t.Fatal(err)
+	}
+
+	served := wiring.ServedModels(newModule(t, rig, false))
+
+	if served.Matcher.Cutoff() != 0.11 {
+		t.Errorf("served matcher cutoff = %v, want the rolled-back version's 0.11", served.Matcher.Cutoff())
 	}
 }

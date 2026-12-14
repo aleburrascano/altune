@@ -53,11 +53,19 @@ type (
 	VotesLive                  = learning.VotesLive
 	MatcherTrainRequest        = learning.MatcherRequest
 	MatcherLive                = learning.MatcherLive
+	ModelRegistry              = ports.ModelRegistry
+	ModelKind                  = domain.ModelKind
+	ModelID                    = domain.ModelID
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
 	UnreleasedSettings         = wiring.UnreleasedSettings
 	Module                     = wiring.Module
+)
+
+const (
+	ModelKindSameItem = domain.ModelKindSameItem
+	ModelKindVotes    = domain.ModelKindVotes
 )
 
 const (
@@ -88,6 +96,8 @@ var (
 	ScoreSearchReplay             = learning.ScoreSearchReplay
 	ScoreDiscographyReplay        = learning.ScoreDiscographyReplay
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
+	NewModelRegistry              = persistence.NewPostgresModelRegistry
+	ParseModelKind                = domain.ParseModelKind
 	NewCountingTransport          = searchtelemetry.NewCountingTransport
 	ReadProviderMetricsSnapshot   = searchtelemetry.ReadSnapshot
 	ProviderRetryRecorder         = searchtelemetry.RetryRecorder

@@ -63,6 +63,7 @@ type Gate struct {
 	Verdicts      []Verdict
 	LiveSize      int
 	CandidateSize int
+	Window        int
 	NoChange      bool
 	Adopt         bool
 	Reason        string
@@ -73,7 +74,14 @@ func NoChange() Gate {
 }
 
 func Decide(measures []Measure, hash string, liveSize, candidateSize int) (Gate, error) {
-	g := Gate{LiveSize: liveSize, CandidateSize: candidateSize}
+	return decide(measures, hash, Gate{LiveSize: liveSize, CandidateSize: candidateSize})
+}
+
+func DecideWindow(measures []Measure, hash string, window int) (Gate, error) {
+	return decide(measures, hash, Gate{Window: window})
+}
+
+func decide(measures []Measure, hash string, g Gate) (Gate, error) {
 	seed := seedOf(hash)
 	for _, m := range measures {
 		v, err := judge(m, seed)
@@ -102,6 +110,8 @@ func (g Gate) verdict() (bool, string) {
 		return false, "not adopted: worse than the live model beyond the noise on " + strings.Join(worse, ", ")
 	case len(better) > 0:
 		return true, "adopted: better beyond the noise on " + strings.Join(better, ", ") + " and worse on none"
+	case g.Window > 0:
+		return true, fmt.Sprintf("adopted: worse on none, scored on %d taps newer than the live model's training", g.Window)
 	case g.CandidateSize > g.LiveSize:
 		return true, fmt.Sprintf("adopted: worse on none, and trained on %d against the live model's %d", g.CandidateSize, g.LiveSize)
 	default:
@@ -199,9 +209,16 @@ func (g Gate) Write(out io.Writer) {
 		}
 		_, _ = fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\t[%s, %s]\t%s\n", v.Name, direction, v.Units, number(v.Live), number(v.Candidate), number(v.Low), number(v.High), v.Outcome)
 	}
-	_, _ = fmt.Fprintf(w, "training set\t\t\tlive %d\tcandidate %d\n", g.LiveSize, g.CandidateSize)
+	_, _ = fmt.Fprintln(w, g.basis())
 	_, _ = fmt.Fprintf(w, "verdict\t%s\n", g.Reason)
 	_ = w.Flush()
+}
+
+func (g Gate) basis() string {
+	if g.Window > 0 {
+		return fmt.Sprintf("window\t\t%d taps newer than the live model's training, unseen by both models", g.Window)
+	}
+	return fmt.Sprintf("training set\t\t\tlive %d\tcandidate %d", g.LiveSize, g.CandidateSize)
 }
 
 func number(v float64) string {

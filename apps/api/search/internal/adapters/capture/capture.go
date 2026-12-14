@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 )
 
 var (
@@ -21,6 +22,8 @@ type Tap struct {
 	Subtitle  string `json:"subtitle"`
 	Signature string `json:"result_signature"`
 	Position  int    `json:"position"`
+
+	TappedAt time.Time `json:"tapped_at,omitzero"`
 }
 
 type Fact struct {

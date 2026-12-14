@@ -44,7 +44,7 @@ func writesData(argv []string) bool {
 		return false
 	}
 	switch argv[0] {
-	case "search-replay-capture", "search-replay-facts", "search-replay-score", "search-train-matcher", "search-fit-votes", "discography-replay-capture", "discography-replay-score":
+	case "search-replay-capture", "search-replay-facts", "search-replay-score", "search-train-matcher", "search-fit-votes", "search-models", "discography-replay-capture", "discography-replay-score":
 		return true
 	}
 	return false
@@ -78,12 +78,14 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return reportCommand(commands.RunSearchTrainMatcher(trainRequest(cmd, args), os.Stdout, os.Stderr))
 	case "search-fit-votes":
 		return reportCommand(commands.RunSearchFitVotes(fitVotesRequest(cmd, args), os.Stdout, os.Stderr))
+	case "search-models":
+		return reportCommand(commands.RunSearchModels(cfg, searchModelsRequest(cmd, args), os.Stdout))
 	case "discography-replay-capture":
 		return reportCommand(commands.RunDiscographyReplayCapture(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "discography-replay-score":
 		return reportCommand(commands.RunDiscographyReplayScore(os.Stdin, os.Stdout))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|search-fit-votes|discography-replay-capture|discography-replay-score]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|search-fit-votes|search-models|discography-replay-capture|discography-replay-score]", cmd)
 	}
 }
 
@@ -126,6 +128,19 @@ func fitVotesRequest(name string, args []string) search.VotesFitRequest {
 	fs.StringVar(&req.RecordingsPath, "recordings", "", "MusicBrainz recordings per ISRC (JSON lines of isrc and mbids), the truth the false merges are counted against")
 	fs.Var(commands.GridFlag{Values: &req.Options.Lambdas}, "lambdas", "L2 strengths to choose from, comma separated")
 	fs.Var(commands.GridFlag{Values: &req.Options.Drops}, "drops", "provider drop probabilities to choose from, comma separated")
+	_ = fs.Parse(args)
+	return req
+}
+
+const defaultModelListing = 20
+
+func searchModelsRequest(name string, args []string) commands.SearchModelsRequest {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	var req commands.SearchModelsRequest
+	fs.StringVar(&req.Kind, "kind", "", "model kind to list (sameitem or votes); both when empty; with -point, the kind to move")
+	fs.Int64Var(&req.Point, "point", 0, "version id to point the kind back to (a rollback); nothing is deleted, every version stays")
+	fs.StringVar(&req.Reason, "reason", "", "why the pointer moves, kept with the move; required with -point")
+	fs.IntVar(&req.Limit, "limit", defaultModelListing, "most versions to list per kind, newest first")
 	_ = fs.Parse(args)
 	return req
 }

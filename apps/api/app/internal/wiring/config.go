@@ -145,6 +145,9 @@ func searchSettings(cfg *config.Config) search.SearchSettings {
 		FactsWriteTimeout: cfg.DiscoveryFactsWriteTimeout,
 		FactsQueueSize:    cfg.DiscoveryFactsQueueSize,
 		ModelReload:       cfg.DiscoveryModelReloadInterval,
+		RefitMaxTaps:      cfg.DiscoveryRefitMaxTaps,
+		RefitBusyPause:    cfg.DiscoveryRefitBusyPause,
+		RefitBusyAttempts: cfg.DiscoveryRefitBusyAttempts,
 	}
 }
 

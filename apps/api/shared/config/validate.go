@@ -61,6 +61,8 @@ func validateDiscoverySearch(c *Config) error {
 		"DISCOVERY_FACTS_TIMEOUT":         c.DiscoveryFactsTimeout,
 		"DISCOVERY_FACTS_WRITE_TIMEOUT":   c.DiscoveryFactsWriteTimeout,
 		"DISCOVERY_MODEL_RELOAD_INTERVAL": c.DiscoveryModelReloadInterval,
+		"DISCOVERY_REFIT_INTERVAL":        c.DiscoveryRefitInterval,
+		"DISCOVERY_REFIT_BUSY_PAUSE":      c.DiscoveryRefitBusyPause,
 	} {
 		if ttl <= 0 {
 			return fmt.Errorf("%s must be positive, got %s", key, ttl)
@@ -68,6 +70,14 @@ func validateDiscoverySearch(c *Config) error {
 	}
 	if c.DiscoveryFactsQueueSize <= 0 {
 		return fmt.Errorf("DISCOVERY_FACTS_QUEUE_SIZE must be positive, got %d", c.DiscoveryFactsQueueSize)
+	}
+	for key, count := range map[string]int{
+		"DISCOVERY_REFIT_MAX_TAPS":      c.DiscoveryRefitMaxTaps,
+		"DISCOVERY_REFIT_BUSY_ATTEMPTS": c.DiscoveryRefitBusyAttempts,
+	} {
+		if count <= 0 {
+			return fmt.Errorf("%s must be positive, got %d", key, count)
+		}
 	}
 	return validateDiscoverySearchProviders(c)
 }
