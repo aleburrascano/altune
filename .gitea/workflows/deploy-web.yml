@@ -99,7 +99,8 @@ jobs:
           entry=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
             "grep -oE '$WEB_ANY_ENTRY_ERE' ~/altune-web/prod/current/index.html | head -1")
           [ -n "$entry" ] || { echo "::error::rolled-back release $prev has no entry bundle in index.html"; exit 1; }
-          HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/release/web/deploy-web-smoke.sh"
+          case "$entry" in *_expo/*) prev_app=expo ;; *) prev_app=web ;; esac
+          APP=$prev_app HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/release/web/deploy-web-smoke.sh"
           echo "::warning::prod smoke failed for ${{ github.sha }}; prod is rolled back to $prev and its smoke passed"
 
       - name: clean up
