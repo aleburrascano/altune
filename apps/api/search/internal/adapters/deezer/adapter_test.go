@@ -689,6 +689,27 @@ func TestDeezerAdapter_LookupTrackFeatured_quotaErrorSurfaces(t *testing.T) {
 	}
 }
 
+func TestDeezerAdapter_LookupTrackFeatured_malformedErrorFieldDecodesTheBody(t *testing.T) {
+	for name, body := range map[string]string{
+		"string error":    `{"error":"x","contributors":[{"id":7,"name":"Guest","role":"Featured"}]}`,
+		"string code":     `{"error":{"code":"4","message":"m"},"contributors":[{"id":7,"name":"Guest","role":"Featured"}]}`,
+		"no error at all": `{"contributors":[{"id":7,"name":"Guest","role":"Featured"}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(body))
+			}))
+			defer server.Close()
+
+			adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
+			if _, err := adapter.LookupTrackFeatured(t.Context(), "123"); err != nil {
+				t.Fatalf("a malformed error field must not be read as a Deezer error, got %v", err)
+			}
+		})
+	}
+}
+
 func TestDeezerAdapter_GetArtistAlbums_nextDrivenPagination(t *testing.T) {
 	var indexes []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

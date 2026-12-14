@@ -359,7 +359,9 @@ func deezerEnvelopeError(raw json.RawMessage) *deezerAPIError {
 	var envelope struct {
 		Error *deezerAPIError `json:"error"`
 	}
-	_ = json.Unmarshal(raw, &envelope)
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		envelope.Error = nil
+	}
 	return envelope.Error
 }
 
