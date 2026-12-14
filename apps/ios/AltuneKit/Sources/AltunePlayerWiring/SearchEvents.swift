@@ -20,7 +20,7 @@ public final class SearchEvents {
     private let rows = JourneyBook<Journey<TrackSaveRequestedStart>>()
     private let suggestions = JourneyBook<Journey<SuggestRequestedStart>>()
     private let suggestionsOpen = JourneyBook<Journey<SuggestionsShownStart>>()
-    private static let listingsKept = 3
+    private static let listingsKept = 16
 
     private var listings: [String: [ShownResult]] = [:]
     private var listingOrder: [String] = []

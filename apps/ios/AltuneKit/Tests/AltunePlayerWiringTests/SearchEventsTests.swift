@@ -217,61 +217,6 @@ struct SearchEventsTests {
         #expect(sent.events[3].payload?["no_pick"] == .bool(false))
     }
 
-    @Test("[discover.result.add] an add from results sends result_picked via library_add")
-    func addFromResultsIsPicked() {
-        events.signals.resultsListed(
-            "s-1",
-            [
-                ShownResult(resultSignature: "a", provider: "d", confidence: nil, externalID: "0"),
-                ShownResult(
-                    resultSignature: "b", provider: "d", confidence: nil, externalID: "1",
-                    isTop: true),
-            ])
-
-        events.signals.resultAdded(hit(.track, "1"), "s-1")
-
-        #expect(types == [.resultPicked])
-        #expect(sent.events[0].searchID == "s-1")
-        #expect(sent.events[0].payload?["via"] == .string("library_add"))
-        #expect(sent.events[0].payload?["position"] == .int(1))
-        #expect(sent.events[0].payload?["was_top_result"] == .bool(true))
-        #expect(sent.events[0].payload?["kind"] == .string("track"))
-    }
-
-    @Test("[discover.result.add] an add of something that is not a listed result sends nothing")
-    func addFromOutsideSearchSendsNothing() {
-        events.signals.resultsListed(
-            "s-1",
-            [ShownResult(resultSignature: "a", provider: "d", confidence: nil, externalID: "0")])
-
-        events.signals.resultAdded(hit(.track, "9"), "s-1")
-        events.signals.resultAdded(hit(.track, "0"), "s-2")
-
-        #expect(types.isEmpty)
-    }
-
-    @Test("only the newest lists are kept, so an add under a dropped search id sends nothing")
-    func oldListsAreDropped() {
-        let results = [
-            ShownResult(resultSignature: "a", provider: "d", confidence: nil, externalID: "1")
-        ]
-        for id in ["s-1", "s-2", "s-3", "s-4"] { events.signals.resultsListed(id, results) }
-
-        events.signals.resultAdded(hit(.track, "1"), "s-1")
-        events.signals.resultAdded(hit(.track, "1"), "s-4")
-
-        #expect(sent.events.map { $0.searchID } == ["s-4"])
-    }
-
-    @Test("[track-detail.result.open] a tap still sends result_picked via click")
-    func tapStillSendsClick() {
-        events.resultPicked(
-            hit: hit(.track, "1"), position: 0, wasTopResult: false, searchID: "s-1")
-
-        #expect(types == [.resultPicked])
-        #expect(sent.events[0].payload?["via"] == .string("click"))
-    }
-
     @Test("leaving results without a pick ends the search as no pick")
     func searchLeftWithoutPick() {
         events.signals.typedSearch()

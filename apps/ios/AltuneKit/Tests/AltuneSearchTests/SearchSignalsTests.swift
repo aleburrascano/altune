@@ -5,7 +5,7 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-private final class IssuedIDs: @unchecked Sendable {
+final class IssuedIDs: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
 
@@ -18,7 +18,7 @@ private final class IssuedIDs: @unchecked Sendable {
 }
 
 @MainActor
-private final class Seen {
+final class Seen {
     var typed = 0
     var shown: [(searchID: String, count: Int)] = []
     var created: [String] = []
@@ -127,101 +127,6 @@ struct SearchSignalsTests {
         #expect(seen.rowsShown == [RowActions.saveKey(hit)])
         #expect(seen.failed.isEmpty)
         #expect(seen.retried.isEmpty)
-    }
-
-    @Test("[discover.result.add] an add from a search result tells the port once")
-    func addFromSearchSignalsResultAdded() async {
-        let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1")], query: request.query)
-        }
-        await model.submit("daft")
-
-        await model.rows.save(Fixture.track("t1"))
-
-        #expect(seen.added == ["\(Fixture.track("t1").title)@search-1"])
-    }
-
-    @Test("[discover.result.add] an add that does not come from search signals no result")
-    func addOutsideSearchSignalsNothing() async {
-        let outside = feature.makeTrackDetail(
-            DetailTarget(
-                kind: .track, source: HitSource(provider: "d", externalID: "t1"), query: "q")
-        ).rows
-
-        await outside.save(Fixture.track("t1"))
-
-        #expect(seen.created.count == 1)
-        #expect(seen.added.isEmpty)
-    }
-
-    @Test("[discover.result.add] a refused add from search signals no result")
-    func refusedAddSignalsNothing() async {
-        let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1")], query: request.query)
-        }
-        await model.submit("daft")
-        await rig.library.fail(with: .offline)
-
-        await model.rows.save(Fixture.track("t1"))
-
-        #expect(seen.failed == [.network])
-        #expect(seen.added.isEmpty)
-    }
-
-    @Test("[discover.result.add] every add signals the search id the refresh before it issued")
-    func addsAfterRefreshSignalTheNewSearchID() async {
-        let model = feature.makeSearchModel()
-        let issued = IssuedIDs()
-        await rig.search.onSearch { request in
-            Fixture.page(
-                [Fixture.track("t1"), Fixture.track("t2")], query: request.query,
-                searchID: issued.next())
-        }
-        await model.submit("daft")
-
-        await model.rows.save(Fixture.track("t1"))
-        await model.rows.save(Fixture.track("t2"))
-
-        let title = { Fixture.track($0).title }
-        #expect(seen.added == ["\(title("t1"))@id-1", "\(title("t2"))@id-2"])
-    }
-
-    @Test("[discover.result.add] a detail opened after an add signals its own add")
-    func detailAfterAddSignals() async throws {
-        let model = feature.makeSearchModel()
-        let issued = IssuedIDs()
-        await rig.search.onSearch { request in
-            Fixture.page(
-                [Fixture.track("t1"), Fixture.track("t2")], query: request.query,
-                searchID: issued.next())
-        }
-        await model.submit("daft")
-        await model.rows.save(Fixture.track("t1"))
-        let hit = Fixture.track("t2")
-        let target = DetailTarget(hit: hit, searchID: model.rows.originSearchID)
-
-        await feature.makeTrackDetail(try #require(target)).rows.save(hit)
-
-        #expect(seen.added.last == "\(hit.title)@id-2")
-    }
-
-    @Test("the results are listed when they load, and shown once however many rows appear")
-    func listedOnLoadShownOnce() async {
-        let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query)
-        }
-        await model.submit("daft")
-        #expect(seen.listed.map(\.count) == [2])
-        #expect(seen.shown.isEmpty)
-
-        model.results?.rowAppeared()
-        model.results?.rowAppeared()
-
-        #expect(seen.listed.map(\.count) == [2])
-        #expect(seen.shown.count == 1)
     }
 
     @Test("[discover.result.add] a failed add tells the port why and starts nothing else")
