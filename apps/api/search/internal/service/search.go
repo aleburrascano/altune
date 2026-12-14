@@ -107,6 +107,7 @@ type serviceConfig struct {
 
 type SearchSettings struct {
 	TailDemotion     bool
+	Matcher          domain.Matcher
 	Deadline         time.Duration
 	ProviderTimeouts map[domain.Provider]time.Duration
 }
@@ -121,6 +122,7 @@ func (s SearchSettings) apply(cfg *serviceConfig) error {
 		}
 	}
 	cfg.ranking.TailDemotion = s.TailDemotion
+	cfg.ranking.Matcher = s.Matcher
 	cfg.deadline = s.Deadline
 	cfg.timeouts = s.ProviderTimeouts
 	return nil

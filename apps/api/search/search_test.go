@@ -930,9 +930,13 @@ func TestNew_RefusesRateLimitsThatAreNotComplete(t *testing.T) {
 	}
 }
 
+func mergeWithModel(groups [][]domain.SearchResult) []service.Entity {
+	return service.Merge(groups, memory.SyntheticMatcher())
+}
+
 func merged(groups ...[]domain.SearchResult) []domain.SearchResult {
 	var out []domain.SearchResult
-	for _, entity := range service.Merge(groups) {
+	for _, entity := range mergeWithModel(groups) {
 		out = append(out, entity.Result)
 	}
 	return out
@@ -980,7 +984,7 @@ func TestMerge_OfTwoSameNameArtistsWithEqualFansTheFirstListedWins(t *testing.T)
 	}
 }
 
-func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T) {
+func TestMerge_ATitleWithNoLettersFoldsByTheModelAndCarriesTheOtherSidesISRC(t *testing.T) {
 	complete := memory.TrackResult(domain.ProviderDeezer, "1", "÷", "Ed Sheeran")
 	complete.Album, complete.ImageURL = "÷", "https://x/art.jpg"
 	memory.WithDuration(200)(&complete)
@@ -993,8 +997,8 @@ func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T)
 	if len(got) != 1 {
 		t.Fatalf("got %d results, want the two takes merged into one track", len(got))
 	}
-	if got[0].ISRC != "" {
-		t.Errorf("ISRC = %q, want none: the merged track cannot prove the ISRC is its own", got[0].ISRC)
+	if got[0].ISRC != "GBAHS1700001" {
+		t.Errorf("ISRC = %q, want the coded take's, which the complete take lacks", got[0].ISRC)
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/shared/music"
 	"math"
-	"slices"
 )
 
 type Entity struct {
@@ -22,53 +21,82 @@ func capPerProvider(perProvider [][]domain.SearchResult) [][]domain.SearchResult
 	return capped
 }
 
-type matchKey struct {
-	title    string
-	subtitle string
-	lead     string
+type merged struct {
+	entities []Entity
+	profiles []domain.ItemProfile
+	artists  []string
+	near     *domain.Candidates
+	model    domain.Matcher
+	rules    artistNameRules
 }
 
-func matchKeyOf(r domain.SearchResult) matchKey {
-	key := matchKey{
-		title:    matchName(r.Title),
-		subtitle: matchName(r.Subtitle),
-	}
-	if names := creditNames(r.Subtitle); len(names) > 0 {
-		key.lead = names[0]
-	}
-	return key
-}
-
-type keyedResult struct {
-	result domain.SearchResult
-	key    matchKey
-}
-
-func keyed(r domain.SearchResult) keyedResult {
-	return keyedResult{result: r, key: matchKeyOf(r)}
-}
-
-func Merge(perProvider [][]domain.SearchResult) []Entity {
+func Merge(perProvider [][]domain.SearchResult, model domain.Matcher) []Entity {
 	perProvider = capPerProvider(perProvider)
-	names := artistNameRulesOf(perProvider)
-	entities := make([]Entity, 0)
-	keys := make([]matchKey, 0)
+	m := &merged{near: domain.NewCandidates(), model: model, rules: artistNameRulesOf(perProvider)}
 	for _, group := range perProvider {
 		for rank, c := range group {
-			cProviders := providersOf(c)
-			kc := keyed(c)
-			i, tier, ok := findMergeTarget(entities, keys, kc, names)
-			if !ok {
-				entities = append(entities, newEntity(c, cProviders, rank))
-				keys = append(keys, kc.key)
-				continue
-			}
-			entities[i].Result = mergeInto(entities[i].Result, c, tier)
-			keys[i] = matchKeyOf(entities[i].Result)
-			recordBestRank(&entities[i], cProviders, rank)
+			m.place(c, rank)
 		}
 	}
-	return entities
+	return m.entities
+}
+
+func (m *merged) place(c domain.SearchResult, rank int) {
+	providers := providersOf(c)
+	profile := domain.ProfileOf(c)
+	i, tier, ok := m.target(profile)
+	if !ok {
+		m.entities = append(m.entities, newEntity(c, providers, rank))
+		m.index(len(m.entities)-1, profile)
+		return
+	}
+	m.entities[i].Result = mergeInto(m.entities[i].Result, c, tier)
+	m.index(i, domain.ProfileOf(m.entities[i].Result))
+	recordBestRank(&m.entities[i], providers, rank)
+}
+
+func (m *merged) index(i int, p domain.ItemProfile) {
+	for len(m.profiles) <= i {
+		m.profiles = append(m.profiles, domain.ItemProfile{})
+		m.artists = append(m.artists, "")
+	}
+	m.profiles[i] = p
+	if p.Result().Kind == domain.ResultKindArtist {
+		m.artists[i] = domain.MatchName(p.Result().Title)
+		return
+	}
+	m.near.Add(i, p)
+}
+
+func (m *merged) target(c domain.ItemProfile) (int, domain.EntityResolutionTier, bool) {
+	if c.Result().Kind == domain.ResultKindArtist {
+		i, ok := m.artistTarget(c.Result())
+		return i, domain.EntityResolutionNone, ok
+	}
+	for _, i := range m.near.Near(c) {
+		if tier, same := domain.SameItem(m.profiles[i], c, m.model); same {
+			return i, tier, true
+		}
+	}
+	return 0, domain.EntityResolutionNone, false
+}
+
+func (m *merged) artistTarget(c domain.SearchResult) (int, bool) {
+	name := domain.MatchName(c.Title)
+	if name == "" {
+		return 0, false
+	}
+	best, found := 0, false
+	for i := range m.entities {
+		e := m.entities[i].Result
+		if e.Kind != domain.ResultKindArtist || m.artists[i] != name || m.rules.blockNameJoin(e, c) {
+			continue
+		}
+		if !found || e.FanCount > m.entities[best].Result.FanCount {
+			best, found = i, true
+		}
+	}
+	return best, found
 }
 
 func newEntity(c domain.SearchResult, providers map[domain.Provider]bool, rank int) Entity {
@@ -79,27 +107,6 @@ func newEntity(c domain.SearchResult, providers map[domain.Provider]bool, rank i
 	return Entity{Result: c, BestRank: ranks}
 }
 
-func findMergeTarget(entities []Entity, keys []matchKey, c keyedResult, names artistNameRules) (int, domain.EntityResolutionTier, bool) {
-	byName, found := 0, false
-	for i := range entities {
-		e := keyedResult{result: entities[i].Result, key: keys[i]}
-		tier, ok := sameEntity(e, c)
-		if !ok {
-			continue
-		}
-		if c.result.Kind != domain.ResultKindArtist || tier != domain.EntityResolutionNone {
-			return i, tier, true
-		}
-		if names.blockNameJoin(e, c) {
-			continue
-		}
-		if !found || entities[i].Result.FanCount > entities[byName].Result.FanCount {
-			byName, found = i, true
-		}
-	}
-	return byName, domain.EntityResolutionNone, found
-}
-
 type artistNameRules struct {
 	lesser map[string]bool
 }
@@ -108,8 +115,8 @@ func artistNameRulesOf(perProvider [][]domain.SearchResult) artistNameRules {
 	return artistNameRules{lesser: lesserSameNameArtists(perProvider)}
 }
 
-func (n artistNameRules) blockNameJoin(e, c keyedResult) bool {
-	return n.lesser[artistSourceKey(c.result)] || n.lesser[artistSourceKey(e.result)]
+func (n artistNameRules) blockNameJoin(e, c domain.SearchResult) bool {
+	return n.lesser[artistSourceKey(c)] || n.lesser[artistSourceKey(e)]
 }
 
 func lesserSameNameArtists(perProvider [][]domain.SearchResult) map[string]bool {
@@ -120,7 +127,7 @@ func lesserSameNameArtists(perProvider [][]domain.SearchResult) map[string]bool 
 			if r.Kind != domain.ResultKindArtist || len(r.Sources) == 0 {
 				continue
 			}
-			name := matchName(r.Title)
+			name := domain.MatchName(r.Title)
 			best, seen := lead[name]
 			if seen && r.FanCount <= best.FanCount {
 				lesser[artistSourceKey(r)] = true
@@ -150,45 +157,9 @@ func recordBestRank(e *Entity, providers map[domain.Provider]bool, rank int) {
 	}
 }
 
-func sameEntity(ke, kc keyedResult) (domain.EntityResolutionTier, bool) {
-	e, c := ke.result, kc.result
-	if e.Kind != c.Kind {
-		return domain.EntityResolutionNone, false
-	}
-	if tier, ok := sameIdentity(e, c); ok {
-		return tier, true
-	}
-	if differentVersions(e, c) {
-		return domain.EntityResolutionNone, false
-	}
-	return domain.EntityResolutionNone, sameName(e.Kind, ke.key, kc.key)
-}
-
-func sameIdentity(e, c domain.SearchResult) (domain.EntityResolutionTier, bool) {
-	if eISRC := music.CanonicalISRC(e.ISRC); eISRC != "" && eISRC == music.CanonicalISRC(c.ISRC) {
-		return domain.EntityResolutionISRC, true
-	}
-	if e.Kind == domain.ResultKindAlbum && e.UPC != "" && e.UPC == c.UPC {
-		return domain.EntityResolutionUPC, true
-	}
-	return domain.EntityResolutionNone, false
-}
-
 func hasConflictingISRCs(a, b domain.SearchResult) bool {
 	aISRC, bISRC := music.CanonicalISRC(a.ISRC), music.CanonicalISRC(b.ISRC)
 	return aISRC != "" && bISRC != "" && aISRC != bISRC
-}
-
-func differentVersions(a, b domain.SearchResult) bool {
-	return hasConflictingISRCs(a, b) && !slices.Equal(music.VersionLabels(a.Title), music.VersionLabels(b.Title))
-}
-
-func sameName(kind domain.ResultKind, e, c matchKey) bool {
-	if kind == domain.ResultKindArtist {
-		return e.title != "" && e.title == c.title
-	}
-	sameCredit := e.subtitle == c.subtitle || (e.lead != "" && e.lead == c.lead)
-	return sameCredit && e.title != "" && e.title == c.title
 }
 
 func mergeInto(canonical, other domain.SearchResult, matchTier domain.EntityResolutionTier) domain.SearchResult {
@@ -235,13 +206,12 @@ func orderByCompleteness(canonical, other domain.SearchResult) (domain.SearchRes
 }
 
 func carryIdentity(merged *domain.SearchResult, canonical, other domain.SearchResult) {
-	proven, hasProven := provenIdentity(canonical, other)
-	identityAgrees := sameVersionIdentity(canonical, other)
-	merged.ISRC = canonical.ISRC
-	if identityAgrees {
-		merged.ISRC = domain.FirstNonEmpty(canonical.ISRC, other.ISRC)
+	merged.ISRC = domain.FirstNonEmpty(canonical.ISRC, other.ISRC)
+	if !hasConflictingISRCs(canonical, other) {
+		return
 	}
-	if !identityAgrees && hasProven {
+	merged.ISRC = canonical.ISRC
+	if proven, ok := provenIdentity(canonical, other); ok {
 		merged.ISRC = proven.ISRC
 	}
 }
@@ -327,18 +297,6 @@ func provenIdentity(a, b domain.SearchResult) (proven domain.SearchResult, ok bo
 	default:
 		return domain.SearchResult{}, false
 	}
-}
-
-func sameVersionIdentity(a, b domain.SearchResult) bool {
-	title := music.NormalizeWords(a.Title)
-	if title == "" || title != music.NormalizeWords(b.Title) {
-		return false
-	}
-	first, second := a.Duration, b.Duration
-	if !first.Known() || !second.Known() {
-		return true
-	}
-	return first.SameVersion(second)
 }
 
 func completenessOf(r domain.SearchResult) int {

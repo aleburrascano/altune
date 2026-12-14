@@ -22,6 +22,7 @@ func NewGetArtistContentService(
 	discography DiscographyObserver,
 	breaker *CircuitBreaker,
 	facts *Facts,
+	model domain.Matcher,
 ) (*GetArtistContentService, error) {
 	if err := requireCollaborators("the artist content service",
 		collaborator{"providers", providers == nil},
@@ -38,7 +39,7 @@ func NewGetArtistContentService(
 		providers:  providers,
 		tracklists: tracklistLister{providers: tracklists},
 		identity:   identity,
-		content:    identityContent{providers: providers, anchoring: anchoring, discography: discography, breaker: breaker, facts: facts},
+		content:    identityContent{providers: providers, anchoring: anchoring, discography: discography, breaker: breaker, facts: facts, model: model},
 		breaker:    breaker,
 	}, nil
 }

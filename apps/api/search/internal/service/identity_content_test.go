@@ -57,10 +57,15 @@ func upcAlbums() map[domain.Provider][]domain.SearchResult {
 
 func albumTitlesWith(t *testing.T, facts *memory.FakeFacts) []string {
 	t.Helper()
+	return albumTitlesFrom(t, upcAlbums(), facts)
+}
+
+func albumTitlesFrom(t *testing.T, albums map[domain.Provider][]domain.SearchResult, facts *memory.FakeFacts) []string {
+	t.Helper()
 	bg := memory.NewTracker(t)
 	known := map[domain.Provider]string{domain.ProviderSpotify: "sp-che", domain.ProviderDeezer: "dz-che"}
 	withFacts := searchtest.NewFacts(t, bg, service.NewCircuitBreaker(clock.Now), facts, factsTimeout)
-	svc := searchtest.NewArtistContent(t, albumsFrom(upcAlbums()), searchtest.ArtistFacts(withFacts))
+	svc := searchtest.NewArtistContent(t, albumsFrom(albums), searchtest.ArtistFacts(withFacts))
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", known, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums: %v", err)
@@ -68,15 +73,31 @@ func albumTitlesWith(t *testing.T, facts *memory.FakeFacts) []string {
 	return memory.Titles(resp.Items)
 }
 
-func TestFacts_AStoredUpcKeepsApartTwoAlbumsWithOneTitleAndDifferentUpcs(t *testing.T) {
+func TestFacts_AStoredUpcLeavesTwoAlbumsWithOneTitleAndDifferentUpcsToTheModel(t *testing.T) {
 	ref := domain.SourceRef{Provider: domain.ProviderDeezer, ExternalID: "dz-a", Kind: domain.ResultKindAlbum}
 	stored := &memory.FakeFacts{Found: map[domain.SourceRef]domain.ItemFacts{ref: {UPCs: []string{"036000291452"}}}}
 
-	apart := albumTitlesWith(t, stored)
-	folded := albumTitlesWith(t, &memory.FakeFacts{})
+	withFacts := albumTitlesWith(t, stored)
+	without := albumTitlesWith(t, &memory.FakeFacts{})
+
+	if len(withFacts) != 1 || len(without) != 1 {
+		t.Fatalf("albums with facts %v, without %v, want one either way: a differing UPC is no veto, the model sees the same title", withFacts, without)
+	}
+}
+
+func TestFacts_AStoredUpcSharedWithAnotherAlbumFoldsTwoAlbumsWithDifferentTitles(t *testing.T) {
+	albums := map[domain.Provider][]domain.SearchResult{
+		domain.ProviderSpotify: {memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded", memory.WithUPC(factsUPC))},
+		domain.ProviderDeezer:  {memory.AlbumFrom(domain.ProviderDeezer, "dz-a", "Sundown")},
+	}
+	ref := domain.SourceRef{Provider: domain.ProviderDeezer, ExternalID: "dz-a", Kind: domain.ResultKindAlbum}
+	stored := &memory.FakeFacts{Found: map[domain.SourceRef]domain.ItemFacts{ref: {UPCs: []string{factsUPC}}}}
+
+	folded := albumTitlesFrom(t, albums, stored)
+	apart := albumTitlesFrom(t, albums, &memory.FakeFacts{})
 
 	if len(folded) != 1 || len(apart) != 2 {
-		t.Fatalf("albums with facts %v, without %v, want the stored UPC to veto the title fold", apart, folded)
+		t.Fatalf("albums with facts %v, without %v, want the shared stored UPC to fold what the titles keep apart", folded, apart)
 	}
 }
 

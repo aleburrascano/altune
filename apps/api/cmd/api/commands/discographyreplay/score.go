@@ -32,17 +32,25 @@ type Result struct {
 	WithFacts        *Result
 }
 
-func Score(in io.Reader) (Result, error) {
+func ReadPages(in io.Reader) ([]Page, error) {
 	pages, err := jsonlines.Read[Page](in)
 	if errors.Is(err, jsonlines.ErrEmpty) {
-		return Result{}, errors.New("discography-replay: the input holds no pages")
+		return nil, errors.New("discography-replay: the input holds no pages")
 	}
 	if err != nil {
-		return Result{}, fmt.Errorf("discography-replay: %w", err)
+		return nil, fmt.Errorf("discography-replay: %w", err)
 	}
-	res := scorePages(pages, withoutFacts)
-	if slices.ContainsFunc(pages, func(p Page) bool { return len(p.Facts) > 0 }) {
-		filled := scorePages(pages, withStoredFacts)
+	return pages, nil
+}
+
+func Score(in io.Reader, model search.Matcher) (Result, error) {
+	pages, err := ReadPages(in)
+	if err != nil {
+		return Result{}, err
+	}
+	res := scorePages(pages, withoutFacts, model)
+	if HasFacts(pages) {
+		filled := scorePages(pages, withStoredFacts, model)
 		res.WithFacts = &filled
 	}
 	return res, nil
@@ -55,15 +63,26 @@ const (
 	withStoredFacts
 )
 
-func scorePages(pages []Page, use factUse) Result {
+func HasFacts(pages []Page) bool {
+	return slices.ContainsFunc(pages, func(p Page) bool { return len(p.Facts) > 0 })
+}
+
+func Evaluate(pages []Page, model search.Matcher) Result {
+	if HasFacts(pages) {
+		return scorePages(pages, withStoredFacts, model)
+	}
+	return scorePages(pages, withoutFacts, model)
+}
+
+func scorePages(pages []Page, use factUse, model search.Matcher) Result {
 	res := Result{Pages: len(pages)}
 	for _, page := range pages {
-		res.observe(page, use)
+		res.observe(page, use, model)
 	}
 	return res
 }
 
-func (r *Result) observe(page Page, use factUse) {
+func (r *Result) observe(page Page, use factUse, model search.Matcher) {
 	groups := make([]search.ReleaseGroup, 0, len(page.Listings))
 	listings := make([][]search.SearchResult, len(page.Listings))
 	for i, l := range page.Listings {
@@ -75,7 +94,7 @@ func (r *Result) observe(page Page, use factUse) {
 	for _, releases := range listings {
 		groups = append(groups, search.ReleaseGroup{Releases: releases, IDVerified: true})
 	}
-	merged := search.MergeReleases(groups)
+	merged := search.MergeReleases(groups, model)
 	r.Releases += len(merged)
 	for _, m := range merged {
 		if len(m.Providers) == 1 {

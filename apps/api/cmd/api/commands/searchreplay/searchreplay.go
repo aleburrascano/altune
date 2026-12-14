@@ -131,11 +131,21 @@ type Comparison struct {
 	OracleWithFacts     Duplicates
 }
 
+func ReadRecords(in io.Reader) ([]Record, error) {
+	return readLines[Record](in)
+}
+
 func ScoreRecords(in io.Reader, served Ranker, others []Ranker) (Comparison, error) {
-	records, err := readLines[Record](in)
+	records, err := ReadRecords(in)
 	if err != nil {
 		return Comparison{}, err
 	}
+	c := Compare(records, served, others)
+	c.Without = scoreWithout(records, served)
+	return c, nil
+}
+
+func Compare(records []Record, served Ranker, others []Ranker) Comparison {
 	rankers := append([]Ranker{served}, others...)
 	c := Comparison{Scores: make([]Score, len(rankers))}
 	for i, r := range rankers {
@@ -172,8 +182,7 @@ func ScoreRecords(in io.Reader, served Ranker, others []Ranker) (Comparison, err
 	if c.WithFacts != nil {
 		c.WithFacts.MRR /= float64(max(c.WithFacts.Taps, 1))
 	}
-	c.Without = scoreWithout(records, served)
-	return c, nil
+	return c
 }
 
 func Report(out io.Writer, c Comparison) error {

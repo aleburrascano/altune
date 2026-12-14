@@ -935,7 +935,7 @@ func completeArtistContentArgs() artistContentArgs {
 }
 
 func (a artistContentArgs) build() (*service.GetArtistContentService, error) {
-	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker, a.facts)
+	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker, a.facts, memory.SyntheticMatcher())
 	return svc, errtest.Surface(err)
 }
 
@@ -1005,7 +1005,7 @@ func TestNoAnchoring_LeavesTheAnswerAndTheBreakerUntouched(t *testing.T) {
 	svc, err := service.NewGetArtistContentService(
 		map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer},
 		map[domain.Provider]ports.AlbumContentProvider{},
-		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker, service.AbsentFacts())
+		identity, service.NoAnchoring{}, service.NoDiscographyObserver{}, breaker, service.AbsentFacts(), memory.SyntheticMatcher())
 	if err != nil {
 		t.Fatalf("NewGetArtistContentService: %v", err)
 	}

@@ -35,7 +35,7 @@ func pageLine(t *testing.T, listings ...discographyreplay.Listing) string {
 	return string(line) + "\n"
 }
 
-func TestScore_CountsMergedReleasesSingleProviderReleasesAndSplitPairs(t *testing.T) {
+func TestScore_CountsMergedReleasesSingleProviderReleasesAndTheSplitPairsThatStay(t *testing.T) {
 	in := pageLine(t,
 		discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{
 			album(t, "First Light", "111", "deezer", "d1"),
@@ -50,7 +50,7 @@ func TestScore_CountsMergedReleasesSingleProviderReleasesAndSplitPairs(t *testin
 		}},
 	)
 
-	got, err := discographyreplay.Score(strings.NewReader(in))
+	got, err := discographyreplay.Score(strings.NewReader(in), search.Matcher{})
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}
@@ -58,11 +58,11 @@ func TestScore_CountsMergedReleasesSingleProviderReleasesAndSplitPairs(t *testin
 	if got.Pages != 1 {
 		t.Errorf("pages = %d, want 1", got.Pages)
 	}
-	if got.Releases != 6 || got.SingleProvider != 5 {
-		t.Errorf("releases = %d single-provider = %d, want 6 and 5 (only First Light is on both providers): %+v", got.Releases, got.SingleProvider, got)
+	if got.Releases != 5 || got.SingleProvider != 3 {
+		t.Errorf("releases = %d single-provider = %d, want 5 and 3 (First Light and Night Songs share a UPC across providers and fold, the three Echoes of Winter stay apart without a model): %+v", got.Releases, got.SingleProvider, got)
 	}
-	if got.SharedUPCPairs != 1 || got.OracleFoldPairs != 1 || got.SplitPairs != 2 {
-		t.Errorf("pairs = %+v, want one shared-UPC pair (Night Songs) and one oracle fold (Echoes of Winter - Live)", got)
+	if got.SharedUPCPairs != 0 || got.OracleFoldPairs != 1 || got.SplitPairs != 1 {
+		t.Errorf("pairs = %+v, want no shared-UPC pair (one UPC is one release) and one oracle fold (Echoes of Winter - Live)", got)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestScore_ScoresWithFactsNextToWithoutWhenAPageCarriesFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := discographyreplay.Score(strings.NewReader(string(line) + "\n"))
+	got, err := discographyreplay.Score(strings.NewReader(string(line)+"\n"), search.Matcher{})
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}
@@ -89,8 +89,8 @@ func TestScore_ScoresWithFactsNextToWithoutWhenAPageCarriesFacts(t *testing.T) {
 		t.Fatalf("Report: %v", err)
 	}
 
-	if got.WithFacts == nil || got.SharedUPCPairs != 0 || got.WithFacts.SharedUPCPairs != 1 {
-		t.Fatalf("no facts %+v, with facts %+v, want the filled UPC to expose a shared-UPC pair", got, got.WithFacts)
+	if got.WithFacts == nil || got.Releases != 2 || got.WithFacts.Releases != 1 || got.WithFacts.SharedUPCPairs != 0 {
+		t.Fatalf("no facts %+v, with facts %+v, want the filled UPC to fold the two titles into one release", got, got.WithFacts)
 	}
 	for _, want := range []string{"(no facts)", "(with facts)"} {
 		if !strings.Contains(out.String(), want) {
@@ -103,7 +103,7 @@ func TestScore_RefusesAPageWhoseSeedListingIsEmptyAndNamesTheLine(t *testing.T) 
 	good := pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})
 	empty := pageLine(t, discographyreplay.Listing{Provider: "deezer"}, discographyreplay.Listing{Provider: "spotify", Releases: []search.SearchResult{album(t, "Solo", "", "spotify", "s1")}})
 
-	_, err := discographyreplay.Score(strings.NewReader(good + empty))
+	_, err := discographyreplay.Score(strings.NewReader(good+empty), search.Matcher{})
 
 	if err == nil || !strings.Contains(err.Error(), "line 2") || !strings.Contains(err.Error(), "deezer listing") {
 		t.Fatalf("err = %v, want a refusal naming line 2 and the empty seed listing", err)
@@ -111,7 +111,7 @@ func TestScore_RefusesAPageWhoseSeedListingIsEmptyAndNamesTheLine(t *testing.T) 
 }
 
 func TestScore_ReportLabelsTheTitleOracle(t *testing.T) {
-	got, err := discographyreplay.Score(strings.NewReader(pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})))
+	got, err := discographyreplay.Score(strings.NewReader(pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})), search.Matcher{})
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}
@@ -129,7 +129,7 @@ const logLine = `{"time":"2026-01-01T00:00:00Z","level":"INFO","source":{"functi
 func TestScore_RefusesALogLineInTheStreamAndNamesIt(t *testing.T) {
 	page := pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})
 
-	_, err := discographyreplay.Score(strings.NewReader(page + logLine + page))
+	_, err := discographyreplay.Score(strings.NewReader(page+logLine+page), search.Matcher{})
 
 	if err == nil || !strings.Contains(err.Error(), "line 2") {
 		t.Errorf("err = %v, want a refusal that names line 2, not a page counted from the log line", err)
@@ -138,7 +138,7 @@ func TestScore_RefusesALogLineInTheStreamAndNamesIt(t *testing.T) {
 
 func TestScore_RefusesEmptyAndMalformedInput(t *testing.T) {
 	for name, in := range map[string]string{"empty": "", "malformed": "{not json\n"} {
-		if _, err := discographyreplay.Score(strings.NewReader(in)); err == nil {
+		if _, err := discographyreplay.Score(strings.NewReader(in), search.Matcher{}); err == nil {
 			t.Errorf("%s input: err = nil, want an error", name)
 		}
 	}

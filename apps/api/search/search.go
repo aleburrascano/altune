@@ -2,14 +2,16 @@ package search
 
 import (
 	"altune/api/search/internal/adapters/handler"
+	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/persistence"
-	searchtelemetry "altune/api/search/internal/adapters/telemetry"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/search/internal/wiring"
 	"context"
 	"fmt"
+
+	searchtelemetry "altune/api/search/internal/adapters/telemetry"
 )
 
 type (
@@ -42,6 +44,13 @@ type (
 	RankOptions                = service.RankOptions
 	ReleaseListing             = service.ReleaseListing
 	ReleaseGroup               = domain.ReleaseGroup
+	Matcher                    = domain.Matcher
+	MatcherParams              = domain.MatcherParams
+	MatcherDocument            = matchermodel.Document
+	MatcherHeldOut             = matchermodel.HeldOut
+	RecordingIndex             = domain.RecordingIndex
+	ItemProfile                = domain.ItemProfile
+	PairFeatures               = domain.PairFeatures
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
@@ -66,6 +75,13 @@ var (
 	RankByProviderOrder           = service.RankByProviderOrder
 	ResultSignature               = domain.ResultSignature
 	MergeReleases                 = domain.MergeReleases
+	EmbeddedMatcher               = wiring.EmbeddedMatcher
+	NewMatcher                    = domain.NewMatcher
+	PairFeatureNames              = domain.PairFeatureNames
+	FeaturesOf                    = domain.FeaturesOf
+	ProfileOf                     = domain.ProfileOf
+	EncodeMatcher                 = matchermodel.Encode
+	ParseMatcher                  = matchermodel.Parse
 	MissingFacts                  = domain.MissingFacts
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
 	NewCountingTransport          = searchtelemetry.NewCountingTransport

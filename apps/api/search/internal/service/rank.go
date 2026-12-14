@@ -2,8 +2,6 @@ package service
 
 import (
 	"altune/api/search/internal/domain"
-	"altune/api/shared/music"
-	"regexp"
 	"sort"
 )
 
@@ -70,25 +68,6 @@ func resultsOf(entities []Entity) []domain.SearchResult {
 	return out
 }
 
-var creditSeparatorRe = regexp.MustCompile(`(?i)\s*(?:&|,|\s+x\s+|\b(?:featuring|feat|ft)\b\.?)\s*`)
-
-func matchName(s string) string {
-	if norm := music.NormalizeForMatch(s); norm != "" {
-		return norm
-	}
-	return music.FoldName(s)
-}
-
-func creditNames(credit string) []string {
-	var names []string
-	for _, part := range creditSeparatorRe.Split(credit, -1) {
-		if name := matchName(part); name != "" {
-			names = append(names, name)
-		}
-	}
-	return names
-}
-
 func hasBrowseableSource(r domain.SearchResult) bool {
 	if r.Kind == domain.ResultKindTrack {
 		return true
@@ -138,7 +117,7 @@ func RankPipeline(perProvider [][]domain.SearchResult, queryNorm string) []domai
 }
 
 func RankAsServed(perProvider [][]domain.SearchResult, queryNorm string, opts RankOptions) []domain.SearchResult {
-	return foldArtistCards(RankWith(Merge(perProvider), queryNorm, opts))
+	return foldArtistCards(RankWith(Merge(perProvider, opts.Matcher), queryNorm, opts))
 }
 
 func foldArtistCards(ranked []domain.SearchResult) []domain.SearchResult {
@@ -147,6 +126,7 @@ func foldArtistCards(ranked []domain.SearchResult) []domain.SearchResult {
 
 type RankOptions struct {
 	TailDemotion bool
+	Matcher      domain.Matcher
 }
 
 func (o RankOptions) config() rankConfig {
@@ -161,8 +141,8 @@ func RankWith(entities []Entity, queryNorm string, opts RankOptions) []domain.Se
 	return rankWith(entities, queryNorm, opts.config())
 }
 
-func RankByProviderOrder(perProvider [][]domain.SearchResult) []domain.SearchResult {
-	entities := Merge(perProvider)
+func RankByProviderOrder(perProvider [][]domain.SearchResult, model domain.Matcher) []domain.SearchResult {
+	entities := Merge(perProvider, model)
 	sort.SliceStable(entities, func(i, j int) bool {
 		return rrfScore(entities[i].BestRank) > rrfScore(entities[j].BestRank)
 	})

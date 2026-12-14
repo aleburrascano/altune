@@ -4,6 +4,7 @@ import (
 	"altune/api/cmd/api/commands/discographyreplay"
 	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/platform/outbound"
+	"altune/api/search"
 	"altune/api/shared/config"
 	"fmt"
 	"io"
@@ -44,7 +45,11 @@ func RunDiscographyReplayCapture(cfg *config.Config, in io.Reader, out, report i
 }
 
 func RunDiscographyReplayScore(in io.Reader, out io.Writer) error {
-	result, err := discographyreplay.Score(in)
+	model, err := search.EmbeddedMatcher()
+	if err != nil {
+		return fmt.Errorf("discography-replay score: %w", err)
+	}
+	result, err := discographyreplay.Score(in, model)
 	if err != nil {
 		return fmt.Errorf("discography-replay score: %w", err)
 	}

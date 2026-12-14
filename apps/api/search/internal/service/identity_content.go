@@ -30,6 +30,7 @@ type identityContent struct {
 	discography DiscographyObserver
 	breaker     *CircuitBreaker
 	facts       *Facts
+	model       domain.Matcher
 }
 
 func (s identityContent) admitIdentityJobs(ctx context.Context, identity ResolvedArtistIdentity) (jobs []identityJob, partial bool) {
@@ -176,7 +177,7 @@ func (s identityContent) identityAlbums(ctx context.Context, identity ResolvedAr
 	})
 	groups, anchorFailed := s.anchoring.verifyGroups(ctx, identity, groups)
 	groups, filled := s.fillFacts(ctx, groups)
-	merged := domain.MergeReleases(groups)
+	merged := domain.MergeReleases(groups, s.model)
 	s.facts.Settle(ctx, filled, mergedResults(merged))
 	s.discography.emit(ctx, artistRef, merged)
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
@@ -197,7 +198,7 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 	})
 	groups = s.anchoring.dropMixedPageTracks(ctx, identity, groups, s.albumReleaseGroups)
 	groups, filled := s.fillFacts(ctx, groups)
-	merged := domain.MergeReleases(groups)
+	merged := domain.MergeReleases(groups, s.model)
 	s.facts.Settle(ctx, filled, mergedResults(merged))
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
 	sort.SliceStable(kept, func(i, j int) bool {

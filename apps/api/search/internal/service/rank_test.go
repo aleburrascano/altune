@@ -425,7 +425,7 @@ func TestRankByProviderOrder_PutsWhatProvidersAgreeIsFirstOnTop(t *testing.T) {
 		memory.Track("Single Ladies", "Beyoncé", domain.ProviderITunes),
 	}
 
-	got := service.RankByProviderOrder([][]domain.SearchResult{deezer, itunes})
+	got := service.RankByProviderOrder([][]domain.SearchResult{deezer, itunes}, memory.SyntheticMatcher())
 
 	if len(got) != 3 || got[0].Title != "Halo" {
 		t.Fatalf("ranking = %v, want the Halo both providers put first, then the rest", memory.Titles(got))

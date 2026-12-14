@@ -228,6 +228,7 @@ func (m *Module) EraseDeletedUserData(ctx context.Context) error {
 
 type wiring struct {
 	deps    Deps
+	matcher domain.Matcher
 	table   *providerTable
 	stores  storeSet
 	artwork ports.TaggingArtworkLookup
@@ -288,7 +289,11 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 		return wiring{}, fmt.Errorf("build the provider table: %w", err)
 	}
 	t.log(ctx, d.Logger)
-	return wiring{deps: d, table: t, stores: s, artwork: t.artworkChain()}, nil
+	matcher, err := EmbeddedMatcher()
+	if err != nil {
+		return wiring{}, err
+	}
+	return wiring{deps: d, matcher: matcher, table: t, stores: s, artwork: t.artworkChain()}, nil
 }
 
 func (m *Module) RankingOnlySearch() *service.SearchService {
@@ -335,7 +340,7 @@ func newHandlerServices(ctx context.Context, w wiring) (handler.DiscoveryService
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the album tracks service: %w", err)
 	}
-	artist, err := newArtistService(t, s, breaker, w.deps.Tracker, facts)
+	artist, err := newArtistService(t, s, breaker, w.deps.Tracker, facts, w.matcher)
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the artist content service: %w", err)
 	}
@@ -901,7 +906,7 @@ func newFacts(w wiring, breaker *service.CircuitBreaker) (*service.Facts, error)
 	return facts, nil
 }
 
-func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBreaker, bg *background.Tracker, facts *service.Facts) (*service.GetArtistContentService, error) {
+func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBreaker, bg *background.Tracker, facts *service.Facts, model domain.Matcher) (*service.GetArtistContentService, error) {
 	anchoring, err := artistAnchoring(t.named(rowMusicBrainz), breaker)
 	if err != nil {
 		return nil, err
@@ -910,7 +915,7 @@ func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBrea
 	if err != nil {
 		return nil, fmt.Errorf("build the discography telemetry: %w", err)
 	}
-	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), service.SeedPathIdentity{}, anchoring, discographyTelemetry, breaker, facts)
+	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), service.SeedPathIdentity{}, anchoring, discographyTelemetry, breaker, facts, model)
 	if err != nil {
 		return r0, fmt.Errorf("new get artist content service: %w", err)
 	}
@@ -1001,7 +1006,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 	if w.stores.Pool != nil {
 		p.choose("facts")
 	}
-	planRanking(p, w.deps.Search, w.stores)
+	planRanking(p, w.deps.Search, w.stores, w.matcher)
 	planDeadline(p, w.deps.Search)
 	if err := planArtworkAndRelated(p, w, breaker); err != nil {
 		return nil, err
@@ -1020,7 +1025,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 
 func newRankingOnlySearchService(ctx context.Context, w wiring) (*service.SearchService, error) {
 	p := newSearchPlan()
-	planRanking(p, w.deps.Search, w.stores)
+	planRanking(p, w.deps.Search, w.stores, w.matcher)
 	planVocabulary(p, w.stores)
 	return w.namedSearchService(ctx, "discovery.ranking_only_search", p, service.NewCircuitBreaker(clock.Now))
 }
@@ -1036,7 +1041,8 @@ func (w wiring) namedSearchService(ctx context.Context, message string, p *searc
 	return svc, nil
 }
 
-func planRanking(p *searchPlan, settings SearchSettings, s storeSet) {
+func planRanking(p *searchPlan, settings SearchSettings, s storeSet, model domain.Matcher) {
+	p.settings.Matcher = model
 	p.collaborators.History = s.History
 	p.choose("history")
 	if settings.TailDemotion {
