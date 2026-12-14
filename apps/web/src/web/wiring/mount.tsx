@@ -28,7 +28,8 @@ export function mount(
 ): void {
   const sessionTelemetry = createSessionTelemetry();
   const source = createAuthClient({ origin }, { ...parts, observer: sessionTelemetry.observer });
-  const base = createClientTelemetry(origin, source, parts.fetch, window);
+  const client = createClient(origin, source, parts.fetch);
+  const base = createClientTelemetry(client, window);
   const lifecycle = createAppLifecycle({
     telemetry: base,
     document,
@@ -64,10 +65,8 @@ export function mount(
       },
     }),
   });
-  const client = createClient(origin, source, parts.fetch);
   const player = createAppPlayer(
     {
-      origin,
       scope: window,
       journeys: {
         env: telemetry.journeyEnv,
@@ -78,8 +77,6 @@ export function mount(
       },
     },
     client,
-    source,
-    parts.fetch,
   );
   bindListenSignals(player, telemetry);
   source.onAuthStateChange((event, session) => {
@@ -105,10 +102,7 @@ export function mount(
         player={player}
         lyrics={createHttpLyricsPort(client)}
         downloads={createAppDownloads({
-          origin,
           client,
-          source,
-          fetch: parts.fetch,
           queries,
           telemetry,
         })}

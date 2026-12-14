@@ -1,6 +1,13 @@
 import type { ApiClient } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
-import { ApiError, ContractError, failureKindOf, isAbort, NetworkFailure } from '@shared/failure';
+import {
+  ApiError,
+  ContractError,
+  failureKindOf,
+  HTTP_UNAUTHORIZED,
+  isAbort,
+  NetworkFailure,
+} from '@shared/failure';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { emptyReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
@@ -166,5 +173,63 @@ describe('createApiClient', () => {
     const failure = await client.get('/v1/x', {}, abort.signal).catch((error: unknown) => error);
 
     expect(isAbort(failure)).toBe(true);
+  });
+});
+
+describe('a raw request', () => {
+  it('hands back a refused reply instead of throwing, so the caller reads its headers', async () => {
+    const { client } = clientOver([textReply(STATUS_SERVER_ERROR, 'down')]);
+
+    const reply = await client.request({ method: 'GET', path: '/v1/events' });
+
+    expect(reply.status).toBe(STATUS_SERVER_ERROR);
+  });
+
+  it('carries the token and a correlation id, and lets the caller name what it accepts', async () => {
+    const { client, script } = clientOver([emptyReply()]);
+
+    await client.request({
+      method: 'GET',
+      path: '/v1/events',
+      headers: { Accept: 'text/event-stream' },
+    });
+
+    expect(script.requests[0]?.headers).toMatchObject({
+      authorization: 'Bearer tok-1',
+      accept: 'text/event-stream',
+      'x-correlation-id': 'minted-1',
+    });
+  });
+
+  it('never lets a caller header replace the token', async () => {
+    const { client, script } = clientOver([emptyReply()]);
+
+    await client.request({
+      method: 'GET',
+      path: '/v1/x',
+      headers: { Authorization: 'Bearer forged' },
+    });
+
+    expect(script.requests[0]?.headers.authorization).toBe('Bearer tok-1');
+  });
+
+  it('sends an open request with no token, even with no session', async () => {
+    const { client, script } = clientOver([emptyReply()], null);
+
+    await client.request({ method: 'POST', path: '/v1/public/x', body: '{}', access: 'open' });
+
+    expect(script.requests[0]?.headers.authorization).toBeUndefined();
+    expect(script.requests[0]?.headers['x-correlation-id']).toBe('minted-1');
+  });
+
+  it('refuses a signed-in request with no session before anything leaves the page', async () => {
+    const { client, script } = clientOver([], null);
+
+    const failure = await client
+      .request({ method: 'GET', path: '/v1/x' })
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ status: HTTP_UNAUTHORIZED });
+    expect(script.requests).toEqual([]);
   });
 });

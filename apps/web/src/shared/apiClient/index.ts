@@ -1,5 +1,5 @@
 export type { ApiClientConfig, ApiClientParts } from '@shared/apiClient/adapters/http/apiClient';
-export { createApiClient } from '@shared/apiClient/adapters/http/apiClient';
+export { createApiClient, refusalOf } from '@shared/apiClient/adapters/http/apiClient';
 export { correlationIdOfReply } from '@shared/apiClient/adapters/http/correlation';
 export type { Fields } from '@shared/apiClient/core/decode';
 export {

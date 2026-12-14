@@ -14,7 +14,7 @@ import {
 import { monotonicNow, wallNow } from '@shared/timing';
 import { APP_VERSION } from '@/web/wiring/buildVersion';
 
-export async function accessTokenOf(source: AuthSource): Promise<string | null> {
+async function accessTokenOf(source: AuthSource): Promise<string | null> {
   const { session } = await source.getSession();
   return session?.access_token ?? null;
 }
@@ -31,9 +31,7 @@ export function createClient(origin: string, source: AuthSource, fetch: ApiFetch
 }
 
 export function createClientTelemetry(
-  origin: string,
-  source: AuthSource,
-  fetch: ApiFetch,
+  client: ApiClient,
   page: Pick<Window, 'addEventListener' | 'removeEventListener' | 'document'>,
 ): Telemetry {
   const log = { warn };
@@ -45,12 +43,7 @@ export function createClientTelemetry(
       newId: () => crypto.randomUUID(),
     },
     scheduler: createBrowserScheduler(),
-    sender: createHttpEventSender({
-      origin,
-      fetch,
-      accessToken: () => accessTokenOf(source),
-      appVersion: APP_VERSION,
-    }),
+    sender: createHttpEventSender({ client, appVersion: APP_VERSION }),
     store: createOutboxStorage(createLocalPrefsStorage(), log),
     lifecycle: createPageLifecycle({ document: page.document, window: page }),
     log,

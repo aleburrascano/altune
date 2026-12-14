@@ -14,6 +14,7 @@ const HOMES = {
   http: ['src/shared/apiClient/adapters/http.ts'],
   console: ['src/shared/log/shell/log.ts'],
   webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
+  credentials: ['src/shared/apiClient/adapters/http/apiClient.ts'],
 };
 const elsewhere = 'apps/web/src/features/library/view/Screen.tsx';
 const inHome = (effect) => ({
@@ -26,6 +27,7 @@ const clock = [{ messageId: 'clock' }];
 const http = [{ messageId: 'http' }];
 const consoleUse = [{ messageId: 'console' }];
 const webStorage = [{ messageId: 'webStorage' }];
+const credentials = [{ messageId: 'credentials' }];
 
 ruleTester.run('one-home-per-effect', rule, {
   valid: [
@@ -67,6 +69,11 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'function f(localStorage) { return localStorage.getItem("k"); }', ...outside },
     { code: 'const store = createAuthStorage();', ...outside },
     { code: 'localStorage.clear();', ...inHome('webStorage') },
+    { code: 'const h = { Authorization: `Bearer ${t}` };', ...inHome('credentials') },
+    { code: "const kind = 'bearer';", ...outside },
+    { code: "type Kind = 'bearer';", ...outside },
+    { code: "const code = 'no_authorization';", ...outside },
+    { code: 'const h = { [name]: token };', ...outside },
     { code: 'const x = window.localStorage;', ...inHome('webStorage') },
     { code: 'const { log } = logger;', ...outside },
     { code: 'type Config = { fetch: (x: number) => Promise<number> };', ...outside },
@@ -141,5 +148,13 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const { WebSocket: Socket } = globalThis;', ...outside, errors: http },
     { code: 'class Socket extends WebSocket {}', ...outside, errors: http },
     { code: 'export { XMLHttpRequest };', ...outside, errors: http },
+    {
+      code: 'const h = { Authorization: `Bearer ${t}` };',
+      ...outside,
+      errors: [...credentials, ...credentials],
+    },
+    { code: 'headers.set("Authorization", token);', ...outside, errors: credentials },
+    { code: 'const v = "Bearer " + token;', ...outside, errors: credentials },
+    { code: 'const h = { authorization: token };', ...outside, errors: credentials },
   ],
 });

@@ -1,10 +1,10 @@
 import type { AudioCacheStorage, JourneyPort, Player } from '@features/playback';
 import {
-  audioStreamUrl,
   bindMediaSession,
   createAudioStore,
   createBrowserTimers,
   createHtmlAudioEngine,
+  createHttpAudioFetch,
   createHttpAudioRecoveryPort,
   createHttpAudioUrlsPort,
   createHttpQueueStatePort,
@@ -12,12 +12,9 @@ import {
   createPlayer,
   createPreconnectWarmer,
 } from '@features/playback';
-import type { ApiClient, ApiFetch } from '@shared/apiClient';
-import type { AuthSource } from '@shared/auth';
+import type { ApiClient } from '@shared/apiClient';
 import { warn } from '@shared/log';
 import { monotonicNow, wallNow } from '@shared/timing';
-
-const BEARER = 'Bearer';
 
 function cacheStorageOf(scope: Window): AudioCacheStorage | null {
   return 'caches' in scope ? scope.caches : null;
@@ -33,15 +30,6 @@ async function quotaOf(scope: Window): Promise<number | null> {
   }
 }
 
-function authorizedFetch(source: AuthSource, fetch: ApiFetch): ApiFetch {
-  return async (input, init) => {
-    const { session } = await source.getSession();
-    const headers = new Headers(init?.headers);
-    if (session !== null) headers.set('Authorization', `${BEARER} ${session.access_token}`);
-    return fetch(input, { ...init, headers });
-  };
-}
-
 function seedOf(scope: Window): number {
   const seed = new Uint32Array(1);
   scope.crypto.getRandomValues(seed);
@@ -49,25 +37,18 @@ function seedOf(scope: Window): number {
 }
 
 export interface PlayerHost {
-  readonly origin: string;
   readonly scope: Window;
   readonly journeys: JourneyPort;
 }
 
-export function createAppPlayer(
-  host: PlayerHost,
-  client: ApiClient,
-  source: AuthSource,
-  fetch: ApiFetch,
-): Player {
-  const { origin, scope, journeys } = host;
+export function createAppPlayer(host: PlayerHost, client: ApiClient): Player {
+  const { scope, journeys } = host;
   const audio = new Audio();
   const player = createPlayer({
     engine: createHtmlAudioEngine(audio),
     store: createAudioStore({
       storage: cacheStorageOf(scope),
-      streamUrl: (trackId) => audioStreamUrl(origin, trackId),
-      fetchAudio: authorizedFetch(source, fetch),
+      fetchAudio: createHttpAudioFetch(client),
       objectUrls: {
         create: (blob) => URL.createObjectURL(blob),
         revoke: (url) => {

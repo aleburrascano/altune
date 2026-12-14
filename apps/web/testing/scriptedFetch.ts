@@ -8,6 +8,7 @@ export interface RecordedRequest {
   readonly method: string | undefined;
   readonly headers: Readonly<Record<string, string>>;
   readonly credentials: RequestCredentials | undefined;
+  readonly keepalive: boolean | undefined;
   readonly body: unknown;
 }
 
@@ -58,6 +59,7 @@ export function scriptedFetch(replies: readonly ScriptedReply[]): ScriptedFetch 
         method: init?.method,
         headers: headersOf(init),
         credentials: init?.credentials,
+        keepalive: init?.keepalive,
         body: bodyOf(init),
       });
       const next = queue.shift();

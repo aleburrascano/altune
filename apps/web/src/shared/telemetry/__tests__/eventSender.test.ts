@@ -1,3 +1,4 @@
+import { createApiClient } from '@shared/apiClient';
 import { ApiError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
 import { createHttpEventSender, EVENT_TYPES } from '@shared/telemetry';
 import {
@@ -24,12 +25,15 @@ const SIGNED_OUT_EVENT = {
 
 function senderOf(replies: Parameters<typeof scriptedFetch>[0], token: string | null = 'tok') {
   const script = scriptedFetch(replies);
-  const sender = createHttpEventSender({
-    origin: ORIGIN,
-    fetch: script.fetch,
-    accessToken: () => Promise.resolve(token),
-    appVersion: 'abc1234',
-  });
+  const client = createApiClient(
+    { baseUrl: ORIGIN },
+    {
+      fetch: script.fetch,
+      accessToken: () => Promise.resolve(token),
+      newCorrelationId: () => 'minted-1',
+    },
+  );
+  const sender = createHttpEventSender({ client, appVersion: 'abc1234' });
   return { script, sender };
 }
 
@@ -44,6 +48,32 @@ describe('the event sender', () => {
       headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
       body: SCREEN_VIEW_EVENT,
     });
+  });
+
+  it('carries a correlation id on a signed-in and on an open event', async () => {
+    const { script, sender } = senderOf([emptyReply(), emptyReply()]);
+    await sender.send(SCREEN_VIEW_EVENT, 'signed_in');
+    await sender.send(SIGNED_OUT_EVENT, 'open');
+    expect(script.requests.map((request) => request.headers['x-correlation-id'])).toEqual([
+      'minted-1',
+      'minted-1',
+    ]);
+  });
+
+  it('keeps the request alive past the page hiding', async () => {
+    const { script, sender } = senderOf([emptyReply()]);
+    await sender.send(SCREEN_VIEW_EVENT, 'signed_in');
+    expect(script.requests[0]?.keepalive).toBe(true);
+  });
+
+  it('reads the error code from a refused reply', async () => {
+    const { sender } = senderOf([
+      jsonReply(TOO_MANY, { detail: 'slow down', code: 'rate_limited' }),
+    ]);
+    const failure = await sender
+      .send(SCREEN_VIEW_EVENT, 'signed_in')
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ status: TOO_MANY, code: 'rate_limited' });
   });
 
   it('posts an impression to the discovery path', async () => {
