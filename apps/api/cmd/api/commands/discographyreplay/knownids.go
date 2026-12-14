@@ -18,10 +18,9 @@ type Searcher interface {
 }
 
 func discoverKnownIDs(ctx context.Context, lister Lister, searcher Searcher, s seed) (map[string]string, error) {
-	listings, _ := lister.ReleaseListings(ctx, s.provider, s.id, nil)
-	name := artistName(listings, s.provider)
-	if name == "" {
-		return nil, fmt.Errorf("the %s listing names no artist", s.provider)
+	name, err := lister.ArtistName(ctx, s.provider, s.id)
+	if err != nil {
+		return nil, fmt.Errorf("look up the artist name: %w", err)
 	}
 	query, err := search.NewSearchQuery(name, search.ResultKindSet{search.ResultKindArtist: true}, artistSearchLimit)
 	if err != nil {
@@ -39,23 +38,6 @@ func discoverKnownIDs(ctx context.Context, lister Lister, searcher Searcher, s s
 		}
 	}
 	return nil, fmt.Errorf("no artist result carries %s:%s", s.provider, s.id)
-}
-
-func artistName(listings []search.ReleaseListing, provider string) string {
-	counts := map[string]int{}
-	best := ""
-	for _, l := range listings {
-		if string(l.Provider) != provider {
-			continue
-		}
-		for _, r := range l.Releases {
-			counts[r.Subtitle]++
-			if r.Subtitle != "" && counts[r.Subtitle] > counts[best] {
-				best = r.Subtitle
-			}
-		}
-	}
-	return best
 }
 
 func carries(r search.SearchResult, provider, id string) bool {

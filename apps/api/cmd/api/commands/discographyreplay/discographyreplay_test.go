@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,14 @@ type fixedLister struct {
 	partial  bool
 	asked    []string
 	known    []map[string]string
+	name     string
+	nameErr  error
+	named    []string
+}
+
+func (f *fixedLister) ArtistName(_ context.Context, provider, id string) (string, error) {
+	f.named = append(f.named, provider+":"+id)
+	return f.name, f.nameErr
 }
 
 func (f *fixedLister) ReleaseListings(_ context.Context, provider, id string, known map[string]string) ([]search.ReleaseListing, bool) {
@@ -56,7 +65,7 @@ func artistResult(t *testing.T, sources ...string) search.SearchResult {
 }
 
 func TestCapture_ASeedOnlyLineTakesItsKnownIDsFromTheArtistSearchResultThatCarriesTheSeed(t *testing.T) {
-	lister := &fixedLister{listings: []search.ReleaseListing{{Provider: "deezer", Releases: []search.SearchResult{{Title: "A", Subtitle: "Some Artist"}, {Title: "B", Subtitle: "Some Artist"}}}}}
+	lister := &fixedLister{name: "Some Artist", listings: []search.ReleaseListing{{Provider: "deezer", Releases: []search.SearchResult{{Title: "A"}, {Title: "B"}}}}}
 	searcher := &fakeSearch{results: []search.SearchResult{
 		artistResult(t, "deezer:999", "spotify:other"),
 		artistResult(t, "deezer:1", "spotify:s1", "applemusic:a1", "youtube:y1"),
@@ -68,7 +77,10 @@ func TestCapture_ASeedOnlyLineTakesItsKnownIDsFromTheArtistSearchResultThatCarri
 		t.Fatalf("Capture: %v", err)
 	}
 	if len(searcher.queries) != 1 || searcher.queries[0] != "Some Artist" {
-		t.Errorf("searched %v, want the artist name from the seed listing", searcher.queries)
+		t.Errorf("searched %v, want the name from the artist lookup, not from release subtitles (the listing has none)", searcher.queries)
+	}
+	if len(lister.named) != 1 || lister.named[0] != "deezer:1" {
+		t.Errorf("name lookups = %v, want one for deezer:1", lister.named)
 	}
 	last := lister.known[len(lister.known)-1]
 	if len(last) != 3 || last["spotify"] != "s1" || last["applemusic"] != "a1" || last["youtube"] != "y1" || last["deezer"] != "" {
@@ -91,7 +103,7 @@ func TestCapture_ALineWithKnownIDsSkipsTheLookup(t *testing.T) {
 }
 
 func TestCapture_ASeedWithNoMatchingArtistResultStaysSeedOnlyAndSaysSo(t *testing.T) {
-	lister := &fixedLister{listings: []search.ReleaseListing{{Provider: "deezer", Releases: []search.SearchResult{{Title: "A", Subtitle: "Some Artist"}}}}}
+	lister := &fixedLister{name: "Some Artist", listings: []search.ReleaseListing{{Provider: "deezer", Releases: []search.SearchResult{{Title: "A"}}}}}
 	searcher := &fakeSearch{results: []search.SearchResult{artistResult(t, "deezer:999", "spotify:other")}}
 	var out, report bytes.Buffer
 
@@ -102,6 +114,21 @@ func TestCapture_ASeedWithNoMatchingArtistResultStaysSeedOnlyAndSaysSo(t *testin
 	}
 	if len(lister.known[len(lister.known)-1]) != 0 || !strings.Contains(report.String(), "found no known ids") {
 		t.Errorf("known = %v, report = %q; want seed-only and a stated reason", lister.known, report.String())
+	}
+}
+
+func TestCapture_ASeedWhoseNameLookupFailsStaysSeedOnlyAndSaysWhy(t *testing.T) {
+	lister := &fixedLister{nameErr: errors.New("provider down")}
+	searcher := &fakeSearch{}
+	var out, report bytes.Buffer
+
+	n, err := discographyreplay.Capture(t.Context(), lister, searcher, noPause(), strings.NewReader("deezer:1\n"), &out, &report)
+
+	if err != nil || n != 1 || len(searcher.queries) != 0 {
+		t.Fatalf("Capture = %d, %v, searched %v; want the page written and no search", n, err, searcher.queries)
+	}
+	if !strings.Contains(report.String(), "look up the artist name") {
+		t.Errorf("report = %q, want the name lookup named as the failure", report.String())
 	}
 }
 

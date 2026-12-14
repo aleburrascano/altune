@@ -290,6 +290,10 @@ type ArtistContentProvider interface {
 	GetArtistAlbums(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
 }
 
+type ArtistNamer interface {
+	GetArtistName(ctx context.Context, provider domain.Provider, externalID string) (string, error)
+}
+
 type MusicBrainzDiscographyAnchor interface {
 	ReleaseGroupTitles(ctx context.Context, mbid string) ([]string, error)
 }

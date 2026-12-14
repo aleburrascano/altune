@@ -194,6 +194,15 @@ type Module struct {
 	erasers         []ports.DeletedUserDataEraser
 	rankingOnly     *service.SearchService
 	artist          *service.GetArtistContentService
+	artistNames     *service.ArtistNames
+}
+
+func (m *Module) ArtistName(ctx context.Context, provider, externalID string) (string, error) {
+	name, err := m.artistNames.Name(ctx, domain.Provider(provider), externalID)
+	if err != nil {
+		return "", fmt.Errorf("artist name: %w", err)
+	}
+	return name, nil
 }
 
 func (m *Module) ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]service.ReleaseListing, bool) {
@@ -253,6 +262,10 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the featured artist resolver: %w", err)
 	}
+	artistNames, err := service.NewArtistNames(t.artistNamers())
+	if err != nil {
+		return nil, fmt.Errorf("build the artist names service: %w", err)
+	}
 	discoveryHandler, err := newHandler(services, unreleasedServices.lookup)
 	if err != nil {
 		return nil, err
@@ -269,6 +282,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		erasers:         []ports.DeletedUserDataEraser{s.History, persistence.NewPostgresFavoritesRepository(s.Pool), s.Events},
 		rankingOnly:     rankingOnly,
 		artist:          services.Artist,
+		artistNames:     artistNames,
 	}, nil
 }
 
@@ -442,6 +456,7 @@ type provider struct {
 	search          ports.SearchProvider
 	searchTimeout   time.Duration
 	artist          ports.ArtistContentProvider
+	artistName      ports.ArtistNamer
 	artistAnchor    ports.MusicBrainzDiscographyAnchor
 	album           ports.AlbumContentProvider
 	albumFallback   ports.SearchProvider
@@ -579,6 +594,16 @@ func (t *providerTable) artistProviders() map[domain.Provider]ports.ArtistConten
 	return artists
 }
 
+func (t *providerTable) artistNamers() map[domain.Provider]ports.ArtistNamer {
+	namers := map[domain.Provider]ports.ArtistNamer{}
+	for _, p := range t.providers {
+		if p.artistName != nil {
+			namers[p.id] = p.artistName
+		}
+	}
+	return namers
+}
+
 func (t *providerTable) albumProviders() map[domain.Provider]ports.AlbumContentProvider {
 	albums := map[domain.Provider]ports.AlbumContentProvider{}
 	for _, p := range t.providers {
@@ -648,6 +673,7 @@ func (t *providerTable) addDeezer(c providerClients) {
 		id:            domain.ProviderDeezer,
 		search:        adapter,
 		artist:        adapter,
+		artistName:    adapter,
 		album:         adapter,
 		albumFallback: adapter,
 		artwork:       []ports.ArtworkLookup{adapter},

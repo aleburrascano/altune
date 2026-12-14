@@ -29,6 +29,7 @@ type Page struct {
 
 type Lister interface {
 	ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]search.ReleaseListing, bool)
+	ArtistName(ctx context.Context, provider, externalID string) (string, error)
 }
 
 type seed struct {
