@@ -29,7 +29,7 @@ export function audioStreamUrl(origin: string, trackId: string): string {
 }
 
 function wireSource(source: SavedSource | null): unknown {
-  if (source === null) return null;
+  if (source === null) return undefined;
   switch (source.kind) {
     case 'library':
       return { kind: 'library' };

@@ -53,8 +53,8 @@ function fromWireSource(source: QueueSourceWire | null | undefined): QueueSource
 }
 
 describe('toWireSource — store source to snake_case wire shape', () => {
-  it('maps null to null', () => {
-    expect(toWireSource(null)).toBeNull();
+  it('maps null to an omitted source', () => {
+    expect(toWireSource(null)).toBeUndefined();
   });
 
   it('maps a playlist source to playlist_id and name', () => {
@@ -191,7 +191,7 @@ describe('parseQueueState — the queue-state parse boundary', () => {
     delete legacy.source;
     delete legacy.current_track;
     const result = parseQueueState({ ...legacy, natural_order: null });
-    expect(result).toEqual({ ok: true, value: { ...legacy, natural_order: [], source: null } });
+    expect(result).toEqual({ ok: true, value: { ...legacy, natural_order: [] } });
   });
 
   it.each<[string, unknown]>([
@@ -203,7 +203,8 @@ describe('parseQueueState — the queue-state parse boundary', () => {
 
     const result = parseQueueState({ ...wire(), source });
 
-    expect(result).toEqual({ ok: true, value: { ...wire(), source: null } });
+    expect(result).toEqual({ ok: true, value: { ...wire(), source: undefined } });
+    expect(result.ok && 'source' in result.value).toBe(false);
     expect(logged.warnings).toContainEqual([expect.stringContaining('unrecognized kind')]);
   });
 
@@ -253,7 +254,6 @@ function acquisitionStatusParsedFrom(value: unknown) {
     position_ms: 0,
     shuffled: false,
     repeat_mode: 'off',
-    source: null,
     natural_order: [],
     current_track: currentTrackWire({ id: 't1', title: 'One', acquisition_status: value }),
   });

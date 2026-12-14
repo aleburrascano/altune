@@ -30,6 +30,17 @@ struct EnumFallbackTests {
         #expect(fixed["title"] as? String == "x")
     }
 
+    @Test("an object whose value the rule cannot read is removed from its parent")
+    func dropsObject() throws {
+        let source = EnumRule(key: "kind", known: ["library"], fallback: .dropObject)
+
+        let fixed = try apply(
+            [source], to: "{\"source\":{\"kind\":\"album\",\"name\":\"x\"},\"title\":\"x\"}")
+
+        #expect(fixed["source"] == nil)
+        #expect(fixed["title"] as? String == "x")
+    }
+
     @Test("known values, numbers and nulls are left alone")
     func leavesKnownValues() throws {
         let json = "{\"kind\":\"track\",\"status\":null,\"count\":3,\"flag\":true}"

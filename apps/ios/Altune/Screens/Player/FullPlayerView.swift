@@ -121,6 +121,7 @@ struct FullPlayerView: View {
             .padding(.horizontal, Tokens.Spacing._2xl)
             .padding(.bottom, Tokens.Spacing.md)
             .accessibilityElement(children: .combine)
+            sourceLine(snapshot)
             PlayerScrubber(
                 positionMs: snapshot.positionMs,
                 durationMs: snapshot.durationMs,
@@ -132,6 +133,38 @@ struct FullPlayerView: View {
                 .padding(.bottom, Tokens.Spacing._2xl)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private func sourceLine(_ snapshot: PlayerSnapshot) -> some View {
+        if let from = snapshot.playingFrom {
+            if let playlistID = from.playlistID {
+                ActionButton(.playerUiSourceOpen) {
+                    presentation.openPlaylist(playlistID)
+                } label: {
+                    Text(from.label)
+                        .textStyle(.caption)
+                        .foregroundStyle(palette.accentText)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .padding(.horizontal, Tokens.Spacing._2xl)
+                .accessibilityIdentifier("player-source")
+            } else {
+                Text(from.label)
+                    .textStyle(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Tokens.Spacing._2xl)
+                    .accessibilityIdentifier("player-source")
+            }
+        }
+        if snapshot.currentUnavailable {
+            Text(Strings.Playback.Current.Unavailable.status)
+                .textStyle(.caption)
+                .foregroundStyle(palette.danger)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Tokens.Spacing._2xl)
+                .accessibilityIdentifier("player-unavailable")
+        }
     }
 
     private func artworkSide(in size: CGSize) -> CGFloat {

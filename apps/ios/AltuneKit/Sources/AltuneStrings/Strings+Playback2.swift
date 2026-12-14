@@ -1,3 +1,11 @@
+extension Strings.Playback.Sheet {
+    public enum Done {}
+}
+
+extension Strings.Playback.Sheet.Done {
+    public static let action = "Done"
+}
+
 extension Strings.Playback.Shuffle {
     public enum Disable {}
     public enum Enable {}
@@ -32,6 +40,26 @@ extension Strings.Playback.Sleep.Pausing {
     public static func status(minutes: Int) -> String {
         "Pausing in \(minutes) min"
     }
+}
+
+extension Strings.Playback.Source {
+    public enum Library {}
+    public enum Playlist {}
+    public enum UnnamedPlaylist {}
+}
+
+extension Strings.Playback.Source.Library {
+    public static let label = "Playing from your library"
+}
+
+extension Strings.Playback.Source.Playlist {
+    public static func label(name: String) -> String {
+        "Playing from \(name)"
+    }
+}
+
+extension Strings.Playback.Source.UnnamedPlaylist {
+    public static let label = "Playing from a playlist"
 }
 
 extension Strings.Playback.Track {

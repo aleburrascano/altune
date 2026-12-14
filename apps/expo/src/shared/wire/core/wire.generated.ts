@@ -2560,7 +2560,7 @@ export interface components {
       readonly position_ms: number;
       readonly repeat_mode: components['schemas']['RepeatModeName'];
       readonly shuffled: boolean;
-      readonly source: null | components['schemas']['QueueSourceDTO'];
+      readonly source?: components['schemas']['QueueSourceDTO'];
       readonly source_id?: null | string;
       readonly track_ids: readonly string[];
     };
@@ -2624,7 +2624,7 @@ export interface components {
       readonly position_ms?: number;
       readonly repeat_mode?: string;
       readonly shuffled?: boolean;
-      readonly source?: null | components['schemas']['QueueSourceRequest'];
+      readonly source?: components['schemas']['QueueSourceRequest'];
       readonly source_id?: string;
       readonly track_ids?: readonly string[];
     };

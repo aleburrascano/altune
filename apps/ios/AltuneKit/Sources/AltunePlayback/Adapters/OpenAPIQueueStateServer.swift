@@ -21,7 +21,9 @@ struct OpenAPIQueueStateServer: QueueStateServer {
             positionMs: wire.positionMs,
             shuffled: wire.shuffled,
             repeatMode: Self.repeatMode(wire.repeatMode),
-            currentTrack: wire.currentTrack.flatMap(Self.queueTrack)
+            currentTrack: wire.currentTrack.flatMap(Self.queueTrack),
+            source: QueueSourceMapping.queueSource(wire.source),
+            currentTrackUnavailable: wire.currentTrackUnavailable ?? false
         )
     }
 
@@ -32,6 +34,7 @@ struct OpenAPIQueueStateServer: QueueStateServer {
             positionMs: queue.positionMs,
             repeatMode: queue.repeatMode.rawValue,
             shuffled: queue.shuffled,
+            source: QueueSourceMapping.request(queue.source),
             trackIds: queue.trackIDs
         )
         let input = Operations.PutV1PlaybackQueueState.Input(body: .json(body))

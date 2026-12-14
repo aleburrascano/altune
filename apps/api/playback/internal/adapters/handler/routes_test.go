@@ -257,7 +257,11 @@ func resumedSource(t *testing.T, h *handler.QueueHandler) json.RawMessage {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode resume body %q: %v", rec.Body.String(), err)
 	}
-	return body["source"]
+	source, present := body["source"]
+	if !present {
+		return json.RawMessage("null")
+	}
+	return source
 }
 
 func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {

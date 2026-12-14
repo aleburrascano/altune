@@ -135,6 +135,9 @@ extension PlayerController {
     }
 
     func publish() {
+        if state.phase == .playing || state.unavailableKey != state.queue.currentKey {
+            state.unavailableKey = nil
+        }
         let next = PlayerSnapshot(
             current: state.currentTrack,
             phase: state.phase,
@@ -147,7 +150,9 @@ extension PlayerController {
             failure: state.failure,
             rate: state.rate,
             volume: state.volume,
-            sleepMinutesLeft: sleep.minutesLeft)
+            sleepMinutesLeft: sleep.minutesLeft,
+            playingFrom: PlayingFrom(state.source),
+            currentUnavailable: state.unavailableKey != nil && state.failure == nil)
         guard next != snapshot else { return }
         snapshot = next
         for observer in observers { observer(next) }

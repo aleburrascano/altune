@@ -1,4 +1,5 @@
 import type { RepeatMode } from '@features/playback/core/queue';
+import type { SavedSource } from '@features/playback/ports/playbackPorts';
 import type { PlayerSnapshot, PlayFailure } from '@features/playback/ports/player';
 import { strings } from '@generated/strings';
 import type { IconName } from '@shared/icons';
@@ -19,6 +20,20 @@ export function repeatLabel(mode: RepeatMode): string {
 export function failureMessage(failure: PlayFailure): string {
   if (failure === 'unplayable') return strings.playback.play.unplayable.failed;
   return strings.playback.play.failed({ reason: failureReason(failure) });
+}
+
+export function sourceLabel(source: SavedSource | null): string | null {
+  if (source === null) return null;
+  switch (source.kind) {
+    case 'library':
+      return strings.playback.source.library.label;
+    case 'playlist':
+      return source.name === ''
+        ? strings.playback.source.unnamedPlaylist.label
+        : strings.playback.source.playlist.label({ name: source.name });
+    case 'search':
+      return null;
+  }
 }
 
 function isActive(snapshot: PlayerSnapshot): boolean {

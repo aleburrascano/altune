@@ -534,6 +534,7 @@ export type ActionName =
   | 'player-ui.seek.forward'
   | 'player-ui.seek.set'
   | 'player-ui.shuffle.toggle'
+  | 'player-ui.source.open'
   | 'player-ui.transport.next'
   | 'player-ui.transport.previous'
   | 'player-ui.transport.toggle'

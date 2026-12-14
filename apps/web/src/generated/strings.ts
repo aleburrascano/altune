@@ -322,6 +322,10 @@ interface PlaybackSleepPausingStatusArgs {
   readonly minutes: number;
 }
 
+interface PlaybackSourcePlaylistLabelArgs {
+  readonly name: string;
+}
+
 interface SearchAlbumDiscTitleArgs {
   readonly number: number;
 }
@@ -1549,6 +1553,11 @@ export const strings = {
     },
   },
   playback: {
+    current: {
+      unavailable: {
+        status: "The song you were playing can't be played right now.",
+      },
+    },
     lyrics: {
       credits: {
         writers: {
@@ -1685,6 +1694,17 @@ export const strings = {
         status: (a: PlaybackSleepPausingStatusArgs) => `Pausing in ${a.minutes} min`,
       },
       title: 'Sleep timer',
+    },
+    source: {
+      library: {
+        label: 'Playing from your library',
+      },
+      playlist: {
+        label: (a: PlaybackSourcePlaylistLabelArgs) => `Playing from ${a.name}`,
+      },
+      unnamedPlaylist: {
+        label: 'Playing from a playlist',
+      },
     },
     track: {
       unknownArtist: {

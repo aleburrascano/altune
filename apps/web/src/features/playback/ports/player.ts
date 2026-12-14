@@ -1,6 +1,7 @@
 import type { PlayTrigger } from '@features/playback/core/playStart';
 import type { RepeatMode } from '@features/playback/core/queue';
 import type { QueueTrack } from '@features/playback/core/track';
+import type { SavedSource } from '@features/playback/ports/playbackPorts';
 import type { FailureKind } from '@shared/failure';
 
 export type PlayerPhase = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'failed';
@@ -20,6 +21,8 @@ export interface PlayerSnapshot {
   readonly rate: number;
   readonly volume: number;
   readonly sleepMinutesLeft: number | null;
+  readonly playingFrom: SavedSource | null;
+  readonly currentUnavailable: boolean;
 }
 
 export interface Player {

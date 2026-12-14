@@ -44,8 +44,8 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_UNPROCESSABLE = 422;
 const VALIDATION_STATUSES: ReadonlySet<number> = new Set([HTTP_BAD_REQUEST, HTTP_UNPROCESSABLE]);
 
-function toWireSource(source: QueueSource | null): QueueSourceRequestWire | null {
-  if (!source) return null;
+function toWireSource(source: QueueSource | null): QueueSourceRequestWire | undefined {
+  if (!source) return undefined;
   if (source.kind === 'playlist') {
     return { kind: 'playlist', playlist_id: source.playlistId, name: source.name };
   }
@@ -130,6 +130,7 @@ export function queueRejection(err: unknown): QueueRejectedError | null {
 }
 
 export function toWireQueue(queue: QueueToSave): SaveQueueStateRequest {
+  const source = toWireSource(queue.source);
   return {
     track_ids: queue.trackIds,
     natural_order: queue.naturalOrder,
@@ -137,7 +138,7 @@ export function toWireQueue(queue: QueueToSave): SaveQueueStateRequest {
     position_ms: queue.positionMs,
     shuffled: queue.shuffled,
     repeat_mode: queue.repeatMode,
-    source: toWireSource(queue.source),
+    ...(source ? { source } : undefined),
   };
 }
 
@@ -154,8 +155,8 @@ function asIndex(value: unknown, at: string): number {
   return n;
 }
 
-function parseSource(value: unknown, at: string): QueueSourceWire | null {
-  if (value == null) return null;
+function parseSource(value: unknown, at: string): QueueSourceWire | undefined {
+  if (value == null) return undefined;
   const r = asRecord(value, at);
   switch (r.kind) {
     case 'library':
@@ -175,7 +176,7 @@ function parseSource(value: unknown, at: string): QueueSourceWire | null {
     }
     default:
       warn(`[playback] dropped ${at}: an unrecognized kind`);
-      return null;
+      return undefined;
   }
 }
 
@@ -210,13 +211,14 @@ function asRepeatMode(value: unknown, at: string): QueueStateResponse['repeat_mo
 
 function buildQueueState(value: unknown, at: string): QueueStateResponse {
   const r = asRecord(value, at);
+  const source = parseSource(r.source, `${at}.source`);
   return {
     track_ids: safeIds(r.track_ids, `${at}.track_ids`),
     current_index: asIndex(r.current_index, `${at}.current_index`),
     position_ms: asIndex(r.position_ms, `${at}.position_ms`),
     shuffled: asBoolean(r.shuffled, `${at}.shuffled`),
     repeat_mode: asRepeatMode(r.repeat_mode, `${at}.repeat_mode`),
-    source: parseSource(r.source, `${at}.source`),
+    ...(source ? { source } : undefined),
     natural_order:
       r.natural_order == null
         ? Array.of<string>()

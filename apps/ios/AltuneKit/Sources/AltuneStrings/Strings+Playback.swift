@@ -3,6 +3,7 @@ extension Strings {
 }
 
 extension Strings.Playback {
+    public enum Current {}
     public enum Lyrics {}
     public enum Mini {}
     public enum NowPlaying {}
@@ -18,9 +19,18 @@ extension Strings.Playback {
     public enum Sheet {}
     public enum Shuffle {}
     public enum Sleep {}
+    public enum Source {}
     public enum Track {}
     public enum Transport {}
     public enum Volume {}
+}
+
+extension Strings.Playback.Current {
+    public enum Unavailable {}
+}
+
+extension Strings.Playback.Current.Unavailable {
+    public static let status = "The song you were playing can't be played right now."
 }
 
 extension Strings.Playback.Lyrics {
@@ -285,12 +295,4 @@ extension Strings.Playback.Scrubber.Progress {
     public static func label(position: String, duration: String) -> String {
         "\(position) of \(duration)"
     }
-}
-
-extension Strings.Playback.Sheet {
-    public enum Done {}
-}
-
-extension Strings.Playback.Sheet.Done {
-    public static let action = "Done"
 }

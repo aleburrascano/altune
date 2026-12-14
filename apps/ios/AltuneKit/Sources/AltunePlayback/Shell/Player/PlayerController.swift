@@ -80,6 +80,7 @@ public final class PlayerController {
         tracker.reset()
         recovery.reset()
         stopAudio()
+        state.source = nil
         setQueue(.empty, entries: [:])
         book.clear()
         queueSaveFailure = nil
@@ -98,6 +99,7 @@ public final class PlayerController {
     public func playTracks(_ tracks: [QueueTrack], startIndex: Int) {
         guard !tracks.isEmpty else { return }
         takeOver()
+        state.source = nil
         setQueue(
             PlayQueue.load(state.queue, keys: tracks.map(\.key), start: startIndex),
             entries: Dictionary(tracks.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last }))

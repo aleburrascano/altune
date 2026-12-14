@@ -17,6 +17,7 @@ struct PlayerActionEventsTests {
         ("[player-ui.shuffle.toggle]", .playerUiShuffleToggle),
         ("[player-ui.repeat.cycle]", .playerUiRepeatCycle),
         ("[player-ui.queue.open]", .playerUiQueueOpen),
+        ("[player-ui.source.open]", .playerUiSourceOpen),
         ("[player-ui.options.open]", .playerUiOptionsOpen),
         ("[player-ui.lyrics.open]", .playerUiLyricsOpen),
         ("[player-ui.lyrics.back]", .playerUiLyricsBack),

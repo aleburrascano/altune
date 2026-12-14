@@ -1,6 +1,7 @@
+import { sourceLabel } from '@features/playback/core/display';
 import { SHORTCUT_HELP } from '@features/playback/core/shortcuts';
 import type { QueueTrack } from '@features/playback/core/track';
-import { FailureNotice } from '@features/playback/view/FailureNotice';
+import { FailureNotice, UnavailableNotice } from '@features/playback/view/FailureNotice';
 import { LyricsPanel } from '@features/playback/view/LyricsPanel';
 import type { PanelCover, PanelTab } from '@features/playback/view/PanelProvider';
 import { usePlayerPanel } from '@features/playback/view/PanelProvider';
@@ -75,6 +76,7 @@ function OpenPanel({ current }: OpenPanelProps) {
   const ids = useId();
   const ref = useEscapeToClose(panel.close, panel.cover);
   const { failure } = snapshot;
+  const playingFrom = sourceLabel(snapshot.playingFrom);
   const labelId = `${ids}-label`;
   const tabs: readonly { tab: PanelTab; id: string; title: string }[] = [
     { tab: 'queue', id: `${ids}-tab-queue`, title: strings.playback.queue.upNext.title },
@@ -112,7 +114,9 @@ function OpenPanel({ current }: OpenPanelProps) {
       <div className="np-meta">
         <h3 className="np-title">{current.title}</h3>
         <ArtistLine track={current} />
+        {playingFrom !== null && <p className="muted">{playingFrom}</p>}
       </div>
+      {snapshot.currentUnavailable && failure === null && <UnavailableNotice />}
       {failure !== null && <FailureNotice failure={failure} onRetry={player.retry} />}
       <div className="tabs" role="tablist" aria-label={strings.playback.nowPlaying.title}>
         {tabs.map(({ tab, id, title }) => (

@@ -1,6 +1,6 @@
 import { rateLabel } from '@features/playback/core/rate';
 import { sleepSubtitle } from '@features/playback/core/sleepTimer';
-import { FailureNotice } from '@features/playback/view/FailureNotice';
+import { FailureNotice, UnavailableNotice } from '@features/playback/view/FailureNotice';
 import type { PlayerPanel } from '@features/playback/view/PanelProvider';
 import { usePlayerPanel } from '@features/playback/view/PanelProvider';
 import { usePlayer, usePlayerSnapshot } from '@features/playback/view/PlayerProvider';
@@ -122,6 +122,11 @@ export function PlayerBar() {
             max={snapshot.durationMs}
             value={Math.min(snapshot.positionMs, snapshot.durationMs)}
           />
+        )}
+        {snapshot.currentUnavailable && failure === null && !panel.open && (
+          <div className="player-failure">
+            <UnavailableNotice />
+          </div>
         )}
         {failure !== null && !panel.open && (
           <div className="player-failure">

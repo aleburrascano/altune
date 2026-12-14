@@ -17,6 +17,7 @@ extension PlayerController {
         guard !tracks.isEmpty else { return }
         takeOver()
         let wasEmpty = state.queue.order.isEmpty
+        if wasEmpty { state.source = nil }
         var next = state.queue
         for track in tracks { next = apply(next, track.key) }
         let added = Dictionary(tracks.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
@@ -48,7 +49,8 @@ extension PlayerController {
     func queueToSave() -> QueueToSave? {
         guard !state.restoring else { return nil }
         return SavedQueueRules.toSave(
-            state.queue, entries: state.entries, positionMs: state.positionMs)
+            state.queue, entries: state.entries, positionMs: state.positionMs,
+            source: state.source)
     }
 
     func limitedSeek(_ target: Int) -> Int {

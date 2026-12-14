@@ -62,13 +62,11 @@ func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte 
 
 func sourceOf(t *testing.T, body []byte) string {
 	t.Helper()
-	var state struct {
-		Source json.RawMessage `json:"source"`
-	}
+	var state map[string]json.RawMessage
 	if err := json.Unmarshal(body, &state); err != nil {
 		t.Fatalf("decode %q: %v", body, err)
 	}
-	return string(state.Source)
+	return string(state["source"])
 }
 
 func TestWire_QueueStateSourceIsTheVariantTheStoredSourceNames(t *testing.T) {
@@ -83,7 +81,7 @@ func TestWire_QueueStateSourceIsTheVariantTheStoredSourceNames(t *testing.T) {
 		{"library", "library", `{"kind":"library"}`},
 		{"search", "search:radiohead", `{"kind":"search","query":"radiohead"}`},
 		{"search without a query", "search", `{"kind":"search"}`},
-		{"no source", "", `null`},
+		{"no source is absent", "", ``},
 	}
 	spec := playbackSpec(t)
 	for _, tc := range cases {
@@ -156,4 +154,26 @@ func TestWire_SaveQueueStateRequestIsAccepted(t *testing.T) {
 		t.Fatalf("saved = %+v, want the request fields persisted", repo.saved)
 	}
 	apispectest.RequestConforms(t, playbackSpec(t), http.MethodPut, queueStatePath, []byte(body))
+}
+
+func TestWire_SaveQueueStateAcceptsANullOrMissingSourceAsNone(t *testing.T) {
+	for name, source := range map[string]string{"null": `"source": null,`, "missing": ``} {
+		t.Run(name, func(t *testing.T) {
+			body := `{"track_ids": ["` + wireTrackA + `"], ` + source + ` "current_index": 0, "position_ms": 0,
+  "shuffled": false, "repeat_mode": "off", "natural_order": ["` + wireTrackA + `"]}`
+			repo := &recordingRepo{}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", strings.NewReader(body))
+			req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
+
+			newHandler(repo).Routes().ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusNoContent {
+				t.Fatalf("status = %d body %q, want 204", rec.Code, rec.Body.String())
+			}
+			if repo.saved == nil || repo.saved.SourceId != "" {
+				t.Fatalf("saved = %+v, want no source", repo.saved)
+			}
+		})
+	}
 }

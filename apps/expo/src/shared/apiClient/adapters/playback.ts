@@ -11,9 +11,9 @@ export type QueueStateResponse = Omit<
   JsonBody<QueueStatePath['get']['responses']['200']['content']>,
   'source_id' | 'current_track_unavailable'
 >;
-export type SaveQueueStateRequest = Required<
-  Omit<JsonBody<QueueStatePath['put']['requestBody']['content']>, 'source_id'>
->;
+type SaveQueueBody = JsonBody<QueueStatePath['put']['requestBody']['content']>;
+export type SaveQueueStateRequest = Required<Omit<SaveQueueBody, 'source_id' | 'source'>> &
+  Pick<SaveQueueBody, 'source'>;
 
 export function createPlaybackApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
   async function getQueueState(): Promise<unknown> {

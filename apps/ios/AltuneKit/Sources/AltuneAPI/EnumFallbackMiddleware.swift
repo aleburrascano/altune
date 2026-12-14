@@ -6,6 +6,7 @@ public struct EnumRule: Equatable, Sendable {
     public enum Fallback: Equatable, Sendable {
         case use(String)
         case drop
+        case dropObject
     }
 
     public let key: String
@@ -26,8 +27,7 @@ public enum EnumFallback {
         else { return body }
         var changed = false
         let keyed = Dictionary(rules.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        let fixed = fix(tree, keyed, &changed)
-        guard changed,
+        guard let fixed = fix(tree, keyed, &changed), changed,
             let data = try? JSONSerialization.data(
                 withJSONObject: fixed, options: [.fragmentsAllowed])
         else { return body }
@@ -38,7 +38,7 @@ public enum EnumFallback {
         _ value: Any,
         _ rules: [String: EnumRule],
         _ changed: inout Bool
-    ) -> Any {
+    ) -> Any? {
         if let object = value as? [String: Any] {
             var result: [String: Any] = [:]
             for (key, child) in object {
@@ -49,12 +49,16 @@ public enum EnumFallback {
                     continue
                 }
                 changed = true
-                if case .use(let replacement) = rule.fallback { result[key] = replacement }
+                switch rule.fallback {
+                case .use(let replacement): result[key] = replacement
+                case .drop: break
+                case .dropObject: return nil
+                }
             }
             return result
         }
         if let array = value as? [Any] {
-            return array.map { fix($0, rules, &changed) }
+            return array.compactMap { fix($0, rules, &changed) }
         }
         return value
     }

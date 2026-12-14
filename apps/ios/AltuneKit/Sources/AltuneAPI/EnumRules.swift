@@ -32,7 +32,8 @@ public enum EnumRules {
                 .use("search"))
         ],
         Operations.GetV1PlaybackQueueState.id: acquisitionFamily + [
-            rule("repeat_mode", ["all", "off", "one"], .use("off"))
+            rule("repeat_mode", ["all", "off", "one"], .use("off")),
+            rule("kind", ["library", "playlist", "search"], .dropObject),
         ],
     ]
 

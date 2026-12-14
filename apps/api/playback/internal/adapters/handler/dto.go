@@ -14,7 +14,7 @@ type saveQueueRequest struct {
 	Shuffled     bool                `json:"shuffled"`
 	RepeatMode   string              `json:"repeat_mode"`
 	SourceId     domain.SourceID     `json:"source_id"`
-	Source       *queueSourceRequest `json:"source"`
+	Source       *queueSourceRequest `json:"source,omitempty"`
 	NaturalOrder []domain.TrackID    `json:"natural_order"`
 }
 
@@ -81,7 +81,7 @@ type queueStateResponse struct {
 	Shuffled                bool                  `json:"shuffled"`
 	RepeatMode              repeatModeName        `json:"repeat_mode"`
 	SourceId                *domain.SourceID      `json:"source_id,omitempty"`
-	Source                  *queueSourceDTO       `json:"source"`
+	Source                  *queueSourceDTO       `json:"source,omitempty"`
 	NaturalOrder            []domain.TrackID      `json:"natural_order"`
 	CurrentTrack            *currentTrackResponse `json:"current_track,omitempty"`
 	CurrentTrackUnavailable bool                  `json:"current_track_unavailable,omitempty"`

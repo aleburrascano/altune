@@ -538,50 +538,18 @@
     }
   },
   "QueueSourceLibraryDTO.kind": {
-    "pending": {
-      "web": "#4432"
-    },
     "absent": {
-      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
+      "ios": "the generated QueueSourceDTO enum case is the kind; iOS switches on the case, not on the field"
     }
   },
   "QueueSourcePlaylistDTO.kind": {
     "absent": {
-      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
-    }
-  },
-  "QueueSourcePlaylistDTO.name": {
-    "absent": {
-      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
-    }
-  },
-  "QueueSourcePlaylistDTO.playlist_id": {
-    "pending": {
-      "ios": "#4437"
+      "ios": "the generated QueueSourceDTO enum case is the kind; iOS switches on the case, not on the field"
     }
   },
   "QueueSourceSearchDTO.kind": {
     "absent": {
-      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
-    }
-  },
-  "QueueSourceSearchDTO.query": {
-    "absent": {
-      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
-    }
-  },
-  "QueueStateResponse.current_track_unavailable": {
-    "pending": {
-      "web": "#4432",
-      "ios": "#4437"
-    }
-  },
-  "QueueStateResponse.source": {
-    "pending": {
-      "web": "#4432"
-    },
-    "absent": {
-      "ios": "iOS saves and restores the queue by track ids and position; it neither sends nor reads a playing-from source"
+      "ios": "the generated QueueSourceDTO enum case is the kind; iOS switches on the case, not on the field"
     }
   },
   "QueueStateResponse.source_id": {

@@ -151,6 +151,37 @@ describe('the queue state port', () => {
     expect(await queue.load()).toBeNull();
   });
 
+  it('reads where the queue is from and whether the current song cannot play', async () => {
+    const { queue } = wired([
+      jsonReply(
+        STATUS_OK,
+        queueStateFactory.build({
+          track_ids: ['a'],
+          natural_order: ['a'],
+          source: { kind: 'playlist', playlist_id: 'p-1', name: 'Road trip' },
+          current_track_unavailable: true,
+        }),
+      ),
+      jsonReply(
+        STATUS_OK,
+        queueStateFactory.build({
+          track_ids: ['a'],
+          natural_order: ['a'],
+          source: { kind: 'library' },
+        }),
+      ),
+    ]);
+
+    expect(await queue.load()).toMatchObject({
+      source: { kind: 'playlist', playlistId: 'p-1', name: 'Road trip' },
+      currentUnavailable: true,
+    });
+    expect(await queue.load()).toMatchObject({
+      source: { kind: 'library' },
+      currentUnavailable: false,
+    });
+  });
+
   it('saves the queue in the shape the server expects', async () => {
     const { script, queue } = wired([emptyReply()]);
 
@@ -172,9 +203,20 @@ describe('the queue state port', () => {
         position_ms: POSITION_MS,
         shuffled: true,
         repeat_mode: 'one',
-        source: null,
       },
     });
+    expect(script.requests[0]?.body).not.toHaveProperty('source');
+  });
+
+  it('reads an absent or a null source as no source', async () => {
+    const base = queueStateFactory.build({ track_ids: ['a'], natural_order: ['a'] });
+    const { queue } = wired([
+      jsonReply(STATUS_OK, { ...base, source: undefined }),
+      jsonReply(STATUS_OK, { ...base, source: null }),
+    ]);
+
+    expect(await queue.load()).toMatchObject({ source: null });
+    expect(await queue.load()).toMatchObject({ source: null });
   });
 
   it('lists the library tracks that can be played and says when the list was cut short', async () => {

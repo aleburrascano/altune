@@ -57,6 +57,11 @@ struct PlaybackActionEventsTests {
         ActionEventAssert.recorded("player-ui.queue.open")
     }
 
+    @Test("[player-ui.source.open] the control records its catalog id")
+    func playerUiSourceOpen() {
+        ActionEventAssert.recorded("player-ui.source.open")
+    }
+
     @Test("[player-ui.repeat.cycle] the control records its catalog id")
     func playerUiRepeatCycle() {
         ActionEventAssert.recorded("player-ui.repeat.cycle")
