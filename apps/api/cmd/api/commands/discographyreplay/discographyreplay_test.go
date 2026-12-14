@@ -4,6 +4,7 @@ import (
 	"altune/api/cmd/api/commands/discographyreplay"
 	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/search"
+	"altune/api/shared/ids"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -25,6 +26,85 @@ func (f *fixedLister) ReleaseListings(_ context.Context, provider, id string, kn
 	return f.listings, f.partial
 }
 
+type fakeSearch struct {
+	results []search.SearchResult
+	err     error
+	queries []string
+}
+
+func (f *fakeSearch) Execute(_ context.Context, _ ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error) {
+	f.queries = append(f.queries, query.Raw)
+	return &search.SearchOutput{Results: f.results}, f.err
+}
+
+func artistResult(t *testing.T, sources ...string) search.SearchResult {
+	t.Helper()
+	links := make([]map[string]string, 0, len(sources))
+	for _, s := range sources {
+		provider, id, _ := strings.Cut(s, ":")
+		links = append(links, map[string]string{"Provider": provider, "ExternalID": id})
+	}
+	raw, err := json.Marshal(map[string]any{"Kind": search.ResultKindArtist, "Title": "Some Artist", "Sources": links})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r search.SearchResult
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestCapture_ASeedOnlyLineTakesItsKnownIDsFromTheArtistSearchResultThatCarriesTheSeed(t *testing.T) {
+	lister := &fixedLister{listings: []search.ReleaseListing{{Provider: "deezer", Releases: []search.SearchResult{{Title: "A", Subtitle: "Some Artist"}, {Title: "B", Subtitle: "Some Artist"}}}}}
+	searcher := &fakeSearch{results: []search.SearchResult{
+		artistResult(t, "deezer:999", "spotify:other"),
+		artistResult(t, "deezer:1", "spotify:s1", "applemusic:a1", "youtube:y1"),
+	}}
+	var out, report bytes.Buffer
+
+	_, err := discographyreplay.Capture(t.Context(), lister, searcher, noPause(), strings.NewReader("deezer:1\n"), &out, &report)
+	if err != nil {
+		t.Fatalf("Capture: %v", err)
+	}
+	if len(searcher.queries) != 1 || searcher.queries[0] != "Some Artist" {
+		t.Errorf("searched %v, want the artist name from the seed listing", searcher.queries)
+	}
+	last := lister.known[len(lister.known)-1]
+	if len(last) != 3 || last["spotify"] != "s1" || last["applemusic"] != "a1" || last["youtube"] != "y1" || last["deezer"] != "" {
+		t.Errorf("known ids = %v, want the other sources of the result that carries the seed", last)
+	}
+	if !strings.Contains(report.String(), "deezer:1 found 3 known ids") {
+		t.Errorf("report = %q, want the count of known ids", report.String())
+	}
+}
+
+func TestCapture_ALineWithKnownIDsSkipsTheLookup(t *testing.T) {
+	searcher := &fakeSearch{}
+	var out, report bytes.Buffer
+
+	_, err := discographyreplay.Capture(t.Context(), &fixedLister{}, searcher, noPause(), strings.NewReader("deezer:1 spotify:s1\n"), &out, &report)
+
+	if err != nil || len(searcher.queries) != 0 {
+		t.Errorf("err = %v, searched %v; want no search for a line that lists known ids", err, searcher.queries)
+	}
+}
+
+func TestCapture_ASeedWithNoMatchingArtistResultStaysSeedOnlyAndSaysSo(t *testing.T) {
+	lister := &fixedLister{listings: []search.ReleaseListing{{Provider: "deezer", Releases: []search.SearchResult{{Title: "A", Subtitle: "Some Artist"}}}}}
+	searcher := &fakeSearch{results: []search.SearchResult{artistResult(t, "deezer:999", "spotify:other")}}
+	var out, report bytes.Buffer
+
+	n, err := discographyreplay.Capture(t.Context(), lister, searcher, noPause(), strings.NewReader("deezer:1\n"), &out, &report)
+
+	if err != nil || n != 1 {
+		t.Fatalf("Capture = %d, %v; want the page written anyway", n, err)
+	}
+	if len(lister.known[len(lister.known)-1]) != 0 || !strings.Contains(report.String(), "found no known ids") {
+		t.Errorf("known = %v, report = %q; want seed-only and a stated reason", lister.known, report.String())
+	}
+}
+
 func noPause() searchreplay.Pacing {
 	return searchreplay.Pacing{Gap: time.Second, Sleep: func(context.Context, time.Duration) error { return nil }}
 }
@@ -36,7 +116,7 @@ func TestCapture_WritesOnePagePerSeedLineWithEachProvidersRawListing(t *testing.
 	}
 	var out bytes.Buffer
 
-	n, err := discographyreplay.Capture(t.Context(), lister, noPause(), strings.NewReader("deezer:1 spotify:s1\n\napple_music:2\n"), &out)
+	n, err := discographyreplay.Capture(t.Context(), lister, &fakeSearch{}, noPause(), strings.NewReader("deezer:1 spotify:s1\n\napple_music:2\n"), &out, &bytes.Buffer{})
 
 	if err != nil || n != 2 {
 		t.Fatalf("Capture = %d, %v; want 2 pages", n, err)
@@ -55,12 +135,12 @@ func TestCapture_WritesOnePagePerSeedLineWithEachProvidersRawListing(t *testing.
 
 func TestCapture_RefusesEmptyAndMalformedInputWithAClearError(t *testing.T) {
 	for name, in := range map[string]string{"empty": "", "blank": "\n \n", "no id": "deezer\n", "empty id": "deezer:\n"} {
-		_, err := discographyreplay.Capture(t.Context(), &fixedLister{}, noPause(), strings.NewReader(in), &bytes.Buffer{})
+		_, err := discographyreplay.Capture(t.Context(), &fixedLister{}, &fakeSearch{}, noPause(), strings.NewReader(in), &bytes.Buffer{}, &bytes.Buffer{})
 		if err == nil {
 			t.Errorf("%s input: err = nil, want an error", name)
 		}
 	}
-	_, err := discographyreplay.Capture(t.Context(), &fixedLister{}, noPause(), strings.NewReader("deezer:1\nbad\n"), &bytes.Buffer{})
+	_, err := discographyreplay.Capture(t.Context(), &fixedLister{}, &fakeSearch{}, noPause(), strings.NewReader("deezer:1\nbad\n"), &bytes.Buffer{}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "line 2") {
 		t.Errorf("err = %v, want it to name line 2", err)
 	}

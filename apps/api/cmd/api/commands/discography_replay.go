@@ -23,7 +23,7 @@ func RunDiscographyReplayCapture(cfg *config.Config, in io.Reader, out, report i
 	if err != nil {
 		return fmt.Errorf("discography-replay capture: %w", err)
 	}
-	n, err := discographyreplay.Capture(ctx, module, searchreplay.Pacing{Gap: captureGap, Sleep: clock.Sleep}, in, out)
+	n, err := discographyreplay.Capture(ctx, module, module.RankingOnlySearch(), searchreplay.Pacing{Gap: captureGap, Sleep: clock.Sleep}, in, out, report)
 	_, _ = fmt.Fprintf(report, "discography-replay: captured %d artist pages\n", n)
 	if err != nil {
 		return fmt.Errorf("discography-replay capture: %w", err)

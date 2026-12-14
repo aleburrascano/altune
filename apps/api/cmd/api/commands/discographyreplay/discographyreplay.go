@@ -38,7 +38,7 @@ type seed struct {
 	known    map[string]string
 }
 
-func Capture(ctx context.Context, lister Lister, pacing searchreplay.Pacing, in io.Reader, out io.Writer) (int, error) {
+func Capture(ctx context.Context, lister Lister, searcher Searcher, pacing searchreplay.Pacing, in io.Reader, out, report io.Writer) (int, error) {
 	seeds, err := readSeeds(in)
 	if err != nil {
 		return 0, err
@@ -47,6 +47,9 @@ func Capture(ctx context.Context, lister Lister, pacing searchreplay.Pacing, in 
 	for i, s := range seeds {
 		if err := pacing.Before(ctx, i); err != nil {
 			return i, fmt.Errorf("discography-replay: %w", err)
+		}
+		if len(s.known) == 0 {
+			s.known = findKnownIDs(ctx, lister, searcher, s, report)
 		}
 		listings, partial := lister.ReleaseListings(ctx, s.provider, s.id, s.known)
 		page := Page{Seed: s.text, Partial: partial, Listings: make([]Listing, 0, len(listings))}
@@ -58,6 +61,16 @@ func Capture(ctx context.Context, lister Lister, pacing searchreplay.Pacing, in 
 		}
 	}
 	return len(seeds), nil
+}
+
+func findKnownIDs(ctx context.Context, lister Lister, searcher Searcher, s seed, report io.Writer) map[string]string {
+	known, err := discoverKnownIDs(ctx, lister, searcher, s)
+	if err != nil {
+		_, _ = fmt.Fprintf(report, "discography-replay: %s:%s found no known ids: %v\n", s.provider, s.id, err)
+		return nil
+	}
+	_, _ = fmt.Fprintf(report, "discography-replay: %s:%s found %d known ids\n", s.provider, s.id, len(known))
+	return known
 }
 
 func readSeeds(in io.Reader) ([]seed, error) {
