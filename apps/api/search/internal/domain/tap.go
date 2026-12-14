@@ -21,4 +21,5 @@ type Refusal struct {
 type Signals struct {
 	Taps     []Tap
 	Refusals []Refusal
+	Lost     int
 }

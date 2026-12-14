@@ -122,6 +122,7 @@ var eraseSearchTextOfUserSQL = []string{
 	lockSearchTextOfUserSQL,
 	stampHistoryClearedSQL,
 	`DELETE FROM search_history WHERE user_id = $1`,
+	eraseTrainingRecordsOfUserSQL,
 	eraseEventSearchTextOfUserSQL,
 }
 

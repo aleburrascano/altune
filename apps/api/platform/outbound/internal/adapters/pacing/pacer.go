@@ -139,10 +139,8 @@ func (l *hostLimiter) takeSpare(ctx context.Context) error {
 	return err
 }
 
-const maxSpareWaits = 10
-
 func (l *hostLimiter) awaitSpare(ctx context.Context) error {
-	for range maxSpareWaits {
+	for {
 		refill, err := l.trySpare(ctx)
 		if err != nil || refill == 0 {
 			return err
@@ -154,7 +152,6 @@ func (l *hostLimiter) awaitSpare(ctx context.Context) error {
 			return err
 		}
 	}
-	return ErrNoSpareCapacity
 }
 
 func (l *hostLimiter) trySpare(ctx context.Context) (time.Duration, error) {

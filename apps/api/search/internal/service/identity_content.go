@@ -55,7 +55,7 @@ type ReleaseListing struct {
 	Releases []domain.SearchResult
 }
 
-func (s identityContent) albumListings(ctx context.Context, identity ResolvedArtistIdentity) (listings []ReleaseListing, partial bool) {
+func (s identityContent) albumListings(ctx context.Context, identity ResolvedArtistIdentity) (listings []ReleaseListing, partial bool, firstErr error) {
 	callerCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, detailFanOutTimeout)
 	defer cancel()
@@ -67,11 +67,14 @@ func (s identityContent) albumListings(ctx context.Context, identity ResolvedArt
 	for i, j := range jobs {
 		o := outcomes[i]
 		partial = partial || o.failed || o.truncated
+		if firstErr == nil {
+			firstErr = o.err
+		}
 		if len(o.results) > 0 {
 			listings = append(listings, ReleaseListing{Provider: j.provider, Releases: o.results})
 		}
 	}
-	return listings, partial
+	return listings, partial, firstErr
 }
 
 func (s identityContent) fanOutByIdentity(ctx context.Context, identity ResolvedArtistIdentity, fetch identityContentFetch) (groups [][]domain.SearchResult, partial bool) {

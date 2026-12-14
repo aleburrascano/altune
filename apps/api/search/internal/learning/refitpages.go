@@ -3,6 +3,7 @@ package learning
 import (
 	"altune/api/search/internal/domain"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -93,6 +94,10 @@ func (p pageCapturer) run(ctx context.Context, sum *captureSummary) error {
 			return fmt.Errorf("capture stopped: %w", err)
 		}
 		page, ok, err := p.page(ctx, seed)
+		if errors.Is(err, errLaneClosed) {
+			sum.stopped = true
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -111,7 +116,10 @@ func (p pageCapturer) run(ctx context.Context, sum *captureSummary) error {
 func (p pageCapturer) page(ctx context.Context, seed artistSeed) (domain.TrainingPage, bool, error) {
 	callCtx, cancel := context.WithTimeout(p.d.Lane.Enter(ctx), p.d.CallTimeout)
 	defer cancel()
-	listings, partial := p.d.Lister.ReleaseListings(callCtx, seed.provider, seed.id, seed.known)
+	listings, partial, askErr := p.d.Lister.ReleaseListings(callCtx, seed.provider, seed.id, seed.known)
+	if askErr != nil && ctx.Err() == nil && p.d.Lane.Closed(askErr) {
+		return domain.TrainingPage{}, false, errLaneClosed
+	}
 	if partial || len(listings) == 0 || !listsSeed(listings, seed.provider) {
 		return domain.TrainingPage{}, false, nil
 	}

@@ -37,7 +37,7 @@ type fakeProvider struct {
 	mu      sync.Mutex
 	calls   int
 	failure func(call int) error
-	artist  *domain.SearchResult
+	artists []domain.SearchResult
 }
 
 func (p *fakeProvider) Name() domain.Provider { return p.name }
@@ -59,9 +59,7 @@ func (p *fakeProvider) Search(_ context.Context, query string, _ map[domain.Resu
 	if p.name == domain.ProviderDeezer {
 		answer = listOf(index, p.name, d)
 	}
-	if p.artist != nil {
-		answer = append(answer, *p.artist)
-	}
+	answer = append(answer, p.artists...)
 	return answer, nil
 }
 
@@ -96,14 +94,18 @@ type fakeLister struct {
 	mu      sync.Mutex
 	calls   int
 	partial bool
+	err     error
 }
 
-func (l *fakeLister) ReleaseListings(_ context.Context, provider domain.Provider, externalID string, _ map[domain.Provider]string) ([]domain.ReleaseListing, bool) {
+func (l *fakeLister) ReleaseListings(_ context.Context, provider domain.Provider, externalID string, _ map[domain.Provider]string) ([]domain.ReleaseListing, bool, error) {
 	l.mu.Lock()
 	l.calls++
 	l.mu.Unlock()
+	if l.err != nil {
+		return nil, true, l.err
+	}
 	release := memory.NewResult(domain.ResultKindAlbum, "First Light", memory.WithSource(provider, externalID+"-album", ""))
-	return []domain.ReleaseListing{{Provider: provider, Releases: []domain.SearchResult{release}}}, l.partial
+	return []domain.ReleaseListing{{Provider: provider, Releases: []domain.SearchResult{release}}}, l.partial, nil
 }
 
 type captureRig struct {
@@ -270,10 +272,46 @@ func TestCollector_AQueryTheLaneHasNoRoomForIsSkippedWholeAndCapturedByALaterRun
 	}
 }
 
+func TestCollector_AClosedLaneDuringThePageLoopStopsItAtTheFirstRefusal(t *testing.T) {
+	r := newCaptureRig(t)
+	first := memory.NewResult(domain.ResultKindArtist, "Ada Artist", memory.WithSource(domain.ProviderDeezer, "ada-1", ""))
+	second := memory.NewResult(domain.ResultKindArtist, "Bo Artist", memory.WithSource(domain.ProviderDeezer, "bo-2", ""))
+	third := memory.NewResult(domain.ResultKindArtist, "Cy Artist", memory.WithSource(domain.ProviderDeezer, "cy-3", ""))
+	r.deezer.artists = []domain.SearchResult{first, second, third}
+	for i, artist := range []domain.SearchResult{first, second, third} {
+		r.signals.Taps = append(r.signals.Taps, domain.Tap{
+			SearchID: domain.SearchID(ids.Real().String()), QueryNorm: queryOf(i), Kind: "artist",
+			Signature: domain.ResultSignature(artist), At: firstTap.Add(time.Duration(i) * time.Minute),
+		})
+	}
+	r.lister.err = fmt.Errorf("deezer: %w", errClosed)
+
+	r.run()
+
+	if r.lister.calls != 1 {
+		t.Errorf("the lister was asked %d times after the lane closed, want 1: the loop must stop at the first refusal", r.lister.calls)
+	}
+	if !strings.Contains(r.logs.String(), "stopped_by_closed_lane=true") {
+		t.Errorf("the summary does not say the lane closed:\n%s", r.logs.String())
+	}
+}
+
+func TestCollector_TheSummaryCountsTapsThatCanNoLongerBeCaptured(t *testing.T) {
+	r := newCaptureRig(t)
+	r.addTaps(0, 2)
+	r.signals.Lost = 7
+
+	r.run()
+
+	if !strings.Contains(r.logs.String(), "lost_before_capture=7") {
+		t.Errorf("the summary lacks the lost count:\n%s", r.logs.String())
+	}
+}
+
 func TestCollector_ATappedArtistGetsItsPageCapturedOnceAndAPartialPageIsRetried(t *testing.T) {
 	r := newCaptureRig(t)
 	artist := memory.NewResult(domain.ResultKindArtist, "Ada Artist", memory.WithSource(domain.ProviderDeezer, "ada-1", ""))
-	r.deezer.artist = &artist
+	r.deezer.artists = []domain.SearchResult{artist}
 	r.signals.Taps = []domain.Tap{{
 		SearchID: domain.SearchID(ids.Real().String()), QueryNorm: queryOf(0), Kind: "artist",
 		Signature: domain.ResultSignature(artist), At: firstTap,

@@ -400,7 +400,7 @@ type ModelRegistry interface {
 	Publish(ctx context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error)
 	Point(ctx context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error
 	Unpin(ctx context.Context, kind domain.ModelKind, reason string) error
-	Recent(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelVersion, error)
+	Versions(ctx context.Context, kind domain.ModelKind) ([]domain.ModelVersion, error)
 	List(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error)
 }
 
@@ -418,7 +418,7 @@ type TrainingStore interface {
 }
 
 type ReleaseLister interface {
-	ReleaseListings(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]domain.ReleaseListing, bool)
+	ReleaseListings(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]domain.ReleaseListing, bool, error)
 }
 
 type RecordingsReader interface {

@@ -233,12 +233,9 @@ func contractModelRecent(t *testing.T, r ModelRegistryUnderTest) {
 	ctx := t.Context()
 	first := publishModel(t, r, domain.ModelKindVotes, modelDocA)
 	second := publishModel(t, r, domain.ModelKindVotes, modelDocB)
-	recent, err := r.Recent(ctx, domain.ModelKindVotes, 2)
-	if err != nil || len(recent) != 2 || recent[0].ID != second || recent[1].ID != first || len(recent[0].Document) == 0 {
-		t.Fatalf("Recent = %+v (err %v), want [%d %d] with documents", recent, err, second, first)
-	}
-	if _, err := r.Recent(ctx, domain.ModelKindVotes, 0); !errors.Is(err, domain.ErrListingLimit) {
-		t.Errorf("Recent with limit 0: err = %v, want ErrListingLimit", err)
+	versions, err := r.Versions(ctx, domain.ModelKindVotes)
+	if err != nil || len(versions) < 2 || versions[0].ID != second || versions[1].ID != first || len(versions[0].Document) == 0 {
+		t.Fatalf("Versions = %+v (err %v), want [%d %d ...] newest first with documents", versions, err, second, first)
 	}
 }
 
@@ -278,7 +275,7 @@ func contractModelUnknownKind(t *testing.T, r ModelRegistryUnderTest) {
 	if err := r.Unpin(ctx, "other", "why"); !errors.Is(err, domain.ErrModelKindUnknown) {
 		t.Errorf("Unpin: err = %v, want ErrModelKindUnknown", err)
 	}
-	if _, err := r.Recent(ctx, "other", 1); !errors.Is(err, domain.ErrModelKindUnknown) {
+	if _, err := r.Versions(ctx, "other"); !errors.Is(err, domain.ErrModelKindUnknown) {
 		t.Errorf("Recent: err = %v, want ErrModelKindUnknown", err)
 	}
 }

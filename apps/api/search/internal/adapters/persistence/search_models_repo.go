@@ -42,12 +42,11 @@ const listModelsSQL = `
 	ORDER BY m.id DESC
 	LIMIT $2`
 
-const recentModelsSQL = `
+const versionsModelsSQL = `
 	SELECT id, document::text
 	FROM search_models
 	WHERE kind = $1
-	ORDER BY id DESC
-	LIMIT $2`
+	ORDER BY id DESC`
 
 const publishPointSQL = `
 	INSERT INTO search_model_live (kind, model_id, reason)
@@ -160,16 +159,13 @@ func (r *PostgresModelRegistry) Unpin(ctx context.Context, kind domain.ModelKind
 	return nil
 }
 
-func (r *PostgresModelRegistry) Recent(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelVersion, error) {
+func (r *PostgresModelRegistry) Versions(ctx context.Context, kind domain.ModelKind) ([]domain.ModelVersion, error) {
 	if !kind.Valid() {
 		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
 	}
-	if err := domain.ValidateListingLimit(limit); err != nil {
-		return nil, fmt.Errorf("read recent %s models: %w", kind, err)
-	}
-	rows, err := r.pool.Query(ctx, recentModelsSQL, string(kind), limit)
+	rows, err := r.pool.Query(ctx, versionsModelsSQL, string(kind))
 	if err != nil {
-		return nil, fmt.Errorf("read recent %s models: %w", kind, err)
+		return nil, fmt.Errorf("read the %s models: %w", kind, err)
 	}
 	versions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ModelVersion, error) {
 		var (
@@ -183,7 +179,7 @@ func (r *PostgresModelRegistry) Recent(ctx context.Context, kind domain.ModelKin
 		return v, nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("collect the recent %s models: %w", kind, err)
+		return nil, fmt.Errorf("collect the %s models: %w", kind, err)
 	}
 	return versions, nil
 }

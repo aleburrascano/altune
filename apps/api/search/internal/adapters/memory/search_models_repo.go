@@ -62,12 +62,9 @@ func (r *ModelRegistry) Unpin(_ context.Context, kind domain.ModelKind, reason s
 	return nil
 }
 
-func (r *ModelRegistry) Recent(_ context.Context, kind domain.ModelKind, limit int) ([]domain.ModelVersion, error) {
+func (r *ModelRegistry) Versions(_ context.Context, kind domain.ModelKind) ([]domain.ModelVersion, error) {
 	if !kind.Valid() {
 		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
-	}
-	if err := domain.ValidateListingLimit(limit); err != nil {
-		return nil, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -75,7 +72,7 @@ func (r *ModelRegistry) Recent(_ context.Context, kind domain.ModelKind, limit i
 		return nil, r.Err
 	}
 	var recent []domain.ModelVersion
-	for i := len(r.versions) - 1; i >= 0 && len(recent) < limit; i-- {
+	for i := len(r.versions) - 1; i >= 0; i-- {
 		if r.versions[i].kind == kind {
 			recent = append(recent, domain.ModelVersion{ID: domain.ModelID(i + 1), Document: slices.Clone(r.versions[i].document)})
 		}

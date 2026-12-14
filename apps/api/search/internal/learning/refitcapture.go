@@ -47,7 +47,7 @@ func NewCollector(d CaptureDeps) (*Collector, error) {
 
 type captureSummary struct {
 	pending, captured, skipped int
-	pages, pagesSkipped        int
+	pages, pagesSkipped, lost  int
 	stopped                    bool
 }
 
@@ -85,7 +85,7 @@ func (c *Collector) Run(ctx context.Context) error {
 		return fmt.Errorf("read the captured keys: %w", err)
 	}
 	pending := pendingOf(signals, have)
-	sum := captureSummary{pending: len(pending)}
+	sum := captureSummary{pending: len(pending), lost: signals.Lost}
 	err = c.capture(ctx, pending, &sum)
 	if err == nil && !sum.stopped {
 		err = c.capturePages(ctx, &sum)
@@ -261,7 +261,7 @@ func factsAmong(groups [][]domain.SearchResult, found map[domain.SourceRef]domai
 func (c *Collector) report(ctx context.Context, s captureSummary) {
 	c.d.Logger.InfoContext(ctx, "search.refit: capture finished",
 		"pending", s.pending, "captured", s.captured, "skipped", s.skipped,
-		"pages", s.pages, "pages_skipped", s.pagesSkipped, "stopped_by_closed_lane", s.stopped)
+		"pages", s.pages, "pages_skipped", s.pagesSkipped, "lost_before_capture", s.lost, "stopped_by_closed_lane", s.stopped)
 }
 
 func sortedRefs(set map[domain.SourceRef]bool) []domain.SourceRef {

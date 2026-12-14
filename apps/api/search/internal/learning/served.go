@@ -9,8 +9,6 @@ import (
 	"fmt"
 )
 
-const fallbackScan = 10
-
 type Acceptance interface {
 	Matcher(document []byte) (matchermodel.Document, domain.Matcher, error)
 	Votes(document []byte) (votesmodel.Document, domain.Votes, error)
@@ -36,11 +34,11 @@ func ServedModel(ctx context.Context, registry ports.ModelRegistry, accept Accep
 	if accepted(accept, kind, live.Document) == nil {
 		return Served{Version: live, Found: true, Pinned: live.Pinned}, nil
 	}
-	recent, err := registry.Recent(ctx, kind, fallbackScan)
+	versions, err := registry.Versions(ctx, kind)
 	if err != nil {
-		return Served{}, fmt.Errorf("read the recent %s models: %w", kind, err)
+		return Served{}, fmt.Errorf("read the %s models: %w", kind, err)
 	}
-	for _, v := range recent {
+	for _, v := range versions {
 		if v.ID != live.ID && accepted(accept, kind, v.Document) == nil {
 			return Served{Version: v, Found: true, Pinned: live.Pinned, Note: "the live version " + live.ID.String() + " fails the server's own acceptance, so version " + v.ID.String() + " is served"}, nil
 		}

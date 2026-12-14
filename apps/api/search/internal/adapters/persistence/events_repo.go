@@ -156,16 +156,29 @@ func (r *PostgresEventStore) ZeroResultTotal(ctx context.Context, since time.Tim
 	return total, nil
 }
 
-const eraseEventsOfDeletedIdentitiesSQL = `
-	DELETE FROM search_events e
-	WHERE EXISTS (SELECT 1 FROM auth_user_ids)
+const eventsOfDeletedIdentitiesPredicate = `EXISTS (SELECT 1 FROM auth_user_ids)
 	  AND e.user_id <> $1
 	  AND NOT EXISTS (SELECT 1 FROM auth_user_ids u WHERE u.id = e.user_id)`
+
+const eraseEventsOfDeletedIdentitiesSQL = `
+	WITH training AS (
+		DELETE FROM search_training_records t
+		WHERE t.search_id IN (
+			SELECT e.search_id FROM search_events e
+			WHERE e.search_id IS NOT NULL AND ` + eventsOfDeletedIdentitiesPredicate + `
+		)
+	)
+	DELETE FROM search_events e
+	WHERE ` + eventsOfDeletedIdentitiesPredicate
 
 func (r *PostgresEventStore) EraseRowsOfDeletedIdentities(ctx context.Context) (int64, error) {
 	return eraseRowsOfDeletedIdentities(ctx, r.pool,
 		"erase events of deleted identities", eraseEventsOfDeletedIdentitiesSQL)
 }
+
+const eraseTrainingRecordsOfUserSQL = `
+	DELETE FROM search_training_records
+	WHERE search_id IN (SELECT search_id FROM search_events WHERE user_id = $1 AND search_id IS NOT NULL)`
 
 const eraseEventSearchTextOfUserSQL = `
 	UPDATE search_events
@@ -242,6 +255,19 @@ var refusalsSQL = fmt.Sprintf(`WITH `+shownSlatesCTE+`
 		)
 	ORDER BY e.search_id, e.occurred_at`, domain.PayloadKeyShownSignatures)
 
+var lostTapsSQL = fmt.Sprintf(`SELECT count(*) FROM (
+		SELECT search_id FROM search_events
+		WHERE search_id IS NOT NULL
+			AND ((event_type = $2 AND jsonb_typeof(payload->'%[1]s') = 'string' AND payload->>'%[1]s' <> '')
+				OR (event_type = $3 AND payload->>'via' IN ('click', 'library_add') AND jsonb_typeof(payload->'%[1]s') = 'string' AND payload->>'%[1]s' <> '')
+				OR (event_type = $4 AND payload->>'no_pick' = 'false'))
+		GROUP BY search_id
+	) evidence
+	WHERE evidence.search_id NOT IN (SELECT search_id FROM (%[2]s) readable)
+		AND NOT EXISTS (
+			SELECT 1 FROM search_training_records r WHERE r.search_id = evidence.search_id AND r.label = 'tap'
+		)`, domain.PayloadKeyResultSignature, tapsSQL)
+
 func (r *PostgresEventStore) Signals(ctx context.Context) (domain.Signals, error) {
 	taps, err := r.readTaps(ctx)
 	if err != nil {
@@ -251,7 +277,22 @@ func (r *PostgresEventStore) Signals(ctx context.Context) (domain.Signals, error
 	if err != nil {
 		return domain.Signals{}, err
 	}
-	return domain.Signals{Taps: taps, Refusals: refusals}, nil
+	lost, err := r.countLostTaps(ctx)
+	if err != nil {
+		return domain.Signals{}, err
+	}
+	return domain.Signals{Taps: taps, Refusals: refusals, Lost: lost}, nil
+}
+
+func (r *PostgresEventStore) countLostTaps(ctx context.Context) (int, error) {
+	var lost int
+	err := r.pool.QueryRow(ctx, lostTapsSQL,
+		domain.InteractionTypeSearchPerformed.String(), domain.InteractionTypeResultClicked.String(),
+		domain.InteractionTypeResultPicked.String(), domain.InteractionTypeSearchEnded.String()).Scan(&lost)
+	if err != nil {
+		return 0, fmt.Errorf("count taps that can no longer be captured: %w", err)
+	}
+	return lost, nil
 }
 
 func (r *PostgresEventStore) readTaps(ctx context.Context) ([]domain.Tap, error) {

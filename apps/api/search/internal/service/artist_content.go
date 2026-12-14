@@ -89,6 +89,11 @@ func (s *GetArtistContentService) GetAlbums(ctx context.Context, providerName do
 }
 
 func (s *GetArtistContentService) AlbumListings(ctx context.Context, providerName domain.Provider, externalID string, known map[domain.Provider]string) (listings []ReleaseListing, partial bool) {
+	listings, partial, _ = s.AlbumListingsOrError(ctx, providerName, externalID, known)
+	return listings, partial
+}
+
+func (s *GetArtistContentService) AlbumListingsOrError(ctx context.Context, providerName domain.Provider, externalID string, known map[domain.Provider]string) (listings []ReleaseListing, partial bool, err error) {
 	identity, _ := s.identity.Identify(ctx, providerName, externalID, known)
 	return s.content.albumListings(ctx, identity)
 }
