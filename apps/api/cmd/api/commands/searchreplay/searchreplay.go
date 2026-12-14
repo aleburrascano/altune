@@ -34,6 +34,13 @@ type Record struct {
 	Facts     map[string]Fact         `json:"facts,omitempty"`
 }
 
+func (r *Record) Validate() error {
+	if r.QueryNorm == "" || r.Signature == "" {
+		return errors.New("not a search record: it has no query or result signature")
+	}
+	return nil
+}
+
 type Answerer interface {
 	ProviderAnswers(ctx context.Context, query *search.SearchQuery) [][]search.SearchResult
 }

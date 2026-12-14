@@ -79,6 +79,17 @@ func TestScoreRecords_CountsWhereEachRankingPutsTheTappedResult(t *testing.T) {
 	}
 }
 
+func TestScoreRecords_RefusesALogLineInTheStreamAndNamesIt(t *testing.T) {
+	halo := track("Halo", "Beyoncé")
+	in := tapLine(t, "halo", halo) + `{"time":"2026-01-01T00:00:00Z","level":"INFO","msg":"discovery.search"}` + "\n"
+
+	_, err := searchreplay.ScoreRecords(strings.NewReader(in), concat, nil)
+
+	if err == nil || !strings.Contains(err.Error(), "line 2") {
+		t.Errorf("err = %v, want a refusal that names line 2", err)
+	}
+}
+
 func TestScoreRecords_RefusesEmptyAndMalformedInput(t *testing.T) {
 	for name, in := range map[string]string{"empty": "", "malformed": "{not json\n"} {
 		if _, err := searchreplay.ScoreRecords(strings.NewReader(in), concat, nil); err == nil {

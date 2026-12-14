@@ -17,8 +17,8 @@ type Searcher interface {
 	Execute(ctx context.Context, userId ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error)
 }
 
-func discoverKnownIDs(ctx context.Context, lister Lister, searcher Searcher, s seed) (map[string]string, error) {
-	name, err := lister.ArtistName(ctx, s.provider, s.id)
+func discoverKnownIDs(ctx context.Context, deps Deps, s seed) (map[string]string, error) {
+	name, err := deps.Names.ArtistName(ctx, s.provider, s.id)
 	if err != nil {
 		return nil, fmt.Errorf("look up the artist name: %w", err)
 	}
@@ -28,7 +28,7 @@ func discoverKnownIDs(ctx context.Context, lister Lister, searcher Searcher, s s
 	}
 	searchCtx, cancel := context.WithTimeout(ctx, artistSearchTimeout)
 	defer cancel()
-	output, err := searcher.Execute(searchCtx, ids.SystemUserId(), query)
+	output, err := deps.Searcher.Execute(searchCtx, ids.SystemUserId(), query)
 	if err != nil {
 		return nil, fmt.Errorf("search the artist: %w", err)
 	}

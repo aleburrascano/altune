@@ -208,16 +208,6 @@ func (a *DeezerAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, 
 	return a.fetchAllPages(ctx, "/artist/%s/albums", externalID, domain.ResultKindAlbum, deezerMaxDiscographyPages, "deezer.artist_albums_page_failed")
 }
 
-func (a *DeezerAdapter) GetArtistName(ctx context.Context, _ domain.Provider, externalID string) (string, error) {
-	var body struct {
-		Name string `json:"name"`
-	}
-	if err := a.getJSON(ctx, fmt.Sprintf(deezerAPIBaseURL+"/artist/%s", url.PathEscape(externalID)), &body); err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(body.Name), nil
-}
-
 func (a *DeezerAdapter) fetchAllPages(ctx context.Context, pathFormat, externalID string, kind domain.ResultKind, maxPages int, failedEvent string) ([]domain.SearchResult, error) {
 	return providers.FetchPaged(maxPages,
 		func(page int) ([]domain.SearchResult, bool, error) {

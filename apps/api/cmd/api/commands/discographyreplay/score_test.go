@@ -79,6 +79,18 @@ func TestScore_ReportLabelsTheTitleOracle(t *testing.T) {
 	}
 }
 
+const logLine = `{"time":"2026-01-01T00:00:00Z","level":"INFO","source":{"function":"x","file":"y.go","line":1},"msg":"discovery.search"}` + "\n"
+
+func TestScore_RefusesALogLineInTheStreamAndNamesIt(t *testing.T) {
+	page := pageLine(t, discographyreplay.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})
+
+	_, err := discographyreplay.Score(strings.NewReader(page + logLine + page))
+
+	if err == nil || !strings.Contains(err.Error(), "line 2") {
+		t.Errorf("err = %v, want a refusal that names line 2, not a page counted from the log line", err)
+	}
+}
+
 func TestScore_RefusesEmptyAndMalformedInput(t *testing.T) {
 	for name, in := range map[string]string{"empty": "", "malformed": "{not json\n"} {
 		if _, err := discographyreplay.Score(strings.NewReader(in)); err == nil {

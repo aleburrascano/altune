@@ -27,9 +27,22 @@ type Page struct {
 	Listings []Listing `json:"listings"`
 }
 
+func (p *Page) Validate() error {
+	if p.Seed == "" {
+		return errors.New("not an artist page: it has no seed")
+	}
+	return nil
+}
+
 type Lister interface {
 	ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]search.ReleaseListing, bool)
-	ArtistName(ctx context.Context, provider, externalID string) (string, error)
+}
+
+type Deps struct {
+	Lister   Lister
+	Names    Namer
+	Searcher Searcher
+	Pacing   searchreplay.Pacing
 }
 
 type seed struct {
@@ -39,20 +52,20 @@ type seed struct {
 	known    map[string]string
 }
 
-func Capture(ctx context.Context, lister Lister, searcher Searcher, pacing searchreplay.Pacing, in io.Reader, out, report io.Writer) (int, error) {
+func Capture(ctx context.Context, deps Deps, in io.Reader, out, report io.Writer) (int, error) {
 	seeds, err := readSeeds(in)
 	if err != nil {
 		return 0, err
 	}
 	enc := json.NewEncoder(out)
 	for i, s := range seeds {
-		if err := pacing.Before(ctx, i); err != nil {
+		if err := deps.Pacing.Before(ctx, i); err != nil {
 			return i, fmt.Errorf("discography-replay: %w", err)
 		}
 		if len(s.known) == 0 {
-			s.known = findKnownIDs(ctx, lister, searcher, s, report)
+			s.known = findKnownIDs(ctx, deps, s, report)
 		}
-		listings, partial := lister.ReleaseListings(ctx, s.provider, s.id, s.known)
+		listings, partial := deps.Lister.ReleaseListings(ctx, s.provider, s.id, s.known)
 		page := Page{Seed: s.text, Partial: partial, Listings: make([]Listing, 0, len(listings))}
 		for _, l := range listings {
 			page.Listings = append(page.Listings, Listing{Provider: string(l.Provider), Releases: l.Releases})
@@ -64,8 +77,8 @@ func Capture(ctx context.Context, lister Lister, searcher Searcher, pacing searc
 	return len(seeds), nil
 }
 
-func findKnownIDs(ctx context.Context, lister Lister, searcher Searcher, s seed, report io.Writer) map[string]string {
-	known, err := discoverKnownIDs(ctx, lister, searcher, s)
+func findKnownIDs(ctx context.Context, deps Deps, s seed, report io.Writer) map[string]string {
+	known, err := discoverKnownIDs(ctx, deps, s)
 	if err != nil {
 		_, _ = fmt.Fprintf(report, "discography-replay: %s:%s found no known ids: %v\n", s.provider, s.id, err)
 		return nil

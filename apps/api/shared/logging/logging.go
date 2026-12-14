@@ -2,30 +2,39 @@ package logging
 
 import (
 	"altune/api/shared/clock"
+	"io"
 	"log/slog"
 	"os"
 	"strings"
 )
 
 func Setup(logLevel string) *RingBuffer {
-	return install(logLevel, jsonHandler, clock.Now)
+	return SetupTo(os.Stdout, logLevel)
 }
 
 func SetupDevelopment(logLevel string) *RingBuffer {
-	return install(logLevel, prettyHandlerFor, clock.Now)
+	return SetupDevelopmentTo(os.Stdout, logLevel)
 }
 
-func jsonHandler(level slog.Level) slog.Handler {
-	return slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+func SetupTo(w io.Writer, logLevel string) *RingBuffer {
+	return install(logLevel, func(level slog.Level) slog.Handler { return jsonHandler(w, level) }, clock.Now)
+}
+
+func SetupDevelopmentTo(w io.Writer, logLevel string) *RingBuffer {
+	return install(logLevel, func(level slog.Level) slog.Handler { return prettyHandlerFor(w, level) }, clock.Now)
+}
+
+func jsonHandler(w io.Writer, level slog.Level) slog.Handler {
+	return slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:     level,
 		AddSource: true,
 	})
 }
 
-func prettyHandlerFor(level slog.Level) slog.Handler {
+func prettyHandlerFor(w io.Writer, level slog.Level) slog.Handler {
 	return &prettyHandler{
 		level:     level,
-		w:         os.Stdout,
+		w:         w,
 		addSource: true,
 	}
 }

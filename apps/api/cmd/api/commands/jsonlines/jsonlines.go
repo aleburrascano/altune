@@ -13,7 +13,22 @@ const (
 	maxLineBytes   = 16 << 20
 )
 
+type Validator interface {
+	Validate() error
+}
+
 var ErrEmpty = errors.New("the input holds no lines")
+
+func validate[T any](v *T) error {
+	checked, ok := any(v).(Validator)
+	if !ok {
+		return nil
+	}
+	if err := checked.Validate(); err != nil {
+		return fmt.Errorf("invalid record: %w", err)
+	}
+	return nil
+}
 
 func Read[T any](in io.Reader) ([]T, error) {
 	scanner := bufio.NewScanner(in)
@@ -25,6 +40,9 @@ func Read[T any](in io.Reader) ([]T, error) {
 		}
 		var v T
 		if err := json.Unmarshal(scanner.Bytes(), &v); err != nil {
+			return nil, fmt.Errorf("line %d: %w", line, err)
+		}
+		if err := validate(&v); err != nil {
 			return nil, fmt.Errorf("line %d: %w", line, err)
 		}
 		out = append(out, v)

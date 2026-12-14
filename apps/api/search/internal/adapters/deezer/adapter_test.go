@@ -341,28 +341,6 @@ func TestDeezerAdapter_GetArtistTopTracks(t *testing.T) {
 	}
 }
 
-func TestDeezerAdapter_GetArtistName(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/artist/42" {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"error": {"type": "DataException", "message": "no data", "code": 800}}`))
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id": 42, "name": " Radiohead "}`))
-	}))
-	defer server.Close()
-	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-
-	name, err := adapter.GetArtistName(t.Context(), domain.ProviderDeezer, "42")
-	if err != nil || name != "Radiohead" {
-		t.Errorf("GetArtistName(42) = %q, %v; want Radiohead", name, err)
-	}
-	if _, err := adapter.GetArtistName(t.Context(), domain.ProviderDeezer, "7"); err == nil {
-		t.Error("GetArtistName(7) err = nil, want the provider's error")
-	}
-}
-
 func TestDeezerAdapter_GetArtistAlbums_paginates(t *testing.T) {
 	var indexes []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

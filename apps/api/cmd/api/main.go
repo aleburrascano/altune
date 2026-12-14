@@ -22,16 +22,31 @@ func main() {
 		os.Exit(1)
 	}
 
-	setupLogging := logging.Setup
-	if cfg.Environment().IsDevelopment() {
-		setupLogging = logging.SetupDevelopment
+	logOut := os.Stdout
+	if writesData(os.Args[1:]) {
+		logOut = os.Stderr
 	}
-	logRing := setupLogging(cfg.LogLevel)
+	setupLogging := logging.SetupTo
+	if cfg.Environment().IsDevelopment() {
+		setupLogging = logging.SetupDevelopmentTo
+	}
+	logRing := setupLogging(logOut, cfg.LogLevel)
 
 	if err := dispatch(cfg, logRing, os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func writesData(argv []string) bool {
+	if len(argv) == 0 {
+		return false
+	}
+	switch argv[0] {
+	case "search-replay-capture", "search-replay-score", "discography-replay-capture", "discography-replay-score":
+		return true
+	}
+	return false
 }
 
 func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) error {
