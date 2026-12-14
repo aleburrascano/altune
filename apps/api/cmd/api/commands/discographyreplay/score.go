@@ -115,6 +115,27 @@ func (r *Result) observe(page Page, use factUse, model search.Matcher) {
 	}
 }
 
+func (r *Result) observeFalseMerges(merged []search.SearchResult, listings [][]search.SearchResult) {
+	upcOf := map[string]string{}
+	for _, releases := range listings {
+		for _, release := range releases {
+			for _, link := range release.Sources {
+				upcOf[string(link.Provider)+":"+string(link.ExternalID)] = release.UPC
+			}
+		}
+	}
+	held := 0
+	for _, m := range merged {
+		if holdsTwoUPCsOfOneProvider(m, upcOf) {
+			held++
+		}
+	}
+	r.FalseMerges += held
+	if held > 0 {
+		r.FalseMergePages++
+	}
+}
+
 func (r *Result) observePair(seed string, a, b search.SearchResult) {
 	upc := a.UPC != "" && a.UPC == b.UPC
 	key := titleoracle.Key(a)

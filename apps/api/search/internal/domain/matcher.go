@@ -60,6 +60,23 @@ func (m Matcher) WithRecordings(index RecordingIndex) Matcher {
 	return m
 }
 
+func (m Matcher) recordingVerdict(a, b SearchResult) (same, decided bool) {
+	if id, other := a.IdentityMBID(), b.IdentityMBID(); id != "" && other != "" {
+		return linkVerdict(a, b, id, other)
+	}
+	if a.Kind != ResultKindTrack || len(m.recordings) == 0 {
+		return false, false
+	}
+	return m.recordings.BetweenAny(a.ISRCSet(), b.ISRCSet())
+}
+
+func linkVerdict(a, b SearchResult, id, other MusicBrainzID) (same, decided bool) {
+	if id == other && a.Kind == ResultKindAlbum && differentUPCs(a, b) {
+		return false, false
+	}
+	return id == other, true
+}
+
 func (m Matcher) Ready() bool { return m.ready }
 
 func (m Matcher) Cutoff() float64 { return m.cutoff }

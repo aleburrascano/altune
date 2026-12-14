@@ -3,6 +3,8 @@ package domain
 import (
 	"altune/api/shared/music"
 	"net/url"
+	"slices"
+	"strings"
 )
 
 type ProviderLink struct {
@@ -114,6 +116,44 @@ func SafeImageURL(raw string) string {
 		return ""
 	}
 	return raw
+}
+
+func (r SearchResult) ISRCSet() []string {
+	return identifierSet(r.ISRC, r.OtherISRCs, music.CanonicalISRC)
+}
+
+func (r SearchResult) UPCSet() []string {
+	return identifierSet(r.UPC, r.OtherUPCs, strings.TrimSpace)
+}
+
+func identifierSet(primary string, others []string, canonical func(string) string) []string {
+	var set []string
+	for _, v := range append([]string{primary}, others...) {
+		if c := canonical(v); c != "" && !slices.Contains(set, c) {
+			set = append(set, c)
+		}
+	}
+	return set
+}
+
+func (r *SearchResult) CarryCodes(from ...SearchResult) {
+	var isrcs, upcs []string
+	for _, f := range from {
+		isrcs = append(isrcs, f.ISRCSet()...)
+		upcs = append(upcs, f.UPCSet()...)
+	}
+	r.OtherISRCs = remainder(music.CanonicalISRC(r.ISRC), isrcs)
+	r.OtherUPCs = remainder(strings.TrimSpace(r.UPC), upcs)
+}
+
+func remainder(primary string, all []string) []string {
+	var out []string
+	for _, v := range all {
+		if v != primary && !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func (r SearchResult) ArtworkConfidenceRank() int {

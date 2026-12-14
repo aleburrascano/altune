@@ -34,6 +34,17 @@ type Record struct {
 	Facts     map[string]Fact         `json:"facts,omitempty"`
 }
 
+func (r Record) TappedIn(ranked []search.SearchResult) []int {
+	t := resolveTap(r)
+	var at []int
+	for i, res := range ranked {
+		if t.matches(res) {
+			at = append(at, i)
+		}
+	}
+	return at
+}
+
 func (r *Record) Validate() error {
 	if r.QueryNorm == "" || r.Signature == "" {
 		return errors.New("not a search record: it has no query or result signature")

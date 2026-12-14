@@ -26,20 +26,8 @@ func sharedGlobalID(a, b SearchResult) (EntityResolutionTier, bool) {
 	return EntityResolutionUPC, sharesAny(a.UPCSet(), b.UPCSet())
 }
 
-func (m Matcher) recordingVerdict(a, b SearchResult) (same, decided bool) {
-	if id, other := a.IdentityMBID(), b.IdentityMBID(); id != "" && other != "" {
-		if id != other {
-			return false, true
-		}
-		if a.Kind == ResultKindAlbum && differentUPCs(a, b) {
-			return false, false
-		}
-		return true, true
-	}
-	if a.Kind != ResultKindTrack || len(m.recordings) == 0 {
-		return false, false
-	}
-	return m.recordings.BetweenAny(a.ISRCSet(), b.ISRCSet())
+func sharesAny(a, b []string) bool {
+	return slices.ContainsFunc(a, func(v string) bool { return slices.Contains(b, v) })
 }
 
 func differentUPCs(a, b SearchResult) bool {
