@@ -34,6 +34,27 @@ func RunSearchReplayCapture(cfg *config.Config, in io.Reader, out, report io.Wri
 	return nil
 }
 
+func RunSearchReplayFacts(cfg *config.Config, in io.Reader, out, report io.Writer) error {
+	ctx := context.Background()
+	pool, err := openPool(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("search-replay facts: %w", err)
+	}
+	defer pool.Close()
+
+	module, err := journey.EvalModule(ctx, cfg, pool)
+	if err != nil {
+		return fmt.Errorf("search-replay facts: %w", err)
+	}
+	cache := searchreplay.NewFactCache(module.FactFetcher())
+	n, err := cache.FillCapture(ctx, in, out, report)
+	_, _ = fmt.Fprintf(report, "search-replay: filled facts for %d queries, %d fetches failed\n", n, cache.Failed())
+	if err != nil {
+		return fmt.Errorf("search-replay facts: %w", err)
+	}
+	return nil
+}
+
 func RunSearchReplayScore(cfg *config.Config, in io.Reader, out io.Writer) error {
 	asServed := search.RankOptions{TailDemotion: cfg.TailDemotionEnabled}
 	served := searchreplay.Ranker{Name: "as served", Rank: func(perProvider [][]search.SearchResult, queryNorm string) []search.SearchResult {

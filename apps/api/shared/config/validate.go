@@ -64,6 +64,9 @@ func validateDiscoverySearch(c *Config) error {
 			return fmt.Errorf("%s must be positive, got %s", key, ttl)
 		}
 	}
+	if c.DiscoveryFactsQueueSize <= 0 {
+		return fmt.Errorf("DISCOVERY_FACTS_QUEUE_SIZE must be positive, got %d", c.DiscoveryFactsQueueSize)
+	}
 	return validateDiscoverySearchProviders(c)
 }
 

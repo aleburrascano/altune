@@ -16,7 +16,7 @@ func hasFacts(records []Record) bool {
 	return false
 }
 
-func withFacts(groups [][]search.SearchResult, facts map[string]Fact) [][]search.SearchResult {
+func WithFacts(groups [][]search.SearchResult, facts map[string]Fact) [][]search.SearchResult {
 	filled := make([][]search.SearchResult, len(groups))
 	for i, group := range groups {
 		filled[i] = make([]search.SearchResult, len(group))

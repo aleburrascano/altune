@@ -53,6 +53,7 @@ func (e *PartialKindsError) Error() string {
 func (e *PartialKindsError) Unwrap() error { return e.Err }
 
 var (
+	ErrNoFactFetcher                 = errors.New("no fact fetcher serves this source")
 	ErrArtistIdentityNotFound        = errors.New("no artist matches the name exactly")
 	ErrDiscogsArtistNotFound         = errors.New("no discogs artist matches the name")
 	ErrArtworkDegraded               = errors.New("artwork resolution degraded")

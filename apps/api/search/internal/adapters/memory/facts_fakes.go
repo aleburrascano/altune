@@ -3,6 +3,7 @@ package memory
 import (
 	"altune/api/search/internal/domain"
 	"context"
+	"errors"
 	"sync"
 )
 
@@ -33,6 +34,56 @@ func (f *FakeFacts) Observe(_ context.Context, observations []domain.Observation
 	f.observed = append(f.observed, observations...)
 	return f.Err
 }
+
+type FakeFetcher struct {
+	Facts       map[domain.SourceRef]domain.ItemFacts
+	Err         error
+	RefuseFirst int
+
+	mu      sync.Mutex
+	refused int
+	fetched []domain.SourceRef
+	lanes   []bool
+}
+
+func (f *FakeFetcher) Fetch(ctx context.Context, ref domain.SourceRef) (domain.ItemFacts, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fetched = append(f.fetched, ref)
+	f.lanes = append(f.lanes, ctx.Value(FakeLane{}) != nil)
+	if f.refused < f.RefuseFirst {
+		f.refused++
+		return domain.ItemFacts{}, ErrFakeNoSpareCapacity
+	}
+	return f.Facts[ref], f.Err
+}
+
+func (f *FakeFetcher) Fetched() []domain.SourceRef {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]domain.SourceRef(nil), f.fetched...)
+}
+
+func (f *FakeFetcher) AllInTheBackgroundLane() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, in := range f.lanes {
+		if !in {
+			return false
+		}
+	}
+	return len(f.lanes) > 0
+}
+
+var ErrFakeNoSpareCapacity = errors.New("no spare capacity")
+
+type FakeLane struct{}
+
+func (FakeLane) Enter(ctx context.Context) context.Context {
+	return context.WithValue(ctx, FakeLane{}, true)
+}
+
+func (FakeLane) Refused(err error) bool { return errors.Is(err, ErrFakeNoSpareCapacity) }
 
 func (f *FakeFacts) Reads() int {
 	f.mu.Lock()

@@ -3,3 +3,4 @@
 ## Must not
 
 - Queue a request past three intervals of its host's rate or past its own deadline: it is refused at once with `resilience.ErrQueueTimeout`, so a burst cannot pile up behind a slow host.
+- Make a background-lane request wait: it is refused with `ErrNoSpareCapacity` unless a slot is free now, so background work never queues ahead of a live search.

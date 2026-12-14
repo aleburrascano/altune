@@ -76,6 +76,7 @@ type SearchSettings struct {
 	TailDemotion     bool
 	ProviderCacheTTL time.Duration
 	FactsTimeout     time.Duration
+	FactsQueueSize   int
 }
 
 type UnreleasedSettings struct {
@@ -195,7 +196,10 @@ type Module struct {
 	erasers         []ports.DeletedUserDataEraser
 	rankingOnly     *service.SearchService
 	artist          *service.GetArtistContentService
+	factFetchers    *service.FactFetchers
 }
+
+func (m *Module) FactFetcher() ports.FactFetcher { return m.factFetchers }
 
 func (m *Module) ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]service.ReleaseListing, bool) {
 	byProvider := make(map[domain.Provider]string, len(known))
@@ -270,6 +274,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		erasers:         []ports.DeletedUserDataEraser{s.History, persistence.NewPostgresFavoritesRepository(s.Pool), s.Events},
 		rankingOnly:     rankingOnly,
 		artist:          services.Artist,
+		factFetchers:    t.factFetchers(),
 	}, nil
 }
 
@@ -463,6 +468,8 @@ type provider struct {
 	unreleasedSongs ports.GeniusSongCatalog
 	unreleasedLists ports.TrackerSongs
 	recordings      recordingAuthority
+	facts           ports.FactFetcher
+	factsKind       domain.ResultKind
 }
 
 type providerTable struct {
@@ -552,6 +559,16 @@ func (p provider) jobs() []job {
 var artworkAskingOrder = []rowName{
 	rowCoverArtArchive, rowSpotify, rowDiscogs, rowFanartTV, rowGenius, rowTheAudioDB,
 	rowDeezer, rowITunes, rowYouTube, rowSoundCloud,
+}
+
+func (t *providerTable) factFetchers() *service.FactFetchers {
+	by := map[service.FetchKey]ports.FactFetcher{}
+	for _, p := range t.providers {
+		if p.facts != nil {
+			by[service.FetchKey{Provider: p.id, Kind: p.factsKind}] = p.facts
+		}
+	}
+	return service.NewFactFetchers(by)
 }
 
 func (t *providerTable) searchProviders() []ports.SearchProvider {
@@ -661,6 +678,8 @@ func (t *providerTable) addDeezer(c providerClients) {
 		trackFeatured: adapter,
 		lyrics:        deezer.NewDeezerLyricsAdapter(c.ProviderCalls, clock.Now),
 		similar:       adapter,
+		facts:         deezer.NewDeezerAlbumFacts(adapter),
+		factsKind:     domain.ResultKindAlbum,
 	})
 }
 
@@ -682,6 +701,8 @@ func (t *providerTable) addMusicBrainz(userAgent string, c providerClients) {
 		enrichment:     adapter,
 		featuredSearch: adapter,
 		recordings:     adapter,
+		facts:          musicbrainz.NewMusicBrainzRecordingFacts(adapter),
+		factsKind:      domain.ResultKindTrack,
 	})
 }
 
@@ -861,12 +882,18 @@ func newFacts(w wiring, breaker *service.CircuitBreaker) (*service.Facts, error)
 	}
 	repo := persistence.NewPostgresFactsRepository(w.stores.Pool, clock.Now)
 	facts, err := service.NewFacts(service.FactsDeps{
-		Reader:  repo,
-		Writer:  repo,
-		Breaker: breaker,
-		Tracker: w.deps.Tracker,
-		Now:     clock.Now,
-		Timeout: w.deps.Search.FactsTimeout,
+		Reader:   repo,
+		Writer:   repo,
+		Fetchers: w.table.factFetchers(),
+		Lane:     backgroundLane{},
+		Breaker:  breaker,
+		Tracker:  w.deps.Tracker,
+		Now:      clock.Now,
+		Settings: service.FactsSettings{
+			Timeout:     w.deps.Search.FactsTimeout,
+			QueueSize:   w.deps.Search.FactsQueueSize,
+			FetchBudget: w.deps.ProviderTimeout + w.deps.Search.FactsTimeout,
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build the facts service: %w", err)

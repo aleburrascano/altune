@@ -43,7 +43,7 @@ func writesData(argv []string) bool {
 		return false
 	}
 	switch argv[0] {
-	case "search-replay-capture", "search-replay-score", "discography-replay-capture", "discography-replay-score":
+	case "search-replay-capture", "search-replay-facts", "search-replay-score", "discography-replay-capture", "discography-replay-score":
 		return true
 	}
 	return false
@@ -69,6 +69,8 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return reportCommand(commands.RunCreateStagingUser(cfg, stagingUserRequest(cmd, args), os.Stdout))
 	case "search-replay-capture":
 		return reportCommand(commands.RunSearchReplayCapture(cfg, os.Stdin, os.Stdout, os.Stderr))
+	case "search-replay-facts":
+		return reportCommand(commands.RunSearchReplayFacts(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "search-replay-score":
 		return reportCommand(commands.RunSearchReplayScore(cfg, os.Stdin, os.Stdout))
 	case "discography-replay-capture":
@@ -76,7 +78,7 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 	case "discography-replay-score":
 		return reportCommand(commands.RunDiscographyReplayScore(os.Stdin, os.Stdout))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-score|discography-replay-capture|discography-replay-score]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|discography-replay-capture|discography-replay-score]", cmd)
 	}
 }
 

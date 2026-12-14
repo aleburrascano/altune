@@ -2,6 +2,7 @@ package discographyreplay_test
 
 import (
 	"altune/api/cmd/api/commands/discographyreplay"
+	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/search"
 	"bytes"
 	"encoding/json"
@@ -62,6 +63,39 @@ func TestScore_CountsMergedReleasesSingleProviderReleasesAndSplitPairs(t *testin
 	}
 	if got.SharedUPCPairs != 1 || got.OracleFoldPairs != 1 || got.SplitPairs != 2 {
 		t.Errorf("pairs = %+v, want one shared-UPC pair (Night Songs) and one oracle fold (Echoes of Winter - Live)", got)
+	}
+}
+
+func TestScore_ScoresWithFactsNextToWithoutWhenAPageCarriesFacts(t *testing.T) {
+	page := discographyreplay.Page{
+		Seed: "deezer:1",
+		Listings: []discographyreplay.Listing{
+			{Provider: "deezer", Releases: []search.SearchResult{album(t, "Night Songs", "", "deezer", "d1")}},
+			{Provider: "spotify", Releases: []search.SearchResult{album(t, "Night Songs Anthology", "012345678905", "spotify", "s1")}},
+		},
+		Facts: map[string]searchreplay.Fact{"deezer:d1": {UPC: "012345678905"}},
+	}
+	line, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := discographyreplay.Score(strings.NewReader(string(line) + "\n"))
+	if err != nil {
+		t.Fatalf("Score: %v", err)
+	}
+	var out bytes.Buffer
+	if err := discographyreplay.Report(&out, got); err != nil {
+		t.Fatalf("Report: %v", err)
+	}
+
+	if got.WithFacts == nil || got.SharedUPCPairs != 0 || got.WithFacts.SharedUPCPairs != 1 {
+		t.Fatalf("no facts %+v, with facts %+v, want the filled UPC to expose a shared-UPC pair", got, got.WithFacts)
+	}
+	for _, want := range []string{"(no facts)", "(with facts)"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("report lacks %q:\n%s", want, out.String())
+		}
 	}
 }
 

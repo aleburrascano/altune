@@ -41,6 +41,8 @@ const (
 )
 
 var (
+	BackgroundLane      = egress.BackgroundLane
+	ErrNoSpareCapacity  = egress.ErrNoSpareCapacity
 	DefaultTransport    = egress.DefaultTransport
 	TransportRetries    = egress.TransportRetries
 	DoCapped            = egress.DoCapped

@@ -27,6 +27,8 @@ type (
 	SpellingHintsStore         = ports.SpellingHintsStore
 	QueryCount                 = ports.QueryCount
 	ChartProvider              = ports.ChartProvider
+	FactFetcher                = ports.FactFetcher
+	SourceRef                  = domain.SourceRef
 	ISRCRecording              = ports.ISRCRecording
 	MusicBrainzRecording       = ports.MusicBrainzRecording
 	MusicBrainzRecordingDetail = ports.MusicBrainzRecordingDetail
@@ -64,6 +66,7 @@ var (
 	RankByProviderOrder           = service.RankByProviderOrder
 	ResultSignature               = domain.ResultSignature
 	MergeReleases                 = domain.MergeReleases
+	MissingFacts                  = domain.MissingFacts
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
 	NewCountingTransport          = searchtelemetry.NewCountingTransport
 	ReadProviderMetricsSnapshot   = searchtelemetry.ReadSnapshot

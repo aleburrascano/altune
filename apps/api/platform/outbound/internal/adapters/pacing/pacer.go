@@ -122,6 +122,9 @@ func (p *Pacer) pace(req *http.Request, wait func(*hostLimiter, context.Context)
 	if l == nil {
 		return nil
 	}
+	if isBackground(req.Context()) {
+		wait = (*hostLimiter).takeSpare
+	}
 	if err := wait(l, req.Context()); err != nil {
 		return fmt.Errorf("wait for a pacing slot for %s: %w", req.URL.Host, err)
 	}

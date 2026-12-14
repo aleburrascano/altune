@@ -203,3 +203,39 @@ func withValue(r SearchResult, value string) SearchResult {
 	r.UPC = value
 	return r
 }
+
+func DisagreeingSources(merged []SearchResult, known map[SourceRef]ItemFacts) []SourceRef {
+	var disagreeing []SourceRef
+	for _, r := range merged {
+		refs := sourceRefs(r)
+		if len(refs) < 2 {
+			continue
+		}
+		if sourcesDisagree(r.Kind, refs, known) {
+			disagreeing = append(disagreeing, refs...)
+		}
+	}
+	return disagreeing
+}
+
+func sourcesDisagree(kind ResultKind, refs []SourceRef, known map[SourceRef]ItemFacts) bool {
+	var sets [][]string
+	for _, ref := range refs {
+		f := known[ref]
+		values := f.ISRCs
+		if kind == ResultKindAlbum {
+			values = f.UPCs
+		}
+		if len(values) > 0 {
+			sets = append(sets, values)
+		}
+	}
+	for i := range sets {
+		for j := i + 1; j < len(sets); j++ {
+			if !slices.ContainsFunc(sets[i], func(v string) bool { return slices.Contains(sets[j], v) }) {
+				return true
+			}
+		}
+	}
+	return false
+}

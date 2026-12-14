@@ -143,6 +143,7 @@ func searchSettings(cfg *config.Config) search.SearchSettings {
 		TailDemotion:     cfg.TailDemotionEnabled,
 		ProviderCacheTTL: cfg.DiscoveryProviderCacheTTL,
 		FactsTimeout:     cfg.DiscoveryFactsTimeout,
+		FactsQueueSize:   cfg.DiscoveryFactsQueueSize,
 	}
 }
 

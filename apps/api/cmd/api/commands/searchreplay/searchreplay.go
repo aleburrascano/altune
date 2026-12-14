@@ -109,6 +109,9 @@ type Comparison struct {
 	Oracle     Duplicates
 	WithFacts  *Score
 	Without    []Score
+
+	DuplicatesWithFacts Duplicates
+	OracleWithFacts     Duplicates
 }
 
 func ScoreRecords(in io.Reader, served Ranker, others []Ranker) (Comparison, error) {
@@ -137,7 +140,10 @@ func ScoreRecords(in io.Reader, served Ranker, others []Ranker) (Comparison, err
 			c.Scores[i].add(positions[i])
 		}
 		if c.WithFacts != nil {
-			c.WithFacts.add(tap.positionIn(served.Rank(withFacts(rec.Providers, rec.Facts), rec.QueryNorm)))
+			ranked := served.Rank(WithFacts(rec.Providers, rec.Facts), rec.QueryNorm)
+			c.WithFacts.add(tap.positionIn(ranked))
+			c.DuplicatesWithFacts.observe(rec.QueryNorm, ranked, globalID)
+			c.OracleWithFacts.observe(rec.QueryNorm, ranked, titleoracle.Key)
 		}
 		if !allEqual(positions) {
 			c.Disagree = append(c.Disagree, Disagreement{QueryNorm: rec.QueryNorm, Tapped: rec.Title + " — " + rec.Subtitle, Positions: positions})
@@ -163,14 +169,7 @@ func Report(out io.Writer, c Comparison) error {
 	writeScores(w, "ranking", scores)
 	_, _ = fmt.Fprintln(w, "\nsearch without each provider (as served)")
 	writeScores(w, "providers", append([]Score{renamed(c.Scores[0], "all")}, c.Without...))
-	d := c.Duplicates
-	_, _ = fmt.Fprintf(w, "\nsame recording shown twice (as served, by ISRC or UPC): %d of %d queries in the top %d, %d in the top %d\n",
-		d.InTop3, d.Queries, duplicateTop, d.InTop10, servedTop)
-	writeExamples(w, d.Examples)
-	o := c.Oracle
-	_, _ = fmt.Fprintf(w, "\nevaluation oracle, not a merge rule (as served, same title with punctuation and case ignored and the same lead credit): %d of %d queries in the top %d, %d in the top %d\n",
-		o.InTop3, o.Queries, duplicateTop, o.InTop10, servedTop)
-	writeExamples(w, o.Examples)
+	c.writeDuplicateCounts(w)
 	_, _ = fmt.Fprintf(w, "\nqueries where the rankings place the tapped result differently: %d\n", len(c.Disagree))
 	for _, d := range c.Disagree {
 		_, _ = fmt.Fprintf(w, "%q\t%s\t%v\n", d.QueryNorm, d.Tapped, d.Positions)
@@ -179,6 +178,24 @@ func Report(out io.Writer, c Comparison) error {
 		return fmt.Errorf("write report: %w", err)
 	}
 	return nil
+}
+
+func (c Comparison) writeDuplicateCounts(w io.Writer) {
+	if c.WithFacts == nil {
+		writeDuplicates(w, "", c.Duplicates, c.Oracle)
+		return
+	}
+	writeDuplicates(w, " (no facts)", c.Duplicates, c.Oracle)
+	writeDuplicates(w, " (with facts)", c.DuplicatesWithFacts, c.OracleWithFacts)
+}
+
+func writeDuplicates(w io.Writer, label string, d, o Duplicates) {
+	_, _ = fmt.Fprintf(w, "\nsame recording shown twice (as served%s, by ISRC or UPC): %d of %d queries in the top %d, %d in the top %d\n",
+		label, d.InTop3, d.Queries, duplicateTop, d.InTop10, servedTop)
+	writeExamples(w, d.Examples)
+	_, _ = fmt.Fprintf(w, "\nevaluation oracle, not a merge rule (as served%s, same title with punctuation and case ignored and the same lead credit): %d of %d queries in the top %d, %d in the top %d\n",
+		label, o.InTop3, o.Queries, duplicateTop, o.InTop10, servedTop)
+	writeExamples(w, o.Examples)
 }
 
 func writeExamples(w io.Writer, examples []Duplicate) {

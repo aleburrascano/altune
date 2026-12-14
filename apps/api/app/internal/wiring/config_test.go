@@ -32,6 +32,7 @@ func TestDeps_CopiesEachConfigValueIntoItsOwnField(t *testing.T) {
 		Deadline:         1 * time.Second,
 		ProviderCacheTTL: 2 * time.Minute,
 		FactsTimeout:     3 * time.Second,
+		FactsQueueSize:   12,
 	}
 	if deps.Search != wantSearch {
 		t.Errorf("search =\n  %+v\nwant\n  %+v", deps.Search, wantSearch)
@@ -81,6 +82,7 @@ func distinctDiscoveryConfig() *config.Config {
 		DiscoverySearchDeadline:           1 * time.Second,
 		DiscoveryProviderCacheTTL:         2 * time.Minute,
 		DiscoveryFactsTimeout:             3 * time.Second,
+		DiscoveryFactsQueueSize:           12,
 		GeniusUnreleasedMaxPages:          4,
 		GeniusUnreleasedMaxDetails:        5,
 		GeniusUnreleasedDetailConcurrency: 6,

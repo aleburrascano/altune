@@ -36,6 +36,7 @@ func RunDiscographyReplayCapture(cfg *config.Config, in io.Reader, out, report i
 		Names:    discographyreplay.NewDeezerNames(client, discographyreplay.DeezerBaseURL),
 		Searcher: module.RankingOnlySearch(),
 		Pacing:   searchreplay.Pacing{Gap: captureGap, Sleep: clock.Sleep},
+		Facts:    searchreplay.NewFactCache(module.FactFetcher()),
 	}
 	n, err := discographyreplay.Capture(ctx, deps, in, out, report)
 	_, _ = fmt.Fprintf(report, "discography-replay: captured %d artist pages\n", n)

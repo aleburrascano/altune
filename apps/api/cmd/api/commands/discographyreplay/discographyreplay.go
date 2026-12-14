@@ -25,6 +25,8 @@ type Page struct {
 	Seed     string    `json:"seed"`
 	Partial  bool      `json:"partial,omitempty"`
 	Listings []Listing `json:"listings"`
+
+	Facts map[string]searchreplay.Fact `json:"facts,omitempty"`
 }
 
 func (p *Page) Validate() error {
@@ -43,6 +45,7 @@ type Deps struct {
 	Names    Namer
 	Searcher Searcher
 	Pacing   searchreplay.Pacing
+	Facts    *searchreplay.FactCache
 }
 
 type seed struct {
@@ -67,14 +70,31 @@ func Capture(ctx context.Context, deps Deps, in io.Reader, out, report io.Writer
 		}
 		listings, partial := deps.Lister.ReleaseListings(ctx, s.provider, s.id, s.known)
 		page := Page{Seed: s.text, Partial: partial, Listings: make([]Listing, 0, len(listings))}
+		releases := make([][]search.SearchResult, 0, len(listings))
 		for _, l := range listings {
 			page.Listings = append(page.Listings, Listing{Provider: string(l.Provider), Releases: l.Releases})
+			releases = append(releases, l.Releases)
+		}
+		if err := fillPageFacts(ctx, deps, &page, releases, report); err != nil {
+			return i, err
 		}
 		if err := enc.Encode(page); err != nil {
 			return i, fmt.Errorf("write page: %w", err)
 		}
 	}
 	return len(seeds), nil
+}
+
+func fillPageFacts(ctx context.Context, deps Deps, page *Page, releases [][]search.SearchResult, report io.Writer) error {
+	if deps.Facts == nil {
+		return nil
+	}
+	facts, err := deps.Facts.Facts(ctx, releases, report)
+	if err != nil {
+		return fmt.Errorf("discography-replay: %w", err)
+	}
+	page.Facts = facts
+	return nil
 }
 
 func findKnownIDs(ctx context.Context, deps Deps, s seed, report io.Writer) map[string]string {

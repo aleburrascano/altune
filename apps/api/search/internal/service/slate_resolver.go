@@ -85,7 +85,7 @@ func (s *slateResolver) resolveCold(
 		statuses:     statuses,
 		withoutFacts: !filled.Complete,
 	}
-	s.facts.Settle(ctx, filled)
+	s.facts.Settle(ctx, filled, resolution.ranked)
 	resolution.stages = stages
 
 	resolution.partial = anyProviderFailed(resolution.statuses)

@@ -177,7 +177,7 @@ func (s identityContent) identityAlbums(ctx context.Context, identity ResolvedAr
 	groups, anchorFailed := s.anchoring.verifyGroups(ctx, identity, groups)
 	groups, filled := s.fillFacts(ctx, groups)
 	merged := domain.MergeReleases(groups)
-	s.facts.Settle(ctx, filled)
+	s.facts.Settle(ctx, filled, mergedResults(merged))
 	s.discography.emit(ctx, artistRef, merged)
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
 	out := make([]domain.SearchResult, 0, len(kept))
@@ -197,8 +197,9 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 	})
 	groups = s.anchoring.dropMixedPageTracks(ctx, identity, groups, s.albumReleaseGroups)
 	groups, filled := s.fillFacts(ctx, groups)
-	s.facts.Settle(ctx, filled)
-	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(domain.MergeReleases(groups))))
+	merged := domain.MergeReleases(groups)
+	s.facts.Settle(ctx, filled, mergedResults(merged))
+	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
 	sort.SliceStable(kept, func(i, j int) bool {
 		return len(kept[i].Providers) > len(kept[j].Providers)
 	})
@@ -222,6 +223,14 @@ func (s identityContent) fillFacts(ctx context.Context, groups []domain.ReleaseG
 		withFacts[i] = g
 	}
 	return withFacts, filled
+}
+
+func mergedResults(merged []domain.MergedRelease) []domain.SearchResult {
+	results := make([]domain.SearchResult, len(merged))
+	for i, m := range merged {
+		results[i] = m.Result
+	}
+	return results
 }
 
 func (s identityContent) albumReleaseGroups(ctx context.Context, identity ResolvedArtistIdentity) []domain.ReleaseGroup {

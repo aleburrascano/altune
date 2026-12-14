@@ -2,11 +2,13 @@ package discographyreplay
 
 import (
 	"altune/api/cmd/api/commands/jsonlines"
+	"altune/api/cmd/api/commands/searchreplay"
 	"altune/api/cmd/api/commands/titleoracle"
 	"altune/api/search"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"text/tabwriter"
 )
 
@@ -27,6 +29,7 @@ type Result struct {
 	OracleFoldPairs  int
 	SplitPairs       int
 	SplitPairExample []SplitPair
+	WithFacts        *Result
 }
 
 func Score(in io.Reader) (Result, error) {
@@ -37,17 +40,40 @@ func Score(in io.Reader) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("discography-replay: %w", err)
 	}
-	res := Result{Pages: len(pages)}
-	for _, page := range pages {
-		res.observe(page)
+	res := scorePages(pages, withoutFacts)
+	if slices.ContainsFunc(pages, func(p Page) bool { return len(p.Facts) > 0 }) {
+		filled := scorePages(pages, withStoredFacts)
+		res.WithFacts = &filled
 	}
 	return res, nil
 }
 
-func (r *Result) observe(page Page) {
+type factUse int
+
+const (
+	withoutFacts factUse = iota
+	withStoredFacts
+)
+
+func scorePages(pages []Page, use factUse) Result {
+	res := Result{Pages: len(pages)}
+	for _, page := range pages {
+		res.observe(page, use)
+	}
+	return res
+}
+
+func (r *Result) observe(page Page, use factUse) {
 	groups := make([]search.ReleaseGroup, 0, len(page.Listings))
-	for _, l := range page.Listings {
-		groups = append(groups, search.ReleaseGroup{Releases: l.Releases, IDVerified: true})
+	listings := make([][]search.SearchResult, len(page.Listings))
+	for i, l := range page.Listings {
+		listings[i] = l.Releases
+	}
+	if use == withStoredFacts {
+		listings = searchreplay.WithFacts(listings, page.Facts)
+	}
+	for _, releases := range listings {
+		groups = append(groups, search.ReleaseGroup{Releases: releases, IDVerified: true})
 	}
 	merged := search.MergeReleases(groups)
 	r.Releases += len(merged)
@@ -84,17 +110,31 @@ func (r *Result) observePair(seed string, a, b search.SearchResult) {
 	}
 }
 
-func Report(out io.Writer, r Result) error {
-	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintf(w, "artist pages\t%d\n", r.Pages)
-	_, _ = fmt.Fprintf(w, "releases after the served merge\t%d\n", r.Releases)
-	_, _ = fmt.Fprintf(w, "releases from a single provider\t%d\n", r.SingleProvider)
-	_, _ = fmt.Fprintf(w, "split pairs (two merged releases that share a UPC or that the title oracle folds)\t%d\n", r.SplitPairs)
+func (r Result) write(w io.Writer) {
+	if r.WithFacts == nil {
+		writeResult(w, "", r)
+		return
+	}
+	writeResult(w, " (no facts)", r)
+	_, _ = fmt.Fprintln(w)
+	writeResult(w, " (with facts)", *r.WithFacts)
+}
+
+func writeResult(w io.Writer, label string, r Result) {
+	_, _ = fmt.Fprintf(w, "artist pages%s\t%d\n", label, r.Pages)
+	_, _ = fmt.Fprintf(w, "releases after the served merge%s\t%d\n", label, r.Releases)
+	_, _ = fmt.Fprintf(w, "releases from a single provider%s\t%d\n", label, r.SingleProvider)
+	_, _ = fmt.Fprintf(w, "split pairs%s (two merged releases that share a UPC or that the title oracle folds)\t%d\n", label, r.SplitPairs)
 	_, _ = fmt.Fprintf(w, "  sharing a UPC\t%d\n", r.SharedUPCPairs)
 	_, _ = fmt.Fprintf(w, "  folded by the title oracle (an evaluation oracle, not a merge rule)\t%d\n", r.OracleFoldPairs)
 	for _, e := range r.SplitPairExample {
 		_, _ = fmt.Fprintf(w, "%s\t%q and %q (%s)\n", e.Seed, e.A, e.B, e.Reason)
 	}
+}
+
+func Report(out io.Writer, r Result) error {
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	r.write(w)
 	if err := w.Flush(); err != nil {
 		return fmt.Errorf("write report: %w", err)
 	}

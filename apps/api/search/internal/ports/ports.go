@@ -232,6 +232,15 @@ type FactsWriter interface {
 	Observe(ctx context.Context, observations []domain.Observation) error
 }
 
+type FactFetcher interface {
+	Fetch(ctx context.Context, ref domain.SourceRef) (domain.ItemFacts, error)
+}
+
+type FetchLane interface {
+	Enter(ctx context.Context) context.Context
+	Refused(err error) bool
+}
+
 type HistoryWriter interface {
 	Insert(ctx context.Context, entry *domain.SearchHistoryEntry) error
 	TrimToN(ctx context.Context, userId ids.UserId, n int) error

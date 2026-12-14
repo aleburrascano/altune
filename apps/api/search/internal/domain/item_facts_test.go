@@ -58,6 +58,27 @@ func TestFillFacts_LeavesTheProvidersGroupsUntouched(t *testing.T) {
 	}
 }
 
+func TestDisagreeingSources_NamesTheSourcesOfAnItemWhoseIdsShareNothing(t *testing.T) {
+	merged := memory.AlbumFrom(domain.ProviderDeezer, "d1", "Fully Loaded")
+	merged.Sources = append(merged.Sources, domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: "s1"})
+	deezer := domain.SourceRef{Provider: domain.ProviderDeezer, ExternalID: "d1", Kind: domain.ResultKindAlbum}
+	spotify := domain.SourceRef{Provider: domain.ProviderSpotify, ExternalID: "s1", Kind: domain.ResultKindAlbum}
+
+	agree := map[domain.SourceRef]domain.ItemFacts{deezer: {UPCs: []string{"012345678905"}}, spotify: {UPCs: []string{"012345678905"}}}
+	differ := map[domain.SourceRef]domain.ItemFacts{deezer: {UPCs: []string{"012345678905"}}, spotify: {UPCs: []string{"036000291452"}}}
+	oneKnown := map[domain.SourceRef]domain.ItemFacts{deezer: {UPCs: []string{"012345678905"}}}
+
+	if got := domain.DisagreeingSources([]domain.SearchResult{merged}, agree); len(got) != 0 {
+		t.Errorf("agreeing sources named %v", got)
+	}
+	if got := domain.DisagreeingSources([]domain.SearchResult{merged}, oneKnown); len(got) != 0 {
+		t.Errorf("a source with no id named %v", got)
+	}
+	if got := domain.DisagreeingSources([]domain.SearchResult{merged}, differ); len(got) != 2 {
+		t.Errorf("disagreeing sources = %v, want both", got)
+	}
+}
+
 func TestMissingFacts_ListsOnlyItemsWithoutTheirKindsId(t *testing.T) {
 	carried := memory.TrackFrom(domain.ProviderDeezer, "d1", "Humble", "Kendrick Lamar")
 	carried.ISRC = "USRC17607839"

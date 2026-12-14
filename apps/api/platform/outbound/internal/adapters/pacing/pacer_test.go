@@ -389,6 +389,49 @@ func TestPacer_WaitsWhenTheDeadlineCoversTheWait(t *testing.T) {
 	})
 }
 
+func TestPacer_ABackgroundRequestIsRefusedWhenItWouldHaveToWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		waitOn(t.Context(), t, p, "musicbrainz.org")
+
+		r := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
+
+		if !errors.Is(r.err, pacing.ErrNoSpareCapacity) || r.elapsed != 0 {
+			t.Fatalf("waited %v with err %v, want an immediate ErrNoSpareCapacity", r.elapsed, r.err)
+		}
+	})
+}
+
+func TestPacer_ABackgroundRequestTakesASpareSlotAndLeavesTheNextLiveOneItsWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+
+		first := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
+		live := waitOn(t.Context(), t, p, "musicbrainz.org")
+
+		if first.err != nil || first.elapsed != 0 {
+			t.Fatalf("background request with spare capacity: waited %v, err %v", first.elapsed, first.err)
+		}
+		if live.err != nil || live.elapsed != time.Second {
+			t.Fatalf("live request after it waited %v (err %v), want one interval", live.elapsed, live.err)
+		}
+	})
+}
+
+func TestPacer_ARefusedBackgroundRequestKeepsNoSlotFromALiveOne(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		waitOn(t.Context(), t, p, "musicbrainz.org")
+		waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
+
+		live := waitOn(t.Context(), t, p, "musicbrainz.org")
+
+		if live.err != nil || live.elapsed != time.Second {
+			t.Fatalf("live request waited %v (err %v), want one interval", live.elapsed, live.err)
+		}
+	})
+}
+
 func TestPacer_AnExpiredCallerIsADeadlineErrorNotAQueueTimeout(t *testing.T) {
 	ctx, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
 	defer cancel()
