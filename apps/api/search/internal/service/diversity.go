@@ -9,7 +9,7 @@ func DropCollabArtistCards(results []domain.SearchResult) []domain.SearchResult 
 	fans := make(map[string]int64)
 	for _, r := range results {
 		if r.Kind == domain.ResultKindArtist {
-			name := matchName(r.Title)
+			name := domain.MatchName(r.Title)
 			fans[name] = max(fans[name], r.FanCount)
 		}
 	}
@@ -26,7 +26,7 @@ func isCollabOfListedArtist(card domain.SearchResult, fans map[string]int64) boo
 	if card.Extras.TopPick || !onlyFromDeezer(card) {
 		return false
 	}
-	names := creditNames(card.Title)
+	names := domain.CreditNames(card.Title)
 	if len(names) < 2 {
 		return false
 	}

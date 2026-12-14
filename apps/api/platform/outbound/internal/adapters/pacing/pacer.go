@@ -81,6 +81,8 @@ type hostLimiter struct {
 	sleep        clock.Sleeper
 	boundedQueue bool
 	maxWait      time.Duration
+
+	backgroundHalted bool
 }
 
 type Pacer struct {
@@ -117,10 +119,52 @@ func (p *Pacer) WaitRetry(req *http.Request) error {
 	return p.pace(req, (*hostLimiter).waitUncapped)
 }
 
+func (p *Pacer) Observe(req *http.Request, status int) {
+	if l := p.limiter(req.URL.Host); l != nil {
+		l.observe(req.Context(), status, Refused(req.URL.Host, status))
+	}
+}
+
+func (p *Pacer) Refuse(req *http.Request) {
+	if l := p.limiter(req.URL.Host); l != nil {
+		l.observe(req.Context(), http.StatusOK, true)
+	}
+}
+
+func (l *hostLimiter) takeSpare(ctx context.Context) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if l.backgroundHalted {
+		return ErrBackgroundHalted
+	}
+	now := l.now()
+	if l.limiter.TokensAt(now) < float64(l.limiter.Burst()) || !l.limiter.AllowN(now, 1) {
+		return ErrNoSpareCapacity
+	}
+	return nil
+}
+
+func (l *hostLimiter) observe(ctx context.Context, status int, refused bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	switch {
+	case refused:
+		l.backgroundHalted = true
+	case status < http.StatusBadRequest && !isBackground(ctx):
+		l.backgroundHalted = false
+	}
+}
+
 func (p *Pacer) pace(req *http.Request, wait func(*hostLimiter, context.Context) error) error {
 	l := p.limiter(req.URL.Host)
 	if l == nil {
 		return nil
+	}
+	if isBackground(req.Context()) {
+		wait = (*hostLimiter).takeSpare
 	}
 	if err := wait(l, req.Context()); err != nil {
 		return fmt.Errorf("wait for a pacing slot for %s: %w", req.URL.Host, err)

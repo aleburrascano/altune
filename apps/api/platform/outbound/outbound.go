@@ -41,6 +41,12 @@ const (
 )
 
 var (
+	BackgroundLane      = egress.BackgroundLane
+	HostRefused         = egress.HostRefused
+	TrackRefusals       = egress.TrackRefusals
+	OnRefusal           = egress.OnRefusal
+	StrictLane          = egress.StrictLane
+	ErrNoSpareCapacity  = egress.ErrNoSpareCapacity
 	DefaultTransport    = egress.DefaultTransport
 	TransportRetries    = egress.TransportRetries
 	DoCapped            = egress.DoCapped

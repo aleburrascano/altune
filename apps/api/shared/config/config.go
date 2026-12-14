@@ -134,7 +134,6 @@ type Config struct {
 	OverseerPrincipalID string `env:"OVERSEER_PRINCIPAL_ID"`
 
 	PostgresHealthEnabled      bool    `env:"POSTGRES_HEALTH_ENABLED" envDefault:"false"`
-	TailDemotionEnabled        bool    `env:"TAIL_DEMOTION_ENABLED" envDefault:"false"`
 	AcquisitionConfidenceFloor float64 `env:"ACQUISITION_CONFIDENCE_FLOOR" envDefault:"0.5"`
 	AlertZeroResultThreshold   int     `env:"ALERT_ZERO_RESULT_THRESHOLD" envDefault:"0"`
 	AlertWebhookURL            string  `env:"ALERT_WEBHOOK_URL"`
@@ -146,6 +145,9 @@ type Config struct {
 	DiscoverySearchDeadline      time.Duration `env:"DISCOVERY_SEARCH_DEADLINE" envDefault:"1500ms"`
 	DiscoveryProviderCacheTTL    time.Duration `env:"DISCOVERY_PROVIDER_CACHE_TTL" envDefault:"10m"`
 	DiscoveryMusicBrainzCacheTTL time.Duration `env:"DISCOVERY_MUSICBRAINZ_CACHE_TTL" envDefault:"6h"`
+	DiscoveryFactsTimeout        time.Duration `env:"DISCOVERY_FACTS_TIMEOUT" envDefault:"50ms"`
+	DiscoveryFactsWriteTimeout   time.Duration `env:"DISCOVERY_FACTS_WRITE_TIMEOUT" envDefault:"250ms"`
+	DiscoveryFactsQueueSize      int           `env:"DISCOVERY_FACTS_QUEUE_SIZE" envDefault:"112"`
 
 	SSEMaxConns int `env:"SSE_MAX_CONNS" envDefault:"2048"`
 

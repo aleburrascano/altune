@@ -9,6 +9,7 @@ import (
 
 type stageTimings struct {
 	fanOut    time.Duration
+	facts     time.Duration
 	rank      time.Duration
 	artwork   time.Duration
 	favorites time.Duration
@@ -23,6 +24,7 @@ func timeStage(ctx context.Context, now clock.Func, name string, into *time.Dura
 func (t stageTimings) logAttrs(total time.Duration) []any {
 	return []any{
 		"fanout_ms", t.fanOut.Milliseconds(),
+		"facts_ms", t.facts.Milliseconds(),
 		"rank_ms", t.rank.Milliseconds(),
 		"artwork_ms", t.artwork.Milliseconds(),
 		"favorites_ms", t.favorites.Milliseconds(),

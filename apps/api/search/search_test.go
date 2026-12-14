@@ -480,7 +480,6 @@ func TestSearchSettings_EachSwitchAddsItsOptionOnlyWhenOn(t *testing.T) {
 		turnOn  func(h *harness)
 		option  string
 	}{
-		{"TailDemotion", func(h *harness) { h.deps.Search.TailDemotion = true }, "tail_demotion"},
 		{"Pool", func(h *harness) { h.deps.Pool = unreachablePool(h.t) }, "favorites"},
 		{"Redis", func(h *harness) {
 			h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
@@ -830,7 +829,7 @@ func newHarness(t *testing.T, providers search.ProviderSettings) *harness {
 		ChartTimeout:    15 * time.Second,
 		CacheOps:        telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"),
 		Providers:       providers,
-		Search:          search.SearchSettings{Deadline: 1500 * time.Millisecond},
+		Search:          search.SearchSettings{Deadline: 1500 * time.Millisecond, FactsTimeout: 50 * time.Millisecond, FactsWriteTimeout: 250 * time.Millisecond, FactsQueueSize: 8},
 		RateLimits:      search.DefaultDiscoveryRateLimits,
 		Unreleased:      search.UnreleasedSettings{Tuning: service.UnreleasedConfig{MaxPages: 1, MaxDetails: 1, DetailConcurrency: 1, Wait: time.Second, JobTimeout: 5 * time.Second}},
 	}}
@@ -886,7 +885,6 @@ func everySearchSettingOn(h *harness) {
 	h.deps.Pool = unreachablePool(h.t)
 	h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
 	h.deps.Activity = &activityRecorder{}
-	h.deps.Search.TailDemotion = true
 }
 
 func TestRankingOnlySearch_RanksWithoutDeadlineArtworkResultCachesOrRecording(t *testing.T) {
@@ -895,7 +893,7 @@ func TestRankingOnlySearch_RanksWithoutDeadlineArtworkResultCachesOrRecording(t 
 	h.start().RankingOnlySearch()
 
 	assertLines(t, h.optionsLoggedAs("discovery.ranking_only_search"), []string{
-		"history", "tail_demotion", "vocabulary",
+		"history", "vocabulary",
 	})
 }
 
@@ -930,9 +928,13 @@ func TestNew_RefusesRateLimitsThatAreNotComplete(t *testing.T) {
 	}
 }
 
+func mergeWithModel(groups [][]domain.SearchResult) []service.Entity {
+	return service.Merge(groups, memory.SyntheticMatcher())
+}
+
 func merged(groups ...[]domain.SearchResult) []domain.SearchResult {
 	var out []domain.SearchResult
-	for _, entity := range service.Merge(groups) {
+	for _, entity := range mergeWithModel(groups) {
 		out = append(out, entity.Result)
 	}
 	return out
@@ -980,7 +982,7 @@ func TestMerge_OfTwoSameNameArtistsWithEqualFansTheFirstListedWins(t *testing.T)
 	}
 }
 
-func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T) {
+func TestMerge_ATitleWithNoLettersFoldsByTheModelAndCarriesTheOtherSidesISRC(t *testing.T) {
 	complete := memory.TrackResult(domain.ProviderDeezer, "1", "÷", "Ed Sheeran")
 	complete.Album, complete.ImageURL = "÷", "https://x/art.jpg"
 	memory.WithDuration(200)(&complete)
@@ -993,8 +995,8 @@ func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T)
 	if len(got) != 1 {
 		t.Fatalf("got %d results, want the two takes merged into one track", len(got))
 	}
-	if got[0].ISRC != "" {
-		t.Errorf("ISRC = %q, want none: the merged track cannot prove the ISRC is its own", got[0].ISRC)
+	if got[0].ISRC != "GBAHS1700001" {
+		t.Errorf("ISRC = %q, want the coded take's, which the complete take lacks", got[0].ISRC)
 	}
 }
 

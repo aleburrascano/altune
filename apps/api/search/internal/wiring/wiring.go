@@ -59,6 +59,7 @@ type Deps struct {
 	Search          SearchSettings
 	Unreleased      UnreleasedSettings
 	RateLimits      handler.DiscoveryRateLimits
+	Replay          bool
 }
 
 type ProviderSettings struct {
@@ -72,9 +73,11 @@ type ProviderSettings struct {
 }
 
 type SearchSettings struct {
-	Deadline         time.Duration
-	TailDemotion     bool
-	ProviderCacheTTL time.Duration
+	Deadline          time.Duration
+	ProviderCacheTTL  time.Duration
+	FactsTimeout      time.Duration
+	FactsWriteTimeout time.Duration
+	FactsQueueSize    int
 }
 
 type UnreleasedSettings struct {
@@ -193,6 +196,18 @@ type Module struct {
 	events          ports.EventRetention
 	erasers         []ports.DeletedUserDataEraser
 	rankingOnly     *service.SearchService
+	artist          *service.GetArtistContentService
+	factFetchers    *service.FactFetchers
+}
+
+func (m *Module) FactFetcher() ports.FactFetcher { return m.factFetchers }
+
+func (m *Module) ReleaseListings(ctx context.Context, provider, externalID string, known map[string]string) ([]service.ReleaseListing, bool) {
+	byProvider := make(map[domain.Provider]string, len(known))
+	for name, id := range known {
+		byProvider[domain.Provider(name)] = id
+	}
+	return m.artist.AlbumListings(ctx, domain.Provider(provider), externalID, byProvider)
 }
 
 func (m *Module) HasUnreleasedRefresh() bool { return m.unreleased != nil }
@@ -214,6 +229,8 @@ func (m *Module) EraseDeletedUserData(ctx context.Context) error {
 
 type wiring struct {
 	deps    Deps
+	matcher domain.Matcher
+	votes   domain.Votes
 	table   *providerTable
 	stores  storeSet
 	artwork ports.TaggingArtworkLookup
@@ -259,6 +276,8 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		events:          s.Events,
 		erasers:         []ports.DeletedUserDataEraser{s.History, persistence.NewPostgresFavoritesRepository(s.Pool), s.Events},
 		rankingOnly:     rankingOnly,
+		artist:          services.Artist,
+		factFetchers:    t.factFetchers(),
 	}, nil
 }
 
@@ -272,7 +291,18 @@ func newWiring(ctx context.Context, d Deps) (wiring, error) {
 		return wiring{}, fmt.Errorf("build the provider table: %w", err)
 	}
 	t.log(ctx, d.Logger)
-	return wiring{deps: d, table: t, stores: s, artwork: t.artworkChain()}, nil
+	matcher, err := EmbeddedMatcher()
+	if err != nil {
+		return wiring{}, err
+	}
+	votes, err := EmbeddedVotes()
+	if err != nil {
+		return wiring{}, err
+	}
+	if err := requireVotesToServe(d, votes, t.liveSearchProviders()); err != nil {
+		return wiring{}, err
+	}
+	return wiring{deps: d, matcher: matcher, votes: votes, table: t, stores: s, artwork: t.artworkChain()}, nil
 }
 
 func (m *Module) RankingOnlySearch() *service.SearchService {
@@ -303,7 +333,11 @@ func newHandlerServices(ctx context.Context, w wiring) (handler.DiscoveryService
 	if err != nil {
 		return handler.DiscoveryServices{}, err
 	}
-	search, err := newSearchService(ctx, w, breaker)
+	facts, err := newFacts(w, breaker)
+	if err != nil {
+		return handler.DiscoveryServices{}, err
+	}
+	search, err := newSearchService(ctx, w, breaker, facts)
 	if err != nil {
 		return handler.DiscoveryServices{}, err
 	}
@@ -315,7 +349,7 @@ func newHandlerServices(ctx context.Context, w wiring) (handler.DiscoveryService
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the album tracks service: %w", err)
 	}
-	artist, err := newArtistService(t, s, breaker, w.deps.Tracker)
+	artist, err := newArtistService(t, s, breaker, w.deps.Tracker, facts, w.matcher)
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the artist content service: %w", err)
 	}
@@ -448,6 +482,8 @@ type provider struct {
 	unreleasedSongs ports.GeniusSongCatalog
 	unreleasedLists ports.TrackerSongs
 	recordings      recordingAuthority
+	facts           ports.FactFetcher
+	factsKind       domain.ResultKind
 }
 
 type providerTable struct {
@@ -539,6 +575,16 @@ var artworkAskingOrder = []rowName{
 	rowDeezer, rowITunes, rowYouTube, rowSoundCloud,
 }
 
+func (t *providerTable) factFetchers() *service.FactFetchers {
+	by := map[service.FetchKey]ports.FactFetcher{}
+	for _, p := range t.providers {
+		if p.facts != nil {
+			by[service.FetchKey{Provider: p.id, Kind: p.factsKind}] = p.facts
+		}
+	}
+	return service.NewFactFetchers(by)
+}
+
 func (t *providerTable) searchProviders() []ports.SearchProvider {
 	var searchers []ports.SearchProvider
 	for _, p := range t.providers {
@@ -547,6 +593,14 @@ func (t *providerTable) searchProviders() []ports.SearchProvider {
 		}
 	}
 	return searchers
+}
+
+func (t *providerTable) liveSearchProviders() []domain.Provider {
+	var names []domain.Provider
+	for _, p := range t.searchProviders() {
+		names = append(names, p.Name())
+	}
+	return names
 }
 
 func (t *providerTable) searchTimeouts() map[domain.Provider]time.Duration {
@@ -646,6 +700,8 @@ func (t *providerTable) addDeezer(c providerClients) {
 		trackFeatured: adapter,
 		lyrics:        deezer.NewDeezerLyricsAdapter(c.ProviderCalls, clock.Now),
 		similar:       adapter,
+		facts:         deezer.NewDeezerAlbumFacts(adapter),
+		factsKind:     domain.ResultKindAlbum,
 	})
 }
 
@@ -667,6 +723,8 @@ func (t *providerTable) addMusicBrainz(userAgent string, c providerClients) {
 		enrichment:     adapter,
 		featuredSearch: adapter,
 		recordings:     adapter,
+		facts:          musicbrainz.NewMusicBrainzRecordingFacts(adapter),
+		factsKind:      domain.ResultKindTrack,
 	})
 }
 
@@ -840,7 +898,33 @@ func newRelatedService(t *providerTable, breaker *service.CircuitBreaker) (*serv
 	return r0, nil
 }
 
-func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBreaker, bg *background.Tracker) (*service.GetArtistContentService, error) {
+func newFacts(w wiring, breaker *service.CircuitBreaker) (*service.Facts, error) {
+	if w.stores.Pool == nil {
+		return service.AbsentFacts(), nil
+	}
+	repo := persistence.NewPostgresFactsRepository(w.stores.Pool, clock.Now)
+	facts, err := service.NewFacts(service.FactsDeps{
+		Reader:   repo,
+		Writer:   repo,
+		Fetchers: w.table.factFetchers(),
+		Lane:     BackgroundLane{},
+		Breaker:  breaker,
+		Tracker:  w.deps.Tracker,
+		Now:      clock.Now,
+		Settings: service.FactsSettings{
+			Timeout:      w.deps.Search.FactsTimeout,
+			WriteTimeout: w.deps.Search.FactsWriteTimeout,
+			QueueSize:    w.deps.Search.FactsQueueSize,
+			FetchBudget:  w.deps.ProviderTimeout + w.deps.Search.FactsTimeout,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("build the facts service: %w", err)
+	}
+	return facts, nil
+}
+
+func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBreaker, bg *background.Tracker, facts *service.Facts, model domain.Matcher) (*service.GetArtistContentService, error) {
 	anchoring, err := artistAnchoring(t.named(rowMusicBrainz), breaker)
 	if err != nil {
 		return nil, err
@@ -849,7 +933,7 @@ func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBrea
 	if err != nil {
 		return nil, fmt.Errorf("build the discography telemetry: %w", err)
 	}
-	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), service.SeedPathIdentity{}, anchoring, discographyTelemetry, breaker)
+	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), service.SeedPathIdentity{}, anchoring, discographyTelemetry, breaker, facts, model)
 	if err != nil {
 		return r0, fmt.Errorf("new get artist content service: %w", err)
 	}
@@ -934,9 +1018,13 @@ func (p *searchPlan) choose(name string) {
 	p.chosen = append(p.chosen, name)
 }
 
-func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBreaker) (*service.SearchService, error) {
+func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBreaker, facts *service.Facts) (*service.SearchService, error) {
 	p := newSearchPlan()
-	planRanking(p, w.deps.Search, w.stores)
+	p.collaborators.Facts = facts
+	if w.stores.Pool != nil {
+		p.choose("facts")
+	}
+	planRanking(p, w.stores, w.matcher, w.votes)
 	planDeadline(p, w.deps.Search)
 	if err := planArtworkAndRelated(p, w, breaker); err != nil {
 		return nil, err
@@ -955,7 +1043,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 
 func newRankingOnlySearchService(ctx context.Context, w wiring) (*service.SearchService, error) {
 	p := newSearchPlan()
-	planRanking(p, w.deps.Search, w.stores)
+	planRanking(p, w.stores, w.matcher, w.votes)
 	planVocabulary(p, w.stores)
 	return w.namedSearchService(ctx, "discovery.ranking_only_search", p, service.NewCircuitBreaker(clock.Now))
 }
@@ -971,13 +1059,11 @@ func (w wiring) namedSearchService(ctx context.Context, message string, p *searc
 	return svc, nil
 }
 
-func planRanking(p *searchPlan, settings SearchSettings, s storeSet) {
+func planRanking(p *searchPlan, s storeSet, model domain.Matcher, votes domain.Votes) {
+	p.settings.Matcher = model
+	p.settings.Votes = votes
 	p.collaborators.History = s.History
 	p.choose("history")
-	if settings.TailDemotion {
-		p.settings.TailDemotion = true
-		p.choose("tail_demotion")
-	}
 }
 
 func planDeadline(p *searchPlan, settings SearchSettings) {

@@ -97,7 +97,7 @@ func noDiscographyObserverLeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 
 	observed := fetch(searchtest.NewArtistContent(t, albumsFrom(albums), searchtest.ArtistEvents(store, memory.NewTracker(t))))
 	store.next(t)
-	silent, err := service.NewGetArtistContentService(albumsFrom(albums), map[domain.Provider]ports.AlbumContentProvider{}, service.SeedPathIdentity{}, service.NoAnchoring{}, service.NoDiscographyObserver{}, service.NewCircuitBreaker(clock.Now))
+	silent, err := service.NewGetArtistContentService(albumsFrom(albums), map[domain.Provider]ports.AlbumContentProvider{}, service.SeedPathIdentity{}, service.NoAnchoring{}, service.NoDiscographyObserver{}, service.NewCircuitBreaker(clock.Now), service.AbsentFacts(), memory.SyntheticMatcher())
 	if err != nil {
 		t.Fatalf("NewGetArtistContentService: %v", err)
 	}

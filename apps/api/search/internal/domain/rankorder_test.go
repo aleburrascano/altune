@@ -6,40 +6,30 @@ import (
 	"testing"
 )
 
-type tier struct {
-	name   string
-	favour func(winner, loser *domain.Key)
-}
-
-var tiersInPrecedence = []tier{
-	{"not demoted", func(_, l *domain.Key) { l.Demoted = true }},
-	{"top pick", func(w, _ *domain.Key) { w.TopPick = true }},
-	{"relevance", func(w, l *domain.Key) { w.Relevance, l.Relevance = 2, 1 }},
-	{"reciprocal rank", func(w, l *domain.Key) { w.RRF, l.RRF = 2, 1 }},
-	{"subtitle A to Z", func(w, l *domain.Key) { w.Subtitle, l.Subtitle = "a", "b" }},
-	{"title A to Z", func(w, l *domain.Key) { w.Title, l.Title = "a", "b" }},
-}
-
-func TestLess_EachTierOutranksEveryTierBelowIt(t *testing.T) {
-	for i, decisive := range tiersInPrecedence {
-		t.Run(decisive.name, func(t *testing.T) {
-			var a, b domain.Key
-			decisive.favour(&a, &b)
-			for _, lower := range tiersInPrecedence[i+1:] {
-				lower.favour(&b, &a)
+func TestLess_HigherScoreFirstThenSubtitleThenTitle(t *testing.T) {
+	tests := []struct {
+		name string
+		a, b domain.Key
+	}{
+		{"a higher score beats an earlier name", domain.Key{Score: 2, Subtitle: "z", Title: "z"}, domain.Key{Score: 1, Subtitle: "a", Title: "a"}},
+		{"a negative score is below zero", domain.Key{Score: 0, Subtitle: "z"}, domain.Key{Score: -1, Subtitle: "a"}},
+		{"subtitle A to Z breaks a score tie", domain.Key{Score: 1, Subtitle: "a", Title: "z"}, domain.Key{Score: 1, Subtitle: "b", Title: "a"}},
+		{"title A to Z breaks a subtitle tie", domain.Key{Score: 1, Subtitle: "s", Title: "a"}, domain.Key{Score: 1, Subtitle: "s", Title: "b"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !domain.Less(tt.a, tt.b) {
+				t.Errorf("Less(a, b) = false, want a first")
 			}
-			if !domain.Less(a, b) {
-				t.Errorf("Less(a, b) = false, want a first on %s despite every lower tier favouring b:\na=%+v\nb=%+v", decisive.name, a, b)
-			}
-			if domain.Less(b, a) {
-				t.Errorf("Less(b, a) = true, want b after a on %s:\na=%+v\nb=%+v", decisive.name, a, b)
+			if domain.Less(tt.b, tt.a) {
+				t.Error("Less(b, a) = true, want b after a")
 			}
 		})
 	}
 }
 
 func TestLess_EqualKeysAreNotOrdered(t *testing.T) {
-	k := domain.Key{Relevance: 1, TopPick: true, Demoted: true, Subtitle: "s", Title: "t"}
+	k := domain.Key{Score: 1, Subtitle: "s", Title: "t"}
 	if domain.Less(k, k) {
 		t.Errorf("Less(k, k) = true, want false for %+v", k)
 	}
@@ -48,38 +38,12 @@ func TestLess_EqualKeysAreNotOrdered(t *testing.T) {
 	}
 }
 
-func TestLess_ExperimentTierMatrix(t *testing.T) {
-	tests := []struct {
-		name string
-		a, b domain.Key
-	}{
-		{"demotion overrides higher relevance", domain.Key{Relevance: 0.2}, domain.Key{Relevance: 1.0, Demoted: true}},
-		{"both demoted fall through to relevance", domain.Key{Relevance: 1.0, Demoted: true}, domain.Key{Relevance: 0.5, Demoted: true}},
-		{"demoted-but-well-ranked still loses to a plain result", domain.Key{Relevance: 0.1}, domain.Key{Relevance: 1.0, RRF: 9, Demoted: true}},
-		{"higher relevance beats a better reciprocal rank", domain.Key{Relevance: 2.0, RRF: 1}, domain.Key{Relevance: 1.0, RRF: 5}},
-		{"reciprocal rank breaks a relevance tie", domain.Key{Relevance: 1.0, RRF: 5}, domain.Key{Relevance: 1.0, RRF: 1}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if !domain.Less(tt.a, tt.b) {
-				t.Errorf("Less(a, b) = false, want a first")
-			}
-			if domain.Less(tt.b, tt.a) {
-				t.Error("both orderings true — not a strict weak ordering")
-			}
-		})
-	}
-}
-
 func TestLess_StrictWeakOrdering(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
-	pool := []float64{0, 1, 5, 10}
-	pick := func() float64 { return pool[rng.Intn(len(pool))] }
-	flip := func() bool { return rng.Intn(2) == 0 }
+	pool := []float64{-1, 0, 1, 10}
 	randomKey := func() domain.Key {
 		return domain.Key{
-			Demoted: flip(), TopPick: flip(),
-			Relevance: pick(), RRF: pick(),
+			Score:    pool[rng.Intn(len(pool))],
 			Subtitle: string(rune('a' + rng.Intn(3))), Title: string(rune('a' + rng.Intn(3))),
 		}
 	}

@@ -3,6 +3,7 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/contracttest"
+	"altune/api/search/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -57,6 +58,35 @@ func TestPostgresSearchHistoryRepository_KeepsTheRepoContract(t *testing.T) {
 	pool := dbtest.Pool(t)
 	contracttest.HistoryRepoContract(t, func(*testing.T) contracttest.HistoryRepoUnderTest {
 		return historyUnderContract{persistence.NewPostgresSearchHistoryRepository(pool), pool}
+	})
+}
+
+type factsUnderContract struct {
+	*persistence.PostgresFactsRepository
+	pool *pgxpool.Pool
+}
+
+func (f factsUnderContract) RowsOf(t *testing.T, ref domain.SourceRef) int {
+	t.Helper()
+	var rows int
+	err := f.pool.QueryRow(t.Context(),
+		`SELECT count(*) FROM search_item_facts WHERE provider = $1 AND external_id = $2 AND item_kind = $3`,
+		ref.Provider.String(), string(ref.ExternalID), ref.Kind.String()).Scan(&rows)
+	if err != nil {
+		t.Fatalf("count fact rows: %v", err)
+	}
+	return rows
+}
+
+func TestPostgresFactsRepository_KeepsTheRepoContract(t *testing.T) {
+	pool := dbtest.Pool(t)
+	contracttest.FactsRepoContract(t, func(t *testing.T) contracttest.FactsRepoUnderTest {
+		wipe := func() {
+			_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_item_facts`)
+		}
+		wipe()
+		t.Cleanup(wipe)
+		return factsUnderContract{persistence.NewPostgresFactsRepository(pool, clock.Now), pool}
 	})
 }
 

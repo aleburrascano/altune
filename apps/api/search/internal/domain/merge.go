@@ -2,14 +2,6 @@ package domain
 
 import (
 	"altune/api/shared/music"
-	"regexp"
-	"sort"
-	"strings"
-)
-
-var (
-	bracketRe = regexp.MustCompile(`[\(\[\{]([^\)\]\}]*)[\)\]\}]`)
-	creditRe  = regexp.MustCompile(`(?i)^\s*(?:feat|ft|featuring|with)\b`)
 )
 
 type ReleaseGroup struct {
@@ -24,9 +16,10 @@ type MergedRelease struct {
 	IDVerified  bool
 }
 
-func MergeReleases(groups []ReleaseGroup) []MergedRelease {
+func MergeReleases(groups []ReleaseGroup, model Matcher) []MergedRelease {
 	rm := releaseMerger{
-		byKey:   make(map[string][]*MergedRelease),
+		near:    NewCandidates(),
+		model:   model,
 		coverOf: make(map[*MergedRelease]SearchResult),
 	}
 	for _, group := range groups {
@@ -43,17 +36,18 @@ func MergeReleases(groups []ReleaseGroup) []MergedRelease {
 }
 
 type releaseMerger struct {
-	byKey   map[string][]*MergedRelease
-	coverOf map[*MergedRelease]SearchResult
-	order   []*MergedRelease
+	near     *Candidates
+	model    Matcher
+	profiles []ItemProfile
+	coverOf  map[*MergedRelease]SearchResult
+	order    []*MergedRelease
 }
 
 func (rm *releaseMerger) add(idVerified bool, variant SearchResult) {
-	key := releaseKey(variant.Title)
-	if key == "" {
+	if music.NormalizeForMatch(variant.Title) == "" {
 		return
 	}
-	m := rm.place(key, variant)
+	m := rm.place(variant)
 	for _, s := range variant.Sources {
 		m.Providers[s.Provider] = true
 	}
@@ -61,14 +55,21 @@ func (rm *releaseMerger) add(idVerified bool, variant SearchResult) {
 	m.IDVerified = m.IDVerified || idVerified
 }
 
-func (rm *releaseMerger) place(key string, variant SearchResult) *MergedRelease {
-	m := compatibleRelease(rm.byKey[key], variant)
-	if m != nil {
+func (rm *releaseMerger) place(variant SearchResult) *MergedRelease {
+	profile := ProfileOf(variant)
+	for _, i := range rm.near.Near(profile) {
+		if _, same := SameItem(rm.profiles[i], profile, rm.model); !same {
+			continue
+		}
+		m := rm.order[i]
 		rm.coverOf[m] = absorbVariant(m, rm.coverOf[m], variant)
+		rm.profiles[i] = ProfileOf(m.Result)
+		rm.near.Add(i, rm.profiles[i])
 		return m
 	}
-	m = &MergedRelease{Result: variant, Providers: map[Provider]bool{}}
-	rm.byKey[key] = append(rm.byKey[key], m)
+	m := &MergedRelease{Result: variant, Providers: map[Provider]bool{}}
+	rm.near.Add(len(rm.order), profile)
+	rm.profiles = append(rm.profiles, profile)
 	rm.order = append(rm.order, m)
 	rm.coverOf[m] = variant
 	return m
@@ -79,68 +80,6 @@ func absorbVariant(m *MergedRelease, cover, variant SearchResult) SearchResult {
 	cover = coverSupplier(cover, variant)
 	m.Result.ImageURL, m.Result.ArtworkSource = cover.ImageURL, cover.ArtworkSource
 	return cover
-}
-
-func compatibleRelease(candidates []*MergedRelease, variant SearchResult) *MergedRelease {
-	for _, c := range candidates {
-		if !conflictingIdentity(c.Result, variant) {
-			return c
-		}
-	}
-	return nil
-}
-
-func conflictingIdentity(a, b SearchResult) bool {
-	return differ(a.RecordingMBID, b.RecordingMBID) || differ(a.ReleaseMBID, b.ReleaseMBID) ||
-		differ(a.ReleaseGroupMBID, b.ReleaseGroupMBID) || differ(a.ArtistMBID, b.ArtistMBID) || differ(a.UPC, b.UPC) ||
-		claimsAnotherID(a, b) || albumVersusSingle(a.RecordType, b.RecordType)
-}
-
-func albumVersusSingle(a, b RecordType) bool {
-	pa, pb := ParseRecordType(string(a)), ParseRecordType(string(b))
-	return pa == RecordTypeAlbum && pb == RecordTypeSingle ||
-		pa == RecordTypeSingle && pb == RecordTypeAlbum
-}
-
-func claimsAnotherID(e, c SearchResult) bool {
-	for _, cs := range c.Sources {
-		sameProvider, sameID := false, false
-		for _, es := range e.Sources {
-			if es.Provider != cs.Provider {
-				continue
-			}
-			sameProvider = true
-			if es.ExternalID == cs.ExternalID {
-				sameID = true
-			}
-		}
-		if sameProvider && !sameID {
-			return true
-		}
-	}
-	return false
-}
-
-func differ[T ~string](a, b T) bool {
-	return a != "" && b != "" && a != b
-}
-
-func releaseKey(title string) string {
-	base := music.NormalizeForMatch(title)
-	if base == "" {
-		return ""
-	}
-	var qualifiers []string
-	for _, m := range bracketRe.FindAllStringSubmatch(title, -1) {
-		if creditRe.MatchString(m[1]) {
-			continue
-		}
-		if q := music.NormalizeForMatch(m[1]); q != "" {
-			qualifiers = append(qualifiers, q)
-		}
-	}
-	sort.Strings(qualifiers)
-	return strings.Join(append([]string{base}, qualifiers...), music.KeySeparator)
 }
 
 func bestOfRelease(a, b SearchResult) SearchResult {
@@ -154,6 +93,7 @@ func bestOfRelease(a, b SearchResult) SearchResult {
 	a.Album = FirstNonEmpty(a.Album, b.Album)
 	a.ISRC = FirstNonEmpty(a.ISRC, b.ISRC)
 	a.UPC = FirstNonEmpty(a.UPC, b.UPC)
+	a.CarryCodes(a, b)
 	a.RecordingMBID = FirstNonEmpty(a.RecordingMBID, b.RecordingMBID)
 	a.ReleaseMBID = FirstNonEmpty(a.ReleaseMBID, b.ReleaseMBID)
 	a.ReleaseGroupMBID = FirstNonEmpty(a.ReleaseGroupMBID, b.ReleaseGroupMBID)

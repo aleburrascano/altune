@@ -33,6 +33,29 @@ func recordLine(t *testing.T, query string, tapped search.SearchResult, groups .
 	return string(line) + "\n"
 }
 
+func TestScoreRecords_CountsTitleOracleDuplicatesTheGlobalIDsMiss(t *testing.T) {
+	track := search.ResultKindTrack
+	in := recordLine(t, "halo", sourced(t, track, "Halo (Remix)", "Beyoncé", "deezer:1"),
+		[]search.SearchResult{sourced(t, track, "Halo (Remix)", "Beyoncé", "deezer:1")},
+		[]search.SearchResult{sourced(t, track, "Halo - Remix", "Beyoncé", "spotify:9")})
+
+	got, err := searchreplay.ScoreRecords(strings.NewReader(in), concat, nil)
+	if err != nil {
+		t.Fatalf("ScoreRecords: %v", err)
+	}
+
+	if got.Duplicates.InTop10 != 0 || got.Oracle.InTop3 != 1 || got.Oracle.InTop10 != 1 || got.Oracle.Queries != 1 {
+		t.Errorf("global = %+v, oracle = %+v; want no ID duplicate and one oracle duplicate in the top 3", got.Duplicates, got.Oracle)
+	}
+	var out bytes.Buffer
+	if err := searchreplay.Report(&out, got); err != nil {
+		t.Fatalf("Report: %v", err)
+	}
+	if !strings.Contains(out.String(), "evaluation oracle, not a merge rule") {
+		t.Errorf("report does not label the oracle:\n%s", out.String())
+	}
+}
+
 var concat = searchreplay.Ranker{Name: "concat", Rank: func(groups [][]search.SearchResult, _ string) []search.SearchResult {
 	var out []search.SearchResult
 	for _, g := range groups {

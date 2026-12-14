@@ -4,12 +4,26 @@ import (
 	"altune/api/shared/logging"
 	"log/slog"
 	"os"
+	"strings"
 	"testing"
 )
 
 func setupLogger(t *testing.T, level string) (*slog.Logger, *logging.RingBuffer, func() string) {
 	t.Helper()
 	return setupLoggerWith(t, logging.Setup, level)
+}
+
+func TestSetupTo_WritesLogLinesToTheGivenWriterAndNotToStdout(t *testing.T) {
+	prevDefault := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(prevDefault) })
+	var sink strings.Builder
+
+	logging.SetupTo(&sink, "info")
+	slog.InfoContext(t.Context(), "replay.probe")
+
+	if !strings.Contains(sink.String(), "replay.probe") {
+		t.Errorf("writer = %q, want the log line", sink.String())
+	}
 }
 
 func setupDevelopmentLogger(t *testing.T, level string) (*slog.Logger, *logging.RingBuffer, func() string) {

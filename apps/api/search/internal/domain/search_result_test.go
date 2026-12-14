@@ -260,6 +260,8 @@ var notIdentityFields = map[string]string{
 	"Signature":      "dedupe key derived from the fields above",
 	"ResolutionTier": "pipeline provenance, not identity",
 	"Extras":         "provider-specific bag, not identity",
+	"OtherISRCs":     "the stored codes besides ISRC, a lookup aid for the same-item decision",
+	"OtherUPCs":      "the stored codes besides UPC, a lookup aid for the same-item decision",
 }
 
 func TestSearchResult_EveryFieldIsClassifiedAsIdentityOrNot(t *testing.T) {

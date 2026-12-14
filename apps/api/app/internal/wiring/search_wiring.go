@@ -37,6 +37,7 @@ func NewEvalDiscovery(ctx context.Context, cfg *config.Config, h EvalHandles) (*
 	deps.ClientEvents = search.NoClientEvents{}
 	deps.Tracker = h.Tracker
 	deps.Pool = h.Pool
+	deps.Replay = true
 	r0, err := search.New(ctx, deps)
 	if err != nil {
 		return r0, fmt.Errorf("call failed: %w", err)

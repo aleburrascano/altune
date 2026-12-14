@@ -29,6 +29,8 @@ type identityContent struct {
 	anchoring   Anchoring
 	discography DiscographyObserver
 	breaker     *CircuitBreaker
+	facts       *Facts
+	model       domain.Matcher
 }
 
 func (s identityContent) admitIdentityJobs(ctx context.Context, identity ResolvedArtistIdentity) (jobs []identityJob, partial bool) {
@@ -46,6 +48,30 @@ func (s identityContent) admitIdentityJobs(ctx context.Context, identity Resolve
 		jobs = append(jobs, identityJob{provider: name, p: s.providers[name], id: id, call: call})
 	}
 	return jobs, partial
+}
+
+type ReleaseListing struct {
+	Provider domain.Provider
+	Releases []domain.SearchResult
+}
+
+func (s identityContent) albumListings(ctx context.Context, identity ResolvedArtistIdentity) (listings []ReleaseListing, partial bool) {
+	callerCtx := ctx
+	ctx, cancel := context.WithTimeout(ctx, detailFanOutTimeout)
+	defer cancel()
+
+	jobs, partial := s.admitIdentityJobs(callerCtx, identity)
+	outcomes := runIdentityJobs(ctx, callerCtx, jobs, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.Provider, id string) ([]domain.SearchResult, error) {
+		return p.GetArtistAlbums(ctx, provider, id)
+	})
+	for i, j := range jobs {
+		o := outcomes[i]
+		partial = partial || o.failed || o.truncated
+		if len(o.results) > 0 {
+			listings = append(listings, ReleaseListing{Provider: j.provider, Releases: o.results})
+		}
+	}
+	return listings, partial
 }
 
 func (s identityContent) fanOutByIdentity(ctx context.Context, identity ResolvedArtistIdentity, fetch identityContentFetch) (groups [][]domain.SearchResult, partial bool) {
@@ -150,7 +176,9 @@ func (s identityContent) identityAlbums(ctx context.Context, identity ResolvedAr
 		return p.GetArtistAlbums(ctx, provider, id)
 	})
 	groups, anchorFailed := s.anchoring.verifyGroups(ctx, identity, groups)
-	merged := domain.MergeReleases(groups)
+	groups, filled := s.fillFacts(ctx, groups)
+	merged := domain.MergeReleases(groups, s.model)
+	s.facts.Settle(ctx, filled, mergedResults(merged))
 	s.discography.emit(ctx, artistRef, merged)
 	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
 	out := make([]domain.SearchResult, 0, len(kept))
@@ -161,7 +189,7 @@ func (s identityContent) identityAlbums(ctx context.Context, identity ResolvedAr
 		out = append(out, r)
 	}
 	domain.SortByReleaseDateDesc(out, domain.AlbumReleaseSortKey)
-	return out, partial || anchorFailed
+	return out, partial || anchorFailed || !filled.Complete
 }
 
 func (s identityContent) identityTopTracks(ctx context.Context, identity ResolvedArtistIdentity) (tracks []domain.SearchResult, partial bool) {
@@ -169,7 +197,10 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 		return p.GetArtistTopTracks(ctx, provider, id)
 	})
 	groups = s.anchoring.dropMixedPageTracks(ctx, identity, groups, s.albumReleaseGroups)
-	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(domain.MergeReleases(groups))))
+	groups, filled := s.fillFacts(ctx, groups)
+	merged := domain.MergeReleases(groups, s.model)
+	s.facts.Settle(ctx, filled, mergedResults(merged))
+	kept := dropSoundCloudOnly(identity, domain.FilterCohesive(domain.FilterKept(merged)))
 	sort.SliceStable(kept, func(i, j int) bool {
 		return len(kept[i].Providers) > len(kept[j].Providers)
 	})
@@ -177,7 +208,30 @@ func (s identityContent) identityTopTracks(ctx context.Context, identity Resolve
 	for _, m := range kept {
 		out = append(out, m.Result)
 	}
-	return out, partial
+	return out, partial || !filled.Complete
+}
+
+func (s identityContent) fillFacts(ctx context.Context, groups []domain.ReleaseGroup) ([]domain.ReleaseGroup, FactsFilled) {
+	listings := make([][]domain.SearchResult, len(groups))
+	for i, g := range groups {
+		listings[i] = g.Releases
+	}
+	var took time.Duration
+	filled := s.facts.Fill(ctx, listings, &took)
+	withFacts := make([]domain.ReleaseGroup, len(groups))
+	for i, g := range groups {
+		g.Releases = filled.Groups[i]
+		withFacts[i] = g
+	}
+	return withFacts, filled
+}
+
+func mergedResults(merged []domain.MergedRelease) []domain.SearchResult {
+	results := make([]domain.SearchResult, len(merged))
+	for i, m := range merged {
+		results[i] = m.Result
+	}
+	return results
 }
 
 func (s identityContent) albumReleaseGroups(ctx context.Context, identity ResolvedArtistIdentity) []domain.ReleaseGroup {

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -94,7 +95,7 @@ func relayTo(t *testing.T, pool *pgxpool.Pool, repo *library.PostgresTrackReposi
 
 func outboxConfig(t *testing.T) *config.Config {
 	t.Helper()
-	return &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
+	return &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir(), DiscoveryFactsTimeout: 50 * time.Millisecond, DiscoveryFactsWriteTimeout: 250 * time.Millisecond, DiscoveryFactsQueueSize: 8}
 }
 
 func TestPipelineOutbox_ACrashAfterCommitAndBeforeTheRelayLosesNothing(t *testing.T) {

@@ -16,11 +16,33 @@ func ent(r domain.SearchResult) service.Entity {
 	return service.Entity{Result: r, BestRank: br}
 }
 
+func votesOf(t *testing.T, weights map[string]float64) domain.Votes {
+	t.Helper()
+	names := domain.VoteFeatureNames()
+	w := make([]float64, len(names))
+	for i, name := range names {
+		w[i] = weights[name]
+	}
+	votes, err := domain.NewVotes(names, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return votes
+}
+
+func rank(entities []service.Entity, queryNorm string) []domain.SearchResult {
+	return service.RankWith(entities, queryNorm, service.RankOptions{Votes: memory.SyntheticVotes()})
+}
+
+func pipeline(groups [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
+	return service.RankAsServed(groups, queryNorm, service.RankOptions{Votes: memory.SyntheticVotes()})
+}
+
 func TestRank_ExactTitleOutranksPartial(t *testing.T) {
 	exact := memory.DeezerTrack("Humble", "Artist A", 10)
 	partial := memory.DeezerTrack("Humble Beginnings", "Artist B", 99)
 
-	got := service.Rank([]service.Entity{ent(partial), ent(exact)}, "humble")
+	got := rank([]service.Entity{ent(partial), ent(exact)}, "humble")
 
 	if len(got) == 0 || got[0].Title != "Humble" {
 		t.Fatalf("ranking = %v, want exact 'Humble' first", memory.Titles(got))
@@ -31,7 +53,7 @@ func TestRank_DashVariantOutranksParenForRemasterQuery(t *testing.T) {
 	dash := memory.DeezerTrack("Big Poppa - 2005 Remaster", "The Notorious B.I.G.", 50)
 	paren := memory.DeezerTrack("Big Poppa (2007 Remaster)", "The Notorious B.I.G.", 99)
 
-	got := service.Rank([]service.Entity{ent(paren), ent(dash)}, "big poppa 2005 remaster")
+	got := rank([]service.Entity{ent(paren), ent(dash)}, "big poppa 2005 remaster")
 
 	if len(got) == 0 || got[0].Title != "Big Poppa - 2005 Remaster" {
 		t.Fatalf("ranking = %v, want the dash-form variant first", memory.Titles(got))
@@ -42,7 +64,7 @@ func TestRank_SharesQueryWordGate(t *testing.T) {
 	relevant := memory.DeezerTrack("Humble", "Artist A", 50)
 	noise := memory.DeezerTrack("Completely Different", "Other", 99)
 
-	got := service.Rank([]service.Entity{ent(noise), ent(relevant)}, "humble")
+	got := rank([]service.Entity{ent(noise), ent(relevant)}, "humble")
 
 	if len(got) != 1 || got[0].Title != "Humble" {
 		t.Fatalf("expected only the relevant result, got %v", memory.Titles(got))
@@ -52,7 +74,7 @@ func TestRank_SharesQueryWordGate(t *testing.T) {
 func TestRank_SingleCharQueryIsNotGatedOut(t *testing.T) {
 	artist := memory.DeezerTrack("U", "U", 50)
 
-	got := service.Rank([]service.Entity{ent(artist)}, "u")
+	got := rank([]service.Entity{ent(artist)}, "u")
 
 	if len(got) != 1 {
 		t.Fatalf("single-char query gated out every result, got %v", memory.Titles(got))
@@ -63,14 +85,14 @@ func TestRank_BrowseableSourceGate(t *testing.T) {
 	itunesAlbum := memory.Res(domain.ResultKindAlbum, "Humble", "Artist A", domain.ProviderITunes, memory.WithPopularity(99))
 	trk := memory.DeezerTrack("Humble", "Artist A", 10)
 
-	got := service.Rank([]service.Entity{ent(itunesAlbum), ent(trk)}, "humble")
+	got := rank([]service.Entity{ent(itunesAlbum), ent(trk)}, "humble")
 
 	if len(got) != 1 || got[0].Kind != domain.ResultKindTrack {
 		t.Fatalf("expected the album dropped (no Deezer source), got %v", memory.Titles(got))
 	}
 }
 
-func TestRank_MultiSourceTiebreakWithinEqualRelevanceAndPopularity(t *testing.T) {
+func TestRank_AResultSeveralProvidersReturnOutranksTheSameResultFromOne(t *testing.T) {
 	single := memory.DeezerTrack("Crazy", "Artist A", 50)
 
 	multi := memory.DeezerTrack("Crazy", "Artist A", 50)
@@ -82,7 +104,7 @@ func TestRank_MultiSourceTiebreakWithinEqualRelevanceAndPopularity(t *testing.T)
 		BestRank: map[domain.Provider]int{domain.ProviderDeezer: 0, domain.ProviderITunes: 0},
 	}
 
-	got := service.Rank([]service.Entity{ent(single), multiEntity}, "crazy")
+	got := rank([]service.Entity{ent(single), multiEntity}, "crazy")
 
 	if len(got) != 2 || len(got[0].Sources) != 2 {
 		t.Fatalf("expected the multi-source result first, got %v", memory.Titles(got))
@@ -96,37 +118,37 @@ func TestIsLowConfidenceTail(t *testing.T) {
 		want bool
 	}{
 		{
-			name: "single-source soundcloud, no identity → demoted",
+			name: "single-source soundcloud, no identity is a tail",
 			r:    memory.Track("che rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud),
 			want: true,
 		},
 		{
-			name: "single-source spotify, no identity → never demoted",
+			name: "single-source spotify, no identity is not",
 			r:    memory.Track("Intro", "che rest in bass", domain.ProviderSpotify),
 			want: false,
 		},
 		{
-			name: "single-source soundcloud but carries album → rescued",
+			name: "single-source soundcloud but carries album is not",
 			r:    memory.Track("Real Song", "Artist", domain.ProviderSoundCloud, memory.WithAlbum("Real Album")),
 			want: false,
 		},
 		{
-			name: "single-source soundcloud but carries isrc → rescued",
+			name: "single-source soundcloud but carries isrc is not",
 			r:    memory.Track("Real Song", "Artist", domain.ProviderSoundCloud, memory.WithISRCCode("US1234567890")),
 			want: false,
 		},
 		{
-			name: "single-source deezer (curated catalog) → never demoted",
+			name: "single-source deezer is not",
 			r:    memory.Track("Real Song", "Artist", domain.ProviderDeezer),
 			want: false,
 		},
 		{
-			name: "single-source itunes (curated catalog) → never demoted",
+			name: "single-source itunes is not",
 			r:    memory.Track("Real Song", "Artist", domain.ProviderITunes),
 			want: false,
 		},
 		{
-			name: "multi-source soundcloud+deezer (corroborated) → never demoted",
+			name: "multi-source soundcloud+deezer is not",
 			r:    memory.Track("BA$$", "che", domain.ProviderSoundCloud, memory.WithAlsoOn(domain.ProviderDeezer)),
 			want: false,
 		},
@@ -141,38 +163,33 @@ func TestIsLowConfidenceTail(t *testing.T) {
 	}
 }
 
-func TestRankWith_DemotesUGCNoiseBelowCleanResult(t *testing.T) {
-	junk := memory.Track("rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud)
-	clean := memory.DeezerTrack("Encore", "Che", 10)
-
-	base := service.Rank([]service.Entity{ent(clean), ent(junk)}, "rest in bass encore")
-	if len(base) != 2 || base[0].Subtitle != "prodguy" {
-		t.Fatalf("baseline precondition: expected junk first on relevance, got %v", memory.Titles(base))
+func TestRank_TheTailFeatureIsAVoteTheWeightsDecide(t *testing.T) {
+	junk := memory.Track("Crazy", "uploader", domain.ProviderSoundCloud)
+	clean := memory.DeezerTrack("Crazy", "Gnarls Barkley", 50)
+	entities := []service.Entity{ent(junk), ent(clean)}
+	opts := func(tail float64) service.RankOptions {
+		return service.RankOptions{Votes: votesOf(t, map[string]float64{"relevance": 1, "low_confidence_tail": tail})}
 	}
 
-	got := service.RankWith([]service.Entity{ent(clean), ent(junk)}, "rest in bass encore", service.RankOptions{TailDemotion: true})
-	if len(got) != 2 || got[0].Subtitle != "Che" {
-		t.Fatalf("with demotion: expected clean 'Che' first, got %v", memory.Titles(got))
+	if got := service.RankWith(entities, "crazy", opts(0)); got[0].Subtitle != "Gnarls Barkley" {
+		t.Fatalf("with no tail weight the name tie-break gives %v, want Gnarls Barkley first", memory.Subtitles(got))
 	}
-	if got[1].Subtitle != "prodguy" {
-		t.Fatalf("with demotion: expected UGC noise last, got %v", memory.Titles(got))
+	if got := service.RankWith(entities, "crazy", opts(-1)); got[0].Subtitle != "Gnarls Barkley" || got[1].Subtitle != "uploader" {
+		t.Errorf("with a negative tail weight: %v, want the tail result last", memory.Subtitles(got))
+	}
+	if got := service.RankWith(entities, "crazy", opts(1)); got[0].Subtitle != "uploader" {
+		t.Errorf("with a positive tail weight: %v, want the tail result first, since the weights decide", memory.Subtitles(got))
 	}
 }
 
-func TestRankWith_NilPredicateMatchesRank(t *testing.T) {
-	junk := memory.Track("crazy bootleg edit", "uploader", domain.ProviderSoundCloud)
-	clean := memory.DeezerTrack("Crazy", "Gnarls Barkley", 50)
-	entities := []service.Entity{ent(clean), ent(junk)}
+func TestRank_WithoutFittedVotesEverythingTiesAndTheNameDecides(t *testing.T) {
+	a := memory.DeezerTrack("Crazy", "B Artist", 50)
+	b := memory.DeezerTrack("Crazy", "A Artist", 50)
 
-	a := service.Rank(entities, "crazy")
-	b := service.RankWith(entities, "crazy", service.RankOptions{})
-	if len(a) != len(b) {
-		t.Fatalf("length mismatch: %v vs %v", memory.Titles(a), memory.Titles(b))
-	}
-	for i := range a {
-		if a[i].Title != b[i].Title || a[i].Subtitle != b[i].Subtitle {
-			t.Fatalf("ordering mismatch at %d: %v vs %v", i, memory.Titles(a), memory.Titles(b))
-		}
+	got := service.RankWith([]service.Entity{ent(a), ent(b)}, "crazy", service.RankOptions{})
+
+	if got[0].Subtitle != "A Artist" {
+		t.Errorf("ranking = %v, want subtitle order when no vote is cast", memory.Subtitles(got))
 	}
 }
 
@@ -227,11 +244,11 @@ func inTopN(t *testing.T, got []domain.SearchResult, n int, wantTitle string) {
 	t.Fatalf("want %q in top-%d, got order %v", wantTitle, n, memory.Titles(got))
 }
 
-func TestRankPipeline_GateDominatesPopularity(t *testing.T) {
+func TestRankAsServed_GateDominatesPopularity(t *testing.T) {
 	itunesOnlyAlbum := memory.Res(domain.ResultKindAlbum, "Mirage", "Some Artist", domain.ProviderITunes, memory.WithPopularity(1_000_000))
 	deezerTrack := memory.DeezerTrack("Mirage", "Some Artist", 10)
 
-	got := service.RankPipeline([][]domain.SearchResult{{itunesOnlyAlbum}, {deezerTrack}}, norm("Mirage"))
+	got := pipeline([][]domain.SearchResult{{itunesOnlyAlbum}, {deezerTrack}}, norm("Mirage"))
 
 	if len(got) == 0 {
 		t.Fatalf("expected the browseable track to survive, got empty")
@@ -243,11 +260,11 @@ func TestRankPipeline_GateDominatesPopularity(t *testing.T) {
 	}
 }
 
-func TestRankPipeline_NoKindFavoritism(t *testing.T) {
+func TestRankAsServed_NoKindFavoritism(t *testing.T) {
 	albumFirst := memory.DeezerAlbum("Echo", "Band", 50)
 	trackSecond := memory.DeezerTrack("Echo", "Band", 50)
 
-	got := service.RankPipeline([][]domain.SearchResult{{albumFirst, trackSecond}}, norm("Echo"))
+	got := pipeline([][]domain.SearchResult{{albumFirst, trackSecond}}, norm("Echo"))
 
 	albumPos, trackPos := -1, -1
 	for i, r := range got {
@@ -268,7 +285,7 @@ func TestRankPipeline_NoKindFavoritism(t *testing.T) {
 	}
 }
 
-func TestRankPipeline_KeepsProviderOrderForOneArtist(t *testing.T) {
+func TestRankAsServed_KeepsProviderOrderForOneArtist(t *testing.T) {
 	in := []domain.SearchResult{
 		memory.DeezerTrack("Song A", "Solo", 90),
 		memory.DeezerTrack("Song B", "Solo", 80),
@@ -276,7 +293,7 @@ func TestRankPipeline_KeepsProviderOrderForOneArtist(t *testing.T) {
 		memory.DeezerTrack("Song D", "Solo", 60),
 		memory.DeezerTrack("Song E", "Solo", 50),
 	}
-	got := service.RankPipeline([][]domain.SearchResult{in}, norm("Solo"))
+	got := pipeline([][]domain.SearchResult{in}, norm("Solo"))
 
 	order := []string{"Song A", "Song B", "Song C", "Song D", "Song E"}
 	prev := -1
@@ -292,12 +309,12 @@ func TestRankPipeline_KeepsProviderOrderForOneArtist(t *testing.T) {
 	}
 }
 
-func TestRankPipeline_CollapseKeepsSurvivors(t *testing.T) {
+func TestRankAsServed_CollapseKeepsSurvivors(t *testing.T) {
 	auroraLow := memory.DeezerArtist("Aurora", 40)
 	auroraHigh := memory.DeezerArtist("Aurora", 95)
 	auroraBorealis := memory.DeezerArtist("Aurora Borealis", 30)
 
-	got := service.RankPipeline(
+	got := pipeline(
 		[][]domain.SearchResult{{auroraLow}, {auroraHigh}, {auroraBorealis}},
 		norm("Aurora"),
 	)
@@ -314,7 +331,7 @@ func TestRankPipeline_CollapseKeepsSurvivors(t *testing.T) {
 	}
 }
 
-func TestRankPipeline_CanonicalTopThree(t *testing.T) {
+func TestRankAsServed_CanonicalTopThree(t *testing.T) {
 	tests := []struct {
 		name      string
 		query     string
@@ -359,27 +376,39 @@ func TestRankPipeline_CanonicalTopThree(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := service.RankPipeline(tt.groups, norm(tt.query))
+			got := pipeline(tt.groups, norm(tt.query))
 			inTopN(t, got, 3, tt.wantTitle)
 		})
 	}
 }
 
-func TestRank_ProvidersTopPickOutranksASameTitleSongByAnotherArtist(t *testing.T) {
+func TestRank_ProvidersTopPickIsOneVoteThatCanLiftAResult(t *testing.T) {
 	song := memory.DeezerTrack("Cochise", "Audioslave", 90)
 	rapper := memory.Res(domain.ResultKindArtist, "Cochise", "", domain.ProviderSpotify, memory.WithAlsoOn(domain.ProviderDeezer))
 
 	songRank := map[domain.Provider]int{domain.ProviderDeezer: 0}
 	rapperRank := map[domain.Provider]int{domain.ProviderSpotify: 50}
 
-	base := service.Rank([]service.Entity{{Result: rapper, BestRank: rapperRank}, {Result: song, BestRank: songRank}}, "cochise")
+	base := rank([]service.Entity{{Result: rapper, BestRank: rapperRank}, {Result: song, BestRank: songRank}}, "cochise")
 	if len(base) != 2 || base[0].Kind != domain.ResultKindTrack {
 		t.Fatalf("baseline precondition: expected the Audioslave song first, got %v", memory.Titles(base))
 	}
 
-	got := service.Rank([]service.Entity{{Result: song, BestRank: songRank}, {Result: memory.With(rapper, memory.WithTopPick()), BestRank: rapperRank}}, "cochise")
+	got := rank([]service.Entity{{Result: song, BestRank: songRank}, {Result: memory.With(rapper, memory.WithTopPick()), BestRank: rapperRank}}, "cochise")
 	if len(got) != 2 || got[0].Kind != domain.ResultKindArtist {
-		t.Fatalf("ranking = %v, want Spotify's top pick (the artist) first", memory.Titles(got))
+		t.Fatalf("ranking = %v, want the artist the top-pick vote lifted first", memory.Titles(got))
+	}
+}
+
+func TestRank_ATopPickDoesNotTrumpAnExactTitleWhenItsWeightIsSmall(t *testing.T) {
+	pick := memory.Track("Humble Beginnings Of A Long Story", "Kendrick Lamar", domain.ProviderDeezer, memory.WithTopPick())
+	exact := memory.DeezerTrack("Humble", "Someone", 50)
+	votes := votesOf(t, map[string]float64{"relevance": 10, "top_pick": 1})
+
+	got := service.RankWith([]service.Entity{ent(pick), ent(exact)}, "humble", service.RankOptions{Votes: votes})
+
+	if got[0].Subtitle != "Someone" {
+		t.Fatalf("ranking = %v, want the exact title first, the top pick being one vote among others", memory.Subtitles(got))
 	}
 }
 
@@ -387,19 +416,9 @@ func TestRank_TopPickStillHasToShareAQueryWord(t *testing.T) {
 	unrelated := memory.Res(domain.ResultKindArtist, "Someone Else", "", domain.ProviderSpotify, memory.WithTopPick())
 	match := memory.DeezerTrack("Humble", "Kendrick Lamar", 10)
 
-	got := service.Rank([]service.Entity{ent(unrelated), ent(match)}, "humble")
+	got := rank([]service.Entity{ent(unrelated), ent(match)}, "humble")
 	if len(got) != 1 || got[0].Title != "Humble" {
 		t.Fatalf("ranking = %v, want only the result that shares a query word", memory.Titles(got))
-	}
-}
-
-func TestRankWith_DemotedTopPickStaysBelowCleanResults(t *testing.T) {
-	junk := memory.Track("rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud, memory.WithTopPick())
-	clean := memory.DeezerTrack("Encore", "Che", 10)
-
-	got := service.RankWith([]service.Entity{ent(junk), ent(clean)}, "rest in bass encore", service.RankOptions{TailDemotion: true})
-	if len(got) != 2 || got[0].Subtitle != "Che" {
-		t.Fatalf("ranking = %v, want the clean result above the demoted top pick", memory.Titles(got))
 	}
 }
 
@@ -408,10 +427,26 @@ func TestRank_ATrackPickDoesNotLiftItsArtistsOtherSongs(t *testing.T) {
 	exact := memory.DeezerTrack("Humble", "Someone", 50)
 	sameArtist := memory.DeezerTrack("Humble Beginnings", "Kendrick Lamar", 99)
 
-	got := service.Rank([]service.Entity{ent(sameArtist), ent(exact), ent(pick)}, "humble")
+	got := rank([]service.Entity{ent(sameArtist), ent(exact), ent(pick)}, "humble")
 
 	if len(got) != 3 || got[0].Subtitle != "Kendrick Lamar" || got[1].Subtitle != "Someone" {
 		t.Fatalf("ranking = %v by %v, want the pick, then the exact title, then the partial", memory.Titles(got), memory.Subtitles(got))
+	}
+}
+
+func TestRank_ARankFeatureWithoutItsProviderChangesNothingForTheOthers(t *testing.T) {
+	first := memory.DeezerTrack("Crazy", "First", 1)
+	second := memory.DeezerTrack("Crazy", "Second", 1)
+	entities := []service.Entity{
+		{Result: second, BestRank: map[domain.Provider]int{domain.ProviderDeezer: 5}},
+		{Result: first, BestRank: map[domain.Provider]int{domain.ProviderDeezer: 0}},
+	}
+	votes := votesOf(t, map[string]float64{"rank:deezer": 1, "rank:spotify": 3})
+
+	got := service.RankWith(entities, "crazy", service.RankOptions{Votes: votes})
+
+	if got[0].Subtitle != "First" {
+		t.Errorf("ranking = %v, want the better deezer rank first although no result has a spotify rank", memory.Subtitles(got))
 	}
 }
 
@@ -425,22 +460,33 @@ func TestRankByProviderOrder_PutsWhatProvidersAgreeIsFirstOnTop(t *testing.T) {
 		memory.Track("Single Ladies", "Beyoncé", domain.ProviderITunes),
 	}
 
-	got := service.RankByProviderOrder([][]domain.SearchResult{deezer, itunes})
+	got := service.RankByProviderOrder([][]domain.SearchResult{deezer, itunes}, memory.SyntheticMatcher())
 
 	if len(got) != 3 || got[0].Title != "Halo" {
 		t.Fatalf("ranking = %v, want the Halo both providers put first, then the rest", memory.Titles(got))
 	}
 }
 
-func TestRankPipeline_KeepsTheArtistAProviderMatchedToAMisspelledQuery(t *testing.T) {
+func TestRankAsServed_KeepsTheArtistAProviderMatchedToAMisspelledQuery(t *testing.T) {
 	providerAnswer := [][]domain.SearchResult{{
 		memory.DeezerArtist("Beyoncé", 95),
 		memory.DeezerTrack("Halo", "Beyoncé", 90),
 	}}
 
-	got := service.RankPipeline(providerAnswer, norm("beyonse"))
+	got := pipeline(providerAnswer, norm("beyonse"))
 
 	if len(got) == 0 || got[0].Title != "Beyoncé" {
 		t.Fatalf("ranking for %q = %v, want the provider's Beyoncé first", "beyonse", memory.Titles(got))
+	}
+}
+
+func TestVoteSlate_GivesTheEligibleResultsAndOneFeatureRowEach(t *testing.T) {
+	relevant := memory.DeezerTrack("Humble", "Artist A", 50)
+	noise := memory.DeezerTrack("Completely Different", "Other", 99)
+
+	results, rows := service.VoteSlate([][]domain.SearchResult{{noise, relevant}}, "humble", memory.SyntheticMatcher())
+
+	if len(results) != 1 || len(rows) != 1 || len(rows[0]) != domain.VoteFeatureCount() {
+		t.Fatalf("results = %v, rows = %v, want the gated slate with one full row", memory.Titles(results), rows)
 	}
 }

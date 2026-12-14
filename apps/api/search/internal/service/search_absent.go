@@ -80,6 +80,7 @@ func AbsentCollaborators() Collaborators {
 		ResultCache:   NoResultCache{},
 		ProviderCache: NoProviderResultCache{},
 		HeldSlates:    NoResultCache{},
+		Facts:         AbsentFacts(),
 
 		DeadlineTimer: clock.NewTimer,
 		Now:           clock.Now,

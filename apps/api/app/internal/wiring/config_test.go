@@ -29,8 +29,11 @@ func TestDeps_CopiesEachConfigValueIntoItsOwnField(t *testing.T) {
 		t.Errorf("providers =\n  %+v\nwant\n  %+v", deps.Providers, wantProviders)
 	}
 	wantSearch := search.SearchSettings{
-		Deadline:         1 * time.Second,
-		ProviderCacheTTL: 2 * time.Minute,
+		Deadline:          1 * time.Second,
+		ProviderCacheTTL:  2 * time.Minute,
+		FactsTimeout:      3 * time.Second,
+		FactsWriteTimeout: 4 * time.Second,
+		FactsQueueSize:    12,
 	}
 	if deps.Search != wantSearch {
 		t.Errorf("search =\n  %+v\nwant\n  %+v", deps.Search, wantSearch)
@@ -52,7 +55,6 @@ func TestDeps_EachConfigSwitchTurnsOnOnlyItsOwnSetting(t *testing.T) {
 		wantSearch     search.SearchSettings
 		wantUnreleased search.UnreleasedSettings
 	}{
-		{"TailDemotionEnabled", func(c *config.Config) { c.TailDemotionEnabled = true }, search.ProviderSettings{}, search.SearchSettings{TailDemotion: true}, search.UnreleasedSettings{}},
 		{"UnreleasedSource=cache", func(c *config.Config) { c.UnreleasedSource = "cache" }, search.ProviderSettings{}, search.SearchSettings{}, search.UnreleasedSettings{ServeFromCache: true}},
 	}
 	for _, tt := range tests {
@@ -79,6 +81,9 @@ func distinctDiscoveryConfig() *config.Config {
 		TrackerHubSheetID:                 "hub-sheet",
 		DiscoverySearchDeadline:           1 * time.Second,
 		DiscoveryProviderCacheTTL:         2 * time.Minute,
+		DiscoveryFactsTimeout:             3 * time.Second,
+		DiscoveryFactsWriteTimeout:        4 * time.Second,
+		DiscoveryFactsQueueSize:           12,
 		GeniusUnreleasedMaxPages:          4,
 		GeniusUnreleasedMaxDetails:        5,
 		GeniusUnreleasedDetailConcurrency: 6,

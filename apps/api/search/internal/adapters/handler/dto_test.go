@@ -112,7 +112,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	)
 
 	results := make([]domain.SearchResult, 0, 3)
-	for _, e := range service.Merge([][]domain.SearchResult{{dz, solo}, {am}}) {
+	for _, e := range mergeWithModel([][]domain.SearchResult{{dz, solo}, {am}}) {
 		results = append(results, e.Result)
 	}
 	dup.Extras = dup.Extras.WithResult(dup)
@@ -305,6 +305,10 @@ func TestSearchResultToDTO_mbidKeyIsProjectedFromTheKindsTypedField(t *testing.T
 	}
 }
 
+func mergeWithModel(groups [][]domain.SearchResult) []service.Entity {
+	return service.Merge(groups, memory.SyntheticMatcher())
+}
+
 func TestSearchResultToDTO_AMergedCleanEditSendsExplicitFalseOnTheWire(t *testing.T) {
 	clean := memory.NewResult(
 		domain.ResultKindTrack,
@@ -324,7 +328,7 @@ func TestSearchResultToDTO_AMergedCleanEditSendsExplicitFalseOnTheWire(t *testin
 		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderSpotify, ExternalID: "s1"}}),
 	)
 	for i, groups := range [][][]domain.SearchResult{{{clean}, {unknown}}, {{unknown}, {clean}}} {
-		entities := service.Merge(groups)
+		entities := mergeWithModel(groups)
 		if len(entities) != 1 {
 			t.Fatalf("order %d: got %d entities, want one merged track", i, len(entities))
 		}

@@ -58,10 +58,15 @@ func validateDiscoverySearch(c *Config) error {
 	for key, ttl := range map[string]time.Duration{
 		"DISCOVERY_PROVIDER_CACHE_TTL":    c.DiscoveryProviderCacheTTL,
 		"DISCOVERY_MUSICBRAINZ_CACHE_TTL": c.DiscoveryMusicBrainzCacheTTL,
+		"DISCOVERY_FACTS_TIMEOUT":         c.DiscoveryFactsTimeout,
+		"DISCOVERY_FACTS_WRITE_TIMEOUT":   c.DiscoveryFactsWriteTimeout,
 	} {
 		if ttl <= 0 {
 			return fmt.Errorf("%s must be positive, got %s", key, ttl)
 		}
+	}
+	if c.DiscoveryFactsQueueSize <= 0 {
+		return fmt.Errorf("DISCOVERY_FACTS_QUEUE_SIZE must be positive, got %d", c.DiscoveryFactsQueueSize)
 	}
 	return validateDiscoverySearchProviders(c)
 }

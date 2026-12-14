@@ -12,6 +12,10 @@ const (
 	cappedMergeAllocBudget = 10000
 )
 
+func mergeWithModel(groups [][]domain.SearchResult) []service.Entity {
+	return service.Merge(groups, memory.SyntheticMatcher())
+}
+
 func distinctTracks(n int) []domain.SearchResult {
 	tracks := make([]domain.SearchResult, n)
 	for i := range tracks {
@@ -22,7 +26,7 @@ func distinctTracks(n int) []domain.SearchResult {
 
 func TestMerge_CapsEachProviderGroupBeforeTheQuadraticScan(t *testing.T) {
 	huge := distinctTracks(10000)
-	entities := service.Merge([][]domain.SearchResult{huge})
+	entities := mergeWithModel([][]domain.SearchResult{huge})
 	if len(entities) != mergeCapPerProvider {
 		t.Fatalf("got %d entities, want %d", len(entities), mergeCapPerProvider)
 	}
@@ -30,7 +34,7 @@ func TestMerge_CapsEachProviderGroupBeforeTheQuadraticScan(t *testing.T) {
 
 func TestMerge_CapsEachProviderGroupBeforeMatchingAcrossIt(t *testing.T) {
 	huge := distinctTracks(10000)
-	allocs := testing.AllocsPerRun(3, func() { service.Merge([][]domain.SearchResult{huge}) })
+	allocs := testing.AllocsPerRun(3, func() { mergeWithModel([][]domain.SearchResult{huge}) })
 	if allocs > cappedMergeAllocBudget {
 		t.Fatalf("merging %d results allocated %.0f times, want at most %d: only the first %d of a group may be matched", len(huge), allocs, cappedMergeAllocBudget, mergeCapPerProvider)
 	}
@@ -51,7 +55,7 @@ func TestMerge_UnambiguousArtistNameStillNameMerges(t *testing.T) {
 	mb := memory.Res(domain.ResultKindArtist, "Drake", "", domain.ProviderDeezer)
 	itunes := memory.Res(domain.ResultKindArtist, "Drake", "", domain.ProviderITunes)
 
-	entities := service.Merge([][]domain.SearchResult{{mb}, {itunes}})
+	entities := mergeWithModel([][]domain.SearchResult{{mb}, {itunes}})
 
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want 1 (name merge preserved when unambiguous)", len(entities))
@@ -65,7 +69,7 @@ func TestMerge_IdentifierMatch(t *testing.T) {
 	t.Run("same isrc merges across providers", func(t *testing.T) {
 		a := memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderDeezer, memory.WithISRCCode("USUM71703089"))
 		b := memory.Track("Humble", "Kendrick Lamar", domain.ProviderITunes, memory.WithISRCCode("USUM71703089"))
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 1 {
 			t.Fatalf("got %d entities, want 1", len(entities))
 		}
@@ -87,7 +91,7 @@ func TestMerge_AlbumUPCTier(t *testing.T) {
 		a.UPC = "00602557618280"
 		b := memory.Res(domain.ResultKindAlbum, "DAMN. (Deluxe)", "Kendrick Lamar", domain.ProviderDeezer)
 		b.UPC = "00602557618280"
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 1 {
 			t.Fatalf("got %d entities, want 1", len(entities))
 		}
@@ -107,7 +111,7 @@ func TestMerge_AlbumUPCTier(t *testing.T) {
 		a.UPC = "00602557618280"
 		b := memory.Res(domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", domain.ProviderDeezer)
 		b.UPC = "00602557618297"
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 1 {
 			t.Fatalf("got %d entities, want 1 (upc mismatch must not block)", len(entities))
 		}
@@ -118,7 +122,7 @@ func TestMerge_AlbumUPCTier(t *testing.T) {
 		a.UPC = "00602557618280"
 		b := memory.Track("Different Title", "Artist B", domain.ProviderITunes)
 		b.UPC = "00602557618280"
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 2 {
 			t.Fatalf("got %d entities, want 2 (upc tier is album-only)", len(entities))
 		}
@@ -131,7 +135,7 @@ func TestMergeInto_CoalescesTypedContentFields(t *testing.T) {
 	memory.WithDuration(177)(&a)
 	a.DeezerAlbumID = "13114014"
 	b := memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderITunes)
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want 1", len(entities))
 	}
@@ -145,24 +149,27 @@ func TestMergeInto_CoalescesTypedContentFields(t *testing.T) {
 func TestMerge_SequelStaysSeparate(t *testing.T) {
 	a := memory.Track("Shotta Flow", "NLE Choppa", domain.ProviderDeezer, memory.WithPopularity(90))
 	b := memory.Track("Shotta Flow 2", "NLE Choppa", domain.ProviderDeezer, memory.WithPopularity(40))
-	entities := service.Merge([][]domain.SearchResult{{a, b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a, b}})
 	if len(entities) != 2 {
 		t.Fatalf("got %d entities, want 2 — the sequel must not collapse into the original", len(entities))
 	}
 }
 
-func TestMerge_ParentheticalVariantsCollapse(t *testing.T) {
-	cases := []struct{ a, b string }{
-		{"Bad", "Bad (Remix)"},
-		{"Fix You", "Fix You (Live)"},
-		{"Goosebumps", "Goosebumps (feat. Kevin Abstract)"},
+func TestMerge_AFeatureCreditFoldsInButAVersionLabelKeepsTheModelApart(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want int
+	}{
+		{"Goosebumps", "Goosebumps (feat. Kevin Abstract)", 1},
+		{"Bad", "Bad (Remix)", 2},
+		{"Fix You", "Fix You (Live)", 2},
 	}
 	for _, tc := range cases {
 		a := memory.Track(tc.a, "Some Artist", domain.ProviderDeezer)
 		b := memory.Track(tc.b, "Some Artist", domain.ProviderITunes)
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
-		if len(entities) != 1 {
-			t.Errorf("%q + %q: got %d entities, want 1 (parenthetical variant folds in)", tc.a, tc.b, len(entities))
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
+		if len(entities) != tc.want {
+			t.Errorf("%q + %q: got %d entities, want %d", tc.a, tc.b, len(entities), tc.want)
 		}
 	}
 }
@@ -170,7 +177,7 @@ func TestMerge_ParentheticalVariantsCollapse(t *testing.T) {
 func TestMerge_DashAndParenVariantsStaySeparate(t *testing.T) {
 	a := memory.Track("Big Poppa - 2005 Remaster", "The Notorious B.I.G.", domain.ProviderTheAudioDB)
 	b := memory.Track("Big Poppa (2007 Remaster)", "The Notorious B.I.G.", domain.ProviderDeezer)
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 	if len(entities) != 2 {
 		t.Fatalf("got %d entities, want 2 — the dash-form variant must stay distinct", len(entities))
 	}
@@ -179,7 +186,7 @@ func TestMerge_DashAndParenVariantsStaySeparate(t *testing.T) {
 func TestMerge_SameTitleAcrossProvidersMerges(t *testing.T) {
 	a := memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderDeezer)
 	b := memory.Track("Humble", "Kendrick Lamar", domain.ProviderITunes)
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want 1 (same canonical title, different providers)", len(entities))
 	}
@@ -194,7 +201,7 @@ func TestMerge_SameTitleAcrossProvidersMerges(t *testing.T) {
 func TestMerge_TyposStaySeparate(t *testing.T) {
 	a := memory.Track("Bohemian Rhapsody", "Queen", domain.ProviderDeezer)
 	b := memory.Track("Bohemian Rapsody", "Queen", domain.ProviderITunes)
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 	if len(entities) != 2 {
 		t.Fatalf("got %d entities, want 2 (no fuzzy merge)", len(entities))
 	}
@@ -203,7 +210,7 @@ func TestMerge_TyposStaySeparate(t *testing.T) {
 func TestMerge_DifferentArtistStaysSeparate(t *testing.T) {
 	a := memory.Track("Crazy", "Gnarls Barkley", domain.ProviderDeezer)
 	b := memory.Track("Crazy", "Patsy Cline", domain.ProviderITunes)
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 	if len(entities) != 2 {
 		t.Fatalf("got %d entities, want 2 (same title, different artists)", len(entities))
 	}
@@ -213,7 +220,7 @@ func TestMerge_Artists(t *testing.T) {
 	t.Run("same-name artists merge and union sources", func(t *testing.T) {
 		a := memory.Res(domain.ResultKindArtist, "Drake", "", domain.ProviderDeezer)
 		b := memory.Res(domain.ResultKindArtist, "Drake", "", domain.ProviderITunes)
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 1 {
 			t.Fatalf("got %d entities, want 1", len(entities))
 		}
@@ -225,7 +232,7 @@ func TestMerge_Artists(t *testing.T) {
 	t.Run("distinct names stay separate", func(t *testing.T) {
 		a := memory.Res(domain.ResultKindArtist, "Blink-182", "", domain.ProviderDeezer)
 		b := memory.Res(domain.ResultKindArtist, "Blink", "", domain.ProviderITunes)
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 2 {
 			t.Fatalf("got %d entities, want 2 (Blink-182 != Blink)", len(entities))
 		}
@@ -236,7 +243,7 @@ func TestMerge_EmptyNormalizedTitleNeverNameMerges(t *testing.T) {
 	t.Run("fully-bracketed track titles stay separate", func(t *testing.T) {
 		a := memory.Track("(Intro)", "Same Artist", domain.ProviderDeezer)
 		b := memory.Track("(Outro)", "Same Artist", domain.ProviderITunes)
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 2 {
 			t.Fatalf("got %d entities, want 2 (empty normalized titles must not merge)", len(entities))
 		}
@@ -245,7 +252,7 @@ func TestMerge_EmptyNormalizedTitleNeverNameMerges(t *testing.T) {
 	t.Run("symbol-only artist names stay separate", func(t *testing.T) {
 		a := memory.Res(domain.ResultKindArtist, "!!!", "", domain.ProviderDeezer)
 		b := memory.Res(domain.ResultKindArtist, "†††", "", domain.ProviderITunes)
-		entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+		entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 		if len(entities) != 2 {
 			t.Fatalf("got %d entities, want 2 (empty normalized names must not merge)", len(entities))
 		}
@@ -257,7 +264,7 @@ func TestMergeInto_KeepsStrongestResolutionTier(t *testing.T) {
 	b := memory.Track("Humble", "Kendrick Lamar", domain.ProviderITunes, memory.WithISRCCode("USUM71703089"))
 	c := memory.Track("Humble", "Kendrick Lamar", domain.ProviderTheAudioDB)
 
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}, {c}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}, {c}})
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want 1", len(entities))
 	}
@@ -275,34 +282,33 @@ func moreCompleteTrack(title string, duration int) domain.SearchResult {
 		memory.WithAlbum("Some Album"), memory.WithImageURL("https://x/art.jpg"), memory.WithDuration(duration))
 }
 
-func TestMergeInto_TitleTierCarriesTheOtherSidesISRCOnlyWhenItIsTheSameVersion(t *testing.T) {
+func TestMergeInto_ATrackTheModelFoldsTakesTheOtherSidesISRCOnlyWhenItHasNone(t *testing.T) {
 	tests := []struct {
 		name          string
 		title, other  string
 		dur, otherDur int
-		wantISRCCarry bool
+		ownISRC       string
+		wantISRC      string
 	}{
-		{"titles agree under identity", "HUMBLE.", "Humble", 177, 177, true},
-		{"one side has no known duration", "Song Title", "Song Title", 0, 200, true},
-		{"6s on 200s is exactly 3%", "Song Title", "Song Title", 200, 206, true},
-		{"5s sits exactly on the floor", "Song Title", "Song Title", 100, 105, true},
-		{"8s on 200s exceeds 3%", "Song Title", "Song Title", 200, 208, false},
-		{"6s on 100s exceeds the 5s floor", "Song Title", "Song Title", 100, 106, false},
-		{"a qualifier differs at the same duration", "Fix You", "Fix You (Live)", 295, 295, false},
-		{"a remix is a different version", "Drinking in L.A.", "Drinking in L.A. (Who Mix?)", 236, 307, false},
+		{"titles agree under identity", "HUMBLE.", "Humble", 177, 177, "", "ISRC-OTHER"},
+		{"one side has no known duration", "Song Title", "Song Title", 0, 200, "", "ISRC-OTHER"},
+		{"a few seconds apart", "Song Title", "Song Title", 200, 203, "", "ISRC-OTHER"},
+		{"the more complete side keeps its own ISRC", "Song Title", "Song Title", 200, 201, "ISRC-OWN", "ISRC-OWN"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			other := memory.Track(tt.other, "Some Artist", domain.ProviderSpotify, memory.WithISRCCode("ISRC-OTHER"))
 			memory.WithDuration(tt.otherDur)(&other)
+			canonical := moreCompleteTrack(tt.title, tt.dur)
+			canonical.ISRC = tt.ownISRC
 
-			entities := service.Merge([][]domain.SearchResult{{moreCompleteTrack(tt.title, tt.dur)}, {other}})
+			entities := mergeWithModel([][]domain.SearchResult{{canonical}, {other}})
 
 			if len(entities) != 1 {
-				t.Fatalf("got %d entities, want 1 (title tier still merges)", len(entities))
+				t.Fatalf("got %d entities, want 1 (the model folds the pair)", len(entities))
 			}
-			if carried := entities[0].Result.ISRC == "ISRC-OTHER"; carried != tt.wantISRCCarry {
-				t.Errorf("ISRC = %q, want carried = %v", entities[0].Result.ISRC, tt.wantISRCCarry)
+			if got := entities[0].Result.ISRC; got != tt.wantISRC {
+				t.Errorf("ISRC = %q, want %q", got, tt.wantISRC)
 			}
 		})
 	}
@@ -319,7 +325,7 @@ func TestMergeInto_NameMatchNeverPastesLookalikeArtworkOverIdentity(t *testing.T
 		"lookalike_first": {{lookalike}, {identity}},
 	}
 	for name, order := range orders {
-		entities := service.Merge(order)
+		entities := mergeWithModel(order)
 		if len(entities) != 1 {
 			t.Fatalf("%s: got %d entities, want 1 (same title+artist name-merge)", name, len(entities))
 		}
@@ -339,7 +345,7 @@ func TestMergeInto_StrongIDMergeAdoptsSiblingArtwork(t *testing.T) {
 	b.ImageURL = "https://cover/humble.jpg"
 	b.ArtworkSource = "deezer"
 
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want 1", len(entities))
 	}
@@ -360,7 +366,7 @@ func TestMerge_BestRankTracksMinAcrossProviders(t *testing.T) {
 	groupB := []domain.SearchResult{
 		memory.Track("Target", "Kendrick Lamar", domain.ProviderITunes, memory.WithExtras(domain.Extras{ISRC: "ISRC1"})),
 	}
-	entities := service.Merge([][]domain.SearchResult{groupA, groupB})
+	entities := mergeWithModel([][]domain.SearchResult{groupA, groupB})
 	e := findByTitle(t, entities, "Target")
 	if e.BestRank[domain.ProviderDeezer] != 2 {
 		t.Errorf("deezer best rank = %d, want 2", e.BestRank[domain.ProviderDeezer])
@@ -370,32 +376,38 @@ func TestMerge_BestRankTracksMinAcrossProviders(t *testing.T) {
 	}
 }
 
-func TestMerge_TitleTierCarriesTheAlbumISRCPastARejectedRemix(t *testing.T) {
+func TestMerge_TheModelCarriesTheAlbumISRCAndLeavesARemixItsOwnTrack(t *testing.T) {
 	deezer := moreCompleteTrack("Drinking in L.A.", 236)
 	remix := memory.Track("Drinking in L.A. (Who Mix?)", "Some Artist", domain.ProviderSpotify, memory.WithISRCCode("ISRC-REMIX"))
 	memory.WithDuration(307)(&remix)
 	album := memory.Track("Drinking in L.A.", "Some Artist", domain.ProviderSpotify, memory.WithISRCCode("ISRC-ALBUM"))
 	memory.WithDuration(236)(&album)
 
-	entities := service.Merge([][]domain.SearchResult{{deezer}, {remix, album}})
+	entities := mergeWithModel([][]domain.SearchResult{{deezer}, {remix, album}})
 
-	if len(entities) != 1 || entities[0].Result.ISRC != "ISRC-ALBUM" {
-		t.Fatalf("entities = %d, ISRC = %q, want one entity carrying the album recording's ISRC, never the remix's", len(entities), entities[0].Result.ISRC)
+	if len(entities) != 2 {
+		t.Fatalf("entities = %d, want the album track and the remix apart", len(entities))
+	}
+	if got := findByTitle(t, entities, "Drinking in L.A.").Result.ISRC; got != "ISRC-ALBUM" {
+		t.Errorf("album track ISRC = %q, want the album recording's, never the remix's", got)
+	}
+	if got := findByTitle(t, entities, "Drinking in L.A. (Who Mix?)").Result.ISRC; got != "ISRC-REMIX" {
+		t.Errorf("remix ISRC = %q, want its own", got)
 	}
 }
 
-func TestMerge_TitleTierKeepsProvenIdentityOverALaterMoreCompleteCandidate(t *testing.T) {
+func TestMerge_AModelFoldKeepsProvenIdentityOverALaterMoreCompleteCandidate(t *testing.T) {
 	deezer := memory.Track("Song Title", "Some Artist", domain.ProviderDeezer, memory.WithISRCCode("ISRC-PROVEN"))
 	mb := memory.Track("Song Title", "Some Artist", domain.ProviderSpotify, memory.WithISRCCode("ISRC-PROVEN"))
-	extended := memory.Track("Song Title (Extended)", "Some Artist", domain.ProviderTheAudioDB)
+	extended := memory.Track("Song Title", "Some Artist", domain.ProviderTheAudioDB, memory.WithISRCCode("ISRC-OTHER"))
 	extended.Album = "Some Album"
 	extended.ImageURL = "https://x/art.jpg"
 	extended.UPC = "000000000000"
 	memory.WithDuration(400)(&extended)
 
-	entities := service.Merge([][]domain.SearchResult{{deezer}, {mb}, {extended}})
+	entities := mergeWithModel([][]domain.SearchResult{{deezer}, {mb}, {extended}})
 	if len(entities) != 1 {
-		t.Fatalf("got %d entities, want 1 (title tier still merges)", len(entities))
+		t.Fatalf("got %d entities, want 1 (the model folds the later candidate in)", len(entities))
 	}
 	r := entities[0].Result
 	if r.ISRC != "ISRC-PROVEN" {
@@ -407,7 +419,7 @@ func TestMerge_DifferentISRCsKeepARemixApartFromTheOriginal(t *testing.T) {
 	original := memory.Track("Song", "X", domain.ProviderDeezer, memory.WithISRCCode("USUM71700001"))
 	remix := memory.Track("Song (Remix)", "X", domain.ProviderSpotify, memory.WithISRCCode("USUM71700002"))
 
-	entities := service.Merge([][]domain.SearchResult{{original}, {remix}})
+	entities := mergeWithModel([][]domain.SearchResult{{original}, {remix}})
 
 	if len(entities) != 2 {
 		t.Fatalf("got %d entities, want the remix and the original kept apart", len(entities))
@@ -418,7 +430,7 @@ func TestMerge_DifferentISRCsStillMergeWhenTheVersionWordsAgree(t *testing.T) {
 	a := memory.Track("Song", "X", domain.ProviderDeezer, memory.WithISRCCode("USUM71700001"))
 	b := memory.Track("Song", "X", domain.ProviderSpotify, memory.WithISRCCode("USUM71700002"))
 
-	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
+	entities := mergeWithModel([][]domain.SearchResult{{a}, {b}})
 
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want 1", len(entities))
@@ -432,7 +444,7 @@ func TestMerge_ExplicitAndCleanTwinsCarryTheISRCOfTheSameSource(t *testing.T) {
 	clean.Album = "Clean Album"
 
 	for _, order := range [][][]domain.SearchResult{{{explicit}, {clean}}, {{clean}, {explicit}}} {
-		entities := service.Merge(order)
+		entities := mergeWithModel(order)
 		if len(entities) != 1 {
 			t.Fatalf("got %d entities, want the twins merged", len(entities))
 		}
@@ -447,7 +459,7 @@ func TestMerge_ISRCsDifferingOnlyInFormattingMatch(t *testing.T) {
 	soundcloud := memory.Track("Song", "X", domain.ProviderSoundCloud, memory.WithISRCCode("us-um7-17-03861"))
 	deezer := memory.Track("Song (Remix)", "Y", domain.ProviderDeezer, memory.WithISRCCode("USUM71703861"))
 
-	entities := service.Merge([][]domain.SearchResult{{soundcloud}, {deezer}})
+	entities := mergeWithModel([][]domain.SearchResult{{soundcloud}, {deezer}})
 
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want the dashed and canonical ISRC to match", len(entities))
@@ -503,7 +515,7 @@ func TestMerge_ExplicitTrueWinsThenFalse(t *testing.T) {
 
 func mergedExplicit(t *testing.T, groups [][]domain.SearchResult) *bool {
 	t.Helper()
-	entities := service.Merge(groups)
+	entities := mergeWithModel(groups)
 	if len(entities) != 1 {
 		t.Fatalf("got %d entities, want the recorded pair merged", len(entities))
 	}
@@ -524,7 +536,7 @@ func entityWithSource(t *testing.T, entities []service.Entity, provider domain.P
 }
 
 func TestMerge_SameNameArtistsWithDifferentIDsFromOneProviderStayApart(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{{
+	entities := mergeWithModel([][]domain.SearchResult{{
 		memory.ArtistResult(domain.ProviderDeezer, "373427811", "Michael Jackson", memory.WithFanCount(211), memory.WithImageURL("https://img/fan.jpg")),
 		memory.ArtistResult(domain.ProviderDeezer, "259", "Michael Jackson", memory.WithFanCount(13187101), memory.WithImageURL("https://img/mj.jpg")),
 	}})
@@ -535,7 +547,7 @@ func TestMerge_SameNameArtistsWithDifferentIDsFromOneProviderStayApart(t *testin
 }
 
 func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtist(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{
 			memory.ArtistResult(domain.ProviderDeezer, "373427811", "Michael Jackson", memory.WithFanCount(211), memory.WithImageURL("https://img/fan.jpg")),
 			memory.ArtistResult(domain.ProviderDeezer, "259", "Michael Jackson", memory.WithFanCount(13187101), memory.WithImageURL("https://img/mj.jpg")),
@@ -553,7 +565,7 @@ func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtist(t *testing.T) {
 }
 
 func TestMerge_KeepsTheLargestFanCount(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.ArtistResult(domain.ProviderAppleMusic, "271256", "Drake", memory.WithFanCount(5), memory.WithImageURL("https://img/apple.jpg"))},
 		{memory.ArtistResult(domain.ProviderDeezer, "246791", "Drake", memory.WithFanCount(24104376))},
 	})
@@ -566,13 +578,19 @@ func TestMerge_KeepsTheLargestFanCount(t *testing.T) {
 	}
 }
 
-func TestMerge_ReuploadsOfOneTrackOnOneProviderStillFold(t *testing.T) {
+func TestMerge_ASecondIDOfOneProviderIsAFeatureTheModelWeighsNotARule(t *testing.T) {
 	first := memory.Res(domain.ResultKindTrack, "Smooth Criminal", "Michael Jackson", domain.ProviderSoundCloud)
 	second := memory.Res(domain.ResultKindTrack, "Smooth Criminal", "Michael Jackson", domain.ProviderSoundCloud)
 	second.Sources[0].ExternalID = "another-upload"
+	shared := "USRC17000001"
+	groups := [][]domain.SearchResult{{first, second}}
 
-	if entities := service.Merge([][]domain.SearchResult{{first, second}}); len(entities) != 1 {
-		t.Fatalf("got %d entities, want 1: the same-provider rule is for artists only", len(entities))
+	if got := len(service.Merge(groups, domain.Matcher{})); got != 2 {
+		t.Errorf("without a model: got %d entities, want 2 (two ids, no fact)", got)
+	}
+	first.ISRC, second.ISRC = shared, shared
+	if got := len(service.Merge([][]domain.SearchResult{{first, second}}, domain.Matcher{})); got != 1 {
+		t.Errorf("with a shared ISRC: got %d entities, want 1 (the fact beats the provider's own two ids)", got)
 	}
 }
 
@@ -580,7 +598,7 @@ func TestMerge_TheMergedArtistKeepsSpotifysTopPick(t *testing.T) {
 	picked := memory.ArtistResult(domain.ProviderSpotify, "sp1", "Cochise", memory.WithImageURL("https://img/sp.jpg"))
 	picked.Extras = domain.Extras{TopPick: true}
 
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.ArtistResult(domain.ProviderDeezer, "dz1", "Cochise", memory.WithFanCount(500000), memory.WithImageURL("https://img/dz.jpg"))},
 		{picked},
 	})
@@ -592,7 +610,7 @@ func TestMerge_TheMergedArtistKeepsSpotifysTopPick(t *testing.T) {
 }
 
 func TestMerge_ASongCreditedWithExtraNamesFoldsIntoTheLeadArtistsSong(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.Track("Yacht Club (feat. Juice WRLD)", "Lil Yachty", domain.ProviderDeezer)},
 		{memory.Track("Yacht Club (feat. Juice WRLD)", "Lil Yachty, RD, Lil Boat", domain.ProviderSoundCloud)},
 	})
@@ -603,7 +621,7 @@ func TestMerge_ASongCreditedWithExtraNamesFoldsIntoTheLeadArtistsSong(t *testing
 }
 
 func TestMerge_AnAlbumWithACoCreditFoldsIntoTheLeadArtistsAlbum(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.Res(domain.ResultKindAlbum, "Her Loss", "Drake & 21 Savage", domain.ProviderAppleMusic)},
 		{memory.Res(domain.ResultKindAlbum, "Her Loss", "Drake", domain.ProviderSpotify)},
 	})
@@ -614,7 +632,7 @@ func TestMerge_AnAlbumWithACoCreditFoldsIntoTheLeadArtistsAlbum(t *testing.T) {
 }
 
 func TestMerge_SameTitleByADifferentLeadArtistStaysApart(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.Track("Cochise", "Audioslave", domain.ProviderDeezer)},
 		{memory.Track("Cochise", "Cochise, Audioslave", domain.ProviderSoundCloud)},
 	})
@@ -633,7 +651,7 @@ func TestMerge_TheCatalogCreditBeatsASoundCloudAccountName(t *testing.T) {
 		{{memory.Track("Yacht Club (feat. Juice WRLD)", "Lil Yachty", domain.ProviderDeezer)}, {upload}},
 		{{upload}, {memory.Track("Yacht Club (feat. Juice WRLD)", "Lil Yachty", domain.ProviderDeezer)}},
 	} {
-		entities := service.Merge(order)
+		entities := mergeWithModel(order)
 		if len(entities) != 1 {
 			t.Fatalf("got %d entities, want one Yacht Club", len(entities))
 		}
@@ -644,7 +662,7 @@ func TestMerge_TheCatalogCreditBeatsASoundCloudAccountName(t *testing.T) {
 }
 
 func TestMerge_SymbolOnlyArtistNamesStillMatch(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.ArtistResult(domain.ProviderDeezer, "dz", "¥$", memory.WithFanCount(900000), memory.WithImageURL("https://img/dz.jpg"))},
 		{memory.ArtistResult(domain.ProviderSpotify, "sp", "¥$", memory.WithImageURL("https://img/sp.jpg"))},
 	})
@@ -655,7 +673,7 @@ func TestMerge_SymbolOnlyArtistNamesStillMatch(t *testing.T) {
 }
 
 func TestMerge_DifferentSymbolOnlyNamesStayApart(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.ArtistResult(domain.ProviderDeezer, "dz", "¥$", memory.WithFanCount(900000))},
 		{memory.ArtistResult(domain.ProviderSpotify, "sp", "$$$")},
 	})
@@ -666,7 +684,7 @@ func TestMerge_DifferentSymbolOnlyNamesStayApart(t *testing.T) {
 }
 
 func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtistWhicheverComesFirst(t *testing.T) {
-	entities := service.Merge([][]domain.SearchResult{
+	entities := mergeWithModel([][]domain.SearchResult{
 		{memory.ArtistResult(domain.ProviderSpotify, "3fMbdgg4jU18AjLCKBhRSm", "Michael Jackson", memory.WithImageURL("https://img/sp.jpg"))},
 		{
 			memory.ArtistResult(domain.ProviderDeezer, "373427811", "Michael Jackson", memory.WithFanCount(211), memory.WithImageURL("https://img/fan.jpg")),
@@ -710,7 +728,7 @@ func TestMerge_ThreeProvidersExplicitIsTrueWhenAnySaysTrueInEveryOrder(t *testin
 	explicit := explicitProbeTrack(domain.ProviderSpotify, "s1", domain.BoolPtr(true))
 
 	for i, groups := range everyOrderOf3(clean, unknown, explicit) {
-		entities := service.Merge(groups)
+		entities := mergeWithModel(groups)
 		if len(entities) != 1 {
 			t.Fatalf("order %d: got %d entities, want the three providers merged", i, len(entities))
 		}
@@ -726,7 +744,7 @@ func TestMerge_ThreeProvidersExplicitIsFalseWhenEveryKnownValueIsFalseInEveryOrd
 	unknown := explicitProbeTrack(domain.ProviderAppleMusic, "a1", nil)
 
 	for i, groups := range everyOrderOf3(clean, alsoClean, unknown) {
-		entities := service.Merge(groups)
+		entities := mergeWithModel(groups)
 		if len(entities) != 1 {
 			t.Fatalf("order %d: got %d entities, want the three providers merged", i, len(entities))
 		}
@@ -742,7 +760,7 @@ func TestMerge_ThreeProvidersNoneKnowingLeavesExplicitUnknownInEveryOrder(t *tes
 	c := explicitProbeTrack(domain.ProviderAppleMusic, "a1", nil)
 
 	for i, groups := range everyOrderOf3(a, b, c) {
-		if got := service.Merge(groups)[0].Result.Explicit; got != nil {
+		if got := mergeWithModel(groups)[0].Result.Explicit; got != nil {
 			t.Errorf("order %d: merged Explicit = %v, want nil when no provider knows", i, *got)
 		}
 	}
@@ -756,7 +774,7 @@ func TestMerge_CleanTwinWithAKnownFalseKeepsTheFlagOfItsOwnISRC(t *testing.T) {
 	clean.Explicit = domain.BoolPtr(false)
 
 	for i, order := range [][][]domain.SearchResult{{{explicit}, {clean}}, {{clean}, {explicit}}} {
-		entities := service.Merge(order)
+		entities := mergeWithModel(order)
 		if len(entities) != 1 {
 			t.Fatalf("order %d: got %d entities, want the twins merged", i, len(entities))
 		}
