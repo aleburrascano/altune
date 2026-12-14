@@ -21,6 +21,7 @@ func TestBackgroundLane_RefusesWhatTheHostRefusedOrThePacerHeldBack(t *testing.T
 		fmt.Errorf("deezer album 1 detail: %w", outbound.StatusError{Status: 403}),
 		fmt.Errorf("deezer album 1 detail: %w", outbound.StatusError{Status: 429}),
 		fmt.Errorf("a quota error in a 200 body: %w", upstreamStatusError(429)),
+		fmt.Errorf("musicbrainz recording: %w", outbound.StatusError{Status: 503, Host: "musicbrainz.org"}),
 	}
 	for _, err := range refused {
 		if !lane.Refused(err) {
@@ -31,7 +32,7 @@ func TestBackgroundLane_RefusesWhatTheHostRefusedOrThePacerHeldBack(t *testing.T
 
 func TestBackgroundLane_DoesNotCallOtherFailuresARefusal(t *testing.T) {
 	lane := wiring.BackgroundLane{}
-	for _, err := range []error{errors.New("boom"), outbound.StatusError{Status: 404}, outbound.StatusError{Status: 500}} {
+	for _, err := range []error{errors.New("boom"), outbound.StatusError{Status: 404}, outbound.StatusError{Status: 500}, outbound.StatusError{Status: 503, Host: "api.deezer.com"}} {
 		if lane.Refused(err) {
 			t.Errorf("Refused(%v) = true, want a plain failure", err)
 		}

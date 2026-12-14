@@ -20,6 +20,10 @@ func (BackgroundLane) Refused(err error) bool {
 	if errors.Is(err, outbound.ErrNoSpareCapacity) {
 		return true
 	}
+	var host interface{ Refused() bool }
+	if errors.As(err, &host) && host.Refused() {
+		return true
+	}
 	var upstream interface{ UpstreamStatus() int }
 	return errors.As(err, &upstream) && (upstream.UpstreamStatus() == http.StatusForbidden || upstream.UpstreamStatus() == http.StatusTooManyRequests)
 }

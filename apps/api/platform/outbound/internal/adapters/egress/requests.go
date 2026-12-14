@@ -17,11 +17,14 @@ const BodyCap = 2 << 20
 
 type StatusError struct {
 	Status int
+	Host   string
 }
 
 func (e StatusError) Error() string { return fmt.Sprintf("http status %d", e.Status) }
 
 func (e StatusError) UpstreamStatus() int { return e.Status }
+
+func (e StatusError) Refused() bool { return HostRefused(e.Host, e.Status) }
 
 func (e StatusError) RateLimited() bool { return e.Status == http.StatusTooManyRequests }
 
@@ -144,7 +147,7 @@ func doJSON(client *http.Client, req *http.Request, dst any) (int, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return resp.StatusCode, StatusError{Status: resp.StatusCode}
+		return resp.StatusCode, StatusError{Status: resp.StatusCode, Host: req.URL.Host}
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, BodyCap)).Decode(dst); err != nil {
 		return resp.StatusCode, BadPayloadError{Cause: err}
@@ -168,7 +171,7 @@ func GetBytesCapped(ctx context.Context, client *http.Client, rawURL string, lim
 	defer func() { _ = resp.Body.Close() }()
 	body, readErr := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if resp.StatusCode != http.StatusOK {
-		return resp.StatusCode, body, StatusError{Status: resp.StatusCode}
+		return resp.StatusCode, body, StatusError{Status: resp.StatusCode, Host: req.URL.Host}
 	}
 	if readErr != nil {
 		return resp.StatusCode, nil, fmt.Errorf("read the response body: %w", readErr)
