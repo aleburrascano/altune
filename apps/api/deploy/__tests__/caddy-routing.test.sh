@@ -11,7 +11,7 @@ PROD=altune.duckdns.org
 PROD_NAMES="altune.app api.altune.app"
 STAGING_NAMES="staging.altune.app api-staging.altune.app"
 WWW=www.altune.app
-API_PATHS="/v1/library /v1/ /v1/tracks /auth/v1/user /health /observe/health"
+API_PATHS="/v1/library /v1/ /v1/tracks /auth/v1/user /health /observe/health /updates/other"
 WORK=$(mktemp -d)
 CURL_IMAGE=curlimages/curl:8.17.0
 
@@ -174,6 +174,18 @@ publish_export_with_inline_script_prod() {
     ln -sfn releases/def5678 "$WORK/web/prod/current"
 }
 
+publish_update() {
+    rm -rf "$WORK/web/updates"
+    mkdir -p "$WORK/web/updates/prod/manifests/$1" "$WORK/web/updates/prod/assets"
+    printf '%s' "$3" >"$WORK/web/updates/prod/manifests/$1/$2"
+}
+
+fetch_update() {
+    edge_curl -sk --max-time 10 -o "$WORK/body" -D "$WORK/headers" -w '%{http_code}' \
+        -H 'expo-protocol-version: 1' -H "expo-runtime-version: $1" -H "expo-platform: $2" \
+        "https://$PROD/updates/manifest"
+}
+
 inline_script_digest() {
     printf '%s' "$1" | openssl dgst -sha256 -binary | base64
 }
@@ -250,10 +262,12 @@ for TIER_HOST in "$STAGING:staging" "$PROD:prod"; do
     expect_body "$HOST" /auth/callback "<html>spa index</html>"
     expect_body "$HOST" "/auth/callback?code=abc&state=xyz" "<html>spa index</html>"
     expect_api_paths_reach_go_api "$HOST"
-    for API_PATH in /v1 /v1/tracks/abc /auth/v1/token /health/deep /observe; do
+    for API_PATH in /v1 /v1/tracks/abc /auth/v1/token /health/deep /observe /updates /updates/manifest/x /updates/assets; do
         expect_body "$HOST" "$API_PATH" "go-api GET $API_PATH"
     done
-    expect_body "$HOST" /updates/manifest "<html>spa index</html>"
+    if [ "$HOST" = "$PROD" ]; then
+        [ "$(fetch_status "$HOST" /updates/manifest)" = 400 ] || fail "$HOST/updates/manifest lost its own handler to the SPA"
+    fi
     [ "$(fetch_status "$HOST" /auth/v1/admin/users)" = 404 ] || fail "$HOST/auth/v1/admin/users is no longer refused"
     expect_body "$HOST" /assets/index-AbC_123-x.js "spa bundle"
 done
@@ -415,13 +429,46 @@ grep -qF "'sha256-$DIGEST'" <<<"$STAGING_SCRIPT_SRC" ||
 grep -qF "'sha256-$DIGEST'" <<<"$PROD_SCRIPT_SRC" ||
     fail "prod script-src '$PROD_SCRIPT_SRC' lacks the served export's inline-script hash 'sha256-$DIGEST' (script: $INLINE_SCRIPT)"
 
+CASE="ota: a published update is served to the shell of its runtime and platform"
+publish_update 1.0.0 ios 'signed manifest'
+[ "$(fetch_update 1.0.0 ios)" = 200 ] || fail "manifest for 1.0.0/ios answered $(cat "$WORK/body")"
+[ "$(cat "$WORK/body")" = 'signed manifest' ] || fail "manifest body was '$(cat "$WORK/body")'"
+[ "$(header_of Content-Type)" = 'multipart/mixed; boundary=altune-ota' ] ||
+    fail "manifest Content-Type was '$(header_of Content-Type)'"
+[ "$(header_of expo-protocol-version)" = 1 ] || fail "expo-protocol-version was '$(header_of expo-protocol-version)'"
+[ "$(header_of expo-sfv-version)" = 0 ] || fail "expo-sfv-version was '$(header_of expo-sfv-version)'"
+[ "$(header_of Cache-Control)" = 'private, max-age=0' ] || fail "manifest Cache-Control was '$(header_of Cache-Control)'"
+
+CASE="ota: a shell of another runtime gets no update"
+publish_update 1.0.0 ios 'signed manifest'
+[ "$(fetch_update 2.0.0 ios)" = 204 ] || fail "runtime 2.0.0 answered '$(cat "$WORK/body")', expected 204"
+[ "$(fetch_update 1.0.0 android)" = 204 ] || fail "android answered '$(cat "$WORK/body")', expected 204"
+
+CASE="ota: a runtime or platform header that is not a plain name is refused"
+publish_update 1.0.0 ios 'signed manifest'
+[ "$(fetch_update ../manifests/1.0.0 ios)" = 400 ] || fail "a path in the runtime header was not refused"
+[ "$(fetch_update 1.0.0 web)" = 400 ] || fail "platform web was not refused"
+[ "$(fetch_update '' ios)" = 400 ] || fail "a missing runtime header was not refused"
+
+CASE="ota: update assets are served immutable"
+publish_update 1.0.0 ios 'signed manifest'
+printf 'bundle bytes' >"$WORK/web/updates/prod/assets/abc_-123.js"
+expect_body "$PROD" /updates/assets/abc_-123.js 'bundle bytes'
+[ "$(header_of Cache-Control)" = "public, max-age=31536000, immutable" ] ||
+    fail "asset Cache-Control was '$(header_of Cache-Control)'"
+[ "$(fetch_status "$PROD" /updates/assets/missing.js)" = 404 ] || fail "a missing asset did not answer 404"
+
 CASE="altune.app: each prod name routes like its duckdns twin"
 publish_export_prod
+publish_update 1.0.0 ios 'signed manifest'
+printf 'bundle bytes' >"$WORK/web/updates/prod/assets/abc_-123.js"
 for HOST in $PROD_NAMES; do
     expect_api_paths_reach_go_api "$HOST"
     expect_body "$HOST" / "<html>prod web index</html>"
     expect_body "$HOST" /sign-in "<html>prod web sign-in</html>"
     expect_body "$HOST" /no-such-page "<html>prod web index</html>"
+    expect_body "$HOST" /updates/assets/abc_-123.js 'bundle bytes'
+    [ "$(fetch_status "$HOST" /updates/manifest)" = 400 ] || fail "$HOST: /updates/manifest without headers did not answer 400"
     fetch "$HOST" / >/dev/null
     [ "$(header_of Content-Security-Policy)" = "$(fetch "$PROD" / >/dev/null; header_of Content-Security-Policy)" ] ||
         fail "$HOST: the web CSP differs from $PROD's"

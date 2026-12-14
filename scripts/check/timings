@@ -61,6 +61,7 @@ apps/api/table-owners 1
 apps/api/test-home 1
 apps/web/biome 1
 case-event-ids 1
+client-dynamic-layout 1
 deploy-web-hosts 1
 doc-paths-exist 1
 error-catalog 1

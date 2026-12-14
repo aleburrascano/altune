@@ -1,6 +1,6 @@
 # Web app
 
-`deploy-web.yml`, started by hand (`workflow_dispatch`), builds `apps/web`, releases it to staging with `scripts/release/web/web-release.sh` (through `scripts/release/web/web-ship.sh`), smoke-tests it, then does the same for prod straight after, and rolls prod back to the previous release if the prod smoke fails. Caddy serves a file from `$WEB_ROOT/<tier>/current` when the path matches one, `/index.html` for any other path that is not an API path (`/v1`, `/auth/v1`, `/health`, `/observe`), and go-api otherwise. `<tier>` is `staging` or `prod`. Caddy mounts `~/altune-web` read-only, the default `WEB_ROOT`.
+`deploy-web.yml`, started by hand (`workflow_dispatch`), builds `apps/web`, releases it to staging with `scripts/release/web/web-release.sh` (through `scripts/release/web/web-ship.sh`), smoke-tests it, then does the same for prod straight after, and rolls prod back to the previous release if the prod smoke fails. Caddy serves a file from `$WEB_ROOT/<tier>/current` when the path matches one, `/index.html` for any other path that is not an API path (`/v1`, `/auth/v1`, `/health`, `/observe`, `/updates`), and go-api otherwise. `<tier>` is `staging` or `prod`. Caddy mounts `~/altune-web` read-only, the default `WEB_ROOT`.
 
 ```bash
 ls -t "$WEB_ROOT/<tier>/releases"

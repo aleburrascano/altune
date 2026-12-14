@@ -13,7 +13,7 @@ Prod and staging share one VM. The deploy workflows run on the self-hosted `host
 | staging | `https://staging.altune.app` | `altune-staging-go-api-{blue,green}`, `altune-staging-overseer`, `altune-staging-redis`; its database is in `altune-pg` (below) |
 | in-house Postgres | none (no host port) | `altune-pg`, project `pg`, own network `altune-pg` at 172.30.0.2 |
 
-`altune-caddy` writes one line per request to `/var/log/caddy/access.log` (volume `caddy-logs`, rolls at 10 MiB): time, status, `host`, `ua_family` and a coarse `route` (auth, api, web) only, no path, query, address or header. Caddy gzips rolled files, so count over all of them: `docker exec altune-caddy sh -c 'cat /var/log/caddy/access.log; zcat /var/log/caddy/access-*.log.gz'  | jq -r .host | sort | uniq -c`. Ten 10 MiB files must cover the 14 day gate at the real volume; check the oldest line's `ts` before trusting a zero. It is the evidence for cutting a duckdns name.
+`altune-caddy` writes one line per request to `/var/log/caddy/access.log` (volume `caddy-logs`, rolls at 10 MiB): time, status, `host`, `ua_family` and a coarse `route` (updates, auth, api, web) only, no path, query, address or header. Caddy gzips rolled files, so count over all of them: `docker exec altune-caddy sh -c 'cat /var/log/caddy/access.log; zcat /var/log/caddy/access-*.log.gz'  | jq -r .host | sort | uniq -c`. Ten 10 MiB files must cover the 14 day gate at the real volume; check the oldest line's `ts` before trusting a zero. It is the evidence for cutting a duckdns name.
 
 A host cron runs `scripts/ops/uptime/check.sh` every 5 minutes: the health check and the sign-in journey (see its README).
 

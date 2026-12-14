@@ -9,6 +9,7 @@ import (
 
 type catalogEvent struct {
 	Name    string            `json:"name"`
+	Status  string            `json:"status"`
 	Senders map[string]string `json:"senders"`
 	Aliases []string          `json:"aliases"`
 }
@@ -31,6 +32,9 @@ func readCatalog(t *testing.T) catalogFile {
 }
 
 func (e catalogEvent) sentByClient() bool {
+	if e.Status == "legacy" {
+		return true
+	}
 	for sender := range e.Senders {
 		if sender != "server" {
 			return true
@@ -78,7 +82,7 @@ func TestClientSubmittableTypeNames_AreExactlyTheCatalogEventsSomeoneSends(t *te
 	}
 	got := domain.ClientSubmittableTypeNames()
 	if len(got) != len(want) {
-		t.Fatalf("ClientSubmittableTypeNames() has %d names, the catalog lists %d events with a sender", len(got), len(want))
+		t.Fatalf("ClientSubmittableTypeNames() has %d names, the catalog lists %d events with a sender or a legacy status", len(got), len(want))
 	}
 	for _, name := range got {
 		if !want[name] {

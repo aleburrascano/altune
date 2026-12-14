@@ -35,3 +35,8 @@ The server owns the rules: what matches, what counts as the same track, and how 
 | No hard-coded colour: colours come from the design tokens                                                                                                   | eslint, `noHardCodedColours`                                                                      |
 
 Every rule is an error at zero: no baseline, allowlist, path ignore or off switch, and `noInlineConfig` makes an `eslint-disable` comment a no-op. The check runner runs them all (`bash scripts/check/run.sh push`).
+
+Dynamic: the clients draw their own screens, so the API carries no layout field (`layout`, `screen`, `component`, `widget`, `template`, `ui`, `view`, `blocks`). A field that must stay is listed here as `Schema.field` with the reason.
+
+| Field | Why |
+| ----- | --- |
