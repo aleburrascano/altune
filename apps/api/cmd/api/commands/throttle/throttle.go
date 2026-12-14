@@ -49,10 +49,10 @@ type watched struct {
 
 func (t watched) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.base.RoundTrip(req)
+	if resp != nil && outbound.HostRefused(req.URL.Host, resp.StatusCode) {
+		t.watch.note(req.URL.Host, resp.StatusCode)
+	}
 	if resp != nil {
-		if outbound.HostRefused(req.URL.Host, resp.StatusCode) {
-			t.watch.note(req.URL.Host, resp.StatusCode)
-		}
 		outbound.OnRefusal(req.Context(), func() { t.watch.note(req.URL.Host, http.StatusOK) })
 	}
 	if err != nil {
