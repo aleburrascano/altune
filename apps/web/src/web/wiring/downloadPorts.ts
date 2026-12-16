@@ -6,27 +6,19 @@ import {
   createHttpStreamOpener,
 } from '@features/download';
 import { createHttpPlaylistsPort, createPlaylistEvents } from '@features/library';
-import type { ApiClient, ApiFetch } from '@shared/apiClient';
-import type { AuthSource } from '@shared/auth';
+import type { ApiClient } from '@shared/apiClient';
 import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 import type { QueryClient } from '@tanstack/react-query';
-import { accessTokenOf } from '@/web/wiring/client';
 
 interface AppDownloadsDeps {
-  readonly origin: string;
   readonly client: ApiClient;
-  readonly source: AuthSource;
-  readonly fetch: ApiFetch;
   readonly queries: QueryClient;
   readonly telemetry: Telemetry;
 }
 
 export function createAppDownloads({
-  origin,
   client,
-  source,
-  fetch,
   queries,
   telemetry,
 }: AppDownloadsDeps): DownloadsService {
@@ -35,11 +27,7 @@ export function createAppDownloads({
     playlists: createHttpPlaylistsPort(client),
   });
   return createDownloadsService({
-    opener: createHttpStreamOpener({
-      origin,
-      fetch,
-      accessToken: () => accessTokenOf(source),
-    }),
+    opener: createHttpStreamOpener({ client }),
     scheduler: createBrowserScheduler(),
     acquisition: createHttpAcquisitionPort(client),
     telemetry,

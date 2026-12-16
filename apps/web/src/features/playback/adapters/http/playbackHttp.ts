@@ -24,8 +24,16 @@ const LIBRARY_PAGE_SIZE = 2000;
 const MAX_LIBRARY_PAGES = 5;
 const WEB_PLATFORM_HEADERS = { 'X-Altune-Platform': 'web' };
 
-export function audioStreamUrl(origin: string, trackId: string): string {
-  return `${origin}${route('/v1/tracks/{trackId}/audio', { trackId })}`;
+export function createHttpAudioFetch(
+  client: ApiClient,
+): (trackId: string, signal: AbortSignal) => Promise<Response> {
+  return (trackId, signal) =>
+    client.request({
+      method: 'GET',
+      path: route('/v1/tracks/{trackId}/audio', { trackId }),
+      headers: { Accept: '*/*' },
+      signal,
+    });
 }
 
 function wireSource(source: SavedSource | null): unknown {

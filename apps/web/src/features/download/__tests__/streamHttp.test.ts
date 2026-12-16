@@ -1,5 +1,7 @@
 import type { StreamOpener } from '@features/download';
 import { createHttpStreamOpener } from '@features/download';
+import { createApiClient } from '@shared/apiClient';
+import { isAbort, NetworkFailure } from '@shared/failure';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
@@ -13,11 +15,15 @@ const TOO_MANY = 429;
 
 function openerOver(replies: readonly ScriptedReply[], token: string | null = 'access-1') {
   const wire = scriptedFetch(replies);
-  const opener: StreamOpener = createHttpStreamOpener({
-    origin: ORIGIN,
-    fetch: wire.fetch,
-    accessToken: () => Promise.resolve(token),
-  });
+  const client = createApiClient(
+    { baseUrl: ORIGIN },
+    {
+      fetch: wire.fetch,
+      accessToken: () => Promise.resolve(token),
+      newCorrelationId: () => 'minted-1',
+    },
+  );
+  const opener: StreamOpener = createHttpStreamOpener({ client });
   return { wire, opener };
 }
 
@@ -50,6 +56,7 @@ describe('createHttpStreamOpener', () => {
       authorization: 'Bearer access-1',
       accept: 'text/event-stream',
       'last-event-id': 'evt-9',
+      'x-correlation-id': 'minted-1',
     });
   });
 
@@ -111,11 +118,26 @@ describe('createHttpStreamOpener', () => {
     expect(opening).toMatchObject({ kind: 'refused', status: TOO_MANY });
   });
 
-  it('rejects when the network is down so the caller can back off', async () => {
+  it('rejects with a network failure when the network is down so the caller can back off', async () => {
     const { opener } = openerOver([new TypeError('Failed to fetch')]);
 
-    await expect(
-      opener.open({ lastEventId: '', signal: new AbortController().signal }),
-    ).rejects.toThrow('Failed to fetch');
+    const failure = await opener
+      .open({ lastEventId: '', signal: new AbortController().signal })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(NetworkFailure);
+    expect(failure).toMatchObject({ message: 'Failed to fetch' });
+  });
+
+  it('passes the caller abort through untouched', async () => {
+    const leaving = new AbortController();
+    leaving.abort();
+    const { opener } = openerOver([new DOMException('aborted', 'AbortError')]);
+
+    const failure = await opener
+      .open({ lastEventId: '', signal: leaving.signal })
+      .catch((error: unknown) => error);
+
+    expect(isAbort(failure)).toBe(true);
   });
 });

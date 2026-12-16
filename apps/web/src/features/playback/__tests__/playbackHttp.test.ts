@@ -1,4 +1,5 @@
 import {
+  createHttpAudioFetch,
   createHttpAudioRecoveryPort,
   createHttpAudioUrlsPort,
   createHttpLyricsPort,
@@ -6,7 +7,7 @@ import {
   createHttpTelemetryPort,
 } from '@features/playback/adapters/http/playbackHttp';
 import { createApiClient } from '@shared/apiClient';
-import { ContractError } from '@shared/failure';
+import { ApiError, ContractError, HTTP_UNAUTHORIZED, isAbort } from '@shared/failure';
 import {
   audioUrlFactory,
   listTracksResponseFactory,
@@ -17,8 +18,15 @@ import {
   trackDtoFactory,
 } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
-import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
-import { describe, expect, it } from 'vitest';
+import {
+  acceptedReply,
+  emptyReply,
+  jsonReply,
+  scriptedFetch,
+  silentReply,
+  textReply,
+} from '@testing/scriptedFetch';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const STATUS_OK = 200;
 const STATUS_NOT_FOUND = 404;
@@ -28,6 +36,11 @@ const PLAY_START_EVENT_ID = '3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c';
 const POSITION_MS = 61_000;
 const SECOND_LINE_MS = 5000;
 const LINE_DURATION_MS = 2000;
+const AN_HOUR_MS = 3_600_000;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function wired(replies: readonly ScriptedReply[]) {
   const script = scriptedFetch(replies);
@@ -51,6 +64,69 @@ function wired(replies: readonly ScriptedReply[]) {
     lyrics: createHttpLyricsPort(client),
   };
 }
+
+function audioFetchOver(replies: readonly ScriptedReply[], token: string | null) {
+  const script = scriptedFetch(replies);
+  const client = createApiClient(
+    { baseUrl: BASE },
+    {
+      fetch: script.fetch,
+      accessToken: () => Promise.resolve(token),
+      newCorrelationId: () => 'corr-1',
+    },
+  );
+  return { script, fetchAudio: createHttpAudioFetch(client) };
+}
+
+describe('the audio fetch', () => {
+  it('asks for the track audio with the token and a correlation id', async () => {
+    const { script, fetchAudio } = audioFetchOver([new Response('bytes')], 'tok');
+
+    const reply = await fetchAudio('t 1', new AbortController().signal);
+
+    expect(await reply.text()).toBe('bytes');
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/tracks/t%201/audio`);
+    expect(script.requests[0]?.headers).toMatchObject({
+      authorization: 'Bearer tok',
+      'x-correlation-id': 'corr-1',
+    });
+  });
+
+  it('lets a slow file load past the 15 seconds other calls get, until the player stops it', async () => {
+    vi.useFakeTimers();
+    const { fetchAudio } = audioFetchOver([silentReply()], 'tok');
+    const abort = new AbortController();
+    const settled = vi.fn();
+    fetchAudio('t1', abort.signal).catch(settled);
+
+    await vi.advanceTimersByTimeAsync(AN_HOUR_MS);
+    expect(settled).not.toHaveBeenCalled();
+    abort.abort();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(isAbort(settled.mock.calls[0]?.[0])).toBe(true);
+  });
+
+  it('hands back a refusal for the cache to judge', async () => {
+    const { fetchAudio } = audioFetchOver([textReply(STATUS_NOT_FOUND, 'gone')], 'tok');
+
+    const reply = await fetchAudio('t1', new AbortController().signal);
+
+    expect(reply.status).toBe(STATUS_NOT_FOUND);
+  });
+
+  it('sends nothing when no one is signed in', async () => {
+    const { script, fetchAudio } = audioFetchOver([], null);
+
+    const failure = await fetchAudio('t1', new AbortController().signal).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: HTTP_UNAUTHORIZED });
+    expect(script.requests).toEqual([]);
+  });
+});
 
 describe('the audio recovery port', () => {
   it('posts the recovery request for the track', async () => {

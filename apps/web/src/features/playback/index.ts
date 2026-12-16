@@ -4,7 +4,7 @@ export type { MediaSessionLike } from '@features/playback/adapters/browser/media
 export { bindMediaSession } from '@features/playback/adapters/browser/mediaSession';
 export { createBrowserTimers } from '@features/playback/adapters/browser/timers';
 export {
-  audioStreamUrl,
+  createHttpAudioFetch,
   createHttpAudioRecoveryPort,
   createHttpAudioUrlsPort,
   createHttpLyricsPort,

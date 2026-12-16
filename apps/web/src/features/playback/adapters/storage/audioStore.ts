@@ -7,7 +7,6 @@ import {
   withoutEntries,
 } from '@features/playback/core/audioCache';
 import type { AudioStore } from '@features/playback/ports/playbackPorts';
-import type { ApiFetch } from '@shared/apiClient';
 import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
 import { warn } from '@shared/log';
 
@@ -37,8 +36,7 @@ export interface ObjectUrls {
 
 export interface AudioStoreDeps {
   readonly storage: AudioCacheStorage | null;
-  readonly streamUrl: (trackId: string) => string;
-  readonly fetchAudio: ApiFetch;
+  readonly fetchAudio: (trackId: string, signal: AbortSignal) => Promise<Response>;
   readonly objectUrls: ObjectUrls;
   readonly quotaBytes: () => Promise<number | null>;
   readonly now: () => number;
@@ -165,7 +163,7 @@ export function createAudioStore(deps: AudioStoreDeps): AudioStore {
     const owned = generation;
     const cache = await opened();
     if (cache === null || entries.some((entry) => entry.trackId === trackId)) return;
-    const reply = await deps.fetchAudio(deps.streamUrl(trackId), { signal });
+    const reply = await deps.fetchAudio(trackId, signal);
     if (!reply.ok) throw new Error(`audio stream answered ${String(reply.status)}`);
     const blob = await reply.blob();
     if (!blob.type.startsWith(AUDIO_TYPE_PREFIX)) throw new Error('audio stream is not audio');

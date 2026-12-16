@@ -8,10 +8,13 @@ export interface RecordedRequest {
   readonly method: string | undefined;
   readonly headers: Readonly<Record<string, string>>;
   readonly credentials: RequestCredentials | undefined;
+  readonly keepalive: boolean | undefined;
   readonly body: unknown;
 }
 
-export type ScriptedReply = Response | Error;
+type ReplyUntilAborted = (signal: AbortSignal) => Promise<Response>;
+
+export type ScriptedReply = Response | Error | ReplyUntilAborted;
 
 export interface ScriptedFetch {
   readonly fetch: AuthFetch;
@@ -37,6 +40,34 @@ export function acceptedReply(): Response {
   return new Response(null, { status: HTTP_ACCEPTED });
 }
 
+function whenAborted(signal: AbortSignal, act: (reason: Error) => void): void {
+  function stop(): void {
+    act(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+  }
+  if (signal.aborted) stop();
+  else signal.addEventListener('abort', stop, { once: true });
+}
+
+export function silentReply(): ScriptedReply {
+  return (signal) =>
+    new Promise<Response>((_resolve, reject) => {
+      whenAborted(signal, reject);
+    });
+}
+
+export function stalledBodyReply(status: number): ScriptedReply {
+  return (signal) => {
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        whenAborted(signal, (reason) => {
+          controller.error(reason);
+        });
+      },
+    });
+    return Promise.resolve(new Response(body, { status }));
+  };
+}
+
 function headersOf(init: RequestInit | undefined): Record<string, string> {
   return Object.fromEntries(new Headers(init?.headers).entries());
 }
@@ -58,10 +89,12 @@ export function scriptedFetch(replies: readonly ScriptedReply[]): ScriptedFetch 
         method: init?.method,
         headers: headersOf(init),
         credentials: init?.credentials,
+        keepalive: init?.keepalive,
         body: bodyOf(init),
       });
       const next = queue.shift();
       if (next === undefined) return Promise.reject(new Error(`no reply scripted for ${url}`));
+      if (typeof next === 'function') return next(init?.signal ?? new AbortController().signal);
       return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
     },
   };

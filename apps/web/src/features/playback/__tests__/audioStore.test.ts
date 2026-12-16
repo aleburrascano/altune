@@ -60,7 +60,6 @@ interface FakeClock {
 function storeOver(memory: Memory, clock: FakeClock, quota = QUOTA_BYTES) {
   return createAudioStore({
     storage: memory.storage,
-    streamUrl: (trackId) => `https://api.example/v1/tracks/${trackId}/audio`,
     fetchAudio: () =>
       Promise.resolve(
         new Response(new Uint8Array(TRACK_BYTES), { headers: { 'Content-Type': 'audio/mp4' } }),
@@ -132,7 +131,6 @@ describe('the local audio cache', () => {
     const memory = memoryOf();
     const store = createAudioStore({
       storage: memory.storage,
-      streamUrl: () => 'https://api.example/x',
       fetchAudio: () =>
         Promise.resolve(new Response('<html>', { headers: { 'Content-Type': 'text/html' } })),
       objectUrls: { create: () => 'blob:x', revoke: () => undefined },
@@ -183,7 +181,6 @@ describe('the local audio cache', () => {
   it('plays without a cache when the browser has no cache storage', async () => {
     const store = createAudioStore({
       storage: null,
-      streamUrl: () => 'x',
       fetchAudio: () => Promise.reject(new Error('unused')),
       objectUrls: { create: () => 'blob:x', revoke: () => undefined },
       quotaBytes: () => Promise.resolve(null),

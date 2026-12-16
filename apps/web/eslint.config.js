@@ -464,6 +464,10 @@ const EFFECT_HOMES = {
     'src/shared/auth/adapters/storage/authStorage.ts',
     'src/shared/devicePrefs/adapters/storage/localPrefsStorage.ts',
   ],
+  credentials: [
+    'src/shared/apiClient/adapters/http/apiClient.ts',
+    'src/shared/auth/adapters/http/api/wire.ts',
+  ],
 };
 
 const oneHomePerEffectRule = {

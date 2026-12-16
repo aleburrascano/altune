@@ -6,7 +6,12 @@ const MESSAGES = {
     'Log through the logger in @shared/log (warn or error), so one place owns where warnings go and tests can record them.',
   webStorage:
     'Use web storage through browserStorage in @shared/files, the only module that reads localStorage or sessionStorage.',
+  credentials:
+    'Only @shared/apiClient sets the Authorization header, with the token, correlation id and deadline of every API call: call client.call(...), or client.request(...) for a long-running raw reply (see apps/web/src/shared/apiClient/README.md).',
 };
+
+const BEARER_TEXT = /^bearer\s/i;
+const AUTHORIZATION_NAME = /^authorization$/i;
 
 const GLOBAL_HOSTS = new Set(['globalThis', 'window', 'self']);
 const HTTP_NAMES = new Set(['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket']);
@@ -93,6 +98,14 @@ function checkPattern(pattern, init, report, context) {
     const effect = effectOfGlobalName(keyName(property.key, property.computed));
     if (effect !== undefined) report(property, effect);
   }
+}
+
+function setsAuthorizationMember(target) {
+  return (
+    target.type === 'MemberExpression' &&
+    !target.computed &&
+    AUTHORIZATION_NAME.test(target.property.name)
+  );
 }
 
 function isPropertyKey(node) {
@@ -199,6 +212,7 @@ export default {
       AssignmentExpression(node) {
         if (node.left.type === 'ObjectPattern')
           checkPattern(node.left, node.right, report, context);
+        if (setsAuthorizationMember(node.left)) report(node.left, 'credentials');
       },
       AssignmentPattern(node) {
         if (node.left.type === 'ObjectPattern')
@@ -207,6 +221,19 @@ export default {
       NewExpression(node) {
         const { callee } = node;
         if (node.arguments.length === 0 && isGlobalDate(context, callee)) report(node, 'clock');
+      },
+      Literal(node) {
+        if (typeof node.value !== 'string') return;
+        if (BEARER_TEXT.test(node.value) || AUTHORIZATION_NAME.test(node.value)) {
+          report(node, 'credentials');
+        }
+      },
+      TemplateElement(node) {
+        if (BEARER_TEXT.test(node.value.cooked ?? '')) report(node, 'credentials');
+      },
+      Property(node) {
+        const named = node.key.type === 'Identifier' && AUTHORIZATION_NAME.test(node.key.name);
+        if (!node.computed && named) report(node, 'credentials');
       },
     };
   },
