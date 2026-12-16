@@ -19,19 +19,19 @@ npm run dev
 
 `npm run dev` serves on Vite's port. Set `ALTUNE_API_URL` to the API's origin, such as `https://api.example.com` (for example in `.env.local`; a path on it is dropped), to proxy `/auth`, `/v1` and `/health` to that API; without it the page has no API to talk to. The session cookie is `same-origin`, so the proxy is what makes sign-in work in development. The proxy also sets the request's `Origin` to the API's own origin, since the API refuses a cookie call whose `Origin` is another host. The refresh cookie is `Secure`, which a browser accepts over plain http only on `localhost`: open the dev server there, not on a LAN address.
 
-| Command                    | What it does                                                           |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `npm run typecheck`        | `tsc --noEmit`                                                         |
-| `npm run lint`             | eslint at zero warnings, with the client rules in `eslint.config.js`   |
-| `npm test`                 | vitest and Testing Library, except the tests titled `a11y: ...`        |
-| `npm run test:a11y`        | axe-core over every screen, and the token contrast pairs               |
-| `npm run test:rules`       | the tests of the lint rules and of `eslint.config.js`                  |
-| `npm run format:check`     | biome check: format, import order and lint                             |
-| `npm run fallow:dead-code` | dead code                                                              |
-| `npm run fallow:rules`     | module and part boundaries, duplication                                |
-| `npm run gen:wire`         | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |
-| `npm run build`            | typecheck, then the production bundle in `dist/`                       |
-| `npm run prove` | plant one break per gate in a throwaway copy, and fail if a gate misses it |
+| Command                     | What it does                                                                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`         | `tsc --noEmit`                                                                                                                                  |
+| `npm run lint`              | eslint at zero warnings, with the client rules in `eslint.config.js`                                                                            |
+| `npm test`                  | vitest and Testing Library, except the tests titled `a11y: ...`                                                                                 |
+| `npm run test:a11y`         | axe-core over every screen, and the token contrast pairs                                                                                        |
+| `npm run test:rules`        | the tests of the lint rules and of `eslint.config.js`                                                                                           |
+| `npm run format:check`      | biome check: format, import order and lint                                                                                                      |
+| `npm run fallow:dead-code`  | dead code                                                                                                                                       |
+| `npm run fallow:rules`      | module and part boundaries, duplication                                                                                                         |
+| `npm run gen:wire`          | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json`                                                                          |
+| `npm run build`             | typecheck, then the production bundle in `dist/`                                                                                                |
+| `npm run prove`             | plant one break per gate in a throwaway copy, and fail if a gate misses it                                                                      |
 | `npm run mutate -- <files>` | plant small bugs in the files named and list those no test catches; minutes per file, so run it by hand on the module under review, never in CI |
 
 `review-checks.json` names the gate that proves each item of the module review, so the review skips those items. `node scripts/dx/module-changes.mjs` (from the repo root) prints how far changes spread over modules.
