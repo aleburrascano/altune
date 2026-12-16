@@ -31,6 +31,10 @@ npm run dev
 | `npm run fallow:rules`     | module and part boundaries, duplication                                |
 | `npm run gen:wire`         | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |
 | `npm run build`            | typecheck, then the production bundle in `dist/`                       |
+| `npm run prove` | plant one break per gate in a throwaway copy, and fail if a gate misses it |
+| `npm run mutate -- <files>` | plant small bugs in the files named and list those no test catches; minutes per file, so run it by hand on the module under review, never in CI |
+
+`review-checks.json` names the gate that proves each item of the module review, so the review skips those items.
 
 Accessibility: axe-core at zero violations against WCAG 2.2 AA (tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`; no disabled rule or baseline), in the `web accessibility (axe-core, WCAG 2.2 AA)` check (`npm run test:a11y`, the tests titled `a11y: ...`, each in its screen's own test file through `expectAccessible` in `testing/axe.ts`) over every screen (jsdom applies no stylesheet, so both theme runs see the same markup); native (iOS SwiftUI) needs a manual pass. Gaps: jsdom has no layout, so axe's `color-contrast` and `target-size` (WCAG 2.5.8, the only `wcag22aa` rule) cannot judge anything there and only a real browser or a manual pass covers them; `testing/__tests__/contrast.test.ts` stands in for text contrast by holding every text token pair `src/styles.css` draws at 4.5:1 in both themes, and non-text contrast (1.4.11: input borders, focus outline), gradients and overlays are not checked.
 

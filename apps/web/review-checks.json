@@ -1,0 +1,14 @@
+{
+  "design.1": "npm run prove -- design.1",
+  "design.2": "npm run prove -- design.2",
+  "design.3": "npm run prove -- design.3",
+  "design.5": "npm run prove -- design.5",
+  "design.8": [
+    "npm run lint",
+    "npm run prove -- design.8"
+  ],
+  "design.9": "npm run prove -- design.9",
+  "other": [
+    "npm run prove -- capabilities"
+  ]
+}
