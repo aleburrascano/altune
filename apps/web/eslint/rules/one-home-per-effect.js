@@ -100,6 +100,14 @@ function checkPattern(pattern, init, report, context) {
   }
 }
 
+function setsAuthorizationMember(target) {
+  return (
+    target.type === 'MemberExpression' &&
+    !target.computed &&
+    AUTHORIZATION_NAME.test(target.property.name)
+  );
+}
+
 function isPropertyKey(node) {
   const parent = node.parent;
   if (parent.type === 'MemberExpression') return parent.property === node && !parent.computed;
@@ -204,6 +212,7 @@ export default {
       AssignmentExpression(node) {
         if (node.left.type === 'ObjectPattern')
           checkPattern(node.left, node.right, report, context);
+        if (setsAuthorizationMember(node.left)) report(node.left, 'credentials');
       },
       AssignmentPattern(node) {
         if (node.left.type === 'ObjectPattern')

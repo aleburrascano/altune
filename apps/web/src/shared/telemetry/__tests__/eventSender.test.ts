@@ -9,13 +9,14 @@ import {
   textAt,
   textsAt,
 } from '@shared/telemetry/__tests__/sharedCases';
-import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { emptyReply, jsonReply, scriptedFetch, stalledBodyReply } from '@testing/scriptedFetch';
 import { RESULTS_SHOWN_EVENT, SCREEN_VIEW_EVENT } from '@testing/telemetryFakes';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://api.example.test';
 const SERVER_ERROR = 503;
 const TOO_MANY = 429;
+const API_TIMEOUT_MS = 15_000;
 const SIGNED_OUT_EVENT = {
   type: 'signin_submitted',
   event_id: 'e-3',
@@ -37,7 +38,22 @@ function senderOf(replies: Parameters<typeof scriptedFetch>[0], token: string | 
   return { script, sender };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('the event sender', () => {
+  it('settles within the deadline when a refused reply stalls, so the outbox can go on', async () => {
+    vi.useFakeTimers();
+    const { sender } = senderOf([stalledBodyReply(SERVER_ERROR)]);
+    const settled = vi.fn();
+    sender.send(SCREEN_VIEW_EVENT, 'signed_in').catch(settled);
+
+    await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
+
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ status: SERVER_ERROR }));
+  });
+
   it('posts a screen view to the telemetry path with the bearer token', async () => {
     const { script, sender } = senderOf([emptyReply()]);
     await sender.send(SCREEN_VIEW_EVENT, 'signed_in');

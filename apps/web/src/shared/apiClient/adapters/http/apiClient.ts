@@ -5,11 +5,11 @@ import {
 import { fieldsOf, textOrNull } from '@shared/apiClient/core/decode';
 import type {
   AccessToken,
+  ApiCall,
   ApiClient,
   ApiFetch,
   ApiHeaders,
   ApiQuery,
-  ApiRequest,
   ApiWriteMethod,
 } from '@shared/apiClient/ports/apiClient';
 import { ApiError, ContractError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
@@ -50,7 +50,7 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-export async function refusalOf(response: Response): Promise<ApiError> {
+async function refusalOf(response: Response): Promise<ApiError> {
   const correlationId = correlationIdOfReply(response);
   try {
     const fields = fieldsOf(await readJson(response), 'problem');
@@ -85,12 +85,11 @@ async function bearerOf(accessToken: AccessToken): Promise<string> {
   return `Bearer ${token}`;
 }
 
-function deadlineOf(request: ApiRequest): Deadline {
-  if (request.deadline === 'caller') return { signal: request.signal, release: () => undefined };
-  return startDeadline(request.signal, API_TIMEOUT_MS);
+function callerBound(signal: AbortSignal): Deadline {
+  return { signal, release: () => undefined };
 }
 
-function initOf(request: ApiRequest, headers: Headers, signal: AbortSignal): RequestInit {
+function initOf(request: ApiCall, headers: Headers, signal: AbortSignal): RequestInit {
   const init: RequestInit = { method: request.method, headers, signal };
   if (request.body !== undefined) init.body = request.body;
   if (request.keepalive === true) init.keepalive = true;
@@ -98,7 +97,7 @@ function initOf(request: ApiRequest, headers: Headers, signal: AbortSignal): Req
 }
 
 export function createApiClient(config: ApiClientConfig, parts: ApiClientParts): ApiClient {
-  async function headersOf(request: ApiRequest): Promise<Headers> {
+  async function headersOf(request: ApiCall): Promise<Headers> {
     const headers = new Headers({ Accept: JSON_TYPE, ...request.headers });
     if (request.access !== 'open') headers.set('Authorization', await bearerOf(parts.accessToken));
     headers.set(CORRELATION_HEADER, request.correlationId ?? parts.newCorrelationId());
@@ -106,11 +105,12 @@ export function createApiClient(config: ApiClientConfig, parts: ApiClientParts):
   }
 
   async function exchange<T>(
-    request: ApiRequest,
+    request: ApiCall,
+    startBound: () => Deadline,
     read: (response: Response) => Promise<T>,
   ): Promise<T> {
     const headers = await headersOf(request);
-    const deadline = deadlineOf(request);
+    const deadline = startBound();
     try {
       const response = await parts.fetch(
         `${config.baseUrl}${request.path}`,
@@ -124,11 +124,15 @@ export function createApiClient(config: ApiClientConfig, parts: ApiClientParts):
     }
   }
 
+  function call(request: ApiCall): Promise<unknown> {
+    return exchange(request, () => startDeadline(request.signal, API_TIMEOUT_MS), replyOf);
+  }
+
   return {
     get: (path, query, signal, correlationId) =>
-      exchange({ method: 'GET', path: withQuery(path, query), signal, correlationId }, replyOf),
+      call({ method: 'GET', path: withQuery(path, query), signal, correlationId }),
     send: (method: ApiWriteMethod, path, body, headers = NO_HEADERS, correlationId) =>
-      exchange(
+      call(
         body === undefined
           ? { method, path, headers, correlationId }
           : {
@@ -138,8 +142,13 @@ export function createApiClient(config: ApiClientConfig, parts: ApiClientParts):
               headers: { ...headers, 'Content-Type': JSON_TYPE },
               correlationId,
             },
-        replyOf,
       ),
-    request: (request) => exchange(request, (response) => Promise.resolve(response)),
+    call,
+    request: (request) =>
+      exchange(
+        request,
+        () => callerBound(request.signal),
+        (response) => Promise.resolve(response),
+      ),
   };
 }

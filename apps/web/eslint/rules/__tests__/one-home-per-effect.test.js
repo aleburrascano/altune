@@ -74,6 +74,7 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: "type Kind = 'bearer';", ...outside },
     { code: "const code = 'no_authorization';", ...outside },
     { code: 'const h = { [name]: token };', ...outside },
+    { code: 'const sent = request.headers.authorization;', ...outside },
     { code: 'const x = window.localStorage;', ...inHome('webStorage') },
     { code: 'const { log } = logger;', ...outside },
     { code: 'type Config = { fetch: (x: number) => Promise<number> };', ...outside },
@@ -156,5 +157,6 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'headers.set("Authorization", token);', ...outside, errors: credentials },
     { code: 'const v = "Bearer " + token;', ...outside, errors: credentials },
     { code: 'const h = { authorization: token };', ...outside, errors: credentials },
+    { code: 'headers.Authorization = token;', ...outside, errors: credentials },
   ],
 });

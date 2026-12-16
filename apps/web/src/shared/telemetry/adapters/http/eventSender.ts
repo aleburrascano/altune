@@ -1,5 +1,5 @@
 import type { ApiClient, ApiHeaders } from '@shared/apiClient';
-import { refusalOf, route } from '@shared/apiClient';
+import { route } from '@shared/apiClient';
 import type { ClientEventType } from '@shared/telemetry/core/events';
 import { isOperational } from '@shared/telemetry/core/events';
 import type { EventSender, SendAccess } from '@shared/telemetry/ports/telemetry';
@@ -23,7 +23,7 @@ function headersOf(parts: EventSenderParts, access: SendAccess): ApiHeaders {
 export function createHttpEventSender(parts: EventSenderParts): EventSender {
   return {
     async send(event, access) {
-      const response = await parts.client.request({
+      await parts.client.call({
         method: 'POST',
         path: pathOf(event.type, access),
         headers: headersOf(parts, access),
@@ -31,7 +31,6 @@ export function createHttpEventSender(parts: EventSenderParts): EventSender {
         access,
         keepalive: true,
       });
-      if (!response.ok) throw await refusalOf(response);
     },
   };
 }

@@ -33,7 +33,6 @@ export function createHttpAudioFetch(
       path: route('/v1/tracks/{trackId}/audio', { trackId }),
       headers: { Accept: '*/*' },
       signal,
-      deadline: 'caller',
     });
 }
 

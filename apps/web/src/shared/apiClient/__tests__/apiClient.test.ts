@@ -9,13 +9,25 @@ import {
   NetworkFailure,
 } from '@shared/failure';
 import type { ScriptedReply } from '@testing/scriptedFetch';
-import { emptyReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
-import { describe, expect, it } from 'vitest';
+import {
+  emptyReply,
+  jsonReply,
+  scriptedFetch,
+  silentReply,
+  textReply,
+} from '@testing/scriptedFetch';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const STATUS_OK = 200;
 const STATUS_BAD_REQUEST = 400;
 const STATUS_SERVER_ERROR = 503;
 const BASE = 'https://api.example.com';
+const API_TIMEOUT_MS = 15_000;
+const AN_HOUR_MS = 3_600_000;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function clientOver(replies: readonly ScriptedReply[], token: string | null = 'tok-1') {
   const script = scriptedFetch(replies);
@@ -176,11 +188,63 @@ describe('createApiClient', () => {
   });
 });
 
+describe('how long a call may run', () => {
+  it('ends a bounded call as a timeout at 15 seconds, and not before', async () => {
+    vi.useFakeTimers();
+    const { client } = clientOver([silentReply()]);
+    const settled = vi.fn();
+    client.call({ method: 'GET', path: '/v1/x' }).catch(settled);
+
+    await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(settled).toHaveBeenCalledWith(expect.any(NetworkFailure));
+    expect(failureKindOf(settled.mock.calls[0]?.[0])).toBe('timeout');
+  });
+
+  it('lets a raw request run until its caller stops it', async () => {
+    vi.useFakeTimers();
+    const { client } = clientOver([silentReply()]);
+    const abort = new AbortController();
+    const settled = vi.fn();
+    client.request({ method: 'GET', path: '/v1/x', signal: abort.signal }).catch(settled);
+
+    await vi.advanceTimersByTimeAsync(AN_HOUR_MS);
+    expect(settled).not.toHaveBeenCalled();
+    abort.abort();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(isAbort(settled.mock.calls[0]?.[0])).toBe(true);
+  });
+});
+
+describe('a call that names its own headers and access', () => {
+  it('sends an open call with no token, even with no session', async () => {
+    const { client, script } = clientOver([emptyReply()], null);
+
+    await client.call({ method: 'POST', path: '/v1/public/x', body: '{}', access: 'open' });
+
+    expect(script.requests[0]?.headers.authorization).toBeUndefined();
+    expect(script.requests[0]?.headers['x-correlation-id']).toBe('minted-1');
+  });
+
+  it('throws the refusal, unlike a raw request', async () => {
+    const { client } = clientOver([textReply(STATUS_SERVER_ERROR, 'down')]);
+
+    await expect(client.call({ method: 'GET', path: '/v1/x' })).rejects.toMatchObject({
+      status: STATUS_SERVER_ERROR,
+    });
+  });
+});
+
 describe('a raw request', () => {
+  const { signal } = new AbortController();
+
   it('hands back a refused reply instead of throwing, so the caller reads its headers', async () => {
     const { client } = clientOver([textReply(STATUS_SERVER_ERROR, 'down')]);
 
-    const reply = await client.request({ method: 'GET', path: '/v1/events' });
+    const reply = await client.request({ method: 'GET', path: '/v1/events', signal });
 
     expect(reply.status).toBe(STATUS_SERVER_ERROR);
   });
@@ -192,6 +256,7 @@ describe('a raw request', () => {
       method: 'GET',
       path: '/v1/events',
       headers: { Accept: 'text/event-stream' },
+      signal,
     });
 
     expect(script.requests[0]?.headers).toMatchObject({
@@ -208,25 +273,17 @@ describe('a raw request', () => {
       method: 'GET',
       path: '/v1/x',
       headers: { Authorization: 'Bearer forged' },
+      signal,
     });
 
     expect(script.requests[0]?.headers.authorization).toBe('Bearer tok-1');
-  });
-
-  it('sends an open request with no token, even with no session', async () => {
-    const { client, script } = clientOver([emptyReply()], null);
-
-    await client.request({ method: 'POST', path: '/v1/public/x', body: '{}', access: 'open' });
-
-    expect(script.requests[0]?.headers.authorization).toBeUndefined();
-    expect(script.requests[0]?.headers['x-correlation-id']).toBe('minted-1');
   });
 
   it('refuses a signed-in request with no session before anything leaves the page', async () => {
     const { client, script } = clientOver([], null);
 
     const failure = await client
-      .request({ method: 'GET', path: '/v1/x' })
+      .request({ method: 'GET', path: '/v1/x', signal })
       .catch((error: unknown) => error);
 
     expect(failure).toMatchObject({ status: HTTP_UNAUTHORIZED });

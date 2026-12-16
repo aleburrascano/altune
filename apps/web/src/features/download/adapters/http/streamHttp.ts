@@ -41,7 +41,6 @@ export function createHttpStreamOpener(config: StreamHttpConfig): StreamOpener {
           path: route('/v1/events'),
           headers: streamHeaders(lastEventId),
           signal,
-          deadline: 'caller',
         });
         if (!response.ok || response.body === null) {
           return {

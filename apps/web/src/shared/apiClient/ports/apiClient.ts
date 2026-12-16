@@ -10,7 +10,7 @@ export type ApiHeaders = Readonly<Record<string, string>>;
 
 type ApiAccess = 'signed_in' | 'open';
 
-interface ApiRequestBase {
+export interface ApiCall {
   readonly method: 'GET' | ApiWriteMethod;
   readonly path: string;
   readonly headers?: ApiHeaders;
@@ -18,19 +18,12 @@ interface ApiRequestBase {
   readonly correlationId?: string | undefined;
   readonly access?: ApiAccess;
   readonly keepalive?: boolean;
-}
-
-interface BoundedRequest extends ApiRequestBase {
-  readonly deadline?: 'bounded';
   readonly signal?: AbortSignal | undefined;
 }
 
-interface CallerBoundRequest extends ApiRequestBase {
-  readonly deadline: 'caller';
+export interface RawApiRequest extends ApiCall {
   readonly signal: AbortSignal;
 }
-
-export type ApiRequest = BoundedRequest | CallerBoundRequest;
 
 export interface ApiClient {
   get(
@@ -46,5 +39,6 @@ export interface ApiClient {
     headers?: ApiHeaders,
     correlationId?: string,
   ): Promise<unknown>;
-  request(request: ApiRequest): Promise<Response>;
+  call(call: ApiCall): Promise<unknown>;
+  request(request: RawApiRequest): Promise<Response>;
 }
