@@ -3,10 +3,12 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import { CAPABILITY_HOMES, EFFECT_HOMES } from './eslint/capabilityHomes.js';
 import house from './eslint/house.js';
 import noBooleanFlagParameter from './eslint/rules/boolean-flag-parameter.js';
 import controlsThroughActions from './eslint/rules/controls-through-actions.js';
 import noHandwrittenWireLiterals from './eslint/rules/handwritten-wire-literals.js';
+import listedCapabilities from './eslint/rules/listed-capabilities.js';
 import oneHomePerEffect from './eslint/rules/one-home-per-effect.js';
 import readonlyArrayInputs from './eslint/rules/readonly-array-inputs.js';
 import testImportsThroughDoors from './eslint/rules/test-imports-through-doors.js';
@@ -341,6 +343,7 @@ const localPlugin = {
   rules: {
     'test-imports-through-doors': testImportsThroughDoors,
     'one-home-per-effect': oneHomePerEffect,
+    'listed-capabilities': listedCapabilities,
     'no-type-assertions': noTypeAssertions,
     'no-boolean-flag-parameter': noBooleanFlagParameter,
     'controls-through-actions': controlsThroughActions,
@@ -456,25 +459,19 @@ const noInlineConfigAnywhere = {
   linterOptions: { noInlineConfig: true },
 };
 
-const EFFECT_HOMES = {
-  clock: ['src/shared/timing/core/wallClock.ts'],
-  http: ['src/shared/auth/adapters/http/client.ts'],
-  console: ['src/shared/log/shell/log.ts'],
-  webStorage: [
-    'src/shared/auth/adapters/storage/authStorage.ts',
-    'src/shared/devicePrefs/adapters/storage/localPrefsStorage.ts',
-  ],
-  credentials: [
-    'src/shared/apiClient/adapters/http/apiClient.ts',
-    'src/shared/auth/adapters/http/api/wire.ts',
-  ],
-};
-
 const oneHomePerEffectRule = {
   files: ['src/**/*.{ts,tsx}'],
   ignores: TEST_FILES,
   plugins: { local: localPlugin },
   rules: { 'local/one-home-per-effect': ['error', { homes: EFFECT_HOMES }] },
+};
+
+const everyCapabilityIsListed = {
+  name: 'everyCapabilityIsListed',
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: TEST_FILES,
+  plugins: { local: localPlugin },
+  rules: { 'local/listed-capabilities': ['error', CAPABILITY_HOMES] },
 };
 
 const consoleNeverInTests = {
@@ -694,6 +691,7 @@ export default [
   everyControlIsCounted,
   noEmptyBlocks,
   oneHomePerEffectRule,
+  everyCapabilityIsListed,
   consoleNeverInTests,
   noModuleLevelState,
   compositionRootNeverDerivesTheRules,

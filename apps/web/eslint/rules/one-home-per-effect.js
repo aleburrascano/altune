@@ -1,3 +1,5 @@
+import { keyName } from '../keyName.js';
+
 const MESSAGES = {
   clock:
     'Read the wall clock through wallNow() or nowIso() from @shared/timing, so one place owns it and tests control it.',
@@ -5,7 +7,7 @@ const MESSAGES = {
   console:
     'Log through the logger in @shared/log (warn or error), so one place owns where warnings go and tests can record them.',
   webStorage:
-    'Use web storage through browserStorage in @shared/files, the only module that reads localStorage or sessionStorage.',
+    'Keep a device setting through @shared/devicePrefs. Only the storage homes in apps/web/eslint/capabilityHomes.js read localStorage or sessionStorage.',
   credentials:
     'Only @shared/apiClient sets the Authorization header, with the token, correlation id and deadline of every API call: call client.call(...), or client.request(...) for a long-running raw reply (see apps/web/src/shared/apiClient/README.md).',
 };
@@ -26,14 +28,6 @@ function isGlobalReference(context, node) {
     current = current.upper;
   }
   return true;
-}
-
-function keyName(key, computed) {
-  if (!computed && key.type === 'Identifier') return key.name;
-  if (key.type === 'Literal') return String(key.value);
-  if (key.type === 'TemplateLiteral' && key.expressions.length === 0)
-    return key.quasis[0].value.cooked;
-  return undefined;
 }
 
 function propertyName(member) {
