@@ -7,7 +7,7 @@ const MESSAGES = {
   webStorage:
     'Use web storage through browserStorage in @shared/files, the only module that reads localStorage or sessionStorage.',
   credentials:
-    'Only @shared/apiClient sets the Authorization header, with the token, correlation id and deadline of every API call: call client.request(...) for a raw reply (see apps/web/src/shared/apiClient/README.md).',
+    'Only @shared/apiClient sets the Authorization header, with the token, correlation id and deadline of every API call: call client.call(...), or client.request(...) for a long-running raw reply (see apps/web/src/shared/apiClient/README.md).',
 };
 
 const BEARER_TEXT = /^bearer\s/i;
