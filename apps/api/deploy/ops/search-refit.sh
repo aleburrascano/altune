@@ -20,5 +20,5 @@ docker image inspect "$IMAGE" >/dev/null 2>&1 || { log "FAILED: image $IMAGE is 
 log "refitting the search models in $IMAGE at cpu-shares $CPU_SHARES"
 exec docker run --rm --name altune-search-refit \
     --cpu-shares "$CPU_SHARES" --memory "$MEMORY" --memory-swap "$MEMORY" \
-    --network "$NETWORK" --env-file "$ENV_FILE" \
+    --network "$NETWORK" --env-file "$ENV_FILE" --env YTDLP_COOKIE_FILE= \
     "$IMAGE" search-refit
