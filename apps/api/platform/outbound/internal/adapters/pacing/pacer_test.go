@@ -220,6 +220,29 @@ func TestPacer_ABackgroundSuccessNeverReopensAHaltedHost(t *testing.T) {
 	})
 }
 
+func TestPacer_AHaltedHostStaysHaltedWhileItIsIdleAndOtherHostsAreCalled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		refused, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Observe(refused, http.StatusTooManyRequests)
+		for range 3 {
+			if err := clock.Sleep(t.Context(), 11*time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			waitOn(t.Context(), t, p, "musicbrainz.org")
+		}
+
+		r := waitOn(pacing.Background(t.Context()), t, p, "api.deezer.com")
+
+		if !errors.Is(r.err, pacing.ErrBackgroundHalted) {
+			t.Fatalf("err = %v after 33 idle minutes, want the host still halted until a live success", r.err)
+		}
+	})
+}
+
 func TestPacer_TwoShedCallersBackToBackKeepNoSlotSoTheNextCallerWaitsOneInterval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)

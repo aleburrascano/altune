@@ -5,6 +5,7 @@ import (
 	"altune/api/platform/outbound/internal/adapters/pacing"
 	"altune/api/platform/outbound/internal/adapters/youtubemusic"
 	"altune/api/platform/outbound/internal/adapters/ytdlp"
+	"altune/api/platform/outbound/internal/domain"
 	"fmt"
 	"net/http"
 )
@@ -44,7 +45,7 @@ const (
 var (
 	BackgroundLane      = pacing.Background
 	PatientLane         = pacing.PatientBackground
-	HostRefused         = pacing.Refused
+	HostRefused         = domain.IsRefusal
 	TrackRefusals       = pacing.TrackRefusals
 	OnRefusal           = pacing.OnRefusal
 	StrictLane          = pacing.Strict

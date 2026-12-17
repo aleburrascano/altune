@@ -1,7 +1,7 @@
 package egress
 
 import (
-	"altune/api/platform/outbound/internal/adapters/pacing"
+	"altune/api/platform/outbound/internal/domain"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -24,7 +24,7 @@ func (e StatusError) Error() string { return fmt.Sprintf("http status %d from %s
 
 func (e StatusError) UpstreamStatus() int { return e.Status }
 
-func (e StatusError) Refused() bool { return pacing.Refused(e.Host, e.Status) }
+func (e StatusError) Refused() bool { return domain.IsRefusal(e.Host, e.Status) }
 
 func (e StatusError) RateLimited() bool { return e.Status == http.StatusTooManyRequests }
 

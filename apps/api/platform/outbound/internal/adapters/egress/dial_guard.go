@@ -1,7 +1,7 @@
 package egress
 
 import (
-	"errors"
+	"altune/api/platform/outbound/internal/domain"
 	"net"
 	"net/http"
 	"net/netip"
@@ -11,36 +11,11 @@ import (
 
 const liveMaxConnsPerHost = 8
 
-var ErrNonPublicAddr = errors.New("provider request refused: address is not public")
-
-var nonPublicProviderPrefixes = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),
-	netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("192.0.0.0/24"),
-	netip.MustParsePrefix("198.18.0.0/15"),
-	netip.MustParsePrefix("240.0.0.0/4"),
-	netip.MustParsePrefix("::/96"),
-	netip.MustParsePrefix("64:ff9b::/96"),
-	netip.MustParsePrefix("64:ff9b:1::/48"),
-	netip.MustParsePrefix("2002::/16"),
-}
-
-func isNonPublicAddr(addr netip.Addr) bool {
-	addr = addr.Unmap()
-	if addr.Zone() != "" || !addr.IsGlobalUnicast() || addr.IsPrivate() {
-		return true
-	}
-	for _, prefix := range nonPublicProviderPrefixes {
-		if prefix.Contains(addr) {
-			return true
-		}
-	}
-	return false
-}
+var ErrNonPublicAddr = domain.ErrNonPublicAddr
 
 func refuseNonPublicDial(_, address string, _ syscall.RawConn) error {
 	addrPort, err := netip.ParseAddrPort(address)
-	if err != nil || isNonPublicAddr(addrPort.Addr()) {
+	if err != nil || !domain.PublicAddr(addrPort.Addr()) {
 		return ErrNonPublicAddr
 	}
 	return nil

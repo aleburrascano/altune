@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"sync"
 )
 
@@ -46,22 +45,6 @@ func isPatient(ctx context.Context) bool {
 func NeverRetried(ctx context.Context) bool {
 	_, strict := ctx.Value(strictKey{}).(struct{})
 	return strict || isBackground(ctx)
-}
-
-var hostRefusalStatuses = map[string][]int{
-	"musicbrainz.org": {http.StatusServiceUnavailable},
-}
-
-func Refused(host string, status int) bool {
-	if status == http.StatusForbidden || status == http.StatusTooManyRequests {
-		return true
-	}
-	for _, s := range hostRefusalStatuses[host] {
-		if s == status {
-			return true
-		}
-	}
-	return false
 }
 
 type Refusals struct {

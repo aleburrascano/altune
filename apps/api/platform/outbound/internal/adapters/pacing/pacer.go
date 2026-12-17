@@ -1,8 +1,8 @@
 package pacing
 
 import (
+	"altune/api/platform/outbound/internal/domain"
 	"altune/api/shared/clock"
-	"altune/api/shared/expiringcache"
 	"altune/api/shared/resilience"
 	"context"
 	"errors"
@@ -15,61 +15,7 @@ import (
 	"golang.org/x/time/rate"
 )
 
-const (
-	quarterPerSecond rate.Limit = 0.25
-	halfPerSecond    rate.Limit = 0.5
-	threePerSecond   rate.Limit = 3
-	fivePerSecond    rate.Limit = 5
-
-	acoustidBurst = 3
-)
-
-var providerRateLimits = map[string]rate.Limit{
-	"musicbrainz.org":            1,
-	"itunes.apple.com":           quarterPerSecond,
-	"music.youtube.com":          2,
-	"api.discogs.com":            1,
-	"api.deezer.com":             fivePerSecond,
-	"api-v2.soundcloud.com":      threePerSecond,
-	"na.web.skill.music.a2z.com": 2,
-	"api-partner.spotify.com":    threePerSecond,
-	"api.genius.com":             2,
-	"sheets.googleapis.com":      2,
-	"webservice.fanart.tv":       2,
-	"coverartarchive.org":        2,
-	"api.music.apple.com":        threePerSecond,
-	"open.spotify.com":           threePerSecond,
-	"auth.deezer.com":            1,
-	"pipe.deezer.com":            threePerSecond,
-	"theaudiodb.com":             halfPerSecond,
-	"music.amazon.com":           2,
-	"music.apple.com":            2,
-	"clienttoken.spotify.com":    2,
-	"soundcloud.com":             2,
-	"imgur.gg":                   2,
-	"krakenfiles.com":            2,
-	"api.acoustid.org":           threePerSecond,
-	"cdnt-preview.dzcdn.net":     1,
-	"www.youtube.com":            fivePerSecond,
-}
-
-const defaultProviderBurst = 4
-
-var providerBursts = map[string]int{
-	"musicbrainz.org":        1,
-	"api.discogs.com":        1,
-	"api.acoustid.org":       acoustidBurst,
-	"cdnt-preview.dzcdn.net": 1,
-	"www.youtube.com":        1,
-}
-
 const queueDepth = 3
-
-var boundedQueueHosts = map[string]bool{
-	"musicbrainz.org":  true,
-	"api.discogs.com":  true,
-	"itunes.apple.com": true,
-}
 
 var errQueueTimeout = fmt.Errorf("%w: %w", resilience.ErrQueueTimeout, context.DeadlineExceeded)
 
@@ -85,15 +31,8 @@ type hostLimiter struct {
 }
 
 type Pacer struct {
-	now      clock.Func
-	sleep    clock.Sleeper
-	limiters *expiringcache.Keyed[string, *hostLimiter]
+	limiters map[string]*hostLimiter
 }
-
-const (
-	idleHostAfter = 10 * time.Minute
-	maxPacedHosts = 1024
-)
 
 var (
 	ErrClockRequired   = errors.New("pacer needs a clock")
@@ -107,7 +46,12 @@ func New(now clock.Func, sleep clock.Sleeper) (*Pacer, error) {
 	if sleep == nil {
 		return nil, fmt.Errorf("pacing.New: %w", ErrSleeperRequired)
 	}
-	return &Pacer{now: now, sleep: sleep, limiters: expiringcache.NewKeyed[string, *hostLimiter](idleHostAfter, maxPacedHosts, now)}, nil
+	paced := domain.PacedHosts()
+	limiters := make(map[string]*hostLimiter, len(paced))
+	for host, limit := range paced {
+		limiters[host] = newHostLimiter(limit, now, sleep)
+	}
+	return &Pacer{limiters: limiters}, nil
 }
 
 func (p *Pacer) Wait(req *http.Request) error {
@@ -120,7 +64,7 @@ func (p *Pacer) WaitRetry(req *http.Request) error {
 
 func (p *Pacer) Observe(req *http.Request, status int) {
 	if l := p.limiter(req.URL.Host); l != nil {
-		l.observe(req.Context(), status, Refused(req.URL.Host, status))
+		l.observe(req.Context(), status, domain.IsRefusal(req.URL.Host, status))
 	}
 }
 
@@ -260,27 +204,10 @@ func wouldPassDeadline(ctx context.Context, now time.Time, delay time.Duration) 
 }
 
 func (p *Pacer) limiter(host string) *hostLimiter {
-	lim, ok := providerRateLimits[host]
-	if !ok {
-		return nil
-	}
-	return p.limiters.Get(host, func() *hostLimiter {
-		return newHostLimiter(lim, providerBurst(host), boundedQueueHosts[host], p.now, p.sleep)
-	})
+	return p.limiters[host]
 }
 
-func (l *hostLimiter) TokensAt(t time.Time) float64 { return l.limiter.TokensAt(t) }
-
-func (l *hostLimiter) Burst() int { return l.limiter.Burst() }
-
-func newHostLimiter(lim rate.Limit, burst int, boundedQueue bool, now clock.Func, sleep clock.Sleeper) *hostLimiter {
-	interval := time.Duration(float64(time.Second) / float64(lim))
-	return &hostLimiter{limiter: rate.NewLimiter(lim, burst), now: now, sleep: sleep, boundedQueue: boundedQueue, maxWait: min(queueDepth*interval, resilience.MaxQueueWait)}
-}
-
-func providerBurst(host string) int {
-	if b, ok := providerBursts[host]; ok {
-		return b
-	}
-	return defaultProviderBurst
+func newHostLimiter(limit domain.HostLimit, now clock.Func, sleep clock.Sleeper) *hostLimiter {
+	interval := time.Duration(float64(time.Second) / limit.PerSecond)
+	return &hostLimiter{limiter: rate.NewLimiter(rate.Limit(limit.PerSecond), limit.Burst), now: now, sleep: sleep, boundedQueue: limit.BoundedQueue, maxWait: min(queueDepth*interval, resilience.MaxQueueWait)}
 }
