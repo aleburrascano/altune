@@ -3,9 +3,11 @@ import {
   completenessOf,
   correctionOf,
   ofKind,
+  providerNotes,
   resultsOf,
   viewOf,
 } from '@features/search/core/searchView';
+import { strings } from '@generated/strings';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -43,6 +45,34 @@ describe('search answers', () => {
     expect(correctionOf(pageOf({ correctedQuery: 'beatles' }))).toBeNull();
     expect(correctionOf(pageOf({ correctedQuery: '', originalQuery: 'x' }))).toBeNull();
     expect(correctionOf(undefined)).toBeNull();
+  });
+
+  it('offers no correction without the corrected text or with an empty original', () => {
+    expect(correctionOf(pageOf({ originalQuery: 'beatels' }))).toBeNull();
+    expect(correctionOf(pageOf({ correctedQuery: 'beatles', originalQuery: '' }))).toBeNull();
+  });
+
+  it('is loading while the first page is still coming, and empty once it came empty', () => {
+    expect(viewOf({ query: 'dawn', pending: true, failed: false, pages: [] })).toBe('loading');
+    expect(viewOf({ query: 'dawn', pending: false, failed: false, pages: [] })).toBe('empty');
+  });
+
+  it('has no source notes before the first page, and one per source that did not answer', () => {
+    const page = pageOf({
+      providers: [
+        { provider: 'deezer', status: 'ok' },
+        { provider: 'itunes', status: 'timeout' },
+      ],
+    });
+
+    expect(providerNotes(undefined)).toEqual([]);
+    expect(providerNotes(page)).toEqual([
+      strings.search.provider.timeout.failed({ provider: strings.search.provider.itunes.title }),
+    ]);
+  });
+
+  it('announces nothing while idle', () => {
+    expect(announcement('idle', 0, 'complete')).toBe('');
   });
 
   it('flattens pages in server order and filters only by kind', () => {

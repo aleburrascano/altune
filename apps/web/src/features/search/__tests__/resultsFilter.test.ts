@@ -1,6 +1,7 @@
 import type { HitSection } from '@features/search/core/hit';
 import {
   filterOfKind,
+  RESULT_FILTERS,
   SECTION_PREVIEW_COUNT,
   seeAllOffered,
 } from '@features/search/core/resultsFilter';
@@ -18,6 +19,18 @@ function sectionOf(overrides: SectionSpec): HitSection {
   );
   return { kind: 'track', hasMore: false, items, ...rest };
 }
+
+describe('the filter chips', () => {
+  it('offers all, songs, albums, artists and unreleased, in that order', () => {
+    expect(RESULT_FILTERS.map((chip) => chip.value)).toEqual([
+      'all',
+      'track',
+      'album',
+      'artist',
+      'unreleased',
+    ]);
+  });
+});
 
 describe('the filter a kind of result opens', () => {
   it('opens its own filter for a track, an album or an artist', () => {

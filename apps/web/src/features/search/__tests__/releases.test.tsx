@@ -1,6 +1,7 @@
 import type { Hit, RecordType } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
-import { releaseSections } from '@features/search/core/releases';
+import { NO_DETAILS } from '@features/search/core/hit';
+import { discSections, releaseSections } from '@features/search/core/releases';
 import { expectAccessible } from '@testing/axe';
 import { hitListOf, hitOf } from '@testing/searchFakes';
 import { screen, within } from '@testing-library/react';
@@ -30,6 +31,33 @@ const MIXED: readonly Hit[] = [
 function titlesOf(hits: readonly Hit[]): readonly string[] {
   return hits.map((hit) => hit.title);
 }
+
+const SECOND_DISC = 2;
+
+function onDisc(title: string, discNumber: number | null): Hit {
+  return hitOf({ title, details: { ...NO_DETAILS, discNumber } });
+}
+
+describe('the disc sections of an album', () => {
+  it('is one list with no disc heading when every track is on the same disc', () => {
+    const tracks = [onDisc('A', SECOND_DISC), onDisc('B', SECOND_DISC)];
+
+    expect(discSections(tracks)).toEqual([{ disc: null, items: tracks }]);
+  });
+
+  it('is one list for no tracks', () => {
+    expect(discSections([])).toEqual([{ disc: null, items: [] }]);
+  });
+
+  it('groups by disc in the server order when there are two discs', () => {
+    const sections = discSections([onDisc('A', 1), onDisc('B', 1), onDisc('C', SECOND_DISC)]);
+
+    expect(sections.map((section) => [section.disc, titlesOf(section.items)])).toEqual([
+      [1, ['A', 'B']],
+      [SECOND_DISC, ['C']],
+    ]);
+  });
+});
 
 describe('the release groups of an artist', () => {
   it('puts albums and unknown types together, singles with EPs, compilations apart', () => {

@@ -1,5 +1,6 @@
 import {
   anyAcquiring,
+  collapsedText,
   libraryCountText,
   playableOf,
   playableTracks,
@@ -8,6 +9,7 @@ import {
   saveStateOf,
   saveText,
 } from '@features/search/core/owned';
+import { strings } from '@generated/strings';
 import { hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -39,6 +41,41 @@ describe('ownership of a result', () => {
     expect(saveText('unknown')).toBe('In library');
     expect(saveLabel('failed', 'First Light')).toBe('Retry saving First Light');
     expect(saveLabel('saving', 'First Light')).toBe('First Light is downloading');
+  });
+
+  it.each([
+    ['add', strings.search.save.add.action, strings.search.save.add.label({ title: 'T' })],
+    ['saving', strings.search.save.saving.status, strings.search.save.saving.label({ title: 'T' })],
+    ['ready', strings.search.save.saved.status, strings.search.save.saved.label({ title: 'T' })],
+    ['failed', strings.search.save.retry.action, strings.search.save.retry.label({ title: 'T' })],
+    [
+      'unknown',
+      strings.library.track.ready.status,
+      strings.search.save.saved.label({ title: 'T' }),
+    ],
+  ] as const)('words the %s state on the button and for a screen reader', (state, text, label) => {
+    expect(saveText(state)).toBe(text);
+    expect(saveLabel(state, 'T')).toBe(label);
+  });
+
+  it('cannot play a ready track the server gave no library id', () => {
+    expect(playableOf(hitOf({ ownedStatus: 'ready', ownedTrackId: null }))).toBeNull();
+  });
+
+  it('says how many other artists share the name, and nothing when none do', () => {
+    expect(collapsedText(hitOf({ collapsedArtists: TWO }))).toBe(
+      strings.search.collapsed.count.body({ count: TWO }),
+    );
+    expect(collapsedText(hitOf())).toBeNull();
+  });
+
+  it('shows the plain count when the track total is unknown or zero', () => {
+    const plain = strings.search.owned.count.body({ count: TWO });
+
+    expect(libraryCountText(hitOf({ kind: 'album', ownedCount: TWO, trackCount: 0 }))).toBe(plain);
+    expect(libraryCountText(hitOf({ kind: 'album', ownedCount: TWO, trackCount: null }))).toBe(
+      plain,
+    );
   });
 
   it('plays only what the server says is ready in the library', () => {

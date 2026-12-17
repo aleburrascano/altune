@@ -11,6 +11,7 @@ function fromHere(path: string): string {
 }
 
 const DOM_UNIT_TESTS = [
+  'src/features/search/__tests__/queries.test.ts',
   'src/shared/auth/__tests__/authStorage.test.ts',
   'src/shared/devicePrefs/__tests__/themeRoot.test.ts',
   'testing/__tests__/axe.test.ts',

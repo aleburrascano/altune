@@ -1,4 +1,4 @@
-import { applyFavoriteChange, favoriteEntryOf } from '@features/search/core/favorites';
+import { applyFavoriteChange, favoriteEntryOf, isFavorite } from '@features/search/core/favorites';
 import type { FavoriteEntry } from '@features/search/core/hit';
 import { hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
@@ -60,5 +60,16 @@ describe('applyFavoriteChange', () => {
     );
 
     expect(removed).toEqual({ items: [], total: TOTAL - 1 });
+  });
+});
+
+describe('isFavorite', () => {
+  it('is a favourite only when an entry has the result key', () => {
+    expect(isFavorite([{ ...ENTRY, key: 'fav-1' }], hitOf())).toBe(true);
+    expect(isFavorite([{ ...ENTRY, key: 'fav-2' }], hitOf())).toBe(false);
+  });
+
+  it('never matches a result with no key, even to an entry with none', () => {
+    expect(isFavorite([{ ...ENTRY, key: '' }], hitOf({ favoriteKey: '' }))).toBe(false);
   });
 });
