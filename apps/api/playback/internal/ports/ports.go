@@ -25,7 +25,7 @@ type RateLimitMetrics interface {
 }
 
 type NowPlayingTrack struct {
-	Id                string
+	Id                ids.TrackId
 	Title             string
 	Artist            string
 	ArtworkURL        *string
@@ -38,7 +38,7 @@ type TrackSource interface {
 }
 
 type NowPlayingReader interface {
-	Lookup(ctx context.Context, userId ids.UserId, trackId string) (*NowPlayingTrack, error)
+	Lookup(ctx context.Context, userId ids.UserId, trackId domain.TrackID) (*NowPlayingTrack, error)
 }
 
 type EnrichmentMetrics interface {

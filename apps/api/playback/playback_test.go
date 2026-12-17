@@ -25,7 +25,7 @@ import (
 type titledTracks struct{ title string }
 
 func (s titledTracks) NowPlayingTrack(_ context.Context, _ ids.UserId, id ids.TrackId) (*playback.NowPlayingTrack, error) {
-	return &playback.NowPlayingTrack{Id: id.String(), Title: s.title, Artist: "The Stub", AcquisitionStatus: "ready"}, nil
+	return &playback.NowPlayingTrack{Id: id, Title: s.title, Artist: "The Stub", AcquisitionStatus: "ready"}, nil
 }
 
 func unreachablePool(t *testing.T) *pgxpool.Pool {

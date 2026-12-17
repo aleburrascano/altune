@@ -11,6 +11,7 @@ import (
 	"altune/api/shared/requestuser"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,11 +25,15 @@ const (
 
 type artworkNowPlaying struct{}
 
-func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string) (*ports.NowPlayingTrack, error) {
+func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
+	id, err := ids.ParseTrackId(string(trackId))
+	if err != nil {
+		return nil, fmt.Errorf("parse the fake's track id: %w", err)
+	}
 	artwork := "https://cdn.example.com/art/ok-computer.jpg"
 	duration := 233.5
 	return &ports.NowPlayingTrack{
-		Id:                trackId,
+		Id:                id,
 		Title:             "Paranoid Android",
 		Artist:            "Radiohead",
 		ArtworkURL:        &artwork,
@@ -107,8 +112,12 @@ func TestWire_QueueStateWithACurrentTrackConformsToTheSchema(t *testing.T) {
 
 type bareNowPlaying struct{}
 
-func (bareNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string) (*ports.NowPlayingTrack, error) {
-	return &ports.NowPlayingTrack{Id: trackId, Title: "Untitled", Artist: "Unknown", AcquisitionStatus: "pending"}, nil
+func (bareNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
+	id, err := ids.ParseTrackId(string(trackId))
+	if err != nil {
+		return nil, fmt.Errorf("parse the fake's track id: %w", err)
+	}
+	return &ports.NowPlayingTrack{Id: id, Title: "Untitled", Artist: "Unknown", AcquisitionStatus: "pending"}, nil
 }
 
 func TestWire_QueueStateWithACurrentTrackWithoutArtworkOrDuration(t *testing.T) {

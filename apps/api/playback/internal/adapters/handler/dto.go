@@ -125,7 +125,7 @@ func nonNil(values []domain.TrackID) []domain.TrackID {
 
 func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
 	return &currentTrackResponse{
-		Id:                domain.TrackID(c.Id),
+		Id:                domain.TrackID(c.Id.String()),
 		Title:             c.Title,
 		Artist:            c.Artist,
 		ArtworkURL:        c.ArtworkURL,

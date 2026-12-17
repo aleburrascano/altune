@@ -86,7 +86,7 @@ func newScriptedReader(t *testing.T, clock func() time.Time) *scriptedReader {
 }
 
 func (s *scriptedReader) look(trackId string) error {
-	_, err := s.reader.Lookup(s.t.Context(), s.user, trackId)
+	_, err := s.reader.Lookup(s.t.Context(), s.user, domain.TrackID(trackId))
 	return errtest.Surface(err)
 }
 

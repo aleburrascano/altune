@@ -57,12 +57,12 @@ func (r *recordingRepo) DeleteForUser(_ context.Context, _ ids.UserId) error {
 
 type absentNowPlaying struct{}
 
-func (absentNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ string) (*ports.NowPlayingTrack, error) {
+func (absentNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ domain.TrackID) (*ports.NowPlayingTrack, error) {
 	return nil, domain.ErrNowPlayingTrackNotFound
 }
 
 type nowPlayingReader interface {
-	Lookup(ctx context.Context, userId ids.UserId, trackId string) (*ports.NowPlayingTrack, error)
+	Lookup(ctx context.Context, userId ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error)
 }
 
 type sourceDTO struct {
@@ -373,7 +373,7 @@ func TestHandleSave_IdlessPlaylistLegacySourceIdIsStoredAsNoSource(t *testing.T)
 
 type failingNowPlaying struct{}
 
-func (failingNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ string) (*ports.NowPlayingTrack, error) {
+func (failingNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ domain.TrackID) (*ports.NowPlayingTrack, error) {
 	return nil, errors.New("lookup now-playing track: context deadline exceeded")
 }
 

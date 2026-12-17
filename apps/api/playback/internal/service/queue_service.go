@@ -79,7 +79,7 @@ func (s *QueueService) ResumeView(ctx context.Context, userId ids.UserId) (*Resu
 		return view, nil
 	}
 
-	current, err := s.nowPlaying.Lookup(ctx, userId, string(trackId))
+	current, err := s.nowPlaying.Lookup(ctx, userId, trackId)
 	if errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
 		return view, nil
 	}

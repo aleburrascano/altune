@@ -37,9 +37,9 @@ func MustNewNowPlayingReader(tracks ports.TrackSource) *NowPlayingReader {
 func (r *NowPlayingReader) Lookup(
 	ctx context.Context,
 	userId ids.UserId,
-	trackId string,
+	trackId domain.TrackID,
 ) (*ports.NowPlayingTrack, error) {
-	id, err := ids.ParseTrackId(trackId)
+	id, err := ids.ParseTrackId(string(trackId))
 	if err != nil {
 		slog.WarnContext(ctx, "now_playing.malformed_track_id",
 			"raw_len", len(trackId), logging.KeyError, err)

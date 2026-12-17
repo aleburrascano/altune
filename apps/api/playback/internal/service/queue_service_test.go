@@ -26,14 +26,14 @@ type erroringNowPlaying struct {
 	err error
 }
 
-func (f *erroringNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ string) (*ports.NowPlayingTrack, error) {
+func (f *erroringNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ domain.TrackID) (*ports.NowPlayingTrack, error) {
 	return nil, f.err
 }
 
 func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
 	repo := memory.NewQueueStateRepo()
-	reader := &fakeNowPlaying{Tracks: map[string]*ports.NowPlayingTrack{
-		string(trk("y")): {Id: string(trk("y")), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"},
+	reader := &fakeNowPlaying{Tracks: map[domain.TrackID]*ports.NowPlayingTrack{
+		trk("y"): {Id: trkId("y"), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"},
 	}}
 	svc := service.MustNewQueueService(repo, reader, clock.Now)
 	user := testUser()
@@ -53,14 +53,14 @@ func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
 	if view.CurrentTrack == nil {
 		t.Fatal("expected current track to be embedded")
 	}
-	if domain.TrackID(view.CurrentTrack.Id) != trk("y") || view.CurrentTrack.Title != "Track Y" {
+	if view.CurrentTrack.Id != trkId("y") || view.CurrentTrack.Title != "Track Y" {
 		t.Errorf("wrong current track embedded: %+v", view.CurrentTrack)
 	}
 }
 
 func TestQueueService_ResumeView_UnknownTrackOmitsCurrentTrackWithoutFailing(t *testing.T) {
 	repo := memory.NewQueueStateRepo()
-	readerKnowingNoTracks := &fakeNowPlaying{Tracks: map[string]*ports.NowPlayingTrack{}}
+	readerKnowingNoTracks := &fakeNowPlaying{Tracks: map[domain.TrackID]*ports.NowPlayingTrack{}}
 	svc := service.MustNewQueueService(repo, readerKnowingNoTracks, clock.Now)
 	user := testUser()
 
@@ -172,7 +172,7 @@ func TestQueueService_ResumeView_CanceledLookupDegradesButKeepsResume(t *testing
 
 func TestQueueService_ResumeView_UnsavedEmptyQueueOmitsCurrentTrack(t *testing.T) {
 	repo := memory.NewQueueStateRepo()
-	reader := &fakeNowPlaying{Tracks: map[string]*ports.NowPlayingTrack{}}
+	reader := &fakeNowPlaying{Tracks: map[domain.TrackID]*ports.NowPlayingTrack{}}
 	svc := service.MustNewQueueService(repo, reader, clock.Now)
 	userWithNoSavedQueue := testUser()
 
@@ -594,9 +594,13 @@ type countingNowPlaying struct {
 	calls int
 }
 
-func (c *countingNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string) (*ports.NowPlayingTrack, error) {
+func (c *countingNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
 	c.calls++
-	return &ports.NowPlayingTrack{Id: trackId, Title: "Track " + trackId}, nil
+	id, err := ids.ParseTrackId(string(trackId))
+	if err != nil {
+		return nil, fmt.Errorf("parse the fake's track id: %w", err)
+	}
+	return &ports.NowPlayingTrack{Id: id, Title: "Track " + string(trackId)}, nil
 }
 
 func TestQueueService_ResumeView_LooksUpTheNowPlayingTrackWhilePlaying(t *testing.T) {
@@ -616,7 +620,7 @@ func TestQueueService_ResumeView_LooksUpTheNowPlayingTrackWhilePlaying(t *testin
 	if reader.calls != 1 {
 		t.Errorf("nowPlaying.Lookup calls = %d, want 1 while a track is playing", reader.calls)
 	}
-	if view.CurrentTrack == nil || domain.TrackID(view.CurrentTrack.Id) != trk("y") {
+	if view.CurrentTrack == nil || view.CurrentTrack.Id != trkId("y") {
 		t.Errorf("current track = %+v, want the playing track %s embedded", view.CurrentTrack, trk("y"))
 	}
 	if view.CurrentTrackUnavailable {

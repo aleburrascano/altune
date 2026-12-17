@@ -130,11 +130,11 @@ func (m *recordingMetrics) EnrichmentBreakerOpened()   { m.count(&m.breakerOpene
 func (m *recordingMetrics) EnrichmentBreakerClosed()   { m.count(&m.breakerClosed) }
 
 type nowPlayingLookup interface {
-	Lookup(ctx context.Context, userId ids.UserId, trackId string) (*ports.NowPlayingTrack, error)
+	Lookup(ctx context.Context, userId ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error)
 }
 
 func lookup(ctx context.Context, reader nowPlayingLookup, user ids.UserId) (*ports.NowPlayingTrack, error) {
-	track, err := reader.Lookup(ctx, user, ids.Real().String())
+	track, err := reader.Lookup(ctx, user, domain.TrackID(ids.Real().String()))
 	return track, errtest.Surface(err)
 }
 
@@ -251,7 +251,7 @@ func TestLookup_AbsentTrackIsNotAnEnrichmentFailureAndNeverTripsTheBreaker(t *te
 }
 
 func TestLookup_ReturnsTheSourcesTrack(t *testing.T) {
-	want := &ports.NowPlayingTrack{Id: ids.Real().String(), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
+	want := &ports.NowPlayingTrack{Id: ids.TrackIdFromUUID(ids.Real()), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
 	reader := newReader(sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) { return want, nil }), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
 
 	got, err := lookup(t.Context(), reader, testUser())
@@ -269,7 +269,7 @@ func TestLookup_PassesTheParsedIdAndUserToTheSource(t *testing.T) {
 		gotUser, gotId = userId, trackId
 	}), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
 
-	if _, err := reader.Lookup(t.Context(), user, strings.ToUpper(id.String())); err != nil {
+	if _, err := reader.Lookup(t.Context(), user, domain.TrackID(strings.ToUpper(id.String()))); err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
 	if gotUser != user || gotId.String() != id.String() {

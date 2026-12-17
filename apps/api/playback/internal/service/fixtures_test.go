@@ -23,6 +23,10 @@ func trk(name string) domain.TrackID {
 	return domain.TrackID(idstest.Named(name).String())
 }
 
+func trkId(name string) ids.TrackId {
+	return ids.TrackIdFromUUID(idstest.Named(name))
+}
+
 func joinIDs(trackIds []domain.TrackID) string {
 	parts := make([]string, len(trackIds))
 	for i, id := range trackIds {
@@ -36,10 +40,10 @@ func testUser() ids.UserId {
 }
 
 type fakeNowPlaying struct {
-	Tracks map[string]*ports.NowPlayingTrack
+	Tracks map[domain.TrackID]*ports.NowPlayingTrack
 }
 
-func (f *fakeNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string) (*ports.NowPlayingTrack, error) {
+func (f *fakeNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
 	track, ok := f.Tracks[trackId]
 	if !ok {
 		return nil, domain.ErrNowPlayingTrackNotFound
