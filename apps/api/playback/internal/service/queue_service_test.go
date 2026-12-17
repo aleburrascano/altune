@@ -315,8 +315,8 @@ func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
 func TestNewQueueService_RefusesANilClock(t *testing.T) {
 	svc, err := service.NewQueueService(memory.NewQueueStateRepo(), &fakeNowPlaying{}, nil)
 
-	if !errors.Is(err, service.ErrQueueClockRequired) || svc != nil {
-		t.Fatalf("NewQueueService(nil clock) = (%v, %v), want ErrQueueClockRequired and no service", svc, err)
+	if !errors.Is(err, ports.ErrCollaboratorRequired) || svc != nil {
+		t.Fatalf("NewQueueService(nil clock) = (%v, %v), want ErrCollaboratorRequired and no service", svc, err)
 	}
 	if !strings.Contains(err.Error(), "NewQueueService") {
 		t.Fatalf("error %q does not name the constructor", err)

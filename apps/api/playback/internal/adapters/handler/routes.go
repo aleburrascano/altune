@@ -9,7 +9,6 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
-	"errors"
 	"fmt"
 	"net/http"
 
@@ -21,19 +20,14 @@ type QueueHandler struct {
 	limiter func(http.Handler) http.Handler
 }
 
-var (
-	ErrCollaboratorRequired = errors.New("handler: a required collaborator is missing")
-	ErrClockRequired        = errors.New("handler: the queue handler requires a clock")
-)
-
 func NewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now clock.Func, metrics ports.RateLimitMetrics) (*QueueHandler, error) {
 	switch {
 	case svc == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", ports.ErrCollaboratorRequired)
 	case now == nil:
-		return nil, fmt.Errorf("NewQueueHandler: %w", ErrClockRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", ports.ErrCollaboratorRequired)
 	case metrics == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", ports.ErrCollaboratorRequired)
 	}
 	return &QueueHandler{svc: svc, limiter: newUserRateLimiter(limit, now, metrics)}, nil
 }

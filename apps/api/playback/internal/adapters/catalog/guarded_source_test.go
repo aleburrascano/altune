@@ -189,19 +189,19 @@ func TestNewNowPlayingReader_RequiresItsMetricsClockAndTimeout(t *testing.T) {
 		"track source": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(nil, noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
 			return errtest.Surface(err)
-		}, domain.ErrCollaboratorRequired},
+		}, ports.ErrCollaboratorRequired},
 		"metrics": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(absentSource(), nil, sharedclock.Now, defaultLookupTimeout)
 			return errtest.Surface(err)
-		}, domain.ErrCollaboratorRequired},
+		}, ports.ErrCollaboratorRequired},
 		"clock": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(absentSource(), noopEnrichmentMetrics{}, nil, defaultLookupTimeout)
 			return errtest.Surface(err)
-		}, domain.ErrClockRequired},
+		}, ports.ErrCollaboratorRequired},
 		"timeout": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(absentSource(), noopEnrichmentMetrics{}, sharedclock.Now, 0)
 			return errtest.Surface(err)
-		}, domain.ErrInvalidTimeout},
+		}, guardedcatalog.ErrInvalidTimeout},
 	}
 	for name, tt := range cases {
 		t.Run(name, func(t *testing.T) {

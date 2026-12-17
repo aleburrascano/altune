@@ -17,11 +17,9 @@ type NowPlayingReader struct {
 	tracks ports.TrackSource
 }
 
-var ErrNowPlayingCollaboratorRequired = errors.New("nowplaying: a required collaborator is missing")
-
 func NewNowPlayingReader(tracks ports.TrackSource) (*NowPlayingReader, error) {
 	if tracks == nil {
-		return nil, fmt.Errorf("NewNowPlayingReader: the track source: %w", ErrNowPlayingCollaboratorRequired)
+		return nil, fmt.Errorf("NewNowPlayingReader: the track source: %w", ports.ErrCollaboratorRequired)
 	}
 	return &NowPlayingReader{tracks: tracks}, nil
 }

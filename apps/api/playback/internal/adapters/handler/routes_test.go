@@ -494,13 +494,13 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 	}{
 		"service": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(nil, handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
-		}, handler.ErrCollaboratorRequired},
+		}, ports.ErrCollaboratorRequired},
 		"clock": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(svc, handler.DefaultQueueSaveLimit(), nil, noopRateLimitMetrics{})
-		}, handler.ErrClockRequired},
+		}, ports.ErrCollaboratorRequired},
 		"metrics": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(svc, handler.DefaultQueueSaveLimit(), clock.Now, nil)
-		}, handler.ErrCollaboratorRequired},
+		}, ports.ErrCollaboratorRequired},
 	}
 	for name, tt := range cases {
 		t.Run(name, func(t *testing.T) {

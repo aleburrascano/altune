@@ -18,11 +18,9 @@ type QueueService struct {
 	now        clock.Func
 }
 
-var ErrQueueClockRequired = errors.New("queue: the queue service requires a clock")
-
 func NewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) (*QueueService, error) {
 	if now == nil {
-		return nil, fmt.Errorf("NewQueueService: %w", ErrQueueClockRequired)
+		return nil, fmt.Errorf("NewQueueService: the clock: %w", ports.ErrCollaboratorRequired)
 	}
 	return &QueueService{repo: repo, nowPlaying: nowPlaying, now: now}, nil
 }
