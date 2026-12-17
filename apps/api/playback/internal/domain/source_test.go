@@ -7,11 +7,13 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/requestuser"
 	"encoding/json"
+	"math/rand"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"testing/quick"
 )
 
 type sourceDTO struct {
@@ -89,17 +91,19 @@ func TestQueueSource_RoundTrip(t *testing.T) {
 	}
 }
 
+var unreadableTokens = map[string]string{
+	"empty":                     "",
+	"unknown kind":              "mixtape:7",
+	"malformed search":          "search:%ZZ",
+	"malformed playlist id":     "playlist:%ZZ:name",
+	"malformed playlist name":   "playlist:abc:%ZZ",
+	"idless playlist":           "playlist:",
+	"idless playlist, no name":  "playlist::",
+	"idless playlist with name": "playlist::Road+trip",
+}
+
 func TestParseQueueSource_UnreadableTokensReadAsNoSource(t *testing.T) {
-	for name, token := range map[string]string{
-		"empty":                     "",
-		"unknown kind":              "mixtape:7",
-		"malformed search":          "search:%ZZ",
-		"malformed playlist id":     "playlist:%ZZ:name",
-		"malformed playlist name":   "playlist:abc:%ZZ",
-		"idless playlist":           "playlist:",
-		"idless playlist, no name":  "playlist::",
-		"idless playlist with name": "playlist::Road+trip",
-	} {
+	for name, token := range unreadableTokens {
 		t.Run(name, func(t *testing.T) {
 			if got := sourceRead(t, token); got != nil {
 				t.Errorf("stored source_id %q read back as %+v, want no source", token, got)
@@ -340,15 +344,17 @@ func FuzzQueueSourceCodecMatchesNetURL(f *testing.F) {
 	f.Fuzz(assertCodecMatchesNetURL)
 }
 
+var storedSources = map[string]domain.QueueSource{
+	"playlist:7c9e6679-7425-40de-944b-e07fc1f90ae7:Road+trip": {Kind: "playlist", PlaylistId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", Name: "Road trip"},
+	"playlist:a%3Ab:Best+of%3A+2019":                          {Kind: "playlist", PlaylistId: "a:b", Name: "Best of: 2019"},
+	"playlist:42:Caf%C3%A9+%E6%9D%B1%E4%BA%AC+%F0%9F%8E%B5":   {Kind: "playlist", PlaylistId: "42", Name: "Café 東京 🎵"},
+	"search:sigur+r%C3%B3s":                                   {Kind: "search", Query: "sigur rós"},
+	"search:AC%2FDC+%26+friends":                              {Kind: "search", Query: "AC/DC & friends"},
+	"search:100%25+pure~":                                     {Kind: "search", Query: "100% pure~"},
+}
+
 func TestStoredSourceIdsStillReadAsTheSameSource(t *testing.T) {
-	for stored, want := range map[string]domain.QueueSource{
-		"playlist:7c9e6679-7425-40de-944b-e07fc1f90ae7:Road+trip": {Kind: "playlist", PlaylistId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", Name: "Road trip"},
-		"playlist:a%3Ab:Best+of%3A+2019":                          {Kind: "playlist", PlaylistId: "a:b", Name: "Best of: 2019"},
-		"playlist:42:Caf%C3%A9+%E6%9D%B1%E4%BA%AC+%F0%9F%8E%B5":   {Kind: "playlist", PlaylistId: "42", Name: "Café 東京 🎵"},
-		"search:sigur+r%C3%B3s":                                   {Kind: "search", Query: "sigur rós"},
-		"search:AC%2FDC+%26+friends":                              {Kind: "search", Query: "AC/DC & friends"},
-		"search:100%25+pure~":                                     {Kind: "search", Query: "100% pure~"},
-	} {
+	for stored, want := range storedSources {
 		if got := sourceRead(t, stored); got == nil || *got != *dtoOf(want) {
 			t.Errorf("stored source_id %q read as %+v, want %+v", stored, got, want)
 		}
@@ -356,6 +362,64 @@ func TestStoredSourceIdsStillReadAsTheSameSource(t *testing.T) {
 			t.Errorf("%+v now stores as %q, existing rows hold %q", want, got, stored)
 		}
 	}
+}
+
+func roundTripsAs(source, want domain.QueueSource) bool {
+	token, err := domain.FormatQueueSource(source, "")
+	return err == nil && domain.ParseQueueSource(token) == want
+}
+
+func TestQueueSource_EveryNamedSourceRoundTrips(t *testing.T) {
+	properties := map[string]any{
+		"playlist": func(id, name string) bool {
+			source := domain.QueueSource{Kind: domain.SourceKindPlaylist, PlaylistId: domain.PlaylistID(id), Name: name}
+			if id == "" {
+				return roundTripsAs(source, domain.QueueSource{})
+			}
+			return roundTripsAs(source, source)
+		},
+		"search": func(query string) bool {
+			source := domain.QueueSource{Kind: domain.SourceKindSearch, Query: query}
+			return roundTripsAs(source, source)
+		},
+	}
+	for name, property := range properties {
+		t.Run(name, func(t *testing.T) {
+			config := &quick.Config{MaxCount: 2000, Rand: rand.New(rand.NewSource(1))}
+
+			err := quick.Check(property, config)
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func FuzzParseQueueSource(f *testing.F) {
+	for _, token := range unreadableTokens {
+		f.Add(token)
+	}
+	for token := range storedSources {
+		f.Add(token)
+	}
+	for _, seed := range codecSeeds {
+		f.Add("search:" + seed)
+		f.Add("playlist:" + seed + ":" + seed)
+	}
+	f.Fuzz(func(t *testing.T, token string) {
+		source := domain.ParseQueueSource(domain.SourceID(token))
+		if source.IsZero() {
+			return
+		}
+
+		formatted, err := domain.FormatQueueSource(source, "")
+		if err != nil {
+			t.Fatalf("%q parsed to %+v, which does not format: %v", token, source, err)
+		}
+		if again := domain.ParseQueueSource(formatted); again != source {
+			t.Fatalf("%q parsed to %+v, formats to %q, which parses to %+v", token, source, formatted, again)
+		}
+	})
 }
 
 type noopRateLimitMetrics struct{}
