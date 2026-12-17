@@ -28,6 +28,7 @@ var (
 	errBudgetNeedsHost = errors.New("ytminnertube: a budget needs a redis client")
 	errSleeperRequired = errors.New("ytminnertube: the budget requires a sleeper")
 	errClockRequired   = errors.New("ytminnertube: the budget requires a clock")
+	errSettingsMissing = errors.New("ytminnertube: the budget requires a positive MinInterval and Cooldown")
 )
 
 var reserveScript = goredis.NewScript(`
@@ -59,14 +60,14 @@ type Settings struct {
 	Cooldown    time.Duration
 }
 
-type sharedBudget struct {
+type Budget struct {
 	redis    *goredis.Client
 	settings Settings
 	now      clock.Func
 	sleep    clock.Sleeper
 }
 
-func NewBudget(client *goredis.Client, settings Settings, now clock.Func, sleep clock.Sleeper) (*sharedBudget, error) {
+func NewBudget(client *goredis.Client, settings Settings, now clock.Func, sleep clock.Sleeper) (*Budget, error) {
 	if client == nil {
 		return nil, errBudgetNeedsHost
 	}
@@ -76,10 +77,13 @@ func NewBudget(client *goredis.Client, settings Settings, now clock.Func, sleep 
 	if sleep == nil {
 		return nil, fmt.Errorf("NewBudget: %w", errSleeperRequired)
 	}
-	return &sharedBudget{redis: client, settings: settings, now: now, sleep: sleep}, nil
+	if settings.MinInterval <= 0 || settings.Cooldown <= 0 {
+		return nil, fmt.Errorf("NewBudget: %w", errSettingsMissing)
+	}
+	return &Budget{redis: client, settings: settings, now: now, sleep: sleep}, nil
 }
 
-func (b *sharedBudget) Wait(ctx context.Context) error {
+func (b *Budget) Wait(ctx context.Context) error {
 	reply, err := b.reserve(ctx)
 	if err != nil {
 		return fmt.Errorf("ytminnertube: reserve a slot: %w", err)
@@ -90,7 +94,7 @@ func (b *sharedBudget) Wait(ctx context.Context) error {
 	return b.sleep(ctx, time.Duration(reply)*time.Millisecond)
 }
 
-func (b *sharedBudget) reserve(ctx context.Context) (int64, error) {
+func (b *Budget) reserve(ctx context.Context) (int64, error) {
 	commandCtx, cancel := context.WithTimeout(ctx, redisCommandDeadline)
 	defer cancel()
 	reply, err := reserveScript.Run(commandCtx, b.redis, []string{budgetKey}, b.settings.MinInterval.Milliseconds(), b.maxWaitMillis(ctx)).Int64()
@@ -100,7 +104,7 @@ func (b *sharedBudget) reserve(ctx context.Context) (int64, error) {
 	return reply, nil
 }
 
-func (b *sharedBudget) maxWaitMillis(ctx context.Context) int64 {
+func (b *Budget) maxWaitMillis(ctx context.Context) int64 {
 	deadline, ok := ctx.Deadline()
 	if !ok {
 		return unlimitedWaitMillis
@@ -108,7 +112,7 @@ func (b *sharedBudget) maxWaitMillis(ctx context.Context) int64 {
 	return max((deadline.Sub(b.now()) - minRequestTime).Milliseconds(), 0)
 }
 
-func (b *sharedBudget) CoolDown(ctx context.Context) error {
+func (b *Budget) CoolDown(ctx context.Context) error {
 	commandCtx, cancel := background.Detach(ctx, redisCommandDeadline)
 	defer cancel()
 	if err := coolScript.Run(commandCtx, b.redis, []string{budgetKey}, b.settings.Cooldown.Milliseconds()).Err(); err != nil {
@@ -117,7 +121,7 @@ func (b *sharedBudget) CoolDown(ctx context.Context) error {
 	return nil
 }
 
-func (b *sharedBudget) Transport(base http.RoundTripper) http.RoundTripper {
+func (b *Budget) Transport(base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = egress.NewGuardedTransport()
 	}
@@ -125,7 +129,7 @@ func (b *sharedBudget) Transport(base http.RoundTripper) http.RoundTripper {
 }
 
 type budgetTransport struct {
-	budget *sharedBudget
+	budget *Budget
 	base   http.RoundTripper
 }
 

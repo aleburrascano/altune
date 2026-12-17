@@ -500,14 +500,14 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 func TestCanaryYTMClient_ACooldownAnotherInstanceRecordedInRedisHoldsItsSearches(t *testing.T) {
 	redis := goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
 	t.Cleanup(func() { _ = redis.Close() })
-	otherInstance, err := outbound.NewYouTubeMusicBudget(redis, outbound.YouTubeMusicBudgetSettings{Cooldown: time.Hour}, clock.Now, clock.Sleep)
+	otherInstance, err := outbound.NewYouTubeMusicBudget(redis, outbound.YouTubeMusicBudgetSettings{MinInterval: time.Millisecond, Cooldown: time.Hour}, clock.Now, clock.Sleep)
 	if err != nil {
 		t.Fatalf("budget for the other instance: %v", err)
 	}
 	if err := otherInstance.CoolDown(t.Context()); err != nil {
 		t.Fatalf("record the cooldown: %v", err)
 	}
-	sources, err := download.LiveSources(t.Context(), download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, redis, outbound.DefaultTransport(), newClient)
+	sources, err := download.LiveSources(t.Context(), download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second, YtmInnerTubeMinInterval: time.Millisecond, YtmInnerTubeCooldown: time.Hour}, redis, outbound.DefaultTransport(), newClient)
 	if err != nil {
 		t.Fatalf("LiveSources with redis: %v", err)
 	}

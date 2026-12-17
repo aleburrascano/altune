@@ -18,12 +18,7 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 )
 
-const (
-	budgetRedisKey = "ytminnertube:budget"
-	minIntervalVar = "YTM_INNERTUBE_MIN_INTERVAL"
-	cooldownVar    = "YTM_INNERTUBE_COOLDOWN"
-	redisURLVar    = "REDIS_URL"
-)
+const budgetRedisKey = "ytminnertube:budget"
 
 type budgetCaller interface {
 	Wait(ctx context.Context) error
@@ -35,11 +30,33 @@ func budgetOn(t *testing.T, server *miniredis.Miniredis, settings youtubemusic.S
 	t.Helper()
 	client := goredis.NewClient(&goredis.Options{Addr: server.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
+	if settings.MinInterval == 0 {
+		settings.MinInterval = time.Millisecond
+	}
+	if settings.Cooldown == 0 {
+		settings.Cooldown = time.Minute
+	}
 	budget, err := youtubemusic.NewBudget(client, settings, clock.Now, clock.Sleep)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return budget
+}
+
+func TestNewBudget_RefusesASettingThatWouldPaceNothing(t *testing.T) {
+	client := goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	for name, settings := range map[string]youtubemusic.Settings{
+		"no interval": {Cooldown: time.Minute},
+		"no cooldown": {MinInterval: time.Second},
+		"negative":    {MinInterval: -time.Second, Cooldown: time.Minute},
+	} {
+		budget, err := youtubemusic.NewBudget(client, settings, clock.Now, clock.Sleep)
+
+		if err == nil || budget != nil {
+			t.Errorf("%s: NewBudget = (%v, %v), want a refusal so a missing setting never paces nothing", name, budget, err)
+		}
+	}
 }
 
 type retryingBase struct{ http.RoundTripper }
@@ -169,7 +186,7 @@ func TestBudget_WaitsThroughTheSleeperItWasGiven(t *testing.T) {
 	client := goredis.NewClient(&goredis.Options{Addr: server.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
 	var asked []time.Duration
-	budget, err := youtubemusic.NewBudget(client, youtubemusic.Settings{MinInterval: time.Hour}, clock.Now, func(_ context.Context, d time.Duration) error {
+	budget, err := youtubemusic.NewBudget(client, youtubemusic.Settings{MinInterval: time.Hour, Cooldown: time.Minute}, clock.Now, func(_ context.Context, d time.Duration) error {
 		asked = append(asked, d)
 		return nil
 	})
