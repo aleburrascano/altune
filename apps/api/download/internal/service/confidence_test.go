@@ -12,6 +12,8 @@ import (
 	"altune/api/shared/music"
 	"context"
 	"testing"
+
+	"pgregory.net/rapid"
 )
 
 const (
@@ -206,6 +208,99 @@ func TestScoreConfidence_AnUnknownVerdictScoresFromZeroToTheUnknownCap(t *testin
 	}
 	if got := service.ScoreConfidence(highest, 204); got != unknownCap {
 		t.Errorf("highest unknown score = %v, want the unknown cap %v that a weak soft match falls to: a constant change that splits them needs the cap back", got, unknownCap)
+	}
+}
+
+func drawUnmatchedEvidence(t *rapid.T) domain.AcquisitionEvidence {
+	e := domain.AcquisitionEvidence{
+		Verdict:  rapid.SampledFrom([]string{"", "unknown", "other_version", "different_song", "contradicted", "not-a-verdict"}).Draw(t, "verdict"),
+		Channel:  rapid.SampledFrom([]string{channelTopic, channelArtist, channelOther, ""}).Draw(t, "channel"),
+		Resolved: rapid.Bool().Draw(t, "resolved"),
+	}
+	if rapid.Bool().Draw(t, "length known") {
+		e.DurationDeltaSeconds = secs(rapid.Float64Range(-600, 600).Draw(t, "delta"))
+	}
+	if rapid.Bool().Draw(t, "qualified") {
+		e.Qualifiers = []string{"live"}
+	}
+	return e
+}
+
+func drawTrackSeconds(t *rapid.T) float64 {
+	return rapid.Float64Range(30, 900).Draw(t, "track seconds")
+}
+
+func TestScoreConfidence_AnUnmatchedFileScoresWithinZeroAndTheUnknownCap(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		e := drawUnmatchedEvidence(t)
+
+		if score := service.ScoreConfidence(e, drawTrackSeconds(t)); score < 0 || score > 0.8 {
+			t.Fatalf("unmatched score %v for %+v, want within [0, 0.8], the unknown cap", score, e)
+		}
+	})
+}
+
+func TestScoreConfidence_AFingerprintMatchNeverScoresBelowAnUnmatchedFile(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		track := drawTrackSeconds(t)
+		unmatched := service.ScoreConfidence(drawUnmatchedEvidence(t), track)
+		verdict := rapid.SampledFrom([]string{"hard", "soft"}).Draw(t, "verdict")
+
+		matched := service.ScoreConfidence(domain.AcquisitionEvidence{Verdict: verdict, AcoustIDScore: rapid.Float64Range(0, 1).Draw(t, "score")}, track)
+
+		if matched < unmatched || matched > 0.95 {
+			t.Fatalf("%s match scored %v against unmatched %v, want at least the unmatched score and at most 0.95", verdict, matched, unmatched)
+		}
+	})
+}
+
+func TestScoreConfidence_TheScoreNeverRisesAsTheLengthGapGrows(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		e, track := drawUnmatchedEvidence(t), drawTrackSeconds(t)
+		near := rapid.Float64Range(0, 600).Draw(t, "gap")
+		far := near + rapid.Float64Range(0, 300).Draw(t, "more off")
+		sign := rapid.SampledFrom([]float64{-1, 1}).Draw(t, "sign")
+		e.DurationDeltaSeconds = secs(sign * near)
+		farther := e
+		farther.DurationDeltaSeconds = secs(sign * far)
+
+		if before, after := service.ScoreConfidence(e, track), service.ScoreConfidence(farther, track); after > before {
+			t.Fatalf("score rose from %v to %v as the length gap grew from %v to %v", before, after, near, far)
+		}
+	})
+}
+
+func TestScoreConfidence_OnlyTheSizeOfTheLengthGapCounts(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		e, track := drawUnmatchedEvidence(t), drawTrackSeconds(t)
+		gap := rapid.Float64Range(0, 600).Draw(t, "gap")
+		short, long := e, e
+		short.DurationDeltaSeconds, long.DurationDeltaSeconds = secs(-gap), secs(gap)
+
+		if a, b := service.ScoreConfidence(short, track), service.ScoreConfidence(long, track); a != b {
+			t.Fatalf("a file %v s short scored %v and one %v s long scored %v, want the same", gap, a, gap, b)
+		}
+	})
+}
+
+func TestScoreConfidence_ATrustedChannelAResolvedCandidateAndNoQualifierNeverLowerTheScore(t *testing.T) {
+	better := map[string]func(*domain.AcquisitionEvidence){
+		"topic channel": func(e *domain.AcquisitionEvidence) { e.Channel = channelTopic },
+		"resolved":      func(e *domain.AcquisitionEvidence) { e.Resolved = true },
+		"no qualifier":  func(e *domain.AcquisitionEvidence) { e.Qualifiers = nil },
+	}
+	for name, improve := range better {
+		t.Run(name, func(t *testing.T) {
+			rapid.Check(t, func(t *rapid.T) {
+				e, track := drawUnmatchedEvidence(t), drawTrackSeconds(t)
+				improved := e
+				improve(&improved)
+
+				if before, after := service.ScoreConfidence(e, track), service.ScoreConfidence(improved, track); after < before {
+					t.Fatalf("%s scored %v, below %v for %+v", name, after, before, e)
+				}
+			})
+		})
 	}
 }
 
