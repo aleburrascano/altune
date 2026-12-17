@@ -118,20 +118,15 @@ func NewClient(name string, policy Policy, transport http.RoundTripper) (*http.C
 }
 
 func NewCappedClient(name string, policy Policy, transport http.RoundTripper, bodyCap int64) (*http.Client, error) {
-	if name == "" {
-		return nil, ErrClientNameRequired
+	client, err := NewClient(name, policy, transport)
+	if err != nil {
+		return nil, err
 	}
 	if bodyCap <= 0 {
 		return nil, fmt.Errorf("outbound client %s: %w", name, ErrBodyCapNotPositive)
 	}
-	if err := checkClient(name, policy); err != nil {
-		return nil, err
-	}
-	stated, err := policy.transportFor(name, transport)
-	if err != nil {
-		return nil, fmt.Errorf("outbound client %s: %w", name, err)
-	}
-	return &http.Client{Timeout: policy.Timeout, Transport: newBodyCapTransport(stated, bodyCap)}, nil
+	client.Transport = newBodyCapTransport(client.Transport, bodyCap)
+	return client, nil
 }
 
 func MustNewClient(name string, policy Policy, transport http.RoundTripper) *http.Client {
