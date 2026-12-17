@@ -6,6 +6,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
+	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -103,6 +104,55 @@ func TestEventRelay_AFailingRecorderBacksTheEventOffAndKeepsItDue(t *testing.T) 
 			t.Errorf("%d events due after the backoff, want both", got)
 		}
 	})
+}
+
+type brokenOutbox struct {
+	*memory.EventOutbox
+	markErr  error
+	deferErr error
+}
+
+func (o brokenOutbox) MarkSent(ctx context.Context, eventIDs []string, now time.Time) error {
+	if o.markErr != nil {
+		return o.markErr
+	}
+	return errtest.Surface(o.EventOutbox.MarkSent(ctx, eventIDs, now))
+}
+
+func (o brokenOutbox) Defer(ctx context.Context, eventID string, until time.Time) error {
+	if o.deferErr != nil {
+		return o.deferErr
+	}
+	return errtest.Surface(o.EventOutbox.Defer(ctx, eventID, until))
+}
+
+func TestEventRelay_AnOutboxThatCannotMarkEventsSentFailsTheRun(t *testing.T) {
+	outbox := brokenOutbox{EventOutbox: memory.NewEventOutbox(), markErr: errors.New("outbox down")}
+	stagedEvents(t, outbox.EventOutbox, 2)
+	relay, err := service.NewEventRelay(outbox, memory.NewPipelineEvents(), relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+
+	if err := relay.Run(t.Context()); !errors.Is(err, outbox.markErr) {
+		t.Errorf("Run = %v, want the outbox's error so the events are relayed again", err)
+	}
+}
+
+func TestEventRelay_AnOutboxThatCannotDeferAFailedEventReportsBothCauses(t *testing.T) {
+	outbox := brokenOutbox{EventOutbox: memory.NewEventOutbox(), deferErr: errors.New("outbox down")}
+	stagedEvents(t, outbox.EventOutbox, 1)
+	boom := errors.New("monitoring down")
+	relay, err := service.NewEventRelay(outbox, failingFor{memory.NewPipelineEvents(), boom}, relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+
+	err = relay.Run(t.Context())
+
+	if !errors.Is(err, boom) || !errors.Is(err, outbox.deferErr) {
+		t.Errorf("Run = %v, want both the recorder's and the outbox's error", err)
+	}
 }
 
 func TestEventRelay_ACancelledRunDoesNotCountAsAFailureOfTheEvent(t *testing.T) {
