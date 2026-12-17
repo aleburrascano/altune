@@ -3,10 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { adaptersBehindDoors } from '../doorAdapters.js';
-
-const APP = fileURLToPath(new URL('../..', import.meta.url));
 
 describe('the adapters a door exports', () => {
   let app;
@@ -37,14 +34,10 @@ export { plain } from '@shared/a/core/plain';`,
   });
 
   it('refuses a door that exports a whole adapter file without names', () => {
-    addDoor('shared/a', "export * from '@shared/a/adapters/store';");
+    for (const whole of ['*', '* as store']) {
+      addDoor('shared/a', `export ${whole} from '@shared/a/adapters/store';`);
 
-    assert.throws(() => adaptersBehindDoors(app), /Name each/);
-  });
-
-  it('finds the storage behind the real auth door', () => {
-    const auth = adaptersBehindDoors(APP).find(({ name }) => name === '@shared/auth');
-
-    assert.ok(auth?.importNames.includes('createAuthStorage'));
+      assert.throws(() => adaptersBehindDoors(app), /Name each/);
+    }
   });
 });

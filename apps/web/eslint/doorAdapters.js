@@ -1,7 +1,8 @@
 import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const ADAPTER_EXPORT = /export (?:type )?(?:\{([^}]*)\}|\*) from '[^']*\/adapters\/[^']*'/g;
+const ADAPTER_EXPORT =
+  /export (?:type )?(?:\{([^}]*)\}|\*(?: as \w+)?) from '[^']*\/adapters\/[^']*'/g;
 const EXPORTED_NAME = /(\w+)\s*$/;
 
 function adapterNamesIn(door) {
