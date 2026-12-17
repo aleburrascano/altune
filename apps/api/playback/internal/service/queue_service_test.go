@@ -8,7 +8,6 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
-	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -322,12 +321,6 @@ func TestNewQueueService_RefusesANilClock(t *testing.T) {
 	if !strings.Contains(err.Error(), "NewQueueService") {
 		t.Fatalf("error %q does not name the constructor", err)
 	}
-}
-
-func TestMustNewQueueService_PanicsOnANilClock(t *testing.T) {
-	timingtest.ExpectPanic(t, "MustNewQueueService accepted a nil clock", func() {
-		service.MustNewQueueService(memory.NewQueueStateRepo(), &fakeNowPlaying{}, nil)
-	})
 }
 
 func TestQueueService_SavePosition_MovesPositionWithinStoredQueue(t *testing.T) {

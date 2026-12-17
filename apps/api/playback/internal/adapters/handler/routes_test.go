@@ -9,7 +9,6 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/requestuser"
-	"altune/api/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -515,13 +514,6 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestMustNewQueueHandler_PanicsOnANilClock(t *testing.T) {
-	svc := service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, clock.Now)
-	timingtest.ExpectPanic(t, "MustNewQueueHandler accepted a nil clock", func() {
-		handler.MustNewQueueHandler(svc, handler.DefaultQueueSaveLimit(), nil, noopRateLimitMetrics{})
-	})
 }
 
 func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {

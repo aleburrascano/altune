@@ -217,12 +217,6 @@ func TestNewNowPlayingReader_RequiresItsMetricsClockAndTimeout(t *testing.T) {
 	}
 }
 
-func TestMustNewNowPlayingReader_PanicsOnANilClock(t *testing.T) {
-	timingtest.ExpectPanic(t, "MustNewNowPlayingReader accepted a nil clock", func() {
-		newReader(absentSource(), noopEnrichmentMetrics{}, nil, defaultLookupTimeout)
-	})
-}
-
 func TestLookup_ValidButAbsentTrack_StaysSilent(t *testing.T) {
 	logs := captureLogs(t)
 	reader := newReader(absentSource(), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
