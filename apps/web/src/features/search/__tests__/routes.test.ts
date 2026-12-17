@@ -1,4 +1,9 @@
-import { detailPath, sameSource, searchPath } from '@features/search/core/routes';
+import {
+  artistUnreleasedPath,
+  detailPath,
+  sameSource,
+  searchPath,
+} from '@features/search/core/routes';
 import { hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -32,5 +37,12 @@ describe('routes', () => {
 
     expect(sameSource(hit, { provider: 'deezer', externalId: '100' })).toBe(true);
     expect(sameSource(hit, { provider: 'deezer', externalId: '101' })).toBe(false);
+  });
+
+  it('puts the unreleased segment of an artist page before the query', () => {
+    expect(artistUnreleasedPath('/artist/deezer/1?q=ada')).toBe(
+      '/artist/deezer/1/unreleased?q=ada',
+    );
+    expect(artistUnreleasedPath('/artist/deezer/1')).toBe('/artist/deezer/1/unreleased');
   });
 });

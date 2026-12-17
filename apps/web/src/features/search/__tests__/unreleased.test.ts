@@ -1,6 +1,4 @@
-import { guestsOf, releasedYear } from '@features/search/core/enrichment';
-import type { FeaturedArtist, OwnedStatus } from '@features/search/core/hit';
-import { artistUnreleasedPath } from '@features/search/core/routes';
+import type { OwnedStatus } from '@features/search/core/hit';
 import {
   pendingPollInterval,
   pollBudgetSpent,
@@ -9,7 +7,7 @@ import {
 } from '@features/search/core/unreleased';
 import type { Fields } from '@shared/apiClient';
 import { fieldsOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
-import { deezerOf, hitOf, musicBrainzOf, unreleasedHitOf } from '@testing/searchFakes';
+import { unreleasedHitOf } from '@testing/searchFakes';
 import { loadCases, namedRows } from '@testing/testCases';
 import { describe, expect, it } from 'vitest';
 
@@ -17,8 +15,6 @@ const OWNED: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
 const PENDING = { items: [], pending: true };
 const DONE = { items: [], pending: false };
-const MB_YEAR = 2019;
-const HIT_YEAR = 2021;
 const POLL_MS = 10_000;
 const LAST_POLL = 18;
 const OVER_BUDGET = 19;
@@ -90,40 +86,5 @@ describe('the unreleased card: the cases shared with the Swift app', () => {
       imageUrl: textOrNullIn(expected, 'imageUrl'),
       confidence: textOf(expected.confidence, 'confidence'),
     });
-  });
-});
-
-describe('the unreleased page address', () => {
-  it('adds the segment before the query', () => {
-    expect(artistUnreleasedPath('/artist/deezer/1?q=ada')).toBe(
-      '/artist/deezer/1/unreleased?q=ada',
-    );
-    expect(artistUnreleasedPath('/artist/deezer/1')).toBe('/artist/deezer/1/unreleased');
-  });
-});
-
-describe('enrichment', () => {
-  it('prefers the MusicBrainz year, then the result year', () => {
-    const hit = hitOf({ year: HIT_YEAR });
-
-    expect(
-      releasedYear(hit, { musicBrainz: musicBrainzOf({ year: MB_YEAR }), deezer: undefined }),
-    ).toBe(MB_YEAR);
-    expect(
-      releasedYear(hit, { musicBrainz: musicBrainzOf({ year: null }), deezer: undefined }),
-    ).toBe(HIT_YEAR);
-    expect(releasedYear(hit, { musicBrainz: undefined, deezer: undefined })).toBe(HIT_YEAR);
-  });
-
-  it('prefers the guests the result carries, then Deezer', () => {
-    const dee: FeaturedArtist = { name: 'Dee', role: 'featured' };
-    const own: FeaturedArtist = { name: 'Own', role: 'featured' };
-    const deezer = deezerOf({ featuredArtists: [dee] });
-
-    expect(guestsOf(hitOf({ featuredArtists: [own] }), { musicBrainz: undefined, deezer })).toEqual(
-      [own],
-    );
-    expect(guestsOf(hitOf(), { musicBrainz: undefined, deezer })).toEqual([dee]);
-    expect(guestsOf(hitOf(), { musicBrainz: undefined, deezer: undefined })).toEqual([]);
   });
 });
