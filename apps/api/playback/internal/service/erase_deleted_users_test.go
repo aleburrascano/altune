@@ -383,6 +383,31 @@ func TestForgetDeletedIdentities_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
 	}
 }
 
+type stallingEraseRepo struct {
+	*memory.QueueStateRepo
+}
+
+func (stallingEraseRepo) DeleteForUser(ctx context.Context, _ ids.UserId) error {
+	<-ctx.Done()
+	return fmt.Errorf("delete queue state: %w", ctx.Err())
+}
+
+func TestForgetDeletedIdentities_AnEraseCutOffByTheRunBudgetIsNotAFailure(t *testing.T) {
+	repo := memory.NewQueueStateRepo()
+	identities := newIdentityStore(repo)
+	owners := deletedOwnersInKeyOrder(t, service.MustNewQueueService(repo, &fakeNowPlaying{}, clock.Now), identities, 1)
+	stalled := service.MustNewQueueService(stallingEraseRepo{repo}, &fakeNowPlaying{}, clock.Now)
+	sweep := service.NewErasureSweeper(identities, stalled, silentSweepMetrics{}, silentCleaner{}, stallingRunBudget)
+
+	forgotten, _, err := runScans(t, sweep, identities)
+	if err != nil {
+		t.Fatalf("Execute = %v, want an erase cut off by the spent budget to end the run quietly", err)
+	}
+	if forgotten != 0 || repo.Len() != len(owners) {
+		t.Fatalf("run forgot %d and left %d queues, want nothing erased and the owner left for the next run", forgotten, repo.Len())
+	}
+}
+
 func newFailingOwnersRepo() *failingOwnersQueueRepo {
 	return &failingOwnersQueueRepo{QueueStateRepo: memory.NewQueueStateRepo(), failing: map[ids.UserId]error{}, attempts: map[ids.UserId]int{}}
 }
