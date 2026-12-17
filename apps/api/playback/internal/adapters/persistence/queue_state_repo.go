@@ -6,12 +6,10 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
-	"altune/api/shared/logging"
 	"context"
 	"database/sql/driver"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -59,21 +57,12 @@ func (r *PostgresQueueStateRepository) recordTimeout(parent context.Context, err
 	}
 }
 
-func (r *PostgresQueueStateRepository) runOp(
-	ctx context.Context,
-	op string,
-	userId ids.UserId,
-	run func(opCtx context.Context) error,
-) error {
+func (r *PostgresQueueStateRepository) runOp(ctx context.Context, run func(opCtx context.Context) error) error {
 	opCtx, cancel := context.WithTimeout(ctx, defaultQueueStateOpTimeout)
 	defer cancel()
 
 	err := run(opCtx)
 	r.recordTimeout(ctx, err)
-	if isUnclassifiedFault(err) {
-		slog.ErrorContext(logging.ContextWithSubjectUser(ctx, userId.String()), "playback.queue_state_op_failed",
-			"op", op, logging.KeyError, err)
-	}
 	if !database.IsTransient(err) {
 		return err
 	}
@@ -89,7 +78,7 @@ func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain
 	}
 
 	var tag pgconn.CommandTag
-	err := r.runOp(ctx, "upsert", state.UserId, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		var err error
 		tag, err = r.pool.Exec(opCtx,
 			`INSERT INTO playback_queue_state (user_id, track_ids, current_idx, position_ms, shuffled, repeat_mode, source_id, natural_order, updated_at)
@@ -143,7 +132,7 @@ func (r *PostgresQueueStateRepository) UpdatePosition(ctx context.Context, posit
 	}
 
 	var applied, matched bool
-	err := r.runOp(ctx, "update_position", position.UserId, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		err := r.pool.QueryRow(opCtx,
 			`WITH handled AS (
 		   SELECT statement_timestamp() - $4::bigint * interval '1 microsecond' AS at
@@ -207,7 +196,7 @@ func (r *PostgresQueueStateRepository) GetForUser(
 	userId ids.UserId,
 ) (*domain.QueueState, error) {
 	var row scannedRow
-	err := r.runOp(ctx, "get_for_user", userId, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		err := r.pool.QueryRow(opCtx,
 			`SELECT track_ids, current_idx, position_ms, shuffled, repeat_mode, source_id, natural_order, updated_at
 		 FROM playback_queue_state
@@ -237,7 +226,7 @@ func (r *PostgresQueueStateRepository) GetForUser(
 const erasureFenceWindow = 15 * time.Minute
 
 func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId ids.UserId) error {
-	return r.runOp(ctx, "delete_for_user", userId, func(opCtx context.Context) error {
+	return r.runOp(ctx, func(opCtx context.Context) error {
 		_, err := r.pool.Exec(opCtx,
 			`WITH reaped AS (
 		   DELETE FROM playback_queue_state
@@ -269,7 +258,7 @@ func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId
 
 func (r *PostgresQueueStateRepository) ReapErasedStates(ctx context.Context) (int64, error) {
 	var reaped int64
-	err := r.runOp(ctx, "reap_erased_states", ids.UserId{}, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		tag, err := r.pool.Exec(opCtx,
 			`DELETE FROM playback_queue_state
 		 WHERE erased_at < clock_timestamp() - $1::bigint * interval '1 second'`,

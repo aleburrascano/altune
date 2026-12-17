@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"bytes"
 	"context"
@@ -285,6 +286,9 @@ func TestForgetDeletedIdentities_OneFailingOwnerDoesNotBlockTheRest(t *testing.T
 	if !errors.Is(err, dbDown) {
 		t.Fatalf("Execute = %v, want an error wrapping the failing owner", err)
 	}
+	if !strings.Contains(err.Error(), failing.String()) {
+		t.Errorf("Execute = %v, want the error to name the owner %s it could not erase", err, failing)
+	}
 	if forgotten != 2 {
 		t.Errorf("forgot %d accounts, want the 2 healthy ones", forgotten)
 	}
@@ -508,6 +512,7 @@ func (m *sweepMetricsSpy) OwnerScanTimedOut()     { m.scanTimeouts++ }
 func (m *sweepMetricsSpy) RetryOwnerDropped()     { m.retryDropped++ }
 
 func TestForgetDeletedIdentities_IdleSweepIsCounted(t *testing.T) {
+	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo()
 	identities := newIdentityStore(repo)
 	identities.err = fmt.Errorf("query: %w", domain.ErrIdentityStoreUnavailable)
@@ -520,6 +525,28 @@ func TestForgetDeletedIdentities_IdleSweepIsCounted(t *testing.T) {
 
 	if spy.idle != 1 || spy.erased != 0 {
 		t.Errorf("idle=%d erased=%d, want 1 and 0", spy.idle, spy.erased)
+	}
+	assertNoWarningLogged(t, logs)
+}
+
+func TestForgetDeletedIdentities_IdleSweepReturnsTheCause(t *testing.T) {
+	repo := memory.NewQueueStateRepo()
+	identities := newIdentityStore(repo)
+	identities.err = fmt.Errorf("query auth_user_ids: %w", domain.ErrIdentityStoreUnavailable)
+	svc := service.NewErasureSweeper(identities, service.MustNewQueueService(repo, &fakeNowPlaying{}, clock.Now), silentSweepMetrics{}, silentCleaner{}, service.DefaultSweepRunBudget)
+
+	_, err := svc.Execute(t.Context())
+
+	if err == nil || !strings.Contains(err.Error(), "query auth_user_ids") {
+		t.Errorf("Execute = %v, want the identity store's own failure in the returned error", err)
+	}
+}
+
+func assertNoWarningLogged(t *testing.T, logs *logging.Capture) {
+	t.Helper()
+	out := logs.String()
+	if strings.Contains(out, `"level":"WARN"`) || strings.Contains(out, `"level":"ERROR"`) {
+		t.Errorf("the sweep logged a failure it also returns; the job runner logs the returned error once.\nlogs=%s", out)
 	}
 }
 
@@ -617,6 +644,7 @@ func TestForgetDeletedIdentities_ReapFailureDoesNotStopTheErasure(t *testing.T) 
 }
 
 func TestForgetDeletedIdentities_OwnerScanDeadlineIsCounted(t *testing.T) {
+	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo()
 	identities := newIdentityStore(repo)
 	identities.err = fmt.Errorf("list owners without identity: %w", context.DeadlineExceeded)
@@ -631,6 +659,7 @@ func TestForgetDeletedIdentities_OwnerScanDeadlineIsCounted(t *testing.T) {
 	if spy.scanTimeouts != 1 || spy.idle != 0 {
 		t.Errorf("scanTimeouts=%d idle=%d, want 1 and 0", spy.scanTimeouts, spy.idle)
 	}
+	assertNoWarningLogged(t, logs)
 }
 
 func TestForgetDeletedIdentities_CancelledRunIsNotAScanTimeout(t *testing.T) {

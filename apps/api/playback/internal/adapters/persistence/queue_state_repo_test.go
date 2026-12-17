@@ -13,7 +13,6 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"database/sql/driver"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -779,25 +778,6 @@ func captureLogs(t *testing.T) *logging.Capture {
 	return logging.CaptureJSON(t, slog.LevelDebug)
 }
 
-func faultRecord(t *testing.T, logs *logging.Capture, msg string) map[string]any {
-	t.Helper()
-	var found map[string]any
-	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
-		var rec map[string]any
-		if err := json.Unmarshal([]byte(line), &rec); err != nil || rec["msg"] != msg {
-			continue
-		}
-		if found != nil {
-			t.Fatalf("%q emitted more than once; logs=%s", msg, logs.String())
-		}
-		found = rec
-	}
-	if found == nil {
-		t.Fatalf("no %q log record; logs=%s", msg, logs.String())
-	}
-	return found
-}
-
 type faultingQuerier struct {
 	cause error
 }
@@ -840,33 +820,26 @@ var queueStateOps = []struct {
 	}},
 }
 
-func TestQueueStateOp_UnclassifiedFailure_NamesTheAffectedUser(t *testing.T) {
+func TestQueueStateOp_UnclassifiedFailure_IsReturnedAndNotLogged(t *testing.T) {
 	for _, tt := range queueStateOps {
 		t.Run(tt.op, func(t *testing.T) {
 			logs := captureLogs(t)
 			dbDown := errors.New("connection refused")
 			repo := persistence.NewPostgresQueueStateRepository(faultingQuerier{cause: dbDown}, silentQueueStateMetrics{}, clock.Now)
-			user := testUser()
 
-			if err := tt.call(t, repo, user); !errors.Is(err, dbDown) {
-				t.Fatalf("precondition: the failure must still propagate, got %v", err)
-			}
+			err := tt.call(t, repo, testUser())
 
-			rec := faultRecord(t, logs, "playback.queue_state_op_failed")
-			if rec["user_id"] != user.String() {
-				t.Errorf("user_id = %v, want %q; the fault names no user to act on", rec["user_id"], user.String())
+			if !errors.Is(err, dbDown) {
+				t.Fatalf("err = %v, want the fault returned to the caller, which logs it once", err)
 			}
-			if rec["op"] != tt.op {
-				t.Errorf("op = %v, want %q", rec["op"], tt.op)
-			}
-			if got := fmt.Sprint(rec["error"]); !strings.Contains(got, "connection refused") {
-				t.Errorf("error = %q, want the cause of the failure", got)
+			if out := logs.String(); out != "" {
+				t.Errorf("the repo logged a fault it also returns; logs=%s", out)
 			}
 		})
 	}
 }
 
-func TestQueueStateOp_ClassifiedOutcome_EmitsNoFaultLine(t *testing.T) {
+func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 	tests := []struct {
 		outcome string
 		act     func(*testing.T)
@@ -902,14 +875,14 @@ func TestQueueStateOp_ClassifiedOutcome_EmitsNoFaultLine(t *testing.T) {
 
 			tt.act(t)
 
-			if strings.Contains(logs.String(), "playback.queue_state_op_failed") {
-				t.Fatalf("%s was reported as an unclassified database fault; logs=%s", tt.outcome, logs.String())
+			if out := logs.String(); out != "" {
+				t.Fatalf("%s was logged by the repo; its caller decides what to log. logs=%s", tt.outcome, out)
 			}
 		})
 	}
 }
 
-func TestUpsert_FailureLogNamesTheUserNotTheQueue(t *testing.T) {
+func TestUpsert_FailureCarriesNoQueueContents(t *testing.T) {
 	logs := captureLogs(t)
 	repo := persistence.NewPostgresQueueStateRepository(faultingQuerier{cause: errors.New("connection refused")}, silentQueueStateMetrics{}, clock.Now)
 	const privateSourceId = "search:mac demarco"
@@ -925,14 +898,14 @@ func TestUpsert_FailureLogNamesTheUserNotTheQueue(t *testing.T) {
 		t.Fatalf("build state: %v", err)
 	}
 
-	if err := repo.Upsert(t.Context(), state); err == nil {
+	err = repo.Upsert(t.Context(), state)
+	if err == nil {
 		t.Fatal("precondition: a refused connection must surface an error")
 	}
 
-	out := logs.String()
 	for _, leaked := range []string{privateTrackId, privateSourceId, "track_id", "source_id"} {
-		if strings.Contains(out, leaked) {
-			t.Errorf("the fault line carries %q; it must name the queue's owner, not its contents.\nlogs=%s", leaked, out)
+		if strings.Contains(logs.String(), leaked) || strings.Contains(err.Error(), leaked) {
+			t.Errorf("the fault carries %q; the caller logs it, so it must not hold the queue's contents.\nerr=%v\nlogs=%s", leaked, err, logs.String())
 		}
 	}
 }

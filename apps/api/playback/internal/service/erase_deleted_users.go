@@ -154,9 +154,8 @@ func (s *ErasureSweeper) keepForRetry(ctx context.Context, owners []ids.UserId) 
 func (s *ErasureSweeper) recordScanFailure(ctx, runCtx context.Context, run *sweepRun, err error) {
 	switch {
 	case errors.Is(err, domain.ErrIdentityStoreUnavailable):
-		slog.WarnContext(ctx, "playback.deleted_identity_sweep_idle", logging.KeyError, err)
 		s.metrics.SweepIdle()
-		run.failures = append(run.failures, fmt.Errorf("deleted identity sweep idle: %w", domain.ErrIdentityStoreUnavailable))
+		run.failures = append(run.failures, fmt.Errorf("deleted identity sweep idle: %w", err))
 	case ctx.Err() == nil && runCtx.Err() != nil:
 		logRunBudgetSpent(ctx, run)
 	default:
@@ -181,7 +180,6 @@ func (s *ErasureSweeper) recordOwnerScanTimeout(ctx context.Context, err error) 
 	if !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
 		return
 	}
-	slog.WarnContext(ctx, "playback.deleted_identity_owner_scan_timed_out", logging.KeyError, err)
 	s.metrics.OwnerScanTimedOut()
 }
 
@@ -209,7 +207,7 @@ func (s *ErasureSweeper) forgetAll(ctx context.Context, owners []ids.UserId) era
 			return outcome
 		}
 		if err != nil {
-			outcome.failures = append(outcome.failures, fmt.Errorf("forget deleted identity: %w", err))
+			outcome.failures = append(outcome.failures, fmt.Errorf("forget deleted identity %s: %w", owner, err))
 			outcome.failed = append(outcome.failed, owner)
 			continue
 		}
