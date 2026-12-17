@@ -181,6 +181,45 @@ func TestPacer_QueuesUpToThreeIntervalsThenFailsFastWithTheQueueTimeout(t *testi
 	})
 }
 
+func TestPacer_EveryBoundedQueueHostShedsTheCallerPastThreeIntervals(t *testing.T) {
+	for _, host := range []string{"musicbrainz.org", "api.discogs.com", "itunes.apple.com"} {
+		t.Run(host, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := newPacer(t)
+				burst := waitTogether(t, p, host, 8)
+				shed := 0
+				for _, r := range burst {
+					if r.err != nil {
+						shed++
+					}
+				}
+
+				if shed == 0 {
+					t.Fatalf("8 callers at once on %s all queued, want the ones past three intervals shed", host)
+				}
+			})
+		})
+	}
+}
+
+func TestPacer_ABackgroundSuccessNeverReopensAHaltedHost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		live, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		background := live.Clone(pacing.Background(t.Context()))
+		p.Observe(live, http.StatusTooManyRequests)
+
+		p.Observe(background, http.StatusOK)
+
+		if r := waitOn(pacing.Background(t.Context()), t, p, "api.deezer.com"); !errors.Is(r.err, pacing.ErrBackgroundHalted) {
+			t.Fatalf("err = %v after a background success, want the host still halted until a live success", r.err)
+		}
+	})
+}
+
 func TestPacer_TwoShedCallersBackToBackKeepNoSlotSoTheNextCallerWaitsOneInterval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)

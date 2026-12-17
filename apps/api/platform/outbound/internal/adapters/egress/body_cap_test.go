@@ -79,6 +79,22 @@ func TestNewCappedClient_RefusesAnAnnouncedLengthOverTheCap(t *testing.T) {
 	}
 }
 
+func TestNewCappedClient_RefusesAnAnnouncedLengthOneByteOverTheCapBeforeReading(t *testing.T) {
+	announced := func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, ContentLength: 65, Body: io.NopCloser(strings.NewReader(strings.Repeat("x", 65)))}, nil
+	}
+	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), stubbedRoundTrip(announced), 64)
+
+	resp, err := timingtest.GetVia(t, client, "https://example.test/x")
+	if err == nil {
+		_ = resp.Body.Close()
+	}
+
+	if !errors.Is(err, egress.ErrBodyTooLarge) {
+		t.Fatalf("err = %v, want ErrBodyTooLarge from the round trip, before any byte is read", err)
+	}
+}
+
 func TestNewClient_WithoutABodyCapReadsTheWholeBody(t *testing.T) {
 	srv := chunkedServer(t, 4096)
 	client := egress.MustNewClient("plain", testPolicy(time.Second), nil)
