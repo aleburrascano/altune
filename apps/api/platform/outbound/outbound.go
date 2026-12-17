@@ -2,6 +2,7 @@ package outbound
 
 import (
 	"altune/api/platform/outbound/internal/adapters/egress"
+	"altune/api/platform/outbound/internal/adapters/pacing"
 	"altune/api/platform/outbound/internal/adapters/youtubemusic"
 	"altune/api/platform/outbound/internal/adapters/ytdlp"
 	"fmt"
@@ -41,14 +42,14 @@ const (
 )
 
 var (
-	BackgroundLane      = egress.BackgroundLane
-	PatientLane         = egress.PatientLane
-	HostRefused         = egress.HostRefused
-	TrackRefusals       = egress.TrackRefusals
-	OnRefusal           = egress.OnRefusal
-	StrictLane          = egress.StrictLane
-	ErrNoSpareCapacity  = egress.ErrNoSpareCapacity
-	ErrBackgroundHalted = egress.ErrBackgroundHalted
+	BackgroundLane      = pacing.Background
+	PatientLane         = pacing.PatientBackground
+	HostRefused         = pacing.Refused
+	TrackRefusals       = pacing.TrackRefusals
+	OnRefusal           = pacing.OnRefusal
+	StrictLane          = pacing.Strict
+	ErrNoSpareCapacity  = pacing.ErrNoSpareCapacity
+	ErrBackgroundHalted = pacing.ErrBackgroundHalted
 	DefaultTransport    = egress.DefaultTransport
 	TransportRetries    = egress.TransportRetries
 	DoCapped            = egress.DoCapped
