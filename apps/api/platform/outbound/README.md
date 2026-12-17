@@ -1,7 +1,11 @@
-`outbound` decides which outbound addresses the backend may dial, and how a request is sent, paced and retried.
+`outbound` is the one way the backend calls a service over HTTP, under one policy per provider host.
+
+The policy is the decision it hides: each host's rate, burst and queue, which answers mean a host refused us, when a request is sent again, and which addresses may be dialled. A provider that changes its limits is a change here only.
 
 ## Must not
 
 - Name a feature or shape a call for one provider: that belongs in the provider's adapter, and only what two modules share lives here.
 - Retry a failure class a layer above already retries: the egress transport takes transport errors, 429 and 5xx, the YouTube Music adapter an auth challenge, the Deezer client its quota code, so attempts never multiply.
-- State a policy the client does not enforce: `NewClient` takes an `outbound.Policy` whose three fields are all required (a zero field fails at startup), and builds what it states. `RetryByTransport` keeps a transport that already retries or adds the retry layer; `RetryNone` on a transport that retries is refused, so attempts never multiply. `BreakerByClient` adds one circuit breaker for the client's single service (a client that reaches many hosts states `BreakerNone`). Retries and breakers a caller owns are the caller's, and the client states `RetryNone` and `BreakerNone`.
+- Mark a request safe to send twice for its caller: a POST is retried only when the caller's context carries `resilience.MarkRetrySafe`, so a one-use exchange such as an OAuth code is sent once.
+- State a policy the client does not enforce: `NewClient` takes an `outbound.Policy` whose three fields are all required (a zero field fails at startup). `RetryByTransport` keeps a transport that already retries or adds the retry layer; `RetryNone` on a transport that retries is refused. `BreakerByClient` adds one breaker for the client's single service; a client that reaches many hosts, or whose caller owns its retries and breakers, states `RetryNone` and `BreakerNone`.
+- Put a query in an error or a log: keys and search text travel in it, so errors name the host and path only.
