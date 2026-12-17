@@ -73,6 +73,10 @@ function stepsToHost(node, member) {
   return STEPS_TO_HOST.has(member) && parent.type === 'MemberExpression' && parent.object === held;
 }
 
+function isFromTheBrowser(declaration) {
+  return declaration.getSourceFile().hasNoDefaultLib;
+}
+
 function partsOf(type) {
   return type.isUnionOrIntersection() ? type.types.flatMap(partsOf) : [type];
 }
@@ -80,12 +84,14 @@ function partsOf(type) {
 function hostPrefixOf(type, member) {
   for (const part of partsOf(type)) {
     const prefix = HOST_PREFIXES.get(part.symbol?.name);
-    if (prefix !== undefined) return prefix;
+    const declarations = part.symbol?.declarations ?? [];
+    const isPageObject = part.symbol?.name === 'globalThis' || declarations.some(isFromTheBrowser);
+    if (prefix !== undefined && isPageObject) return prefix;
   }
   if (member === undefined) return undefined;
   for (const { parent } of type.getProperty(member)?.declarations ?? []) {
     const part = HOST_PART.exec(parent?.name?.text ?? '');
-    if (part && parent.getSourceFile().hasNoDefaultLib) return HOST_PREFIXES.get(part[1]);
+    if (part && isFromTheBrowser(parent)) return HOST_PREFIXES.get(part[1]);
   }
   return undefined;
 }

@@ -114,6 +114,7 @@ new RuleTester({
   valid: [
     typed('export function f(scope: { caches: number }) { return scope.caches; }'),
     typed('export function f(row: HTMLElement) { return row.title; }'),
+    typed('interface Document { pages: number } export const f = (d: Document) => d.pages;'),
     typed('interface WindowRow { caches: number } export const f = (w: WindowRow) => w.caches;'),
   ],
   invalid: [

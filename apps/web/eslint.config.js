@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { CAPABILITY_HOMES, EFFECT_HOMES } from './eslint/capabilityHomes.js';
+import { adaptersBehindDoors } from './eslint/doorAdapters.js';
 import house from './eslint/house.js';
 import noBooleanFlagParameter from './eslint/rules/boolean-flag-parameter.js';
 import controlsThroughActions from './eslint/rules/controls-through-actions.js';
@@ -516,6 +517,8 @@ const plainPartsImportOnlyPurePackages = {
   rules: { 'no-restricted-imports': ['error', { patterns: plainPartPatterns }] },
 };
 
+const CORE_IS_PURE = `core/ imports no adapter, not even through another module's door: it takes a port, and the composition root in src/web wires the adapter. ${READ_THE_RULES}`;
+
 const coreNeverImportsView = {
   name: 'coreNeverImportsView',
   files: partFiles('core'),
@@ -530,7 +533,12 @@ const coreNeverImportsView = {
             regex: '^(?:(?:@features|@shared)/[^/]+|\\.{1,2}(?:/.*)?)/view(?:/|$)',
             message: `core/ never imports view/: it is plain logic with no React. Move what core needs out of view/ into core/, and let view/ import it. ${READ_THE_RULES}`,
           },
+          { regex: '^@shared/apiClient(?:/|$)', message: CORE_IS_PURE },
         ],
+        paths: adaptersBehindDoors(import.meta.dirname).map((door) => ({
+          ...door,
+          message: CORE_IS_PURE,
+        })),
       },
     ],
   },

@@ -26,7 +26,7 @@ export interface Workspace {
 const FALLOW = 'node_modules/.bin/fallow';
 const ESLINT = ['node_modules/.bin/eslint', '--max-warnings', '0'];
 const BOUNDARIES = ['dead-code', '--boundary-violations', '-c'];
-const REPEATED_LINES = 40;
+const REPEATED_LINES = 4;
 const PLANTED = 'src/features/search/core/planted.ts';
 const SHARED_PLANTED = 'src/shared/ui/core/planted.ts';
 const OTHER_PLANTED = 'src/features/search/core/otherPlanted.ts';
@@ -71,6 +71,11 @@ export const GATES: Readonly<Record<string, readonly Gate[]>> = {
       plant: { [SHARED_PLANTED]: "export { SEARCH_PATH } from '@features/search';\n" },
       names: 'planted.ts',
     },
+    {
+      command: [...ESLINT, 'src/features/search/core'],
+      plant: { [PLANTED]: "export { createAuthStorage } from '@shared/auth';\n" },
+      names: 'core/ imports no adapter',
+    },
   ],
   'design.5': [
     {
@@ -103,7 +108,7 @@ export const GATES: Readonly<Record<string, readonly Gate[]>> = {
       command: [FALLOW, 'dupes', '--threshold', '0.0001'],
       plant: {
         [PLANTED]: repeatedFunction('first'),
-        [OTHER_PLANTED]: repeatedFunction('second'),
+        [SHARED_PLANTED]: repeatedFunction('second'),
       },
       names: 'lanted.ts',
     },
@@ -156,6 +161,7 @@ const COPIED = [
   'eslint.config.js',
   'index.html',
   'package.json',
+  'stryker.config.json',
   'tsconfig.json',
   'vite.config.ts',
 ];
