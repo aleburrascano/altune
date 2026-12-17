@@ -18,7 +18,6 @@ const (
 	providerAmazonMusic = "amazonmusic"
 	providerYouTube     = string(domain.ProviderYouTube)
 	providerMusicBrainz = string(domain.ProviderMusicBrainz)
-	providerLastFM      = "lastfm"
 	providerDiscogs     = string(domain.ProviderDiscogs)
 	providerGenius      = string(domain.ProviderGenius)
 	providerTheAudioDB  = string(domain.ProviderTheAudioDB)
@@ -42,7 +41,6 @@ var providerNames = []string{
 	providerAmazonMusic,
 	providerYouTube,
 	providerMusicBrainz,
-	providerLastFM,
 	providerDiscogs,
 	providerGenius,
 	providerTheAudioDB,
@@ -73,9 +71,6 @@ var hostSuffixes = []struct {
 	{"googleusercontent.com", providerYouTube},
 	{"musicbrainz.org", providerMusicBrainz},
 	{"coverartarchive.org", providerMusicBrainz},
-	{"last.fm", providerLastFM},
-	{"audioscrobbler.com", providerLastFM},
-	{"lastfm.freetls.fastly.net", providerLastFM},
 	{"discogs.com", providerDiscogs},
 	{"genius.com", providerGenius},
 	{"theaudiodb.com", providerTheAudioDB},

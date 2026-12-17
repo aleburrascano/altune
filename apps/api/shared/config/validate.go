@@ -48,7 +48,7 @@ func validateUnreleasedSource(c *Config) error {
 }
 
 var discoverySearchProviderNames = []string{
-	"deezer", "applemusic", "musicbrainz", "lastfm", "soundcloud", "youtube", "amazonmusic", "spotify",
+	"deezer", "applemusic", "musicbrainz", "soundcloud", "youtube", "amazonmusic", "spotify",
 }
 
 func validateDiscoverySearch(c *Config) error {

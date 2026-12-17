@@ -44,7 +44,7 @@ func TestWire_EnvExampleListsOnlyTagsWithoutADefault(t *testing.T) {
 			t.Errorf("example lacks %q:\n%s", want, got)
 		}
 	}
-	for _, banned := range []string{"PORT=", "LOG_LEVEL=", "LASTFM_SHARED_SECRET", "YOUTUBE_API_KEY", "OTEL_EXPORTER_OTLP_HEADERS"} {
+	for _, banned := range []string{"PORT=", "LOG_LEVEL=", "LASTFM_", "YOUTUBE_API_KEY", "OTEL_EXPORTER_OTLP_HEADERS"} {
 		if strings.Contains(got, banned) {
 			t.Errorf("example lists %q, which has a default or is not read:\n%s", banned, got)
 		}
@@ -447,7 +447,7 @@ func TestConfig_LogValue_RedactsSecrets(t *testing.T) {
 		Port:           8000,
 		DatabaseURL:    "postgresql://secret@host/db",
 		OCIS3SecretKey: "super-secret",
-		LastFMAPIKey:   "api-key-secret",
+		DiscogsToken:   "api-key-secret",
 	}
 
 	lv := cfg.LogValue()
@@ -561,7 +561,7 @@ func setEnv(t *testing.T, vars map[string]string) {
 		"ENV", "LOG_LEVEL", "HOST", "PORT", "CORS_ORIGINS",
 		"DATABASE_URL", "AUTH_URL", "AUTH_JWT_AUD",
 		"AUTH_JWKS_URL", "REDIS_URL",
-		"MUSICBRAINZ_USER_AGENT", "LASTFM_API_KEY", "FANARTTV_API_KEY",
+		"MUSICBRAINZ_USER_AGENT", "FANARTTV_API_KEY",
 		"GENIUS_ACCESS_TOKEN", "OCI_S3_ENDPOINT", "OCI_S3_ACCESS_KEY",
 		"OCI_S3_SECRET_KEY", "OCI_S3_BUCKET", "OCI_S3_REGION",
 		"MUSIC_DIR", "MUSIC_DIR_TIMEOUT", "FFMPEG_LOCATION", "YTDLP_COOKIE_FILE",
@@ -616,25 +616,6 @@ func TestConfig_HasRedis(t *testing.T) {
 			cfg := &config.Config{RedisURL: tt.redisURL}
 			if got := cfg.Capabilities().HasRedis(); got != tt.want {
 				t.Errorf("HasRedis() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestConfig_HasLastFM(t *testing.T) {
-	tests := []struct {
-		name string
-		key  string
-		want bool
-	}{
-		{name: "set", key: "abc123", want: true},
-		{name: "empty", key: "", want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg := &config.Config{LastFMAPIKey: tt.key}
-			if got := cfg.Capabilities().HasLastFM(); got != tt.want {
-				t.Errorf("HasLastFM() = %v, want %v", got, tt.want)
 			}
 		})
 	}

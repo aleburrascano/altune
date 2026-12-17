@@ -24,7 +24,7 @@ type stubTransport struct {
 
 var providerLabels = []string{
 	"deezer", "spotify", "soundcloud", "applemusic", "itunes", "amazonmusic", "youtube", "musicbrainz",
-	"lastfm", "discogs", "genius", "theaudiodb", "fanart", "sheets", "other",
+	"discogs", "genius", "theaudiodb", "fanart", "sheets", "other",
 }
 
 func (s *stubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -95,9 +95,7 @@ func TestCountsPerProviderAndOutcome(t *testing.T) {
 		{"youtube transport error", "https://music.youtube.com/x", 0, errors.New("dial fail"), "youtube", searchtelemetry.Outcomes{Error: 1}},
 		{"musicbrainz 2xx ok", "https://musicbrainz.org/ws/2/x", 200, nil, "musicbrainz", searchtelemetry.Outcomes{OK: 1}},
 		{"a request shed by the pacing queue never reached the provider", "https://musicbrainz.org/ws/2/x", 0, domain.ErrProviderRateLimitQueueTimeout, "musicbrainz", searchtelemetry.Outcomes{}},
-		{"lastfm 2xx ok", "https://ws.audioscrobbler.com/2.0/", 200, nil, "lastfm", searchtelemetry.Outcomes{OK: 1}},
-		{"lastfm image cdn host is lastfm", "https://lastfm.freetls.fastly.net/i/u/300x300/x.jpg", 200, nil, "lastfm", searchtelemetry.Outcomes{OK: 1}},
-		{"another tenant of the same cdn is other", "https://deezer.freetls.fastly.net/x.jpg", 200, nil, "other", searchtelemetry.Outcomes{OK: 1}},
+		{"a shared cdn host is other", "https://deezer.freetls.fastly.net/x.jpg", 200, nil, "other", searchtelemetry.Outcomes{OK: 1}},
 		{"unknown host is other", "https://example.com/x", 200, nil, "other", searchtelemetry.Outcomes{OK: 1}},
 	}
 
