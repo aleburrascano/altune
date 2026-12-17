@@ -3,24 +3,29 @@ package download_test
 import (
 	"altune/api/download"
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/savedlink"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/domain"
+	"altune/api/download/internal/ports"
 	"altune/api/platform/outbound"
 	"altune/api/platform/outbound/outboundtest"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
+	"altune/api/shared/requestuser"
 	"altune/api/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -631,5 +636,187 @@ func TestModule_ReportsSourceChecksOnlyWhenOneExists(t *testing.T) {
 		if got := module.HasSourceChecks(); got != tt.want {
 			t.Errorf("HasSourceChecks with ytmusic=%v = %v, want %v", tt.ytMusic, got, tt.want)
 		}
+	}
+}
+
+type journey struct {
+	module  *download.Module
+	library *memory.Library
+	audio   *memory.AudioStore
+	user    ids.UserId
+}
+
+func newJourney(t *testing.T, cfg download.Settings) *journey {
+	t.Helper()
+	return newJourneyOn(t, memory.NewDatabase(clock.Now), cfg)
+}
+
+func newJourneyOn(t *testing.T, db ports.Database, cfg download.Settings) *journey {
+	t.Helper()
+	cfg.AcquisitionDownloadConcurrency = 1
+	j := &journey{library: memory.NewLibrary(), audio: memory.NewAudioStore(), user: ids.NewUserId(ids.Real())}
+	deps := offlineDeps(cfg, fixtureTiers())
+	deps.Library, deps.AudioStore, deps.Database = j.library, j.audio, db
+	module, err := download.New(t.Context(), deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() { module.Scheduler().Shutdown(timingtest.CleanupContext(t)) })
+	j.module = module
+	return j
+}
+
+func (j *journey) seed(status domain.TrackStatus) ids.TrackId {
+	track := memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
+		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
+		CatalogDuration: music.KnownTrackLength(212), Status: status,
+	}}
+	j.library.Seed(track)
+	return track.ID
+}
+
+func (j *journey) awaitReady(t *testing.T, id ids.TrackId, what string) memory.LedgerTrack {
+	t.Helper()
+	var got memory.LedgerTrack
+	timingtest.Until(t, 20*time.Second, what, func() bool {
+		got, _ = j.library.Track(id)
+		return got.Status == domain.TrackReady
+	})
+	return got
+}
+
+func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) {
+	j := newJourney(t, download.Settings{Env: "test"})
+	id := j.seed(domain.TrackPending)
+
+	if err := j.module.Scheduler().Schedule(t.Context(), j.user, id, ""); err != nil {
+		t.Fatalf("Schedule: %v", err)
+	}
+
+	got := j.awaitReady(t, id, "the saved track to become ready")
+	if got.AudioRef == nil || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
+		t.Fatalf("ready track audio = %v from %v, want a stored file from the first-tier art track %s", got.AudioRef, got.AudioSourceURL, downloadtest.ArtTrackURL)
+	}
+	if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
+		t.Errorf("audio store has %s = %v, %v, want the file the track points at", *got.AudioRef, stored, err)
+	}
+	if !got.Streamable || len(got.Evidence) == 0 {
+		t.Errorf("ready track streamable = %v, evidence = %s, want a streamable track with its evidence", got.Streamable, got.Evidence)
+	}
+}
+
+func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
+	t.Helper()
+	router := chi.NewRouter()
+	router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(requestuser.ContextWithUserID(r.Context(), j.user)))
+		})
+	})
+	j.module.Routes().Bounded(router)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks/"+id.UUID().String()+"/"+action, nil))
+	return rec.Code
+}
+
+func TestJourney_AFailedTrackRetriedOverHTTPRunsAgainAndBecomesReady(t *testing.T) {
+	j := newJourney(t, download.Settings{Env: "test"})
+	id := j.seed(domain.TrackFailed)
+
+	if code := j.post(t, id, "retry"); code != http.StatusAccepted {
+		t.Fatalf("POST retry = %d, want %d", code, http.StatusAccepted)
+	}
+
+	if got := j.awaitReady(t, id, "the retried track to become ready"); got.AudioRef == nil {
+		t.Error("retried track is ready with no audio, want the fetched file")
+	}
+	if code := j.post(t, id, "retry"); code != http.StatusConflict {
+		t.Errorf("a second POST retry on the ready track = %d, want %d: only a failed track is retried", code, http.StatusConflict)
+	}
+}
+
+const oldAudioRef = "fixture/old.mp3"
+
+func (j *journey) seedReady(t *testing.T, grade domain.Grade) ids.TrackId {
+	t.Helper()
+	graded, err := evidence.NewCodec().Encode(domain.AcquisitionEvidence{Grade: grade, PipelineGeneration: 1})
+	if err != nil {
+		t.Fatalf("encode evidence: %v", err)
+	}
+	ref, source := oldAudioRef, "https://fixture.invalid/old.mp3"
+	track := memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
+		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
+		CatalogDuration: music.KnownTrackLength(212), Status: domain.TrackReady, Streamable: true,
+		AudioRef: &ref, AudioSourceURL: &source, Evidence: graded,
+	}, Confidence: 0.5}
+	old := filepath.Join(t.TempDir(), "old.mp3")
+	if err := os.WriteFile(old, downloadtest.Clip, 0o600); err != nil {
+		t.Fatalf("write the old file: %v", err)
+	}
+	if err := j.audio.Store(t.Context(), old, oldAudioRef); err != nil {
+		t.Fatalf("store the old file: %v", err)
+	}
+	j.library.Seed(track)
+	return track.ID
+}
+
+func (j *journey) awaitNewFile(t *testing.T, id ids.TrackId, what string) memory.LedgerTrack {
+	t.Helper()
+	var got memory.LedgerTrack
+	timingtest.Until(t, 20*time.Second, what, func() bool {
+		got, _ = j.library.Track(id)
+		return got.AudioRef != nil && *got.AudioRef != oldAudioRef
+	})
+	return got
+}
+
+func TestJourney_AReadyTrackReacquiredOverHTTPGetsItsFileSwapped(t *testing.T) {
+	j := newJourney(t, download.Settings{Env: "test"})
+	id := j.seedReady(t, domain.GradeF)
+
+	if code := j.post(t, id, "reacquire"); code != http.StatusAccepted {
+		t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+	}
+
+	got := j.awaitNewFile(t, id, "the reacquired track to point at a new file")
+	if got.Status != domain.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
+		t.Errorf("reacquired track = %s from %v, want ready from %s", got.Status, got.AudioSourceURL, downloadtest.ArtTrackURL)
+	}
+	if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
+		t.Errorf("audio store has the new file %s = %v, %v, want it stored", *got.AudioRef, stored, err)
+	}
+}
+
+func upgradeStateOf(t *testing.T, db *memory.Database) *memory.UpgradeState {
+	t.Helper()
+	state, ok := db.Upgrades().(*memory.UpgradeState)
+	if !ok {
+		t.Fatalf("memory Database upgrades = %T, want *memory.UpgradeState", db.Upgrades())
+	}
+	return state
+}
+
+func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABetterOne(t *testing.T) {
+	db := memory.NewDatabase(clock.Now)
+	j := newJourneyOn(t, db, download.Settings{Env: "test", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
+	id := j.seedReady(t, domain.GradeF)
+	state := upgradeStateOf(t, db)
+	if err := state.RecordInPlaceState(t.Context(), id, domain.PipelineGeneration, "fingerprint", 0); err != nil {
+		t.Fatalf("record the in-place check: %v", err)
+	}
+	state.PickCandidates([]domain.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(domain.GradeF)}}, nil)
+	plan, every := j.module.Upgrade()
+
+	if err := plan(t.Context()); err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+
+	if every != 10*time.Minute {
+		t.Errorf("Upgrade interval = %v with 6 upgrades an hour, want 10m", every)
+	}
+	got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file")
+	stored, err := evidence.NewCodec().Decode(got.Evidence)
+	if err != nil || !stored.Grade.Beats(domain.GradeF) {
+		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
 	}
 }
