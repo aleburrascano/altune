@@ -206,7 +206,8 @@ func identityStoreTx(t *testing.T) pgx.Tx {
 func TestModule_ErasesTheQueueOfADeletedAccountAndKeepsALiveOne(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	tx := identityStoreTx(t)
-	module, err := playback.New(depsOver(tx, titledTracks{title: "Roygbiv"}))
+	deps := depsOver(tx, titledTracks{title: "Roygbiv"})
+	module, err := playback.New(deps)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -218,12 +219,11 @@ func TestModule_ErasesTheQueueOfADeletedAccountAndKeepsALiveOne(t *testing.T) {
 	putQueue(t, router, live, threeTracks())
 	putQueue(t, router, deleted, threeTracks())
 
-	forgotten, err := module.EraseDeletedUserData(t.Context())
-	if err != nil {
+	if err := module.EraseDeletedUserData(t.Context()); err != nil {
 		t.Fatalf("EraseDeletedUserData: %v", err)
 	}
-	if forgotten != 1 {
-		t.Errorf("erased %d accounts, want only the deleted one", forgotten)
+	if erased := playback.ReadSnapshot(deps.Metrics).QueueStateErased; erased != 1 {
+		t.Errorf("erased %d accounts, want only the deleted one", erased)
 	}
 	if got := resumeQueue(t, router, deleted); len(got.TrackIds) != 0 {
 		t.Errorf("the deleted account still resumes %v, want its queue erased", got.TrackIds)

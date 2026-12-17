@@ -61,8 +61,7 @@ const deletedIdentityErasureInterval = time.Hour
 
 func (a *jobStarter) startDeletedIdentityErasure(ctx context.Context, module *playback.Module, disc *search.Module) {
 	a.startSimpleJob(ctx, jobs.DeletedUserDataErasure, deletedIdentityErasureInterval, func(ctx context.Context) error {
-		_, queueErr := module.EraseDeletedUserData(ctx)
-		return errors.Join(queueErr, disc.EraseDeletedUserData(ctx), monitoring.EraseClientEventsOfDeletedIdentities(ctx, a.clientEvents))
+		return errors.Join(module.EraseDeletedUserData(ctx), disc.EraseDeletedUserData(ctx), monitoring.EraseClientEventsOfDeletedIdentities(ctx, a.clientEvents))
 	}, "interval", deletedIdentityErasureInterval.String())
 }
 

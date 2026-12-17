@@ -75,10 +75,9 @@ func New(d Deps) (*Module, error) {
 
 func (m *Module) Routes() handler.Routes { return m.routes }
 
-func (m *Module) EraseDeletedUserData(ctx context.Context) (int, error) {
-	forgotten, err := m.sweeper.Execute(ctx)
-	if err != nil {
-		return forgotten, fmt.Errorf("erase deleted user data: %w", err)
+func (m *Module) EraseDeletedUserData(ctx context.Context) error {
+	if _, err := m.sweeper.Execute(ctx); err != nil {
+		return fmt.Errorf("erase deleted user data: %w", err)
 	}
-	return forgotten, nil
+	return nil
 }
