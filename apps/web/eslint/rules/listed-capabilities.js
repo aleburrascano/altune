@@ -2,6 +2,14 @@ import { keyName } from '../keyName.js';
 
 const PAGE_HOSTS = new Set(['window', 'self', 'globalThis']);
 const MEMBER_HOSTS = new Set(['navigator', 'document']);
+const HOST_PREFIXES = new Map([
+  ['Window', ''],
+  ['globalThis', ''],
+  ['Navigator', 'navigator.'],
+  ['Document', 'document.'],
+]);
+const STEPS_TO_HOST = new Set(['window', 'self', 'navigator', 'document', 'defaultView']);
+const HOST_PART = /^(Window|Navigator|Document)/;
 const PROJECT_SOURCE = /^(?:\.|@\/|@(?:features|shared|generated|testing|fonts)(?:\/|$)|#)/;
 const PACKAGE_NAME = /^(?:@[^/]+\/)?[^/]+/;
 const GLOB_TOKENS = /\*\*\/|\*|[.+?^${}()|[\]\\]/g;
@@ -36,7 +44,7 @@ function destructuredNames(node) {
   );
 }
 
-function usesOf(node, name) {
+function usesOf(node, name, seen) {
   const held = withoutChain(node);
   const { parent } = held;
   const isHost = PAGE_HOSTS.has(name);
@@ -46,13 +54,40 @@ function usesOf(node, name) {
     return isHost ? member : `${name}.${member}`;
   };
   if (parent.type === 'MemberExpression' && parent.object === held) {
+    seen.add(parent);
     const member = keyName(parent.property, parent.computed);
-    if (isHost && member !== undefined) return usesOf(parent, member);
+    if (isHost && member !== undefined) return usesOf(parent, member, seen);
     return [{ node: parent, name: nameOf(member) }];
   }
   const members = destructuredNames(held);
-  if (members) return members.map((member) => ({ node, name: nameOf(member) }));
+  if (members) {
+    seen.add(held.parent);
+    return members.map((member) => ({ node, name: nameOf(member) }));
+  }
   return [{ node, name }];
+}
+
+function stepsToHost(node, member) {
+  const held = withoutChain(node);
+  const { parent } = held;
+  return STEPS_TO_HOST.has(member) && parent.type === 'MemberExpression' && parent.object === held;
+}
+
+function partsOf(type) {
+  return type.isUnionOrIntersection() ? type.types.flatMap(partsOf) : [type];
+}
+
+function hostPrefixOf(type, member) {
+  for (const part of partsOf(type)) {
+    const prefix = HOST_PREFIXES.get(part.symbol?.name);
+    if (prefix !== undefined) return prefix;
+  }
+  if (member === undefined) return undefined;
+  for (const { parent } of type.getProperty(member)?.declarations ?? []) {
+    const part = HOST_PART.exec(parent?.name?.text ?? '');
+    if (part && parent.getSourceFile().hasNoDefaultLib) return HOST_PREFIXES.get(part[1]);
+  }
+  return undefined;
 }
 
 function ambientReferences(scope) {
@@ -67,7 +102,7 @@ export default {
     type: 'problem',
     messages: {
       unlisted:
-        "'{{name}}' is new to the app. Give it one home: add it to apps/web/eslint/capabilityHomes.js with the file that owns it, and call that file from everywhere else.",
+        "'{{name}}' is new to the app. Give it one home: add it to apps/web/eslint/capabilityHomes.js with the file that owns it, and call that file from everywhere else. A plain type or helper that any file may use, such as Event, is listed as ANYWHERE.",
       elsewhere:
         "'{{name}}' is used only in {{homes}}. Call its home, or move it to a shared module when a second module needs it (apps/web/eslint/capabilityHomes.js).",
     },
@@ -103,10 +138,34 @@ export default {
       }
     }
 
+    const services = context.sourceCode.parserServices;
+    const seen = new Set();
+    const held = [];
+
+    function checkName(node, name) {
+      if (language.has(name)) return;
+      check(node, name, Object.hasOwn(listed.globals, name) ? listed.globals[name] : undefined);
+    }
+
+    function hold(node, object, members) {
+      if (services?.program) held.push({ node, object, members });
+    }
+
+    function checkHeld({ node, object, members }) {
+      if (seen.has(node)) return;
+      const type = services.getTypeAtLocation(object);
+      for (const member of members) {
+        if (stepsToHost(node, member)) continue;
+        const prefix = hostPrefixOf(type, member);
+        if (prefix !== undefined) checkName(node, `${prefix}${member ?? '[computed]'}`);
+      }
+    }
+
     function checkSource(node) {
       const { source } = node;
-      if (source?.type !== 'Literal' || PROJECT_SOURCE.test(source.value)) return;
-      const [name] = PACKAGE_NAME.exec(source.value);
+      const path = source ? keyName(source, true) : undefined;
+      if (path === undefined || PROJECT_SOURCE.test(path)) return;
+      const [name] = PACKAGE_NAME.exec(path);
       check(source, name, Object.hasOwn(listed.packages, name) ? listed.packages[name] : undefined);
     }
 
@@ -114,15 +173,20 @@ export default {
       'Program:exit'(program) {
         for (const { identifier } of ambientReferences(context.sourceCode.getScope(program))) {
           if (isInType(identifier)) continue;
-          for (const { node, name } of usesOf(identifier, identifier.name)) {
-            if (language.has(name)) continue;
-            check(
-              node,
-              name,
-              Object.hasOwn(listed.globals, name) ? listed.globals[name] : undefined,
-            );
+          for (const { node, name } of usesOf(identifier, identifier.name, seen)) {
+            checkName(node, name);
           }
         }
+        for (const use of held) checkHeld(use);
+      },
+      MemberExpression(node) {
+        hold(node, node.object, [keyName(node.property, node.computed)]);
+      },
+      ObjectPattern(node) {
+        const members = node.properties.map((property) =>
+          property.type === 'Property' ? keyName(property.key, property.computed) : undefined,
+        );
+        hold(node.parent, node, members);
       },
       ImportDeclaration: checkSource,
       ImportExpression: checkSource,

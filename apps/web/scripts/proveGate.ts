@@ -28,6 +28,7 @@ const ESLINT = ['node_modules/.bin/eslint', '--max-warnings', '0'];
 const BOUNDARIES = ['dead-code', '--boundary-violations', '-c'];
 const REPEATED_LINES = 40;
 const PLANTED = 'src/features/search/core/planted.ts';
+const SHARED_PLANTED = 'src/shared/ui/core/planted.ts';
 const OTHER_PLANTED = 'src/features/search/core/otherPlanted.ts';
 
 const REPEATED_BODY = Array.from(
@@ -39,55 +40,94 @@ function repeatedFunction(name: string): string {
   return `export function ${name}(first: string, second: string): number {\n  let total = 0;\n${REPEATED_BODY}\n  return total;\n}\n`;
 }
 
-export const GATES: Readonly<Record<string, Gate>> = {
-  'design.1': {
-    command: [FALLOW, ...BOUNDARIES, 'fallow/modules.json'],
-    plant: { [PLANTED]: "export { webUrlOrNull } from '@shared/ui/core/webUrl';\n" },
-    names: 'planted.ts',
-  },
-  'design.2': {
-    command: [FALLOW, 'architecture', '--cycles'],
-    plant: {
-      [PLANTED]:
-        "import { second } from '@features/search/core/otherPlanted';\nexport function first(): number {\n  return second();\n}\n",
-      [OTHER_PLANTED]:
-        "import { first } from '@features/search/core/planted';\nexport function second(): number {\n  return first();\n}\n",
+export const GATES: Readonly<Record<string, readonly Gate[]>> = {
+  'design.1': [
+    {
+      command: [FALLOW, ...BOUNDARIES, 'fallow/modules.json'],
+      plant: { [PLANTED]: "export { webUrlOrNull } from '@shared/ui/core/webUrl';\n" },
+      names: 'planted.ts',
     },
-    names: 'lanted.ts',
-  },
-  'design.3': {
-    command: [FALLOW, ...BOUNDARIES, 'fallow/parts.json'],
-    plant: { [PLANTED]: "export * from '@features/search/adapters/http/searchHttp';\n" },
-    names: 'planted.ts',
-  },
-  'design.5': {
-    command: [FALLOW, 'dead-code', '--fail-on-issues'],
-    plant: { [PLANTED]: 'export const unusedByAll = 1;\n' },
-    names: 'planted.ts',
-  },
-  'design.8': {
-    command: [...ESLINT, 'src/features/search/core'],
-    plant: {
-      [PLANTED]:
-        "export type Side = 'left' | 'right';\nexport function nameOf(side: Side): string {\n  switch (side) {\n    case 'left':\n      return 'Left';\n  }\n  return '';\n}\n",
+  ],
+  'design.2': [
+    {
+      command: [FALLOW, 'architecture', '--cycles'],
+      plant: {
+        [PLANTED]:
+          "import { second } from '@features/search/core/otherPlanted';\nexport function first(): number {\n  return second();\n}\n",
+        [OTHER_PLANTED]:
+          "import { first } from '@features/search/core/planted';\nexport function second(): number {\n  return first();\n}\n",
+      },
+      names: 'lanted.ts',
     },
-    names: 'switch-exhaustiveness-check',
-  },
-  'design.9': {
-    command: [FALLOW, 'dupes', '--threshold', '0.0001'],
-    plant: {
-      [PLANTED]: repeatedFunction('first'),
-      [OTHER_PLANTED]: repeatedFunction('second'),
+  ],
+  'design.3': [
+    {
+      command: [FALLOW, ...BOUNDARIES, 'fallow/parts.json'],
+      plant: { [PLANTED]: "export * from '@features/search/adapters/http/searchHttp';\n" },
+      names: 'planted.ts',
     },
-    names: 'lanted.ts',
-  },
-  capabilities: {
-    command: [...ESLINT, 'src/features/search/core'],
-    plant: {
-      [PLANTED]: "import 'planted-package';\nexport const store = indexedDB;\n",
+    {
+      command: [FALLOW, ...BOUNDARIES, 'fallow/modules.json'],
+      plant: { [SHARED_PLANTED]: "export { SEARCH_PATH } from '@features/search';\n" },
+      names: 'planted.ts',
     },
-    names: 'local/listed-capabilities',
-  },
+  ],
+  'design.5': [
+    {
+      command: [FALLOW, 'dead-code', '--fail-on-issues'],
+      plant: {
+        'src/features/planted/index.ts': "export { used } from './core/planted';\n",
+        'src/features/planted/core/planted.ts':
+          'export const used = 1;\nexport const unusedByAll = 2;\n',
+      },
+      names: 'unusedByAll',
+    },
+    {
+      command: [FALLOW, 'dead-code', '--fail-on-issues'],
+      plant: { [PLANTED]: 'export const inUnusedFile = 1;\n' },
+      names: 'planted.ts',
+    },
+  ],
+  'design.8': [
+    {
+      command: [...ESLINT, 'src/features/search/core'],
+      plant: {
+        [PLANTED]:
+          "export type Side = 'left' | 'right';\nexport function nameOf(side: Side): string {\n  switch (side) {\n    case 'left':\n      return 'Left';\n  }\n  return '';\n}\n",
+      },
+      names: 'switch-exhaustiveness-check',
+    },
+  ],
+  'design.9': [
+    {
+      command: [FALLOW, 'dupes', '--threshold', '0.0001'],
+      plant: {
+        [PLANTED]: repeatedFunction('first'),
+        [OTHER_PLANTED]: repeatedFunction('second'),
+      },
+      names: 'lanted.ts',
+    },
+  ],
+  capabilities: [
+    {
+      command: [...ESLINT, 'src/features/search/core'],
+      plant: { [PLANTED]: "import 'planted-package';\n" },
+      names: "'planted-package' is new",
+    },
+    {
+      command: [...ESLINT, 'src/features/search/core'],
+      plant: { [PLANTED]: 'export const store = indexedDB;\n' },
+      names: "'indexedDB' is new",
+    },
+    {
+      command: [...ESLINT, 'src/features/search/core'],
+      plant: {
+        [PLANTED]:
+          'export function voices(page: Window): unknown {\n  return page.speechSynthesis;\n}\n',
+      },
+      names: "'speechSynthesis' is new",
+    },
+  ],
 };
 
 export function problemsWith(gate: Gate, workspace: Workspace): readonly string[] {
@@ -164,9 +204,9 @@ function main(wanted: readonly string[]): number {
   try {
     const workspace = copyOf(fileURLToPath(new URL('..', import.meta.url)), folder);
     let failed = 0;
-    for (const [id, gate] of Object.entries(GATES)) {
+    for (const [id, gates] of Object.entries(GATES)) {
       if (wanted.length > 0 && !wanted.includes(id)) continue;
-      const problems = problemsWith(gate, workspace);
+      const problems = gates.flatMap((gate) => problemsWith(gate, workspace));
       console.log(`${problems.length === 0 ? 'proven' : 'FAILED'} ${id}`);
       for (const problem of problems) console.log(`  ${problem}`);
       failed += problems.length;

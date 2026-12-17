@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { RuleTester } from 'eslint';
 import globals from 'globals';
 import { parser as tsParser } from 'typescript-eslint';
@@ -85,6 +86,7 @@ const cases = {
     },
     { code: 'export { open } from "idb";', ...inCore, errors: unlisted('idb') },
     { code: 'export * from "idb";', ...inCore, errors: unlisted('idb') },
+    { code: 'const idb = import(`idb`);', ...inCore, errors: unlisted('idb') },
     { code: 'const idb = import("idb");', ...inCore, errors: unlisted('idb') },
     { code: 'import fs from "node:fs";', ...inCore, errors: unlisted('node:fs') },
   ],
@@ -97,3 +99,42 @@ new RuleTester({ languageOptions: { parser: tsParser, globals: globals.browser }
   rule,
   cases,
 );
+
+const typed = (code, extra) => ({ code, options: [LISTED], filename: 'src/main.tsx', ...extra });
+
+new RuleTester({
+  languageOptions: {
+    parser: tsParser,
+    parserOptions: {
+      projectService: true,
+      tsconfigRootDir: fileURLToPath(new URL('../../..', import.meta.url)),
+    },
+  },
+}).run('listed-capabilities, on a page object held in a value', rule, {
+  valid: [
+    typed('export function f(scope: { caches: number }) { return scope.caches; }'),
+    typed('export function f(row: HTMLElement) { return row.title; }'),
+    typed('interface WindowRow { caches: number } export const f = (w: WindowRow) => w.caches;'),
+  ],
+  invalid: [
+    typed('export const f = (scope: Window) => scope.indexedDB;', {
+      errors: unlisted('indexedDB'),
+    }),
+    typed('export const f = (scope: Window) => scope.navigator.storage;', {
+      errors: unlisted('navigator.storage'),
+    }),
+    typed('export const f = (node: Node) => node.ownerDocument?.cookie;', {
+      errors: unlisted('document.cookie'),
+    }),
+    typed('export const f = (node: Node) => node.ownerDocument?.defaultView?.caches;', {
+      errors: unlisted('caches'),
+    }),
+    typed('export const f = ({ caches }: Window) => caches;', { errors: unlisted('caches') }),
+    typed("export const f = (scope: Pick<Window, 'caches'>) => scope.caches;", {
+      errors: unlisted('caches'),
+    }),
+    typed('export const f = (scope: Window, name: "caches") => scope[name];', {
+      errors: unlisted('[computed]'),
+    }),
+  ],
+});
