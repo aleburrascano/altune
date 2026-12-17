@@ -1,6 +1,8 @@
 import {
   contentFetchFactory,
   discoverySearchResponseFactory,
+  favoriteDtoFactory,
+  favoritesResponseFactory,
   relatedGroupFactory,
   searchHistoryItemFactory,
   searchHistoryResponseFactory,
@@ -21,6 +23,7 @@ const TOTAL = 57;
 const GROUPS = 2;
 const DISC = 2;
 const HISTORY_COUNT = 2;
+const FAVORITES = 4;
 const REQUEST = { q: 'dawn', offset: 0, limit: 20, searchId: null, kinds: [] } as const;
 
 function wired(replies: readonly ScriptedReply[]) {
@@ -202,6 +205,161 @@ describe('a search page with the details the server sends', () => {
 
     expect(hit).toMatchObject({ hasLyrics: false, inLibrary: false, collapsedArtists: 0 });
     expect(hit?.details.disambiguation).toBeNull();
+  });
+});
+
+describe('each value the client knows', () => {
+  function pageWith(fields: Record<string, unknown>) {
+    return { ...discoverySearchResponseFactory.build(), ...fields };
+  }
+
+  it.each(['track', 'album', 'artist', 'playlist'] as const)(
+    'reads the result kind %s as itself',
+    async (kind) => {
+      const { search } = wired([
+        jsonReply(STATUS_OK, pageWith({ results: [searchResultFactory.build({ kind })] })),
+      ]);
+
+      expect((await search.search(REQUEST)).results[0]?.kind).toBe(kind);
+    },
+  );
+
+  it.each(['pending', 'ready', 'failed'] as const)(
+    'reads the owned status %s as itself',
+    async (status) => {
+      const result = searchResultFactory.build({
+        extras: { owned_track_id: 'lib-1', owned_acquisition_status: status },
+      });
+      const { search } = wired([jsonReply(STATUS_OK, pageWith({ results: [result] }))]);
+
+      expect((await search.search(REQUEST)).results[0]?.ownedStatus).toBe(status);
+    },
+  );
+
+  it.each(['album', 'single', 'ep', 'compilation'] as const)(
+    'reads the record type %s as itself, and an empty one as unknown',
+    async (recordType) => {
+      const { search } = wired([
+        jsonReply(
+          STATUS_OK,
+          pageWith({
+            results: [
+              searchResultFactory.build({ extras: { record_type: recordType } }),
+              searchResultFactory.build({ extras: { record_type: '' } }),
+            ],
+          }),
+        ),
+      ]);
+
+      const { results } = await search.search(REQUEST);
+
+      expect(results.map((hit) => hit.recordType)).toEqual([recordType, 'unknown']);
+    },
+  );
+
+  it.each(['ok', 'timeout', 'error', 'rate_limited', 'circuit_open', 'pending'] as const)(
+    'reads the source status %s as itself',
+    async (status) => {
+      const { search } = wired([
+        jsonReply(
+          STATUS_OK,
+          pageWith({ providers: [{ provider: 'deezer', status, latency_ms: 0, result_count: 0 }] }),
+        ),
+      ]);
+
+      expect((await search.search(REQUEST)).providers).toEqual([{ provider: 'deezer', status }]);
+    },
+  );
+
+  it.each(['library_matches', 'album_tracks', 'artist_albums'] as const)(
+    'reads the related group %s as itself, and a new one as other',
+    async (relationship) => {
+      const { search } = wired([
+        jsonReply(
+          STATUS_OK,
+          pageWith({
+            related: [
+              relatedGroupFactory.build({ relationship }),
+              { ...relatedGroupFactory.build(), relationship: 'brand_new' },
+            ],
+          }),
+        ),
+      ]);
+
+      const { related } = await search.search(REQUEST);
+
+      expect(related.map((group) => group.relationship)).toEqual([relationship, 'other']);
+    },
+  );
+
+  it.each([
+    ['discovery.provider_circuit_open', 'circuit_open'],
+    ['discovery.provider_error', 'error'],
+  ] as const)('reads the list code %s as %s', async (code, failure) => {
+    const { detail } = wired([jsonReply(STATUS_OK, contentFetchFactory.build({ code }))]);
+
+    expect((await detail.relatedTracks(SOURCE)).failure).toBe(failure);
+  });
+
+  it('reads an empty list code as no failure', async () => {
+    const { detail } = wired([jsonReply(STATUS_OK, { ...contentFetchFactory.build(), code: '' })]);
+
+    expect((await detail.relatedTracks(SOURCE)).failure).toBeNull();
+  });
+
+  it('reads a page with no offset, no partial mark and no top result as the first, whole page', async () => {
+    const { search } = wired([
+      jsonReply(STATUS_OK, pageWith({ offset: undefined, partial: undefined, top_result: null })),
+    ]);
+
+    expect(await search.search(REQUEST)).toMatchObject({
+      offset: 0,
+      partial: false,
+      topResult: null,
+    });
+  });
+
+  it('reads a partial page as partial', async () => {
+    const { search } = wired([jsonReply(STATUS_OK, pageWith({ partial: true }))]);
+
+    expect((await search.search(REQUEST)).partial).toBe(true);
+  });
+
+  it('reads a hit list with no partial mark as whole', async () => {
+    const { detail } = wired([
+      jsonReply(STATUS_OK, { ...contentFetchFactory.build(), partial: undefined }),
+    ]);
+
+    expect((await detail.relatedTracks(SOURCE)).partial).toBe(false);
+  });
+
+  it('reads a favourite kind it knows as itself and a new one as other, with no source when it has no id', async () => {
+    const { favorites } = wired([
+      jsonReply(STATUS_OK, {
+        ...favoritesResponseFactory.build(),
+        items: [
+          favoriteDtoFactory.build({ key: 'a', kind: 'artist', provider: 'deezer' }),
+          favoriteDtoFactory.build({ key: 'b', kind: 'album', external_id: '9' }),
+          favoriteDtoFactory.build({
+            key: 'c',
+            kind: 'track',
+            provider: 'deezer',
+            external_id: '',
+          }),
+          { ...favoriteDtoFactory.build({ key: 'd' }), kind: 'podcast' },
+        ],
+        total: FAVORITES,
+      }),
+    ]);
+
+    const list = await favorites.list();
+
+    expect(list.items.map((entry) => [entry.kind, entry.source])).toEqual([
+      ['artist', null],
+      ['album', null],
+      ['track', null],
+      ['other', null],
+    ]);
   });
 });
 

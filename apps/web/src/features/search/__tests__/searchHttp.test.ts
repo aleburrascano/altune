@@ -7,6 +7,7 @@ import {
 import { createApiClient } from '@shared/apiClient';
 import { ContractError } from '@shared/failure';
 import {
+  contentFetchFactory,
   discoverySearchResponseFactory,
   favoriteDtoFactory,
   favoritesResponseFactory,
@@ -246,6 +247,161 @@ describe('the search port over HTTP', () => {
     const { client } = wired([jsonReply(STATUS_OK, unreleasedSearchResponseFactory.build())]);
 
     expect(await createHttpSearchPort(client).searchUnreleased('x')).toEqual([]);
+  });
+});
+
+describe('what each call asks for', () => {
+  it('asks the first page of every kind with no offset or kinds', async () => {
+    const { script, client } = wired([
+      jsonReply(STATUS_OK, discoverySearchResponseFactory.build()),
+    ]);
+
+    await createHttpSearchPort(client).search({
+      q: 'dawn',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(script.requests[0]?.url).toBe(
+      `${BASE}/v1/discovery/search?q=dawn&limit=20&save_history=false`,
+    );
+  });
+
+  it('joins several kinds with commas', async () => {
+    const { script, client } = wired([
+      jsonReply(STATUS_OK, discoverySearchResponseFactory.build()),
+    ]);
+
+    await createHttpSearchPort(client).search({
+      q: 'dawn',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: ['artist', 'track'],
+    });
+
+    expect(script.requests[0]?.url).toContain('kinds=artist%2Ctrack');
+  });
+
+  it('asks the related tracks of a track by its source', async () => {
+    const { script, client } = wired([jsonReply(STATUS_OK, contentFetchFactory.build())]);
+
+    await detailPort(client).relatedTracks(SOURCE);
+
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/tracks/deezer/a%2F1/related`);
+  });
+
+  it('asks the content of an artist with fifty albums and ten top tracks', async () => {
+    const { script, client } = wired([
+      jsonReply(STATUS_OK, {
+        top_tracks: contentFetchFactory.build(),
+        albums: contentFetchFactory.build(),
+      }),
+    ]);
+
+    await detailPort(client).artistContent(SOURCE);
+
+    expect(script.requests[0]?.url).toBe(
+      `${BASE}/v1/discovery/artists/deezer/a%2F1/content?albums_limit=50&tracks_limit=10`,
+    );
+  });
+
+  it('lists, adds and removes favourites at their own address', async () => {
+    const { script, client } = wired([
+      jsonReply(STATUS_OK, favoritesResponseFactory.build()),
+      emptyReply(),
+      emptyReply(),
+    ]);
+    const port = createHttpFavoritesPort(client);
+    const ref = {
+      kind: 'track',
+      title: 'T',
+      subtitle: null,
+      imageUrl: null,
+      source: null,
+    } as const;
+
+    await port.list();
+    await port.add(ref);
+    await port.remove(ref);
+
+    expect(script.requests.map((request) => `${request.method ?? 'GET'} ${request.url}`)).toEqual([
+      `GET ${BASE}/v1/discovery/favorites`,
+      `PUT ${BASE}/v1/discovery/favorites`,
+      `DELETE ${BASE}/v1/discovery/favorites`,
+    ]);
+  });
+
+  it('sends the artwork of a favourite, and no source without an id', async () => {
+    const { script, client } = wired([emptyReply()]);
+
+    await createHttpFavoritesPort(client).add({
+      kind: 'album',
+      title: 'Dawn',
+      subtitle: 'Ada',
+      imageUrl: 'https://img.example/d.jpg',
+      source: { provider: 'deezer', externalId: '' },
+    });
+
+    expect(script.requests[0]?.body).toEqual({
+      kind: 'album',
+      title: 'Dawn',
+      subtitle: 'Ada',
+      image_url: 'https://img.example/d.jpg',
+    });
+  });
+
+  it.each([
+    'deezer',
+    'musicbrainz',
+    'soundcloud',
+    'itunes',
+    'theaudiodb',
+    'discogs',
+    'youtube',
+    'applemusic',
+    'spotify',
+    'wikidata',
+    'coverartarchive',
+    'fanart',
+    'genius',
+    'ytmusic',
+  ])('sends the source of a favourite from %s', async (provider) => {
+    const { script, client } = wired([emptyReply()]);
+
+    await createHttpFavoritesPort(client).add({
+      kind: 'album',
+      title: 'Dawn',
+      subtitle: null,
+      imageUrl: null,
+      source: { provider, externalId: '5' },
+    });
+
+    expect(script.requests[0]?.body).toMatchObject({ provider, external_id: '5' });
+  });
+
+  it('saves a track with a POST to the tracks address', async () => {
+    const { script, client } = wired([jsonReply(STATUS_CREATED, trackDtoFactory.build())]);
+
+    await createHttpLibraryPort(client).addTrack({
+      title: 'T',
+      artist: 'A',
+      album: null,
+      artworkUrl: null,
+      durationSeconds: null,
+      isrc: null,
+      genre: null,
+      year: null,
+      trackNumber: null,
+      mbid: null,
+      explicit: null,
+      featuredArtists: [],
+      sources: [SOURCE],
+    });
+
+    expect(script.requests[0]).toMatchObject({ method: 'POST', url: `${BASE}/v1/tracks` });
   });
 });
 

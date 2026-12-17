@@ -87,6 +87,20 @@ describe('the enrichment of an album or song', () => {
     });
   });
 
+  it('is not degraded and not explicit when the server left the marks out', async () => {
+    const { detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, { ...enrichmentFactory.build(), degraded: undefined }),
+      jsonReply(STATUS_OK, {
+        ...deezerEnrichmentFactory.build(),
+        degraded: undefined,
+        explicit: undefined,
+      }),
+    ]);
+
+    expect((await detail.musicBrainz(LOOKUP)).degraded).toBe(false);
+    expect(await detail.deezer(LOOKUP)).toMatchObject({ degraded: false, explicit: false });
+  });
+
   it('reads no year when the server sent zero', async () => {
     const { detail } = httpSearchPorts([jsonReply(STATUS_OK, enrichmentFactory.build())]);
 
@@ -244,6 +258,51 @@ describe('an unreleased track found by a search', () => {
     const [found] = await search.searchUnreleased('night');
 
     expect(found?.audioLinks).toEqual([{ provider: 'youtube', externalId: 'ok' }]);
+  });
+
+  it('skips an audio link that is not an object or whose id or address is not text', async () => {
+    const item = {
+      ...unreleasedSearchItemFactory.build(),
+      audio_links: [
+        null,
+        'youtube',
+        { provider: 'you tube', external_id: 'b0', url: 'https://youtube.example/b0' },
+        { provider: 'youtube', external_id: 5, url: 'https://youtube.example/b1' },
+        { provider: 'youtube', external_id: 'b2', url: 7 },
+        { provider: 'youtube', external_id: 'ok', url: 'https://youtube.example/ok' },
+      ],
+    };
+    const { search } = httpSearchPorts([
+      jsonReply(STATUS_OK, { ...unreleasedSearchResponseFactory.build(), items: [item] }),
+    ]);
+
+    const [found] = await search.searchUnreleased('night');
+
+    expect(found?.audioLinks).toEqual([{ provider: 'youtube', externalId: 'ok' }]);
+  });
+
+  it('has no audio links when the server sent none', async () => {
+    const item = { ...unreleasedSearchItemFactory.build(), audio_links: undefined };
+    const { search } = httpSearchPorts([
+      jsonReply(STATUS_OK, { ...unreleasedSearchResponseFactory.build(), items: [item] }),
+    ]);
+
+    const [found] = await search.searchUnreleased('night');
+
+    expect(found?.audioLinks).toEqual([]);
+  });
+
+  it('has no artist name when the server sent a null artist', async () => {
+    const { search } = httpSearchPorts([
+      jsonReply(STATUS_OK, {
+        ...unreleasedSearchResponseFactory.build(),
+        items: [{ ...unreleasedSearchItemFactory.build(), artist: null }],
+      }),
+    ]);
+
+    const [found] = await search.searchUnreleased('night');
+
+    expect(found?.artistName).toBeNull();
   });
 
   it('has no artist name or owned copy when the server sent none', async () => {
