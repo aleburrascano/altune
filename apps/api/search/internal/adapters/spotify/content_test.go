@@ -180,8 +180,8 @@ func TestSpotifyAdapter_Content_non200ErrorTextPinnedAndNotAnAuthRetry(t *testin
 	tokens := serveTokens(t, tokenEndpoints{})
 
 	_, err := newSpotifyAdapterWithTokens(tokens, srv, clock.Now).GetArtistTopTracks(t.Context(), domain.ProviderSpotify, "artist-1")
-	if err == nil || err.Error() != "http status 429" {
-		t.Fatalf("err = %v, want exactly %q (status gate runs before the GraphQL envelope)", err, "http status 429")
+	if err == nil || err.Error() != "http status 429 from api-partner.spotify.com" {
+		t.Fatalf("err = %v, want exactly %q (status gate runs before the GraphQL envelope)", err, "http status 429 from api-partner.spotify.com")
 	}
 	if got := tokens.resolves.Load(); got != 1 {
 		t.Errorf("session resolved %d times, want 1 (a 429 is not an auth failure)", got)

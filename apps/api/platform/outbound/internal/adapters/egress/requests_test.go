@@ -11,6 +11,7 @@ import (
 	"altune/api/shared/logging"
 	"altune/api/shared/resilience"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -203,8 +204,9 @@ func TestPostBytesCappedOK_non200IsStatusError(t *testing.T) {
 	defer srv.Close()
 
 	status, _, err := egress.PostBytesCappedOK(t.Context(), srv.Client(), srv.URL, strings.NewReader("q"), 1<<20)
-	if err == nil || err.Error() != "http status 502" {
-		t.Fatalf("err = %v, want exactly %q", err, "http status 502")
+	want := "http status 502 from " + strings.TrimPrefix(srv.URL, "http://")
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want exactly %q", err, want)
 	}
 	if status != http.StatusBadGateway {
 		t.Errorf("status = %d, want 502", status)
@@ -547,8 +549,9 @@ func TestGetJSONWithStatus_non200ReturnsStatusAndError(t *testing.T) {
 
 	var dst map[string]any
 	status, err := egress.GetJSONWithStatus(t.Context(), srv.Client(), srv.URL, &dst)
-	if err == nil || err.Error() != "http status 401" {
-		t.Fatalf("err = %v, want http status 401", err)
+	want := "http status 401 from " + strings.TrimPrefix(srv.URL, "http://")
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 	if status != http.StatusUnauthorized {
 		t.Errorf("status = %d, want 401 (auth-retry callers branch on it)", status)
@@ -672,10 +675,14 @@ func TestGetText_503ReturnsStatusError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := egress.GetText(t.Context(), srv.Client(), srv.URL, 1024, "ua")
-	want := "GET " + srv.URL + ": status 503"
-	if err == nil || err.Error() != want {
-		t.Fatalf("err = %v, want %q", err, want)
+	_, err := egress.GetText(t.Context(), srv.Client(), srv.URL+"/page?key=secret-key", 1024, "ua")
+
+	var status egress.StatusError
+	if !errors.As(err, &status) || status.Status != http.StatusServiceUnavailable || !status.ServerFailure() {
+		t.Fatalf("err = %v, want a StatusError for 503 so a caller can read what it means", err)
+	}
+	if strings.Contains(err.Error(), "secret-key") || !strings.Contains(err.Error(), "/page") {
+		t.Fatalf("err = %q, want the path named and the query left out", err)
 	}
 }
 

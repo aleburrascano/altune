@@ -139,7 +139,7 @@ func (c *Client) postOnce(ctx context.Context, target string, payload []byte) (i
 	req.Header.Set("User-Agent", outbound.YouTubeMusicUserAgent)
 	status, raw, err := outbound.DoCapped(c.http, req, responseBodyCap)
 	if err == nil && status != http.StatusOK {
-		err = outbound.StatusError{Status: status}
+		err = outbound.StatusError{Status: status, Host: req.URL.Host}
 	}
 	return status, raw, err
 }

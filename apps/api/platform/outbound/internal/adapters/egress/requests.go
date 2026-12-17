@@ -19,7 +19,7 @@ type StatusError struct {
 	Host   string
 }
 
-func (e StatusError) Error() string { return fmt.Sprintf("http status %d", e.Status) }
+func (e StatusError) Error() string { return fmt.Sprintf("http status %d from %s", e.Status, e.Host) }
 
 func (e StatusError) UpstreamStatus() int { return e.Status }
 
@@ -180,24 +180,25 @@ func GetBytesCapped(ctx context.Context, client *http.Client, rawURL string, lim
 
 func GetText(ctx context.Context, client *http.Client, rawURL string, limit int64, userAgent string) (string, error) {
 	status, body, err := GetBytesCapped(ctx, client, rawURL, limit, WithHeader("User-Agent", userAgent))
-	if err == nil {
-		return string(body), nil
+	if err != nil && status != 0 {
+		return "", fmt.Errorf("GET %s: %w", withoutQuery(rawURL), err)
 	}
-	if status != 0 {
-		return "", fmt.Errorf("GET %s: status %d", rawURL, status)
+	if err != nil {
+		return "", err
 	}
-	return "", err
+	return string(body), nil
 }
 
 func PostBytesCappedOK(ctx context.Context, client *http.Client, rawURL string, body io.Reader, limit int64, opts ...ReqOption) (int, []byte, error) {
-	status, payload, err := PostBytesCapped(ctx, client, rawURL, body, limit, opts...)
+	req, err := newPostRequest(ctx, rawURL, body, opts...)
 	if err != nil {
-		return status, payload, err
+		return 0, nil, err
 	}
-	if status != http.StatusOK {
-		return status, payload, StatusError{Status: status}
+	status, payload, err := DoCapped(client, req, limit)
+	if err == nil && status != http.StatusOK {
+		err = StatusError{Status: status, Host: req.URL.Host}
 	}
-	return status, payload, nil
+	return status, payload, err
 }
 
 func PostBytesCapped(ctx context.Context, client *http.Client, rawURL string, body io.Reader, limit int64, opts ...ReqOption) (int, []byte, error) {

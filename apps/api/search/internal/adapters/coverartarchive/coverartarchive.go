@@ -51,7 +51,7 @@ func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind domain.Resul
 		return u, nil
 	}
 
-	return providers.ArtworkFailure(domain.ProviderCoverArtArchive, outbound.StatusError{Status: resp.StatusCode})
+	return providers.ArtworkFailure(domain.ProviderCoverArtArchive, outbound.StatusError{Status: resp.StatusCode, Host: resp.Request.URL.Host})
 }
 
 func (*CoverArtArchiveResolver) ArtworkSource() domain.Provider {
