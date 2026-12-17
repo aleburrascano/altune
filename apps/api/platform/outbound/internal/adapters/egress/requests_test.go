@@ -9,6 +9,7 @@ import (
 	"altune/api/shared/errtest"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
+	"altune/api/shared/resilience"
 	"context"
 	"io"
 	"net/http"
@@ -441,7 +442,7 @@ func everyRequestHelper(ctx context.Context, client *http.Client, url string) ma
 func TestRequests_NeverCarryTheCorrelationIdToAProvider(t *testing.T) {
 	provider := newRecordingProvider(t)
 	client := provider.retryingClient(t)
-	ctx := logging.ContextWithCorrelationID(t.Context(), correlation.New())
+	ctx := resilience.MarkRetrySafe(logging.ContextWithCorrelationID(t.Context(), correlation.New()))
 	calls := everyRequestHelper(ctx, client, provider.srv.URL)
 
 	for name, call := range calls {
@@ -453,6 +454,39 @@ func TestRequests_NeverCarryTheCorrelationIdToAProvider(t *testing.T) {
 	}
 	if leaked := provider.correlationHeadersSeen(); len(leaked) > 0 {
 		t.Errorf("the provider received %v", leaked)
+	}
+}
+
+func postHelpers() map[string]func(context.Context, *http.Client, string) error {
+	return map[string]func(context.Context, *http.Client, string) error{
+		"PostJSON": func(ctx context.Context, client *http.Client, url string) error {
+			var dst map[string]any
+			_, err := egress.PostJSON(ctx, client, url, []byte(`{}`), &dst)
+			return errtest.Surface(err)
+		},
+		"PostBytesCappedOK": func(ctx context.Context, client *http.Client, url string) error {
+			_, _, err := egress.PostBytesCappedOK(ctx, client, url, strings.NewReader("{}"), 64)
+			return errtest.Surface(err)
+		},
+	}
+}
+
+func TestPostHelpers_SendAPostOnceUnlessTheCallerMarksItSafeToRetry(t *testing.T) {
+	for name, post := range postHelpers() {
+		t.Run(name, func(t *testing.T) {
+			unmarked := newRecordingProvider(t)
+			marked := newRecordingProvider(t)
+
+			unmarkedErr := post(t.Context(), unmarked.retryingClient(t), unmarked.srv.URL)
+			markedErr := post(resilience.MarkRetrySafe(t.Context()), marked.retryingClient(t), marked.srv.URL)
+
+			if unmarkedErr == nil || unmarked.requestCount() != 1 {
+				t.Errorf("unmarked POST: err %v after %d requests, want the 503 back after one request", unmarkedErr, unmarked.requestCount())
+			}
+			if markedErr != nil || marked.requestCount() != 2 {
+				t.Errorf("marked POST: err %v after %d requests, want success on the retry", markedErr, marked.requestCount())
+			}
+		})
 	}
 }
 

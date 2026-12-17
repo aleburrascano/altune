@@ -6,6 +6,7 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/music"
+	"altune/api/shared/resilience"
 	"context"
 	"encoding/json"
 	"errors"
@@ -154,7 +155,7 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (domain.Recordi
 	form.Set("duration", strconv.Itoa(fp.Duration.WholeSeconds()))
 	form.Set("fingerprint", fp.Fingerprint)
 
-	status, body, err := outbound.PostBytesCapped(ctx, i.client, i.endpoint, strings.NewReader(form.Encode()), lookupBodyCap+1,
+	status, body, err := outbound.PostBytesCapped(resilience.MarkRetrySafe(ctx), i.client, i.endpoint, strings.NewReader(form.Encode()), lookupBodyCap+1,
 		outbound.WithHeader("Content-Type", "application/x-www-form-urlencoded"))
 	switch {
 	case err != nil:
