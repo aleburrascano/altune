@@ -81,6 +81,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		"a position moves within the stored queue and keeps its tracks":  contractPositionMoves,
 		"a position for a track not at that index is a mismatch":         contractPositionTrackMismatch,
 		"a position for a user with nothing stored is a mismatch":        contractPositionWithoutState,
+		"a position one past the end of the stored queue is a mismatch":  contractPositionPastTheEnd,
 		"a deleted state is not found and deleting twice is fine":        contractDeleteIsIdempotent,
 		"a save handled before the forget does not bring the state back": contractSaveBeforeForgetStaysGone,
 		"users do not see each other's state":                            contractUsersAreIsolated,
@@ -187,6 +188,24 @@ func contractPositionTrackMismatch(t *testing.T, s subject) {
 	}
 
 	if err := s.repo.UpdatePosition(t.Context(), position); !errors.Is(err, domain.ErrQueuePositionMismatch) {
+		t.Fatalf("UpdatePosition = %v, want ErrQueuePositionMismatch", err)
+	}
+}
+
+func contractPositionPastTheEnd(t *testing.T, s subject) {
+	user := newUser(t, s)
+	tracks := []domain.TrackID{aTrack(), aTrack()}
+	if err := s.repo.Upsert(t.Context(), stateOf(t, user, clock.Now().Add(-time.Second), tracks...)); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: len(tracks), CurrentTrackId: tracks[1], PositionMs: 1}, clock.Now())
+	if err != nil {
+		t.Fatalf("build a position: %v", err)
+	}
+
+	err = s.repo.UpdatePosition(t.Context(), position)
+
+	if !errors.Is(err, domain.ErrQueuePositionMismatch) {
 		t.Fatalf("UpdatePosition = %v, want ErrQueuePositionMismatch", err)
 	}
 }
