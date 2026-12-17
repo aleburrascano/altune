@@ -10,7 +10,44 @@ import type {
   UnreleasedHit,
   UnreleasedVersion,
 } from '@features/search';
-import { NO_DETAILS } from '@features/search';
+import {
+  createHttpDetailPort,
+  createHttpFavoritesPort,
+  createHttpLibraryPort,
+  createHttpSearchPort,
+  NO_DETAILS,
+} from '@features/search';
+import { createApiClient } from '@shared/apiClient';
+import type { ScriptedFetch, ScriptedReply } from '@testing/scriptedFetch';
+import { scriptedFetch } from '@testing/scriptedFetch';
+
+export const API_BASE = 'https://api.example.com';
+
+export interface HttpSearchPorts extends Omit<SearchPorts, 'playback'> {
+  readonly script: ScriptedFetch;
+}
+
+export function httpSearchPorts(
+  replies: readonly ScriptedReply[],
+  now: () => number = () => 0,
+): HttpSearchPorts {
+  const script = scriptedFetch(replies);
+  const client = createApiClient(
+    { baseUrl: API_BASE },
+    {
+      fetch: script.fetch,
+      accessToken: () => Promise.resolve('tok'),
+      newCorrelationId: () => 'corr-1',
+    },
+  );
+  return {
+    script,
+    search: createHttpSearchPort(client),
+    detail: createHttpDetailPort(client, { now }),
+    favorites: createHttpFavoritesPort(client),
+    library: createHttpLibraryPort(client),
+  };
+}
 
 export function hitOf(overrides: Partial<Hit> = {}): Hit {
   return {

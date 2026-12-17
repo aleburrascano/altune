@@ -10,8 +10,14 @@ import {
   discoverySearchResponseFactory,
   favoriteDtoFactory,
   favoritesResponseFactory,
+  searchHistoryItemFactory,
+  searchHistoryResponseFactory,
   searchResultFactory,
+  suggestionFactory,
+  suggestResponseFactory,
   trackDtoFactory,
+  unreleasedSearchItemFactory,
+  unreleasedSearchResponseFactory,
 } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
@@ -164,28 +170,82 @@ describe('the search port over HTTP', () => {
     expect(failure).toMatchObject({ at: 'search.query' });
   });
 
-  it('records, lists and clears the history', async () => {
+  it('records a search in the history with its query', async () => {
+    const { script, client } = wired([emptyReply()]);
+
+    await createHttpSearchPort(client).recordHistory('a b');
+
+    expect(script.requests[0]).toMatchObject({
+      method: 'POST',
+      url: `${BASE}/v1/discovery/search-history`,
+      body: { query: 'a b' },
+    });
+  });
+
+  it('lists the last twenty searches', async () => {
     const { script, client } = wired([
-      emptyReply(),
-      jsonReply(STATUS_OK, {
-        items: [{ query: 'a b', query_norm: 'a b', executed_at: 'now' }],
-        total: 1,
-      }),
-      emptyReply(),
+      jsonReply(
+        STATUS_OK,
+        searchHistoryResponseFactory.build({
+          items: [searchHistoryItemFactory.build({ query: 'a b', executed_at: 'now' })],
+          total: 1,
+        }),
+      ),
     ]);
-    const port = createHttpSearchPort(client);
 
-    await port.recordHistory('a b');
-    const entries = await port.listHistory();
-    await port.clearHistory();
+    const entries = await createHttpSearchPort(client).listHistory();
 
-    expect(script.requests.map((request) => `${request.method ?? ''} ${request.url}`)).toEqual([
-      `POST ${BASE}/v1/discovery/search-history`,
-      `GET ${BASE}/v1/discovery/search-history?limit=20`,
-      `DELETE ${BASE}/v1/discovery/search-history`,
-    ]);
-    expect(script.requests[0]?.body).toEqual({ query: 'a b' });
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/search-history?limit=20`);
     expect(entries).toEqual([{ query: 'a b', executedAt: 'now' }]);
+  });
+
+  it('clears the history', async () => {
+    const { script, client } = wired([emptyReply()]);
+
+    await createHttpSearchPort(client).clearHistory();
+
+    expect(script.requests[0]).toMatchObject({
+      method: 'DELETE',
+      url: `${BASE}/v1/discovery/search-history`,
+    });
+  });
+
+  it('asks for eight suggestions for what is typed', async () => {
+    const { script, client } = wired([
+      jsonReply(
+        STATUS_OK,
+        suggestResponseFactory.build({ suggestions: [suggestionFactory.build({ text: 'Ada' })] }),
+      ),
+    ]);
+
+    const suggestions = await createHttpSearchPort(client).suggest('ad a');
+
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/suggest?q=ad+a&limit=8`);
+    expect(suggestions).toEqual([{ text: 'Ada', kind: 'artist' }]);
+  });
+
+  it('searches the unreleased tracks of every artist by the query', async () => {
+    const { script, client } = wired([
+      jsonReply(
+        STATUS_OK,
+        unreleasedSearchResponseFactory.build({
+          items: [unreleasedSearchItemFactory.build({ title: 'Lost Demo' })],
+        }),
+      ),
+    ]);
+
+    const found = await createHttpSearchPort(client).searchUnreleased('lost demo');
+
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/unreleased/search?q=lost+demo`);
+    expect(found.map((track) => [track.title, track.artistName])).toEqual([
+      ['Lost Demo', 'Ada Artist'],
+    ]);
+  });
+
+  it('reads an empty unreleased search as no tracks', async () => {
+    const { client } = wired([jsonReply(STATUS_OK, unreleasedSearchResponseFactory.build())]);
+
+    expect(await createHttpSearchPort(client).searchUnreleased('x')).toEqual([]);
   });
 });
 

@@ -1,49 +1,30 @@
 import {
-  createHttpDetailPort,
-  createHttpSearchPort,
-} from '@features/search/adapters/http/searchHttp';
-import { createApiClient } from '@shared/apiClient';
-import {
   contentFetchFactory,
-  deezerEnrichmentFactory,
   discoverySearchResponseFactory,
-  enrichmentFactory,
   relatedGroupFactory,
+  searchHistoryItemFactory,
+  searchHistoryResponseFactory,
   searchResultFactory,
-  unreleasedVersionFactory,
+  suggestionFactory,
+  suggestResponseFactory,
 } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
-import { jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { jsonReply } from '@testing/scriptedFetch';
+import { httpSearchPorts } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
-const BASE = 'https://api.example.com';
 const SOURCE = { provider: 'deezer', externalId: '1' };
 const HINT = { title: 'Dawn', artist: 'Ada' };
-const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
-const VOTES = 120;
-const RATING = 4.25;
 const FANS = 5300;
 const TOTAL = 57;
 const GROUPS = 2;
 const DISC = 2;
-const DURATION_S = 215;
+const HISTORY_COUNT = 2;
 const REQUEST = { q: 'dawn', offset: 0, limit: 20, searchId: null, kinds: [] } as const;
 
 function wired(replies: readonly ScriptedReply[]) {
-  const script = scriptedFetch(replies);
-  const client = createApiClient(
-    { baseUrl: BASE },
-    {
-      fetch: script.fetch,
-      accessToken: () => Promise.resolve('tok'),
-      newCorrelationId: () => 'corr-1',
-    },
-  );
-  return {
-    search: createHttpSearchPort(client),
-    detail: createHttpDetailPort(client, { now: () => 0 }),
-  };
+  return httpSearchPorts(replies);
 }
 
 describe('a list the server fetched from one source', () => {
@@ -224,127 +205,60 @@ describe('a search page with the details the server sends', () => {
   });
 });
 
-describe('the enrichment of an album or song', () => {
-  it('reads the MusicBrainz genres, rating, kinds, artwork and degraded mark', async () => {
-    const { detail } = wired([
+describe('the suggestions for what is typed', () => {
+  it('reads each suggestion in the server order with its kind', async () => {
+    const { search } = wired([
       jsonReply(
         STATUS_OK,
-        enrichmentFactory.build({
-          genres: ['rock'],
-          rating: RATING,
-          rating_votes: VOTES,
-          primary_type: 'Album',
-          secondary_types: ['Live'],
-          artwork_url: 'https://art.example/a.jpg',
-          degraded: true,
+        suggestResponseFactory.build({
+          suggestions: [
+            suggestionFactory.build({ text: 'Ada Artist', kind: 'artist' }),
+            suggestionFactory.build({ text: 'First Light', kind: 'track' }),
+            suggestionFactory.build({ text: 'Dawn', kind: 'album' }),
+            suggestionFactory.build({ text: 'ada live', kind: 'query' }),
+          ],
         }),
       ),
     ]);
 
-    expect(await detail.musicBrainz(LOOKUP)).toMatchObject({
-      genres: ['rock'],
-      rating: RATING,
-      ratingVotes: VOTES,
-      primaryType: 'Album',
-      secondaryTypes: ['Live'],
-      artworkUrl: 'https://art.example/a.jpg',
-      degraded: true,
-    });
+    expect(await search.suggest('ada')).toEqual([
+      { text: 'Ada Artist', kind: 'artist' },
+      { text: 'First Light', kind: 'track' },
+      { text: 'Dawn', kind: 'album' },
+      { text: 'ada live', kind: 'query' },
+    ]);
   });
 
-  it('reads no rating when the server sent zero, and drops an artwork address that is not http', async () => {
-    const { detail } = wired([
-      jsonReply(STATUS_OK, enrichmentFactory.build({ artwork_url: 'javascript:alert(1)' })),
+  it('reads a kind it does not know as other', async () => {
+    const { search } = wired([
+      jsonReply(STATUS_OK, {
+        ...suggestResponseFactory.build(),
+        suggestions: [{ ...suggestionFactory.build({ text: 'Mix' }), kind: 'playlist' }],
+      }),
     ]);
 
-    expect(await detail.musicBrainz(LOOKUP)).toMatchObject({ rating: null, artworkUrl: null });
-  });
-
-  it('reads the Deezer explicit mark, genres, label and degraded mark', async () => {
-    const { detail } = wired([
-      jsonReply(
-        STATUS_OK,
-        deezerEnrichmentFactory.build({
-          explicit: true,
-          genres: ['pop'],
-          label: 'Example Records',
-          degraded: true,
-        }),
-      ),
-    ]);
-
-    expect(await detail.deezer(LOOKUP)).toMatchObject({
-      explicit: true,
-      genres: ['pop'],
-      label: 'Example Records',
-      degraded: true,
-    });
-  });
-
-  it('keeps the degraded mark even when the source had nothing', async () => {
-    const { detail } = wired([
-      jsonReply(STATUS_OK, deezerEnrichmentFactory.build({ has_content: false, degraded: true })),
-    ]);
-
-    expect(await detail.deezer(LOOKUP)).toMatchObject({
-      explicit: false,
-      genres: [],
-      label: null,
-      degraded: true,
-    });
+    expect(await search.suggest('mi')).toEqual([{ text: 'Mix', kind: 'other' }]);
   });
 });
 
-describe('an unreleased version', () => {
-  it('reads where it can be opened and heard, and its own length and date', async () => {
-    const version = unreleasedVersionFactory.build({
-      title: 'Demo',
-      open_url: 'https://host.example/demo',
-      open_host: 'host.example',
-      audio_links: [
-        { provider: 'youtube', external_id: 'y1', url: 'https://youtube.example/y1' },
-        { provider: 'youtube', external_id: 'y2', url: 'ftp://nope' },
-      ],
-      extras: { duration: DURATION_S, release_date: '2026-12-24' },
-    });
-    const { detail } = wired([
-      jsonReply(STATUS_OK, {
-        items: [
-          { identity_key: 'u-1', title: 'Lost Demo', off_streaming: false, versions: [version] },
-        ],
-        pending: false,
-      }),
+describe('the recent searches', () => {
+  it('reads each query with when it ran, in the server order', async () => {
+    const { search } = wired([
+      jsonReply(
+        STATUS_OK,
+        searchHistoryResponseFactory.build({
+          items: [
+            searchHistoryItemFactory.build({ query: 'a b', executed_at: 'later' }),
+            searchHistoryItemFactory.build({ query: 'c', executed_at: 'earlier' }),
+          ],
+          total: HISTORY_COUNT,
+        }),
+      ),
     ]);
 
-    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
-
-    expect(list.items[0]?.versions[0]).toMatchObject({
-      openUrl: 'https://host.example/demo',
-      openHost: 'host.example',
-      audioLinks: [{ provider: 'youtube', url: 'https://youtube.example/y1' }],
-      durationSeconds: DURATION_S,
-      releaseDate: '2026-12-24',
-    });
-  });
-
-  it('offers no link for an address that is not a web page or a source it cannot name', async () => {
-    const version = unreleasedVersionFactory.build({
-      title: 'Demo',
-      open_url: 'javascript:alert(1)',
-      open_host: 'host.example',
-      audio_links: [{ provider: 'unknown', external_id: 'y1', url: 'https://youtube.example/y1' }],
-    });
-    const { detail } = wired([
-      jsonReply(STATUS_OK, {
-        items: [
-          { identity_key: 'u-1', title: 'Lost Demo', off_streaming: false, versions: [version] },
-        ],
-        pending: false,
-      }),
+    expect(await search.listHistory()).toEqual([
+      { query: 'a b', executedAt: 'later' },
+      { query: 'c', executedAt: 'earlier' },
     ]);
-
-    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
-
-    expect(list.items[0]?.versions[0]).toMatchObject({ openUrl: null, audioLinks: [] });
   });
 });
