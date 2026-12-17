@@ -5,6 +5,9 @@ import (
 	"altune/api/playback/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
+	"encoding/json"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -483,5 +486,89 @@ func TestNewQueueState_UnshuffledQueueMayOmitNaturalOrder(t *testing.T) {
 	}
 	if len(state.NaturalOrder) != 0 {
 		t.Errorf("NaturalOrder = %v, want it left empty", state.NaturalOrder)
+	}
+}
+
+const canonicalTrackC = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"
+
+var specTrackIds = map[string]domain.TrackID{"a": canonicalTrackA, "b": canonicalTrackB, "c": canonicalTrackC}
+
+type clientSavedQueue struct {
+	TrackIds     []string `json:"trackIds"`
+	NaturalOrder []string `json:"naturalOrder"`
+	CurrentIndex int      `json:"currentIndex"`
+	PositionMs   int64    `json:"positionMs"`
+	Shuffled     bool     `json:"shuffled"`
+	Repeat       string   `json:"repeat"`
+}
+
+func clientSavedQueues(t *testing.T) map[string]clientSavedQueue {
+	t.Helper()
+	raw, err := os.ReadFile("../../../../../spec/cases/playback/saved-queue.json")
+	if err != nil {
+		t.Fatalf("read the shared saved-queue cases: %v", err)
+	}
+	var cases struct {
+		ToSave []struct {
+			Name   string            `json:"name"`
+			Expect *clientSavedQueue `json:"expect"`
+		} `json:"toSave"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatalf("decode the shared saved-queue cases: %v", err)
+	}
+	saved := map[string]clientSavedQueue{}
+	for _, c := range cases.ToSave {
+		if c.Expect != nil {
+			saved[c.Name] = *c.Expect
+		}
+	}
+	if len(saved) == 0 {
+		t.Fatal("the shared cases list no queue a client saves")
+	}
+	return saved
+}
+
+func specTracks(t *testing.T, keys []string) []domain.TrackID {
+	t.Helper()
+	tracks := make([]domain.TrackID, len(keys))
+	for i, key := range keys {
+		id, known := specTrackIds[key]
+		if !known {
+			t.Fatalf("the shared cases name track %q, which this test maps to no id", key)
+		}
+		tracks[i] = id
+	}
+	return tracks
+}
+
+func TestNewQueueState_AcceptsEveryQueueTheClientsSave(t *testing.T) {
+	for name, sent := range clientSavedQueues(t) {
+		t.Run(name, func(t *testing.T) {
+			repeat, err := domain.ParseRepeatMode(sent.Repeat)
+			if err != nil {
+				t.Fatalf("ParseRepeatMode(%q): %v", sent.Repeat, err)
+			}
+			in := domain.QueueStateInput{
+				UserId:       testUser(),
+				TrackIds:     specTracks(t, sent.TrackIds),
+				CurrentIdx:   sent.CurrentIndex,
+				PositionMs:   sent.PositionMs,
+				Shuffled:     sent.Shuffled,
+				RepeatMode:   repeat,
+				NaturalOrder: specTracks(t, sent.NaturalOrder),
+			}
+
+			state, err := domain.NewQueueState(in, clock.Now())
+			if err != nil {
+				t.Fatalf("NewQueueState refused a queue the clients save: %v", err)
+			}
+			if !slices.Equal(state.TrackIds, in.TrackIds) || !slices.Equal(state.NaturalOrder, in.NaturalOrder) {
+				t.Errorf("stored tracks %v natural %v, want %v natural %v", state.TrackIds, state.NaturalOrder, in.TrackIds, in.NaturalOrder)
+			}
+			if state.CurrentIdx != in.CurrentIdx || state.PositionMs != in.PositionMs || state.Shuffled != in.Shuffled || state.RepeatMode != repeat {
+				t.Errorf("stored %+v, want index %d, %d ms, shuffled %v, repeat %v", state, in.CurrentIdx, in.PositionMs, in.Shuffled, repeat)
+			}
+		})
 	}
 }
