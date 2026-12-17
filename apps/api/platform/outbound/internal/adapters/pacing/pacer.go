@@ -27,7 +27,6 @@ const (
 var providerRateLimits = map[string]rate.Limit{
 	"musicbrainz.org":            1,
 	"itunes.apple.com":           quarterPerSecond,
-	"ws.audioscrobbler.com":      fivePerSecond,
 	"music.youtube.com":          2,
 	"api.discogs.com":            1,
 	"api.deezer.com":             fivePerSecond,

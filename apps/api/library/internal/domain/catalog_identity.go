@@ -17,7 +17,6 @@ var knownCatalogProviders = map[string]struct{}{
 	"deezer":      {},
 	"musicbrainz": {},
 	"soundcloud":  {},
-	"lastfm":      {},
 	"itunes":      {},
 	"theaudiodb":  {},
 	"discogs":     {},

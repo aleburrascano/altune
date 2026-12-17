@@ -11,10 +11,6 @@ func (k capabilities) HasRedis() bool {
 	return k.cfg.RedisURL != ""
 }
 
-func (k capabilities) HasLastFM() bool {
-	return k.cfg.LastFMAPIKey != ""
-}
-
 func (k capabilities) HasFanartTV() bool {
 	return k.cfg.FanartTVAPIKey != ""
 }

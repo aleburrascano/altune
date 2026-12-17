@@ -48,7 +48,6 @@ type Config struct {
 	RedisPoolSize int `env:"REDIS_POOL_SIZE" envDefault:"50"`
 
 	MusicBrainzUserAgent string `env:"MUSICBRAINZ_USER_AGENT"`
-	LastFMAPIKey         string `env:"LASTFM_API_KEY"`
 	FanartTVAPIKey       string `env:"FANARTTV_API_KEY"`
 	TheAudioDBAPIKey     string `env:"THEAUDIODB_API_KEY"`
 	GeniusAccessToken    string `env:"GENIUS_ACCESS_TOKEN"`
@@ -219,7 +218,6 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("has_redis", caps.HasRedis()),
 		slog.Int("redis_pool_size", c.RedisPoolSize),
 		slog.Bool("has_oci_s3", caps.HasOCIS3()),
-		slog.Bool("has_lastfm", caps.HasLastFM()),
 		slog.Bool("has_musicbrainz", caps.HasMusicBrainz()),
 		slog.Bool("has_fanarttv", caps.HasFanartTV()),
 		slog.Bool("has_genius", caps.HasGenius()),
