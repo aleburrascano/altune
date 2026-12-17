@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"pgregory.net/rapid"
 )
 
 func chunkedServer(t *testing.T, size int) *httptest.Server {
@@ -86,6 +88,29 @@ func TestNewClient_WithoutABodyCapReadsTheWholeBody(t *testing.T) {
 	if err != nil || len(got) != 4096 {
 		t.Fatalf("got %d bytes, err %v, want 4096 bytes and no error", len(got), err)
 	}
+}
+
+func streamingBody(size int) stubbedRoundTrip {
+	return func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, ContentLength: -1, Body: io.NopCloser(strings.NewReader(strings.Repeat("x", size)))}, nil
+	}
+}
+
+func TestNewCappedClient_AnyStreamedBodyReadsAtMostTheCapAndFailsOnlyPastIt(t *testing.T) {
+	rapid.Check(t, func(r *rapid.T) {
+		bodyCap := rapid.Int64Range(1, 4096).Draw(r, "cap")
+		size := rapid.IntRange(0, 8192).Draw(r, "size")
+		client := egress.MustNewCappedClient("capped", testPolicy(time.Second), streamingBody(size), bodyCap)
+
+		got, err := readAll(t, client, "https://example.test/x")
+
+		if int64(len(got)) > bodyCap {
+			r.Fatalf("cap %d, body %d: read %d bytes", bodyCap, size, len(got))
+		}
+		if tooLarge := errors.Is(err, egress.ErrBodyTooLarge); tooLarge != (int64(size) > bodyCap) {
+			r.Fatalf("cap %d, body %d: err = %v, want ErrBodyTooLarge only past the cap", bodyCap, size, err)
+		}
+	})
 }
 
 func TestNewCappedClient_RefusesANonPositiveBodyCap(t *testing.T) {

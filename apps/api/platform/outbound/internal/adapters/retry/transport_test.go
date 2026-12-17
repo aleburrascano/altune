@@ -15,12 +15,15 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"pgregory.net/rapid"
 )
 
 type fakeRT struct {
@@ -488,6 +491,22 @@ func TestTransport_KeepsARetryAfterAtTheCap(t *testing.T) {
 	if len(delays) != 1 || delays[0] != 30*time.Second {
 		t.Errorf("delays = %v, want a single 30s wait", delays)
 	}
+}
+
+func TestTransport_AnyRetryAfterInSecondsWaitsItsValueClampedToZeroAndThirtySeconds(t *testing.T) {
+	rapid.Check(t, func(r *rapid.T) {
+		secs := rapid.IntRange(-1000, 100000).Draw(r, "seconds")
+
+		delays := retryAfterDelays(t, http.Header{"Retry-After": []string{strconv.Itoa(secs)}})
+
+		want := time.Duration(min(secs, 30)) * time.Second
+		if secs <= 0 {
+			want = 250 * time.Millisecond
+		}
+		if len(delays) != 1 || delays[0] != want {
+			r.Fatalf("Retry-After %d: delays = %v, want one wait of %v", secs, delays, want)
+		}
+	})
 }
 
 func TestTransport_FallsBackWithoutAUsableRetryAfter(t *testing.T) {
