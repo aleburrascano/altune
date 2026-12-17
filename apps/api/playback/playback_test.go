@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -36,9 +38,15 @@ func unreachablePool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func depsOver(pool *pgxpool.Pool, tracks playback.TrackSource) playback.Deps {
+type queueDB interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func depsOver(db queueDB, tracks playback.TrackSource) playback.Deps {
 	return playback.Deps{
-		DB:                      pool,
+		DB:                      db,
 		Metrics:                 telemetry.NewRegistry(),
 		Tracks:                  tracks,
 		NowPlayingLookupTimeout: time.Second,
@@ -108,18 +116,19 @@ func dropQueueStateOnCleanup(t *testing.T, pool *pgxpool.Pool, user ids.UserId) 
 	})
 }
 
-func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	module, err := playback.New(depsOver(pool, titledTracks{title: "Roygbiv"}))
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
+func mountedRoutes(t *testing.T, module *playback.Module) chi.Router {
+	t.Helper()
 	router := chi.NewRouter()
 	module.Routes().Bounded(router)
-	user := ids.NewUserId(ids.Real())
-	dropQueueStateOnCleanup(t, pool, user)
-	queue := []string{ids.NewTrackId().String(), ids.NewTrackId().String(), ids.NewTrackId().String()}
+	return router
+}
+
+func threeTracks() []string {
+	return []string{ids.NewTrackId().String(), ids.NewTrackId().String(), ids.NewTrackId().String()}
+}
+
+func putQueue(t *testing.T, router chi.Router, user ids.UserId, queue []string) {
+	t.Helper()
 	body, err := json.Marshal(map[string]any{
 		"track_ids": queue, "natural_order": queue, "current_index": 1, "position_ms": 4500,
 		"shuffled": false, "repeat_mode": "all",
@@ -134,10 +143,12 @@ func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {
 	if saved.Code != http.StatusNoContent {
 		t.Fatalf("PUT /playback/queue-state = %d, want 204; body=%s", saved.Code, saved.Body.String())
 	}
+}
 
+func resumeQueue(t *testing.T, router chi.Router, user ids.UserId) savedQueue {
+	t.Helper()
 	resumed := httptest.NewRecorder()
 	router.ServeHTTP(resumed, asUser(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/playback/queue-state", nil), user))
-
 	if resumed.Code != http.StatusOK {
 		t.Fatalf("GET /playback/queue-state = %d, want 200; body=%s", resumed.Code, resumed.Body.String())
 	}
@@ -145,6 +156,24 @@ func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {
 	if err := json.Unmarshal(resumed.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode the resumed queue: %v", err)
 	}
+	return got
+}
+
+func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	module, err := playback.New(depsOver(pool, titledTracks{title: "Roygbiv"}))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	router := mountedRoutes(t, module)
+	user := ids.NewUserId(ids.Real())
+	dropQueueStateOnCleanup(t, pool, user)
+	queue := threeTracks()
+	putQueue(t, router, user, queue)
+
+	got := resumeQueue(t, router, user)
+
 	if !slices.Equal(got.TrackIds, queue) || !slices.Equal(got.NaturalOrder, queue) {
 		t.Errorf("resumed tracks = %v natural %v, want %v", got.TrackIds, got.NaturalOrder, queue)
 	}
@@ -154,5 +183,52 @@ func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {
 	}
 	if got.CurrentTrack == nil || got.CurrentTrack.Id != queue[1] || got.CurrentTrack.Title != "Roygbiv" {
 		t.Errorf("current track = %+v, want %s titled Roygbiv", got.CurrentTrack, queue[1])
+	}
+}
+
+func identityStoreTx(t *testing.T) pgx.Tx {
+	t.Helper()
+	tx := dbtest.Tx(t)
+	var existing *string
+	if err := tx.QueryRow(t.Context(), `SELECT to_regclass('auth.users')::text`).Scan(&existing); err != nil {
+		t.Fatalf("look up the identity store: %v", err)
+	}
+	if existing != nil {
+		t.Skip("auth.users is the real identity store here; this test will not write to it")
+	}
+	if _, err := tx.Exec(t.Context(), `CREATE SCHEMA auth; CREATE TABLE auth.users (id UUID PRIMARY KEY);
+		CREATE VIEW public.auth_user_ids AS SELECT id FROM auth.users`); err != nil {
+		t.Fatalf("create the identity store: %v", err)
+	}
+	return tx
+}
+
+func TestModule_ErasesTheQueueOfADeletedAccountAndKeepsALiveOne(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	tx := identityStoreTx(t)
+	module, err := playback.New(depsOver(tx, titledTracks{title: "Roygbiv"}))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	router := mountedRoutes(t, module)
+	live, deleted := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
+	if _, err := tx.Exec(t.Context(), `INSERT INTO auth.users (id) VALUES ($1)`, live.UUID()); err != nil {
+		t.Fatalf("register the live account: %v", err)
+	}
+	putQueue(t, router, live, threeTracks())
+	putQueue(t, router, deleted, threeTracks())
+
+	forgotten, err := module.EraseDeletedUserData(t.Context())
+	if err != nil {
+		t.Fatalf("EraseDeletedUserData: %v", err)
+	}
+	if forgotten != 1 {
+		t.Errorf("erased %d accounts, want only the deleted one", forgotten)
+	}
+	if got := resumeQueue(t, router, deleted); len(got.TrackIds) != 0 {
+		t.Errorf("the deleted account still resumes %v, want its queue erased", got.TrackIds)
+	}
+	if got := resumeQueue(t, router, live); len(got.TrackIds) != 3 {
+		t.Errorf("the live account resumes %v, want its three tracks kept", got.TrackIds)
 	}
 }
