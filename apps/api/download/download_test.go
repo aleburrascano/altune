@@ -820,3 +820,141 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
 	}
 }
+
+type observedDatabase struct {
+	*memory.Database
+	unqueued   []domain.UnqueuedTrack
+	outcomes   *recordingPruner
+	rejections *recordingPruner
+	outbox     *prunedOutbox
+}
+
+type recordingPruner struct{ at []time.Time }
+
+func (p *recordingPruner) Prune(_ context.Context, now time.Time) (int64, error) {
+	p.at = append(p.at, now)
+	return 1, nil
+}
+
+type prunedOutbox struct {
+	*memory.EventOutbox
+	pruned recordingPruner
+}
+
+func (o *prunedOutbox) Prune(ctx context.Context, now time.Time) (int64, error) {
+	return o.pruned.Prune(ctx, now)
+}
+
+type foundUnqueued struct{ db *observedDatabase }
+
+func (f foundUnqueued) FindUnqueued(context.Context, time.Time, int) ([]domain.UnqueuedTrack, error) {
+	return f.db.unqueued, nil
+}
+
+func newObservedDatabase() *observedDatabase {
+	return &observedDatabase{
+		Database:   memory.NewDatabase(clock.Now),
+		outcomes:   &recordingPruner{},
+		rejections: &recordingPruner{},
+		outbox:     &prunedOutbox{EventOutbox: memory.NewEventOutbox()},
+	}
+}
+
+func (db *observedDatabase) UnqueuedTracks() ports.UnqueuedTrackFinder {
+	return foundUnqueued{db: db}
+}
+
+func (db *observedDatabase) Retention() (outcomes, rejections ports.RetentionPruner) {
+	return db.outcomes, db.rejections
+}
+
+func (db *observedDatabase) EventOutbox() ports.EventOutbox { return db.outbox }
+
+func TestModule_RelayPipelineEventsHandsStagedEventsToTheRecorderEveryTenSeconds(t *testing.T) {
+	db := newObservedDatabase()
+	recorder := downloadtest.NewPipelineEvents()
+	deps := offlineDeps(download.Settings{Env: "test"}, downloadtest.SourceOrder{})
+	deps.Database, deps.PipelineEvents = db, recorder
+	module, err := download.New(t.Context(), deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	event := domain.PipelineEvent{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId(), Name: domain.PipelineGradeWritten, OccurredAt: clock.Now().Add(-time.Minute)}
+	if err := db.outbox.Stage([]domain.PipelineEvent{event})(t.Context(), nil); err != nil {
+		t.Fatalf("stage: %v", err)
+	}
+	run, every := module.RelayPipelineEvents()
+
+	if err := run(t.Context()); err != nil {
+		t.Fatalf("relay: %v", err)
+	}
+
+	if every != 10*time.Second {
+		t.Errorf("relay interval = %v, want 10s", every)
+	}
+	if got := recorder.Events(); len(got) != 1 || got[0].EventID() != event.EventID() {
+		t.Errorf("recorded events = %+v, want the staged event", got)
+	}
+}
+
+func TestModule_RequeueUnqueuedSchedulesATrackWhoseAddDiedBeforeQueueingEveryMinute(t *testing.T) {
+	db := newObservedDatabase()
+	j := newJourneyOn(t, db, download.Settings{Env: "test"})
+	id := j.seed(domain.TrackPending)
+	db.unqueued = []domain.UnqueuedTrack{{TrackID: id, UserID: j.user}}
+	run, every := j.module.RequeueUnqueued()
+
+	if err := run(t.Context()); err != nil {
+		t.Fatalf("requeue: %v", err)
+	}
+
+	if every != time.Minute {
+		t.Errorf("requeue interval = %v, want 1m", every)
+	}
+	j.awaitReady(t, id, "the requeued track to be acquired")
+}
+
+func TestModule_RequeueUnqueuedIsOffWithAcquisitionOff(t *testing.T) {
+	deps := offlineDeps(download.Settings{Env: "test"}, fixtureTiers())
+	deps.AudioStore = nil
+	module, err := download.New(t.Context(), deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if run, every := module.RequeueUnqueued(); run != nil || every != 0 {
+		t.Errorf("RequeueUnqueued = %v, %v with acquisition off, want no job", run != nil, every)
+	}
+}
+
+func TestModule_PruneAcquisitionRowsPrunesOutcomesRejectionsAndSentEventsAtOneInstant(t *testing.T) {
+	db := newObservedDatabase()
+	deps := offlineDeps(download.Settings{Env: "test"}, downloadtest.SourceOrder{})
+	deps.Database = db
+	module, err := download.New(t.Context(), deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	before := clock.Now()
+
+	if err := module.PruneAcquisitionRows(t.Context()); err != nil {
+		t.Fatalf("PruneAcquisitionRows: %v", err)
+	}
+
+	prunes := map[string][]time.Time{"outcomes": db.outcomes.at, "rejections": db.rejections.at, "sent events": db.outbox.pruned.at}
+	for name, at := range prunes {
+		if len(at) != 1 || at[0].Before(before) || at[0] != db.outcomes.at[0] {
+			t.Errorf("%s pruned at %v, want once, at the same instant as the others, no earlier than %v", name, at, before)
+		}
+	}
+}
+
+func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {
+	module := newOfflineModule(t, download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
+
+	plan, every := module.Upgrade()
+
+	if plan == nil || every != time.Hour {
+		t.Errorf("Upgrade = plan %v, every %v, want a plan every hour", plan != nil, every)
+	}
+}
