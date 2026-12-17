@@ -34,28 +34,38 @@ type ErasureSweeper struct {
 	retryOwners []ids.UserId
 }
 
-func NewErasureSweeper(
-	identities ports.DeletedUserDataLister,
-	queues *QueueService,
-	metrics ports.ErasureSweepMetrics,
-	reaper ports.DeletedUserDataCleaner,
-	runBudget time.Duration,
-) *ErasureSweeper {
-	if identities == nil || queues == nil || metrics == nil || reaper == nil {
-		panic("deleteduserdata: NewErasureSweeper requires the identity lister, queue service, metrics and reaper")
-	}
-	if runBudget <= 0 {
-		panic("deleteduserdata: NewErasureSweeper requires a positive run budget")
+type ErasureSweeperDeps struct {
+	Identities ports.DeletedUserDataLister
+	Queues     *QueueService
+	Metrics    ports.ErasureSweepMetrics
+	Reaper     ports.DeletedUserDataCleaner
+	RunBudget  time.Duration
+}
+
+var ErrInvalidRunBudget = errors.New("the erasure run budget must be positive")
+
+func NewErasureSweeper(d ErasureSweeperDeps) (*ErasureSweeper, error) {
+	switch {
+	case d.Identities == nil:
+		return nil, fmt.Errorf("NewErasureSweeper: the identity lister: %w", ports.ErrCollaboratorRequired)
+	case d.Queues == nil:
+		return nil, fmt.Errorf("NewErasureSweeper: the queue service: %w", ports.ErrCollaboratorRequired)
+	case d.Metrics == nil:
+		return nil, fmt.Errorf("NewErasureSweeper: the sweep metrics: %w", ports.ErrCollaboratorRequired)
+	case d.Reaper == nil:
+		return nil, fmt.Errorf("NewErasureSweeper: the reaper: %w", ports.ErrCollaboratorRequired)
+	case d.RunBudget <= 0:
+		return nil, fmt.Errorf("NewErasureSweeper: %w", ErrInvalidRunBudget)
 	}
 	return &ErasureSweeper{
-		identities: identities,
-		queue:      queues,
-		metrics:    metrics,
-		reaper:     reaper,
+		identities: d.Identities,
+		queue:      d.Queues,
+		metrics:    d.Metrics,
+		reaper:     d.Reaper,
 		scanWindow: ownerScanWindow,
-		runBudget:  runBudget,
+		runBudget:  d.RunBudget,
 		retryCap:   maxRetryOwners,
-	}
+	}, nil
 }
 
 type sweepRun struct {

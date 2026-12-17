@@ -35,8 +35,12 @@ func queueStateSubjects() map[string]func(t *testing.T) subject {
 		"postgres": func(t *testing.T) subject {
 			dbtest.RequireIntegration(t)
 			pool := dbtest.Pool(t)
+			repo, err := persistence.NewPostgresQueueStateRepository(pool, noMetrics{}, clock.Now)
+			if err != nil {
+				t.Fatalf("NewPostgresQueueStateRepository: %v", err)
+			}
 			return subject{
-				repo: persistence.NewPostgresQueueStateRepository(pool, noMetrics{}, clock.Now),
+				repo: repo,
 				forget: func(t *testing.T, user ids.UserId) {
 					t.Helper()
 					if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID()); err != nil {

@@ -203,7 +203,7 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 			NaturalOrder: maybeNil(rt, "natural_order"),
 		}}
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
-		h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, lookup, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
+		h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, lookup, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 		rec := httptest.NewRecorder()

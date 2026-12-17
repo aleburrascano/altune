@@ -44,11 +44,16 @@ type PostgresQueueStateRepository struct {
 	now     clock.Func
 }
 
-func NewPostgresQueueStateRepository(pool QueueStateDB, metrics ports.QueueStateMetrics, now clock.Func) *PostgresQueueStateRepository {
-	if pool == nil || metrics == nil || now == nil {
-		panic("persistence: NewPostgresQueueStateRepository requires a database, metrics and a clock")
+func NewPostgresQueueStateRepository(pool QueueStateDB, metrics ports.QueueStateMetrics, now clock.Func) (*PostgresQueueStateRepository, error) {
+	switch {
+	case pool == nil:
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the database: %w", ports.ErrCollaboratorRequired)
+	case metrics == nil:
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the metrics: %w", ports.ErrCollaboratorRequired)
+	case now == nil:
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the clock: %w", ports.ErrCollaboratorRequired)
 	}
-	return &PostgresQueueStateRepository{pool: pool, metrics: metrics, now: now}
+	return &PostgresQueueStateRepository{pool: pool, metrics: metrics, now: now}, nil
 }
 
 func (r *PostgresQueueStateRepository) recordTimeout(parent context.Context, err error) {
@@ -284,8 +289,11 @@ type PostgresDeletedIdentityRepository struct {
 	pool DeletedUserDataDB
 }
 
-func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB) *PostgresDeletedIdentityRepository {
-	return &PostgresDeletedIdentityRepository{pool: pool}
+func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB) (*PostgresDeletedIdentityRepository, error) {
+	if pool == nil {
+		return nil, fmt.Errorf("NewPostgresDeletedIdentityRepository: the database: %w", ports.ErrCollaboratorRequired)
+	}
+	return &PostgresDeletedIdentityRepository{pool: pool}, nil
 }
 
 const listOwnersWithoutIdentityOp = "list owners without identity"

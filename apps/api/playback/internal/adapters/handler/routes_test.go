@@ -72,7 +72,7 @@ type sourceDTO struct {
 }
 
 func newHandler(repo ports.QueueStateRepository) *handler.QueueHandler {
-	return handler.MustNewQueueHandler(service.MustNewQueueService(repo, absentNowPlaying{}, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
+	return handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, absentNowPlaying{}, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 }
 
 func savePut(t *testing.T, body string) *http.Request {
@@ -383,7 +383,7 @@ func getResume(t *testing.T, nowPlaying nowPlayingReader) (int, map[string]json.
 		CurrentIdx:   1,
 		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
 	}}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, nowPlaying, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
@@ -493,13 +493,13 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 		want  error
 	}{
 		"service": {func() (*handler.QueueHandler, error) {
-			return handler.NewQueueHandler(nil, handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
+			return handler.NewQueueHandler(handler.QueueHandlerDeps{Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 		}, ports.ErrCollaboratorRequired},
 		"clock": {func() (*handler.QueueHandler, error) {
-			return handler.NewQueueHandler(svc, handler.DefaultQueueSaveLimit(), nil, noopRateLimitMetrics{})
+			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Limit: handler.DefaultQueueSaveLimit(), Metrics: noopRateLimitMetrics{}})
 		}, ports.ErrCollaboratorRequired},
 		"metrics": {func() (*handler.QueueHandler, error) {
-			return handler.NewQueueHandler(svc, handler.DefaultQueueSaveLimit(), clock.Now, nil)
+			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now})
 		}, ports.ErrCollaboratorRequired},
 	}
 	for name, tt := range cases {
@@ -517,7 +517,7 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 }
 
 func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, clock.Now), handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, clock.Now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, clock.Now), Limit: handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 	as := func(req *http.Request) *http.Request {
 		return req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
@@ -534,10 +534,10 @@ func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {
 }
 
 func TestHandleGet_ResponseIsUncached(t *testing.T) {
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{saved: &domain.QueueState{
+	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{saved: &domain.QueueState{
 		TrackIds:     []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
 		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
-	}}, absentNowPlaying{}, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
+	}}, absentNowPlaying{}, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()

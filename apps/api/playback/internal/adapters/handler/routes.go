@@ -20,20 +20,27 @@ type QueueHandler struct {
 	limiter func(http.Handler) http.Handler
 }
 
-func NewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now clock.Func, metrics ports.RateLimitMetrics) (*QueueHandler, error) {
-	switch {
-	case svc == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", ports.ErrCollaboratorRequired)
-	case now == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", ports.ErrCollaboratorRequired)
-	case metrics == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", ports.ErrCollaboratorRequired)
-	}
-	return &QueueHandler{svc: svc, limiter: newUserRateLimiter(limit, now, metrics)}, nil
+type QueueHandlerDeps struct {
+	Service *service.QueueService
+	Limit   QueueSaveLimit
+	Clock   clock.Func
+	Metrics ports.RateLimitMetrics
 }
 
-func MustNewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now clock.Func, metrics ports.RateLimitMetrics) *QueueHandler {
-	h, err := NewQueueHandler(svc, limit, now, metrics)
+func NewQueueHandler(d QueueHandlerDeps) (*QueueHandler, error) {
+	switch {
+	case d.Service == nil:
+		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", ports.ErrCollaboratorRequired)
+	case d.Clock == nil:
+		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", ports.ErrCollaboratorRequired)
+	case d.Metrics == nil:
+		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", ports.ErrCollaboratorRequired)
+	}
+	return &QueueHandler{svc: d.Service, limiter: newUserRateLimiter(d.Limit, d.Clock, d.Metrics)}, nil
+}
+
+func MustNewQueueHandler(d QueueHandlerDeps) *QueueHandler {
+	h, err := NewQueueHandler(d)
 	if err != nil {
 		panic(err)
 	}

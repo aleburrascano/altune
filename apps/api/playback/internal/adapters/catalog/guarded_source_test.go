@@ -1,10 +1,8 @@
 package catalog_test
 
 import (
-	guardedcatalog "altune/api/playback/internal/adapters/catalog"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
-	sharedclock "altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -16,6 +14,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	guardedcatalog "altune/api/playback/internal/adapters/catalog"
+	sharedclock "altune/api/shared/clock"
 )
 
 const (
@@ -187,19 +188,19 @@ func TestNewNowPlayingReader_RequiresItsMetricsClockAndTimeout(t *testing.T) {
 		want  error
 	}{
 		"track source": {func() error {
-			_, err := guardedcatalog.NewGuardedSource(nil, noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
+			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Metrics: noopEnrichmentMetrics{}, Clock: sharedclock.Now, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
 		}, ports.ErrCollaboratorRequired},
 		"metrics": {func() error {
-			_, err := guardedcatalog.NewGuardedSource(absentSource(), nil, sharedclock.Now, defaultLookupTimeout)
+			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Clock: sharedclock.Now, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
 		}, ports.ErrCollaboratorRequired},
 		"clock": {func() error {
-			_, err := guardedcatalog.NewGuardedSource(absentSource(), noopEnrichmentMetrics{}, nil, defaultLookupTimeout)
+			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Metrics: noopEnrichmentMetrics{}, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
 		}, ports.ErrCollaboratorRequired},
 		"timeout": {func() error {
-			_, err := guardedcatalog.NewGuardedSource(absentSource(), noopEnrichmentMetrics{}, sharedclock.Now, 0)
+			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Metrics: noopEnrichmentMetrics{}, Clock: sharedclock.Now})
 			return errtest.Surface(err)
 		}, guardedcatalog.ErrInvalidTimeout},
 	}

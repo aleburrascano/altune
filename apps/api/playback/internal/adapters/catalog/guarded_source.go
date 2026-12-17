@@ -23,22 +23,29 @@ type GuardedSource struct {
 	timeout time.Duration
 }
 
-func NewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now clock.Func, lookupTimeout time.Duration) (*GuardedSource, error) {
-	switch {
-	case next == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", ports.ErrCollaboratorRequired)
-	case metrics == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", ports.ErrCollaboratorRequired)
-	case now == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the clock: %w", ports.ErrCollaboratorRequired)
-	case lookupTimeout <= 0:
-		return nil, fmt.Errorf("NewGuardedSource: %w", ErrInvalidTimeout)
-	}
-	return &GuardedSource{next: next, breaker: newEnrichmentBreaker(metrics, now), metrics: metrics, timeout: lookupTimeout}, nil
+type GuardedSourceDeps struct {
+	Tracks        ports.TrackSource
+	Metrics       ports.EnrichmentMetrics
+	Clock         clock.Func
+	LookupTimeout time.Duration
 }
 
-func MustNewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now clock.Func, lookupTimeout time.Duration) *GuardedSource {
-	g, err := NewGuardedSource(next, metrics, now, lookupTimeout)
+func NewGuardedSource(d GuardedSourceDeps) (*GuardedSource, error) {
+	switch {
+	case d.Tracks == nil:
+		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", ports.ErrCollaboratorRequired)
+	case d.Metrics == nil:
+		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", ports.ErrCollaboratorRequired)
+	case d.Clock == nil:
+		return nil, fmt.Errorf("NewGuardedSource: the clock: %w", ports.ErrCollaboratorRequired)
+	case d.LookupTimeout <= 0:
+		return nil, fmt.Errorf("NewGuardedSource: %w", ErrInvalidTimeout)
+	}
+	return &GuardedSource{next: d.Tracks, breaker: newEnrichmentBreaker(d.Metrics, d.Clock), metrics: d.Metrics, timeout: d.LookupTimeout}, nil
+}
+
+func MustNewGuardedSource(d GuardedSourceDeps) *GuardedSource {
+	g, err := NewGuardedSource(d)
 	if err != nil {
 		panic(err)
 	}

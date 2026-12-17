@@ -1,7 +1,6 @@
 package persistence_test
 
 import (
-	"altune/api/playback/internal/adapters/persistence"
 	"altune/api/playback/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -46,7 +45,7 @@ func readStoredRow(t *testing.T, row storedQueueRow) (*domain.QueueState, error)
 		user.UUID(), row.trackIds, row.currentIdx, row.shuffled, row.naturalOrder, row.updatedAt); err != nil {
 		t.Fatalf("store row: %v", err)
 	}
-	state, err := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, user)
+	state, err := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, user)
 	return state, errtest.Surface(err)
 }
 

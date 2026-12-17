@@ -75,7 +75,7 @@ func contains(owners []ids.UserId, owner ids.UserId) bool {
 func TestListOwnersWithoutIdentity_FindsOnlyOwnersWhoseAccountIsGone(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	tx := identityStoreTx(t)
-	repo := persistence.NewPostgresDeletedIdentityRepository(tx)
+	repo := newDeletedIdentityRepo(t, tx)
 	deleted := ids.NewUserId(ids.Real())
 	stillRegistered := ids.NewUserId(ids.Real())
 	storeQueueOf(t, tx, deleted)
@@ -95,7 +95,7 @@ func TestListOwnersWithoutIdentity_FindsOnlyOwnersWhoseAccountIsGone(t *testing.
 func TestListOwnersWithoutIdentity_EmptyIdentityStoreOffersNoOne(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	tx := identityStoreTx(t)
-	repo := persistence.NewPostgresDeletedIdentityRepository(tx)
+	repo := newDeletedIdentityRepo(t, tx)
 	storeQueueOf(t, tx, ids.NewUserId(ids.Real()))
 
 	owners := orphanedOwners(t, repo)
@@ -108,7 +108,7 @@ func TestListOwnersWithoutIdentity_EmptyIdentityStoreOffersNoOne(t *testing.T) {
 func TestListOwnersWithoutIdentity_PagesThroughOwnersInKeyOrder(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	tx := identityStoreTx(t)
-	repo := persistence.NewPostgresDeletedIdentityRepository(tx)
+	repo := newDeletedIdentityRepo(t, tx)
 	if _, err := tx.Exec(t.Context(), `DELETE FROM playback_queue_state`); err != nil {
 		t.Fatalf("clear queue states: %v", err)
 	}

@@ -21,5 +21,5 @@ func captureLogs(t *testing.T) *logging.Capture {
 }
 
 func newReader(tracks ports.TrackSource, metrics ports.EnrichmentMetrics, now func() time.Time, lookupTimeout time.Duration) *service.NowPlayingReader {
-	return service.MustNewNowPlayingReader(catalog.MustNewGuardedSource(tracks, metrics, now, lookupTimeout))
+	return service.MustNewNowPlayingReader(catalog.MustNewGuardedSource(catalog.GuardedSourceDeps{Tracks: tracks, Metrics: metrics, Clock: now, LookupTimeout: lookupTimeout}))
 }
