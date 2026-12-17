@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { changesFrom, moduleOf, fixesOf, spreadOf, togetherIn } from '../module-changes.mjs';
+import { changesFrom, fixesOf, moduleOf, spreadOf, togetherIn } from '../module-changes.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../module-changes.mjs', import.meta.url));
 
