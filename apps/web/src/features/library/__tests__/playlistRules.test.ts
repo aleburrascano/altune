@@ -4,9 +4,12 @@ import {
   checkName,
   createdText,
   MAX_NAME_BYTES,
+  movedIds,
+  parseTrackNumber,
 } from '@features/library/core/playlistRules';
 import { ApiError } from '@shared/failure';
 import { playlistOf } from '@testing/libraryFakes';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 const NOT_FOUND = 404;
@@ -87,5 +90,51 @@ describe('a track that is already gone', () => {
     expect(isTrackGone(new ApiError(SERVER_ERROR, 'no', 'library.audio_orphaned'))).toBe(true);
     expect(isTrackGone(new ApiError(SERVER_ERROR, 'boom', undefined))).toBe(false);
     expect(isTrackGone(new Error('offline'))).toBe(false);
+  });
+});
+
+const trackIds = fc.uniqueArray(fc.string(), { minLength: 2 });
+const oneStep = fc.constantFrom<-1 | 1>(-1, 1);
+
+describe('moving a track one place in a playlist', () => {
+  it('swaps it with its neighbour and leaves every other track in place', () => {
+    fc.assert(
+      fc.property(trackIds, fc.nat(), oneStep, (ids, pick, step) => {
+        const from = pick % ids.length;
+        const to = from + step;
+        const moved = movedIds(ids, String(ids[from]), step);
+
+        if (to < 0 || to >= ids.length) {
+          expect(moved).toBeNull();
+          return;
+        }
+        expect(moved?.[to]).toBe(ids[from]);
+        expect(moved?.[from]).toBe(ids[to]);
+        expect(moved?.filter((_, index) => index !== from && index !== to)).toEqual(
+          ids.filter((_, index) => index !== from && index !== to),
+        );
+      }),
+    );
+  });
+
+  it('moves nothing when the track is not in the playlist', () => {
+    expect(movedIds(['a', 'b'], 'gone', 1)).toBeNull();
+    expect(movedIds(['a', 'b'], 'gone', -1)).toBeNull();
+  });
+});
+
+const LARGEST_TRACK_NUMBER = 999_999_999;
+
+describe('a typed track number', () => {
+  it('reads every whole number from 1 to nine digits, with spaces around it', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: LARGEST_TRACK_NUMBER }), (number) => {
+        expect(parseTrackNumber(`  ${number} `)).toBe(number);
+      }),
+    );
+  });
+
+  it.each(['', '0', '-1', '1.5', 'x12', '12x', '1 2', '1234567890'])('refuses %j', (text) => {
+    expect(parseTrackNumber(text)).toBeNull();
   });
 });

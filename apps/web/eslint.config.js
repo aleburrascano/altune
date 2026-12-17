@@ -3,10 +3,13 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import { CAPABILITY_HOMES, EFFECT_HOMES } from './eslint/capabilityHomes.js';
+import { adaptersBehindDoors } from './eslint/doorAdapters.js';
 import house from './eslint/house.js';
 import noBooleanFlagParameter from './eslint/rules/boolean-flag-parameter.js';
 import controlsThroughActions from './eslint/rules/controls-through-actions.js';
 import noHandwrittenWireLiterals from './eslint/rules/handwritten-wire-literals.js';
+import listedCapabilities from './eslint/rules/listed-capabilities.js';
 import oneHomePerEffect from './eslint/rules/one-home-per-effect.js';
 import readonlyArrayInputs from './eslint/rules/readonly-array-inputs.js';
 import testImportsThroughDoors from './eslint/rules/test-imports-through-doors.js';
@@ -341,6 +344,7 @@ const localPlugin = {
   rules: {
     'test-imports-through-doors': testImportsThroughDoors,
     'one-home-per-effect': oneHomePerEffect,
+    'listed-capabilities': listedCapabilities,
     'no-type-assertions': noTypeAssertions,
     'no-boolean-flag-parameter': noBooleanFlagParameter,
     'controls-through-actions': controlsThroughActions,
@@ -456,25 +460,19 @@ const noInlineConfigAnywhere = {
   linterOptions: { noInlineConfig: true },
 };
 
-const EFFECT_HOMES = {
-  clock: ['src/shared/timing/core/wallClock.ts'],
-  http: ['src/shared/auth/adapters/http/client.ts'],
-  console: ['src/shared/log/shell/log.ts'],
-  webStorage: [
-    'src/shared/auth/adapters/storage/authStorage.ts',
-    'src/shared/devicePrefs/adapters/storage/localPrefsStorage.ts',
-  ],
-  credentials: [
-    'src/shared/apiClient/adapters/http/apiClient.ts',
-    'src/shared/auth/adapters/http/api/wire.ts',
-  ],
-};
-
 const oneHomePerEffectRule = {
   files: ['src/**/*.{ts,tsx}'],
   ignores: TEST_FILES,
   plugins: { local: localPlugin },
   rules: { 'local/one-home-per-effect': ['error', { homes: EFFECT_HOMES }] },
+};
+
+const everyCapabilityIsListed = {
+  name: 'everyCapabilityIsListed',
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: TEST_FILES,
+  plugins: { local: localPlugin },
+  rules: { 'local/listed-capabilities': ['error', CAPABILITY_HOMES] },
 };
 
 const consoleNeverInTests = {
@@ -519,6 +517,8 @@ const plainPartsImportOnlyPurePackages = {
   rules: { 'no-restricted-imports': ['error', { patterns: plainPartPatterns }] },
 };
 
+const CORE_IS_PURE = `core/ imports no adapter, not even through another module's door: it takes a port, and the composition root in src/web wires the adapter. ${READ_THE_RULES}`;
+
 const coreNeverImportsView = {
   name: 'coreNeverImportsView',
   files: partFiles('core'),
@@ -533,7 +533,12 @@ const coreNeverImportsView = {
             regex: '^(?:(?:@features|@shared)/[^/]+|\\.{1,2}(?:/.*)?)/view(?:/|$)',
             message: `core/ never imports view/: it is plain logic with no React. Move what core needs out of view/ into core/, and let view/ import it. ${READ_THE_RULES}`,
           },
+          { regex: '^@shared/apiClient(?:/|$)', message: CORE_IS_PURE },
         ],
+        paths: adaptersBehindDoors(import.meta.dirname).map((door) => ({
+          ...door,
+          message: CORE_IS_PURE,
+        })),
       },
     ],
   },
@@ -694,6 +699,7 @@ export default [
   everyControlIsCounted,
   noEmptyBlocks,
   oneHomePerEffectRule,
+  everyCapabilityIsListed,
   consoleNeverInTests,
   noModuleLevelState,
   compositionRootNeverDerivesTheRules,
