@@ -37,11 +37,11 @@ export function resultsOf(pages: readonly SearchPage[]): readonly Hit[] {
   return pages.flatMap((page) => page.results);
 }
 
-export function ofKind(hits: readonly Hit[], kind: HitKind): readonly Hit[] {
+function ofKind(hits: readonly Hit[], kind: HitKind): readonly Hit[] {
   return hits.filter((hit) => hit.kind === kind);
 }
 
-export function providerNotes(page: SearchPage | undefined): readonly string[] {
+function providerNotes(page: SearchPage | undefined): readonly string[] {
   if (page === undefined) return NO_NOTES;
   return page.providers.map(providerNote).filter((note) => note !== null);
 }

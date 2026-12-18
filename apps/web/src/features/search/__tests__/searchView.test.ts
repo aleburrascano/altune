@@ -3,8 +3,6 @@ import {
   completenessOf,
   correctionOf,
   layoutOf,
-  ofKind,
-  providerNotes,
   resultsOf,
   viewOf,
 } from '@features/search/core/searchView';
@@ -64,14 +62,15 @@ describe('search answers', () => {
 
   it('has no source notes before the first page, and one per source that did not answer', () => {
     const page = pageOf({
+      results: [hitOf()],
       providers: [
         { provider: 'deezer', status: 'ok' },
         { provider: 'itunes', status: 'timeout' },
       ],
     });
 
-    expect(providerNotes(undefined)).toEqual([]);
-    expect(providerNotes(page)).toEqual([
+    expect(layoutOf('results', 'all', []).providerNotice).toBeNull();
+    expect(layoutOf('results', 'all', [page]).providerNotice?.notes).toEqual([
       strings.search.provider.timeout.failed({ provider: strings.search.provider.itunes.title }),
     ]);
   });
@@ -88,7 +87,7 @@ describe('search answers', () => {
     ];
 
     expect(resultsOf(pages).map((hit) => hit.title)).toEqual(['First Light', 'Dawn', 'B']);
-    expect(ofKind(resultsOf(pages), 'album')).toEqual([album]);
+    expect(layoutOf('results', 'album', pages).ofKind).toEqual([album]);
   });
 
   it('announces the count, and that results may be missing', () => {
