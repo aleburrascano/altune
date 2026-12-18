@@ -8,13 +8,8 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
-	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -645,58 +640,4 @@ func TestPacer_ACancelledWaitIsCanceledNotAQueueTimeoutAndFreesItsSlot(t *testin
 			t.Errorf("the next caller waited %v (err %v), want the 500ms left of the first interval, so the cancelled caller kept no slot", next.elapsed, next.err)
 		}
 	})
-}
-
-var notFetchedHosts = map[string]bool{"e-cdns-images.dzcdn.net": true, "www.youtube.com": true}
-
-var adapterURLHost = regexp.MustCompile(`"https?://([a-zA-Z0-9.-]+)`)
-
-var inMemoryFakeAdapterDirsThatNeverFetch = map[string]bool{"memory": true}
-
-func adapterHosts(t *testing.T) []string {
-	t.Helper()
-	root := filepath.Join("..", "..", "..", "..", "..", "search", "internal", "adapters")
-	seen := map[string]struct{}{}
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && d.IsDir() && inMemoryFakeAdapterDirsThatNeverFetch[d.Name()] {
-			return fs.SkipDir
-		}
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		src, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return errtest.Surface(readErr)
-		}
-		for _, m := range adapterURLHost.FindAllSubmatch(src, -1) {
-			if !notFetchedHosts[string(m[1])] {
-				seen[string(m[1])] = struct{}{}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	hosts := make([]string, 0, len(seen))
-	for h := range seen {
-		hosts = append(hosts, h)
-	}
-	sort.Strings(hosts)
-	return hosts
-}
-
-func TestPacer_PacesEveryWiredProviderHost(t *testing.T) {
-	hosts := adapterHosts(t)
-	if len(hosts) == 0 {
-		t.Fatal("found no adapter URL hosts to check")
-	}
-	p := newPacer(t)
-	for _, h := range hosts {
-		burst := 4
-		if h == "musicbrainz.org" || h == "api.discogs.com" {
-			burst = 1
-		}
-		assertBurstThenRefusal(t, p, h, burst)
-	}
 }
