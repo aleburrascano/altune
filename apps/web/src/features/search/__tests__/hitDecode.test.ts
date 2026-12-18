@@ -319,6 +319,30 @@ describe('each value the client knows', () => {
     });
   });
 
+  it('reads a page with no more mark as the last page', async () => {
+    const { search } = wired([jsonReply(STATUS_OK, pageWith({ has_more: undefined }))]);
+
+    expect((await search.search(REQUEST)).hasMore).toBe(false);
+  });
+
+  it('reads the top result the server picked', async () => {
+    const top = searchResultFactory.build({ title: 'Top Pick' });
+    const { search } = wired([jsonReply(STATUS_OK, pageWith({ top_result: top }))]);
+
+    expect((await search.search(REQUEST)).topResult?.title).toBe('Top Pick');
+  });
+
+  it('reads a result with no favourite key and null extras as one that cannot be favourited and has no marks', async () => {
+    const result = { ...searchResultFactory.build(), favorite_key: undefined, extras: null };
+    const { search } = wired([jsonReply(STATUS_OK, pageWith({ results: [result] }))]);
+
+    expect((await search.search(REQUEST)).results[0]).toMatchObject({
+      favoriteKey: '',
+      year: null,
+      ownedStatus: null,
+    });
+  });
+
   it('reads a partial page as partial', async () => {
     const { search } = wired([jsonReply(STATUS_OK, pageWith({ partial: true }))]);
 

@@ -1,6 +1,7 @@
 import type { DetailPort, SearchPage, SearchPort } from '@features/search';
 import {
   albumTracksOptions,
+  enrichmentOptions,
   resolveHitOptions,
   searchResultsOptions,
 } from '@features/search/core/queries';
@@ -15,6 +16,8 @@ const MAX_PAGES = 25;
 const POLL_MS = 5_000;
 const QUIET_POLLS = 3;
 const TWO_ASKS = 2;
+const RETRY_WINDOW_MS = 60_000;
+const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
 const FIRST_PAGE = { offset: 0, searchId: null };
 const SOURCE = { provider: 'deezer', externalId: '1' };
 const HINT = { title: 'Dawn', artist: null };
@@ -151,5 +154,41 @@ describe('asking again while something downloads', () => {
     stop();
 
     expect([first, afterPoll, asked.length]).toEqual([1, TWO_ASKS, TWO_ASKS]);
+  });
+});
+
+describe('the enrichment of a detail page', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('asks MusicBrainz and Deezer once each, and does not try again when they fail', async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const detail: DetailPort = {
+      ...fakeSearchPorts().detail,
+      musicBrainz: () => {
+        asked.push('musicbrainz');
+        return Promise.reject(new Error('down'));
+      },
+      deezer: () => {
+        asked.push('deezer');
+        return Promise.reject(new Error('down'));
+      },
+    };
+    const options = enrichmentOptions(detail, LOOKUP);
+    const client = new QueryClient();
+    const observers = [
+      new QueryObserver(client, options.musicBrainz),
+      new QueryObserver(client, options.deezer),
+    ];
+
+    const stops = observers.map((observer) => observer.subscribe(() => undefined));
+    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
+    stops.forEach((stop) => {
+      stop();
+    });
+
+    expect(asked).toEqual(['musicbrainz', 'deezer']);
   });
 });

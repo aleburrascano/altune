@@ -28,6 +28,10 @@ describe('viewOf', () => {
     expect(viewOf({ query: 'ab', pending: false, failed: true, pages: [FOUND] })).toBe('results');
   });
 
+  it('keeps showing results while more are still coming', () => {
+    expect(viewOf({ query: 'ab', pending: true, failed: false, pages: [FOUND] })).toBe('results');
+  });
+
   it('says empty only when every page is empty', () => {
     expect(viewOf({ query: 'ab', pending: false, failed: false, pages: [pageOf()] })).toBe('empty');
     expect(viewOf({ query: 'ab', pending: false, failed: false, pages: [pageOf(), FOUND] })).toBe(

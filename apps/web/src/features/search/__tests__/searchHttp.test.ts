@@ -519,7 +519,10 @@ describe('the detail port over HTTP', () => {
       resultSignature: 'sig-1',
     });
 
-    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/events`);
+    expect(script.requests[0]).toMatchObject({
+      method: 'POST',
+      url: `${BASE}/v1/discovery/events`,
+    });
     expect(script.requests[0]?.body).toEqual({
       type: 'wrong_album',
       event_id: 'event-1',
