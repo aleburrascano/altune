@@ -18,22 +18,22 @@ interface HitControlsProps {
   size?: ControlsSize;
 }
 
-type FavoriteState = 'working' | 'favourite' | 'not-favourite';
+type FavoriteState = 'working' | 'favorite' | 'not-favorite';
 
 function favoriteText(state: FavoriteState): string {
   switch (state) {
     case 'working':
       return strings.search.favorite.working.status;
-    case 'favourite':
+    case 'favorite':
       return strings.search.favorite.added.status;
-    case 'not-favourite':
+    case 'not-favorite':
       return strings.search.favorite.add.action;
   }
 }
 
 function favoriteStateOf(hit: Hit, actions: RowActions): FavoriteState {
   if (actions.favoriteBusy(hit)) return 'working';
-  return actions.isFavorite(hit) ? 'favourite' : 'not-favourite';
+  return actions.isFavorite(hit) ? 'favorite' : 'not-favorite';
 }
 
 export function FavoriteToggle({ hit, actions, size }: Required<HitControlsProps>) {
