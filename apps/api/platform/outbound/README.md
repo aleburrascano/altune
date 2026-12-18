@@ -9,3 +9,5 @@ The policy is the decision it hides: each host's rate, burst and queue, which an
 - Mark a request safe to send twice for its caller: a POST is retried only when the caller's context carries `resilience.MarkRetrySafe`, so a one-use exchange such as an OAuth code is sent once.
 - State a policy the client does not enforce: `NewClient` takes an `outbound.Policy` whose three fields are all required (a zero field fails at startup). `RetryByTransport` keeps a transport that already retries or adds the retry layer; `RetryNone` on a transport that retries is refused. `BreakerByClient` adds one breaker for the client's single service; a client that reaches many hosts states `BreakerNone`, and a client whose caller owns its retries and breakers states `RetryNone` and `BreakerNone`.
 - Put a query in an error or a log: keys and search text travel in it, so errors name the host and path only.
+
+Reviewed against vault faf369e with design, testing, behaviour, server, data-access.
