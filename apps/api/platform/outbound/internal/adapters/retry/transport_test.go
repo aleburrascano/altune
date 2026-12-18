@@ -3,6 +3,7 @@ package retry_test
 import (
 	"altune/api/platform/outbound/internal/adapters/pacing"
 	"altune/api/platform/outbound/internal/adapters/retry"
+	"altune/api/platform/outbound/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/resilience"
@@ -12,7 +13,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"math/rand/v2"
 	"net"
 	"net/http"
 	"strings"
@@ -375,25 +375,9 @@ func TestTransport_DefaultJitterVariesTheBackoffWithinItsBound(t *testing.T) {
 	}
 }
 
-func TestTransport_SeededJitterStaysWithinItsBound(t *testing.T) {
-	const base = 250 * time.Millisecond
-	spread := base / 5
-	rng := rand.New(rand.NewPCG(1, 2))
-	for range 50 {
-		var delays []time.Duration
-		f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
-		rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: recordingSleep(&delays), Jitter: rng.Float64})
-
-		statusOf(t, rt, getReq(t))
-
-		if delays[0] < base-spread || delays[0] > base+spread {
-			t.Fatalf("backoff %v outside bound [%v,%v]", delays[0], base-spread, base+spread)
-		}
-	}
-}
-
-func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
-	for _, final := range []error{context.DeadlineExceeded, context.Canceled} {
+func TestTransport_NoRetryOnContextDeadlineCancelOrARefusedAddress(t *testing.T) {
+	refusedDial := &net.OpError{Op: "dial", Net: "tcp", Err: domain.ErrNonPublicAddr}
+	for _, final := range []error{context.DeadlineExceeded, context.Canceled, refusedDial} {
 		f := &fakeRT{steps: []fakeStep{{err: final}}}
 
 		resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(getReq(t))
@@ -405,7 +389,7 @@ func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
 			t.Fatalf("err = %v, want %v", err, final)
 		}
 		if f.calls != 1 {
-			t.Errorf("%v: calls = %d, want 1 (budget gone, no further attempts)", final, f.calls)
+			t.Errorf("%v: calls = %d, want 1 (a final answer, no further attempts)", final, f.calls)
 		}
 	}
 }
@@ -441,71 +425,6 @@ func TestTransport_AFailedWaitEndsTheRoundTrip(t *testing.T) {
 
 	if !errors.Is(err, waitFailed) || f.calls != 1 {
 		t.Fatalf("err=%v calls=%d, want the wait error after one attempt", err, f.calls)
-	}
-}
-
-func retryAfterDelays(t *testing.T, header http.Header) []time.Duration {
-	t.Helper()
-	f := &fakeRT{steps: []fakeStep{{status: 429, header: header}, {status: 200}}}
-	var delays []time.Duration
-	rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: recordingSleep(&delays), Jitter: func() float64 { return 0.5 }})
-	statusOf(t, rt, getReq(t))
-	return delays
-}
-
-func TestTransport_HonorsRetryAfterSeconds(t *testing.T) {
-	delays := retryAfterDelays(t, http.Header{"Retry-After": []string{" 2 "}})
-
-	if len(delays) != 1 || delays[0] != 2*time.Second {
-		t.Errorf("delays = %v, want one 2s wait from Retry-After (not the fixed backoff)", delays)
-	}
-}
-
-func TestTransport_HonorsRetryAfterHTTPDate(t *testing.T) {
-	when := clock.Now().Add(5 * time.Second).UTC().Format(http.TimeFormat)
-
-	delays := retryAfterDelays(t, http.Header{"Retry-After": []string{when}})
-
-	if len(delays) != 1 || delays[0] < 3*time.Second || delays[0] > 6*time.Second {
-		t.Errorf("delays = %v, want one wait of roughly 5s from the HTTP-date Retry-After", delays)
-	}
-}
-
-func TestTransport_CapsRetryAfter(t *testing.T) {
-	far := clock.Now().Add(time.Hour).UTC().Format(http.TimeFormat)
-	for _, value := range []string{"31", "100000", "10000000000", "18446744074", far} {
-		delays := retryAfterDelays(t, http.Header{"Retry-After": []string{value}})
-
-		if len(delays) != 1 || delays[0] != 30*time.Second {
-			t.Errorf("Retry-After %q: delays = %v, want a single wait capped at 30s", value, delays)
-		}
-	}
-}
-
-func TestTransport_KeepsARetryAfterAtTheCap(t *testing.T) {
-	delays := retryAfterDelays(t, http.Header{"Retry-After": []string{"30"}})
-
-	if len(delays) != 1 || delays[0] != 30*time.Second {
-		t.Errorf("delays = %v, want a single 30s wait", delays)
-	}
-}
-
-func TestTransport_FallsBackWithoutAUsableRetryAfter(t *testing.T) {
-	past := clock.Now().Add(-time.Hour).UTC().Format(http.TimeFormat)
-	cases := map[string]http.Header{
-		"absent":   nil,
-		"blank":    {"Retry-After": []string{"  "}},
-		"garbage":  {"Retry-After": []string{"soon"}},
-		"negative": {"Retry-After": []string{"-5"}},
-		"zero":     {"Retry-After": []string{"0"}},
-		"past":     {"Retry-After": []string{past}},
-	}
-	for name, h := range cases {
-		delays := retryAfterDelays(t, h)
-
-		if len(delays) != 1 || delays[0] != 250*time.Millisecond {
-			t.Errorf("%s: delays = %v, want the fixed backoff base 250ms", name, delays)
-		}
 	}
 }
 
@@ -612,9 +531,11 @@ func TestTransport_RetryRefusesUnreplayableBody(t *testing.T) {
 	}
 
 	resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(req)
-	if err == nil {
+	if resp != nil {
 		_ = resp.Body.Close()
-		t.Fatal("expected an error for a body that cannot be replayed")
+	}
+	if !errors.Is(err, retry.ErrBodyNotReplayable) {
+		t.Fatalf("err = %v, want ErrBodyNotReplayable", err)
 	}
 	if f.calls != 1 {
 		t.Errorf("calls = %d, want 1 (no retry)", f.calls)

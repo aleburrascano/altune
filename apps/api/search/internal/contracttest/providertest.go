@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
+	"altune/api/shared/resilience"
 	"context"
 	"io"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -140,6 +142,41 @@ type FakeRoundTripper struct {
 }
 
 func (f FakeRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f.Fn(r) }
+
+type PostMarks struct {
+	Next     http.RoundTripper
+	mu       sync.Mutex
+	posts    int
+	unmarked []string
+}
+
+func (m *PostMarks) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method == http.MethodPost {
+		m.record(r)
+	}
+	return m.Next.RoundTrip(r)
+}
+
+func (m *PostMarks) record(r *http.Request) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.posts++
+	if !resilience.IsRetrySafe(r.Context()) {
+		m.unmarked = append(m.unmarked, r.URL.Host+r.URL.Path)
+	}
+}
+
+func (m *PostMarks) RequireEveryPostMarkedRetrySafe(t *testing.T, atLeast int) {
+	t.Helper()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.posts < atLeast {
+		t.Fatalf("saw %d POSTs, want at least %d", m.posts, atLeast)
+	}
+	if len(m.unmarked) > 0 {
+		t.Fatalf("POSTs sent without resilience.MarkRetrySafe: %v; without the mark the transport never retries them", m.unmarked)
+	}
+}
 
 const HostileMBID = "a/b?c#d"
 

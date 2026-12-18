@@ -2,6 +2,7 @@ package ytmusic
 
 import (
 	"altune/api/platform/outbound"
+	"altune/api/shared/resilience"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -98,7 +99,7 @@ func ytmSearch(ctx context.Context, client *http.Client, query string, filter yt
 		return nil, fmt.Errorf("ytmusic marshal: %w", err)
 	}
 
-	_, raw, err := outbound.PostBytesCappedOK(ctx, client, outbound.YouTubeMusicEndpointURL(outbound.YouTubeMusicBaseURL, "search"), bytes.NewReader(payload), ytmResponseBodyCap,
+	_, raw, err := outbound.PostBytesCappedOK(resilience.MarkRetrySafe(ctx), client, outbound.YouTubeMusicEndpointURL(outbound.YouTubeMusicBaseURL, "search"), bytes.NewReader(payload), ytmResponseBodyCap,
 		outbound.WithHeader("Content-Type", "application/json; charset=utf-8"),
 		outbound.WithHeader("Referer", "https://music.youtube.com/search"),
 		outbound.WithHeader("User-Agent", outbound.YouTubeMusicUserAgent))

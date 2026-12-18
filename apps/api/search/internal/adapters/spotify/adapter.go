@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
+	"altune/api/shared/resilience"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -84,7 +85,7 @@ func (a *SpotifyAdapter) doSearch(ctx context.Context, sess *spotifySession, que
 	}
 
 	var body spotifySearchResponse
-	status, err := outbound.PostJSON(ctx, a.client, spotifyPathfinderURL, payload, &body, spotifyPathfinderHeaders(sess)...)
+	status, err := outbound.PostJSON(resilience.MarkRetrySafe(ctx), a.client, spotifyPathfinderURL, payload, &body, spotifyPathfinderHeaders(sess)...)
 	if err != nil {
 		return nil, status, err
 	}
@@ -239,7 +240,7 @@ func (a *SpotifyAdapter) doPathfinderContent(ctx context.Context, sess *spotifyS
 	if err != nil {
 		return 0, fmt.Errorf("encode the pathfinder %s request: %w", operationName, err)
 	}
-	status, raw, err := outbound.PostBytesCappedOK(ctx, a.client, spotifyPathfinderURL, bytes.NewReader(payload), outbound.BodyCap, spotifyPathfinderHeaders(sess)...)
+	status, raw, err := outbound.PostBytesCappedOK(resilience.MarkRetrySafe(ctx), a.client, spotifyPathfinderURL, bytes.NewReader(payload), outbound.BodyCap, spotifyPathfinderHeaders(sess)...)
 	if err != nil {
 		return status, err
 	}

@@ -189,12 +189,6 @@ func TestNewClient_UsesTheGivenTransport(t *testing.T) {
 	}
 }
 
-func TestDefaultTransport_IsTheNetHTTPDefault(t *testing.T) {
-	if egress.DefaultTransport() != http.DefaultTransport {
-		t.Fatal("DefaultTransport is not http.DefaultTransport")
-	}
-}
-
 func TestNewTransport_CarriesEveryOptionAndNothingElse(t *testing.T) {
 	o := egress.TransportOptions{
 		DialTimeout:           10 * time.Second,

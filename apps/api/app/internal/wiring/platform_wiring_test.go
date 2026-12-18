@@ -241,6 +241,8 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 
 		AcquisitionFileHostPageTimeout:  10 * time.Second,
 		AcquisitionDeezerPreviewTimeout: 20 * time.Second,
+		YtmInnerTubeMinInterval:         2 * time.Second,
+		YtmInnerTubeCooldown:            10 * time.Minute,
 
 		PlaybackNowPlayingLookupTimeout: 3 * time.Second,
 		PlaybackErasureScanTimeout:      30 * time.Second,

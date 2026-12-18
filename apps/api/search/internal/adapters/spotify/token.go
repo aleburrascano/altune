@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
 	"altune/api/shared/clock"
+	"altune/api/shared/resilience"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -156,7 +157,7 @@ func (r *spotifyTokenResolver) resolveClientToken(ctx context.Context) (string, 
 			ExpiresAfterSeconds int64  `json:"expires_after_seconds"`
 		} `json:"granted_token"`
 	}
-	if _, err := outbound.PostJSON(ctx, r.client, spotifyClientTokenURL, payload, &body, spotifyClientTokenHeaders()...); err != nil {
+	if _, err := outbound.PostJSON(resilience.MarkRetrySafe(ctx), r.client, spotifyClientTokenURL, payload, &body, spotifyClientTokenHeaders()...); err != nil {
 		return "", time.Time{}, err
 	}
 	if body.GrantedToken.Token == "" {

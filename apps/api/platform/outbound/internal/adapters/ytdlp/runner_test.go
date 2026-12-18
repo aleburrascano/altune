@@ -101,3 +101,19 @@ func TestDumpJSON_CancelledContextEndsTheRun(t *testing.T) {
 		t.Fatal("DumpJSON did not return after its context was cancelled")
 	}
 }
+
+func TestDumpJSON_AFailedOrCutRunNamesYtDlpButNotItsArguments(t *testing.T) {
+	withShellAsYtDlp(t)
+	over := childprocess.MaxCaptureBytes + 4096
+	runs := map[string]string{
+		"failed": "exit 3; secret-search-text",
+		"cut":    fmt.Sprintf("head -c %d /dev/zero | tr '\\0' 'a'; true secret-search-text", over),
+	}
+	for name, script := range runs {
+		_, _, err := ytdlp.DumpJSON(t.Context(), []string{"-c", script})
+
+		if err == nil || !strings.Contains(err.Error(), "yt-dlp") || strings.Contains(err.Error(), "secret-search-text") {
+			t.Errorf("%s run: err = %v, want it to name yt-dlp and leave out the arguments", name, err)
+		}
+	}
+}

@@ -2,6 +2,7 @@ package retry
 
 import (
 	"altune/api/platform/outbound/internal/adapters/pacing"
+	"altune/api/platform/outbound/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/random"
@@ -45,8 +46,9 @@ func New(base http.RoundTripper, pacer *pacing.Pacer, opts Options) (*Transport,
 }
 
 var (
-	ErrPacerRequired   = errors.New("retry transport needs a pacer")
-	ErrOptionsRequired = errors.New("retry transport needs its clock, sleep, jitter and retry recorder, start from SystemOptions")
+	ErrPacerRequired     = errors.New("retry transport needs a pacer")
+	ErrBodyNotReplayable = errors.New("retry transport: the request body cannot be sent again, so the request is not retried")
+	ErrOptionsRequired   = errors.New("retry transport needs its clock, sleep, jitter and retry recorder, start from SystemOptions")
 )
 
 func SystemOptions() Options {
@@ -57,7 +59,7 @@ func (*Transport) RetriesRequests() bool { return true }
 
 func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	attempts := 1
-	if mayRetry(req) && !pacing.NeverRetried(req.Context()) {
+	if mayRetry(req) {
 		attempts = maxAttempts
 	}
 	var last attemptResult
@@ -93,7 +95,7 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 		return nil, attemptResult{err: err}, true
 	}
 	resp, err := t.base.RoundTrip(req)
-	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, domain.ErrNonPublicAddr)) {
 		return nil, attemptResult{err: err}, true
 	}
 	if err != nil {
@@ -101,7 +103,7 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 	}
 	t.pacer.Observe(req, resp.StatusCode)
 	pacing.OnRefusal(req.Context(), func() { t.pacer.Refuse(req) })
-	if attempt < attempts-1 && retryableStatus(resp.StatusCode) {
+	if attempt < attempts-1 && domain.RetryableStatus(resp.StatusCode) {
 		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"), t.now())
 		_ = resp.Body.Close()
 		failed := fmt.Errorf("upstream status %d", resp.StatusCode)
@@ -152,8 +154,9 @@ func (t *Transport) reportRetry(req *http.Request, attempt int, cause retryCause
 	t.onRetry(host)
 }
 
-func retryableStatus(code int) bool {
-	return code == http.StatusTooManyRequests || code >= 500
+func mayRetry(req *http.Request) bool {
+	repeatable := domain.RepeatableMethod(req.Method) || resilience.IsRetrySafe(req.Context())
+	return repeatable && !pacing.NeverRetried(req.Context())
 }
 
 func rewindBody(req *http.Request) (io.ReadCloser, error) {
@@ -161,7 +164,7 @@ func rewindBody(req *http.Request) (io.ReadCloser, error) {
 		return req.Body, nil
 	}
 	if req.GetBody == nil {
-		return nil, errors.New("live transport: request body is not replayable for retry")
+		return nil, ErrBodyNotReplayable
 	}
 	body, err := req.GetBody()
 	if err != nil {

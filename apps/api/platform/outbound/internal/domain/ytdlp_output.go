@@ -1,4 +1,4 @@
-package ytdlp
+package domain
 
 import "strings"
 
@@ -23,7 +23,7 @@ var unavailableMarkers = []string{
 	"not a bot",
 }
 
-func OutputShowsSourceUnavailable(output string) bool {
+func YtdlpOutputShowsSourceUnavailable(output string) bool {
 	lowered := strings.ToLower(output)
 	for _, marker := range unavailableMarkers {
 		if strings.Contains(lowered, marker) {

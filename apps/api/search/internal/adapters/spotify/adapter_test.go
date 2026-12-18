@@ -66,6 +66,20 @@ const spotifyFixtureResponse = `{
   }
 }`
 
+func TestSpotifyAdapter_MarksEveryReadOnlyPostRetrySafe(t *testing.T) {
+	pathfinder := servePathfinder(t, spotifyFixtureResponse)
+	tokens := serveTokens(t, tokenEndpoints{})
+	marks := &contracttest.PostMarks{Next: spotifyClient(tokens.Server, pathfinder).Transport}
+	a := spotify.NewSpotifyAdapter(&http.Client{Transport: marks}, clock.Now)
+
+	if _, err := a.Search(t.Context(), "Blinding Lights", contracttest.AllKinds()); err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	_, _ = a.GetArtistTopTracks(t.Context(), domain.ProviderSpotify, "artist-1")
+
+	marks.RequireEveryPostMarkedRetrySafe(t, 3)
+}
+
 func TestSpotifyAdapter_Search_mapsAllKinds(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer test-access-token" {

@@ -419,8 +419,8 @@ func TestAppleMusicAdapter_callSites_non200IsStatusError(t *testing.T) {
 			}
 
 			err := tc.call(t.Context(), newTestAppleMusicAdapter(t, api))
-			if err == nil || err.Error() != "http status 500" {
-				t.Fatalf("err = %v, want exactly %q", err, "http status 500")
+			if err == nil || err.Error() != "http status 500 from api.music.apple.com" {
+				t.Fatalf("err = %v, want exactly %q", err, "http status 500 from api.music.apple.com")
 			}
 		})
 	}

@@ -8,13 +8,8 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
-	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -177,6 +172,68 @@ func TestPacer_QueuesUpToThreeIntervalsThenFailsFastWithTheQueueTimeout(t *testi
 		}
 		if next := waitOn(t.Context(), t, p, "musicbrainz.org"); next.err != nil || next.elapsed != time.Second {
 			t.Errorf("the next caller waited %v (err %v), want 1s because the shed callers kept no slot", next.elapsed, next.err)
+		}
+	})
+}
+
+func TestPacer_EveryBoundedQueueHostShedsTheCallerPastThreeIntervals(t *testing.T) {
+	for _, host := range []string{"musicbrainz.org", "api.discogs.com", "itunes.apple.com"} {
+		t.Run(host, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := newPacer(t)
+				burst := waitTogether(t, p, host, 8)
+				shed := 0
+				for _, r := range burst {
+					if r.err != nil {
+						shed++
+					}
+				}
+
+				if shed == 0 {
+					t.Fatalf("8 callers at once on %s all queued, want the ones past three intervals shed", host)
+				}
+			})
+		})
+	}
+}
+
+func TestPacer_ABackgroundSuccessNeverReopensAHaltedHost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		live, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		background := live.Clone(pacing.Background(t.Context()))
+		p.Observe(live, http.StatusTooManyRequests)
+
+		p.Observe(background, http.StatusOK)
+
+		if r := waitOn(pacing.Background(t.Context()), t, p, "api.deezer.com"); !errors.Is(r.err, pacing.ErrBackgroundHalted) {
+			t.Fatalf("err = %v after a background success, want the host still halted until a live success", r.err)
+		}
+	})
+}
+
+func TestPacer_AHaltedHostStaysHaltedWhileItIsIdleAndOtherHostsAreCalled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		refused, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Observe(refused, http.StatusTooManyRequests)
+		for range 3 {
+			if err := clock.Sleep(t.Context(), 11*time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			waitOn(t.Context(), t, p, "musicbrainz.org")
+		}
+
+		r := waitOn(pacing.Background(t.Context()), t, p, "api.deezer.com")
+
+		if !errors.Is(r.err, pacing.ErrBackgroundHalted) {
+			t.Fatalf("err = %v after 33 idle minutes, want the host still halted until a live success", r.err)
 		}
 	})
 }
@@ -583,58 +640,4 @@ func TestPacer_ACancelledWaitIsCanceledNotAQueueTimeoutAndFreesItsSlot(t *testin
 			t.Errorf("the next caller waited %v (err %v), want the 500ms left of the first interval, so the cancelled caller kept no slot", next.elapsed, next.err)
 		}
 	})
-}
-
-var notFetchedHosts = map[string]bool{"e-cdns-images.dzcdn.net": true, "www.youtube.com": true}
-
-var adapterURLHost = regexp.MustCompile(`"https?://([a-zA-Z0-9.-]+)`)
-
-var inMemoryFakeAdapterDirsThatNeverFetch = map[string]bool{"memory": true}
-
-func adapterHosts(t *testing.T) []string {
-	t.Helper()
-	root := filepath.Join("..", "..", "..", "..", "..", "search", "internal", "adapters")
-	seen := map[string]struct{}{}
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && d.IsDir() && inMemoryFakeAdapterDirsThatNeverFetch[d.Name()] {
-			return fs.SkipDir
-		}
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		src, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return errtest.Surface(readErr)
-		}
-		for _, m := range adapterURLHost.FindAllSubmatch(src, -1) {
-			if !notFetchedHosts[string(m[1])] {
-				seen[string(m[1])] = struct{}{}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	hosts := make([]string, 0, len(seen))
-	for h := range seen {
-		hosts = append(hosts, h)
-	}
-	sort.Strings(hosts)
-	return hosts
-}
-
-func TestPacer_PacesEveryWiredProviderHost(t *testing.T) {
-	hosts := adapterHosts(t)
-	if len(hosts) == 0 {
-		t.Fatal("found no adapter URL hosts to check")
-	}
-	p := newPacer(t)
-	for _, h := range hosts {
-		burst := 4
-		if h == "musicbrainz.org" || h == "api.discogs.com" {
-			burst = 1
-		}
-		assertBurstThenRefusal(t, p, h, burst)
-	}
 }

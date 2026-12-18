@@ -175,7 +175,11 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	}
 	service.SweepStaleTempDirs(ctx, scratchfiles.New(), clock.Now)
 
-	inner, err := ytmsearch.ForClient(innerTubeClient(ctx, d.Settings, d.Redis, d.Transport, d.NewClient))
+	innerClient, err := innerTubeClient(ctx, d.Settings, d.Redis, d.Transport, d.NewClient)
+	if err != nil {
+		return nil, fmt.Errorf("build the ytmusic canary client: %w", err)
+	}
+	inner, err := ytmsearch.ForClient(innerClient)
 	if err != nil {
 		return nil, fmt.Errorf("build the ytmusic canary client: %w", err)
 	}
@@ -210,15 +214,18 @@ func YtDlpSearcher(cfg Settings) *ytdlp.YouTubeAudioSearcher {
 		ytdlp.SearcherSettings{RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env})
 }
 
-func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) *http.Client {
+func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) (*http.Client, error) {
 	policy := outbound.Policy{Timeout: ytmSearchTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}
+	if redis == nil {
+		slog.WarnContext(ctx, "acquisition: no shared InnerTube budget without redis, pacing through the shared outbound pacer only")
+		return newClient("innertube", policy, transport), nil
+	}
 	settings := outbound.YouTubeMusicBudgetSettings{MinInterval: cfg.YtmInnerTubeMinInterval, Cooldown: cfg.YtmInnerTubeCooldown}
 	budget, err := outbound.NewYouTubeMusicBudget(redis, settings, clock.Now, clock.Sleep)
 	if err != nil {
-		slog.WarnContext(ctx, "acquisition: no shared InnerTube budget without redis, pacing through the shared outbound pacer only")
-		return newClient("innertube", policy, transport)
+		return nil, fmt.Errorf("build the shared InnerTube budget: %w", err)
 	}
-	return newClient("innertube", policy, budget.Transport(transport))
+	return newClient("innertube", policy, budget.Transport(transport)), nil
 }
 
 func LiveSources(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) (ports.SourceOrder, error) {
@@ -226,7 +233,11 @@ func LiveSources(ctx context.Context, cfg Settings, redis *goredis.Client, trans
 	var tiers ports.SourceOrder
 	switch {
 	case cfg.YtMusicEnabled:
-		songs, err := ytmsearch.ForClient(innerTubeClient(ctx, cfg, redis, transport, newClient))
+		innerClient, err := innerTubeClient(ctx, cfg, redis, transport, newClient)
+		if err != nil {
+			return ports.SourceOrder{}, fmt.Errorf("enable audio sources: %w", err)
+		}
+		songs, err := ytmsearch.ForClient(innerClient)
 		if err != nil {
 			return ports.SourceOrder{}, fmt.Errorf("enable audio sources: build the ytmusic search client: %w", err)
 		}

@@ -85,11 +85,15 @@ func withRetry(base http.RoundTripper) (http.RoundTripper, error) {
 	if base == nil {
 		base = DefaultTransport()
 	}
+	return retryOver(base, retry.SystemOptions())
+}
+
+func retryOver(base http.RoundTripper, o retry.Options) (http.RoundTripper, error) {
 	pacer, err := pacing.New(clock.Now, clock.Sleep)
 	if err != nil {
 		return nil, fmt.Errorf("build the retry pacer: %w", err)
 	}
-	wrapped, err := retry.New(base, pacer, retry.SystemOptions())
+	wrapped, err := retry.New(base, pacer, o)
 	if err != nil {
 		return nil, fmt.Errorf("build the retry layer: %w", err)
 	}
@@ -118,32 +122,19 @@ func NewClient(name string, policy Policy, transport http.RoundTripper) (*http.C
 }
 
 func NewCappedClient(name string, policy Policy, transport http.RoundTripper, bodyCap int64) (*http.Client, error) {
-	if name == "" {
-		return nil, ErrClientNameRequired
+	client, err := NewClient(name, policy, transport)
+	if err != nil {
+		return nil, err
 	}
 	if bodyCap <= 0 {
 		return nil, fmt.Errorf("outbound client %s: %w", name, ErrBodyCapNotPositive)
 	}
-	if err := checkClient(name, policy); err != nil {
-		return nil, err
-	}
-	stated, err := policy.transportFor(name, transport)
-	if err != nil {
-		return nil, fmt.Errorf("outbound client %s: %w", name, err)
-	}
-	return &http.Client{Timeout: policy.Timeout, Transport: newBodyCapTransport(stated, bodyCap)}, nil
+	client.Transport = newBodyCapTransport(client.Transport, bodyCap)
+	return client, nil
 }
 
 func MustNewClient(name string, policy Policy, transport http.RoundTripper) *http.Client {
 	client, err := NewClient(name, policy, transport)
-	if err != nil {
-		panic(err)
-	}
-	return client
-}
-
-func MustNewCappedClient(name string, policy Policy, transport http.RoundTripper, bodyCap int64) *http.Client {
-	client, err := NewCappedClient(name, policy, transport, bodyCap)
 	if err != nil {
 		panic(err)
 	}

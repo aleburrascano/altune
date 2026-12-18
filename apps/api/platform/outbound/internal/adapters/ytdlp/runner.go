@@ -12,10 +12,10 @@ const binaryName = "yt-dlp"
 func DumpJSON(ctx context.Context, args []string) (lines [][]byte, stderr string, err error) {
 	stdout, capturedStderr, stdoutTruncated, runErr := childprocess.RunCapture(ctx, binaryName, args...)
 	if runErr != nil {
-		return nil, capturedStderr, fmt.Errorf("run capture: %w", runErr)
+		return nil, capturedStderr, fmt.Errorf("run yt-dlp: %w", runErr)
 	}
 	if stdoutTruncated {
-		return nil, capturedStderr, childprocess.ErrOutputTruncated
+		return nil, capturedStderr, fmt.Errorf("read yt-dlp output: %w", childprocess.ErrOutputTruncated)
 	}
 	return nonEmptyLines(stdout), "", nil
 }

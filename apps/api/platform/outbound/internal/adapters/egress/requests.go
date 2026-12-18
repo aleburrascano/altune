@@ -1,7 +1,7 @@
 package egress
 
 import (
-	"altune/api/shared/resilience"
+	"altune/api/platform/outbound/internal/domain"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -20,11 +20,11 @@ type StatusError struct {
 	Host   string
 }
 
-func (e StatusError) Error() string { return fmt.Sprintf("http status %d", e.Status) }
+func (e StatusError) Error() string { return fmt.Sprintf("http status %d from %s", e.Status, e.Host) }
 
 func (e StatusError) UpstreamStatus() int { return e.Status }
 
-func (e StatusError) Refused() bool { return HostRefused(e.Host, e.Status) }
+func (e StatusError) Refused() bool { return domain.IsRefusal(e.Host, e.Status) }
 
 func (e StatusError) RateLimited() bool { return e.Status == http.StatusTooManyRequests }
 
@@ -80,7 +80,7 @@ func NewHeadRequest(ctx context.Context, rawURL string, opts ...ReqOption) (*htt
 }
 
 func newPostRequest(ctx context.Context, rawURL string, body io.Reader, opts ...ReqOption) (*http.Request, error) {
-	return newRequest(resilience.MarkRetrySafe(ctx), http.MethodPost, rawURL, body, opts)
+	return newRequest(ctx, http.MethodPost, rawURL, body, opts)
 }
 
 func Send(client *http.Client, req *http.Request) (*http.Response, error) {
@@ -99,6 +99,14 @@ func errWithoutURLQuery(err error) error {
 	return err
 }
 
+func hostOf(rawURL string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return parsed.Host
+}
+
 func withoutQuery(rawURL string) string {
 	if queryStart := strings.IndexByte(rawURL, '?'); queryStart >= 0 {
 		return rawURL[:queryStart]
@@ -112,11 +120,33 @@ func DoCapped(client *http.Client, req *http.Request, limit int64) (int, []byte,
 		return 0, nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	payload, readErr := io.ReadAll(io.LimitReader(resp.Body, limit))
-	if readErr != nil {
-		return resp.StatusCode, nil, fmt.Errorf("read the response body: %w", readErr)
+	payload, over, readErr := readBody(resp.Body, limit)
+	switch {
+	case readErr != nil:
+		return resp.StatusCode, nil, readErr
+	case over && succeeded(resp.StatusCode):
+		return resp.StatusCode, nil, tooLarge(req, limit)
 	}
 	return resp.StatusCode, payload, nil
+}
+
+func succeeded(status int) bool {
+	return status >= http.StatusOK && status < http.StatusMultipleChoices
+}
+
+func readBody(body io.Reader, limit int64) ([]byte, bool, error) {
+	payload, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, false, fmt.Errorf("read the response body: %w", err)
+	}
+	if int64(len(payload)) > limit {
+		return payload[:limit], true, nil
+	}
+	return payload, false, nil
+}
+
+func tooLarge(req *http.Request, limit int64) error {
+	return fmt.Errorf("read the response body from %s past %d bytes: %w", req.URL.Host, limit, ErrBodyTooLarge)
 }
 
 func GetJSON(ctx context.Context, client *http.Client, rawURL string, dst any, opts ...ReqOption) error {
@@ -149,7 +179,14 @@ func doJSON(client *http.Client, req *http.Request, dst any) (int, error) {
 	if resp.StatusCode != http.StatusOK {
 		return resp.StatusCode, StatusError{Status: resp.StatusCode, Host: req.URL.Host}
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, BodyCap)).Decode(dst); err != nil {
+	payload, over, readErr := readBody(resp.Body, BodyCap)
+	switch {
+	case readErr != nil:
+		return resp.StatusCode, readErr
+	case over:
+		return resp.StatusCode, tooLarge(req, BodyCap)
+	}
+	if err := json.NewDecoder(bytes.NewReader(payload)).Decode(dst); err != nil {
 		return resp.StatusCode, BadPayloadError{Cause: err}
 	}
 	return resp.StatusCode, nil
@@ -160,45 +197,56 @@ func GetBytes(ctx context.Context, client *http.Client, rawURL string, opts ...R
 }
 
 func GetBytesCapped(ctx context.Context, client *http.Client, rawURL string, limit int64, opts ...ReqOption) (int, []byte, error) {
+	status, body, over, err := getBytes(ctx, client, rawURL, limit, opts...)
+	if err == nil && over {
+		return status, nil, fmt.Errorf("read %s past %d bytes: %w", withoutQuery(rawURL), limit, ErrBodyTooLarge)
+	}
+	return status, body, err
+}
+
+func getBytes(ctx context.Context, client *http.Client, rawURL string, limit int64, opts ...ReqOption) (int, []byte, bool, error) {
 	req, err := newGetRequest(ctx, rawURL, opts...)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, false, err
 	}
 	resp, err := Send(client, req)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, limit))
+	body, over, readErr := readBody(resp.Body, limit)
 	if resp.StatusCode != http.StatusOK {
-		return resp.StatusCode, body, StatusError{Status: resp.StatusCode, Host: req.URL.Host}
+		return resp.StatusCode, body, false, StatusError{Status: resp.StatusCode, Host: req.URL.Host}
 	}
 	if readErr != nil {
-		return resp.StatusCode, nil, fmt.Errorf("read the response body: %w", readErr)
+		return resp.StatusCode, nil, false, readErr
 	}
-	return resp.StatusCode, body, nil
+	return resp.StatusCode, body, over, nil
+}
+
+func GetBytesPrefix(ctx context.Context, client *http.Client, rawURL string, limit int64, opts ...ReqOption) (int, []byte, error) {
+	status, body, _, err := getBytes(ctx, client, rawURL, limit, opts...)
+	return status, body, err
 }
 
 func GetText(ctx context.Context, client *http.Client, rawURL string, limit int64, userAgent string) (string, error) {
-	status, body, err := GetBytesCapped(ctx, client, rawURL, limit, WithHeader("User-Agent", userAgent))
-	if err == nil {
-		return string(body), nil
+	_, body, err := GetBytesCapped(ctx, client, rawURL, limit, WithHeader("User-Agent", userAgent))
+	var statusErr StatusError
+	if errors.As(err, &statusErr) {
+		return "", fmt.Errorf("GET %s: %w", withoutQuery(rawURL), err)
 	}
-	if status != 0 {
-		return "", fmt.Errorf("GET %s: status %d", rawURL, status)
+	if err != nil {
+		return "", err
 	}
-	return "", err
+	return string(body), nil
 }
 
 func PostBytesCappedOK(ctx context.Context, client *http.Client, rawURL string, body io.Reader, limit int64, opts ...ReqOption) (int, []byte, error) {
 	status, payload, err := PostBytesCapped(ctx, client, rawURL, body, limit, opts...)
-	if err != nil {
-		return status, payload, err
+	if err == nil && status != http.StatusOK {
+		err = StatusError{Status: status, Host: hostOf(rawURL)}
 	}
-	if status != http.StatusOK {
-		return status, payload, StatusError{Status: status}
-	}
-	return status, payload, nil
+	return status, payload, err
 }
 
 func PostBytesCapped(ctx context.Context, client *http.Client, rawURL string, body io.Reader, limit int64, opts ...ReqOption) (int, []byte, error) {

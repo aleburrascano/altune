@@ -74,6 +74,19 @@ func TestDeezerLyricsAdapter_ResolveAndLookup(t *testing.T) {
 	}
 }
 
+func TestDeezerLyricsAdapter_MarksTheLyricsPostRetrySafe(t *testing.T) {
+	var jwtHits, pipeHits int32
+	server := deezerLyricsServer(&jwtHits, &pipeHits)
+	defer server.Close()
+	marks := &contracttest.PostMarks{Next: &contracttest.RedirectTransport{TargetURL: server.URL}}
+
+	if _, err := deezer.NewDeezerLyricsAdapter(&http.Client{Transport: marks}, clock.Now).Lookup(t.Context(), "3135556"); err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+
+	marks.RequireEveryPostMarkedRetrySafe(t, 1)
+}
+
 func TestDeezerLyricsAdapter_JWTCachedAcrossLookups(t *testing.T) {
 	var jwtHits, pipeHits int32
 	server := deezerLyricsServer(&jwtHits, &pipeHits)

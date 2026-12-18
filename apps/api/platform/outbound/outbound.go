@@ -2,8 +2,10 @@ package outbound
 
 import (
 	"altune/api/platform/outbound/internal/adapters/egress"
+	"altune/api/platform/outbound/internal/adapters/pacing"
 	"altune/api/platform/outbound/internal/adapters/youtubemusic"
 	"altune/api/platform/outbound/internal/adapters/ytdlp"
+	"altune/api/platform/outbound/internal/domain"
 	"fmt"
 	"net/http"
 )
@@ -41,20 +43,21 @@ const (
 )
 
 var (
-	BackgroundLane      = egress.BackgroundLane
-	PatientLane         = egress.PatientLane
-	HostRefused         = egress.HostRefused
-	TrackRefusals       = egress.TrackRefusals
-	OnRefusal           = egress.OnRefusal
-	StrictLane          = egress.StrictLane
-	ErrNoSpareCapacity  = egress.ErrNoSpareCapacity
-	ErrBackgroundHalted = egress.ErrBackgroundHalted
+	BackgroundLane      = pacing.Background
+	PatientLane         = pacing.PatientBackground
+	HostRefused         = domain.IsRefusal
+	TrackRefusals       = pacing.TrackRefusals
+	OnRefusal           = pacing.OnRefusal
+	StrictLane          = pacing.Strict
+	ErrNoSpareCapacity  = pacing.ErrNoSpareCapacity
+	ErrBackgroundHalted = pacing.ErrBackgroundHalted
 	DefaultTransport    = egress.DefaultTransport
 	TransportRetries    = egress.TransportRetries
 	DoCapped            = egress.DoCapped
 	ErrBodyTooLarge     = egress.ErrBodyTooLarge
 	GetBytes            = egress.GetBytes
 	GetBytesCapped      = egress.GetBytesCapped
+	GetBytesPrefix      = egress.GetBytesPrefix
 	GetJSON             = egress.GetJSON
 	GetJSONWithStatus   = egress.GetJSONWithStatus
 	GetText             = egress.GetText
@@ -78,5 +81,5 @@ var (
 	YouTubeMusicHasExplicitBadge = youtubemusic.HasExplicitBadge
 
 	YtdlpDumpJSON                     = ytdlp.DumpJSON
-	YtdlpOutputShowsSourceUnavailable = ytdlp.OutputShowsSourceUnavailable
+	YtdlpOutputShowsSourceUnavailable = domain.YtdlpOutputShowsSourceUnavailable
 )

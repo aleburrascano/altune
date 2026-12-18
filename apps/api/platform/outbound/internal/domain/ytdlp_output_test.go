@@ -1,11 +1,11 @@
-package ytdlp_test
+package domain_test
 
 import (
-	"altune/api/platform/outbound/internal/adapters/ytdlp"
+	"altune/api/platform/outbound/internal/domain"
 	"testing"
 )
 
-func TestOutputShowsSourceUnavailable(t *testing.T) {
+func TestYtdlpOutputShowsSourceUnavailable(t *testing.T) {
 	cases := map[string]bool{
 		"ERROR: HTTP Error 429: Too Many Requests":        true,
 		"Temporary failure in name resolution":            true,
@@ -17,8 +17,8 @@ func TestOutputShowsSourceUnavailable(t *testing.T) {
 		"": false,
 	}
 	for output, want := range cases {
-		if got := ytdlp.OutputShowsSourceUnavailable(output); got != want {
-			t.Errorf("OutputShowsSourceUnavailable(%q) = %v, want %v", output, got, want)
+		if got := domain.YtdlpOutputShowsSourceUnavailable(output); got != want {
+			t.Errorf("YtdlpOutputShowsSourceUnavailable(%q) = %v, want %v", output, got, want)
 		}
 	}
 }

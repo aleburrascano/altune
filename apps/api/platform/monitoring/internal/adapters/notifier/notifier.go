@@ -23,10 +23,7 @@ func (SilentNotifier) Notify(ctx context.Context, a domain.Alert) error {
 	return nil
 }
 
-const (
-	webhookTimeout  = 5 * time.Second
-	webhookReplyCap = 1 << 16
-)
+const webhookTimeout = 5 * time.Second
 
 type WebhookNotifier struct {
 	url    string
@@ -63,12 +60,13 @@ func (n *WebhookNotifier) Notify(ctx context.Context, a domain.Alert) error {
 	if err != nil {
 		return err
 	}
-	status, _, err := outbound.DoCapped(n.client, req, webhookReplyCap)
-	if err != nil && status == 0 {
+	resp, err := outbound.Send(n.client, req)
+	if err != nil {
 		return fmt.Errorf("post alert: %w", withoutURL(err))
 	}
-	if status < 200 || status > 299 {
-		return fmt.Errorf("post alert: status %d", status)
+	_ = resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("post alert: status %d", resp.StatusCode)
 	}
 	return nil
 }

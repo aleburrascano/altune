@@ -1,9 +1,7 @@
 package egress
 
 import (
-	"altune/api/platform/outbound/internal/adapters/pacing"
 	"altune/api/platform/outbound/internal/adapters/retry"
-	"altune/api/shared/clock"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,11 +15,7 @@ func NewLiveTransport(onRetry func(host string)) (http.RoundTripper, error) {
 	}
 	o := retry.SystemOptions()
 	o.OnRetry = onRetry
-	pacer, err := pacing.New(clock.Now, clock.Sleep)
-	if err != nil {
-		return nil, fmt.Errorf("build the live transport pacer: %w", err)
-	}
-	transport, err := retry.New(baseTransport(), pacer, o)
+	transport, err := retryOver(baseTransport(), o)
 	if err != nil {
 		return nil, fmt.Errorf("build the live transport: %w", err)
 	}
