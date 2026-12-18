@@ -13,6 +13,7 @@ public final class ResultsModel {
 
     public let query: String
     package private(set) var pages: Load<[SearchPage]> = .loading
+    public private(set) var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
     public let unreleased: Loader<[UnreleasedHit]>
@@ -51,10 +52,6 @@ public final class ResultsModel {
         loadedPages.first
     }
 
-    public var hits: [Hit] {
-        loadedPages.allResults
-    }
-
     public var hasMorePages: Bool {
         NextPage.after(loadedPages) != nil
     }
@@ -82,7 +79,7 @@ public final class ResultsModel {
     }
 
     public func reload() async {
-        pages = .loading
+        show(.loading)
         await loadFirstPage()
     }
 
@@ -92,7 +89,7 @@ public final class ResultsModel {
         let finish = signals.pageRequested(firstPage?.searchID)
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
-            pages = .loaded(loadedPages + [page])
+            show(.loaded(loadedPages + [page]))
             listLoaded()
             morePages = .idle
             finish()
@@ -120,7 +117,7 @@ public final class ResultsModel {
             request = next.request(query: query)
         }
         let loadedMeanwhile = loadedPages.dropFirst(current.count)
-        pages = .loaded(fresh.count == current.count ? fresh + loadedMeanwhile : fresh)
+        show(.loaded(fresh.count == current.count ? fresh + loadedMeanwhile : fresh))
         listLoaded()
         followAcquisitions()
     }
@@ -139,7 +136,7 @@ public final class ResultsModel {
                 return
             }
         }
-        pages = .loaded(updated + loadedPages.dropFirst(current.count))
+        show(.loaded(updated + loadedPages.dropFirst(current.count)))
         listLoaded()
     }
 
@@ -160,15 +157,20 @@ public final class ResultsModel {
         await poll.finished()
     }
 
+    private func show(_ shown: Load<[SearchPage]>) {
+        pages = shown
+        hits = loadedPages.allResults
+    }
+
     private func loadFirstPage() async {
         do throws(RequestFailure) {
-            pages = .loaded([try await search.search(NextPage.firstRequest(query: query))])
+            show(.loaded([try await search.search(NextPage.firstRequest(query: query))]))
             listLoaded()
             followAcquisitions()
         } catch .cancelled {
-            pages = .loading
+            show(.loading)
         } catch {
-            pages = .failed(error)
+            show(.failed(error))
         }
     }
 
