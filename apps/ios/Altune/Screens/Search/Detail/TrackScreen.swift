@@ -82,13 +82,17 @@ private struct WrongAlbumButton: View {
     var body: some View {
         if hit.album != nil {
             VStack(spacing: Tokens.Spacing.sm) {
-                ActionButton(
-                    model.state == .reported
-                        ? Strings.Search.WrongAlbum.Thanks.status
-                        : Strings.Search.WrongAlbum.action,
-                    action: .artistDetailWrongAlbumReport
-                ) {
+                ActionButton(.artistDetailWrongAlbumReport) {
                     Task { await model.report(hit) }
+                } label: {
+                    if model.state == .sending {
+                        ProgressView()
+                    } else {
+                        Text(
+                            model.state == .reported
+                                ? Strings.Search.WrongAlbum.Thanks.status
+                                : Strings.Search.WrongAlbum.action)
+                    }
                 }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
                 .disabled(model.state != .idle)

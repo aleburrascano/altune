@@ -72,7 +72,8 @@ public final class RowActions {
                     ? Strings.Search.Favorite.Remove.label(title: hit.title)
                     : Strings.Search.Favorite.Add.label(title: hit.title),
                 isOn: isOn,
-                isEnabled: !hit.favoriteKey.isEmpty && !busyFavorites.contains(hit.favoriteKey))
+                isEnabled: !hit.favoriteKey.isEmpty && !busyFavorites.contains(hit.favoriteKey),
+                isWorking: busyFavorites.contains(hit.favoriteKey))
         )
     }
 

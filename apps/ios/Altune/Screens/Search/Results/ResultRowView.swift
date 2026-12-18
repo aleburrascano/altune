@@ -69,15 +69,21 @@ struct ResultRowView: View {
                     actions.play(row.hit)
                 }
             }
-            IconButton(
-                name: .discoverFavoriteToggle,
-                icon: row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite,
-                label: row.favorite.label,
-                isActive: row.favorite.isOn
-            ) {
-                Task { await actions.toggleFavorite(row.hit) }
+            if row.favorite.isWorking {
+                ProgressView()
+                    .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                    .accessibilityLabel(row.favorite.label)
+            } else {
+                IconButton(
+                    name: .discoverFavoriteToggle,
+                    icon: row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite,
+                    label: row.favorite.label,
+                    isActive: row.favorite.isOn
+                ) {
+                    Task { await actions.toggleFavorite(row.hit) }
+                }
+                .disabled(!row.favorite.isEnabled)
             }
-            .disabled(!row.favorite.isEnabled)
         }
     }
 }

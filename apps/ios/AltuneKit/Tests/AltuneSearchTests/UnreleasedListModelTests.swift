@@ -154,6 +154,23 @@ struct UnreleasedListModelTests {
         model.stop()
     }
 
+    @Test("a second retry while the first is asked sends nothing")
+    func retryOnce() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .failure(.offline))
+        await model.load()
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+
+        let first = Task { await model.retry() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        await model.retry()
+        await gate.open()
+        await first.value
+
+        #expect(await unreleasedCalls().count == 2)
+    }
+
     @Test("an answer for a text that was replaced is not shown")
     func ignoresStaleAnswers() async throws {
         let model = try await makeModel()

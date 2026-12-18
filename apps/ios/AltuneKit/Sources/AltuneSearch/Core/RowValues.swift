@@ -18,6 +18,7 @@ public struct ResultRowValue: Equatable, Sendable, Identifiable {
         public let label: String
         public let isOn: Bool
         public let isEnabled: Bool
+        public let isWorking: Bool
     }
 
     public let id: String

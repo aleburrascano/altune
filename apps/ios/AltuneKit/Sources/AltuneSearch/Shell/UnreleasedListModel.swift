@@ -72,10 +72,12 @@ public final class UnreleasedListModel {
     }
 
     public func retry() async {
+        guard !asking else { return }
         await fetch()
     }
 
     public func checkAgain() async {
+        guard !asking else { return }
         pendingPolls = 0
         await fetch()
     }

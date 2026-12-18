@@ -138,8 +138,10 @@ struct RowActionsTests {
         try await rig.favorites.log.waitForCalls(2)
         #expect(rows.isFavorite(hit))
         #expect(rows.row(for: hit, at: 0).favorite.isEnabled == false)
+        #expect(rows.row(for: hit, at: 0).favorite.isWorking)
         await gate.open()
         await toggle.value
+        #expect(!rows.row(for: hit, at: 0).favorite.isWorking)
 
         let ref = FavoriteRef(
             kind: .track, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,

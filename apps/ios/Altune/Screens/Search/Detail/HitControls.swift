@@ -47,10 +47,15 @@ struct FavoriteButton: View {
         ActionButton(.discoverFavoriteToggle) {
             Task { await actions.toggleFavorite(row.hit) }
         } label: {
-            Label(
-                row.favorite.text,
-                systemImage: (row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite).systemName
-            )
+            if row.favorite.isWorking {
+                ProgressView()
+            } else {
+                Label(
+                    row.favorite.text,
+                    systemImage: (row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite)
+                        .systemName
+                )
+            }
         }
         .buttonStyle(PillButtonStyle(kind: .secondary))
         .disabled(!row.favorite.isEnabled)
