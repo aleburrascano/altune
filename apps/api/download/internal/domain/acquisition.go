@@ -109,7 +109,7 @@ func (j AcquisitionJob) HandedOverByScheduler(ctx context.Context) bool {
 }
 
 type AcquisitionOutcome struct {
-	TrackID         TrackID
+	TrackID         ids.TrackId
 	Outcome         JobState
 	Reason          string
 	ElapsedMs       int64

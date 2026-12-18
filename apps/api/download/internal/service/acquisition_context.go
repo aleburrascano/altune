@@ -2,6 +2,7 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
+	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
@@ -72,8 +73,8 @@ type ReplaceState struct {
 }
 
 type TrackRef struct {
-	ID          string
-	UserID      domain.UserID
+	ID          ids.TrackId
+	UserID      ids.UserId
 	Title       string
 	Artist      string
 	Album       string
@@ -120,7 +121,7 @@ func (ac *AcquisitionContext) adopt(ctx context.Context, evidence domain.Acquisi
 	ac.Evidence = evidence
 	ac.Confidence = confidence
 	slog.InfoContext(ctx, "acquisition.confidence",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		"confidence", ac.Confidence,
 		"evidence", evidence,
 	)

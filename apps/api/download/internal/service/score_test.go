@@ -348,7 +348,7 @@ func TestRank_BelowTheIdentityGateTheRefusalNamesTheScore(t *testing.T) {
 }
 
 func TestRank_EvaluationCarriesScoresAndTheCandidate(t *testing.T) {
-	track := service.RankTrack{ID: "t1", Title: "Song", Artist: "Artist", ExpectedLength: 200}
+	track := service.RankTrack{Title: "Song", Artist: "Artist", ExpectedLength: 200}
 	c := downloadtest.Candidate(
 		"",
 		downloadtest.WithSource("youtube"),

@@ -15,7 +15,7 @@ func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac
 	identity, err := recordings.Resolve(ctx, ac.Track.RecordingIdentity())
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.identity_resolve_failed",
-			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 	}
 	identity = withCatalogPin(identity, ac.Track.CatalogMBID)
 	if identity.IsZero() {

@@ -1,9 +1,5 @@
 package domain
 
-type TrackID string
-
-type UserID string
-
 type SourceFormatID string
 
 type MBID string

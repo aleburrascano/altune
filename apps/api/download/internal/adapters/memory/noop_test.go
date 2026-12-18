@@ -107,7 +107,7 @@ func TestNoopLookups_FindNothingAndFailNothing(t *testing.T) {
 
 func TestNoopRejectionStore_KeepsNoRejectionItWasGiven(t *testing.T) {
 	store, track := memory.NoopRejectionStore(), ids.NewTrackId()
-	if err := store.Record(t.Context(), []domain.CandidateRejectionRecord{{TrackID: domain.TrackID(track.String()), SourceKey: "fixture:a", Reason: "duration"}}); err != nil {
+	if err := store.Record(t.Context(), []domain.CandidateRejectionRecord{{TrackID: track, SourceKey: "fixture:a", Reason: "duration"}}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 

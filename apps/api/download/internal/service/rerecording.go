@@ -70,7 +70,7 @@ func (r rerecording) find(ctx context.Context, ac *AcquisitionContext, originalM
 }
 
 func logRerecordingTier(ctx context.Context, ac *AcquisitionContext, originalMBID, rerecordingMBID domain.MBID, outcome string, err error) {
-	attrs := []any{logging.KeyTrackID, ac.Track.ID, "original_mbid", originalMBID, "rerecording_mbid", rerecordingMBID, "outcome", outcome}
+	attrs := []any{logging.KeyTrackID, ac.Track.ID.String(), "original_mbid", originalMBID, "rerecording_mbid", rerecordingMBID, "outcome", outcome}
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.rerecording_tier", append(attrs, logging.KeyError, redact.LogError(err))...)
 		return

@@ -9,6 +9,7 @@ import (
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
@@ -62,33 +63,33 @@ func TestBuildAudioRef(t *testing.T) {
 	}{
 		{
 			name:     "basic",
-			track:    service.TrackRef{UserID: "user-1", Artist: "The Weeknd", Album: "After Hours", Title: "Blinding Lights"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "The Weeknd", Album: "After Hours", Title: "Blinding Lights"},
 			tempPath: "/tmp/acquire/Blinding Lights.mp3",
-			want:     "user-1/the weeknd/after hours/blinding lights.mp3",
+			want:     idstest.Named("user-1").String() + "/the weeknd/after hours/blinding lights.mp3",
 		},
 		{
 			name:     "empty album uses unknown",
-			track:    service.TrackRef{UserID: "user-1", Artist: "Drake", Album: "", Title: "God's Plan"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "Drake", Album: "", Title: "God's Plan"},
 			tempPath: "/tmp/acquire/God's Plan.mp3",
-			want:     "user-1/drake/unknown album/gods plan.mp3",
+			want:     idstest.Named("user-1").String() + "/drake/unknown album/gods plan.mp3",
 		},
 		{
 			name:     "special chars stripped and normalized",
-			track:    service.TrackRef{UserID: "user-1", Artist: "AC/DC", Album: "Back in Black", Title: "Thunderstruck"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "AC/DC", Album: "Back in Black", Title: "Thunderstruck"},
 			tempPath: "/tmp/acquire/Thunderstruck.mp3",
-			want:     "user-1/ac dc/back in black/thunderstruck.mp3",
+			want:     idstest.Named("user-1").String() + "/ac dc/back in black/thunderstruck.mp3",
 		},
 		{
 			name:     "extension follows downloaded file",
-			track:    service.TrackRef{UserID: "user-1", Artist: "Drake", Album: "Views", Title: "One Dance"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "Drake", Album: "Views", Title: "One Dance"},
 			tempPath: "/tmp/acquire/One Dance.m4a",
-			want:     "user-1/drake/views/one dance.m4a",
+			want:     idstest.Named("user-1").String() + "/drake/views/one dance.m4a",
 		},
 		{
 			name:     "no extension falls back to mp3",
-			track:    service.TrackRef{UserID: "user-1", Artist: "Drake", Album: "Views", Title: "One Dance"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "Drake", Album: "Views", Title: "One Dance"},
 			tempPath: "",
-			want:     "user-1/drake/views/one dance.mp3",
+			want:     idstest.Named("user-1").String() + "/drake/views/one dance.mp3",
 		},
 	}
 
@@ -230,7 +231,7 @@ func TestRunPipeline_FallbackWindowsContinueTheFirstTiersCount(t *testing.T) {
 	registry := service.NewSourceRegistryWithFallback(
 		[]ports.AudioSource{tierSource{name: "first", url: firstTier, broken: true}},
 		[]ports.AudioSource{tierSource{name: "fallback", url: fallback}})
-	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}}
 	workspace := scratchfiles.New()
 	steps := coreStepsOver(registry, &objectStore{objects: map[string]string{}}, workspace)
 
@@ -340,7 +341,7 @@ func TestCoreSteps_StopAfterStore(t *testing.T) {
 	workspace, store := scratchfiles.New(), &objectStore{objects: map[string]string{}}
 	steps := coreStepsOver(service.NewSourceRegistry(tierSource{name: "only", url: "https://example.com/a"}), store, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "t1", UserID: "u1", Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: music.KnownTrackLength(200),
+		ID: ids.TrackIdFromUUID(idstest.Named("t1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: music.KnownTrackLength(200),
 	}}
 
 	if err := service.RunPipeline(t.Context(), steps, ac); err != nil {
@@ -510,7 +511,7 @@ func shadowedRun(t *testing.T, source finesseSource) (*service.AcquisitionContex
 	workspace := scratchfiles.New()
 	steps := coreStepsOver(service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
+		ID: ids.TrackIdFromUUID(idstest.Named("track-1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
 	err := service.RunPipeline(t.Context(), steps, ac)
@@ -622,7 +623,7 @@ func TestRunPipeline_APanicInsideTheShadowJudgeIsLoggedAndTheRunStillSucceeds(t 
 	source := finesseSource{candidates: []domain.AudioCandidate{finesseOn(finesseAlbumURL, "24K Magic")}}
 	steps := coreStepsOver(service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
+		ID: ids.TrackIdFromUUID(idstest.Named("track-1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
 	err := service.RunPipeline(t.Context(), steps, ac)
@@ -631,7 +632,7 @@ func TestRunPipeline_APanicInsideTheShadowJudgeIsLoggedAndTheRunStillSucceeds(t 
 	if err != nil {
 		t.Fatalf("RunPipeline: %v, want the shadow judge's panic contained", err)
 	}
-	for _, want := range []string{"acquisition.judge_shadow_panic", "track_id=track-1", `panic="shadow log blew up"`} {
+	for _, want := range []string{"acquisition.judge_shadow_panic", "track_id=" + idstest.Named("track-1").String(), `panic="shadow log blew up"`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("log = %q, want %s", logs.String(), want)
 		}

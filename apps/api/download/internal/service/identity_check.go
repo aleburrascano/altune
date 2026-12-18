@@ -96,7 +96,7 @@ func (s *identityCheck) noteIdentifyFailure(
 		return
 	}
 	slog.WarnContext(ctx, identifyFailureEvent(err, defaultEvent),
-		logging.KeyTrackID, ac.Track.ID, logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		logging.KeyError, redact.LogError(err))
 	s.recordSkip(gate)
 }
@@ -116,7 +116,7 @@ func logPreviewFingerprint(
 	elapsed time.Duration,
 ) {
 	slog.InfoContext(ctx, "acquisition.preview_fingerprint",
-		logging.KeyTrackID, ac.Track.ID, logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		"fetch_ms", elapsed.Milliseconds(), "verdict", string(verdict.Kind))
 }
 
@@ -251,7 +251,7 @@ const (
 
 func logAudioVerdict(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate, verdict AudioVerdict, results []domain.AcoustIDResult) {
 	slog.InfoContext(ctx, "acquisition.audio_verdict",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		"candidate_url", candidate.URL,
 		"verdict", string(verdict.Kind),
 		"judged", string(verdict.Judged.Kind),
@@ -326,11 +326,11 @@ func judgeUnknown(
 ) *downloadRejection {
 	if !match.Known() {
 		slog.InfoContext(ctx, "acquisition.identify_unknown",
-			logging.KeyTrackID, ac.Track.ID, logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source)
+			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source)
 		return nil
 	}
 	slog.InfoContext(ctx, "acquisition.identify_uncorroborated",
-		logging.KeyTrackID, ac.Track.ID, logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		"want_mbid", ac.Identity.MBID, "got_mbids", match.MBIDs)
 	return nil
 }
@@ -345,7 +345,7 @@ func fingerprintRejection(candidate domain.AudioCandidate, reason string) *downl
 
 func currentFileRejection(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_is_current_file",
-		logging.KeyTrackID, ac.Track.ID, logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		"stored_acoustid", ac.Replace.StoredAcoustID)
 	return &downloadRejection{
 		stage:  RejectCurrentFile,

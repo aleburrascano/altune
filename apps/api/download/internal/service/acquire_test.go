@@ -528,8 +528,8 @@ func (newAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir s
 
 func trackRefOf(track ledgerTrack) service.TrackRef {
 	return service.TrackRef{
-		ID:     track.ID.String(),
-		UserID: domain.UserID(track.UserId.String()),
+		ID:     track.ID,
+		UserID: track.UserId,
 		Title:  track.Title,
 		Artist: track.Artist,
 		Album:  track.Album,
@@ -918,7 +918,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 	if len(recorded) != 1 || recorded[0].Reason != "duration" || recorded[0].SourceKey != domain.SourceKey(downloaded.URL) {
 		t.Fatalf("recorded = %+v, want only the probed duration rejection for %q", recorded, downloaded.URL)
 	}
-	if got := recorded[0].TrackID; got != domain.TrackID(track.ID.String()) {
+	if got := recorded[0].TrackID; got != track.ID {
 		t.Errorf("recorded track = %q, want the run's own track %q so the next run finds the row", got, track.ID.String())
 	}
 }
@@ -2901,7 +2901,7 @@ func TestRerecording_AFailedSecondPassLeavesTheOriginalsRecordsAsIfNoSecondPassR
 
 		records := rejections.Recorded()
 		for i := range records {
-			records[i].TrackID = ""
+			records[i].TrackID = ids.TrackId{}
 		}
 		return records
 	}

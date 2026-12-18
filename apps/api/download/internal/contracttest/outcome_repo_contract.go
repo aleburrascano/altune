@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/ids"
 	"context"
 	"reflect"
 	"testing"
@@ -10,8 +11,8 @@ import (
 
 type OutcomeRepoUnderTest interface {
 	ports.OutcomeRecorder
-	Recorded(t *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome
-	Track(t *testing.T) domain.TrackID
+	Recorded(t *testing.T, trackID ids.TrackId) []domain.AcquisitionOutcome
+	Track(t *testing.T) ids.TrackId
 }
 
 var outcomeRepoContractCases = []struct {

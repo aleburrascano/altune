@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/domain"
 	"altune/api/shared/dbtest"
+	"altune/api/shared/ids"
 	"encoding/json"
 	"testing"
 
@@ -23,9 +24,9 @@ SELECT track_id, outcome, reason, elapsed_ms, stage_ms,
 	COALESCE(target_seconds, 0), COALESCE(measured_seconds, 0)
 FROM download_outcomes WHERE track_id = $1 ORDER BY id`
 
-func (r readableOutcomes) Recorded(t *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome {
+func (r readableOutcomes) Recorded(t *testing.T, trackID ids.TrackId) []domain.AcquisitionOutcome {
 	t.Helper()
-	rows, err := r.pool.Query(t.Context(), readOutcomesSQL, trackID)
+	rows, err := r.pool.Query(t.Context(), readOutcomesSQL, trackID.String())
 	if err != nil {
 		t.Fatalf("query download_outcomes: %v", err)
 	}
@@ -33,14 +34,14 @@ func (r readableOutcomes) Recorded(t *testing.T, trackID domain.TrackID) []domai
 	var got []domain.AcquisitionOutcome
 	for rows.Next() {
 		var o domain.AcquisitionOutcome
-		var outcome, kind string
+		var storedTrackID, outcome, kind string
 		var stageMs []byte
-		if err := rows.Scan(&o.TrackID, &outcome, &o.Reason, &o.ElapsedMs, &stageMs,
+		if err := rows.Scan(&storedTrackID, &outcome, &o.Reason, &o.ElapsedMs, &stageMs,
 			&o.SourceHost, &o.Source.ID, &o.Source.Codec, &o.Source.Kbps, &o.Stored.Bytes, &o.Stored.Codec,
 			&kind, &o.Run, &o.Provenance, &o.Confidence, &o.SourceKey, &o.TargetSeconds, &o.MeasuredSeconds); err != nil {
 			t.Fatalf("scan download_outcomes row: %v", err)
 		}
-		o.Outcome, o.Kind = domain.JobState(outcome), domain.JobKind(kind)
+		o.TrackID, o.Outcome, o.Kind = mustTrackId(storedTrackID), domain.JobState(outcome), domain.JobKind(kind)
 		o.StageMs = decodeStageMs(t, stageMs)
 		got = append(got, o)
 	}
@@ -50,8 +51,8 @@ func (r readableOutcomes) Recorded(t *testing.T, trackID domain.TrackID) []domai
 	return got
 }
 
-func (r readableOutcomes) Track(t *testing.T) domain.TrackID {
-	return domain.TrackID(insertFailedTrack(t, r.pool).ID.String())
+func (r readableOutcomes) Track(t *testing.T) ids.TrackId {
+	return insertFailedTrack(t, r.pool).ID
 }
 
 func decodeStageMs(t *testing.T, raw []byte) map[string]int64 {

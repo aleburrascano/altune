@@ -11,12 +11,12 @@ import (
 
 type recordedOutcomes struct{ *memory.OutcomeRepo }
 
-func (r recordedOutcomes) Recorded(_ *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome {
+func (r recordedOutcomes) Recorded(_ *testing.T, trackID ids.TrackId) []domain.AcquisitionOutcome {
 	return r.OutcomeRepo.Recorded(trackID)
 }
 
-func (recordedOutcomes) Track(*testing.T) domain.TrackID {
-	return domain.TrackID(ids.NewTrackId().String())
+func (recordedOutcomes) Track(*testing.T) ids.TrackId {
+	return ids.NewTrackId()
 }
 
 func TestOutcomeRepo_KeepsTheOutcomeRepoContract(t *testing.T) {

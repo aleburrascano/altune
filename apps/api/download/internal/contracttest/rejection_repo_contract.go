@@ -21,7 +21,7 @@ var rejectionBasis = domain.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: 
 func anHourAgo() time.Time { return clock.Now().Add(-time.Hour) }
 
 func rejectionRecord(trackID ids.TrackId, key string, b domain.RejectionBasis) domain.CandidateRejectionRecord {
-	return domain.CandidateRejectionRecord{TrackID: domain.TrackID(trackID.String()), SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
+	return domain.CandidateRejectionRecord{TrackID: trackID, SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
 }
 
 func activeRejections(t *testing.T, repo RejectionRepoUnderTest, trackID ids.TrackId, since time.Time) []domain.PriorRejection {

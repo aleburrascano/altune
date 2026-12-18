@@ -99,7 +99,7 @@ func RunPipeline(ctx context.Context, p Pipeline, ac *AcquisitionContext) error 
 	run := &pipelineRun{ac: ac, current: pendingStep{}, now: p.now}
 	var err error
 	panicked := background.SafeRun(ctx, "acquisition.pipeline_panic", func() { err = runStages(ctx, run, p) },
-		"step", run, logging.KeyTrackID, ac.Track.ID)
+		"step", run, logging.KeyTrackID, ac.Track.ID.String())
 	if panicked == nil {
 		return err
 	}
@@ -133,14 +133,14 @@ func runStages(ctx context.Context, run *pipelineRun, p Pipeline) error {
 }
 
 func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloadErr error) {
-	defer background.RecoverContext(ctx, "acquisition.judge_shadow_panic", logging.KeyTrackID, ac.Track.ID)
+	defer background.RecoverContext(ctx, "acquisition.judge_shadow_panic", logging.KeyTrackID, ac.Track.ID.String())
 	var kept *domain.AudioCandidate
 	if downloadErr == nil {
 		kept = ac.Selected
 	}
 	c := CompareCandidates(comparisonTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
 	slog.InfoContext(ctx, "acquisition.judge_shadow",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		"pipeline_url", c.PipelineURL,
 		"judge_url", c.JudgeURL,
 		"judge_reason", c.Reason,
@@ -166,7 +166,7 @@ func searchAndDownloadAnyTier(ctx context.Context, run *pipelineRun, p Pipeline)
 		return downloaded, err
 	}
 	slog.InfoContext(ctx, "acquisition.first_tier_failed_trying_fallback",
-		logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 	ac.Pass = PassFallbackOnly
 	ac.clearCandidates()
 	run.completed = nil
@@ -202,7 +202,7 @@ func announceStage(ctx context.Context, run *pipelineRun, s named) {
 	if ac.Selected != nil {
 		ac.Job.Progress().Source(ac.Selected.URL)
 	}
-	slog.InfoContext(ctx, "pipeline step starting", "step", s.Name(), logging.KeyTrackID, ac.Track.ID)
+	slog.InfoContext(ctx, "pipeline step starting", "step", s.Name(), logging.KeyTrackID, ac.Track.ID.String())
 }
 
 func execStage[In, Out any](ctx context.Context, run *pipelineRun, s finalStage[In, Out], prev In) (Out, error) {
@@ -220,7 +220,7 @@ func execStage[In, Out any](ctx context.Context, run *pipelineRun, s finalStage[
 	stageDone(execErr)
 	if execErr != nil {
 		slog.ErrorContext(ctx, "pipeline step failed",
-			"step", s.Name(), logging.KeyTrackID, run.ac.Track.ID, logging.KeyError, redact.LogError(execErr))
+			"step", s.Name(), logging.KeyTrackID, run.ac.Track.ID.String(), logging.KeyError, redact.LogError(execErr))
 		rollback(ctx, run.completed, run.ac)
 		return none, &StepError{Step: s.Name(), Err: execErr}
 	}

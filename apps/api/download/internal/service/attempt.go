@@ -219,7 +219,7 @@ func recordImplausibleDuration(ctx context.Context, ac *AcquisitionContext, cand
 	ac.recordUnmeasuredRejection(candidate.URL, candidate.Title, candidate.Source, RejectDuration,
 		fmt.Sprintf("search duration %.0fs vs expected %.0fs", candidate.Duration.Seconds(), ac.ExpectedLength().Seconds()))
 	slog.InfoContext(ctx, "acquisition.candidate_skipped_duration",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		logging.KeyURL, candidate.URL,
 		logging.KeySource, candidate.Source,
 		"search_duration", candidate.Duration.Seconds(),
@@ -334,7 +334,7 @@ func durationRejection(
 	held music.TrackLength,
 ) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_rejected_duration",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		logging.KeyURL, candidate.URL,
 		logging.KeySource, candidate.Source,
 		"actual_duration", actual.Seconds(),
@@ -363,7 +363,7 @@ func decodeRejection(
 		}
 	}
 	slog.WarnContext(ctx, "acquisition.candidate_rejected_undecodable",
-		logging.KeyTrackID, ac.Track.ID, logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		logging.KeyError, redact.LogError(err))
 	return &downloadRejection{
 		stage:  RejectUndecodable,

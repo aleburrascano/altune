@@ -74,7 +74,7 @@ func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring serv
 		synctest.Wait()
 
 		recent := scheduler.Status(t.Context()).Recent
-		if len(recent) != 1 || recent[0].TrackID != domain.TrackID(track.ID.String()) {
+		if len(recent) != 1 || recent[0].TrackID != track.ID {
 			t.Fatalf("Recent = %+v, want the one finished job of %s", recent, track.ID)
 		}
 		job = finishedJob{record: recent[0], stages: progress.reported()}

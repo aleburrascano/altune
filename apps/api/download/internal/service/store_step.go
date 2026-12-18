@@ -135,7 +135,7 @@ func (s *StoreStep) stillServesATrack(ctx context.Context, ac *AcquisitionContex
 		return false
 	}
 	slog.WarnContext(ctx, "acquisition.rollback_kept_shared_audio",
-		"audio_ref", ac.AudioRef, logging.KeyTrackID, ac.Track.ID)
+		"audio_ref", ac.AudioRef, logging.KeyTrackID, ac.Track.ID.String())
 	return true
 }
 

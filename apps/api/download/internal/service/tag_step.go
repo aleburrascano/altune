@@ -35,7 +35,7 @@ func (s *TagStep) Execute(ctx context.Context, ac *AcquisitionContext, downloade
 		ISRC:        isrc,
 	}
 	if err := s.tagger.Tag(ctx, ac.TempPath, tags); err != nil {
-		slog.WarnContext(ctx, "tagging_failed", logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+		slog.WarnContext(ctx, "tagging_failed", logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 	}
 	return afterTag(downloaded), nil
 }

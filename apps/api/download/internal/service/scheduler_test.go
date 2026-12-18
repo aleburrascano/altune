@@ -422,7 +422,7 @@ func scheduleWhileShuttingDown(t *testing.T) (accepted []string, settled map[str
 
 	settled = make(map[string]domain.JobRecord, len(recent))
 	for _, job := range recent {
-		settled[string(job.TrackID)] = job
+		settled[job.TrackID.String()] = job
 	}
 	queueAhead.Store(int64(24 * time.Hour))
 	remaining = claimableTracks(t, queue)
@@ -497,7 +497,7 @@ func settledJob(t *testing.T, s *service.BackgroundAcquisitionScheduler, trackID
 	t.Helper()
 	recent := s.Status(t.Context()).Recent
 	for _, job := range recent {
-		if job.TrackID == domain.TrackID(trackID) {
+		if job.TrackID.String() == trackID {
 			return job, true
 		}
 	}
@@ -1769,7 +1769,7 @@ func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
 	awaitIdle(t, scheduler, sleep)
-	if outcome.TrackID != domain.TrackID(trackId.String()) {
+	if outcome.TrackID != trackId {
 		t.Errorf("track id = %q, want %q", outcome.TrackID, trackId.String())
 	}
 	if outcome.Outcome != domain.JobSucceeded {
@@ -1797,7 +1797,7 @@ func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
 	awaitIdle(t, scheduler, sleep)
-	if outcome.TrackID != domain.TrackID(track.ID.String()) {
+	if outcome.TrackID != track.ID {
 		t.Errorf("track id = %q, want %q", outcome.TrackID, track.ID.String())
 	}
 	if outcome.Outcome != domain.JobFailed {
@@ -1860,7 +1860,7 @@ func recordsTheQueuedJobsOwnOutcome(t *testing.T, sleep func(time.Duration)) {
 	byTrackID := make(map[string]domain.AcquisitionOutcome, 2)
 	for i := 0; i < 2; i++ {
 		o := awaitOutcome(t, recorder.Calls())
-		byTrackID[string(o.TrackID)] = o
+		byTrackID[o.TrackID.String()] = o
 	}
 	awaitIdle(t, scheduler, sleep)
 
@@ -2094,7 +2094,7 @@ func TestBackgroundScheduler_ShutdownMidRun_RecordsTheOutcomeOnALiveContext(t *t
 
 		outcome := assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
-		if outcome.TrackID != domain.TrackID(track.ID.String()) {
+		if outcome.TrackID != track.ID {
 			t.Errorf("track id = %q, want %q", outcome.TrackID, track.ID.String())
 		}
 		if outcome.Outcome != domain.JobCancelled {
@@ -2148,7 +2148,7 @@ func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T, sleep func(time.Dur
 	release()
 
 	only := awaitOutcome(t, recorder.Calls())
-	if only.TrackID != domain.TrackID(running.ID.String()) {
+	if only.TrackID != running.ID {
 		t.Fatalf("recorded track = %q, want the running track %q (the queued job was never claimed)", only.TrackID, running.ID.String())
 	}
 	if only.Outcome != domain.JobCancelled {
@@ -2329,7 +2329,7 @@ func TestBackgroundScheduler_ReplaceJob_RecordsItsOutcome(t *testing.T) {
 		}
 		outcome := assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
-		if outcome.TrackID != domain.TrackID(trackId.String()) || outcome.Outcome != domain.JobSucceeded {
+		if outcome.TrackID != trackId || outcome.Outcome != domain.JobSucceeded {
 			t.Errorf("recorded (%q, %q), want (%q, %q)", outcome.TrackID, outcome.Outcome, trackId.String(), domain.JobSucceeded)
 		}
 	})
@@ -2356,7 +2356,7 @@ func TestBackgroundScheduler_DedupedSchedule_ReplaysAndRecordsBothOutcomes(t *te
 		first := awaitOutcome(t, recorder.Calls())
 		second := awaitOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
-		if first.TrackID != domain.TrackID(trackId.String()) || second.TrackID != domain.TrackID(trackId.String()) {
+		if first.TrackID != trackId || second.TrackID != trackId {
 			t.Errorf("track ids = %q, %q, want both %q", first.TrackID, second.TrackID, trackId.String())
 		}
 		if got := acq.calls.Load(); got != 2 {

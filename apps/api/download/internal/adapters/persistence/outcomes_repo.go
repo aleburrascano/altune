@@ -3,9 +3,7 @@ package persistence
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/shared/ids"
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -38,17 +36,13 @@ func (s *PostgresOutcomeStore) Record(ctx context.Context, o domain.AcquisitionO
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	trackID, err := ids.ParseTrackId(string(o.TrackID))
-	if err != nil {
-		return storeFailure("record outcome", fmt.Errorf("track id %q: %w", o.TrackID, err))
-	}
 	var stageMs map[string]int64
 	if len(o.StageMs) > 0 {
 		stageMs = o.StageMs
 	}
-	_, err = s.pool.Exec(ctx, recordOutcomeSQL, o.TrackID, string(o.Outcome), o.Reason, o.ElapsedMs, stageMs,
+	_, err := s.pool.Exec(ctx, recordOutcomeSQL, o.TrackID.String(), string(o.Outcome), o.Reason, o.ElapsedMs, stageMs,
 		o.SourceHost, o.Source.ID, o.Source.Codec, o.Source.Kbps, o.Stored.Bytes, o.Stored.Codec,
-		string(o.Kind), o.Run, o.Provenance, o.Confidence, o.SourceKey, o.TargetSeconds, o.MeasuredSeconds, trackID.UUID())
+		string(o.Kind), o.Run, o.Provenance, o.Confidence, o.SourceKey, o.TargetSeconds, o.MeasuredSeconds, o.TrackID.UUID())
 	if err != nil {
 		return storeFailure("record outcome", err)
 	}

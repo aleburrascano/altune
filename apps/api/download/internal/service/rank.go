@@ -8,7 +8,6 @@ import (
 )
 
 type RankTrack struct {
-	ID              string
 	Title           string
 	Artist          string
 	ExpectedLength  float64

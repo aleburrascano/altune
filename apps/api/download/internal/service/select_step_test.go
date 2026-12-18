@@ -5,6 +5,8 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/shared/ids"
+	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"encoding/json"
@@ -164,7 +166,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		downloadtest.WithTitle("Song"),
 		downloadtest.WithUnplayable(domain.UnplayableDRM),
 	)
-	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}}
 	searched, err := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{scored, topic, drm}})).Execute(t.Context(), ac, service.PipelineStart{})
 	if err != nil {
 		t.Fatalf("search Execute() = %v", err)
@@ -181,7 +183,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		t.Fatalf("logged evaluations for %d channels, want 2 (the DRM candidate is refused before scoring)", len(byChannel))
 	}
 	common := map[string]any{
-		"track_id": "t1", "source": "youtube", "candidate_title": "Song",
+		"track_id": idstest.Named("t1").String(), "source": "youtube", "candidate_title": "Song",
 		"candidate_duration": float64(200), "candidate_views": float64(50),
 		"qualifier_distance": float64(0), "artist_match": true, "feature_match": false,
 		"explicit": false, "track_artist": "Artist",

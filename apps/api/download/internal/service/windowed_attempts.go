@@ -144,7 +144,7 @@ func (c *slotCutoff) cancelAfter(rank int) {
 
 func (s *attemptWindows) guardedWindowAttempt(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate) attempt {
 	var result attempt
-	panicked := background.SafeRun(ctx, "acquisition.download_attempt_panic", func() { result = s.runWindowAttempt(ctx, ac, candidate) }, logging.KeyTrackID, ac.Track.ID)
+	panicked := background.SafeRun(ctx, "acquisition.download_attempt_panic", func() { result = s.runWindowAttempt(ctx, ac, candidate) }, logging.KeyTrackID, ac.Track.ID.String())
 	if panicked != nil {
 		return attempt{candidate: candidate, rejection: &downloadRejection{
 			stage: RejectDownload, reason: "download failed", err: panicked,

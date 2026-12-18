@@ -39,7 +39,7 @@ ON CONFLICT (track_id, source_key) DO UPDATE
 		rejected_at = EXCLUDED.rejected_at`
 
 type rejectionBatchKey struct {
-	trackID   string
+	trackID   ids.TrackId
 	sourceKey string
 }
 
@@ -47,7 +47,7 @@ func dedupeLastWins(recs []domain.CandidateRejectionRecord) []domain.CandidateRe
 	order := make([]rejectionBatchKey, 0, len(recs))
 	byKey := make(map[rejectionBatchKey]domain.CandidateRejectionRecord, len(recs))
 	for _, r := range recs {
-		key := rejectionBatchKey{trackID: string(r.TrackID), sourceKey: r.SourceKey}
+		key := rejectionBatchKey{trackID: r.TrackID, sourceKey: r.SourceKey}
 		if _, seen := byKey[key]; !seen {
 			order = append(order, key)
 		}
@@ -70,7 +70,7 @@ type rejectionColumns struct {
 	trackUUIDs      []uuid.UUID
 }
 
-func columnsOf(recs []domain.CandidateRejectionRecord) (rejectionColumns, error) {
+func columnsOf(recs []domain.CandidateRejectionRecord) rejectionColumns {
 	cols := rejectionColumns{
 		trackIDs:        make([]string, len(recs)),
 		sourceKeys:      make([]string, len(recs)),
@@ -81,19 +81,15 @@ func columnsOf(recs []domain.CandidateRejectionRecord) (rejectionColumns, error)
 		trackUUIDs:      make([]uuid.UUID, len(recs)),
 	}
 	for i, r := range recs {
-		trackID, err := ids.ParseTrackId(string(r.TrackID))
-		if err != nil {
-			return rejectionColumns{}, fmt.Errorf("track id %q: %w", r.TrackID, err)
-		}
-		cols.trackUUIDs[i] = trackID.UUID()
-		cols.trackIDs[i] = string(r.TrackID)
+		cols.trackUUIDs[i] = r.TrackID.UUID()
+		cols.trackIDs[i] = r.TrackID.String()
 		cols.sourceKeys[i] = r.SourceKey
 		cols.reasons[i] = r.Reason
 		cols.details[i] = r.Detail
 		cols.expectedSeconds[i] = r.Basis.ExpectedSeconds
 		cols.referenceMBIDs[i] = string(r.Basis.ReferenceMBID)
 	}
-	return cols, nil
+	return cols
 }
 
 func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.CandidateRejectionRecord) error {
@@ -104,11 +100,8 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.Candi
 		return nil
 	}
 
-	cols, err := columnsOf(dedupeLastWins(recs))
-	if err != nil {
-		return storeFailure("record acquisition rejections", err)
-	}
-	_, err = s.pool.Exec(ctx, recordRejectionsSQL,
+	cols := columnsOf(dedupeLastWins(recs))
+	_, err := s.pool.Exec(ctx, recordRejectionsSQL,
 		cols.trackIDs, cols.sourceKeys, cols.reasons, cols.details, cols.expectedSeconds, cols.referenceMBIDs, cols.trackUUIDs)
 	if err != nil {
 		return storeFailure("record acquisition rejections", err)

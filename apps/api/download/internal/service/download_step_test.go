@@ -8,6 +8,8 @@ import (
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
+	"altune/api/shared/ids"
+	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
@@ -27,6 +29,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type fileWritingSearcher struct {
@@ -850,7 +854,7 @@ func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
 	defer cancel()
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(cancellingProber{cancel: cancel}))
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
+		Track:  service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abc", downloadtest.WithDuration(226))},
 	}
 
@@ -859,7 +863,7 @@ func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
 	if err == nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute error = %v, want one wrapping context.Canceled", err)
 	}
-	if recs := service.LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), rejectionBasisOf(ac)); len(recs) != 0 {
+	if recs := service.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac)); len(recs) != 0 {
 		t.Errorf("lasting rejection records = %+v, want none for a cancelled decode", recs)
 	}
 }
@@ -871,14 +875,14 @@ func TestDownloadStep_DecodeFailureWithLiveContext_RecordsUndecodable(t *testing
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(prober))
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
+		Track:  service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abcabcabcab", downloadtest.WithDuration(226))},
 	}
 
 	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected an error when the only candidate is undecodable")
 	}
-	recs := service.LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), rejectionBasisOf(ac))
+	recs := service.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac))
 	if len(recs) != 1 || recs[0].Reason != string(service.RejectUndecodable) {
 		t.Errorf("lasting rejection records = %+v, want one undecodable", recs)
 	}
@@ -909,6 +913,8 @@ const (
 	logTestTrackID = "11111111-2222-3333-4444-555555555555"
 	logTestSource  = "soundcloud"
 )
+
+var logTestTrack = ids.TrackIdFromUUID(uuid.MustParse(logTestTrackID))
 
 type scriptedProber struct {
 	duration  float64
@@ -954,7 +960,7 @@ func logTestCandidate() domain.AudioCandidate {
 
 func logTestDownloadContext() *service.AcquisitionContext {
 	return &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)},
+		Track:  service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)},
 		Ranked: []domain.AudioCandidate{logTestCandidate()},
 	}
 }
@@ -981,7 +987,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 				other := downloadtest.Candidate("https://soundcloud.com/artist/other", downloadtest.WithSource(logTestSource))
 				step := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{c, other}}))
 				ac := &service.AcquisitionContext{
-					Track:   service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist"},
+					Track:   service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"},
 					Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(c.URL)}},
 				}
 				_, _ = step.Execute(ctx, ac, service.PipelineStart{})
@@ -991,7 +997,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			name: "candidate evaluation",
 			msg:  "candidate_evaluated",
 			run: func(ctx context.Context, t *testing.T) {
-				ac := &service.AcquisitionContext{Track: service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist"}}
+				ac := &service.AcquisitionContext{Track: service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"}}
 				searched, _ := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{logTestCandidate()}})).Execute(ctx, ac, service.PipelineStart{})
 				_, _ = service.NewSelectStep().Execute(ctx, ac, searched)
 			},

@@ -268,7 +268,7 @@ func TestScheduler_AJobWhoseCompletionPanicsAfterItIsRecordedIsRecordedOnce(t *t
 
 	var records []domain.JobRecord
 	for _, r := range scheduler.Status(t.Context()).Recent {
-		if r.TrackID == domain.TrackID(trackID.String()) {
+		if r.TrackID == trackID {
 			records = append(records, r)
 		}
 	}

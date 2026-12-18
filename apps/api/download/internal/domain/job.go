@@ -26,7 +26,7 @@ type Job struct {
 }
 
 type JobRecord struct {
-	TrackID        TrackID
+	TrackID        ids.TrackId
 	Title          string
 	Artist         string
 	Album          string

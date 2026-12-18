@@ -31,7 +31,7 @@ func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 
 	requireReady(t, ledger, track.ID, err)
 	want := service.BuildAudioRef(service.TrackRef{
-		ID: track.ID.String(), UserID: domain.UserID(track.UserId.String()), Title: track.Title, Artist: track.Artist, Album: track.Album,
+		ID: track.ID, UserID: track.UserId, Title: track.Title, Artist: track.Artist, Album: track.Album,
 	}, "audio.mp3")
 	if got, _ := ledger.Track(track.ID); got.AudioRef == nil || *got.AudioRef != want {
 		t.Fatalf("audio ref = %v, want %q", got.AudioRef, want)

@@ -80,7 +80,7 @@ func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionCon
 	match, err := c.identifier.Identify(ctx, path, music.TrackLength{})
 	if errors.Is(err, domain.ErrEmptyFingerprint) {
 		slog.WarnContext(ctx, "acquisition.in_place_fingerprint_empty",
-			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 		return 0, nil
 	}
 	if err != nil {

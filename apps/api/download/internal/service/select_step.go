@@ -37,7 +37,7 @@ func (s *SelectStep) Rollback(_ context.Context, _ *AcquisitionContext) error {
 func logEvaluated(ctx context.Context, track TrackRef, ev RankEvaluation) {
 	c := ev.Candidate
 	slog.InfoContext(ctx, "candidate_evaluated",
-		logging.KeyTrackID, track.ID,
+		logging.KeyTrackID, track.ID.String(),
 		logging.KeySource, c.Source,
 		"candidate_title", c.Title,
 		"candidate_channel", c.Channel,
@@ -56,7 +56,6 @@ func logEvaluated(ctx context.Context, track TrackRef, ev RankEvaluation) {
 
 func rankAndCollect(ctx context.Context, track TrackRef, expectedLength music.TrackLength, candidates []domain.AudioCandidate) ([]domain.AudioCandidate, []RejectionEntry) {
 	ranked, refused, evaluated := Rank(RankTrack{
-		ID:              track.ID,
 		Title:           track.Title,
 		Artist:          track.Artist,
 		ExpectedLength:  expectedLength.Seconds(),
