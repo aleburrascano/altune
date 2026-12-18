@@ -14,7 +14,7 @@ download_rejections child tracks track_id
 orphaned_audio reset
 download_jobs skip queue rows belong to the tier that runs them; a synced track gets its row at its next enqueue
 download_upgrade_state skip upgrade bookkeeping starts fresh on staging; a synced track gets its row at its first upgrade step
-download_outcomes skip staging-local telemetry, bigserial id
+download_outcomes skip staging-local telemetry, bigserial id; a synced account's linked rows go with the tracks the sync replaces, and its next downloads write new ones
 download_event_outbox skip staging relays its own acquisition events, and a copied unsent row would replay prod's events into staging's telemetry
 schema_migrations skip owned by the migration runner
 slo_daily skip each tier rolls up its own client events, and a copied day would count prod's traffic as staging's
