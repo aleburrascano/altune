@@ -56,6 +56,31 @@ struct Seeded: RandomNumberGenerator {
         }
     }
 
+    static func favouriteMixes(seed: UInt64, count: Int) -> [FavouriteMix] {
+        var random = Seeded(seed: seed)
+        let sections: [FavoriteSection?] = FavoriteSection.allCases.map { Optional($0) } + [nil]
+        return (0..<count).map { _ in
+            let size = Int.random(in: 0...30, using: &random)
+            let picked = (0..<size).map { _ in
+                sections.randomElement(using: &random).flatMap { $0 }
+            }
+            return FavouriteMix(sections: picked)
+        }
+    }
+
+    static func links(seed: UInt64, count: Int) -> [Link] {
+        var random = Seeded(seed: seed)
+        let schemes = ["http", "https", "HTTPS", "ftp", "javascript", "file", ""]
+        let hosts = ["img.altune.test", "a", ""]
+        let paths = ["", "/1.jpg", "/a b", "/?q=1"]
+        return (0..<count).map { _ in
+            Link(
+                scheme: schemes.randomElement(using: &random) ?? "",
+                host: hosts.randomElement(using: &random) ?? "",
+                path: paths.randomElement(using: &random) ?? "")
+        }
+    }
+
     static func sourceMixes(seed: UInt64, count: Int) -> [SourceMix] {
         var random = Seeded(seed: seed)
         return (0..<count).map { _ in
@@ -80,6 +105,32 @@ struct ReleaseList: Sendable, CustomTestStringConvertible {
 
     var testDescription: String {
         "\(types.count) releases"
+    }
+}
+
+struct FavouriteMix: Sendable, CustomTestStringConvertible {
+    let sections: [FavoriteSection?]
+
+    var testDescription: String {
+        "\(sections.count) favourites, \(sections.filter { $0 == nil }.count) of unknown kind"
+    }
+}
+
+struct Link: Sendable, CustomTestStringConvertible {
+    let scheme: String
+    let host: String
+    let path: String
+
+    var text: String {
+        scheme.isEmpty ? "//\(host)\(path)" : "\(scheme)://\(host)\(path)"
+    }
+
+    var isWebLink: Bool {
+        ["http", "https"].contains(scheme.lowercased()) && !host.isEmpty
+    }
+
+    var testDescription: String {
+        "scheme \(scheme.isEmpty ? "none" : scheme), host \(host.isEmpty ? "none" : host)"
     }
 }
 

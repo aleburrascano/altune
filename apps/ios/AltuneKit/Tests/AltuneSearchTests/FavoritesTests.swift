@@ -226,3 +226,32 @@ extension FavoritesTests {
         #expect(opening == .search("A"))
     }
 }
+
+extension FavoritesTests {
+    @Test(
+        "every favourite of a known kind is kept once, in its group, in the server's order",
+        arguments: Seeded.favouriteMixes(seed: 4481, count: 60)
+    )
+    func groupingKeepsEachFavouriteOnce(mix: FavouriteMix) {
+        let entries = mix.sections.enumerated().map { index, section in
+            FavoriteEntry(
+                key: "k\(index)", kind: .track, title: "T\(index)", subtitle: nil, imageURL: nil,
+                section: section)
+        }
+
+        let view = FavoritesView(list: FavoriteList(entries: entries, total: entries.count))
+
+        let grouped = view.groups.flatMap(\.entries)
+        #expect(grouped.count == entries.filter { $0.section != nil }.count)
+        #expect(Set(grouped.map(\.key)).count == grouped.count)
+        for group in view.groups {
+            #expect(!group.entries.isEmpty)
+            #expect(group.entries == entries.filter { $0.section == group.section })
+        }
+        #expect(
+            view.groups.map(\.section)
+                == FavoriteSection.allCases.filter { section in
+                    entries.contains { $0.section == section }
+                })
+    }
+}

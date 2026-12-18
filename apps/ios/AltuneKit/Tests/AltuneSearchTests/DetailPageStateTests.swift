@@ -83,13 +83,14 @@ struct DetailPageStateTests {
     }
 
     @Test(
-        "the artist's unreleased rail shows at most 20 and counts them all",
-        arguments: [(sent: 20, shown: 20), (sent: 21, shown: 20)]
+        "the artist's unreleased rail shows the first 20 at most and counts them all",
+        arguments: [20, 21] + Seeded.numbers(seed: 4481, count: 30, in: 0...60)
     )
-    func unreleasedRailLimit(sent: Int, shown: Int) async throws {
+    func unreleasedRailLimit(sent: Int) async throws {
+        let shown = min(sent, UnreleasedQuery.railLimit)
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
-        let leaks = (1...sent).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
+        let leaks = (0..<sent).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
         await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks, isPending: false)))
         let model = rig.feature.makeArtistDetail(try target(artist))
 

@@ -81,3 +81,22 @@ struct FavoriteSourceWireTests {
         #expect(list.entries[2].source == nil)
     }
 }
+
+extension FavoriteSourceWireTests {
+    @Test(
+        "a picture link is kept only when it is an http or https link with a host",
+        arguments: Seeded.links(seed: 4481, count: 60)
+    )
+    func onlyWebLinksAreKept(link: Link) async throws {
+        let item: [String: String] = [
+            "kind": "album", "key": "k", "title": "A", "image_url": link.text,
+        ]
+        let body = try JSONSerialization.data(withJSONObject: ["items": [item], "total": 1])
+        let transport = StubTransport(json: try #require(String(bytes: body, encoding: .utf8)))
+
+        let list = try await servers(transport).favorites.list()
+
+        let entry = try #require(list.entries.first)
+        #expect((entry.imageURL != nil) == link.isWebLink)
+    }
+}
