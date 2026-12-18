@@ -17,7 +17,6 @@ import (
 	"altune/api/shared/redact"
 	"altune/api/shared/timingtest"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -120,7 +119,7 @@ func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 			return errtest.Surface(err)
 		},
 		"NewAcquireTrackAudioService": func() error {
-			_, err := service.NewAcquireTrackAudioService(nil, nil, nil, nil, noopVerification(), noopStages(), service.DefaultAcquireSettings())
+			_, err := service.NewAcquireTrackAudioService(nil, nil, nil, nil, downloadtest.VerificationPorts(), downloadtest.StagePorts(), service.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 	}
@@ -138,15 +137,15 @@ func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.T) {
 	cases := map[string]func() error{
 		"ledger": func() error {
-			_, err := service.NewAcquireTrackAudioService(nil, service.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, noopVerification(), noopStages(), service.DefaultAcquireSettings())
+			_, err := service.NewAcquireTrackAudioService(nil, service.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), service.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 		"source registry": func() error {
-			_, err := service.NewAcquireTrackAudioService(memory.NewLedger(), nil, newFakeAudioStore(), osWorkspace{}, noopVerification(), noopStages(), service.DefaultAcquireSettings())
+			_, err := service.NewAcquireTrackAudioService(memory.NewLedger(), nil, newFakeAudioStore(), osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), service.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 		"audio store": func() error {
-			_, err := service.NewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), nil, osWorkspace{}, noopVerification(), noopStages(), service.DefaultAcquireSettings())
+			_, err := service.NewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), nil, osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), service.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 		"fetcher": func() error {
@@ -191,10 +190,10 @@ func TestConstructors_RefuseAMissingVerificationPort(t *testing.T) {
 	}
 	for field, drop := range cases {
 		t.Run(field, func(t *testing.T) {
-			wiring := noopVerification()
+			wiring := downloadtest.VerificationPorts()
 			drop(&wiring)
 
-			_, err := service.NewAcquireTrackAudioService(nil, nil, nil, osWorkspace{}, wiring, noopStages(), service.DefaultAcquireSettings())
+			_, err := service.NewAcquireTrackAudioService(nil, nil, nil, osWorkspace{}, wiring, downloadtest.StagePorts(), service.DefaultAcquireSettings())
 
 			if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)
@@ -220,10 +219,10 @@ func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
 	}
 	for field, drop := range cases {
 		t.Run(field, func(t *testing.T) {
-			stages := noopStages()
+			stages := downloadtest.StagePorts()
 			drop(&stages)
 
-			_, err := service.NewAcquireTrackAudioService(nil, nil, nil, osWorkspace{}, noopVerification(), stages, service.DefaultAcquireSettings())
+			_, err := service.NewAcquireTrackAudioService(nil, nil, nil, osWorkspace{}, downloadtest.VerificationPorts(), stages, service.DefaultAcquireSettings())
 
 			if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)
@@ -907,24 +906,6 @@ func (p scriptedProber) ProbeDuration(context.Context, string) (music.TrackLengt
 
 func (p scriptedProber) ValidateDecodable(context.Context, string) error { return p.decodeErr }
 
-func findLogRecord(t *testing.T, buf *logging.Capture, want string) map[string]any {
-	t.Helper()
-	for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
-		if line == "" {
-			continue
-		}
-		var rec map[string]any
-		if err := json.Unmarshal([]byte(line), &rec); err != nil {
-			t.Fatalf("unparseable log line %q: %v", line, err)
-		}
-		if rec["msg"] == want {
-			return rec
-		}
-	}
-	t.Fatalf("log %q not emitted; got:\n%s", want, buf.String())
-	return nil
-}
-
 func logTestCandidate() domain.AudioCandidate {
 	return downloadtest.Candidate(
 		"https://soundcloud.com/artist/song",
@@ -960,7 +941,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			run: func(ctx context.Context, t *testing.T) {
 				c := logTestCandidate()
 				other := downloadtest.Candidate("https://soundcloud.com/artist/other", downloadtest.WithSource(logTestSource))
-				step := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{c, other}}))
+				step := service.NewSearchStep(downloadtest.PlainFinder(&downloadtest.FakeAudioSearcher{Results: []domain.AudioCandidate{c, other}}))
 				ac := &service.AcquisitionContext{
 					Track:   service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"},
 					Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(c.URL)}},
@@ -973,7 +954,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			msg:  "candidate_evaluated",
 			run: func(ctx context.Context, t *testing.T) {
 				ac := &service.AcquisitionContext{Track: service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"}}
-				searched, _ := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{logTestCandidate()}})).Execute(ctx, ac, service.PipelineStart{})
+				searched, _ := service.NewSearchStep(downloadtest.PlainFinder(&downloadtest.FakeAudioSearcher{Results: []domain.AudioCandidate{logTestCandidate()}})).Execute(ctx, ac, service.PipelineStart{})
 				_, _ = service.NewSelectStep().Execute(ctx, ac, searched)
 			},
 		},
@@ -1056,7 +1037,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
 			tt.run(t.Context(), t)
 
-			rec := findLogRecord(t, logs, tt.msg)
+			rec := downloadtest.FindLogRecord(t, logs, tt.msg)
 			want := tt.attrs
 			if want == nil {
 				want = map[string]any{"track_id": logTestTrackID, "source": logTestSource}
@@ -1323,7 +1304,7 @@ func TestDownloadStep_LogsAudioVerdictForEveryDecision(t *testing.T) {
 	}
 	removeTempDirAfter(t, ac)
 
-	rec := findLogRecord(t, logs, "acquisition.audio_verdict")
+	rec := downloadtest.FindLogRecord(t, logs, "acquisition.audio_verdict")
 	if rec["verdict"] != "hard" || rec["score"] != 0.97 {
 		t.Errorf("audio_verdict record = %v, want verdict hard, score 0.97", rec)
 	}
@@ -1640,7 +1621,7 @@ func TestDownloadStep_ThrottledIdentifyLogsThrottledAndLeavesIdentityUnverified(
 	runDownloadForLog(t.Context(), t, ac,
 		withTestIdentifier(&stubIdentifier{err: throttled}))
 
-	findLogRecord(t, logs, "acquisition.identify_throttled")
+	downloadtest.FindLogRecord(t, logs, "acquisition.identify_throttled")
 	if strings.Contains(logs.String(), "acquisition.identify_failed") {
 		t.Errorf("throttle logged as identify_failed: %s", logs.String())
 	}
@@ -1661,7 +1642,7 @@ func TestDownloadStep_ThrottledPreviewLogsThrottledNotPreviewFallback(t *testing
 		_ = os.RemoveAll(filepath.Dir(ac.TempPath))
 	}
 
-	findLogRecord(t, logs, "acquisition.identify_throttled")
+	downloadtest.FindLogRecord(t, logs, "acquisition.identify_throttled")
 	if strings.Contains(logs.String(), "acquisition.preview_fallback") {
 		t.Errorf("throttle logged as preview_fallback: %s", logs.String())
 	}
@@ -2908,7 +2889,7 @@ func TestDownloadStep_AnEmptyFingerprintIsAVerifySkip(t *testing.T) {
 	removeTempDirAfter(t, ac)
 
 	assertWindowSkips(t, rec.gates, "identify_failed")
-	findLogRecord(t, logs, "acquisition.identify_failed")
+	downloadtest.FindLogRecord(t, logs, "acquisition.identify_failed")
 	if strings.Contains(logs.String(), "acquisition.identify_unknown") {
 		t.Errorf("empty fingerprint logged as identify_unknown: %s", logs.String())
 	}
@@ -3017,5 +2998,5 @@ func TestDownloadStep_RollbackLogsAScratchFolderItCouldNotRemove(t *testing.T) {
 		t.Fatalf("Rollback: %v, want nil", err)
 	}
 
-	findLogRecord(t, logs, "temp_cleanup_failed")
+	downloadtest.FindLogRecord(t, logs, "temp_cleanup_failed")
 }

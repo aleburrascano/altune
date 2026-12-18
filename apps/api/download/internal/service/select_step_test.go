@@ -152,7 +152,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		downloadtest.WithUnplayable(domain.UnplayableDRM),
 	)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}}
-	searched, err := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{scored, topic, drm}})).Execute(t.Context(), ac, service.PipelineStart{})
+	searched, err := service.NewSearchStep(downloadtest.PlainFinder(&downloadtest.FakeAudioSearcher{Results: []domain.AudioCandidate{scored, topic, drm}})).Execute(t.Context(), ac, service.PipelineStart{})
 	if err != nil {
 		t.Fatalf("search Execute() = %v", err)
 	}

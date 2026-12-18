@@ -1,7 +1,9 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
@@ -9,6 +11,7 @@ import (
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/random"
 	"altune/api/shared/random/randomtest"
 	"context"
@@ -53,6 +56,19 @@ type jobRunner interface {
 	Execute(ctx context.Context, job domain.AcquisitionJob) error
 	ExecuteReplace(ctx context.Context, job domain.AcquisitionJob) error
 	RefuseQueued(ctx context.Context, job domain.AcquisitionJob)
+}
+
+func newTestAcquirer(ledger ports.LibraryTracks, sources *service.SourceRegistry, store ports.AudioWriter, mods ...func(*service.StagePorts)) *downloadtest.AcquisitionServices {
+	stages := downloadtest.StagePorts()
+	stages.Orphans = service.MustDirectDeleteOrphans(store)
+	for _, mod := range mods {
+		mod(&stages)
+	}
+	return downloadtest.NewAcquisitionServices(ledger, sources, store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, service.DefaultAcquireSettings())
+}
+
+func publishingTo(pub events.Publisher) func(*service.StagePorts) {
+	return func(stages *service.StagePorts) { stages.Events = pub }
 }
 
 func runOneJob(t *testing.T, acquirer jobRunner, track memory.LedgerTrack) jobOutcome {
@@ -170,4 +186,10 @@ func withTestUpgrades(runner upgradeRunner, workers int) schedulerPortsOption {
 
 type upgradeRunner interface {
 	ExecuteUpgrade(ctx context.Context, job domain.AcquisitionJob) error
+}
+
+func pendingBlindingLightsOfKnownLength() memory.LedgerTrack {
+	track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Blinding Lights", "The Weeknd", "After Hours")
+	track.CatalogDuration = music.KnownTrackLength(200)
+	return track
 }

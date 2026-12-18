@@ -23,7 +23,7 @@ func TestNewAcquireTrackAudioService_RefusesSettingsThatCannotWork(t *testing.T)
 			settings := service.DefaultAcquireSettings()
 			spoil(&settings)
 
-			svc, err := service.NewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, noopVerification(), noopStages(), settings)
+			svc, err := service.NewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), settings)
 
 			if !errors.Is(err, service.ErrInvalidSetting) || svc != nil {
 				t.Fatalf("NewAcquireTrackAudioService = %v, %v, want ErrInvalidSetting and no service", svc, err)
@@ -36,7 +36,7 @@ func TestNewAcquireTrackAudioService_AcceptsAZeroConfidenceFloor(t *testing.T) {
 	settings := service.DefaultAcquireSettings()
 	settings.ConfidenceFloor = 0
 
-	if _, err := service.NewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, noopVerification(), noopStages(), settings); err != nil {
+	if _, err := service.NewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), settings); err != nil {
 		t.Fatalf("NewAcquireTrackAudioService with a zero floor = %v, want it accepted", err)
 	}
 }

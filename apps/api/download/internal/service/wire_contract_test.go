@@ -1,13 +1,14 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/shared/events"
 	"slices"
 	"testing"
 )
 
 func TestWire_TheStagesAJobPublishesAreTheOnesTheEventSchemaDeclaresInOrder(t *testing.T) {
-	job := scheduleAndFinish(t, freshAudioSource{})
+	job := scheduleAndFinish(t, downloadtest.FreshAudioSource{})
 
 	want := []events.AcquisitionStage{
 		events.StageSearch, events.StageSelect, events.StageDownload,

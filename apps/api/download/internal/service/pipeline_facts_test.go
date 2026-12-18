@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
@@ -19,7 +20,7 @@ const pipelineFloorKbps = 112
 var pipelineNow = time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
 
 type formattedSource struct {
-	newAudioSource
+	downloadtest.FreshAudioSource
 	format domain.SourceFormat
 }
 
@@ -73,7 +74,7 @@ func acquireWithFormat(t *testing.T, format domain.SourceFormat) (*memory.Ledger
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(formattedSource{format: format}), &bytesAudioStore{objects: map[string]string{}}, pipelineServiceOptions()...)
 	if err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
@@ -161,9 +162,9 @@ func TestPipelineEvents_AcquireAtOrAboveTheFloorIsNotBelowIt(t *testing.T) {
 func seedStoredEvidence(t *testing.T, raw string) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
-	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	ref := service.BuildAudioRef(trackRefOf(track), "audio.mp3")
-	makeReady(&track, ref)
+	downloadtest.MakeReady(&track, ref)
 	useSource(&track, lowBitrateStoredSource)
 	track.Evidence = []byte(raw)
 	return memory.NewLedger(track), &bytesAudioStore{objects: map[string]string{ref: "original bytes"}}, userId, track.ID
@@ -259,7 +260,7 @@ func TestPipelineEvents_AReplaceIsNeitherAnAcquireNorAnUpgrade(t *testing.T) {
 func TestPipelineEvents_ACompletionThatFailsStagesNoEvent(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	ledger.Seed(track)
 	ledger.FailWrites(errors.New("disk full"))
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(formattedSource{format: domain.SourceFormat{ID: "140", Kbps: 130}}), &bytesAudioStore{objects: map[string]string{}},
@@ -281,7 +282,7 @@ func TestPipelineEvents_ARepeatedCompletionStagesEachEventOnce(t *testing.T) {
 	ledger, userId, trackId := acquireWithFormat(t, domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
 	staged := ledger.StagedEvents()
 
-	if err := ledger.Complete(t.Context(), trackId, userId, 0, domain.Completion{AudioRef: *committedTrack(t, ledger, trackId).AudioRef, Events: staged}); err != nil {
+	if err := ledger.Complete(t.Context(), trackId, userId, 0, domain.Completion{AudioRef: *downloadtest.CommittedTrack(t, ledger, trackId).AudioRef, Events: staged}); err != nil {
 		t.Logf("second completion: %v", err)
 	}
 

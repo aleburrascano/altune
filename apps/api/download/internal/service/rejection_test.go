@@ -53,19 +53,6 @@ func (s *offeringSource) tried(url string) bool {
 	return slices.Contains(s.fetches(), url)
 }
 
-func blindingLightsAt(urls ...string) []domain.AudioCandidate {
-	out := make([]domain.AudioCandidate, 0, len(urls))
-	for _, url := range urls {
-		out = append(out, downloadtest.Candidate(
-			url,
-			downloadtest.WithTitle("Blinding Lights"),
-			downloadtest.WithChannel("The Weeknd - Topic"),
-			downloadtest.WithCategories([]string{"Music"}),
-		))
-	}
-	return out
-}
-
 func readyTrackRejecting(t *testing.T, sourceURL string, rejected ...string) servedTrack {
 	t.Helper()
 	served := seedReadyTrack(t)
@@ -92,13 +79,13 @@ func (lengthProber) ValidateDecodable(context.Context, string) error { return ni
 
 func TestExecuteReplace_SeedsExclusionsFromMemoryAndTheCurrentSource(t *testing.T) {
 	track := readyTrackRejecting(t, "https://music.youtube.com/watch?v=currentAAAA", "youtube:previousAAA")
-	source := &offeringSource{fetchErr: errors.New("fetch disabled in this test"), found: blindingLightsAt(
+	source := &offeringSource{fetchErr: errors.New("fetch disabled in this test"), found: downloadtest.BlindingLightsAt(
 		"https://www.youtube.com/watch?v=currentAAAA",
 		"https://www.youtube.com/watch?v=previousAAA",
 		"https://www.youtube.com/watch?v=freshAAAAAA",
 	)}
 	svc := mustAcquisitionServices(track.ledger, service.NewSourceRegistry(source), track.store,
-		scratchfiles.New(), noVerification(), noStages())
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
 	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID})
 
@@ -140,7 +127,7 @@ func cuttingCrewRunOffered(t *testing.T, candidate domain.AudioCandidate) *servi
 func TestExecute_PersistsRejectionSummaryInFailureReason(t *testing.T) {
 	song := pendingSongBy("Cutting Crew", "I've Been in Love Before")
 	ledger := memory.NewLedger(song)
-	source := &answeringSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate(
+	source := &downloadtest.AnsweringSource{Source: "ytdlp", Found: []domain.AudioCandidate{downloadtest.Candidate(
 		"https://www.youtube.com/watch?v=cookingAAAA",
 		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
 		downloadtest.WithChannel("CookingChannel"),
@@ -187,13 +174,13 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	song := pendingSongBy("The Weeknd", "Blinding Lights")
 	song.CatalogDuration = music.KnownTrackLength(200)
 	ledger := memory.NewLedger(song)
-	offered := blindingLightsAt("https://www.youtube.com/watch?v=shortshort1", "https://www.youtube.com/watch?v=probedAAAAA")
+	offered := downloadtest.BlindingLightsAt("https://www.youtube.com/watch?v=shortshort1", "https://www.youtube.com/watch?v=probedAAAAA")
 	offered[0].Duration = music.KnownTrackLength(30)
 	short, probed := offered[0].URL, offered[1].URL
 	source := &offeringSource{found: offered}
 	remembered := memory.NewRejectionRepo(clock.Now)
 	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}},
-		scratchfiles.New(), resolving(resolvedTo(mbid), noVerification()), noStages(rejectingInto(remembered), probedBy(lengthProber(30))))
+		scratchfiles.New(), resolving(resolvedTo(mbid), downloadtest.VerificationPorts()), noStages(rejectingInto(remembered), probedBy(lengthProber(30))))
 
 	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 

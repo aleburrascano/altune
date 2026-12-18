@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
@@ -215,16 +216,23 @@ func TestScheduler_AnAddRunsAtOnceWhileUpgradeWorkersAreIdle(t *testing.T) {
 
 func TestScheduler_ASelectOutageOnTheFinalRunIsNotRetried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := memory.LedgerTrack{TrackSnapshot: pendingBlindingLights()}
+		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Blinding Lights", "The Weeknd", "After Hours")
 		ledger := memory.NewLedger(track)
-		svc := acquireService(ledger, service.NewSourceRegistry(throttled(), healthyButRejected()), &objectStore{objects: map[string]string{}})
+		throttled := &downloadtest.AnsweringSource{Source: "down", FindErr: &domain.SourceUnavailableError{Source: "down", Err: errors.New("429")}}
+		healthyButRejected := &downloadtest.AnsweringSource{Source: "healthy", Found: []domain.AudioCandidate{downloadtest.Candidate(
+			"https://example.com/cook",
+			downloadtest.WithTitle("Cooking Tutorial Episode 47"),
+			downloadtest.WithChannel("CookingChannel"),
+			downloadtest.WithDuration(20),
+		)}}
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(throttled, healthyButRejected), memory.NewAudioStore())
 
 		outcome := runOneJobAs(t, svc, track, 3)
 
 		if outcome.released {
 			t.Errorf("outcome = %+v, want the final run settled, not retried", outcome)
 		}
-		if code := persistedCode(t, ledger, track.ID); code != music.FailureSourceUnavailable {
+		if code, _ := music.SplitFailureReason(downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason); code != music.FailureSourceUnavailable {
 			t.Errorf("persisted failure code = %q, want source_unavailable", code)
 		}
 	})

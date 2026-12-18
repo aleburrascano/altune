@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
@@ -84,7 +85,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 			ledger.FailWrites(tt.writeErr)
 			source := &reacquireSource{}
 			svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(source), tt.store,
-				scratchfiles.New(), noVerification(), noStages(), service.DefaultAcquireSettings())
+				scratchfiles.New(), downloadtest.VerificationPorts(), noStages(), service.DefaultAcquireSettings())
 
 			err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

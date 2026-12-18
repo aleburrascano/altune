@@ -4,7 +4,6 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
@@ -23,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,53 +36,6 @@ import (
 type memJobQueue = memory.Queue
 
 func newMemJobQueue(wake chan<- struct{}) *memJobQueue { return memory.New(wake, clock.Now) }
-
-type ledgerTrack = memory.LedgerTrack
-
-func newLedgerTrack(userId ids.UserId, title, artist, album string) ledgerTrack {
-	title = strings.TrimSpace(title)
-	if strings.TrimSpace(album) == "" {
-		album = title
-	}
-	return ledgerTrack{TrackSnapshot: domain.TrackSnapshot{
-		ID:     ids.NewTrackId(),
-		UserId: userId,
-		Title:  title,
-		Artist: artist,
-		Album:  album,
-		Status: domain.TrackPending,
-	}}
-}
-
-func makeReady(track *ledgerTrack, audioRef string) {
-	track.Status, track.AudioRef, track.FailureReason, track.Streamable = domain.TrackReady, &audioRef, "", true
-}
-
-func makeFailed(track *ledgerTrack, reason string) {
-	track.Status, track.AudioRef, track.FailureReason = domain.TrackFailed, nil, reason
-}
-
-func useSource(track *ledgerTrack, url string) { track.AudioSourceURL = &url }
-
-func withCatalogLength(t *testing.T, ledger *memory.Ledger, track ledgerTrack, seconds float64) ledgerTrack {
-	t.Helper()
-	track.CatalogDuration = music.KnownTrackLength(seconds)
-	ledger.Seed(track)
-	return track
-}
-
-func readyWith(ref string) func(*ledgerTrack) {
-	return func(track *ledgerTrack) { makeReady(track, ref) }
-}
-
-func committedTrack(t *testing.T, ledger *memory.Ledger, id ids.TrackId) ledgerTrack {
-	t.Helper()
-	track, ok := ledger.Track(id)
-	if !ok {
-		t.Fatalf("track %s is missing from the ledger", id)
-	}
-	return track
-}
 
 type emptyLedger struct{ contracttest.Rules }
 
@@ -110,128 +63,13 @@ func (emptyLedger) RevertAt(context.Context, domain.TrackSnapshot) error {
 	return domain.ErrTrackNotFound
 }
 
-type liveCtxLedger struct{ *memory.Ledger }
-
-func (l liveCtxLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return errtest.SurfaceValue(l.Ledger.Get(ctx, id, userId))
-}
-
-func (l liveCtxLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return errtest.Surface(l.Ledger.Complete(ctx, id, userId, fence, c))
-}
-
-func (l liveCtxLedger) RevertAt(ctx context.Context, track domain.TrackSnapshot) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return errtest.Surface(l.Ledger.RevertAt(ctx, track))
-}
-
-func (l liveCtxLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return errtest.Surface(l.Ledger.Fail(ctx, id, userId, fence, reason))
-}
-
-type blockingSource struct {
-	*fakeAudioSearcher
-	searching chan struct{}
-	announce  sync.Once
-}
-
-func newBlockingSource() *blockingSource {
-	return &blockingSource{fakeAudioSearcher: &fakeAudioSearcher{}, searching: make(chan struct{})}
-}
-
-func (s *blockingSource) Find(ctx context.Context, _ domain.FindRequest) ([]domain.AudioCandidate, error) {
-	s.announce.Do(func() { close(s.searching) })
-	<-ctx.Done()
-	return nil, errors.New("upstream closed")
-}
-
-type fakeAudioSearcher struct {
-	searchResults []domain.AudioCandidate
-	searchErr     error
-	downloadPath  string
-	downloadErr   error
-	searchCalled  bool
-	downloadURLs  []string
-	requests      []domain.FindRequest
-	mu            sync.Mutex
-}
-
-func (s *fakeAudioSearcher) Search(_ context.Context, _ string) ([]domain.AudioCandidate, error) {
-	s.mu.Lock()
-	s.searchCalled = true
-	s.mu.Unlock()
-	return s.searchResults, s.searchErr
-}
-
-func (s *fakeAudioSearcher) Download(_ context.Context, url, _ string) (string, error) {
-	s.mu.Lock()
-	s.downloadURLs = append(s.downloadURLs, url)
-	s.mu.Unlock()
-	return s.downloadPath, s.downloadErr
-}
-
-func (s *fakeAudioSearcher) Name() domain.SourceName { return "fake" }
-
-func (s *fakeAudioSearcher) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
-	s.mu.Lock()
-	s.requests = append(s.requests, req)
-	s.mu.Unlock()
-	return s.Search(ctx, "")
-}
-
-func (s *fakeAudioSearcher) Fetch(ctx context.Context, c domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
-	return fetchedFrom(s.Download(ctx, c.URL, outDir))
-}
-
-func fakeRegistry(s *fakeAudioSearcher) *service.SourceRegistry { return service.NewSourceRegistry(s) }
-
-type fakeAudioStore struct {
-	stored map[string]bool
-	err    error
-}
-
-func newFakeAudioStore() *fakeAudioStore {
-	return &fakeAudioStore{stored: make(map[string]bool)}
-}
-
-func (s *fakeAudioStore) Exists(_ context.Context, audioRef string) (bool, error) {
-	if s.err != nil {
-		return false, s.err
-	}
-	return s.stored[audioRef], nil
-}
-
-func (s *fakeAudioStore) Store(_ context.Context, _, audioRef string) error {
-	if s.err != nil {
-		return s.err
-	}
-	s.stored[audioRef] = true
-	return nil
-}
-
-func (s *fakeAudioStore) Delete(_ context.Context, audioRef string) error {
-	delete(s.stored, audioRef)
-	return nil
-}
-
 func TestBackgroundScheduler_Schedule(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := memory.NewLedger()
-		searcher := &fakeAudioSearcher{}
-		store := newFakeAudioStore()
+		searcher := &downloadtest.FakeAudioSearcher{}
+		store := memory.NewAudioStore()
 
-		svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(searcher), store)
 		scheduler := newTestScheduler(t, svc, 2, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -250,10 +88,10 @@ func TestBackgroundScheduler_Schedule(t *testing.T) {
 func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := memory.NewLedger()
-		searcher := &fakeAudioSearcher{}
-		store := newFakeAudioStore()
+		searcher := &downloadtest.FakeAudioSearcher{}
+		store := memory.NewAudioStore()
 
-		svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(searcher), store)
 		scheduler := newTestScheduler(t, svc, 1, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -278,20 +116,20 @@ func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
 
 func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
-	source := newBlockingSource()
-	svc := newTestAcquireService(liveCtxLedger{ledger}, service.NewSourceRegistry(source), newFakeAudioStore())
+	source := downloadtest.NewBlockingSource()
+	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, service.NewSourceRegistry(source), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(10*time.Millisecond))
 	if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
-	<-source.searching
+	<-source.Searching
 
 	scheduler.Shutdown(timingtest.CleanupContext(t))
 
-	settled := committedTrack(t, ledger, track.ID)
+	settled := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if settled.Status != domain.TrackPending {
 		t.Errorf("status = %v, want %v (released for another worker)", settled.Status, domain.TrackPending)
 	}
@@ -303,28 +141,29 @@ func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t 
 func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheReplaceJobForAnotherWorker(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	userId := ids.NewUserId(ids.Real())
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
-	useSource(&track, "https://www.youtube.com/watch?v=currentAAAA")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
+	track.AudioSourceURL = &sourceURL
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
-	source := newBlockingSource()
-	svc := newTestAcquireService(liveCtxLedger{ledger}, service.NewSourceRegistry(source), newFakeAudioStore())
+	source := downloadtest.NewBlockingSource()
+	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, service.NewSourceRegistry(source), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(10*time.Millisecond))
 	if err := scheduler.ScheduleReplace(t.Context(), userId, track.ID); err != nil {
 		t.Fatalf("schedule replace: %v", err)
 	}
-	<-source.searching
+	<-source.Searching
 
 	scheduler.Shutdown(timingtest.CleanupContext(t))
 
-	settled := committedTrack(t, ledger, track.ID)
+	settled := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if settled.Status != domain.TrackPending {
 		t.Errorf("status = %v, want %v (released for another worker)", settled.Status, domain.TrackPending)
 	}
 	if settled.FailureReason != "" {
 		t.Errorf("persisted failure_reason = %q, want nil", settled.FailureReason)
 	}
-	if findLogRecord(t, logs, "acquisition.job_ended_with_error") == nil {
+	if downloadtest.FindLogRecord(t, logs, "acquisition.job_ended_with_error") == nil {
 		t.Error("want an acquisition.job_ended_with_error log for the scheduler-cancelled replace, got none")
 	}
 }
@@ -335,11 +174,11 @@ func TestBackgroundScheduler_FailedJob_KeepsTheCookiePathOutOfTheReasonAndTheLog
 	synctest.Test(t, func(t *testing.T) {
 		logs := logging.CaptureJSON(t, slog.LevelDebug)
 		userId := ids.NewUserId(ids.Real())
-		track := newLedgerTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
-		leaking := &fakeAudioSearcher{searchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
-		svc := newTestAcquireService(ledger, fakeRegistry(leaking), newFakeAudioStore())
+		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(leaking), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -386,7 +225,7 @@ func TestBackgroundScheduler_ScheduleRacingShutdown_NeverLosesAnAcceptedJob(t *t
 
 func scheduleWhileShuttingDown(t *testing.T) (accepted []string, settled map[string]domain.JobRecord, remaining map[string]struct{}) {
 	t.Helper()
-	svc := newTestAcquireService(&countingLedger{}, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(&countingLedger{}, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	var queueAhead atomic.Int64
 	queue := memory.New(make(chan struct{}, 1), func() time.Time { return clock.Now().Add(time.Duration(queueAhead.Load())) })
 	scheduler := newTestScheduler(t, svc, 4, clock.Now,
@@ -509,7 +348,7 @@ func settledJob(t *testing.T, s *service.BackgroundAcquisitionScheduler, trackID
 func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*service.BackgroundAcquisitionScheduler) error) (*service.BackgroundAcquisitionScheduler, func()) {
 	t.Helper()
 	ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 2, clock.Now)
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -565,9 +404,9 @@ func TestBackgroundScheduler_ARetryWaitsOutAReplaceOnTheSameTrack(t *testing.T) 
 
 func TestNewBackgroundAcquisitionScheduler_ReturnsNonNil(t *testing.T) {
 	ledger := memory.NewLedger()
-	searcher := &fakeAudioSearcher{}
-	store := newFakeAudioStore()
-	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
+	searcher := &downloadtest.FakeAudioSearcher{}
+	store := memory.NewAudioStore()
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(searcher), store)
 
 	scheduler := newTestScheduler(t, svc, 1, clock.Now)
 	t.Cleanup(func() {
@@ -683,7 +522,7 @@ func (r *burstLedger) RevertAt(ctx context.Context, track domain.TrackSnapshot) 
 func TestBackgroundScheduler_BoundsQueueDepthUnderBurst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		const workers = 1
 		scheduler := newTestScheduler(t, svc, workers, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -712,7 +551,7 @@ func TestBackgroundScheduler_StatusQueueDrainsAndCountsShutdownRejections(t *tes
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
 		close(ledger.release)
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		const workers = 1
 		scheduler := newTestScheduler(t, svc, workers, clock.Now)
 
@@ -759,7 +598,7 @@ func (r *corrCapturingLedger) Get(ctx context.Context, id ids.TrackId, userId id
 func TestBackgroundScheduler_ThreadsCorrelationIDIntoJobContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -799,11 +638,11 @@ func TestBackgroundScheduler_DispatchesToTheMatchingServiceEntryPoint(t *testing
 			synctest.Test(t, func(t *testing.T) {
 				userId := ids.NewUserId(ids.Real())
 				ledger := memory.NewLedger()
-				track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=oldoldoldol")
-				store := newFakeAudioStore()
-				store.stored["u/a/b/c.mp3"] = true
-				searcher := &fakeAudioSearcher{}
-				svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
+				track := readyBlindingLights(userId, "u/a/b/c.mp3")
+				ledger.Seed(track)
+				store := storeHolding(t, "u/a/b/c.mp3")
+				searcher := &downloadtest.FakeAudioSearcher{}
+				svc := newTestAcquirer(ledger, service.NewSourceRegistry(searcher), store)
 				scheduler := newTestScheduler(t, svc, 1, clock.Now)
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
 				switch {
@@ -814,8 +653,8 @@ func TestBackgroundScheduler_DispatchesToTheMatchingServiceEntryPoint(t *testing
 				}
 				awaitIdle(t, scheduler, time.Sleep)
 
-				if searcher.searchCalled != tc.wantSearch {
-					t.Errorf("search called = %v, want %v", searcher.searchCalled, tc.wantSearch)
+				if searcher.Searched != tc.wantSearch {
+					t.Errorf("search called = %v, want %v", searcher.Searched, tc.wantSearch)
 				}
 			})
 		})
@@ -859,7 +698,7 @@ func (r *blockingLedger) RevertAt(ctx context.Context, track domain.TrackSnapsho
 func TestBackgroundScheduler_Schedule_DedupsConcurrentRun_ButReplaysAfterSettle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 4, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -915,7 +754,7 @@ func (r *countingLedger) RevertAt(ctx context.Context, track domain.TrackSnapsho
 }
 
 func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testing.T) {
-	ring := logging.CaptureRing(t, "debug")
+	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	scheduler := newTestScheduler(t, outcomeAcquirer{}, 1, clock.Now)
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 	userId := ids.NewUserId(ids.Real())
@@ -924,10 +763,7 @@ func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testi
 		t.Fatalf("schedule: %v", err)
 	}
 
-	attrs, found := loggedAttrs(ring, "acquisition.scheduling")
-	if !found {
-		t.Fatal("no acquisition.scheduling line was logged")
-	}
+	attrs := downloadtest.FindLogRecord(t, logs, "acquisition.scheduling")
 	if attrs[logging.KeyUserID] != userId.String() {
 		t.Errorf("acquisition.scheduling user_id = %q, want %q", attrs[logging.KeyUserID], userId.String())
 	}
@@ -936,7 +772,7 @@ func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testi
 func TestBackgroundScheduler_Schedule_AfterShutdown_NoOp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &countingLedger{}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now)
 
 		ctx, cancel := context.WithCancel(t.Context())
@@ -980,7 +816,7 @@ func (r *panicLedger) RevertAt(ctx context.Context, track domain.TrackSnapshot) 
 
 func TestBackgroundScheduler_Schedule_RecoversFromPanic(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		svc := newTestAcquireService(&panicLedger{}, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(&panicLedger{}, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1169,7 +1005,7 @@ func TestBackgroundScheduler_Schedule_PanickingJobAtTheRunCapFailsTheTrack(t *te
 func TestBackgroundScheduler_OnePrincipalCannotStarveAnother(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1294,7 +1130,7 @@ func TestBackgroundScheduler_ResumeClaimsWithoutWaitingAPollInterval(t *testing.
 func TestBackgroundScheduler_PauseLeavesInflightRunning(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestPollInterval(10*time.Millisecond))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1330,24 +1166,12 @@ func TestBackgroundScheduler_PauseLeavesInflightRunning(t *testing.T) {
 	})
 }
 
-func wireFields(payload events.Payload) map[string]any {
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		panic(err)
-	}
-	fields := map[string]any{}
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		panic(err)
-	}
-	return fields
-}
-
 func TestSchedulerJobReporter_AStageIsRecordedOnTheJobWhenNoEventIsPublished(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId := ids.NewUserId(ids.Real())
 		ledger := memory.NewLedger()
-		track := queuedTrack(t, ledger, userId)
-		svc := newTestAcquireService(ledger, service.NewSourceRegistry(freshAudioSource{}), newFakeAudioStore())
+		track := newPendingTrack(t, userId, ledger)
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), memory.NewAudioStore())
 		s := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(events.NoopPublisher()))
 		defer s.Shutdown(timingtest.CleanupContext(t))
 		if err := s.Schedule(t.Context(), userId, track.ID); err != nil {
@@ -1362,17 +1186,40 @@ func TestSchedulerJobReporter_AStageIsRecordedOnTheJobWhenNoEventIsPublished(t *
 	})
 }
 
-func replaceThroughTheScheduler(t *testing.T, pub *recordingPublisher) {
+func readyBlindingLights(userId ids.UserId, audioRef string) memory.LedgerTrack {
+	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	downloadtest.MakeReady(&track, audioRef)
+	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
+	track.AudioSourceURL = &sourceURL
+	return track
+}
+
+func storeHolding(t *testing.T, audioRef string) *memory.AudioStore {
+	t.Helper()
+	original := filepath.Join(t.TempDir(), "original.mp3")
+	if err := os.WriteFile(original, []byte("original bytes"), 0o600); err != nil {
+		t.Fatalf("write the original audio: %v", err)
+	}
+	store := memory.NewAudioStore()
+	if err := store.Store(t.Context(), original, audioRef); err != nil {
+		t.Fatalf("store the original audio: %v", err)
+	}
+	return store
+}
+
+func replaceThroughTheScheduler(t *testing.T, pub *downloadtest.RecordingPublisher) {
 	synctest.Test(t, func(t *testing.T) {
 		t.Helper()
-		ledger, store, userId, trackId, _ := seedReadyTrackWith(t)
-		svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store, withServiceEvents(pub))
+		const originalRef = "u/original.mp3"
+		track := readyBlindingLights(ids.NewUserId(ids.Real()), originalRef)
+		ledger, store := memory.NewLedger(track), storeHolding(t, originalRef)
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), store, publishingTo(pub))
 		scheduler := newTestScheduler(t, svc, 1, clock.Now,
 			withTestPollInterval(5*time.Millisecond), withTestSchedulerEvents(pub))
 
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil {
+		if err := scheduler.ScheduleReplace(t.Context(), track.UserId, track.ID); err != nil {
 			t.Fatalf("ScheduleReplace: %v", err)
 		}
 
@@ -1381,15 +1228,15 @@ func replaceThroughTheScheduler(t *testing.T, pub *recordingPublisher) {
 }
 
 func TestBackgroundScheduler_AUserReplaceStartsWithTheTrackTitle(t *testing.T) {
-	pub := newRecordingPublisher()
+	pub := downloadtest.NewRecordingPublisher()
 
 	replaceThroughTheScheduler(t, pub)
 
-	started := pub.last[events.TypeTrackAcquisitionStarted]
+	started := pub.Last[events.TypeTrackAcquisitionStarted]
 	if started["title"] != "Blinding Lights" || started["artist"] != "The Weeknd" {
 		t.Errorf("started payload = %v, want the track's title and artist", started)
 	}
-	progress := pub.last[events.TypeTrackAcquisitionProgress]
+	progress := pub.Last[events.TypeTrackAcquisitionProgress]
 	if progress["title"] != "Blinding Lights" {
 		t.Errorf("progress payload = %v, want the track's title", progress)
 	}
@@ -1433,29 +1280,6 @@ func TestBackgroundScheduler_PrincipalDefault_AdmitsOneUserUpToGlobalDepth(t *te
 	})
 }
 
-type recordingPublisher struct {
-	mu     sync.Mutex
-	byType map[events.EventType]int
-	last   map[events.EventType]map[string]any
-}
-
-func newRecordingPublisher() *recordingPublisher {
-	return &recordingPublisher{byType: make(map[events.EventType]int), last: make(map[events.EventType]map[string]any)}
-}
-
-func (p *recordingPublisher) Publish(_ context.Context, _ ids.UserId, payload events.Payload) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.byType[payload.EventType()]++
-	p.last[payload.EventType()] = wireFields(payload)
-}
-
-func (p *recordingPublisher) count(eventType events.EventType) int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.byType[eventType]
-}
-
 type holdOneLibraryTracks struct {
 	*memory.Ledger
 	hold     ids.TrackId
@@ -1472,9 +1296,9 @@ func (r *holdOneLibraryTracks) Get(ctx context.Context, id ids.TrackId, userId i
 	return errtest.SurfaceValue(r.Ledger.Get(ctx, id, userId))
 }
 
-func newPendingTrack(t *testing.T, userId ids.UserId, ledger *memory.Ledger) ledgerTrack {
+func newPendingTrack(t *testing.T, userId ids.UserId, ledger *memory.Ledger) memory.LedgerTrack {
 	t.Helper()
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 	ledger.Seed(track)
 	return track
 }
@@ -1499,8 +1323,8 @@ func TestBackgroundScheduler_ShutdownCancellation_LeavesTheQueuedJobUnclaimed(t 
 		queued := newPendingTrack(t, userId, base)
 
 		ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
-		pub := newRecordingPublisher()
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore(), withServiceEvents(pub))
+		pub := downloadtest.NewRecordingPublisher()
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
 		queue := newMemJobQueue(make(chan struct{}, 1))
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestQueue(queue), withTestDrainBudget(10*time.Millisecond))
 		t.Cleanup(func() {
@@ -1529,11 +1353,11 @@ func TestBackgroundScheduler_ShutdownCancellation_LeavesTheQueuedJobUnclaimed(t 
 			t.Error("queued job missing from the queue after shutdown, want still enqueued for the next worker")
 		}
 
-		stored := committedTrack(t, base, queued.ID)
+		stored := downloadtest.CommittedTrack(t, base, queued.ID)
 		if stored.Status != domain.TrackPending {
 			t.Errorf("queued track status = %v, want %v (untouched by shutdown)", stored.Status, domain.TrackPending)
 		}
-		if got := pub.count(events.TypeTrackAcquisitionFailed); got != 0 {
+		if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 0 {
 			t.Errorf("track_acquisition_failed publishes = %d, want 0", got)
 		}
 	})
@@ -1547,8 +1371,8 @@ func TestBackgroundScheduler_ScheduleDuringShutdown_Refuses(t *testing.T) {
 		queued := newPendingTrack(t, userId, base)
 
 		ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
-		pub := newRecordingPublisher()
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore(), withServiceEvents(pub))
+		pub := downloadtest.NewRecordingPublisher()
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(time.Hour))
 		t.Cleanup(func() {
 			close(ledger.release)
@@ -1575,41 +1399,20 @@ func TestBackgroundScheduler_ScheduleDuringShutdown_Refuses(t *testing.T) {
 
 		<-shutdownDone
 
-		stored := committedTrack(t, base, queued.ID)
+		stored := downloadtest.CommittedTrack(t, base, queued.ID)
 		if stored.Status != domain.TrackPending {
 			t.Errorf("refused track status = %v, want %v (untouched)", stored.Status, domain.TrackPending)
 		}
-		if got := pub.count(events.TypeTrackAcquisitionFailed); got != 0 {
+		if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 0 {
 			t.Errorf("track_acquisition_failed publishes = %d, want 0", got)
 		}
 	})
 }
 
-func TestAcquireTrackAudioService_RefuseQueued_AlreadySettledTrack_IsQuietNoOp(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	ledger := memory.NewLedger()
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
-	makeReady(&track, "audio/ref.mp3")
-	ledger.Seed(track)
-
-	pub := newRecordingPublisher()
-	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore(), withServiceEvents(pub))
-
-	svc.RefuseQueued(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	stored := committedTrack(t, ledger, track.ID)
-	if stored.Status != domain.TrackReady {
-		t.Errorf("already-ready track status = %v, want %v (untouched)", stored.Status, domain.TrackReady)
-	}
-	if got := pub.count(events.TypeTrackAcquisitionFailed); got != 0 {
-		t.Errorf("track_acquisition_failed publishes = %d, want 0 (quiet no-op)", got)
-	}
-}
-
 func TestBackgroundScheduler_InflightDedupIsNotARefusal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
@@ -1627,7 +1430,7 @@ func TestBackgroundScheduler_InflightDedupIsNotARefusal(t *testing.T) {
 }
 
 func TestBackgroundScheduler_AfterShutdownRefuses(t *testing.T) {
-	svc := newTestAcquireService(&countingLedger{}, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(&countingLedger{}, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now)
 	scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1748,7 +1551,7 @@ func TestBackgroundScheduler_RecordsOutcome_OnJobCompletion(t *testing.T) {
 
 func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
-	svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(memory.NewLedger(), service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
@@ -1773,11 +1576,11 @@ func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	userId := ids.NewUserId(ids.Real())
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
-	leaking := &fakeAudioSearcher{searchErr: errors.New("boom")}
-	svc := newTestAcquireService(ledger, fakeRegistry(leaking), newFakeAudioStore())
+	leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(leaking), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1803,7 +1606,7 @@ func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 
 func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
-	svc := newTestAcquireService(&panicLedger{}, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(&panicLedger{}, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
@@ -1886,7 +1689,7 @@ func TestBackgroundScheduler_OutcomeRecorderFailure_DoesNotAffectTheJob(t *testi
 func anErroringRecorderLeavesTheJobSucceeded(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("outcome store unavailable"))
-	svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(memory.NewLedger(), service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
@@ -1947,7 +1750,7 @@ func requireTwoOutcomeCallsSettle(t *testing.T, recorder *memory.OutcomeRepo, ha
 func TestBackgroundScheduler_RecordOutcome_GivesTheRecorderAWorkingMargin(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(memory.NewLedger(), service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -2026,7 +1829,7 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
 			recorder := memory.NewOutcomeRepo(clock.Now)
 			recorder.FailWith(errors.New("outcome store unavailable"))
-			svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+			svc := newTestAcquirer(memory.NewLedger(), service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 			scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 			defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -2047,7 +1850,7 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 		synctest.Test(t, func(t *testing.T) {
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
 			recorder := memory.NewOutcomeRepo(clock.Now)
-			svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+			svc := newTestAcquirer(memory.NewLedger(), service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 			scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 			defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -2068,17 +1871,17 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 func TestBackgroundScheduler_ShutdownMidRun_RecordsTheOutcomeOnALiveContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId := ids.NewUserId(ids.Real())
-		track := newLedgerTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
-		source := newBlockingSource()
+		source := downloadtest.NewBlockingSource()
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		svc := newTestAcquireService(liveCtxLedger{ledger}, service.NewSourceRegistry(source), newFakeAudioStore())
+		svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, service.NewSourceRegistry(source), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
 		if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
 			t.Fatalf("schedule: %v", err)
 		}
-		<-source.searching
+		<-source.Searching
 
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -2109,7 +1912,7 @@ func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T, sleep func(time.Dur
 	running := newPendingTrack(t, userId, base)
 	queued := newPendingTrack(t, userId, base)
 	ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
-	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
 	var released sync.Once
@@ -2163,7 +1966,7 @@ func TestBackgroundScheduler_Shutdown_WaitsForTheInFlightOutcomeWrite(t *testing
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		hang := 300 * time.Millisecond
 		recorder.HangFor(hang, timingtest.After)
-		svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(memory.NewLedger(), service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 
 		start := clock.Now()
@@ -2218,11 +2021,11 @@ func TestBackgroundScheduler_RecordedOutcome_MatchesWhatTheJobLogShows(t *testin
 func TestBackgroundScheduler_RecordedFailureReason_KeepsTheCookiePathOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId := ids.NewUserId(ids.Real())
-		track := newLedgerTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
-		leaking := &fakeAudioSearcher{searchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
-		svc := newTestAcquireService(ledger, fakeRegistry(leaking), newFakeAudioStore())
+		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(leaking), memory.NewAudioStore())
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -2516,9 +2319,9 @@ func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsT
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := newPendingTrack(t, userId, ledger)
-	searcher := &fakeAudioSearcher{searchErr: &domain.SourceUnavailableError{Source: "fake", Err: errors.New("http error 503")}}
-	pub := newRecordingPublisher()
-	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(), withServiceEvents(pub))
+	searcher := &downloadtest.FakeAudioSearcher{SearchErr: &domain.SourceUnavailableError{Source: "fake", Err: errors.New("http error 503")}}
+	pub := downloadtest.NewRecordingPublisher()
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(searcher), memory.NewAudioStore(), publishingTo(pub))
 	wake := make(chan struct{}, 1)
 	queue := &releaseRecordingQueue{memJobQueue: newMemJobQueue(wake), releases: make(chan releaseRecord, 1)}
 	queue.RememberUser(track.ID, userId)
@@ -2543,11 +2346,11 @@ func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsT
 	if released.delay != 30*time.Second {
 		t.Errorf("released delay = %v, want %v", released.delay, 30*time.Second)
 	}
-	stored := storedTrack(t, ledger, track)
+	stored := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if stored.Status != domain.TrackPending {
 		t.Errorf("status = %v, want %v", stored.Status, domain.TrackPending)
 	}
-	if got := pub.count(events.TypeTrackAcquisitionFailed); got != 0 {
+	if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 0 {
 		t.Errorf("track_acquisition_failed publishes = %d, want 0", got)
 	}
 }
@@ -2707,7 +2510,7 @@ func (brokenBatchQueue) EnqueueAll(context.Context, []ids.TrackId, domain.JobKin
 
 func startedBatchScheduler(t *testing.T, opts ...any) *service.BackgroundAcquisitionScheduler {
 	t.Helper()
-	svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(memory.NewLedger(), service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	return newTestScheduler(t, svc, 1, clock.Now, opts...)
 }
 
@@ -2766,7 +2569,7 @@ func TestBackgroundScheduler_ScheduleAll_IsRefusedWhilePausedAndAfterShutdown(t 
 func TestBackgroundScheduler_Schedule_RejectedSecondRequestKeepsTheQueuedJobsCorrelationID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		queue := &conflictingQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), gate: make(chan struct{})}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now,
 			withTestQueue(queue), withTestPollInterval(5*time.Millisecond))
@@ -2926,10 +2729,9 @@ func TestBackgroundScheduler_AClaimedJobRecordsItsQueueWait(t *testing.T) {
 func scheduledOutcome(t *testing.T, source ports.AudioSource) domain.AcquisitionOutcome {
 	t.Helper()
 	recorder := memory.NewOutcomeRepo(clock.Now)
-	track := pendingBlindingLights()
-	track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
-	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), newFakeAudioStore())
+	track := pendingBlindingLightsOfKnownLength()
+	ledger := memory.NewLedger(track)
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(source), memory.NewAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 	if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
@@ -2940,7 +2742,7 @@ func scheduledOutcome(t *testing.T, source ports.AudioSource) domain.Acquisition
 
 func TestBackgroundScheduler_OutcomeCarriesStageTimesSourceHostAndFileFacts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		got := scheduledOutcome(t, freshAudioSource{})
+		got := scheduledOutcome(t, downloadtest.FreshAudioSource{})
 
 		if got.Outcome != domain.JobSucceeded || got.SourceHost != "www.youtube.com" {
 			t.Errorf("outcome = %q from host %q, want succeeded from www.youtube.com", got.Outcome, got.SourceHost)
@@ -2956,7 +2758,7 @@ func TestBackgroundScheduler_OutcomeCarriesStageTimesSourceHostAndFileFacts(t *t
 
 func TestBackgroundScheduler_AFailedOutcomeNamesNoSourceHost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		source := perURLSource{found: blindingLightsAt(failingRank1URL), broken: map[string]bool{failingRank1URL: true}}
+		source := downloadtest.PerURLSource{Found: downloadtest.BlindingLightsAt(failingRank1URL), Broken: map[string]bool{failingRank1URL: true}}
 
 		got := scheduledOutcome(t, source)
 
@@ -3082,7 +2884,7 @@ func (u *committingUpgrader) ExecuteUpgrade(ctx context.Context, job domain.Acqu
 
 func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverCommits(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	acq := &committingUpgrader{
@@ -3110,7 +2912,7 @@ func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverC
 	if commitErr := <-acq.commitErr; !errors.Is(commitErr, domain.ErrLeaseLost) {
 		t.Errorf("upgrade commit = %v, want ErrLeaseLost", commitErr)
 	}
-	if status := storedTrack(t, ledger, track).Status; status != domain.TrackPending {
+	if status := downloadtest.CommittedTrack(t, ledger, track.ID).Status; status != domain.TrackPending {
 		t.Errorf("track status = %v, want the upgrade to have written nothing", status)
 	}
 }
@@ -3164,19 +2966,19 @@ func TestBackgroundScheduler_APanickedJobAtOrPastTheRunCapLeavesTheQueueWhatever
 
 func TestBackgroundScheduler_APanickedJobThatLostItsLeaseDoesNotFailTheTrack(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 	track.ClaimNumber = 1000
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
-	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	job := domain.Job{TrackID: track.ID, UserID: userId, ClaimNumber: 1, Run: service.MaxAcquisitionAttempts}
 
 	panicOnClaim(t, svc, job)
 
-	if got := committedTrack(t, ledger, track.ID).Status; got != domain.TrackPending {
+	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != domain.TrackPending {
 		t.Errorf("status = %v, want pending: the panicked job no longer holds the lease", got)
 	}
-	if got := committedTrack(t, ledger, track.ID).FailureReason; got != "" {
+	if got := downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason; got != "" {
 		t.Errorf("failure_reason = %q, want none", got)
 	}
 }
@@ -3241,22 +3043,10 @@ func TestBackgroundScheduler_APanickedJobsRetryDelayIsSpreadByTheInjectedUnit(t 
 	}
 }
 
-type retryableAcquirer struct{}
-
-func (retryableAcquirer) Execute(context.Context, domain.AcquisitionJob) error {
-	return service.ErrAcquisitionRetryable
-}
-
-func (retryableAcquirer) ExecuteReplace(context.Context, domain.AcquisitionJob) error {
-	return service.ErrAcquisitionRetryable
-}
-
-func (retryableAcquirer) RefuseQueued(context.Context, domain.AcquisitionJob) {}
-
 func TestBackgroundScheduler_ARetryableJobIsRetryingNotFailed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		scheduler := newTestScheduler(t, retryableAcquirer{}, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, retryingAcquirer{}, 1, clock.Now, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
@@ -3329,11 +3119,11 @@ func TestBackgroundScheduler_AJobWhoseLeaseWasReclaimedLeavesTheTrackPending(t *
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		userId := ids.NewUserId(ids.Real())
-		track := newLedgerTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 		track.ClaimNumber = 1000
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{searchErr: errors.New("boom")}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -3343,10 +3133,10 @@ func TestBackgroundScheduler_AJobWhoseLeaseWasReclaimedLeavesTheTrackPending(t *
 
 		assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
-		if got := committedTrack(t, ledger, track.ID).Status; got != domain.TrackPending {
+		if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != domain.TrackPending {
 			t.Errorf("status = %v, want pending: the job ran on a fence the track no longer carries", got)
 		}
-		if got := committedTrack(t, ledger, track.ID).FailureReason; got != "" {
+		if got := downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason; got != "" {
 			t.Errorf("failure_reason = %q, want none", got)
 		}
 	})
@@ -3356,11 +3146,11 @@ func TestBackgroundScheduler_ALedgerRefusalForAStaleFenceRecordsCancelledNotFail
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		userId := ids.NewUserId(ids.Real())
-		track := newLedgerTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 		track.ClaimNumber = 1000
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
-		svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{searchErr: errors.New("boom")}), newFakeAudioStore())
+		svc := newTestAcquirer(ledger, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}), memory.NewAudioStore())
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -3376,40 +3166,37 @@ func TestBackgroundScheduler_ALedgerRefusalForAStaleFenceRecordsCancelledNotFail
 	})
 }
 
-func TestExecute_ALedgerRefusalForAStaleFenceSurfacesErrLeaseLostWithTheCause(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
-	track.ClaimNumber = 2
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-	cause := errors.New("boom")
-	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{searchErr: cause}), newFakeAudioStore())
+type fixedLengthProber struct {
+	ports.AudioProber
+	seconds float64
+}
 
-	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: 1})
-
-	if !errors.Is(err, domain.ErrLeaseLost) || !errors.Is(err, cause) {
-		t.Errorf("err = %v, want both ErrLeaseLost and the pipeline's cause", err)
-	}
+func (p fixedLengthProber) ProbeDuration(context.Context, string) (music.TrackLength, error) {
+	return music.KnownTrackLength(p.seconds), nil
 }
 
 func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T) {
 	const target = 215.0
-	stored := namedCandidate("https://youtube.com/watch?v=abcdefghijk")
-	stored.Duration = music.KnownTrackLength(214)
+	stored := downloadtest.Candidate(
+		"https://youtube.com/watch?v=abcdefghijk",
+		downloadtest.WithTitle("Lil Tecca - Fell In Love"),
+		downloadtest.WithSource("fake"),
+		downloadtest.WithDuration(214),
+	)
 	audio := filepath.Join(t.TempDir(), "song.mp3")
-	if err := writeFixture(audio, []byte("audio")); err != nil {
+	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
 		t.Fatalf("write audio: %v", err)
 	}
 	cases := []struct {
 		name         string
-		searcher     *fakeAudioSearcher
-		prober       *queueProber
+		searcher     *downloadtest.FakeAudioSearcher
+		measured     float64
 		wantSource   string
 		wantMeasured float64
 		wantScored   bool
 	}{
-		{"stored file", &fakeAudioSearcher{searchResults: []domain.AudioCandidate{stored}, downloadPath: audio}, &queueProber{durations: []float64{213.4, 213.4}}, domain.SourceKey(stored.URL), 213.4, true},
-		{"no match: target, no measurement", &fakeAudioSearcher{}, &queueProber{}, "", 0, false},
+		{"stored file", &downloadtest.FakeAudioSearcher{Results: []domain.AudioCandidate{stored}, DownloadPath: audio}, 213.4, domain.SourceKey(stored.URL), 213.4, true},
+		{"no match: target, no measurement", &downloadtest.FakeAudioSearcher{}, 0, "", 0, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -3417,9 +3204,12 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 				recorder := memory.NewOutcomeRepo(clock.Now)
 				userId := ids.NewUserId(ids.Real())
 				ledger := memory.NewLedger()
-				track := queuedTrack(t, ledger, userId)
-				track = withCatalogLength(t, ledger, track, target)
-				svc := newTestAcquireService(ledger, fakeRegistry(tc.searcher), newFakeAudioStore(), withServiceProber(tc.prober))
+				track := downloadtest.PendingTrack(userId, "Fell In Love", "Lil Tecca", "")
+				track.CatalogDuration = music.KnownTrackLength(target)
+				ledger.Seed(track)
+				svc := newTestAcquirer(ledger, service.NewSourceRegistry(tc.searcher), memory.NewAudioStore(), func(stages *service.StagePorts) {
+					stages.Prober = fixedLengthProber{AudioProber: stages.Prober, seconds: tc.measured}
+				})
 				scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -3437,20 +3227,20 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 	}
 }
 
-func fencedPendingTrack(t *testing.T, fence int) (*memory.Ledger, ledgerTrack) {
+func fencedPendingTrack(t *testing.T, fence int) (*memory.Ledger, memory.LedgerTrack) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 	track.ClaimNumber = domain.ClaimNumber(fence)
 	ledger.Seed(track)
 	return ledger, track
 }
 
-func panicThroughTheLedger(t *testing.T, store ports.LibraryTracks, job domain.Job) (*scriptedClaimQueue, *recordingPublisher) {
+func panicThroughTheLedger(t *testing.T, store ports.LibraryTracks, job domain.Job) (*scriptedClaimQueue, *downloadtest.RecordingPublisher) {
 	t.Helper()
-	pub := newRecordingPublisher()
-	svc := newTestAcquireService(store, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore(), withServiceEvents(pub))
+	pub := downloadtest.NewRecordingPublisher()
+	svc := newTestAcquirer(store, service.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
 	return panicOnClaim(t, svc, job), pub
 }
 
@@ -3460,10 +3250,10 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsT
 
 	_, pub := panicThroughTheLedger(t, ledger, job)
 
-	if got := storedTrack(t, ledger, track).Status; got != domain.TrackFailed {
+	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != domain.TrackFailed {
 		t.Errorf("status = %v, want failed: the job still holds the lease", got)
 	}
-	if got := pub.count(events.TypeTrackAcquisitionFailed); got != 1 {
+	if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 1 {
 		t.Errorf("track_acquisition_failed publishes = %d, want 1", got)
 	}
 }
@@ -3474,14 +3264,14 @@ func TestBackgroundScheduler_APanickedJobOneFenceBehindDoesNotFailTheTrackOrAnno
 
 	_, pub := panicThroughTheLedger(t, ledger, job)
 
-	stored := storedTrack(t, ledger, track)
+	stored := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if stored.Status != domain.TrackPending {
 		t.Errorf("status = %v, want pending: a fence one behind has lost the lease", stored.Status)
 	}
 	if stored.FailureReason != "" {
 		t.Errorf("failure_reason = %q, want none", stored.FailureReason)
 	}
-	if got := pub.count(events.TypeTrackAcquisitionFailed); got != 0 {
+	if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 0 {
 		t.Errorf("track_acquisition_failed publishes = %d, want 0: nothing failed", got)
 	}
 }
@@ -3492,7 +3282,7 @@ func TestBackgroundScheduler_APanickedJobBelowTheRunCapLeavesTheTrackPendingForI
 
 	queue, _ := panicThroughTheLedger(t, ledger, job)
 
-	if got := storedTrack(t, ledger, track).Status; got != domain.TrackPending {
+	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != domain.TrackPending {
 		t.Errorf("status = %v, want pending: below the cap the job is retried", got)
 	}
 	if got := queue.released.Load(); got != 1 {
@@ -3509,7 +3299,7 @@ func TestBackgroundScheduler_AnUnfencedPanickedJobAtTheRunCapStillFailsTheTrack(
 
 	panicThroughTheLedger(t, ledger, job)
 
-	if got := storedTrack(t, ledger, track).Status; got != domain.TrackFailed {
+	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != domain.TrackFailed {
 		t.Errorf("status = %v, want failed: an unfenced job is not checked against the lease", got)
 	}
 }
@@ -3540,7 +3330,7 @@ func TestBackgroundScheduler_APanickedReplaceOrUpgradeThatLostItsLeaseLeavesTheT
 
 			panicThroughTheLedger(t, ledger, job)
 
-			if got := storedTrack(t, ledger, track).Status; got != domain.TrackPending {
+			if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != domain.TrackPending {
 				t.Errorf("status = %v, want pending: the panicked %s job no longer holds the lease", got, kind)
 			}
 		})
@@ -3550,15 +3340,15 @@ func TestBackgroundScheduler_APanickedReplaceOrUpgradeThatLostItsLeaseLeavesTheT
 func TestBackgroundScheduler_APanickedUpgradeAtTheRunCapThatHoldsItsLeaseLeavesAReadyTrackReady(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := newLedgerTrack(userId, "Song", "Artist", "Album")
-	makeReady(&track, "audio/ref.mp3")
+	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	downloadtest.MakeReady(&track, "audio/ref.mp3")
 	track.ClaimNumber = 7
 	ledger.Seed(track)
 	job := domain.Job{TrackID: track.ID, UserID: userId, Kind: domain.JobKindUpgrade, ClaimNumber: 7, Run: service.MaxAcquisitionAttempts}
 
 	panicThroughTheLedger(t, ledger, job)
 
-	if got := storedTrack(t, ledger, track).Status; got != domain.TrackReady {
+	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != domain.TrackReady {
 		t.Errorf("status = %v, want ready: a failed upgrade never un-readies the playing file", got)
 	}
 }
@@ -3638,9 +3428,9 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingPort(t *testing.T) {
 
 func TestScheduler_AFirstTierOutageOnAnEarlyRunIsReleasedForARetry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := pendingSong()
+		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album")
 		ledger := memory.NewLedger(track)
-		svc := acquireService(ledger, firstTierOutage(), &objectStore{objects: map[string]string{}})
+		svc := newTestAcquirer(ledger, downloadtest.FirstTierOutage(), memory.NewAudioStore())
 
 		outcome := runOneJob(t, svc, track)
 
@@ -3655,16 +3445,16 @@ func TestScheduler_AFirstTierOutageOnAnEarlyRunIsReleasedForARetry(t *testing.T)
 
 func TestScheduler_ABrokenSearchIsSettledWithoutARetry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := pendingSong()
+		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album")
 		ledger := memory.NewLedger(track)
-		svc := acquireService(ledger, brokenSearchBesideEmptyResults(), &objectStore{objects: map[string]string{}})
+		svc := newTestAcquirer(ledger, downloadtest.BrokenSearchBesideEmptyResults(), memory.NewAudioStore())
 
 		outcome := runOneJob(t, svc, track)
 
 		if outcome.released {
 			t.Errorf("outcome = %+v, want a degraded search settled, not retried", outcome)
 		}
-		if code := persistedCode(t, ledger, track.ID); code != music.FailureAcquisitionFailed {
+		if code, _ := music.SplitFailureReason(downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason); code != music.FailureAcquisitionFailed {
 			t.Errorf("persisted failure code = %q, want acquisition_failed", code)
 		}
 	})
@@ -3672,10 +3462,10 @@ func TestScheduler_ABrokenSearchIsSettledWithoutARetry(t *testing.T) {
 
 func TestScheduler_AJobThatRunsOutItsOwnTimeIsRetried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := pendingSong()
+		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album")
 		ledger := memory.NewLedger(track)
-		stalled := service.NewSourceRegistry(&answeringSource{name: "ytdlp", stall: true})
-		svc := acquireService(ledger, stalled, &objectStore{objects: map[string]string{}})
+		stalled := service.NewSourceRegistry(&downloadtest.AnsweringSource{Source: "ytdlp", Stall: true})
+		svc := newTestAcquirer(ledger, stalled, memory.NewAudioStore())
 
 		outcome := runOneJob(t, svc, track)
 
@@ -3689,18 +3479,17 @@ func TestScheduler_AJobThatRunsOutItsOwnTimeIsRetried(t *testing.T) {
 }
 
 func TestScheduledRun_TellsTheClientWhenItReachesTheUpdateTrackStage(t *testing.T) {
-	track := memory.LedgerTrack{TrackSnapshot: pendingBlindingLights()}
+	track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Blinding Lights", "The Weeknd", "After Hours")
 	ledger := memory.NewLedger(track)
-	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}),
-		&objectStore{objects: map[string]string{}}, scratchfiles.New(), noVerification(), noStages())
-	progress := &progressRecorder{}
+	svc := newTestAcquirer(ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), memory.NewAudioStore())
+	progress := &progressStages{}
 
 	outcome := scheduleOnce(t, svc, track, nil, withTestSchedulerEvents(progress))
 
 	if !outcome.settled {
 		t.Fatalf("job outcome = %+v, want the run settled", outcome)
 	}
-	if stages := progress.published(); !slices.Contains(stages, "update_track") {
+	if stages := progress.reported(); !slices.Contains(stages, "update_track") {
 		t.Errorf("progress stages = %v, want %q among them: the mobile client renders this name", stages, "update_track")
 	}
 }

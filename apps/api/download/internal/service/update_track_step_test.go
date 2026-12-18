@@ -8,16 +8,11 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
 	"altune/api/download/internal/service/matching"
-	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
 	"encoding/json"
-	"errors"
-	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -25,8 +20,8 @@ func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 	track := pendingBlindingLights()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
 	store := &objectStore{objects: map[string]string{}}
-	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}), store,
-		scratchfiles.New(), noVerification(), noStages())
+	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
 	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -67,8 +62,8 @@ func (vanishingLedger) Complete(context.Context, ids.TrackId, ids.UserId, domain
 func TestExecute_ATrackGoneAtTheCommitFailsTheRunAsAcquisitionFailed(t *testing.T) {
 	track := pendingBlindingLights()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	svc := mustAcquisitionServices(vanishingLedger{ledger}, service.NewSourceRegistry(freshAudioSource{}),
-		&objectStore{objects: map[string]string{}}, scratchfiles.New(), noVerification(), noStages())
+	svc := mustAcquisitionServices(vanishingLedger{ledger}, service.NewSourceRegistry(downloadtest.FreshAudioSource{}),
+		&objectStore{objects: map[string]string{}}, scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
 	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -78,27 +73,6 @@ func TestExecute_ATrackGoneAtTheCommitFailsTheRunAsAcquisitionFailed(t *testing.
 	if code := persistedCode(t, ledger, track.ID); code != music.FailureAcquisitionFailed {
 		t.Errorf("persisted failure code = %q, want %q: failure_reason is stored and shown to the client", code, music.FailureAcquisitionFailed)
 	}
-}
-
-type progressRecorder struct {
-	mu     sync.Mutex
-	stages []string
-}
-
-func (p *progressRecorder) Publish(_ context.Context, _ ids.UserId, payload events.Payload) {
-	progress, ok := payload.(events.TrackAcquisitionProgress)
-	if !ok {
-		return
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.stages = append(p.stages, string(progress.Stage))
-}
-
-func (p *progressRecorder) published() []string {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return slices.Clone(p.stages)
 }
 
 const (
@@ -120,7 +94,7 @@ type storedAcquisition struct {
 
 func acquireStoring(t *testing.T, candidate domain.AudioCandidate, opts ...acquireTweak) storedAcquisition {
 	t.Helper()
-	return acquireStoringVerified(t, candidate, noVerification(), opts...)
+	return acquireStoringVerified(t, candidate, downloadtest.VerificationPorts(), opts...)
 }
 
 func acquireStoringVerified(t *testing.T, candidate domain.AudioCandidate, wiring service.VerificationPorts, opts ...acquireTweak) storedAcquisition {
@@ -188,7 +162,7 @@ func TestExecute_StoresTheSourceKindGenerationAndGradePerKind(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			candidate := blindingLightsBy(tc.channel, tc.kind)
 			candidate.ObservedOMV = tc.omv
-			wiring := noVerification()
+			wiring := downloadtest.VerificationPorts()
 			if tc.identifier != nil {
 				wiring = verifiedBy(tc.identifier)
 			}
@@ -229,26 +203,6 @@ func TestExecute_StoredEvidenceHasNoUnsetISRCHit(t *testing.T) {
 	}
 }
 
-type perURLSource struct {
-	found   []domain.AudioCandidate
-	formats map[string]domain.SourceFormat
-	broken  map[string]bool
-}
-
-func (perURLSource) Name() domain.SourceName { return "per-url" }
-
-func (s perURLSource) Find(context.Context, domain.FindRequest) ([]domain.AudioCandidate, error) {
-	return s.found, nil
-}
-
-func (s perURLSource) Fetch(_ context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
-	if s.broken[candidate.URL] {
-		return domain.FetchedAudio{}, errors.New("fetch failed")
-	}
-	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path, Format: s.formats[candidate.URL]}, writeFixture(path, []byte("audio bytes"))
-}
-
 func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 	const first, second = "https://www.youtube.com/watch?v=firstAAAAAA", "https://www.youtube.com/watch?v=secondAAAAA"
 	muxed := domain.SourceFormat{ID: domain.MuxedFallbackFormatID}
@@ -269,7 +223,7 @@ func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 			[]stageMod{taggedBy(&recordingTagger{})},
 			second,
 		},
-		{"an unproven file beside one that failed to fetch", "", nil, map[string]bool{first: true}, noVerification(), nil, second},
+		{"an unproven file beside one that failed to fetch", "", nil, map[string]bool{first: true}, downloadtest.VerificationPorts(), nil, second},
 		{
 			"a fingerprinted other version on length, held as best effort when nothing better came", "The Weeknd - Blinding Lights (Radio Edit)", nil,
 			map[string]bool{second: true},
@@ -304,7 +258,7 @@ func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 			track := pendingBlindingLights()
 			track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
 
-			ledger, err := acquireVerified(t, track, perURLSource{found: found, formats: tc.formats, broken: tc.broken}, resolving(resolvedTo(blindingLightsRecording), tc.wiring), noStages(tc.stages...))
+			ledger, err := acquireVerified(t, track, downloadtest.PerURLSource{Found: found, Formats: tc.formats, Broken: tc.broken}, resolving(resolvedTo(blindingLightsRecording), tc.wiring), noStages(tc.stages...))
 
 			requireReady(t, ledger, track.ID, err)
 			if got, _ := ledger.Track(track.ID); got.AudioSourceURL == nil || *got.AudioSourceURL != tc.want {

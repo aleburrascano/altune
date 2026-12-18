@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
@@ -47,12 +48,12 @@ func pendingBlindingLights() domain.TrackSnapshot {
 
 func acquireWith(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, opts ...acquireTweak) (*memory.Ledger, error) {
 	t.Helper()
-	return acquireVerified(t, track, source, noVerification(), noStages(), opts...)
+	return acquireVerified(t, track, source, downloadtest.VerificationPorts(), noStages(), opts...)
 }
 
 func acquireStaged(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, stages service.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
 	t.Helper()
-	return acquireVerified(t, track, source, noVerification(), stages, opts...)
+	return acquireVerified(t, track, source, downloadtest.VerificationPorts(), stages, opts...)
 }
 
 func acquireVerified(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
@@ -70,7 +71,7 @@ func requireReady(t *testing.T, ledger *memory.Ledger, id ids.TrackId, err error
 	}
 }
 
-type pathlessSource struct{ freshAudioSource }
+type pathlessSource struct{ downloadtest.FreshAudioSource }
 
 func (pathlessSource) Name() domain.SourceName { return "pathless" }
 
@@ -98,7 +99,7 @@ func TestExecute_ADownloadWithoutAFileFailsTheAcquisitionAndIsNeverTagged(t *tes
 func TestExecute_WithoutATaggerTheTrackIsStillAcquired(t *testing.T) {
 	track := pendingBlindingLights()
 
-	ledger, err := acquireWith(t, track, freshAudioSource{})
+	ledger, err := acquireWith(t, track, downloadtest.FreshAudioSource{})
 
 	requireReady(t, ledger, track.ID, err)
 }
@@ -106,7 +107,7 @@ func TestExecute_WithoutATaggerTheTrackIsStillAcquired(t *testing.T) {
 func TestExecute_ATaggingFailureIsSwallowed(t *testing.T) {
 	track := pendingBlindingLights()
 
-	ledger, err := acquireStaged(t, track, freshAudioSource{}, noStages(taggedBy(&recordingTagger{err: errors.New("boom")})))
+	ledger, err := acquireStaged(t, track, downloadtest.FreshAudioSource{}, noStages(taggedBy(&recordingTagger{err: errors.New("boom")})))
 
 	requireReady(t, ledger, track.ID, err)
 }
@@ -116,7 +117,7 @@ func TestExecute_TheTaggingFailureLogRedactsHostPaths(t *testing.T) {
 	tagger := &recordingTagger{err: errors.New("open /run/secrets/altune/yt_cookies.txt: permission denied")}
 	track := pendingBlindingLights()
 
-	ledger, err := acquireStaged(t, track, freshAudioSource{}, noStages(taggedBy(tagger)))
+	ledger, err := acquireStaged(t, track, downloadtest.FreshAudioSource{}, noStages(taggedBy(tagger)))
 
 	requireReady(t, ledger, track.ID, err)
 	logged := logs.String()
@@ -137,7 +138,7 @@ func TestExecute_TagsTheDownloadedFileWithTheTracksMetadata(t *testing.T) {
 	track.AlbumArtist, track.Genre, track.Year, track.TrackNumber = &albumArtist, &genre, &year, &number
 	tagger := &recordingTagger{}
 
-	ledger, err := acquireStaged(t, track, freshAudioSource{}, noStages(taggedBy(tagger)))
+	ledger, err := acquireStaged(t, track, downloadtest.FreshAudioSource{}, noStages(taggedBy(tagger)))
 
 	requireReady(t, ledger, track.ID, err)
 	paths, tags := tagger.calls()
@@ -168,7 +169,7 @@ func TestExecute_EmbedsOnlyTheProvenISRC(t *testing.T) {
 		track.CatalogMBID = tc.catalogMBID
 		tagger := &recordingTagger{}
 
-		ledger, err := acquireVerified(t, track, freshAudioSource{}, resolving(resolved, noVerification()), noStages(taggedBy(tagger)))
+		ledger, err := acquireVerified(t, track, downloadtest.FreshAudioSource{}, resolving(resolved, downloadtest.VerificationPorts()), noStages(taggedBy(tagger)))
 
 		requireReady(t, ledger, track.ID, err)
 		if _, tags := tagger.calls(); len(tags) != 1 || tags[0].ISRC != tc.want {

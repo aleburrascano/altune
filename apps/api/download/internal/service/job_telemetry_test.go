@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
@@ -8,6 +9,7 @@ import (
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
+	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -45,24 +47,18 @@ type finishedJob struct {
 	stages []string
 }
 
-func scheduleAndFinish(t *testing.T, source ports.AudioSource, opts ...acquireTweak) finishedJob {
+func scheduleAndFinish(t *testing.T, source ports.AudioSource) finishedJob {
 	t.Helper()
-	return scheduleAndFinishWith(t, source, noVerification(), opts...)
+	return scheduleAndFinishWith(t, source, downloadtest.VerificationPorts(), downloadtest.StagePorts())
 }
 
-func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, opts ...acquireTweak) finishedJob {
-	t.Helper()
-	return scheduleAndFinishStaged(t, source, wiring, noStages(), opts...)
-}
-
-func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...acquireTweak) finishedJob {
+func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, verification service.VerificationPorts, stages service.StagePorts) finishedJob {
 	t.Helper()
 	var job finishedJob
 	synctest.Test(t, func(t *testing.T) {
-		track := pendingBlindingLights()
-		track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
-		ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-		svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, opts...)
+		track := pendingBlindingLightsOfKnownLength()
+		ledger := memory.NewLedger(track)
+		svc := downloadtest.NewAcquisitionServices(ledger, service.NewSourceRegistry(source), memory.NewAudioStore(), scratchfiles.New(), verification, stages, service.DefaultAcquireSettings())
 		progress := &progressStages{}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(t.Context())
@@ -86,14 +82,14 @@ func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring serv
 }
 
 type timedSource struct {
-	perURLSource
+	downloadtest.PerURLSource
 	takes map[string]time.Duration
 	clock *clocktest.Manual
 }
 
 func (s timedSource) Fetch(ctx context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	s.clock.Advance(s.takes[candidate.URL])
-	return s.perURLSource.Fetch(ctx, candidate, outDir)
+	return errtest.SurfaceValue(s.PerURLSource.Fetch(ctx, candidate, outDir))
 }
 
 var pipelineStages = []string{"search", "select", "download", "tag", "store", "update_track"}
@@ -104,7 +100,7 @@ const (
 )
 
 func TestStatus_AJobReportsEveryPipelineStageInOrderAndTheSourceItStored(t *testing.T) {
-	job := scheduleAndFinish(t, freshAudioSource{})
+	job := scheduleAndFinish(t, downloadtest.FreshAudioSource{})
 
 	if !slices.Equal(job.stages, pipelineStages) {
 		t.Errorf("progress stages = %v, want %v", job.stages, pipelineStages)
@@ -115,7 +111,7 @@ func TestStatus_AJobReportsEveryPipelineStageInOrderAndTheSourceItStored(t *test
 }
 
 func TestStatus_AJobTimesEveryPipelineStageThatRanAndOnlyThose(t *testing.T) {
-	source := perURLSource{found: blindingLightsAt(failingRank1URL), broken: map[string]bool{failingRank1URL: true}}
+	source := downloadtest.PerURLSource{Found: downloadtest.BlindingLightsAt(failingRank1URL), Broken: map[string]bool{failingRank1URL: true}}
 
 	job := scheduleAndFinish(t, source)
 
@@ -136,18 +132,19 @@ func TestStatus_AJobSumsTheTimeOfEveryFetchAndReportsTheFormatAndFileItStored(t 
 	manual := clocktest.NewManual(time.Unix(0, 0))
 	source := timedSource{
 		clock: manual,
-		perURLSource: perURLSource{
-			found:   blindingLightsAt(failingRank1URL, storedRank2URL),
-			formats: map[string]domain.SourceFormat{storedRank2URL: format},
-			broken:  map[string]bool{failingRank1URL: true},
+		PerURLSource: downloadtest.PerURLSource{
+			Found:   downloadtest.BlindingLightsAt(failingRank1URL, storedRank2URL),
+			Formats: map[string]domain.SourceFormat{storedRank2URL: format},
+			Broken:  map[string]bool{failingRank1URL: true},
 		},
 		takes: map[string]time.Duration{failingRank1URL: 120 * time.Millisecond, storedRank2URL: 30 * time.Millisecond},
 	}
 
-	job := scheduleAndFinishStaged(t, source, noVerification(), noStages(func(s *service.StagePorts) {
-		s.Now = manual.Now
-		s.DownloadLimit = service.MustLimitedTo(1)
-	}))
+	stages := downloadtest.StagePorts()
+	stages.Now = manual.Now
+	stages.DownloadLimit = service.MustLimitedTo(1)
+
+	job := scheduleAndFinishWith(t, source, downloadtest.VerificationPorts(), stages)
 
 	if got := job.record.StageMs["download.full"]; got != 150 {
 		t.Errorf("download.full = %dms, want 150, summed across both candidates' fetches", got)
@@ -160,10 +157,25 @@ func TestStatus_AJobSumsTheTimeOfEveryFetchAndReportsTheFormatAndFileItStored(t 
 	}
 }
 
-func TestStatus_AJobReportsTheStoredCandidateAsItsSource(t *testing.T) {
-	source := perURLSource{found: blindingLightsAt(failingRank1URL, storedRank2URL), broken: map[string]bool{failingRank1URL: true}}
+type resolvedBlindingLights struct{}
 
-	job := scheduleAndFinishWith(t, source, resolving(resolvedTo(blindingLightsRecording), verifiedBy(&identifier{})))
+func (resolvedBlindingLights) Resolve(context.Context, music.RecordingIdentity) (domain.ResolvedRecording, error) {
+	return domain.ResolvedRecording{MBID: "mb-blinding-lights", MBIDs: []domain.MBID{"mb-blinding-lights"}}, nil
+}
+
+type matchlessIdentifier struct{}
+
+func (matchlessIdentifier) Identify(context.Context, string, music.TrackLength) (domain.RecordingMatch, error) {
+	return domain.RecordingMatch{}, nil
+}
+
+func TestStatus_AJobReportsTheStoredCandidateAsItsSource(t *testing.T) {
+	source := downloadtest.PerURLSource{Found: downloadtest.BlindingLightsAt(failingRank1URL, storedRank2URL), Broken: map[string]bool{failingRank1URL: true}}
+
+	verification := downloadtest.VerificationPorts()
+	verification.Recordings, verification.Identifier = resolvedBlindingLights{}, matchlessIdentifier{}
+
+	job := scheduleAndFinishWith(t, source, verification, downloadtest.StagePorts())
 
 	if job.record.State != domain.JobSucceeded || job.record.ResolvedSource != storedRank2URL {
 		t.Errorf("job = %v from %q, want succeeded from the stored rank-2 candidate %q", job.record.State, job.record.ResolvedSource, storedRank2URL)

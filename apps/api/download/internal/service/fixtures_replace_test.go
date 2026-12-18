@@ -2,18 +2,13 @@ package service_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
-	"altune/api/shared/clock"
-	"altune/api/shared/events"
 	"altune/api/shared/ids"
-	"altune/api/shared/random"
 	"context"
-	"path/filepath"
 	"sync"
 	"testing"
 )
@@ -63,24 +58,6 @@ func (s *objectStore) holds(audioRef string) bool {
 	return ok
 }
 
-type freshAudioSource struct{}
-
-func (freshAudioSource) Name() domain.SourceName { return "new-audio" }
-
-func (freshAudioSource) Find(context.Context, domain.FindRequest) ([]domain.AudioCandidate, error) {
-	return []domain.AudioCandidate{downloadtest.Candidate(
-		"https://www.youtube.com/watch?v=freshAAAAAA",
-		downloadtest.WithTitle("Blinding Lights"),
-		downloadtest.WithChannel("The Weeknd - Topic"),
-		downloadtest.WithCategories([]string{"Music"}),
-	)}, nil
-}
-
-func (freshAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
-	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("new bytes"))
-}
-
 type servedTrack struct {
 	ledger      *memory.Ledger
 	store       *objectStore
@@ -105,7 +82,7 @@ func seedReadyTrack(t *testing.T) servedTrack {
 	return servedTrack{ledger: ledger, store: store, userID: userID, trackID: trackID, originalRef: originalRef}
 }
 
-func (r servedTrack) service(opts ...acquireTweak) *acquisitionServices {
+func (r servedTrack) service(opts ...acquireTweak) *downloadtest.AcquisitionServices {
 	return r.serviceStaged(noStages(deletingFrom(r.store)), opts...)
 }
 
@@ -117,28 +94,14 @@ func deletingFrom(store audioDeleter) stageMod {
 	return func(s *service.StagePorts) { s.Orphans = service.MustDirectDeleteOrphans(store) }
 }
 
-func (r servedTrack) serviceStaged(stages service.StagePorts, opts ...acquireTweak) *acquisitionServices {
-	return mustAcquisitionServices(r.ledger, service.NewSourceRegistry(freshAudioSource{}), r.store, scratchfiles.New(), noVerification(), stages, opts...)
+func (r servedTrack) serviceStaged(stages service.StagePorts, opts ...acquireTweak) *downloadtest.AcquisitionServices {
+	return mustAcquisitionServices(r.ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), r.store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, opts...)
 }
 
 type stageMod func(*service.StagePorts)
 
 func noStages(mods ...stageMod) service.StagePorts {
-	stages := service.StagePorts{
-		Prober:        downloadtest.SilentAudioProber(),
-		Tagger:        memory.NoopAudioTagger(),
-		Rejections:    memory.NoopRejectionStore(),
-		StoredAudio:   memory.NoopStoredAudioReader(),
-		Orphans:       service.MustDirectDeleteOrphans(&objectStore{objects: map[string]string{}}),
-		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
-		Events:        events.NoopPublisher(),
-		DownloadLimit: service.Unlimited(),
-		Observer:      service.NoObserver(),
-		Sleep:         clock.Sleep,
-		Now:           clock.Now,
-		Unit:          random.Real,
-	}
+	stages := downloadtest.StagePorts()
 	for _, mod := range mods {
 		mod(&stages)
 	}
@@ -161,18 +124,8 @@ func orphaningInto(q ports.OrphanedAudioRecorder) stageMod {
 	return func(s *service.StagePorts) { s.Orphans = q }
 }
 
-func noVerification() service.VerificationPorts {
-	return service.VerificationPorts{
-		Identifier:      memory.NoopAudioIdentifier(),
-		RecordingLookup: memory.NoopRecordingLookup(),
-		Rerecordings:    memory.NoopRerecordingFinder(),
-		Previews:        memory.NoopPreviewMatcher(),
-		Recordings:      memory.NoopRecordingResolver(),
-	}
-}
-
 func verifiedBy(identifier ports.AudioIdentifier) service.VerificationPorts {
-	wiring := noVerification()
+	wiring := downloadtest.VerificationPorts()
 	wiring.Identifier = identifier
 	return wiring
 }

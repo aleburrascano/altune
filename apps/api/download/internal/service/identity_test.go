@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
@@ -85,7 +86,7 @@ func inPlaceChecker(w inPlaceWiring) *service.InPlaceChecker {
 	if w.provenCut == 0 {
 		w.provenCut = 0.10
 	}
-	wiring := resolving(w.resolver, noVerification())
+	wiring := resolving(w.resolver, downloadtest.VerificationPorts())
 	if w.identifier != nil {
 		wiring.Identifier = w.identifier
 	}
@@ -367,7 +368,7 @@ func TestCheckInPlace_AFailedFingerprintIsAnErrorNotAnAnswer(t *testing.T) {
 }
 
 func TestCheckInPlace_WithoutAnIdentifierOrStoredAudioReaderItSaysSo(t *testing.T) {
-	svc := service.MustNewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), noVerification(), noStages(), service.DefaultAcquireSettings())
+	svc := service.MustNewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), downloadtest.VerificationPorts(), noStages(), service.DefaultAcquireSettings())
 
 	finding, err := service.NewInPlaceChecker(svc).CheckInPlace(t.Context(), inPlaceTrack())
 

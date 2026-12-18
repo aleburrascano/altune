@@ -140,7 +140,7 @@ func (p *decodeFailingFromTheSecondCheck) ValidateDecodable(context.Context, str
 }
 
 type topicSource struct {
-	freshAudioSource
+	downloadtest.FreshAudioSource
 	title, artist string
 }
 
@@ -171,7 +171,7 @@ func (s storing) execute(opts ...acquireTweak) error {
 
 func (s storing) executeStaged(stages service.StagePorts, opts ...acquireTweak) error {
 	s.t.Helper()
-	svc := mustAcquisitionServices(s.ledger, sourceFor(s.track), s.store, scratchfiles.New(), noVerification(), stages, opts...)
+	svc := mustAcquisitionServices(s.ledger, sourceFor(s.track), s.store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, opts...)
 	return errtest.Surface(svc.Execute(s.t.Context(), domain.AcquisitionJob{UserID: s.track.UserId, TrackID: s.track.ID}))
 }
 
@@ -242,8 +242,8 @@ func TestStore_AReplaceStagesItsOwnPrefixedRef(t *testing.T) {
 	served := seedReadyTrack(t)
 	ledger, store := served.ledger, newRecordingStore(served.originalRef)
 
-	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}), store,
-		scratchfiles.New(), noVerification(), noStages(), withTestStoreKeyPrefix("staging/"))
+	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages(), withTestStoreKeyPrefix("staging/"))
 	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -291,7 +291,7 @@ func TestStore_ACancelledWriteSettlesTheTrackAsCancelled(t *testing.T) {
 	defer cancel()
 	store := cancellingStore{objectStore: &objectStore{objects: map[string]string{}}, cancel: cancel}
 	svc := mustAcquisitionServices(ledger, sourceFor(track), store,
-		scratchfiles.New(), noVerification(), noStages())
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
 	if err := svc.Execute(ctx, domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err == nil {
 		t.Fatal("Execute succeeded, want the cancelled store to fail")
@@ -485,8 +485,8 @@ func TestStore_AReplaceStagesItsOwnRefEvenWhenAnotherTrackServesTheCanonicalRef(
 	}}, served.originalRef)
 	served.ledger.Seed(twin)
 	store := newRecordingStore(served.originalRef)
-	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(freshAudioSource{}), store,
-		scratchfiles.New(), noVerification(), noStages())
+	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
 	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
@@ -519,8 +519,8 @@ func TestStoreRollback_DeletesAFreshlyStagedReplaceAndKeepsTheServedAudio(t *tes
 	served := seedReadyTrack(t)
 	store := newRecordingStore(served.originalRef)
 	served.ledger.FailWrites(errors.New("database unavailable"))
-	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(freshAudioSource{}), store,
-		scratchfiles.New(), noVerification(), noStages())
+	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
 	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err == nil {
 		t.Fatal("ExecuteReplace succeeded, want the failed commit")
@@ -687,7 +687,7 @@ func TestStoreRollback_DeletesTheAudioAfterTheJobContextIsCancelled(t *testing.T
 	ledger := cancellingCompleteLedger{Ledger: memory.NewLedger(track), cancel: cancel}
 	store := newRecordingStore()
 	svc := mustAcquisitionServices(ledger, sourceFor(track), store,
-		scratchfiles.New(), noVerification(), noStages())
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
 	if err := svc.Execute(ctx, domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err == nil {
 		t.Fatal("Execute succeeded, want the cancelled commit to fail")

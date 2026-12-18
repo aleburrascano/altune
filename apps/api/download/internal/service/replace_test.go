@@ -82,7 +82,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 		t.Fatalf("ReplaceGated: %v, want the 140 stream at 130 kbps admitted over the stored format 18 at 96", err)
 	}
 
-	if row := committedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef == originalRef {
+	if row := downloadtest.CommittedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef == originalRef {
 		t.Fatalf("audio_ref = %v, want the swap committed to a new ref", row.AudioRef)
 	}
 	if len(ledger.completed) != 1 {
@@ -123,7 +123,7 @@ func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameG
 		t.Fatalf("ReplaceGated: %v, want the 285 s file admitted over the 231 s edit", err)
 	}
 
-	if row := committedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef == originalRef {
+	if row := downloadtest.CommittedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef == originalRef {
 		t.Fatalf("audio_ref = %v, want the swap committed to a new ref", row.AudioRef)
 	}
 	if len(ledger.completed) != 1 || ledger.completed[0].Duration.Seconds() != 285 {
@@ -157,7 +157,7 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 				t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade for the same-grade 285 s file", err)
 			}
 
-			if row := committedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef != originalRef {
+			if row := downloadtest.CommittedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef != originalRef {
 				t.Errorf("audio_ref = %v, want the original %q kept", row.AudioRef, originalRef)
 			}
 			if len(ledger.completed) != 0 {

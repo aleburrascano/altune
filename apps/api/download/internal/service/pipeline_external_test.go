@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
 	"altune/api/shared/logging"
@@ -18,7 +19,7 @@ func (panickingTagger) Tag(context.Context, string, domain.TrackTags) error {
 func TestExecute_APanickingStepIsLoggedAndReportedAsThatStep(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
 
-	_, err := acquireStaged(t, pendingBlindingLights(), freshAudioSource{}, noStages(taggedBy(panickingTagger{})))
+	_, err := acquireStaged(t, pendingBlindingLights(), downloadtest.FreshAudioSource{}, noStages(taggedBy(panickingTagger{})))
 
 	var stepErr *service.StepError
 	if !errors.As(err, &stepErr) || stepErr.Step != "tag" {

@@ -16,8 +16,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"testing/synctest"
-	"time"
 )
 
 func TestFailureReason(t *testing.T) {
@@ -85,31 +83,6 @@ func TestFailureReason_MessageTextAloneIsNotCancellation(t *testing.T) {
 	}
 }
 
-type answeringSource struct {
-	name     domain.SourceName
-	found    []domain.AudioCandidate
-	findErr  error
-	fetchErr error
-	stall    bool
-}
-
-func (s *answeringSource) Name() domain.SourceName { return s.name }
-
-func (s *answeringSource) Find(ctx context.Context, _ domain.FindRequest) ([]domain.AudioCandidate, error) {
-	if s.stall {
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}
-	return s.found, s.findErr
-}
-
-func (s *answeringSource) Fetch(context.Context, domain.AudioCandidate, string) (domain.FetchedAudio, error) {
-	if s.fetchErr != nil {
-		return domain.FetchedAudio{}, s.fetchErr
-	}
-	return domain.FetchedAudio{}, errors.New("nothing to fetch")
-}
-
 func pendingSong() memory.LedgerTrack {
 	return memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
@@ -117,9 +90,8 @@ func pendingSong() memory.LedgerTrack {
 	}}
 }
 
-func acquireService(ledger *memory.Ledger, registry *service.SourceRegistry, store ports.AudioWriter) *acquisitionServices {
-	acquire := service.MustNewAcquireTrackAudioService(ledger, registry, store, scratchfiles.New(), noVerification(), noStages(deletingFrom(store)), service.DefaultAcquireSettings())
-	return &acquisitionServices{AcquireTrackAudioService: acquire, ReplaceService: service.NewReplaceService(acquire)}
+func acquireService(ledger *memory.Ledger, registry *service.SourceRegistry, store ports.AudioWriter) *downloadtest.AcquisitionServices {
+	return downloadtest.NewAcquisitionServices(ledger, registry, store, scratchfiles.New(), downloadtest.VerificationPorts(), noStages(deletingFrom(store)), service.DefaultAcquireSettings())
 }
 
 func persistedCode(t *testing.T, ledger *memory.Ledger, id ids.TrackId) music.FailureCode {
@@ -161,7 +133,7 @@ func TestExecute_SourceThatCouldNotAnswer_IsNotReportedAsNoMatch(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			track := pendingSong()
 			ledger := memory.NewLedger(track)
-			svc := acquireService(ledger, service.NewSourceRegistry(&answeringSource{name: "ytdlp", findErr: tt.searchErr}), &objectStore{objects: map[string]string{}})
+			svc := acquireService(ledger, service.NewSourceRegistry(&downloadtest.AnsweringSource{Source: "ytdlp", FindErr: tt.searchErr}), &objectStore{objects: map[string]string{}})
 
 			_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -178,7 +150,7 @@ func TestExecute_AStoreThatFailsWithTheContextLiveKeepsTheStorageReason(t *testi
 		ID: trackID, UserId: userID, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", Status: domain.TrackPending,
 	}})
 	store := &objectStore{objects: map[string]string{}, storeErr: errors.New("put object: connection reset")}
-	svc := acquireService(ledger, service.NewSourceRegistry(freshAudioSource{}), store)
+	svc := acquireService(ledger, service.NewSourceRegistry(downloadtest.FreshAudioSource{}), store)
 
 	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userID, TrackID: trackID})
 
@@ -244,31 +216,10 @@ func TestFailureReason_DownloadStepWrappingNoConfidentMatch(t *testing.T) {
 	}
 }
 
-func firstTierOutage() *service.SourceRegistry {
-	blocked := &answeringSource{
-		name: "ytmsearch",
-		found: []domain.AudioCandidate{downloadtest.Candidate(
-			"https://music.youtube.com/watch?v=artTrackAAA",
-			downloadtest.WithTitle("Blinding Lights"),
-			downloadtest.WithKind(domain.KindArtTrack),
-		)},
-		fetchErr: &domain.SourceUnavailableError{
-			Source: "ytmsearch",
-			Err:    errors.New("yt-dlp download: HTTP Error 429: Too Many Requests"),
-		},
-	}
-	return service.NewSourceRegistryWithFallback([]ports.AudioSource{blocked}, []ports.AudioSource{&answeringSource{name: "ytdlp"}})
-}
-
-func brokenSearchBesideEmptyResults() *service.SourceRegistry {
-	broken := &answeringSource{name: "ytdlp", findErr: errors.New("yt-dlp search: output parsed to nothing")}
-	return service.NewSourceRegistry(broken, &answeringSource{name: "ytmsearch"})
-}
-
 func TestExecute_AFirstTierOutageSurvivesAnEmptyFallback(t *testing.T) {
 	track := pendingSong()
 	ledger := memory.NewLedger(track)
-	svc := acquireService(ledger, firstTierOutage(), &objectStore{objects: map[string]string{}})
+	svc := acquireService(ledger, downloadtest.FirstTierOutage(), &objectStore{objects: map[string]string{}})
 
 	execErr := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -280,7 +231,7 @@ func TestExecute_AFirstTierOutageSurvivesAnEmptyFallback(t *testing.T) {
 func TestExecute_ABrokenSearchBesideEmptyResultsIsNotNoMatch(t *testing.T) {
 	track := pendingSong()
 	ledger := memory.NewLedger(track)
-	svc := acquireService(ledger, brokenSearchBesideEmptyResults(), &objectStore{objects: map[string]string{}})
+	svc := acquireService(ledger, downloadtest.BrokenSearchBesideEmptyResults(), &objectStore{objects: map[string]string{}})
 
 	execErr := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -297,62 +248,5 @@ func TestFailureCode_OwnTimeoutIsReportedAsSourceUnavailable(t *testing.T) {
 
 	if got := service.FailureCodeOf(err); got != "source_unavailable" {
 		t.Errorf("FailureCodeOf = %q, want source_unavailable", got)
-	}
-}
-
-type retryingAcquirer struct{}
-
-func (retryingAcquirer) Execute(context.Context, domain.AcquisitionJob) error {
-	return service.ErrAcquisitionRetryable
-}
-
-func (retryingAcquirer) ExecuteReplace(context.Context, domain.AcquisitionJob) error {
-	return service.ErrAcquisitionRetryable
-}
-
-func (retryingAcquirer) RefuseQueued(context.Context, domain.AcquisitionJob) {}
-
-func backoffAfterRun(t *testing.T, run int) time.Duration {
-	t.Helper()
-	var delay time.Duration
-	synctest.Test(t, func(t *testing.T) {
-		outcome := runOneJobAs(t, retryingAcquirer{}, pendingSong(), run)
-		if !outcome.released {
-			t.Fatalf("run %d: outcome = %+v, want a retryable job released", run, outcome)
-		}
-		delay = outcome.delay
-	})
-	return delay
-}
-
-func TestRetryBackoff_IsClampedAtTheAttemptCap(t *testing.T) {
-	const ceiling = 8 * time.Minute
-	for run := 1; run <= 100; run++ {
-		got := backoffAfterRun(t, run)
-		if got <= 0 || got > ceiling {
-			t.Fatalf("backoff after run %d = %v, want within (0, %v]", run, got, ceiling)
-		}
-	}
-	want := []time.Duration{30 * time.Second, 2 * time.Minute, 8 * time.Minute}
-	for i, w := range want {
-		if got := backoffAfterRun(t, i+1); got != w {
-			t.Errorf("backoff after run %d = %v, want %v", i+1, got, w)
-		}
-	}
-}
-
-func TestRetryBackoff_PastTheCapWaitsExactlyAsLongAsAtTheCap(t *testing.T) {
-	for _, run := range []int{4, 15, 16, 17, 33, 64, 65, 100, 1 << 20, int(^uint(0) >> 1)} {
-		if got := backoffAfterRun(t, run); got != 8*time.Minute {
-			t.Errorf("backoff after run %d = %v, want 8m0s", run, got)
-		}
-	}
-}
-
-func TestRetryBackoff_ANonPositiveRunWaitsThePositiveFirstDelay(t *testing.T) {
-	for _, run := range []int{0, -1, -64, -int(^uint(0)>>1) - 1} {
-		if got := backoffAfterRun(t, run); got != 30*time.Second {
-			t.Errorf("backoff after run %d = %v, want 30s", run, got)
-		}
 	}
 }

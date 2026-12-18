@@ -205,12 +205,6 @@ func (waitingCommitLedger) Complete(ctx context.Context, _ ids.TrackId, _ ids.Us
 	return ctx.Err()
 }
 
-type lostLeaseQueue struct{ *firstOutcomeQueue }
-
-func (lostLeaseQueue) Heartbeat(context.Context, ids.TrackId, domain.ClaimNumber, time.Duration) error {
-	return domain.ErrLeaseLost
-}
-
 type storedAndOrphaned struct {
 	store  *recordingStore
 	queued []domain.OrphanedAudio
@@ -231,18 +225,18 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 		track := pending("Song", "Artist", "Album")
 		store, orphans := newRecordingStore(), &recordingOrphanQueue{}
 		svc := mustAcquisitionServices(waitingCommitLedger{memory.NewLedger(track)}, sourceFor(track), store,
-			scratchfiles.New(), noVerification(), noStages(orphaningInto(orphans)))
-		queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
-		opts := []any{withTestQueue(queue)}
+			scratchfiles.New(), downloadtest.VerificationPorts(), noStages(orphaningInto(orphans)))
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
 		if lease == leaseLostMidCommit {
-			opts = []any{withTestQueue(lostLeaseQueue{queue}), withTestHeartbeatInterval(time.Second)}
+			go func() {
+				time.Sleep(time.Second)
+				cancel()
+			}()
 		}
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, opts...)
-		defer scheduler.Shutdown(t.Context())
-		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
-			t.Fatalf("Schedule = %v, want nil", err)
+		if err := svc.Execute(ctx, domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID, Attempt: 1, SchedulerOwned: true}); err == nil {
+			t.Fatal("Execute = nil, want the error of a commit that never landed")
 		}
-		<-queue.outcome
 		got = storedAndOrphaned{store: store, queued: orphans.entries(), track: track}
 	})
 	return got
@@ -365,7 +359,7 @@ func TestRunPipeline_ACancelledJobStopsBeforeTheNextStage(t *testing.T) {
 	defer cancel()
 	store := newRecordingStore()
 	svc := mustAcquisitionServices(memory.NewLedger(track), sourceFor(track), store,
-		scratchfiles.New(), noVerification(), noStages(taggedBy(cancellingTagger{cancel})))
+		scratchfiles.New(), downloadtest.VerificationPorts(), noStages(taggedBy(cancellingTagger{cancel})))
 
 	err := svc.Execute(ctx, domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
