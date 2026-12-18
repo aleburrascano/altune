@@ -4,13 +4,13 @@ set -uo pipefail
 usage="usage: bash scripts/check/check-file.sh [--tier edit|commit] <path>...
        bash scripts/check/check-file.sh [--tier edit|commit] --files-from <list-file>   one path per line, for lists too long for argv
 Runs this repo's per-file checks on changed files, each tool once over all the files it applies to.
---tier edit (the default, what the editor hook runs after every edit; budget 1 second): gofumpt format (golangci-lint fmt) per Go module, lintnames, lintcomments, biome format per JS project, ast-grep, and biome lint on dashboard files.
+--tier edit (the default, what the editor hook runs after every edit; budget 1 second): gofumpt format (golangci-lint fmt) per Go module, failing a new file that is unformatted or a file that was formatted at HEAD and no longer is, lintnames, lintcomments, biome format per JS project, ast-grep, and biome lint on dashboard files.
 --tier commit (what the commit tier runs on the staged files): the edit checks plus the strict golangci-lint on lines changed since HEAD (or go vet in a module with no strict config) and eslint per JS project.
 Exit 0: clean, or nothing to check for these files (no output).
 Exit 1: a file fails a check (findings on stderr, naming the files).
 Exit 2: usage error, a missing file, or a file outside this checkout.
 Exit 3: a check could not run because a tool or dependency is missing (stderr says which).
-Each run past the argument checks appends one line to \$CHECK_FILE_TIME_LOG (default ~/.cache/altune-check/check-file-times.tsv): start epoch, tier, seconds, exit code, file count. Read the trend with: awk -F'\t' '\$2 == \"edit\"' <log> | sort -t\$'\t' -k3,3n"
+Each run past the argument checks appends one line to \$CHECK_FILE_TIME_LOG (default ~/.cache/altune-check/check-file-times.tsv): start epoch, tier, seconds, exit code, file count. About one run in 256 (\$CHECK_FILE_TIME_LOG_TRIM_EVERY) cuts a log past 20000 lines to its last 10000. Read the trend with: awk -F'\t' '\$2 == \"edit\"' <log> | sort -t\$'\t' -k3,3n"
 
 started=$EPOCHREALTIME
 tier=edit
@@ -79,6 +79,16 @@ log_run_time_and_clean_up() {
   micros=$((10#${ended//[.,]/} - 10#${started//[.,]/}))
   [ -d "${time_log%/*}" ] || mkdir -p "${time_log%/*}" 2>/dev/null
   printf '%s\t%s\t%d.%03d\t%s\t%s\n' "${started%%[.,]*}" "$tier" $((micros / 1000000)) $((micros / 1000 % 1000)) "$code" "${#rels[@]}" 2>/dev/null >>"$time_log"
+  [ $((RANDOM % ${CHECK_FILE_TIME_LOG_TRIM_EVERY:-256})) != 0 ] || trim_time_log
+}
+
+time_log_keep=10000
+trim_time_log() {
+  local lines kept
+  lines=$(wc -l <"$time_log" 2>/dev/null) || return 0
+  [ "$lines" -gt $((time_log_keep * 2)) ] || return 0
+  kept=$(mktemp "$time_log.XXXXXX" 2>/dev/null) || return 0
+  if tail -n "$time_log_keep" "$time_log" >"$kept"; then mv -f "$kept" "$time_log"; else rm -f "$kept"; fi
 }
 trap log_run_time_and_clean_up EXIT
 
@@ -180,33 +190,111 @@ go_lint() {
   [ "$rc" = 0 ] || return 1
 }
 
-formatted_at_head() {
-  local module=$1 file=$2 before
-  before=$(git show "HEAD:./$file" 2>/dev/null) || return 1
-  cmp -s <(printf '%s\n' "$before") <(printf '%s\n' "$before" | (cd "$module" && golangci-lint fmt --config .golangci.strict.yml --stdin 2>/dev/null))
+listed=()
+format_diff=
+format_module=
+list_gofumpt_unformatted() {
+  local dir=$1 base=$2 out err rc=0 line
+  shift 2
+  listed=()
+  format_diff=
+  err=$(mktemp "$work/fmt-err.XXXXXX") || return 3
+  out=$(cd "$dir" && golangci-lint fmt --config "$root/$format_module/.golangci.strict.yml" --diff "$@" 2>"$err") || rc=$?
+  case $rc in
+    0) return 0 ;;
+    1) ;;
+    *) echo "golangci-lint fmt exited $rc, so the format was not checked: $(head -c 2000 "$err")"; return 3 ;;
+  esac
+  while IFS= read -r line; do
+    [[ $line == '+++ '* ]] && listed+=("${line#'+++ '"$base"/}")
+  done <<<"$out"
+  [ ${#listed[@]} -gt 0 ] || { echo "golangci-lint fmt exited 1 but named no unformatted file, so the format was not checked: $(head -c 2000 "$err")"; return 3; }
+  format_diff=$out
 }
 
-go_format() {
-  local module=$1 file out unformatted=()
+list_gofmt_unformatted() {
+  local dir=$1 base=$2 out rc=0 line
+  shift 2
+  listed=()
+  format_diff=
+  out=$(cd "$dir" && gofmt -l "$@" 2>&1) || rc=$?
+  [ "$rc" = 0 ] || { printf '%s\n' "${out//"$base/"/}"; return 1; }
+  while IFS= read -r line; do
+    [ -z "$line" ] || listed+=("${line#"$base"/}")
+  done <<<"$out"
+}
+
+head_copy=
+copy_from_head() {
+  local module=$1 at_head=()
   shift
-  bash "$root/scripts/runner/require-golangci.sh" 2>&1 || return 3
-  (cd "$module" && golangci-lint fmt --config .golangci.strict.yml --diff "${@#"$module"/}" >/dev/null 2>&1) && return 0
-  for file in "$@"; do
-    out=$(cd "$module" && golangci-lint fmt --config .golangci.strict.yml --diff "${file#"$module"/}" 2>&1) && continue
-    formatted_at_head "$module" "$file" || continue
-    unformatted+=("$file")
-    echo "$file: not formatted as gofumpt wants:"
-    printf '%s\n' "$out" | head -n 40
+  head_copy=$(mktemp -d "$work/head.XXXXXX") || return 3
+  mapfile -d '' -t at_head < <(git ls-tree -r -z --name-only HEAD -- "$@" "$module/go.mod")
+  [ ${#at_head[@]} -gt 0 ] || return 0
+  git archive HEAD -- "${at_head[@]}" | tar -x -C "$head_copy" || { echo "could not read the HEAD copies of $*"; return 3; }
+}
+
+max_diff_lines=60
+print_diff_of() {
+  local diff=$1 line file pending=() keep=0 printed=0
+  shift
+  local -A wanted=()
+  for file in "$@"; do wanted[$file]=1; done
+  while IFS= read -r line && [ $printed -lt $max_diff_lines ]; do
+    line=${line//"$root/"/}
+    case $line in
+      'diff '* | '--- '*) pending+=("$line"); continue ;;
+      '+++ '*)
+        file=${line#'+++ '}
+        keep=0
+        [ -z "${wanted[$file]:-}" ] || keep=1
+        [ $keep = 0 ] || { printf '%s\n' "${pending[@]}"; printed=$((printed + ${#pending[@]})); }
+        pending=()
+        ;;
+    esac
+    [ $keep = 0 ] || { printf '%s\n' "$line"; printed=$((printed + 1)); }
+  done <<<"$diff"
+}
+
+new_format_findings() {
+  local formatter=$1 lister=$2 module=$3 file now=() at_head=() new=() now_diff fix
+  shift 3
+  format_module=$module
+  "$lister" "$root" "$root" "${@/#/$root/}" || return
+  [ ${#listed[@]} -gt 0 ] || return 0
+  now=("${listed[@]}")
+  now_diff=$format_diff
+  copy_from_head "$module" "${now[@]}" || return 3
+  for file in "${now[@]}"; do
+    [ ! -f "$head_copy/$file" ] || at_head+=("$file")
   done
-  [ ${#unformatted[@]} -gt 0 ] || return 0
-  echo "Fix: (cd $module && golangci-lint fmt --config .golangci.strict.yml ${unformatted[*]#"$module"/})"
+  local -A was_unformatted=()
+  if [ ${#at_head[@]} -gt 0 ]; then
+    "$lister" "$head_copy/$module" "$head_copy" "${at_head[@]/#/$head_copy/}" >/dev/null
+    case $? in 0 | 1) ;; *) return 3 ;; esac
+    for file in "${listed[@]}"; do was_unformatted[$file]=1; done
+  fi
+  for file in "${now[@]}"; do
+    [ -n "${was_unformatted[$file]:-}" ] || new+=("$file")
+  done
+  [ ${#new[@]} -gt 0 ] || return 0
+  for file in "${new[@]}"; do echo "$file: not formatted as $formatter wants"; done
+  [ -z "$now_diff" ] || print_diff_of "$now_diff" "${new[@]}"
+  case $lister in
+    list_gofumpt_unformatted) fix="(cd $module && golangci-lint fmt --config .golangci.strict.yml ${new[*]#"$module"/})" ;;
+    *) fix="gofmt -w ${new[*]}" ;;
+  esac
+  echo "Fix: $fix"
   return 1
 }
 
+go_format() {
+  bash "$root/scripts/runner/require-golangci.sh" 2>&1 || return 3
+  new_format_findings gofumpt list_gofumpt_unformatted "$@"
+}
+
 go_gofmt() {
-  local out
-  out=$(gofmt -l "$@" 2>&1)
-  [ -z "$out" ] || { printf '%s\n' "$out"; echo "Fix: gofmt -w $*"; return 1; }
+  new_format_findings gofmt list_gofmt_unformatted "$@"
 }
 
 go_vet() {
@@ -334,7 +422,7 @@ if [ ${#go_files[@]} -gt 0 ]; then
       if [ "$tier" = edit ] && [ -f "$module/.golangci.strict.yml" ]; then
         launch "gofumpt format (golangci-lint fmt)" "" "${module_files[$module]}" go_format "$module" "${module_rels[@]}"
       elif [ "$tier" = edit ]; then
-        launch "gofmt" "" "${module_files[$module]}" go_gofmt "${module_rels[@]}"
+        launch "gofmt" "" "${module_files[$module]}" go_gofmt "$module" "${module_rels[@]}"
       elif [ -f "$module/.golangci.strict.yml" ]; then
         launch "golangci-lint (every strict linter, lines changed since HEAD)" "" "${module_files[$module]}" go_lint "$module" "$with_tests" "${packages[@]}"
       else

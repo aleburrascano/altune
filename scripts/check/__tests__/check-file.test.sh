@@ -46,6 +46,11 @@ run "$clone/no/such/file.go"
 CHECK_FILE_TIME_LOG=$clone/README.md/times.tsv run "$clone/README.md"
 check 0 "a time log that cannot be written never fails the check"
 [ -z "$OUT" ] || { echo "FAIL a time log that cannot be written prints nothing"; printf '    %s\n' "$OUT"; fail=1; }
+long_log=$scratch/long-times.tsv
+seq 1 20001 >"$long_log"
+CHECK_FILE_TIME_LOG=$long_log CHECK_FILE_TIME_LOG_TRIM_EVERY=1 run "$clone/README.md"; check 0 "a run that trims the time log passes"
+[ "$(wc -l <"$long_log")" = 10000 ] || { echo "FAIL a time log past 20000 lines is cut to its last 10000, got $(wc -l <"$long_log")"; fail=1; }
+tail -n 1 "$long_log" | grep -qE $'\tedit\t' || { echo "FAIL the trim keeps the newest line"; fail=1; }
 
 go_dir=$clone/apps/api/zzcheckfileprobe
 go_file=$go_dir/probe.go
@@ -67,7 +72,47 @@ printf '\nfunc Untidy() {\n\n\tprintln("untidy")\n}\n' >>"$tidy_go"
 run "$tidy_go"; check 1 "unformatting a formatted Go file fails at the edit"
 expect_out "gofumpt" "the edit format failure names gofumpt"
 expect_out "golangci-lint fmt" "the edit format failure gives the fix command"
+expect_out "@@ " "the edit format failure shows the diff"
+! grep -qF "probe.go" <<<"$OUT" || { echo "FAIL the format failure shows only the files that fail"; printf '    %s\n' "$OUT"; fail=1; }
+real_lint=$(command -v golangci-lint)
+fmt_shim=$scratch/fmt-shim
+mkdir -p "$fmt_shim"
+write_fmt_shim() {
+  cat >"$fmt_shim/golangci-lint" <<EOF
+#!/usr/bin/env bash
+[ "\$1" = fmt ] && { $1; }
+exec "$real_lint" "\$@"
+EOF
+  chmod +x "$fmt_shim/golangci-lint"
+}
+write_fmt_shim 'echo "fmt broke" >&2; exit 3'
+PATH="$fmt_shim:$PATH" run "$tidy_go"; check 3 "a golangci-lint fmt that crashes is a missing tool, never a pass"
+expect_out "fmt broke" "the crash names what golangci-lint said"
+write_fmt_shim 'exit 1'
+PATH="$fmt_shim:$PATH" run "$tidy_go"; check 3 "a golangci-lint fmt that fails without a diff is a missing tool, never a pass"
 git -C "$clone" checkout -q -- "$tidy_go"
+PATH="$fmt_shim:$PATH" run "$tidy_go"; check 3 "a golangci-lint fmt that fails on a formatted file is never a pass"
+
+new_go=$go_dir/fresh.go
+printf 'package zzcheckfileprobe\n\nfunc Fresh() {\n\n\tprintln("fresh")\n}\n' >"$new_go"
+run "$new_go"; check 1 "a new Go file that is not gofumpt-formatted fails at the edit"
+expect_out "zzcheckfileprobe/fresh.go: not formatted as gofumpt wants" "the new-file failure names the file"
+printf 'package zzcheckfileprobe\n\nfunc Fresh() {\n\tprintln("fresh")\n}\n' >"$new_go"
+run "$new_go"; check 0 "a new Go file that is gofumpt-formatted passes"
+rm -f "$new_go"
+
+tools_dir=$clone/scripts/check/tools
+messy_tool=$tools_dir/zzmessy.go
+printf 'package tools\nconst  Messy = 1\n' >"$messy_tool"
+git -C "$clone" add "$messy_tool" && git -C "$clone" -c user.name=test -c user.email=test@example.com commit -q --no-verify -m "an unformatted file in a module with no strict config" -- "$messy_tool"
+printf 'const  Messier = 2\n' >>"$messy_tool"
+run "$messy_tool"; check 0 "gofmt leaves a file that was already unformatted to the commit tier, as gofumpt does"
+printf 'package tools\nconst  Fresh = 1\n' >"$tools_dir/zzfresh.go"
+run "$tools_dir/zzfresh.go"; check 1 "a new unformatted file in a module with no strict config fails gofmt at the edit"
+expect_out "scripts/check/tools/zzfresh.go: not formatted as gofmt wants" "the gofmt failure names the file"
+expect_out "gofmt -w scripts/check/tools/zzfresh.go" "the gofmt failure gives the fix"
+rm -f "$tools_dir/zzfresh.go"
+git -C "$clone" checkout -q -- "$messy_tool"
 
 printf 'package zzcheckfileprobe\n\nimport "os"\n\nfunc Before() {\n\n\tprintln("before")\n}\n\nfunc Clean() int { return 1 }\n\nfunc AfterType() { os.Remove("after") }\n' >"$go_file"
 run "$go_file"; check 0 "a finding that needs type information is left to the commit tier, so the edit stays under a second"
