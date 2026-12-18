@@ -4,6 +4,7 @@ import (
 	"altune/api/playback/internal/adapters/catalog"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
+	"altune/api/playback/playbacktest"
 	sharedclock "altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -82,7 +83,7 @@ func newScriptedGuard(t *testing.T, clock func() time.Time) *scriptedGuard {
 		t:     t,
 		guard: newGuard(t, trackScript{}, gauge, clock, defaultLookupTimeout),
 		gauge: gauge,
-		user:  testUser(),
+		user:  playbacktest.NewUser(),
 	}
 }
 
@@ -127,7 +128,7 @@ func (s *scriptedGuard) assertGaugeMatchesState(t *testing.T, attempt int) {
 }
 
 func TestBreaker_GaugeMatchesStateWhenASuccessRacesTheTrippingFailure(t *testing.T) {
-	captureLogs(t)
+	playbacktest.CaptureLogs(t)
 
 	for attempt := 0; attempt < gaugeRaceAttempts; attempt++ {
 		s := newScriptedGuard(t, sharedclock.Now)
@@ -148,7 +149,7 @@ func TestBreaker_GaugeMatchesStateWhenASuccessRacesTheTrippingFailure(t *testing
 }
 
 func TestBreaker_GaugeMatchesStateWhenARecoverySuccessFollowsTheTrip(t *testing.T) {
-	captureLogs(t)
+	playbacktest.CaptureLogs(t)
 
 	for attempt := 0; attempt < gaugeRaceAttempts; attempt++ {
 		clock := newTestClock()
@@ -265,7 +266,7 @@ func TestEnrichmentBreaker_AFailureRecordedWhileOpenLogsNothing(t *testing.T) {
 		}
 		return nil, domain.ErrTrackSourceUnavailable
 	}), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 	firstDone := make(chan struct{})
 	go func() {
 		defer close(firstDone)

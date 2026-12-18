@@ -2,9 +2,9 @@ package playback_test
 
 import (
 	"altune/api/playback"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
-	"altune/api/shared/requestuser"
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
@@ -106,10 +106,6 @@ type savedQueue struct {
 	} `json:"current_track"`
 }
 
-func asUser(req *http.Request, user ids.UserId) *http.Request {
-	return req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
-}
-
 func dropQueueStateOnCleanup(t *testing.T, pool *pgxpool.Pool, user ids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
@@ -137,7 +133,7 @@ func putQueue(t *testing.T, router chi.Router, user ids.UserId, queue []string) 
 	if err != nil {
 		t.Fatalf("encode the queue: %v", err)
 	}
-	put := asUser(httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/playback/queue-state", strings.NewReader(string(body))), user)
+	put := playbacktest.AsUser(httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/playback/queue-state", strings.NewReader(string(body))), user)
 	put.Header.Set("Content-Type", "application/json")
 	saved := httptest.NewRecorder()
 	router.ServeHTTP(saved, put)
@@ -149,7 +145,7 @@ func putQueue(t *testing.T, router chi.Router, user ids.UserId, queue []string) 
 func resumeQueue(t *testing.T, router chi.Router, user ids.UserId) savedQueue {
 	t.Helper()
 	resumed := httptest.NewRecorder()
-	router.ServeHTTP(resumed, asUser(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/playback/queue-state", nil), user))
+	router.ServeHTTP(resumed, playbacktest.AsUser(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/playback/queue-state", nil), user))
 	if resumed.Code != http.StatusOK {
 		t.Fatalf("GET /playback/queue-state = %d, want 200; body=%s", resumed.Code, resumed.Body.String())
 	}

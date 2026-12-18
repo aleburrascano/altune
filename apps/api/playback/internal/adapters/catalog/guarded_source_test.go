@@ -3,6 +3,7 @@ package catalog_test
 import (
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
@@ -193,7 +194,7 @@ func TestGuardedSource_AbsentTrackIsNotAnEnrichmentFailureAndNeverTripsTheBreake
 	guard := newGuard(t, absentSource(), m, sharedclock.Now, defaultLookupTimeout)
 
 	for range 20 {
-		if _, err := lookup(t.Context(), guard, testUser()); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+		if _, err := lookup(t.Context(), guard, playbacktest.NewUser()); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
 			t.Fatalf("NowPlayingTrack error = %v, want ErrNowPlayingTrackNotFound every time", err)
 		}
 	}
@@ -206,7 +207,7 @@ func TestGuardedSource_ReturnsTheSourcesTrack(t *testing.T) {
 	want := &ports.NowPlayingTrack{Id: ids.TrackIdFromUUID(ids.Real()), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
 	guard := newGuard(t, sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) { return want, nil }), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
 
-	got, err := lookup(t.Context(), guard, testUser())
+	got, err := lookup(t.Context(), guard, playbacktest.NewUser())
 	if err != nil || got != want {
 		t.Fatalf("NowPlayingTrack = (%+v, %v), want the source's track", got, err)
 	}
@@ -216,7 +217,7 @@ func TestGuardedSource_EnrichmentFailure_IncrementsMetric(t *testing.T) {
 	m := &recordingMetrics{}
 	guard := newGuard(t, failingSource(), m, sharedclock.Now, defaultLookupTimeout)
 
-	if _, err := lookup(t.Context(), guard, testUser()); !errors.Is(err, domain.ErrTrackSourceUnavailable) {
+	if _, err := lookup(t.Context(), guard, playbacktest.NewUser()); !errors.Is(err, domain.ErrTrackSourceUnavailable) {
 		t.Fatalf("precondition: a failing catalog lookup must surface its error, got %v", err)
 	}
 	if m.enrichmentFailed != 1 {
@@ -232,7 +233,7 @@ func TestGuardedSource_Timeout_IncrementsBothMetrics(t *testing.T) {
 		m := &recordingMetrics{}
 		guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
 
-		if _, err := lookup(t.Context(), guard, testUser()); err == nil {
+		if _, err := lookup(t.Context(), guard, playbacktest.NewUser()); err == nil {
 			t.Fatal("precondition: a stalled catalog lookup must time out with an error")
 		}
 		if m.enrichmentFailed != 1 {
@@ -251,7 +252,7 @@ func TestGuardedSource_ClientCancellation_RecordsNoMetric(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if _, err := lookup(ctx, guard, testUser()); err == nil {
+	if _, err := lookup(ctx, guard, playbacktest.NewUser()); err == nil {
 		t.Fatal("precondition: a canceled context must surface an error")
 	}
 	if m.enrichmentFailed != 0 || m.nowPlayingLookupTimedOut != 0 {
@@ -266,7 +267,7 @@ func TestGuardedSource_DerivesDeadlineWhenDependencyBlocks(t *testing.T) {
 
 		done := make(chan error, 1)
 		go func() {
-			_, err := lookup(t.Context(), guard, testUser())
+			_, err := lookup(t.Context(), guard, playbacktest.NewUser())
 			done <- err
 		}()
 
@@ -285,7 +286,7 @@ func TestGuardedSource_FastFailsAfterSustainedCatalogOutage(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := &recordingMetrics{}
 		guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
-		user := testUser()
+		user := playbacktest.NewUser()
 
 		for i := 0; i < enrichmentFailureThreshold; i++ {
 			if _, err := lookup(t.Context(), guard, user); err == nil {
@@ -312,7 +313,7 @@ func TestGuardedSource_BreakerRecoversAfterCatalogHeals(t *testing.T) {
 		clock := newTestClock()
 		catalog := &switchableSource{current: blockingSource(nil)}
 		guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
-		user := testUser()
+		user := playbacktest.NewUser()
 
 		for i := 0; i < enrichmentFailureThreshold; i++ {
 			_, _ = lookup(t.Context(), guard, user)
@@ -339,7 +340,7 @@ func TestGuardedSource_AnAbsentTrackAsTheRecoveryProbeClosesTheBreaker(t *testin
 		clock := newTestClock()
 		catalog := &switchableSource{current: blockingSource(nil)}
 		guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
-		user := testUser()
+		user := playbacktest.NewUser()
 
 		for i := 0; i < enrichmentFailureThreshold; i++ {
 			_, _ = lookup(t.Context(), guard, user)
@@ -367,7 +368,7 @@ func TestGuardedSource_AnAbsentTrackResetsTheConsecutiveFailureCount(t *testing.
 	m := &recordingMetrics{}
 	catalog := &switchableSource{current: failingSource()}
 	guard := newGuard(t, catalog, m, sharedclock.Now, defaultLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 
 	for i := 0; i < enrichmentFailureThreshold-1; i++ {
 		_, _ = lookup(t.Context(), guard, user)
@@ -386,7 +387,7 @@ func TestGuardedSource_BreakerStaysOpenForItsWholeWindow(t *testing.T) {
 	m := &recordingMetrics{}
 	clock := newTestClock()
 	guard := newGuard(t, failingSource(), m, clock.read, defaultLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 	tripBreakerOpen(t, guard, user)
 
 	clock.advance(enrichmentOpenDuration)
@@ -407,7 +408,7 @@ func tripBreakerOpen(t *testing.T, guard *guardedcatalog.GuardedSource, user ids
 func TestGuardedSource_BreakerRejection_CountsApartFromFailures(t *testing.T) {
 	m := &recordingMetrics{}
 	guard := newGuard(t, failingSource(), m, sharedclock.Now, defaultLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 	tripBreakerOpen(t, guard, user)
 
 	for i := 0; i < 2; i++ {
@@ -430,7 +431,7 @@ func TestGuardedSource_BreakerStateChangesAreReported(t *testing.T) {
 	clock := newTestClock()
 	catalog := &switchableSource{current: failingSource()}
 	guard := newGuard(t, catalog, m, clock.read, defaultLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 	tripBreakerOpen(t, guard, user)
 
 	if m.breakerOpened != 1 || m.breakerClosed != 0 {
@@ -465,7 +466,7 @@ func TestGuardedSource_ProbeAbandonedByItsClientDoesNotWedgeBreaker(t *testing.T
 		clock := newTestClock()
 		catalog := &switchableSource{current: blockingSource(nil)}
 		guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
-		user := testUser()
+		user := playbacktest.NewUser()
 
 		for i := 0; i < enrichmentFailureThreshold; i++ {
 			_, _ = lookup(t.Context(), guard, user)
@@ -499,7 +500,7 @@ func TestGuardedSource_AProbeThatNeverSettlesLosesItsLeaseAfterThirtySeconds(t *
 	clock := newTestClock()
 	catalog := &switchableSource{current: failingSource()}
 	guard := newGuard(t, catalog, m, clock.read, time.Minute)
-	user := testUser()
+	user := playbacktest.NewUser()
 	for i := 0; i < enrichmentFailureThreshold; i++ {
 		_, _ = lookup(t.Context(), guard, user)
 	}
@@ -537,7 +538,7 @@ func TestGuardedSource_AProbeThatNeverSettlesLosesItsLeaseAfterThirtySeconds(t *
 func TestGuardedSource_ClientCancellationDoesNotTripBreaker(t *testing.T) {
 	m := &recordingMetrics{}
 	guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 
 	for i := 0; i < enrichmentFailureThreshold+2; i++ {
 		ctx, cancel := context.WithCancel(t.Context())
@@ -555,7 +556,7 @@ func TestGuardedSource_ClientCancellationDoesNotTripBreaker(t *testing.T) {
 func TestGuardedSource_PermanentRowErrorsLeaveBreakerClosed(t *testing.T) {
 	m := &recordingMetrics{}
 	guard := newGuard(t, permanentRowErrorSource(), m, sharedclock.Now, defaultLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
 		if _, err := lookup(t.Context(), guard, user); err == nil {
@@ -596,7 +597,7 @@ func TestGuardedSource_StaleSuccessDoesNotCloseAnOpenBreaker(t *testing.T) {
 	m := &recordingMetrics{}
 	catalog := &staleSuccessSource{firstCallAdmitted: make(chan struct{}), releaseFirstCall: make(chan struct{})}
 	guard := newGuard(t, catalog, m, sharedclock.Now, testLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 
 	firstDone := make(chan error)
 	go func() {

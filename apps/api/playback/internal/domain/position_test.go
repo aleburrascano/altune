@@ -2,12 +2,13 @@ package domain_test
 
 import (
 	"altune/api/playback/internal/domain"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/clock"
 	"testing"
 )
 
 func newPosition(in domain.QueuePositionInput) (*domain.QueuePosition, error) {
-	in.UserId = testUser()
+	in.UserId = playbacktest.NewUser()
 	return domain.NewQueuePosition(in, clock.Now())
 }
 

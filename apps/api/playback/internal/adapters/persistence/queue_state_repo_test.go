@@ -4,17 +4,16 @@ import (
 	"altune/api/playback/internal/adapters/persistence"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
-	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -69,10 +68,6 @@ const (
 	defaultQueueStateOpTimeout  = 3 * time.Second
 	defaultOwnerScanPageTimeout = 5 * time.Second
 )
-
-func testUser() ids.UserId {
-	return ids.NewUserId(ids.Real())
-}
 
 func emptyQueueState(user ids.UserId) *domain.QueueState {
 	state, err := domain.NewQueueState(domain.QueueStateInput{UserId: user}, clock.Now())
@@ -150,7 +145,7 @@ func TestGetForUser_CorruptRow_IncrementsMetric(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := newQueueStateRepo(t, rowQuerier{row: corruptRow{repeatMode: "sideways"}}, m, clock.Now)
 
-	if _, err := repo.GetForUser(t.Context(), testUser()); err == nil {
+	if _, err := repo.GetForUser(t.Context(), playbacktest.NewUser()); err == nil {
 		t.Fatal("precondition: a corrupt stored row must still return an error")
 	}
 	if m.corruptStoredState != 1 {
@@ -161,7 +156,7 @@ func TestGetForUser_CorruptRow_IncrementsMetric(t *testing.T) {
 func TestGetForUser_HealthyRow_RecordsNoCorruption(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := newQueueStateRepo(t, newFakeStore(), m, clock.Now)
-	user := testUser()
+	user := playbacktest.NewUser()
 
 	if err := repo.Upsert(t.Context(), emptyQueueState(user)); err != nil {
 		t.Fatalf("Upsert: %v", err)
@@ -179,7 +174,7 @@ func TestGetForUser_Timeout_IncrementsMetric(t *testing.T) {
 	repo := newQueueStateRepo(t, timingOutQuerier{}, m, clock.Now)
 
 	err := runWithGuard(t, func() error {
-		_, err := repo.GetForUser(t.Context(), testUser())
+		_, err := repo.GetForUser(t.Context(), playbacktest.NewUser())
 		return errtest.Surface(err)
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -197,7 +192,7 @@ func TestEraseForUser_ClientCancel_RecordsNoTimeout(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if err := repo.EraseForUser(ctx, testUser()); err == nil {
+	if err := repo.EraseForUser(ctx, playbacktest.NewUser()); err == nil {
 		t.Fatal("precondition: a canceled context must surface an error")
 	}
 	if m.queueStateOpTimedOut != 0 {
@@ -208,7 +203,7 @@ func TestEraseForUser_ClientCancel_RecordsNoTimeout(t *testing.T) {
 func TestGetForUser_CorruptStoredRepeatMode_MapsToServerFault(t *testing.T) {
 	repo := newQueueStateRepo(t, rowQuerier{row: corruptRow{repeatMode: "sideways"}}, silentQueueStateMetrics{}, clock.Now)
 
-	_, err := repo.GetForUser(t.Context(), testUser())
+	_, err := repo.GetForUser(t.Context(), playbacktest.NewUser())
 	assertServerFault(t, err)
 }
 
@@ -216,14 +211,14 @@ func TestGetForUser_StoredQueueExceedsMax_MapsToServerFault(t *testing.T) {
 	oversized := make([]string, maxQueueLength+1)
 	repo := newQueueStateRepo(t, rowQuerier{row: corruptRow{repeatMode: "off", trackIds: oversized}}, silentQueueStateMetrics{}, clock.Now)
 
-	_, err := repo.GetForUser(t.Context(), testUser())
+	_, err := repo.GetForUser(t.Context(), playbacktest.NewUser())
 	assertServerFault(t, err)
 }
 
 func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
 	repo := newQueueStateRepo(t, newFakeStore(), silentQueueStateMetrics{}, clock.Now)
 	invalid := &domain.QueueState{
-		UserId:       testUser(),
+		UserId:       playbacktest.NewUser(),
 		TrackIds:     []domain.TrackID{"only-track"},
 		NaturalOrder: []domain.TrackID{"only-track"},
 		CurrentIdx:   7,
@@ -267,7 +262,7 @@ func TestQueueStateOp_Deadline(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			q := &deadlineQuerier{}
-			if err := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).EraseForUser(t.Context(), testUser()); err != nil {
+			if err := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).EraseForUser(t.Context(), playbacktest.NewUser()); err != nil {
 				t.Fatalf("EraseForUser: %v", err)
 			}
 			if q.left > tt.want || q.left < tt.want-time.Second {
@@ -403,7 +398,7 @@ func (r boolsRow) Scan(dest ...any) error {
 func testPosition(t *testing.T) *domain.QueuePosition {
 	t.Helper()
 	p, err := newQueuePosition(domain.QueuePosition{
-		UserId: testUser(), CurrentIdx: 3, CurrentTrackId: trk("t4"), PositionMs: 61000,
+		UserId: playbacktest.NewUser(), CurrentIdx: 3, CurrentTrackId: playbacktest.Track("t4"), PositionMs: 61000,
 	})
 	if err != nil {
 		t.Fatalf("NewQueuePosition: %v", err)
@@ -441,7 +436,7 @@ func TestUpdatePosition_RejectsInvariantViolatingLiteral(t *testing.T) {
 	q := &positionQuerier{applied: true, matched: true}
 	repo := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now)
 
-	err := repo.UpdatePosition(t.Context(), &domain.QueuePosition{UserId: testUser(), CurrentIdx: -1, CurrentTrackId: "t1"})
+	err := repo.UpdatePosition(t.Context(), &domain.QueuePosition{UserId: playbacktest.NewUser(), CurrentIdx: -1, CurrentTrackId: "t1"})
 
 	var invalid *domain.ValidationError
 	if !errors.As(err, &invalid) {
@@ -464,11 +459,6 @@ func TestUpdatePosition_Timeout_IncrementsMetric(t *testing.T) {
 	}
 }
 
-func captureLogs(t *testing.T) *logging.Capture {
-	t.Helper()
-	return logging.CaptureJSON(t, slog.LevelDebug)
-}
-
 type faultingQuerier struct {
 	cause error
 }
@@ -484,7 +474,7 @@ func (q faultingQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row
 func userPosition(t *testing.T, userId ids.UserId) *domain.QueuePosition {
 	t.Helper()
 	p, err := newQueuePosition(domain.QueuePosition{
-		UserId: userId, CurrentIdx: 3, CurrentTrackId: trk("t4"), PositionMs: 61000,
+		UserId: userId, CurrentIdx: 3, CurrentTrackId: playbacktest.Track("t4"), PositionMs: 61000,
 	})
 	if err != nil {
 		t.Fatalf("NewQueuePosition: %v", err)
@@ -514,11 +504,11 @@ var queueStateOps = []struct {
 func TestQueueStateOp_UnclassifiedFailure_IsReturnedAndNotLogged(t *testing.T) {
 	for _, tt := range queueStateOps {
 		t.Run(tt.op, func(t *testing.T) {
-			logs := captureLogs(t)
+			logs := playbacktest.CaptureLogs(t)
 			dbDown := errors.New("connection refused")
 			repo := newQueueStateRepo(t, faultingQuerier{cause: dbDown}, silentQueueStateMetrics{}, clock.Now)
 
-			err := tt.call(t, repo, testUser())
+			err := tt.call(t, repo, playbacktest.NewUser())
 
 			if !errors.Is(err, dbDown) {
 				t.Fatalf("err = %v, want the fault returned to the caller, which logs it once", err)
@@ -536,7 +526,7 @@ func TestQueueStateOp_NonTransientDriverErrorHasTheStorageKind(t *testing.T) {
 			driverErr := &pgconn.PgError{Code: "23505"}
 			repo := newQueueStateRepo(t, faultingQuerier{cause: driverErr}, silentQueueStateMetrics{}, clock.Now)
 
-			err := tt.call(t, repo, testUser())
+			err := tt.call(t, repo, playbacktest.NewUser())
 
 			if !errors.Is(err, domain.ErrQueueStateStorage) || errors.Is(err, domain.ErrQueueStateUnavailable) {
 				t.Fatalf("err = %v, want the storage kind and not unavailable", err)
@@ -556,7 +546,7 @@ func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 		{outcome: "op timeout", act: func(t *testing.T) {
 			repo := newQueueStateRepo(t, timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
 			err := runWithGuard(t, func() error {
-				return repo.Upsert(t.Context(), emptyQueueState(testUser()))
+				return repo.Upsert(t.Context(), emptyQueueState(playbacktest.NewUser()))
 			})
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("precondition: err = %v, want context.DeadlineExceeded", err)
@@ -566,13 +556,13 @@ func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 			repo := newQueueStateRepo(t, timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			if err := repo.EraseForUser(ctx, testUser()); !errors.Is(err, context.Canceled) {
+			if err := repo.EraseForUser(ctx, playbacktest.NewUser()); !errors.Is(err, context.Canceled) {
 				t.Fatalf("precondition: err = %v, want context.Canceled", err)
 			}
 		}},
 		{outcome: "no stored queue", act: func(t *testing.T) {
 			repo := newQueueStateRepo(t, newFakeStore(), silentQueueStateMetrics{}, clock.Now)
-			state, err := repo.GetForUser(t.Context(), testUser())
+			state, err := repo.GetForUser(t.Context(), playbacktest.NewUser())
 			if state != nil || !errors.Is(err, domain.ErrQueueStateNotFound) {
 				t.Fatalf("precondition: an absent queue reads as ErrQueueStateNotFound, got (%v, %v)", state, err)
 			}
@@ -580,7 +570,7 @@ func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.outcome, func(t *testing.T) {
-			logs := captureLogs(t)
+			logs := playbacktest.CaptureLogs(t)
 
 			tt.act(t)
 
@@ -592,13 +582,13 @@ func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 }
 
 func TestUpsert_FailureCarriesNoQueueContents(t *testing.T) {
-	logs := captureLogs(t)
+	logs := playbacktest.CaptureLogs(t)
 	repo := newQueueStateRepo(t, faultingQuerier{cause: errors.New("connection refused")}, silentQueueStateMetrics{}, clock.Now)
 	const privateSourceId = "search:mac demarco"
 	const privateTrackId = "3b9c77e4-5d1a-4f0e-9c2b-7a6e1f4d8c30"
 	state, err := domain.NewQueueState(domain.QueueStateInput{
-		UserId:     testUser(),
-		TrackIds:   []domain.TrackID{trk("a"), privateTrackId},
+		UserId:     playbacktest.NewUser(),
+		TrackIds:   []domain.TrackID{playbacktest.Track("a"), privateTrackId},
 		CurrentIdx: 1,
 		RepeatMode: domain.RepeatOff,
 		SourceId:   privateSourceId,
@@ -637,7 +627,7 @@ func failingRepo(t *testing.T, err error) ports.QueueStateRepository {
 }
 
 func TestEraseForUser_DeadlineExceeded_IsUnavailable(t *testing.T) {
-	err := failingRepo(t, context.DeadlineExceeded).EraseForUser(t.Context(), testUser())
+	err := failingRepo(t, context.DeadlineExceeded).EraseForUser(t.Context(), playbacktest.NewUser())
 
 	if !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("err = %v, want ErrQueueStateUnavailable", err)
@@ -663,7 +653,7 @@ func TestQueueStateOp_TransientClassification(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := failingRepo(t, tc.err).EraseForUser(t.Context(), testUser())
+			err := failingRepo(t, tc.err).EraseForUser(t.Context(), playbacktest.NewUser())
 			if got := errors.Is(err, domain.ErrQueueStateUnavailable); got != tc.want {
 				t.Fatalf("unavailable = %v, want %v (err %v)", got, tc.want, err)
 			}
@@ -672,7 +662,7 @@ func TestQueueStateOp_TransientClassification(t *testing.T) {
 }
 
 func TestGetForUser_TransientFailureIsNotCorruptState(t *testing.T) {
-	_, err := failingRepo(t, context.DeadlineExceeded).GetForUser(t.Context(), testUser())
+	_, err := failingRepo(t, context.DeadlineExceeded).GetForUser(t.Context(), playbacktest.NewUser())
 
 	if errors.Is(err, domain.ErrCorruptStoredState) || !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("err = %v, want unavailable and not corrupt", err)
@@ -691,10 +681,10 @@ func TestRunOp_TransientFault_CountsTransientNotTimeout(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := newQueueStateRepo(t, failingStore{err: &pgconn.PgError{Code: "57P01"}}, m, clock.Now)
 
-	if err := repo.Upsert(t.Context(), emptyQueueState(testUser())); !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if err := repo.Upsert(t.Context(), emptyQueueState(playbacktest.NewUser())); !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("Upsert = %v, want ErrQueueStateUnavailable", err)
 	}
-	if _, err := repo.GetForUser(t.Context(), testUser()); !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if _, err := repo.GetForUser(t.Context(), playbacktest.NewUser()); !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("GetForUser = %v, want ErrQueueStateUnavailable", err)
 	}
 	if m.transientFailures != 2 || m.queueStateOpTimedOut != 0 {
@@ -708,7 +698,7 @@ func TestRunOp_ClientCancelAndNoRows_MoveNoFailureCounter(t *testing.T) {
 			m := &recordingMetrics{}
 			repo := newQueueStateRepo(t, failingStore{err: cause}, m, clock.Now)
 
-			_, _ = repo.GetForUser(t.Context(), testUser())
+			_, _ = repo.GetForUser(t.Context(), playbacktest.NewUser())
 
 			if m.transientFailures != 0 || m.staleWrites != 0 {
 				t.Fatalf("transient = %d, stale = %d; want 0 and 0", m.transientFailures, m.staleWrites)
@@ -720,7 +710,7 @@ func TestRunOp_ClientCancelAndNoRows_MoveNoFailureCounter(t *testing.T) {
 func TestStaleAndMismatchedSaves_CountStaleWrites(t *testing.T) {
 	m := &recordingMetrics{}
 	stale := newQueueStateRepo(t, tagQuerier{tag: "INSERT 0 0"}, m, clock.Now)
-	if err := stale.Upsert(t.Context(), emptyQueueState(testUser())); !errors.Is(err, domain.ErrStaleQueueWrite) {
+	if err := stale.Upsert(t.Context(), emptyQueueState(playbacktest.NewUser())); !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("Upsert = %v, want ErrStaleQueueWrite", err)
 	}
 	mismatch := newQueueStateRepo(t, &positionQuerier{}, m, clock.Now)
@@ -846,7 +836,7 @@ func ownerScanDeadline(t *testing.T) time.Duration {
 func requestDeadline(t *testing.T) time.Duration {
 	t.Helper()
 	q := &deadlineQuerier{}
-	_ = newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).EraseForUser(t.Context(), testUser())
+	_ = newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).EraseForUser(t.Context(), playbacktest.NewUser())
 	return q.left
 }
 

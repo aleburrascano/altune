@@ -4,6 +4,7 @@ import (
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/service"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
@@ -50,7 +51,7 @@ func TestNewNowPlayingReader_RefusesANilTrackSource(t *testing.T) {
 }
 
 func TestNowPlayingReader_FindsTheUsersTrackByItsCanonicalId(t *testing.T) {
-	user := testUser()
+	user := playbacktest.NewUser()
 	stored := &ports.NowPlayingTrack{Id: ids.TrackIdFromUUID(ids.Real()), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
 	reader := newNowPlayingReader(t, trackShelf{user: user, track: stored})
 
@@ -62,8 +63,8 @@ func TestNowPlayingReader_FindsTheUsersTrackByItsCanonicalId(t *testing.T) {
 }
 
 func TestNowPlayingReader_AMalformedIdIsNotFoundWithAWarning(t *testing.T) {
-	logs := captureLogs(t)
-	user := testUser()
+	logs := playbacktest.CaptureLogs(t)
+	user := playbacktest.NewUser()
 	reader := newNowPlayingReader(t, trackShelf{user: user, track: &ports.NowPlayingTrack{}})
 
 	track, err := reader.Lookup(logging.ContextWithSubjectUser(t.Context(), user.String()), user, "not-a-uuid")
@@ -87,10 +88,10 @@ func TestNowPlayingReader_PassesTheSourcesKnownAnswersThrough(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			logs := captureLogs(t)
+			logs := playbacktest.CaptureLogs(t)
 			reader := newNowPlayingReader(t, trackShelf{err: tc.source})
 
-			track, err := reader.Lookup(t.Context(), testUser(), domain.TrackID(ids.Real().String()))
+			track, err := reader.Lookup(t.Context(), playbacktest.NewUser(), domain.TrackID(ids.Real().String()))
 
 			if !errors.Is(err, tc.want) || track != nil {
 				t.Fatalf("Lookup = (%v, %v), want no track and %v", track, err, tc.want)
@@ -106,7 +107,7 @@ func TestNowPlayingReader_WrapsAnyOtherSourceError(t *testing.T) {
 	rowError := errors.New("acquisition status no longer parses")
 	reader := newNowPlayingReader(t, trackShelf{err: rowError})
 
-	track, err := reader.Lookup(t.Context(), testUser(), domain.TrackID(ids.Real().String()))
+	track, err := reader.Lookup(t.Context(), playbacktest.NewUser(), domain.TrackID(ids.Real().String()))
 
 	if !errors.Is(err, rowError) || track != nil {
 		t.Fatalf("Lookup = (%v, %v), want no track and the source's error kept in the chain", track, err)

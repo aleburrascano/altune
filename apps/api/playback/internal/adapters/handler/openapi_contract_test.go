@@ -3,6 +3,7 @@ package handler_test
 import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/apispec"
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
@@ -188,7 +189,7 @@ func maybeNil(t *rapid.T, label string) []domain.TrackID {
 
 func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T) {
 	spec := playbackSpec(t)
-	lookups := []nowPlayingReader{absentNowPlaying{}, artworkNowPlaying{}, bareNowPlaying{}, failingNowPlaying{}}
+	lookups := []nowPlayingReader{&playbacktest.NowPlaying{}, artworkNowPlaying{}, bareNowPlaying{}, failingNowPlaying{}}
 	sources := []string{"", "library", "search", "search:radiohead", "playlist:5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11:Road+trip", "mixtape:7"}
 
 	rapid.Check(t, func(rt *rapid.T) {
@@ -202,7 +203,7 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 			NaturalOrder: maybeNil(rt, "natural_order"),
 		}}
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
-		h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, repo, lookup, clock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
+		h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, repo, lookup, clock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 		rec := httptest.NewRecorder()

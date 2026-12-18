@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"altune/api/playback/internal/domain"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"encoding/json"
@@ -30,7 +31,7 @@ func TestNewQueueState_Validation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			state, err := domain.NewQueueState(domain.QueueStateInput{
-				UserId:     testUser(),
+				UserId:     playbacktest.NewUser(),
 				TrackIds:   tt.trackIds,
 				CurrentIdx: tt.currentIdx,
 				PositionMs: tt.positionMs,
@@ -101,7 +102,7 @@ func TestNewQueueState_BoundsQueueLength(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := domain.NewQueueState(domain.QueueStateInput{
-				UserId:       testUser(),
+				UserId:       playbacktest.NewUser(),
 				TrackIds:     tt.trackIds,
 				NaturalOrder: tt.naturalOrder,
 			}, clock.Now())
@@ -126,15 +127,15 @@ func TestNewQueueState_BoundsStringLength(t *testing.T) {
 	}{
 		{
 			name:  "oversized trackIds element rejected",
-			input: domain.QueueStateInput{UserId: testUser(), TrackIds: []domain.TrackID{domain.TrackID(huge)}},
+			input: domain.QueueStateInput{UserId: playbacktest.NewUser(), TrackIds: []domain.TrackID{domain.TrackID(huge)}},
 		},
 		{
 			name:  "oversized naturalOrder element rejected",
-			input: domain.QueueStateInput{UserId: testUser(), TrackIds: []domain.TrackID{"a"}, NaturalOrder: []domain.TrackID{domain.TrackID(huge)}},
+			input: domain.QueueStateInput{UserId: playbacktest.NewUser(), TrackIds: []domain.TrackID{"a"}, NaturalOrder: []domain.TrackID{domain.TrackID(huge)}},
 		},
 		{
 			name:  "oversized sourceId rejected",
-			input: domain.QueueStateInput{UserId: testUser(), SourceId: domain.SourceID(huge)},
+			input: domain.QueueStateInput{UserId: playbacktest.NewUser(), SourceId: domain.SourceID(huge)},
 		},
 	}
 
@@ -152,7 +153,7 @@ func TestNewQueueState_BoundsStringLength(t *testing.T) {
 func TestNewQueueState_AcceptsStringAtMaxLength(t *testing.T) {
 	atLimit := "search:" + strings.Repeat("a", maxQueueStringBytes-len("search:"))
 	_, err := domain.NewQueueState(domain.QueueStateInput{
-		UserId:   testUser(),
+		UserId:   playbacktest.NewUser(),
 		SourceId: domain.SourceID(atLimit),
 	}, clock.Now())
 	if err != nil {
@@ -167,15 +168,15 @@ func TestNewQueueState_RejectsNulBytes(t *testing.T) {
 	}{
 		{
 			name:  "nul in trackIds",
-			input: domain.QueueStateInput{UserId: testUser(), TrackIds: []domain.TrackID{"a\x00b"}, CurrentIdx: 0},
+			input: domain.QueueStateInput{UserId: playbacktest.NewUser(), TrackIds: []domain.TrackID{"a\x00b"}, CurrentIdx: 0},
 		},
 		{
 			name:  "nul in naturalOrder",
-			input: domain.QueueStateInput{UserId: testUser(), TrackIds: []domain.TrackID{"a"}, NaturalOrder: []domain.TrackID{"x\x00y"}},
+			input: domain.QueueStateInput{UserId: playbacktest.NewUser(), TrackIds: []domain.TrackID{"a"}, NaturalOrder: []domain.TrackID{"x\x00y"}},
 		},
 		{
 			name:  "nul in sourceId",
-			input: domain.QueueStateInput{UserId: testUser(), SourceId: "playlist:pid:na\x00me"},
+			input: domain.QueueStateInput{UserId: playbacktest.NewUser(), SourceId: "playlist:pid:na\x00me"},
 		},
 	}
 
@@ -244,7 +245,7 @@ func TestQueueInvariants_ErrorNamesTheOffendingField(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			in := tt.input
-			in.UserId = testUser()
+			in.UserId = playbacktest.NewUser()
 			_, constructErr := domain.NewQueueState(in, clock.Now())
 			validateErr := stateFromInput(in).Validate()
 
@@ -268,7 +269,7 @@ func TestQueueInvariants_ErrorNamesTheOffendingField(t *testing.T) {
 
 func TestNewQueueState_RejectsEmptyCurrentTrackId(t *testing.T) {
 	_, err := domain.NewQueueState(domain.QueueStateInput{
-		UserId:     testUser(),
+		UserId:     playbacktest.NewUser(),
 		TrackIds:   []domain.TrackID{"a", ""},
 		CurrentIdx: 1,
 	}, clock.Now())
@@ -279,7 +280,7 @@ func TestNewQueueState_RejectsEmptyCurrentTrackId(t *testing.T) {
 }
 
 func TestQueueState_Validate_RejectsEmptyCurrentTrackId(t *testing.T) {
-	state := &domain.QueueState{UserId: testUser(), TrackIds: []domain.TrackID{""}, CurrentIdx: 0}
+	state := &domain.QueueState{UserId: playbacktest.NewUser(), TrackIds: []domain.TrackID{""}, CurrentIdx: 0}
 
 	if err := state.Validate(); err == nil {
 		t.Fatal("expected the pre-write check to reject an empty current-track id")
@@ -357,7 +358,7 @@ func assertOneCodePerCause(t *testing.T, codeOfCause map[string]string) {
 
 func rejectedState(in domain.QueueStateInput) func() error {
 	return func() error {
-		in.UserId = testUser()
+		in.UserId = playbacktest.NewUser()
 		_, err := domain.NewQueueState(in, clock.Now())
 		return errtest.Surface(err)
 	}
@@ -365,7 +366,7 @@ func rejectedState(in domain.QueueStateInput) func() error {
 
 func TestNewQueueState_StoresTrackIdsInCanonicalForm(t *testing.T) {
 	state, err := domain.NewQueueState(domain.QueueStateInput{
-		UserId:       testUser(),
+		UserId:       playbacktest.NewUser(),
 		TrackIds:     []domain.TrackID{"3F2504E0-4F89-11D3-9A0C-0305E82C3301", "{6ba7b810-9dad-11d1-80b4-00c04fd430c8}"},
 		NaturalOrder: []domain.TrackID{"urn:uuid:6ba7b810-9dad-11d1-80b4-00c04fd430c8", "3f2504e04f8911d39a0c0305e82c3301"},
 		Shuffled:     true,
@@ -374,10 +375,10 @@ func TestNewQueueState_StoresTrackIdsInCanonicalForm(t *testing.T) {
 		t.Fatalf("NewQueueState: %v", err)
 	}
 
-	if got := joinIDs(state.TrackIds); got != canonicalTrackA+","+canonicalTrackB {
+	if got := playbacktest.JoinTrackIds(state.TrackIds); got != canonicalTrackA+","+canonicalTrackB {
 		t.Errorf("TrackIds = %s, want the canonical lowercase form", got)
 	}
-	if got := joinIDs(state.NaturalOrder); got != canonicalTrackB+","+canonicalTrackA {
+	if got := playbacktest.JoinTrackIds(state.NaturalOrder); got != canonicalTrackB+","+canonicalTrackA {
 		t.Errorf("NaturalOrder = %s, want the canonical lowercase form", got)
 	}
 }
@@ -431,7 +432,7 @@ func TestNewQueueState_RejectsGarbageTrackIds(t *testing.T) {
 }
 
 func TestNewQueueState_UnshuffledQueueMayOmitNaturalOrder(t *testing.T) {
-	state, err := domain.NewQueueState(domain.QueueStateInput{UserId: testUser(), TrackIds: []domain.TrackID{canonicalTrackA, canonicalTrackB}}, clock.Now())
+	state, err := domain.NewQueueState(domain.QueueStateInput{UserId: playbacktest.NewUser(), TrackIds: []domain.TrackID{canonicalTrackA, canonicalTrackB}}, clock.Now())
 	if err != nil {
 		t.Fatalf("an unshuffled queue with no natural order must still save: %v", err)
 	}
@@ -501,7 +502,7 @@ func TestNewQueueState_AcceptsEveryQueueTheClientsSave(t *testing.T) {
 				t.Fatalf("ParseRepeatMode(%q): %v", sent.Repeat, err)
 			}
 			in := domain.QueueStateInput{
-				UserId:       testUser(),
+				UserId:       playbacktest.NewUser(),
 				TrackIds:     specTracks(t, sent.TrackIds),
 				CurrentIdx:   sent.CurrentIndex,
 				PositionMs:   sent.PositionMs,
