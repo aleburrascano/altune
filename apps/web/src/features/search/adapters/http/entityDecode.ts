@@ -94,13 +94,13 @@ function parseUnreleasedHit(value: unknown, at: string): UnreleasedHit {
 
 export function parseUnreleasedSearch(value: unknown): readonly UnreleasedHit[] {
   const fields = fieldsOf(value, 'unreleased');
-  return listOrNone(fields.items, 'unreleased.items', parseUnreleasedHit);
+  return listOf(fields.items, 'unreleased.items', parseUnreleasedHit);
 }
 
 export function parseUnreleasedList(value: unknown): UnreleasedList {
   const fields = fieldsOf(value, 'unreleased');
   return {
-    items: listOrNone(fields.items, 'unreleased.items', parseUnreleasedHit),
+    items: listOf(fields.items, 'unreleased.items', parseUnreleasedHit),
     pending: flagOf(fields.pending, 'unreleased.pending'),
   };
 }

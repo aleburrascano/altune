@@ -287,6 +287,36 @@ describe('an unreleased track found by a search', () => {
     expect(failure).toMatchObject({ at: `unreleased.items[0].${at}` });
   });
 
+  it.each([
+    ['no list', undefined],
+    ['a list that is not a list', 'night'],
+  ])('refuses a search reply with %s of items, naming the field', async (_case, items) => {
+    const { search } = httpSearchPorts([
+      jsonReply(STATUS_OK, { ...unreleasedSearchResponseFactory.build(), items }),
+    ]);
+
+    const failure = await search.searchUnreleased('night').catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ContractError);
+    expect(failure).toMatchObject({ at: 'unreleased.items' });
+  });
+
+  it.each([
+    ['no list', undefined],
+    ['a list that is not a list', 'night'],
+  ])('refuses an artist reply with %s of items, naming the field', async (_case, items) => {
+    const { detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, { ...unreleasedResponseFactory.build(), items }),
+    ]);
+
+    const failure = await detail
+      .artistUnreleased(SOURCE, 'Ada', '')
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ContractError);
+    expect(failure).toMatchObject({ at: 'unreleased.items' });
+  });
+
   it('has no artist name when the server sent a null artist', async () => {
     const { search } = httpSearchPorts([
       jsonReply(STATUS_OK, {
