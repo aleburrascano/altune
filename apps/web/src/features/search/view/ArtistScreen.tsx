@@ -13,6 +13,7 @@ import { DetailHeader } from '@features/search/view/detail/Header';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
+import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection, ListCaptions } from '@features/search/view/hit/ListSection';
 import { HitNotes } from '@features/search/view/hit/Notes';
@@ -85,7 +86,7 @@ function ReleaseSections({ view, actions, onRetry }: ReleaseSectionsProps) {
 
 function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
   const { detail } = useSearchPorts();
-  const { actions, failure, notice } = useRowActions();
+  const { actions, failed, notice } = useRowActions();
   const content = useQuery(artistContentOptions(detail, source));
   const subject = subjectOf(source);
   useDetailSession(hit.kind, subject);
@@ -113,7 +114,8 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         <div className="detail-actions">
           <HitControls hit={hit} actions={actions} size="hero" />
         </div>
-        <ActionMessages failure={failure} notice={notice} />
+        <ActionMessages failure={null} notice={notice} />
+        <FailedActionNotices failed={failed} />
       </DetailHeader>
       <Facts facts={artistFacts(hit)} />
       <Bio text={hit.details.bio} />

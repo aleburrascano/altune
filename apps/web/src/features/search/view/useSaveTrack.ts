@@ -3,6 +3,8 @@ import { toNewTrack } from '@features/search/core/newTrack';
 import { saveStateOf } from '@features/search/core/owned';
 import { searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import type { FailedAction } from '@features/search/view/useFailedActions';
+import { useFailedActions } from '@features/search/view/useFailedActions';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
@@ -33,11 +35,18 @@ const NO_KEYS: readonly string[] = [];
 export interface SaveControl {
   isBusy: (hit: Hit) => boolean;
   save: (hit: Hit) => void;
-  failure: string | null;
+  failed: readonly FailedAction[];
 }
 
 function saveKeyOf(hit: Hit): string {
   return hit.identityKey ?? hit.favoriteKey;
+}
+
+function saveFailureText(hit: Hit, error: unknown): string {
+  const words = isRetry(hit)
+    ? strings.search.save.retry.item.failed
+    : strings.search.save.item.failed;
+  return words({ title: hit.title, reason: failureReason(failureKindOf(error)) });
 }
 
 function isRetry(hit: Hit): boolean {
@@ -55,6 +64,7 @@ export function useSaveTrack(searchId: string | null): SaveControl {
   const perform = usePerformAction();
   const [busy, setBusy] = useState(NO_KEYS);
   const shown = useRef(new Map<string, () => void>());
+  const failures = useFailedActions();
 
   useEffect(() => {
     for (const key of busy) {
@@ -84,9 +94,11 @@ export function useSaveTrack(searchId: string | null): SaveControl {
     },
     onMutate: (hit) => {
       setBusy((keys) => [...keys, saveKeyOf(hit)]);
+      failures.forget(saveKeyOf(hit));
     },
-    onError: (error) => {
+    onError: (error, hit) => {
       warn('[search] saving a track failed', error);
+      failures.remember(saveKeyOf(hit), saveFailureText(hit, error));
     },
     onSettled: async (savedId, error, hit) => {
       const created = telemetry.journeys.take('add_tapped', `${saveKeyOf(hit)}#created`);
@@ -141,10 +153,6 @@ export function useSaveTrack(searchId: string | null): SaveControl {
       begin(hit);
       mutation.mutate(hit);
     },
-    failure: mutation.isError
-      ? (saveStateOf(mutation.variables) === 'failed'
-          ? strings.search.save.retry.failed
-          : strings.search.save.failed)({ reason: failureReason(failureKindOf(mutation.error)) })
-      : null,
+    failed: failures.failed,
   };
 }

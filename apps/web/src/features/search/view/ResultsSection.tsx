@@ -17,6 +17,7 @@ import {
   resultsOf,
   viewOf,
 } from '@features/search/core/searchView';
+import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { FilterChips } from '@features/search/view/FilterChips';
 import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
@@ -153,7 +154,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   const pages = results.data?.pages ?? NO_PAGES;
   const scrolled = useNextPageEvents(pages.length, pages[0]?.searchId ?? null);
   const first = pages[0];
-  const { actions, failure, notice } = useRowActions(first?.searchId ?? null);
+  const { actions, failed, notice } = useRowActions(first?.searchId ?? null);
   const impressions = useImpressions(first, query);
   const tap = useResultTap(first);
   useSearchEnd(first?.searchId ?? null);
@@ -224,7 +225,8 @@ export function ResultsSection({ query }: ResultsSectionProps) {
         </div>
       )}
       {view !== 'loading' && <FilterChips value={filter} onChange={setFilter} />}
-      <ActionMessages failure={failure} notice={notice} />
+      <ActionMessages failure={null} notice={notice} />
+      <FailedActionNotices failed={failed} />
       {view !== 'loading' && filter === 'all' && (
         <>
           {first?.topResult != null && (

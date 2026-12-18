@@ -48,7 +48,8 @@ interface FavoritesLoadFailedArgs {
   readonly reason: string;
 }
 
-interface FavoritesRemoveFailedArgs {
+interface FavoritesRemoveItemFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
@@ -363,7 +364,13 @@ interface SearchFavoriteAddLabelArgs {
   readonly title: string;
 }
 
-interface SearchFavoriteFailedArgs {
+interface SearchFavoriteItemFailedArgs {
+  readonly title: string;
+  readonly reason: string;
+}
+
+interface SearchFavoriteRemoveFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
@@ -477,11 +484,13 @@ interface SearchSaveAddLabelArgs {
   readonly title: string;
 }
 
-interface SearchSaveFailedArgs {
+interface SearchSaveItemFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
-interface SearchSaveRetryFailedArgs {
+interface SearchSaveRetryItemFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
@@ -1027,8 +1036,10 @@ export const strings = {
       status: 'Loading favourites…',
     },
     remove: {
-      failed: (a: FavoritesRemoveFailedArgs) =>
-        `Couldn't remove the favourite. ${a.reason} Try again.`,
+      item: {
+        failed: (a: FavoritesRemoveItemFailedArgs) =>
+          `Couldn't remove ${a.title} from your favourites. ${a.reason} Try again.`,
+      },
       label: (a: FavoritesRemoveLabelArgs) => `Remove ${a.title} from favourites`,
     },
     screen: {
@@ -1859,8 +1870,13 @@ export const strings = {
       added: {
         status: 'Favourited',
       },
-      failed: (a: SearchFavoriteFailedArgs) => `Couldn't favourite. ${a.reason} Try again.`,
+      item: {
+        failed: (a: SearchFavoriteItemFailedArgs) =>
+          `Couldn't favourite ${a.title}. ${a.reason} Try again.`,
+      },
       remove: {
+        failed: (a: SearchFavoriteRemoveFailedArgs) =>
+          `Couldn't remove ${a.title} from favourites. ${a.reason} Try again.`,
         label: (a: SearchFavoriteRemoveLabelArgs) => `Remove ${a.title} from favourites`,
       },
     },
@@ -2150,10 +2166,15 @@ export const strings = {
         action: 'Save',
         label: (a: SearchSaveAddLabelArgs) => `Save ${a.title} to your library`,
       },
-      failed: (a: SearchSaveFailedArgs) => `Couldn't save. ${a.reason} Try again.`,
+      item: {
+        failed: (a: SearchSaveItemFailedArgs) => `Couldn't save ${a.title}. ${a.reason} Try again.`,
+      },
       retry: {
         action: 'Retry',
-        failed: (a: SearchSaveRetryFailedArgs) => `Couldn't retry. ${a.reason} Try again.`,
+        item: {
+          failed: (a: SearchSaveRetryItemFailedArgs) =>
+            `Couldn't retry ${a.title}. ${a.reason} Try again.`,
+        },
         label: (a: SearchSaveRetryLabelArgs) => `Retry saving ${a.title}`,
       },
       saved: {

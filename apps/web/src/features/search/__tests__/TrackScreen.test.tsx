@@ -246,7 +246,7 @@ describe('TrackScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: SAVE_BUTTON }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save First Light.");
     await user.click(screen.getByRole('button', { name: SAVE_BUTTON }));
     expect(attempts).toBe(TWO_ATTEMPTS);
   });

@@ -5,12 +5,13 @@ import {
   groupFavorites,
 } from '@features/search/core/favorites';
 import type { FavoriteEntry } from '@features/search/core/hit';
+import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { useFavoritesList } from '@features/search/view/useFavorites';
 import { strings } from '@generated/strings';
 import { ActionButton, ActionLink } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { Icon } from '@shared/icons';
-import { EmptyState, failureReason, Loading, Notice, RetryNotice, Thumb } from '@shared/ui';
+import { EmptyState, failureReason, Loading, RetryNotice, Thumb } from '@shared/ui';
 
 const ICON_PX = 18;
 
@@ -121,7 +122,7 @@ export function FavoritesScreen() {
           onRetry={favorites.reload}
         />
       )}
-      {favorites.failure !== null && <Notice kind="bad">{favorites.failure}</Notice>}
+      <FailedActionNotices failed={favorites.failed} />
       {list !== undefined && (
         <FavoriteGroups
           entries={list.items}

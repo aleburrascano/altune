@@ -7,6 +7,7 @@ import {
   unreleasedAsHit,
   unreleasedCardState,
 } from '@features/search/core/unreleased';
+import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { SaveAction } from '@features/search/view/hit/SaveAction';
 import { VersionsSheet } from '@features/search/view/unreleased/VersionsSheet';
 import { useOriginId } from '@features/search/view/useOriginId';
@@ -160,11 +161,7 @@ export function UnreleasedList({
           />
         ))}
       </ul>
-      {saving.failure !== null && (
-        <p role="alert" className="notice alert">
-          {saving.failure}
-        </p>
-      )}
+      <FailedActionNotices failed={saving.failed} />
       {playback.notice !== null && <p role="status">{playback.notice}</p>}
     </>
   );

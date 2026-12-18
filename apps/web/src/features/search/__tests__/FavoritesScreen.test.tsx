@@ -11,7 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 const SERVER_TOTAL = 12;
-const REMOVE_FAILED = "Couldn't remove the favourite.";
+const REMOVE_FAILED = "Couldn't remove Stay from your favourites.";
 const LOAD_FAILED = "Couldn't load your favourites.";
 
 function entryOf(patch: Partial<FavoriteEntry>): FavoriteEntry {

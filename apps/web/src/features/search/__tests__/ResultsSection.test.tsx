@@ -291,7 +291,7 @@ describe('what a person can do with a result', () => {
       await screen.findByRole('button', { name: 'Save First Light to your library' }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save First Light.");
     expect(screen.getByRole('button', { name: 'Save First Light to your library' })).toBeEnabled();
   });
 

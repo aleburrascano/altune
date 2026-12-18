@@ -15,6 +15,7 @@ import type { OwnTone } from '@features/search/view/detail/OwnLine';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
+import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { HitNotes } from '@features/search/view/hit/Notes';
@@ -114,7 +115,7 @@ interface TrackBodyProps {
 
 function TrackBody({ hit, source, backTo }: TrackBodyProps) {
   const { detail } = useSearchPorts();
-  const { actions, failure, notice } = useRowActions();
+  const { actions, failed, notice } = useRowActions();
   const subject = subjectOf(source);
   useDetailSession(hit.kind, subject);
   const related = useQuery(relatedTracksOptions(detail, source));
@@ -154,7 +155,8 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
             </ActionButton>
           )}
         </div>
-        <ActionMessages failure={failure} notice={notice} />
+        <ActionMessages failure={null} notice={notice} />
+        <FailedActionNotices failed={failed} />
         {wrongAlbum.failure !== null && (
           <p role="alert" className="alert">
             {wrongAlbum.failure}

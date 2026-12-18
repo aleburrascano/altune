@@ -480,19 +480,25 @@
     "text": "Couldn't favourite. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["ios"],
+    "why": "The web page names the item in each failed favourite, search.favorite.item.failed and search.favorite.remove.failed"
   },
   "search.save.failed": {
     "text": "Couldn't save. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["ios"],
+    "why": "The web page names the song in each failed save, search.save.item.failed"
   },
   "search.save.retry.failed": {
     "text": "Couldn't retry. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["ios"],
+    "why": "The web page names the song in each failed retry, search.save.retry.item.failed"
   },
   "search.wrongAlbum.failed": {
     "text": "Couldn't send that. {reason} Try again.",
@@ -838,5 +844,41 @@
     },
     "platforms": ["web"],
     "why": "The iOS version list does not link each version yet"
+  },
+  "search.save.item.failed": {
+    "text": "Couldn't save {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed saves at once, so each names its song; iOS words it with search.save.failed on the row"
+  },
+  "search.save.retry.item.failed": {
+    "text": "Couldn't retry {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed retries at once, so each names its song; iOS words it with search.save.retry.failed"
+  },
+  "search.favorite.item.failed": {
+    "text": "Couldn't favourite {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+  },
+  "search.favorite.remove.failed": {
+    "text": "Couldn't remove {title} from favourites. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
   }
 }

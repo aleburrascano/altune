@@ -17,6 +17,7 @@ import { DetailHeader } from '@features/search/view/detail/Header';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
+import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitNotes } from '@features/search/view/hit/Notes';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
@@ -50,7 +51,7 @@ interface AlbumBodyProps {
 
 function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
   const { detail } = useSearchPorts();
-  const { actions, failure, notice } = useRowActions();
+  const { actions, failed, notice } = useRowActions();
   const playback = usePlayback();
   const tracks = useQuery(
     albumTracksOptions(detail, source, { title: hit.title, artist: hit.subtitle }),
@@ -122,7 +123,8 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
         </div>
         {originalYear !== null && <p className="muted">{originalYear}</p>}
         {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
-        <ActionMessages failure={failure} notice={playback.notice ?? notice} />
+        <ActionMessages failure={null} notice={playback.notice ?? notice} />
+        <FailedActionNotices failed={failed} />
       </DetailHeader>
       <Facts facts={albumFacts(hit, enrichment)} />
       {detailsDegraded(enrichment) && (
