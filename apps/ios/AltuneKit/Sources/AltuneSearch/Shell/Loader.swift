@@ -55,6 +55,8 @@ public final class Loader<Value: Sendable> {
 @MainActor
 final class AcquisitionPoll {
     static let interval: TimeInterval = 5
+    static let budgetSeconds: TimeInterval = 180
+    static let maximumLooks = Int(budgetSeconds / interval)
 
     private let clock: any WallClock
     private var task: Task<Void, Never>?
@@ -69,10 +71,12 @@ final class AcquisitionPoll {
     ) {
         guard task == nil, isAcquiring() else { return }
         task = Task { [weak self, clock] in
-            while !Task.isCancelled, isAcquiring() {
+            var looks = 0
+            while !Task.isCancelled, isAcquiring(), looks < Self.maximumLooks {
                 let deadline = clock.now().addingTimeInterval(Self.interval)
                 guard (try? await clock.sleep(until: deadline)) != nil else { return }
                 await refresh()
+                looks += 1
             }
             if !Task.isCancelled { self?.task = nil }
         }

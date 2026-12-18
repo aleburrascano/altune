@@ -14,6 +14,26 @@ struct ResultsRefreshTests {
         return model.results
     }
 
+    @Test("a download is looked at for 3 minutes, and a look again starts the 3 minutes over")
+    func pollStopsAfterItsBudget() async throws {
+        let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
+        await rig.search.onSearch { _ in Fixture.page([pending]) }
+        let model = try #require(await results())
+
+        for _ in 0..<36 {
+            try await rig.clock.waitForSleepers(1)
+            rig.clock.advance(by: 5)
+        }
+        await model.waitForPollingToEnd()
+        let looked = await rig.search.log.calls.filter(\.isSearch).count
+
+        #expect(looked == 37)
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+        await model.refresh()
+        try await rig.clock.waitForSleepers(1)
+        #expect(rig.clock.pendingDeadlines.count == 1)
+    }
+
     @Test("a look again reads as many pages as were shown, in order")
     func refreshReadsEveryShownPage() async throws {
         let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
