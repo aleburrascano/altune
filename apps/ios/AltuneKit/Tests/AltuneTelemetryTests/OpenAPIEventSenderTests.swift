@@ -146,8 +146,12 @@ struct OpenAPIEventSenderTests {
         let open = sent.filter { $0.path == "/v1/public/telemetry/events" }
         #expect(open.count == 2)
         #expect(open.allSatisfy { $0.authorization == nil })
-        let started = try JSONDecoder().decode(JSONValue.self, from: Data(open[0].body.utf8))
-        #expect(started["type"] == .string("signin_submitted"))
+        let openBodies = try open.map {
+            try JSONDecoder().decode(JSONValue.self, from: Data($0.body.utf8))
+        }
+        #expect(Set(openBodies.map { $0["type"].text }) == ["signin_submitted", "failure_shown"])
+        let started = try #require(
+            openBodies.first { $0["type"] == .string("signin_submitted") })
         #expect(started["correlation_id"].text == journey.correlationID)
         #expect(started["payload"]["session_id"].isNull)
         let closed = try #require(sent.first { $0.path == "/v1/telemetry/events" })

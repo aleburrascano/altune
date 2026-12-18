@@ -5,8 +5,20 @@ import AltuneTelemetry
 import AltuneTelemetryTesting
 import AltuneTestSupport
 import Foundation
-import Synchronization
 import Testing
+
+private final class Collected: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [ClientEvent] = []
+
+    var events: [ClientEvent] {
+        lock.withLock { stored }
+    }
+
+    func add(_ event: ClientEvent) {
+        lock.withLock { stored.append(event) }
+    }
+}
 
 private actor SlowFirstLoadStore: OutboxStore {
     private let inner = InMemoryOutboxStore()
@@ -34,12 +46,12 @@ private actor SlowFirstLoadStore: OutboxStore {
 struct TelemetryRecorderTests {
     @Test("every screen is enqueued, signed in or not")
     func screensRecord() {
-        let seen = Mutex<[ClientEvent]>([])
-        let recorder = TelemetryRecorder { event in seen.withLock { $0.append(event) } }
+        let seen = Collected()
+        let recorder = TelemetryRecorder { event in seen.add(event) }
 
         for screen in Screen.allCases { recorder.screenView(screen) }
 
-        let recorded = seen.withLock { $0 }.compactMap { event -> String? in
+        let recorded = seen.events.compactMap { event -> String? in
             guard case .string(let name)? = event.payload?["screen"] else { return nil }
             return name
         }
@@ -48,38 +60,38 @@ struct TelemetryRecorderTests {
 
     @Test("an action is recorded as action_performed with its name")
     func actionPerformed() {
-        let seen = Mutex<[ClientEvent]>([])
+        let seen = Collected()
         let recorder = TelemetryRecorder(
             actionEvent: { ClientEvent.buildActionPerformed(action: $0) },
-            send: { event in seen.withLock { $0.append(event) } })
+            send: { event in seen.add(event) })
 
         recorder.perform(.appShellTabSelect)
 
-        let events = seen.withLock { $0 }
+        let events = seen.events
         #expect(events.map(\.type) == [.actionPerformed])
         #expect(events.first?.payload == ["action": .string("app-shell.tab.select")])
     }
 
     @Test("an action sends nothing until its event is wired")
     func actionWaitsForItsEvent() {
-        let seen = Mutex<[ClientEvent]>([])
-        let recorder = TelemetryRecorder { event in seen.withLock { $0.append(event) } }
+        let seen = Collected()
+        let recorder = TelemetryRecorder { event in seen.add(event) }
 
         recorder.perform(.appShellTabSelect)
 
-        #expect(seen.withLock { $0 }.isEmpty)
+        #expect(seen.events.isEmpty)
     }
 
     @Test("a journey an action begins sends its start and ends once with the same id")
     func journeyFromAction() {
-        let seen = Mutex<[ClientEvent]>([])
-        let recorder = TelemetryRecorder { event in seen.withLock { $0.append(event) } }
+        let seen = Collected()
+        let recorder = TelemetryRecorder { event in seen.add(event) }
 
         let journey = recorder.begin { ClientEvent.beginSigninSubmitted(env: $0) }
         recorder.record(ClientEvent.endSessionEstablished(journey: journey))
         recorder.record(ClientEvent.endSessionEstablished(journey: journey))
 
-        let events = seen.withLock { $0 }
+        let events = seen.events
         #expect(events.map(\.type) == [.signinSubmitted, .sessionEstablished])
         #expect(events[0].correlationID == journey.correlationID)
         #expect(events[1].correlationID == journey.correlationID)
