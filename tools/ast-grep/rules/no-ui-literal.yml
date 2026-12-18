@@ -370,6 +370,7 @@ files:
   - apps/ios/Altune/Screens/Components/IconButton.swift
   - apps/ios/Altune/Screens/Components/Notices.swift
   - apps/ios/Altune/Screens/Components/PillButtonStyle.swift
+  - apps/ios/Altune/Screens/Components/SearchBox.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsBar.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsComposition.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsEnvironment.swift
@@ -410,7 +411,6 @@ files:
   - apps/ios/Altune/Screens/Search/Detail/LibraryTracksSection.swift
   - apps/ios/Altune/Screens/Search/Detail/TrackScreen.swift
   - apps/ios/Altune/Screens/Search/Discover/RecentSearchesView.swift
-  - apps/ios/Altune/Screens/Search/Discover/SearchBox.swift
   - apps/ios/Altune/Screens/Search/Discover/SuggestionsList.swift
   - apps/ios/Altune/Screens/Search/DiscoverScreen.swift
   - apps/ios/Altune/Screens/Search/Results/AllResultsView.swift
