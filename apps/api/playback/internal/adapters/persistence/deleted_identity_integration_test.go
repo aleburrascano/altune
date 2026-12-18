@@ -9,25 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func identityStoreTx(t *testing.T) pgx.Tx {
-	t.Helper()
-	ctx := t.Context()
-	tx := dbtest.Tx(t)
-
-	var existing *string
-	if err := tx.QueryRow(ctx, `SELECT to_regclass('auth.users')::text`).Scan(&existing); err != nil {
-		t.Fatalf("look up the identity store: %v", err)
-	}
-	if existing != nil {
-		t.Skip("auth.users is the real identity store here; this test will not write to it")
-	}
-	if _, err := tx.Exec(ctx, `CREATE SCHEMA auth; CREATE TABLE auth.users (id UUID PRIMARY KEY);
-		CREATE VIEW public.auth_user_ids AS SELECT id FROM auth.users`); err != nil {
-		t.Fatalf("create the identity store: %v", err)
-	}
-	return tx
-}
-
 func storeQueueOf(t *testing.T, tx pgx.Tx, owner ids.UserId) {
 	t.Helper()
 	_, err := tx.Exec(t.Context(),
@@ -48,7 +29,7 @@ func registerIdentity(t *testing.T, tx pgx.Tx, owner ids.UserId) {
 func TestPostgresDeletedIdentityRepository_KeepsTheListerContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	contracttest.DeletedUserDataListerContract(t, func(t *testing.T) contracttest.DeletedUserDataSubject {
-		tx := identityStoreTx(t)
+		tx := dbtest.TxWithIdentityStore(t)
 		if _, err := tx.Exec(t.Context(), `DELETE FROM playback_queue_state`); err != nil {
 			t.Fatalf("clear queue states: %v", err)
 		}

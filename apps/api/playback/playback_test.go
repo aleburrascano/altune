@@ -6,7 +6,6 @@ import (
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/telemetry"
-	"altune/api/shared/timingtest"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -107,13 +106,6 @@ type savedQueue struct {
 	} `json:"current_track"`
 }
 
-func dropQueueStateOnCleanup(t *testing.T, pool *pgxpool.Pool, user ids.UserId) {
-	t.Helper()
-	t.Cleanup(func() {
-		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID())
-	})
-}
-
 func mountedRoutes(t *testing.T, module *playback.Module) chi.Router {
 	t.Helper()
 	router := chi.NewRouter()
@@ -159,14 +151,12 @@ func resumeQueue(t *testing.T, router chi.Router, user ids.UserId) savedQueue {
 
 func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	module, err := playback.New(depsOver(pool, titledTracks{title: "Roygbiv"}))
+	module, err := playback.New(depsOver(dbtest.Tx(t), titledTracks{title: "Roygbiv"}))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	router := mountedRoutes(t, module)
 	user := ids.NewUserId(ids.Real())
-	dropQueueStateOnCleanup(t, pool, user)
 	queue := threeTracks()
 	putQueue(t, router, user, queue)
 
@@ -184,26 +174,9 @@ func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {
 	}
 }
 
-func identityStoreTx(t *testing.T) pgx.Tx {
-	t.Helper()
-	tx := dbtest.Tx(t)
-	var existing *string
-	if err := tx.QueryRow(t.Context(), `SELECT to_regclass('auth.users')::text`).Scan(&existing); err != nil {
-		t.Fatalf("look up the identity store: %v", err)
-	}
-	if existing != nil {
-		t.Skip("auth.users is the real identity store here; this test will not write to it")
-	}
-	if _, err := tx.Exec(t.Context(), `CREATE SCHEMA auth; CREATE TABLE auth.users (id UUID PRIMARY KEY);
-		CREATE VIEW public.auth_user_ids AS SELECT id FROM auth.users`); err != nil {
-		t.Fatalf("create the identity store: %v", err)
-	}
-	return tx
-}
-
 func TestModule_ErasesTheQueueOfADeletedAccountAndKeepsALiveOne(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	tx := identityStoreTx(t)
+	tx := dbtest.TxWithIdentityStore(t)
 	deps := depsOver(tx, titledTracks{title: "Roygbiv"})
 	module, err := playback.New(deps)
 	if err != nil {
