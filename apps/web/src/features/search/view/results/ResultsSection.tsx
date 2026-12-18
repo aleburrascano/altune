@@ -167,7 +167,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   const scrolled = useNextPageEvents(pages.length, pages[0]?.searchId ?? null);
   const first = pages[0];
   const { actions, failed, notice } = useRowActions(first?.searchId ?? null);
-  const impressions = useImpressions(first, query, filter);
+  const impressions = useImpressions(first, query);
   const tap = useResultTap(first);
   useSearchEnd(first?.searchId ?? null);
   const view = viewOf({

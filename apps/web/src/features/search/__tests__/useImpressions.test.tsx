@@ -151,4 +151,25 @@ describe('search impressions', () => {
     expect(madeOnShow).toBe(1);
     expect(visibility.watchersMade()).toBe(1);
   });
+
+  it('watches the rows a kind filter shows', async () => {
+    const visibility = fakeVisibility();
+    const { telemetry } = recordingTelemetry();
+    renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(page('search-1')) },
+        { watchVisibility: visibility.watch },
+      ),
+      PATH,
+      telemetry,
+    );
+    await screen.findByRole('heading', { name: 'Songs' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    const card = await screen.findByRole('region', { name: 'Albums' });
+
+    const shown = card.querySelectorAll('li.sx-card, li.hit');
+    expect(shown.length).toBeGreaterThan(0);
+    expect([...shown].every((row) => visibility.observed().includes(row))).toBe(true);
+  });
 });

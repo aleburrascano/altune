@@ -1,5 +1,6 @@
 import type { Hit } from '@features/search/core/hit';
 import type { SearchPage } from '@features/search/core/resultPage';
+import type { VisibilityWatch } from '@features/search/ports/searchPorts';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import type { ImpressionHit } from '@shared/telemetry';
 import {
@@ -25,16 +26,15 @@ function impressionOf(hit: Hit): ImpressionHit {
 export function useImpressions(
   page: SearchPage | undefined,
   query: string,
-  shownFilter: string,
 ): RefObject<HTMLDivElement> {
   const telemetry = useTelemetry();
   const { watchVisibility } = useSearchPorts();
   const container = useRef<HTMLDivElement>(null);
   const emittedFor = useRef<string | null>(null);
+  const watching = useRef<VisibilityWatch | null>(null);
 
   useEffect(() => {
-    const root = container.current;
-    if (page === undefined || root === null) return;
+    if (page === undefined) return;
     const { searchId, results } = page;
     const idle = !shouldEmitImpression({
       searchId,
@@ -57,15 +57,22 @@ export function useImpressions(
       if (!due) return;
       emittedFor.current = searchId;
       recordImpression(telemetry, searchId, query, results.map(impressionOf));
+      watching.current = null;
       watch.disconnect();
     }, VISIBLE_FROM);
-    root.querySelectorAll(RESULT_ROWS).forEach((row) => {
-      watch.observe(row);
-    });
+    watching.current = watch;
     return () => {
+      watching.current = null;
       watch.disconnect();
     };
-  }, [page, query, shownFilter, telemetry, watchVisibility]);
+  }, [page, query, telemetry, watchVisibility]);
+
+  useEffect(() => {
+    const watch = watching.current;
+    container.current?.querySelectorAll(RESULT_ROWS).forEach((row) => {
+      watch?.observe(row);
+    });
+  });
 
   return container;
 }
