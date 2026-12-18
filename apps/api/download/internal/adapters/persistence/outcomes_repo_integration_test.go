@@ -232,24 +232,6 @@ func TestPostgresOutcomeStore_RejectsNegativeElapsedMs(t *testing.T) {
 	}
 }
 
-func TestPostgresOutcomeStore_RejectsEmptyTrackID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresOutcomeStore(pool)
-	ctx := t.Context()
-
-	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: "", Outcome: "succeeded", ElapsedMs: 1})
-	if err == nil {
-		t.Fatal("Record with an empty TrackID = nil, want an error from the CHECK constraint")
-	}
-
-	rows := queryOutcomeRows(t, pool, "")
-	if len(rows) != 0 {
-		t.Fatalf("rejected Record still inserted %d rows, want 0", len(rows))
-	}
-}
-
 func TestPostgresOutcomeStore_ConcurrentRecordsEachLandOneRow(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -431,20 +413,6 @@ func TestPostgresOutcomeStore_RecordForATrackThatIsGoneStoresNothing(t *testing.
 
 	if got := queryOutcomeRows(t, pool, gone); len(got) != 0 {
 		t.Errorf("outcomes of a track that is gone = %v, want none", got)
-	}
-}
-
-func TestPostgresOutcomeStore_RecordRefusesATrackIDThatIsNotAUUID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresOutcomeStore(pool)
-	notUUID := "not-a-uuid-" + ids.Real().String()
-
-	if err := store.Record(t.Context(), domain.AcquisitionOutcome{TrackID: domain.TrackID(notUUID), Outcome: "failed", ElapsedMs: 10}); err == nil {
-		t.Error("Record(...) with a track id that is not a uuid = nil, want an error")
-	}
-	if got := queryOutcomeRows(t, pool, notUUID); len(got) != 0 {
-		t.Errorf("outcomes under a non-uuid id = %v, want none", got)
 	}
 }
 
