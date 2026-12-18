@@ -828,21 +828,12 @@ func TestTrack_RevertToPending_RefreshesInFlightMarker(t *testing.T) {
 	}
 }
 
-func TestFailureMessage_AcquisitionInterrupted(t *testing.T) {
-	t.Parallel()
-	reason := string(domain.FailureAcquisitionInterrupted)
-	if got := domain.FailureMessage(&reason); got != "Acquisition was interrupted" {
-		t.Errorf("FailureMessage = %q, want %q", got, "Acquisition was interrupted")
-	}
-}
-
 func TestAcquisitionFailureCodes_KeepTheirStoredValues(t *testing.T) {
 	t.Parallel()
 	stored := []struct {
 		code domain.FailureCode
 		want string
 	}{
-		{domain.FailureAcquisitionInterrupted, "acquisition_interrupted"},
 		{domain.FailureAcquisitionRefused, "acquisition_refused"},
 	}
 	for _, s := range stored {

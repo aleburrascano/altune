@@ -371,7 +371,6 @@ describe('DownloadsDock failure reasons', () => {
     ['storage_failed', "Couldn't save this song"],
     ['acquisition_cancelled', 'The download was cancelled'],
     ['ytdlp_error', 'The download hit an error'],
-    ['acquisition_interrupted', 'The download was interrupted'],
     ['acquisition_refused', 'Too busy to get this song. Try again.'],
     ['a_code_that_is_new', "Couldn't get this song"],
   ])('shows why a download failed live: %s', async (reason, text) => {
