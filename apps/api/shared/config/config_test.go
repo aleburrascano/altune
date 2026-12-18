@@ -568,7 +568,7 @@ func setEnv(t *testing.T, vars map[string]string) {
 		"ACQUISITION_CONCURRENCY", "ACQUISITION_DRAIN_BUDGET_SECONDS",
 		"DB_POOL_MAX_CONNS", "PLAYBACK_QUEUE_RATE_EVERY", "PLAYBACK_QUEUE_RATE_BURST", "PLAYBACK_ERASURE_SCAN_TIMEOUT", "PLAYBACK_NOW_PLAYING_LOOKUP_TIMEOUT", "ACQUISITION_FILE_HOST_PAGE_TIMEOUT", "ACQUISITION_DEEZER_PREVIEW_TIMEOUT", "REDIS_POOL_SIZE", "YTDLP_JS_RUNTIME", "YTDLP_REMOTE_COMPONENTS",
 		"ALERT_WEBHOOK_URL", "RESEND_API_KEY", "ALERT_EMAIL_TO",
-		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_ENDPOINT", "ACOUSTID_API_KEY",
 	}
 	for _, k := range envKeys {
 		unsetEnv(t, k)
@@ -582,8 +582,9 @@ func setEnv(t *testing.T, vars map[string]string) {
 
 func validConfigEnv(overrides map[string]string) map[string]string {
 	env := map[string]string{
-		"AUTH_URL":      "https://example.auth.test",
-		"AUTH_JWKS_URL": "https://example.auth.test/auth/v1/.well-known/jwks.json",
+		"AUTH_URL":         "https://example.auth.test",
+		"AUTH_JWKS_URL":    "https://example.auth.test/auth/v1/.well-known/jwks.json",
+		"ACOUSTID_API_KEY": "acoustid-test-key",
 	}
 	for k, v := range overrides {
 		if v == "" {
@@ -1486,6 +1487,38 @@ func TestLoad_AcquisitionConfidenceFloor(t *testing.T) {
 			if cfg.AcquisitionConfidenceFloor != tt.want {
 				t.Errorf("AcquisitionConfidenceFloor = %v, want %v", cfg.AcquisitionConfidenceFloor, tt.want)
 			}
+		})
+	}
+}
+
+func TestLoad_AcoustIDKeyIsRequiredOutsideDevelopment(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     string
+		key     string
+		wantErr bool
+	}{
+		{"production without a key", "production", "", true},
+		{"staging without a key", "staging", "", true},
+		{"test without a key", "test", "", true},
+		{"production with a blank key", "production", "   ", true},
+		{"production with a key", "production", "acoustid-key", false},
+		{"development without a key", "development", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setEnv(t, validConfigEnv(map[string]string{"ENV": tt.env, "MUSICBRAINZ_USER_AGENT": "altune/1 (a@example.com)", "ACOUSTID_API_KEY": tt.key}))
+			if tt.key == "" {
+				unsetEnv(t, "ACOUSTID_API_KEY")
+			}
+
+			_, err := config.Load()
+
+			if !tt.wantErr {
+				requireLoaded(t, err)
+				return
+			}
+			requireErrNaming(t, err, "ACOUSTID_API_KEY")
 		})
 	}
 }
