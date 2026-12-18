@@ -488,6 +488,14 @@
     "platforms": ["ios"],
     "why": "The web page names the song in each failed save, search.save.item.failed"
   },
+  "search.save.refresh.failed": {
+    "text": "Saved. Couldn't show it yet. {reason} Pull down to refresh.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web page reloads its results after a save, so a row never waits on that read"
+  },
   "search.save.retry.failed": {
     "text": "Couldn't retry. {reason} Try again.",
     "args": {

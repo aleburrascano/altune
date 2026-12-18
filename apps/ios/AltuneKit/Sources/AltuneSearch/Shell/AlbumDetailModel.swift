@@ -24,7 +24,10 @@ public final class AlbumDetailModel {
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
         saver = AlbumSaver(library: feature.servers.library, signals: feature.signals)
-        rows.onLibraryChange = { [weak self] _ in await self?.refresh() }
+        rows.onLibraryChange = { [weak self] _ in
+            guard let self else { return nil }
+            return await refresh()
+        }
         saver.onFinished = { [weak self] in await self?.refresh() }
     }
 
@@ -66,12 +69,14 @@ public final class AlbumDetailModel {
         followAcquisitions()
     }
 
-    public func refresh() async {
+    @discardableResult
+    public func refresh() async -> RequestFailure? {
         await resolution.load()
-        async let list: Void = tracks?.refresh() ?? ()
-        async let owned: Void = library?.refresh() ?? ()
-        _ = await (list, owned)
+        async let list = tracks?.refresh()
+        async let owned = library?.refresh()
+        let failures = await [list, owned].map { $0.flatMap { $0 } }
         followAcquisitions()
+        return failures.compactMap { $0 }.first
     }
 
     public func playAll() {

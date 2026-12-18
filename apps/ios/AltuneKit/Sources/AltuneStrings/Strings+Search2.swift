@@ -184,6 +184,7 @@ extension Strings.Search.Results.Tracks.SeeAll {
 
 extension Strings.Search.Save {
     public enum Add {}
+    public enum Refresh {}
     public enum Retry {}
     public enum Saved {}
     public enum Saving {}
@@ -196,6 +197,12 @@ extension Strings.Search.Save.Add {
     public static let action = "Save"
     public static func label(title: String) -> String {
         "Save \(title) to your library"
+    }
+}
+
+extension Strings.Search.Save.Refresh {
+    public static func failed(reason: String) -> String {
+        "Saved. Couldn't show it yet. \(reason) Pull down to refresh."
     }
 }
 
@@ -288,11 +295,4 @@ extension Strings.Search.Unreleased {
 
 extension Strings.Search.Unreleased.Checking {
     public static let status = "Checking for unreleased songs…"
-}
-
-extension Strings.Search.Unreleased.GeniusLookup {
-    public static let action = "Look it up on Genius"
-    public static func label(title: String) -> String {
-        "Look up \(title) on Genius"
-    }
 }

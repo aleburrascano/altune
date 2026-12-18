@@ -27,7 +27,10 @@ public final class ArtistDetailModel {
         ) { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
-        rows.onLibraryChange = { [weak self] _ in await self?.refresh() }
+        rows.onLibraryChange = { [weak self] _ in
+            guard let self else { return nil }
+            return await refresh()
+        }
     }
 
     public var topTracks: ListView {
@@ -58,12 +61,14 @@ public final class ArtistDetailModel {
         _ = await (favorites, artist)
     }
 
-    public func refresh() async {
+    @discardableResult
+    public func refresh() async -> RequestFailure? {
         await resolution.load()
-        async let artist: Void = content.refresh()
-        async let released: Void = unreleased?.refresh() ?? ()
-        async let owned: Void = library?.refresh() ?? ()
-        _ = await (artist, released, owned)
+        async let artist = content.refresh()
+        async let released = unreleased?.refresh()
+        async let owned = library?.refresh()
+        let failures = await [artist] + [released, owned].map { $0.flatMap { $0 } }
+        return failures.compactMap { $0 }.first
     }
 
     private func loadExtras(of hit: Hit) async {

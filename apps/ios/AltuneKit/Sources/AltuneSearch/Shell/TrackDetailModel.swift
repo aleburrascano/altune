@@ -25,7 +25,10 @@ public final class TrackDetailModel {
         wrongAlbum = WrongAlbumModel(
             detail: detail, clock: feature.clock, eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
-        rows.onLibraryChange = { [weak self] _ in await self?.refresh() }
+        rows.onLibraryChange = { [weak self] _ in
+            guard let self else { return nil }
+            return await refresh()
+        }
     }
 
     public var relatedView: ListView {
@@ -44,10 +47,12 @@ public final class TrackDetailModel {
         followAcquisitions()
     }
 
-    public func refresh() async {
+    @discardableResult
+    public func refresh() async -> RequestFailure? {
         await resolution.load()
-        await related.refresh()
+        let failure = await related.refresh()
         followAcquisitions()
+        return failure
     }
 
     public func stopPolling() {

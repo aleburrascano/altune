@@ -49,9 +49,11 @@ struct SaveRefreshTests {
 
         let looking = Task { await results.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        await model.rows.save(Fixture.track("t1"))
+        let saving = Task { await model.rows.save(Fixture.track("t1")) }
+        try await rig.library.log.waitForCalls(1)
         await gate.open()
         await looking.finished()
+        await saving.value
         results.stopPolling()
 
         #expect(await offsets == [0, 0, 0])

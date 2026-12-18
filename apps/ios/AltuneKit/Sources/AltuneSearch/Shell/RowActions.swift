@@ -6,7 +6,8 @@ import Observation
 @MainActor
 @Observable
 public final class RowActions {
-    @ObservationIgnored var onLibraryChange: (@MainActor @Sendable (_ changed: Hit) async -> Void)?
+    @ObservationIgnored var onLibraryChange:
+        (@MainActor @Sendable (_ changed: Hit) async -> RequestFailure?)?
     @ObservationIgnored var originID: @MainActor () -> SearchID?
     @ObservationIgnored private let signals: SearchSignals
 
@@ -177,8 +178,13 @@ public final class RowActions {
                     ? Self.message(error, Strings.Search.Save.Retry.failed(reason:))
                     : Self.message(error, Strings.Search.Save.failed(reason:)))
         }
+        var unread: RequestFailure?
+        if let onLibraryChange { unread = await onLibraryChange(hit) }
         busySaves.remove(key)
-        await onLibraryChange?(hit)
+        if let unread, errors.message(for: .save(key)) == nil {
+            errors.set(
+                .save(key), Self.message(unread, Strings.Search.Save.Refresh.failed(reason:)))
+        }
         if added { signals.rowShowsAdded(key) }
     }
 

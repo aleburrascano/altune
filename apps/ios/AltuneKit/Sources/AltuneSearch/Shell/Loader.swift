@@ -37,12 +37,19 @@ public final class Loader<Value: Sendable> {
         await fetchIntoState()
     }
 
-    public func refresh() async {
-        guard state.value != nil else { return await load() }
+    @discardableResult
+    public func refresh() async -> RequestFailure? {
+        guard state.value != nil else {
+            await load()
+            guard case .failed(let failure) = state else { return nil }
+            return failure
+        }
         do throws(RequestFailure) {
             state = .loaded(try await fetch())
+            return nil
         } catch {
             signals.report(work, about: about, error)
+            return error == .cancelled ? nil : error
         }
     }
 

@@ -30,7 +30,10 @@ public final class SearchModel {
         signals = feature.signals
         recent = RecentSearchesModel(search: feature.servers.search, signals: feature.signals)
         rows = feature.makeRowActions()
-        rows.onLibraryChange = { [weak self] hit in await self?.results?.refresh(after: hit) }
+        rows.onLibraryChange = { [weak self] hit in
+            guard let results = self?.results else { return nil }
+            return await results.refresh(after: hit)
+        }
         rows.originID = { [weak self] in self?.results?.firstPage?.searchID }
     }
 

@@ -1,3 +1,10 @@
+extension Strings.Search.Unreleased.GeniusLookup {
+    public static let action = "Look it up on Genius"
+    public static func label(title: String) -> String {
+        "Look up \(title) on Genius"
+    }
+}
+
 extension Strings.Search.Unreleased.List {
     public enum Finding {}
     public enum Loading {}
