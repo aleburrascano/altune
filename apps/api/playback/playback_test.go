@@ -74,6 +74,7 @@ func TestNew_RefusesDepsMissingARequiredPart(t *testing.T) {
 		"no track source":        func(d *playback.Deps) { d.Tracks = nil },
 		"a zero lookup timeout":  func(d *playback.Deps) { d.NowPlayingLookupTimeout = 0 },
 		"a zero erasure timeout": func(d *playback.Deps) { d.ErasureScanTimeout = 0 },
+		"no queue save limit":    func(d *playback.Deps) { d.QueueSaveLimit = playback.QueueSaveLimit{} },
 	}
 	for name, strip := range cases {
 		t.Run(name, func(t *testing.T) {

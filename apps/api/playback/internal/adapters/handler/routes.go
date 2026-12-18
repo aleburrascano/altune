@@ -35,6 +35,8 @@ func NewQueueHandler(d QueueHandlerDeps) (*QueueHandler, error) {
 		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", ports.ErrCollaboratorRequired)
 	case d.Metrics == nil:
 		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", ports.ErrCollaboratorRequired)
+	case d.Limit.Every <= 0 || d.Limit.Burst < 1:
+		return nil, fmt.Errorf("NewQueueHandler: %w", ErrInvalidQueueSaveLimit)
 	}
 	return &QueueHandler{svc: d.Service, limiter: newUserRateLimiter(d.Limit, d.Clock, d.Metrics)}, nil
 }
