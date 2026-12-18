@@ -118,7 +118,7 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.Candi
 
 const activeRejectionsSQL = `
 SELECT source_key, expected_seconds, reference_mbid FROM download_rejections
-WHERE track_id = $1 AND rejected_at >= $2
+WHERE track_uuid = $1 AND rejected_at >= $2
 ORDER BY source_key`
 
 func scanActiveRejection(row pgx.CollectableRow) (domain.PriorRejection, error) {
@@ -142,7 +142,7 @@ func (s *PostgresRejectionStore) Active(ctx context.Context, trackID ids.TrackId
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	rows, err := s.pool.Query(ctx, activeRejectionsSQL, trackID.String(), since)
+	rows, err := s.pool.Query(ctx, activeRejectionsSQL, trackID.UUID(), since)
 	if err != nil {
 		return nil, storeFailure("list active acquisition rejections", err)
 	}

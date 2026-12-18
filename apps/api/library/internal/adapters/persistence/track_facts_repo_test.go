@@ -5,7 +5,7 @@ import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/librarytest"
 	"altune/api/shared/dbtest"
-	"altune/api/shared/timingtest"
+	"altune/api/shared/ids"
 	"testing"
 )
 
@@ -13,18 +13,15 @@ func TestPostgresTrackFactsRepo_ReadsTheLatestSucceededOutcome(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackFactsRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := t.Context()
-	trackId := librarytest.NewTrackId()
+	trackId := seedTrackForDB(ctx, t, pool, ids.NewUserId(ids.Real()))
 	key := trackId.UUID().String()
-	t.Cleanup(func() {
-		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM download_outcomes WHERE track_id = $1`, key)
-	})
 
 	if _, found, err := repo.LatestAcquisitionFacts(ctx, trackId); err != nil || found {
 		t.Fatalf("a track with no outcome = (found %v, err %v), want none", found, err)
 	}
 
-	insert := `INSERT INTO download_outcomes (track_id, outcome, elapsed_ms, stage_ms, source_codec, source_kbps, target_seconds, measured_seconds, stored_bytes, completed_at)
-		VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10::timestamptz)`
+	insert := `INSERT INTO download_outcomes (track_id, track_uuid, outcome, elapsed_ms, stage_ms, source_codec, source_kbps, target_seconds, measured_seconds, stored_bytes, completed_at)
+		VALUES ($1::text, $1::text::uuid, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10::timestamptz)`
 	rows := []struct {
 		outcome string
 		elapsed int64
