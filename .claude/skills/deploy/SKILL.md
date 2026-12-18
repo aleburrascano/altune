@@ -91,7 +91,7 @@ Migration `052_app_role_grants.sql` gives the app role its rights and default pr
 ```bash
 bash deploy/ops/db-role.sh create <staging|production>    # once per tier: role, password from openssl rand, URL stored in .env.migrate.<tier>
 bash deploy/ops/db-role.sh switch <staging|production>    # DATABASE_URL -> app role; backup .env.<tier>.bak-approle-<stamp> keeps the old line commented out; then release the running sha
-bash deploy/ops/db-role.sh check <staging|production>     # after every deploy: app URL is not the migrator, DDL and TRUNCATE are refused, no web role holds a table privilege
+bash deploy/ops/db-role.sh check <staging|production>     # after every deploy: app URL is not the migrator, DDL and TRUNCATE are refused, no anon, authenticated or service_role role exists (prod has none)
 bash deploy/ops/db-role.sh unswitch <staging|production>  # roll back: restore the old DATABASE_URL from the newest backup, then release
 bash deploy/ops/db-role.sh drop <staging|production>      # roll back further: revoke and drop the role (refused while the app env uses it)
 ```

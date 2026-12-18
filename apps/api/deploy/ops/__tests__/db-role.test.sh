@@ -84,11 +84,8 @@ start_postgres() {
     wait_for_postgres "$RUN_ID"
 }
 
-build_hosted_auth_like_schema() {
+build_prod_like_schema() {
     docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres <<SQL || exit 1
-CREATE ROLE anon NOLOGIN;
-CREATE ROLE authenticated NOLOGIN;
-CREATE ROLE service_role NOLOGIN;
 CREATE ROLE "$MIGRATOR" LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD 'pw';
 CREATE DATABASE app OWNER "$MIGRATOR";
 SQL
@@ -103,7 +100,6 @@ GRANT SELECT ON auth.users TO "$MIGRATOR";
 SQL
     local file
     as_migrator -c "CREATE TABLE schema_migrations (version text PRIMARY KEY)" || exit 1
-    as_migrator -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role" || exit 1
     for file in $(cd "$WORK/api" && printf '%s\n' migrations/*.sql | sort -V); do
         docker exec -i -e PGPASSWORD=pw "$RUN_ID" psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$MIGRATOR" -d app -f "/api/$file" >/dev/null ||
             { printf 'FAIL: %s did not apply\n' "$file"; exit 1; }
@@ -223,8 +219,6 @@ test_app_rights() {
     check "no account was deleted" 1 "$(docker exec -i "$RUN_ID" psql -X -q -At -U postgres -d app -c 'SELECT count(*) FROM auth.users')"
     check "the app role cannot DROP" "ERROR" "$(as_app -c 'DROP TABLE later_table' | cut -d: -f1 | head -1)"
     check "the app role cannot read the migration tracker" "ERROR" "$(as_app -c 'SELECT * FROM schema_migrations' | cut -d: -f1 | head -1)"
-    check "anon holds nothing on a table created after 052" 0 \
-        "$(as_migrator -c "SELECT count(*) FROM information_schema.role_table_grants WHERE grantee = 'anon' AND table_name = 'later_table'")"
 }
 
 test_check_catches_a_broken_grant() {
@@ -252,10 +246,6 @@ test_check_catches_a_broken_grant() {
     check "check fails when the app role may create tables" 1 "$?"
     check_out "the failure names the DDL" "could run: CREATE TABLE in public"
     as_migrator -c "REVOKE CREATE ON SCHEMA public FROM \"$APP\""
-    as_migrator -c "GRANT SELECT ON public.tracks TO anon"
-    in_vm check staging
-    check "check fails when anon holds a table privilege" 1 "$?"
-    as_migrator -c "REVOKE ALL ON public.tracks FROM anon"
     in_vm check staging
     check "check passes again once repaired" 0 "$?"
 }
@@ -338,13 +328,20 @@ test_a_tier_can_name_its_own_app_role() {
     check_out "the refusal names the value" "bad APP_ROLE"
 }
 
-test_check_passes_on_a_cluster_without_web_roles() {
+test_check_refuses_any_web_role() {
     printf 'MIGRATE_DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\nAPP_ROLE=altune_prod_app\n' "$MIGRATOR" >"$WORK/api/.env.migrate.production"
-    docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres -d app \
-        -c "DROP OWNED BY anon, authenticated, service_role" -c "DROP ROLE anon, authenticated, service_role" || exit 1
     in_vm check production
-    check "check passes when anon, authenticated and service_role do not exist" 0 "$?"
-    check_out "the grants check still ran" "the app role has no superuser, createrole, createdb"
+    check "check passes on a cluster that, like prod, has no anon, authenticated or service_role" 0 "$?"
+    local web_role
+    for web_role in anon authenticated service_role; do
+        as_superuser -c "CREATE ROLE $web_role NOLOGIN" >/dev/null
+        in_vm check production
+        check "check fails when $web_role exists" 1 "$?"
+        check_out "the refusal names the web roles" "FAILED: no Supabase web role (anon, authenticated, service_role) exists on the cluster"
+        as_superuser -c "DROP ROLE $web_role" >/dev/null
+    done
+    in_vm check production
+    check "check passes again once the web role is gone" 0 "$?"
 }
 
 test_usage_errors() {
@@ -358,7 +355,7 @@ test_usage_errors() {
 }
 
 start_postgres
-build_hosted_auth_like_schema
+build_prod_like_schema
 test_create
 test_grants_then_switch_then_check
 test_app_rights
@@ -366,7 +363,7 @@ test_check_catches_a_broken_grant
 test_unswitch_and_drop
 test_pooler_suffix_follows_the_migrator_user
 test_a_tier_can_name_its_own_app_role
-test_check_passes_on_a_cluster_without_web_roles
+test_check_refuses_any_web_role
 test_usage_errors
 
 if [ "$FAILURES" -gt 0 ]; then
