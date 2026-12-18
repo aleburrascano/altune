@@ -1,5 +1,6 @@
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
 import type { Telemetry } from '@shared/telemetry';
+import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { recordingTelemetry, typesOf } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -82,5 +83,44 @@ describe('the events a save sends', () => {
         payload: { tap_to_state_ms: TAP_TO_RENDER_MS },
       });
     });
+  });
+});
+
+describe('two saves in flight', () => {
+  it('shows the error of the first save when it fails after the second one saved', async () => {
+    const first = hitOf();
+    const second = hitOf({ title: 'Dawn', identityKey: 'track-key-2', favoriteKey: 'fav-2' });
+    const firstAnswer = deferred<undefined>();
+    const saved: string[] = [];
+    const user = renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(pageOf({ results: [first, second] })) },
+        {
+          library: {
+            addTrack: (track) =>
+              track.title === first.title
+                ? firstAnswer.promise.then(() => Promise.reject(new Error('down')))
+                : Promise.resolve({ id: 'track-2', status: 'pending' as const }).then((reply) => {
+                    saved.push(track.title);
+                    return reply;
+                  }),
+            retryDownload: () => Promise.resolve(),
+          },
+        },
+      ),
+      PATH,
+    );
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Save First Light to your library' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save Dawn to your library' }));
+    await waitFor(() => {
+      expect(saved).toEqual(['Dawn']);
+    });
+    firstAnswer.resolve(undefined);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save First Light.");
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 });

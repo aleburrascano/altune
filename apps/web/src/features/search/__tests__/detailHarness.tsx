@@ -1,7 +1,6 @@
 import type {
   DetailPort,
   FavoritesPort,
-  Hit,
   LibraryPort,
   PlaybackPort,
   SearchPort,
@@ -10,13 +9,14 @@ import type {
 import {
   AlbumScreen,
   ArtistScreen,
-  SEARCH_PATH,
   SEARCH_ROUTE_PATTERNS,
   SearchProvider,
   TopMatchButton,
   TrackScreen,
   UnreleasedScreen,
 } from '@features/search';
+import type { Hit } from '@features/search/core/hit';
+import { SEARCH_PATH } from '@shared/routes';
 import type { Telemetry } from '@shared/telemetry';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -40,6 +40,7 @@ export const PLAYER_NOTICE = 'Player coming soon';
 export function portsResolving(hit: Hit, patch: PortPatch = {}): SearchPorts {
   const base = fakeSearchPorts();
   return {
+    ...base,
     search: {
       ...base.search,
       search: () => Promise.resolve(pageOf({ results: [hit] })),

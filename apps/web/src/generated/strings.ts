@@ -48,7 +48,8 @@ interface FavoritesLoadFailedArgs {
   readonly reason: string;
 }
 
-interface FavoritesRemoveFailedArgs {
+interface FavoritesRemoveItemFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
@@ -363,12 +364,23 @@ interface SearchFavoriteAddLabelArgs {
   readonly title: string;
 }
 
-interface SearchFavoriteFailedArgs {
+interface SearchFavoriteItemFailedArgs {
+  readonly title: string;
+  readonly reason: string;
+}
+
+interface SearchFavoriteRemoveFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
 interface SearchFavoriteRemoveLabelArgs {
   readonly title: string;
+}
+
+interface SearchFeaturingLineBodyArgs {
+  readonly artist: string;
+  readonly guests: string;
 }
 
 interface SearchHitPreviewLabelArgs {
@@ -379,12 +391,22 @@ interface SearchLibraryCountArgs {
   readonly count: number;
 }
 
+interface SearchLibraryPartialStatusArgs {
+  readonly shown: number;
+  readonly total: number;
+}
+
 interface SearchListProviderStatusArgs {
   readonly provider: string;
 }
 
 interface SearchLoadFailedArgs {
   readonly reason: string;
+}
+
+interface SearchNamesMoreBodyArgs {
+  readonly names: string;
+  readonly name: string;
 }
 
 interface SearchOwnedCountBodyArgs {
@@ -418,6 +440,10 @@ interface SearchProviderTimeoutFailedArgs {
 
 interface SearchProviderUnknownFailedArgs {
   readonly provider: string;
+}
+
+interface SearchQueryShortBodyArgs {
+  readonly count: number;
 }
 
 interface SearchRatingUnvotedBodyArgs {
@@ -477,11 +503,13 @@ interface SearchSaveAddLabelArgs {
   readonly title: string;
 }
 
-interface SearchSaveFailedArgs {
+interface SearchSaveItemFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
-interface SearchSaveRetryFailedArgs {
+interface SearchSaveRetryItemFailedArgs {
+  readonly title: string;
   readonly reason: string;
 }
 
@@ -518,6 +546,10 @@ interface SearchUnreleasedBackActionArgs {
   readonly name: string;
 }
 
+interface SearchUnreleasedCountArgs {
+  readonly count: number;
+}
+
 interface SearchUnreleasedGeniusActionArgs {
   readonly title: string;
 }
@@ -528,6 +560,10 @@ interface SearchUnreleasedListFailedArgs {
 
 interface SearchUnreleasedListNoMatchEmptyArgs {
   readonly query: string;
+}
+
+interface SearchUnreleasedLoadFailedArgs {
+  readonly reason: string;
 }
 
 interface SearchUnreleasedOpenLabelArgs {
@@ -1027,8 +1063,10 @@ export const strings = {
       status: 'Loading favourites…',
     },
     remove: {
-      failed: (a: FavoritesRemoveFailedArgs) =>
-        `Couldn't remove the favourite. ${a.reason} Try again.`,
+      item: {
+        failed: (a: FavoritesRemoveItemFailedArgs) =>
+          `Couldn't remove ${a.title} from your favourites. ${a.reason} Try again.`,
+      },
       label: (a: FavoritesRemoveLabelArgs) => `Remove ${a.title} from favourites`,
     },
     screen: {
@@ -1775,6 +1813,9 @@ export const strings = {
       compilations: {
         title: 'Compilations',
       },
+      releases: {
+        title: 'Albums',
+      },
       singles: {
         title: 'Singles and EPs',
       },
@@ -1797,6 +1838,9 @@ export const strings = {
     detail: {
       back: {
         action: 'Back to search',
+      },
+      loading: {
+        status: 'Loading…',
       },
       missing: {
         action: 'Search for it again',
@@ -1859,9 +1903,22 @@ export const strings = {
       added: {
         status: 'Favourited',
       },
-      failed: (a: SearchFavoriteFailedArgs) => `Couldn't favourite. ${a.reason} Try again.`,
+      item: {
+        failed: (a: SearchFavoriteItemFailedArgs) =>
+          `Couldn't favourite ${a.title}. ${a.reason} Try again.`,
+      },
       remove: {
+        failed: (a: SearchFavoriteRemoveFailedArgs) =>
+          `Couldn't remove ${a.title} from favourites. ${a.reason} Try again.`,
         label: (a: SearchFavoriteRemoveLabelArgs) => `Remove ${a.title} from favourites`,
+      },
+      working: {
+        status: 'Updating…',
+      },
+    },
+    featuring: {
+      line: {
+        body: (a: SearchFeaturingLineBodyArgs) => `${a.artist} feat. ${a.guests}`,
       },
     },
     filter: {
@@ -1902,11 +1959,18 @@ export const strings = {
       loading: {
         status: 'Loading your library…',
       },
+      partial: {
+        status: (a: SearchLibraryPartialStatusArgs) =>
+          `Showing the first ${a.shown} of ${a.total} songs.`,
+      },
       title: 'In your library',
     },
     list: {
       circuitOpen: {
         failed: 'The source is paused after repeated errors. Try again later.',
+      },
+      loading: {
+        status: 'Loading…',
       },
       partial: {
         status: 'Some items may be missing.',
@@ -1950,6 +2014,11 @@ export const strings = {
       },
       lyrics: {
         status: 'Lyrics',
+      },
+    },
+    names: {
+      more: {
+        body: (a: SearchNamesMoreBodyArgs) => `${a.names}, ${a.name}`,
       },
     },
     owned: {
@@ -2045,6 +2114,9 @@ export const strings = {
         label: 'Search for songs, albums and artists',
       },
       placeholder: 'Search songs, albums, artists',
+      short: {
+        body: (a: SearchQueryShortBodyArgs) => `Type at least ${a.count} characters to search.`,
+      },
     },
     rating: {
       unvoted: {
@@ -2150,10 +2222,15 @@ export const strings = {
         action: 'Save',
         label: (a: SearchSaveAddLabelArgs) => `Save ${a.title} to your library`,
       },
-      failed: (a: SearchSaveFailedArgs) => `Couldn't save. ${a.reason} Try again.`,
+      item: {
+        failed: (a: SearchSaveItemFailedArgs) => `Couldn't save ${a.title}. ${a.reason} Try again.`,
+      },
       retry: {
         action: 'Retry',
-        failed: (a: SearchSaveRetryFailedArgs) => `Couldn't retry. ${a.reason} Try again.`,
+        item: {
+          failed: (a: SearchSaveRetryItemFailedArgs) =>
+            `Couldn't retry ${a.title}. ${a.reason} Try again.`,
+        },
         label: (a: SearchSaveRetryLabelArgs) => `Retry saving ${a.title}`,
       },
       saved: {
@@ -2224,6 +2301,8 @@ export const strings = {
       checking: {
         status: 'Checking for unreleased songs…',
       },
+      count: (a: SearchUnreleasedCountArgs) =>
+        a.count === 1 ? `${a.count} song` : `${a.count} songs`,
       empty: 'No unreleased songs found.',
       genius: {
         action: (a: SearchUnreleasedGeniusActionArgs) => `Open ${a.title} on Genius`,
@@ -2241,9 +2320,16 @@ export const strings = {
         noMatch: {
           empty: (a: SearchUnreleasedListNoMatchEmptyArgs) => `No matches for “${a.query}”.`,
         },
+        searching: {
+          status: 'Searching these songs…',
+        },
         slow: {
           status: 'This is taking longer than usual.',
         },
+      },
+      load: {
+        failed: (a: SearchUnreleasedLoadFailedArgs) =>
+          `Couldn't load unreleased songs. ${a.reason} Try again.`,
       },
       looking: {
         status: 'Looking for unreleased songs…',
@@ -2276,9 +2362,6 @@ export const strings = {
         status: 'Still checking for unreleased songs. Check back in a moment.',
       },
       title: 'Unreleased',
-      unavailable: {
-        failed: "Unreleased songs aren't available right now.",
-      },
     },
     versions: {
       close: {
@@ -2305,6 +2388,9 @@ export const strings = {
     wrongAlbum: {
       action: 'Wrong album?',
       failed: (a: SearchWrongAlbumFailedArgs) => `Couldn't send that. ${a.reason} Try again.`,
+      sending: {
+        status: 'Sending…',
+      },
       thanks: {
         status: 'Thanks, noted',
       },

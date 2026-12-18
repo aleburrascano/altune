@@ -1,20 +1,23 @@
-import type { FavoriteEntry, HitList, SavedTrack, WrongAlbumReport } from '@features/search';
 import {
   PLAYER_NOTICE,
   portsResolving,
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
+import type { FavoriteEntry } from '@features/search/core/favorites';
+import type { HitList } from '@features/search/core/listView';
+import type { SavedTrack } from '@features/search/core/owned';
+import type { WrongAlbumReport } from '@features/search/ports/searchPorts';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import {
-  deezerOf,
+  creditsOf,
   hitListOf,
   hitOf,
-  musicBrainzOf,
   pageOf,
   recordingPlayback,
+  releaseFactsOf,
 } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -32,7 +35,7 @@ function relatedOf(list: HitList) {
   return { relatedTracks: () => Promise.resolve(list) };
 }
 
-describe('TrackScreen events', () => {
+describe('the events the song page sends', () => {
   it('sends detail_shown, then detail_settled with the related tracks it shows, and detail_left on leaving', async () => {
     const recorded = recordingTelemetry();
     const user = renderDetail(
@@ -57,7 +60,7 @@ describe('TrackScreen events', () => {
   });
 });
 
-describe('TrackScreen', () => {
+describe('the song page', () => {
   it('a11y: the track page has no axe violations', async () => {
     renderDetail(PATH, portsResolving(hitOf({ album: 'Dawn', year: 2021, durationSeconds: 215 })));
     await screen.findByRole('heading', { name: 'First Light' });
@@ -105,6 +108,26 @@ describe('TrackScreen', () => {
       'href',
       '/library/featuring?name=Cy+%26+Co',
     );
+  });
+
+  it('tidies the query in the address before it finds the track again', async () => {
+    const asked: string[] = [];
+    renderDetail(
+      `/track/deezer/100?q=${encodeURIComponent('  first   light  ')}`,
+      portsResolving(UNOWNED, {
+        search: {
+          search: (request) => {
+            asked.push(request.q);
+            return Promise.resolve(pageOf({ results: [UNOWNED] }));
+          },
+        },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    expect(asked).toEqual(['first light']);
   });
 
   it('says it cannot find the track when the page has no search to repeat', async () => {
@@ -221,7 +244,7 @@ describe('TrackScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: SAVE_BUTTON }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save First Light.");
     await user.click(screen.getByRole('button', { name: SAVE_BUTTON }));
     expect(attempts).toBe(TWO_ATTEMPTS);
   });
@@ -270,6 +293,48 @@ describe('TrackScreen', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  it('shows the favourite is being sent until the server answers', async () => {
+    const answer = deferred<undefined>();
+    const ports = portsResolving(UNOWNED, {
+      favorites: {
+        list: () => Promise.resolve({ items: [], total: 0 }),
+        add: () => answer.promise,
+      },
+    });
+    const user = renderDetail(PATH, ports);
+    await screen.findByRole('heading', { name: 'First Light' });
+    await flushPromises();
+
+    await user.click(screen.getByRole('button', { name: 'Favourite' }));
+
+    const working = await screen.findByRole('button', { name: 'Updating…' });
+    expect(working).toHaveAttribute('aria-busy', 'true');
+    expect(working).toBeDisabled();
+    answer.resolve(undefined);
+    expect(await screen.findByRole('button', { name: 'Favourited' })).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  });
+
+  it('shows the wrong-album report is being sent until the server answers', async () => {
+    const answer = deferred<undefined>();
+    const user = renderDetail(
+      PATH,
+      portsResolving(hitOf({ album: 'Wrong One' }), {
+        detail: { reportWrongAlbum: () => answer.promise },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Wrong album?' }));
+
+    const working = screen.getByRole('button', { name: 'Sending…' });
+    expect(working).toHaveAttribute('aria-busy', 'true');
+    expect(working).toBeDisabled();
+    answer.resolve(undefined);
+    expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
   });
 
   it('lists related tracks as links to their own pages', async () => {
@@ -341,7 +406,7 @@ describe('TrackScreen', () => {
       externalId: '100',
       resultSignature: 'sig-1',
     });
-    expect(reports[0]?.eventId).not.toBe('');
+    expect(reports[0]?.eventId).toBe('event-1');
   });
 
   it('sends the search id the page was opened from with the wrong-album report', async () => {
@@ -424,10 +489,10 @@ describe('TrackScreen', () => {
       PATH,
       portsResolving(hitOf({ year: 2021 }), {
         detail: {
-          musicBrainz: () => Promise.resolve(musicBrainzOf({ year: 2019 })),
-          deezer: () =>
+          releaseFacts: () => Promise.resolve(releaseFactsOf({ year: 2019 })),
+          credits: () =>
             Promise.resolve(
-              deezerOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
+              creditsOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
             ),
         },
       }),
@@ -443,8 +508,8 @@ describe('TrackScreen', () => {
       PATH,
       portsResolving(hitOf({ year: 2021 }), {
         detail: {
-          musicBrainz: () => Promise.reject(new Error('down')),
-          deezer: () => Promise.reject(new Error('down')),
+          releaseFacts: () => Promise.reject(new Error('down')),
+          credits: () => Promise.reject(new Error('down')),
         },
       }),
     );

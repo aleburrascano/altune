@@ -3,7 +3,7 @@ import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
-import { failureReason } from '@shared/ui';
+import { failureReason, Notice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -27,10 +27,10 @@ export function TopMatchButton({ name }: TopMatchButtonProps) {
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="stack">
       <ActionButton
         action="featuring.explore"
-        className="button"
+        className="btn"
         disabled={match.isFetching}
         onAct={() => {
           void open();
@@ -41,12 +41,12 @@ export function TopMatchButton({ name }: TopMatchButtonProps) {
           : strings.library.featuring.explore.action({ name })}
       </ActionButton>
       {match.isError && (
-        <p role="alert" className="alert">
+        <Notice kind="bad">
           {strings.search.topMatch.failed({
             name,
             reason: failureReason(failureKindOf(match.error)),
           })}
-        </p>
+        </Notice>
       )}
       {missing && (
         <p role="status" className="muted">

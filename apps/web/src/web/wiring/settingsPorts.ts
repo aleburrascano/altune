@@ -1,5 +1,5 @@
 import { libraryKeys } from '@features/library';
-import { searchKeys } from '@features/search';
+import { searchHistoryChanged } from '@features/search';
 import type { SettingsPorts } from '@features/settings';
 import { createHttpSettingsPort } from '@features/settings';
 import type { ApiClient } from '@shared/apiClient';
@@ -12,7 +12,7 @@ export function createSettingsPorts(client: ApiClient, queries: QueryClient): Se
       void queries.invalidateQueries({ queryKey: libraryKeys.all });
     },
     historyCleared: () => {
-      void queries.invalidateQueries({ queryKey: searchKeys.history });
+      void searchHistoryChanged(queries);
     },
   };
 }

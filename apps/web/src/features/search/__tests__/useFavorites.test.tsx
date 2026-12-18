@@ -1,5 +1,6 @@
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
-import type { FavoriteEntry, FavoriteRef } from '@features/search/core/hit';
+import type { FavoriteEntry, FavoriteRef } from '@features/search/core/favorites';
+import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -58,5 +59,49 @@ describe('favouriting a playlist found in Search', () => {
       ['add', 'playlist'],
       ['remove', 'playlist'],
     ]);
+  });
+});
+
+describe('two favourite toggles in flight', () => {
+  it('undoes only the toggle that failed, keeps the one that worked, and shows the error', async () => {
+    const first = hitOf();
+    const second = hitOf({ title: 'Dawn', identityKey: 'track-key-2', favoriteKey: 'fav-2' });
+    const firstAnswer = deferred<undefined>();
+    const lists = { asked: 0 };
+    const user = renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(pageOf({ results: [first, second] })) },
+        {
+          favorites: {
+            list: () => {
+              lists.asked += 1;
+              return lists.asked === 1
+                ? Promise.resolve({ items: [], total: 0 })
+                : deferred<never>().promise;
+            },
+            add: (ref) =>
+              ref.title === first.title
+                ? firstAnswer.promise.then(() => Promise.reject(new Error('down')))
+                : Promise.resolve(),
+            remove: () => Promise.resolve(),
+          },
+        },
+      ),
+      '/search?q=first+light',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add First Light to favourites' }));
+    await user.click(screen.getByRole('button', { name: 'Add Dawn to favourites' }));
+    firstAnswer.resolve(undefined);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't favourite First Light.");
+    expect(screen.getByRole('button', { name: 'Remove Dawn from favourites' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Add First Light to favourites' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 });

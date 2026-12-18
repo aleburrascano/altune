@@ -1,3 +1,5 @@
+export type { AcquisitionStatus } from '@shared/ui/core/acquisitionText';
+export { acquisitionStatusText } from '@shared/ui/core/acquisitionText';
 export type { FailedText } from '@shared/ui/core/failureReason';
 export { failureReason } from '@shared/ui/core/failureReason';
 export { formatBytes, formatDate, formatDuration } from '@shared/ui/core/format';

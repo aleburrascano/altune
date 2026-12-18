@@ -1,5 +1,4 @@
 import type {
-  AcquisitionStatus,
   AlbumGroup,
   ArtistGroup,
   LibraryTrack,
@@ -10,18 +9,6 @@ import { strings } from '@generated/strings';
 import { formatDate } from '@shared/ui';
 
 const SECONDS_PER_MINUTE = 60;
-
-export function statusText(status: AcquisitionStatus): string {
-  switch (status) {
-    case 'pending':
-      return strings.library.track.pending.status;
-    case 'failed':
-      return strings.library.track.failed.status;
-    case 'ready':
-    case 'unknown':
-      return strings.library.track.ready.status;
-  }
-}
 
 export function failureNote(track: LibraryTrack): string | null {
   if (track.status !== 'failed') return null;

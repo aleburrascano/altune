@@ -1,7 +1,7 @@
 import { hitKey } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
-import { ResultCard } from '@features/search/view/ResultCard';
-import { ResultRow } from '@features/search/view/ResultRow';
+import { ResultCard } from '@features/search/view/hit/ResultCard';
+import { ResultRow } from '@features/search/view/hit/ResultRow';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 

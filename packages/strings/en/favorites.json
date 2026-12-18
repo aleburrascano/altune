@@ -30,6 +30,17 @@
     "text": "Couldn't remove the favourite. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["ios"],
+    "why": "The web list names the item in each failed removal, favorites.remove.item.failed"
+  },
+  "favorites.remove.item.failed": {
+    "text": "Couldn't remove {title} from your favourites. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "The web list can show several failed removals at once, so each names its item; iOS words it with favorites.remove.failed"
   }
 }

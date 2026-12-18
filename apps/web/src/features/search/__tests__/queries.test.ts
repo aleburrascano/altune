@@ -1,11 +1,44 @@
-import { resolveHitOptions } from '@features/search/core/queries';
-import { QueryClient } from '@tanstack/react-query';
-import { fakeSearchPorts, hitOf, pageOf } from '@testing/searchFakes';
-import { describe, expect, it } from 'vitest';
+import type { DetailPort, SearchPort } from '@features/search';
+import {
+  albumTracksOptions,
+  enrichmentOptions,
+  historyOptions,
+  resolveHitOptions,
+  searchHistoryChanged,
+  searchResultsOptions,
+} from '@features/search/core/queries';
+import type { SearchPage } from '@features/search/core/resultPage';
+import type { SearchRequest } from '@features/search/ports/searchPorts';
+import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
+import { fakeSearchPorts, hitListOf, hitOf, pageOf } from '@testing/searchFakes';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SAME_QUERY = 'first light ada artist';
+const PAGE_SIZE = 20;
+const LAST_OFFSET = 200;
+const POLL_MS = 5_000;
+const QUIET_POLLS = 3;
+const TWO_ASKS = 2;
+const RETRY_WINDOW_MS = 60_000;
+const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
+const FIRST_PAGE = { offset: 0, searchId: null };
+const SOURCE = { provider: 'deezer', externalId: '1' };
+const HINT = { title: 'Dawn', artist: null };
+const PENDING_HIT = hitOf({ ownedTrackId: 'lib-1', ownedStatus: 'pending' });
 
-describe('resolveHitOptions', () => {
+function recordingSearch(pages: readonly SearchPage[]) {
+  const requests: SearchRequest[] = [];
+  const port: SearchPort = {
+    ...fakeSearchPorts().search,
+    search: (request) => {
+      requests.push(request);
+      return Promise.resolve(pages[requests.length - 1] ?? pageOf());
+    },
+  };
+  return { port, requests };
+}
+
+describe('finding the result of a detail page again', () => {
   it('keeps two results with the same title and artist apart', async () => {
     const first = hitOf({ sources: [{ provider: 'deezer', externalId: '1' }] });
     const second = hitOf({ sources: [{ provider: 'deezer', externalId: '2' }] });
@@ -25,5 +58,167 @@ describe('resolveHitOptions', () => {
 
     expect(one?.sources[0]?.externalId).toBe('1');
     expect(two?.sources[0]?.externalId).toBe('2');
+  });
+
+  it('asks for the kind of the page only, and never picks a result of another kind', async () => {
+    const artist = hitOf({ kind: 'artist', sources: [SOURCE] });
+    const { port, requests } = recordingSearch([pageOf({ results: [artist] })]);
+
+    const found = await new QueryClient().fetchQuery(
+      resolveHitOptions(port, 'album', SOURCE, SAME_QUERY),
+    );
+
+    expect(found).toBeNull();
+    expect(requests).toEqual([
+      { q: SAME_QUERY, offset: 0, limit: PAGE_SIZE, searchId: null, kinds: ['album'] },
+    ]);
+  });
+});
+
+describe('the pages of a search', () => {
+  it('asks for twenty results of every kind, then the next page where the last one stopped', async () => {
+    const first = pageOf({ hasMore: true, searchId: 's-1', results: [hitOf(), hitOf()] });
+    const { port, requests } = recordingSearch([first, pageOf()]);
+
+    await new QueryClient().fetchInfiniteQuery({ ...searchResultsOptions(port, 'dawn'), pages: 2 });
+
+    expect(requests).toEqual([
+      { q: 'dawn', offset: 0, limit: PAGE_SIZE, searchId: null, kinds: [] },
+      { q: 'dawn', offset: 2, limit: PAGE_SIZE, searchId: 's-1', kinds: [] },
+    ]);
+  });
+
+  it('stops when the server has no more or sent an empty page', () => {
+    const { getNextPageParam } = searchResultsOptions(recordingSearch([]).port, 'dawn');
+    const more = pageOf({ hasMore: true, results: [hitOf()] });
+
+    expect(
+      getNextPageParam(pageOf({ results: [hitOf()] }), [more], FIRST_PAGE, []),
+    ).toBeUndefined();
+    expect(getNextPageParam(pageOf({ hasMore: true }), [more], FIRST_PAGE, [])).toBeUndefined();
+    expect(getNextPageParam(more, [more], FIRST_PAGE, [])).toEqual({
+      offset: 1,
+      searchId: 'search-1',
+    });
+  });
+
+  it('asks for no page past offset 200, the last one the server accepts', () => {
+    const { getNextPageParam } = searchResultsOptions(recordingSearch([]).port, 'dawn');
+    const fullPage = Array.from({ length: PAGE_SIZE }, () => hitOf());
+    const reachesTheEnd = pageOf({
+      hasMore: true,
+      offset: LAST_OFFSET - PAGE_SIZE,
+      results: fullPage,
+    });
+    const atTheEnd = pageOf({ hasMore: true, offset: LAST_OFFSET, results: fullPage });
+
+    expect(getNextPageParam(reachesTheEnd, [reachesTheEnd], FIRST_PAGE, [])).toEqual({
+      offset: LAST_OFFSET,
+      searchId: 'search-1',
+    });
+    expect(getNextPageParam(atTheEnd, [atTheEnd], FIRST_PAGE, [])).toBeUndefined();
+  });
+});
+
+describe('asking again while something downloads', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('asks the results again every five seconds only while a result is downloading', async () => {
+    vi.useFakeTimers();
+    const { port, requests } = recordingSearch([
+      pageOf({ results: [PENDING_HIT] }),
+      pageOf({ results: [hitOf()] }),
+    ]);
+    const observer = new InfiniteQueryObserver(
+      new QueryClient(),
+      searchResultsOptions(port, 'dawn'),
+    );
+
+    const stop = observer.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    const first = requests.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    const afterPoll = requests.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS * QUIET_POLLS);
+    stop();
+
+    expect([first, afterPoll, requests.length]).toEqual([1, TWO_ASKS, TWO_ASKS]);
+  });
+
+  it('asks the album tracks again every five seconds only while a track is downloading', async () => {
+    vi.useFakeTimers();
+    const answers = [hitListOf([PENDING_HIT]), hitListOf([hitOf()])];
+    const asked: number[] = [];
+    const detail: DetailPort = {
+      ...fakeSearchPorts().detail,
+      albumTracks: () => {
+        asked.push(asked.length);
+        return Promise.resolve(answers[asked.length - 1] ?? hitListOf([]));
+      },
+    };
+    const observer = new QueryObserver(new QueryClient(), albumTracksOptions(detail, SOURCE, HINT));
+
+    const stop = observer.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    const first = asked.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    const afterPoll = asked.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS * QUIET_POLLS);
+    stop();
+
+    expect([first, afterPoll, asked.length]).toEqual([1, TWO_ASKS, TWO_ASKS]);
+  });
+});
+
+describe('the enrichment of a detail page', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('asks MusicBrainz and Deezer once each, and does not try again when they fail', async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const detail: DetailPort = {
+      ...fakeSearchPorts().detail,
+      releaseFacts: () => {
+        asked.push('musicbrainz');
+        return Promise.reject(new Error('down'));
+      },
+      credits: () => {
+        asked.push('deezer');
+        return Promise.reject(new Error('down'));
+      },
+    };
+    const options = enrichmentOptions(detail, LOOKUP);
+    const client = new QueryClient();
+    const observers = [
+      new QueryObserver(client, options.releaseFacts),
+      new QueryObserver(client, options.credits),
+    ];
+
+    const stops = observers.map((observer) => observer.subscribe(() => undefined));
+    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
+    stops.forEach((stop) => {
+      stop();
+    });
+
+    expect(asked).toEqual(['musicbrainz', 'deezer']);
+  });
+});
+
+describe('the search history', () => {
+  it('is asked again once a caller says it changed', async () => {
+    const client = new QueryClient();
+    const options = historyOptions(fakeSearchPorts().search);
+    const results = searchResultsOptions(fakeSearchPorts().search, 'dawn');
+    client.setQueryData(options.queryKey, []);
+    client.setQueryData(results.queryKey, { pages: [pageOf()], pageParams: [FIRST_PAGE] });
+
+    await searchHistoryChanged(client);
+
+    expect(client.getQueryState(options.queryKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(results.queryKey)?.isInvalidated).toBe(false);
   });
 });

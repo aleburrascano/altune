@@ -1,10 +1,16 @@
-import type { PlaylistSheetProps, SearchPorts } from '@features/search/ports/searchPorts';
+import type { SearchPorts } from '@features/search/ports/searchPorts';
 import type { ComponentType, ReactNode } from 'react';
 import { createContext, useContext, useState } from 'react';
 
 export interface PlaylistRequest {
   readonly trackIds: readonly string[];
   readonly label: string;
+}
+
+export interface PlaylistSheetProps {
+  readonly trackIds: readonly string[];
+  readonly label: string;
+  readonly onClose: () => void;
 }
 
 const SearchPortsContext = createContext<SearchPorts | null>(null);

@@ -1,5 +1,5 @@
-import type { HistoryEntry } from '@features/search';
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
+import type { HistoryEntry } from '@features/search/core/searchQuery';
 import { recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';

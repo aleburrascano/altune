@@ -1,7 +1,6 @@
-import type { FavoriteKind, Hit, HitSource } from '@features/search/core/hit';
+import type { Hit, HitKind, HitSource } from '@features/search/core/hit';
+import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import { SEARCH_QUERY_PARAM } from '@shared/routes';
-
-export { SEARCH_PATH, searchPath } from '@shared/routes';
 
 export const SEARCH_ROUTE_PATTERNS = {
   track: '/track/:provider/:externalId',
@@ -22,11 +21,9 @@ export function featuringPath(name: string): string {
 
 export type DetailKind = 'track' | 'album' | 'artist';
 
-function detailKindOf(kind: FavoriteKind): DetailKind | null {
+function detailKindOf(kind: HitKind): DetailKind | null {
   return kind === 'track' || kind === 'album' || kind === 'artist' ? kind : null;
 }
-
-const UNKNOWN_PROVIDER = 'unknown';
 
 export function sourceOf(hit: Hit): HitSource | null {
   return (
@@ -48,7 +45,7 @@ export function recoveryQuery(target: Titled): string {
 export const SEARCH_ID_PARAM = 'sid';
 
 interface DetailTarget {
-  readonly kind: FavoriteKind;
+  readonly kind: HitKind;
   readonly title: string;
   readonly subtitle: string | null;
   readonly source: HitSource | null;

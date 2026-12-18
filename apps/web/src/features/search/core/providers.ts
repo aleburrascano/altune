@@ -1,7 +1,36 @@
-import type { ContentFailure, SearchProviderOutcome } from '@features/search/core/hit';
+import type { SearchProviderOutcome } from '@features/search/core/resultPage';
 import { strings } from '@generated/strings';
 
-const NAMES: Readonly<Record<string, string>> = {
+export type ContentFailure =
+  | 'unserved'
+  | 'timeout'
+  | 'rate_limited'
+  | 'circuit_open'
+  | 'error'
+  | 'unknown';
+
+export const UNKNOWN_PROVIDER = 'unknown';
+
+export const KNOWN_PROVIDERS = [
+  'deezer',
+  'musicbrainz',
+  'soundcloud',
+  'itunes',
+  'theaudiodb',
+  'discogs',
+  'youtube',
+  'applemusic',
+  'spotify',
+  'wikidata',
+  'coverartarchive',
+  'fanart',
+  'genius',
+  'ytmusic',
+] as const;
+
+type KnownProvider = (typeof KNOWN_PROVIDERS)[number];
+
+const NAMES: Readonly<Record<KnownProvider, string>> = {
   deezer: strings.search.provider.deezer.title,
   musicbrainz: strings.search.provider.musicbrainz.title,
   soundcloud: strings.search.provider.soundcloud.title,
@@ -18,8 +47,12 @@ const NAMES: Readonly<Record<string, string>> = {
   ytmusic: strings.search.provider.ytmusic.title,
 };
 
+export function isKnownProvider(provider: string): provider is KnownProvider {
+  return KNOWN_PROVIDERS.some((known) => known === provider);
+}
+
 export function providerName(provider: string): string {
-  return NAMES[provider] ?? provider;
+  return isKnownProvider(provider) ? NAMES[provider] : provider;
 }
 
 export function providerNote({ provider, status }: SearchProviderOutcome): string | null {

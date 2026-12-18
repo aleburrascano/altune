@@ -1,5 +1,7 @@
-import type { HitKind, HitList, HitSource, SearchPage } from '@features/search/core/hit';
+import type { HitKind, HitSource } from '@features/search/core/hit';
+import type { HitList } from '@features/search/core/listView';
 import { anyAcquiring } from '@features/search/core/owned';
+import type { SearchPage } from '@features/search/core/resultPage';
 import { detailPath, sameSource } from '@features/search/core/routes';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { pendingPollInterval } from '@features/search/core/unreleased';
@@ -11,10 +13,11 @@ import type {
   LibraryFilter,
   SearchPort,
 } from '@features/search/ports/searchPorts';
+import type { QueryClient } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 const SEARCH_PAGE_SIZE = 20;
-const MAX_SEARCH_PAGES = 25;
+const LAST_SEARCH_OFFSET = 200;
 const SUGGESTION_STALE_MS = 60_000;
 const RESULTS_STALE_MS = 30_000;
 const DETAIL_STALE_MS = 300_000;
@@ -63,11 +66,11 @@ export const searchKeys = {
     source.externalId,
   ],
   topMatch: (name: string) => ['search', 'top-match', name],
-  enrichment: (provider: 'musicbrainz' | 'deezer', lookup: EnrichmentLookup) => [
+  enrichment: (need: 'release-facts' | 'credits', lookup: EnrichmentLookup) => [
     'search',
     'detail',
     'enrichment',
-    provider,
+    need,
     lookup.kind,
     lookup.mbid ?? `${lookup.title}|${lookup.subtitle ?? ''}`,
   ],
@@ -94,11 +97,10 @@ interface PageParam {
 
 const FIRST_PAGE: PageParam = { offset: 0, searchId: null };
 
-function nextPageParam(last: SearchPage, pages: readonly SearchPage[]): PageParam | undefined {
-  if (!last.hasMore || pages.length >= MAX_SEARCH_PAGES || last.results.length === 0) {
-    return undefined;
-  }
-  return { offset: last.offset + last.results.length, searchId: last.searchId };
+function nextPageParam(last: SearchPage): PageParam | undefined {
+  const offset = last.offset + last.results.length;
+  if (!last.hasMore || last.results.length === 0 || offset > LAST_SEARCH_OFFSET) return undefined;
+  return { offset, searchId: last.searchId };
 }
 
 function pollWhileAcquiring(pages: readonly SearchPage[] | undefined): number | false {
@@ -142,6 +144,10 @@ export function historyOptions(port: SearchPort) {
     queryKey: searchKeys.history,
     queryFn: ({ signal }) => port.listHistory(signal),
   });
+}
+
+export function searchHistoryChanged(queries: QueryClient): Promise<void> {
+  return queries.invalidateQueries({ queryKey: searchKeys.history });
 }
 
 export function unreleasedSearchOptions(port: SearchPort, q: string) {
@@ -224,15 +230,15 @@ export function artistUnreleasedOptions(
 
 export function enrichmentOptions(port: DetailPort, lookup: EnrichmentLookup) {
   return {
-    musicBrainz: queryOptions({
-      queryKey: searchKeys.enrichment('musicbrainz', lookup),
-      queryFn: ({ signal }) => port.musicBrainz(lookup, signal),
+    releaseFacts: queryOptions({
+      queryKey: searchKeys.enrichment('release-facts', lookup),
+      queryFn: ({ signal }) => port.releaseFacts(lookup, signal),
       staleTime: ENRICHMENT_STALE_MS,
       retry: false,
     }),
-    deezer: queryOptions({
-      queryKey: searchKeys.enrichment('deezer', lookup),
-      queryFn: ({ signal }) => port.deezer(lookup, signal),
+    credits: queryOptions({
+      queryKey: searchKeys.enrichment('credits', lookup),
+      queryFn: ({ signal }) => port.credits(lookup, signal),
       staleTime: ENRICHMENT_STALE_MS,
       retry: false,
     }),

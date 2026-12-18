@@ -17,7 +17,7 @@ export function DetailGate({ detail, retryAction, children }: DetailGateProps) {
     case 'loading':
       return (
         <div className="sx-wrap">
-          <Loading label={strings.library.loading.status} />
+          <Loading label={strings.search.detail.loading.status} />
         </div>
       );
     case 'failed':

@@ -1,4 +1,5 @@
-import type { HitKind, HitSection } from '@features/search/core/hit';
+import type { HitKind } from '@features/search/core/hit';
+import type { HitSection } from '@features/search/core/resultPage';
 import { strings } from '@generated/strings';
 
 export type ResultsFilter = 'all' | 'track' | 'album' | 'artist' | 'unreleased';

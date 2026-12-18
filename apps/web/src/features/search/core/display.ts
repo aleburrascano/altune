@@ -1,10 +1,6 @@
-import type {
-  FeaturedArtist,
-  Hit,
-  HitKind,
-  RelatedGroup,
-  SuggestionKind,
-} from '@features/search/core/hit';
+import type { FeaturedArtist, Hit, HitKind } from '@features/search/core/hit';
+import type { RelatedGroup } from '@features/search/core/resultPage';
+import type { SuggestionKind } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
 
 export function relatedTitle({ relationship, relatedTo }: RelatedGroup): string {
@@ -89,11 +85,18 @@ export function suggestionLabel(kind: SuggestionKind): string {
   }
 }
 
+function joinNames([first, ...rest]: readonly string[]): string {
+  return rest.reduce((names, name) => strings.search.names.more.body({ names, name }), first ?? '');
+}
+
 function withFeaturing(artist: string, guests: readonly FeaturedArtist[]): string {
   const featured = guests.filter((guest) => guest.role === 'featured').map((guest) => guest.name);
   const others = guests.filter((guest) => guest.role !== 'featured').map((guest) => guest.name);
-  const named = featured.length === 0 ? artist : `${artist} feat. ${featured.join(', ')}`;
-  return others.length === 0 ? named : `${named}, ${others.join(', ')}`;
+  const named =
+    featured.length === 0
+      ? artist
+      : strings.search.featuring.line.body({ artist, guests: joinNames(featured) });
+  return joinNames([named, ...others]);
 }
 
 const NO_GUESTS: readonly FeaturedArtist[] = [];
@@ -102,22 +105,38 @@ export function hitLine(
   hit: Hit,
   guests: readonly FeaturedArtist[] = hit.kind === 'track' ? hit.featuredArtists : NO_GUESTS,
 ): string {
-  const parts: string[] = [kindLabel(hit.kind)];
-  if (hit.subtitle !== null && hit.subtitle !== '' && hit.kind !== 'artist') {
-    parts.push(withFeaturing(hit.subtitle, guests));
-  }
-  if (hit.kind === 'album' && hit.year !== null) parts.push(String(hit.year));
-  if (hit.kind === 'album' && hit.details.secondaryTypes !== null) {
-    parts.push(hit.details.secondaryTypes);
-  }
-  if (hit.details.disambiguation !== null && hit.details.disambiguation !== '') {
-    parts.push(hit.details.disambiguation);
-  }
-  return parts.join(' · ');
+  return [
+    kindLabel(hit.kind),
+    bylineOf(hit, guests),
+    ...albumFacts(hit),
+    textOrNone(hit.details.disambiguation),
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
 }
+
+function textOrNone(text: string | null): string | null {
+  return text === '' ? null : text;
+}
+
+function bylineOf(hit: Hit, guests: readonly FeaturedArtist[]): string | null {
+  const subtitle = textOrNone(hit.subtitle);
+  return subtitle === null || hit.kind === 'artist' ? null : withFeaturing(subtitle, guests);
+}
+
+function albumFacts(hit: Hit): readonly (string | null)[] {
+  if (hit.kind !== 'album') return NO_FACTS;
+  return [hit.year === null ? null : String(hit.year), hit.details.secondaryTypes];
+}
+
+const NO_FACTS: readonly (string | null)[] = [];
 
 export function hitKey(hit: Hit, index: number): string {
   const source = hit.sources[0];
   const identity = source === undefined ? `${hit.title}-${String(index)}` : source.externalId;
   return `${hit.kind}-${source?.provider ?? 'none'}-${identity}`;
+}
+
+export function playlistLabel(title: string, artist: string | null): string {
+  return artist === null || artist === '' ? title : `${title} — ${artist}`;
 }

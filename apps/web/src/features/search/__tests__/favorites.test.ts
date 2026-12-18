@@ -1,5 +1,10 @@
-import { applyFavoriteChange, favoriteEntryOf } from '@features/search/core/favorites';
-import type { FavoriteEntry } from '@features/search/core/hit';
+import type { FavoriteEntry } from '@features/search/core/favorites';
+import {
+  applyFavoriteChange,
+  favoriteEntryOf,
+  favoriteKeysOf,
+  isFavorite,
+} from '@features/search/core/favorites';
 import { hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -14,7 +19,7 @@ const ENTRY: FavoriteEntry = {
   source: null,
 };
 
-describe('favoriteEntryOf', () => {
+describe('the favourite saved for a result', () => {
   it('takes the first source that has an external id', () => {
     const hit = hitOf({
       sources: [
@@ -40,7 +45,7 @@ describe('favoriteEntryOf', () => {
   });
 });
 
-describe('applyFavoriteChange', () => {
+describe('the favourites list after a change', () => {
   it('puts an added favourite first and counts it once', () => {
     const list = { items: [ENTRY], total: TOTAL };
     const added = { ...ENTRY, key: 'new' };
@@ -60,5 +65,18 @@ describe('applyFavoriteChange', () => {
     );
 
     expect(removed).toEqual({ items: [], total: TOTAL - 1 });
+  });
+});
+
+describe('whether a result is a favourite', () => {
+  it('is a favourite only when an entry has the result key', () => {
+    expect(isFavorite(favoriteKeysOf([{ ...ENTRY, key: 'fav-1' }]), hitOf())).toBe(true);
+    expect(isFavorite(favoriteKeysOf([{ ...ENTRY, key: 'fav-2' }]), hitOf())).toBe(false);
+  });
+
+  it('never matches a result with no key, even to an entry with none', () => {
+    expect(isFavorite(favoriteKeysOf([{ ...ENTRY, key: '' }]), hitOf({ favoriteKey: '' }))).toBe(
+      false,
+    );
   });
 });

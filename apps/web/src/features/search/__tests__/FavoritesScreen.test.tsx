@@ -1,6 +1,7 @@
-import type { FavoriteEntry, FavoriteList, SearchPorts } from '@features/search';
+import type { SearchPorts } from '@features/search';
 import { FavoritesScreen, SearchProvider } from '@features/search';
 import { portsWith } from '@features/search/__tests__/searchHarness';
+import type { FavoriteEntry, FavoriteList } from '@features/search/core/favorites';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import { FakePlaylistSheet } from '@testing/playlistSheetFake';
@@ -10,7 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 const SERVER_TOTAL = 12;
-const REMOVE_FAILED = "Couldn't remove the favourite.";
+const REMOVE_FAILED = "Couldn't remove Stay from your favourites.";
 const LOAD_FAILED = "Couldn't load your favourites.";
 
 function entryOf(patch: Partial<FavoriteEntry>): FavoriteEntry {
@@ -66,7 +67,7 @@ const MIXED = listOf([
   entryOf({ key: 'b1', kind: 'album', title: 'Dawn', subtitle: 'Ada Artist' }),
 ]);
 
-describe('FavoritesScreen', () => {
+describe('the favourites page', () => {
   it('shows the server total and groups by kind in a fixed order, keeping the server order inside a group', async () => {
     renderFavorites(portsListing(() => Promise.resolve(listOf(MIXED.items, SERVER_TOTAL))));
 
@@ -179,7 +180,7 @@ describe('FavoritesScreen', () => {
     ).toBeVisible();
   });
 
-  it('shows loading first', () => {
+  it('says it is loading until the list arrives', () => {
     renderFavorites(portsListing(() => new Promise<FavoriteList>(() => undefined)));
 
     expect(screen.getByText('Loading favourites…')).toBeVisible();

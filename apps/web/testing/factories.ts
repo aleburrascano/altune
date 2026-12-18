@@ -363,3 +363,74 @@ export const unreleasedVersionFactory = Factory.define<Schemas['UnreleasedVersio
   extras: {},
   title: 'Demo',
 }));
+
+export const unreleasedItemFactory = Factory.define<Schemas['UnreleasedItemDTO']>(() => ({
+  audio_links: [],
+  best_version_title: '',
+  cover_url: null,
+  extras: {},
+  genius_id: null,
+  genius_url: null,
+  has_media: null,
+  identity_key: 'u-1',
+  off_streaming: false,
+  quality: null,
+  quality_rank: 0,
+  release_date: null,
+  title: 'Lost Demo',
+  tracker_key: null,
+}));
+
+export const unreleasedResponseFactory = Factory.define<Schemas['UnreleasedResponseDTO']>(() => ({
+  items: [],
+  pending: false,
+}));
+
+export const unreleasedSearchItemFactory = Factory.define<Schemas['UnreleasedSearchItemDTO']>(
+  () => ({
+    ...unreleasedItemFactory.build(),
+    artist: { provider: 'deezer', external_id: '1', name: 'Ada Artist' },
+  }),
+);
+
+export const unreleasedSearchResponseFactory = Factory.define<
+  Schemas['UnreleasedSearchResponseDTO']
+>(() => ({ items: [] }));
+
+export const suggestionFactory = Factory.define<Schemas['SuggestionDTO']>(() => ({
+  kind: 'artist',
+  popularity: 1,
+  text: 'Ada Artist',
+}));
+
+export const suggestResponseFactory = Factory.define<Schemas['SuggestResponse']>(() => ({
+  suggestions: [],
+}));
+
+export const searchHistoryItemFactory = Factory.define<Schemas['SearchHistoryItemDTO']>(() => ({
+  executed_at: LONG_AGO,
+  query: 'first light',
+  query_norm: 'first light',
+}));
+
+export const searchHistoryResponseFactory = Factory.define<Schemas['SearchHistoryResponse']>(
+  () => ({ items: [], total: 0 }),
+);
+
+export const artistContentFactory = Factory.define<Schemas['ArtistContentResponseDTO']>(() => ({
+  albums: contentFetchFactory.build(),
+  top_tracks: contentFetchFactory.build(),
+}));
+
+export const providerStatusFactory = Factory.define<Schemas['ProviderStatusDTO']>(() => ({
+  latency_ms: 0,
+  provider: 'deezer',
+  result_count: 0,
+  status: 'ok',
+}));
+
+export const resultSectionFactory = Factory.define<Schemas['ResultSectionDTO']>(() => ({
+  has_more: false,
+  items: [],
+  kind: 'track',
+}));

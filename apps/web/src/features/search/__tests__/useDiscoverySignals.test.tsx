@@ -35,7 +35,7 @@ function page(overrides: Parameters<typeof pageOf>[0] = {}) {
 }
 
 describe('discovery events from the search screen', () => {
-  it('sends result_clicked with the position in the whole list and carries the search id in the link', async () => {
+  it('sends result_picked and result_clicked with the position in the whole list, not in the section, and carries the search id in the link', async () => {
     const { telemetry, events } = recordingTelemetry();
     const user = renderSearch(
       portsWith({ search: () => Promise.resolve(page()) }),
@@ -51,7 +51,7 @@ describe('discovery events from the search screen', () => {
       type: 'result_picked',
       search_id: 'search-1',
       payload: {
-        position: 0,
+        position: 1,
         kind: 'album',
         was_top_result: false,
         via: 'click',

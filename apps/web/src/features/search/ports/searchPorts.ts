@@ -1,22 +1,26 @@
-import type {
-  ArtistContent,
-  DeezerEnrichment,
-  FavoriteList,
-  FavoriteRef,
-  HistoryEntry,
-  HitKind,
-  HitList,
-  HitSource,
-  LibraryTrackPage,
-  MusicBrainzEnrichment,
-  SavedTrack,
-  SearchPage,
-  Suggestion,
-  UnreleasedHit,
-  UnreleasedList,
-  WrongAlbumReport,
-} from '@features/search/core/hit';
+import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
+import type { FavoriteList, FavoriteRef } from '@features/search/core/favorites';
+import type { HitKind, HitSource } from '@features/search/core/hit';
+import type { ArtistContent, HitList } from '@features/search/core/listView';
 import type { NewTrack } from '@features/search/core/newTrack';
+import type {
+  LibraryTrackPage,
+  PlayOrigin,
+  PlayTrack,
+  SavedTrack,
+} from '@features/search/core/owned';
+import type { SearchPage } from '@features/search/core/resultPage';
+import type { HistoryEntry, Suggestion } from '@features/search/core/searchQuery';
+import type { UnreleasedHit, UnreleasedList } from '@features/search/core/unreleased';
+
+export interface WrongAlbumReport {
+  readonly eventId: string;
+  readonly searchId: string | null;
+  readonly kind: HitKind;
+  readonly provider: string | null;
+  readonly externalId: string | null;
+  readonly resultSignature: string | null;
+}
 
 export interface SearchRequest {
   readonly q: string;
@@ -61,8 +65,8 @@ export interface DetailPort {
     q: string,
     signal?: AbortSignal,
   ): Promise<UnreleasedList>;
-  musicBrainz(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<MusicBrainzEnrichment>;
-  deezer(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<DeezerEnrichment>;
+  releaseFacts(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<ReleaseFacts>;
+  credits(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<Credits>;
   reportWrongAlbum(report: WrongAlbumReport): Promise<void>;
   libraryTracks(filter: LibraryFilter, signal?: AbortSignal): Promise<LibraryTrackPage>;
 }
@@ -76,19 +80,6 @@ export interface FavoritesPort {
 export interface LibraryPort {
   addTrack(track: NewTrack): Promise<SavedTrack>;
   retryDownload(trackId: string): Promise<void>;
-}
-
-export interface PlayOrigin {
-  readonly searchId?: string;
-  readonly resultSignature?: string;
-}
-
-export interface PlayTrack extends PlayOrigin {
-  readonly trackId: string;
-  readonly title: string;
-  readonly artist: string | null;
-  readonly artworkUrl: string | null;
-  readonly durationSeconds: number | null;
 }
 
 export interface PreviewRequest extends PlayOrigin {
@@ -110,11 +101,20 @@ export interface PlaybackPort {
   play(request: PlayRequest): PlayOutcome;
 }
 
-export interface PlaylistSheetProps {
-  readonly trackIds: readonly string[];
-  readonly label: string;
-  readonly onClose: () => void;
+export interface VisibilityEntry {
+  readonly isIntersecting: boolean;
+  readonly intersectionRatio: number;
 }
+
+export interface VisibilityWatch {
+  observe(element: Element): void;
+  disconnect(): void;
+}
+
+export type WatchVisibility = (
+  onChange: (entries: readonly VisibilityEntry[]) => void,
+  visibleFrom: number,
+) => VisibilityWatch;
 
 export interface SearchPorts {
   readonly search: SearchPort;
@@ -122,4 +122,6 @@ export interface SearchPorts {
   readonly favorites: FavoritesPort;
   readonly library: LibraryPort;
   readonly playback: PlaybackPort;
+  readonly newEventId: () => string;
+  readonly watchVisibility: WatchVisibility;
 }

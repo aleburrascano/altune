@@ -1,6 +1,39 @@
 import type { Hit } from '@features/search/core/hit';
-import type { PlayTrack } from '@features/search/ports/searchPorts';
 import { strings } from '@generated/strings';
+import type { AcquisitionStatus } from '@shared/ui';
+
+export interface PlayOrigin {
+  readonly searchId?: string;
+  readonly resultSignature?: string;
+}
+
+export interface PlayTrack extends PlayOrigin {
+  readonly trackId: string;
+  readonly title: string;
+  readonly artist: string | null;
+  readonly artworkUrl: string | null;
+  readonly durationSeconds: number | null;
+}
+
+export interface LibraryTrack {
+  readonly id: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string | null;
+  readonly durationSeconds: number | null;
+  readonly status: AcquisitionStatus;
+}
+
+export interface LibraryTrackPage {
+  readonly items: readonly LibraryTrack[];
+  readonly total: number;
+  readonly hasMore: boolean;
+}
+
+export interface SavedTrack {
+  readonly id: string;
+  readonly status: AcquisitionStatus;
+}
 
 export type SaveState = 'add' | 'saving' | 'ready' | 'failed' | 'unknown';
 

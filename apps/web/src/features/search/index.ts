@@ -1,54 +1,28 @@
-export {
-  createHttpDetailPort,
-  createHttpFavoritesPort,
-  createHttpLibraryPort,
-  createHttpSearchPort,
-} from '@features/search/adapters/http/searchHttp';
-export type {
-  ArtistContent,
-  DeezerEnrichment,
-  FavoriteEntry,
-  FavoriteList,
-  HistoryEntry,
-  Hit,
-  HitList,
-  HitSection,
-  HitSource,
-  LibraryTrackPage,
-  MusicBrainzEnrichment,
-  RecordType,
-  SavedTrack,
-  SearchPage,
-  Suggestion,
-  UnreleasedHit,
-  UnreleasedList,
-  UnreleasedVersion,
-  WrongAlbumReport,
-} from '@features/search/core/hit';
-export { NO_DETAILS } from '@features/search/core/hit';
-export { searchKeys } from '@features/search/core/queries';
-export {
-  FAVORITES_PATH,
-  SEARCH_PATH,
-  SEARCH_ROUTE_PATTERNS,
-  searchPath,
-} from '@features/search/core/routes';
+export { createHttpDetailPort } from '@features/search/adapters/http/detailHttp';
+export { createHttpFavoritesPort } from '@features/search/adapters/http/favoritesHttp';
+export { createHttpLibraryPort } from '@features/search/adapters/http/libraryHttp';
+export { createHttpSearchPort } from '@features/search/adapters/http/searchHttp';
+export { searchHistoryChanged } from '@features/search/core/queries';
+export { FAVORITES_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search/core/routes';
 export type {
   DetailPort,
   FavoritesPort,
   LibraryPort,
   PlaybackPort,
-  PlaylistSheetProps,
   SearchPort,
   SearchPorts,
+  VisibilityEntry,
+  VisibilityWatch,
+  WatchVisibility,
 } from '@features/search/ports/searchPorts';
-export { AlbumScreen } from '@features/search/view/AlbumScreen';
-export { ArtistScreen } from '@features/search/view/ArtistScreen';
-export { DiscoverLanding } from '@features/search/view/DiscoverLanding';
+export { AlbumScreen } from '@features/search/view/detail/AlbumScreen';
+export { ArtistScreen } from '@features/search/view/detail/ArtistScreen';
+export { TrackScreen } from '@features/search/view/detail/TrackScreen';
+export { UnreleasedScreen } from '@features/search/view/detail/UnreleasedScreen';
 export { FavoritesScreen } from '@features/search/view/FavoritesScreen';
-export { FrameSearch } from '@features/search/view/FrameSearch';
+export { SearchScreen } from '@features/search/view/results/SearchScreen';
+export type { PlaylistSheetProps } from '@features/search/view/SearchProvider';
 export { SearchProvider } from '@features/search/view/SearchProvider';
-export { SearchScreen } from '@features/search/view/SearchScreen';
+export { DiscoverLanding } from '@features/search/view/searchBox/DiscoverLanding';
+export { FrameSearch } from '@features/search/view/searchBox/FrameSearch';
 export { TopMatchButton } from '@features/search/view/TopMatchButton';
-export { TrackScreen } from '@features/search/view/TrackScreen';
-export { UnreleasedScreen } from '@features/search/view/unreleased/Screen';

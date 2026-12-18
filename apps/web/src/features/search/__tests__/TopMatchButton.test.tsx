@@ -12,7 +12,7 @@ const ARTIST = hitOf({
   sources: [{ provider: 'deezer', externalId: '100' }],
 });
 
-describe('TopMatchButton', () => {
+describe('the button that opens the top match for a name', () => {
   it('a11y: the button has no axe violations', async () => {
     renderDetail(PATH, portsResolving(ARTIST));
     await screen.findByRole('button', { name: 'Search for Ada Artist' });

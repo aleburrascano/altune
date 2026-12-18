@@ -37,12 +37,14 @@ export interface DiscSection {
 export function discSections(tracks: readonly Hit[]): readonly DiscSection[] {
   const discs = new Set(tracks.map((track) => track.details.discNumber));
   if (discs.size <= 1) return [{ disc: null, items: tracks }];
-  return tracks.reduce<readonly DiscSection[]>((sections, track) => {
-    const disc = track.details.discNumber;
-    const last = sections.at(-1);
-    if (last?.disc === disc) {
-      return [...sections.slice(0, -1), { disc, items: [...last.items, track] }];
-    }
-    return [...sections, { disc, items: [track] }];
-  }, []);
+  const starts = tracks
+    .map((_track, index) => index)
+    .filter(
+      (index) =>
+        index === 0 || tracks[index - 1]?.details.discNumber !== tracks[index]?.details.discNumber,
+    );
+  return starts.map((start, nth) => ({
+    disc: tracks[start]?.details.discNumber ?? null,
+    items: tracks.slice(start, starts[nth + 1] ?? tracks.length),
+  }));
 }

@@ -1,5 +1,6 @@
-import type { HistoryEntry, Suggestion } from '@features/search';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+import type { HistoryEntry, Suggestion } from '@features/search/core/searchQuery';
+import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
@@ -11,7 +12,11 @@ const DEBOUNCE_MS = 300;
 const HALF_DEBOUNCE_MS = 150;
 const PAST_DEBOUNCE_MS = 600;
 const SUGGEST_DEBOUNCE_MS = 120;
+const WITHIN_SUGGEST_DEBOUNCE_MS = 60;
 const THREE_KEYS = 'abc';
+const ADDRESS_WORDS = 40;
+const SERVER_ERROR = 503;
+const MAX_QUERY_WORDS = 32;
 const SECOND_ATTEMPT = 2;
 const BAND_OPTION = /first light band/;
 const NO_HISTORY_TEXT = /Nothing searched yet/;
@@ -55,11 +60,11 @@ async function settleSuggestions(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(1));
 }
 
-describe('the search box', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+afterEach(() => {
+  vi.useRealTimers();
+});
 
+describe('the search box', () => {
   it('a11y: the search results have no axe violations', async () => {
     const album = hitOf({
       kind: 'album',
@@ -91,11 +96,25 @@ describe('the search box', () => {
     expect(searchInput().closest('search')).not.toBeNull();
   });
 
+  it('tidies the query in the address before it searches, as it tidies a typed one', async () => {
+    const words = Array.from({ length: ADDRESS_WORDS }, (_, index) => `w${String(index)}`);
+    const script = scriptedSearch([pageOf({ results: [] })]);
+    renderSearch(
+      portsWith({ search: script.search }),
+      `/search?q=${encodeURIComponent(`  ${words.join('   ')}  `)}`,
+    );
+
+    await waitFor(() => {
+      expect(script.queries).toHaveLength(1);
+    });
+    expect(script.queries[0]).toBe(words.slice(0, MAX_QUERY_WORDS).join(' '));
+  });
+
   it('commits one search after the person stops typing, and records nothing', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers();
     const script = scriptedSearch([pageOf({ results: [hitOf()] })]);
     const recorded: string[] = [];
-    const user = renderSearch(
+    renderSearch(
       portsWith({
         search: script.search,
         recordHistory: (query) => {
@@ -105,15 +124,13 @@ describe('the search box', () => {
       }),
     );
 
-    await user.type(searchInput(), THREE_KEYS);
-    await vi.advanceTimersByTimeAsync(HALF_DEBOUNCE_MS);
+    typeText(THREE_KEYS);
+    await act(() => vi.advanceTimersByTimeAsync(HALF_DEBOUNCE_MS));
     expect(script.queries).toEqual([]);
-    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    await act(() => vi.advanceTimersByTimeAsync(DEBOUNCE_MS));
 
-    await waitFor(() => {
-      expect(script.queries).toEqual([THREE_KEYS]);
-    });
-    await expectLocation('/search?q=abc');
+    expect(script.queries).toEqual([THREE_KEYS]);
+    expect(location()).toBe('/search?q=abc');
     expect(recorded).toEqual([]);
   });
 
@@ -354,32 +371,56 @@ describe('the events a search action sends', () => {
   });
 
   it('[discover.suggestion.pick] sends suggestion_picked with the position of the suggestion', async () => {
+    vi.useFakeTimers();
     const { telemetry, events } = recordingTelemetry();
-    const user = renderSearch(
+    renderSearch(
       portsWith({
         search: () => Promise.resolve(pageOf({ results: [hitOf()] })),
-        suggest: () =>
-          Promise.resolve([
-            { text: 'first light', kind: 'track' },
-            { text: 'first light band', kind: 'artist' },
-          ]),
+        suggest: () => Promise.resolve(SUGGESTIONS),
       }),
       '/search',
       telemetry,
     );
 
-    await user.type(
-      screen.getByRole('combobox', { name: 'Search for songs, albums and artists' }),
-      'first',
-    );
-    await user.click(await screen.findByRole('option', { name: BAND_OPTION }));
+    typeText('first');
+    await settleSuggestions();
+    expect(typesOf(events)).toContain('suggestions_shown');
+    fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
 
-    await waitFor(() => {
-      expect(typesOf(events)).toEqual(
-        expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
-      );
+    expect(events.find((event) => event.type === 'suggestion_picked')).toMatchObject({
+      payload: { picked: true, picked_position: 1 },
     });
   });
+
+  it.each([
+    ['longer', 'fir', 'first'],
+    ['shorter', 'first', 'firs'],
+  ])(
+    'sends suggestion_picked for a pick from the list of the earlier query within its debounce, typed %s',
+    async (_case, shown, typed) => {
+      vi.useFakeTimers();
+      const { telemetry, events } = recordingTelemetry();
+      renderSearch(
+        portsWith({
+          suggest: () => Promise.resolve(SUGGESTIONS),
+          searchUnreleased: () => Promise.resolve([]),
+        }),
+        '/search',
+        telemetry,
+      );
+      typeText(shown);
+      await settleSuggestions();
+      typeText(typed);
+      await act(() => vi.advanceTimersByTimeAsync(WITHIN_SUGGEST_DEBOUNCE_MS));
+
+      fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      vi.useRealTimers();
+
+      expect(typesOf(events)).toContain('suggestion_picked');
+    },
+  );
 });
 
 describe('the start page search', () => {
@@ -393,6 +434,40 @@ describe('the start page search', () => {
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/search?q=first+light');
     expect(typesOf(events)).toEqual(['search_submitted']);
+  });
+
+  it('[discover.suggestion.pick] sends suggestion_picked and opens the picked search', async () => {
+    vi.useFakeTimers();
+    const { telemetry, events } = recordingTelemetry();
+    renderSearch(portsWith({ suggest: () => Promise.resolve(SUGGESTIONS) }), '/', telemetry);
+
+    typeText('first');
+    await settleSuggestions();
+    fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(location()).toBe('/search?q=first+light+band');
+    expect(typesOf(events)).toEqual(
+      expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
+    );
+  });
+
+  it('reports a suggestion call that failed', async () => {
+    vi.useFakeTimers();
+    const { telemetry, events } = recordingTelemetry();
+    renderSearch(
+      portsWith({ suggest: () => Promise.reject(new ApiError(SERVER_ERROR, 'down', undefined)) }),
+      '/',
+      telemetry,
+    );
+
+    typeText('first');
+    await settleSuggestions();
+
+    expect(events).toContainEqual({
+      type: 'search_failed',
+      payload: { source: 'suggest', status: SERVER_ERROR },
+    });
   });
 
   it('says a query is too short and sends nothing', async () => {

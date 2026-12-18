@@ -1,12 +1,29 @@
-import type {
-  FavoriteEntry,
-  FavoriteKind,
-  FavoriteList,
-  FavoriteRef,
-  Hit,
-} from '@features/search/core/hit';
-import { detailPathOf, recoveryQuery, searchPath, sourceOf } from '@features/search/core/routes';
+import type { Hit, HitKind, HitSource } from '@features/search/core/hit';
+import { detailPathOf, recoveryQuery, sourceOf } from '@features/search/core/routes';
 import { strings } from '@generated/strings';
+import { searchPath } from '@shared/routes';
+
+export interface FavoriteEntry {
+  readonly key: string;
+  readonly kind: HitKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly imageUrl: string | null;
+  readonly source: HitSource | null;
+}
+
+export interface FavoriteList {
+  readonly items: readonly FavoriteEntry[];
+  readonly total: number;
+}
+
+export interface FavoriteRef {
+  readonly kind: HitKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly imageUrl: string | null;
+  readonly source: HitSource | null;
+}
 
 function favoriteRefOf(hit: Hit): FavoriteRef {
   return {
@@ -32,8 +49,12 @@ export function favoriteRefOfEntry(entry: FavoriteEntry): FavoriteRef {
   };
 }
 
-export function isFavorite(favorites: readonly FavoriteEntry[], hit: Hit): boolean {
-  return hit.favoriteKey !== '' && favorites.some((entry) => entry.key === hit.favoriteKey);
+export function favoriteKeysOf(favorites: readonly FavoriteEntry[]): ReadonlySet<string> {
+  return new Set(favorites.map((entry) => entry.key));
+}
+
+export function isFavorite(favoriteKeys: ReadonlySet<string>, hit: Hit): boolean {
+  return hit.favoriteKey !== '' && favoriteKeys.has(hit.favoriteKey);
 }
 
 export function addFavoriteLabel(title: string): string {
@@ -63,7 +84,7 @@ export function favoriteOpenPath(entry: FavoriteEntry): string {
 }
 
 export interface FavoriteGroup {
-  readonly kind: Exclude<FavoriteKind, 'other'>;
+  readonly kind: Exclude<HitKind, 'other'>;
   readonly items: readonly FavoriteEntry[];
 }
 

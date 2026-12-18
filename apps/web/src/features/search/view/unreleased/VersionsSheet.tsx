@@ -1,5 +1,5 @@
-import type { UnreleasedHit, UnreleasedVersion } from '@features/search/core/hit';
 import { providerName } from '@features/search/core/providers';
+import type { UnreleasedHit, UnreleasedVersion } from '@features/search/core/unreleased';
 import { versionLine } from '@features/search/core/unreleased';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
@@ -50,10 +50,10 @@ export function VersionsSheet({ hit, onClose }: VersionsSheetProps) {
         {hit.versions.map((version, index) => (
           <li key={`${String(index)}:${version.title}`}>
             <div>
-              <span className="ver-name ellipsis">{version.label ?? version.title}</span>
-              {version.label !== null && <span className="ver-sub ellipsis">{version.title}</span>}
+              <span className="ver-name">{version.label ?? version.title}</span>
+              {version.label !== null && <span className="ver-sub">{version.title}</span>}
               {versionLine(version) !== null && (
-                <span className="ver-sub ellipsis">{versionLine(version)}</span>
+                <span className="ver-sub">{versionLine(version)}</span>
               )}
               <VersionLinks version={version} />
             </div>

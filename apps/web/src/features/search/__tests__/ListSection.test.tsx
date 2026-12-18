@@ -1,6 +1,6 @@
-import type { Hit } from '@features/search';
-import { NO_DETAILS } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import type { Hit } from '@features/search/core/hit';
+import { NO_DETAILS } from '@features/search/core/hit';
 import { hitListOf, hitOf } from '@testing/searchFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';

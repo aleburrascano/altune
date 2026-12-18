@@ -1,19 +1,22 @@
-import type { FavoriteEntry, SavedTrack } from '@features/search';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+import type { FavoriteEntry } from '@features/search/core/favorites';
+import type { SavedTrack } from '@features/search/core/owned';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import { hitOf, pageOf, recordingPlayback, unreleasedHitOf, versionOf } from '@testing/searchFakes';
-import type { FakeIntersection } from '@testing/telemetryFakes';
 import {
-  installFakeIntersection,
-  performedActions,
-  recordingTelemetry,
-  typesOf,
-} from '@testing/telemetryFakes';
+  fakeVisibility,
+  hitOf,
+  pageOf,
+  recordingPlayback,
+  unreleasedHitOf,
+  versionOf,
+} from '@testing/searchFakes';
+import { performedActions, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
+const UNRELEASED_FAILED = /Couldn't load unreleased songs\..*Try again\./;
 const HALF = 0.5;
 const MORE = hitOf({
   title: 'Second Wind',
@@ -58,13 +61,6 @@ function fullPage() {
   });
 }
 
-let intersection: FakeIntersection | null = null;
-
-afterEach(() => {
-  intersection?.restore();
-  intersection = null;
-});
-
 function firstPage() {
   return pageOf({
     searchId: 'search-1',
@@ -94,7 +90,7 @@ describe('the results', () => {
     expect(screen.getByRole('heading', { name: 'Albums' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAttribute(
       'href',
-      '/album/deezer/200?q=Dawn+Ada+Artist',
+      '/album/deezer/200?q=Dawn+Ada+Artist&sid=search-1',
     );
     expect(rowOf('Dawn')).toHaveTextContent('3 of 10 in your library');
     expect(screen.getByRole('button', { name: 'See all songs' })).toBeInTheDocument();
@@ -291,7 +287,7 @@ describe('what a person can do with a result', () => {
       await screen.findByRole('button', { name: 'Save First Light to your library' }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save First Light.");
     expect(screen.getByRole('button', { name: 'Save First Light to your library' })).toBeEnabled();
   });
 
@@ -394,6 +390,7 @@ describe('what a person can do with a result', () => {
             artist: 'Ada Artist',
             artworkUrl: null,
             durationSeconds: null,
+            searchId: 'search-1',
           },
         ],
       },
@@ -467,9 +464,8 @@ describe('the unreleased tracks', () => {
       PATH,
     );
 
-    expect(
-      await screen.findByText("Unreleased songs aren't available right now."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(UNRELEASED_FAILED)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Top result' })).toBeInTheDocument();
   });
@@ -493,16 +489,19 @@ describe('the events the results send', () => {
   });
 
   it('sends search_ended with no_pick false when a result is picked', async () => {
-    intersection = installFakeIntersection();
+    const visibility = fakeVisibility();
     const { telemetry, events } = recordingTelemetry();
     const user = renderSearch(
-      portsWith({ search: () => Promise.resolve(firstPage()) }),
+      portsWith(
+        { search: () => Promise.resolve(firstPage()) },
+        { watchVisibility: visibility.watch },
+      ),
       PATH,
       telemetry,
     );
     await screen.findByRole('heading', { name: 'Songs' });
     act(() => {
-      intersection?.reveal(HALF);
+      visibility.reveal(HALF);
     });
 
     await user.click(screen.getByRole('link', { name: 'First Light' }));

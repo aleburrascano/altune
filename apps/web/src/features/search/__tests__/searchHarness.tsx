@@ -1,5 +1,6 @@
-import type { SearchPage, SearchPort, SearchPorts } from '@features/search';
+import type { SearchPort, SearchPorts } from '@features/search';
 import { DiscoverLanding, SearchProvider, SearchScreen } from '@features/search';
+import type { SearchPage } from '@features/search/core/resultPage';
 import type { Telemetry } from '@shared/telemetry';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

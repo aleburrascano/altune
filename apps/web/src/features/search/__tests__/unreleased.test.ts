@@ -1,29 +1,31 @@
-import { guestsOf, releasedYear } from '@features/search/core/enrichment';
-import type { FeaturedArtist, OwnedStatus } from '@features/search/core/hit';
-import { artistUnreleasedPath } from '@features/search/core/routes';
 import {
+  detailLine,
+  hasManyVersions,
+  isSaveCardState,
   pendingPollInterval,
   pollBudgetSpent,
   unreleasedAsHit,
   unreleasedCardState,
+  versionLine,
 } from '@features/search/core/unreleased';
+import { strings } from '@generated/strings';
 import type { Fields } from '@shared/apiClient';
 import { fieldsOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
-import { deezerOf, hitOf, musicBrainzOf, unreleasedHitOf } from '@testing/searchFakes';
+import type { AcquisitionStatus } from '@shared/ui';
+import { hitOf, unreleasedHitOf, versionOf } from '@testing/searchFakes';
 import { loadCases, namedRows } from '@testing/testCases';
 import { describe, expect, it } from 'vitest';
 
-const OWNED: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
+const OWNED: readonly AcquisitionStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
 const PENDING = { items: [], pending: true };
 const DONE = { items: [], pending: false };
-const MB_YEAR = 2019;
-const HIT_YEAR = 2021;
 const POLL_MS = 10_000;
 const LAST_POLL = 18;
 const OVER_BUDGET = 19;
+const SECONDS = 215;
 
-describe('unreleased polling', () => {
+describe('asking again for a pending unreleased list', () => {
   it('polls every ten seconds while pending, for three minutes', () => {
     expect(pendingPollInterval(PENDING, 1)).toBe(POLL_MS);
     expect(pendingPollInterval(PENDING, LAST_POLL)).toBe(POLL_MS);
@@ -34,8 +36,96 @@ describe('unreleased polling', () => {
 
   it('calls the budget spent only when it is still pending after the last poll', () => {
     expect(pollBudgetSpent(PENDING, OVER_BUDGET)).toBe(true);
+    expect(pollBudgetSpent(PENDING, LAST_POLL)).toBe(false);
     expect(pollBudgetSpent(PENDING, 1)).toBe(false);
     expect(pollBudgetSpent(DONE, OVER_BUDGET)).toBe(false);
+    expect(pollBudgetSpent(undefined, OVER_BUDGET)).toBe(false);
+  });
+});
+
+describe('an unreleased track', () => {
+  it('groups its versions only when it has two or more', () => {
+    expect(hasManyVersions(unreleasedHitOf({ versions: [versionOf()] }))).toBe(false);
+    expect(hasManyVersions(unreleasedHitOf({ versions: [versionOf(), versionOf()] }))).toBe(true);
+  });
+
+  it('offers a save action for the states that save, and no other', () => {
+    expect(isSaveCardState('add')).toBe(true);
+    expect(isSaveCardState('saving')).toBe(true);
+    expect(isSaveCardState('failed')).toBe(true);
+    expect(isSaveCardState('unknown')).toBe(true);
+    expect(isSaveCardState('play')).toBe(false);
+    expect(isSaveCardState('open')).toBe(false);
+    expect(isSaveCardState('genius')).toBe(false);
+    expect(isSaveCardState('disabled')).toBe(false);
+  });
+
+  it('is saved as a plain track under the artist in UNRELEASED, with nothing else claimed', () => {
+    const link = { provider: 'youtube', externalId: 'y1' };
+    const track = unreleasedHitOf({
+      title: 'Lost Demo',
+      identityKey: 'u-1',
+      audioLinks: [link],
+      ownedTrackId: 'lib-1',
+      ownedStatus: 'pending',
+    });
+
+    expect(unreleasedAsHit(track, 'Ada Artist')).toEqual(
+      hitOf({
+        title: 'Lost Demo',
+        subtitle: 'Ada Artist',
+        identityKey: 'u-1',
+        favoriteKey: '',
+        sources: [link],
+        album: 'UNRELEASED',
+        ownedTrackId: 'lib-1',
+        ownedStatus: 'pending',
+        confidence: 'medium',
+      }),
+    );
+  });
+
+  it('plays a track the server calls ready even with no library id when it can be saved', () => {
+    const track = unreleasedHitOf({
+      audioLinks: [{ provider: 'youtube', externalId: 'y1' }],
+      ownedStatus: 'ready',
+    });
+
+    expect(unreleasedCardState(track, 'Ada Artist')).toBe('play');
+  });
+
+  it('opens its link, not play, when it is ready with no library id and no audio', () => {
+    const track = unreleasedHitOf({ ownedStatus: 'ready', openUrl: 'https://host.example/u' });
+
+    expect(unreleasedCardState(track, 'Ada Artist')).toBe('open');
+  });
+});
+
+describe('the lines under an unreleased track', () => {
+  it('shows a version length and date, either alone, or nothing', () => {
+    expect(versionLine(versionOf({ durationSeconds: SECONDS, releaseDate: '2026-01-02' }))).toBe(
+      '3:35 · 2026-01-02',
+    );
+    expect(versionLine(versionOf({ releaseDate: '2026-01-02' }))).toBe('2026-01-02');
+    expect(versionLine(versionOf({ durationSeconds: SECONDS, releaseDate: '' }))).toBe('3:35');
+    expect(versionLine(versionOf())).toBeNull();
+  });
+
+  it('joins the artist, date, quality and off-streaming mark, skipping the empty ones', () => {
+    const full = unreleasedHitOf({
+      artistName: 'Ada',
+      releaseDate: '2026',
+      quality: 'high',
+      offStreaming: true,
+    });
+
+    expect(detailLine(full)).toBe(
+      `Ada · 2026 · high · ${strings.search.unreleased.offStreaming.status}`,
+    );
+    expect(
+      detailLine(unreleasedHitOf({ artistName: 'Ada', releaseDate: '', quality: 'low' })),
+    ).toBe('Ada · low');
+    expect(detailLine(unreleasedHitOf())).toBe('');
   });
 });
 
@@ -90,40 +180,5 @@ describe('the unreleased card: the cases shared with the Swift app', () => {
       imageUrl: textOrNullIn(expected, 'imageUrl'),
       confidence: textOf(expected.confidence, 'confidence'),
     });
-  });
-});
-
-describe('the unreleased page address', () => {
-  it('adds the segment before the query', () => {
-    expect(artistUnreleasedPath('/artist/deezer/1?q=ada')).toBe(
-      '/artist/deezer/1/unreleased?q=ada',
-    );
-    expect(artistUnreleasedPath('/artist/deezer/1')).toBe('/artist/deezer/1/unreleased');
-  });
-});
-
-describe('enrichment', () => {
-  it('prefers the MusicBrainz year, then the result year', () => {
-    const hit = hitOf({ year: HIT_YEAR });
-
-    expect(
-      releasedYear(hit, { musicBrainz: musicBrainzOf({ year: MB_YEAR }), deezer: undefined }),
-    ).toBe(MB_YEAR);
-    expect(
-      releasedYear(hit, { musicBrainz: musicBrainzOf({ year: null }), deezer: undefined }),
-    ).toBe(HIT_YEAR);
-    expect(releasedYear(hit, { musicBrainz: undefined, deezer: undefined })).toBe(HIT_YEAR);
-  });
-
-  it('prefers the guests the result carries, then Deezer', () => {
-    const dee: FeaturedArtist = { name: 'Dee', role: 'featured' };
-    const own: FeaturedArtist = { name: 'Own', role: 'featured' };
-    const deezer = deezerOf({ featuredArtists: [dee] });
-
-    expect(guestsOf(hitOf({ featuredArtists: [own] }), { musicBrainz: undefined, deezer })).toEqual(
-      [own],
-    );
-    expect(guestsOf(hitOf(), { musicBrainz: undefined, deezer })).toEqual([dee]);
-    expect(guestsOf(hitOf(), { musicBrainz: undefined, deezer: undefined })).toEqual([]);
   });
 });

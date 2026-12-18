@@ -1,16 +1,55 @@
 import type {
-  DeezerEnrichment,
-  Hit,
-  HitList,
-  LibraryTrackPage,
-  MusicBrainzEnrichment,
   PlaybackPort,
-  SearchPage,
   SearchPorts,
-  UnreleasedHit,
-  UnreleasedVersion,
+  VisibilityEntry,
+  VisibilityWatch,
+  WatchVisibility,
 } from '@features/search';
-import { NO_DETAILS } from '@features/search';
+import {
+  createHttpDetailPort,
+  createHttpFavoritesPort,
+  createHttpLibraryPort,
+  createHttpSearchPort,
+} from '@features/search';
+import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
+import type { Hit } from '@features/search/core/hit';
+import { NO_DETAILS } from '@features/search/core/hit';
+import type { HitList } from '@features/search/core/listView';
+import type { LibraryTrackPage } from '@features/search/core/owned';
+import type { SearchPage } from '@features/search/core/resultPage';
+import type { UnreleasedHit, UnreleasedVersion } from '@features/search/core/unreleased';
+import { createApiClient } from '@shared/apiClient';
+import type { ScriptedFetch, ScriptedReply } from '@testing/scriptedFetch';
+import { scriptedFetch } from '@testing/scriptedFetch';
+
+export const API_BASE = 'https://api.example.com';
+
+export interface HttpSearchPorts
+  extends Pick<SearchPorts, 'search' | 'detail' | 'favorites' | 'library'> {
+  readonly script: ScriptedFetch;
+}
+
+export function httpSearchPorts(
+  replies: readonly ScriptedReply[],
+  now: () => number = () => 0,
+): HttpSearchPorts {
+  const script = scriptedFetch(replies);
+  const client = createApiClient(
+    { baseUrl: API_BASE },
+    {
+      fetch: script.fetch,
+      accessToken: () => Promise.resolve('tok'),
+      newCorrelationId: () => 'corr-1',
+    },
+  );
+  return {
+    script,
+    search: createHttpSearchPort(client),
+    detail: createHttpDetailPort(client, { now }),
+    favorites: createHttpFavoritesPort(client),
+    library: createHttpLibraryPort(client),
+  };
+}
 
 export function hitOf(overrides: Partial<Hit> = {}): Hit {
   return {
@@ -69,9 +108,7 @@ export function unreleasedHitOf(overrides: Partial<UnreleasedHit> = {}): Unrelea
   };
 }
 
-export function musicBrainzOf(
-  overrides: Partial<MusicBrainzEnrichment> = {},
-): MusicBrainzEnrichment {
+export function releaseFactsOf(overrides: Partial<ReleaseFacts> = {}): ReleaseFacts {
   return {
     year: null,
     genres: [],
@@ -85,7 +122,7 @@ export function musicBrainzOf(
   };
 }
 
-export function deezerOf(overrides: Partial<DeezerEnrichment> = {}): DeezerEnrichment {
+export function creditsOf(overrides: Partial<Credits> = {}): Credits {
   return {
     featuredArtists: [],
     genres: [],
@@ -119,7 +156,7 @@ export function pageOf(overrides: Partial<SearchPage> = {}): SearchPage {
     hasMore: false,
     total: overrides.results?.length ?? 0,
     partial: false,
-    searchId: null,
+    searchId: 'search-1',
     correctedQuery: null,
     originalQuery: null,
     topResult: null,
@@ -175,8 +212,8 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       artistContent: () => Promise.resolve({ topTracks: hitListOf([]), albums: hitListOf([]) }),
       artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
-      musicBrainz: () => Promise.resolve(musicBrainzOf()),
-      deezer: () => Promise.resolve(deezerOf()),
+      releaseFacts: () => Promise.resolve(releaseFactsOf()),
+      credits: () => Promise.resolve(creditsOf()),
       reportWrongAlbum: () => Promise.resolve(),
     },
     favorites: {
@@ -189,6 +226,60 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       retryDownload: unscripted('library.retryDownload'),
     },
     playback: recordingPlayback(null).port,
+    newEventId: countingEventIds(),
+    watchVisibility: fakeVisibility().watch,
     ...overrides,
+  };
+}
+
+function countingEventIds(): () => string {
+  let made = 0;
+  return () => {
+    made += 1;
+    return `event-${String(made)}`;
+  };
+}
+
+interface Watcher {
+  readonly onChange: (entries: readonly VisibilityEntry[]) => void;
+  readonly elements: Set<Element>;
+}
+
+export interface FakeVisibility {
+  readonly watch: WatchVisibility;
+  observed(): Element[];
+  watchersMade(): number;
+  reveal(ratio: number): void;
+}
+
+export function fakeVisibility(): FakeVisibility {
+  const watchers = new Set<Watcher>();
+  let made = 0;
+  return {
+    watch: (onChange): VisibilityWatch => {
+      made += 1;
+      const watcher: Watcher = { onChange, elements: new Set() };
+      watchers.add(watcher);
+      return {
+        observe: (element) => {
+          watcher.elements.add(element);
+        },
+        disconnect: () => {
+          watchers.delete(watcher);
+        },
+      };
+    },
+    observed: () => [...watchers].flatMap((watcher) => [...watcher.elements]),
+    watchersMade: () => made,
+    reveal: (ratio) => {
+      for (const watcher of [...watchers]) {
+        watcher.onChange(
+          [...watcher.elements].map(() => ({
+            intersectionRatio: ratio,
+            isIntersecting: ratio > 0,
+          })),
+        );
+      }
+    },
   };
 }

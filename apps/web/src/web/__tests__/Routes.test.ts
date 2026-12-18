@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { ACCOUNT_PATH } from '@features/account';
 import { LIBRARY_PATH, LIBRARY_ROUTE_PATTERNS } from '@features/library';
 import { PLAYER_OVERLAY_ROUTES } from '@features/playback';
-import { FAVORITES_PATH, SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search';
+import { FAVORITES_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { AUTH_LANDING_PATH } from '@shared/auth';
+import { SEARCH_PATH } from '@shared/routes';
 import { WEB_SCREEN_ROUTES } from '@shared/telemetry';
 import { describe, expect, it } from 'vitest';
 

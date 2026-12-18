@@ -1,6 +1,6 @@
+import type { ItemsView, ListView } from '@features/search/core/listView';
 import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
-import type { ItemsView, ListView } from '@features/search/view/listView';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
@@ -40,7 +40,7 @@ export function ListCaptions({ view }: ListCaptionsProps) {
   );
 }
 
-function Body({
+function ListContent({
   view,
   emptyText,
   actions,
@@ -50,7 +50,7 @@ function Body({
 }: Omit<HitListSectionProps, 'title'>): ReactNode {
   switch (view.kind) {
     case 'loading':
-      return <Loading label={strings.library.loading.status} />;
+      return <Loading label={strings.search.list.loading.status} />;
     case 'error':
       return <RetryNotice text={view.text} action={retryAction} onRetry={onRetry} />;
     case 'pending':
@@ -97,7 +97,7 @@ export function HitListSection({
           {title}
         </h2>
       </div>
-      <Body
+      <ListContent
         view={view}
         emptyText={emptyText}
         actions={actions}

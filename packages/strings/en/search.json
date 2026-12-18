@@ -456,7 +456,11 @@
       "reason": "string"
     }
   },
-  "search.unreleased.unavailable.failed": "Unreleased songs aren't available right now.",
+  "search.unreleased.unavailable.failed": {
+    "text": "Unreleased songs aren't available right now.",
+    "platforms": ["ios"],
+    "why": "The web rail and results word the failure with a reason and a retry, search.unreleased.load.failed"
+  },
   "search.recent.clear.failed": {
     "text": "Couldn't clear history. {reason} Try again.",
     "args": {
@@ -480,19 +484,25 @@
     "text": "Couldn't favourite. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["ios"],
+    "why": "The web page names the item in each failed favourite, search.favorite.item.failed and search.favorite.remove.failed"
   },
   "search.save.failed": {
     "text": "Couldn't save. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["ios"],
+    "why": "The web page names the song in each failed save, search.save.item.failed"
   },
   "search.save.retry.failed": {
     "text": "Couldn't retry. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["ios"],
+    "why": "The web page names the song in each failed retry, search.save.retry.item.failed"
   },
   "search.wrongAlbum.failed": {
     "text": "Couldn't send that. {reason} Try again.",
@@ -838,5 +848,123 @@
     },
     "platforms": ["web"],
     "why": "The iOS version list does not link each version yet"
+  },
+  "search.save.item.failed": {
+    "text": "Couldn't save {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed saves at once, so each names its song; iOS words it with search.save.failed on the row"
+  },
+  "search.save.retry.item.failed": {
+    "text": "Couldn't retry {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed retries at once, so each names its song; iOS words it with search.save.retry.failed"
+  },
+  "search.favorite.item.failed": {
+    "text": "Couldn't favourite {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+  },
+  "search.favorite.remove.failed": {
+    "text": "Couldn't remove {title} from favourites. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+  },
+  "search.unreleased.list.searching.status": {
+    "text": "Searching these songs…",
+    "platforms": ["web"],
+    "why": "Only the web list keeps the old rows on screen while a search inside it is asked"
+  },
+  "search.library.partial.status": {
+    "text": "Showing the first {shown} of {total} songs.",
+    "args": {
+      "shown": "int",
+      "total": "int"
+    },
+    "platforms": ["web"],
+    "why": "Only the web album and artist pages list the library songs, and the server sends at most a page of them"
+  },
+  "search.wrongAlbum.sending.status": {
+    "text": "Sending…",
+    "platforms": ["web"],
+    "why": "Only the web button stays on screen with its own words while the report is sent"
+  },
+  "search.favorite.working.status": {
+    "text": "Updating…",
+    "platforms": ["web"],
+    "why": "Only the web favourite button shows a working state with its own words while the change is sent"
+  },
+  "search.featuring.line.body": {
+    "text": "{artist} feat. {guests}",
+    "args": {
+      "artist": "string",
+      "guests": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS rows show guests on their own line, not inside the artist line"
+  },
+  "search.unreleased.load.failed": {
+    "text": "Couldn't load unreleased songs. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "The web rail and results offer a retry, so the sentence says why and what to do; iOS keeps search.unreleased.unavailable.failed"
+  },
+  "search.artist.releases.title": {
+    "text": "Albums",
+    "platforms": ["web"],
+    "why": "The web artist page names its album group with search words, apart from the library's Albums chip"
+  },
+  "search.detail.loading.status": {
+    "text": "Loading…",
+    "platforms": ["web"],
+    "why": "The web detail pages show one loading line while the result is found again"
+  },
+  "search.list.loading.status": {
+    "text": "Loading…",
+    "platforms": ["web"],
+    "why": "The web detail lists show one loading line while a source answers"
+  },
+  "search.query.short.body": {
+    "text": "Type at least {count} characters to search.",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS search field words its own hint"
+  },
+  "search.unreleased.count": {
+    "one": "{count} song",
+    "other": "{count} songs",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "Only the web unreleased page counts the songs it lists"
+  },
+  "search.names.more.body": {
+    "text": "{names}, {name}",
+    "args": {
+      "names": "string",
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "Only the web hit line joins several artist names into one text"
   }
 }

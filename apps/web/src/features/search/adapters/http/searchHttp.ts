@@ -1,40 +1,127 @@
-import {
-  parseArtistContent,
-  parseDeezer,
-  parseLibraryTrackPage,
-  parseMusicBrainz,
-  parseSavedTrack,
-  parseUnreleasedList,
-  parseUnreleasedSearch,
-} from '@features/search/adapters/http/entityDecode';
-import {
-  parseFavorites,
-  parseHistory,
-  parseHitList,
-  parseSearchPage,
-  parseSuggestions,
-} from '@features/search/adapters/http/hitDecode';
-import type { FavoriteRef, HitSource, WrongAlbumReport } from '@features/search/core/hit';
-import type { NewTrack } from '@features/search/core/newTrack';
+import { hitKindOf } from '@features/search/adapters/http/readers';
+import { parseHit } from '@features/search/adapters/http/resultReader';
+import { searchUnreleased } from '@features/search/adapters/http/unreleasedHttp';
+import type { Hit } from '@features/search/core/hit';
 import type {
-  DetailPort,
-  FavoritesPort,
-  LibraryPort,
-  SearchPort,
-} from '@features/search/ports/searchPorts';
-import { buildWrongAlbum } from '@generated/events.generated';
+  HitSection,
+  ProviderStatus,
+  RelatedGroup,
+  RelationshipKind,
+  SearchPage,
+  SearchProviderOutcome,
+} from '@features/search/core/resultPage';
+import type { HistoryEntry, Suggestion, SuggestionKind } from '@features/search/core/searchQuery';
+import type { SearchPort } from '@features/search/ports/searchPorts';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
-import { route } from '@shared/apiClient';
-import { wrongAlbumPayload } from '@shared/telemetry';
+import {
+  fieldsOf,
+  flagOf,
+  listOf,
+  listOrNone,
+  numberOf,
+  oneOf,
+  route,
+  textOf,
+  textOrNull,
+} from '@shared/apiClient';
 
 type Schemas = components['schemas'];
 
 const SUGGESTION_LIMIT = 8;
 const HISTORY_LIMIT = 20;
-const LIBRARY_TRACK_LIMIT = 100;
-const ARTIST_ALBUMS_LIMIT = 50;
-const ARTIST_TRACKS_LIMIT = 10;
+const SUGGESTION_KINDS: readonly SuggestionKind[] = ['artist', 'track', 'album', 'query', 'other'];
+const PROVIDER_STATUSES: readonly ProviderStatus[] = [
+  'ok',
+  'timeout',
+  'error',
+  'rate_limited',
+  'circuit_open',
+  'pending',
+  'unknown',
+];
+const RELATIONSHIPS: readonly RelationshipKind[] = [
+  'library_matches',
+  'album_tracks',
+  'artist_albums',
+  'other',
+];
+
+function parseSection(value: unknown, at: string): HitSection {
+  const fields = fieldsOf(value, at);
+  return {
+    kind: hitKindOf(fields.kind),
+    hasMore: flagOf(fields.has_more, `${at}.has_more`),
+    items: listOrNone(fields.items, `${at}.items`, parseHit),
+  };
+}
+
+function parseTopResult(value: unknown, at: string): Hit | null {
+  return value === undefined || value === null ? null : parseHit(value, at);
+}
+
+function parseProviderOutcome(value: unknown, at: string): SearchProviderOutcome {
+  const fields = fieldsOf(value, at);
+  return {
+    provider: textOf(fields.provider, `${at}.provider`),
+    status: oneOf(fields.status, PROVIDER_STATUSES, 'unknown'),
+  };
+}
+
+function parseRelatedGroup(value: unknown, at: string): RelatedGroup {
+  const fields = fieldsOf(value, at);
+  return {
+    relationship: oneOf(fields.relationship, RELATIONSHIPS, 'other'),
+    relatedTo: textOf(fields.related_to, `${at}.related_to`),
+    items: listOrNone(fields.items, `${at}.items`, parseHit),
+  };
+}
+
+function parseSearchPage(value: unknown): SearchPage {
+  const at = 'search';
+  const fields = fieldsOf(value, at);
+  return {
+    query: textOf(fields.query, `${at}.query`),
+    related: listOrNone(fields.related, `${at}.related`, parseRelatedGroup),
+    providers: listOf(fields.providers, `${at}.providers`, parseProviderOutcome),
+    offset: numberOf(fields.offset, `${at}.offset`),
+    hasMore: flagOf(fields.has_more, `${at}.has_more`),
+    total: numberOf(fields.total, `${at}.total`),
+    partial: flagOf(fields.partial, `${at}.partial`),
+    searchId: textOf(fields.search_id, `${at}.search_id`),
+    correctedQuery: textOrNull(fields.corrected_query, `${at}.corrected_query`),
+    originalQuery: textOrNull(fields.original_query, `${at}.original_query`),
+    topResult: parseTopResult(fields.top_result, `${at}.top_result`),
+    sections: listOf(fields.sections, `${at}.sections`, parseSection),
+    results: listOf(fields.results, `${at}.results`, parseHit),
+  };
+}
+
+function parseSuggestion(value: unknown, at: string): Suggestion {
+  const fields = fieldsOf(value, at);
+  return {
+    text: textOf(fields.text, `${at}.text`),
+    kind: oneOf(fields.kind, SUGGESTION_KINDS, 'other'),
+  };
+}
+
+function parseSuggestions(value: unknown): readonly Suggestion[] {
+  const fields = fieldsOf(value, 'suggest');
+  return listOrNone(fields.suggestions, 'suggest.suggestions', parseSuggestion);
+}
+
+function parseHistoryEntry(value: unknown, at: string): HistoryEntry {
+  const fields = fieldsOf(value, at);
+  return {
+    query: textOf(fields.query, `${at}.query`),
+    executedAt: textOf(fields.executed_at, `${at}.executed_at`),
+  };
+}
+
+function parseHistory(value: unknown): readonly HistoryEntry[] {
+  const fields = fieldsOf(value, 'history');
+  return listOrNone(fields.items, 'history.items', parseHistoryEntry);
+}
 
 export function createHttpSearchPort(client: ApiClient): SearchPort {
   return {
@@ -68,177 +155,6 @@ export function createHttpSearchPort(client: ApiClient): SearchPort {
     clearHistory: async () => {
       await client.send('DELETE', route('/v1/discovery/search-history'));
     },
-    searchUnreleased: async (q, signal) =>
-      parseUnreleasedSearch(
-        await client.get(route('/v1/discovery/unreleased/search'), { q }, signal),
-      ),
-  };
-}
-
-export interface EventClock {
-  readonly now: () => number;
-}
-
-function wrongAlbumBody(
-  report: WrongAlbumReport,
-  clock: EventClock,
-): Schemas['DiscoveryEventRequest'] {
-  return {
-    ...buildWrongAlbum(wrongAlbumPayload(report), report.searchId ?? undefined),
-    event_id: report.eventId,
-    client_occurred_at: new Date(clock.now()).toISOString(),
-  };
-}
-
-export function createHttpDetailPort(client: ApiClient, clock: EventClock): DetailPort {
-  return {
-    musicBrainz: async (lookup, signal) =>
-      parseMusicBrainz(
-        await client.get(
-          route('/v1/discovery/enrichment'),
-          {
-            kind: lookup.kind,
-            title: lookup.title,
-            subtitle: lookup.subtitle ?? undefined,
-            mbid: lookup.mbid ?? undefined,
-          },
-          signal,
-        ),
-      ),
-    deezer: async (lookup, signal) =>
-      parseDeezer(
-        await client.get(
-          route('/v1/discovery/enrichment/deezer'),
-          { kind: lookup.kind, title: lookup.title, subtitle: lookup.subtitle ?? undefined },
-          signal,
-        ),
-      ),
-    reportWrongAlbum: async (report) => {
-      await client.send('POST', route('/v1/discovery/events'), wrongAlbumBody(report, clock));
-    },
-    albumTracks: async (source, hint, signal) =>
-      parseHitList(
-        await client.get(
-          route('/v1/discovery/albums/{provider}/{externalId}/tracks', source),
-          { title: hint.title, artist: hint.artist ?? undefined },
-          signal,
-        ),
-        'album-tracks',
-      ),
-    relatedTracks: async (source, signal) =>
-      parseHitList(
-        await client.get(
-          route('/v1/discovery/tracks/{provider}/{externalId}/related', source),
-          {},
-          signal,
-        ),
-        'related',
-      ),
-    artistContent: async (source, signal) =>
-      parseArtistContent(
-        await client.get(
-          route('/v1/discovery/artists/{provider}/{externalId}/content', source),
-          { albums_limit: ARTIST_ALBUMS_LIMIT, tracks_limit: ARTIST_TRACKS_LIMIT },
-          signal,
-        ),
-      ),
-    artistUnreleased: async (source, artistName, q, signal) =>
-      parseUnreleasedList(
-        await client.get(
-          route('/v1/discovery/artists/{provider}/{externalId}/unreleased', source),
-          { name: artistName, q: q === '' ? undefined : q },
-          signal,
-        ),
-      ),
-    libraryTracks: async (filter, signal) =>
-      parseLibraryTrackPage(
-        await client.get(
-          route('/v1/tracks'),
-          {
-            limit: LIBRARY_TRACK_LIMIT,
-            ...(filter.by === 'album'
-              ? { album_key: filter.identityKey }
-              : { artist_key: filter.identityKey }),
-          },
-          signal,
-        ),
-      ),
-  };
-}
-
-const SENDABLE_PROVIDERS: readonly Schemas['Provider'][] = [
-  'deezer',
-  'musicbrainz',
-  'soundcloud',
-  'itunes',
-  'theaudiodb',
-  'discogs',
-  'youtube',
-  'applemusic',
-  'spotify',
-  'wikidata',
-  'coverartarchive',
-  'fanart',
-  'genius',
-  'ytmusic',
-];
-
-function favoriteSourceBody(source: HitSource | null): Schemas['FavoriteRequest'] {
-  const provider = SENDABLE_PROVIDERS.find((known) => known === source?.provider);
-  if (source === null || provider === undefined || source.externalId === '') return {};
-  return { provider, external_id: source.externalId };
-}
-
-function favoriteBody(ref: FavoriteRef): Schemas['FavoriteRequest'] {
-  const body: Schemas['FavoriteRequest'] = {
-    kind: ref.kind,
-    title: ref.title,
-    subtitle: ref.subtitle ?? '',
-    ...favoriteSourceBody(ref.source),
-  };
-  return ref.imageUrl === null ? body : { ...body, image_url: ref.imageUrl };
-}
-
-export function createHttpFavoritesPort(client: ApiClient): FavoritesPort {
-  return {
-    list: async (signal) =>
-      parseFavorites(await client.get(route('/v1/discovery/favorites'), {}, signal)),
-    add: async (ref) => {
-      await client.send('PUT', route('/v1/discovery/favorites'), favoriteBody(ref));
-    },
-    remove: async (ref) => {
-      await client.send('DELETE', route('/v1/discovery/favorites'), favoriteBody(ref));
-    },
-  };
-}
-
-function createTrackBody(track: NewTrack): Schemas['CreateTrackRequest'] {
-  return {
-    title: track.title,
-    artist: track.artist,
-    album: track.album,
-    artwork_url: track.artworkUrl,
-    duration_seconds: track.durationSeconds,
-    isrc: track.isrc,
-    genre: track.genre,
-    year: track.year,
-    track_number: track.trackNumber,
-    mbid: track.mbid,
-    explicit: track.explicit,
-    featured_artists: track.featuredArtists.map((name) => ({ name })),
-    sources: track.sources.map((source) => ({
-      provider: source.provider,
-      external_id: source.externalId,
-    })),
-  };
-}
-
-export function createHttpLibraryPort(client: ApiClient): LibraryPort {
-  return {
-    addTrack: async (track) =>
-      parseSavedTrack(await client.send('POST', route('/v1/tracks'), createTrackBody(track))),
-    retryDownload: async (trackId) => {
-      await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
-    },
+    searchUnreleased: (q, signal) => searchUnreleased(client, q, signal),
   };
 }

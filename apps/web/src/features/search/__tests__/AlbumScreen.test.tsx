@@ -1,21 +1,23 @@
-import type { Hit, HitSource, LibraryTrackPage, SavedTrack, SearchPorts } from '@features/search';
+import type { SearchPorts } from '@features/search';
 import {
   PLAYER_NOTICE,
   portsResolving,
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
+import type { Hit, HitSource } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
+import type { LibraryTrackPage, SavedTrack } from '@features/search/core/owned';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import {
-  deezerOf,
+  creditsOf,
   hitListOf,
   hitOf,
   libraryPageOf,
-  musicBrainzOf,
   pageOf,
   recordingPlayback,
+  releaseFactsOf,
 } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -69,7 +71,7 @@ function libraryPage(): LibraryTrackPage {
   });
 }
 
-describe('AlbumScreen', () => {
+describe('the album page', () => {
   it('a11y: the album page has no axe violations', async () => {
     const ports = portsResolving(ALBUM, {
       detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK])) },
@@ -359,10 +361,10 @@ describe('AlbumScreen', () => {
       PATH,
       portsResolving(ALBUM, {
         detail: {
-          musicBrainz: () => Promise.resolve(musicBrainzOf({ year: 2019 })),
-          deezer: () =>
+          releaseFacts: () => Promise.resolve(releaseFactsOf({ year: 2019 })),
+          credits: () =>
             Promise.resolve(
-              deezerOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
+              creditsOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
             ),
         },
       }),

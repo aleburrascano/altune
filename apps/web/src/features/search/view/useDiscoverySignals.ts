@@ -1,6 +1,7 @@
-import type { Hit, HitSource, SearchPage } from '@features/search/core/hit';
+import type { Hit, HitSource } from '@features/search/core/hit';
+import type { SearchPage } from '@features/search/core/resultPage';
 import { usePerformAction } from '@shared/actions';
-import type { QueryFailureSource, RankedResult } from '@shared/telemetry';
+import type { QueryFailureSource, RankedResult, Telemetry } from '@shared/telemetry';
 import {
   beginDetailShown,
   beginResultTapped,
@@ -15,6 +16,7 @@ import {
   enumOf,
   holdCopy,
   holdStarted,
+  listPosition,
   RESULT_PICKED_KIND,
   recordEnded,
   recordStarted,
@@ -69,16 +71,24 @@ export function subjectOf(source: HitSource | undefined): string {
   return `${source?.provider ?? ''}:${source?.externalId ?? ''}`;
 }
 
+function endSearchWithPick(telemetry: Telemetry, searchId: string | null): void {
+  if (searchId === null) return;
+  const shown = telemetry.journeys.take('results_shown', searchId);
+  if (shown !== undefined)
+    recordEnded(telemetry, endSearchEnded(shown, { no_pick: false }, searchId));
+}
+
 export function useResultTap(page: SearchPage | undefined): ResultTap {
   const telemetry = useTelemetry();
   const perform = usePerformAction();
   const searchId = page?.searchId ?? null;
   return {
     searchId,
-    onTap: (hit, position) => {
+    onTap: (hit, rowPosition) => {
       const tapped = { ...rankedOf(hit), confidence: hit.confidence };
       const ranked = page === undefined ? NO_RANKED : page.results.map(rankedOf);
-      telemetry.record(resultClickedEvent(searchId, tapped, position, ranked));
+      const position = listPosition(ranked, tapped, rowPosition);
+      telemetry.record(resultClickedEvent(searchId, tapped, rowPosition, ranked));
       const started =
         searchId === null
           ? beginResultTapped(telemetry.journeyEnv)
@@ -100,11 +110,7 @@ export function useResultTap(page: SearchPage | undefined): ResultTap {
           searchId ?? undefined,
         ),
       );
-      const shown =
-        searchId === null ? undefined : telemetry.journeys.take('results_shown', searchId);
-      if (shown !== undefined && searchId !== null) {
-        recordEnded(telemetry, endSearchEnded(shown, { no_pick: false }, searchId));
-      }
+      endSearchWithPick(telemetry, searchId);
     },
   };
 }

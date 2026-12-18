@@ -29,6 +29,7 @@ export type {
 export {
   libraryAddEvent,
   listenEvent,
+  listPosition,
   resultClickedEvent,
   searchDegradedEvent,
   searchFailedEvent,

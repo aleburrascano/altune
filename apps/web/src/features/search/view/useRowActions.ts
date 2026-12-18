@@ -1,7 +1,9 @@
+import { playlistLabel } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
+import type { PlayOrigin } from '@features/search/core/owned';
 import { playableOf } from '@features/search/core/owned';
-import type { PlayOrigin } from '@features/search/ports/searchPorts';
 import { useOpenPlaylistSheet } from '@features/search/view/SearchProvider';
+import type { FailedAction } from '@features/search/view/useFailedActions';
 import { useFavorites } from '@features/search/view/useFavorites';
 import { useOriginId } from '@features/search/view/useOriginId';
 import { usePlayback } from '@features/search/view/usePlayback';
@@ -20,7 +22,7 @@ export interface RowActions {
 
 export interface RowActionsControl {
   actions: RowActions;
-  failure: string | null;
+  failed: readonly FailedAction[];
   notice: string | null;
 }
 
@@ -49,7 +51,7 @@ export function useRowActions(searchId: string | null = null): RowActionsControl
         if (hit.ownedTrackId === null) return;
         openSheet({
           trackIds: [hit.ownedTrackId],
-          label: hit.subtitle === null ? hit.title : `${hit.title} — ${hit.subtitle}`,
+          label: playlistLabel(hit.title, hit.subtitle),
         });
       },
       isFavorite: favorites.isFavorite,
@@ -66,7 +68,10 @@ export function useRowActions(searchId: string | null = null): RowActionsControl
         }
       },
     },
-    failure: saving.failure ?? favorites.failure,
+    failed: [
+      ...saving.failed.map((action) => ({ ...action, key: `save:${action.key}` })),
+      ...favorites.failed.map((action) => ({ ...action, key: `favorite:${action.key}` })),
+    ],
     notice: playback.notice,
   };
 }

@@ -1,10 +1,4 @@
-import {
-  albumLine,
-  playlistSummary,
-  queueFrom,
-  statusText,
-  trackLine,
-} from '@features/library/core/display';
+import { albumLine, playlistSummary, queueFrom, trackLine } from '@features/library/core/display';
 import { albumOf, trackOf } from '@testing/libraryFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -14,13 +8,6 @@ const TWO_TRACKS = 2;
 const TWENTY_SECONDS = 20;
 
 describe('library display', () => {
-  it('words each acquisition status, reading an unknown one as in the library', () => {
-    expect(statusText('pending')).toBe('Downloading…');
-    expect(statusText('failed')).toBe('Download failed');
-    expect(statusText('ready')).toBe('In library');
-    expect(statusText('unknown')).toBe('In library');
-  });
-
   it('describes a track by artist and album, and an album by artist, year and size', () => {
     expect(trackLine(trackOf())).toBe('Ada Artist · Dawn');
     expect(trackLine(trackOf({ album: null }))).toBe('Ada Artist');

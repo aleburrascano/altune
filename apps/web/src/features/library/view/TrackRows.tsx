@@ -1,4 +1,4 @@
-import { failureNote, statusText } from '@features/library/core/display';
+import { failureNote } from '@features/library/core/display';
 import { featuringPath, trackAlbumPath, trackArtistPath } from '@features/library/core/routes';
 import type { FeaturedArtist, LibraryTrack } from '@features/library/core/types';
 import type { NowPlaying } from '@features/library/ports/libraryPorts';
@@ -8,7 +8,14 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import type { ActionName } from '@shared/telemetry';
-import { formatDate, formatDuration, Menu, MenuItem, Thumb } from '@shared/ui';
+import {
+  acquisitionStatusText,
+  formatDate,
+  formatDuration,
+  Menu,
+  MenuItem,
+  Thumb,
+} from '@shared/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -89,19 +96,19 @@ function StatusPill({ track, retrying, reacquiring }: Omit<StatusCellProps, 'pla
       return (
         <span className="pill busy">
           <Icon name="download" size={GLYPH_PX} />
-          {statusText(track.status)}
+          {acquisitionStatusText(track.status)}
         </span>
       );
     case 'failed':
       return (
         <span className="pill bad">
           <Icon name="errorCircle" size={GLYPH_PX} />
-          {statusText(track.status)}
+          {acquisitionStatusText(track.status)}
         </span>
       );
     case 'ready':
     case 'unknown':
-      return <span className="caption">{statusText(track.status)}</span>;
+      return <span className="caption">{acquisitionStatusText(track.status)}</span>;
   }
 }
 

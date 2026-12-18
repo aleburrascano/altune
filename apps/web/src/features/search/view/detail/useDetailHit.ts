@@ -1,14 +1,15 @@
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { resolveHitOptions } from '@features/search/core/queries';
 import type { DetailKind } from '@features/search/core/routes';
-import { QUERY_PARAM, searchPath } from '@features/search/core/routes';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useAddressQuery } from '@features/search/view/searchBox/useAddressQuery';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
+import { searchPath } from '@shared/routes';
 import { failureReason } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 
 const NO_SOURCE: HitSource = { provider: '', externalId: '' };
 
@@ -32,8 +33,7 @@ function sourceFromPath(provider: string | undefined, externalId: string | undef
 export function useDetailHit(kind: DetailKind): DetailState {
   const { search } = useSearchPorts();
   const { provider, externalId } = useParams();
-  const [params] = useSearchParams();
-  const query = params.get(QUERY_PARAM) ?? '';
+  const query = useAddressQuery();
   const source = sourceFromPath(provider, externalId);
   const backTo = searchPath(query);
   const resolved = useQuery({
