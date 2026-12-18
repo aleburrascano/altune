@@ -319,6 +319,16 @@ extension OpenAPIDetailServerTests {
         #expect(artist == ArtistContent(topTracks: album, albums: album))
     }
 
+    @Test("an artist whose unreleased songs the source does not serve has none, not an error")
+    func artistUnreleasedNotServed() async throws {
+        let transport = StubTransport(status: 404, json: "{}")
+
+        let list = try await servers(transport).detail.artistUnreleased(
+            of: source, artistName: "Daft Punk", matching: "")
+
+        #expect(list == UnreleasedList(items: [], isPending: false))
+    }
+
     @Test("a favourite the server refuses as a conflict means the favourites are full")
     func favouritesFull() async throws {
         let transport = StubTransport(status: 409, json: "{}")

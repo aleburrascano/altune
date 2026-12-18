@@ -72,9 +72,14 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(provider: source.provider, externalId: source.externalID.value),
             query: .init(name: artistName, q: query.isEmpty ? nil : query)
         )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryArtistsProviderExternalIdUnreleased(input)
-                .ok.body.json
+        let wire: Wire.UnreleasedResponseDTO
+        do throws(RequestFailure) {
+            wire = try await api.call {
+                try await api.client.getV1DiscoveryArtistsProviderExternalIdUnreleased(input)
+                    .ok.body.json
+            }
+        } catch .refused(.notFound) {
+            return .unserved
         }
         return UnreleasedList(
             items: wire.items.map { WireMapping.unreleased($0) },

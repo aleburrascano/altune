@@ -62,6 +62,8 @@ public struct UnreleasedHit: Equatable, Sendable {
 }
 
 public struct UnreleasedList: Equatable, Sendable {
+    package static let unserved = UnreleasedList(items: [], isPending: false)
+
     public let items: [UnreleasedHit]
     public let isPending: Bool
 
