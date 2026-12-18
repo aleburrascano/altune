@@ -27,7 +27,7 @@ services:
       altune-pg:
         ipv4_address: 172.30.0.2
     healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-q", "-h", "172.30.0.2", "-U", "altune_staging_app", "-d", "altune_staging"]
       interval: 10s
       timeout: 5s
       retries: 6
