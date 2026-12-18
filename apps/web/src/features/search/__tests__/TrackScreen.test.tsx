@@ -12,12 +12,12 @@ import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import {
-  deezerOf,
+  creditsOf,
   hitListOf,
   hitOf,
-  musicBrainzOf,
   pageOf,
   recordingPlayback,
+  releaseFactsOf,
 } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -489,10 +489,10 @@ describe('TrackScreen', () => {
       PATH,
       portsResolving(hitOf({ year: 2021 }), {
         detail: {
-          musicBrainz: () => Promise.resolve(musicBrainzOf({ year: 2019 })),
-          deezer: () =>
+          releaseFacts: () => Promise.resolve(releaseFactsOf({ year: 2019 })),
+          credits: () =>
             Promise.resolve(
-              deezerOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
+              creditsOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
             ),
         },
       }),
@@ -508,8 +508,8 @@ describe('TrackScreen', () => {
       PATH,
       portsResolving(hitOf({ year: 2021 }), {
         detail: {
-          musicBrainz: () => Promise.reject(new Error('down')),
-          deezer: () => Promise.reject(new Error('down')),
+          releaseFacts: () => Promise.reject(new Error('down')),
+          credits: () => Promise.reject(new Error('down')),
         },
       }),
     );

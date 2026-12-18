@@ -1,4 +1,4 @@
-import type { Hit, HitSource, OwnedStatus, SourceLink } from '@features/search/core/hit';
+import type { AcquisitionStatus, Hit, HitSource, SourceLink } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
@@ -32,7 +32,7 @@ export interface UnreleasedHit {
   readonly bestVersionTitle: string | null;
   readonly audioLinks: readonly HitSource[];
   readonly ownedTrackId: string | null;
-  readonly ownedStatus: OwnedStatus | null;
+  readonly ownedStatus: AcquisitionStatus | null;
 }
 
 export interface UnreleasedList {

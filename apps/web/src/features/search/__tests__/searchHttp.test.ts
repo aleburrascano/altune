@@ -495,9 +495,11 @@ describe('the detail port over HTTP', () => {
     const port = detailPort(client);
     const lookup = { kind: 'track', title: 'Dawn', subtitle: 'Ada', mbid: 'mb-1' } as const;
 
-    expect((await port.musicBrainz(lookup)).year).toBe(MB_YEAR);
-    expect((await port.musicBrainz(lookup)).year).toBeNull();
-    expect((await port.deezer(lookup)).featuredArtists).toEqual([{ name: 'Bo', role: 'featured' }]);
+    expect((await port.releaseFacts(lookup)).year).toBe(MB_YEAR);
+    expect((await port.releaseFacts(lookup)).year).toBeNull();
+    expect((await port.credits(lookup)).featuredArtists).toEqual([
+      { name: 'Bo', role: 'featured' },
+    ]);
     expect(script.requests[0]?.url).toBe(
       `${BASE}/v1/discovery/enrichment?kind=track&title=Dawn&subtitle=Ada&mbid=mb-1`,
     );

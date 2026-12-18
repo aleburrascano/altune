@@ -26,7 +26,7 @@ describe('the enrichment of an album or song', () => {
       ),
     ]);
 
-    expect(await detail.musicBrainz(LOOKUP)).toMatchObject({
+    expect(await detail.releaseFacts(LOOKUP)).toMatchObject({
       genres: ['rock'],
       rating: RATING,
       ratingVotes: VOTES,
@@ -42,7 +42,7 @@ describe('the enrichment of an album or song', () => {
       jsonReply(STATUS_OK, enrichmentFactory.build({ artwork_url: 'javascript:alert(1)' })),
     ]);
 
-    expect(await detail.musicBrainz(LOOKUP)).toMatchObject({ rating: null, artworkUrl: null });
+    expect(await detail.releaseFacts(LOOKUP)).toMatchObject({ rating: null, artworkUrl: null });
   });
 
   it('reads nothing but the degraded mark from MusicBrainz when it has no content', async () => {
@@ -62,7 +62,7 @@ describe('the enrichment of an album or song', () => {
       ),
     ]);
 
-    expect(await detail.musicBrainz(LOOKUP)).toEqual({
+    expect(await detail.releaseFacts(LOOKUP)).toEqual({
       year: null,
       genres: [],
       rating: null,
@@ -84,14 +84,14 @@ describe('the enrichment of an album or song', () => {
       }),
     ]);
 
-    expect((await detail.musicBrainz(LOOKUP)).degraded).toBe(false);
-    expect(await detail.deezer(LOOKUP)).toMatchObject({ degraded: false, explicit: false });
+    expect((await detail.releaseFacts(LOOKUP)).degraded).toBe(false);
+    expect(await detail.credits(LOOKUP)).toMatchObject({ degraded: false, explicit: false });
   });
 
   it('reads no year when the server sent zero', async () => {
     const { detail } = httpSearchPorts([jsonReply(STATUS_OK, enrichmentFactory.build())]);
 
-    expect((await detail.musicBrainz(LOOKUP)).year).toBeNull();
+    expect((await detail.releaseFacts(LOOKUP)).year).toBeNull();
   });
 
   it('reads the Deezer explicit mark, genres, label and degraded mark', async () => {
@@ -107,7 +107,7 @@ describe('the enrichment of an album or song', () => {
       ),
     ]);
 
-    expect(await detail.deezer(LOOKUP)).toMatchObject({
+    expect(await detail.credits(LOOKUP)).toMatchObject({
       explicit: true,
       genres: ['pop'],
       label: 'Example Records',
@@ -129,7 +129,7 @@ describe('the enrichment of an album or song', () => {
       ),
     ]);
 
-    expect(await detail.deezer(LOOKUP)).toEqual({
+    expect(await detail.credits(LOOKUP)).toEqual({
       featuredArtists: [],
       explicit: false,
       genres: [],

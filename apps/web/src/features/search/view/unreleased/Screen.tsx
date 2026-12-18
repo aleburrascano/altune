@@ -37,7 +37,7 @@ interface BodyProps {
 
 function UnreleasedBody({ hit, source }: BodyProps) {
   const { detail } = useSearchPorts();
-  const searchId = useId();
+  const fieldId = useId();
   const [typed, setTyped] = useState('');
   const q = useDebouncedValue(committableQuery(typed), SEARCH_DEBOUNCE_MS);
   const client = useQueryClient();
@@ -60,9 +60,9 @@ function UnreleasedBody({ hit, source }: BodyProps) {
         </div>
       </header>
       <div className="form-field sx-unrel-field">
-        <label htmlFor={searchId}>{strings.search.unreleased.search.title}</label>
+        <label htmlFor={fieldId}>{strings.search.unreleased.search.title}</label>
         <input
-          id={searchId}
+          id={fieldId}
           type="search"
           className="field"
           maxLength={MAX_QUERY_LENGTH}
@@ -93,7 +93,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
         </p>
       )}
       {list.data !== undefined && (
-        <Loaded
+        <FoundList
           found={list.data}
           q={q}
           searching={list.isPlaceholderData}
@@ -108,7 +108,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
   );
 }
 
-interface LoadedProps {
+interface FoundListProps {
   found: UnreleasedData;
   q: string;
   searching: boolean;
@@ -117,7 +117,7 @@ interface LoadedProps {
   onCheckAgain: () => void;
 }
 
-function Loaded({ found, q, searching, artistName, spent, onCheckAgain }: LoadedProps) {
+function FoundList({ found, q, searching, artistName, spent, onCheckAgain }: FoundListProps) {
   const { items, pending } = found;
   return (
     <>

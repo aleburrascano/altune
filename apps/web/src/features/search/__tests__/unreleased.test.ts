@@ -1,4 +1,4 @@
-import type { OwnedStatus } from '@features/search/core/hit';
+import type { AcquisitionStatus } from '@features/search/core/hit';
 import {
   detailLine,
   hasManyVersions,
@@ -16,7 +16,7 @@ import { hitOf, unreleasedHitOf, versionOf } from '@testing/searchFakes';
 import { loadCases, namedRows } from '@testing/testCases';
 import { describe, expect, it } from 'vitest';
 
-const OWNED: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
+const OWNED: readonly AcquisitionStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
 const PENDING = { items: [], pending: true };
 const DONE = { items: [], pending: false };

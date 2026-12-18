@@ -179,11 +179,11 @@ describe('the enrichment of a detail page', () => {
     const asked: string[] = [];
     const detail: DetailPort = {
       ...fakeSearchPorts().detail,
-      musicBrainz: () => {
+      releaseFacts: () => {
         asked.push('musicbrainz');
         return Promise.reject(new Error('down'));
       },
-      deezer: () => {
+      credits: () => {
         asked.push('deezer');
         return Promise.reject(new Error('down'));
       },
@@ -191,8 +191,8 @@ describe('the enrichment of a detail page', () => {
     const options = enrichmentOptions(detail, LOOKUP);
     const client = new QueryClient();
     const observers = [
-      new QueryObserver(client, options.musicBrainz),
-      new QueryObserver(client, options.deezer),
+      new QueryObserver(client, options.releaseFacts),
+      new QueryObserver(client, options.credits),
     ];
 
     const stops = observers.map((observer) => observer.subscribe(() => undefined));

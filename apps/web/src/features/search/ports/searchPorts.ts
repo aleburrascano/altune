@@ -1,4 +1,4 @@
-import type { DeezerEnrichment, MusicBrainzEnrichment } from '@features/search/core/enrichment';
+import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { FavoriteList, FavoriteRef } from '@features/search/core/favorites';
 import type { HitKind, HitSource } from '@features/search/core/hit';
 import type { ArtistContent, HitList } from '@features/search/core/listView';
@@ -60,8 +60,8 @@ export interface DetailPort {
     q: string,
     signal?: AbortSignal,
   ): Promise<UnreleasedList>;
-  musicBrainz(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<MusicBrainzEnrichment>;
-  deezer(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<DeezerEnrichment>;
+  releaseFacts(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<ReleaseFacts>;
+  credits(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<Credits>;
   reportWrongAlbum(report: WrongAlbumReport): Promise<void>;
   libraryTracks(filter: LibraryFilter, signal?: AbortSignal): Promise<LibraryTrackPage>;
 }

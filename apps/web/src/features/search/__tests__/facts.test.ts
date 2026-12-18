@@ -10,11 +10,11 @@ import {
 } from '@features/search/core/facts';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
-import { deezerOf, hitOf, musicBrainzOf } from '@testing/searchFakes';
+import { creditsOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const fact = strings.search.fact;
-const NONE: Enrichment = { musicBrainz: undefined, deezer: undefined };
+const NONE: Enrichment = { releaseFacts: undefined, credits: undefined };
 const HIT_YEAR = 2011;
 const MB_YEAR = 1999;
 const SECONDS = 215;
@@ -45,8 +45,8 @@ describe('the facts of a song', () => {
 
   it('takes the year from MusicBrainz', () => {
     const facts = trackFacts(hitOf({ year: HIT_YEAR }), {
-      musicBrainz: musicBrainzOf({ year: MB_YEAR }),
-      deezer: undefined,
+      releaseFacts: releaseFactsOf({ year: MB_YEAR }),
+      credits: undefined,
     });
 
     expect(facts).toEqual([{ label: fact.year.title, value: String(MB_YEAR) }]);
@@ -69,14 +69,14 @@ describe('the facts of an album', () => {
       },
     });
     const enrichment: Enrichment = {
-      musicBrainz: musicBrainzOf({
+      releaseFacts: releaseFactsOf({
         genres: ['jazz', 'soul'],
         primaryType: 'Album',
         secondaryTypes: ['Live', 'Remix'],
         rating: RATING,
         ratingVotes: VOTES,
       }),
-      deezer: deezerOf({ label: 'Other', genres: ['pop'] }),
+      credits: creditsOf({ label: 'Other', genres: ['pop'] }),
     };
 
     expect(albumFacts(hit, enrichment)).toEqual([
@@ -95,16 +95,16 @@ describe('the facts of an album', () => {
   it('falls back to the Deezer label and genres, then the result tags', () => {
     const hit = hitOf({ kind: 'album', details: { ...NO_DETAILS, tags: 'rock' } });
 
-    expect(albumFacts(hit, { musicBrainz: undefined, deezer: deezerOf({ label: 'Dee' }) })).toEqual(
-      [
-        { label: fact.label.title, value: 'Dee' },
-        { label: fact.genres.title, value: 'rock' },
-      ],
-    );
+    expect(
+      albumFacts(hit, { releaseFacts: undefined, credits: creditsOf({ label: 'Dee' }) }),
+    ).toEqual([
+      { label: fact.label.title, value: 'Dee' },
+      { label: fact.genres.title, value: 'rock' },
+    ]);
     expect(
       albumFacts(hit, {
-        musicBrainz: musicBrainzOf({ genres: [] }),
-        deezer: deezerOf({ genres: ['pop'] }),
+        releaseFacts: releaseFactsOf({ genres: [] }),
+        credits: creditsOf({ genres: ['pop'] }),
       }),
     ).toContainEqual({ label: fact.genres.title, value: 'pop' });
   });
@@ -114,14 +114,14 @@ describe('the facts of an album', () => {
 
     expect(albumFacts(hit, NONE)).toEqual([{ label: fact.kind.title, value: 'Live' }]);
     expect(
-      albumFacts(hit, { musicBrainz: musicBrainzOf({ primaryType: 'EP' }), deezer: undefined }),
+      albumFacts(hit, { releaseFacts: releaseFactsOf({ primaryType: 'EP' }), credits: undefined }),
     ).toEqual([{ label: fact.kind.title, value: 'EP · Live' }]);
   });
 
   it('words a rating nobody voted on without a count', () => {
     const facts = albumFacts(hitOf({ kind: 'album' }), {
-      musicBrainz: musicBrainzOf({ rating: RATING, ratingVotes: 0 }),
-      deezer: undefined,
+      releaseFacts: releaseFactsOf({ rating: RATING, ratingVotes: 0 }),
+      credits: undefined,
     });
 
     expect(facts).toEqual([
@@ -159,7 +159,7 @@ describe('the facts of an artist', () => {
 
 describe('the marks of a detail page', () => {
   it('shows the result artwork, then the MusicBrainz one, then none', () => {
-    const enrichment = { musicBrainz: musicBrainzOf({ artworkUrl: MB_ART }), deezer: undefined };
+    const enrichment = { releaseFacts: releaseFactsOf({ artworkUrl: MB_ART }), credits: undefined };
 
     expect(artworkOf(hitOf({ imageUrl: COVER }), enrichment)).toBe(COVER);
     expect(artworkOf(hitOf(), enrichment)).toBe(MB_ART);
@@ -167,7 +167,7 @@ describe('the marks of a detail page', () => {
   });
 
   it('takes the explicit mark from the result, then Deezer, else not explicit', () => {
-    const deezer = { musicBrainz: undefined, deezer: deezerOf({ explicit: true }) };
+    const deezer = { releaseFacts: undefined, credits: creditsOf({ explicit: true }) };
 
     expect(isExplicit(hitOf({ explicit: false }), deezer)).toBe(false);
     expect(isExplicit(hitOf(), deezer)).toBe(true);
@@ -176,18 +176,18 @@ describe('the marks of a detail page', () => {
 
   it('is degraded when either source says so', () => {
     expect(
-      detailsDegraded({ musicBrainz: musicBrainzOf({ degraded: true }), deezer: undefined }),
+      detailsDegraded({ releaseFacts: releaseFactsOf({ degraded: true }), credits: undefined }),
     ).toBe(true);
-    expect(detailsDegraded({ musicBrainz: undefined, deezer: deezerOf({ degraded: true }) })).toBe(
-      true,
-    );
-    expect(detailsDegraded({ musicBrainz: musicBrainzOf(), deezer: deezerOf() })).toBe(false);
+    expect(
+      detailsDegraded({ releaseFacts: undefined, credits: creditsOf({ degraded: true }) }),
+    ).toBe(true);
+    expect(detailsDegraded({ releaseFacts: releaseFactsOf(), credits: creditsOf() })).toBe(false);
     expect(detailsDegraded(NONE)).toBe(false);
   });
 });
 
 describe('the original year note', () => {
-  const mb = { musicBrainz: musicBrainzOf({ year: MB_YEAR }), deezer: undefined };
+  const mb = { releaseFacts: releaseFactsOf({ year: MB_YEAR }), credits: undefined };
 
   it('says the year MusicBrainz knows when the result has another', () => {
     expect(originalYearNote(hitOf({ year: HIT_YEAR }), mb)).toBe(

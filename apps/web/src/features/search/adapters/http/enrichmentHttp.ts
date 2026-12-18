@@ -1,5 +1,5 @@
 import { parseFeaturedArtist } from '@features/search/adapters/http/readers';
-import type { DeezerEnrichment, MusicBrainzEnrichment } from '@features/search/core/enrichment';
+import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { FeaturedArtist } from '@features/search/core/hit';
 import type { EnrichmentLookup } from '@features/search/ports/searchPorts';
 import type { ApiClient } from '@shared/apiClient';
@@ -18,7 +18,7 @@ import { webUrlOrNull } from '@shared/ui';
 const NO_NAMES: readonly string[] = [];
 const NO_ARTISTS: readonly FeaturedArtist[] = [];
 
-function parseMusicBrainz(value: unknown): MusicBrainzEnrichment {
+function parseReleaseFacts(value: unknown): ReleaseFacts {
   const fields = fieldsOf(value, 'enrichment');
   const year = numberOrNull(fields.year, 'enrichment.year');
   const has = flagOf(fields.has_content, 'enrichment.has_content');
@@ -37,7 +37,7 @@ function parseMusicBrainz(value: unknown): MusicBrainzEnrichment {
   };
 }
 
-function parseDeezer(value: unknown): DeezerEnrichment {
+function parseCredits(value: unknown): Credits {
   const fields = fieldsOf(value, 'deezer-enrichment');
   const has = flagOf(fields.has_content, 'deezer-enrichment.has_content');
   return {
@@ -55,12 +55,12 @@ function parseDeezer(value: unknown): DeezerEnrichment {
   };
 }
 
-export async function musicBrainzEnrichment(
+export async function getReleaseFacts(
   client: ApiClient,
   lookup: EnrichmentLookup,
   signal: AbortSignal | undefined,
-): Promise<MusicBrainzEnrichment> {
-  return parseMusicBrainz(
+): Promise<ReleaseFacts> {
+  return parseReleaseFacts(
     await client.get(
       route('/v1/discovery/enrichment'),
       {
@@ -74,12 +74,12 @@ export async function musicBrainzEnrichment(
   );
 }
 
-export async function deezerEnrichment(
+export async function getCredits(
   client: ApiClient,
   lookup: EnrichmentLookup,
   signal: AbortSignal | undefined,
-): Promise<DeezerEnrichment> {
-  return parseDeezer(
+): Promise<Credits> {
+  return parseCredits(
     await client.get(
       route('/v1/discovery/enrichment/deezer'),
       { kind: lookup.kind, title: lookup.title, subtitle: lookup.subtitle ?? undefined },

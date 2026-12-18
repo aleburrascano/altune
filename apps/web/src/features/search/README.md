@@ -21,6 +21,12 @@ The playlist sheet, the player behind `PlaybackPort` and the featuring page that
 
 The query lives in the address (`searchPath(query)` from `@shared/routes`, `/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>[&sid=<search id>]`: the page finds its result again with one search of that `q`, of that kind, and picks the result whose source matches the ids in the path. A link from a result carries the search it came from as `sid`, so the page can send it with `library_add` and `wrong_album`.
 
+## Words in the code
+
+- A hit (`Hit`) is one item the search found: a track, album, artist or playlist. The code does not call it a result, because "results" already names the ranked list of a search page (`SearchPage.results`) and the area that shows it (`view/results/`).
+- Release facts (`ReleaseFacts`) are a release's year, types, genres, rating and artwork, and credits (`Credits`) are its guests, genres, label and explicit flag. The port asks for each by what it needs; the HTTP adapter gets release facts from MusicBrainz and credits from Deezer.
+- An acquisition status (`AcquisitionStatus`) is how far the server has got with fetching a track's audio, and has the wire's name.
+
 ## Names a person can read
 
 A button with visible text carries no `aria-label` that leaves the text out, because an accessible name must contain what is shown. So the states of Save that are not actions (Saving…, Saved, In library) are a `.pill`, not a button, and only an icon-only button has a label.

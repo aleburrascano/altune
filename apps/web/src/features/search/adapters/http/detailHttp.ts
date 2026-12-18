@@ -1,7 +1,4 @@
-import {
-  deezerEnrichment,
-  musicBrainzEnrichment,
-} from '@features/search/adapters/http/enrichmentHttp';
+import { getCredits, getReleaseFacts } from '@features/search/adapters/http/enrichmentHttp';
 import { libraryTracks } from '@features/search/adapters/http/libraryHttp';
 import { parseHit } from '@features/search/adapters/http/resultReader';
 import { artistUnreleased } from '@features/search/adapters/http/unreleasedHttp';
@@ -80,8 +77,8 @@ function wrongAlbumBody(
 
 export function createHttpDetailPort(client: ApiClient, clock: EventClock): DetailPort {
   return {
-    musicBrainz: (lookup, signal) => musicBrainzEnrichment(client, lookup, signal),
-    deezer: (lookup, signal) => deezerEnrichment(client, lookup, signal),
+    releaseFacts: (lookup, signal) => getReleaseFacts(client, lookup, signal),
+    credits: (lookup, signal) => getCredits(client, lookup, signal),
     reportWrongAlbum: async (report) => {
       await client.send('POST', route('/v1/discovery/events'), wrongAlbumBody(report, clock));
     },

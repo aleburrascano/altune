@@ -2,7 +2,7 @@ import { portsResolving, renderDetail } from '@features/search/__tests__/detailH
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { expectAccessible } from '@testing/axe';
-import { deezerOf, hitListOf, hitOf, musicBrainzOf } from '@testing/searchFakes';
+import { creditsOf, hitListOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -64,8 +64,8 @@ describe('the album page shows what the server sent about the album', () => {
       ALBUM_PATH,
       portsResolving(ALBUM, {
         detail: {
-          musicBrainz: () => Promise.resolve(musicBrainzOf({ genres: ['rock'] })),
-          deezer: () => Promise.resolve(deezerOf({ explicit: true, label: 'Example Records' })),
+          releaseFacts: () => Promise.resolve(releaseFactsOf({ genres: ['rock'] })),
+          credits: () => Promise.resolve(creditsOf({ explicit: true, label: 'Example Records' })),
         },
       }),
     );
@@ -79,9 +79,9 @@ describe('the album page shows what the server sent about the album', () => {
       ALBUM_PATH,
       portsResolving(ALBUM, {
         detail: {
-          musicBrainz: () =>
+          releaseFacts: () =>
             Promise.resolve(
-              musicBrainzOf({
+              releaseFactsOf({
                 year: 2019,
                 genres: ['rock', 'indie'],
                 rating: RATING,
@@ -90,7 +90,7 @@ describe('the album page shows what the server sent about the album', () => {
                 secondaryTypes: ['Live', 'Remix'],
               }),
             ),
-          deezer: () => Promise.resolve(deezerOf({ label: 'Example Records', genres: ['pop'] })),
+          credits: () => Promise.resolve(creditsOf({ label: 'Example Records', genres: ['pop'] })),
         },
       }),
     );
@@ -109,7 +109,7 @@ describe('the album page shows what the server sent about the album', () => {
     renderDetail(
       ALBUM_PATH,
       portsResolving(reissue, {
-        detail: { musicBrainz: () => Promise.resolve(musicBrainzOf({ year: ORIGINAL_YEAR })) },
+        detail: { releaseFacts: () => Promise.resolve(releaseFactsOf({ year: ORIGINAL_YEAR })) },
       }),
     );
 
@@ -122,7 +122,7 @@ describe('the album page shows what the server sent about the album', () => {
       ALBUM_PATH,
       portsResolving(ALBUM, {
         detail: {
-          musicBrainz: () => Promise.resolve(musicBrainzOf({ rating: RATING, ratingVotes: 0 })),
+          releaseFacts: () => Promise.resolve(releaseFactsOf({ rating: RATING, ratingVotes: 0 })),
         },
       }),
     );
@@ -143,7 +143,7 @@ describe('the album page shows what the server sent about the album', () => {
     renderDetail(
       ALBUM_PATH,
       portsResolving(ALBUM, {
-        detail: { deezer: () => Promise.resolve(deezerOf({ explicit: true })) },
+        detail: { credits: () => Promise.resolve(creditsOf({ explicit: true })) },
       }),
     );
 
@@ -162,8 +162,8 @@ describe('the album page shows what the server sent about the album', () => {
       ALBUM_PATH,
       portsResolving(ALBUM, {
         detail: {
-          musicBrainz: () =>
-            Promise.resolve(musicBrainzOf({ artworkUrl: 'https://art.example/dawn.jpg' })),
+          releaseFacts: () =>
+            Promise.resolve(releaseFactsOf({ artworkUrl: 'https://art.example/dawn.jpg' })),
         },
       }),
     );
@@ -180,8 +180,8 @@ describe('the album page shows what the server sent about the album', () => {
         { ...ALBUM, imageUrl: 'https://art.example/own.jpg' },
         {
           detail: {
-            musicBrainz: () =>
-              Promise.resolve(musicBrainzOf({ artworkUrl: 'https://art.example/other.jpg' })),
+            releaseFacts: () =>
+              Promise.resolve(releaseFactsOf({ artworkUrl: 'https://art.example/other.jpg' })),
           },
         },
       ),
@@ -195,7 +195,7 @@ describe('the album page shows what the server sent about the album', () => {
     renderDetail(
       ALBUM_PATH,
       portsResolving(ALBUM, {
-        detail: { deezer: () => Promise.resolve(deezerOf({ degraded: true })) },
+        detail: { credits: () => Promise.resolve(creditsOf({ degraded: true })) },
       }),
     );
 
@@ -380,7 +380,7 @@ describe('the song page shows what the server sent about the song', () => {
     renderDetail(
       TRACK_PATH,
       portsResolving(hitOf(), {
-        detail: { musicBrainz: () => Promise.resolve(musicBrainzOf({ degraded: true })) },
+        detail: { releaseFacts: () => Promise.resolve(releaseFactsOf({ degraded: true })) },
       }),
     );
 

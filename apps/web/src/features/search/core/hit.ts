@@ -2,7 +2,7 @@ export type HitKind = 'track' | 'album' | 'artist' | 'playlist' | 'other';
 
 export type RecordType = 'album' | 'single' | 'ep' | 'compilation' | 'unknown';
 
-export type OwnedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
+export type AcquisitionStatus = 'pending' | 'ready' | 'failed' | 'unknown';
 
 export interface HitSource {
   readonly provider: string;
@@ -77,7 +77,7 @@ export interface Hit {
   readonly trackCount: number | null;
   readonly recordType: RecordType;
   readonly ownedTrackId: string | null;
-  readonly ownedStatus: OwnedStatus | null;
+  readonly ownedStatus: AcquisitionStatus | null;
   readonly ownedCount: number | null;
   readonly resultSignature: string | null;
   readonly confidence: string | null;

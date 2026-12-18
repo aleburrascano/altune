@@ -1,4 +1,4 @@
-import type { Hit, OwnedStatus } from '@features/search/core/hit';
+import type { AcquisitionStatus, Hit } from '@features/search/core/hit';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
 import { strings } from '@generated/strings';
 
@@ -8,7 +8,7 @@ export interface LibraryTrack {
   readonly artist: string;
   readonly album: string | null;
   readonly durationSeconds: number | null;
-  readonly status: OwnedStatus;
+  readonly status: AcquisitionStatus;
 }
 
 export interface LibraryTrackPage {
@@ -19,7 +19,7 @@ export interface LibraryTrackPage {
 
 export interface SavedTrack {
   readonly id: string;
-  readonly status: OwnedStatus;
+  readonly status: AcquisitionStatus;
 }
 
 export type SaveState = 'add' | 'saving' | 'ready' | 'failed' | 'unknown';

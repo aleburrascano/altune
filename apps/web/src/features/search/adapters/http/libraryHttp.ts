@@ -1,4 +1,4 @@
-import { acquisitionOf } from '@features/search/adapters/http/readers';
+import { acquisitionStatusOf } from '@features/search/adapters/http/readers';
 import type { NewTrack } from '@features/search/core/newTrack';
 import type { LibraryTrack, LibraryTrackPage, SavedTrack } from '@features/search/core/owned';
 import type { LibraryFilter, LibraryPort } from '@features/search/ports/searchPorts';
@@ -27,7 +27,7 @@ function parseLibraryTrack(value: unknown, at: string): LibraryTrack {
     artist: textOf(fields.artist, `${at}.artist`),
     album: textOrNull(fields.album, `${at}.album`),
     durationSeconds: numberOrNull(fields.duration_seconds, `${at}.duration_seconds`),
-    status: acquisitionOf(fields.acquisition_status),
+    status: acquisitionStatusOf(fields.acquisition_status),
   };
 }
 
@@ -44,7 +44,7 @@ function parseSavedTrack(value: unknown): SavedTrack {
   const fields = fieldsOf(value, 'track');
   return {
     id: textOf(fields.id, 'track.id'),
-    status: acquisitionOf(fields.acquisition_status),
+    status: acquisitionStatusOf(fields.acquisition_status),
   };
 }
 

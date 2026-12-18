@@ -66,11 +66,11 @@ export const searchKeys = {
     source.externalId,
   ],
   topMatch: (name: string) => ['search', 'top-match', name],
-  enrichment: (provider: 'musicbrainz' | 'deezer', lookup: EnrichmentLookup) => [
+  enrichment: (need: 'release-facts' | 'credits', lookup: EnrichmentLookup) => [
     'search',
     'detail',
     'enrichment',
-    provider,
+    need,
     lookup.kind,
     lookup.mbid ?? `${lookup.title}|${lookup.subtitle ?? ''}`,
   ],
@@ -230,15 +230,15 @@ export function artistUnreleasedOptions(
 
 export function enrichmentOptions(port: DetailPort, lookup: EnrichmentLookup) {
   return {
-    musicBrainz: queryOptions({
-      queryKey: searchKeys.enrichment('musicbrainz', lookup),
-      queryFn: ({ signal }) => port.musicBrainz(lookup, signal),
+    releaseFacts: queryOptions({
+      queryKey: searchKeys.enrichment('release-facts', lookup),
+      queryFn: ({ signal }) => port.releaseFacts(lookup, signal),
       staleTime: ENRICHMENT_STALE_MS,
       retry: false,
     }),
-    deezer: queryOptions({
-      queryKey: searchKeys.enrichment('deezer', lookup),
-      queryFn: ({ signal }) => port.deezer(lookup, signal),
+    credits: queryOptions({
+      queryKey: searchKeys.enrichment('credits', lookup),
+      queryFn: ({ signal }) => port.credits(lookup, signal),
       staleTime: ENRICHMENT_STALE_MS,
       retry: false,
     }),

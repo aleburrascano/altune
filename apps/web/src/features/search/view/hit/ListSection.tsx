@@ -40,7 +40,7 @@ export function ListCaptions({ view }: ListCaptionsProps) {
   );
 }
 
-function Body({
+function ListContent({
   view,
   emptyText,
   actions,
@@ -97,7 +97,7 @@ export function HitListSection({
           {title}
         </h2>
       </div>
-      <Body
+      <ListContent
         view={view}
         emptyText={emptyText}
         actions={actions}

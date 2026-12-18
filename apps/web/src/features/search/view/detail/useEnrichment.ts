@@ -17,7 +17,7 @@ export function useEnrichment(hit: Hit): Enrichment {
   const { detail } = useSearchPorts();
   const lookup = lookupOf(hit);
   const options = enrichmentOptions(detail, lookup ?? NO_LOOKUP);
-  const musicBrainz = useQuery({ ...options.musicBrainz, enabled: lookup !== null });
-  const deezer = useQuery({ ...options.deezer, enabled: lookup !== null });
-  return { musicBrainz: musicBrainz.data, deezer: deezer.data };
+  const releaseFacts = useQuery({ ...options.releaseFacts, enabled: lookup !== null });
+  const credits = useQuery({ ...options.credits, enabled: lookup !== null });
+  return { releaseFacts: releaseFacts.data, credits: credits.data };
 }

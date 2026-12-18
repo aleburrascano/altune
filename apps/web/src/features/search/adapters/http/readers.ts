@@ -1,9 +1,9 @@
 import type {
+  AcquisitionStatus,
   FeaturedArtist,
   FeaturedRole,
   HitKind,
   HitSource,
-  OwnedStatus,
   SourceLink,
 } from '@features/search/core/hit';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
@@ -12,7 +12,12 @@ import { fieldsOf, listOrNone, oneOf, textOf, textOrNull } from '@shared/apiClie
 import { webUrlOrNull } from '@shared/ui';
 
 const HIT_KINDS: readonly HitKind[] = ['track', 'album', 'artist', 'playlist', 'other'];
-const OWNED_STATUSES: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
+const ACQUISITION_STATUSES: readonly AcquisitionStatus[] = [
+  'pending',
+  'ready',
+  'failed',
+  'unknown',
+];
 const FEATURED_ROLES: readonly FeaturedRole[] = ['featured', 'unknown'];
 const NO_FIELDS: Fields = Object.freeze({});
 
@@ -47,13 +52,13 @@ export function parseLinks(value: unknown, at: string): readonly SourceLink[] {
   return listOrNone(value, at, parseLink).filter((link) => link !== null);
 }
 
-export function acquisitionOf(value: unknown): OwnedStatus {
-  return oneOf(value, OWNED_STATUSES, 'unknown');
+export function acquisitionStatusOf(value: unknown): AcquisitionStatus {
+  return oneOf(value, ACQUISITION_STATUSES, 'unknown');
 }
 
-export function ownedStatusOf(extras: Fields, at: string): OwnedStatus | null {
+export function ownedStatusOf(extras: Fields, at: string): AcquisitionStatus | null {
   if (textOrNull(extras.owned_track_id, `${at}.owned_track_id`) === null) return null;
-  return acquisitionOf(extras.owned_acquisition_status);
+  return acquisitionStatusOf(extras.owned_acquisition_status);
 }
 
 export function optionalFields(value: unknown, at: string): Fields {

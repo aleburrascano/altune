@@ -3,11 +3,9 @@ import { detailPathOf, recoveryQuery, sourceOf } from '@features/search/core/rou
 import { strings } from '@generated/strings';
 import { searchPath } from '@shared/routes';
 
-export type FavoriteKind = HitKind;
-
 export interface FavoriteEntry {
   readonly key: string;
-  readonly kind: FavoriteKind;
+  readonly kind: HitKind;
   readonly title: string;
   readonly subtitle: string | null;
   readonly imageUrl: string | null;
@@ -20,7 +18,7 @@ export interface FavoriteList {
 }
 
 export interface FavoriteRef {
-  readonly kind: FavoriteKind;
+  readonly kind: HitKind;
   readonly title: string;
   readonly subtitle: string | null;
   readonly imageUrl: string | null;
@@ -86,7 +84,7 @@ export function favoriteOpenPath(entry: FavoriteEntry): string {
 }
 
 export interface FavoriteGroup {
-  readonly kind: Exclude<FavoriteKind, 'other'>;
+  readonly kind: Exclude<HitKind, 'other'>;
   readonly items: readonly FavoriteEntry[];
 }
 

@@ -1,5 +1,5 @@
 import { playlistLabel } from '@features/search/core/display';
-import type { OwnedStatus } from '@features/search/core/hit';
+import type { AcquisitionStatus } from '@features/search/core/hit';
 import type { LibraryTrack, LibraryTrackPage } from '@features/search/core/owned';
 import { libraryTracksOptions } from '@features/search/core/queries';
 import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
@@ -14,7 +14,7 @@ import { useId } from 'react';
 const NO_IDENTITY = '';
 const ICON_PX = 18;
 
-function statusText(status: OwnedStatus): string {
+function statusText(status: AcquisitionStatus): string {
   switch (status) {
     case 'pending':
       return strings.library.track.pending.status;

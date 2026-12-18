@@ -11,7 +11,7 @@ import {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search';
-import type { DeezerEnrichment, MusicBrainzEnrichment } from '@features/search/core/enrichment';
+import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { HitList } from '@features/search/core/listView';
@@ -108,9 +108,7 @@ export function unreleasedHitOf(overrides: Partial<UnreleasedHit> = {}): Unrelea
   };
 }
 
-export function musicBrainzOf(
-  overrides: Partial<MusicBrainzEnrichment> = {},
-): MusicBrainzEnrichment {
+export function releaseFactsOf(overrides: Partial<ReleaseFacts> = {}): ReleaseFacts {
   return {
     year: null,
     genres: [],
@@ -124,7 +122,7 @@ export function musicBrainzOf(
   };
 }
 
-export function deezerOf(overrides: Partial<DeezerEnrichment> = {}): DeezerEnrichment {
+export function creditsOf(overrides: Partial<Credits> = {}): Credits {
   return {
     featuredArtists: [],
     genres: [],
@@ -214,8 +212,8 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       artistContent: () => Promise.resolve({ topTracks: hitListOf([]), albums: hitListOf([]) }),
       artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
-      musicBrainz: () => Promise.resolve(musicBrainzOf()),
-      deezer: () => Promise.resolve(deezerOf()),
+      releaseFacts: () => Promise.resolve(releaseFactsOf()),
+      credits: () => Promise.resolve(creditsOf()),
       reportWrongAlbum: () => Promise.resolve(),
     },
     favorites: {

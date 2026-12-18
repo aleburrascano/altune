@@ -25,14 +25,14 @@ import {
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { emptyReply, jsonReply } from '@testing/scriptedFetch';
 import {
-  deezerOf,
+  creditsOf,
   fakeSearchPorts,
   hitListOf,
   hitOf,
   httpSearchPorts,
   libraryPageOf,
-  musicBrainzOf,
   pageOf,
+  releaseFactsOf,
 } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -220,14 +220,14 @@ const CASES: readonly ContractCase[] = [
   {
     name: 'MusicBrainz with nothing to add is the empty enrichment',
     wire: [jsonReply(STATUS_OK, enrichmentFactory.build({ has_content: false }))],
-    act: (ports) => ports.detail.musicBrainz(LOOKUP),
-    expected: musicBrainzOf(),
+    act: (ports) => ports.detail.releaseFacts(LOOKUP),
+    expected: releaseFactsOf(),
   },
   {
     name: 'Deezer with nothing to add is the empty enrichment',
     wire: [jsonReply(STATUS_OK, deezerEnrichmentFactory.build({ has_content: false }))],
-    act: (ports) => ports.detail.deezer(LOOKUP),
-    expected: deezerOf(),
+    act: (ports) => ports.detail.credits(LOOKUP),
+    expected: creditsOf(),
   },
   {
     name: 'a wrong-album report answers nothing',

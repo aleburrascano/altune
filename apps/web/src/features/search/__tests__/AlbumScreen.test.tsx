@@ -11,13 +11,13 @@ import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import {
-  deezerOf,
+  creditsOf,
   hitListOf,
   hitOf,
   libraryPageOf,
-  musicBrainzOf,
   pageOf,
   recordingPlayback,
+  releaseFactsOf,
 } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
@@ -361,10 +361,10 @@ describe('AlbumScreen', () => {
       PATH,
       portsResolving(ALBUM, {
         detail: {
-          musicBrainz: () => Promise.resolve(musicBrainzOf({ year: 2019 })),
-          deezer: () =>
+          releaseFacts: () => Promise.resolve(releaseFactsOf({ year: 2019 })),
+          credits: () =>
             Promise.resolve(
-              deezerOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
+              creditsOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
             ),
         },
       }),
