@@ -59,18 +59,18 @@ func (g *GuardedSource) NowPlayingTrack(ctx context.Context, userId ids.UserId, 
 		return nil, domain.ErrNowPlayingTrackNotFound
 	}
 	if err != nil {
-		g.recordLookupFailure(ctx, admission, err)
+		g.recordLookupError(ctx, admission, err)
 		return nil, err
 	}
 	g.breaker.recordSuccess(ctx, admission)
 	return track, nil
 }
 
-func (g *GuardedSource) recordLookupFailure(ctx context.Context, admission resilience.CircuitAdmission, err error) {
+func (g *GuardedSource) recordLookupError(ctx context.Context, admission resilience.CircuitAdmission, err error) {
 	if ctx.Err() != nil {
 		return
 	}
-	if isDependencyFailure(err) {
+	if isDependencyError(err) {
 		g.breaker.recordFailure(ctx, admission)
 	}
 	g.metrics.EnrichmentFailed()
@@ -79,6 +79,6 @@ func (g *GuardedSource) recordLookupFailure(ctx context.Context, admission resil
 	}
 }
 
-func isDependencyFailure(err error) bool {
+func isDependencyError(err error) bool {
 	return errors.Is(err, domain.ErrTrackSourceUnavailable) || errors.Is(err, context.DeadlineExceeded)
 }
