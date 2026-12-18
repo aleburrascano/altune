@@ -27,7 +27,7 @@ const latestAcquisitionFactsSQL = `
 SELECT completed_at, elapsed_ms, stage_ms, source_codec, COALESCE(source_kbps, 0),
 	COALESCE(target_seconds, 0), COALESCE(measured_seconds, 0), COALESCE(stored_bytes, 0)
 FROM download_outcomes
-WHERE track_uuid = $1 AND outcome = 'succeeded'
+WHERE (track_uuid = $1 OR (track_uuid IS NULL AND track_id = $1::uuid::text)) AND outcome = 'succeeded'
 ORDER BY completed_at DESC, id DESC
 LIMIT 1`
 
