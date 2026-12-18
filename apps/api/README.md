@@ -1,11 +1,12 @@
 `go-api` is the backend of altune: feature modules and platform modules that all follow one shape.
 
-This page holds every rule that applies to all modules, each next to its check. The checks run from `apps/api/checks/` and CI at zero, with no baseline, and read the folders, so a new module needs no config. A module is a folder of `apps/api` (or of `platform/`) with a door file `<name>.go`; `app` wires them, `shared/<x>` are shared packages, and `cmd`, `checks`, `deploy`, `migrations`, `scripts` and `_rules` are not modules. Run `go run ./scripts/lintdoors [--shape|--exports] .` and `go run ./scripts/lintarch .` from here.
+This page holds every rule that applies to all modules, each next to its check. The checks run from `apps/api/checks/` and CI at zero, with no baseline, and read the folders, so a new module needs no config. A module is a folder of `apps/api` (or of `platform/`) with a door file `<name>.go`; `app` wires them, `shared/<x>` are shared packages, and `cmd`, `checks`, `deploy`, `migrations`, `scripts` and `_rules` are not modules.
 
-```
-<module>/            <module>.go, README.md, CLAUDE.md (@README.md), optional <module>test/
-  internal/          domain/, service/, ports/ports.go, contracttest/, adapters/{handler,persistence,memory,<outside system>}
-```
+### Commands, run from `apps/api`, each through `bash ~/.claude/bin/heavy.sh`
+- Test one module: `go test -count=1 ./search/...`. One test, with its output: `go test -count=1 -v -run '^TestName$' ./search/...`. Build: `go build ./...`. Vet one module: `go vet ./search/...`. To run the server, see "Getting started" in the root `README.md`.
+- Every test that calls `shared/dbtest` needs Postgres. Without `INTEGRATION=1` it skips and the package still prints `ok`; `-v` shows `--- SKIP`. Run the database tests with `INTEGRATION=1 bash ~/.claude/bin/heavy.sh go test -count=1 ./search/...`. heavy.sh lends a migrated test database.
+- CI runs `bash apps/api/scripts/test-shard.sh I/5` from the repo root: `go test -race -shuffle=on -count=1` with `INTEGRATION=1`. heavy.sh lends no database to this script, so set `DATABASE_URL` yourself. `--list I/5` prints a shard's packages.
+- Lint and format the lines you changed, from the repo root: `bash scripts/check/check-file.sh --tier commit <file>` and `bash apps/api/scripts/guardrails.sh fmt`. The module rules below: `go run ./scripts/lintdoors [--shape|--exports] .` and `go run ./scripts/lintarch .`
 
 ### Rule 1: one shape per module
 The root holds only the door, `README.md`, `CLAUDE.md`, `internal/`, an optional `<module>test/` and `<module>_test.go`. Enforced by `lintdoors --shape`.
