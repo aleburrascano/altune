@@ -721,3 +721,25 @@ func TestGetBytesPrefix_AnswersAFailedStatusAsAStatusError(t *testing.T) {
 		t.Fatalf("GetBytesPrefix = (%d, %q, %v), want 429 with its body and a StatusError", status, body, err)
 	}
 }
+
+func TestCappedReads_StopAnEndlessBodyAtTheCapInsteadOfReadingItAll(t *testing.T) {
+	chunk := []byte(strings.Repeat("a", 4096))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for r.Context().Err() == nil {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(srv.Close)
+	for name, read := range cappedReads() {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+
+		_, err := read(ctx, srv.Client(), srv.URL)
+		cancel()
+
+		if !errors.Is(err, egress.ErrBodyTooLarge) {
+			t.Errorf("%s: err = %v, want ErrBodyTooLarge before the deadline", name, err)
+		}
+	}
+}
