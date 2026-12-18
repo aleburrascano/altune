@@ -2211,7 +2211,7 @@ kbd {
   width: 100%;
   max-width: 760px;
   margin-inline: auto;
-  padding: clamp(24px, 9vh, 88px) 0 var(--spacing-sm);
+  padding: clamp(var(--spacing-2xl), 9vh, 88px) 0 var(--spacing-sm);
   text-align: center;
 }
 
@@ -2254,7 +2254,7 @@ kbd {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--spacing-sm);
   width: 100%;
   text-align: left;
 }
@@ -2268,7 +2268,7 @@ kbd {
   align-items: center;
   gap: var(--spacing-md);
   min-height: 56px;
-  padding: 6px 6px 6px var(--spacing-xl);
+  padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) var(--spacing-xl);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   background-color: var(--color-surface2);
@@ -2320,9 +2320,9 @@ kbd {
   inset-inline: 0;
   top: 100%;
   display: grid;
-  gap: 2px;
+  gap: var(--spacing-2xs);
   margin-top: var(--spacing-xs);
-  padding: 6px;
+  padding: var(--spacing-xs);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface2);
@@ -2336,7 +2336,7 @@ kbd {
   gap: var(--spacing-md);
   width: 100%;
   min-height: 48px;
-  padding: 6px var(--spacing-md);
+  padding: var(--spacing-xs) var(--spacing-md);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -2356,7 +2356,7 @@ kbd {
 }
 
 .sg-kind {
-  padding: 2px var(--spacing-sm);
+  padding: var(--spacing-2xs) var(--spacing-sm);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   color: var(--color-text-secondary);
@@ -2375,7 +2375,7 @@ kbd {
 .sx-recent button {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--spacing-md);
   width: calc(100% + 24px);
   min-height: var(--touch);
   margin-inline: -12px;
@@ -2419,7 +2419,7 @@ kbd {
 
 .hits {
   display: grid;
-  gap: 2px;
+  gap: var(--spacing-2xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2429,7 +2429,7 @@ kbd {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 14px;
+  gap: var(--spacing-xs) var(--spacing-md);
   margin-inline: calc(-1 * var(--spacing-sm));
   padding: var(--spacing-sm);
   border-radius: var(--radius-md);
@@ -2497,7 +2497,7 @@ a.hit-title:hover {
 
 .detail-actions .hit-save.pill {
   min-height: var(--touch);
-  padding-inline: 18px;
+  padding-inline: var(--spacing-lg);
   font-size: var(--text-style-label-font-size);
   line-height: var(--text-style-label-line-height);
 }
@@ -2531,7 +2531,7 @@ a.hit-title:hover {
 .sx-top-body {
   display: grid;
   justify-items: start;
-  gap: 6px;
+  gap: var(--spacing-xs);
   min-width: 0;
 }
 
@@ -2599,8 +2599,8 @@ a.hit-title:hover {
 
 .sx-card > .icon-btn {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: var(--spacing-xs);
+  right: var(--spacing-xs);
   width: 36px;
   height: 36px;
   background-color: var(--color-scrim);
@@ -2712,7 +2712,7 @@ a.hit-title:hover {
 
 .sx-versions {
   display: grid;
-  gap: 2px;
+  gap: var(--spacing-2xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2724,7 +2724,7 @@ a.hit-title:hover {
   justify-content: space-between;
   gap: var(--spacing-md);
   min-height: 52px;
-  padding: 6px 0;
+  padding: var(--spacing-xs) 0;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -2773,7 +2773,7 @@ a.hit-title:hover {
   }
 
   .sx-hero .sx-box .btn-primary {
-    padding-inline: 18px;
+    padding-inline: var(--spacing-lg);
   }
 
   .hit {
