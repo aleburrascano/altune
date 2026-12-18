@@ -212,10 +212,13 @@ describe('the search history', () => {
   it('is asked again once a caller says it changed', async () => {
     const client = new QueryClient();
     const options = historyOptions(fakeSearchPorts().search);
+    const results = searchResultsOptions(fakeSearchPorts().search, 'dawn');
     client.setQueryData(options.queryKey, []);
+    client.setQueryData(results.queryKey, { pages: [pageOf()], pageParams: [FIRST_PAGE] });
 
     await searchHistoryChanged(client);
 
     expect(client.getQueryState(options.queryKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(results.queryKey)?.isInvalidated).toBe(false);
   });
 });

@@ -140,6 +140,7 @@ describe('how the results are laid out', () => {
     expect(layout.chips).toBe(false);
     expect(layout.overview).toBe(false);
     expect(layout.plainList).toBe(false);
+    expect(layout.announceVisibly).toBe(false);
   });
 
   it('lists the results plainly only when the server sent no sections and no top result', () => {

@@ -106,6 +106,7 @@ describe('what the library calls ask the server', () => {
     });
 
     expect(saved).toEqual({ id: 'new-1', status: 'pending' });
+    expect(script.requests[0]).toMatchObject({ method: 'POST', url: `${API_BASE}/v1/tracks` });
     expect(script.requests[0]?.body).toMatchObject({
       title: 'First Light',
       featured_artists: [{ name: 'Bo' }],
