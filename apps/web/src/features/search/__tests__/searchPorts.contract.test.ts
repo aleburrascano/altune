@@ -109,14 +109,15 @@ function rejecting(): Promise<never> {
   return Promise.reject(DOWN);
 }
 
-const pageWithoutSearchId = { ...discoverySearchResponseFactory.build(), search_id: undefined };
-
 const CASES: readonly ContractCase[] = [
   {
-    name: 'an empty search is a page with nothing in it, no more and no search id',
-    wire: [jsonReply(STATUS_OK, pageWithoutSearchId)],
+    name: 'an empty search is a page with nothing in it and no more',
+    wire: [jsonReply(STATUS_OK, discoverySearchResponseFactory.build())],
+    fake: {
+      search: { search: () => Promise.resolve(pageOf({ searchId: 'search-1' })) },
+    },
     act: (ports) => ports.search.search(REQUEST),
-    expected: pageOf(),
+    expected: pageOf({ searchId: 'search-1' }),
   },
   {
     name: 'a plain search result reads as the hit the fakes build',

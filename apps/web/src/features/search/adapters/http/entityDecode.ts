@@ -63,21 +63,17 @@ function artistNameOf(value: unknown, at: string): string | null {
 
 const AUDIO_PROVIDER = /^[a-z][a-z0-9]{1,31}$/;
 
+function parseAudioLink(value: unknown, at: string): HitSource | null {
+  const fields = fieldsOf(value, at);
+  const provider = textOf(fields.provider, `${at}.provider`);
+  const externalId = textOf(fields.external_id, `${at}.external_id`);
+  const url = textOf(fields.url, `${at}.url`);
+  if (!AUDIO_PROVIDER.test(provider) || externalId === '' || url === '') return null;
+  return { provider, externalId };
+}
+
 function parseAudioLinks(value: unknown, at: string): readonly HitSource[] {
-  if (!Array.isArray(value)) return [];
-  const links: HitSource[] = [];
-  value.forEach((item: unknown, index) => {
-    if (typeof item !== 'object' || item === null) return;
-    const fields = fieldsOf(item, `${at}[${String(index)}]`);
-    const provider = fields.provider;
-    const externalId = fields.external_id;
-    const url = fields.url;
-    if (typeof provider !== 'string' || !AUDIO_PROVIDER.test(provider)) return;
-    if (typeof externalId !== 'string' || externalId === '') return;
-    if (typeof url !== 'string' || url === '') return;
-    links.push({ provider, externalId });
-  });
-  return links;
+  return listOf(value, at, parseAudioLink).filter((link) => link !== null);
 }
 
 function parseUnreleasedHit(value: unknown, at: string): UnreleasedHit {

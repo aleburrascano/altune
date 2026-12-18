@@ -199,21 +199,20 @@ function parseRelatedGroup(value: unknown, at: string): RelatedGroup {
 export function parseSearchPage(value: unknown): SearchPage {
   const at = 'search';
   const fields = fieldsOf(value, at);
-  const results = listOrNone(fields.results, `${at}.results`, parseHit);
   return {
-    related: listOrNone(fields.related, `${at}.related`, parseRelatedGroup),
-    providers: listOrNone(fields.providers, `${at}.providers`, parseProviderOutcome),
     query: textOf(fields.query, `${at}.query`),
-    offset: numberOrNull(fields.offset, `${at}.offset`) ?? 0,
-    hasMore: flagOrNull(fields.has_more, `${at}.has_more`) ?? false,
-    total: numberOrNull(fields.total, `${at}.total`) ?? results.length,
-    partial: flagOrNull(fields.partial, `${at}.partial`) ?? false,
-    searchId: textOrNull(fields.search_id, `${at}.search_id`),
+    related: listOrNone(fields.related, `${at}.related`, parseRelatedGroup),
+    providers: listOf(fields.providers, `${at}.providers`, parseProviderOutcome),
+    offset: numberOf(fields.offset, `${at}.offset`),
+    hasMore: flagOf(fields.has_more, `${at}.has_more`),
+    total: numberOf(fields.total, `${at}.total`),
+    partial: flagOf(fields.partial, `${at}.partial`),
+    searchId: textOf(fields.search_id, `${at}.search_id`),
     correctedQuery: textOrNull(fields.corrected_query, `${at}.corrected_query`),
     originalQuery: textOrNull(fields.original_query, `${at}.original_query`),
     topResult: parseTopResult(fields.top_result, `${at}.top_result`),
-    sections: listOrNone(fields.sections, `${at}.sections`, parseSection),
-    results,
+    sections: listOf(fields.sections, `${at}.sections`, parseSection),
+    results: listOf(fields.results, `${at}.results`, parseHit),
   };
 }
 

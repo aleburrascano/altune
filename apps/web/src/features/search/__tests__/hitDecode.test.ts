@@ -1,3 +1,4 @@
+import { ContractError } from '@shared/failure';
 import {
   contentFetchFactory,
   discoverySearchResponseFactory,
@@ -307,22 +308,28 @@ describe('each value the client knows', () => {
     expect((await detail.relatedTracks(SOURCE)).failure).toBeNull();
   });
 
-  it('reads a page with no offset, no partial mark and no top result as the first, whole page', async () => {
-    const { search } = wired([
-      jsonReply(STATUS_OK, pageWith({ offset: undefined, partial: undefined, top_result: null })),
-    ]);
+  it('reads a page with no top result as one with none', async () => {
+    const { search } = wired([jsonReply(STATUS_OK, pageWith({ top_result: null }))]);
 
-    expect(await search.search(REQUEST)).toMatchObject({
-      offset: 0,
-      partial: false,
-      topResult: null,
-    });
+    expect((await search.search(REQUEST)).topResult).toBeNull();
   });
 
-  it('reads a page with no more mark as the last page', async () => {
-    const { search } = wired([jsonReply(STATUS_OK, pageWith({ has_more: undefined }))]);
+  it.each([
+    'offset',
+    'has_more',
+    'total',
+    'partial',
+    'search_id',
+    'results',
+    'sections',
+    'providers',
+  ])('refuses a page without the required %s, naming it', async (field) => {
+    const { search } = wired([jsonReply(STATUS_OK, pageWith({ [field]: undefined }))]);
 
-    expect((await search.search(REQUEST)).hasMore).toBe(false);
+    const failure = await search.search(REQUEST).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ContractError);
+    expect(failure).toMatchObject({ at: `search.${field}` });
   });
 
   it('reads the top result the server picked', async () => {

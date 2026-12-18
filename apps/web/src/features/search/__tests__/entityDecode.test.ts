@@ -1,3 +1,4 @@
+import { ContractError } from '@shared/failure';
 import {
   deezerEnrichmentFactory,
   enrichmentFactory,
@@ -260,36 +261,30 @@ describe('an unreleased track found by a search', () => {
     expect(found?.audioLinks).toEqual([{ provider: 'youtube', externalId: 'ok' }]);
   });
 
-  it('skips an audio link that is not an object or whose id or address is not text', async () => {
-    const item = {
-      ...unreleasedSearchItemFactory.build(),
-      audio_links: [
-        null,
-        'youtube',
-        { provider: 'you tube', external_id: 'b0', url: 'https://youtube.example/b0' },
-        { provider: 'youtube', external_id: 5, url: 'https://youtube.example/b1' },
-        { provider: 'youtube', external_id: 'b2', url: 7 },
-        { provider: 'youtube', external_id: 'ok', url: 'https://youtube.example/ok' },
-      ],
-    };
+  it.each([
+    ['a link that is not an object', [null], 'audio_links[0]'],
+    [
+      'a link whose id is not text',
+      [{ provider: 'youtube', external_id: 5, url: 'u' }],
+      'audio_links[0].external_id',
+    ],
+    [
+      'a link whose address is not text',
+      [{ provider: 'youtube', external_id: 'b2', url: 7 }],
+      'audio_links[0].url',
+    ],
+    ['a list that is not a list', 'youtube', 'audio_links'],
+    ['no list', undefined, 'audio_links'],
+  ])('refuses %s, naming the field', async (_case, links, at) => {
+    const item = { ...unreleasedSearchItemFactory.build(), audio_links: links };
     const { search } = httpSearchPorts([
       jsonReply(STATUS_OK, { ...unreleasedSearchResponseFactory.build(), items: [item] }),
     ]);
 
-    const [found] = await search.searchUnreleased('night');
+    const failure = await search.searchUnreleased('night').catch((error: unknown) => error);
 
-    expect(found?.audioLinks).toEqual([{ provider: 'youtube', externalId: 'ok' }]);
-  });
-
-  it('has no audio links when the server sent none', async () => {
-    const item = { ...unreleasedSearchItemFactory.build(), audio_links: undefined };
-    const { search } = httpSearchPorts([
-      jsonReply(STATUS_OK, { ...unreleasedSearchResponseFactory.build(), items: [item] }),
-    ]);
-
-    const [found] = await search.searchUnreleased('night');
-
-    expect(found?.audioLinks).toEqual([]);
+    expect(failure).toBeInstanceOf(ContractError);
+    expect(failure).toMatchObject({ at: `unreleased.items[0].${at}` });
   });
 
   it('has no artist name when the server sent a null artist', async () => {

@@ -459,6 +459,7 @@ describe('the detail port over HTTP', () => {
       title: 'Lost Demo',
       quality: 'high',
       off_streaming: false,
+      audio_links: [],
       versions: [{ title: 'Demo', label: 'Early demo', quality: 'low' }, { title: 'Final' }],
     };
     const { script, client } = wired([
