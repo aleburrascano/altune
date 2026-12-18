@@ -1,4 +1,4 @@
-import type { ContentFailure } from '@features/search/core/listView';
+import type { ContentFailure } from '@features/search/core/providers';
 import { failureText, providerName, providerNote } from '@features/search/core/providers';
 import type { ProviderStatus } from '@features/search/core/resultPage';
 import { strings } from '@generated/strings';

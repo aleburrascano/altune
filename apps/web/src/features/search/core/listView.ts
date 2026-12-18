@@ -1,18 +1,11 @@
 import type { Hit } from '@features/search/core/hit';
+import type { ContentFailure } from '@features/search/core/providers';
 import { failureText, providerName } from '@features/search/core/providers';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { failureReason } from '@shared/ui';
 
 export type ProviderOutcome = 'ok' | 'pending' | 'failed';
-
-export type ContentFailure =
-  | 'unserved'
-  | 'timeout'
-  | 'rate_limited'
-  | 'circuit_open'
-  | 'error'
-  | 'unknown';
 
 export interface HitList {
   readonly items: readonly Hit[];

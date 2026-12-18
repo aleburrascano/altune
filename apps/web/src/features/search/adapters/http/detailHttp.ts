@@ -2,12 +2,8 @@ import { getCredits, getReleaseFacts } from '@features/search/adapters/http/enri
 import { libraryTracks } from '@features/search/adapters/http/libraryHttp';
 import { parseHit } from '@features/search/adapters/http/resultReader';
 import { artistUnreleased } from '@features/search/adapters/http/unreleasedHttp';
-import type {
-  ArtistContent,
-  ContentFailure,
-  HitList,
-  ProviderOutcome,
-} from '@features/search/core/listView';
+import type { ArtistContent, HitList, ProviderOutcome } from '@features/search/core/listView';
+import type { ContentFailure } from '@features/search/core/providers';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import type { DetailPort, WrongAlbumReport } from '@features/search/ports/searchPorts';
 import { buildWrongAlbum } from '@generated/events.generated';

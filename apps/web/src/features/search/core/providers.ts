@@ -1,6 +1,13 @@
-import type { ContentFailure } from '@features/search/core/listView';
 import type { SearchProviderOutcome } from '@features/search/core/resultPage';
 import { strings } from '@generated/strings';
+
+export type ContentFailure =
+  | 'unserved'
+  | 'timeout'
+  | 'rate_limited'
+  | 'circuit_open'
+  | 'error'
+  | 'unknown';
 
 export const UNKNOWN_PROVIDER = 'unknown';
 
