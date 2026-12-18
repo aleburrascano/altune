@@ -10,7 +10,7 @@ struct IconGlyph: View {
 
     var body: some View {
         Image(systemName: icon.systemName)
-            .font(.system(size: 18))
+            .textStyle(.title)
             .foregroundStyle(isActive ? palette.accentText : palette.textSecondary)
             .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
             .contentShape(Rectangle())
