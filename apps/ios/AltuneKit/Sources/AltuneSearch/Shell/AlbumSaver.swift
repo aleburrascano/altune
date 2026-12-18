@@ -40,7 +40,7 @@ public final class AlbumSaver {
             var count = 0
             for await failure in group {
                 if let failure {
-                    await signals.report(.saveAllTrack, failure)
+                    signals.report(.saveAllTrack, failure)
                 } else {
                     count += 1
                 }

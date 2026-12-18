@@ -55,7 +55,7 @@ struct SearchFailureReportTests {
         await model.submit("daft punk")
         await rig.search.onSearch { _ in .failure(.cancelled) }
 
-        await try #require(model.results).refresh()
+        try await #require(model.results).refresh()
 
         #expect(seen.reports.isEmpty)
     }
