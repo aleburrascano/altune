@@ -7,6 +7,7 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -161,7 +162,7 @@ func TestExecute_StoresTheVerdictScoreSourceTitleAndTheirConfidence(t *testing.T
 	if e := stored.evidence; e.Verdict != "hard" || e.AcoustIDScore != 0.97 || e.SourceTitle != candidate.Title {
 		t.Errorf("evidence = %+v, want verdict hard, acoustid_score 0.97 and the source title %q", e, candidate.Title)
 	}
-	if want := service.ScoreConfidence(stored.evidence, blindingLightsLength); stored.track.Confidence != want {
+	if want := matching.ScoreConfidence(stored.evidence, blindingLightsLength); stored.track.Confidence != want {
 		t.Errorf("stored confidence = %v, want %v, the score of the stored evidence", stored.track.Confidence, want)
 	}
 }

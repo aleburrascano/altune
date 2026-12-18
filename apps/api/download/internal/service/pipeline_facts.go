@@ -2,6 +2,7 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"context"
@@ -81,7 +82,7 @@ func gradeFields(ac *AcquisitionContext, evidence domain.AcquisitionEvidence, el
 	if grade, ok := domain.GradeWire(evidence.Grade); ok {
 		fields.Word("grade", grade)
 	}
-	fingerprint := FingerprintOf(ac.Verdict.Kind)
+	fingerprint := matching.FingerprintOf(ac.Verdict.Kind)
 	fields.Word("fingerprint_result", fingerprintWire(fingerprint))
 	fields.Word("source_kind", domain.SourceKindWire(evidence.SourceKind))
 	if stored := ac.StoredLength(); stored.Known() {
@@ -108,7 +109,7 @@ func fingerprintWire(result domain.FingerprintResult) string {
 }
 
 func versionFields(ac *AcquisitionContext, elapsed int64) domain.PipelineFields {
-	veto, _ := UnrequestedQualifiers(ac.Track.Title, ac.Track.Artist, ac.Selected.Title)
+	veto, _ := matching.UnrequestedQualifiers(ac.Track.Title, ac.Track.Artist, ac.Selected.Title)
 	fields := domain.PipelineFields{}
 	fields.Int("elapsed_ms", elapsed)
 	fields.Word("title_label", domain.TitleLabelWire(veto))

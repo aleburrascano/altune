@@ -1,4 +1,4 @@
-package service
+package matching
 
 import (
 	"altune/api/download/internal/domain"

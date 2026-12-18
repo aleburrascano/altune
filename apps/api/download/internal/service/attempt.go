@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/redact"
@@ -269,7 +270,7 @@ func judgeAttempt(ac *AcquisitionContext, candidate domain.AudioCandidate, fileP
 		filePath:     filePath,
 		verified:     verified,
 		evidence:     evidence,
-		confidence:   ScoreConfidence(evidence, ac.ExpectedLength().Seconds()),
+		confidence:   matching.ScoreConfidence(evidence, ac.ExpectedLength().Seconds()),
 		otherVersion: len(evidence.Qualifiers) > 0,
 	}
 	if result.otherVersion && !ac.ExpectedLength().SameRecording(verified.probed) {
@@ -277,7 +278,7 @@ func judgeAttempt(ac *AcquisitionContext, candidate domain.AudioCandidate, fileP
 		return result
 	}
 	result.status = attemptAccepted
-	if result.otherVersion || verified.verdict.Kind == VerdictUnknown {
+	if result.otherVersion || verified.verdict.Kind == matching.VerdictUnknown {
 		result.status = attemptHeld
 	}
 	return result
@@ -303,7 +304,7 @@ type verificationResult struct {
 	duration bool
 	identity bool
 	probed   music.TrackLength
-	verdict  AudioVerdict
+	verdict  matching.AudioVerdict
 }
 
 type downloadRejection struct {

@@ -2,6 +2,7 @@ package service
 
 import (
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/random"
@@ -23,7 +24,7 @@ type stepFactoryDeps struct {
 	Sleep           clock.Sleeper
 	Unit            random.Unit
 	Now             clock.Func
-	Cuts            Cuts
+	Cuts            matching.Cuts
 	ConfidenceFloor float64
 	StoreKeyPrefix  string
 	FloorKbps       int

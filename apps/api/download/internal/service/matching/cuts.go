@@ -1,4 +1,4 @@
-package service
+package matching
 
 const (
 	defaultProvenMax      = 0.10

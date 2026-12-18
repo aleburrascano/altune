@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -225,7 +226,7 @@ func (s *DownloadStep) probeDuration(
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
 	filePath string,
-	judge FileJudge,
+	judge matching.FileJudge,
 ) (bool, music.TrackLength, *downloadRejection) {
 	probed, err := s.prober.ProbeDuration(ctx, filePath)
 	switch {

@@ -1,4 +1,4 @@
-package service_test
+package matching_test
 
 import (
 	"altune/api/download/downloadtest"

@@ -6,6 +6,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -806,19 +807,19 @@ func rejectionBasisOf(ac *service.AcquisitionContext) domain.RejectionBasis {
 	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength().Seconds(), ReferenceMBID: ac.Identity.MBID}
 }
 
-func lengthsOf(ac *service.AcquisitionContext) service.LengthPolicy {
+func lengthsOf(ac *service.AcquisitionContext) matching.LengthPolicy {
 	if ac.Identity.ReferenceDoubted {
-		return service.DoubtedLengthPolicy(ac.Track.CatalogDuration)
+		return matching.DoubtedLengthPolicy(ac.Track.CatalogDuration)
 	}
-	return service.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
+	return matching.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
 }
 
 func provenISRCOf(ac *service.AcquisitionContext) (string, domain.ProofSource) {
-	return service.ProveISRC(service.ProofFacts{
+	return matching.ProveISRC(matching.ProofFacts{
 		CatalogISRC: ac.Track.ISRC,
 		CatalogMBID: ac.Track.CatalogMBID,
 		Identity:    ac.Identity,
-		HardVerdict: ac.Verdict.Kind == service.VerdictHard,
+		HardVerdict: ac.Verdict.Kind == matching.VerdictHard,
 		Surviving:   ac.Verdict.Surviving,
 	})
 }
@@ -1039,7 +1040,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			name: "contradicted rejection",
 			msg:  "acquisition.audio_verdict",
 			attrs: map[string]any{
-				"track_id": logTestTrackID, "candidate_url": logTestCandidate().URL, "verdict": string(service.VerdictContradicted),
+				"track_id": logTestTrackID, "candidate_url": logTestCandidate().URL, "verdict": string(matching.VerdictContradicted),
 			},
 			run: func(ctx context.Context, t *testing.T) {
 				ac := identityCtx()
@@ -1284,7 +1285,7 @@ func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t
 	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectFingerprint || !strings.HasPrefix(ac.Rejections[0].Reason, "contradicted") {
 		t.Errorf("rejections = %+v, want one fingerprint rejection as contradicted: the live link and the live title agree", ac.Rejections)
 	}
-	if ac.Provenance() != music.ProvenanceVerified || ac.Verdict.Kind != service.VerdictHard {
+	if ac.Provenance() != music.ProvenanceVerified || ac.Verdict.Kind != matching.VerdictHard {
 		t.Errorf("provenance = %v, verdict = %v, want verified and hard", ac.Provenance(), ac.Verdict.Kind)
 	}
 }
@@ -1417,7 +1418,7 @@ func TestDownloadStep_AcceptedPreviewIsFollowedByOneFullFetchAndNoSecondIdentify
 	if fetcher.calls != 1 || len(identifier.durations) != 1 {
 		t.Errorf("full fetches = %d, identify calls = %d, want 1 and 1", fetcher.calls, len(identifier.durations))
 	}
-	if ac.Verdict.Kind != service.VerdictHard || !ac.IdentityVerified {
+	if ac.Verdict.Kind != matching.VerdictHard || !ac.IdentityVerified {
 		t.Errorf("verdict = %q identity = %v, want the preview's hard verdict carried over", ac.Verdict.Kind, ac.IdentityVerified)
 	}
 	if _, err := os.Stat(fetcher.previewDirs[0]); !os.IsNotExist(err) {
@@ -2308,14 +2309,14 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 		lookup       *stubVersionLookup
 		title        string
 		wantReject   string
-		wantVerdict  service.VerdictKind
+		wantVerdict  matching.VerdictKind
 		wantVerified bool
 	}{
 		{"an acoustic disambiguation with an acoustic title is another version", factsLookup(acoustic), "Sunglasses at Night (Acoustic)", "contradicted", "", false},
-		{"matching labels are soft", factsLookup(plain), "", "", service.VerdictSoft, false},
-		{"a remaster disambiguation is the same version", factsLookup(remastered), "", "", service.VerdictSoft, false},
-		{"a failed lookup is not soft", &stubVersionLookup{err: errors.New("musicbrainz down")}, "", "", service.VerdictUnknown, false},
-		{"an unknown recording is not soft", &stubVersionLookup{}, "", "", service.VerdictUnknown, false},
+		{"matching labels are soft", factsLookup(plain), "", "", matching.VerdictSoft, false},
+		{"a remaster disambiguation is the same version", factsLookup(remastered), "", "", matching.VerdictSoft, false},
+		{"a failed lookup is not soft", &stubVersionLookup{err: errors.New("musicbrainz down")}, "", "", matching.VerdictUnknown, false},
+		{"an unknown recording is not soft", &stubVersionLookup{}, "", "", matching.VerdictUnknown, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2328,7 +2329,7 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 			switch {
 			case tt.wantReject != "":
 				requireRejectedAs(t, err, ac, tt.wantReject)
-			case tt.wantVerdict == service.VerdictUnknown:
+			case tt.wantVerdict == matching.VerdictUnknown:
 				requireHeldBelowTheFloor(t, err)
 			default:
 				verdict, verified := acceptedVerdict(t, err, ac)
@@ -2363,7 +2364,7 @@ func retitleRanked(ac *service.AcquisitionContext, title string) {
 	}
 }
 
-func acceptedVerdict(t *testing.T, err error, ac *service.AcquisitionContext) (service.VerdictKind, bool) {
+func acceptedVerdict(t *testing.T, err error, ac *service.AcquisitionContext) (matching.VerdictKind, bool) {
 	t.Helper()
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -2398,7 +2399,7 @@ func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T)
 				t.Fatalf("Execute: %v", err)
 			}
 			removeTempDirAfter(t, ac)
-			if ac.Verdict.Kind != service.VerdictSoft {
+			if ac.Verdict.Kind != matching.VerdictSoft {
 				t.Errorf("verdict = %q, want soft", ac.Verdict.Kind)
 			}
 			if ac.IdentityVerified {
@@ -2988,7 +2989,7 @@ func TestResolvedIdentity_StandingInTheDarkCatalogLengthConflictReachesTheReader
 		[]domain.ISRCRecording{{MBID: mbid, Duration: music.KnownTrackLength(197)}}, nil)
 	ac := &service.AcquisitionContext{
 		Track:   service.TrackRef{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, CatalogDuration: music.KnownTrackLength(300)},
-		Verdict: service.AudioVerdict{Kind: service.VerdictHard, Surviving: []domain.LinkedRecording{{MBID: mbid}}},
+		Verdict: matching.AudioVerdict{Kind: matching.VerdictHard, Surviving: []domain.LinkedRecording{{MBID: mbid}}},
 	}
 
 	service.ResolveIdentity(t.Context(), resolver, ac)

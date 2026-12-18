@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/music"
 	"encoding/json"
 	"errors"
@@ -32,11 +33,11 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
+	gate := matching.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
 
 	_, err = svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: served.userID}, snapshot, gate)
 
-	if !errors.Is(err, service.ErrNotAnUpgrade) {
+	if !errors.Is(err, matching.ErrNotAnUpgrade) {
 		t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade: the source's claimed 285 s was never measured", err)
 	}
 	if !source.tried("https://www.youtube.com/watch?v=fanUploadAA") {
@@ -53,7 +54,7 @@ func TestReplaceGated_ATransientOutageBelowTheCapIsNotRetried(t *testing.T) {
 	if err != nil || snapshot == nil {
 		t.Fatalf("load track: snapshot = %v, err = %v", snapshot, err)
 	}
-	_, err = f.svc.ReplaceGated(t.Context(), f.run, snapshot, service.ReplacementGate{})
+	_, err = f.svc.ReplaceGated(t.Context(), f.run, snapshot, matching.ReplacementGate{})
 
 	if err == nil || errors.Is(err, service.ErrAcquisitionRetryable) {
 		t.Errorf("err = %v, want a terminal failure: the upgrade lane keeps its own retry policy", err)
@@ -71,7 +72,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
 	}
-	gate := service.ReplacementGate{
+	gate := matching.ReplacementGate{
 		Current:   domain.GradeA,
 		Stored:    domain.SourceFormat{ID: "18", Codec: "mp4a.40.2", Kbps: 96},
 		FloorKbps: 112,
@@ -116,7 +117,7 @@ func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameG
 		t.Fatalf("load track: %v %v", track, err)
 	}
 	track.CatalogDuration = music.KnownTrackLength(285)
-	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
+	gate := matching.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
 
 	if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
 		t.Fatalf("ReplaceGated: %v, want the 285 s file admitted over the 231 s edit", err)
@@ -133,10 +134,10 @@ func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameG
 func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *testing.T) {
 	cases := []struct {
 		name string
-		gate service.ReplacementGate
+		gate matching.ReplacementGate
 	}{
-		{"the stored file already fits the catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}},
-		{"the fetched 285 s file misses a 195 s catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(292)}},
+		{"the stored file already fits the catalog length", matching.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}},
+		{"the fetched 285 s file misses a 195 s catalog length", matching.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(292)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -152,7 +153,7 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 				t.Fatalf("load track: %v %v", track, err)
 			}
 
-			if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, tc.gate); !errors.Is(err, service.ErrNotAnUpgrade) {
+			if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, tc.gate); !errors.Is(err, matching.ErrNotAnUpgrade) {
 				t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade for the same-grade 285 s file", err)
 			}
 

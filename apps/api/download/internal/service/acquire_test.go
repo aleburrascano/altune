@@ -8,6 +8,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
@@ -2679,7 +2680,7 @@ func TestRerecording_AGatedUpgradeNeverTakesARerecording(t *testing.T) {
 			t.Fatalf("load track: %v %v", track, err)
 		}
 
-		_, err = golden.service(sources, finder).ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: golden.userId}, track, service.ReplacementGate{Current: domain.GradeD, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(storedSeconds)})
+		_, err = golden.service(sources, finder).ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: golden.userId}, track, matching.ReplacementGate{Current: domain.GradeD, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(storedSeconds)})
 
 		if err == nil {
 			t.Errorf("stored %v s: ReplaceGated succeeded, want the stored file kept", storedSeconds)
@@ -3492,4 +3493,17 @@ func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
 	if isrc, stored := storedISRCAndEvidence(t, ledger, track.ID); isrc != "" || stored.ISRCSource != domain.ProofUnproven {
 		t.Errorf("stored ISRC %q with isrc_source %q, want none with %q: the search hit's ISRC was never proven", isrc, stored.ISRCSource, domain.ProofUnproven)
 	}
+}
+
+func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) (string, domain.AcquisitionEvidence) {
+	t.Helper()
+	got, _ := ledger.Track(id)
+	stored, err := evidence.NewCodec().Decode(got.Evidence)
+	if err != nil {
+		t.Fatalf("evidence not stored as JSON: %v (%q)", err, got.Evidence)
+	}
+	if got.ISRC == nil {
+		return "", stored
+	}
+	return *got.ISRC, stored
 }

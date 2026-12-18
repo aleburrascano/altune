@@ -1,8 +1,8 @@
-package service_test
+package matching_test
 
 import (
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/music"
 	"testing"
 )
@@ -29,79 +29,79 @@ func doubted(identity domain.ResolvedRecording) domain.ResolvedRecording {
 func TestProve(t *testing.T) {
 	tests := []struct {
 		name       string
-		facts      service.ProofFacts
+		facts      matching.ProofFacts
 		wantISRC   string
 		wantSource domain.ProofSource
 	}{
 		{
 			name:       "the catalog's own ISRC is never replaced by a proven one",
-			facts:      service.ProofFacts{CatalogISRC: "USWB19901214", Identity: domain.ResolvedRecording{ISRC: "DEUM71724939", MBID: drinkingAlbum, MBIDs: []domain.MBID{drinkingAlbum}}, HardVerdict: true, Surviving: survivingAlbum()},
+			facts:      matching.ProofFacts{CatalogISRC: "USWB19901214", Identity: domain.ResolvedRecording{ISRC: "DEUM71724939", MBID: drinkingAlbum, MBIDs: []domain.MBID{drinkingAlbum}}, HardVerdict: true, Surviving: survivingAlbum()},
 			wantISRC:   "USWB19901214",
 			wantSource: domain.ProofCatalog,
 		},
 		{
 			name:       "the catalog's own ISRC stands with nothing else known",
-			facts:      service.ProofFacts{CatalogISRC: "USWB19901214"},
+			facts:      matching.ProofFacts{CatalogISRC: "USWB19901214"},
 			wantISRC:   "USWB19901214",
 			wantSource: domain.ProofCatalog,
 		},
 		{
 			name:       "the pinned recording's ISRC",
-			facts:      service.ProofFacts{CatalogMBID: drinkingAlbum, Identity: albumIdentity()},
+			facts:      matching.ProofFacts{CatalogMBID: drinkingAlbum, Identity: albumIdentity()},
 			wantISRC:   drinkingISRC,
 			wantSource: domain.ProofPinnedRecording,
 		},
 		{
 			name:       "a fingerprint that hard-matches the identity's recording proves its ISRC",
-			facts:      service.ProofFacts{Identity: albumIdentity(), HardVerdict: true, Surviving: survivingAlbum()},
+			facts:      matching.ProofFacts{Identity: albumIdentity(), HardVerdict: true, Surviving: survivingAlbum()},
 			wantISRC:   drinkingISRC,
 			wantSource: domain.ProofFingerprint,
 		},
 		{
 			name:       "an identity ISRC with no proof is unproven",
-			facts:      service.ProofFacts{Identity: domain.ResolvedRecording{ISRC: drinkingISRC, MBID: drinkingRemix, MBIDs: []domain.MBID{drinkingRemix}}},
+			facts:      matching.ProofFacts{Identity: domain.ResolvedRecording{ISRC: drinkingISRC, MBID: drinkingRemix, MBIDs: []domain.MBID{drinkingRemix}}},
 			wantSource: domain.ProofUnproven,
 		},
 		{
 			name:       "a doubted reference does not prove its ISRC",
-			facts:      service.ProofFacts{Identity: doubted(albumIdentity()), HardVerdict: true, Surviving: survivingAlbum()},
+			facts:      matching.ProofFacts{Identity: doubted(albumIdentity()), HardVerdict: true, Surviving: survivingAlbum()},
 			wantSource: domain.ProofUnproven,
 		},
 		{
 			name:       "a hard verdict outside the reference set does not prove the ISRC",
-			facts:      service.ProofFacts{Identity: albumIdentity(), HardVerdict: true, Surviving: []domain.LinkedRecording{{MBID: "some-other-recording"}}},
+			facts:      matching.ProofFacts{Identity: albumIdentity(), HardVerdict: true, Surviving: []domain.LinkedRecording{{MBID: "some-other-recording"}}},
 			wantSource: domain.ProofUnproven,
 		},
 		{
 			name:       "a soft verdict on the identity's recording does not prove the ISRC",
-			facts:      service.ProofFacts{Identity: albumIdentity(), Surviving: survivingAlbum()},
+			facts:      matching.ProofFacts{Identity: albumIdentity(), Surviving: survivingAlbum()},
 			wantSource: domain.ProofUnproven,
 		},
 		{
 			name:       "a surviving recording with no MBID proves nothing",
-			facts:      service.ProofFacts{Identity: domain.ResolvedRecording{ISRC: drinkingISRC, MBIDs: []domain.MBID{""}}, HardVerdict: true, Surviving: []domain.LinkedRecording{{}}},
+			facts:      matching.ProofFacts{Identity: domain.ResolvedRecording{ISRC: drinkingISRC, MBIDs: []domain.MBID{""}}, HardVerdict: true, Surviving: []domain.LinkedRecording{{}}},
 			wantSource: domain.ProofUnproven,
 		},
 		{
 			name:       "an identity with no MBID is not the pin of a track with none",
-			facts:      service.ProofFacts{Identity: domain.ResolvedRecording{ISRC: drinkingISRC}},
+			facts:      matching.ProofFacts{Identity: domain.ResolvedRecording{ISRC: drinkingISRC}},
 			wantSource: domain.ProofUnproven,
 		},
 		{
 			name:       "a pin on another recording proves nothing",
-			facts:      service.ProofFacts{CatalogMBID: drinkingRemix, Identity: albumIdentity()},
+			facts:      matching.ProofFacts{CatalogMBID: drinkingRemix, Identity: albumIdentity()},
 			wantSource: domain.ProofUnproven,
 		},
 		{
 			name:       "no ISRC anywhere is unproven even when pinned and fingerprinted",
-			facts:      service.ProofFacts{CatalogMBID: drinkingAlbum, Identity: domain.ResolvedRecording{MBID: drinkingAlbum, MBIDs: []domain.MBID{drinkingAlbum}}, HardVerdict: true, Surviving: survivingAlbum()},
+			facts:      matching.ProofFacts{CatalogMBID: drinkingAlbum, Identity: domain.ResolvedRecording{MBID: drinkingAlbum, MBIDs: []domain.MBID{drinkingAlbum}}, HardVerdict: true, Surviving: survivingAlbum()},
 			wantSource: domain.ProofUnproven,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			isrc, source := service.ProveISRC(tt.facts)
+			isrc, source := matching.ProveISRC(tt.facts)
 			if isrc != tt.wantISRC || source != tt.wantSource {
 				t.Errorf("Prove = (%q, %q), want (%q, %q)", isrc, source, tt.wantISRC, tt.wantSource)
 			}

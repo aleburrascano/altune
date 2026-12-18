@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
 	"cmp"
@@ -41,14 +42,14 @@ const (
 	verdictPreview = "preview"
 )
 
-func findingOf(verdict Verdict, basis string, score, bitErrorRate float64) Finding {
-	if verdict.Kind == JudgedUnknown {
+func findingOf(verdict matching.Verdict, basis string, score, bitErrorRate float64) Finding {
+	if verdict.Kind == matching.JudgedUnknown {
 		return Finding{}
 	}
-	kind := verdictKindOf(verdict.Kind)
+	kind := matching.VerdictKindOf(verdict.Kind)
 	finding := Finding{
 		Verdict:      string(kind),
-		Fingerprint:  FingerprintOf(kind),
+		Fingerprint:  matching.FingerprintOf(kind),
 		Basis:        basis,
 		Score:        score,
 		Lowers:       verdict.LowersStoredGrade,

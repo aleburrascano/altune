@@ -6,6 +6,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -206,7 +207,7 @@ func TestCheckInPlace_AFileTheFingerprintLinksToTheBoundRecordingMatches(t *test
 
 	finding := checkInPlace(t, inPlaceWiring{identifier: identifiedAs(boysDontCry(pinnedBoysDontCry)), previews: previews}, inPlaceTrack())
 
-	if finding.Fingerprint != domain.FingerprintMatches || finding.Verdict != string(service.VerdictHard) || finding.Basis != "acoustid" || finding.Score != 0.97 {
+	if finding.Fingerprint != domain.FingerprintMatches || finding.Verdict != string(matching.VerdictHard) || finding.Basis != "acoustid" || finding.Score != 0.97 {
 		t.Errorf("finding = %+v, want a hard acoustid match at 0.97", finding)
 	}
 	if len(previews.targets) != 0 {
@@ -223,7 +224,7 @@ func TestCheckInPlace_AFileTheFingerprintLinksToAnotherVersionContradicts(t *tes
 
 	finding := checkInPlace(t, wiring, live)
 
-	if finding.Fingerprint != domain.FingerprintContradicts || finding.Verdict != string(service.VerdictContradicted) || !finding.Lowers {
+	if finding.Fingerprint != domain.FingerprintContradicts || finding.Verdict != string(matching.VerdictContradicted) || !finding.Lowers {
 		t.Errorf("finding = %+v, want the other version to contradict", finding)
 	}
 }

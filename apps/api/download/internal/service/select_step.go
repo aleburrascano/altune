@@ -2,6 +2,7 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
@@ -34,7 +35,7 @@ func (s *SelectStep) Rollback(_ context.Context, _ *AcquisitionContext) error {
 	return nil
 }
 
-func logEvaluated(ctx context.Context, track TrackRef, ev RankEvaluation) {
+func logEvaluated(ctx context.Context, track TrackRef, ev matching.RankEvaluation) {
 	c := ev.Candidate
 	slog.InfoContext(ctx, "candidate_evaluated",
 		logging.KeyTrackID, track.ID.String(),
@@ -55,7 +56,7 @@ func logEvaluated(ctx context.Context, track TrackRef, ev RankEvaluation) {
 }
 
 func rankAndCollect(ctx context.Context, track TrackRef, expectedLength music.TrackLength, candidates []domain.AudioCandidate) ([]domain.AudioCandidate, []RejectionEntry) {
-	ranked, refused, evaluated := Rank(RankTrack{
+	ranked, refused, evaluated := matching.Rank(matching.RankTrack{
 		Title:           track.Title,
 		Artist:          track.Artist,
 		ExpectedLength:  expectedLength.Seconds(),

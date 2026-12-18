@@ -1,14 +1,11 @@
-package service_test
+package matching_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
-	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
-	"altune/api/shared/ids"
+	"altune/api/download/internal/service/matching"
 	"context"
 	"testing"
 
@@ -41,7 +38,7 @@ func TestSourceKindOf(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := service.SourceKindOf(downloadtest.Candidate("", downloadtest.WithKind(tc.kind), downloadtest.WithObservedOMV(tc.omv)), tc.channel); got != tc.want {
+			if got := matching.SourceKindOf(downloadtest.Candidate("", downloadtest.WithKind(tc.kind), downloadtest.WithObservedOMV(tc.omv)), tc.channel); got != tc.want {
 				t.Errorf("SourceKindOf = %q, want %q", got, tc.want)
 			}
 		})
@@ -49,16 +46,16 @@ func TestSourceKindOf(t *testing.T) {
 }
 
 func TestFingerprintOf(t *testing.T) {
-	cases := map[service.VerdictKind]domain.FingerprintResult{
-		service.VerdictHard:          domain.FingerprintMatches,
-		service.VerdictSoft:          domain.FingerprintApproximates,
-		service.VerdictOtherVersion:  domain.FingerprintContradicts,
-		service.VerdictDifferentSong: domain.FingerprintUnsupported,
-		service.VerdictUnknown:       domain.FingerprintSilent,
-		"":                           domain.FingerprintSilent,
+	cases := map[matching.VerdictKind]domain.FingerprintResult{
+		matching.VerdictHard:          domain.FingerprintMatches,
+		matching.VerdictSoft:          domain.FingerprintApproximates,
+		matching.VerdictOtherVersion:  domain.FingerprintContradicts,
+		matching.VerdictDifferentSong: domain.FingerprintUnsupported,
+		matching.VerdictUnknown:       domain.FingerprintSilent,
+		"":                            domain.FingerprintSilent,
 	}
 	for verdict, want := range cases {
-		if got := service.FingerprintOf(verdict); got != want {
+		if got := matching.FingerprintOf(verdict); got != want {
 			t.Errorf("FingerprintOf(%q) = %v, want %v", verdict, got, want)
 		}
 	}
@@ -91,7 +88,7 @@ func TestScoreConfidence(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := service.ScoreConfidence(tt.e, tt.track); got != tt.want {
+			if got := matching.ScoreConfidence(tt.e, tt.track); got != tt.want {
 				t.Errorf("ScoreConfidence = %v, want %v", got, tt.want)
 			}
 		})
@@ -127,7 +124,7 @@ func TestScoreConfidence_ALengthExactlyAtEachToleranceEarnsThatTiersBonus(t *tes
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			e := domain.AcquisitionEvidence{Channel: channelOther, DurationDeltaSeconds: secs(tc.delta)}
-			if got := service.ScoreConfidence(e, tc.track); got != tc.want {
+			if got := matching.ScoreConfidence(e, tc.track); got != tc.want {
 				t.Errorf("ScoreConfidence(%v s off a %v s track) = %v, want %v", tc.delta, tc.track, got, tc.want)
 			}
 		})
@@ -135,9 +132,9 @@ func TestScoreConfidence_ALengthExactlyAtEachToleranceEarnsThatTiersBonus(t *tes
 }
 
 func TestScoreConfidence_RanksHardOverSoftOverEveryUnknown(t *testing.T) {
-	best := service.ScoreConfidence(domain.AcquisitionEvidence{Channel: channelTopic, Resolved: true, DurationDeltaSeconds: secs(0)}, 204)
-	hard := service.ScoreConfidence(domain.AcquisitionEvidence{Verdict: "hard", AcoustIDScore: 0.5}, 204)
-	soft := service.ScoreConfidence(domain.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.5}, 204)
+	best := matching.ScoreConfidence(domain.AcquisitionEvidence{Channel: channelTopic, Resolved: true, DurationDeltaSeconds: secs(0)}, 204)
+	hard := matching.ScoreConfidence(domain.AcquisitionEvidence{Verdict: "hard", AcoustIDScore: 0.5}, 204)
+	soft := matching.ScoreConfidence(domain.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.5}, 204)
 	if !(hard > soft && soft >= best) {
 		t.Errorf("hard %v, soft %v, best unknown %v: want hard > soft >= unknown", hard, soft, best)
 	}
@@ -171,7 +168,7 @@ func TestScoreConfidence_ATopicChannelTrackSixSecondsShortClearsTheFloor(t *test
 		SourceTitle:          found[0].Title,
 	}
 
-	if got := service.ScoreConfidence(observed, 245); got < confidenceFloor {
+	if got := matching.ScoreConfidence(observed, 245); got < confidenceFloor {
 		t.Errorf("confidence = %v, want at least the %v floor", got, confidenceFloor)
 	}
 }
@@ -181,12 +178,12 @@ func secs(v float64) *float64 { return &v }
 func TestScoreConfidence_AnUnknownVerdictScoresFromZeroToTheUnknownCap(t *testing.T) {
 	lowest := domain.AcquisitionEvidence{Channel: channelOther, DurationDeltaSeconds: secs(90), Qualifiers: []string{"edit"}}
 	highest := domain.AcquisitionEvidence{Channel: channelTopic, Resolved: true, DurationDeltaSeconds: secs(0)}
-	unknownCap := service.ScoreConfidence(domain.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.5}, 204)
+	unknownCap := matching.ScoreConfidence(domain.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.5}, 204)
 
-	if got := service.ScoreConfidence(lowest, 204); got != 0 {
+	if got := matching.ScoreConfidence(lowest, 204); got != 0 {
 		t.Errorf("lowest unknown score = %v, want 0: a constant change that drops it below 0 needs the zero clamp back", got)
 	}
-	if got := service.ScoreConfidence(highest, 204); got != unknownCap {
+	if got := matching.ScoreConfidence(highest, 204); got != unknownCap {
 		t.Errorf("highest unknown score = %v, want the unknown cap %v that a weak soft match falls to: a constant change that splits them needs the cap back", got, unknownCap)
 	}
 }
@@ -214,7 +211,7 @@ func TestScoreConfidence_AnUnmatchedFileScoresWithinZeroAndTheUnknownCap(t *test
 	rapid.Check(t, func(t *rapid.T) {
 		e := drawUnmatchedEvidence(t)
 
-		if score := service.ScoreConfidence(e, drawTrackSeconds(t)); score < 0 || score > 0.8 {
+		if score := matching.ScoreConfidence(e, drawTrackSeconds(t)); score < 0 || score > 0.8 {
 			t.Fatalf("unmatched score %v for %+v, want within [0, 0.8], the unknown cap", score, e)
 		}
 	})
@@ -223,10 +220,10 @@ func TestScoreConfidence_AnUnmatchedFileScoresWithinZeroAndTheUnknownCap(t *test
 func TestScoreConfidence_AFingerprintMatchNeverScoresBelowAnUnmatchedFile(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		track := drawTrackSeconds(t)
-		unmatched := service.ScoreConfidence(drawUnmatchedEvidence(t), track)
+		unmatched := matching.ScoreConfidence(drawUnmatchedEvidence(t), track)
 		verdict := rapid.SampledFrom([]string{"hard", "soft"}).Draw(t, "verdict")
 
-		matched := service.ScoreConfidence(domain.AcquisitionEvidence{Verdict: verdict, AcoustIDScore: rapid.Float64Range(0, 1).Draw(t, "score")}, track)
+		matched := matching.ScoreConfidence(domain.AcquisitionEvidence{Verdict: verdict, AcoustIDScore: rapid.Float64Range(0, 1).Draw(t, "score")}, track)
 
 		if matched < unmatched || matched > 0.95 {
 			t.Fatalf("%s match scored %v against unmatched %v, want at least the unmatched score and at most 0.95", verdict, matched, unmatched)
@@ -244,7 +241,7 @@ func TestScoreConfidence_TheScoreNeverRisesAsTheLengthGapGrows(t *testing.T) {
 		farther := e
 		farther.DurationDeltaSeconds = secs(sign * far)
 
-		if before, after := service.ScoreConfidence(e, track), service.ScoreConfidence(farther, track); after > before {
+		if before, after := matching.ScoreConfidence(e, track), matching.ScoreConfidence(farther, track); after > before {
 			t.Fatalf("score rose from %v to %v as the length gap grew from %v to %v", before, after, near, far)
 		}
 	})
@@ -257,7 +254,7 @@ func TestScoreConfidence_OnlyTheSizeOfTheLengthGapCounts(t *testing.T) {
 		short, long := e, e
 		short.DurationDeltaSeconds, long.DurationDeltaSeconds = secs(-gap), secs(gap)
 
-		if a, b := service.ScoreConfidence(short, track), service.ScoreConfidence(long, track); a != b {
+		if a, b := matching.ScoreConfidence(short, track), matching.ScoreConfidence(long, track); a != b {
 			t.Fatalf("a file %v s short scored %v and one %v s long scored %v, want the same", gap, a, gap, b)
 		}
 	})
@@ -276,23 +273,10 @@ func TestScoreConfidence_ATrustedChannelAResolvedCandidateAndNoQualifierNeverLow
 				improved := e
 				improve(&improved)
 
-				if before, after := service.ScoreConfidence(e, track), service.ScoreConfidence(improved, track); after < before {
+				if before, after := matching.ScoreConfidence(e, track), matching.ScoreConfidence(improved, track); after < before {
 					t.Fatalf("%s scored %v, below %v for %+v", name, after, before, e)
 				}
 			})
 		})
 	}
-}
-
-func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) (string, domain.AcquisitionEvidence) {
-	t.Helper()
-	got, _ := ledger.Track(id)
-	stored, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil {
-		t.Fatalf("evidence not stored as JSON: %v (%q)", err, got.Evidence)
-	}
-	if got.ISRC == nil {
-		return "", stored
-	}
-	return *got.ISRC, stored
 }

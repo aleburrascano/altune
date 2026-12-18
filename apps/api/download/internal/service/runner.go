@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/background"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -27,7 +28,7 @@ type ReplaceAttempt struct {
 }
 
 type Replacer interface {
-	ReplaceGated(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate ReplacementGate) (ReplaceAttempt, error)
+	ReplaceGated(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate matching.ReplacementGate) (ReplaceAttempt, error)
 }
 
 type Runner struct {
@@ -79,7 +80,7 @@ func outcomeOf(attempt ReplaceAttempt, err error) outcome {
 	switch {
 	case err == nil:
 		return upgraded
-	case errors.Is(err, ErrNotAnUpgrade):
+	case errors.Is(err, matching.ErrNotAnUpgrade):
 		return keptCurrent
 	case attempt.NoSource:
 		return noBetterSource
@@ -113,7 +114,7 @@ func (r *Runner) ExecuteUpgrade(ctx context.Context, job domain.AcquisitionJob) 
 		slog.InfoContext(ctx, "acquisition.upgrade_skipped", logging.KeyTrackID, job.TrackID.String())
 		return nil
 	}
-	gate := ReplacementGate{
+	gate := matching.ReplacementGate{
 		Current:       current,
 		CatalogLength: track.CatalogDuration,
 		StoredLength:  track.StoredDuration,
@@ -126,7 +127,7 @@ func (r *Runner) ExecuteUpgrade(ctx context.Context, job domain.AcquisitionJob) 
 	return r.settle(ctx, job.TrackID, gate, attempt, err)
 }
 
-func (r *Runner) settle(ctx context.Context, trackId ids.TrackId, gate ReplacementGate, attempt ReplaceAttempt, runErr error) error {
+func (r *Runner) settle(ctx context.Context, trackId ids.TrackId, gate matching.ReplacementGate, attempt ReplaceAttempt, runErr error) error {
 	result := outcomeOf(attempt, runErr)
 	slog.InfoContext(ctx, "acquisition.upgrade_outcome",
 		logging.KeyTrackID, trackId.String(),
@@ -145,7 +146,7 @@ func (r *Runner) settle(ctx context.Context, trackId ids.TrackId, gate Replaceme
 	return fmt.Errorf("%w: %s", ErrKept, result)
 }
 
-func (r *Runner) record(ctx context.Context, trackId ids.TrackId, gate ReplacementGate, attempt ReplaceAttempt, result outcome) {
+func (r *Runner) record(ctx context.Context, trackId ids.TrackId, gate matching.ReplacementGate, attempt ReplaceAttempt, result outcome) {
 	note := domain.UpgradeAttempt{CountsAsTry: result.countsAsTry(), Outcome: string(result)}
 	if result == keptCurrent {
 		note.RejectedSourceKey = attempt.SourceKey

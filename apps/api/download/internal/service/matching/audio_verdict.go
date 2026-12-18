@@ -1,4 +1,4 @@
-package service
+package matching
 
 import (
 	"altune/api/download/internal/domain"
@@ -24,10 +24,10 @@ type AudioVerdict struct {
 }
 
 func AudioVerdictOf(judged Verdict, results []domain.AcoustIDResult) AudioVerdict {
-	return AudioVerdict{Kind: verdictKindOf(judged.Kind), Score: topScore(results), Surviving: judged.Linked, Judged: judged}
+	return AudioVerdict{Kind: VerdictKindOf(judged.Kind), Score: TopScore(results), Surviving: judged.Linked, Judged: judged}
 }
 
-func verdictKindOf(kind JudgedKind) VerdictKind {
+func VerdictKindOf(kind JudgedKind) VerdictKind {
 	switch kind {
 	case JudgedProven:
 		return VerdictHard
@@ -41,7 +41,7 @@ func verdictKindOf(kind JudgedKind) VerdictKind {
 	return VerdictUnknown
 }
 
-func topScore(results []domain.AcoustIDResult) float64 {
+func TopScore(results []domain.AcoustIDResult) float64 {
 	var best float64
 	seen := false
 	for _, result := range results {

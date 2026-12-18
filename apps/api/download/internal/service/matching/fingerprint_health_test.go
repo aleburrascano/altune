@@ -1,9 +1,9 @@
-package service_test
+package matching_test
 
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/music"
 	"context"
 	"errors"
@@ -21,8 +21,8 @@ func (s scriptedIdentifier) Identify(context.Context, string, music.TrackLength)
 }
 
 func TestTracker_VerifiedStaysFalseUntilALookupSucceeds(t *testing.T) {
-	failing := service.NewFingerprintHealth(scriptedIdentifier{err: errors.New("invalid api key")})
-	working := service.NewFingerprintHealth(scriptedIdentifier{})
+	failing := matching.NewFingerprintHealth(scriptedIdentifier{err: errors.New("invalid api key")})
+	working := matching.NewFingerprintHealth(scriptedIdentifier{})
 
 	_, _ = failing.Identify(t.Context(), "a.opus", music.TrackLength{})
 	_, _ = working.Identify(t.Context(), "a.opus", music.TrackLength{})
@@ -49,7 +49,7 @@ func (s *sequencedIdentifier) Identify(context.Context, string, music.TrackLengt
 
 func TestTracker_VerifiedFollowsTheLatestLookup(t *testing.T) {
 	throttled := fmt.Errorf("acoustid lookup: %w", domain.ErrIdentifyThrottled)
-	tracker := service.NewFingerprintHealth(&sequencedIdentifier{errs: []error{
+	tracker := matching.NewFingerprintHealth(&sequencedIdentifier{errs: []error{
 		nil, throttled, errors.New("invalid api key"), throttled, nil,
 	}})
 	steps := []struct {

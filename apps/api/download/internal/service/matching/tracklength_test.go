@@ -1,20 +1,20 @@
-package service_test
+package matching_test
 
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/music"
 	"math"
 	"testing"
 )
 
-func newPolicy(saved, resolved float64) service.LengthPolicy {
-	return service.NewLengthPolicy(music.KnownTrackLength(saved), music.KnownTrackLength(resolved))
+func newPolicy(saved, resolved float64) matching.LengthPolicy {
+	return matching.NewLengthPolicy(music.KnownTrackLength(saved), music.KnownTrackLength(resolved))
 }
 
-func doubtedPolicy(saved float64) service.LengthPolicy {
-	return service.DoubtedLengthPolicy(music.KnownTrackLength(saved))
+func doubtedPolicy(saved float64) matching.LengthPolicy {
+	return matching.DoubtedLengthPolicy(music.KnownTrackLength(saved))
 }
 
 func upload(seconds float64) domain.AudioCandidate {
@@ -25,7 +25,7 @@ func lengthArtTrack(seconds float64) domain.AudioCandidate {
 	return downloadtest.Candidate("", downloadtest.WithDuration(seconds), downloadtest.WithKind(domain.KindArtTrack))
 }
 
-func fileAccepted(t *testing.T, p service.LengthPolicy, actual float64) bool {
+func fileAccepted(t *testing.T, p matching.LengthPolicy, actual float64) bool {
 	t.Helper()
 	judge, known := p.FileJudge(upload(0))
 	if !known {
@@ -153,7 +153,7 @@ func TestPolicy_TightensWhenCorroborated(t *testing.T) {
 func TestPolicy_OneExpectedLengthForEveryReader(t *testing.T) {
 	tests := []struct {
 		name   string
-		policy service.LengthPolicy
+		policy matching.LengthPolicy
 		want   float64
 	}{
 		{"catalog length wins over a trusted resolved one", newPolicy(139, 167), 139},
@@ -205,7 +205,7 @@ func TestPolicy_ADoubtedResolvedLengthDoesNotMoveThePreDownloadGate(t *testing.T
 func TestPolicy_ThePreDownloadGate(t *testing.T) {
 	tests := []struct {
 		name      string
-		policy    service.LengthPolicy
+		policy    matching.LengthPolicy
 		candidate domain.AudioCandidate
 		want      bool
 	}{
@@ -228,7 +228,7 @@ func TestPolicy_ThePreDownloadGate(t *testing.T) {
 func TestPolicy_AFileLengthIsJudgedOnlyAgainstAKnownLength(t *testing.T) {
 	tests := []struct {
 		name      string
-		policy    service.LengthPolicy
+		policy    matching.LengthPolicy
 		candidate domain.AudioCandidate
 		want      bool
 	}{
@@ -251,7 +251,7 @@ func TestPolicy_AFileLengthIsJudgedOnlyAgainstAKnownLength(t *testing.T) {
 func TestPolicy_AResolvedCandidatesFileIsHeldToItsOwnLengthFirst(t *testing.T) {
 	tests := []struct {
 		name       string
-		policy     service.LengthPolicy
+		policy     matching.LengthPolicy
 		candidate  domain.AudioCandidate
 		actual     float64
 		acceptable bool
@@ -281,7 +281,7 @@ func TestPolicy_AResolvedCandidatesFileIsHeldToItsOwnLengthFirst(t *testing.T) {
 func TestFileJudge_ANonFiniteFileLengthIsNeverAcceptable(t *testing.T) {
 	judges := []struct {
 		name      string
-		policy    service.LengthPolicy
+		policy    matching.LengthPolicy
 		candidate domain.AudioCandidate
 	}{
 		{"held to a saved length", newPolicy(200, 0), upload(0)},
@@ -305,7 +305,7 @@ func TestFileJudge_ANonFiniteFileLengthIsNeverAcceptable(t *testing.T) {
 func TestFileJudge_AFileWithNoMeasuredLengthIsNotTheSameRecordingAsAShortTrack(t *testing.T) {
 	judges := []struct {
 		name      string
-		policy    service.LengthPolicy
+		policy    matching.LengthPolicy
 		candidate domain.AudioCandidate
 	}{
 		{"held to the candidate's own four seconds", newPolicy(0, 0), lengthArtTrack(4)},

@@ -16,6 +16,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
@@ -455,15 +456,15 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	return m, nil
 }
 
-func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*service.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
+func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*matching.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
 	cfg := d.Settings
 	if !fingerprintingOn(cfg) {
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
-		return service.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
+		return matching.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
 	}
 	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient("acoustid", outbound.Policy{Timeout: acoustIDTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerByClient}, d.Transport), chromaprint.Settings{})
 	tools.Fpcalc = identifier.Available()
-	health := service.NewFingerprintHealth(identifier)
+	health := matching.NewFingerprintHealth(identifier)
 	slog.InfoContext(ctx, "acquisition: fingerprint verification wired", "fpcalc", tools.Fpcalc)
 	return health, health, d.StoredAudio
 }
@@ -509,7 +510,7 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	return service.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
 }
 
-func schedulerPorts(d Deps, ledger ports.QueueTracks, lane service.UpgradeLane, skips *service.VerifySkipCounter, health *service.FingerprintHealth, tools domain.Verification) service.SchedulerPorts {
+func schedulerPorts(d Deps, ledger ports.QueueTracks, lane service.UpgradeLane, skips *service.VerifySkipCounter, health *matching.FingerprintHealth, tools domain.Verification) service.SchedulerPorts {
 	return service.SchedulerPorts{
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,

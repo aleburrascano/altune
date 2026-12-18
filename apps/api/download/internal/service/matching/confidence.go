@@ -1,4 +1,4 @@
-package service
+package matching
 
 import (
 	"altune/api/download/internal/domain"
@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	defaultConfidenceFloor = 0.5
+	DefaultConfidenceFloor = 0.5
 	confidenceScale        = 100
 
 	hardConfidence      = 0.95

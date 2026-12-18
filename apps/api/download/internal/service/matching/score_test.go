@@ -1,8 +1,8 @@
-package service_test
+package matching_test
 
 import (
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"math"
 	"testing"
 )
@@ -21,7 +21,7 @@ const (
 	scorePrecision = 0.01
 )
 
-func metadataRank(t *testing.T, track service.RankTrack, c domain.AudioCandidate) float64 {
+func metadataRank(t *testing.T, track matching.RankTrack, c domain.AudioCandidate) float64 {
 	t.Helper()
 	return number(t, evaluation(t, track, c), "metadata_rank")
 }

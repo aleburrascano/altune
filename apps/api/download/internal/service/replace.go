@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -26,11 +27,11 @@ func (s *ReplaceService) ExecuteReplace(ctx context.Context, job domain.Acquisit
 	if err != nil || !found {
 		return err
 	}
-	_, err = s.replaceLoaded(ctx, job, track, ReplacementGate{}, WillRetry, domain.JobKindReplace)
+	_, err = s.replaceLoaded(ctx, job, track, matching.ReplacementGate{}, WillRetry, domain.JobKindReplace)
 	return err
 }
 
-func (s *ReplaceService) ReplaceGated(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate ReplacementGate) (ReplaceAttempt, error) {
+func (s *ReplaceService) ReplaceGated(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate matching.ReplacementGate) (ReplaceAttempt, error) {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
 	ac, err := s.forUpgradeSweep().replaceLoaded(ctx, job, track, gate, neverRetry, domain.JobKindUpgrade)
@@ -59,7 +60,7 @@ func attemptOf(ac *AcquisitionContext, err error) ReplaceAttempt {
 	return attempt
 }
 
-func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate ReplacementGate, retry retryPolicy, kind domain.JobKind) (*AcquisitionContext, error) {
+func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.AcquisitionJob, track *domain.TrackSnapshot, gate matching.ReplacementGate, retry retryPolicy, kind domain.JobKind) (*AcquisitionContext, error) {
 	trackId := track.ID
 	job.TrackID = trackId
 	ac := s.startAcquisition(ctx, job, track, kind)

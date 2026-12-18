@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -138,7 +139,7 @@ func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloa
 	if downloadErr == nil {
 		kept = ac.Selected
 	}
-	c := CompareCandidates(comparisonTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
+	c := matching.CompareCandidates(comparisonTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
 	slog.InfoContext(ctx, "acquisition.judge_shadow",
 		logging.KeyTrackID, ac.Track.ID.String(),
 		"pipeline_url", c.PipelineURL,
@@ -148,8 +149,8 @@ func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloa
 	)
 }
 
-func comparisonTarget(t TrackRef) TitleTarget {
-	return TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration.Seconds(), Explicit: t.CatalogExplicit}
+func comparisonTarget(t TrackRef) matching.TitleTarget {
+	return matching.TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration.Seconds(), Explicit: t.CatalogExplicit}
 }
 
 func keepFirstTierOutage(fallbackErr, firstTierErr error) error {

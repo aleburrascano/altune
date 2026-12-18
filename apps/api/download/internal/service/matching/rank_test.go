@@ -1,9 +1,9 @@
-package service_test
+package matching_test
 
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/music"
 	"fmt"
 	"math"
@@ -18,7 +18,7 @@ import (
 func TestRank_PicksTheBestCandidate(t *testing.T) {
 	tests := []struct {
 		name       string
-		track      service.RankTrack
+		track      matching.RankTrack
 		candidates []domain.AudioCandidate
 		wantNil    bool
 		wantTitle  string
@@ -26,7 +26,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 	}{
 		{
 			name: "topic channel preferred when identity >= 60",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Blinding Lights",
 				Artist:         "The Weeknd",
 				ExpectedLength: 200,
@@ -54,7 +54,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 		},
 		{
 			name: "exact duration match scores highest among non-topic candidates",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Starboy",
 				Artist:         "The Weeknd",
 				ExpectedLength: 230,
@@ -82,7 +82,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 		},
 		{
 			name: "no candidates returns nil",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:  "Nonexistent",
 				Artist: "Nobody",
 			},
@@ -92,7 +92,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 		},
 		{
 			name: "all candidates below identity threshold filtered out",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Save Your Tears",
 				Artist:         "The Weeknd",
 				ExpectedLength: 215,
@@ -120,7 +120,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 		},
 		{
 			name: "highest composite score wins among non-topic candidates",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Die For You",
 				Artist:         "The Weeknd",
 				ExpectedLength: 260,
@@ -148,7 +148,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 		},
 		{
 			name: "nil candidates returns nil",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:  "Test",
 				Artist: "Test",
 			},
@@ -158,7 +158,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 		},
 		{
 			name: "topic channel wins over VEVO even with fewer views",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "After Hours",
 				Artist:         "The Weeknd",
 				ExpectedLength: 361,
@@ -206,7 +206,7 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 }
 
 func TestRankCandidates_TieIsDeterministicAndPrefersExpectedLength(t *testing.T) {
-	track := service.RankTrack{Title: "Blinding Lights", Artist: "The Weeknd", ExpectedLength: 200}
+	track := matching.RankTrack{Title: "Blinding Lights", Artist: "The Weeknd", ExpectedLength: 200}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://youtube.com/watch?v=slowed",
@@ -237,7 +237,7 @@ func TestRankCandidates_TieIsDeterministicAndPrefersExpectedLength(t *testing.T)
 }
 
 func TestRankCandidates_TotalTieIsStillDeterministic(t *testing.T) {
-	track := service.RankTrack{Title: "Song", Artist: "Artist"}
+	track := matching.RankTrack{Title: "Song", Artist: "Artist"}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://b.example/x",
@@ -267,7 +267,7 @@ func TestRankCandidates_TotalTieIsStillDeterministic(t *testing.T) {
 func TestAcquisitionMatchingRegression(t *testing.T) {
 	tests := []struct {
 		name         string
-		track        service.RankTrack
+		track        matching.RankTrack
 		candidates   []domain.AudioCandidate
 		wantNil      bool
 		wantChannel  string
@@ -276,7 +276,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 	}{
 		{
 			name: "die hard by intended artist prefers correct Topic channel",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Die Hard",
 				Artist:         "Dr. Dre",
 				ExpectedLength: 280,
@@ -305,7 +305,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 		},
 		{
 			name: "die hard kendrick is correct when artist is kendrick",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "DIE HARD",
 				Artist:         "Kendrick Lamar",
 				ExpectedLength: 238,
@@ -334,7 +334,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 		},
 		{
 			name: "topic channel beats vevo for exact match",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Blinding Lights",
 				Artist:         "The Weeknd",
 				ExpectedLength: 200,
@@ -362,7 +362,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 		},
 		{
 			name: "title-only match penalized below combined match",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Lose Yourself",
 				Artist:         "Eminem",
 				ExpectedLength: 326,
@@ -390,7 +390,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 		},
 		{
 			name: "unrelated candidates filtered out",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Save Your Tears",
 				Artist:         "The Weeknd",
 				ExpectedLength: 215,
@@ -410,7 +410,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 		},
 		{
 			name: "feat track prefers candidate naming the featured artist",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Smaxk Or Die (feat. Playboi Carti)",
 				Artist:         "Fatt Smaxk",
 				ExpectedLength: 0,
@@ -438,7 +438,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 		},
 		{
 			name: "same title different artists picks correct one by channel",
-			track: service.RankTrack{
+			track: matching.RankTrack{
 				Title:          "Circles",
 				Artist:         "Post Malone",
 				ExpectedLength: 215,
@@ -490,7 +490,7 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 }
 
 func TestRank_SoundCloudFillsGap(t *testing.T) {
-	track := service.RankTrack{Title: "Fell In Love", Artist: "Lil Tecca", ExpectedLength: 150}
+	track := matching.RankTrack{Title: "Fell In Love", Artist: "Lil Tecca", ExpectedLength: 150}
 
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
@@ -511,7 +511,7 @@ func TestRank_SoundCloudFillsGap(t *testing.T) {
 }
 
 func TestRank_TopicChannelBeatsSoundCloud(t *testing.T) {
-	track := service.RankTrack{Title: "Blinding Lights", Artist: "The Weeknd", ExpectedLength: 200}
+	track := matching.RankTrack{Title: "Blinding Lights", Artist: "The Weeknd", ExpectedLength: 200}
 
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
@@ -539,43 +539,43 @@ func TestRank_TopicChannelBeatsSoundCloud(t *testing.T) {
 }
 
 func TestUnrequestedQualifiers_InstrumentalAndAccuracyClaimAreVetoed(t *testing.T) {
-	veto, qualifiers := service.UnrequestedQualifiers("Rollacoasta", "prettifun", "prettifun - Rollacoasta (Instrumental) [100% Accurate]")
+	veto, qualifiers := matching.UnrequestedQualifiers("Rollacoasta", "prettifun", "prettifun - Rollacoasta (Instrumental) [100% Accurate]")
 	assertLabels(t, "veto", veto, []string{"instrumental", "100% accurate"})
 	assertLabels(t, "qualifiers", qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_ZeroWidthSpaceInsideQualifierIsStillVetoed(t *testing.T) {
-	veto, qualifiers := service.UnrequestedQualifiers("Rollacoasta", "prettifun", "prettifun - Rollacoasta (Instru\u200bmental)")
+	veto, qualifiers := matching.UnrequestedQualifiers("Rollacoasta", "prettifun", "prettifun - Rollacoasta (Instru\u200bmental)")
 	assertLabels(t, "veto", veto, []string{"instrumental"})
 	assertLabels(t, "qualifiers", qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_ReactionVideoIsVetoed(t *testing.T) {
-	veto, qualifiers := service.UnrequestedQualifiers("8AM In Charlotte", "Drake", "ImDontai Reacts To Drake 8AM In Charlotte")
+	veto, qualifiers := matching.UnrequestedQualifiers("8AM In Charlotte", "Drake", "ImDontai Reacts To Drake 8AM In Charlotte")
 	assertLabels(t, "veto", veto, []string{"reacts"})
 	assertLabels(t, "qualifiers", qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_RadioEditIsQualifierNotEdit(t *testing.T) {
-	veto, qualifiers := service.UnrequestedQualifiers("Song", "Someone", "Song (Radio Edit)")
+	veto, qualifiers := matching.UnrequestedQualifiers("Song", "Someone", "Song (Radio Edit)")
 	assertLabels(t, "veto", veto, nil)
 	assertLabels(t, "qualifiers", qualifiers, []string{"radio edit"})
 }
 
 func TestUnrequestedQualifiers_RequestedWordInTrackTitleIsNotAQualifier(t *testing.T) {
-	veto, qualifiers := service.UnrequestedQualifiers("Live Forever", "Oasis", "Live Forever (Remastered)")
+	veto, qualifiers := matching.UnrequestedQualifiers("Live Forever", "Oasis", "Live Forever (Remastered)")
 	assertLabels(t, "veto", veto, nil)
 	assertLabels(t, "qualifiers", qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_RequestedWordAtEndOfTrackTitleIsNotAQualifier(t *testing.T) {
-	veto, qualifiers := service.UnrequestedQualifiers("Forever Live", "Oasis", "Forever Live (Remastered)")
+	veto, qualifiers := matching.UnrequestedQualifiers("Forever Live", "Oasis", "Forever Live (Remastered)")
 	assertLabels(t, "veto", veto, nil)
 	assertLabels(t, "qualifiers", qualifiers, nil)
 }
 
 func TestRankCandidates_AcousticLosesToTheMasterOnTheSameTopicChannel(t *testing.T) {
-	track := service.RankTrack{Title: "Sunglasses at Night", Artist: "Corey Hart", ExpectedLength: 232}
+	track := matching.RankTrack{Title: "Sunglasses at Night", Artist: "Corey Hart", ExpectedLength: 232}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://youtube.com/watch?v=acoustic000",
@@ -606,7 +606,7 @@ func TestRankCandidates_AcousticLosesToTheMasterOnTheSameTopicChannel(t *testing
 }
 
 func TestRankCandidates_MusicVideoLosesToPlainAudio(t *testing.T) {
-	track := service.RankTrack{Title: "Never Surrender", Artist: "Corey Hart", ExpectedLength: 262}
+	track := matching.RankTrack{Title: "Never Surrender", Artist: "Corey Hart", ExpectedLength: 262}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://youtube.com/watch?v=video000000",
@@ -633,7 +633,7 @@ func TestRankCandidates_MusicVideoLosesToPlainAudio(t *testing.T) {
 }
 
 func TestRankCandidates_ProvenanceStillBeatsQualifierDistanceOffTopic(t *testing.T) {
-	track := service.RankTrack{Title: "Die For You", Artist: "The Weeknd", ExpectedLength: 260}
+	track := matching.RankTrack{Title: "Die For You", Artist: "The Weeknd", ExpectedLength: 260}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://youtube.com/watch?v=lyrics00000",
@@ -692,7 +692,7 @@ func TestUnrequestedQualifiers(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			veto, qualifiers := service.UnrequestedQualifiers(tt.title, tt.artist, tt.candidate)
+			veto, qualifiers := matching.UnrequestedQualifiers(tt.title, tt.artist, tt.candidate)
 			assertLabels(t, "veto of "+tt.candidate, veto, tt.wantVeto)
 			assertLabels(t, "qualifiers of "+tt.candidate, qualifiers, tt.wantQualifiers)
 		})
@@ -705,7 +705,7 @@ func FuzzUnrequestedQualifiers(f *testing.F) {
 	f.Add("Song", "Someone", "Song （feat. Other） （Radio Edit） a")
 	labels := music.KnownVersionLabels()
 	f.Fuzz(func(t *testing.T, title, artist, candidate string) {
-		veto, qualifiers := service.UnrequestedQualifiers(title, artist, candidate)
+		veto, qualifiers := matching.UnrequestedQualifiers(title, artist, candidate)
 		seen := make(map[string]bool)
 		for _, label := range append(veto, qualifiers...) {
 			if !labels[label] || seen[label] {
@@ -749,7 +749,7 @@ func TestUnrequestedQualifiers_TitlesFromTheOutsideWorld(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			veto, qualifiers := service.UnrequestedQualifiers(tt.title, tt.artist, tt.candidate)
+			veto, qualifiers := matching.UnrequestedQualifiers(tt.title, tt.artist, tt.candidate)
 			assertLabels(t, "veto", veto, tt.wantVeto)
 			assertLabels(t, "qualifiers", qualifiers, tt.wantQualifiers)
 		})
@@ -770,7 +770,7 @@ func TestUnrequestedQualifiers_DotCommaAndUnderscoreAreSeparators(t *testing.T) 
 	}
 	for _, tt := range tests {
 		t.Run(tt.candidate, func(t *testing.T) {
-			veto, _ := service.UnrequestedQualifiers("Song", "Someone", tt.candidate)
+			veto, _ := matching.UnrequestedQualifiers("Song", "Someone", tt.candidate)
 			assertLabels(t, "veto", veto, tt.wantVeto)
 		})
 	}
@@ -793,7 +793,7 @@ func TestUnrequestedQualifiers_UnicodeDashSeparatorsAfterFeatureCredit(t *testin
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			candidate := "Someone " + string(tt.separator) + " Song ft. Other " + string(tt.separator) + " Instrumental"
-			veto, _ := service.UnrequestedQualifiers("Song", "Someone", candidate)
+			veto, _ := matching.UnrequestedQualifiers("Song", "Someone", candidate)
 			assertLabels(t, "veto", veto, []string{"instrumental"})
 		})
 	}
@@ -807,7 +807,7 @@ func TestUnrequestedQualifiers_RemasterStyleMixIsNotAQualifier(t *testing.T) {
 		"Come Together (Mono Mix)",
 		"Come Together (Album Mix)",
 	} {
-		veto, qualifiers := service.UnrequestedQualifiers("Come Together", "The Beatles", title)
+		veto, qualifiers := matching.UnrequestedQualifiers("Come Together", "The Beatles", title)
 		assertLabels(t, title+" veto", veto, nil)
 		assertLabels(t, title+" qualifiers", qualifiers, nil)
 	}
@@ -815,13 +815,13 @@ func TestUnrequestedQualifiers_RemasterStyleMixIsNotAQualifier(t *testing.T) {
 
 func TestUnrequestedQualifiers_OtherMixesStayVetoed(t *testing.T) {
 	for _, title := range []string{"Song (Who Mix?)", "Song (Club Mix)"} {
-		veto, _ := service.UnrequestedQualifiers("Song", "A", title)
+		veto, _ := matching.UnrequestedQualifiers("Song", "A", title)
 		assertLabels(t, title+" veto", veto, []string{"mix"})
 	}
 }
 
 func TestRank_RejectsUnrequestedVersionBeforeDownload(t *testing.T) {
-	track := service.RankTrack{Title: "Rollacoasta", Artist: "prettifun", ExpectedLength: 159}
+	track := matching.RankTrack{Title: "Rollacoasta", Artist: "prettifun", ExpectedLength: 159}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://youtube.com/watch?v=instrumental",
@@ -844,13 +844,13 @@ func TestRank_RejectsUnrequestedVersionBeforeDownload(t *testing.T) {
 	if len(ranked) != 1 || ranked[0].URL != "https://youtube.com/watch?v=clean" {
 		t.Fatalf("ranked = %v, want only the clean upload", ranked)
 	}
-	if len(rejected) != 1 || rejected[0].Stage != service.StageQualifier || rejected[0].Reason != "unrequested instrumental, 100% accurate" {
+	if len(rejected) != 1 || rejected[0].Stage != matching.StageQualifier || rejected[0].Reason != "unrequested instrumental, 100% accurate" {
 		t.Fatalf("rejected = %+v, want one qualifier rejection naming its labels", rejected)
 	}
 }
 
 func TestRank_RadioEditRanksAfterEveryCleanCandidate(t *testing.T) {
-	track := service.RankTrack{Title: "Harbour Lights", Artist: "The Marram", ExpectedLength: 236}
+	track := matching.RankTrack{Title: "Harbour Lights", Artist: "The Marram", ExpectedLength: 236}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://x.example/edit",
@@ -876,7 +876,7 @@ func TestRank_RadioEditRanksAfterEveryCleanCandidate(t *testing.T) {
 }
 
 func TestRank_MustHold8_UnplayableCandidatesAreRejectedBeforeRanking(t *testing.T) {
-	track := service.RankTrack{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ExpectedLength: 240}
+	track := matching.RankTrack{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ExpectedLength: 240}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"sc:drm",
@@ -896,14 +896,14 @@ func TestRank_MustHold8_UnplayableCandidatesAreRejectedBeforeRanking(t *testing.
 	if len(ranked) != 1 || ranked[0].URL != "sc:ok" {
 		t.Fatalf("ranked = %v, want only the playable candidate so the downloader never sees the others", ranked)
 	}
-	if len(rejected) != 2 || rejected[0].Stage != service.StageDRM || rejected[1].Stage != service.StagePreview {
+	if len(rejected) != 2 || rejected[0].Stage != matching.StageDRM || rejected[1].Stage != matching.StagePreview {
 		t.Fatalf("rejected = %v, want drm then preview", rejected)
 	}
 }
 
 func TestUnrequestedQualifiers_FullwidthBracketsGetTheSameVetoAsAscii(t *testing.T) {
-	wantVeto, _ := service.UnrequestedQualifiers("Song", "Artist", "Artist - Song [Slowed]")
-	veto, qualifiers := service.UnrequestedQualifiers("Song", "Artist", "Artist - Song ［Ｓｌｏｗｅｄ］")
+	wantVeto, _ := matching.UnrequestedQualifiers("Song", "Artist", "Artist - Song [Slowed]")
+	veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", "Artist - Song ［Ｓｌｏｗｅｄ］")
 	assertLabels(t, "veto", veto, wantVeto)
 	assertLabels(t, "qualifiers", qualifiers, nil)
 	if len(veto) == 0 {
@@ -912,13 +912,13 @@ func TestUnrequestedQualifiers_FullwidthBracketsGetTheSameVetoAsAscii(t *testing
 }
 
 func TestUnrequestedQualifiers_TitleWithoutBracketHasNoVeto(t *testing.T) {
-	veto, qualifiers := service.UnrequestedQualifiers("Song", "Artist", "Artist - Song")
+	veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", "Artist - Song")
 	assertLabels(t, "veto", veto, nil)
 	assertLabels(t, "qualifiers", qualifiers, nil)
 }
 
 func TestRank_AnArtTrackIsResolvedByItsKind(t *testing.T) {
-	track := service.RankTrack{Title: "Matches", Artist: "Tezzus", ExpectedLength: 180}
+	track := matching.RankTrack{Title: "Matches", Artist: "Tezzus", ExpectedLength: 180}
 	weak := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=weakAAAAAAA",
 		downloadtest.WithTitle("Unrelated Words"),
@@ -939,7 +939,7 @@ func TestRank_AnArtTrackIsResolvedByItsKind(t *testing.T) {
 }
 
 func TestRank_AnExplicitResolvedTrackBeatsACloserCleanOne(t *testing.T) {
-	track := service.RankTrack{Title: "Matches", Artist: "Tezzus", ExpectedLength: 180}
+	track := matching.RankTrack{Title: "Matches", Artist: "Tezzus", ExpectedLength: 180}
 	clean := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=cleanAAAAAA",
 		downloadtest.WithTitle("Matches"),
@@ -985,7 +985,7 @@ func TestRank_TheCatalogExplicitFlagPicksTheTwin(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			track := service.RankTrack{Title: "Matches", Artist: "Tezzus", ExpectedLength: 180, CatalogExplicit: tt.catalog}
+			track := matching.RankTrack{Title: "Matches", Artist: "Tezzus", ExpectedLength: 180, CatalogExplicit: tt.catalog}
 			if got := best(track, explicit, clean); got == nil || got.URL != tt.want {
 				t.Fatalf("selected %v, want %s", got, tt.want)
 			}
@@ -1003,14 +1003,14 @@ func TestUploaderOf_ArtTrackIsTrustedOnlyWhenItsArtistsCreditTheTrackArtist(t *t
 		candidate domain.AudioCandidate
 		want      string
 	}{
-		{"credited art track counts as topic", "ezcodylee", artTrack("ezcodylee"), service.ChannelTopic},
-		{"credit matches through normalisation", "ASAP Rocky", artTrack("A$AP Rocky"), service.ChannelTopic},
-		{"other artist's art track is untrusted", "ezcodylee", artTrack("Someone Else"), service.ChannelOther},
-		{"art track without credits is untrusted", "ezcodylee", artTrack(), service.ChannelOther},
-		{"upload on a topic channel is topic", "ezcodylee", downloadtest.Candidate("", downloadtest.WithChannel("ezcodylee - Topic")), service.ChannelTopic},
+		{"credited art track counts as topic", "ezcodylee", artTrack("ezcodylee"), matching.ChannelTopic},
+		{"credit matches through normalisation", "ASAP Rocky", artTrack("A$AP Rocky"), matching.ChannelTopic},
+		{"other artist's art track is untrusted", "ezcodylee", artTrack("Someone Else"), matching.ChannelOther},
+		{"art track without credits is untrusted", "ezcodylee", artTrack(), matching.ChannelOther},
+		{"upload on a topic channel is topic", "ezcodylee", downloadtest.Candidate("", downloadtest.WithChannel("ezcodylee - Topic")), matching.ChannelTopic},
 	}
 	for _, tt := range tests {
-		if got := service.UploaderOf(tt.artist, tt.candidate); got != tt.want {
+		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
 			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
@@ -1024,21 +1024,21 @@ func TestUnrequestedQualifiers_ReleaseVariantsAreQualifiers(t *testing.T) {
 		"Song [Acoustic]":    "acoustic",
 	}
 	for title, label := range vetoed {
-		veto, qualifiers := service.UnrequestedQualifiers("Song", "Artist", title)
+		veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", title)
 		assertLabels(t, title+" veto", veto, []string{label})
 		assertLabels(t, title+" qualifiers", qualifiers, nil)
 	}
 	for _, title := range []string{"Song (Remastered)", "Song (2011 Remaster)"} {
-		veto, qualifiers := service.UnrequestedQualifiers("Song", "Artist", title)
+		veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", title)
 		assertLabels(t, title+" veto", veto, nil)
 		assertLabels(t, title+" qualifiers", qualifiers, nil)
 	}
-	veto, _ := service.UnrequestedQualifiers("Song (Acoustic)", "Artist", "Song (Acoustic)")
+	veto, _ := matching.UnrequestedQualifiers("Song (Acoustic)", "Artist", "Song (Acoustic)")
 	assertLabels(t, "requested acoustic veto", veto, nil)
 }
 
 func TestRank_RejectsPlainlyTitledAcousticAndDemoUploads(t *testing.T) {
-	track := service.RankTrack{Title: "Sunglasses at Night", Artist: "Corey Hart", ExpectedLength: 233}
+	track := matching.RankTrack{Title: "Sunglasses at Night", Artist: "Corey Hart", ExpectedLength: 233}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://www.youtube.com/watch?v=acousticUp1",
@@ -1079,8 +1079,8 @@ func TestUploaderOf_TheCatalogPinIsTrusted(t *testing.T) {
 		downloadtest.WithKind(domain.KindCatalogPin),
 		downloadtest.WithArtists([]string{"Sophie Ellis-Bextor"}),
 	)
-	if got := service.UploaderOf("Sophie Ellis-Bextor", pin); got != service.ChannelTopic {
-		t.Errorf("UploaderOf = %q, want the user's own pick trusted as %q", got, service.ChannelTopic)
+	if got := matching.UploaderOf("Sophie Ellis-Bextor", pin); got != matching.ChannelTopic {
+		t.Errorf("UploaderOf = %q, want the user's own pick trusted as %q", got, matching.ChannelTopic)
 	}
 	pin.Title, pin.Channel = "Murder On The Dancefloor", "someone-else"
 	if got := evaluation(t, song("Murder On The Dancefloor", "Sophie Ellis-Bextor", 230), pin)["artist_match"]; got != true {
@@ -1098,25 +1098,25 @@ func TestUploaderOf_APinnedVideoIsTrustedByItsCredits(t *testing.T) {
 		candidate domain.AudioCandidate
 		want      string
 	}{
-		{"credited pinned video counts as topic", "slayr", pinned("slayr"), service.ChannelTopic},
-		{"credit matches through normalisation", "ASAP Rocky", pinned("A$AP Rocky"), service.ChannelTopic},
-		{"other artist's pinned video is untrusted", "slayr", pinned("Someone Else"), service.ChannelOther},
-		{"pinned video without credits is untrusted", "slayr", pinned(), service.ChannelOther},
+		{"credited pinned video counts as topic", "slayr", pinned("slayr"), matching.ChannelTopic},
+		{"credit matches through normalisation", "ASAP Rocky", pinned("A$AP Rocky"), matching.ChannelTopic},
+		{"other artist's pinned video is untrusted", "slayr", pinned("Someone Else"), matching.ChannelOther},
+		{"pinned video without credits is untrusted", "slayr", pinned(), matching.ChannelOther},
 		{"upload crediting the artist stays untrusted", "slayr", downloadtest.Candidate(
 			"",
 			downloadtest.WithKind(domain.KindUpload),
 			downloadtest.WithArtists([]string{"slayr"}),
-		), service.ChannelOther},
+		), matching.ChannelOther},
 	}
 	for _, tt := range tests {
-		if got := service.UploaderOf(tt.artist, tt.candidate); got != tt.want {
+		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
 			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
 
 func TestRankCandidates_TheUsersPickGoesBeforeTheArtTrack(t *testing.T) {
-	track := service.RankTrack{Title: "Murder On The Dancefloor", Artist: "Sophie Ellis-Bextor", ExpectedLength: 230}
+	track := matching.RankTrack{Title: "Murder On The Dancefloor", Artist: "Sophie Ellis-Bextor", ExpectedLength: 230}
 	artTrack := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=RCtTDJgxPDA",
 		downloadtest.WithTitle("Murder On The Dancefloor"),
@@ -1169,17 +1169,17 @@ func TestUploaderOf_ATopicChannelMustBeTheTracksArtist(t *testing.T) {
 		candidate domain.AudioCandidate
 		want      string
 	}{
-		{"the artist's own topic channel is topic", "Cutting Crew", upload("Cutting Crew - Topic"), service.ChannelTopic},
-		{"topic channel matches through normalisation", "ASAP Rocky", upload("A$AP Rocky - Topic"), service.ChannelTopic},
-		{"a karaoke topic channel is untrusted", "Cutting Crew", upload("Karaoke Hits - Topic"), service.ChannelOther},
-		{"a namesake topic channel is untrusted", "Che", upload("Chechive - Topic"), service.ChannelOther},
-		{"a substring namesake channel is untrusted", "Eve", upload("Steve Lacy"), service.ChannelOther},
-		{"the artist's own channel is artist", "Cutting Crew", upload("Cutting Crew"), service.ChannelArtist},
-		{"the artist's VEVO channel is artist", "The Weeknd", upload("TheWeekndVEVO"), service.ChannelArtist},
-		{"the artist's official channel is artist", "Eve", upload("Eve Official"), service.ChannelArtist},
+		{"the artist's own topic channel is topic", "Cutting Crew", upload("Cutting Crew - Topic"), matching.ChannelTopic},
+		{"topic channel matches through normalisation", "ASAP Rocky", upload("A$AP Rocky - Topic"), matching.ChannelTopic},
+		{"a karaoke topic channel is untrusted", "Cutting Crew", upload("Karaoke Hits - Topic"), matching.ChannelOther},
+		{"a namesake topic channel is untrusted", "Che", upload("Chechive - Topic"), matching.ChannelOther},
+		{"a substring namesake channel is untrusted", "Eve", upload("Steve Lacy"), matching.ChannelOther},
+		{"the artist's own channel is artist", "Cutting Crew", upload("Cutting Crew"), matching.ChannelArtist},
+		{"the artist's VEVO channel is artist", "The Weeknd", upload("TheWeekndVEVO"), matching.ChannelArtist},
+		{"the artist's official channel is artist", "Eve", upload("Eve Official"), matching.ChannelArtist},
 	}
 	for _, tt := range tests {
-		if got := service.UploaderOf(tt.artist, tt.candidate); got != tt.want {
+		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
 			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
@@ -1204,25 +1204,25 @@ func TestUploaderOf_AnyCreditedArtistOwnsTheTopicChannel(t *testing.T) {
 		candidate domain.AudioCandidate
 		want      string
 	}{
-		{"first of a featuring credit", "Usher featuring Pitbull", upload("Usher - Topic"), service.ChannelTopic},
-		{"second of a featuring credit", "Usher featuring Pitbull", upload("Pitbull - Topic"), service.ChannelTopic},
-		{"first of an ampersand credit", "Fatt Smaxk & Playboi Carti", upload("Fatt Smaxk - Topic"), service.ChannelTopic},
-		{"the duo's whole name", "Nico & Vinz", upload("Nico & Vinz - Topic"), service.ChannelTopic},
-		{"a comma credit", "Earth, Wind & Fire", upload("Earth, Wind & Fire - Topic"), service.ChannelTopic},
-		{"first credited artist's own channel", "Usher featuring Pitbull", upload("Usher"), service.ChannelArtist},
-		{"a karaoke topic channel stays untrusted", "Usher featuring Pitbull", upload("Karaoke Hits - Topic"), service.ChannelOther},
-		{"a namesake topic channel stays untrusted", "Fatt Smaxk & Playboi Carti", upload("Chechive - Topic"), service.ChannelOther},
-		{"another artist's topic channel stays untrusted", "Usher featuring Pitbull", upload("DJ's United - Topic"), service.ChannelOther},
+		{"first of a featuring credit", "Usher featuring Pitbull", upload("Usher - Topic"), matching.ChannelTopic},
+		{"second of a featuring credit", "Usher featuring Pitbull", upload("Pitbull - Topic"), matching.ChannelTopic},
+		{"first of an ampersand credit", "Fatt Smaxk & Playboi Carti", upload("Fatt Smaxk - Topic"), matching.ChannelTopic},
+		{"the duo's whole name", "Nico & Vinz", upload("Nico & Vinz - Topic"), matching.ChannelTopic},
+		{"a comma credit", "Earth, Wind & Fire", upload("Earth, Wind & Fire - Topic"), matching.ChannelTopic},
+		{"first credited artist's own channel", "Usher featuring Pitbull", upload("Usher"), matching.ChannelArtist},
+		{"a karaoke topic channel stays untrusted", "Usher featuring Pitbull", upload("Karaoke Hits - Topic"), matching.ChannelOther},
+		{"a namesake topic channel stays untrusted", "Fatt Smaxk & Playboi Carti", upload("Chechive - Topic"), matching.ChannelOther},
+		{"another artist's topic channel stays untrusted", "Usher featuring Pitbull", upload("DJ's United - Topic"), matching.ChannelOther},
 	}
 	for _, tt := range tests {
-		if got := service.UploaderOf(tt.artist, tt.candidate); got != tt.want {
+		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
 			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
 
 func TestRank_AnArtistChannelUploadOutranksAnEqualReupload(t *testing.T) {
-	track := service.RankTrack{Title: "Blinding Lights", Artist: "The Weeknd", ExpectedLength: 200}
+	track := matching.RankTrack{Title: "Blinding Lights", Artist: "The Weeknd", ExpectedLength: 200}
 	reupload := downloadtest.Candidate(
 		"https://www.youtube.com/watch?v=aaaaaaaaaaa",
 		downloadtest.WithTitle("Blinding Lights"),
@@ -1245,7 +1245,7 @@ func TestRank_AnArtistChannelUploadOutranksAnEqualReupload(t *testing.T) {
 }
 
 func TestRank_RejectsRerecordingTitleTheTrackDoesNotCarry(t *testing.T) {
-	track := service.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
+	track := matching.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
 	for _, title := range []string{
 		"It's Only Love (Classic Version)",
 		"It's Only Love (Taylor's Version)",
@@ -1262,7 +1262,7 @@ func TestRank_RejectsRerecordingTitleTheTrackDoesNotCarry(t *testing.T) {
 				downloadtest.WithChannel("Bryan Adams - Topic"),
 			)
 			ranked, rejected := rank(track, c)
-			if len(ranked) != 0 || len(rejected) != 1 || rejected[0].Stage != service.StageQualifier || rejected[0].Reason != "unrequested re-recorded" {
+			if len(ranked) != 0 || len(rejected) != 1 || rejected[0].Stage != matching.StageQualifier || rejected[0].Reason != "unrequested re-recorded" {
 				t.Errorf("%q kind %q: ranked=%d rejected=%+v", title, kind, len(ranked), rejected)
 			}
 		}
@@ -1270,7 +1270,7 @@ func TestRank_RejectsRerecordingTitleTheTrackDoesNotCarry(t *testing.T) {
 }
 
 func TestRank_RanksRerecordingWhenTrackCarriesIt(t *testing.T) {
-	track := service.RankTrack{Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", ExpectedLength: 194}
+	track := matching.RankTrack{Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", ExpectedLength: 194}
 	c := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=Ml2N72dMv_8",
 		downloadtest.WithTitle("It's Only Love (Classic Version)"),
@@ -1286,7 +1286,7 @@ func TestRank_RanksRerecordingWhenTrackCarriesIt(t *testing.T) {
 }
 
 func TestRank_TheUsersOwnPickIsStillRefusedWhenItIsARerecording(t *testing.T) {
-	track := service.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
+	track := matching.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
 	for _, kind := range []domain.CandidateKind{domain.KindCatalogPin, domain.KindPinnedVideo} {
 		c := downloadtest.Candidate(
 			"https://music.youtube.com/watch?v=pin",
@@ -1297,14 +1297,14 @@ func TestRank_TheUsersOwnPickIsStillRefusedWhenItIsARerecording(t *testing.T) {
 			downloadtest.WithChannel("Bryan Adams - Topic"),
 		)
 		ranked, rejected := rank(track, c)
-		if len(ranked) != 0 || len(rejected) != 1 || rejected[0].Stage != service.StageQualifier || rejected[0].Reason != "unrequested re-recorded" {
+		if len(ranked) != 0 || len(rejected) != 1 || rejected[0].Stage != matching.StageQualifier || rejected[0].Reason != "unrequested re-recorded" {
 			t.Errorf("kind %q: ranked=%d rejected=%+v, want one re-recorded qualifier rejection", kind, len(ranked), rejected)
 		}
 	}
 }
 
 func TestRank_RerecordingPhraseIsRefusedWhateverItsCaseApostropheOrBracket(t *testing.T) {
-	track := service.RankTrack{Title: "Love Story", Artist: "Taylor Swift", ExpectedLength: 235}
+	track := matching.RankTrack{Title: "Love Story", Artist: "Taylor Swift", ExpectedLength: 235}
 	for _, title := range []string{
 		"Love Story (Taylor’s Version)",
 		"Love Story (TAYLOR'S VERSION)",
@@ -1341,7 +1341,7 @@ func TestRank_ClassicOrVersionAloneIsNotARerecording(t *testing.T) {
 		{"Classic Rock Version Of Me", "Classic Rock Version Of Me"},
 	}
 	for _, c := range cases {
-		track := service.RankTrack{Title: c.track, Artist: "Bryan Adams", ExpectedLength: 195}
+		track := matching.RankTrack{Title: c.track, Artist: "Bryan Adams", ExpectedLength: 195}
 		cand := downloadtest.Candidate(
 			"https://music.youtube.com/watch?v=y",
 			downloadtest.WithTitle(c.candidate),
@@ -1363,7 +1363,7 @@ func TestRank_ClassicOrVersionAloneIsNotARerecording(t *testing.T) {
 }
 
 func TestRank_RerecordingPhraseOnlyInChannelOrAlbumDoesNotRefuseTheCandidate(t *testing.T) {
-	track := service.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
+	track := matching.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
 	c := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=z",
 		downloadtest.WithTitle("It's Only Love"),
@@ -1380,7 +1380,7 @@ func TestRank_RerecordingPhraseOnlyInChannelOrAlbumDoesNotRefuseTheCandidate(t *
 }
 
 func TestRank_TrackTitledAsATaylorsVersionAcceptsEitherApostrophe(t *testing.T) {
-	track := service.RankTrack{Title: "Love Story (Taylor's Version)", Artist: "Taylor Swift", ExpectedLength: 235}
+	track := matching.RankTrack{Title: "Love Story (Taylor's Version)", Artist: "Taylor Swift", ExpectedLength: 235}
 	c := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=tv",
 		downloadtest.WithTitle("Love Story (Taylor’s Version)"),
@@ -1396,7 +1396,7 @@ func TestRank_TrackTitledAsATaylorsVersionAcceptsEitherApostrophe(t *testing.T) 
 }
 
 func TestRank_RefusingTheRerecordingStillRanksTheOriginalBesideIt(t *testing.T) {
-	track := service.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
+	track := matching.RankTrack{Title: "It's Only Love", Artist: "Bryan Adams", ExpectedLength: 195}
 	candidates := []domain.AudioCandidate{
 		downloadtest.Candidate(
 			"https://music.youtube.com/watch?v=classic",
@@ -1439,11 +1439,11 @@ func TestRank_EveryCandidateIsRankedOrRefusedExactlyOnceWhateverTheOrder(t *test
 				Unplayable: rapid.SampledFrom([]string{"", "", "", domain.UnplayablePreview}).Draw(t, "unplayable"),
 			}
 		}
-		track := service.RankTrack{Title: "Song", Artist: "Artist", ExpectedLength: 200}
+		track := matching.RankTrack{Title: "Song", Artist: "Artist", ExpectedLength: 200}
 		shuffled := rapid.Permutation(candidates).Draw(t, "shuffled")
 
-		ranked, refused, _ := service.Rank(track, candidates)
-		rankedAgain, refusedAgain, _ := service.Rank(track, shuffled)
+		ranked, refused, _ := matching.Rank(track, candidates)
+		rankedAgain, refusedAgain, _ := matching.Rank(track, shuffled)
 
 		if len(ranked)+len(refused) != len(candidates) {
 			t.Fatalf("%d ranked + %d refused, want %d candidates accounted for", len(ranked), len(refused), len(candidates))
@@ -1475,7 +1475,7 @@ func urlSet(candidates []domain.AudioCandidate) []string {
 	return out
 }
 
-func refusalSet(refused []service.RankRefusal) []string {
+func refusalSet(refused []matching.RankRefusal) []string {
 	out := make([]string, len(refused))
 	for i, r := range refused {
 		out[i] = r.Candidate.URL + "|" + string(r.Stage)
@@ -1484,16 +1484,16 @@ func refusalSet(refused []service.RankRefusal) []string {
 	return out
 }
 
-func song(title, artist string, length float64) service.RankTrack {
-	return service.RankTrack{Title: title, Artist: artist, ExpectedLength: length}
+func song(title, artist string, length float64) matching.RankTrack {
+	return matching.RankTrack{Title: title, Artist: artist, ExpectedLength: length}
 }
 
-func rank(track service.RankTrack, candidates ...domain.AudioCandidate) ([]domain.AudioCandidate, []service.RankRefusal) {
-	ranked, refused, _ := service.Rank(track, candidates)
+func rank(track matching.RankTrack, candidates ...domain.AudioCandidate) ([]domain.AudioCandidate, []matching.RankRefusal) {
+	ranked, refused, _ := matching.Rank(track, candidates)
 	return ranked, refused
 }
 
-func best(track service.RankTrack, candidates ...domain.AudioCandidate) *domain.AudioCandidate {
+func best(track matching.RankTrack, candidates ...domain.AudioCandidate) *domain.AudioCandidate {
 	ranked, _ := rank(track, candidates...)
 	if len(ranked) == 0 {
 		return nil
@@ -1509,9 +1509,9 @@ func urls(candidates []domain.AudioCandidate) []string {
 	return out
 }
 
-func evaluations(t *testing.T, track service.RankTrack, candidates ...domain.AudioCandidate) []map[string]any {
+func evaluations(t *testing.T, track matching.RankTrack, candidates ...domain.AudioCandidate) []map[string]any {
 	t.Helper()
-	_, _, evaluated := service.Rank(track, candidates)
+	_, _, evaluated := matching.Rank(track, candidates)
 	records := make([]map[string]any, 0, len(evaluated))
 	for _, ev := range evaluated {
 		records = append(records, map[string]any{
@@ -1526,7 +1526,7 @@ func evaluations(t *testing.T, track service.RankTrack, candidates ...domain.Aud
 	return records
 }
 
-func evaluation(t *testing.T, track service.RankTrack, c domain.AudioCandidate) map[string]any {
+func evaluation(t *testing.T, track matching.RankTrack, c domain.AudioCandidate) map[string]any {
 	t.Helper()
 	records := evaluations(t, track, c)
 	if len(records) != 1 {
@@ -1629,7 +1629,7 @@ func TestRank_LengthScoreUsesTheConfidenceWindows(t *testing.T) {
 	lengthScoreOf := map[float64]float64{0.4: 1.0, 0.3: 0.5, 0.2: 0.0}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			confidence := service.ScoreConfidence(domain.AcquisitionEvidence{Channel: service.ChannelOther, DurationDeltaSeconds: &tt.delta}, tt.expected)
+			confidence := matching.ScoreConfidence(domain.AcquisitionEvidence{Channel: matching.ChannelOther, DurationDeltaSeconds: &tt.delta}, tt.expected)
 			want, known := lengthScoreOf[confidence]
 			if !known {
 				t.Fatalf("ScoreConfidence = %v, not a length bonus this test knows", confidence)
@@ -1781,7 +1781,7 @@ func TestRank_ANameInTheTitleBracketsCountsAsTheTitle(t *testing.T) {
 	if len(ranked) != 1 || ranked[0].URL != "yt:stevie" {
 		t.Fatalf("ranked = %v, want only the upload named after the bracketed name", urls(ranked))
 	}
-	if len(refused) != 1 || refused[0].Candidate.URL != "yt:other" || refused[0].Stage != service.StageIdentity {
+	if len(refused) != 1 || refused[0].Candidate.URL != "yt:other" || refused[0].Stage != matching.StageIdentity {
 		t.Fatalf("refused = %+v, want an identity refusal for the other track", refused)
 	}
 }
@@ -1829,7 +1829,7 @@ func TestRank_AnUploadNamedAfterADescriptiveBracketIsRefused(t *testing.T) {
 
 	ranked, refused := rank(track, wrong)
 
-	if len(ranked) != 0 || len(refused) != 1 || refused[0].Stage != service.StageIdentity {
+	if len(ranked) != 0 || len(refused) != 1 || refused[0].Stage != matching.StageIdentity {
 		t.Fatalf("ranked = %v refused = %+v, want an identity refusal: (Intro) describes the track, it is not its name", urls(ranked), refused)
 	}
 }
@@ -1861,7 +1861,7 @@ func TestRank_BelowTheIdentityGateTheRefusalNamesTheScore(t *testing.T) {
 	track := song("Save Your Tears", "The Weeknd", 215)
 	_, refused := rank(track, c)
 
-	if len(refused) != 1 || refused[0].Stage != service.StageIdentity || refused[0].Candidate.URL != "yt:cooking" {
+	if len(refused) != 1 || refused[0].Stage != matching.StageIdentity || refused[0].Candidate.URL != "yt:cooking" {
 		t.Fatalf("refused = %+v, want one identity refusal for yt:cooking", refused)
 	}
 	score := number(t, evaluation(t, track, c), "identity_score")
@@ -1871,7 +1871,7 @@ func TestRank_BelowTheIdentityGateTheRefusalNamesTheScore(t *testing.T) {
 }
 
 func TestRank_EvaluationCarriesScoresAndTheCandidate(t *testing.T) {
-	track := service.RankTrack{Title: "Song", Artist: "Artist", ExpectedLength: 200}
+	track := matching.RankTrack{Title: "Song", Artist: "Artist", ExpectedLength: 200}
 	c := downloadtest.Candidate(
 		"",
 		downloadtest.WithSource("youtube"),
@@ -1882,7 +1882,7 @@ func TestRank_EvaluationCarriesScoresAndTheCandidate(t *testing.T) {
 		downloadtest.WithCategories([]string{"Music"}),
 	)
 
-	_, _, evaluated := service.Rank(track, []domain.AudioCandidate{c})
+	_, _, evaluated := matching.Rank(track, []domain.AudioCandidate{c})
 
 	if len(evaluated) != 1 {
 		t.Fatalf("evaluated %d candidates, want 1", len(evaluated))
@@ -1903,7 +1903,7 @@ func TestRank_UnplayableCandidatesAreNotEvaluated(t *testing.T) {
 	track := song("Song", "Artist", 200)
 	drm := downloadtest.Candidate("", downloadtest.WithTitle("Song"), downloadtest.WithUnplayable("drm"))
 
-	_, refused, evaluated := service.Rank(track, []domain.AudioCandidate{drm})
+	_, refused, evaluated := matching.Rank(track, []domain.AudioCandidate{drm})
 
 	if len(evaluated) != 0 || len(refused) != 1 {
 		t.Fatalf("evaluated %d, refused %d, want 0 and 1", len(evaluated), len(refused))

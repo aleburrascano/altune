@@ -1,6 +1,7 @@
 package service
 
 import (
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/ids"
 	"errors"
 	"fmt"
@@ -28,7 +29,7 @@ func requireNotNegative[T number](owner, name string, value T) error {
 }
 
 type DownloadSettings struct {
-	Cuts             Cuts
+	Cuts             matching.Cuts
 	VerifyWidth      int
 	CandidateTimeout time.Duration
 	ConfidenceFloor  float64
@@ -36,10 +37,10 @@ type DownloadSettings struct {
 
 func DefaultDownloadSettings() DownloadSettings {
 	return DownloadSettings{
-		Cuts:             DefaultCuts(),
+		Cuts:             matching.DefaultCuts(),
 		VerifyWidth:      ProdVerifyWidth,
 		CandidateTimeout: DefaultCandidateTimeout,
-		ConfidenceFloor:  defaultConfidenceFloor,
+		ConfidenceFloor:  matching.DefaultConfidenceFloor,
 	}
 }
 
@@ -68,9 +69,9 @@ type AcquireSettings struct {
 
 func DefaultAcquireSettings() AcquireSettings {
 	return AcquireSettings{
-		ConfidenceFloor:       defaultConfidenceFloor,
+		ConfidenceFloor:       matching.DefaultConfidenceFloor,
 		Timeout:               AcquireTimeout,
-		ProvenMaxBitErrorRate: DefaultCuts().ProvenMax,
+		ProvenMaxBitErrorRate: matching.DefaultCuts().ProvenMax,
 	}
 }
 
