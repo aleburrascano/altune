@@ -14,7 +14,7 @@ struct FavoriteSourceWireTests {
     @Test("a favourite sends its provider and external id, and an unknown provider sends neither")
     func favouriteSendsSource() async throws {
         let transport = StubTransport { _ in
-            .json(200, "{\"kind\":\"album\",\"key\":\"k\",\"title\":\"A\"}")
+            .wire(200, WireBody.favorite(kind: .album, key: "k", title: "A"))
         }
         let known = FavoriteRef(
             kind: .album, title: "A", subtitle: nil, imageURL: nil,
@@ -39,7 +39,7 @@ struct FavoriteSourceWireTests {
     @Test("a playlist hit is sent as kind playlist when favourited")
     func playlistHitAdd() async throws {
         let transport = StubTransport { _ in
-            .json(200, "{\"kind\":\"playlist\",\"key\":\"k\",\"title\":\"Mix\"}")
+            .wire(200, WireBody.favorite(kind: .playlist, key: "k", title: "Mix"))
         }
         let ref = FavoriteRef(kind: .playlist, title: "Mix", subtitle: nil, imageURL: nil)
 
@@ -53,7 +53,7 @@ struct FavoriteSourceWireTests {
 
     @Test("a playlist is removed under its own kind")
     func playlistKind() async throws {
-        let transport = StubTransport { _ in .json(204, "") }
+        let transport = StubTransport { _ in .empty(204) }
         let entry = FavoriteEntry(
             key: "k",
             ref: FavoriteRef(
@@ -69,12 +69,16 @@ struct FavoriteSourceWireTests {
 
     @Test("a listed favourite keeps its source, and one with an unknown provider has none")
     func favouritesListSources() async throws {
+        let body = WireBody.encoded(
+            WireBody.favorites([
+                WireBody.favorite(
+                    kind: .album, key: "k1", title: "A", provider: .deezer, externalID: "42"),
+                WireBody.favorite(kind: .playlist, key: "k2", title: "P"),
+                WireBody.favorite(
+                    kind: .track, key: "k3", title: "T", provider: .itunes, externalID: "7"),
+            ]))
         let transport = StubTransport(
-            json: """
-                {"items":[{"kind":"album","key":"k1","title":"A","provider":"deezer","external_id":"42"},
-                 {"kind":"playlist","key":"k2","title":"P"},
-                 {"kind":"track","key":"k3","title":"T","provider":"zzz","external_id":"7"}],"total":3}
-                """)
+            json: UnknownWireValue.replacing("provider", "itunes", with: "zzz", in: body))
 
         let list = try await servers(transport).favorites.list()
 
@@ -90,11 +94,10 @@ extension FavoriteSourceWireTests {
         arguments: Seeded.links(seed: 4481, count: 60)
     )
     func onlyWebLinksAreKept(link: Link) async throws {
-        let item: [String: String] = [
-            "kind": "album", "key": "k", "title": "A", "image_url": link.text,
-        ]
-        let body = try JSONSerialization.data(withJSONObject: ["items": [item], "total": 1])
-        let transport = StubTransport(json: try #require(String(bytes: body, encoding: .utf8)))
+        let transport = StubTransport(
+            wire: WireBody.favorites([
+                WireBody.favorite(kind: .album, key: "k", title: "A", imageURL: link.text)
+            ]))
 
         let list = try await servers(transport).favorites.list()
 

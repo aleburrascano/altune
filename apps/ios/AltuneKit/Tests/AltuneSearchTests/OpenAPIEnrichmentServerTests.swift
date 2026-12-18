@@ -17,11 +17,11 @@ struct OpenAPIEnrichmentServerTests {
         let lookup = EnrichmentLookup(
             kind: .album, title: "Discovery", subtitle: "Daft Punk", mbid: "mb-1")
 
-        let found = StubTransport(json: Json.musicBrainz(year: 2001))
+        let found = StubTransport(wire: WireBody.musicBrainz(year: 2001))
         let year = try await servers(found).detail.releaseYear(of: lookup)
-        let empty = StubTransport(json: Json.musicBrainz(year: 2001, hasContent: false))
+        let empty = StubTransport(wire: WireBody.musicBrainz(year: 2001, hasContent: false))
         let none = try await servers(empty).detail.releaseYear(of: lookup)
-        let zero = StubTransport(json: Json.musicBrainz(year: 0))
+        let zero = StubTransport(wire: WireBody.musicBrainz(year: 0))
         let unknown = try await servers(zero).detail.releaseYear(of: lookup)
 
         #expect(year == 2001)
@@ -39,9 +39,10 @@ struct OpenAPIEnrichmentServerTests {
     func guestArtists() async throws {
         let lookup = EnrichmentLookup(kind: .track, title: "Get Lucky", subtitle: nil, mbid: nil)
 
-        let found = StubTransport(json: Json.deezer(guests: ["Pharrell Williams", "Nile Rodgers"]))
+        let found = StubTransport(
+            wire: WireBody.deezer(guests: ["Pharrell Williams", "Nile Rodgers"]))
         let guests = try await servers(found).detail.guestArtists(of: lookup)
-        let empty = StubTransport(json: Json.deezer(guests: ["Someone"], hasContent: false))
+        let empty = StubTransport(wire: WireBody.deezer(guests: ["Someone"], hasContent: false))
         let none = try await servers(empty).detail.guestArtists(of: lookup)
 
         #expect(guests == ["Pharrell Williams", "Nile Rodgers"])
@@ -53,7 +54,7 @@ struct OpenAPIEnrichmentServerTests {
 
     @Test("a wrong-album report is one wrong_album event with its id and the result's details")
     func wrongAlbum() async throws {
-        let transport = StubTransport(status: 204, json: "")
+        let transport = StubTransport(emptyReply: 204)
         let hit = Hit(
             kind: .track, title: "Get Lucky",
             sources: [HitSource(provider: "deezer", externalID: "100")],
@@ -83,7 +84,7 @@ struct OpenAPIEnrichmentServerTests {
 
     @Test("a wrong-album report the server refuses says why")
     func wrongAlbumRefused() async {
-        let transport = StubTransport(status: 429, json: "{}")
+        let transport = StubTransport(refusing: 429)
         let hit = Hit(kind: .track, title: "x")
 
         let result = await #expect(throws: RequestFailure.self) {

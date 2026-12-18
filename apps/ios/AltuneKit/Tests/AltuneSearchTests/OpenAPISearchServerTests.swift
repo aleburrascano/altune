@@ -21,7 +21,7 @@ struct OpenAPISearchServerTests {
 
     @Test("a search sends the query, the page size and no history flag, with the token")
     func searchRequest() async throws {
-        let transport = StubTransport(json: Json.page([]))
+        let transport = StubTransport(wire: WireBody.page([]))
 
         _ = try await firstPage(transport)
 
@@ -34,7 +34,7 @@ struct OpenAPISearchServerTests {
 
     @Test("a later page sends its offset, search id and kinds")
     func searchLaterPage() async throws {
-        let transport = StubTransport(json: Json.page([]))
+        let transport = StubTransport(wire: WireBody.page([]))
 
         _ = try await firstPage(
             transport,
@@ -50,7 +50,7 @@ struct OpenAPISearchServerTests {
 
     @Test("a query with spaces and symbols reaches the server whole")
     func queryEncoding() async throws {
-        let transport = StubTransport(json: Json.page([]))
+        let transport = StubTransport(wire: WireBody.page([]))
 
         _ = try await firstPage(transport, SearchRequest(query: "mötley crüe & co", limit: 20))
 
@@ -59,7 +59,7 @@ struct OpenAPISearchServerTests {
 
     @Test("without a token the request goes out without one and the server decides")
     func noToken() async throws {
-        let transport = StubTransport(json: Json.page([]))
+        let transport = StubTransport(wire: WireBody.page([]))
 
         _ = try await servers(transport, token: nil).search.search(
             SearchRequest(query: "daft", limit: 20))
@@ -69,17 +69,17 @@ struct OpenAPISearchServerTests {
 
     @Test("a result carries what the server said about ownership, and nothing else")
     func ownership() async throws {
-        let owned = Json.hit(
+        let owned = WireBody.hit(
             id: "1",
-            extras: """
-                "owned_track_id":"u1","owned_acquisition_status":"ready","duration":245,
-                "year":2001,"album":"Discovery","track_number":3,"explicit":false,
-                "featured_artists":[{"name":"Romanthony","role":"featured"}],
-                "preview_url":"https://preview.altune.test/1.mp3"
-                """)
-        let plain = Json.hit(id: "2")
-        let album = Json.hit(kind: "album", id: "3", extras: "\"owned_count\":4,\"track_count\":14")
-        let transport = StubTransport(json: Json.page([owned, plain, album]))
+            extras: Schema.ExtrasDTO(
+                album: "Discovery", duration: 245, explicit: false,
+                featuredArtists: [.init(name: "Romanthony", role: .featured)],
+                ownedAcquisitionStatus: .ready, ownedTrackId: "u1",
+                previewUrl: "https://preview.altune.test/1.mp3", trackNumber: 3, year: 2001))
+        let plain = WireBody.hit(id: "2")
+        let album = WireBody.hit(
+            kind: .album, id: "3", extras: Schema.ExtrasDTO(ownedCount: 4, trackCount: 14))
+        let transport = StubTransport(wire: WireBody.page([owned, plain, album]))
 
         let page = try await firstPage(transport)
 
@@ -97,16 +97,16 @@ struct OpenAPISearchServerTests {
 
     @Test("the server's sections, top result and order are kept as sent")
     func sections() async throws {
-        let tracks = [Json.hit(id: "1"), Json.hit(id: "2")]
-        let albums = [Json.hit(kind: "album", id: "3")]
+        let tracks = [WireBody.hit(id: "1"), WireBody.hit(id: "2")]
+        let albums = [WireBody.hit(kind: .album, id: "3")]
         let transport = StubTransport(
-            json: Json.page(
+            wire: WireBody.page(
                 tracks + albums,
                 sections: [
-                    Json.section(kind: "album", items: albums, hasMore: true),
-                    Json.section(kind: "track", items: tracks),
+                    WireBody.section(kind: .album, items: albums, hasMore: true),
+                    WireBody.section(kind: .track, items: tracks),
                 ],
-                top: Json.hit(kind: "album", id: "3")))
+                top: WireBody.hit(kind: .album, id: "3")))
 
         let page = try await firstPage(transport)
 
@@ -118,12 +118,14 @@ struct OpenAPISearchServerTests {
 
     @Test("a result kind the app does not know is a plain row with no detail page")
     func unknownKind() async throws {
-        let transport = StubTransport(
-            json: Json.page([
-                Json.hit(kind: "podcast", id: "1"),
-                Json.hit(kind: "playlist", id: "2"),
-                Json.hit(kind: "unknown", id: "3"),
+        let body = WireBody.encoded(
+            WireBody.page([
+                WireBody.hit(kind: .artist, id: "1"),
+                WireBody.hit(kind: .playlist, id: "2"),
+                WireBody.hit(kind: .unknown, id: "3"),
             ]))
+        let transport = StubTransport(
+            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
 
         let page = try await firstPage(transport)
 
@@ -133,9 +135,11 @@ struct OpenAPISearchServerTests {
 
     @Test("a section of a kind the app does not know becomes more results")
     func unknownSectionKind() async throws {
-        let item = Json.hit(kind: "podcast", id: "1")
+        let item = WireBody.hit(kind: .artist, id: "1")
+        let body = WireBody.encoded(
+            WireBody.page([item], sections: [WireBody.section(kind: .artist, items: [item])]))
         let transport = StubTransport(
-            json: Json.page([item], sections: [Json.section(kind: "podcast", items: [item])]))
+            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
 
         let page = try await firstPage(transport)
 
@@ -145,7 +149,9 @@ struct OpenAPISearchServerTests {
 
     @Test("a source from a provider the app does not know is dropped, and the hit is a plain row")
     func unknownProvider() async throws {
-        let transport = StubTransport(json: Json.page([Json.hit(provider: "napster2", id: "1")]))
+        let body = WireBody.encoded(WireBody.page([WireBody.hit(provider: .deezer, id: "1")]))
+        let transport = StubTransport(
+            json: UnknownWireValue.replacing("provider", "deezer", with: "napster2", in: body))
 
         let page = try await firstPage(transport)
 
@@ -155,8 +161,11 @@ struct OpenAPISearchServerTests {
 
     @Test("an owned hit with a status the app does not know reads as in the library")
     func unknownAcquisitionStatus() async throws {
-        let extras = "\"owned_track_id\":\"u1\",\"owned_acquisition_status\":\"archived\""
-        let transport = StubTransport(json: Json.page([Json.hit(extras: extras)]))
+        let extras = Schema.ExtrasDTO(ownedAcquisitionStatus: .ready, ownedTrackId: "u1")
+        let body = WireBody.encoded(WireBody.page([WireBody.hit(extras: extras)]))
+        let transport = StubTransport(
+            json: UnknownWireValue.replacing(
+                "owned_acquisition_status", "ready", with: "archived", in: body))
 
         let page = try await firstPage(transport)
 
@@ -169,13 +178,18 @@ struct OpenAPISearchServerTests {
 
     @Test("a value the app does not know in a field it never shows does not fail the reply")
     func unknownValuesElsewhere() async throws {
-        let extras = """
-            "artwork_path":"holographic","record_type":"mixtape","resolution_tier":"vibes",
-            "source":"cloud","featured_artists":[{"name":"X","role":"remixer"}]
-            """
-        let item = Json.hit(extras: extras).replacingOccurrences(
-            of: "\"confidence\":\"high\"", with: "\"confidence\":\"certain\"")
-        let transport = StubTransport(json: Json.page([item]))
+        let extras = Schema.ExtrasDTO(
+            artworkPath: .provider, featuredArtists: [.init(name: "X", role: .featured)],
+            recordType: .single, resolutionTier: .isrc, source: .library)
+        var body = WireBody.encoded(WireBody.page([WireBody.hit(extras: extras)]))
+        for (field, known, unknown) in [
+            ("artwork_path", "provider", "holographic"), ("record_type", "single", "mixtape"),
+            ("resolution_tier", "isrc", "vibes"), ("source", "library", "cloud"),
+            ("role", "featured", "remixer"), ("confidence", "high", "certain"),
+        ] {
+            body = UnknownWireValue.replacing(field, known, with: unknown, in: body)
+        }
+        let transport = StubTransport(json: body)
 
         let page = try await firstPage(transport)
 
@@ -185,7 +199,7 @@ struct OpenAPISearchServerTests {
 
     @Test("the reply is left alone when every value is known")
     func knownValuesAreUntouched() async throws {
-        let transport = StubTransport(json: Json.page([Json.hit(kind: "album", id: "1")]))
+        let transport = StubTransport(wire: WireBody.page([WireBody.hit(kind: .album, id: "1")]))
 
         let page = try await firstPage(transport)
 
@@ -197,11 +211,13 @@ struct OpenAPISearchServerTests {
 extension OpenAPISearchServerTests {
     @Test("an unknown suggestion kind reads as a plain search")
     func suggestions() async throws {
+        let body = WireBody.encoded(
+            Schema.SuggestResponse(suggestions: [
+                .init(kind: .artist, popularity: 9, text: "daft punk"),
+                .init(kind: .album, popularity: 1, text: "daft club"),
+            ]))
         let transport = StubTransport(
-            json: """
-                {"suggestions":[{"text":"daft punk","kind":"artist","popularity":9},
-                 {"text":"daft club","kind":"event","popularity":1}]}
-                """)
+            json: UnknownWireValue.replacing("kind", "album", with: "event", in: body))
 
         let found = try await servers(transport).search.suggest("daf")
 
@@ -217,13 +233,9 @@ extension OpenAPISearchServerTests {
         let transport = StubTransport { sent in
             switch sent.method {
             case "GET":
-                return .json(
-                    200,
-                    "{\"items\":[{\"query\":\"daft\",\"query_norm\":\"daft\","
-                        + "\"executed_at\":\"2026-12-01\"}],\"total\":1}"
-                )
+                return .wire(200, WireBody.history(["daft"]))
             default:
-                return .json(204, "")
+                return .empty(204)
             }
         }
         let server = servers(transport).search
@@ -244,7 +256,7 @@ extension OpenAPISearchServerTests {
     @Test("unreleased hits come with their artist, versions and link")
     func unreleased() async throws {
         let transport = StubTransport(
-            json: "{\"items\":[\(Json.unreleased(artist: true))]}")
+            wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))
 
         let hits = try await servers(transport).search.unreleased(matching: "daft")
 
@@ -257,11 +269,13 @@ extension OpenAPISearchServerTests {
         #expect(transport.requests.first?.query == ["q": "daft"])
     }
 
-    @Test("a link that is not a web address is dropped")
-    func unreleasedLinkIsWebOnly() async throws {
-        let item = Json.unreleased(artist: true).replacingOccurrences(
-            of: "https://open.test/leak", with: "javascript:alert(1)")
-        let transport = StubTransport(json: "{\"items\":[\(item)]}")
+    @Test(
+        "a link that is not an http or https web address is dropped",
+        arguments: ["javascript:alert(1)", "ftp://open.test/leak"]
+    )
+    func unreleasedLinkIsWebOnly(link: String) async throws {
+        let transport = StubTransport(
+            wire: WireBody.unreleasedSearch([WireBody.unreleasedFound(openURL: link)]))
 
         let hits = try await servers(transport).search.unreleased(matching: "daft")
 
@@ -285,11 +299,10 @@ extension OpenAPISearchServerTests {
         ]
     )
     func refusals(status: Int, failure: RequestFailure) async {
+        let body = WireBody.encoded(WireBody.problem(status: status))
         let transport = StubTransport(
             status: status,
-            json:
-                "{\"type\":\"about:blank\",\"title\":\"no\",\"status\":\(status),\"code\":\"brand.new_code\"}"
-        )
+            json: UnknownWireValue.replacing("code", "internal", with: "brand.new_code", in: body))
 
         let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
@@ -298,7 +311,7 @@ extension OpenAPISearchServerTests {
 
     @Test("a refusal with no body is still a refusal")
     func refusalWithoutBody() async {
-        let transport = StubTransport(status: 503, json: "")
+        let transport = StubTransport(emptyReply: 503)
 
         let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
@@ -307,7 +320,7 @@ extension OpenAPISearchServerTests {
 
     @Test("a refusal is never mistaken for a success, even when its body looks like one")
     func refusalWithResultsBody() async {
-        let transport = StubTransport(status: 500, json: Json.page([Json.hit()]))
+        let transport = StubTransport(status: 500, wire: WireBody.page([WireBody.hit()]))
 
         let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
@@ -361,7 +374,7 @@ extension OpenAPISearchServerTests {
 
     @Test("a success with no body is unreadable")
     func successWithoutBody() async {
-        let transport = StubTransport(status: 200, json: "")
+        let transport = StubTransport(emptyReply: 200)
 
         let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
@@ -372,21 +385,8 @@ extension OpenAPISearchServerTests {
 extension OpenAPISearchServerTests {
     @Test("an empty search id from the server is no search id")
     func emptySearchID() async throws {
-        let body = Json.page([]).replacingOccurrences(
-            of: "\"search_id\":\"s1\"", with: "\"search_id\":\"\"")
-        let page = try await firstPage(StubTransport(json: body))
+        let page = try await firstPage(StubTransport(wire: WireBody.page([], searchID: "")))
 
         #expect(page.searchID == nil)
-    }
-
-    @Test("a link with a host but a scheme other than http or https is dropped")
-    func unreleasedLinkSchemeIsWebOnly() async throws {
-        let item = Json.unreleased(artist: true).replacingOccurrences(
-            of: "https://open.test/leak", with: "ftp://open.test/leak")
-        let transport = StubTransport(json: "{\"items\":[\(item)]}")
-
-        let hits = try await servers(transport).search.unreleased(matching: "daft")
-
-        #expect(hits.first?.openURL == nil)
     }
 }

@@ -14,21 +14,29 @@ struct OpenAPIUnreleasedCardTests {
 
     @Test("an unreleased hit carries what its card needs: audio links, Genius page, owned track")
     func cardFields() async throws {
-        let item = """
-            {"genius_id":4242,"title":"Lost Demo","cover_url":"https://img.test/c.jpg",
-             "genius_url":"https://genius.test/lost-demo","release_date":null,"has_media":true,
-             "quality":null,"quality_rank":0,"tracker_key":null,"off_streaming":false,
-             "audio_links":[
-               {"provider":"youtube","external_id":"v1","url":"https://yt.test/v1"},
-               {"provider":"youtube","external_id":"","url":"https://yt.test/none"},
-               {"provider":"youtube","external_id":"v3","url":""},
-               {"provider":"somenewsite","external_id":"v4","url":"https://new.test/v4"}],
-             "extras":{"owned_track_id":"t-9","owned_acquisition_status":"pending"},
-             "best_version_title":"Lost Demo (Final)","identity_key":"u-1",
-             "open_url":null,"open_host":null,"versions":[],
-             "artist":{"provider":"genius","external_id":"7","name":"Ada Artist"}}
-            """
-        let transport = StubTransport(json: "{\"items\":[\(item)]}")
+        let item = Schema.UnreleasedSearchItemDTO(
+            artist: .init(externalId: "7", name: "Ada Artist", provider: .genius),
+            audioLinks: [
+                .init(externalId: "v1", provider: .youtube, url: "https://yt.test/v1"),
+                .init(externalId: "", provider: .youtube, url: "https://yt.test/none"),
+                .init(externalId: "v3", provider: .youtube, url: ""),
+                .init(externalId: "v4", provider: .soundcloud, url: "https://new.test/v4"),
+            ],
+            bestVersionTitle: "Lost Demo (Final)",
+            coverUrl: "https://img.test/c.jpg",
+            extras: Schema.ExtrasDTO(ownedAcquisitionStatus: .pending, ownedTrackId: "t-9"),
+            geniusId: 4242,
+            geniusUrl: "https://genius.test/lost-demo",
+            hasMedia: true,
+            identityKey: "u-1",
+            offStreaming: false,
+            qualityRank: 0,
+            title: "Lost Demo",
+            versions: [])
+        let body = WireBody.encoded(WireBody.unreleasedSearch([item]))
+        let transport = StubTransport(
+            json: UnknownWireValue.replacing(
+                "provider", "soundcloud", with: "somenewsite", in: body))
 
         let hit = try #require(
             try await servers(transport).search.unreleased(matching: "ada").first)
@@ -42,7 +50,7 @@ struct OpenAPIUnreleasedCardTests {
 
     @Test("an unreleased hit nobody owns has no ownership and no links")
     func withoutOwner() async throws {
-        let transport = StubTransport(json: "{\"items\":[\(Json.unreleased(artist: true))]}")
+        let transport = StubTransport(wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))
 
         let hit = try #require(
             try await servers(transport).search.unreleased(matching: "daft").first)
@@ -55,7 +63,7 @@ struct OpenAPIUnreleasedCardTests {
 
     @Test("a result carries the confidence the server gave it")
     func resultConfidence() async throws {
-        let transport = StubTransport(json: Json.page([Json.hit()]))
+        let transport = StubTransport(wire: WireBody.page([WireBody.hit()]))
 
         let page = try await servers(transport).search.search(
             SearchRequest(query: "daft", limit: 20))

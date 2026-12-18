@@ -15,7 +15,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("album tracks are asked for by source, with the album's title and artist")
     func albumTracks() async throws {
-        let transport = StubTransport(json: Json.content(items: [Json.hit(id: "1")]))
+        let transport = StubTransport(wire: WireBody.content(items: [WireBody.hit(id: "1")]))
 
         let list = try await servers(transport).detail.albumTracks(
             of: source, hint: AlbumHint(title: "Discovery", artist: "Daft Punk"))
@@ -29,7 +29,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("an album with no artist sends only its title")
     func albumTracksWithoutArtist() async throws {
-        let transport = StubTransport(json: Json.content(items: []))
+        let transport = StubTransport(wire: WireBody.content(items: []))
 
         _ = try await servers(transport).detail.albumTracks(
             of: source, hint: AlbumHint(title: "Discovery", artist: nil))
@@ -39,7 +39,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("an id with a slash or space stays one path segment")
     func pathEncoding() async throws {
-        let transport = StubTransport(json: Json.content(items: []))
+        let transport = StubTransport(wire: WireBody.content(items: []))
 
         _ = try await servers(transport).detail.relatedTracks(
             of: HitSource(provider: "deezer", externalID: "a/b c"))
@@ -56,11 +56,16 @@ struct OpenAPIDetailServerTests {
             ("error", .failed),
             ("rate_limited", .failed),
             ("circuit_open", .failed),
-            ("something_new", .failed),
+            ("an unknown status", .failed),
         ]
     )
     func outcomes(status: String, outcome: ProviderOutcome) async throws {
-        let transport = StubTransport(json: Json.content(status: status, items: []))
+        let known = Schema.ProviderStatusName(rawValue: status)
+        let body = WireBody.encoded(WireBody.content(status: known ?? .ok, items: []))
+        let transport = StubTransport(
+            json: known != nil
+                ? body : UnknownWireValue.replacing("status", "ok", with: "something_new", in: body)
+        )
 
         let list = try await servers(transport).detail.relatedTracks(of: source)
 
@@ -71,10 +76,9 @@ struct OpenAPIDetailServerTests {
     @Test("artist content is two lists from one call, with the sizes the web page asks for")
     func artistContent() async throws {
         let transport = StubTransport(
-            json: """
-                {"top_tracks":\(Json.content(items: [Json.hit(id: "1")])),
-                 "albums":\(Json.content(status: "pending", items: []))}
-                """)
+            wire: WireBody.artistContent(
+                topTracks: WireBody.content(items: [WireBody.hit(id: "1")]),
+                albums: WireBody.content(status: .pending, items: [])))
 
         let content = try await servers(transport).detail.artistContent(of: source)
 
@@ -88,7 +92,7 @@ struct OpenAPIDetailServerTests {
     @Test("an artist's unreleased hits say whether more are still coming")
     func artistUnreleased() async throws {
         let transport = StubTransport(
-            json: "{\"items\":[\(Json.unreleased())],\"pending\":true}")
+            wire: WireBody.artistUnreleased([WireBody.unreleased()], pending: true))
 
         let list = try await servers(transport).detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "")
@@ -108,7 +112,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("a search inside an artist's unreleased hits sends the server's q")
     func artistUnreleasedQuery() async throws {
-        let transport = StubTransport(json: "{\"items\":[],\"pending\":false}")
+        let transport = StubTransport(wire: WireBody.artistUnreleased([], pending: false))
 
         _ = try await servers(transport).detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "leak")
@@ -118,10 +122,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("the library tracks of an album are filtered by its identity key")
     func libraryByAlbum() async throws {
-        let transport = StubTransport(
-            json: """
-                {"items":[\(Json.track())],"total":1,"limit":100,"offset":0,"has_more":false}
-                """)
+        let transport = StubTransport(wire: WireBody.tracks([WireBody.track()]))
 
         let page = try await servers(transport).detail.libraryTracks(.album(identityKey: "key-a"))
 
@@ -135,8 +136,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("the library tracks of an artist are filtered by its identity key")
     func libraryByArtist() async throws {
-        let transport = StubTransport(
-            json: "{\"items\":[],\"total\":0,\"limit\":100,\"offset\":0,\"has_more\":false}")
+        let transport = StubTransport(wire: WireBody.tracks([]))
 
         let page = try await servers(transport).detail.libraryTracks(.artist(identityKey: "key-r"))
 
@@ -146,11 +146,10 @@ struct OpenAPIDetailServerTests {
 
     @Test("a library track with a status the app does not know reads as downloading")
     func libraryUnknownStatus() async throws {
+        let body = WireBody.encoded(WireBody.tracks([WireBody.track(status: .ready)]))
         let transport = StubTransport(
-            json: """
-                {"items":[\(Json.track(status: "quarantined"))],"total":1,"limit":100,"offset":0,
-                 "has_more":false}
-                """)
+            json: UnknownWireValue.replacing(
+                "acquisition_status", "ready", with: "quarantined", in: body))
 
         let page = try await servers(transport).detail.libraryTracks(.album(identityKey: "k"))
 
@@ -165,7 +164,7 @@ struct OpenAPIDetailServerTests {
         ]
     )
     func detailRefusals(status: Int, failure: RequestFailure) async {
-        let transport = StubTransport(status: status, json: "{}")
+        let transport = StubTransport(refusing: status)
 
         let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).detail.artistContent(of: source)
@@ -176,12 +175,14 @@ struct OpenAPIDetailServerTests {
 
     @Test("favourites are listed, and an entry with no key is left out")
     func favouritesList() async throws {
+        let body = WireBody.encoded(
+            WireBody.favorites([
+                WireBody.favorite(key: "fav-1", title: "Song", subtitle: "Daft Punk"),
+                WireBody.favorite(kind: .artist, key: "fav-2", title: "Show"),
+                WireBody.favorite(kind: .album, key: "", title: "No key"),
+            ]))
         let transport = StubTransport(
-            json: """
-                {"items":[{"kind":"track","key":"fav-1","title":"Song","subtitle":"Daft Punk"},
-                 {"kind":"podcast","key":"fav-2","title":"Show"},
-                 {"kind":"album","key":"","title":"No key"}],"total":3}
-                """)
+            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
 
         let list = try await servers(transport).favorites.list()
 
@@ -194,8 +195,8 @@ struct OpenAPIDetailServerTests {
     func favouritesChange() async throws {
         let transport = StubTransport { sent in
             sent.method == "PUT"
-                ? .json(200, "{\"kind\":\"track\",\"key\":\"fav-1\",\"title\":\"Song\"}")
-                : .json(204, "")
+                ? .wire(200, WireBody.favorite(key: "fav-1", title: "Song"))
+                : .empty(204)
         }
         let ref = FavoriteRef(
             kind: .track, title: "Song", subtitle: nil,
@@ -219,7 +220,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("a favourite the server cannot store is a failure")
     func favouriteRefused() async {
-        let transport = StubTransport(status: 500, json: "{}")
+        let transport = StubTransport(refusing: 500)
 
         let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).favorites.add(
@@ -234,7 +235,8 @@ struct OpenAPIDetailServerTests {
         arguments: [200, 201]
     )
     func addTrack(status: Int) async throws {
-        let transport = StubTransport(status: status, json: Json.track(status: "pending", id: "u7"))
+        let transport = StubTransport(
+            status: status, wire: WireBody.track(status: .pending, id: "u7"))
         let hit = Hit(
             kind: .track, title: "One More Time", subtitle: "Daft Punk",
             sources: [HitSource(provider: "deezer", externalID: "9")],
@@ -268,7 +270,7 @@ struct OpenAPIDetailServerTests {
         ]
     )
     func addTrackRefused(status: Int, failure: RequestFailure) async {
-        let transport = StubTransport(status: status, json: "{}")
+        let transport = StubTransport(refusing: status)
 
         let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).library.addTrack(
@@ -280,7 +282,7 @@ struct OpenAPIDetailServerTests {
 
     @Test("a retry posts to the track's own address")
     func retryDownload() async throws {
-        let transport = StubTransport(status: 202, json: "")
+        let transport = StubTransport(emptyReply: 202)
 
         let outcome = try await servers(transport).library.retryDownload(trackID: "a b")
 
@@ -295,7 +297,7 @@ struct OpenAPIDetailServerTests {
         arguments: [(409, RetryOutcome.notFailed), (404, .gone)]
     )
     func retryRefused(status: Int, outcome: RetryOutcome) async throws {
-        let transport = StubTransport(status: status, json: "{}")
+        let transport = StubTransport(refusing: status)
 
         let answer = try await servers(transport).library.retryDownload(trackID: "u1")
 
@@ -306,7 +308,7 @@ struct OpenAPIDetailServerTests {
 extension OpenAPIDetailServerTests {
     @Test("an album, related tracks or artist the source does not serve is a list that failed")
     func detailNotServed() async throws {
-        let transport = StubTransport(status: 404, json: "{}")
+        let transport = StubTransport(refusing: 404)
         let detail = servers(transport).detail
 
         let album = try await detail.albumTracks(
@@ -321,7 +323,7 @@ extension OpenAPIDetailServerTests {
 
     @Test("an artist whose unreleased songs the source does not serve has none, not an error")
     func artistUnreleasedNotServed() async throws {
-        let transport = StubTransport(status: 404, json: "{}")
+        let transport = StubTransport(refusing: 404)
 
         let list = try await servers(transport).detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "")
@@ -331,7 +333,7 @@ extension OpenAPIDetailServerTests {
 
     @Test("a favourite the server refuses as a conflict means the favourites are full")
     func favouritesFull() async throws {
-        let transport = StubTransport(status: 409, json: "{}")
+        let transport = StubTransport(refusing: 409)
 
         let outcome = try await servers(transport).favorites.add(
             FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
@@ -341,14 +343,14 @@ extension OpenAPIDetailServerTests {
 
     @Test("artist albums carry their record type, and a missing or empty one reads unknown")
     func artistAlbumRecordTypes() async throws {
-        let albums = ["single", "ep", "compilation", "album", ""].enumerated().map {
-            Json.hit(kind: "album", id: "\($0.offset)", extras: "\"record_type\":\"\($0.element)\"")
+        let types: [Schema.RecordType?] = [.single, .ep, .compilation, .album, ._empty_, nil]
+        let albums = types.enumerated().map {
+            WireBody.hit(
+                kind: .album, id: "\($0.offset)", extras: Schema.ExtrasDTO(recordType: $0.element))
         }
         let transport = StubTransport(
-            json: """
-                {"top_tracks":\(Json.content(items: [])),
-                 "albums":\(Json.content(items: albums + [Json.hit(kind: "album", id: "9")]))}
-                """)
+            wire: WireBody.artistContent(
+                topTracks: WireBody.content(items: []), albums: WireBody.content(items: albums)))
 
         let content = try await servers(transport).detail.artistContent(of: source)
 
