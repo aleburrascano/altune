@@ -68,6 +68,12 @@ enum Replies {
          "updated_at":"2026-01-01T00:00:00Z","is_anonymous":false}}
         """
 
+    static let tokenWithUnknownProvider = token.replacingOccurrences(
+        of: "\"identities\":[]",
+        with: """
+            "identities":[{"id":"user-1","provider":"brand_new_provider","last_sign_in_at":null}]
+            """)
+
     static func error(code: String, status: Int) -> String {
         "{\"code\":\(status),\"error_code\":\"\(code)\",\"msg\":\"server says no\"}"
     }
@@ -98,6 +104,16 @@ struct OpenAPIAuthServerTests {
                     user: AuthUser(id: "user-1", email: "listener@altune.test")
                 )
         )
+    }
+
+    @Test("a person with an identity provider this app does not know still signs in")
+    func signInWithUnknownProvider() async throws {
+        let transport = StubTransport(status: 200, json: Replies.tokenWithUnknownProvider)
+
+        let session = try await server(transport).signIn(email: "a@altune.test", password: "pw")
+
+        #expect(session.accessToken == "access-1")
+        #expect(session.user == AuthUser(id: "user-1", email: "listener@altune.test"))
     }
 
     @Test("a refresh posts only the refresh token")

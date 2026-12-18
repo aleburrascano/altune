@@ -16,7 +16,10 @@ public struct OpenAPIAuthServer: AuthServer {
             client: Client(
                 serverURL: serverURL,
                 transport: transport,
-                middlewares: [BearerTokenMiddleware()]
+                middlewares: [
+                    BearerTokenMiddleware(),
+                    EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
+                ]
             ),
             serverURL: serverURL
         )
