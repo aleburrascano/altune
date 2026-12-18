@@ -125,6 +125,29 @@ public final class ResultsModel {
         followAcquisitions()
     }
 
+    private func refreshDownloadingPages() async {
+        guard !isRefreshing, case .loaded(let current) = pages else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        var updated = current
+        for index in current.indices where current[index].results.anyAcquiring {
+            guard let request = request(forPageAt: index, of: current) else { continue }
+            do throws(RequestFailure) {
+                updated[index] = try await search.search(request)
+            } catch {
+                signals.report(.refreshResults, error)
+                return
+            }
+        }
+        pages = .loaded(updated + loadedPages.dropFirst(current.count))
+        listLoaded()
+    }
+
+    private func request(forPageAt index: Int, of pages: [SearchPage]) -> SearchRequest? {
+        guard index > 0 else { return NextPage.firstRequest(query: query) }
+        return NextPage.after(Array(pages.prefix(index)))?.request(query: query)
+    }
+
     package func resumePolling() {
         followAcquisitions()
     }
@@ -173,7 +196,7 @@ public final class ResultsModel {
     private func followAcquisitions() {
         poll.start(
             while: { [weak self] in self?.hits.anyAcquiring == true },
-            refresh: { [weak self] in await self?.refresh() }
+            refresh: { [weak self] in await self?.refreshDownloadingPages() }
         )
     }
 }

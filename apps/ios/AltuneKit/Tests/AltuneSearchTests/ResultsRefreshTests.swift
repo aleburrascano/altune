@@ -75,6 +75,28 @@ struct ResultsRefreshTests {
         #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
     }
 
+    @Test("a look while a download runs asks again only for the pages that hold it")
+    func pollAsksOnlyDownloadingPages() async throws {
+        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let pending = Fixture.track("t2", owned: Fixture.owned(.pending))
+        let second = Fixture.page([pending], offset: 1, searchID: "s-1")
+        await rig.search.onSearch { $0.offset == 0 ? first : second }
+        let model = try #require(await results())
+        await model.loadMore()
+        model.resumePolling()
+
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 5)
+        try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
+        model.stopPolling()
+
+        let offsets = await rig.search.log.calls.compactMap { call -> Int? in
+            if case .search(let request) = call { return request.offset }
+            return nil
+        }
+        #expect(offsets == [0, 1, 1])
+    }
+
     @Test("a second look again while one is running sends nothing")
     func refreshOnce() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
