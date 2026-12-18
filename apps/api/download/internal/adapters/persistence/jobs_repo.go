@@ -148,18 +148,18 @@ func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackID ids.TrackId
 	applied := false
 	err := database.InTx(ctx, q.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, ensureJobRowSQL, trackID.UUID()); err != nil {
-			return fmt.Errorf("ensure the job row: %w", err)
+			return storeFailure("ensure the job row", err)
 		}
 		tag, err := tx.Exec(ctx, enqueueJobSQL, trackID.UUID(), string(kind), delay.Seconds(), logging.CorrelationIDFromContext(ctx).String(),
 			domain.StatusWires(q.requeuer.Claimable()), domain.StatusWires(q.requeuer.Retryable()), domain.StatusWires(q.requeuer.Upgradable()))
 		if err != nil {
-			return fmt.Errorf("claim the job row: %w", err)
+			return storeFailure("claim the job row", err)
 		}
 		applied = tag.RowsAffected() > 0
 		return nil
 	})
 	if err != nil {
-		return false, fmt.Errorf("enqueue acquisition job: %w", err)
+		return false, storeFailure("enqueue acquisition job", err)
 	}
 	return applied, nil
 }
@@ -172,7 +172,7 @@ func (q *PostgresJobQueue) resolveRefusedEnqueue(ctx context.Context, trackID id
 		return false, fmt.Errorf("enqueue acquisition job: track %s not found", trackID)
 	}
 	if err != nil {
-		return false, fmt.Errorf("enqueue acquisition job: %w", err)
+		return false, storeFailure("enqueue acquisition job", err)
 	}
 	if kind == domain.JobKindAcquire && slices.Contains(domain.StatusWires(q.requeuer.Upgradable()), status) {
 		return false, nil
@@ -211,7 +211,7 @@ func (q *PostgresJobQueue) PendingDepth(ctx context.Context) (int, time.Duration
 		oldestSecs float64
 	)
 	if err := q.pool.QueryRow(ctx, pendingDepthSQL, q.claimableArgs()...).Scan(&pending, &oldestSecs); err != nil {
-		return 0, 0, fmt.Errorf("read acquisition pending depth: %w", err)
+		return 0, 0, storeFailure("read acquisition pending depth", err)
 	}
 	return pending, time.Duration(oldestSecs * float64(time.Second)), nil
 }
@@ -284,14 +284,14 @@ func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Dur
 		return domain.Job{}, domain.ErrNoJobAvailable
 	}
 	if err != nil {
-		return domain.Job{}, fmt.Errorf("claim acquisition job: %w", err)
+		return domain.Job{}, storeFailure("claim acquisition job", err)
 	}
 	if !needsPending {
 		return job, nil
 	}
 	if err := q.requeuer.Requeue(ctx, job.TrackID); err != nil {
 		q.giveBackClaim(ctx, job)
-		return domain.Job{}, fmt.Errorf("mark the claimed track pending: %w", err)
+		return domain.Job{}, storeFailure("mark the claimed track pending", err)
 	}
 	q.clearNeedsPending(ctx, job.TrackID)
 	return job, nil
@@ -354,7 +354,7 @@ func (q *PostgresJobQueue) execFenced(ctx context.Context, trackID ids.TrackId, 
 
 	tag, err := q.pool.Exec(ctx, sql, args...)
 	if err != nil {
-		return fmt.Errorf("%s acquisition job: %w", op, err)
+		return storeFailure(op+" acquisition job", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("%s acquisition job for track %s: %w", op, trackID, domain.ErrLeaseLost)
@@ -380,7 +380,7 @@ func (q *PostgresJobQueue) VerifyLease(ctx context.Context, trackID ids.TrackId,
 
 	var held bool
 	if err := q.pool.QueryRow(ctx, verifyLeaseSQL, trackID.UUID(), int(fence)).Scan(&held); err != nil {
-		return fmt.Errorf("verify acquisition lease: %w", err)
+		return storeFailure("verify acquisition lease", err)
 	}
 	if !held {
 		return fmt.Errorf("verify acquisition lease for track %s: %w", trackID, domain.ErrLeaseLost)
@@ -488,12 +488,12 @@ func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore
 
 	rows, err := u.pool.Query(ctx, findUnqueuedSQL, domain.TrackPending.String(), startedBefore, limit)
 	if err != nil {
-		return nil, fmt.Errorf("find pending tracks with no job: %w", err)
+		return nil, storeFailure("find pending tracks with no job", err)
 	}
 	defer rows.Close()
 	found, err := pgx.CollectRows(rows, scanUnqueuedTrack)
 	if err != nil {
-		return nil, fmt.Errorf("read pending tracks with no job: %w", err)
+		return nil, storeFailure("read pending tracks with no job", err)
 	}
 	return found, nil
 }

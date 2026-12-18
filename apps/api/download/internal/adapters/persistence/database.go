@@ -1,11 +1,34 @@
 package persistence
 
 import (
+	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
+	"context"
+	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func storeFailure(op string, err error) error {
+	if _, kinded := domain.KindOf(err); kinded {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	var cause error
+	switch {
+	case errors.Is(err, context.Canceled):
+		cause = context.Canceled
+	case errors.Is(err, context.DeadlineExceeded):
+		cause = context.DeadlineExceeded
+	case database.IsTransient(err):
+		cause = domain.ErrStoreUnavailable
+	default:
+		return fmt.Errorf("%s: %s", op, err.Error())
+	}
+	return fmt.Errorf("%s: %w: %s", op, cause, err.Error())
+}
 
 type Database struct{ pool *pgxpool.Pool }
 

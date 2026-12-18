@@ -4,7 +4,6 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -40,7 +39,7 @@ func (s *PostgresOutcomeStore) Record(ctx context.Context, o domain.AcquisitionO
 		o.SourceHost, o.Source.ID, o.Source.Codec, o.Source.Kbps, o.Stored.Bytes, o.Stored.Codec,
 		string(o.Kind), o.Run, o.Provenance, o.Confidence, o.SourceKey, o.TargetSeconds, o.MeasuredSeconds)
 	if err != nil {
-		return fmt.Errorf("record outcome: %w", err)
+		return storeFailure("record outcome", err)
 	}
 	return nil
 }
@@ -70,7 +69,7 @@ func (s *PostgresOutcomeStore) Prune(ctx context.Context, now time.Time) (int64,
 		pruned += orphans
 	}
 	if err != nil {
-		return pruned, fmt.Errorf("prune acquisition outcomes: %w", err)
+		return pruned, storeFailure("prune acquisition outcomes", err)
 	}
 	return pruned, nil
 }

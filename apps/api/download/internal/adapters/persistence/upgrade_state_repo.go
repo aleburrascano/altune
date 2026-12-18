@@ -87,12 +87,12 @@ func (s *PostgresUpgradeStore) Candidates(ctx context.Context, selection domain.
 		selection.LowBitrateFloorKbps, worstFirstGrades(),
 		domain.StatusWires(selection.Upgradable), string(domain.Ungraded), settledGrades(), string(domain.GradeA), domain.LowBitrateSourceFormatID)
 	if err != nil {
-		return nil, fmt.Errorf("select upgrade candidates: %w", err)
+		return nil, storeFailure("select upgrade candidates", err)
 	}
 	defer rows.Close()
 	candidates, err := pgx.CollectRows(rows, scanUpgradeCandidate)
 	if err != nil {
-		return nil, fmt.Errorf("read upgrade candidates: %w", err)
+		return nil, storeFailure("read upgrade candidates", err)
 	}
 	return candidates, nil
 }
@@ -136,7 +136,7 @@ func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.Trac
 	err := s.pool.QueryRow(ctx, noteUpgradeAttemptSQL,
 		trackID.UUID(), attempt.RejectedSourceKey, counted, domain.MaxRejectedSourceKeys, attempt.Outcome).Scan(&tries)
 	if err != nil {
-		return 0, fmt.Errorf("note upgrade attempt: %w", err)
+		return 0, storeFailure("note upgrade attempt", err)
 	}
 	return tries, nil
 }
@@ -157,7 +157,7 @@ func (s *PostgresUpgradeStore) GiveUp(ctx context.Context, trackID ids.TrackId, 
 	defer cancel()
 
 	if _, err := s.pool.Exec(ctx, giveUpUpgradeSQL, trackID.UUID(), generation, reason); err != nil {
-		return fmt.Errorf("give up upgrade: %w", err)
+		return storeFailure("give up upgrade", err)
 	}
 	return nil
 }
@@ -178,7 +178,7 @@ func (s *PostgresUpgradeStore) RecordInPlaceState(ctx context.Context, trackID i
 	defer cancel()
 
 	if _, err := s.pool.Exec(ctx, recordInPlaceStateSQL, trackID.UUID(), generation, basis, bitErrorRate); err != nil {
-		return fmt.Errorf("record in-place state: %w", err)
+		return storeFailure("record in-place state", err)
 	}
 	return nil
 }
@@ -199,7 +199,7 @@ func (s *PostgresUpgradeStore) NoteInPlaceFailure(ctx context.Context, trackID i
 
 	var failures int
 	if err := s.pool.QueryRow(ctx, noteInPlaceFailureSQL, trackID.UUID()).Scan(&failures); err != nil {
-		return 0, fmt.Errorf("note in-place failure: %w", err)
+		return 0, storeFailure("note in-place failure", err)
 	}
 	return failures, nil
 }
@@ -217,7 +217,7 @@ func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (
 		return domain.UpgradeStateSnapshot{}, nil
 	}
 	if err != nil {
-		return domain.UpgradeStateSnapshot{}, fmt.Errorf("read upgrade state: %w", err)
+		return domain.UpgradeStateSnapshot{}, storeFailure("read upgrade state", err)
 	}
 	snapshot.Evidence = evidence
 	return snapshot, nil
@@ -231,7 +231,7 @@ func checkJobFence(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, fence do
 	var current int
 	err := tx.QueryRow(ctx, readJobFenceSQL, trackID.UUID()).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("read job fence: %w", err)
+		return storeFailure("read job fence", err)
 	}
 	if fence > 0 && current > 0 && current != int(fence) {
 		return fmt.Errorf("track %s claimed by attempt %d, caller holds %d: %w", trackID, current, fence, domain.ErrLeaseLost)
@@ -256,29 +256,29 @@ func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID id
 
 	err := database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, lockTrackSQL, trackID.UUID()); err != nil {
-			return fmt.Errorf("lock track: %w", err)
+			return storeFailure("lock track", err)
 		}
 		if err := checkJobFence(ctx, tx, trackID, fence); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, ensureUpgradeStateSQL, trackID.UUID()); err != nil {
-			return fmt.Errorf("ensure upgrade state: %w", err)
+			return storeFailure("ensure upgrade state", err)
 		}
 		var existing []string
 		if err := tx.QueryRow(ctx, lockUpgradeStateSQL, trackID.UUID()).Scan(&existing); err != nil {
-			return fmt.Errorf("lock upgrade state: %w", err)
+			return storeFailure("lock upgrade state", err)
 		}
 		merged := domain.AppendRejectedSourceKeys(existing, rejectedSourceKeys)
 		if merged == nil {
 			merged = []string{}
 		}
 		if _, err := tx.Exec(ctx, settleUpgradeStateSQL, trackID.UUID(), merged, evidence == domain.ResetEvidence); err != nil {
-			return fmt.Errorf("settle upgrade state: %w", err)
+			return storeFailure("settle upgrade state", err)
 		}
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("settle acquisition state: %w", err)
+		return storeFailure("settle acquisition state", err)
 	}
 	return nil
 }
