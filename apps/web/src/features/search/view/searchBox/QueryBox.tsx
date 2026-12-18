@@ -168,7 +168,7 @@ export function QueryBox({
                 }}
               >
                 <Icon name={suggestionIcon(suggestion.kind)} size={OPTION_ICON_PX} />
-                <span className="ellipsis">{suggestion.text}</span>
+                <span className="sg-text">{suggestion.text}</span>
                 <span className="sg-kind">{suggestionLabel(suggestion.kind)}</span>
               </ActionButton>
             ))}

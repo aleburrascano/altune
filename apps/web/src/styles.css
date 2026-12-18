@@ -2376,9 +2376,8 @@ kbd {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-  width: calc(100% + 24px);
+  width: 100%;
   min-height: var(--touch);
-  margin-inline: -12px;
   padding-inline: var(--spacing-md);
   border: 0;
   border-radius: var(--radius-md);
@@ -2736,6 +2735,12 @@ a.hit-title:hover {
 .ver-name,
 .ver-sub {
   display: block;
+  overflow-wrap: anywhere;
+}
+
+.sg-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ver-name {
