@@ -35,32 +35,43 @@ type DownloadStep struct {
 
 const ProdVerifyWidth = 2
 
-func NewDownloadStep(fetcher candidateFetcher, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *ConcurrencyLimit, now clock.Func, settings DownloadSettings) (*DownloadStep, error) {
+type DownloadStepDeps struct {
+	Fetcher    candidateFetcher
+	Workspace  ports.ScratchFolder
+	Identifier ports.AudioIdentifier
+	Lookup     ports.RecordingLookup
+	Prober     ports.AudioProber
+	Skips      ports.VerifySkipRecorder
+	Limit      *ConcurrencyLimit
+	Now        clock.Func
+}
+
+func NewDownloadStep(d DownloadStepDeps, settings DownloadSettings) (*DownloadStep, error) {
 	const owner = "NewDownloadStep"
 	if err := errors.Join(
 		settings.validate(owner),
-		missingPort(owner, "fetcher", fetcher),
-		missingPort(owner, "identifier", identifier),
-		missingPort(owner, "recording lookup", lookup),
-		missingPort(owner, "prober", prober),
-		missingPort(owner, "skip recorder", skips),
-		missingPort(owner, "download limit", limit),
-		missingPort(owner, "clock", now),
-		requireWorkspace(owner, workspace),
+		missingPort(owner, "fetcher", d.Fetcher),
+		missingPort(owner, "identifier", d.Identifier),
+		missingPort(owner, "recording lookup", d.Lookup),
+		missingPort(owner, "prober", d.Prober),
+		missingPort(owner, "skip recorder", d.Skips),
+		missingPort(owner, "download limit", d.Limit),
+		missingPort(owner, "clock", d.Now),
+		requireWorkspace(owner, d.Workspace),
 	); err != nil {
 		return nil, err
 	}
-	return buildDownloadStep(fetcher, workspace, identifier, lookup, prober, skips, limit, now, settings), nil
+	return buildDownloadStep(d, settings), nil
 }
 
-func buildDownloadStep(fetcher candidateFetcher, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *ConcurrencyLimit, now clock.Func, settings DownloadSettings) *DownloadStep {
+func buildDownloadStep(d DownloadStepDeps, settings DownloadSettings) *DownloadStep {
 	return &DownloadStep{
 		identityCheck: identityCheck{
-			fetcher: fetcher, workspace: workspace, identifier: identifier, recordingLookup: lookup, now: now,
-			factsCache: newRecordingFactsCache(now), limiter: limit, skips: skips,
+			fetcher: d.Fetcher, workspace: d.Workspace, identifier: d.Identifier, recordingLookup: d.Lookup, now: d.Now,
+			factsCache: newRecordingFactsCache(d.Now), limiter: d.Limit, skips: d.Skips,
 			candidateTimeout: settings.CandidateTimeout, cuts: settings.Cuts,
 		},
-		prober: prober, width: settings.VerifyWidth, floor: settings.ConfidenceFloor,
+		prober: d.Prober, width: settings.VerifyWidth, floor: settings.ConfidenceFloor,
 	}
 }
 

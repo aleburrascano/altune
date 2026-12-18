@@ -44,33 +44,43 @@ type StoreStep struct {
 	unit        random.Unit
 }
 
-func NewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, settings StoreSettings) (*StoreStep, error) {
+type StoreStepDeps struct {
+	Store     ports.AudioWriter
+	Workspace ports.ScratchFolder
+	Prober    ports.AudioProber
+	Orphans   ports.OrphanedAudioRecorder
+	Refs      ports.AudioRefLookup
+	Sleep     clock.Sleeper
+	Unit      random.Unit
+}
+
+func NewStoreStep(d StoreStepDeps, settings StoreSettings) (*StoreStep, error) {
 	const owner = "NewStoreStep"
 	if err := errors.Join(
-		missingPort(owner, "audio store", audioStore),
-		missingPort(owner, "prober", prober),
-		missingPort(owner, "orphan recorder", orphans),
-		missingPort(owner, "audio ref lookup", refs),
-		missingPort(owner, "sleeper", sleep),
-		missingPort(owner, "jitter source", unit),
-		requireWorkspace(owner, workspace),
+		missingPort(owner, "audio store", d.Store),
+		missingPort(owner, "prober", d.Prober),
+		missingPort(owner, "orphan recorder", d.Orphans),
+		missingPort(owner, "audio ref lookup", d.Refs),
+		missingPort(owner, "sleeper", d.Sleep),
+		missingPort(owner, "jitter source", d.Unit),
+		requireWorkspace(owner, d.Workspace),
 	); err != nil {
 		return nil, err
 	}
-	return buildStoreStep(audioStore, workspace, prober, orphans, refs, sleep, unit, settings), nil
+	return buildStoreStep(d, settings), nil
 }
 
-func buildStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, settings StoreSettings) *StoreStep {
+func buildStoreStep(d StoreStepDeps, settings StoreSettings) *StoreStep {
 	return &StoreStep{
-		audioStore:  audioStore,
-		workspace:   workspace,
-		prober:      prober,
-		orphans:     orphans,
-		trackRefs:   refs,
+		audioStore:  d.Store,
+		workspace:   d.Workspace,
+		prober:      d.Prober,
+		orphans:     d.Orphans,
+		trackRefs:   d.Refs,
 		attemptID:   ids.RandomID,
 		deleteTries: rollbackDeleteTries,
-		sleep:       sleep,
-		unit:        unit,
+		sleep:       d.Sleep,
+		unit:        d.Unit,
 		userID:      settings.OwnerID,
 		ownTrackID:  settings.OwnTrackID,
 		keyPrefix:   settings.KeyPrefix,

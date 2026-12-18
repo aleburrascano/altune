@@ -27,9 +27,7 @@ import (
 )
 
 func coreStepsOver(sources *service.SourceRegistry, store *objectStore, workspace ports.ScratchFolder) service.Pipeline {
-	steps, err := service.CoreSteps(sources, memory.NoopAudioTagger(), store, downloadtest.SilentAudioProber(),
-		memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), memory.NoopVerifySkipRecorder(),
-		service.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, clock.Now, workspace, service.Unlimited(), service.DefaultDownloadSettings(), service.StoreSettings{})
+	steps, err := service.CoreSteps(service.CoreStepDeps{Sources: sources, Tagger: memory.NoopAudioTagger(), Store: store, Prober: downloadtest.SilentAudioProber(), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Orphans: service.MustDirectDeleteOrphans(store), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real, Now: clock.Now, Workspace: workspace, Limit: service.Unlimited()}, service.DefaultDownloadSettings(), service.StoreSettings{})
 	if err != nil {
 		panic(err)
 	}

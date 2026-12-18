@@ -244,58 +244,49 @@ func rollback(ctx context.Context, completed []undoable, ac *AcquisitionContext)
 	}
 }
 
-func CoreSteps(
-	sources *SourceRegistry,
-	tagger ports.AudioTagger,
-	store ports.AudioWriter,
-	prober ports.AudioProber,
-	identifier ports.AudioIdentifier,
-	lookup ports.RecordingLookup,
-	skips ports.VerifySkipRecorder,
-	orphans ports.OrphanedAudioRecorder,
-	refs ports.AudioRefLookup,
-	sleep clock.Sleeper,
-	unit random.Unit,
-	now clock.Func,
-	workspace ports.ScratchFolder,
-	limit *ConcurrencyLimit,
-	downloadSettings DownloadSettings,
-	storeSettings StoreSettings,
-) (Pipeline, error) {
-	download, downloadErr := NewDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, downloadSettings)
-	tag, tagErr := NewTagStep(tagger)
-	stored, storeErr := NewStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeSettings)
+type CoreStepDeps struct {
+	Sources    *SourceRegistry
+	Tagger     ports.AudioTagger
+	Store      ports.AudioWriter
+	Prober     ports.AudioProber
+	Identifier ports.AudioIdentifier
+	Lookup     ports.RecordingLookup
+	Skips      ports.VerifySkipRecorder
+	Orphans    ports.OrphanedAudioRecorder
+	Refs       ports.AudioRefLookup
+	Sleep      clock.Sleeper
+	Unit       random.Unit
+	Now        clock.Func
+	Workspace  ports.ScratchFolder
+	Limit      *ConcurrencyLimit
+}
+
+func (d CoreStepDeps) downloadDeps() DownloadStepDeps {
+	return DownloadStepDeps{Fetcher: d.Sources, Workspace: d.Workspace, Identifier: d.Identifier, Lookup: d.Lookup, Prober: d.Prober, Skips: d.Skips, Limit: d.Limit, Now: d.Now}
+}
+
+func (d CoreStepDeps) storeDeps() StoreStepDeps {
+	return StoreStepDeps{Store: d.Store, Workspace: d.Workspace, Prober: d.Prober, Orphans: d.Orphans, Refs: d.Refs, Sleep: d.Sleep, Unit: d.Unit}
+}
+
+func CoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSettings StoreSettings) (Pipeline, error) {
+	download, downloadErr := NewDownloadStep(d.downloadDeps(), downloadSettings)
+	tag, tagErr := NewTagStep(d.Tagger)
+	stored, storeErr := NewStoreStep(d.storeDeps(), storeSettings)
 	if err := errors.Join(downloadErr, tagErr, storeErr); err != nil {
 		return Pipeline{}, err
 	}
-	return Pipeline{search: NewSearchStep(sources), selectBest: NewSelectStep(), download: download, tag: tag, store: stored, finish: endsAtStore, now: now}, nil
+	return Pipeline{search: NewSearchStep(d.Sources), selectBest: NewSelectStep(), download: download, tag: tag, store: stored, finish: endsAtStore, now: d.Now}, nil
 }
 
-func buildCoreSteps(
-	sources *SourceRegistry,
-	tagger ports.AudioTagger,
-	store ports.AudioWriter,
-	prober ports.AudioProber,
-	identifier ports.AudioIdentifier,
-	lookup ports.RecordingLookup,
-	skips ports.VerifySkipRecorder,
-	orphans ports.OrphanedAudioRecorder,
-	refs ports.AudioRefLookup,
-	sleep clock.Sleeper,
-	unit random.Unit,
-	now clock.Func,
-	workspace ports.ScratchFolder,
-	limit *ConcurrencyLimit,
-	downloadSettings DownloadSettings,
-	storeSettings StoreSettings,
-) Pipeline {
+func buildCoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSettings StoreSettings) Pipeline {
 	return Pipeline{
-		search:     NewSearchStep(sources),
+		search:     NewSearchStep(d.Sources),
 		selectBest: NewSelectStep(),
-		download:   buildDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, downloadSettings),
-		tag:        &TagStep{tagger: tagger},
-		store:      buildStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeSettings),
+		download:   buildDownloadStep(d.downloadDeps(), downloadSettings),
+		tag:        &TagStep{tagger: d.Tagger},
+		store:      buildStoreStep(d.storeDeps(), storeSettings),
 		finish:     endsAtStore,
-		now:        now,
+		now:        d.Now,
 	}
 }

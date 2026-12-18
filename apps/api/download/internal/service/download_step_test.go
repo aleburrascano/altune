@@ -111,11 +111,11 @@ func TestDownloadStep_Execute_NoSelected(t *testing.T) {
 func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 	builders := map[string]func() error{
 		"NewDownloadStep": func() error {
-			_, err := service.NewDownloadStep(previewingOrPlain(&fileWritingSearcher{}), nil, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"NewStoreStep": func() error {
-			_, err := service.NewStoreStep(nil, nil, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"NewAcquireTrackAudioService": func() error {
@@ -149,23 +149,23 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 			return errtest.Surface(err)
 		},
 		"fetcher": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"sleeper": func() error {
-			_, err := service.NewStoreStep(newFakeAudioStore(), osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), nil, random.Real, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Unit: random.Real}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"jitter source": func() error {
-			_, err := service.NewStoreStep(newFakeAudioStore(), osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, nil, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"clock": func() error {
-			_, err := service.NewDownloadStep(previewingOrPlain(&fileWritingSearcher{}), osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), nil, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited()}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"audio store step audio store": func() error {
-			_, err := service.NewStoreStep(nil, osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 	}
@@ -240,7 +240,7 @@ func TestNewTagStep_RefusesAMissingTagger(t *testing.T) {
 }
 
 func TestNewStoreStep_RefusesAMissingCollaborator(t *testing.T) {
-	_, err := service.NewStoreStep(nil, osWorkspace{}, nil, nil, nil, nil, nil, service.StoreSettings{})
+	_, err := service.NewStoreStep(service.StoreStepDeps{Workspace: osWorkspace{}}, service.StoreSettings{})
 
 	for _, name := range []string{"prober", "orphan recorder", "audio ref lookup", "sleeper", "jitter source"} {
 		if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
@@ -258,7 +258,7 @@ func TestDirectDeleteOrphans_RefusesAMissingAudioStore(t *testing.T) {
 }
 
 func TestCoreSteps_RefuseAMissingCollaborator(t *testing.T) {
-	_, err := service.CoreSteps(service.NewSourceRegistry(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, clock.Now, osWorkspace{}, nil, service.DefaultDownloadSettings(), service.StoreSettings{})
+	_, err := service.CoreSteps(service.CoreStepDeps{Sources: service.NewSourceRegistry(), Now: clock.Now, Workspace: osWorkspace{}}, service.DefaultDownloadSettings(), service.StoreSettings{})
 
 	for _, name := range []string{"identifier", "tagger", "prober", "download limit", "orphan recorder"} {
 		if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
@@ -270,23 +270,23 @@ func TestCoreSteps_RefuseAMissingCollaborator(t *testing.T) {
 func TestNewDownloadStep_RefusesAMissingCollaborator(t *testing.T) {
 	builders := map[string]func() error{
 		"identifier": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, nil, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"recording lookup": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), nil, downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"prober": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), nil, memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"skip recorder": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), nil, service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"download limit": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), nil, clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 	}

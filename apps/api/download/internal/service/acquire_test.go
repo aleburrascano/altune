@@ -3456,7 +3456,7 @@ func outageSource() findOnlySource {
 }
 
 func mustNewDownloadStep(fetcher fetcherPort, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *service.ConcurrencyLimit, tweaks ...downloadTweak) *service.DownloadStep {
-	step, err := service.NewDownloadStep(previewingOrPlain(fetcher), workspace, identifier, lookup, prober, skips, limit, clock.Now, tweakedDownloadSettings(tweaks))
+	step, err := service.NewDownloadStep(service.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: workspace, Identifier: identifier, Lookup: lookup, Prober: prober, Skips: skips, Limit: limit, Now: clock.Now}, tweakedDownloadSettings(tweaks))
 	if err != nil {
 		panic(err)
 	}
@@ -3478,7 +3478,7 @@ func mustNewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolde
 	for _, tweak := range tweaks {
 		tweak(&settings)
 	}
-	step, err := service.NewStoreStep(audioStore, workspace, prober, orphans, refs, clock.Sleep, random.Real, settings)
+	step, err := service.NewStoreStep(service.StoreStepDeps{Store: audioStore, Workspace: workspace, Prober: prober, Orphans: orphans, Refs: refs, Sleep: clock.Sleep, Unit: random.Real}, settings)
 	if err != nil {
 		panic(err)
 	}
