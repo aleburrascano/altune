@@ -56,7 +56,7 @@ func sourceRead(t *testing.T, storedSourceId string) *sourceDTO {
 }
 
 func dtoOf(source domain.QueueSource) *sourceDTO {
-	return &sourceDTO{Kind: source.Kind, PlaylistId: string(source.PlaylistId), Name: source.Name, Query: source.Query}
+	return &sourceDTO{Kind: string(source.Kind), PlaylistId: string(source.PlaylistId), Name: source.Name, Query: source.Query}
 }
 
 func TestQueueSource_RoundTrip(t *testing.T) {
@@ -255,7 +255,7 @@ func TestFormatQueueSource_LegitimateFallbacksAccepted(t *testing.T) {
 }
 
 func TestFormatQueueSource_EveryAcceptedKindFormatsToNonEmptyToken(t *testing.T) {
-	for _, kind := range []string{"library", "playlist", "search"} {
+	for _, kind := range []domain.SourceKind{"library", "playlist", "search"} {
 		got, err := formatSource(t, domain.QueueSource{Kind: kind, PlaylistId: "abc"}, "")
 		if err != nil {
 			t.Fatalf("formatSource(%q) error: %v", kind, err)

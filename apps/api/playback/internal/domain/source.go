@@ -5,16 +5,18 @@ import (
 	"strings"
 )
 
+type SourceKind string
+
 const (
-	SourceKindLibrary  = "library"
-	SourceKindPlaylist = "playlist"
-	SourceKindSearch   = "search"
+	SourceKindLibrary  SourceKind = "library"
+	SourceKindPlaylist SourceKind = "playlist"
+	SourceKindSearch   SourceKind = "search"
 )
 
 type PlaylistID string
 
 type QueueSource struct {
-	Kind       string
+	Kind       SourceKind
 	PlaylistId PlaylistID
 	Name       string
 	Query      string
@@ -46,14 +48,14 @@ func (s QueueSource) normalized() QueueSource {
 func (s QueueSource) String() string {
 	switch s.Kind {
 	case SourceKindPlaylist:
-		return SourceKindPlaylist + ":" + escape(string(s.PlaylistId)) + ":" + escape(s.Name)
+		return string(SourceKindPlaylist) + ":" + escape(string(s.PlaylistId)) + ":" + escape(s.Name)
 	case SourceKindSearch:
 		if s.Query == "" {
-			return SourceKindSearch
+			return string(SourceKindSearch)
 		}
-		return SourceKindSearch + ":" + escape(s.Query)
+		return string(SourceKindSearch) + ":" + escape(s.Query)
 	case SourceKindLibrary:
-		return SourceKindLibrary
+		return string(SourceKindLibrary)
 	}
 	return ""
 }
@@ -63,10 +65,10 @@ func ParseQueueSource(sourceId SourceID) QueueSource {
 }
 
 func decodeQueueSource(sourceId SourceID) QueueSource {
-	if rest, found := strings.CutPrefix(string(sourceId), SourceKindPlaylist+":"); found {
+	if rest, found := strings.CutPrefix(string(sourceId), string(SourceKindPlaylist)+":"); found {
 		return decodePlaylistSource(rest)
 	}
-	if rest, found := strings.CutPrefix(string(sourceId), SourceKindSearch+":"); found {
+	if rest, found := strings.CutPrefix(string(sourceId), string(SourceKindSearch)+":"); found {
 		return decodeSearchSource(rest)
 	}
 	return decodeKindOnlySource(sourceId)
@@ -92,9 +94,9 @@ func decodeSearchSource(rest string) QueueSource {
 
 func decodeKindOnlySource(sourceId SourceID) QueueSource {
 	switch string(sourceId) {
-	case SourceKindLibrary:
+	case string(SourceKindLibrary):
 		return QueueSource{Kind: SourceKindLibrary}
-	case SourceKindSearch:
+	case string(SourceKindSearch):
 		return QueueSource{Kind: SourceKindSearch}
 	}
 	return QueueSource{}
@@ -111,7 +113,7 @@ func FormatQueueSource(source QueueSource, fallback SourceID) (SourceID, error) 
 	return SourceID(named.String()), nil
 }
 
-func UnknownSourceKindError(kind string) error {
+func UnknownSourceKindError(kind SourceKind) error {
 	return newValidationError(KindUnknownSourceKind, fmt.Sprintf("unknown queue source kind: %q", kind))
 }
 

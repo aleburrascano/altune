@@ -106,7 +106,7 @@ func drawResponse(t *rapid.T) handler.QueueStateResponse {
 	if rapid.Bool().Draw(t, "has_source") {
 		source := drawSource(t)
 		resp.Source = handler.NewQueueSourceDTO(domain.QueueSource{
-			Kind: string(source.Kind), PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query,
+			Kind: domain.SourceKind(source.Kind), PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query,
 		})
 	}
 	if rapid.Bool().Draw(t, "has_track") {
@@ -230,7 +230,7 @@ func TestOpenAPI_TheSourceKindEnumIsTheConstBlockAlone(t *testing.T) {
 
 	got := doc.Components.Schemas["QueueSourceKind"].Enum
 
-	want := []string{domain.SourceKindLibrary, domain.SourceKindPlaylist, domain.SourceKindSearch}
+	want := []string{string(domain.SourceKindLibrary), string(domain.SourceKindPlaylist), string(domain.SourceKindSearch)}
 	if !slices.Equal(got, want) {
 		t.Errorf("QueueSourceKind enum = %v, want %v", got, want)
 	}

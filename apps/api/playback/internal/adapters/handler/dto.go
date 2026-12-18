@@ -47,9 +47,9 @@ func repeatModeToWire(mode domain.RepeatMode) repeatModeName {
 type queueSourceKind string
 
 const (
-	queueSourceKindLibrary  queueSourceKind = domain.SourceKindLibrary
-	queueSourceKindPlaylist queueSourceKind = domain.SourceKindPlaylist
-	queueSourceKindSearch   queueSourceKind = domain.SourceKindSearch
+	queueSourceKindLibrary  = queueSourceKind(domain.SourceKindLibrary)
+	queueSourceKindPlaylist = queueSourceKind(domain.SourceKindPlaylist)
+	queueSourceKindSearch   = queueSourceKind(domain.SourceKindSearch)
 )
 
 type queueSourceRequest struct {
@@ -105,7 +105,7 @@ func toResponse(view *service.ResumeView) queueStateResponse {
 		Shuffled:     state.Shuffled,
 		RepeatMode:   repeatModeToWire(state.RepeatMode),
 		SourceId:     &state.SourceId,
-		Source:       sourceToDTO(domain.ParseQueueSource(state.SourceId)),
+		Source:       newQueueSourceDTO(domain.ParseQueueSource(state.SourceId)),
 		NaturalOrder: nonNil(state.NaturalOrder),
 
 		CurrentTrackUnavailable: view.CurrentTrackUnavailable,
@@ -139,13 +139,9 @@ func sourceFromDTO(dto *queueSourceRequest) domain.QueueSource {
 		return domain.QueueSource{}
 	}
 	return domain.QueueSource{
-		Kind:       string(dto.Kind),
+		Kind:       domain.SourceKind(dto.Kind),
 		PlaylistId: dto.PlaylistId,
 		Name:       dto.Name,
 		Query:      dto.Query,
 	}
-}
-
-func sourceToDTO(source domain.QueueSource) *queueSourceDTO {
-	return newQueueSourceDTO(source)
 }
