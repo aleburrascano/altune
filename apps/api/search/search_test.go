@@ -27,6 +27,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
@@ -703,9 +704,11 @@ func TestEveryJobAProviderLogsIsWiredToThatProvider(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s logs job %q, which no probe exercises", provider, job)
 				}
-				if reached := probe(t, provider); !slices.Contains(reached, provider) {
-					t.Errorf("%s logs %q, but doing that job reached %v", provider, job, reached)
-				}
+				synctest.Test(t, func(t *testing.T) {
+					if reached := probe(t, provider); !slices.Contains(reached, provider) {
+						t.Errorf("%s logs %q, but doing that job reached %v", provider, job, reached)
+					}
+				})
 			})
 		}
 	}
