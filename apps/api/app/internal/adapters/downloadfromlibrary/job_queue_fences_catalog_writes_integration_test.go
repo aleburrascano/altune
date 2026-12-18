@@ -555,7 +555,14 @@ func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsTakesNoLease(t *testing.T) {
 		t.Error("the job is leased after the failed claim, want the claim rolled back with the flip")
 	}
 
+	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, downloadtest.ErrNoJobAvailable) {
+		t.Errorf("Claim right after the failed one = %v, want ErrNoJobAvailable: the job waits before it is tried again", err)
+	}
+
 	requeuer.fail.Store(false)
+	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET available_at = now() WHERE track_id = $1`, snap.ID.UUID()); err != nil {
+		t.Fatalf("let the delay pass: %v", err)
+	}
 	job, err := queue.Claim(ctx, time.Minute)
 	if err != nil {
 		t.Fatalf("Claim after the outage = %v, want the job", err)

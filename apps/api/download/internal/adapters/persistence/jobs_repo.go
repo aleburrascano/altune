@@ -21,6 +21,8 @@ import (
 
 const acquisitionJobChannel = "acquisition_jobs"
 
+const failedFlipRetryDelay = 5 * time.Second
+
 type PostgresJobQueue struct {
 	pool     *pgxpool.Pool
 	requeuer ports.QueueTracks
@@ -380,12 +382,13 @@ func (q *PostgresJobQueue) ClaimUpgrade(ctx context.Context, lease time.Duration
 }
 
 func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Duration) (domain.Job, error) {
-	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
+	txCtx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
 	var job domain.Job
-	err := database.InTx(ctx, q.pool, func(tx pgx.Tx) error {
-		claimed, needsPending, err := scanClaimedJob(tx.QueryRow(ctx, sql, append([]any{lease.Seconds()}, q.claimableArgs()...)...))
+	var flipErr error
+	err := database.InTx(txCtx, q.pool, func(tx pgx.Tx) error {
+		claimed, needsPending, err := scanClaimedJob(tx.QueryRow(txCtx, sql, append([]any{lease.Seconds()}, q.claimableArgs()...)...))
 		if err != nil {
 			return err
 		}
@@ -393,8 +396,12 @@ func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Dur
 		if !needsPending {
 			return nil
 		}
-		return q.requeueTracks(ctx, tx, []ids.TrackId{claimed.TrackID})
+		flipErr = q.requeueTracks(txCtx, tx, []ids.TrackId{claimed.TrackID})
+		return flipErr
 	})
+	if flipErr != nil {
+		return domain.Job{}, errors.Join(storeError("claim acquisition job", err), q.postponeUnclaimed(ctx, job))
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Job{}, domain.ErrNoJobAvailable
 	}
@@ -402,6 +409,23 @@ func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Dur
 		return domain.Job{}, storeError("claim acquisition job", err)
 	}
 	return job, nil
+}
+
+const postponeUnclaimedJobSQL = `
+UPDATE download_jobs j
+SET available_at = now() + make_interval(secs => $3)
+FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
+WHERE j.track_id = t.id AND j.attempts = $2 AND (j.lease_until IS NULL OR j.lease_until < now())`
+
+func (q *PostgresJobQueue) postponeUnclaimed(ctx context.Context, rolledBack domain.Job) error {
+	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
+	defer cancel()
+
+	attemptsBeforeClaim := int(rolledBack.ClaimNumber) - 1
+	if _, err := q.pool.Exec(ctx, postponeUnclaimedJobSQL, rolledBack.TrackID.UUID(), attemptsBeforeClaim, failedFlipRetryDelay.Seconds()); err != nil {
+		return storeError("postpone a job whose claim rolled back", err)
+	}
+	return nil
 }
 
 type claimRow struct {
