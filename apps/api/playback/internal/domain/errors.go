@@ -44,8 +44,3 @@ func newValidationError(kind ValidationKind, msg string) *ValidationError {
 }
 
 func (e *ValidationError) Error() string { return e.msg }
-
-func (e *ValidationError) Is(target error) bool {
-	other, ok := target.(*ValidationError)
-	return ok && other != nil && other.Kind == e.Kind
-}
