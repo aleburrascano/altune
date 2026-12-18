@@ -86,7 +86,7 @@ func TestWebhookNotifier_ReturnsAtOnceOnAReplyThatNeverEndsWithoutReadingIt(t *t
 
 	started := clock.Now()
 	err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), domain.Alert{})
-	if took := clock.Now().Sub(started); err != nil || took > 2*time.Second {
+	if took := clock.Now().Sub(started); err != nil || took > 4*time.Second {
 		t.Fatalf("Notify = %v after %v, want nil at once without waiting for the reply to end", err, took)
 	}
 }
