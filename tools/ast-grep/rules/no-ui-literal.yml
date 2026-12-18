@@ -573,29 +573,45 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SessionEffects.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/TelemetryWiring.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/LiveSearch.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPIDetailServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPISearchServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/WireMapping.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Catalog.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/DetailTarget.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Display.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Enrichment.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/NewTrack.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Ownership.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Paging.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/ResultsFilter.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/RowValues.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SaveAll.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SearchQuery.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SearchView.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedCard.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPIDetailServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPIFavoritesServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPILibraryServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPISearchServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/SearchAPI.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/FavoriteWire.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/LibraryWire.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/UnreleasedWire.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/WireMapping.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/DetailTarget.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/Enrichment.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/HitList.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/ListView.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Favorites/FavoriteEntry.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/Format.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/Hit.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/HitDisplay.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/NewTrack.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/Ownership.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/PlayTrack.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/RowValues.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/SaveAll.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Library/LibraryTrack.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Results/History.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Results/Paging.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Results/ResultsFilter.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Results/SearchQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Results/SearchRequest.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Results/SearchView.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Results/SuggestionDisplay.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Unreleased/UnreleasedCard.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Unreleased/UnreleasedHit.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Unreleased/UnreleasedQuery.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/PlaybackPort.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/Servers.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AcquisitionPoll.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumDetailModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumSaver.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ArtistDetailModel.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/DetailModels.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/EnrichmentModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/HitResolution.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Loader.swift
@@ -605,7 +621,9 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchFeature.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/TopMatchModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/TrackDetailModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/UnreleasedListModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/WrongAlbumModel.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/AccessTokenSource.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/FailureKind.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/RequestFailure.swift

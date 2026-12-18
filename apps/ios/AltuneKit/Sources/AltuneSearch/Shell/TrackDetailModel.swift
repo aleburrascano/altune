@@ -1,0 +1,72 @@
+import AltuneShared
+import Observation
+
+@MainActor
+@Observable
+public final class TrackDetailModel {
+    public let rows: RowActions
+    public let resolution: HitResolution
+    public let related: Loader<HitList>
+    public let enrichment: EnrichmentModel
+    public let wrongAlbum: WrongAlbumModel
+
+    @ObservationIgnored private let poll: AcquisitionPoll
+
+    init(target: DetailTarget, feature: SearchFeature) {
+        let detail = feature.servers.detail
+        let source = target.source
+        rows = feature.makeRowActions(searchID: target.searchID)
+        resolution = HitResolution(target: target, feature: feature)
+        related = Loader(signals: feature.signals, work: .refreshRelated, about: source.reference) {
+            () async throws(RequestFailure) -> HitList in
+            try await detail.relatedTracks(of: source)
+        }
+        enrichment = EnrichmentModel(detail: detail, signals: feature.signals)
+        wrongAlbum = WrongAlbumModel(
+            detail: detail, clock: feature.clock, eventID: feature.makeEventID())
+        poll = AcquisitionPoll(clock: feature.clock)
+        rows.onLibraryChange = { [weak self] in await self?.refresh() }
+    }
+
+    public var relatedView: ListView {
+        related.state.listView
+    }
+
+    public func load() async {
+        async let favorites: Void = rows.loadFavorites()
+        await resolution.loadIfNeeded()
+        if let hit = resolution.hit {
+            async let extras: Void = enrichment.load(for: hit)
+            await related.loadIfNeeded()
+            await extras
+        }
+        await favorites
+        followAcquisitions()
+    }
+
+    public func refresh() async {
+        await resolution.load()
+        await related.refresh()
+        followAcquisitions()
+    }
+
+    public func stopPolling() {
+        poll.stop()
+    }
+
+    package func waitForPollingToEnd() async {
+        await poll.finished()
+    }
+
+    private func followAcquisitions() {
+        poll.start(
+            while: { [weak self] in self?.isAcquiring == true },
+            refresh: { [weak self] in await self?.refresh() }
+        )
+    }
+
+    private var isAcquiring: Bool {
+        (resolution.hit.map { [$0] } ?? []).anyAcquiring
+            || (related.value?.items ?? []).anyAcquiring
+    }
+}

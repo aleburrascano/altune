@@ -1,0 +1,72 @@
+import Foundation
+
+public struct UnreleasedVersion: Equatable, Sendable {
+    public let title: String
+    public let label: String?
+    public let quality: String?
+
+    package init(title: String, label: String? = nil, quality: String? = nil) {
+        self.title = title
+        self.label = label
+        self.quality = quality
+    }
+}
+
+public struct UnreleasedHit: Equatable, Sendable {
+    public let identityKey: String
+    public let title: String
+    public let artistName: String?
+    public let coverURL: URL?
+    package let releaseDate: String?
+    public let quality: String?
+    public let versions: [UnreleasedVersion]
+    public let openURL: URL?
+    package let openHost: String?
+    package let offStreaming: Bool
+    public let geniusURL: URL?
+    package let bestVersionTitle: String?
+    package let audioLinks: [HitSource]
+    package let ownership: Ownership?
+
+    package init(
+        identityKey: String,
+        title: String,
+        artistName: String? = nil,
+        coverURL: URL? = nil,
+        releaseDate: String? = nil,
+        quality: String? = nil,
+        versions: [UnreleasedVersion] = [],
+        openURL: URL? = nil,
+        openHost: String? = nil,
+        offStreaming: Bool = false,
+        geniusURL: URL? = nil,
+        bestVersionTitle: String? = nil,
+        audioLinks: [HitSource] = [],
+        ownership: Ownership? = nil
+    ) {
+        self.geniusURL = geniusURL
+        self.bestVersionTitle = bestVersionTitle
+        self.audioLinks = audioLinks
+        self.ownership = ownership
+        self.identityKey = identityKey
+        self.title = title
+        self.artistName = artistName
+        self.coverURL = coverURL
+        self.releaseDate = releaseDate
+        self.quality = quality
+        self.versions = versions
+        self.openURL = openURL
+        self.openHost = openHost
+        self.offStreaming = offStreaming
+    }
+}
+
+public struct UnreleasedList: Equatable, Sendable {
+    public let items: [UnreleasedHit]
+    public let isPending: Bool
+
+    package init(items: [UnreleasedHit], isPending: Bool) {
+        self.items = items
+        self.isPending = isPending
+    }
+}

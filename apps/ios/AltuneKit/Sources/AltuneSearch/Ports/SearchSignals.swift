@@ -22,27 +22,6 @@ package struct ShownResult: Equatable, Sendable {
     }
 }
 
-package enum AddFailure: Equatable, Sendable {
-    case network
-    case server
-    case rejected
-    case cancelled
-
-    package init(_ failure: RequestFailure) {
-        switch failure {
-        case .offline, .timedOut, .refused(.timeout):
-            self = .network
-        case .refused(.rejected), .refused(.conflict), .refused(.rateLimited):
-            self = .rejected
-        case .cancelled:
-            self = .cancelled
-        case .refused(.server), .refused(.unauthorized), .refused(.notFound), .refused(.unknown),
-            .unreadableReply:
-            self = .server
-        }
-    }
-}
-
 package enum SearchWork: String, Equatable, Sendable {
     case recordSearch = "record_search"
     case readHistory = "read_history"
@@ -66,6 +45,7 @@ package enum SearchWork: String, Equatable, Sendable {
 }
 
 package typealias SignalFinish = @MainActor @Sendable () -> Void
+
 package typealias FailureSignal =
     @MainActor @Sendable (_ work: SearchWork, _ about: String?, _ failure: RequestFailure) -> Void
 

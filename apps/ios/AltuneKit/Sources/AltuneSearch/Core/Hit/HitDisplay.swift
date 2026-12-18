@@ -1,19 +1,5 @@
 import AltuneStrings
 
-package enum Format {
-    private static let secondsPerMinute = 60
-
-    public static func duration(seconds: Int) -> String {
-        let whole = max(0, seconds)
-        let rest = whole % secondsPerMinute
-        return "\(whole / secondsPerMinute):\(rest < 10 ? "0" : "")\(rest)"
-    }
-
-    public static func featuring(_ artist: String, guests: [String]) -> String {
-        guests.isEmpty ? artist : "\(artist) feat. \(guests.joined(separator: ", "))"
-    }
-}
-
 extension HitKind {
     package var singularTitle: String {
         switch self {
@@ -68,21 +54,6 @@ extension HitKind {
             return Strings.Search.Results.Artists.empty
         case .playlist, .other:
             return nil
-        }
-    }
-}
-
-extension SuggestionKind {
-    public var label: String {
-        switch self {
-        case .artist:
-            return Strings.Search.Kind.Artist.title
-        case .track:
-            return Strings.Search.Kind.Track.title
-        case .album:
-            return Strings.Search.Kind.Album.title
-        case .query, .other:
-            return Strings.Search.Suggestion.Query.title
         }
     }
 }

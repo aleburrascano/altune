@@ -1,0 +1,49 @@
+public struct LibraryTrack: Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let artist: String
+    public let album: String?
+    public let durationSeconds: Int?
+    public let status: OwnedStatus
+
+    package init(
+        id: String,
+        title: String,
+        artist: String,
+        album: String?,
+        durationSeconds: Int?,
+        status: OwnedStatus
+    ) {
+        self.id = id
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.durationSeconds = durationSeconds
+        self.status = status
+    }
+}
+
+public struct LibraryTrackPage: Equatable, Sendable {
+    public let items: [LibraryTrack]
+    public let total: Int
+
+    package init(items: [LibraryTrack], total: Int) {
+        self.items = items
+        self.total = total
+    }
+}
+
+public struct SavedTrack: Equatable, Sendable {
+    public let id: String
+    public let status: OwnedStatus
+
+    package init(id: String, status: OwnedStatus) {
+        self.id = id
+        self.status = status
+    }
+}
+
+public enum LibraryFilter: Equatable, Hashable, Sendable {
+    case album(identityKey: String)
+    case artist(identityKey: String)
+}

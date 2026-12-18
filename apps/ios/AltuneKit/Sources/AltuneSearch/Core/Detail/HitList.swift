@@ -1,0 +1,27 @@
+public enum ProviderOutcome: Equatable, Sendable {
+    case answered
+    case pending
+    case failed
+}
+
+public struct HitList: Equatable, Sendable {
+    package static let unserved = HitList(items: [], outcome: .failed)
+
+    public let items: [Hit]
+    public let outcome: ProviderOutcome
+
+    package init(items: [Hit], outcome: ProviderOutcome = .answered) {
+        self.items = items
+        self.outcome = outcome
+    }
+}
+
+public struct ArtistContent: Equatable, Sendable {
+    public let topTracks: HitList
+    public let albums: HitList
+
+    package init(topTracks: HitList, albums: HitList) {
+        self.topTracks = topTracks
+        self.albums = albums
+    }
+}

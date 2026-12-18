@@ -1,5 +1,4 @@
 import AltuneShared
-import AltuneStrings
 import Observation
 
 @MainActor
@@ -52,45 +51,6 @@ extension DetailServer {
             return .success(try await guestArtists(of: lookup))
         } catch {
             return .failure(error)
-        }
-    }
-}
-
-@MainActor
-@Observable
-public final class WrongAlbumModel {
-    public enum State: Equatable, Sendable {
-        case idle
-        case sending
-        case reported
-    }
-
-    public private(set) var state = State.idle
-    public private(set) var failure: String?
-
-    @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let clock: any WallClock
-    @ObservationIgnored private let eventID: String
-
-    init(detail: any DetailServer, clock: any WallClock, eventID: String) {
-        self.detail = detail
-        self.clock = clock
-        self.eventID = eventID
-    }
-
-    public func report(_ hit: Hit) async {
-        guard state == .idle else { return }
-        state = .sending
-        failure = nil
-        let report = WrongAlbumReport(eventID: eventID, occurredAt: clock.now(), hit: hit)
-        do throws(RequestFailure) {
-            try await detail.reportWrongAlbum(report)
-            state = .reported
-        } catch {
-            state = .idle
-            if error != .cancelled {
-                failure = Strings.Search.WrongAlbum.failed(reason: error.reason)
-            }
         }
     }
 }

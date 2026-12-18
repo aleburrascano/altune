@@ -1,27 +1,5 @@
 import AltuneShared
 
-public struct SearchRequest: Equatable, Sendable {
-    public let query: String
-    public let offset: Int
-    package let limit: Int
-    public let searchID: String?
-    package let kinds: [HitKind]
-
-    package init(
-        query: String,
-        offset: Int = 0,
-        limit: Int,
-        searchID: String? = nil,
-        kinds: [HitKind] = []
-    ) {
-        self.query = query
-        self.offset = offset
-        self.limit = limit
-        self.searchID = searchID
-        self.kinds = kinds
-    }
-}
-
 public struct AlbumHint: Equatable, Sendable {
     public let title: String
     public let artist: String?
@@ -30,6 +8,17 @@ public struct AlbumHint: Equatable, Sendable {
         self.title = title
         self.artist = artist
     }
+}
+
+public enum FavoriteAddOutcome: Equatable, Sendable {
+    case added
+    case full
+}
+
+public enum RetryOutcome: Equatable, Sendable {
+    case started
+    case notFailed
+    case gone
 }
 
 public protocol SearchServer: Sendable {
@@ -57,17 +46,6 @@ public protocol DetailServer: Sendable {
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int?
     func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String]
     func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure)
-}
-
-public enum FavoriteAddOutcome: Equatable, Sendable {
-    case added
-    case full
-}
-
-public enum RetryOutcome: Equatable, Sendable {
-    case started
-    case notFailed
-    case gone
 }
 
 public protocol FavoritesServer: Sendable {

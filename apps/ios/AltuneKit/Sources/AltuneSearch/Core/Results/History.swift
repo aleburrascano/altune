@@ -1,0 +1,25 @@
+public enum SuggestionKind: Equatable, Sendable {
+    case artist
+    case track
+    case album
+    case query
+    case other
+}
+
+public struct Suggestion: Equatable, Sendable {
+    public let text: String
+    public let kind: SuggestionKind
+
+    package init(text: String, kind: SuggestionKind) {
+        self.text = text
+        self.kind = kind
+    }
+}
+
+public struct HistoryEntry: Equatable, Sendable {
+    public let query: String
+
+    package init(query: String) {
+        self.query = query
+    }
+}
