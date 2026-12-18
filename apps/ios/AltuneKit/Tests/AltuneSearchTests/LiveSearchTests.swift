@@ -1,0 +1,41 @@
+import AltuneAuthTesting
+import AltuneSearch
+import AltuneSearchTesting
+import Foundation
+import Testing
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct LiveSearchTests {
+    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
+
+    @Test("a live feature sends every lookup through the one client, with the token")
+    func featureSendsThroughTheClient() async throws {
+        let transport = StubTransport(json: Json.page([Json.hit(kind: "artist", id: "7")]))
+        let feature = LiveSearch.feature(
+            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"),
+            clock: ManualWallClock(start: Rig.start))
+
+        let target = await feature.makeTopMatch().find("Daft Punk")
+
+        #expect(target?.source == HitSource(provider: "deezer", externalID: "7"))
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/discovery/search")
+        #expect(sent.query["q"] == "Daft Punk")
+        #expect(sent.authorization == "Bearer tok-1")
+    }
+
+    @Test("a live feature plays through the player it was given")
+    func featurePlaysThroughItsPlayer() {
+        let playback = RecordingPlayback(outcome: PlayOutcome(started: true, notice: nil))
+        let feature = LiveSearch.feature(
+            serverURL: baseURL, transport: StubTransport(json: Json.page([])),
+            tokens: FixedTokens(token: nil), playback: playback,
+            clock: ManualWallClock(start: Rig.start))
+        let owned = Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1"))
+
+        feature.makeSearchModel().rows.play(owned)
+
+        #expect(playback.requests.count == 1)
+    }
+}

@@ -252,6 +252,8 @@ extension OpenAPISearchServerTests {
         #expect(hits.first?.versionCount == 2)
         #expect(hits.first?.openURL == URL(string: "https://open.test/leak"))
         #expect(hits.first?.offStreaming == true)
+        #expect(transport.requests.first?.method == "GET")
+        #expect(transport.requests.first?.path == "/v1/discovery/unreleased/search")
         #expect(transport.requests.first?.query == ["q": "daft"])
     }
 
