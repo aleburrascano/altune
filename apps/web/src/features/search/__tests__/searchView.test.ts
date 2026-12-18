@@ -2,6 +2,7 @@ import {
   announcement,
   completenessOf,
   correctionOf,
+  layoutOf,
   ofKind,
   providerNotes,
   resultsOf,
@@ -100,5 +101,59 @@ describe('search answers', () => {
     expect(announcement('loading', 0, 'complete')).toBe('');
     expect(completenessOf(pageOf({ partial: true }))).toBe('incomplete');
     expect(completenessOf(undefined)).toBe('complete');
+  });
+});
+
+describe('layoutOf', () => {
+  const album = hitOf({ kind: 'album', title: 'Dawn' });
+  const pages = [pageOf({ results: [hitOf(), album] })];
+
+  it('shows the overview, the chips and a visible count for all results', () => {
+    expect(layoutOf('results', 'all', pages)).toEqual({
+      announceVisibly: true,
+      chips: true,
+      overview: true,
+      plainList: true,
+      kind: null,
+      ofKind: [],
+      unreleasedFull: false,
+      providerNotice: null,
+    });
+  });
+
+  it('shows only the results of the chosen kind, and no overview', () => {
+    const layout = layoutOf('results', 'album', pages);
+    expect(layout.overview).toBe(false);
+    expect(layout.announceVisibly).toBe(false);
+    expect(layout.kind).toBe('album');
+    expect(layout.ofKind).toEqual([album]);
+  });
+
+  it('shows the full unreleased list for the unreleased chip', () => {
+    const layout = layoutOf('results', 'unreleased', pages);
+    expect(layout.kind).toBeNull();
+    expect(layout.unreleasedFull).toBe(true);
+    expect(layout.overview).toBe(false);
+  });
+
+  it('hides the chips and the overview while the first page loads', () => {
+    const layout = layoutOf('loading', 'all', []);
+    expect(layout.chips).toBe(false);
+    expect(layout.overview).toBe(false);
+    expect(layout.plainList).toBe(false);
+  });
+
+  it('lists the results plainly only when the server sent no sections and no top result', () => {
+    const top = pageOf({ results: [album], topResult: album });
+    expect(layoutOf('results', 'all', [top]).plainList).toBe(false);
+  });
+
+  it('notes a partial answer and each provider that failed, only with results', () => {
+    const partial = [pageOf({ results: [album], partial: true })];
+    expect(layoutOf('results', 'all', partial).providerNotice).toEqual({
+      partial: true,
+      notes: [],
+    });
+    expect(layoutOf('empty', 'all', [pageOf({ partial: true })]).providerNotice).toBeNull();
   });
 });

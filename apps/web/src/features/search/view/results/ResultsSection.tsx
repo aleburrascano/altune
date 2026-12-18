@@ -1,6 +1,6 @@
 import { kindPlural, noneFoundText, seeAllLabel } from '@features/search/core/display';
 import type { Hit, HitKind } from '@features/search/core/hit';
-import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
+import { unreleasedSearchOptions } from '@features/search/core/queries';
 import type { HitSection, RelatedGroup, SearchPage } from '@features/search/core/resultPage';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import {
@@ -9,14 +9,13 @@ import {
   seeAllOffered,
   UNRELEASED_PREVIEW_COUNT,
 } from '@features/search/core/resultsFilter';
+import type { FilteredKind, ProviderNotice } from '@features/search/core/searchView';
 import {
   announcement,
   completenessOf,
   correctionOf,
-  ofKind,
-  providerNotes,
+  layoutOf,
   resultsOf,
-  viewOf,
 } from '@features/search/core/searchView';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import type { ListShape } from '@features/search/view/hit/List';
@@ -25,12 +24,13 @@ import { FilterChips } from '@features/search/view/results/FilterChips';
 import { RelatedGroups } from '@features/search/view/results/RelatedGroups';
 import { TopResult } from '@features/search/view/results/TopResult';
 import { useImpressions } from '@features/search/view/results/useImpressions';
+import type { NextPage } from '@features/search/view/results/useSearchPages';
+import { useSearchPages } from '@features/search/view/results/useSearchPages';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { UnreleasedUnavailable } from '@features/search/view/unreleased/Unavailable';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import {
-  useNextPageEvents,
   useReportDegradedSearch,
   useReportQueryFailure,
   useResultTap,
@@ -43,12 +43,10 @@ import { ActionButton, ActionLink } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { searchPath } from '@shared/routes';
 import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-const NO_PAGES: readonly SearchPage[] = [];
 const NO_GROUPS: readonly RelatedGroup[] = [];
-const NO_HITS: readonly Hit[] = [];
 
 interface SectionBlockProps {
   section: HitSection;
@@ -145,14 +143,114 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
   );
 }
 
-interface NextPageState {
-  readonly fetching: boolean;
-  readonly failed: boolean;
+interface CorrectionNoticeProps {
+  first: SearchPage | undefined;
 }
 
-function loadMoreLabel({ fetching, failed }: NextPageState): string {
-  if (fetching) return strings.search.loadMore.loading.status;
-  return failed ? strings.search.loadMore.retry.action : strings.library.loadMore.action;
+function CorrectionNotice({ first }: CorrectionNoticeProps) {
+  const correction = correctionOf(first);
+  if (correction === null) return null;
+  return (
+    <p className="notice">
+      {strings.search.results.corrected.status({ query: correction.corrected })}
+      <ActionLink
+        action="discover.original.search"
+        to={searchPath(correction.original)}
+        className="link"
+      >
+        {strings.search.results.original.action({ query: correction.original })}
+      </ActionLink>
+    </p>
+  );
+}
+
+interface ProviderNoticeBlockProps {
+  notice: ProviderNotice;
+}
+
+function ProviderNoticeBlock({ notice }: ProviderNoticeBlockProps) {
+  return (
+    <div role="note" className="notice">
+      {notice.partial && <p>{strings.search.results.partial.failed}</p>}
+      {notice.notes.length > 0 && (
+        <ul>
+          {notice.notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface OverviewProps {
+  query: string;
+  first: SearchPage | undefined;
+  plainList: boolean;
+  actions: RowActions;
+  tap: ResultTap;
+  onSeeAll: (filter: ResultsFilter) => void;
+}
+
+function Overview({ query, first, plainList, actions, tap, onSeeAll }: OverviewProps) {
+  return (
+    <>
+      {first?.topResult != null && <TopResult hit={first.topResult} actions={actions} tap={tap} />}
+      {plainList && first !== undefined && (
+        <HitList hits={first.results} actions={actions} tap={tap} />
+      )}
+      {first?.sections.map((section) => (
+        <SectionBlock
+          key={section.kind}
+          section={section}
+          actions={actions}
+          tap={tap}
+          onSeeAll={onSeeAll}
+        />
+      ))}
+      <RelatedGroups groups={first?.related ?? NO_GROUPS} actions={actions} />
+      <UnreleasedBlock query={query} preview="preview" onSeeAll={onSeeAll} />
+    </>
+  );
+}
+
+interface KindResultsProps {
+  kind: FilteredKind;
+  hits: readonly Hit[];
+  next: NextPage;
+  actions: RowActions;
+  tap: ResultTap;
+}
+
+function KindResults({ kind, hits, next, actions, tap }: KindResultsProps) {
+  return (
+    <section aria-label={kindPlural(kind)} className="section">
+      {hits.length === 0 ? (
+        <div className="empty">
+          <p>{noneFoundText(kind)}</p>
+        </div>
+      ) : (
+        <HitList hits={hits} actions={actions} tap={tap} shape={shapeOfKind(kind, 'cards')} />
+      )}
+      {next.failure !== null && (
+        <p role="alert" className="notice alert">
+          {next.failure}
+        </p>
+      )}
+      {next.offered && (
+        <div className="sx-more">
+          <ActionButton
+            action="discover.more.load"
+            className="btn"
+            disabled={next.fetching}
+            onAct={next.load}
+          >
+            {next.label}
+          </ActionButton>
+        </div>
+      )}
+    </section>
+  );
 }
 
 interface ResultsSectionProps {
@@ -160,52 +258,32 @@ interface ResultsSectionProps {
 }
 
 export function ResultsSection({ query }: ResultsSectionProps) {
-  const { search } = useSearchPorts();
-  const results = useInfiniteQuery(searchResultsOptions(search, query));
+  const { pages, first, view, error, retry, next } = useSearchPages(query);
   const [filter, setFilter] = useState<ResultsFilter>('all');
-  const pages = results.data?.pages ?? NO_PAGES;
-  const scrolled = useNextPageEvents(pages.length, pages[0]?.searchId ?? null);
-  const first = pages[0];
   const { actions, failed, notice } = useRowActions(first?.searchId ?? null);
   const impressions = useImpressions(first, query);
   const tap = useResultTap(first);
   useSearchEnd(first?.searchId ?? null);
-  const view = viewOf({
-    query,
-    pending: results.isPending,
-    failed: results.isError,
-    pages: results.data?.pages,
-  });
-  useReportQueryFailure(results.error, 'search');
   useReportDegradedSearch(view === 'results' || view === 'empty' ? first : undefined);
-  const all = resultsOf(pages);
-  const correction = correctionOf(first);
-  const notes = providerNotes(first);
-  const kind = filter === 'all' || filter === 'unreleased' ? null : filter;
-  const ofFilter = kind === null ? NO_HITS : ofKind(all, kind);
+  const layout = layoutOf(view, filter, pages);
 
   if (view === 'error') {
     return (
       <RetryNotice
         text={strings.search.results.search.failed({
-          reason: failureReason(failureKindOf(results.error)),
+          reason: failureReason(failureKindOf(error)),
         })}
         action="discover.retry"
-        error={results.error}
-        onRetry={() => {
-          void results.refetch();
-        }}
+        error={error}
+        onRetry={retry}
       />
     );
   }
 
   return (
     <div ref={impressions} className="sx-results">
-      <p
-        aria-live="polite"
-        className={view === 'results' && filter === 'all' ? 'caption num' : 'sr-only'}
-      >
-        {announcement(view, first?.total ?? all.length, completenessOf(first))}
+      <p aria-live="polite" className={layout.announceVisibly ? 'caption num' : 'sr-only'}>
+        {announcement(view, first?.total ?? resultsOf(pages).length, completenessOf(first))}
       </p>
       {view === 'loading' && <Loading label={strings.search.results.loading.status} />}
       {view === 'empty' && (
@@ -213,94 +291,31 @@ export function ResultsSection({ query }: ResultsSectionProps) {
           <p>{strings.search.results.noMatch.empty({ query })}</p>
         </div>
       )}
-      {correction !== null && (
-        <p className="notice">
-          {strings.search.results.corrected.status({ query: correction.corrected })}
-          <ActionLink
-            action="discover.original.search"
-            to={searchPath(correction.original)}
-            className="link"
-          >
-            {strings.search.results.original.action({ query: correction.original })}
-          </ActionLink>
-        </p>
-      )}
-      {view === 'results' && (first?.partial === true || notes.length > 0) && (
-        <div role="note" className="notice">
-          {first?.partial === true && <p>{strings.search.results.partial.failed}</p>}
-          {notes.length > 0 && (
-            <ul>
-              {notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {view !== 'loading' && <FilterChips value={filter} onChange={setFilter} />}
+      <CorrectionNotice first={first} />
+      {layout.providerNotice !== null && <ProviderNoticeBlock notice={layout.providerNotice} />}
+      {layout.chips && <FilterChips value={filter} onChange={setFilter} />}
       <ActionMessages failure={null} notice={notice} />
       <FailedActionNotices failed={failed} />
-      {view !== 'loading' && filter === 'all' && (
-        <>
-          {first?.topResult != null && (
-            <TopResult hit={first.topResult} actions={actions} tap={tap} />
-          )}
-          {first !== undefined && first.sections.length === 0 && first.topResult === null && (
-            <HitList hits={first.results} actions={actions} tap={tap} />
-          )}
-          {first?.sections.map((section) => (
-            <SectionBlock
-              key={section.kind}
-              section={section}
-              actions={actions}
-              tap={tap}
-              onSeeAll={setFilter}
-            />
-          ))}
-          <RelatedGroups groups={first?.related ?? NO_GROUPS} actions={actions} />
-          <UnreleasedBlock query={query} preview="preview" onSeeAll={setFilter} />
-        </>
+      {layout.overview && (
+        <Overview
+          query={query}
+          first={first}
+          plainList={layout.plainList}
+          actions={actions}
+          tap={tap}
+          onSeeAll={setFilter}
+        />
       )}
-      {kind !== null && (
-        <section aria-label={kindPlural(kind)} className="section">
-          {ofFilter.length === 0 ? (
-            <div className="empty">
-              <p>{noneFoundText(kind)}</p>
-            </div>
-          ) : (
-            <HitList
-              hits={ofFilter}
-              actions={actions}
-              tap={tap}
-              shape={shapeOfKind(kind, 'cards')}
-            />
-          )}
-          {results.isFetchNextPageError && (
-            <p role="alert" className="notice alert">
-              {strings.search.load.failed({ reason: failureReason(failureKindOf(results.error)) })}
-            </p>
-          )}
-          {(results.hasNextPage || results.isFetchNextPageError) && (
-            <div className="sx-more">
-              <ActionButton
-                action="discover.more.load"
-                className="btn"
-                disabled={results.isFetchingNextPage}
-                onAct={() => {
-                  scrolled.begin();
-                  void results.fetchNextPage();
-                }}
-              >
-                {loadMoreLabel({
-                  fetching: results.isFetchingNextPage,
-                  failed: results.isFetchNextPageError,
-                })}
-              </ActionButton>
-            </div>
-          )}
-        </section>
+      {layout.kind !== null && (
+        <KindResults
+          kind={layout.kind}
+          hits={layout.ofKind}
+          next={next}
+          actions={actions}
+          tap={tap}
+        />
       )}
-      {filter === 'unreleased' && (
+      {layout.unreleasedFull && (
         <UnreleasedBlock query={query} preview="full" onSeeAll={setFilter} />
       )}
     </div>
