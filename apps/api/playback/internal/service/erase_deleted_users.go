@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 )
@@ -163,8 +162,12 @@ func (s *ErasureSweeper) settle(ctx context.Context, run *sweepRun, outcome eras
 }
 
 func (s *ErasureSweeper) keepForRetry(ctx context.Context, owners []ids.UserId) {
+	kept := make(map[ids.UserId]struct{}, len(s.retryOwners)+len(owners))
+	for _, owner := range s.retryOwners {
+		kept[owner] = struct{}{}
+	}
 	for _, owner := range owners {
-		if slices.Contains(s.retryOwners, owner) {
+		if _, ok := kept[owner]; ok {
 			continue
 		}
 		if len(s.retryOwners) >= s.retryCap {
@@ -173,6 +176,7 @@ func (s *ErasureSweeper) keepForRetry(ctx context.Context, owners []ids.UserId) 
 			continue
 		}
 		s.retryOwners = append(s.retryOwners, owner)
+		kept[owner] = struct{}{}
 	}
 }
 
