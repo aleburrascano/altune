@@ -19,7 +19,11 @@ import (
 
 var _ ports.QueueStateRepository = (*PostgresQueueStateRepository)(nil)
 
-const defaultQueueStateOpTimeout = 3 * time.Second
+const (
+	defaultQueueStateOpTimeout = 3 * time.Second
+	erasureSaveGrace           = defaultQueueStateOpTimeout
+	tombstoneReapAge           = 15 * time.Minute
+)
 
 type corruptStoredStateError struct {
 	cause error
@@ -112,7 +116,7 @@ func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain
 			storedSourceId(state.SourceId),
 			trackIDStrings(state.NaturalOrder),
 			handlingAge{stampedAt: state.UpdatedAt, now: r.now},
-			defaultQueueStateOpTimeout.Microseconds(),
+			erasureSaveGrace.Microseconds(),
 		)
 		if err != nil {
 			return fmt.Errorf("upsert queue state: %w", err)
@@ -228,8 +232,6 @@ func (r *PostgresQueueStateRepository) GetForUser(
 	return state, err
 }
 
-const erasureFenceWindow = 15 * time.Minute
-
 func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId ids.UserId) error {
 	return r.runOp(ctx, func(opCtx context.Context) error {
 		_, err := r.pool.Exec(opCtx,
@@ -251,7 +253,7 @@ func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId
 		   updated_at = EXCLUDED.updated_at,
 		   erased_at = EXCLUDED.erased_at`,
 			userId.UUID(),
-			int64(erasureFenceWindow.Seconds()),
+			int64(tombstoneReapAge.Seconds()),
 			domain.RepeatOff.String(),
 		)
 		if err != nil {
@@ -267,7 +269,7 @@ func (r *PostgresQueueStateRepository) ReapErasedStates(ctx context.Context) (in
 		tag, err := r.pool.Exec(opCtx,
 			`DELETE FROM playback_queue_state
 		 WHERE erased_at < clock_timestamp() - $1::bigint * interval '1 second'`,
-			int64(erasureFenceWindow.Seconds()))
+			int64(tombstoneReapAge.Seconds()))
 		reaped = tag.RowsAffected()
 		if err != nil {
 			return fmt.Errorf("reap erased queue states: %w", err)

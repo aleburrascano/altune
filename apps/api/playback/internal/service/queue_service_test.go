@@ -30,7 +30,7 @@ func (f *erroringNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ domain.Tr
 }
 
 func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	reader := &fakeNowPlaying{Tracks: map[domain.TrackID]*ports.NowPlayingTrack{
 		trk("y"): {Id: trkId("y"), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"},
 	}}
@@ -58,7 +58,7 @@ func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
 }
 
 func TestQueueService_ResumeView_UnknownTrackOmitsCurrentTrackWithoutFailing(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	readerKnowingNoTracks := &fakeNowPlaying{Tracks: map[domain.TrackID]*ports.NowPlayingTrack{}}
 	svc := newQueueService(t, repo, readerKnowingNoTracks, clock.Now)
 	user := testUser()
@@ -87,7 +87,7 @@ func TestQueueService_ResumeView_UnknownTrackOmitsCurrentTrackWithoutFailing(t *
 }
 
 func TestQueueService_ResumeView_CatalogErrorDegradesButKeepsResume(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	catalogTimingOut := &erroringNowPlaying{err: errors.New("catalog db timeout")}
 	svc := newQueueService(t, repo, catalogTimingOut, clock.Now)
 	user := testUser()
@@ -117,7 +117,7 @@ func TestQueueService_ResumeView_CatalogErrorDegradesButKeepsResume(t *testing.T
 
 func TestQueueService_ResumeView_EnrichmentFailureLogsUserId(t *testing.T) {
 	logs := captureLogs(t)
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	svc := newQueueService(t, repo, &erroringNowPlaying{err: errors.New("catalog db timeout")}, clock.Now)
 	user := testUser()
 	const nowPlayingId = "5f0c1a52-8d3e-4b6a-9f21-0c7e4d2a9b18"
@@ -147,7 +147,7 @@ func TestQueueService_ResumeView_EnrichmentFailureLogsUserId(t *testing.T) {
 }
 
 func TestQueueService_ResumeView_CanceledLookupDegradesButKeepsResume(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	clientDisconnected := &erroringNowPlaying{err: context.Canceled}
 	svc := newQueueService(t, repo, clientDisconnected, clock.Now)
 	user := testUser()
@@ -170,7 +170,7 @@ func TestQueueService_ResumeView_CanceledLookupDegradesButKeepsResume(t *testing
 }
 
 func TestQueueService_ResumeView_UnsavedEmptyQueueOmitsCurrentTrack(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	reader := &fakeNowPlaying{Tracks: map[domain.TrackID]*ports.NowPlayingTrack{}}
 	svc := newQueueService(t, repo, reader, clock.Now)
 	userWithNoSavedQueue := testUser()
@@ -195,7 +195,7 @@ func TestQueueService_ResumeView_OutOfRangeIdxOmitsCurrentTrack(t *testing.T) {
 		{name: "negative idx", trackIds: []domain.TrackID{domain.TrackID(string(trk("x")))}, idx: -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := memory.NewQueueStateRepo()
+			repo := memory.NewQueueStateRepo(clock.Now)
 			failIfLookedUp := &erroringNowPlaying{err: errors.New("lookup must not be called")}
 			svc := newQueueService(t, repo, failIfLookedUp, clock.Now)
 			user := testUser()
@@ -213,7 +213,7 @@ func TestQueueService_ResumeView_OutOfRangeIdxOmitsCurrentTrack(t *testing.T) {
 }
 
 func TestQueueService_Save_PersistsValidState(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
 	user := testUser()
 
@@ -238,7 +238,7 @@ func TestQueueService_Save_PersistsValidState(t *testing.T) {
 }
 
 func TestQueueService_Save_RejectsInvalidRepeatMode(t *testing.T) {
-	svc := newQueueService(t, memory.NewQueueStateRepo(), &fakeNowPlaying{}, clock.Now)
+	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now)
 	err := svc.Save(t.Context(), testUser(), service.SaveQueueStateInput{
 		TrackIds:   []domain.TrackID{trk("a")},
 		RepeatMode: "bogus",
@@ -249,7 +249,7 @@ func TestQueueService_Save_RejectsInvalidRepeatMode(t *testing.T) {
 }
 
 func TestQueueService_Save_FormatsTheStructuredSource(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
 	user := testUser()
 
@@ -269,7 +269,7 @@ func TestQueueService_Save_FormatsTheStructuredSource(t *testing.T) {
 }
 
 func TestQueueService_Save_RejectsAMalformedSourceBeforeTheRepeatMode(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
 
 	err := svc.Save(t.Context(), testUser(), service.SaveQueueStateInput{RepeatMode: "sideways", LegacySourceId: "mixtape:7"})
@@ -284,7 +284,7 @@ func TestQueueService_Save_RejectsAMalformedSourceBeforeTheRepeatMode(t *testing
 }
 
 func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	stamp := time.Date(2026, 11, 25, 9, 30, 0, 0, time.UTC)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, func() time.Time { return stamp })
 	user := testUser()
@@ -313,7 +313,7 @@ func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
 }
 
 func TestNewQueueService_RefusesANilClock(t *testing.T) {
-	svc, err := service.NewQueueService(memory.NewQueueStateRepo(), &fakeNowPlaying{}, nil)
+	svc, err := service.NewQueueService(memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, nil)
 
 	if !errors.Is(err, ports.ErrCollaboratorRequired) || svc != nil {
 		t.Fatalf("NewQueueService(nil clock) = (%v, %v), want ErrCollaboratorRequired and no service", svc, err)
@@ -324,7 +324,7 @@ func TestNewQueueService_RefusesANilClock(t *testing.T) {
 }
 
 func TestQueueService_SavePosition_MovesPositionWithinStoredQueue(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
 	user := testUser()
 	ctx := t.Context()
@@ -375,7 +375,7 @@ func TestQueueService_SavePosition_RejectsInvalidInputWithoutWriting(t *testing.
 }
 
 func TestQueueService_SavePosition_UnmatchedQueueIsConflict(t *testing.T) {
-	svc := newQueueService(t, memory.NewQueueStateRepo(), &fakeNowPlaying{}, clock.Now)
+	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now)
 
 	err := svc.SavePosition(t.Context(), testUser(), service.SaveQueuePositionInput{CurrentTrackId: trk("a"), PositionMs: 1})
 
@@ -391,7 +391,7 @@ func (*panickingRepo) UpdatePosition(context.Context, *domain.QueuePosition) err
 }
 
 func TestQueueService_Resume_ReturnsEmptyWhenNoneStored(t *testing.T) {
-	svc := newQueueService(t, memory.NewQueueStateRepo(), &fakeNowPlaying{}, clock.Now)
+	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now)
 
 	state, err := svc.Resume(t.Context(), testUser())
 	if err != nil {
@@ -406,7 +406,7 @@ func TestQueueService_Resume_ReturnsEmptyWhenNoneStored(t *testing.T) {
 }
 
 func TestQueueService_Forget_ErasesPersistedState(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
 	user := testUser()
 
@@ -436,7 +436,7 @@ func TestQueueService_Forget_ErasesPersistedState(t *testing.T) {
 }
 
 func TestQueueService_Forget_IsIdempotentForUnknownUser(t *testing.T) {
-	svc := newQueueService(t, memory.NewQueueStateRepo(), &fakeNowPlaying{}, clock.Now)
+	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now)
 	if err := svc.Forget(t.Context(), testUser()); err != nil {
 		t.Fatalf("erasing a user with no stored state must not error: %v", err)
 	}
@@ -444,7 +444,7 @@ func TestQueueService_Forget_IsIdempotentForUnknownUser(t *testing.T) {
 
 func TestQueueService_Forget_LeavesAnAuditRecord(t *testing.T) {
 	logs := captureLogs(t)
-	svc := newQueueService(t, memory.NewQueueStateRepo(), &fakeNowPlaying{}, clock.Now)
+	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now)
 	user := testUser()
 	const privateSourceId = "search:mac demarco"
 	const privateTrackId = "3b9c77e4-5d1a-4f0e-9c2b-7a6e1f4d8c30"
@@ -502,7 +502,7 @@ func TestQueueService_Forget_FailedErasureIsNotAudited(t *testing.T) {
 }
 
 func TestQueueService_Resume_ReturnsStored(t *testing.T) {
-	repo := memory.NewQueueStateRepo()
+	repo := memory.NewQueueStateRepo(clock.Now)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
 	user := testUser()
 
@@ -598,7 +598,7 @@ func (c *countingNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId dom
 
 func TestQueueService_ResumeView_LooksUpTheNowPlayingTrackWhilePlaying(t *testing.T) {
 	reader := &countingNowPlaying{}
-	svc := newQueueService(t, memory.NewQueueStateRepo(), reader, clock.Now)
+	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), reader, clock.Now)
 	user := testUser()
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
 		TrackIds: []domain.TrackID{trk("x"), trk("y")}, CurrentIdx: 1, RepeatMode: "off",

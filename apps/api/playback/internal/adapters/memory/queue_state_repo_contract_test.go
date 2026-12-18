@@ -23,14 +23,25 @@ func (noMetrics) QueueStateOpFailedTransient() {}
 func (noMetrics) QueueStateStaleWrite()        {}
 
 type subject struct {
-	repo   ports.QueueStateRepository
-	forget func(t *testing.T, user ids.UserId)
+	repo       ports.QueueStateRepository
+	now        clock.Func
+	ageErasure func(t *testing.T, user ids.UserId, by time.Duration)
+	forget     func(t *testing.T, user ids.UserId)
 }
+
+const erasureSaveGrace = 3 * time.Second
 
 func queueStateSubjects() map[string]func(t *testing.T) subject {
 	return map[string]func(t *testing.T) subject{
 		"memory": func(*testing.T) subject {
-			return subject{repo: memory.NewQueueStateRepo(), forget: func(*testing.T, ids.UserId) {}}
+			at := clock.Now()
+			now := func() time.Time { return at }
+			return subject{
+				repo:       memory.NewQueueStateRepo(now),
+				now:        now,
+				ageErasure: func(_ *testing.T, _ ids.UserId, by time.Duration) { at = at.Add(by) },
+				forget:     func(*testing.T, ids.UserId) {},
+			}
 		},
 		"postgres": func(t *testing.T) subject {
 			dbtest.RequireIntegration(t)
@@ -41,6 +52,15 @@ func queueStateSubjects() map[string]func(t *testing.T) subject {
 			}
 			return subject{
 				repo: repo,
+				now:  clock.Now,
+				ageErasure: func(t *testing.T, user ids.UserId, by time.Duration) {
+					t.Helper()
+					if _, err := pool.Exec(t.Context(),
+						`UPDATE playback_queue_state SET erased_at = erased_at - $2::bigint * interval '1 microsecond', updated_at = updated_at - $2::bigint * interval '1 microsecond' WHERE user_id = $1`,
+						user.UUID(), by.Microseconds()); err != nil {
+						t.Fatalf("age the erasure: %v", err)
+					}
+				},
 				forget: func(t *testing.T, user ids.UserId) {
 					t.Helper()
 					if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID()); err != nil {
@@ -89,6 +109,8 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		"a deleted state is not found and deleting twice is fine":        contractDeleteIsIdempotent,
 		"a save handled before the forget does not bring the state back": contractSaveBeforeForgetStaysGone,
 		"users do not see each other's state":                            contractUsersAreIsolated,
+		"a save inside the grace after an erasure is refused":            contractSaveInsideTheEraseGraceIsRefused,
+		"a save after the grace following an erasure applies":            contractSaveAfterTheEraseGraceApplies,
 	}
 	for impl, build := range queueStateSubjects() {
 		for name, check := range contract {
@@ -106,7 +128,7 @@ func contractUnknownUserIsNotFound(t *testing.T, s subject) {
 
 func contractSavedStateReadsBackWhole(t *testing.T, s subject) {
 	user := newUser(t, s)
-	want := stateOf(t, user, clock.Now(), aTrack(), aTrack(), aTrack())
+	want := stateOf(t, user, s.now(), aTrack(), aTrack(), aTrack())
 
 	if err := s.repo.Upsert(t.Context(), want); err != nil {
 		t.Fatalf("Upsert: %v", err)
@@ -123,7 +145,7 @@ func contractSavedStateReadsBackWhole(t *testing.T, s subject) {
 
 func contractNewerSaveReplaces(t *testing.T, s subject) {
 	user := newUser(t, s)
-	now := clock.Now()
+	now := s.now()
 	first := stateOf(t, user, now.Add(-time.Second), aTrack(), aTrack())
 	second := stateOf(t, user, now, aTrack(), aTrack(), aTrack())
 
@@ -141,7 +163,7 @@ func contractNewerSaveReplaces(t *testing.T, s subject) {
 
 func contractOlderSaveIsStale(t *testing.T, s subject) {
 	user := newUser(t, s)
-	now := clock.Now()
+	now := s.now()
 	stored := stateOf(t, user, now, aTrack(), aTrack())
 	older := stateOf(t, user, now.Add(-time.Minute), aTrack(), aTrack(), aTrack())
 	if err := s.repo.Upsert(t.Context(), stored); err != nil {
@@ -162,10 +184,10 @@ func contractOlderSaveIsStale(t *testing.T, s subject) {
 func contractPositionMoves(t *testing.T, s subject) {
 	user := newUser(t, s)
 	tracks := []domain.TrackID{aTrack(), aTrack(), aTrack()}
-	if err := s.repo.Upsert(t.Context(), stateOf(t, user, clock.Now().Add(-time.Second), tracks...)); err != nil {
+	if err := s.repo.Upsert(t.Context(), stateOf(t, user, s.now().Add(-time.Second), tracks...)); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
-	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 2, CurrentTrackId: tracks[2], PositionMs: 9000}, clock.Now())
+	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 2, CurrentTrackId: tracks[2], PositionMs: 9000}, s.now())
 	if err != nil {
 		t.Fatalf("build a position: %v", err)
 	}
@@ -183,10 +205,10 @@ func contractPositionMoves(t *testing.T, s subject) {
 func contractPositionTrackMismatch(t *testing.T, s subject) {
 	user := newUser(t, s)
 	tracks := []domain.TrackID{aTrack(), aTrack()}
-	if err := s.repo.Upsert(t.Context(), stateOf(t, user, clock.Now().Add(-time.Second), tracks...)); err != nil {
+	if err := s.repo.Upsert(t.Context(), stateOf(t, user, s.now().Add(-time.Second), tracks...)); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
-	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: tracks[1], PositionMs: 1}, clock.Now())
+	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: tracks[1], PositionMs: 1}, s.now())
 	if err != nil {
 		t.Fatalf("build a position: %v", err)
 	}
@@ -199,10 +221,10 @@ func contractPositionTrackMismatch(t *testing.T, s subject) {
 func contractPositionPastTheEnd(t *testing.T, s subject) {
 	user := newUser(t, s)
 	tracks := []domain.TrackID{aTrack(), aTrack()}
-	if err := s.repo.Upsert(t.Context(), stateOf(t, user, clock.Now().Add(-time.Second), tracks...)); err != nil {
+	if err := s.repo.Upsert(t.Context(), stateOf(t, user, s.now().Add(-time.Second), tracks...)); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
-	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: len(tracks), CurrentTrackId: tracks[1], PositionMs: 1}, clock.Now())
+	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: len(tracks), CurrentTrackId: tracks[1], PositionMs: 1}, s.now())
 	if err != nil {
 		t.Fatalf("build a position: %v", err)
 	}
@@ -216,7 +238,7 @@ func contractPositionPastTheEnd(t *testing.T, s subject) {
 
 func contractPositionWithoutState(t *testing.T, s subject) {
 	user := newUser(t, s)
-	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: aTrack(), PositionMs: 1}, clock.Now())
+	position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: aTrack(), PositionMs: 1}, s.now())
 	if err != nil {
 		t.Fatalf("build a position: %v", err)
 	}
@@ -228,7 +250,7 @@ func contractPositionWithoutState(t *testing.T, s subject) {
 
 func contractDeleteIsIdempotent(t *testing.T, s subject) {
 	user := newUser(t, s)
-	if err := s.repo.Upsert(t.Context(), stateOf(t, user, clock.Now(), aTrack(), aTrack())); err != nil {
+	if err := s.repo.Upsert(t.Context(), stateOf(t, user, s.now(), aTrack(), aTrack())); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 
@@ -250,7 +272,7 @@ func contractSaveBeforeForgetStaysGone(t *testing.T, s subject) {
 		t.Fatalf("DeleteForUser: %v", err)
 	}
 
-	err := s.repo.Upsert(t.Context(), stateOf(t, user, clock.Now().Add(-10*time.Second), aTrack(), aTrack()))
+	err := s.repo.Upsert(t.Context(), stateOf(t, user, s.now().Add(-10*time.Second), aTrack(), aTrack()))
 	_, got := s.repo.GetForUser(t.Context(), user)
 
 	if !errors.Is(err, domain.ErrStaleQueueWrite) {
@@ -263,7 +285,7 @@ func contractSaveBeforeForgetStaysGone(t *testing.T, s subject) {
 
 func contractUsersAreIsolated(t *testing.T, s subject) {
 	mine, theirs := newUser(t, s), newUser(t, s)
-	if err := s.repo.Upsert(t.Context(), stateOf(t, mine, clock.Now(), aTrack(), aTrack())); err != nil {
+	if err := s.repo.Upsert(t.Context(), stateOf(t, mine, s.now(), aTrack(), aTrack())); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 
@@ -275,5 +297,40 @@ func contractUsersAreIsolated(t *testing.T, s subject) {
 	}
 	if _, err := s.repo.GetForUser(t.Context(), mine); err != nil {
 		t.Fatalf("deleting another user's state removed mine: %v", err)
+	}
+}
+
+func contractSaveInsideTheEraseGraceIsRefused(t *testing.T, s subject) {
+	user := newUser(t, s)
+	if err := s.repo.DeleteForUser(t.Context(), user); err != nil {
+		t.Fatalf("DeleteForUser: %v", err)
+	}
+	s.ageErasure(t, user, erasureSaveGrace-2*time.Second)
+
+	err := s.repo.Upsert(t.Context(), stateOf(t, user, s.now(), aTrack(), aTrack()))
+	_, got := s.repo.GetForUser(t.Context(), user)
+
+	if !errors.Is(err, domain.ErrStaleQueueWrite) {
+		t.Fatalf("Upsert stamped inside the grace = %v, want ErrStaleQueueWrite", err)
+	}
+	if !errors.Is(got, domain.ErrQueueStateNotFound) {
+		t.Fatalf("GetForUser after the refused save = %v, want ErrQueueStateNotFound", got)
+	}
+}
+
+func contractSaveAfterTheEraseGraceApplies(t *testing.T, s subject) {
+	user := newUser(t, s)
+	if err := s.repo.DeleteForUser(t.Context(), user); err != nil {
+		t.Fatalf("DeleteForUser: %v", err)
+	}
+	s.ageErasure(t, user, erasureSaveGrace+2*time.Second)
+	want := stateOf(t, user, s.now(), aTrack(), aTrack())
+
+	if err := s.repo.Upsert(t.Context(), want); err != nil {
+		t.Fatalf("Upsert stamped after the grace = %v, want it applied", err)
+	}
+	got, err := s.repo.GetForUser(t.Context(), user)
+	if err != nil || !slices.Equal(got.TrackIds, want.TrackIds) {
+		t.Fatalf("GetForUser after the save = (%+v, %v), want the saved tracks %v", got, err, want.TrackIds)
 	}
 }

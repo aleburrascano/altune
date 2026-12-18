@@ -17,14 +17,15 @@ var _ ports.QueueStateRepository = (*QueueStateRepo)(nil)
 
 type QueueStateRepo struct {
 	mu     sync.Mutex
+	now    clock.Func
 	states map[uuid.UUID]*domain.QueueState
 	erased map[uuid.UUID]time.Time
 }
 
-const erasureFenceWindow = 3 * time.Second
+const erasureSaveGrace = 3 * time.Second
 
-func NewQueueStateRepo() *QueueStateRepo {
-	return &QueueStateRepo{states: map[uuid.UUID]*domain.QueueState{}, erased: map[uuid.UUID]time.Time{}}
+func NewQueueStateRepo(now clock.Func) *QueueStateRepo {
+	return &QueueStateRepo{now: now, states: map[uuid.UUID]*domain.QueueState{}, erased: map[uuid.UUID]time.Time{}}
 }
 
 func (r *QueueStateRepo) Seed(state *domain.QueueState) {
@@ -59,7 +60,7 @@ func (r *QueueStateRepo) Upsert(_ context.Context, state *domain.QueueState) err
 	if stored, ok := r.states[state.UserId.UUID()]; ok && stored.UpdatedAt.After(state.UpdatedAt) {
 		return domain.ErrStaleQueueWrite
 	}
-	if erasedAt, ok := r.erased[state.UserId.UUID()]; ok && !erasedAt.Add(erasureFenceWindow).Before(state.UpdatedAt) {
+	if erasedAt, ok := r.erased[state.UserId.UUID()]; ok && !erasedAt.Add(erasureSaveGrace).Before(state.UpdatedAt) {
 		return domain.ErrStaleQueueWrite
 	}
 	copied := *state
@@ -103,6 +104,6 @@ func (r *QueueStateRepo) DeleteForUser(_ context.Context, userId ids.UserId) err
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.states, userId.UUID())
-	r.erased[userId.UUID()] = clock.Now()
+	r.erased[userId.UUID()] = r.now()
 	return nil
 }

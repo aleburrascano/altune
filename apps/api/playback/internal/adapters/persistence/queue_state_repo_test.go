@@ -81,7 +81,7 @@ func (c *capturingQuerier) QueryRow(_ context.Context, sql string, _ ...any) pgx
 
 const (
 	maxQueueLength              = 10000
-	erasureFenceWindow          = 15 * time.Minute
+	tombstoneReapAge            = 15 * time.Minute
 	defaultQueueStateOpTimeout  = 3 * time.Second
 	defaultOwnerScanPageTimeout = 5 * time.Second
 )

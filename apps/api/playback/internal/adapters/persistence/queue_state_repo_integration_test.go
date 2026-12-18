@@ -363,7 +363,7 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	}
 }
 
-func TestDeleteForUser_ReapsRowsErasedPastTheFenceWindow(t *testing.T) {
+func TestDeleteForUser_ReapsRowsErasedPastTheReapAge(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
@@ -374,7 +374,7 @@ func TestDeleteForUser_ReapsRowsErasedPastTheFenceWindow(t *testing.T) {
 	_, err := pool.Exec(ctx,
 		`INSERT INTO playback_queue_state (user_id, updated_at, erased_at)
 		 VALUES ($1, clock_timestamp(), clock_timestamp() - $2::bigint * interval '1 second')`,
-		longErased.UUID(), int64(erasureFenceWindow.Seconds())+60)
+		longErased.UUID(), int64(tombstoneReapAge.Seconds())+60)
 	if err != nil {
 		t.Fatalf("seed a long-erased row: %v", err)
 	}
@@ -953,14 +953,14 @@ func TestUpsert_SaveStampedWithinTheGraceAfterAnErasureIsRefused(t *testing.T) {
 	}
 }
 
-func TestReapErasedStates_DropsOnlyTombstonesPastTheFenceWindow(t *testing.T) {
+func TestReapErasedStates_DropsOnlyTombstonesPastTheReapAge(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
 	old, recent := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, old)
 	dropQueueStateOnCleanup(t, pool, recent)
-	for id, age := range map[sharedids.UserId]int64{old: int64(erasureFenceWindow.Seconds()) + 60, recent: 60} {
+	for id, age := range map[sharedids.UserId]int64{old: int64(tombstoneReapAge.Seconds()) + 60, recent: 60} {
 		_, err := pool.Exec(ctx,
 			`INSERT INTO playback_queue_state (user_id, updated_at, erased_at)
 			 VALUES ($1, clock_timestamp(), clock_timestamp() - $2::bigint * interval '1 second')`,
