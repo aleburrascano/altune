@@ -17,7 +17,4 @@ type SchedulerStatus struct {
 	Verification     Verification
 	ActiveJobs       []JobRecord
 	Recent           []JobRecord
-
-	YouTubeSignedOutSince time.Time
-	YouTubeSignedOut      bool
 }

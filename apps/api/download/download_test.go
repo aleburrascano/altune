@@ -669,8 +669,8 @@ func TestNew_TakesItsSourceChecksAndSignInReadingFromTheSourcesAndBuildsNoClient
 	if len(built) != 0 {
 		t.Errorf("New built clients %v, want none: the InnerTube client belongs to LiveSources", built)
 	}
-	if status := module.Status(t.Context()); !status.YouTubeSignedOut || !status.YouTubeSignedOutSince.Equal(since) {
-		t.Errorf("Status sign-out = (%v, %v), want (%v, true) read from the sources", status.YouTubeSignedOutSince, status.YouTubeSignedOut, since)
+	if got, signedOut := module.YouTubeSignedOutSince(t.Context()); !signedOut || !got.Equal(since) {
+		t.Errorf("YouTubeSignedOutSince = (%v, %v), want (%v, true) read from the sources", got, signedOut, since)
 	}
 }
 

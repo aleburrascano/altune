@@ -187,9 +187,11 @@ func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.Tr
 }
 
 func (m *Module) Status(ctx context.Context) domain.SchedulerStatus {
-	status := m.downloads.Status(ctx)
-	status.YouTubeSignedOutSince, status.YouTubeSignedOut = m.signIn.SignedOutSince(ctx)
-	return status
+	return m.downloads.Status(ctx)
+}
+
+func (m *Module) YouTubeSignedOutSince(ctx context.Context) (time.Time, bool) {
+	return m.signIn.SignedOutSince(ctx)
 }
 
 func (m *Module) Shutdown(ctx context.Context) { m.downloads.Shutdown(ctx) }
