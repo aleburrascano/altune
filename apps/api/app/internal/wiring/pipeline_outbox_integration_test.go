@@ -76,7 +76,7 @@ func acquireOnce(t *testing.T, pool *pgxpool.Pool, repo *library.PostgresTrackRe
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM client_events WHERE user_id = $1`, userID.UUID())
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM download_event_outbox WHERE user_id = $1`, userID.UUID())
 	})
-	scheduler := downloadRelayingTo(t, outboxConfig(t), pool, repo, fixtureTiers(), recorderOver(t, pool)).Scheduler()
+	scheduler := downloadRelayingTo(t, outboxConfig(t), pool, repo, fixtureTiers(), recorderOver(t, pool))
 	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
@@ -88,7 +88,7 @@ func acquireOnce(t *testing.T, pool *pgxpool.Pool, repo *library.PostgresTrackRe
 func relayTo(t *testing.T, pool *pgxpool.Pool, repo *library.PostgresTrackRepository, recorder download.PipelineEventRecorder) func(context.Context) error {
 	t.Helper()
 	module := downloadRelayingTo(t, outboxConfig(t), pool, repo, fixtureTiers(), recorder)
-	t.Cleanup(func() { module.Scheduler().Shutdown(timingtest.CleanupContext(t)) })
+	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
 	run, _ := module.RelayPipelineEvents()
 	return run
 }

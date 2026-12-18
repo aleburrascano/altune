@@ -28,6 +28,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -86,10 +87,10 @@ func newOfflineModule(t *testing.T, cfg download.Settings, sources downloadtest.
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	if !module.On() {
+	if module.Status(t.Context()).Workers == 0 {
 		t.Fatal("New with sources and an audio store left acquisition off")
 	}
-	t.Cleanup(func() { module.Scheduler().Shutdown(timingtest.CleanupContext(t)) })
+	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
 	return module
 }
 
@@ -159,15 +160,21 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	if module.On() || module.Scheduler() != nil {
-		t.Errorf("On = %v, Scheduler = %v, want acquisition off without an audio store", module.On(), module.Scheduler())
+	if err := module.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
+		t.Errorf("Schedule = %v with acquisition off, want nil so the track waits for a module that downloads", err)
 	}
-	if plan, _ := module.Upgrade(); plan != nil {
-		t.Error("Upgrade plan exists with acquisition off, want none")
+	if status := module.Status(t.Context()); !reflect.DeepEqual(status, download.Status{}) {
+		t.Errorf("Status = %+v, want the zero status with acquisition off", status)
 	}
+	if plan, _ := module.PlanUpgrades(); plan != nil {
+		t.Error("upgrade plan exists with acquisition off, want none")
+	}
+	if requeue, _ := module.RequeueUnqueued(); requeue != nil {
+		t.Error("requeue job exists with acquisition off, want none")
+	}
+	module.Shutdown(t.Context())
 	router := chi.NewRouter()
-	module.Routes().Bounded(router)
-	module.Routes().LongLived(router)
+	module.MountRoutes(router)
 	if len(router.Routes()) != 0 {
 		t.Errorf("routes = %v, want none with acquisition off", router.Routes())
 	}
@@ -175,7 +182,7 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 
 func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 	const concurrency = 2
-	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers()).Scheduler()
+	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
 
 	userA := ids.NewUserId(ids.Real())
 	const pastOldGlobalDepth = concurrency*4 + 5
@@ -189,7 +196,7 @@ func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 	const concurrency = 2
 	const principalCap = concurrency
-	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers()).Scheduler()
+	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
 
 	userA := ids.NewUserId(ids.Real())
 	for i := 0; i < principalCap+2; i++ {
@@ -203,7 +210,7 @@ func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 }
 
 func TestNew_AcquisitionPausedStartsPaused(t *testing.T) {
-	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionPaused: true}, fixtureTiers()).Scheduler()
+	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionPaused: true}, fixtureTiers())
 
 	if !s.Status(t.Context()).Paused {
 		t.Fatal("Status().Paused = false straight out of New, want true so no worker claims before the startup switches apply")
@@ -225,7 +232,7 @@ func TestNew_ReportsFingerprintingReadyOnlyWithAnAcoustIDKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, FFmpegLocation: binDir, AcoustIDAPIKey: tt.key}, fixtureTiers()).Scheduler()
+			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, FFmpegLocation: binDir, AcoustIDAPIKey: tt.key}, fixtureTiers())
 
 			if got := s.Status(t.Context()).Verification.Fpcalc; got != tt.want {
 				t.Errorf("Status().Verification.Fpcalc = %v with fpcalc installed and AcoustID key %q, want %v", got, tt.key, tt.want)
@@ -329,7 +336,7 @@ func TestNew_ReportsWhetherYtDlpIsInstalled(t *testing.T) {
 			if names := sourceNames(tiers.All()); !containsSource(names, ytdlp.SourceName) {
 				t.Errorf("sources %v, want the yt-dlp source wired whether or not the binary is found", names)
 			}
-			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1}, tiers).Scheduler()
+			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1}, tiers)
 
 			if got := s.Status(t.Context()).Verification.YtDlp; got != tt.installed {
 				t.Errorf("Status().Verification.YtDlp = %v, want %v", got, tt.installed)
@@ -661,7 +668,7 @@ func newJourneyOn(t *testing.T, db ports.Database, cfg download.Settings) *journ
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	t.Cleanup(func() { module.Scheduler().Shutdown(timingtest.CleanupContext(t)) })
+	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
 	j.module = module
 	return j
 }
@@ -689,7 +696,7 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 	j := newJourney(t, download.Settings{Env: "test"})
 	id := j.seed(domain.TrackPending)
 
-	if err := j.module.Scheduler().Schedule(t.Context(), j.user, id); err != nil {
+	if err := j.module.Schedule(t.Context(), j.user, id); err != nil {
 		t.Fatalf("Schedule: %v", err)
 	}
 
@@ -713,7 +720,7 @@ func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
 			next.ServeHTTP(w, r.WithContext(requestuser.ContextWithUserID(r.Context(), j.user)))
 		})
 	})
-	j.module.Routes().Bounded(router)
+	j.module.MountRoutes(router)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks/"+id.UUID().String()+"/"+action, nil))
 	return rec.Code
@@ -805,7 +812,7 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 		t.Fatalf("record the in-place check: %v", err)
 	}
 	state.PickCandidates([]domain.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(domain.GradeF)}}, nil)
-	plan, every := j.module.Upgrade()
+	plan, every := j.module.PlanUpgrades()
 
 	if err := plan(t.Context()); err != nil {
 		t.Fatalf("plan: %v", err)
@@ -979,7 +986,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 	}
 	user, track := ids.NewUserId(ids.Real()), ids.NewTrackId()
 	library.Seed(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: domain.TrackPending}})
-	if err := module.Scheduler().Schedule(t.Context(), user, track); err != nil {
+	if err := module.Schedule(t.Context(), user, track); err != nil {
 		t.Fatalf("Schedule: %v", err)
 	}
 	select {
@@ -989,7 +996,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 	}
 	start := clock.Now()
 
-	module.Scheduler().Shutdown(timingtest.CancelAfter(t.Context(), t, 30*time.Second))
+	module.Shutdown(timingtest.CancelAfter(t.Context(), t, 30*time.Second))
 
 	if elapsed := clock.Now().Sub(start); elapsed < time.Second || elapsed > 10*time.Second {
 		t.Errorf("Shutdown returned after %s, want the job's 1s drain budget and then its cancel", elapsed)
@@ -999,7 +1006,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {
 	module := newOfflineModule(t, download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
 
-	plan, every := module.Upgrade()
+	plan, every := module.PlanUpgrades()
 
 	if plan == nil || every != time.Hour {
 		t.Errorf("Upgrade = plan %v, every %v, want a plan every hour", plan != nil, every)

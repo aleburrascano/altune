@@ -53,7 +53,6 @@ var (
 	UpgradableStatuses                 = domain.UpgradableStatuses
 	Transition                         = domain.Transition
 	NewYear                            = domain.NewYear
-	NoopAcquisitionScheduler           = ports.NoopAcquisitionScheduler
 	NewFeaturedArtistResolver          = service.NewFeaturedArtistResolver
 	NewReconcileOrphanedAudioService   = service.NewReconcileOrphanedAudioService
 	NewPostgresTrackRepository         = persistence.NewPostgresTrackRepository

@@ -54,8 +54,6 @@ func (a *routing) mountRoutes(
 	if err != nil {
 		return nil, fmt.Errorf("event stream: %w", err)
 	}
-	downloadRoutes := cat.download.Routes()
-
 	requireAuth := authMiddleware(verifier, a.metrics)
 
 	r.Method(http.MethodGet, "/health", monitoring.NewHealthEndpoint(a.observeWiring.dependencyHealth, buildCommit, clock.Now))
@@ -69,7 +67,7 @@ func (a *routing) mountRoutes(
 				r.Use(requireAuth)
 
 				cat.libraryRoutes.Bounded(r)
-				downloadRoutes.Bounded(r)
+				cat.download.MountRoutes(r)
 				playbackRoutes.Bounded(r)
 				discoveryRoutes.Bounded(r)
 				r.Mount("/telemetry", clientEventRoutes)
@@ -79,7 +77,6 @@ func (a *routing) mountRoutes(
 			r.Use(requireAuth)
 
 			cat.libraryRoutes.LongLived(r)
-			downloadRoutes.LongLived(r)
 			playbackRoutes.LongLived(r)
 			discoveryRoutes.LongLived(r)
 			stream.LongLived(r)

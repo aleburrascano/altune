@@ -15,7 +15,7 @@ type shutdownPlan struct {
 func (a *shutdownPlan) shutdownComponents() shutdown.Components {
 	return shutdown.Components{
 		EventFeed:      shutdown.Of(a.observeWiring.eventFeed),
-		Scheduler:      shutdown.Of(a.download.Scheduler()),
+		Scheduler:      shutdown.Of(a.download),
 		Background:     func(context.Context) { a.jobs.Wait() },
 		LeaderElection: shutdown.Of(a.jobs.Election()),
 		DetachedTasks:  func(ctx context.Context) { a.background.Drain(ctx) },

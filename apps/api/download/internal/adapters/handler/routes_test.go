@@ -18,7 +18,6 @@ import (
 func mountedRoutes(rt handler.Routes) []string {
 	r := chi.NewRouter()
 	rt.Bounded(r)
-	rt.LongLived(r)
 	var mounted []string
 	for _, route := range r.Routes() {
 		mounted = append(mounted, route.Pattern)
@@ -26,7 +25,7 @@ func mountedRoutes(rt handler.Routes) []string {
 	return mounted
 }
 
-func TestRoutes_BoundedMountsReacquireAndRetryAndLongLivedMountsNothing(t *testing.T) {
+func TestRoutes_BoundedMountsReacquireAndRetry(t *testing.T) {
 	repo := memory.NewLedger()
 	store := memory.MustNewCooldownStore(clock.Now)
 	rt := handler.NewRoutes(
@@ -44,11 +43,6 @@ func TestRoutes_BoundedMountsReacquireAndRetryAndLongLivedMountsNothing(t *testi
 		if !want[pattern] {
 			t.Errorf("mounted %q, want only %v", pattern, want)
 		}
-	}
-	r := chi.NewRouter()
-	rt.LongLived(r)
-	if len(r.Routes()) != 0 {
-		t.Errorf("LongLived mounted %v, want none", r.Routes())
 	}
 }
 

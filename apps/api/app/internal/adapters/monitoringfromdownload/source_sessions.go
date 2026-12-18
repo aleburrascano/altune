@@ -1,13 +1,14 @@
 package monitoringfromdownload
 
 import (
+	"altune/api/download"
 	"altune/api/platform/monitoring"
 	"context"
 	"time"
 )
 
 type YouTubeSessionSource interface {
-	YouTubeSignedOutSince(ctx context.Context) (time.Time, bool)
+	Status(ctx context.Context) download.Status
 }
 
 type sourceSessions struct {
@@ -19,5 +20,6 @@ func NewSourceSessions(source YouTubeSessionSource) monitoring.SourceSessions {
 }
 
 func (s sourceSessions) YouTubeSignedOutSince(ctx context.Context) (time.Time, bool) {
-	return s.source.YouTubeSignedOutSince(ctx)
+	status := s.source.Status(ctx)
+	return status.YouTubeSignedOutSince, status.YouTubeSignedOut
 }

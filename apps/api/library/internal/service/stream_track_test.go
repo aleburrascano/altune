@@ -3,7 +3,6 @@ package service_test
 import (
 	"altune/api/library/internal/adapters/memory"
 	"altune/api/library/internal/domain"
-	"altune/api/library/internal/ports"
 	"altune/api/library/internal/service"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
@@ -168,7 +167,7 @@ func TestStreamTrackService_NoRecoveryMetricOnHealthyStream(t *testing.T) {
 	store := memory.NewAudioStore()
 	store.Seed("audio/ok.opus", []byte("data"))
 	metrics := &memory.Metrics{}
-	svc := service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), metrics, service.AlwaysEnabled, clock.Now)
+	svc := service.NewStreamTrackService(repo, store, &memory.Scheduler{}, metrics, service.AlwaysEnabled, clock.Now)
 
 	if _, err := svc.Execute(ctx, userId, track.ID()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -318,10 +317,10 @@ func TestNewStreamTrackService_RefusesAMissingCollaborator(t *testing.T) {
 			service.NewStreamTrackService(repo, store, nil, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 		},
 		"no metrics": func() {
-			service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), nil, service.AlwaysEnabled, clock.Now)
+			service.NewStreamTrackService(repo, store, &memory.Scheduler{}, nil, service.AlwaysEnabled, clock.Now)
 		},
 		"no recovery switch": func() {
-			service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, nil, clock.Now)
+			service.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, nil, clock.Now)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

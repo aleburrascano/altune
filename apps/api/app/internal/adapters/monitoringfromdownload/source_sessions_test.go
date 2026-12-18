@@ -2,6 +2,7 @@ package monitoringfromdownload_test
 
 import (
 	"altune/api/app/internal/adapters/monitoringfromdownload"
+	"altune/api/download"
 	"context"
 	"testing"
 	"time"
@@ -12,11 +13,11 @@ type fakeSessions struct {
 	signedOut bool
 }
 
-func (f fakeSessions) YouTubeSignedOutSince(context.Context) (time.Time, bool) {
-	return f.since, f.signedOut
+func (f fakeSessions) Status(context.Context) download.Status {
+	return download.Status{YouTubeSignedOutSince: f.since, YouTubeSignedOut: f.signedOut}
 }
 
-func TestSourceSessions_PassesTheSignedOutMomentThrough(t *testing.T) {
+func TestSourceSessions_ReadsTheSignedOutMomentFromTheDownloadStatus(t *testing.T) {
 	since := time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)
 
 	got, signedOut := monitoringfromdownload.NewSourceSessions(fakeSessions{since: since, signedOut: true}).YouTubeSignedOutSince(t.Context())

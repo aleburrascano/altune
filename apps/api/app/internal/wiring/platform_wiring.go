@@ -179,10 +179,7 @@ func mountObserve(r chi.Router, verifier auth.TokenVerifier, metrics *telemetry.
 }
 
 func (a *observeWiring) observeAcquisition() monitoring.AcquisitionReader {
-	if !a.download.On() {
-		return nil
-	}
-	return monitoringfromdownload.NewAcquisitionReader(a.download.Scheduler())
+	return monitoringfromdownload.NewAcquisitionReader(a.download)
 }
 
 func (a *observeWiring) liveSources() monitoring.LiveSources {

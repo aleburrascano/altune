@@ -4,6 +4,7 @@ import (
 	"altune/api/library"
 	"altune/api/library/librarytest"
 	"altune/api/shared/events"
+	"altune/api/shared/ids"
 	"altune/api/shared/telemetry"
 	"context"
 	"errors"
@@ -23,6 +24,10 @@ func (noLinks) PresignGet(context.Context, string, time.Duration) (string, error
 	return "", errors.New("no links")
 }
 
+type noScheduler struct{}
+
+func (noScheduler) Schedule(context.Context, ids.UserId, ids.TrackId) error { return nil }
+
 func completeDeps(t *testing.T) library.Deps {
 	t.Helper()
 	pool, err := pgxpool.New(t.Context(), "postgres://library@127.0.0.1:1/library?connect_timeout=1")
@@ -35,7 +40,7 @@ func completeDeps(t *testing.T) library.Deps {
 		DB:             pool,
 		DBMetrics:      metrics,
 		Events:         events.NoopPublisher(),
-		Scheduler:      library.NoopAcquisitionScheduler(),
+		Scheduler:      noScheduler{},
 		AudioLinks:     noLinks{},
 		AudioMetrics:   &librarytest.Metrics{},
 		StreamRecovery: func() bool { return false },

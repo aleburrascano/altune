@@ -128,7 +128,7 @@ func (a *jobStarter) startAcquisitionRequeue(ctx context.Context, module *downlo
 }
 
 func (a *jobStarter) startAcquisitionUpgrade(ctx context.Context, module *download.Module) {
-	plan, interval := module.Upgrade()
+	plan, interval := module.PlanUpgrades()
 	if plan == nil {
 		return
 	}

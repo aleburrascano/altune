@@ -20,6 +20,7 @@ import (
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
+	"altune/api/shared/ids"
 	"altune/api/shared/random"
 	"context"
 	"errors"
@@ -28,6 +29,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	goredis "github.com/redis/go-redis/v9"
 )
 
@@ -112,9 +114,24 @@ func (d Deps) validate() error {
 	return nil
 }
 
+type downloads interface {
+	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
+	Status(ctx context.Context) domain.SchedulerStatus
+	Shutdown(ctx context.Context)
+}
+
+type downloadsOff struct{}
+
+func (downloadsOff) Schedule(context.Context, ids.UserId, ids.TrackId) error { return nil }
+
+func (downloadsOff) Status(context.Context) domain.SchedulerStatus { return domain.SchedulerStatus{} }
+
+func (downloadsOff) Shutdown(context.Context) {}
+
 type Module struct {
 	routes         handler.Routes
-	scheduler      *service.BackgroundAcquisitionScheduler
+	downloads      downloads
+	requeue        func(context.Context) error
 	plan           func(context.Context) error
 	planEvery      time.Duration
 	checks         []service.Check
@@ -136,19 +153,30 @@ func (m *Module) RelayPipelineEvents() (run func(context.Context) error, every t
 }
 
 func (m *Module) RequeueUnqueued() (run func(context.Context) error, every time.Duration) {
-	if m.scheduler == nil {
+	if m.requeue == nil {
 		return nil, 0
 	}
-	return service.RequeueUnqueuedTracks(m.unqueued, m.scheduler, clock.Now), requeueUnqueuedEvery
+	return m.requeue, requeueUnqueuedEvery
 }
 
-func (m *Module) Routes() handler.Routes { return m.routes }
+func (m *Module) MountRoutes(r chi.Router) { m.routes.Bounded(r) }
 
-func (m *Module) On() bool { return m.scheduler != nil }
+func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+	if err := m.downloads.Schedule(ctx, userId, trackId); err != nil {
+		return fmt.Errorf("schedule the download of track %s: %w", trackId, err)
+	}
+	return nil
+}
 
-func (m *Module) Scheduler() *service.BackgroundAcquisitionScheduler { return m.scheduler }
+func (m *Module) Status(ctx context.Context) domain.SchedulerStatus {
+	status := m.downloads.Status(ctx)
+	status.YouTubeSignedOutSince, status.YouTubeSignedOut = m.signedOutSince(ctx)
+	return status
+}
 
-func (m *Module) Upgrade() (plan func(context.Context) error, every time.Duration) {
+func (m *Module) Shutdown(ctx context.Context) { m.downloads.Shutdown(ctx) }
+
+func (m *Module) PlanUpgrades() (plan func(context.Context) error, every time.Duration) {
 	return m.plan, m.planEvery
 }
 
@@ -159,10 +187,6 @@ func (m *Module) CheckSources(ctx context.Context) error {
 		return fmt.Errorf("run source canary checks: %w", err)
 	}
 	return nil
-}
-
-func (m *Module) YouTubeSignedOutSince(ctx context.Context) (time.Time, bool) {
-	return m.signedOutSince(ctx)
 }
 
 func (m *Module) PruneAcquisitionRows(ctx context.Context) error {
@@ -192,6 +216,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		return nil, fmt.Errorf("build the pipeline event relay: %w", err)
 	}
 	m := &Module{
+		downloads:  downloadsOff{},
 		relay:      relay,
 		sentEvents: outbox,
 		checks: sourceChecks(sourceProbes{
@@ -357,18 +382,20 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	if err != nil {
 		return nil, err
 	}
-	m.scheduler = service.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, clock.Now,
+	scheduler := service.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, clock.Now,
 		schedulerPorts(d, ledger, lane, skips, health, tools),
 		service.SchedulerSettings{
 			Paused:      cfg.AcquisitionPaused,
 			DrainBudget: time.Duration(cfg.AcquisitionDrainBudgetSeconds) * time.Second,
 		},
 	)
+	m.downloads = scheduler
+	m.requeue = service.RequeueUnqueuedTracks(m.unqueued, scheduler, clock.Now)
 	m.routes = handler.NewRoutes(
-		handler.NewRetryHandler(ledger, m.scheduler, service.NewRetryAdmission(d.Database.Cooldowns())),
-		handler.NewReacquireHandler(ledger, m.scheduler, service.NewReacquireAdmission(d.Database.Cooldowns())),
+		handler.NewRetryHandler(ledger, scheduler, service.NewRetryAdmission(d.Database.Cooldowns())),
+		handler.NewReacquireHandler(ledger, scheduler, service.NewReacquireAdmission(d.Database.Cooldowns())),
 	)
-	m.plan = service.NewReplacementPlanner(upgrades, m.scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter).
+	m.plan = service.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter).
 		CheckingUploads().UpgradingFrom(d.Library).RescuingLowBitrate(cfg.AcquisitionLowBitrateFloorKbps).PlanNext
 	m.planEvery = service.PlanInterval(cfg.AcquisitionUpgradePerHour)
 	return m, nil

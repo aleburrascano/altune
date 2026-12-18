@@ -108,7 +108,7 @@ func newAudioRig(now func() time.Time) *audioRig {
 	store := &countingAudioStore{AudioStore: memory.NewAudioStore()}
 	r := chi.NewRouter()
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(r)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(r)
 	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, now, &librarytest.Metrics{}), now, handler.AudioURLSettings{}).Routes(r)
 	return &audioRig{router: r, store: store, repo: repo}
 }
