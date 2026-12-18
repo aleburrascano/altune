@@ -297,3 +297,93 @@ struct KindTitleTests {
         #expect(HitKind.other.noneFoundText == nil)
     }
 }
+
+extension CoreTests {
+    @Test(
+        "a new track keeps 16 sources whole and drops the 17th",
+        arguments: [(sent: 15, kept: 15), (sent: 16, kept: 16), (sent: 17, kept: 16)]
+    )
+    func newTrackSourceEdge(sent: Int, kept: Int) {
+        let sources = (1...sent).map { HitSource(provider: "deezer", externalID: "id\($0)") }
+
+        let track = NewTrack(hit: Hit(kind: .track, title: "x", sources: sources))
+
+        #expect(track.sources == Array(sources.prefix(kept)))
+    }
+
+    @Test(
+        "each save state explains where the track stands",
+        arguments: [
+            (SaveState.add, "Not in your library yet. Save it to download it."),
+            (.saving, "Downloading to your library…"),
+            (.ready, "In your library."),
+            (.unknown, "In your library."),
+            (.failed, "The download failed. Press Retry to try again."),
+        ]
+    )
+    func saveStateExplanation(state: SaveState, text: String) {
+        #expect(state.explanation == text)
+    }
+
+    @Test("a row's list id comes from its kind, first source and place, or its title with none")
+    func listID() {
+        let sourced = Fixture.track("t1")
+        let bare = Hit(kind: .album, title: "Discovery")
+
+        #expect(sourced.listID(at: 3) == "track-deezer-t1-3")
+        #expect(sourced.listID(at: 4) != sourced.listID(at: 3))
+        #expect(bare.listID(at: 0) == "album-none-Discovery-0-0")
+    }
+
+    @Test(
+        "a duration reads as minutes and two-digit seconds for any length",
+        arguments: Seeded.numbers(seed: 60, count: 60, in: -100...20000)
+    )
+    func durationProperties(seconds: Int) throws {
+        let parts = Format.duration(seconds: seconds).split(separator: ":")
+
+        try #require(parts.count == 2)
+        let minutes = try #require(Int(parts[0]))
+        let rest = try #require(Int(parts[1]))
+        #expect(parts[1].count == 2)
+        #expect(rest < 60)
+        #expect(minutes * 60 + rest == max(0, seconds))
+    }
+
+    @Test(
+        "a next page may start at offset 200 but not past it",
+        arguments: [
+            (lastOffset: 199, next: 200 as Int?),
+            (lastOffset: 200, next: nil),
+        ]
+    )
+    func nextPageOffsetEdge(lastOffset: Int, next: Int?) {
+        let page = Fixture.page([Fixture.track("t1")], offset: lastOffset, hasMore: true)
+
+        #expect(NextPage.after([page])?.offset == next)
+    }
+
+    @Test(
+        "following next pages never skips or repeats a result and stops by the caps",
+        arguments: Seeded.numbers(seed: 25, count: 40, in: 0...600)
+    )
+    func nextPageProperties(total: Int) {
+        var pages: [SearchPage] = []
+        var request = NextPage.firstRequest(query: "daft")
+        while true {
+            let count = min(request.limit, max(0, total - request.offset))
+            let results = (0..<count).map { Fixture.track("t\(request.offset + $0)") }
+            pages.append(
+                Fixture.page(
+                    results, offset: request.offset, hasMore: request.offset + count < total))
+            guard let next = NextPage.after(pages) else { break }
+            request = next.request(query: "daft")
+        }
+
+        let offsets = pages.map(\.offset)
+        #expect(offsets == offsets.indices.map { $0 * NextPage.pageSize })
+        #expect(pages.count <= NextPage.maximumPages)
+        #expect((offsets.last ?? 0) <= NextPage.maximumOffset)
+        #expect(pages.allResults.count == min(total, NextPage.maximumOffset + NextPage.pageSize))
+    }
+}
