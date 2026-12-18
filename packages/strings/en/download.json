@@ -108,16 +108,6 @@
     "platforms": ["web"],
     "why": "iOS shows the server's failure message that the track list carries"
   },
-  "download.failure.error.status": {
-    "text": "The download hit an error",
-    "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
-  },
-  "download.failure.interrupted.status": {
-    "text": "The download was interrupted",
-    "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
-  },
   "download.failure.refused.status": {
     "text": "Too busy to get this song. Try again.",
     "platforms": ["web"],

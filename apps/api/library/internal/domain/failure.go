@@ -7,16 +7,14 @@ import (
 type FailureCode = music.FailureCode
 
 const (
-	FailureNoMatchFound           = music.FailureNoMatchFound
-	FailureNoConfidentMatch       = music.FailureNoConfidentMatch
-	FailureSourceUnavailable      = music.FailureSourceUnavailable
-	FailureDownloadFailed         = music.FailureDownloadFailed
-	FailureStorageFailed          = music.FailureStorageFailed
-	FailureAcquisitionCancelled   = music.FailureAcquisitionCancelled
-	FailureAcquisitionFailed      = music.FailureAcquisitionFailed
-	FailureYtdlpError             = music.FailureYtdlpError
-	FailureAcquisitionInterrupted = music.FailureAcquisitionInterrupted
-	FailureAcquisitionRefused     = music.FailureAcquisitionRefused
+	FailureNoMatchFound         = music.FailureNoMatchFound
+	FailureNoConfidentMatch     = music.FailureNoConfidentMatch
+	FailureSourceUnavailable    = music.FailureSourceUnavailable
+	FailureDownloadFailed       = music.FailureDownloadFailed
+	FailureStorageFailed        = music.FailureStorageFailed
+	FailureAcquisitionCancelled = music.FailureAcquisitionCancelled
+	FailureAcquisitionFailed    = music.FailureAcquisitionFailed
+	FailureAcquisitionRefused   = music.FailureAcquisitionRefused
 )
 
 const FailureDetailSeparator = music.FailureDetailSeparator

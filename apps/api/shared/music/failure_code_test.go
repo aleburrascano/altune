@@ -52,7 +52,7 @@ func TestFailureMessage_SplitsCodeFromDetail(t *testing.T) {
 	}{
 		{"code only", "download_failed", "Download failed"},
 		{"code plus summary", "download_failed: all 2 candidates rejected", "Download failed"},
-		{"unknown code", "mystery: x", "Couldn't get this track"},
+		{"unknown code, as an older version could store", "ytdlp_error: x", "Couldn't get this track"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

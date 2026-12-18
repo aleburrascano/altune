@@ -912,14 +912,8 @@ export const strings = {
       downloadFailed: {
         status: 'The download failed',
       },
-      error: {
-        status: 'The download hit an error',
-      },
       generic: {
         status: "Couldn't get this song",
-      },
-      interrupted: {
-        status: 'The download was interrupted',
       },
       noMatch: {
         status: "Couldn't find this song",

@@ -32,10 +32,6 @@ export function failureText(reason: string): string {
       return strings.download.failure.storageFailed.status;
     case 'acquisition_cancelled':
       return strings.download.failure.cancelled.status;
-    case 'ytdlp_error':
-      return strings.download.failure.error.status;
-    case 'acquisition_interrupted':
-      return strings.download.failure.interrupted.status;
     case 'acquisition_refused':
       return strings.download.failure.refused.status;
     default:
