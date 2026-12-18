@@ -141,7 +141,7 @@ struct OpenAPIDetailServerTests {
         let page = try await servers(transport).detail.libraryTracks(.artist(identityKey: "key-r"))
 
         #expect(transport.requests.first?.query == ["artist_key": "key-r", "limit": "100"])
-        #expect(page == LibraryTrackPage(items: [], total: 0, hasMore: false))
+        #expect(page == LibraryTrackPage(items: [], total: 0))
     }
 
     @Test("a library track with a status the app does not know reads as downloading")

@@ -129,7 +129,7 @@ public actor FakeDetailServer: DetailServer {
         UnreleasedList(items: [], isPending: false)
     )
     public var libraryReply: Result<LibraryTrackPage, RequestFailure> = .success(
-        LibraryTrackPage(items: [], total: 0, hasMore: false)
+        LibraryTrackPage(items: [], total: 0)
     )
     public var releaseYearReply: Result<Int?, RequestFailure> = .success(nil)
     public var guestArtistsReply: Result<[String], RequestFailure> = .success([])

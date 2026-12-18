@@ -54,7 +54,7 @@ struct OpenAPISearchServer: SearchServer {
         let wire = try await api.call {
             try await api.client.getV1DiscoverySearchHistory(input).ok.body.json
         }
-        return wire.items.map { HistoryEntry(query: $0.query, executedAt: $0.executedAt) }
+        return wire.items.map { HistoryEntry(query: $0.query) }
     }
 
     func record(query: String) async throws(RequestFailure) {

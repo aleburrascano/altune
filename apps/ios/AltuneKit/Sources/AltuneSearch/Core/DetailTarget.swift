@@ -13,10 +13,6 @@ public enum DetailKind: String, Equatable, Hashable, Sendable {
             return .artist
         }
     }
-
-    package var singularTitle: String {
-        hitKind.singularTitle
-    }
 }
 
 public struct DetailTarget: Equatable, Hashable, Sendable {

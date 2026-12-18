@@ -94,8 +94,7 @@ struct OpenAPIDetailServer: DetailServer {
         let wire = try await api.call { try await api.client.getV1Tracks(input).ok.body.json }
         return LibraryTrackPage(
             items: wire.items.map(WireMapping.libraryTrack),
-            total: wire.total,
-            hasMore: wire.hasMore
+            total: wire.total
         )
     }
 

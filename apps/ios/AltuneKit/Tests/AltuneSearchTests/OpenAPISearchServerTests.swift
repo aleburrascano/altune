@@ -232,7 +232,7 @@ extension OpenAPISearchServerTests {
         try await server.record(query: "daft punk")
         try await server.clearHistory()
 
-        #expect(entries == [HistoryEntry(query: "daft", executedAt: "2026-12-01")])
+        #expect(entries == [HistoryEntry(query: "daft")])
         let sent = transport.requests
         #expect(sent.map(\.method) == ["GET", "POST", "DELETE"])
         #expect(sent.map(\.path) == Array(repeating: "/v1/discovery/search-history", count: 3))
@@ -249,7 +249,7 @@ extension OpenAPISearchServerTests {
         let hits = try await servers(transport).search.unreleased(matching: "daft")
 
         #expect(hits.first?.artistName == "Daft Punk")
-        #expect(hits.first?.versionCount == 2)
+        #expect(hits.first?.versions.count == 2)
         #expect(hits.first?.openURL == URL(string: "https://open.test/leak"))
         #expect(hits.first?.offStreaming == true)
         #expect(transport.requests.first?.method == "GET")

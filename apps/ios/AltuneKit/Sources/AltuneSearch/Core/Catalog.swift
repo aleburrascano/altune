@@ -20,11 +20,9 @@ public struct Suggestion: Equatable, Sendable {
 
 public struct HistoryEntry: Equatable, Sendable {
     public let query: String
-    package let executedAt: String
 
-    package init(query: String, executedAt: String) {
+    package init(query: String) {
         self.query = query
-        self.executedAt = executedAt
     }
 }
 
@@ -188,10 +186,6 @@ public struct UnreleasedHit: Equatable, Sendable {
         self.openHost = openHost
         self.offStreaming = offStreaming
     }
-
-    package var versionCount: Int {
-        versions.count
-    }
 }
 
 public struct UnreleasedList: Equatable, Sendable {
@@ -232,12 +226,10 @@ public struct LibraryTrack: Equatable, Sendable {
 public struct LibraryTrackPage: Equatable, Sendable {
     public let items: [LibraryTrack]
     public let total: Int
-    public let hasMore: Bool
 
-    package init(items: [LibraryTrack], total: Int, hasMore: Bool) {
+    package init(items: [LibraryTrack], total: Int) {
         self.items = items
         self.total = total
-        self.hasMore = hasMore
     }
 }
 

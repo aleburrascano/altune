@@ -145,7 +145,6 @@ public struct SearchPage: Equatable, Sendable {
     public let query: String
     public let offset: Int
     public let hasMore: Bool
-    public let total: Int
     public let isPartial: Bool
     public let searchID: String?
     package let correctedQuery: String?
@@ -158,7 +157,6 @@ public struct SearchPage: Equatable, Sendable {
         query: String,
         offset: Int = 0,
         hasMore: Bool = false,
-        total: Int? = nil,
         isPartial: Bool = false,
         searchID: String? = nil,
         correctedQuery: String? = nil,
@@ -170,7 +168,6 @@ public struct SearchPage: Equatable, Sendable {
         self.query = query
         self.offset = offset
         self.hasMore = hasMore
-        self.total = total ?? results.count
         self.isPartial = isPartial
         self.searchID = searchID
         self.correctedQuery = correctedQuery

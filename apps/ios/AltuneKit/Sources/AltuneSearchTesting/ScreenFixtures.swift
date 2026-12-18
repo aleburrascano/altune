@@ -96,7 +96,7 @@ struct CannedSearchServer: SearchServer {
     }
 
     func history() async throws(RequestFailure) -> [HistoryEntry] {
-        ScreenFixtures.recentQueries.map { HistoryEntry(query: $0, executedAt: "2026-12-01") }
+        ScreenFixtures.recentQueries.map { HistoryEntry(query: $0) }
     }
 
     func record(query: String) async throws(RequestFailure) {}
@@ -152,7 +152,7 @@ struct CannedDetailServer: DetailServer {
                 id: "u2", title: "One More Time", artist: ScreenFixtures.artistName,
                 album: ScreenFixtures.albumTitle, durationSeconds: 320, status: .pending),
         ]
-        return LibraryTrackPage(items: items, total: items.count, hasMore: false)
+        return LibraryTrackPage(items: items, total: items.count)
     }
 
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {

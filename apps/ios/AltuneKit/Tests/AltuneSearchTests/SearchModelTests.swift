@@ -129,7 +129,7 @@ struct SearchModelTests {
     func submitRecords() async {
         let model = rig.searchModel()
         await answer(with: [Fixture.track("t1")])
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "2026-12-01")] }
+        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
 
         await model.submit("  daft   punk ")
 
@@ -138,7 +138,7 @@ struct SearchModelTests {
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(
             model.recent.entries
-                == .loaded([HistoryEntry(query: "daft punk", executedAt: "2026-12-01")]))
+                == .loaded([HistoryEntry(query: "daft punk")]))
         #expect(model.results?.view == .results)
     }
 
@@ -210,8 +210,8 @@ struct SearchModelTests {
     func recentSearchesLoad() async {
         let model = rig.searchModel()
         let entries = [
-            HistoryEntry(query: "daft punk", executedAt: "2026-12-01"),
-            HistoryEntry(query: "justice", executedAt: "2026-11-30"),
+            HistoryEntry(query: "daft punk"),
+            HistoryEntry(query: "justice"),
         ]
         await rig.search.onHistory { entries }
 
@@ -236,17 +236,17 @@ struct SearchModelTests {
         await model.appear()
         #expect(model.recent.entries == .failed(.refused(.server)))
 
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
+        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
         await model.recent.reload()
 
         #expect(
-            model.recent.entries == .loaded([HistoryEntry(query: "daft punk", executedAt: "now")]))
+            model.recent.entries == .loaded([HistoryEntry(query: "daft punk")]))
     }
 
     @Test("clearing the history empties the list at once and asks the server")
     func clearHistory() async {
         let model = rig.searchModel()
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
+        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
         await model.appear()
         await rig.search.onHistory { [] }
 
@@ -260,7 +260,7 @@ struct SearchModelTests {
     @Test("a history the server would not clear comes back, with the reason")
     func clearHistoryFails() async {
         let model = rig.searchModel()
-        let entry = HistoryEntry(query: "daft punk", executedAt: "now")
+        let entry = HistoryEntry(query: "daft punk")
         await rig.search.onHistory { [entry] }
         await model.appear()
         await rig.search.onClear { .failure(.timedOut) }
@@ -277,7 +277,7 @@ struct SearchModelTests {
     @Test("a second clear while the first is running sends nothing")
     func clearHistoryOnce() async throws {
         let model = rig.searchModel()
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
+        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
         await model.appear()
         let gate = Gate()
         await rig.search.onClear { await gate.pass() }

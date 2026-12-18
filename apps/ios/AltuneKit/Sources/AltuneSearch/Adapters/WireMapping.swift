@@ -9,7 +9,6 @@ enum WireMapping {
             query: wire.query,
             offset: wire.offset,
             hasMore: wire.hasMore,
-            total: wire.total,
             isPartial: wire.partial,
             searchID: wire.searchId.isEmpty ? nil : wire.searchId,
             correctedQuery: wire.correctedQuery,

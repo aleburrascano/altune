@@ -209,7 +209,7 @@ extension DetailModelTests {
                     id: "u1", title: "Song", artist: "Daft Punk", album: nil, durationSeconds: 245,
                     status: .ready)
             ],
-            total: 1, hasMore: false)
+            total: 1)
         await rig.detail.set(library: .success(owned))
         let model = rig.feature.makeAlbumDetail(try target(album))
 

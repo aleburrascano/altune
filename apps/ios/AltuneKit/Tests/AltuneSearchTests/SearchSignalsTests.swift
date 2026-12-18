@@ -245,7 +245,7 @@ struct SearchSignalsTests {
     @Test("[discover.recent.clear] clearing the history tells the port what is read back")
     func historyReadAfterClear() async {
         let model = feature.makeSearchModel()
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
+        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
         await model.appear()
         await rig.search.onHistory { [] }
 
