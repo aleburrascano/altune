@@ -1,6 +1,6 @@
 `playback` holds the queue snapshot a user resumes playback from.
 
-It hides how snapshots are ordered: each save is stamped with the database clock minus how long its request waited, so a slow save never replaces a newer one, and an erased queue refuses any save stamped before the erasure, so a save still in flight cannot bring back a deleted account's queue.
+It hides how snapshots are ordered: each save is stamped with the database clock minus how long its request waited, so a slow save never replaces a newer one, and an erased queue refuses any save stamped before the erasure or within one database call's timeout after it, so a save still in flight cannot bring back a deleted account's queue.
 
 ## Must not
 
