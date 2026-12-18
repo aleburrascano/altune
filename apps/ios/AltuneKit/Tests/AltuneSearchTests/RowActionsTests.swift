@@ -361,3 +361,39 @@ extension RowActionsTests {
         }
     }
 }
+
+extension RowActionsTests {
+    @Test("a refused favourite goes back before the list is read again")
+    func favouriteRevertsAtOnce() async throws {
+        let rows = rig.rowActions()
+        let hit = Fixture.track("t1")
+        await rows.loadFavorites()
+        await rig.favorites.failChanges(with: .refused(.server))
+        let reload = Gate()
+        await rig.favorites.holdNextList(behind: reload)
+
+        let toggle = Task { await rows.toggleFavorite(hit) }
+        try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
+
+        #expect(!rows.isFavorite(hit))
+        await reload.open()
+        await toggle.value
+    }
+
+    @Test("two tracks with the same name are saved apart by their identity")
+    func savesApartByIdentity() async throws {
+        let rows = rig.rowActions()
+        let first = Fixture.track("t1", title: "Same")
+        let second = Fixture.track("t2", title: "Same")
+        let gate = Gate()
+        await rig.library.hold(behind: gate)
+
+        let saving = Task { await rows.save(first) }
+        try await rig.library.log.waitForCalls(1)
+
+        #expect(!rows.isSaving(second))
+        #expect(rows.canSave(second))
+        await gate.open()
+        await saving.value
+    }
+}

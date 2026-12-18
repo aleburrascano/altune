@@ -1,0 +1,78 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneTestSupport
+import Testing
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct ResultsRefreshTests {
+    let rig = Rig()
+
+    private func results(for query: String = "daft") async -> ResultsModel? {
+        let model = rig.searchModel()
+        await model.submit(query)
+        return model.results
+    }
+
+    @Test("a look again reads as many pages as were shown, in order")
+    func refreshReadsEveryShownPage() async throws {
+        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+        await rig.search.onSearch { $0.offset == 0 ? first : second }
+        let model = try #require(await results())
+        await model.loadMore()
+
+        await model.refresh()
+
+        #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
+        let offsets = await rig.search.log.calls.compactMap { call -> Int? in
+            if case .search(let request) = call { return request.offset }
+            return nil
+        }
+        #expect(offsets == [0, 1, 0, 1])
+    }
+
+    @Test("a page loaded while a look again is running is kept when the look ends")
+    func refreshKeepsAPageLoadedMeanwhile() async throws {
+        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+        await rig.search.onSearch { $0.offset == 0 ? first : second }
+        let model = try #require(await results())
+        let gate = Gate()
+        await rig.search.onSearch { request in
+            guard request.offset == 0 else { return second }
+            await gate.pass()
+            return first
+        }
+
+        let looking = Task { await model.refresh() }
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
+        await model.loadMore()
+        #expect(model.hits.count == 2)
+        await gate.open()
+        await looking.value
+
+        withKnownIssue("ResultsModel.refresh replaces the pages and drops one loaded meanwhile") {
+            #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
+        }
+    }
+
+    @Test("a second look again while one is running sends nothing")
+    func refreshOnce() async throws {
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
+        let model = try #require(await results())
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([Fixture.track("t1")])
+        }
+
+        let looking = Task { await model.refresh() }
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
+        await model.refresh()
+        await gate.open()
+        await looking.value
+
+        #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
+    }
+}

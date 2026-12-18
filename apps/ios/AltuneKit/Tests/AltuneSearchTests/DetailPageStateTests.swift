@@ -127,3 +127,20 @@ struct DetailPageStateTests {
         }
     }
 }
+
+extension DetailPageStateTests {
+    @Test("an album whose tracks cannot be read again keeps the tracks it showed")
+    func failedRefreshKeepsTheTracks() async throws {
+        let album = Fixture.album("a1")
+        let tracks = [Fixture.track("t1")]
+        await answer(with: [album])
+        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        let model = rig.feature.makeAlbumDetail(try target(album))
+        await model.load()
+        await rig.detail.set(albumTracks: .failure(.timedOut))
+
+        await model.refresh()
+
+        #expect(model.tracksView == .items(tracks))
+    }
+}

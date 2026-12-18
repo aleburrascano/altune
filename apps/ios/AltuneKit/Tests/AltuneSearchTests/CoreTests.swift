@@ -35,6 +35,8 @@ struct CoreTests {
         #expect(Fixture.track("t1", preview: true).canPlay)
         #expect(!Fixture.track("t1").canPlay)
         #expect(!Fixture.album("a1").canPlay)
+        let preview = URL(string: "https://p.test/a.mp3")
+        #expect(!Hit(kind: .album, title: "a", previewURL: preview).canPlay)
     }
 
     @Test(
@@ -145,7 +147,7 @@ struct CoreTests {
         let sources = (1...20).map { HitSource(provider: "deezer", externalID: "id\($0)") }
         let hit = Hit(
             kind: .track, title: "One More Time", subtitle: "Daft Punk",
-            sources: sources + [HitSource(provider: "itunes", externalID: "")],
+            sources: [HitSource(provider: "itunes", externalID: "")] + sources,
             year: 2000, durationSeconds: 320, explicit: false, album: "Discovery", isrc: "FR1",
             genre: "House", mbid: "mb", trackNumber: 1, featuredArtists: ["Romanthony"])
 

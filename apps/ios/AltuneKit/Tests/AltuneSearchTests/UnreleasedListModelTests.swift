@@ -197,6 +197,7 @@ struct UnreleasedListModelTests {
         #expect(!model.isStillFinding)
         #expect(rig.clock.pendingDeadlines.isEmpty)
         #expect(await unreleasedCalls().count == UnreleasedQuery.maximumPendingPolls + 1)
+        #expect(UnreleasedQuery.maximumPendingPolls == 18)
 
         await model.checkAgain()
 

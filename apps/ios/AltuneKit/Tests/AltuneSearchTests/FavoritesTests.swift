@@ -217,3 +217,12 @@ struct FavoritesTests {
         #expect(ref.section == .playlist)
     }
 }
+
+extension FavoritesTests {
+    @Test("a favourite with a source but a name too short to find again opens a search")
+    func shortNameOpensSearch() {
+        let opening = Self.entry("A", .album, source: Self.source).opening
+
+        #expect(opening == .search("A"))
+    }
+}

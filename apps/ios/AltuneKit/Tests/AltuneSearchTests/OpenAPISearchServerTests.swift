@@ -368,3 +368,25 @@ extension OpenAPISearchServerTests {
         #expect(result == .unreadableReply)
     }
 }
+
+extension OpenAPISearchServerTests {
+    @Test("an empty search id from the server is no search id")
+    func emptySearchID() async throws {
+        let body = Json.page([]).replacingOccurrences(
+            of: "\"search_id\":\"s1\"", with: "\"search_id\":\"\"")
+        let page = try await firstPage(StubTransport(json: body))
+
+        #expect(page.searchID == nil)
+    }
+
+    @Test("a link with a host but a scheme other than http or https is dropped")
+    func unreleasedLinkSchemeIsWebOnly() async throws {
+        let item = Json.unreleased(artist: true).replacingOccurrences(
+            of: "https://open.test/leak", with: "ftp://open.test/leak")
+        let transport = StubTransport(json: "{\"items\":[\(item)]}")
+
+        let hits = try await servers(transport).search.unreleased(matching: "daft")
+
+        #expect(hits.first?.openURL == nil)
+    }
+}
