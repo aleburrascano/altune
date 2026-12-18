@@ -24,11 +24,12 @@ const (
 )
 
 var (
-	ErrBudgetRefused   = errors.New("ytminnertube: the shared budget cannot serve this call before its deadline")
-	errBudgetNeedsHost = errors.New("ytminnertube: a budget needs a redis client")
-	errSleeperRequired = errors.New("ytminnertube: the budget requires a sleeper")
-	errClockRequired   = errors.New("ytminnertube: the budget requires a clock")
-	errSettingsMissing = errors.New("ytminnertube: the budget requires a positive MinInterval and Cooldown")
+	ErrBudgetRefused     = errors.New("youtube music budget: the shared budget cannot serve this call before its deadline")
+	ErrBudgetUnavailable = errors.New("youtube music budget: redis cannot serve the shared budget")
+	errBudgetNeedsHost   = errors.New("youtube music budget: a budget needs a redis client")
+	errSleeperRequired   = errors.New("youtube music budget: the budget requires a sleeper")
+	errClockRequired     = errors.New("youtube music budget: the budget requires a clock")
+	errSettingsMissing   = errors.New("youtube music budget: the budget requires a positive MinInterval and Cooldown")
 )
 
 var reserveScript = goredis.NewScript(`
@@ -86,7 +87,7 @@ func NewBudget(client *goredis.Client, settings Settings, now clock.Func, sleep 
 func (b *Budget) Wait(ctx context.Context) error {
 	reply, err := b.reserve(ctx)
 	if err != nil {
-		return fmt.Errorf("ytminnertube: reserve a slot: %w", err)
+		return fmt.Errorf("%w: reserve a slot: %w", ErrBudgetUnavailable, err)
 	}
 	if reply == refusedWaitMillis {
 		return ErrBudgetRefused
@@ -171,6 +172,6 @@ func (t budgetTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func (t budgetTransport) startCooldown(ctx context.Context) {
 	if err := t.budget.CoolDown(ctx); err != nil {
-		slog.WarnContext(ctx, "ytminnertube: could not start the cooldown after a 403", logging.KeyError, err)
+		slog.WarnContext(ctx, "youtube music budget: could not start the cooldown after a 403", logging.KeyError, err)
 	}
 }

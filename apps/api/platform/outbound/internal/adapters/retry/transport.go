@@ -46,8 +46,9 @@ func New(base http.RoundTripper, pacer *pacing.Pacer, opts Options) (*Transport,
 }
 
 var (
-	ErrPacerRequired   = errors.New("retry transport needs a pacer")
-	ErrOptionsRequired = errors.New("retry transport needs its clock, sleep, jitter and retry recorder, start from SystemOptions")
+	ErrPacerRequired     = errors.New("retry transport needs a pacer")
+	ErrBodyNotReplayable = errors.New("retry transport: the request body cannot be sent again, so the request is not retried")
+	ErrOptionsRequired   = errors.New("retry transport needs its clock, sleep, jitter and retry recorder, start from SystemOptions")
 )
 
 func SystemOptions() Options {
@@ -163,7 +164,7 @@ func rewindBody(req *http.Request) (io.ReadCloser, error) {
 		return req.Body, nil
 	}
 	if req.GetBody == nil {
-		return nil, errors.New("live transport: request body is not replayable for retry")
+		return nil, ErrBodyNotReplayable
 	}
 	body, err := req.GetBody()
 	if err != nil {

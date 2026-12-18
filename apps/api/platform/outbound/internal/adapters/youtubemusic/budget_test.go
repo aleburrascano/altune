@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -75,20 +76,42 @@ func TestBudgetTransport_ReportsWhetherTheTransportItWrapsRetries(t *testing.T) 
 	}
 }
 
-func TestBudget_TwoCallersShareOneBucket(t *testing.T) {
+func frozenBudgets(t *testing.T, settings youtubemusic.Settings, count int) ([]budgetCaller, *[]time.Duration) {
+	t.Helper()
 	server := miniredis.RunT(t)
-	interval := 300 * time.Millisecond
-	app := budgetOn(t, server, youtubemusic.Settings{MinInterval: interval})
-	tool := budgetOn(t, server, youtubemusic.Settings{MinInterval: interval})
+	server.SetTime(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	var asked []time.Duration
+	sleep := func(_ context.Context, d time.Duration) error {
+		asked = append(asked, d)
+		return nil
+	}
+	budgets := make([]budgetCaller, 0, count)
+	for range count {
+		client := goredis.NewClient(&goredis.Options{Addr: server.Addr()})
+		t.Cleanup(func() { _ = client.Close() })
+		budget, err := youtubemusic.NewBudget(client, settings, clock.Now, sleep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		budgets = append(budgets, budget)
+	}
+	return budgets, &asked
+}
 
-	start := clock.Now()
+func TestBudget_TwoCallersShareOneBucket(t *testing.T) {
+	interval := 300 * time.Millisecond
+	budgets, asked := frozenBudgets(t, youtubemusic.Settings{MinInterval: interval, Cooldown: time.Minute}, 2)
+	app, tool := budgets[0], budgets[1]
+
 	for _, caller := range []budgetCaller{app, tool, app, tool} {
 		if err := caller.Wait(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if elapsed := clock.Now().Sub(start); elapsed < 3*interval-50*time.Millisecond {
-		t.Fatalf("four calls from two callers took %v, want at least %v", elapsed, 3*interval)
+
+	want := []time.Duration{0, interval, 2 * interval, 3 * interval}
+	if !slices.Equal(*asked, want) {
+		t.Fatalf("four calls from two callers waited %v, want %v: one bucket for both", *asked, want)
 	}
 }
 
@@ -102,9 +125,8 @@ func TestBudgetTransport_A403MakesTheNextCallWaitForTheCooldown(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	cooldown := 400 * time.Millisecond
-	budget := budgetOn(t, miniredis.RunT(t), youtubemusic.Settings{Cooldown: cooldown})
-	client := &http.Client{Transport: budget.Transport(http.DefaultTransport)}
-
+	budgets, asked := frozenBudgets(t, youtubemusic.Settings{MinInterval: time.Millisecond, Cooldown: cooldown}, 1)
+	client := &http.Client{Transport: budgets[0].Transport(http.DefaultTransport)}
 	get := func() int {
 		resp, err := timingtest.GetVia(t, client, upstream.URL)
 		if err != nil {
@@ -113,13 +135,14 @@ func TestBudgetTransport_A403MakesTheNextCallWaitForTheCooldown(t *testing.T) {
 		_ = resp.Body.Close()
 		return resp.StatusCode
 	}
+
 	if status := get(); status != http.StatusForbidden {
 		t.Fatalf("first status %d, want 403", status)
 	}
-	start := clock.Now()
 	get()
-	if elapsed := clock.Now().Sub(start); elapsed < cooldown-50*time.Millisecond {
-		t.Fatalf("next call went out after %v, want at least %v", elapsed, cooldown)
+
+	if len(*asked) != 2 || (*asked)[1] != cooldown {
+		t.Fatalf("the sleeper was asked for %v, want the second call held for the %v cooldown", *asked, cooldown)
 	}
 }
 
@@ -135,18 +158,30 @@ func TestBudget_RefusesACallThatCannotBeServedBeforeItsDeadline(t *testing.T) {
 	}
 }
 
+type countingBase struct{ calls int }
+
+func (c *countingBase) RoundTrip(req *http.Request) (*http.Response, error) {
+	c.calls++
+	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
+}
+
 func TestBudgetTransport_FailsClosedWhenRedisIsDown(t *testing.T) {
 	server := miniredis.RunT(t)
 	budget := budgetOn(t, server, youtubemusic.Settings{})
 	server.Close()
-	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		t.Error("the upstream was called without a budget")
-	}))
-	t.Cleanup(upstream.Close)
-	client := &http.Client{Transport: budget.Transport(nil)}
-	if resp, err := timingtest.GetVia(t, client, upstream.URL); err == nil {
+	base := &countingBase{}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://music.youtube.com/youtubei/v1/search", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := budget.Transport(base).RoundTrip(req)
+	if resp != nil {
 		_ = resp.Body.Close()
-		t.Fatal("expected an error with redis down")
+	}
+
+	if !errors.Is(err, youtubemusic.ErrBudgetUnavailable) || base.calls != 0 {
+		t.Fatalf("with redis down err = %v and %d calls went out, want ErrBudgetUnavailable and none", err, base.calls)
 	}
 }
 

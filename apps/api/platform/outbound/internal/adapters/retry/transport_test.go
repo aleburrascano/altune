@@ -531,9 +531,11 @@ func TestTransport_RetryRefusesUnreplayableBody(t *testing.T) {
 	}
 
 	resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(req)
-	if err == nil {
+	if resp != nil {
 		_ = resp.Body.Close()
-		t.Fatal("expected an error for a body that cannot be replayed")
+	}
+	if !errors.Is(err, retry.ErrBodyNotReplayable) {
+		t.Fatalf("err = %v, want ErrBodyNotReplayable", err)
 	}
 	if f.calls != 1 {
 		t.Errorf("calls = %d, want 1 (no retry)", f.calls)
