@@ -68,10 +68,17 @@ function moduleOf(path) {
   return grouped ? `apps/api/${first}/${second}` : `apps/api/${first}`;
 }
 
+const canNameAuthKinds = (path, source) =>
+  path.startsWith('apps/api/auth/') || source.includes('"altune/api/auth');
+
 function goReferences(identifiers) {
   const found = new Map();
   for (const path of walk('apps/api', isGoSource)) {
-    for (const match of read(path).matchAll(/\b(?:Code|Kind)[A-Za-z0-9]+\b/g)) {
+    const source = read(path);
+    const pattern = canNameAuthKinds(path, source)
+      ? /\b(?:Code|Kind)[A-Za-z0-9]+\b/g
+      : /\bCode[A-Za-z0-9]+\b/g;
+    for (const match of source.matchAll(pattern)) {
       if (!identifiers.has(match[0])) continue;
       if (!found.has(match[0])) found.set(match[0], new Set());
       found.get(match[0]).add(moduleOf(path));

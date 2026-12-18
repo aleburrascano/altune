@@ -330,8 +330,7 @@ func (a *Module) applyDisabledJobs(ctx context.Context) error {
 }
 
 func (a *Module) applyStartupSwitches(ctx context.Context) error {
-	if a.cfg.AcquisitionPaused && a.download.On() {
-		a.download.Scheduler().Pause()
+	if a.cfg.AcquisitionPaused {
 		slog.InfoContext(ctx, "acquisition started paused")
 	}
 	if err := a.applyDisabledJobs(ctx); err != nil {

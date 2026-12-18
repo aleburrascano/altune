@@ -389,7 +389,7 @@ type retryFakeScheduler struct {
 	err       error
 }
 
-func (s *retryFakeScheduler) Schedule(ctx context.Context, _ ids.UserId, trackId ids.TrackId, _ string) error {
+func (s *retryFakeScheduler) Schedule(ctx context.Context, _ ids.UserId, trackId ids.TrackId) error {
 	if s.err != nil {
 		return s.err
 	}

@@ -18,4 +18,6 @@ const (
 	KeyPanic         = "panic"
 	KeyStack         = "stack"
 	KeyClient        = "client"
+	KeyURL           = "url"
+	KeySource        = "source"
 )

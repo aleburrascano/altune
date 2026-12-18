@@ -16,15 +16,7 @@ type TrackEvents interface {
 }
 
 type AcquisitionScheduler interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId domain.TrackId, sourceURL string) error
-}
-
-func NoopAcquisitionScheduler() AcquisitionScheduler { return noopAcquisitionScheduler{} }
-
-type noopAcquisitionScheduler struct{}
-
-func (noopAcquisitionScheduler) Schedule(context.Context, ids.UserId, domain.TrackId, string) error {
-	return nil
+	Schedule(ctx context.Context, userId ids.UserId, trackId domain.TrackId) error
 }
 
 type AudioStream interface {

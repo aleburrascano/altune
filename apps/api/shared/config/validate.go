@@ -24,6 +24,7 @@ var startupChecks = []func(*Config) error{
 	validateOverseerPrincipal,
 	validateAudioKeyPrefix,
 	validateTransportSecurity,
+	validateAcoustIDKey,
 	validateAlerting,
 	validateDiscoverySearch,
 	validateUnreleasedSource,
@@ -125,6 +126,13 @@ func validateTransportSecurity(c *Config) error {
 		return err
 	}
 	return validateObjectStorageEndpoint(c.OCIS3Endpoint)
+}
+
+func validateAcoustIDKey(c *Config) error {
+	if c.Environment().IsDevelopment() || strings.TrimSpace(c.AcoustIDAPIKey) != "" {
+		return nil
+	}
+	return errors.New("ACOUSTID_API_KEY must be set unless ENV is development, so every download is checked against its fingerprint")
 }
 
 func validateDatabaseTLS(databaseURL string) error {

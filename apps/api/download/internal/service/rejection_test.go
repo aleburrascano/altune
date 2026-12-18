@@ -137,45 +137,6 @@ func cuttingCrewRunOffered(t *testing.T, candidate domain.AudioCandidate) *servi
 	return ac
 }
 
-func TestSelect_RescuesLowIdentityOnTheArtistChannel(t *testing.T) {
-	master := "https://www.youtube.com/watch?v=masterAAAAA"
-
-	ac := cuttingCrewRunOffered(t, downloadtest.Candidate(
-		master,
-		downloadtest.WithTitle("I've Been In Love Before HQ Stereo Remaster Full Length Version 1986 Special"),
-		downloadtest.WithChannel("Cutting Crew - Topic"),
-	))
-
-	if len(ac.Ranked) != 1 || ac.Ranked[0].URL != master {
-		t.Fatalf("artist-channel candidate was dropped by the identity gate: ranked=%v", ac.Ranked)
-	}
-	for _, r := range ac.Rejections {
-		if r.Stage != service.RejectDownload {
-			t.Errorf("a rescued candidate must not be recorded as rejected by ranking, only by the refused fetch after it: %v", ac.Rejections)
-		}
-	}
-}
-
-func TestSelect_DropsAndRecordsForeignLowIdentity(t *testing.T) {
-	cooking := "https://www.youtube.com/watch?v=cookingAAAA"
-
-	ac := cuttingCrewRunOffered(t, downloadtest.Candidate(
-		cooking,
-		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
-		downloadtest.WithChannel("CookingChannel"),
-	))
-
-	if len(ac.Ranked) != 0 {
-		t.Fatalf("an unrelated candidate must stay gated: ranked=%v", ac.Ranked)
-	}
-	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectIdentity || ac.Rejections[0].URL != cooking {
-		t.Fatalf("expected one identity rejection for %s, got %v", cooking, ac.Rejections)
-	}
-	if !strings.Contains(ac.Rejections[0].Reason, "below threshold") {
-		t.Errorf("rejection reason should explain the identity gate: %q", ac.Rejections[0].Reason)
-	}
-}
-
 func TestExecute_PersistsRejectionSummaryInFailureReason(t *testing.T) {
 	song := pendingSongBy("Cutting Crew", "I've Been in Love Before")
 	ledger := memory.NewLedger(song)
@@ -248,7 +209,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	}
 	got := recorded[0]
 	basis := domain.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: mbid}
-	if got.TrackID != domain.TrackID(song.ID.String()) || got.SourceKey != domain.SourceKey(probed) || got.Reason != string(service.RejectDuration) || got.Basis != basis {
+	if got.TrackID != song.ID || got.SourceKey != domain.SourceKey(probed) || got.Reason != string(service.RejectDuration) || got.Basis != basis {
 		t.Errorf("remembered %+v, want track %s, source %q, reason %q and basis %+v",
 			got, song.ID, domain.SourceKey(probed), service.RejectDuration, basis)
 	}

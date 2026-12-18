@@ -201,17 +201,17 @@ func (s *UpgradeState) RecordInPlaceState(_ context.Context, trackID ids.TrackId
 	return nil
 }
 
-func (s *UpgradeState) NoteInPlaceFailure(_ context.Context, trackID ids.TrackId) (int, error) {
+func (s *UpgradeState) NoteInPlaceError(_ context.Context, trackID ids.TrackId) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
 		return 0, s.err
 	}
 	r := s.row(trackID)
-	failures := r.count("in_place_failures") + 1
+	errCount := r.count("in_place_failures") + 1
 	r.set("upgrade_tried_at", s.stamp())
-	r.set("in_place_failures", failures)
-	return failures, nil
+	r.set("in_place_failures", errCount)
+	return errCount, nil
 }
 
 func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (domain.UpgradeStateSnapshot, error) {

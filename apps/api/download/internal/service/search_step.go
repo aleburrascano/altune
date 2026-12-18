@@ -33,7 +33,7 @@ func (s *SearchStep) Execute(ctx context.Context, ac *AcquisitionContext, _ Pipe
 	kept, skipped := filterCandidates(ctx, ac, res.Candidates)
 	if len(kept) == 0 && len(skipped) > 0 {
 		slog.InfoContext(ctx, "acquisition.prior_rejections_exhausted",
-			logging.KeyTrackID, ac.Track.ID, "skipped", len(skipped))
+			logging.KeyTrackID, ac.Track.ID.String(), "skipped", len(skipped))
 		kept = skipped
 	}
 	if len(kept) == 0 && outage != nil {
@@ -61,10 +61,10 @@ func filterCandidates(ctx context.Context, ac *AcquisitionContext, candidates []
 		switch {
 		case ac.Replace.excludesCandidate(c):
 			slog.InfoContext(ctx, "acquisition.candidate_excluded",
-				logging.KeyTrackID, ac.Track.ID, "url", c.URL, "source", c.Source)
+				logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, c.URL, logging.KeySource, c.Source)
 		case ac.priorRejected(c.URL):
 			slog.InfoContext(ctx, "acquisition.candidate_skipped_prior_rejection",
-				logging.KeyTrackID, ac.Track.ID, "key", sourceKey(c.URL), "source", c.Source)
+				logging.KeyTrackID, ac.Track.ID.String(), "key", sourceKey(c.URL), logging.KeySource, c.Source)
 			skipped = append(skipped, c)
 		default:
 			kept = append(kept, c)

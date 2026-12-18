@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -18,11 +19,11 @@ func captureLogs(t *testing.T) *logging.Capture {
 	return logging.CaptureJSON(t, slog.LevelDebug)
 }
 
-func fakeChecks(results map[string]error, names ...string) ([]service.Check, *[]string) {
+func fakeChecks(results map[string]error, names ...string) ([]ports.SourceCheck, *[]string) {
 	probed := &[]string{}
-	var checks []service.Check
+	var checks []ports.SourceCheck
 	for _, name := range names {
-		checks = append(checks, service.Check{Name: name, Run: func(context.Context) error {
+		checks = append(checks, ports.SourceCheck{Name: name, Run: func(context.Context) error {
 			*probed = append(*probed, name)
 			return results[name]
 		}})

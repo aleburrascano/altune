@@ -289,6 +289,15 @@ test_skip_tables_are_never_touched() {
     check "skipped outcomes keep only staging's rows" "from-staging" "$(staging_value "SELECT string_agg(reason, ',') FROM download_outcomes")"
 }
 
+test_a_skipped_outcome_linked_to_a_track_goes_only_with_that_track() {
+    reset_databases
+    write_env
+    sql staging -c "INSERT INTO download_outcomes (track_id, track_uuid, outcome, reason, elapsed_ms) VALUES ('$T_STALE', '$T_STALE', 'failed', 'matched-account', 1), ('$T_SMOKE', '$T_SMOKE', 'failed', 'staging-only-account', 1)"
+    run_sync
+    check "a sync with linked outcomes exits 0" 0 "$?"
+    check "only the outcome of a replaced track is gone" "staging-only-account" "$(staging_value "SELECT string_agg(reason, ',') FROM download_outcomes")"
+}
+
 test_copied_events_are_flagged_and_staging_own_events_are_not() {
     reset_databases
     write_env
@@ -754,6 +763,7 @@ test_manifest_line_for_a_table_on_neither_tier_aborts_sync
 test_commented_out_line_is_not_a_rule
 test_manifest_with_comments_blank_lines_and_tabs_syncs
 test_skip_tables_are_never_touched
+test_a_skipped_outcome_linked_to_a_track_goes_only_with_that_track
 test_copied_events_are_flagged_and_staging_own_events_are_not
 test_a_matched_account_keeps_its_own_events_across_syncs
 test_a_copy_made_before_the_flag_existed_is_replaced_not_duplicated

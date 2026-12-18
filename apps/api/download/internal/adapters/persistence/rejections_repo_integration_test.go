@@ -9,6 +9,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,16 +40,16 @@ func TestPostgresRejectionStore_ActiveReturnsTheRecordedBasis(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 	basis := domain.RejectionBasis{ExpectedSeconds: 322.5, ReferenceMBID: "mbid-1"}
 
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, 'legacy', 'duration', now())`,
+		`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, 'legacy', 'duration', now())`,
 		trackID); err != nil {
 		t.Fatalf("seed legacy rejection: %v", err)
 	}
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "with-basis", Reason: "duration", Basis: basis},
+		{TrackID: mustTrackId(trackID), SourceKey: "with-basis", Reason: "duration", Basis: basis},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -74,11 +75,11 @@ func TestPostgresRejectionStore_RecordThenActiveKeysReturnsRecordedKeys(t *testi
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "bad hash"},
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-b", Reason: "checksum_mismatch"},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "bad hash"},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-b", Reason: "checksum_mismatch"},
 	})
 	if err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
@@ -99,10 +100,10 @@ func TestPostgresRejectionStore_AnUpperCaseTrackIdFindsTheRowRecordedFromTheType
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	lower := ids.Real().String()
+	lower := insertFailedTrack(t, pool).ID.String()
 
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(mustTrackId(strings.ToUpper(lower)).String()), SourceKey: "source-a", Reason: "no_match"},
+		{TrackID: mustTrackId(strings.ToUpper(lower)), SourceKey: "source-a", Reason: "no_match"},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -122,15 +123,15 @@ func TestPostgresRejectionStore_RecordUpsertsOnTrackAndSourceKey(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "first"},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "first"},
 	}); err != nil {
 		t.Fatalf("first Record(...) = %v, want nil", err)
 	}
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "checksum_mismatch", Detail: "second"},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "checksum_mismatch", Detail: "second"},
 	}); err != nil {
 		t.Fatalf("second Record(...) = %v, want nil", err)
 	}
@@ -167,15 +168,15 @@ func activeKeysAfterStaleThenRecord(t *testing.T, staleKey, recordedKey, recorde
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, $2, $3, now() - interval '31 days')`,
+		`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, $2, $3, now() - interval '31 days')`,
 		trackID, staleKey, "no_match"); err != nil {
 		t.Fatalf("seed stale rejection: %v", err)
 	}
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: recordedKey, Reason: recordedReason},
+		{TrackID: mustTrackId(trackID), SourceKey: recordedKey, Reason: recordedReason},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -194,21 +195,6 @@ func TestPostgresRejectionStore_ActiveKeysExcludesKeysRejectedBeforeSince(t *tes
 	}
 }
 
-func TestPostgresRejectionStore_RecordRejectsEmptyTrackID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-
-	err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: "", SourceKey: "source-a", Reason: "no_match"},
-	})
-	if err == nil {
-		t.Fatal("Record with an empty TrackID = nil, want an error from the CHECK constraint")
-	}
-}
-
 func TestPostgresRejectionStore_RecordRejectsEmptySourceKey(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -217,7 +203,7 @@ func TestPostgresRejectionStore_RecordRejectsEmptySourceKey(t *testing.T) {
 	ctx := t.Context()
 
 	err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(ids.Real().String()), SourceKey: "", Reason: "no_match"},
+		{TrackID: insertFailedTrack(t, pool).ID, SourceKey: "", Reason: "no_match"},
 	})
 	if err == nil {
 		t.Fatal("Record with an empty SourceKey = nil, want an error from the CHECK constraint")
@@ -233,7 +219,7 @@ func TestPostgresRejectionStore_RecordWithCancelledContextReturnsError(t *testin
 	cancel()
 
 	err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(ids.Real().String()), SourceKey: "source-a", Reason: "no_match"},
+		{TrackID: insertFailedTrack(t, pool).ID, SourceKey: "source-a", Reason: "no_match"},
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("Record with a cancelled context = %v, want an error wrapping context.Canceled", err)
@@ -247,7 +233,7 @@ func TestPostgresRejectionStore_RecordOnClosedPoolReturnsError(t *testing.T) {
 	pool.Close()
 
 	err := store.Record(t.Context(), []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(ids.Real().String()), SourceKey: "source-a", Reason: "no_match"},
+		{TrackID: ids.NewTrackId(), SourceKey: "source-a", Reason: "no_match"},
 	})
 	if err == nil {
 		t.Error("Record on a closed pool = nil, want an error")
@@ -267,13 +253,13 @@ func TestPostgresRejectionStore_ActiveKeysOnlyReturnsTheRequestedTracksKeys(t *t
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackA := ids.Real().String()
-	trackB := ids.Real().String()
+	trackA := insertFailedTrack(t, pool).ID.String()
+	trackB := insertFailedTrack(t, pool).ID.String()
 
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackA), SourceKey: "shared-source", Reason: "drm"},
-		{TrackID: domain.TrackID(trackB), SourceKey: "shared-source", Reason: "no_match"},
-		{TrackID: domain.TrackID(trackB), SourceKey: "only-b-source", Reason: "no_match"},
+		{TrackID: mustTrackId(trackA), SourceKey: "shared-source", Reason: "drm"},
+		{TrackID: mustTrackId(trackB), SourceKey: "shared-source", Reason: "no_match"},
+		{TrackID: mustTrackId(trackB), SourceKey: "only-b-source", Reason: "no_match"},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -308,11 +294,11 @@ func TestPostgresRejectionStore_SourceKeyWithQuotesAndUnicodeRoundTripsVerbatim(
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 	hostile := `https://example.com/watch?v=x'); DROP TABLE download_rejections;-- "Beyoncé" ☃`
 
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: hostile, Reason: "qualifier", Detail: `it's "live"`},
+		{TrackID: mustTrackId(trackID), SourceKey: hostile, Reason: "qualifier", Detail: `it's "live"`},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -357,11 +343,11 @@ func TestPostgresRejectionStore_RecordBatchWithOneInvalidRecordStoresNothing(t *
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "valid-source", Reason: "no_match"},
-		{TrackID: domain.TrackID(trackID), SourceKey: "", Reason: "no_match"},
+		{TrackID: mustTrackId(trackID), SourceKey: "valid-source", Reason: "no_match"},
+		{TrackID: mustTrackId(trackID), SourceKey: "", Reason: "no_match"},
 	})
 	if err == nil {
 		t.Fatal("Record with an empty SourceKey in the batch = nil, want an error")
@@ -381,12 +367,12 @@ func TestPostgresRejectionStore_RecordWithDuplicateKeyInBatchKeepsLastAndStoresO
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "first pass"},
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-b", Reason: "drm"},
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "checksum_mismatch", Detail: "second pass"},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "first pass"},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-b", Reason: "drm"},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "checksum_mismatch", Detail: "second pass"},
 	})
 	if err != nil {
 		t.Fatalf("Record(...) with a duplicate key in the batch = %v, want nil", err)
@@ -431,14 +417,14 @@ func TestPostgresRejectionStore_ConcurrentRecordsOfTheSameKeysAllSucceed(t *test
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	errs := make(chan error, 8)
 	for i := 0; i < 8; i++ {
 		go func() {
 			errs <- store.Record(ctx, []domain.CandidateRejectionRecord{
-				{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "no_match"},
-				{TrackID: domain.TrackID(trackID), SourceKey: "source-b", Reason: "drm"},
+				{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match"},
+				{TrackID: mustTrackId(trackID), SourceKey: "source-b", Reason: "drm"},
 			})
 		}()
 	}
@@ -469,7 +455,7 @@ func TestPostgresRejectionStore_PruneDeletesRowsOlderThanRetentionAndKeepsNewer(
 		age string
 	}{{"ancient", "61 days"}, {"inside-lookback", "45 days"}, {"fresh", "1 day"}} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, $2, 'no_match', now() - $3::interval)`,
+			`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, $2, 'no_match', now() - $3::interval)`,
 			trackID, seed.key, seed.age); err != nil {
 			t.Fatalf("seed rejection %s: %v", seed.key, err)
 		}
@@ -496,12 +482,12 @@ func TestPostgresRejectionStore_PruneRemovesMoreRowsThanOneBatch(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 	total := storePruneBatch + 5
 
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at)
-		 SELECT $1, 'k' || g, 'no_match', now() - interval '100 days' FROM generate_series(1, $2) g`,
+		`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at)
+		 SELECT $1::text, $1::text::uuid, 'k' || g, 'no_match', now() - interval '100 days' FROM generate_series(1, $2) g`,
 		trackID, total); err != nil {
 		t.Fatalf("seed rejections: %v", err)
 	}
@@ -525,10 +511,10 @@ func TestPostgresRejectionStore_ARejectionJudgedWithNoLengthOrMBIDKeepsAnEmptyBa
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "unknown-length", Reason: "identity", Basis: domain.RejectionBasis{}},
+		{TrackID: mustTrackId(trackID), SourceKey: "unknown-length", Reason: "identity", Basis: domain.RejectionBasis{}},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -551,16 +537,16 @@ func TestPostgresRejectionStore_ReRecordingALegacyRowWritesItsBasis(t *testing.T
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 	basis := domain.RejectionBasis{ExpectedSeconds: 201, ReferenceMBID: "mbid-now"}
 
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, 'legacy', 'duration', now() - interval '2 days')`,
+		`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, 'legacy', 'duration', now() - interval '2 days')`,
 		trackID); err != nil {
 		t.Fatalf("seed legacy rejection: %v", err)
 	}
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "legacy", Reason: "duration", Basis: basis},
+		{TrackID: mustTrackId(trackID), SourceKey: "legacy", Reason: "duration", Basis: basis},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -580,16 +566,16 @@ func TestPostgresRejectionStore_ReRecordingOnANewBasisReplacesTheOldOne(t *testi
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 	newer := domain.RejectionBasis{ExpectedSeconds: 0, ReferenceMBID: ""}
 
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "duration", Basis: domain.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: "mbid-old"}},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "duration", Basis: domain.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: "mbid-old"}},
 	}); err != nil {
 		t.Fatalf("first Record(...) = %v, want nil", err)
 	}
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "fingerprint", Basis: newer},
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "fingerprint", Basis: newer},
 	}); err != nil {
 		t.Fatalf("second Record(...) = %v, want nil", err)
 	}
@@ -603,37 +589,75 @@ func TestPostgresRejectionStore_ReRecordingOnANewBasisReplacesTheOldOne(t *testi
 	}
 }
 
-func TestPostgresRejectionStore_PruneRemovesRowsOfADeletedTrack(t *testing.T) {
+func TestPostgresRejectionStore_DeletingATrackDeletesItsRejections(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	kept := insertFailedTrack(t, pool).ID.UUID().String()
-	deleted := insertFailedTrack(t, pool).ID.UUID().String()
-	for _, trackID := range []string{kept, deleted} {
-		if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "no_match"}}); err != nil {
+	kept := insertFailedTrack(t, pool).ID.String()
+	deleted := insertFailedTrack(t, pool).ID
+	for _, trackID := range []string{kept, deleted.String()} {
+		if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match"}}); err != nil {
 			t.Fatalf("Record(...) = %v, want nil", err)
 		}
 	}
-	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, deleted); err != nil {
+
+	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, deleted.UUID()); err != nil {
 		t.Fatalf("delete track: %v", err)
 	}
 
-	pruned, err := store.Prune(ctx, clock.Now())
-	if err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
+	if got := countRejectionsOf(t, pool, deleted.String()); got != 0 {
+		t.Errorf("rejections of the deleted track = %d, want none", got)
+	}
+	if got := countRejectionsOf(t, pool, kept); got != 1 {
+		t.Errorf("rejections of the live track = %d, want 1", got)
+	}
+}
+
+func TestPostgresRejectionStore_RecordForATrackThatIsGoneStoresOnlyTheLiveTracksRows(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresRejectionStore(pool)
+	live := insertFailedTrack(t, pool).ID.String()
+	gone := ids.Real().String()
+
+	if err := store.Record(t.Context(), []domain.CandidateRejectionRecord{
+		{TrackID: mustTrackId(gone), SourceKey: "source-a", Reason: "no_match"},
+		{TrackID: mustTrackId(live), SourceKey: "source-a", Reason: "no_match"},
+	}); err != nil {
+		t.Fatalf("Record(...) with a track that is gone = %v, want nil", err)
 	}
 
-	since := clock.Now().Add(-30 * 24 * time.Hour)
-	if keys, _ := activeKeys(store, ctx, deleted, since); len(keys) != 0 {
-		t.Errorf("rejections of the deleted track after Prune = %v, want none", keys)
+	if got := countRejectionsOf(t, pool, gone); got != 0 {
+		t.Errorf("rejections of a track that is gone = %d, want none", got)
 	}
-	if keys, _ := activeKeys(store, ctx, kept, since); len(keys) != 1 {
-		t.Errorf("rejections of the live track after Prune = %v, want one", keys)
+	if got := countRejectionsOf(t, pool, live); got != 1 {
+		t.Errorf("rejections of the live track = %d, want 1", got)
 	}
-	if pruned < 1 {
-		t.Errorf("Prune(...) = %d, want the orphan counted", pruned)
+}
+
+func TestPostgresRejectionStore_ReRecordingARowWithNoTrackLinkLinksIt(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresRejectionStore(pool)
+	ctx := t.Context()
+	trackID := insertFailedTrack(t, pool).ID
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, 'source-a', 'no_match', now())`,
+		trackID.String()); err != nil {
+		t.Fatalf("seed a rejection written before the link: %v", err)
+	}
+
+	if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: trackID, SourceKey: "source-a", Reason: "duration"}}); err != nil {
+		t.Fatalf("Record(...) = %v, want nil", err)
+	}
+
+	keys, err := activeKeys(store, ctx, trackID.String(), clock.Now().Add(-time.Hour))
+	if err != nil || len(keys) != 1 {
+		t.Errorf("Active(...) = %v, %v, want the re-recorded row found by its track", keys, err)
 	}
 }
 
@@ -646,138 +670,15 @@ func countRejectionsOf(t *testing.T, pool *pgxpool.Pool, trackID string) int {
 	return count
 }
 
-func TestPostgresRejectionStore_PruneKeepsARejectionStoredUnderTheUppercaseIDOfALiveTrack(t *testing.T) {
+func TestPostgresRejectionStore_ActiveReturnsARejectionTheOldVersionWroteWithNoTrackLink(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	var upper string
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES (upper($1), 'source-a', 'no_match', now()) RETURNING track_id`,
-		live).Scan(&upper); err != nil {
-		t.Fatalf("seed rejection: %v", err)
-	}
-
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if got := countRejectionsOf(t, pool, upper); got != 1 {
-		t.Errorf("rejections under %q after Prune = %d, want 1 (its track %s is live)", upper, got, live)
-	}
-}
-
-func TestPostgresRejectionStore_PruneSucceedsWhenATrackIDIsNotAUUID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	notUUID := "not-a-uuid-" + ids.Real().String()
-	for _, trackID := range []string{notUUID, live} {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, 'source-a', 'no_match', now())`,
-			trackID); err != nil {
-			t.Fatalf("seed rejection: %v", err)
-		}
-	}
-
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("Prune(...) with a non-uuid track id stored = %v, want nil", err)
-	}
-
-	if got := countRejectionsOf(t, pool, live); got != 1 {
-		t.Errorf("rejections of the live track after Prune = %d, want 1", got)
-	}
-}
-
-func TestPostgresRejectionStore_PruneKeepsRowsOfATrackDeletedAndRecreatedWithTheSameID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-	track := insertFailedTrack(t, pool)
-	trackID := track.ID.UUID().String()
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: domain.TrackID(trackID), SourceKey: "source-a", Reason: "no_match"}}); err != nil {
-		t.Fatalf("Record(...) = %v, want nil", err)
-	}
-	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, track.ID.UUID()); err != nil {
-		t.Fatalf("delete track: %v", err)
-	}
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status) VALUES ($1, $2, $3, $4, $5, $6, 'failed')`,
-		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, ids.Real().String()); err != nil {
-		t.Fatalf("re-create track: %v", err)
-	}
-
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if got := countRejectionsOf(t, pool, trackID); got != 1 {
-		t.Errorf("rejections of the re-created track after Prune = %d, want 1", got)
-	}
-}
-
-func TestPostgresRejectionStore_PruneRemovesOrphansFillingExactlyTwoBatchesAndKeepsLiveRows(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	deleted := insertFailedTrack(t, pool)
-	deletedID := deleted.ID.UUID().String()
-	for _, trackID := range []string{live, deletedID} {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at)
-			 SELECT $1, 'k' || g, 'no_match', now() FROM generate_series(1, $2) g`,
-			trackID, 2*storePruneBatch); err != nil {
-			t.Fatalf("seed rejections: %v", err)
-		}
-	}
-	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, deleted.ID.UUID()); err != nil {
-		t.Fatalf("delete track: %v", err)
-	}
-
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if got := countRejectionsOf(t, pool, deletedID); got != 0 {
-		t.Errorf("rejections of the deleted track after Prune = %d, want 0", got)
-	}
-	if got := countRejectionsOf(t, pool, live); got != 2*storePruneBatch {
-		t.Errorf("rejections of the live track after Prune = %d, want %d", got, 2*storePruneBatch)
-	}
-}
-
-func TestPostgresRejectionStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("draining Prune(...) = %v, want nil", err)
-	}
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	orphan := ids.Real().String()
-	for _, seed := range []struct {
-		trackID string
-		key     string
-		age     string
-	}{
-		{live, "live-old-1", "61 days"},
-		{live, "live-old-2", "100 days"},
-		{live, "live-fresh", "1 day"},
-		{orphan, "orphan-fresh-1", "1 day"},
-		{orphan, "orphan-fresh-2", "2 days"},
-		{orphan, "orphan-old", "61 days"},
+	trackID, other := insertFailedTrack(t, pool).ID.String(), insertFailedTrack(t, pool).ID.String()
+	for _, seed := range []struct{ trackID, key, age string }{
+		{trackID, "unlinked", "1 day"}, {trackID, "unlinked-expired", "45 days"}, {other, "unlinked-other", "1 day"},
 	} {
 		if _, err := pool.Exec(ctx,
 			`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, $2, 'no_match', now() - $3::interval)`,
@@ -785,19 +686,40 @@ func TestPostgresRejectionStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *tes
 			t.Fatalf("seed rejection %s: %v", seed.key, err)
 		}
 	}
+	if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "linked", Reason: "no_match"}}); err != nil {
+		t.Fatalf("Record(...) = %v, want nil", err)
+	}
 
-	pruned, err := store.Prune(ctx, clock.Now())
-	if err != nil {
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
+
+	if err != nil || !slices.Equal(keys, []string{"linked", "unlinked"}) {
+		t.Errorf("Active(...) = %v, %v, want [linked unlinked]", keys, err)
+	}
+}
+
+func TestPostgresRejectionStore_PruneRemovesUnlinkedRowsWhoseTrackIsGoneInMoreThanOneBatch(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresRejectionStore(pool)
+	ctx := t.Context()
+	live, gone := insertFailedTrack(t, pool).ID.String(), ids.Real().String()
+	for _, trackID := range []string{live, gone} {
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO download_rejections (track_id, source_key, reason) SELECT $1, 'k' || g, 'no_match' FROM generate_series(1, $2) g`,
+			trackID, storePruneBatch+5); err != nil {
+			t.Fatalf("seed unlinked rejections: %v", err)
+		}
+	}
+
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
-	if pruned != 5 {
-		t.Errorf("Prune(...) = %d, want 5 (2 expired live rows + 3 orphan rows, one of them also expired)", pruned)
+	if left := countRejectionsOf(t, pool, gone); left != 0 {
+		t.Errorf("unlinked rejections of the track that is gone = %d, want none", left)
 	}
-	if got := countRejectionsOf(t, pool, orphan); got != 0 {
-		t.Errorf("orphan rejections after Prune = %d, want 0", got)
-	}
-	if keys, _ := activeKeys(store, ctx, live, clock.Now().Add(-365*24*time.Hour)); len(keys) != 1 || keys[0] != "live-fresh" {
-		t.Errorf("live track keys after Prune = %v, want [live-fresh]", keys)
+	if left := countRejectionsOf(t, pool, live); left != storePruneBatch+5 {
+		t.Errorf("unlinked rejections of the live track = %d, want all %d", left, storePruneBatch+5)
 	}
 }

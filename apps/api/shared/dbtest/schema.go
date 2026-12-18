@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -126,11 +128,125 @@ func applyMigrations(ctx context.Context, conn *pgx.Conn) error {
 			return fmt.Errorf("read %s: %w", filepath.Base(file), err)
 		}
 		inline := strings.ReplaceAll(string(raw), "CONCURRENTLY ", "")
-		if _, err := conn.Exec(ctx, inline); err != nil {
+		if err := applyMigration(ctx, conn, inline); err != nil {
 			return fmt.Errorf("apply %s: %w", filepath.Base(file), err)
 		}
 	}
 	return nil
+}
+
+func RunMigration(t testing.TB, pool *pgxpool.Pool, name string) {
+	t.Helper()
+	dir, err := migrationsDir()
+	if err != nil {
+		t.Fatalf("find the migrations: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatalf("read the migration: %v", err)
+	}
+	acquired, err := pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatalf("acquire a connection for %s: %v", name, err)
+	}
+	conn := acquired.Hijack()
+	defer func() { _ = conn.Close(context.Background()) }()
+	if err := applyMigration(t.Context(), conn, string(raw)); err != nil {
+		t.Fatalf("apply %s: %v", name, err)
+	}
+}
+
+var noTransactionMarker = regexp.MustCompile(`(?mi)^[[:space:]]*--[[:space:]]*migrate:no-transaction[[:space:]]*$`)
+
+func applyMigration(ctx context.Context, conn *pgx.Conn, sql string) error {
+	statements := []string{sql}
+	if noTransactionMarker.MatchString(sql) {
+		statements = splitStatements(sql)
+	}
+	for _, statement := range statements {
+		if _, err := conn.Exec(ctx, statement); err != nil {
+			return fmt.Errorf("run %q: %w", firstLine(statement), err)
+		}
+	}
+	return nil
+}
+
+func firstLine(statement string) string {
+	line, _, _ := strings.Cut(statement, "\n")
+	return line
+}
+
+func splitStatements(sql string) []string {
+	var statements []string
+	start := 0
+	for i := 0; i < len(sql); {
+		switch {
+		case strings.HasPrefix(sql[i:], "--"):
+			i += skipPast(sql[i:], "\n")
+		case strings.HasPrefix(sql[i:], "/*"):
+			i += skipPast(sql[i+2:], "*/") + 2
+		case sql[i] == '\'':
+			i += skipQuoted(sql[i:])
+		case sql[i] == '$':
+			i += skipDollarQuoted(sql[i:])
+		case sql[i] == ';':
+			statements = appendStatement(statements, sql[start:i])
+			i++
+			start = i
+		default:
+			i++
+		}
+	}
+	return appendStatement(statements, sql[start:])
+}
+
+func appendStatement(statements []string, text string) []string {
+	if strings.TrimSpace(stripLineComments(text)) == "" {
+		return statements
+	}
+	return append(statements, strings.TrimSpace(text))
+}
+
+func stripLineComments(text string) string {
+	var kept []string
+	for _, line := range strings.Split(text, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "--") {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
+}
+
+func skipPast(text, end string) int {
+	at := strings.Index(text, end)
+	if at < 0 {
+		return len(text)
+	}
+	return at + len(end)
+}
+
+func skipQuoted(text string) int {
+	for i := 1; i < len(text); i++ {
+		if text[i] != '\'' {
+			continue
+		}
+		if i+1 < len(text) && text[i+1] == '\'' {
+			i++
+			continue
+		}
+		return i + 1
+	}
+	return len(text)
+}
+
+var dollarTag = regexp.MustCompile(`^\$[A-Za-z_]*\$`)
+
+func skipDollarQuoted(text string) int {
+	tag := dollarTag.FindString(text)
+	if tag == "" {
+		return 1
+	}
+	return len(tag) + skipPast(text[len(tag):], tag)
 }
 
 func migrationsDir() (string, error) {

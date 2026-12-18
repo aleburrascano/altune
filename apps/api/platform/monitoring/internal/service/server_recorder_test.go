@@ -101,6 +101,21 @@ func TestServerRecorder_RefusesWhatTheServerDoesNotSend(t *testing.T) {
 	}
 }
 
+func TestServerRecorder_ABatchWithOneRefusedEventStoresNone(t *testing.T) {
+	store := &recordingStore{}
+	recorder, err := service.NewServerRecorder(store, fixedNow)
+	if err != nil {
+		t.Fatalf("NewServerRecorder: %v", err)
+	}
+
+	err = recorder.Record(t.Context(), serverEvent("track_below_floor", nil), serverEvent("made_up", nil))
+
+	var invalid *domain.InvalidClientEventError
+	if !errors.As(err, &invalid) || len(store.appended) != 0 {
+		t.Errorf("Record = %v with %d rows stored, want an InvalidClientEventError and none", err, len(store.appended))
+	}
+}
+
 func TestClientEventTypesNeverAcceptAServerEvent(t *testing.T) {
 	for _, name := range []string{"grade_written", "version_checked", "length_measured", "source_format_written", "track_below_floor", "upgrade_stored"} {
 		if _, ok := domain.ParseClientEventType(name); ok {

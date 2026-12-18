@@ -3,8 +3,9 @@ package service_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/shared/ids"
+	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"encoding/json"
@@ -102,20 +103,6 @@ func TestSelectStep_SearchOutageWithAllRejected_IsTransient(t *testing.T) {
 	}
 }
 
-func TestSearchStep_OutageWithOnlyStoredFileMatch_IsSourceUnavailable(t *testing.T) {
-	healthy := &searchSource{name: "healthy", found: []domain.AudioCandidate{matchingCandidate}}
-	ac := &service.AcquisitionContext{
-		Track:   blindingLightsRef(),
-		Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(matchingCandidate.URL)}},
-	}
-
-	err := runPipeline(t.Context(), service.NewSourceRegistry(throttled(), healthy), ac)
-
-	if failedStep(t, err).Step != "search" || !domain.IsSourceUnavailable(err) {
-		t.Fatalf("err = %v, want search failing as source-unavailable", err)
-	}
-}
-
 func TestSelectStep_PlainSourceErrorWithAllRejected_StaysPermanent(t *testing.T) {
 	err := searchOutageThenSelect(t, &searchSource{name: "down", err: errors.New("exit 1")}, healthyButRejected())
 
@@ -164,7 +151,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		downloadtest.WithTitle("Song"),
 		downloadtest.WithUnplayable(domain.UnplayableDRM),
 	)
-	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}}
 	searched, err := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{scored, topic, drm}})).Execute(t.Context(), ac, service.PipelineStart{})
 	if err != nil {
 		t.Fatalf("search Execute() = %v", err)
@@ -181,7 +168,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		t.Fatalf("logged evaluations for %d channels, want 2 (the DRM candidate is refused before scoring)", len(byChannel))
 	}
 	common := map[string]any{
-		"track_id": "t1", "source": "youtube", "candidate_title": "Song",
+		"track_id": idstest.Named("t1").String(), "source": "youtube", "candidate_title": "Song",
 		"candidate_duration": float64(200), "candidate_views": float64(50),
 		"qualifier_distance": float64(0), "artist_match": true, "feature_match": false,
 		"explicit": false, "track_artist": "Artist",
@@ -227,25 +214,105 @@ func requireRecordNumbers(t *testing.T, channel string, record map[string]any, k
 	}
 }
 
-func TestSearchStep_FirstTierHoldingOnlyTheStoredFileStillOpensTheFallbackTier(t *testing.T) {
-	storedArtTrack := downloadtest.Candidate(
-		"https://music.youtube.com/watch?v=TB0z2HVFxEE",
-		downloadtest.WithTitle("Phone (Interlude)"),
-		downloadtest.WithDuration(112),
-		downloadtest.WithKind(domain.KindArtTrack),
-		downloadtest.WithArtists([]string{"SLAYR"}),
-	)
-	first := &searchSource{name: "ytmsearch", found: []domain.AudioCandidate{storedArtTrack}}
-	fallback := &searchSource{name: "ytdlp"}
-	ac := &service.AcquisitionContext{
-		Track:   service.TrackRef{Title: "Phone (Interlude)", Artist: "SLAYR", CatalogDuration: music.KnownTrackLength(128)},
-		Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(storedArtTrack.URL)}},
+func TestSelect_SymbolOnlyArtistDoesNotRescueUnrelatedCandidate(t *testing.T) {
+	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate(
+		"yt:cooking",
+		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
+		downloadtest.WithChannel("CookingChannel"),
+	)}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Must Be the Moon", Artist: "!!!", CatalogDuration: music.KnownTrackLength(253)}}
+
+	err := runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
+
+	if step := failedStep(t, err).Step; step != "select" {
+		t.Fatalf("err = %v, want the unrelated candidate to stay gated at select", err)
 	}
+	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectIdentity || ac.Rejections[0].URL != "yt:cooking" {
+		t.Fatalf("rejections = %v, want one identity rejection for yt:cooking", ac.Rejections)
+	}
+}
 
-	_ = runPipeline(t.Context(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
+func TestSelect_PrefersTheTopicUploadOverCoversAndUnrelatedVideos(t *testing.T) {
+	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{
+		downloadtest.Candidate(
+			"yt:official",
+			downloadtest.WithTitle("The Weeknd - Blinding Lights (Official Video)"),
+			downloadtest.WithChannel("TheWeekndVEVO"),
+			downloadtest.WithDuration(203),
+			downloadtest.WithCategories([]string{"Music"}),
+			downloadtest.WithViewCount(3_000_000_000),
+		),
+		downloadtest.Candidate(
+			"yt:topic",
+			downloadtest.WithTitle("Blinding Lights"),
+			downloadtest.WithChannel("The Weeknd - Topic"),
+			downloadtest.WithDuration(200),
+			downloadtest.WithCategories([]string{"Music"}),
+			downloadtest.WithViewCount(50_000_000),
+		),
+		downloadtest.Candidate(
+			"yt:cover",
+			downloadtest.WithTitle("Blinding Lights (Piano Cover)"),
+			downloadtest.WithChannel("Piano Tutorials"),
+			downloadtest.WithDuration(195),
+			downloadtest.WithCategories([]string{"Music"}),
+			downloadtest.WithViewCount(5_000_000),
+		),
+		downloadtest.Candidate(
+			"yt:podcast",
+			downloadtest.WithTitle("Random Podcast Episode"),
+			downloadtest.WithChannel("PodcastGuy"),
+			downloadtest.WithDuration(3600),
+			downloadtest.WithCategories([]string{"Education"}),
+			downloadtest.WithViewCount(100_000),
+		),
+	}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{
+		Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200), ISRC: "USUM71922973",
+	}}
 
-	seen := fallback.seen()
-	if len(seen) != 1 || seen[0].Tier != domain.TierFallbackOnly {
-		t.Fatalf("fallback requests = %+v, want one fallback-only search after the first tier held only the stored file", seen)
+	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
+
+	if ac.Selected == nil || ac.Selected.URL != "yt:topic" {
+		t.Fatalf("Selected = %+v, want the Topic channel upload", ac.Selected)
+	}
+}
+
+func TestSelect_RescuesLowIdentityOnTheArtistChannel(t *testing.T) {
+	master := "https://www.youtube.com/watch?v=masterAAAAA"
+
+	ac := cuttingCrewRunOffered(t, downloadtest.Candidate(
+		master,
+		downloadtest.WithTitle("I've Been In Love Before HQ Stereo Remaster Full Length Version 1986 Special"),
+		downloadtest.WithChannel("Cutting Crew - Topic"),
+	))
+
+	if len(ac.Ranked) != 1 || ac.Ranked[0].URL != master {
+		t.Fatalf("artist-channel candidate was dropped by the identity gate: ranked=%v", ac.Ranked)
+	}
+	for _, r := range ac.Rejections {
+		if r.Stage != service.RejectDownload {
+			t.Errorf("a rescued candidate must not be recorded as rejected by ranking, only by the refused fetch after it: %v", ac.Rejections)
+		}
+	}
+}
+
+func TestSelect_DropsAndRecordsForeignLowIdentity(t *testing.T) {
+	cooking := "https://www.youtube.com/watch?v=cookingAAAA"
+
+	ac := cuttingCrewRunOffered(t, downloadtest.Candidate(
+		cooking,
+		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
+		downloadtest.WithChannel("CookingChannel"),
+	))
+
+	if len(ac.Ranked) != 0 {
+		t.Fatalf("an unrelated candidate must stay gated: ranked=%v", ac.Ranked)
+	}
+	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectIdentity || ac.Rejections[0].URL != cooking {
+		t.Fatalf("expected one identity rejection for %s, got %v", cooking, ac.Rejections)
+	}
+	if !strings.Contains(ac.Rejections[0].Reason, "below threshold") {
+		t.Errorf("rejection reason should explain the identity gate: %q", ac.Rejections[0].Reason)
 	}
 }

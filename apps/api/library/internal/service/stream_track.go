@@ -161,7 +161,7 @@ func (s *StreamTrackService) markAudioMissing(ctx context.Context, userId ids.Us
 func (s *StreamTrackService) scheduleReacquire(ctx context.Context, userId ids.UserId, trackId domain.TrackId) {
 	slog.InfoContext(ctx, "stream.reacquire_scheduled",
 		logging.KeyTrackID, trackId.String())
-	if err := ScheduleBounded(ctx, s.scheduler, userId, trackId, ""); err != nil {
+	if err := ScheduleBounded(ctx, s.scheduler, userId, trackId); err != nil {
 		slog.WarnContext(ctx, "stream.reacquire_refused",
 			logging.KeyTrackID, trackId.String(), logging.KeyError, err)
 	}

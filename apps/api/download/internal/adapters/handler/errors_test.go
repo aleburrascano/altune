@@ -3,14 +3,47 @@ package handler_test
 import (
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/domain"
+	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+func TestMapError_EachSentinelsWireCodeHasTheSentinelsKind(t *testing.T) {
+	wireKind := map[domain.ErrorKind]apierror.Kind{
+		domain.KindNotFound:    apierror.KindNotFound,
+		domain.KindConflict:    apierror.KindConflict,
+		domain.KindUnavailable: apierror.KindUnavailable,
+		domain.KindRateLimited: apierror.KindRateLimited,
+	}
+	for _, sentinel := range []error{
+		domain.ErrRetryNotFailed, domain.ErrCooldownActive, domain.ErrReacquireNotReady, domain.ErrTrackJobInFlight,
+		domain.ErrSchedulerShutdown, domain.ErrAcquisitionPaused, domain.ErrTrackNotFound, domain.ErrStoreUnavailable,
+	} {
+		kind, _ := domain.KindOf(sentinel)
+		var coded *apierror.CodedError
+		if !errors.As(handler.MapError(sentinel), &coded) {
+			t.Errorf("MapError(%q) has no wire code", sentinel)
+			continue
+		}
+		if coded.Code().Kind() != wireKind[kind] {
+			t.Errorf("MapError(%q) = %s of kind %s, want a code of kind %s", sentinel, coded.Code(), coded.Code().Kind(), wireKind[kind])
+		}
+	}
+}
+
+func TestMapError_AnUnmappedUnavailableErrorAnswersServiceUnavailable(t *testing.T) {
+	rec := answer(t, fmt.Errorf("reserve cooldown: %w", domain.ErrStoreUnavailable))
+
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "service.unavailable") {
+		t.Errorf("answer = %d %s, want 503 service.unavailable", rec.Code, rec.Body.String())
+	}
+}
 
 func answer(t *testing.T, err error) *httptest.ResponseRecorder {
 	t.Helper()

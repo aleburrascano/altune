@@ -44,16 +44,16 @@ func (d directDeleteOrphans) RecordOrphanedAudio(ctx context.Context, orphan dom
 }
 
 func recordOrphanedAudio(ctx context.Context, q ports.OrphanedAudioRecorder, userId ids.UserId, trackId ids.TrackId, audioRef string) {
-	_ = queueOrphanedAudio(ctx, q, domain.OrphanedAudio{AudioRef: audioRef, UserId: userId, TrackId: trackId})
+	queueOrphanedAudio(ctx, q, domain.OrphanedAudio{AudioRef: audioRef, UserId: userId, TrackId: trackId})
 }
 
-func queueOrphanedAudio(ctx context.Context, q ports.OrphanedAudioRecorder, orphan domain.OrphanedAudio) error {
+func queueOrphanedAudio(ctx context.Context, q ports.OrphanedAudioRecorder, orphan domain.OrphanedAudio) bool {
 	recordCtx, cancel := background.Detach(ctx, orphanRecordTimeout)
 	defer cancel()
-	err := q.RecordOrphanedAudio(recordCtx, orphan)
-	if err != nil {
+	if err := q.RecordOrphanedAudio(recordCtx, orphan); err != nil {
 		slog.ErrorContext(ctx, "acquisition.orphaned_audio_not_queued",
 			logging.KeyTrackID, orphan.TrackId.String(), "audio_ref", orphan.AudioRef, logging.KeyError, redact.LogError(err))
+		return false
 	}
-	return err
+	return true
 }

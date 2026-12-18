@@ -53,7 +53,7 @@ func TestNewDownloadStep_RefusesSettingsThatCannotWork(t *testing.T) {
 			settings := service.DefaultDownloadSettings()
 			spoil(&settings)
 
-			step, err := service.NewDownloadStep(previewingOrPlain(&fileWritingSearcher{}), osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, settings)
+			step, err := service.NewDownloadStep(service.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, settings)
 
 			if !errors.Is(err, service.ErrInvalidSetting) || step != nil {
 				t.Fatalf("NewDownloadStep = %v, %v, want ErrInvalidSetting and no step", step, err)

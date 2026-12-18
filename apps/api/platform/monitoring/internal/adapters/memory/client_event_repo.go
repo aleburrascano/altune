@@ -27,13 +27,14 @@ func NewClientEventRepo() *ClientEventRepo {
 	return &ClientEventRepo{seen: map[eventKey]struct{}{}, identities: map[ids.UserId]struct{}{}}
 }
 
-func (r *ClientEventRepo) Append(_ context.Context, event domain.ClientEvent) error {
+func (r *ClientEventRepo) Append(_ context.Context, events ...domain.ClientEvent) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if event.EventId != "" && !r.firstSighting(event) {
-		return nil
+	for _, event := range events {
+		if event.EventId == "" || r.firstSighting(event) {
+			r.rows = append(r.rows, event)
+		}
 	}
-	r.rows = append(r.rows, event)
 	return nil
 }
 

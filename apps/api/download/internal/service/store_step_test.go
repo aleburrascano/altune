@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
+	"altune/api/shared/ids/idstest"
 	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"context"
@@ -183,7 +184,7 @@ func pending(title, artist, album string) memory.LedgerTrack {
 
 func refOf(track memory.LedgerTrack, prefix string) string {
 	return prefix + service.BuildAudioRef(service.TrackRef{
-		ID: track.ID.String(), UserID: domain.UserID(track.UserId.String()),
+		ID: track.ID, UserID: track.UserId,
 		Title: track.Title, Artist: track.Artist, Album: track.Album,
 	}, "audio.mp3")
 }
@@ -310,13 +311,13 @@ func TestBuildAudioRefNormalizesCaseAndUnicode(t *testing.T) {
 	}{
 		{
 			name: "case fold",
-			a:    service.TrackRef{UserID: "u1", Artist: "Daft Punk", Album: "Discovery", Title: "One More Time"},
-			b:    service.TrackRef{UserID: "u1", Artist: "DAFT PUNK", Album: "DISCOVERY", Title: "ONE MORE TIME"},
+			a:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "Daft Punk", Album: "Discovery", Title: "One More Time"},
+			b:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "DAFT PUNK", Album: "DISCOVERY", Title: "ONE MORE TIME"},
 		},
 		{
 			name: "unicode composition (precomposed vs decomposed é)",
-			a:    service.TrackRef{UserID: "u1", Artist: "Beyoncé", Album: "Lemonade", Title: "Sorry"},
-			b:    service.TrackRef{UserID: "u1", Artist: "Beyoncé", Album: "Lemonade", Title: "Sorry"},
+			a:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "Beyoncé", Album: "Lemonade", Title: "Sorry"},
+			b:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "Beyoncé", Album: "Lemonade", Title: "Sorry"},
 		},
 	}
 
@@ -697,5 +698,15 @@ func TestStoreRollback_DeletesTheAudioAfterTheJobContextIsCancelled(t *testing.T
 	}
 	if len(store.objects) != 0 {
 		t.Errorf("objects = %v, want the audio deleted although the job context was cancelled", store.objects)
+	}
+}
+
+func TestNewStoreStep_RefusesAMissingCollaborator(t *testing.T) {
+	_, err := service.NewStoreStep(service.StoreStepDeps{Workspace: osWorkspace{}}, service.StoreSettings{})
+
+	for _, name := range []string{"prober", "orphan recorder", "audio ref lookup", "sleeper", "jitter source"} {
+		if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
+			t.Errorf("error = %v, want ErrMissingCollaborator naming the %s", err, name)
+		}
 	}
 }

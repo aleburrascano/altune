@@ -99,7 +99,7 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 }
 
 func (f *jobFinisher) recordOutcome(ctx context.Context, record domain.JobRecord) {
-	if record.TrackID == "" {
+	if record.TrackID.IsZero() {
 		return
 	}
 	var sourceHost string
@@ -129,7 +129,7 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record domain.JobRecord
 		})
 		if err != nil {
 			slog.WarnContext(ctx, "acquisition.outcome_record_failed",
-				logging.KeyTrackID, record.TrackID, logging.KeyError, redact.LogError(err))
+				logging.KeyTrackID, record.TrackID.String(), logging.KeyError, redact.LogError(err))
 		}
 	})
 }

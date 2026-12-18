@@ -66,7 +66,7 @@ func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring serv
 		progress := &progressStages{}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(t.Context())
-		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
+		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 
@@ -74,7 +74,7 @@ func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring serv
 		synctest.Wait()
 
 		recent := scheduler.Status(t.Context()).Recent
-		if len(recent) != 1 || recent[0].TrackID != domain.TrackID(track.ID.String()) {
+		if len(recent) != 1 || recent[0].TrackID != track.ID {
 			t.Fatalf("Recent = %+v, want the one finished job of %s", recent, track.ID)
 		}
 		job = finishedJob{record: recent[0], stages: progress.reported()}

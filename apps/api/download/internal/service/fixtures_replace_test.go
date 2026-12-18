@@ -93,7 +93,7 @@ func seedReadyTrack(t *testing.T) servedTrack {
 	t.Helper()
 	userID, trackID := ids.NewUserId(ids.Real()), ids.NewTrackId()
 	originalRef := service.BuildAudioRef(service.TrackRef{
-		ID: trackID.String(), UserID: domain.UserID(userID.String()),
+		ID: trackID, UserID: userID,
 		Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",
 	}, "audio.mp3")
 	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"

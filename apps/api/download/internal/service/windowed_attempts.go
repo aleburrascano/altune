@@ -16,7 +16,7 @@ type attemptWindows struct {
 }
 
 func (s *attemptWindows) executeWindowed(ctx context.Context, ac *AcquisitionContext) (afterDownload, error) {
-	failures := newDownloadFailures(ac.SearchUnavailable)
+	errs := newDownloadErrors(ac.SearchUnavailable)
 	holds := holdBook{ws: s.step.workspace}
 	defer holds.discard(ctx)
 	pending := ac.Ranked
@@ -31,7 +31,7 @@ func (s *attemptWindows) executeWindowed(ctx context.Context, ac *AcquisitionCon
 			break
 		}
 		var window []domain.AudioCandidate
-		window, pending = s.nextWindow(ctx, ac, pending, used, &failures)
+		window, pending = s.nextWindow(ctx, ac, pending, used, &errs)
 		if len(window) == 0 {
 			break
 		}
@@ -39,11 +39,11 @@ func (s *attemptWindows) executeWindowed(ctx context.Context, ac *AcquisitionCon
 		recordWindow(ac, window, windowIndex)
 		windowIndex++
 		results := s.runWindow(ctx, ac, window)
-		if downloaded, won := mergeWindow(ctx, s.step.workspace, ac, results, &holds, &failures); won {
+		if downloaded, won := mergeWindow(ctx, s.step.workspace, ac, results, &holds, &errs); won {
 			return downloaded, nil
 		}
 	}
-	return s.step.settle(ctx, ac, &holds, &failures)
+	return s.step.settle(ctx, ac, &holds, &errs)
 }
 
 func (s *attemptWindows) nextWindow(
@@ -51,14 +51,14 @@ func (s *attemptWindows) nextWindow(
 	ac *AcquisitionContext,
 	pending []domain.AudioCandidate,
 	used int,
-	failures *downloadFailures,
+	errs *downloadErrors,
 ) (window, rest []domain.AudioCandidate) {
 	limit := min(s.step.width, MaxDownloadAttempts-used)
 	for i, candidate := range pending {
 		if len(window) == limit {
 			return window, remainingAfter(ac, pending[i:], used+len(window))
 		}
-		if failures.sourceDead(candidate) {
+		if errs.sourceDead(candidate) {
 			recordSourceDead(ac, candidate)
 			continue
 		}
@@ -144,7 +144,7 @@ func (c *slotCutoff) cancelAfter(rank int) {
 
 func (s *attemptWindows) guardedWindowAttempt(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate) attempt {
 	var result attempt
-	panicked := background.SafeRun(ctx, "acquisition.download_attempt_panic", func() { result = s.runWindowAttempt(ctx, ac, candidate) }, logging.KeyTrackID, ac.Track.ID)
+	panicked := background.SafeRun(ctx, "acquisition.download_attempt_panic", func() { result = s.runWindowAttempt(ctx, ac, candidate) }, logging.KeyTrackID, ac.Track.ID.String())
 	if panicked != nil {
 		return attempt{candidate: candidate, rejection: &downloadRejection{
 			stage: RejectDownload, reason: "download failed", err: panicked,
@@ -163,7 +163,7 @@ func (s *attemptWindows) runWindowAttempt(ctx context.Context, ac *AcquisitionCo
 	return s.step.runAttempt(ctx, ac, candidate, tmpDir)
 }
 
-func mergeWindow(ctx context.Context, ws ports.ScratchFolder, ac *AcquisitionContext, results []attempt, holds *holdBook, failures *downloadFailures) (afterDownload, bool) {
+func mergeWindow(ctx context.Context, ws ports.ScratchFolder, ac *AcquisitionContext, results []attempt, holds *holdBook, errs *downloadErrors) (afterDownload, bool) {
 	var downloaded afterDownload
 	won := false
 	for _, result := range results {
@@ -176,7 +176,7 @@ func mergeWindow(ctx context.Context, ws ports.ScratchFolder, ac *AcquisitionCon
 			continue
 		}
 		result.applyTo(ctx, ac)
-		failures.noteAttempt(result)
+		errs.noteAttempt(result)
 		holds.offer(ctx, result)
 	}
 	return downloaded, won

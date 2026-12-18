@@ -1,7 +1,6 @@
 package service
 
 import (
-	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -29,7 +28,7 @@ func newRejectionMemory(deps rejectionMemoryDeps) rejectionMemory {
 }
 
 func (m rejectionMemory) record(ctx context.Context, ac *AcquisitionContext) {
-	recs := LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), ac.rejectionBasis())
+	recs := LastingRejections(ac.Rejections, ac.Track.ID, ac.rejectionBasis())
 	if len(recs) == 0 {
 		return
 	}
@@ -37,7 +36,7 @@ func (m rejectionMemory) record(ctx context.Context, ac *AcquisitionContext) {
 	defer cancel()
 	if err := m.store.Record(settleCtx, recs); err != nil {
 		slog.WarnContext(ctx, "acquisition.rejection_record_failed",
-			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 	}
 }
 
@@ -45,7 +44,7 @@ func (m rejectionMemory) loadPrior(ctx context.Context, trackId ids.TrackId, ac 
 	prior, err := m.store.Active(ctx, trackId, m.now().Add(-priorRejectionWindow))
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.rejection_load_failed",
-			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 		return
 	}
 	ac.PriorRejections = prior

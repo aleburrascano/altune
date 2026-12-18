@@ -22196,6 +22196,8 @@ public enum Operations {
                             @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case acquisition_cooldownActive = "acquisition.cooldown_active"
                                 case download_cooldownActive = "download.cooldown_active"
+                                case acquisition_rateLimited = "acquisition.rate_limited"
+                                case download_rateLimited = "download.rate_limited"
                                 case auth_throttled = "auth.throttled"
                             }
                             public var code: Operations.PostV1TracksTrackIdReacquire.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
@@ -22726,6 +22728,8 @@ public enum Operations {
                             @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case acquisition_cooldownActive = "acquisition.cooldown_active"
                                 case download_cooldownActive = "download.cooldown_active"
+                                case acquisition_rateLimited = "acquisition.rate_limited"
+                                case download_rateLimited = "download.rate_limited"
                                 case auth_throttled = "auth.throttled"
                             }
                             public var code: Operations.PostV1TracksTrackIdRetry.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?

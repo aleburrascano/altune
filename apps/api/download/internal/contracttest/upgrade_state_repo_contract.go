@@ -57,13 +57,13 @@ func noteAttempt(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.Track
 	return tries
 }
 
-func noteInPlaceFailure(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId) int {
+func noteInPlaceError(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId) int {
 	t.Helper()
-	failures, err := repo.NoteInPlaceFailure(context.Background(), trackID)
+	errCount, err := repo.NoteInPlaceError(context.Background(), trackID)
 	if err != nil {
 		t.Fatalf("NoteInPlaceFailure: %v", err)
 	}
-	return failures
+	return errCount
 }
 
 func recordInPlaceState(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) {
@@ -85,9 +85,9 @@ var upgradeStateRepoContractCases = []struct {
 	{"an attempt that counts raises the tries and stamps when it was tried", contractAnAttemptThatCountsRaisesTheTries},
 	{"an attempt remembers the rejected source once and ignores an empty one", contractAnAttemptRemembersTheRejectedSourceOnce},
 	{"giving up writes the generation and the reason and resets the tries", contractGivingUpWritesGenerationAndReasonAndResetsTries},
-	{"an in-place state keeps the generation, the basis and the bit error rate, and clears the failures", contractAnInPlaceStateKeepsItsFactsAndClearsFailures},
+	{"an in-place state keeps the generation, the basis and the bit error rate, and clears the failures", contractAnInPlaceStateKeepsItsFactsAndClearsErrors},
 	{"an in-place state with no basis and no bit error rate leaves them out", contractAnInPlaceStateWithoutBasisLeavesItOut},
-	{"in-place failures are counted and stamp when the track was tried", contractInPlaceFailuresAreCountedAndStamped},
+	{"in-place failures are counted and stamp when the track was tried", contractInPlaceErrorsAreCountedAndStamped},
 	{"state belongs to its own track", contractUpgradeStateBelongsToItsOwnTrack},
 }
 
@@ -197,9 +197,9 @@ func contractGivingUpWritesGenerationAndReasonAndResetsTries(t *testing.T, repo 
 	}
 }
 
-func contractAnInPlaceStateKeepsItsFactsAndClearsFailures(t *testing.T, repo UpgradeStateRepoUnderTest) {
+func contractAnInPlaceStateKeepsItsFactsAndClearsErrors(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	trackID := repo.AddTrack(t)
-	noteInPlaceFailure(t, repo, trackID)
+	noteInPlaceError(t, repo, trackID)
 
 	recordInPlaceState(t, repo, trackID, 2, "acoustid", 0.06)
 
@@ -227,11 +227,11 @@ func contractAnInPlaceStateWithoutBasisLeavesItOut(t *testing.T, repo UpgradeSta
 	}
 }
 
-func contractInPlaceFailuresAreCountedAndStamped(t *testing.T, repo UpgradeStateRepoUnderTest) {
+func contractInPlaceErrorsAreCountedAndStamped(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	trackID := repo.AddTrack(t)
 
-	first := noteInPlaceFailure(t, repo, trackID)
-	second := noteInPlaceFailure(t, repo, trackID)
+	first := noteInPlaceError(t, repo, trackID)
+	second := noteInPlaceError(t, repo, trackID)
 
 	if first != 1 || second != 2 {
 		t.Errorf("failures = %d, %d, want 1, 2", first, second)

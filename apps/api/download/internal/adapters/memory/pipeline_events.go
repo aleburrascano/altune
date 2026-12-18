@@ -19,15 +19,17 @@ func NewPipelineEvents() *PipelineEvents {
 	return &PipelineEvents{stored: map[string]domain.PipelineEvent{}}
 }
 
-func (p *PipelineEvents) Record(_ context.Context, event domain.PipelineEvent) error {
+func (p *PipelineEvents) Record(_ context.Context, events ...domain.PipelineEvent) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	id := event.UserID.String() + "|" + event.EventID()
-	if _, seen := p.stored[id]; seen {
-		return nil
+	for _, event := range events {
+		id := event.UserID.String() + "|" + event.EventID()
+		if _, seen := p.stored[id]; seen {
+			continue
+		}
+		p.stored[id] = event
+		p.order = append(p.order, id)
 	}
-	p.stored[id] = event
-	p.order = append(p.order, id)
 	return nil
 }
 

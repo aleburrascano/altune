@@ -293,10 +293,11 @@ func TestAddTrackService_AcceptedScheduleLeavesTrackPending(t *testing.T) {
 	}
 }
 
-func TestAddTrackService_ForwardsSourceURLToScheduler(t *testing.T) {
+func TestAddTrackService_SchedulesTheTrackThatCarriesItsSourceURL(t *testing.T) {
 	ctx := t.Context()
+	repo := memory.NewTrackRepo()
 	sched := &memory.Scheduler{}
-	svc := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), sched, clock.Now, ids.Real)
+	svc := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), sched, clock.Now, ids.Real)
 
 	scURL := "https://soundcloud.com/liltecca/fell-in-love"
 	if _, err := svc.Execute(ctx, librarytest.UserId(), service.AddTrackInput{
@@ -307,23 +308,44 @@ func TestAddTrackService_ForwardsSourceURLToScheduler(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(sched.SourceURLs) != 1 || sched.SourceURLs[0] != scURL {
-		t.Fatalf("scheduler should receive source URL %q, got %v", scURL, sched.SourceURLs)
+	if len(sched.TrackIds) != 1 {
+		t.Fatalf("scheduled %v, want the one new track", sched.TrackIds)
+	}
+	if got := soundCloudURLOf(t, repo, sched.TrackIds[0]); got != scURL {
+		t.Fatalf("scheduled track's SoundCloud source = %q, want %q", got, scURL)
 	}
 }
 
-func TestAddTrackService_NoSourceURL_ForwardsEmpty(t *testing.T) {
+func TestAddTrackService_NoSourceURL_SchedulesATrackWithNoSoundCloudSource(t *testing.T) {
 	ctx := t.Context()
+	repo := memory.NewTrackRepo()
 	sched := &memory.Scheduler{}
-	svc := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), sched, clock.Now, ids.Real)
+	svc := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), sched, clock.Now, ids.Real)
 
 	if _, err := svc.Execute(ctx, librarytest.UserId(), service.AddTrackInput{Title: "Some Track", Artist: "Some Artist"}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(sched.SourceURLs) != 1 || sched.SourceURLs[0] != "" {
-		t.Fatalf("scheduler should receive an empty source URL, got %v", sched.SourceURLs)
+	if len(sched.TrackIds) != 1 {
+		t.Fatalf("scheduled %v, want the one new track", sched.TrackIds)
 	}
+	if got := soundCloudURLOf(t, repo, sched.TrackIds[0]); got != "" {
+		t.Fatalf("scheduled track's SoundCloud source = %q, want none", got)
+	}
+}
+
+func soundCloudURLOf(t *testing.T, repo *memory.TrackRepo, id domain.TrackId) string {
+	t.Helper()
+	track, err := repo.GetByID(t.Context(), id, librarytest.UserId())
+	if err != nil {
+		t.Fatalf("GetByID(%s): %v", id, err)
+	}
+	for _, source := range track.CatalogSources() {
+		if source.Provider == "soundcloud" {
+			return source.URL
+		}
+	}
+	return ""
 }
 
 func assertRejectedBeforePersistence(t *testing.T, input service.AddTrackInput, wantErr string) {

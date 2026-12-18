@@ -14,7 +14,7 @@ type StuckScheduler struct {
 	HasDeadline bool
 }
 
-func (s *StuckScheduler) Schedule(ctx context.Context, _ ids.UserId, _ domain.TrackId, _ string) error {
+func (s *StuckScheduler) Schedule(ctx context.Context, _ ids.UserId, _ domain.TrackId) error {
 	s.Deadline, s.HasDeadline = ctx.Deadline()
 	<-ctx.Done()
 	return fmt.Errorf("stuck scheduler released: %w", ctx.Err())

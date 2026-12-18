@@ -130,49 +130,76 @@ func NewBackgroundAcquisitionScheduler(
 	ctx, cancel := background.DetachCancelable(parent)
 	timings := schedulerTimingsOf(settings)
 	workers = max(workers, 1)
-	gate := newAdmission()
-	gate.paused.Store(settings.Paused)
-	wake := make(chan struct{}, 1)
-	log := newJobLog(now)
-	pending := newPendingTracker()
 	logVerification(ctx, wiring.Verification)
-	queue := wiring.Queue(wake, now)
-	finisher := newJobFinisher(queue, pending, log, svc, wiring.Outcomes, wiring.Unit)
-	runner := &jobRunner{
+	parts := newSchedulerParts(svc, now, wiring, timings, settings.Paused)
+	parts.runners.Track(func() { wiring.Notifier.Listen(ctx, parts.wake) })
+	parts.runners.Track(parts.claimer.fanOutWakes)
+	s := parts.scheduler(wiring, workers, cancel, timings.drainBudget)
+	for range workers {
+		parts.runners.Track(func() { parts.claimer.runWorker(ctx, parts.claimer.claimJob, parts.claimer.lanes.acquire) })
+	}
+	s.startUpgradeWorkers(ctx)
+	return s, nil
+}
+
+type schedulerParts struct {
+	gate     *admission
+	wake     chan struct{}
+	log      *jobLog
+	pending  *pendingTracker
+	queue    ports.DownloadQueue
+	finisher *jobFinisher
+	runner   *jobRunner
+	claimer  *claimer
+	runners  *background.Tracker
+}
+
+func newSchedulerParts(svc acquirer, now clock.Func, wiring SchedulerPorts, timings schedulerTimings, paused bool) schedulerParts {
+	p := schedulerParts{
+		gate:    newAdmission(),
+		wake:    make(chan struct{}, 1),
+		log:     newJobLog(now),
+		pending: newPendingTracker(),
+		runners: &background.Tracker{},
+	}
+	p.gate.paused.Store(paused)
+	p.queue = wiring.Queue(p.wake, now)
+	p.finisher = newJobFinisher(p.queue, p.pending, p.log, svc, wiring.Outcomes, wiring.Unit)
+	p.runner = &jobRunner{
 		svc:               svc,
 		events:            wiring.Events,
-		queue:             queue,
-		log:               log,
-		finisher:          finisher,
+		queue:             p.queue,
+		log:               p.log,
+		finisher:          p.finisher,
 		upgrades:          wiring.Upgrades,
 		ticker:            wiring.Ticker,
 		now:               now,
 		heartbeatInterval: timings.heartbeatInterval,
 		leaseDuration:     timings.leaseDuration,
 	}
-	runners := &background.Tracker{}
-	runners.Track(func() { wiring.Notifier.Listen(ctx, wake) })
-	claim := &claimer{
-		gate:          gate,
-		queue:         queue,
-		runner:        runner,
-		wake:          wake,
+	p.claimer = &claimer{
+		gate:          p.gate,
+		queue:         p.queue,
+		runner:        p.runner,
+		wake:          p.wake,
 		lanes:         newLaneWakes(),
 		timer:         wiring.Timer,
 		pollInterval:  timings.pollInterval,
 		leaseDuration: timings.leaseDuration,
 	}
-	runners.Track(claim.fanOutWakes)
+	return p
+}
 
-	in := newIntake(intakeDeps{Queue: queue, Gate: gate, Pending: pending})
-	s := &BackgroundAcquisitionScheduler{
+func (p schedulerParts) scheduler(wiring SchedulerPorts, workers int, cancel context.CancelFunc, drainBudget time.Duration) *BackgroundAcquisitionScheduler {
+	in := newIntake(intakeDeps{Queue: p.queue, Gate: p.gate, Pending: p.pending})
+	return &BackgroundAcquisitionScheduler{
 		intake: in,
 		statusReporter: newStatusReporter(statusReporterDeps{
-			Gate:                gate,
-			Log:                 log,
-			Pending:             pending,
-			Runner:              runner,
-			Queue:               queue,
+			Gate:                p.gate,
+			Log:                 p.log,
+			Pending:             p.pending,
+			Runner:              p.runner,
+			Queue:               p.queue,
 			Intake:              in,
 			Verification:        wiring.Verification,
 			SkipCount:           wiring.VerifySkips,
@@ -181,24 +208,19 @@ func NewBackgroundAcquisitionScheduler(
 		}),
 		drainer: newDrainer(drainerDeps{
 			Cancel:      cancel,
-			Gate:        gate,
-			Claimer:     claim,
-			Finisher:    finisher,
-			Runners:     runners,
-			DrainBudget: timings.drainBudget,
+			Gate:        p.gate,
+			Claimer:     p.claimer,
+			Finisher:    p.finisher,
+			Runners:     p.runners,
+			DrainBudget: drainBudget,
 		}),
-		queue:    queue,
-		gate:     gate,
-		wake:     wake,
-		runners:  runners,
-		claimer:  claim,
+		queue:    p.queue,
+		gate:     p.gate,
+		wake:     p.wake,
+		runners:  p.runners,
+		claimer:  p.claimer,
 		upgrades: wiring.Upgrades,
 	}
-	for range workers {
-		runners.Track(func() { claim.runWorker(ctx, claim.claimJob, claim.lanes.acquire) })
-	}
-	s.startUpgradeWorkers(ctx)
-	return s, nil
 }
 
 func MustNewBackgroundAcquisitionScheduler(

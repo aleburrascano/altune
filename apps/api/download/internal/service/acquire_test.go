@@ -8,6 +8,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
@@ -528,8 +529,8 @@ func (newAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir s
 
 func trackRefOf(track ledgerTrack) service.TrackRef {
 	return service.TrackRef{
-		ID:     track.ID.String(),
-		UserID: domain.UserID(track.UserId.String()),
+		ID:     track.ID,
+		UserID: track.UserId,
 		Title:  track.Title,
 		Artist: track.Artist,
 		Album:  track.Album,
@@ -918,7 +919,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 	if len(recorded) != 1 || recorded[0].Reason != "duration" || recorded[0].SourceKey != domain.SourceKey(downloaded.URL) {
 		t.Fatalf("recorded = %+v, want only the probed duration rejection for %q", recorded, downloaded.URL)
 	}
-	if got := recorded[0].TrackID; got != domain.TrackID(track.ID.String()) {
+	if got := recorded[0].TrackID; got != track.ID {
 		t.Errorf("recorded track = %q, want the run's own track %q so the next run finds the row", got, track.ID.String())
 	}
 }
@@ -1054,7 +1055,7 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 	}
 }
 
-func transientSearchFailure() *fakeAudioSearcher {
+func transientSearchError() *fakeAudioSearcher {
 	return &fakeAudioSearcher{searchErr: &domain.SourceUnavailableError{Source: "fake", Err: errors.New("http error 503")}}
 }
 
@@ -1074,7 +1075,7 @@ func executeOnAttempt(t *testing.T, searcher *fakeAudioSearcher, attempt int) (l
 
 func TestExecute_TransientFailureBelowTheAttemptCap_ReturnsRetryableAndLeavesTheTrackPending(t *testing.T) {
 	for attempt := 1; attempt < service.MaxAcquisitionAttempts; attempt++ {
-		stored, pub, execErr := executeOnAttempt(t, transientSearchFailure(), attempt)
+		stored, pub, execErr := executeOnAttempt(t, transientSearchError(), attempt)
 		if pub == nil {
 			t.Fatal("no publisher")
 		}
@@ -1092,7 +1093,7 @@ func TestExecute_TransientFailureBelowTheAttemptCap_ReturnsRetryableAndLeavesThe
 }
 
 func TestExecute_TransientFailureOnTheLastAttempt_SettlesFailedAsSourceUnavailable(t *testing.T) {
-	stored, pub, execErr := executeOnAttempt(t, transientSearchFailure(), service.MaxAcquisitionAttempts)
+	stored, pub, execErr := executeOnAttempt(t, transientSearchError(), service.MaxAcquisitionAttempts)
 	if pub == nil {
 		t.Fatal("no publisher")
 	}
@@ -2167,7 +2168,7 @@ func newReplaceFixture(t *testing.T, searcher *fakeAudioSearcher, attempt int) r
 
 func TestExecuteReplace_ATransientOutageBelowTheCapIsRetried(t *testing.T) {
 	for attempt := 1; attempt < service.MaxAcquisitionAttempts; attempt++ {
-		f := newReplaceFixture(t, transientSearchFailure(), attempt)
+		f := newReplaceFixture(t, transientSearchError(), attempt)
 		err := f.svc.ExecuteReplace(t.Context(), f.run)
 		stored, store, pub := storedTrack(t, f.ledger, f.track), f.store, f.pub
 
@@ -2187,7 +2188,7 @@ func TestExecuteReplace_ATransientOutageBelowTheCapIsRetried(t *testing.T) {
 }
 
 func TestExecuteReplace_ATransientOutageOnTheLastAttemptFails(t *testing.T) {
-	f := newReplaceFixture(t, transientSearchFailure(), service.MaxAcquisitionAttempts)
+	f := newReplaceFixture(t, transientSearchError(), service.MaxAcquisitionAttempts)
 	err := f.svc.ExecuteReplace(t.Context(), f.run)
 	stored, pub := storedTrack(t, f.ledger, f.track), f.pub
 
@@ -2199,19 +2200,6 @@ func TestExecuteReplace_ATransientOutageOnTheLastAttemptFails(t *testing.T) {
 	}
 	if got := pub.count(events.TypeTrackReplaceFailed); got != 1 {
 		t.Errorf("replace-failed publishes = %d, want 1", got)
-	}
-}
-
-func TestReplaceGated_ATransientOutageBelowTheCapIsNotRetried(t *testing.T) {
-	f := newReplaceFixture(t, transientSearchFailure(), 1)
-	snapshot, err := f.ledger.Get(t.Context(), f.track.ID, f.userId)
-	if err != nil || snapshot == nil {
-		t.Fatalf("load track: snapshot = %v, err = %v", snapshot, err)
-	}
-	_, err = f.svc.ReplaceGated(t.Context(), f.run, snapshot, service.ReplacementGate{})
-
-	if err == nil || errors.Is(err, service.ErrAcquisitionRetryable) {
-		t.Errorf("err = %v, want a terminal failure: the upgrade lane keeps its own retry policy", err)
 	}
 }
 
@@ -2373,49 +2361,6 @@ func (s audioOnlyOfTheStoredSource) Fetch(ctx context.Context, c domain.AudioCan
 	return fetched, err
 }
 
-func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSource(t *testing.T) {
-	book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
-	ledger := &completionRecordingLedger{LibraryTracks: book}
-	svc := newTestAcquireService(ledger, service.NewSourceRegistry(audioOnlyOfTheStoredSource{}), store,
-		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
-		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
-	)
-	track, err := ledger.Get(t.Context(), trackId, userId)
-	if err != nil || track == nil {
-		t.Fatalf("load track: %v %v", track, err)
-	}
-	gate := service.ReplacementGate{
-		Current:   domain.GradeA,
-		Stored:    domain.SourceFormat{ID: "18", Codec: "mp4a.40.2", Kbps: 96},
-		FloorKbps: 112,
-	}
-
-	if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
-		t.Fatalf("ReplaceGated: %v, want the 140 stream at 130 kbps admitted over the stored format 18 at 96", err)
-	}
-
-	if row := committedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef == originalRef {
-		t.Fatalf("audio_ref = %v, want the swap committed to a new ref", row.AudioRef)
-	}
-	if len(ledger.completed) != 1 {
-		t.Fatalf("completions = %d, want 1", len(ledger.completed))
-	}
-	done := ledger.completed[0]
-	var stored struct {
-		SourceFormatID string `json:"source_format_id"`
-		SourceKbps     int    `json:"source_kbps"`
-	}
-	if err := json.Unmarshal(done.Evidence, &stored); err != nil {
-		t.Fatalf("evidence %s: %v", done.Evidence, err)
-	}
-	if stored.SourceFormatID != "140" || stored.SourceKbps != 130 {
-		t.Errorf("evidence = %+v, want the fetched format 140 at 130 kbps", stored)
-	}
-	if slices.Contains(done.RejectedSourceKeys, domain.SourceKey(lowBitrateStoredSource)) {
-		t.Errorf("rejected keys = %v, want the stored source left out: the upgrade refetches it", done.RejectedSourceKeys)
-	}
-}
-
 type fullLengthAlbumCut struct{ newAudioSource }
 
 func (fullLengthAlbumCut) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
@@ -2424,69 +2369,6 @@ func (fullLengthAlbumCut) Find(ctx context.Context, req domain.FindRequest) ([]d
 		found[i].Duration = music.KnownTrackLength(285)
 	}
 	return found, err
-}
-
-func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameGrade(t *testing.T) {
-	book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
-	ledger := &completionRecordingLedger{LibraryTracks: book}
-	svc := newTestAcquireService(ledger, service.NewSourceRegistry(fullLengthAlbumCut{}), store,
-		withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
-		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
-		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
-	)
-	track, err := ledger.Get(t.Context(), trackId, userId)
-	if err != nil || track == nil {
-		t.Fatalf("load track: %v %v", track, err)
-	}
-	track.CatalogDuration = music.KnownTrackLength(285)
-	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
-
-	if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
-		t.Fatalf("ReplaceGated: %v, want the 285 s file admitted over the 231 s edit", err)
-	}
-
-	if row := committedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef == originalRef {
-		t.Fatalf("audio_ref = %v, want the swap committed to a new ref", row.AudioRef)
-	}
-	if len(ledger.completed) != 1 || ledger.completed[0].Duration.Seconds() != 285 {
-		t.Errorf("completions = %+v, want one carrying the 285 s length", ledger.completed)
-	}
-}
-
-func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *testing.T) {
-	cases := []struct {
-		name string
-		gate service.ReplacementGate
-	}{
-		{"the stored file already fits the catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}},
-		{"the fetched 285 s file misses a 195 s catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(292)}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
-			ledger := &completionRecordingLedger{LibraryTracks: book}
-			svc := newTestAcquireService(ledger, service.NewSourceRegistry(fullLengthAlbumCut{}), store,
-				withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
-				withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
-				withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
-			)
-			track, err := ledger.Get(t.Context(), trackId, userId)
-			if err != nil || track == nil {
-				t.Fatalf("load track: %v %v", track, err)
-			}
-
-			if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, tc.gate); !errors.Is(err, service.ErrNotAnUpgrade) {
-				t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade for the same-grade 285 s file", err)
-			}
-
-			if row := committedTrack(t, book, trackId); row.AudioRef == nil || *row.AudioRef != originalRef {
-				t.Errorf("audio_ref = %v, want the original %q kept", row.AudioRef, originalRef)
-			}
-			if len(ledger.completed) != 0 {
-				t.Errorf("completions = %+v, want none", ledger.completed)
-			}
-		})
-	}
 }
 
 const (
@@ -2798,7 +2680,7 @@ func TestRerecording_AGatedUpgradeNeverTakesARerecording(t *testing.T) {
 			t.Fatalf("load track: %v %v", track, err)
 		}
 
-		_, err = golden.service(sources, finder).ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: golden.userId}, track, service.ReplacementGate{Current: domain.GradeD, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(storedSeconds)})
+		_, err = golden.service(sources, finder).ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: golden.userId}, track, matching.ReplacementGate{Current: domain.GradeD, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(storedSeconds)})
 
 		if err == nil {
 			t.Errorf("stored %v s: ReplaceGated succeeded, want the stored file kept", storedSeconds)
@@ -2901,7 +2783,7 @@ func TestRerecording_AFailedSecondPassLeavesTheOriginalsRecordsAsIfNoSecondPassR
 
 		records := rejections.Recorded()
 		for i := range records {
-			records[i].TrackID = ""
+			records[i].TrackID = ids.TrackId{}
 		}
 		return records
 	}
@@ -3456,7 +3338,7 @@ func outageSource() findOnlySource {
 }
 
 func mustNewDownloadStep(fetcher fetcherPort, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *service.ConcurrencyLimit, tweaks ...downloadTweak) *service.DownloadStep {
-	step, err := service.NewDownloadStep(previewingOrPlain(fetcher), workspace, identifier, lookup, prober, skips, limit, clock.Now, tweakedDownloadSettings(tweaks))
+	step, err := service.NewDownloadStep(service.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: workspace, Identifier: identifier, Lookup: lookup, Prober: prober, Skips: skips, Limit: limit, Now: clock.Now}, tweakedDownloadSettings(tweaks))
 	if err != nil {
 		panic(err)
 	}
@@ -3478,7 +3360,7 @@ func mustNewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolde
 	for _, tweak := range tweaks {
 		tweak(&settings)
 	}
-	step, err := service.NewStoreStep(audioStore, workspace, prober, orphans, refs, clock.Sleep, random.Real, settings)
+	step, err := service.NewStoreStep(service.StoreStepDeps{Store: audioStore, Workspace: workspace, Prober: prober, Orphans: orphans, Refs: refs, Sleep: clock.Sleep, Unit: random.Real}, settings)
 	if err != nil {
 		panic(err)
 	}
@@ -3522,4 +3404,106 @@ func mustNewTagStep(tagger ports.AudioTagger) *service.TagStep {
 		panic(err)
 	}
 	return step
+}
+
+func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T) {
+	const resolvedISRC, recording, catalogLength = "USUG11904206", "blinding-lights-single", 200.0
+	catalogISRC, pin := "USUG11904999", domain.MBID(recording)
+	identity := domain.ResolvedRecording{ISRC: resolvedISRC, MBID: recording, MBIDs: []domain.MBID{recording}}
+	doubtedIdentity := identity
+	doubtedIdentity.ReferenceDoubted = true
+	fingerprinted := func() *identifier {
+		return &identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: []domain.AcoustIDResult{
+			{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: recording}}},
+		}}}
+	}
+	tests := []struct {
+		name        string
+		catalogISRC *string
+		catalogMBID *domain.MBID
+		identity    domain.ResolvedRecording
+		identifier  *identifier
+		probed      float64
+		wantVerdict string
+		wantISRC    string
+		wantSource  domain.ProofSource
+	}{
+		{"the catalog's own ISRC is kept over a proven one", &catalogISRC, nil, identity, fingerprinted(), 0, "hard", catalogISRC, domain.ProofCatalog},
+		{"the pinned recording's ISRC", nil, &pin, identity, nil, 0, "", resolvedISRC, domain.ProofPinnedRecording},
+		{"a fingerprint-proven ISRC", nil, nil, identity, fingerprinted(), 0, "hard", resolvedISRC, domain.ProofFingerprint},
+		{"a fingerprint the length demotes to soft proves nothing", nil, nil, identity, fingerprinted(), catalogLength + 10, "soft", "", domain.ProofUnproven},
+		{"a fingerprint on a doubted reference is only soft, so it proves nothing", nil, nil, doubtedIdentity, fingerprinted(), 0, "soft", "", domain.ProofUnproven},
+		{"an unproven resolver ISRC", nil, nil, identity, nil, 0, "", "", domain.ProofUnproven},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			track := pendingBlindingLights()
+			track.ISRC, track.CatalogMBID, track.CatalogDuration = tt.catalogISRC, tt.catalogMBID, music.KnownTrackLength(catalogLength)
+			wiring := noVerification()
+			if tt.identifier != nil {
+				wiring = verifiedBy(tt.identifier)
+			}
+			wiring = resolving(&resolver{identity: tt.identity}, wiring)
+			stages := noStages()
+			if tt.probed > 0 {
+				stages = noStages(probedBy(lengthProber(tt.probed)))
+			}
+
+			ledger, err := acquireVerified(t, track, freshAudioSource{}, wiring, stages)
+
+			requireReady(t, ledger, track.ID, err)
+			isrc, stored := storedISRCAndEvidence(t, ledger, track.ID)
+			if stored.Verdict != tt.wantVerdict {
+				t.Fatalf("verdict = %q, want %q: the row must reach the path it names", stored.Verdict, tt.wantVerdict)
+			}
+			if isrc != tt.wantISRC || stored.ISRCSource != tt.wantSource {
+				t.Errorf("stored ISRC %q with isrc_source %q, want %q with %q", isrc, stored.ISRCSource, tt.wantISRC, tt.wantSource)
+			}
+		})
+	}
+}
+
+func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
+	const (
+		drinkingISRC  = "CAA509814003"
+		drinkingAlbum = "5d6efd30-23c6-4a9b-85af-706ea2df9022"
+		drinkingRemix = "d3dc2825-20c0-4a4f-a963-baa589049146"
+	)
+	recorded := downloadtest.RecordedResolver(
+		[]music.RecordingIdentity{{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ISRC: drinkingISRC, RecordingMBID: drinkingRemix, DurationSeconds: 236}},
+		[]domain.ISRCRecording{{MBID: drinkingAlbum, Duration: music.KnownTrackLength(236)}}, nil)
+	track := pendingBlindingLights()
+	track.Title, track.Artist, track.Album, track.CatalogDuration = "Drinking in L.A.", "Bran Van 3000", "Glee", music.KnownTrackLength(236)
+	source := &offeringSource{found: []domain.AudioCandidate{downloadtest.Candidate(
+		"https://www.youtube.com/watch?v=-_5yNLsZ5Pk",
+		downloadtest.WithTitle("Drinking in L.A."),
+		downloadtest.WithChannel("Bran Van 3000 - Topic"),
+		downloadtest.WithCategories([]string{"Music"}),
+	)}}
+	var resolved domain.ResolvedRecording
+	stages := noStages()
+	stages.Observer = func(ac *service.AcquisitionContext) { resolved = ac.Identity }
+
+	ledger, err := acquireVerified(t, track, source, resolving(recorded, noVerification()), stages)
+
+	requireReady(t, ledger, track.ID, err)
+	if resolved.ISRC != drinkingISRC {
+		t.Fatalf("resolver identity ISRC = %q, want the search hit's guess %q", resolved.ISRC, drinkingISRC)
+	}
+	if isrc, stored := storedISRCAndEvidence(t, ledger, track.ID); isrc != "" || stored.ISRCSource != domain.ProofUnproven {
+		t.Errorf("stored ISRC %q with isrc_source %q, want none with %q: the search hit's ISRC was never proven", isrc, stored.ISRCSource, domain.ProofUnproven)
+	}
+}
+
+func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) (string, domain.AcquisitionEvidence) {
+	t.Helper()
+	got, _ := ledger.Track(id)
+	stored, err := evidence.NewCodec().Decode(got.Evidence)
+	if err != nil {
+		t.Fatalf("evidence not stored as JSON: %v (%q)", err, got.Evidence)
+	}
+	if got.ISRC == nil {
+		return "", stored
+	}
+	return *got.ISRC, stored
 }

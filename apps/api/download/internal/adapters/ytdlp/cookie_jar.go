@@ -32,8 +32,8 @@ const (
 )
 
 const (
-	firstSignInFailureLog = "acquisition.cookie_session_first_signin_failure"
-	renewalRefusedLog     = "acquisition.cookie_renewal_refused"
+	firstSignInErrorLog = "acquisition.cookie_session_first_signin_failure"
+	renewalRefusedLog   = "acquisition.cookie_renewal_refused"
 )
 
 const youTubeSearchPrefix = "ytsearch"
@@ -67,14 +67,14 @@ type jarFile struct {
 }
 
 type jarSession struct {
-	JarSHA256          string         `json:"jar_sha256"`
-	InstalledAt        time.Time      `json:"installed_at"`
-	WriteBacks         int            `json:"write_backs"`
-	FirstSignInFailure *signInFailure `json:"first_signin_failure"`
-	SignedOutSince     *time.Time     `json:"signed_out_since"`
+	JarSHA256        string       `json:"jar_sha256"`
+	InstalledAt      time.Time    `json:"installed_at"`
+	WriteBacks       int          `json:"write_backs"`
+	FirstSignInError *signInError `json:"first_signin_failure"`
+	SignedOutSince   *time.Time   `json:"signed_out_since"`
 }
 
-type signInFailure struct {
+type signInError struct {
 	At              time.Time `json:"at"`
 	SessionAgeHours float64   `json:"session_age_hours"`
 	Run             string    `json:"run"`
@@ -144,7 +144,7 @@ func (l cookieLease) settle(ctx context.Context, runErr error, stderr string) {
 	case runErr == nil:
 		err = errors.Join(l.keepRenewedCookies(ctx), l.markSignedIn(ctx))
 	case asksToSignIn(stderr):
-		err = l.recordSignInFailure(ctx)
+		err = l.recordSignInError(ctx)
 	}
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.cookie_jar_update_failed", "run", l.run, logging.KeyError, redact.LogError(err))
@@ -190,15 +190,15 @@ func (l cookieLease) markSignedIn(ctx context.Context) error {
 	})
 }
 
-func (l cookieLease) recordSignInFailure(ctx context.Context) error {
+func (l cookieLease) recordSignInError(ctx context.Context) error {
 	return l.underSessionLock(ctx, func(session jarSession) error {
-		first := session.FirstSignInFailure == nil
+		first := session.FirstSignInError == nil
 		if !first && session.SignedOutSince != nil {
 			return nil
 		}
 		now := l.now()
 		if first {
-			session.FirstSignInFailure = l.signInFailure(session, now)
+			session.FirstSignInError = l.signInError(session, now)
 		}
 		if session.SignedOutSince == nil {
 			session.SignedOutSince = &now
@@ -207,14 +207,14 @@ func (l cookieLease) recordSignInFailure(ctx context.Context) error {
 			return err
 		}
 		if first {
-			logFirstSignInFailure(ctx, session)
+			logFirstSignInError(ctx, session)
 		}
 		return nil
 	})
 }
 
-func (l cookieLease) signInFailure(session jarSession, now time.Time) *signInFailure {
-	return &signInFailure{
+func (l cookieLease) signInError(session jarSession, now time.Time) *signInError {
+	return &signInError{
 		At:              now,
 		SessionAgeHours: math.Round(now.Sub(session.InstalledAt).Hours()*10) / 10,
 		Run:             l.run,
@@ -223,14 +223,14 @@ func (l cookieLease) signInFailure(session jarSession, now time.Time) *signInFai
 	}
 }
 
-func logFirstSignInFailure(ctx context.Context, session jarSession) {
-	failure := session.FirstSignInFailure
-	slog.WarnContext(ctx, firstSignInFailureLog,
-		"run", failure.Run,
-		"environment", failure.Environment,
-		"session_age_hours", failure.SessionAgeHours,
+func logFirstSignInError(ctx context.Context, session jarSession) {
+	firstError := session.FirstSignInError
+	slog.WarnContext(ctx, firstSignInErrorLog,
+		"run", firstError.Run,
+		"environment", firstError.Environment,
+		"session_age_hours", firstError.SessionAgeHours,
 		"installed_at", session.InstalledAt.Format(time.RFC3339),
-		"write_backs", failure.WriteBacks)
+		"write_backs", firstError.WriteBacks)
 }
 
 func (l cookieLease) underLock(ctx context.Context, update func(jarFile, jarSession) error) error {

@@ -92,7 +92,7 @@ func (h *ReacquireHandler) HandleReacquire(w http.ResponseWriter, r *http.Reques
 }
 
 type acquisitionScheduler interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId, sourceURL string) error
+	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
 }
 
 type RetryHandler struct {
@@ -118,7 +118,7 @@ func (h *RetryHandler) HandleRetryAcquisition(w http.ResponseWriter, r *http.Req
 		trackRepo: h.trackRepo,
 		admission: h.admission,
 		schedule: func(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
-			return h.scheduler.Schedule(ctx, userId, trackId, "")
+			return h.scheduler.Schedule(ctx, userId, trackId)
 		},
 	}.serve(w, r)
 }

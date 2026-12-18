@@ -31,8 +31,8 @@ func NewEventOutbox() *EventOutbox {
 	return &EventOutbox{rows: map[string]*outboxRow{}}
 }
 
-func (o *EventOutbox) Stage(events []domain.PipelineEvent) database.TxWork {
-	return func(context.Context, pgx.Tx) error {
+func (o *EventOutbox) Stage(events []domain.PipelineEvent) database.Step {
+	return database.StepOf(func(context.Context, pgx.Tx) error {
 		o.mu.Lock()
 		defer o.mu.Unlock()
 		for _, event := range events {
@@ -44,7 +44,7 @@ func (o *EventOutbox) Stage(events []domain.PipelineEvent) database.TxWork {
 			o.order = append(o.order, id)
 		}
 		return nil
-	}
+	})
 }
 
 func (o *EventOutbox) Due(_ context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error) {

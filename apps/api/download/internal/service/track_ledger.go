@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -10,19 +11,20 @@ import (
 )
 
 type TrackLedger struct {
-	library ports.TrackLibrary
-	state   ports.UpgradeState
+	library  ports.TrackLibrary
+	state    ports.UpgradeState
+	evidence ports.EvidenceCodec
 }
 
 var _ ports.LibraryTracks = (*TrackLedger)(nil)
 
-var errLedgerPortMissing = errors.New("download: the track ledger needs the library half and the upgrade state, or rejected source keys are silently dropped")
+var errLedgerPortMissing = errors.New("download: the track ledger needs the library half, the upgrade state and the evidence codec, or rejected source keys are silently dropped")
 
-func NewTrackLedger(library ports.TrackLibrary, state ports.UpgradeState) (*TrackLedger, error) {
-	if library == nil || state == nil {
+func NewTrackLedger(library ports.TrackLibrary, state ports.UpgradeState, evidence ports.EvidenceCodec) (*TrackLedger, error) {
+	if library == nil || state == nil || evidence == nil {
 		return nil, errLedgerPortMissing
 	}
-	return &TrackLedger{library: library, state: state}, nil
+	return &TrackLedger{library: library, state: state, evidence: evidence}, nil
 }
 
 func (l *TrackLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error) {
@@ -35,7 +37,7 @@ func (l *TrackLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId
 		return nil, fmt.Errorf("read upgrade state: %w", err)
 	}
 	snapshot.RejectedSourceKeys = state.RejectedSourceKeys
-	if snapshot.Evidence, err = domain.MergeUpgradeEvidence(snapshot.Evidence, state.Evidence); err != nil {
+	if snapshot.Evidence, err = l.evidence.MergeUpgradeState(snapshot.Evidence, state.Evidence); err != nil {
 		return nil, fmt.Errorf("merge upgrade evidence: %w", err)
 	}
 	return snapshot, nil
@@ -103,6 +105,10 @@ func (l *TrackLedger) Claimable() []domain.TrackStatus { return l.library.Claima
 func (l *TrackLedger) Retryable() []domain.TrackStatus { return l.library.Retryable() }
 
 func (l *TrackLedger) Upgradable() []domain.TrackStatus { return l.library.Upgradable() }
+
+func (l *TrackLedger) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	return l.library.RequeueStep(trackIDs)
+}
 
 func (l *TrackLedger) Requeue(ctx context.Context, id ids.TrackId) error {
 	if err := l.library.Requeue(ctx, id); err != nil {

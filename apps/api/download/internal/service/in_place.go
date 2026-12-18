@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -22,7 +23,7 @@ type InPlaceChecker struct {
 	recordingLookup ports.RecordingLookup
 	evidence        ports.EvidenceCodec
 	now             clock.Func
-	cuts            Cuts
+	cuts            matching.Cuts
 }
 
 func NewInPlaceChecker(acquire *AcquireTrackAudioService) *InPlaceChecker {
@@ -61,8 +62,8 @@ func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContex
 	if err != nil {
 		return Finding{}, err
 	}
-	verdict := Judge(input, c.cuts)
-	if verdict.Kind == JudgedProven {
+	verdict := matching.Judge(input, c.cuts)
+	if verdict.Kind == matching.JudgedProven {
 		return findingOf(verdict, basisAcoustID, score, 0), nil
 	}
 	preview := c.previewInPlace(ctx, track, path)
@@ -70,17 +71,17 @@ func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContex
 		return findingOf(verdict, basisAcoustID, score, 0), nil
 	}
 	input.Audio.Preview = preview
-	return findingOf(Judge(input, c.cuts), basisPreview, score, preview.BitErrorRate), nil
+	return findingOf(matching.Judge(input, c.cuts), basisPreview, score, preview.BitErrorRate), nil
 }
 
-func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionContext, input *VerdictInput, path string) (float64, error) {
+func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionContext, input *matching.VerdictInput, path string) (float64, error) {
 	if ac.Identity.MBID == "" {
 		return 0, nil
 	}
 	match, err := c.identifier.Identify(ctx, path, music.TrackLength{})
 	if errors.Is(err, domain.ErrEmptyFingerprint) {
 		slog.WarnContext(ctx, "acquisition.in_place_fingerprint_empty",
-			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 		return 0, nil
 	}
 	if err != nil {
@@ -88,10 +89,10 @@ func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionCon
 	}
 	input.Audio.AcoustID = match.Results
 	input.Audio.RecordingFacts = versionFactsOf(ctx, newRecordingFactsCache(c.now), c.recordingLookup, *input)
-	return topScore(match.Results), nil
+	return matching.TopScore(match.Results), nil
 }
 
-func (c *InPlaceChecker) previewInPlace(ctx context.Context, track *domain.TrackSnapshot, path string) *PreviewEvidence {
+func (c *InPlaceChecker) previewInPlace(ctx context.Context, track *domain.TrackSnapshot, path string) *matching.PreviewEvidence {
 	target := previewTargetOf(track)
 	if target == (domain.PreviewTarget{}) {
 		return nil
@@ -105,5 +106,5 @@ func (c *InPlaceChecker) previewInPlace(ctx context.Context, track *domain.Track
 	if comparison.Unavailable != "" {
 		return nil
 	}
-	return &PreviewEvidence{BitErrorRate: comparison.BitErrorRate, OverlapSeconds: comparison.OverlapSeconds}
+	return &matching.PreviewEvidence{BitErrorRate: comparison.BitErrorRate, OverlapSeconds: comparison.OverlapSeconds}
 }

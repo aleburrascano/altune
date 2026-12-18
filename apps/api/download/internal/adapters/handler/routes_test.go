@@ -8,9 +8,15 @@ import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
+	"altune/api/shared/ids"
+	"altune/api/shared/requestuser"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -18,7 +24,6 @@ import (
 func mountedRoutes(rt handler.Routes) []string {
 	r := chi.NewRouter()
 	rt.Bounded(r)
-	rt.LongLived(r)
 	var mounted []string
 	for _, route := range r.Routes() {
 		mounted = append(mounted, route.Pattern)
@@ -26,12 +31,13 @@ func mountedRoutes(rt handler.Routes) []string {
 	return mounted
 }
 
-func TestRoutes_BoundedMountsReacquireAndRetryAndLongLivedMountsNothing(t *testing.T) {
+func TestRoutes_BoundedMountsReacquireAndRetry(t *testing.T) {
 	repo := memory.NewLedger()
 	store := memory.MustNewCooldownStore(clock.Now)
 	rt := handler.NewRoutes(
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),
+		clock.Now,
 	)
 
 	got := mountedRoutes(rt)
@@ -44,11 +50,6 @@ func TestRoutes_BoundedMountsReacquireAndRetryAndLongLivedMountsNothing(t *testi
 		if !want[pattern] {
 			t.Errorf("mounted %q, want only %v", pattern, want)
 		}
-	}
-	r := chi.NewRouter()
-	rt.LongLived(r)
-	if len(r.Routes()) != 0 {
-		t.Errorf("LongLived mounted %v, want none", r.Routes())
 	}
 }
 
@@ -93,6 +94,7 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	rt := handler.NewRoutes(
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),
+		clock.Now,
 	)
 	r := chi.NewRouter()
 	r.Route("/v1", rt.Bounded)
@@ -121,6 +123,46 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	}
 	if code := mappedCode(t, domain.ErrReacquireNotReady); !reacquire[code] {
 		t.Errorf("reacquire answers %s for a track with no audio, and the spec does not list it", code)
+	}
+}
+
+func TestRoutes_TheThirtyFirstQuickRetryOrReacquireOfOneUserIsRefused(t *testing.T) {
+	repo := memory.NewLedger()
+	store := memory.MustNewCooldownStore(clock.Now)
+	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	rt := handler.NewRoutes(
+		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
+		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),
+		func() time.Time { return now },
+	)
+	r := chi.NewRouter()
+	user := ids.NewUserId(ids.Real())
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			next.ServeHTTP(w, req.WithContext(requestuser.ContextWithUserID(req.Context(), user)))
+		})
+	})
+	rt.Bounded(r)
+	post := func(i int) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		path := []string{"/tracks/not-a-track/retry", "/tracks/not-a-track/reacquire"}[i%2]
+		r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil))
+		return rec
+	}
+
+	for i := range 30 {
+		if rec := post(i); rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("call %d of the burst of 30 was refused", i+1)
+		}
+	}
+	rec := post(30)
+
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "acquisition.rate_limited") {
+		t.Fatalf("call 31 = %d %s, want 429 acquisition.rate_limited", rec.Code, rec.Body.String())
+	}
+	now = now.Add(2 * time.Second)
+	if rec := post(31); rec.Code == http.StatusTooManyRequests {
+		t.Errorf("a call 2s after the burst = 429, want one more allowed")
 	}
 }
 

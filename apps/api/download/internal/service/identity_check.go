@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/expiringcache"
@@ -29,12 +30,12 @@ type identityCheck struct {
 	factsCache       *recordingFactsCache
 	now              clock.Func
 	skips            ports.VerifySkipRecorder
-	cuts             Cuts
+	cuts             matching.Cuts
 	candidateTimeout time.Duration
 }
 
 type identification struct {
-	verdict  AudioVerdict
+	verdict  matching.AudioVerdict
 	identity bool
 }
 
@@ -58,7 +59,7 @@ func (s *identityCheck) previewIdentification(
 	started := s.now()
 	match, err := s.identifyPreview(ctx, ac, candidate, previewer)
 	if err != nil {
-		s.noteIdentifyFailure(ctx, ac, candidate, err, "acquisition.preview_fallback", domain.SkipPreviewFallback)
+		s.noteIdentifyError(ctx, ac, candidate, err, "acquisition.preview_fallback", domain.SkipPreviewFallback)
 		return nil, nil
 	}
 
@@ -84,7 +85,7 @@ func (s *identityCheck) judgePreview(
 	return &identification{verdict: verdict, identity: judged.identity}, nil
 }
 
-func (s *identityCheck) noteIdentifyFailure(
+func (s *identityCheck) noteIdentifyError(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
@@ -95,13 +96,13 @@ func (s *identityCheck) noteIdentifyFailure(
 	if ctx.Err() != nil || errors.Is(err, domain.ErrNoAudioIdentifier) {
 		return
 	}
-	slog.WarnContext(ctx, identifyFailureEvent(err, defaultEvent),
-		logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
+	slog.WarnContext(ctx, identifyErrorEvent(err, defaultEvent),
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		logging.KeyError, redact.LogError(err))
 	s.recordSkip(gate)
 }
 
-func identifyFailureEvent(err error, defaultEvent string) string {
+func identifyErrorEvent(err error, defaultEvent string) string {
 	if errors.Is(err, domain.ErrIdentifyThrottled) {
 		return "acquisition.identify_throttled"
 	}
@@ -112,11 +113,11 @@ func logPreviewFingerprint(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
-	verdict AudioVerdict,
+	verdict matching.AudioVerdict,
 	elapsed time.Duration,
 ) {
 	slog.InfoContext(ctx, "acquisition.preview_fingerprint",
-		logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		"fetch_ms", elapsed.Milliseconds(), "verdict", string(verdict.Kind))
 }
 
@@ -182,7 +183,7 @@ func (s *identityCheck) identify(
 	match, err := s.identifier.Identify(identifyCtx, filePath, music.TrackLength{})
 	identifyDone(err)
 	if err != nil {
-		s.noteIdentifyFailure(ctx, ac, candidate, err, "acquisition.identify_failed", domain.SkipIdentifyFailed)
+		s.noteIdentifyError(ctx, ac, candidate, err, "acquisition.identify_failed", domain.SkipIdentifyFailed)
 		return nil
 	}
 
@@ -203,30 +204,30 @@ type judgedSource struct {
 }
 
 func sourceOf(ac *AcquisitionContext, candidate domain.AudioCandidate) judgedSource {
-	return judgedSource{kind: SourceKindOf(candidate, UploaderOf(ac.Track.Artist, candidate)), title: candidate.Title}
+	return judgedSource{kind: matching.SourceKindOf(candidate, matching.UploaderOf(ac.Track.Artist, candidate)), title: candidate.Title}
 }
 
-func (s *identityCheck) classifyMatch(ctx context.Context, ac *AcquisitionContext, match domain.RecordingMatch, probed float64, source judgedSource) AudioVerdict {
+func (s *identityCheck) classifyMatch(ctx context.Context, ac *AcquisitionContext, match domain.RecordingMatch, probed float64, source judgedSource) matching.AudioVerdict {
 	input := judgeInput(ac, match.Results, probed, source)
 	input.Audio.RecordingFacts = versionFactsOf(ctx, s.factsCache, s.recordingLookup, input)
-	return AudioVerdictOf(Judge(input, s.cuts), match.Results)
+	return matching.AudioVerdictOf(matching.Judge(input, s.cuts), match.Results)
 }
 
-func (s *identityCheck) judgeUnfingerprinted(ac *AcquisitionContext, probed float64, source judgedSource) Verdict {
-	return Judge(judgeInput(ac, nil, probed, source), s.cuts)
+func (s *identityCheck) judgeUnfingerprinted(ac *AcquisitionContext, probed float64, source judgedSource) matching.Verdict {
+	return matching.Judge(judgeInput(ac, nil, probed, source), s.cuts)
 }
 
-func judgeInput(ac *AcquisitionContext, results []domain.AcoustIDResult, length float64, source judgedSource) VerdictInput {
-	return VerdictInput{
+func judgeInput(ac *AcquisitionContext, results []domain.AcoustIDResult, length float64, source judgedSource) matching.VerdictInput {
+	return matching.VerdictInput{
 		Identity:       judgeIdentity(ac),
-		Audio:          AudioEvidence{AcoustID: results, Length: length, RequireVersionFacts: true},
-		Source:         SourceEvidence{Kind: source.kind},
+		Audio:          matching.AudioEvidence{AcoustID: results, Length: length, RequireVersionFacts: true},
+		Source:         matching.SourceEvidence{Kind: source.kind},
 		CandidateTitle: source.title,
 	}
 }
 
-func judgeIdentity(ac *AcquisitionContext) IdentityEvidence {
-	return IdentityEvidence{
+func judgeIdentity(ac *AcquisitionContext) matching.IdentityEvidence {
+	return matching.IdentityEvidence{
 		Version:        identityVersionOf(ac),
 		ISRC:           cmp.Or(ac.Track.ISRC, ac.Identity.ISRC),
 		MBID:           ac.Identity.MBID,
@@ -238,8 +239,8 @@ func judgeIdentity(ac *AcquisitionContext) IdentityEvidence {
 	}
 }
 
-func identityVersionOf(ac *AcquisitionContext) IdentityVersion {
-	return IdentityVersion(fmt.Sprintf("mbid=%s;isrc=%s;doubted=%t", ac.Identity.MBID, cmp.Or(ac.Track.ISRC, ac.Identity.ISRC), ac.Identity.ReferenceDoubted))
+func identityVersionOf(ac *AcquisitionContext) matching.IdentityVersion {
+	return matching.IdentityVersion(fmt.Sprintf("mbid=%s;isrc=%s;doubted=%t", ac.Identity.MBID, cmp.Or(ac.Track.ISRC, ac.Identity.ISRC), ac.Identity.ReferenceDoubted))
 }
 
 const (
@@ -249,9 +250,9 @@ const (
 	maxLoggedReleaseGroups = 5
 )
 
-func logAudioVerdict(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate, verdict AudioVerdict, results []domain.AcoustIDResult) {
+func logAudioVerdict(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate, verdict matching.AudioVerdict, results []domain.AcoustIDResult) {
 	slog.InfoContext(ctx, "acquisition.audio_verdict",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		"candidate_url", candidate.URL,
 		"verdict", string(verdict.Kind),
 		"judged", string(verdict.Judged.Kind),
@@ -305,14 +306,14 @@ func judgeVerdict(
 	result *verificationResult,
 ) *downloadRejection {
 	switch result.verdict.Kind {
-	case VerdictHard:
+	case matching.VerdictHard:
 		result.identity = true
 		return nil
-	case VerdictSoft:
+	case matching.VerdictSoft:
 		return nil
-	case VerdictContradicted:
+	case matching.VerdictContradicted:
 		return fingerprintRejection(candidate, "contradicted: "+strings.Join(result.verdict.Judged.Reasons, "; "))
-	case VerdictOtherVersion, VerdictDifferentSong, VerdictUnknown:
+	case matching.VerdictOtherVersion, matching.VerdictDifferentSong, matching.VerdictUnknown:
 		return judgeUnknown(ctx, ac, candidate, match)
 	}
 	return judgeUnknown(ctx, ac, candidate, match)
@@ -326,11 +327,11 @@ func judgeUnknown(
 ) *downloadRejection {
 	if !match.Known() {
 		slog.InfoContext(ctx, "acquisition.identify_unknown",
-			logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source)
+			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source)
 		return nil
 	}
 	slog.InfoContext(ctx, "acquisition.identify_uncorroborated",
-		logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		"want_mbid", ac.Identity.MBID, "got_mbids", match.MBIDs)
 	return nil
 }
@@ -345,7 +346,7 @@ func fingerprintRejection(candidate domain.AudioCandidate, reason string) *downl
 
 func currentFileRejection(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_is_current_file",
-		logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		"stored_acoustid", ac.Replace.StoredAcoustID)
 	return &downloadRejection{
 		stage:  RejectCurrentFile,
@@ -421,9 +422,9 @@ func fetchRecorded(ctx context.Context, mbid domain.MBID, fetch recordingFetch) 
 	return known, err
 }
 
-func versionFactsOf(ctx context.Context, cache *recordingFactsCache, lookup ports.RecordingLookup, input VerdictInput) map[domain.MBID]domain.RecordingFacts {
+func versionFactsOf(ctx context.Context, cache *recordingFactsCache, lookup ports.RecordingLookup, input matching.VerdictInput) map[domain.MBID]domain.RecordingFacts {
 	facts := make(map[domain.MBID]domain.RecordingFacts)
-	candidates := VersionLookupCandidates(input)
+	candidates := matching.VersionLookupCandidates(input)
 	for _, mbid := range candidates[:min(len(candidates), maxVersionLookupsPerCandidate)] {
 		if recording, found := cachedRecordingFacts(ctx, cache, lookup, mbid); found {
 			facts[mbid] = recording

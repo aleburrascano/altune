@@ -32,8 +32,8 @@ SELECT e::uuid, u::uuid, t::uuid, n, s, c, f::jsonb, o, o
 FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::timestamptz[]) AS x(e, u, t, n, s, c, f, o)
 ON CONFLICT (event_id) DO NOTHING`
 
-func (o *PostgresEventOutbox) Stage(events []domain.PipelineEvent) database.TxWork {
-	return func(ctx context.Context, tx pgx.Tx) error {
+func (o *PostgresEventOutbox) Stage(events []domain.PipelineEvent) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
 		if len(events) == 0 {
 			return nil
 		}
@@ -43,10 +43,10 @@ func (o *PostgresEventOutbox) Stage(events []domain.PipelineEvent) database.TxWo
 		}
 		if _, err := tx.Exec(ctx, stageEventsSQL, rows.eventIDs, rows.userIDs, rows.trackIDs, rows.names,
 			rows.subjects, rows.correlations, rows.fields, rows.occurredAt); err != nil {
-			return fmt.Errorf("stage pipeline events: %w", err)
+			return storeError("stage pipeline events", err)
 		}
 		return nil
-	}
+	})
 }
 
 type stagedRows struct {
@@ -89,11 +89,11 @@ func (o *PostgresEventOutbox) Due(ctx context.Context, now time.Time, limit int)
 
 	rows, err := o.pool.Query(ctx, dueEventsSQL, now.UTC(), limit)
 	if err != nil {
-		return nil, fmt.Errorf("find due pipeline events: %w", err)
+		return nil, storeError("find due pipeline events", err)
 	}
 	due, err := pgx.CollectRows(rows, scanOutboxEvent)
 	if err != nil {
-		return nil, fmt.Errorf("read due pipeline events: %w", err)
+		return nil, storeError("read due pipeline events", err)
 	}
 	return due, nil
 }
@@ -126,7 +126,7 @@ func (o *PostgresEventOutbox) MarkSent(ctx context.Context, eventIDs []string, n
 	defer cancel()
 
 	if _, err := o.pool.Exec(ctx, markEventsSentSQL, eventIDs, now.UTC()); err != nil {
-		return fmt.Errorf("mark pipeline events sent: %w", err)
+		return storeError("mark pipeline events sent", err)
 	}
 	return nil
 }
@@ -140,7 +140,7 @@ func (o *PostgresEventOutbox) Defer(ctx context.Context, eventID string, until t
 	defer cancel()
 
 	if _, err := o.pool.Exec(ctx, deferEventSQL, eventID, until.UTC()); err != nil {
-		return fmt.Errorf("defer pipeline event: %w", err)
+		return storeError("defer pipeline event", err)
 	}
 	return nil
 }
@@ -155,7 +155,7 @@ WHERE event_id IN (
 func (o *PostgresEventOutbox) Prune(ctx context.Context, now time.Time) (int64, error) {
 	pruned, err := pruneInBatches(ctx, o.pool, pruneSentEventsSQL, now.UTC().Add(-domain.EventOutboxRetention))
 	if err != nil {
-		return pruned, fmt.Errorf("prune sent pipeline events: %w", err)
+		return pruned, storeError("prune sent pipeline events", err)
 	}
 	return pruned, nil
 }

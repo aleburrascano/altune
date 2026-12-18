@@ -300,6 +300,10 @@ func (s *shapeScan) checkLayers(internal, module string) error {
 			if err := s.checkAdapterDirs(path, module); err != nil {
 				return err
 			}
+		case e.Name() == "service" && module != appModule:
+			if err := s.checkSliceDirs(path); err != nil {
+				return err
+			}
 		default:
 			if err := s.checkNoNesting(path); err != nil {
 				return err
@@ -324,6 +328,22 @@ func (s *shapeScan) checkAdapterDirs(adapters, module string) error {
 			s.add(path, 0, sectionApp, "adapters folder %s is not a bridge; each folder under app's adapters/ serves the ports of one module from another and is named <to>from<from>", e.Name())
 		}
 		if err := s.checkNoNesting(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *shapeScan) checkSliceDirs(service string) error {
+	entries, err := listDir(service)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == "testdata" {
+			continue
+		}
+		if err := s.checkNoNesting(filepath.Join(service, e.Name())); err != nil {
 			return err
 		}
 	}

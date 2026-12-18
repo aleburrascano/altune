@@ -6,7 +6,6 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,7 +51,7 @@ func (s *PostgresCooldownStore) Reserve(ctx context.Context, trackID ids.TrackId
 		return time.Time{}, false, cooldown, nil
 	}
 	if err != nil {
-		return time.Time{}, false, 0, fmt.Errorf("reserve cooldown: %w", err)
+		return time.Time{}, false, 0, storeError("reserve cooldown", err)
 	}
 	if !ok {
 		return time.Time{}, false, time.Duration(waitSecs * float64(time.Second)), nil
@@ -68,7 +67,7 @@ func (s *PostgresCooldownStore) Release(ctx context.Context, trackID ids.TrackId
 		`DELETE FROM download_cooldowns WHERE track_id = $1 AND kind = $2 AND admitted_at = $3`,
 		trackID.UUID(), string(kind), at)
 	if err != nil {
-		return fmt.Errorf("release cooldown: %w", err)
+		return storeError("release cooldown", err)
 	}
 	return nil
 }

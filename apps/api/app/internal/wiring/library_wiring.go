@@ -43,11 +43,7 @@ func (a *libraryWiring) wireCatalog(
 	if err != nil {
 		return catalogWiring{}, err
 	}
-	scheduler := library.NoopAcquisitionScheduler()
-	if downloads.On() {
-		scheduler = downloads.Scheduler()
-	}
-	module, err := a.wireLibrary(tap, disc, scheduler, backend.AudioStore, backend.Links, dbMetrics)
+	module, err := a.wireLibrary(tap, disc, downloads, backend.AudioStore, backend.Links, dbMetrics)
 	if err != nil {
 		return catalogWiring{}, err
 	}

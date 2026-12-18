@@ -11,6 +11,7 @@ import (
 	"altune/api/search"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"altune/api/shared/random"
 	"context"
 	"fmt"
 	"net/http"
@@ -33,7 +34,9 @@ func (a *downloadWiring) wireDownload(
 	if err != nil {
 		return nil, fmt.Errorf("wire recording resolver: %w", err)
 	}
-	sources, err := download.LiveSources(ctx, DownloadSettings(a.cfg), a.redisClient, transport, outbound.MustNewClient)
+	sources, err := download.LiveSources(ctx, download.SourceDeps{
+		Settings: DownloadSettings(a.cfg), Redis: a.redisClient, Transport: transport, NewClient: outbound.MustNewClient, Now: clock.Now, Sleep: clock.Sleep,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("wire audio sources: %w", err)
 	}
@@ -59,6 +62,11 @@ func (a *downloadWiring) wireDownload(
 		RecordingLookup:   recording.Lookup,
 		Rerecordings:      recording.Rerecordings,
 		Sources:           sources,
+		Now:               clock.Now,
+		Sleep:             clock.Sleep,
+		NewTimer:          clock.NewTimer,
+		NewTicker:         clock.NewTicker,
+		Random:            random.Real,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build download: %w", err)

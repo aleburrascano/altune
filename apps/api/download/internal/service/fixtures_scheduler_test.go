@@ -71,7 +71,7 @@ func scheduleOnce(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, ru
 	opts = append([]any{withTestQueue(queue)}, opts...)
 	scheduler := newTestScheduler(t, acquirer, 1, clock.Now, opts...)
 	defer scheduler.Shutdown(t.Context())
-	if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
+	if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
 		t.Fatalf("Schedule = %v, want nil", err)
 	}
 	return <-queue.outcome

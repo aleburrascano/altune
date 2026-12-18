@@ -69,7 +69,7 @@ type SLOReportReader interface {
 }
 
 type ClientEventStore interface {
-	Append(ctx context.Context, event domain.ClientEvent) error
+	Append(ctx context.Context, events ...domain.ClientEvent) error
 	EraseRowsOfDeletedIdentities(ctx context.Context) (int64, error)
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }

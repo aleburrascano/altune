@@ -1,12 +1,14 @@
 package domain
 
+import "altune/api/shared/ids"
+
 type RejectionBasis struct {
 	ExpectedSeconds float64
 	ReferenceMBID   MBID
 }
 
 type CandidateRejectionRecord struct {
-	TrackID   TrackID
+	TrackID   ids.TrackId
 	SourceKey string
 	Reason    string
 	Detail    string

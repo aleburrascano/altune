@@ -28,21 +28,21 @@ func NewPostgresUpgradeStore(pool *pgxpool.Pool) *PostgresUpgradeStore {
 }
 
 const upgradeCandidatesSQL = `
-SELECT t.id, t.user_id, COALESCE(t.acquisition_evidence->>'grade', $9::text)
-FROM tracks t
+SELECT t.id, t.user_id, COALESCE(t.grade, $9::text)
+FROM library_track_acquisition t
 LEFT JOIN download_upgrade_state s ON s.track_id = t.id
 LEFT JOIN download_jobs j ON j.track_id = t.id
 WHERE t.acquisition_status = ANY($8::text[])
-	AND t.audio_ref IS NOT NULL
-	AND (COALESCE(t.audio_source_url, '') <> '' OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2))
+	AND t.has_audio
+	AND (t.has_source_url OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2))
 	AND j.available_at IS NULL
-	AND COALESCE(t.acquisition_evidence->>'grade', $9::text) <> ALL($10::text[])
+	AND COALESCE(t.grade, $9::text) <> ALL($10::text[])
 	AND (
-		COALESCE(t.acquisition_evidence->>'grade', $9::text) <> $11::text
+		COALESCE(t.grade, $9::text) <> $11::text
 		OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2)
 		OR ($6::int > 0 AND (
-			t.acquisition_evidence->>'source_format_id' = $12::text
-			OR COALESCE(NULLIF(t.acquisition_evidence->>'source_kbps', '')::int, 0) BETWEEN 1 AND $6::int - 1))
+			t.source_format_id = $12::text
+			OR COALESCE(t.source_kbps, 0) BETWEEN 1 AND $6::int - 1))
 	)
 	AND COALESCE((s.evidence->>'best_available_generation')::int, 0) < $2
 	AND COALESCE((s.evidence->>'upgrade_tried_at')::timestamptz, '-infinity') < now() - make_interval(secs => $3)
@@ -50,7 +50,7 @@ WHERE t.acquisition_status = ANY($8::text[])
 		SELECT count(*) FROM download_jobs q
 		WHERE q.job_kind = 'upgrade' AND q.available_at IS NOT NULL
 	) < $4
-ORDER BY array_position($7::text[], COALESCE(t.acquisition_evidence->>'grade', $9::text)) ASC NULLS FIRST,
+ORDER BY array_position($7::text[], COALESCE(t.grade, $9::text)) ASC NULLS FIRST,
 	(s.evidence->>'upgrade_tried_at')::timestamptz ASC NULLS FIRST,
 	t.id
 LIMIT $1`
@@ -87,12 +87,12 @@ func (s *PostgresUpgradeStore) Candidates(ctx context.Context, selection domain.
 		selection.LowBitrateFloorKbps, worstFirstGrades(),
 		domain.StatusWires(selection.Upgradable), string(domain.Ungraded), settledGrades(), string(domain.GradeA), domain.LowBitrateSourceFormatID)
 	if err != nil {
-		return nil, fmt.Errorf("select upgrade candidates: %w", err)
+		return nil, storeError("select upgrade candidates", err)
 	}
 	defer rows.Close()
 	candidates, err := pgx.CollectRows(rows, scanUpgradeCandidate)
 	if err != nil {
-		return nil, fmt.Errorf("read upgrade candidates: %w", err)
+		return nil, storeError("read upgrade candidates", err)
 	}
 	return candidates, nil
 }
@@ -111,7 +111,7 @@ INSERT INTO download_upgrade_state AS s (track_id, evidence, rejected_source_key
 SELECT t.id,
 	jsonb_build_object('upgrade_tried_at', now(), 'upgrade_tries', $3::int, 'upgrade_last_outcome', $5::text),
 	CASE WHEN $2::text = '' THEN '{}'::text[] ELSE ARRAY[$2::text] END
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = s.evidence || jsonb_build_object(
 		'upgrade_tried_at', now(),
@@ -136,7 +136,7 @@ func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.Trac
 	err := s.pool.QueryRow(ctx, noteUpgradeAttemptSQL,
 		trackID.UUID(), attempt.RejectedSourceKey, counted, domain.MaxRejectedSourceKeys, attempt.Outcome).Scan(&tries)
 	if err != nil {
-		return 0, fmt.Errorf("note upgrade attempt: %w", err)
+		return 0, storeError("note upgrade attempt", err)
 	}
 	return tries, nil
 }
@@ -148,7 +148,7 @@ SELECT t.id, jsonb_build_object(
 		'best_available_reason', $3::text,
 		'best_available_at', now(),
 		'upgrade_tries', 0)
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = s.evidence || EXCLUDED.evidence`
 
@@ -157,7 +157,7 @@ func (s *PostgresUpgradeStore) GiveUp(ctx context.Context, trackID ids.TrackId, 
 	defer cancel()
 
 	if _, err := s.pool.Exec(ctx, giveUpUpgradeSQL, trackID.UUID(), generation, reason); err != nil {
-		return fmt.Errorf("give up upgrade: %w", err)
+		return storeError("give up upgrade", err)
 	}
 	return nil
 }
@@ -169,7 +169,7 @@ SELECT t.id, jsonb_strip_nulls(jsonb_build_object(
 		'in_place_at', now(),
 		'in_place_basis', NULLIF($3::text, ''),
 		'in_place_bit_error_rate', NULLIF($4::float8, 0)))
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = (s.evidence - 'in_place_failures') || EXCLUDED.evidence`
 
@@ -178,30 +178,30 @@ func (s *PostgresUpgradeStore) RecordInPlaceState(ctx context.Context, trackID i
 	defer cancel()
 
 	if _, err := s.pool.Exec(ctx, recordInPlaceStateSQL, trackID.UUID(), generation, basis, bitErrorRate); err != nil {
-		return fmt.Errorf("record in-place state: %w", err)
+		return storeError("record in-place state", err)
 	}
 	return nil
 }
 
-const noteInPlaceFailureSQL = `
+const noteInPlaceErrorSQL = `
 INSERT INTO download_upgrade_state AS s (track_id, evidence)
 SELECT t.id, jsonb_build_object('upgrade_tried_at', now(), 'in_place_failures', 1)
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = s.evidence || jsonb_build_object(
 		'upgrade_tried_at', now(),
 		'in_place_failures', COALESCE((s.evidence->>'in_place_failures')::int, 0) + 1)
 RETURNING (evidence->>'in_place_failures')::int`
 
-func (s *PostgresUpgradeStore) NoteInPlaceFailure(ctx context.Context, trackID ids.TrackId) (int, error) {
+func (s *PostgresUpgradeStore) NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	var failures int
-	if err := s.pool.QueryRow(ctx, noteInPlaceFailureSQL, trackID.UUID()).Scan(&failures); err != nil {
-		return 0, fmt.Errorf("note in-place failure: %w", err)
+	var errCount int
+	if err := s.pool.QueryRow(ctx, noteInPlaceErrorSQL, trackID.UUID()).Scan(&errCount); err != nil {
+		return 0, storeError("note in-place failure", err)
 	}
-	return failures, nil
+	return errCount, nil
 }
 
 func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (domain.UpgradeStateSnapshot, error) {
@@ -217,13 +217,13 @@ func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (
 		return domain.UpgradeStateSnapshot{}, nil
 	}
 	if err != nil {
-		return domain.UpgradeStateSnapshot{}, fmt.Errorf("read upgrade state: %w", err)
+		return domain.UpgradeStateSnapshot{}, storeError("read upgrade state", err)
 	}
 	snapshot.Evidence = evidence
 	return snapshot, nil
 }
 
-const lockTrackSQL = `SELECT 1 FROM tracks WHERE id = $1 FOR NO KEY UPDATE`
+const lockTrackSQL = `SELECT 1 FROM library_track_acquisition WHERE id = $1 FOR NO KEY UPDATE`
 
 const readJobFenceSQL = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
 
@@ -231,7 +231,7 @@ func checkJobFence(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, fence do
 	var current int
 	err := tx.QueryRow(ctx, readJobFenceSQL, trackID.UUID()).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("read job fence: %w", err)
+		return storeError("read job fence", err)
 	}
 	if fence > 0 && current > 0 && current != int(fence) {
 		return fmt.Errorf("track %s claimed by attempt %d, caller holds %d: %w", trackID, current, fence, domain.ErrLeaseLost)
@@ -240,7 +240,7 @@ func checkJobFence(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, fence do
 }
 
 const ensureUpgradeStateSQL = `
-INSERT INTO download_upgrade_state (track_id) SELECT id FROM tracks WHERE id = $1 ON CONFLICT (track_id) DO NOTHING`
+INSERT INTO download_upgrade_state (track_id) SELECT id FROM library_track_acquisition WHERE id = $1 ON CONFLICT (track_id) DO NOTHING`
 
 const lockUpgradeStateSQL = `SELECT rejected_source_keys FROM download_upgrade_state WHERE track_id = $1 FOR UPDATE`
 
@@ -256,29 +256,29 @@ func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID id
 
 	err := database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, lockTrackSQL, trackID.UUID()); err != nil {
-			return fmt.Errorf("lock track: %w", err)
+			return storeError("lock track", err)
 		}
 		if err := checkJobFence(ctx, tx, trackID, fence); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, ensureUpgradeStateSQL, trackID.UUID()); err != nil {
-			return fmt.Errorf("ensure upgrade state: %w", err)
+			return storeError("ensure upgrade state", err)
 		}
 		var existing []string
 		if err := tx.QueryRow(ctx, lockUpgradeStateSQL, trackID.UUID()).Scan(&existing); err != nil {
-			return fmt.Errorf("lock upgrade state: %w", err)
+			return storeError("lock upgrade state", err)
 		}
 		merged := domain.AppendRejectedSourceKeys(existing, rejectedSourceKeys)
 		if merged == nil {
 			merged = []string{}
 		}
 		if _, err := tx.Exec(ctx, settleUpgradeStateSQL, trackID.UUID(), merged, evidence == domain.ResetEvidence); err != nil {
-			return fmt.Errorf("settle upgrade state: %w", err)
+			return storeError("settle upgrade state", err)
 		}
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("settle acquisition state: %w", err)
+		return storeError("settle acquisition state", err)
 	}
 	return nil
 }

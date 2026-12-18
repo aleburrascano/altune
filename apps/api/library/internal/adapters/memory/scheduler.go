@@ -8,15 +8,13 @@ import (
 )
 
 type Scheduler struct {
-	TrackIds   []domain.TrackId
-	SourceURLs []string
-	Err        error
+	TrackIds []domain.TrackId
+	Err      error
 }
 
 var _ ports.AcquisitionScheduler = (*Scheduler)(nil)
 
-func (s *Scheduler) Schedule(_ context.Context, _ ids.UserId, trackId domain.TrackId, sourceURL string) error {
+func (s *Scheduler) Schedule(_ context.Context, _ ids.UserId, trackId domain.TrackId) error {
 	s.TrackIds = append(s.TrackIds, trackId)
-	s.SourceURLs = append(s.SourceURLs, sourceURL)
 	return s.Err
 }

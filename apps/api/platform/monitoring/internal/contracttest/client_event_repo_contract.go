@@ -24,6 +24,8 @@ func ClientEventRepoContract(t *testing.T, newRepo func(t *testing.T) ClientEven
 		"a repeated event id for one user is stored once":    contractRepeatedEventIDIsStoredOnce,
 		"events without an id are all kept":                  contractEventsWithoutAnIDAreAllKept,
 		"the same event id for two users is stored for each": contractEventIDIsScopedToTheUser,
+		"a batch stores each event once":                     contractABatchStoresEachEventOnce,
+		"an empty batch stores nothing":                      contractAnEmptyBatchStoresNothing,
 		"prune removes only rows older than the retention":   contractPruneKeepsRowsInsideTheRetention,
 		"erase removes only the rows of deleted identities":  contractEraseKeepsTheRowsOfLiveIdentities,
 	}
@@ -49,6 +51,36 @@ func contractRepeatedEventIDIsStoredOnce(t *testing.T, r ClientEventRepoUnderTes
 
 	if got := r.Count(t, user); got != 1 {
 		t.Fatalf("rows after a repeated event id = %d, want 1", got)
+	}
+}
+
+func contractABatchStoresEachEventOnce(t *testing.T, r ClientEventRepoUnderTest) {
+	first, second := r.NewUser(t), r.NewUser(t)
+	event := func(user ids.UserId, id domain.ClientEventID) domain.ClientEvent {
+		return domain.ClientEvent{UserId: user, Type: domain.ClientEventClientError, EventId: id, OccurredAt: clock.Now()}
+	}
+	repeated := event(first, domain.ClientEventID(uuid.NewString()))
+	appendOrFail(t, r, repeated)
+
+	if err := r.Append(t.Context(), repeated, event(first, ""), event(second, domain.ClientEventID(uuid.NewString())), event(first, "")); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+
+	if got := r.Count(t, first); got != 3 {
+		t.Errorf("rows of the first user = %d, want 3: the repeated event once and two without an id", got)
+	}
+	if got := r.Count(t, second); got != 1 {
+		t.Errorf("rows of the second user = %d, want 1", got)
+	}
+}
+
+func contractAnEmptyBatchStoresNothing(t *testing.T, r ClientEventRepoUnderTest) {
+	user := r.NewUser(t)
+	if err := r.Append(t.Context()); err != nil {
+		t.Fatalf("Append of nothing: %v", err)
+	}
+	if got := r.Count(t, user); got != 0 {
+		t.Errorf("rows = %d, want 0", got)
 	}
 }
 

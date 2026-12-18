@@ -25,7 +25,7 @@ type readyTrackSpec struct {
 
 type inPlaceRecorder interface {
 	RecordInPlace(ctx context.Context, trackID sharedids.TrackId, record download.InPlaceRecord) (bool, error)
-	NoteInPlaceFailure(ctx context.Context, trackID sharedids.TrackId) (int, error)
+	NoteInPlaceError(ctx context.Context, trackID sharedids.TrackId) (int, error)
 }
 
 func newInPlaceRecorder(pool *pgxpool.Pool) inPlaceRecorder {
@@ -276,7 +276,7 @@ func TestInPlaceRecorder_RecordInPlaceClearsTheFailureCountSoANewGenerationStart
 	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: "u/" + id.String() + ".mp3", Generation: 2, Verdict: "hard", Grade: "A"}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
 	}
-	failures, err := recorder.NoteInPlaceFailure(t.Context(), id)
+	failures, err := recorder.NoteInPlaceError(t.Context(), id)
 
 	if err != nil || failures != 1 {
 		t.Errorf("failures after a recorded verdict = %d, %v, want 1: the count starts over", failures, err)

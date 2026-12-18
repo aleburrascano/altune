@@ -2,6 +2,7 @@ package previewcheck_test
 
 import (
 	"altune/api/download/internal/adapters/previewcheck"
+	"altune/api/download/internal/domain"
 	"altune/api/shared/clock"
 	"context"
 	"errors"
@@ -331,5 +332,26 @@ func TestFpcalcPrinter_RefusesAnEmptyOrFailedFingerprint(t *testing.T) {
 	}
 	if _, err := previewcheck.NewFpcalcPrinter(failing).Print(t.Context(), os.DevNull); err == nil {
 		t.Error("failing fpcalc returned no error")
+	}
+}
+
+type folderPrinter struct{ folders chan<- string }
+
+func (f folderPrinter) Print(_ context.Context, audioPath string) ([]uint32, error) {
+	f.folders <- filepath.Base(filepath.Dir(audioPath))
+	return []uint32{1}, nil
+}
+
+func TestDeezerPreviews_WritesThePreviewInAFolderTheStartupSweepOwns(t *testing.T) {
+	folders := make(chan string, 1)
+	stub := &deezerStub{trackBody: func(int) string { return trackJSON }}
+	previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, folderPrinter{folders: folders}, clock.Sleep, clock.Now)
+
+	if _, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"}); err != nil {
+		t.Fatalf("Clip: %v", err)
+	}
+
+	if folder := <-folders; !strings.HasPrefix(folder, domain.TempDirPrefix) {
+		t.Errorf("preview folder %q, want the prefix %q that the startup sweep removes", folder, domain.TempDirPrefix)
 	}
 }

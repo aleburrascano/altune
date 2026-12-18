@@ -85,8 +85,8 @@ func (c *inPlaceCheck) check(ctx context.Context, track *domain.TrackSnapshot) (
 	return r0, nil
 }
 
-func (c *inPlaceCheck) noteFailure(ctx context.Context, trackID ids.TrackId) (int, error) {
-	return c.recorder.NoteInPlaceFailure(ctx, trackID)
+func (c *inPlaceCheck) noteError(ctx context.Context, trackID ids.TrackId) (int, error) {
+	return c.recorder.NoteInPlaceError(ctx, trackID)
 }
 
 func (c *inPlaceCheck) record(ctx context.Context, trackID ids.TrackId, record domain.InPlaceRecord) (bool, error) {
@@ -145,17 +145,17 @@ func (r *inPlaceRechecker) checkInPlace(ctx context.Context, track *domain.Track
 	return r.settleFinding(ctx, track, stored, finding)
 }
 
-const maxInPlaceFailures = 3
+const maxInPlaceErrors = 3
 
 func (r *inPlaceRechecker) failedCheck(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence, checkErr error) (inPlaceOutcome, error) {
-	failures, err := r.inPlace.check.noteFailure(ctx, track.ID)
+	errCount, err := r.inPlace.check.noteError(ctx, track.ID)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.upgrade_in_place_failure_unrecorded",
 			logging.KeyTrackID, track.ID.String(), logging.KeyError, redact.LogError(err))
 	}
-	if err == nil && failures >= maxInPlaceFailures {
+	if err == nil && errCount >= maxInPlaceErrors {
 		slog.WarnContext(ctx, "acquisition.upgrade_in_place_given_up",
-			logging.KeyTrackID, track.ID.String(), "failures", failures, logging.KeyError, redact.LogError(checkErr))
+			logging.KeyTrackID, track.ID.String(), "failures", errCount, logging.KeyError, redact.LogError(checkErr))
 		return r.settleFinding(ctx, track, stored, Finding{})
 	}
 	return inPlaceOutcome{}, fmt.Errorf("check track %s in place: %w", track.ID, checkErr)

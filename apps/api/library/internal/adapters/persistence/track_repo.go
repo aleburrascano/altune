@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -415,30 +416,40 @@ func (r *PostgresTrackRepository) RecordInPlaceVerdict(ctx context.Context, id d
 	return recorded, nil
 }
 
+const requeueSQL = `UPDATE tracks SET
+	acquisition_status = CASE WHEN acquisition_status = ANY($2) THEN $3 ELSE acquisition_status END,
+	acquisition_started_at = CASE WHEN acquisition_status = ANY($2) THEN now() ELSE acquisition_started_at END,
+	failure_reason = '',
+	version = version + 1
+WHERE id = ANY($1) AND (acquisition_status = ANY($2) OR COALESCE(failure_reason, '') <> '')`
+
+type execer interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
 func (r *PostgresTrackRepository) Requeue(ctx context.Context, id domain.TrackId) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
+	return requeueOn(ctx, r.pool, []domain.TrackId{id})
+}
 
+func (r *PostgresTrackRepository) RequeueStep(trackIDs []domain.TrackId) database.TxWork {
+	return func(ctx context.Context, tx pgx.Tx) error { return requeueOn(ctx, tx, trackIDs) }
+}
+
+func requeueOn(ctx context.Context, db execer, trackIDs []domain.TrackId) error {
 	retryable := make([]string, 0, len(domain.RetryableStatuses()))
 	requeued := domain.AcquisitionPending
 	for _, status := range domain.RetryableStatuses() {
 		next, err := domain.Transition(status, domain.EventRevertToPending)
 		if err != nil {
-			return fmt.Errorf("requeue track %s: %w", id.String(), err)
+			return fmt.Errorf("requeue tracks %v: %w", trackIDs, err)
 		}
 		requeued = next
 		retryable = append(retryable, status.String())
 	}
-	if _, err := r.pool.Exec(ctx,
-		`UPDATE tracks SET
-			acquisition_status = CASE WHEN acquisition_status = ANY($2) THEN $3 ELSE acquisition_status END,
-			acquisition_started_at = CASE WHEN acquisition_status = ANY($2) THEN now() ELSE acquisition_started_at END,
-			failure_reason = '',
-			version = version + 1
-		 WHERE id = $1 AND (acquisition_status = ANY($2) OR COALESCE(failure_reason, '') <> '')`,
-		id.UUID(), retryable, requeued.String(),
-	); err != nil {
-		return classifyDBError(fmt.Errorf("requeue track %s: %w", id.String(), err))
+	if _, err := db.Exec(ctx, requeueSQL, trackIdUUIDs(trackIDs), retryable, requeued.String()); err != nil {
+		return classifyDBError(fmt.Errorf("requeue tracks %v: %w", trackIDs, err))
 	}
 	return nil
 }

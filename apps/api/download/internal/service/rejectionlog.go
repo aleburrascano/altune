@@ -2,6 +2,8 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
+	"altune/api/download/internal/service/matching"
+	"altune/api/shared/ids"
 	"fmt"
 	"sort"
 	"strings"
@@ -10,11 +12,11 @@ import (
 type RejectionStage string
 
 const (
-	RejectIdentity     RejectionStage = RejectionStage(StageIdentity)
-	RejectQualifier    RejectionStage = RejectionStage(StageQualifier)
+	RejectIdentity     RejectionStage = RejectionStage(matching.StageIdentity)
+	RejectQualifier    RejectionStage = RejectionStage(matching.StageQualifier)
 	RejectDownload     RejectionStage = "download"
-	RejectDRM          RejectionStage = RejectionStage(StageDRM)
-	RejectPreview      RejectionStage = RejectionStage(StagePreview)
+	RejectDRM          RejectionStage = RejectionStage(matching.StageDRM)
+	RejectPreview      RejectionStage = RejectionStage(matching.StagePreview)
 	RejectDuration     RejectionStage = "duration"
 	RejectUndecodable  RejectionStage = "undecodable"
 	RejectFingerprint  RejectionStage = "fingerprint"
@@ -108,7 +110,7 @@ func (s RejectionStage) lasting() bool {
 	return s != RejectDownload && s != RejectNotAttempted && s != RejectCurrentFile
 }
 
-func LastingRejections(entries []RejectionEntry, trackID domain.TrackID, basis domain.RejectionBasis) []domain.CandidateRejectionRecord {
+func LastingRejections(entries []RejectionEntry, trackID ids.TrackId, basis domain.RejectionBasis) []domain.CandidateRejectionRecord {
 	recs := make([]domain.CandidateRejectionRecord, 0, len(entries))
 	for _, e := range entries {
 		key := domain.SourceKey(e.URL)

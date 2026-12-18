@@ -9,6 +9,7 @@ import (
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
@@ -26,31 +27,11 @@ import (
 )
 
 func coreStepsOver(sources *service.SourceRegistry, store *objectStore, workspace ports.ScratchFolder) service.Pipeline {
-	steps, err := service.CoreSteps(sources, memory.NoopAudioTagger(), store, downloadtest.SilentAudioProber(),
-		memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), memory.NoopVerifySkipRecorder(),
-		service.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, clock.Now, workspace, service.Unlimited(), service.DefaultDownloadSettings(), service.StoreSettings{})
+	steps, err := service.CoreSteps(service.CoreStepDeps{Sources: sources, Tagger: memory.NoopAudioTagger(), Store: store, Prober: downloadtest.SilentAudioProber(), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Orphans: service.MustDirectDeleteOrphans(store), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real, Now: clock.Now, Workspace: workspace, Limit: service.Unlimited()}, service.DefaultDownloadSettings(), service.StoreSettings{})
 	if err != nil {
 		panic(err)
 	}
 	return steps
-}
-
-func TestSelect_SymbolOnlyArtistDoesNotRescueUnrelatedCandidate(t *testing.T) {
-	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate(
-		"yt:cooking",
-		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
-		downloadtest.WithChannel("CookingChannel"),
-	)}}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Must Be the Moon", Artist: "!!!", CatalogDuration: music.KnownTrackLength(253)}}
-
-	err := runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
-
-	if step := failedStep(t, err).Step; step != "select" {
-		t.Fatalf("err = %v, want the unrelated candidate to stay gated at select", err)
-	}
-	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectIdentity || ac.Rejections[0].URL != "yt:cooking" {
-		t.Fatalf("rejections = %v, want one identity rejection for yt:cooking", ac.Rejections)
-	}
 }
 
 func TestBuildAudioRef(t *testing.T) {
@@ -62,33 +43,33 @@ func TestBuildAudioRef(t *testing.T) {
 	}{
 		{
 			name:     "basic",
-			track:    service.TrackRef{UserID: "user-1", Artist: "The Weeknd", Album: "After Hours", Title: "Blinding Lights"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "The Weeknd", Album: "After Hours", Title: "Blinding Lights"},
 			tempPath: "/tmp/acquire/Blinding Lights.mp3",
-			want:     "user-1/the weeknd/after hours/blinding lights.mp3",
+			want:     idstest.Named("user-1").String() + "/the weeknd/after hours/blinding lights.mp3",
 		},
 		{
 			name:     "empty album uses unknown",
-			track:    service.TrackRef{UserID: "user-1", Artist: "Drake", Album: "", Title: "God's Plan"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "Drake", Album: "", Title: "God's Plan"},
 			tempPath: "/tmp/acquire/God's Plan.mp3",
-			want:     "user-1/drake/unknown album/gods plan.mp3",
+			want:     idstest.Named("user-1").String() + "/drake/unknown album/gods plan.mp3",
 		},
 		{
 			name:     "special chars stripped and normalized",
-			track:    service.TrackRef{UserID: "user-1", Artist: "AC/DC", Album: "Back in Black", Title: "Thunderstruck"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "AC/DC", Album: "Back in Black", Title: "Thunderstruck"},
 			tempPath: "/tmp/acquire/Thunderstruck.mp3",
-			want:     "user-1/ac dc/back in black/thunderstruck.mp3",
+			want:     idstest.Named("user-1").String() + "/ac dc/back in black/thunderstruck.mp3",
 		},
 		{
 			name:     "extension follows downloaded file",
-			track:    service.TrackRef{UserID: "user-1", Artist: "Drake", Album: "Views", Title: "One Dance"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "Drake", Album: "Views", Title: "One Dance"},
 			tempPath: "/tmp/acquire/One Dance.m4a",
-			want:     "user-1/drake/views/one dance.m4a",
+			want:     idstest.Named("user-1").String() + "/drake/views/one dance.m4a",
 		},
 		{
 			name:     "no extension falls back to mp3",
-			track:    service.TrackRef{UserID: "user-1", Artist: "Drake", Album: "Views", Title: "One Dance"},
+			track:    service.TrackRef{UserID: ids.NewUserId(idstest.Named("user-1")), Artist: "Drake", Album: "Views", Title: "One Dance"},
 			tempPath: "",
-			want:     "user-1/drake/views/one dance.mp3",
+			want:     idstest.Named("user-1").String() + "/drake/views/one dance.mp3",
 		},
 	}
 
@@ -98,52 +79,6 @@ func TestBuildAudioRef(t *testing.T) {
 				t.Errorf("BuildAudioRef = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestSelect_PrefersTheTopicUploadOverCoversAndUnrelatedVideos(t *testing.T) {
-	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{
-		downloadtest.Candidate(
-			"yt:official",
-			downloadtest.WithTitle("The Weeknd - Blinding Lights (Official Video)"),
-			downloadtest.WithChannel("TheWeekndVEVO"),
-			downloadtest.WithDuration(203),
-			downloadtest.WithCategories([]string{"Music"}),
-			downloadtest.WithViewCount(3_000_000_000),
-		),
-		downloadtest.Candidate(
-			"yt:topic",
-			downloadtest.WithTitle("Blinding Lights"),
-			downloadtest.WithChannel("The Weeknd - Topic"),
-			downloadtest.WithDuration(200),
-			downloadtest.WithCategories([]string{"Music"}),
-			downloadtest.WithViewCount(50_000_000),
-		),
-		downloadtest.Candidate(
-			"yt:cover",
-			downloadtest.WithTitle("Blinding Lights (Piano Cover)"),
-			downloadtest.WithChannel("Piano Tutorials"),
-			downloadtest.WithDuration(195),
-			downloadtest.WithCategories([]string{"Music"}),
-			downloadtest.WithViewCount(5_000_000),
-		),
-		downloadtest.Candidate(
-			"yt:podcast",
-			downloadtest.WithTitle("Random Podcast Episode"),
-			downloadtest.WithChannel("PodcastGuy"),
-			downloadtest.WithDuration(3600),
-			downloadtest.WithCategories([]string{"Education"}),
-			downloadtest.WithViewCount(100_000),
-		),
-	}}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200), ISRC: "USUM71922973",
-	}}
-
-	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
-
-	if ac.Selected == nil || ac.Selected.URL != "yt:topic" {
-		t.Fatalf("Selected = %+v, want the Topic channel upload", ac.Selected)
 	}
 }
 
@@ -230,7 +165,7 @@ func TestRunPipeline_FallbackWindowsContinueTheFirstTiersCount(t *testing.T) {
 	registry := service.NewSourceRegistryWithFallback(
 		[]ports.AudioSource{tierSource{name: "first", url: firstTier, broken: true}},
 		[]ports.AudioSource{tierSource{name: "fallback", url: fallback}})
-	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}}
 	workspace := scratchfiles.New()
 	steps := coreStepsOver(registry, &objectStore{objects: map[string]string{}}, workspace)
 
@@ -304,7 +239,7 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 		}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, opts...)
 		defer scheduler.Shutdown(t.Context())
-		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
+		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		<-queue.outcome
@@ -340,7 +275,7 @@ func TestCoreSteps_StopAfterStore(t *testing.T) {
 	workspace, store := scratchfiles.New(), &objectStore{objects: map[string]string{}}
 	steps := coreStepsOver(service.NewSourceRegistry(tierSource{name: "only", url: "https://example.com/a"}), store, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "t1", UserID: "u1", Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: music.KnownTrackLength(200),
+		ID: ids.TrackIdFromUUID(idstest.Named("t1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: music.KnownTrackLength(200),
 	}}
 
 	if err := service.RunPipeline(t.Context(), steps, ac); err != nil {
@@ -510,7 +445,7 @@ func shadowedRun(t *testing.T, source finesseSource) (*service.AcquisitionContex
 	workspace := scratchfiles.New()
 	steps := coreStepsOver(service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
+		ID: ids.TrackIdFromUUID(idstest.Named("track-1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
 	err := service.RunPipeline(t.Context(), steps, ac)
@@ -622,7 +557,7 @@ func TestRunPipeline_APanicInsideTheShadowJudgeIsLoggedAndTheRunStillSucceeds(t 
 	source := finesseSource{candidates: []domain.AudioCandidate{finesseOn(finesseAlbumURL, "24K Magic")}}
 	steps := coreStepsOver(service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
+		ID: ids.TrackIdFromUUID(idstest.Named("track-1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
 	err := service.RunPipeline(t.Context(), steps, ac)
@@ -631,7 +566,7 @@ func TestRunPipeline_APanicInsideTheShadowJudgeIsLoggedAndTheRunStillSucceeds(t 
 	if err != nil {
 		t.Fatalf("RunPipeline: %v, want the shadow judge's panic contained", err)
 	}
-	for _, want := range []string{"acquisition.judge_shadow_panic", "track_id=track-1", `panic="shadow log blew up"`} {
+	for _, want := range []string{"acquisition.judge_shadow_panic", "track_id=" + idstest.Named("track-1").String(), `panic="shadow log blew up"`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("log = %q, want %s", logs.String(), want)
 		}

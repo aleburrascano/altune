@@ -44,7 +44,7 @@ func streamRoutesAt(store ports.AudioStore, now func() time.Time) (*memory.Track
 	repo := memory.NewTrackRepo()
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(router)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(router)
 	return repo, router
 }
 
@@ -131,7 +131,7 @@ func TestHandleStreamAudio(t *testing.T) {
 			repo := memory.NewTrackRepo()
 			store := memory.NewAudioStore()
 			trackId := tt.setup(t, repo, store)
-			router := streamOnlyRoute(repo, store, ports.NoopAcquisitionScheduler())
+			router := streamOnlyRoute(repo, store, &memory.Scheduler{})
 
 			rec := request(t, router, http.MethodGet, "/tracks/"+trackId+"/stream", nil)
 
@@ -393,7 +393,7 @@ func serveAudioBehindRouteDeadline(t *testing.T, routeDeadline time.Duration, se
 	r.Use(httpserver.WriteDeadline(sharedclock.Now, routeDeadline))
 	r.Use(httpserver.RequestLogger(sharedclock.Now))
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), sharedclock.Now, settings).Routes(r)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), sharedclock.Now, settings).Routes(r)
 	srv := timingtest.NewSmallBufferServer(t, r)
 
 	path := "/tracks/" + track.ID().UUID().String() + "/audio"

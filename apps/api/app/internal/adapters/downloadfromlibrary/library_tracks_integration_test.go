@@ -78,8 +78,8 @@ func trackStatus(ctx context.Context, t *testing.T, pool *pgxpool.Pool, trackID 
 
 type failingStager struct{ err error }
 
-func (s failingStager) Stage([]download.PipelineEvent) database.TxWork {
-	return func(context.Context, pgx.Tx) error { return s.err }
+func (s failingStager) Stage([]download.PipelineEvent) database.Step {
+	return database.StepOf(func(context.Context, pgx.Tx) error { return s.err })
 }
 
 func TestTrackLedger_OnPostgresARolledBackCompletionLeavesNoOutboxRow(t *testing.T) {

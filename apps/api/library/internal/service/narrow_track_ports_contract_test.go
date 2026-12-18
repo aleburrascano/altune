@@ -96,7 +96,7 @@ func TestServicesDependOnNarrowTrackPorts(t *testing.T) {
 	_ = service.NewStreamTrackService(struct {
 		stubGetter
 		stubUpdater
-	}{}, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
+	}{}, store, &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 	_ = service.MustNewPlaylistMembershipService(memory.NewPlaylistRepo(), struct {
 		stubGetter
 		stubBatchGetter
@@ -114,11 +114,11 @@ func TestHotPaths_ClassifyTransientDBFailures(t *testing.T) {
 		call func(repo *memory.TrackRepo) error
 	}{
 		{"stream", func(repo *memory.TrackRepo) error {
-			_, err := service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).Execute(t.Context(), userId, librarytest.NewTrackId())
+			_, err := service.NewStreamTrackService(repo, memory.NewAudioStore(), &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).Execute(t.Context(), userId, librarytest.NewTrackId())
 			return errtest.Surface(err)
 		}},
 		{"recover", func(repo *memory.TrackRepo) error {
-			return service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).RecoverIfMissing(t.Context(), userId, librarytest.NewTrackId())
+			return service.NewStreamTrackService(repo, memory.NewAudioStore(), &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).RecoverIfMissing(t.Context(), userId, librarytest.NewTrackId())
 		}},
 		{"status", func(repo *memory.TrackRepo) error {
 			_, err := service.NewGetTrackStatusService(repo, memory.NewTrackFacts()).Execute(t.Context(), userId, librarytest.NewTrackId())

@@ -27,7 +27,7 @@ const latestAcquisitionFactsSQL = `
 SELECT completed_at, elapsed_ms, stage_ms, source_codec, COALESCE(source_kbps, 0),
 	COALESCE(target_seconds, 0), COALESCE(measured_seconds, 0), COALESCE(stored_bytes, 0)
 FROM download_outcomes
-WHERE track_id = $1 AND outcome = 'succeeded'
+WHERE (track_uuid = $1 OR (track_uuid IS NULL AND track_id = $1::uuid::text)) AND outcome = 'succeeded'
 ORDER BY completed_at DESC, id DESC
 LIMIT 1`
 
@@ -37,7 +37,7 @@ func (r *PostgresTrackFactsRepository) LatestAcquisitionFacts(ctx context.Contex
 
 	var facts domain.AcquisitionFacts
 	var stageMs map[string]int64
-	err := r.pool.QueryRow(ctx, latestAcquisitionFactsSQL, trackId.UUID().String()).Scan(
+	err := r.pool.QueryRow(ctx, latestAcquisitionFactsSQL, trackId.UUID()).Scan(
 		&facts.CompletedAt, &facts.ElapsedMs, &stageMs, &facts.SourceCodec, &facts.SourceKbps,
 		&facts.TargetSeconds, &facts.MeasuredSeconds, &facts.StoredBytes)
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -129,7 +129,7 @@ func (s *inspector) MarkUnplayable(ctx context.Context, candidates []domain.Audi
 		}
 		g.Go(ctx, func() {
 			candidates[i].Unplayable = s.unplayableReason(ctx, candidates[i])
-		}, "url", candidates[i].URL)
+		}, logging.KeyURL, candidates[i].URL)
 	}
 	_ = g.Wait()
 }
@@ -138,7 +138,7 @@ func (s *inspector) unplayableReason(ctx context.Context, c domain.AudioCandidat
 	result, err := s.inspectCached(ctx, c.URL)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.soundcloud_inspect_failed",
-			"url", c.URL, logging.KeyError, redact.LogError(err))
+			logging.KeyURL, c.URL, logging.KeyError, redact.LogError(err))
 		return ""
 	}
 	return result.unplayableFor(c.Duration)

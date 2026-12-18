@@ -11597,6 +11597,8 @@
                           "enum": [
                             "acquisition.cooldown_active",
                             "download.cooldown_active",
+                            "acquisition.rate_limited",
+                            "download.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -11670,7 +11672,7 @@
             "bearerAuth": []
           }
         ],
-        "x-rate-limit": "none",
+        "x-rate-limit": "download-write",
         "x-idempotency": "natural"
       }
     },
@@ -11820,6 +11822,8 @@
                           "enum": [
                             "acquisition.cooldown_active",
                             "download.cooldown_active",
+                            "acquisition.rate_limited",
+                            "download.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -11893,7 +11897,7 @@
             "bearerAuth": []
           }
         ],
-        "x-rate-limit": "none",
+        "x-rate-limit": "download-write",
         "x-idempotency": "natural"
       }
     },
@@ -13844,7 +13848,9 @@
           "acquisition.shutting_down",
           "download.shutting_down",
           "acquisition.paused",
-          "download.paused"
+          "download.paused",
+          "acquisition.rate_limited",
+          "download.rate_limited"
         ],
         "properties": {
           "acquisition.cooldown_active": {
@@ -13857,6 +13863,10 @@
           },
           "acquisition.paused": {
             "const": "unavailable",
+            "type": "string"
+          },
+          "acquisition.rate_limited": {
+            "const": "rate_limited",
             "type": "string"
           },
           "acquisition.reacquire_not_ready": {
@@ -14081,6 +14091,10 @@
           },
           "download.paused": {
             "const": "unavailable",
+            "type": "string"
+          },
+          "download.rate_limited": {
+            "const": "rate_limited",
             "type": "string"
           },
           "download.reacquire_not_ready": {
@@ -15645,7 +15659,9 @@
               "acquisition.shutting_down",
               "download.shutting_down",
               "acquisition.paused",
-              "download.paused"
+              "download.paused",
+              "acquisition.rate_limited",
+              "download.rate_limited"
             ],
             "type": "string"
           },

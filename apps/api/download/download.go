@@ -6,7 +6,6 @@ import (
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
 	"altune/api/download/internal/wiring"
 	"context"
 	"fmt"
@@ -33,12 +32,10 @@ type (
 	PipelineEvent         = domain.PipelineEvent
 	PipelineEventRecorder = ports.PipelineEventRecorder
 
-	FetchedAudio = domain.FetchedAudio
-
 	MBID       = domain.MBID
 	ExternalID = domain.ExternalID
 
-	RecordingResolverPorts = service.ResolverPorts
+	RecordingResolverPorts = wiring.RecordingResolverPorts
 	RecordingResolverPort  = ports.RecordingResolver
 	RecordingLookup        = ports.RecordingLookup
 	RecordingSearch        = ports.RecordingSearch
@@ -51,9 +48,11 @@ type (
 	RerecordingLookup      = ports.RerecordingLookup
 	RerecordingFinder      = ports.RerecordingFinder
 
-	Settings = wiring.Settings
-	Deps     = wiring.Deps
-	Module   = wiring.Module
+	Settings          = wiring.Settings
+	YouTubeDownloader = wiring.YouTubeDownloader
+	Deps              = wiring.Deps
+	SourceDeps        = wiring.SourceDeps
+	Module            = wiring.Module
 )
 
 var (
@@ -62,17 +61,17 @@ var (
 
 	NewDatabase = persistence.NewDatabase
 
-	NewRecordingResolver  = service.NewMusicBrainzResolver
+	NewRecordingResolver  = wiring.NewRecordingResolver
 	NoopISRCLookup        = memory.NoopISRCLookup
 	NoopRecordingLookup   = memory.NoopRecordingLookup
 	NoopRecordingResolver = memory.NoopRecordingResolver
 	NoopRerecordingFinder = memory.NoopRerecordingFinder
 	NoopRerecordingLookup = memory.NoopRerecordingLookup
 
-	YouTubeCanary = ytdlp.YouTubeCanary
+	YouTubeCanaryURL = ytdlp.YouTubeCanary.URL
 
-	YtDlpSearcher = wiring.YtDlpSearcher
-	LiveSources   = wiring.LiveSources
+	NewYouTubeDownloader = wiring.NewYouTubeDownloader
+	LiveSources          = wiring.LiveSources
 )
 
 func New(ctx context.Context, d Deps) (*Module, error) {

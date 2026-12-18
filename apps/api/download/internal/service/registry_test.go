@@ -512,7 +512,7 @@ func isSourceUnavailable(err error) bool {
 	return errors.As(err, &u)
 }
 
-func findBesideFailure(t *testing.T, failure error) ([]domain.AudioCandidate, error) {
+func findBesideError(t *testing.T, failure error) ([]domain.AudioCandidate, error) {
 	t.Helper()
 	found, err := service.NewSourceRegistry(&stubSource{name: "a", findErr: failure}, &stubSource{name: "b"}).
 		Find(t.Context(), domain.FindRequest{Title: "t", Artist: "a"})
@@ -520,7 +520,7 @@ func findBesideFailure(t *testing.T, failure error) ([]domain.AudioCandidate, er
 }
 
 func TestFind_EmptyMergeBesideUnavailableFailureIsUnavailable(t *testing.T) {
-	got, err := findBesideFailure(t, unavailable())
+	got, err := findBesideError(t, unavailable())
 
 	if !isSourceUnavailable(err) || len(got) != 0 {
 		t.Fatalf("got %v, %v; want empty and a source-unavailable error", got, err)
@@ -530,7 +530,7 @@ func TestFind_EmptyMergeBesideUnavailableFailureIsUnavailable(t *testing.T) {
 func TestFind_EmptyMergeBesidePlainFailureIsDegraded(t *testing.T) {
 	parseErr := errors.New("parse")
 
-	_, err := findBesideFailure(t, parseErr)
+	_, err := findBesideError(t, parseErr)
 
 	if !errors.Is(err, domain.ErrSearchDegraded) || !errors.Is(err, parseErr) {
 		t.Fatalf("err = %v, want ErrSearchDegraded wrapping the parse failure", err)

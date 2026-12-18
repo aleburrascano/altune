@@ -543,8 +543,8 @@ func TestHandleCreateTrack_RejectsTooManyFeaturedArtists(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "featured_artists") {
 		t.Errorf("body = %s, want the featured_artists validation message", rec.Body.String())
 	}
-	if len(sched.SourceURLs) != 0 || len(repo.Tracks) != 0 {
-		t.Errorf("scheduled %v and stored %d tracks, want neither", sched.SourceURLs, len(repo.Tracks))
+	if len(sched.TrackIds) != 0 || len(repo.Tracks) != 0 {
+		t.Errorf("scheduled %v and stored %d tracks, want neither", sched.TrackIds, len(repo.Tracks))
 	}
 }
 
@@ -582,8 +582,8 @@ func TestHandleCreateTrack_RejectsOversizedFeaturedArtistFields(t *testing.T) {
 			if !strings.Contains(rec.Body.String(), "featured_artists "+field) {
 				t.Errorf("body = %s, want the featured_artists %s validation message", rec.Body.String(), field)
 			}
-			if len(sched.SourceURLs) != 0 || len(repo.Tracks) != 0 {
-				t.Errorf("scheduled %v and stored %d tracks, want neither", sched.SourceURLs, len(repo.Tracks))
+			if len(sched.TrackIds) != 0 || len(repo.Tracks) != 0 {
+				t.Errorf("scheduled %v and stored %d tracks, want neither", sched.TrackIds, len(repo.Tracks))
 			}
 		})
 	}
@@ -651,25 +651,43 @@ func TestHandleCreateTrack_RejectsInternalSourceURL(t *testing.T) {
 			if !strings.Contains(rec.Body.String(), "public host") {
 				t.Errorf("body = %s, want the public-host validation message", rec.Body.String())
 			}
-			if len(sched.SourceURLs) != 0 || len(repo.Tracks) != 0 {
-				t.Errorf("scheduled %v and stored %d tracks, want neither", sched.SourceURLs, len(repo.Tracks))
+			if len(sched.TrackIds) != 0 || len(repo.Tracks) != 0 {
+				t.Errorf("scheduled %v and stored %d tracks, want neither", sched.TrackIds, len(repo.Tracks))
 			}
 		})
 	}
 }
 
-func TestHandleCreateTrack_SchedulesPublicSourceURL(t *testing.T) {
+func TestHandleCreateTrack_SchedulesTheTrackThatCarriesItsPublicSourceURL(t *testing.T) {
+	repo := memory.NewTrackRepo()
 	sched := &memory.Scheduler{}
-	router := trackRoutesWith(memory.NewTrackRepo(), trackDeps{scheduler: sched})
+	router := trackRoutesWith(repo, trackDeps{scheduler: sched})
 	sourceURL := "https://soundcloud.com/fleetwoodmac/dreams"
 	body := handler.CreateTrackRequest{Title: "Dreams", Artist: "Fleetwood Mac", SourceURL: new(sourceURL)}
 
 	rec := request(t, router, http.MethodPost, "/tracks", jsonBody(t, body))
 
 	assertStatus(t, rec, http.StatusCreated)
-	if len(sched.SourceURLs) != 1 || sched.SourceURLs[0] != sourceURL {
-		t.Errorf("scheduler got %v, want [%s]", sched.SourceURLs, sourceURL)
+	if len(sched.TrackIds) != 1 {
+		t.Fatalf("scheduled %v, want the one new track", sched.TrackIds)
 	}
+	if got := soundCloudURLOf(repo, sched.TrackIds[0]); got != sourceURL {
+		t.Errorf("scheduled track's SoundCloud source = %q, want %q", got, sourceURL)
+	}
+}
+
+func soundCloudURLOf(repo *memory.TrackRepo, id domain.TrackId) string {
+	for _, track := range repo.Tracks {
+		if track.ID() != id {
+			continue
+		}
+		for _, source := range track.CatalogSources() {
+			if source.Provider == "soundcloud" {
+				return source.URL
+			}
+		}
+	}
+	return ""
 }
 
 func TestHandleCreateTrack_RejectsUnencodableDuration(t *testing.T) {

@@ -55,9 +55,9 @@ func TestPostgresOutcomeStore_RecordsFieldsAndServerTimestamp(t *testing.T) {
 	ctx := t.Context()
 
 	cases := []domain.AcquisitionOutcome{
-		{TrackID: domain.TrackID(ids.Real().String()), Outcome: "succeeded", Reason: "", ElapsedMs: 1200},
-		{TrackID: domain.TrackID(ids.Real().String()), Outcome: "failed", Reason: "no_match_found", ElapsedMs: 340},
-		{TrackID: domain.TrackID(ids.Real().String()), Outcome: "cancelled", Reason: "user-cancelled", ElapsedMs: 15},
+		{TrackID: insertFailedTrack(t, pool).ID, Outcome: "succeeded", Reason: "", ElapsedMs: 1200},
+		{TrackID: insertFailedTrack(t, pool).ID, Outcome: "failed", Reason: "no_match_found", ElapsedMs: 340},
+		{TrackID: insertFailedTrack(t, pool).ID, Outcome: "cancelled", Reason: "user-cancelled", ElapsedMs: 15},
 	}
 
 	before := clock.Now().Add(-time.Second)
@@ -69,7 +69,7 @@ func TestPostgresOutcomeStore_RecordsFieldsAndServerTimestamp(t *testing.T) {
 	after := clock.Now().Add(time.Second)
 
 	for _, c := range cases {
-		rows := queryOutcomeRows(t, pool, string(c.TrackID))
+		rows := queryOutcomeRows(t, pool, c.TrackID.String())
 		if len(rows) != 1 {
 			t.Fatalf("track %s: got %d rows, want 1", c.TrackID, len(rows))
 		}
@@ -89,10 +89,10 @@ func TestPostgresOutcomeStore_RecordInsertsOneRowPerCall(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	for i := 0; i < 3; i++ {
-		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "succeeded", ElapsedMs: int64(i)}); err != nil {
+		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "succeeded", ElapsedMs: int64(i)}); err != nil {
 			t.Fatalf("Record #%d = %v, want nil", i, err)
 		}
 	}
@@ -109,9 +109,9 @@ func TestPostgresOutcomeStore_RejectsOutcomeOutsideTheThreeStates(t *testing.T) 
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
-	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "queued", ElapsedMs: 5})
+	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "queued", ElapsedMs: 5})
 	if err == nil {
 		t.Fatal("Record with an unrecognised outcome = nil, want an error from the CHECK constraint")
 	}
@@ -130,8 +130,8 @@ func TestPostgresOutcomeStore_RejectsNearMissOutcomeSpellings(t *testing.T) {
 	ctx := t.Context()
 
 	for _, outcome := range []string{"", "Succeeded", "FAILED", "canceled", " succeeded", "succeeded "} {
-		trackID := ids.Real().String()
-		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: domain.JobState(outcome), ElapsedMs: 1}); err == nil {
+		trackID := insertFailedTrack(t, pool).ID.String()
+		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: domain.JobState(outcome), ElapsedMs: 1}); err == nil {
 			t.Errorf("Record(outcome=%q) = nil, want an error", outcome)
 		}
 		if rows := queryOutcomeRows(t, pool, trackID); len(rows) != 0 {
@@ -150,8 +150,8 @@ func TestPostgresOutcomeStore_StoresLongAndHostileReasonVerbatim(t *testing.T) {
 	long := strings.Repeat("no_match_found; ", 8192)
 	hostile := "it's \"quoted\"'); DROP TABLE download_outcomes; -- 曲 🎵 \\n\t"
 	for _, reason := range []string{long, hostile} {
-		trackID := ids.Real().String()
-		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "failed", Reason: reason, ElapsedMs: 7}); err != nil {
+		trackID := insertFailedTrack(t, pool).ID.String()
+		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "failed", Reason: reason, ElapsedMs: 7}); err != nil {
 			t.Fatalf("Record(reason of %d bytes) = %v, want nil", len(reason), err)
 		}
 		rows := queryOutcomeRows(t, pool, trackID)
@@ -172,8 +172,8 @@ func TestPostgresOutcomeStore_StoresElapsedAtZeroAndInt64Max(t *testing.T) {
 	ctx := t.Context()
 
 	for _, elapsed := range []int64{0, 9223372036854775807} {
-		trackID := ids.Real().String()
-		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "succeeded", ElapsedMs: elapsed}); err != nil {
+		trackID := insertFailedTrack(t, pool).ID.String()
+		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "succeeded", ElapsedMs: elapsed}); err != nil {
 			t.Fatalf("Record(elapsedMs=%d) = %v, want nil", elapsed, err)
 		}
 		rows := queryOutcomeRows(t, pool, trackID)
@@ -190,9 +190,9 @@ func TestPostgresOutcomeStore_CancelledContextReturnsErrorAndWritesNothing(t *te
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
-	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "succeeded", ElapsedMs: 3})
+	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "succeeded", ElapsedMs: 3})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("Record with a cancelled context = %v, want an error wrapping context.Canceled", err)
 	}
@@ -207,7 +207,7 @@ func TestPostgresOutcomeStore_ClosedPoolReturnsError(t *testing.T) {
 	store := persistence.NewPostgresOutcomeStore(pool)
 	pool.Close()
 
-	err := store.Record(t.Context(), domain.AcquisitionOutcome{TrackID: domain.TrackID(ids.Real().String()), Outcome: "failed", ElapsedMs: 1})
+	err := store.Record(t.Context(), domain.AcquisitionOutcome{TrackID: ids.NewTrackId(), Outcome: "failed", ElapsedMs: 1})
 	if err == nil {
 		t.Error("Record on a closed pool = nil, want an error")
 	}
@@ -219,32 +219,14 @@ func TestPostgresOutcomeStore_RejectsNegativeElapsedMs(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
-	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "succeeded", ElapsedMs: -1})
+	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "succeeded", ElapsedMs: -1})
 	if err == nil {
 		t.Fatal("Record with elapsedMs=-1 = nil, want an error from the CHECK constraint")
 	}
 
 	rows := queryOutcomeRows(t, pool, trackID)
-	if len(rows) != 0 {
-		t.Fatalf("rejected Record still inserted %d rows, want 0", len(rows))
-	}
-}
-
-func TestPostgresOutcomeStore_RejectsEmptyTrackID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresOutcomeStore(pool)
-	ctx := t.Context()
-
-	err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: "", Outcome: "succeeded", ElapsedMs: 1})
-	if err == nil {
-		t.Fatal("Record with an empty TrackID = nil, want an error from the CHECK constraint")
-	}
-
-	rows := queryOutcomeRows(t, pool, "")
 	if len(rows) != 0 {
 		t.Fatalf("rejected Record still inserted %d rows, want 0", len(rows))
 	}
@@ -256,13 +238,13 @@ func TestPostgresOutcomeStore_ConcurrentRecordsEachLandOneRow(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	wg := timingtest.NewGroup(t)
 	errs := make(chan error, 20)
 	for i := range 20 {
 		wg.Go(t.Context(), func() {
-			errs <- store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "succeeded", ElapsedMs: int64(i)})
+			errs <- store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "succeeded", ElapsedMs: int64(i)})
 		})
 	}
 	wg.Wait()
@@ -315,10 +297,10 @@ func TestPostgresOutcomeStore_RecordsStageTimesAndFileFacts(t *testing.T) {
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
-	trackID := ids.Real().String()
+	trackID := insertFailedTrack(t, pool).ID.String()
 
 	err := store.Record(t.Context(), domain.AcquisitionOutcome{
-		TrackID: domain.TrackID(trackID), Outcome: "succeeded", ElapsedMs: 9000,
+		TrackID: mustTrackId(trackID), Outcome: "succeeded", ElapsedMs: 9000,
 		StageMs:    map[string]int64{"search": 800, "download.preview": 4100},
 		SourceHost: "music.youtube.com",
 		Source:     domain.SourceFormat{ID: "18", Codec: "mp4a.40.2"},
@@ -356,17 +338,17 @@ func TestPostgresOutcomeStore_RecordsJobKindRunProvenanceAndLengths(t *testing.T
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	full := ids.Real().String()
-	bare := ids.Real().String()
+	full := insertFailedTrack(t, pool).ID.String()
+	bare := insertFailedTrack(t, pool).ID.String()
 
 	err := store.Record(ctx, domain.AcquisitionOutcome{
-		TrackID: domain.TrackID(full), Outcome: "succeeded", Kind: domain.JobKindReplace, Run: 2, Provenance: "corroborated",
+		TrackID: mustTrackId(full), Outcome: "succeeded", Kind: domain.JobKindReplace, Run: 2, Provenance: "corroborated",
 		Confidence: 0.87, SourceKey: "yt:abc", TargetSeconds: 215.5, MeasuredSeconds: 214.9,
 	})
 	if err != nil {
 		t.Fatalf("Record full = %v, want nil", err)
 	}
-	if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(bare), Outcome: "failed"}); err != nil {
+	if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(bare), Outcome: "failed"}); err != nil {
 		t.Fatalf("Record bare = %v, want nil", err)
 	}
 
@@ -392,187 +374,93 @@ func TestPostgresOutcomeStore_RecordsJobKindRunProvenanceAndLengths(t *testing.T
 	}
 }
 
-func TestPostgresOutcomeStore_PruneRemovesRowsOfADeletedTrack(t *testing.T) {
+func TestPostgresOutcomeStore_DeletingATrackDeletesItsOutcomes(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	kept := insertFailedTrack(t, pool).ID.UUID().String()
-	deleted := insertFailedTrack(t, pool).ID.UUID().String()
-	for _, trackID := range []string{kept, deleted} {
-		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "failed", ElapsedMs: 10}); err != nil {
+	kept := insertFailedTrack(t, pool).ID.String()
+	deleted := insertFailedTrack(t, pool).ID
+	for _, trackID := range []string{kept, deleted.String()} {
+		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(trackID), Outcome: "failed", ElapsedMs: 10}); err != nil {
 			t.Fatalf("Record(...) = %v, want nil", err)
 		}
 	}
-	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, deleted); err != nil {
+
+	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, deleted.UUID()); err != nil {
 		t.Fatalf("delete track: %v", err)
 	}
 
-	pruned, err := store.Prune(ctx, clock.Now())
-	if err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if got := queryOutcomeRows(t, pool, deleted); len(got) != 0 {
-		t.Errorf("outcomes of the deleted track after Prune = %v, want none", got)
+	if got := queryOutcomeRows(t, pool, deleted.String()); len(got) != 0 {
+		t.Errorf("outcomes of the deleted track = %v, want none", got)
 	}
 	if got := queryOutcomeRows(t, pool, kept); len(got) != 1 {
-		t.Errorf("outcomes of the live track after Prune = %d, want 1", len(got))
-	}
-	if pruned < 1 {
-		t.Errorf("Prune(...) = %d, want the orphan counted", pruned)
+		t.Errorf("outcomes of the live track = %d, want 1", len(got))
 	}
 }
 
-func TestPostgresOutcomeStore_PruneKeepsAnOutcomeStoredUnderTheUppercaseIDOfALiveTrack(t *testing.T) {
+func TestPostgresOutcomeStore_RecordForATrackThatIsGoneStoresNothing(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresOutcomeStore(pool)
+	gone := ids.Real().String()
+
+	if err := store.Record(t.Context(), domain.AcquisitionOutcome{TrackID: mustTrackId(gone), Outcome: "failed", ElapsedMs: 10}); err != nil {
+		t.Fatalf("Record(...) for a track that is gone = %v, want nil", err)
+	}
+
+	if got := queryOutcomeRows(t, pool, gone); len(got) != 0 {
+		t.Errorf("outcomes of a track that is gone = %v, want none", got)
+	}
+}
+
+func TestPostgresOutcomeStore_RecordUnderTheUppercaseIDOfALiveTrackLinksItsTrack(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	upper := strings.ToUpper(live)
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now())`,
-		upper); err != nil {
-		t.Fatalf("seed outcome: %v", err)
-	}
+	live := insertFailedTrack(t, pool).ID
+	upper := strings.ToUpper(live.String())
 
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if got := queryOutcomeRows(t, pool, upper); len(got) != 1 {
-		t.Errorf("outcomes under %q after Prune = %d, want 1 (its track %s is live)", upper, len(got), live)
-	}
-}
-
-func TestPostgresOutcomeStore_PruneSucceedsWhenATrackIDIsNotAUUID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresOutcomeStore(pool)
-	ctx := t.Context()
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	for _, trackID := range []string{"not-a-uuid-" + ids.Real().String(), live} {
-		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "failed", ElapsedMs: 10}); err != nil {
-			t.Fatalf("Record(...) = %v, want nil", err)
-		}
-	}
-
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("Prune(...) with a non-uuid track id stored = %v, want nil", err)
-	}
-
-	if got := queryOutcomeRows(t, pool, live); len(got) != 1 {
-		t.Errorf("outcomes of the live track after Prune = %d, want 1", len(got))
-	}
-}
-
-func TestPostgresOutcomeStore_PruneKeepsRowsOfATrackDeletedAndRecreatedWithTheSameID(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresOutcomeStore(pool)
-	ctx := t.Context()
-	track := insertFailedTrack(t, pool)
-	trackID := track.ID.UUID().String()
-	if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: domain.TrackID(trackID), Outcome: "failed", ElapsedMs: 10}); err != nil {
+	if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: mustTrackId(upper), Outcome: "failed", ElapsedMs: 10}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
-	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, track.ID.UUID()); err != nil {
-		t.Fatalf("delete track: %v", err)
-	}
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status) VALUES ($1, $2, $3, $4, $5, $6, 'failed')`,
-		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, ids.Real().String()); err != nil {
-		t.Fatalf("re-create track: %v", err)
-	}
 
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
+	var linked int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM download_outcomes WHERE track_uuid = $1`, live.UUID()).Scan(&linked); err != nil {
+		t.Fatalf("count linked outcomes: %v", err)
 	}
-
-	if got := queryOutcomeRows(t, pool, trackID); len(got) != 1 {
-		t.Errorf("outcomes of the re-created track after Prune = %d, want 1", len(got))
+	if linked != 1 {
+		t.Errorf("outcomes linked to %s = %d, want 1", live, linked)
 	}
 }
 
-func TestPostgresOutcomeStore_PruneRemovesOrphansFillingExactlyTwoBatchesAndKeepsLiveRows(t *testing.T) {
+func TestPostgresOutcomeStore_PruneRemovesUnlinkedRowsWhoseTrackIsGoneInMoreThanOneBatch(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := t.Context()
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	deleted := insertFailedTrack(t, pool)
-	deletedID := deleted.ID.UUID().String()
-	for _, trackID := range []string{live, deletedID} {
+	live, gone := insertFailedTrack(t, pool).ID.String(), ids.Real().String()
+	for _, trackID := range []string{live, gone} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at)
-			 SELECT $1, 'failed', 'no_match', 10, now() FROM generate_series(1, $2) g`,
-			trackID, 2*storePruneBatch); err != nil {
-			t.Fatalf("seed outcomes: %v", err)
+			`INSERT INTO download_outcomes (track_id, outcome, elapsed_ms) SELECT $1, 'failed', 1 FROM generate_series(1, $2)`,
+			trackID, storePruneBatch+5); err != nil {
+			t.Fatalf("seed unlinked outcomes: %v", err)
 		}
-	}
-	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, deleted.ID.UUID()); err != nil {
-		t.Fatalf("delete track: %v", err)
 	}
 
 	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
-	if got := queryOutcomeRows(t, pool, deletedID); len(got) != 0 {
-		t.Errorf("outcomes of the deleted track after Prune = %d, want 0", len(got))
+	if left := queryOutcomeRows(t, pool, gone); len(left) != 0 {
+		t.Errorf("unlinked outcomes of the track that is gone = %d, want none", len(left))
 	}
-	if got := queryOutcomeRows(t, pool, live); len(got) != 2*storePruneBatch {
-		t.Errorf("outcomes of the live track after Prune = %d, want %d", len(got), 2*storePruneBatch)
-	}
-}
-
-func TestPostgresOutcomeStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresOutcomeStore(pool)
-	ctx := t.Context()
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
-		t.Fatalf("draining Prune(...) = %v, want nil", err)
-	}
-	live := insertFailedTrack(t, pool).ID.UUID().String()
-	orphan := ids.Real().String()
-	for _, seed := range []struct {
-		trackID string
-		age     string
-	}{
-		{live, "91 days"},
-		{live, "200 days"},
-		{live, "1 day"},
-		{orphan, "1 day"},
-		{orphan, "2 days"},
-		{orphan, "91 days"},
-	} {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now() - $2::interval)`,
-			seed.trackID, seed.age); err != nil {
-			t.Fatalf("seed outcome: %v", err)
-		}
-	}
-
-	pruned, err := store.Prune(ctx, clock.Now())
-	if err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if pruned != 5 {
-		t.Errorf("Prune(...) = %d, want 5 (2 expired live rows + 3 orphan rows, one of them also expired)", pruned)
-	}
-	if got := queryOutcomeRows(t, pool, orphan); len(got) != 0 {
-		t.Errorf("orphan outcomes after Prune = %d, want 0", len(got))
-	}
-	if got := queryOutcomeRows(t, pool, live); len(got) != 1 {
-		t.Errorf("live track outcomes after Prune = %d, want 1", len(got))
+	if left := queryOutcomeRows(t, pool, live); len(left) != storePruneBatch+5 {
+		t.Errorf("unlinked outcomes of the live track = %d, want all %d", len(left), storePruneBatch+5)
 	}
 }

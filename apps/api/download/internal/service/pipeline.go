@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -99,7 +100,7 @@ func RunPipeline(ctx context.Context, p Pipeline, ac *AcquisitionContext) error 
 	run := &pipelineRun{ac: ac, current: pendingStep{}, now: p.now}
 	var err error
 	panicked := background.SafeRun(ctx, "acquisition.pipeline_panic", func() { err = runStages(ctx, run, p) },
-		"step", run, logging.KeyTrackID, ac.Track.ID)
+		"step", run, logging.KeyTrackID, ac.Track.ID.String())
 	if panicked == nil {
 		return err
 	}
@@ -133,14 +134,14 @@ func runStages(ctx context.Context, run *pipelineRun, p Pipeline) error {
 }
 
 func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloadErr error) {
-	defer background.RecoverContext(ctx, "acquisition.judge_shadow_panic", logging.KeyTrackID, ac.Track.ID)
+	defer background.RecoverContext(ctx, "acquisition.judge_shadow_panic", logging.KeyTrackID, ac.Track.ID.String())
 	var kept *domain.AudioCandidate
 	if downloadErr == nil {
 		kept = ac.Selected
 	}
-	c := CompareCandidates(comparisonTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
+	c := matching.CompareCandidates(comparisonTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
 	slog.InfoContext(ctx, "acquisition.judge_shadow",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		"pipeline_url", c.PipelineURL,
 		"judge_url", c.JudgeURL,
 		"judge_reason", c.Reason,
@@ -148,8 +149,8 @@ func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloa
 	)
 }
 
-func comparisonTarget(t TrackRef) TitleTarget {
-	return TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration.Seconds(), Explicit: t.CatalogExplicit}
+func comparisonTarget(t TrackRef) matching.TitleTarget {
+	return matching.TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration.Seconds(), Explicit: t.CatalogExplicit}
 }
 
 func keepFirstTierOutage(fallbackErr, firstTierErr error) error {
@@ -166,7 +167,7 @@ func searchAndDownloadAnyTier(ctx context.Context, run *pipelineRun, p Pipeline)
 		return downloaded, err
 	}
 	slog.InfoContext(ctx, "acquisition.first_tier_failed_trying_fallback",
-		logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 	ac.Pass = PassFallbackOnly
 	ac.clearCandidates()
 	run.completed = nil
@@ -202,7 +203,7 @@ func announceStage(ctx context.Context, run *pipelineRun, s named) {
 	if ac.Selected != nil {
 		ac.Job.Progress().Source(ac.Selected.URL)
 	}
-	slog.InfoContext(ctx, "pipeline step starting", "step", s.Name(), logging.KeyTrackID, ac.Track.ID)
+	slog.InfoContext(ctx, "pipeline step starting", "step", s.Name(), logging.KeyTrackID, ac.Track.ID.String())
 }
 
 func execStage[In, Out any](ctx context.Context, run *pipelineRun, s finalStage[In, Out], prev In) (Out, error) {
@@ -220,7 +221,7 @@ func execStage[In, Out any](ctx context.Context, run *pipelineRun, s finalStage[
 	stageDone(execErr)
 	if execErr != nil {
 		slog.ErrorContext(ctx, "pipeline step failed",
-			"step", s.Name(), logging.KeyTrackID, run.ac.Track.ID, logging.KeyError, redact.LogError(execErr))
+			"step", s.Name(), logging.KeyTrackID, run.ac.Track.ID.String(), logging.KeyError, redact.LogError(execErr))
 		rollback(ctx, run.completed, run.ac)
 		return none, &StepError{Step: s.Name(), Err: execErr}
 	}
@@ -244,58 +245,49 @@ func rollback(ctx context.Context, completed []undoable, ac *AcquisitionContext)
 	}
 }
 
-func CoreSteps(
-	sources *SourceRegistry,
-	tagger ports.AudioTagger,
-	store ports.AudioWriter,
-	prober ports.AudioProber,
-	identifier ports.AudioIdentifier,
-	lookup ports.RecordingLookup,
-	skips ports.VerifySkipRecorder,
-	orphans ports.OrphanedAudioRecorder,
-	refs ports.AudioRefLookup,
-	sleep clock.Sleeper,
-	unit random.Unit,
-	now clock.Func,
-	workspace ports.ScratchFolder,
-	limit *ConcurrencyLimit,
-	downloadSettings DownloadSettings,
-	storeSettings StoreSettings,
-) (Pipeline, error) {
-	download, downloadErr := NewDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, downloadSettings)
-	tag, tagErr := NewTagStep(tagger)
-	stored, storeErr := NewStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeSettings)
+type CoreStepDeps struct {
+	Sources    *SourceRegistry
+	Tagger     ports.AudioTagger
+	Store      ports.AudioWriter
+	Prober     ports.AudioProber
+	Identifier ports.AudioIdentifier
+	Lookup     ports.RecordingLookup
+	Skips      ports.VerifySkipRecorder
+	Orphans    ports.OrphanedAudioRecorder
+	Refs       ports.AudioRefLookup
+	Sleep      clock.Sleeper
+	Unit       random.Unit
+	Now        clock.Func
+	Workspace  ports.ScratchFolder
+	Limit      *ConcurrencyLimit
+}
+
+func (d CoreStepDeps) downloadDeps() DownloadStepDeps {
+	return DownloadStepDeps{Fetcher: d.Sources, Workspace: d.Workspace, Identifier: d.Identifier, Lookup: d.Lookup, Prober: d.Prober, Skips: d.Skips, Limit: d.Limit, Now: d.Now}
+}
+
+func (d CoreStepDeps) storeDeps() StoreStepDeps {
+	return StoreStepDeps{Store: d.Store, Workspace: d.Workspace, Prober: d.Prober, Orphans: d.Orphans, Refs: d.Refs, Sleep: d.Sleep, Unit: d.Unit}
+}
+
+func CoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSettings StoreSettings) (Pipeline, error) {
+	download, downloadErr := NewDownloadStep(d.downloadDeps(), downloadSettings)
+	tag, tagErr := NewTagStep(d.Tagger)
+	stored, storeErr := NewStoreStep(d.storeDeps(), storeSettings)
 	if err := errors.Join(downloadErr, tagErr, storeErr); err != nil {
 		return Pipeline{}, err
 	}
-	return Pipeline{search: NewSearchStep(sources), selectBest: NewSelectStep(), download: download, tag: tag, store: stored, finish: endsAtStore, now: now}, nil
+	return Pipeline{search: NewSearchStep(d.Sources), selectBest: NewSelectStep(), download: download, tag: tag, store: stored, finish: endsAtStore, now: d.Now}, nil
 }
 
-func buildCoreSteps(
-	sources *SourceRegistry,
-	tagger ports.AudioTagger,
-	store ports.AudioWriter,
-	prober ports.AudioProber,
-	identifier ports.AudioIdentifier,
-	lookup ports.RecordingLookup,
-	skips ports.VerifySkipRecorder,
-	orphans ports.OrphanedAudioRecorder,
-	refs ports.AudioRefLookup,
-	sleep clock.Sleeper,
-	unit random.Unit,
-	now clock.Func,
-	workspace ports.ScratchFolder,
-	limit *ConcurrencyLimit,
-	downloadSettings DownloadSettings,
-	storeSettings StoreSettings,
-) Pipeline {
+func buildCoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSettings StoreSettings) Pipeline {
 	return Pipeline{
-		search:     NewSearchStep(sources),
+		search:     NewSearchStep(d.Sources),
 		selectBest: NewSelectStep(),
-		download:   buildDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, downloadSettings),
-		tag:        &TagStep{tagger: tagger},
-		store:      buildStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeSettings),
+		download:   buildDownloadStep(d.downloadDeps(), downloadSettings),
+		tag:        &TagStep{tagger: d.Tagger},
+		store:      buildStoreStep(d.storeDeps(), storeSettings),
 		finish:     endsAtStore,
-		now:        now,
+		now:        d.Now,
 	}
 }

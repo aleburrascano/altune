@@ -34,15 +34,17 @@ type fakeStore struct {
 
 type discardingStager struct{}
 
-func (discardingStager) Stage([]download.PipelineEvent) database.TxWork { return database.NoTxWork }
+func (discardingStager) Stage([]download.PipelineEvent) database.Step {
+	return database.StepOf(database.NoTxWork)
+}
 
 func discardEvents() downloadfromlibrary.EventStager { return discardingStager{} }
 
 type spyStager struct{ staged [][]download.PipelineEvent }
 
-func (s *spyStager) Stage(events []download.PipelineEvent) database.TxWork {
+func (s *spyStager) Stage(events []download.PipelineEvent) database.Step {
 	s.staged = append(s.staged, events)
-	return func(context.Context, pgx.Tx) error { return nil }
+	return database.StepOf(func(context.Context, pgx.Tx) error { return nil })
 }
 
 func newFakeStore(tracks ...*librarydoor.Track) *fakeStore {
@@ -101,6 +103,10 @@ func (s *fakeStore) Update(_ context.Context, track *librarydoor.Track, expected
 
 func (s *fakeStore) Requeue(context.Context, librarydoor.TrackId) error {
 	return nil
+}
+
+func (s *fakeStore) RequeueStep([]librarydoor.TrackId) database.TxWork {
+	return database.NoTxWork
 }
 
 func (s *fakeStore) AudioRefInUse(context.Context, string, librarydoor.TrackId) (bool, error) {

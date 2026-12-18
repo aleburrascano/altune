@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
@@ -36,7 +37,7 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*domain.TrackSnapsho
 	}
 	library := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: snapshot})
 	state := memory.NewUpgradeState(clock.Now)
-	ledger, err := service.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state)
+	ledger, err := service.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state, evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,9 +198,9 @@ func TestNewTrackLedgerRefusesAMissingLibraryHalfOrUpgradeState(t *testing.T) {
 	library := libraryHalf{Ledger: memory.NewLedger()}
 	cases := map[string]func() (*service.TrackLedger, error){
 		"no library half": func() (*service.TrackLedger, error) {
-			return service.NewTrackLedger(nil, memory.NewUpgradeState(clock.Now))
+			return service.NewTrackLedger(nil, memory.NewUpgradeState(clock.Now), evidence.NewCodec())
 		},
-		"no upgrade state": func() (*service.TrackLedger, error) { return service.NewTrackLedger(library, nil) },
+		"no upgrade state": func() (*service.TrackLedger, error) { return service.NewTrackLedger(library, nil, evidence.NewCodec()) },
 	}
 	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -214,7 +215,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 	user := ids.NewUserId(ids.Real())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: id, UserId: user, Status: domain.TrackPending}}), accepts: true}
-	ledger, err := service.NewTrackLedger(library, memory.NewUpgradeState(clock.Now))
+	ledger, err := service.NewTrackLedger(library, memory.NewUpgradeState(clock.Now), evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
 	}

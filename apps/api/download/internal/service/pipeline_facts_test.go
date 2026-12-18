@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -176,7 +177,7 @@ func upgradeOnce(t *testing.T, evidenceJSON string, format domain.SourceFormat) 
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
 	}
-	gate := service.ReplacementGate{Current: domain.GradeB, Stored: domain.SourceFormat{ID: "18", Kbps: 96}, FloorKbps: pipelineFloorKbps}
+	gate := matching.ReplacementGate{Current: domain.GradeB, Stored: domain.SourceFormat{ID: "18", Kbps: 96}, FloorKbps: pipelineFloorKbps}
 	if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
 		t.Fatalf("ReplaceGated: %v", err)
 	}

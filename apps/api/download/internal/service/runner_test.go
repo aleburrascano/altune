@@ -8,6 +8,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
@@ -467,15 +468,15 @@ func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 }
 
 type replaceGateRecorder struct {
-	gates []service.ReplacementGate
+	gates []matching.ReplacementGate
 }
 
-func (g *replaceGateRecorder) ReplaceGated(_ context.Context, job domain.AcquisitionJob, _ *domain.TrackSnapshot, gate service.ReplacementGate) (service.ReplaceAttempt, error) {
+func (g *replaceGateRecorder) ReplaceGated(_ context.Context, job domain.AcquisitionJob, _ *domain.TrackSnapshot, gate matching.ReplacementGate) (service.ReplaceAttempt, error) {
 	g.gates = append(g.gates, gate)
 	return service.ReplaceAttempt{}, nil
 }
 
-func requireOneGateCarryingFormat18(t *testing.T, gates []service.ReplacementGate) {
+func requireOneGateCarryingFormat18(t *testing.T, gates []matching.ReplacementGate) {
 	t.Helper()
 	if len(gates) != 1 || gates[0].Stored.ID != "18" {
 		t.Errorf("gates = %+v, want one ReplaceGated carrying the stored format 18", gates)

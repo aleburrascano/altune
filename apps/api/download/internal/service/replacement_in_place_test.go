@@ -32,14 +32,14 @@ func (c *fixedChecker) CheckInPlace(context.Context, *domain.TrackSnapshot) (ser
 type recordingInPlaceStore struct {
 	mu       sync.Mutex
 	records  []domain.InPlaceRecord
-	failures int
+	errCount int
 }
 
-func (s *recordingInPlaceStore) NoteInPlaceFailure(context.Context, ids.TrackId) (int, error) {
+func (s *recordingInPlaceStore) NoteInPlaceError(context.Context, ids.TrackId) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.failures++
-	return s.failures, nil
+	s.errCount++
+	return s.errCount, nil
 }
 
 func (s *recordingInPlaceStore) RecordInPlace(_ context.Context, _ ids.TrackId, record domain.InPlaceRecord) (bool, error) {
@@ -271,8 +271,8 @@ func TestRunner_ACheckThatFailsRecordsNothingAndReportsTheError(t *testing.T) {
 	if len(recorder.records) != 0 || w.source.finds != 0 {
 		t.Errorf("records = %+v, searches = %d, want nothing recorded and no download on a failed check", recorder.records, w.source.finds)
 	}
-	if recorder.failures != 1 {
-		t.Errorf("failures noted = %d, want 1 so the track waits its turn and the count grows", recorder.failures)
+	if recorder.errCount != 1 {
+		t.Errorf("failures noted = %d, want 1 so the track waits its turn and the count grows", recorder.errCount)
 	}
 }
 

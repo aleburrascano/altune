@@ -89,6 +89,28 @@ mkdir -p "$root/apps/api/download/internal/adapters/handler"
 printf 'package handler\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/download/internal/adapters/handler/leak.go"
 expect 1 "a module that returns a code but is not listed fails" "$root" "CodeCatalogTrackNotFound) is returned from apps/api/download, which its returnedBy does not list"
 
+auth_tree() {
+  local root
+  root=$(new_tree "$1")
+  mkdir -p "$root/apps/api/auth" "$root/apps/api/download"
+  sed -i 's|^  "codes": \[$|  "codes": [\n    { "code": "over_request_rate_limit", "surface": "auth", "kind": "internal", "namespace": "internal", "go": "KindRateLimited", "meaning": "Too many auth requests.", "returnedBy": ["apps/api/auth"] },|' "$root/spec/errors/codes.json"
+  printf 'package auth\n\nvar _ = KindRateLimited\n' >"$root/apps/api/auth/use.go"
+  echo "$root"
+}
+
+root=$(auth_tree own-kind)
+printf 'package download\n\nconst KindRateLimited = 1\n' >"$root/apps/api/download/kinds.go"
+expect 0 "a module's own Kind that shares an auth code's name passes" "$root" "3 codes are used by the server"
+
+root=$(auth_tree auth-kind)
+printf 'package download\n\nimport "altune/api/auth"\n\nvar _ = auth.KindRateLimited\n' >"$root/apps/api/download/leak.go"
+expect 1 "a module that uses auth's Kind but is not listed fails" "$root" "KindRateLimited) is returned from apps/api/download, which its returnedBy does not list"
+
+root=$(auth_tree auth-kind-unused)
+printf 'package auth\n' >"$root/apps/api/auth/use.go"
+printf 'package download\n\nconst KindRateLimited = 1\n' >"$root/apps/api/download/kinds.go"
+expect 1 "another module's own Kind does not count as auth's use" "$root" "KindRateLimited) is never used"
+
 root=$(new_tree stale-listing)
 sed -i 's|"returnedBy": \["apps/api/library"\]|"returnedBy": ["apps/api/library", "apps/api/search"]|' "$root/spec/errors/codes.json"
 expect 1 "a listed module that does not return the code fails" "$root" "lists apps/api/search in returnedBy, but apps/api/search never uses CodeCatalogTrackNotFound"

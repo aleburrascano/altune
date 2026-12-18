@@ -6,11 +6,15 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
+	"altune/api/shared/ids"
+	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
+	"altune/api/shared/redact"
 	"altune/api/shared/timingtest"
 	"context"
 	"encoding/json"
@@ -26,6 +30,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type fileWritingSearcher struct {
@@ -106,11 +112,11 @@ func TestDownloadStep_Execute_NoSelected(t *testing.T) {
 func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 	builders := map[string]func() error{
 		"NewDownloadStep": func() error {
-			_, err := service.NewDownloadStep(previewingOrPlain(&fileWritingSearcher{}), nil, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"NewStoreStep": func() error {
-			_, err := service.NewStoreStep(nil, nil, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"NewAcquireTrackAudioService": func() error {
@@ -144,23 +150,23 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 			return errtest.Surface(err)
 		},
 		"fetcher": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"sleeper": func() error {
-			_, err := service.NewStoreStep(newFakeAudioStore(), osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), nil, random.Real, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Unit: random.Real}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"jitter source": func() error {
-			_, err := service.NewStoreStep(newFakeAudioStore(), osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, nil, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"clock": func() error {
-			_, err := service.NewDownloadStep(previewingOrPlain(&fileWritingSearcher{}), osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), nil, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited()}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"audio store step audio store": func() error {
-			_, err := service.NewStoreStep(nil, osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, service.StoreSettings{})
+			_, err := service.NewStoreStep(service.StoreStepDeps{Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: service.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, service.StoreSettings{})
 			return errtest.Surface(err)
 		},
 	}
@@ -226,34 +232,8 @@ func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
 	}
 }
 
-func TestNewTagStep_RefusesAMissingTagger(t *testing.T) {
-	_, err := service.NewTagStep(nil)
-
-	if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), "tagger") {
-		t.Errorf("error = %v, want ErrMissingCollaborator naming the tagger", err)
-	}
-}
-
-func TestNewStoreStep_RefusesAMissingCollaborator(t *testing.T) {
-	_, err := service.NewStoreStep(nil, osWorkspace{}, nil, nil, nil, nil, nil, service.StoreSettings{})
-
-	for _, name := range []string{"prober", "orphan recorder", "audio ref lookup", "sleeper", "jitter source"} {
-		if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
-			t.Errorf("error = %v, want ErrMissingCollaborator naming the %s", err, name)
-		}
-	}
-}
-
-func TestDirectDeleteOrphans_RefusesAMissingAudioStore(t *testing.T) {
-	_, err := service.DirectDeleteOrphans(nil)
-
-	if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), "audio store") {
-		t.Errorf("error = %v, want ErrMissingCollaborator naming the audio store", err)
-	}
-}
-
 func TestCoreSteps_RefuseAMissingCollaborator(t *testing.T) {
-	_, err := service.CoreSteps(service.NewSourceRegistry(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, clock.Now, osWorkspace{}, nil, service.DefaultDownloadSettings(), service.StoreSettings{})
+	_, err := service.CoreSteps(service.CoreStepDeps{Sources: service.NewSourceRegistry(), Now: clock.Now, Workspace: osWorkspace{}}, service.DefaultDownloadSettings(), service.StoreSettings{})
 
 	for _, name := range []string{"identifier", "tagger", "prober", "download limit", "orphan recorder"} {
 		if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
@@ -265,23 +245,23 @@ func TestCoreSteps_RefuseAMissingCollaborator(t *testing.T) {
 func TestNewDownloadStep_RefusesAMissingCollaborator(t *testing.T) {
 	builders := map[string]func() error{
 		"identifier": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, nil, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"recording lookup": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), nil, downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"prober": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), nil, memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"skip recorder": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), nil, service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Limit: service.Unlimited(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"download limit": func() error {
-			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), nil, clock.Now, service.DefaultDownloadSettings())
+			_, err := service.NewDownloadStep(service.DownloadStepDeps{Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Now: clock.Now}, service.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 	}
@@ -827,19 +807,19 @@ func rejectionBasisOf(ac *service.AcquisitionContext) domain.RejectionBasis {
 	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength().Seconds(), ReferenceMBID: ac.Identity.MBID}
 }
 
-func lengthsOf(ac *service.AcquisitionContext) service.LengthPolicy {
+func lengthsOf(ac *service.AcquisitionContext) matching.LengthPolicy {
 	if ac.Identity.ReferenceDoubted {
-		return service.DoubtedLengthPolicy(ac.Track.CatalogDuration)
+		return matching.DoubtedLengthPolicy(ac.Track.CatalogDuration)
 	}
-	return service.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
+	return matching.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
 }
 
 func provenISRCOf(ac *service.AcquisitionContext) (string, domain.ProofSource) {
-	return service.ProveISRC(service.ProofFacts{
+	return matching.ProveISRC(matching.ProofFacts{
 		CatalogISRC: ac.Track.ISRC,
 		CatalogMBID: ac.Track.CatalogMBID,
 		Identity:    ac.Identity,
-		HardVerdict: ac.Verdict.Kind == service.VerdictHard,
+		HardVerdict: ac.Verdict.Kind == matching.VerdictHard,
 		Surviving:   ac.Verdict.Surviving,
 	})
 }
@@ -849,7 +829,7 @@ func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
 	defer cancel()
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(cancellingProber{cancel: cancel}))
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
+		Track:  service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abc", downloadtest.WithDuration(226))},
 	}
 
@@ -858,7 +838,7 @@ func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
 	if err == nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute error = %v, want one wrapping context.Canceled", err)
 	}
-	if recs := service.LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), rejectionBasisOf(ac)); len(recs) != 0 {
+	if recs := service.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac)); len(recs) != 0 {
 		t.Errorf("lasting rejection records = %+v, want none for a cancelled decode", recs)
 	}
 }
@@ -870,14 +850,14 @@ func TestDownloadStep_DecodeFailureWithLiveContext_RecordsUndecodable(t *testing
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(prober))
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
+		Track:  service.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abcabcabcab", downloadtest.WithDuration(226))},
 	}
 
 	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected an error when the only candidate is undecodable")
 	}
-	recs := service.LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), rejectionBasisOf(ac))
+	recs := service.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac))
 	if len(recs) != 1 || recs[0].Reason != string(service.RejectUndecodable) {
 		t.Errorf("lasting rejection records = %+v, want one undecodable", recs)
 	}
@@ -908,6 +888,8 @@ const (
 	logTestTrackID = "11111111-2222-3333-4444-555555555555"
 	logTestSource  = "soundcloud"
 )
+
+var logTestTrack = ids.TrackIdFromUUID(uuid.MustParse(logTestTrackID))
 
 type scriptedProber struct {
 	duration  float64
@@ -953,7 +935,7 @@ func logTestCandidate() domain.AudioCandidate {
 
 func logTestDownloadContext() *service.AcquisitionContext {
 	return &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)},
+		Track:  service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)},
 		Ranked: []domain.AudioCandidate{logTestCandidate()},
 	}
 }
@@ -980,7 +962,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 				other := downloadtest.Candidate("https://soundcloud.com/artist/other", downloadtest.WithSource(logTestSource))
 				step := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{c, other}}))
 				ac := &service.AcquisitionContext{
-					Track:   service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist"},
+					Track:   service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"},
 					Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(c.URL)}},
 				}
 				_, _ = step.Execute(ctx, ac, service.PipelineStart{})
@@ -990,17 +972,9 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			name: "candidate evaluation",
 			msg:  "candidate_evaluated",
 			run: func(ctx context.Context, t *testing.T) {
-				ac := &service.AcquisitionContext{Track: service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist"}}
+				ac := &service.AcquisitionContext{Track: service.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"}}
 				searched, _ := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{logTestCandidate()}})).Execute(ctx, ac, service.PipelineStart{})
 				_, _ = service.NewSelectStep().Execute(ctx, ac, searched)
-			},
-		},
-		{
-			name: "download failure",
-			msg:  "acquisition.candidate_download_failed",
-			run: func(ctx context.Context, t *testing.T) {
-				step := newTestDownloadStep(&fileWritingSearcher{err: errors.New("fetch boom")})
-				_, _ = step.Execute(ctx, logTestDownloadContext(), service.AfterSelect{})
 			},
 		},
 		{
@@ -1066,7 +1040,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			name: "contradicted rejection",
 			msg:  "acquisition.audio_verdict",
 			attrs: map[string]any{
-				"track_id": logTestTrackID, "candidate_url": logTestCandidate().URL, "verdict": string(service.VerdictContradicted),
+				"track_id": logTestTrackID, "candidate_url": logTestCandidate().URL, "verdict": string(matching.VerdictContradicted),
 			},
 			run: func(ctx context.Context, t *testing.T) {
 				ac := identityCtx()
@@ -1311,7 +1285,7 @@ func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t
 	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectFingerprint || !strings.HasPrefix(ac.Rejections[0].Reason, "contradicted") {
 		t.Errorf("rejections = %+v, want one fingerprint rejection as contradicted: the live link and the live title agree", ac.Rejections)
 	}
-	if ac.Provenance() != music.ProvenanceVerified || ac.Verdict.Kind != service.VerdictHard {
+	if ac.Provenance() != music.ProvenanceVerified || ac.Verdict.Kind != matching.VerdictHard {
 		t.Errorf("provenance = %v, verdict = %v, want verified and hard", ac.Provenance(), ac.Verdict.Kind)
 	}
 }
@@ -1444,7 +1418,7 @@ func TestDownloadStep_AcceptedPreviewIsFollowedByOneFullFetchAndNoSecondIdentify
 	if fetcher.calls != 1 || len(identifier.durations) != 1 {
 		t.Errorf("full fetches = %d, identify calls = %d, want 1 and 1", fetcher.calls, len(identifier.durations))
 	}
-	if ac.Verdict.Kind != service.VerdictHard || !ac.IdentityVerified {
+	if ac.Verdict.Kind != matching.VerdictHard || !ac.IdentityVerified {
 		t.Errorf("verdict = %q identity = %v, want the preview's hard verdict carried over", ac.Verdict.Kind, ac.IdentityVerified)
 	}
 	if _, err := os.Stat(fetcher.previewDirs[0]); !os.IsNotExist(err) {
@@ -2264,19 +2238,34 @@ func assertNoCookiePathInText(t *testing.T, logs, wantMsg string) {
 	}
 }
 
-func TestDownloadStep_CandidateDownloadFailedLogRedactsCookiePath(t *testing.T) {
+func TestDownloadStep_ACandidatesDownloadErrorNamesTheCandidateAndRedactsTheCookiePath(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
 	step := newTestDownloadStep(&fileWritingSearcher{err: ytdlpCookieErr()})
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://example.com/x", downloadtest.WithSource("youtube"))}}
 
-	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
+
+	if err == nil {
 		t.Fatal("expected download error")
 	}
+	if strings.Contains(logs.String(), "exit status 1") {
+		t.Errorf("the step logged the error it returns:\n%s", logs.String())
+	}
+	reported := redact.LogError(err)
+	assertNoCookiePathInText(t, reported, "https://example.com/x from youtube")
+}
 
-	out := logs.String()
-	assertNoCookiePathInText(t, out, "acquisition.candidate_download_failed")
-	if !strings.Contains(out, "https://example.com/x") {
-		t.Fatalf("candidate URL should stay in the log for triage:\n%s", out)
+func TestDownloadStep_TheErrorOfEveryFailedCandidateReachesTheStepError(t *testing.T) {
+	step := newTestDownloadStep(&fileWritingSearcher{err: errors.New("fetch boom")})
+	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{
+		downloadtest.Candidate("https://example.com/first", downloadtest.WithSource("youtube")),
+		downloadtest.Candidate("https://example.com/second", downloadtest.WithSource("youtube")),
+	}}
+
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
+
+	if err == nil || !strings.Contains(err.Error(), "https://example.com/first") || !strings.Contains(err.Error(), "https://example.com/second") {
+		t.Errorf("step error = %v, want both candidates' failures in it", err)
 	}
 }
 
@@ -2320,14 +2309,14 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 		lookup       *stubVersionLookup
 		title        string
 		wantReject   string
-		wantVerdict  service.VerdictKind
+		wantVerdict  matching.VerdictKind
 		wantVerified bool
 	}{
 		{"an acoustic disambiguation with an acoustic title is another version", factsLookup(acoustic), "Sunglasses at Night (Acoustic)", "contradicted", "", false},
-		{"matching labels are soft", factsLookup(plain), "", "", service.VerdictSoft, false},
-		{"a remaster disambiguation is the same version", factsLookup(remastered), "", "", service.VerdictSoft, false},
-		{"a failed lookup is not soft", &stubVersionLookup{err: errors.New("musicbrainz down")}, "", "", service.VerdictUnknown, false},
-		{"an unknown recording is not soft", &stubVersionLookup{}, "", "", service.VerdictUnknown, false},
+		{"matching labels are soft", factsLookup(plain), "", "", matching.VerdictSoft, false},
+		{"a remaster disambiguation is the same version", factsLookup(remastered), "", "", matching.VerdictSoft, false},
+		{"a failed lookup is not soft", &stubVersionLookup{err: errors.New("musicbrainz down")}, "", "", matching.VerdictUnknown, false},
+		{"an unknown recording is not soft", &stubVersionLookup{}, "", "", matching.VerdictUnknown, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2340,7 +2329,7 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 			switch {
 			case tt.wantReject != "":
 				requireRejectedAs(t, err, ac, tt.wantReject)
-			case tt.wantVerdict == service.VerdictUnknown:
+			case tt.wantVerdict == matching.VerdictUnknown:
 				requireHeldBelowTheFloor(t, err)
 			default:
 				verdict, verified := acceptedVerdict(t, err, ac)
@@ -2375,7 +2364,7 @@ func retitleRanked(ac *service.AcquisitionContext, title string) {
 	}
 }
 
-func acceptedVerdict(t *testing.T, err error, ac *service.AcquisitionContext) (service.VerdictKind, bool) {
+func acceptedVerdict(t *testing.T, err error, ac *service.AcquisitionContext) (matching.VerdictKind, bool) {
 	t.Helper()
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -2410,7 +2399,7 @@ func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T)
 				t.Fatalf("Execute: %v", err)
 			}
 			removeTempDirAfter(t, ac)
-			if ac.Verdict.Kind != service.VerdictSoft {
+			if ac.Verdict.Kind != matching.VerdictSoft {
 				t.Errorf("verdict = %q, want soft", ac.Verdict.Kind)
 			}
 			if ac.IdentityVerified {
@@ -2995,12 +2984,12 @@ func TestDownloadStep_WhenEveryCandidateIsMuxedTheFirstAcceptedFileIsStored(t *t
 
 func TestResolvedIdentity_StandingInTheDarkCatalogLengthConflictReachesTheReaders(t *testing.T) {
 	const isrc, mbid = "USAAA2400001", "standing-in-the-dark-live"
-	resolver := service.NewRecordedResolver(
+	resolver := downloadtest.RecordedResolver(
 		[]music.RecordingIdentity{{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, RecordingMBID: mbid, DurationSeconds: 197}},
 		[]domain.ISRCRecording{{MBID: mbid, Duration: music.KnownTrackLength(197)}}, nil)
 	ac := &service.AcquisitionContext{
 		Track:   service.TrackRef{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, CatalogDuration: music.KnownTrackLength(300)},
-		Verdict: service.AudioVerdict{Kind: service.VerdictHard, Surviving: []domain.LinkedRecording{{MBID: mbid}}},
+		Verdict: matching.AudioVerdict{Kind: matching.VerdictHard, Surviving: []domain.LinkedRecording{{MBID: mbid}}},
 	}
 
 	service.ResolveIdentity(t.Context(), resolver, ac)

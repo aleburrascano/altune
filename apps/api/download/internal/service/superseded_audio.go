@@ -36,13 +36,13 @@ func (a supersededAudio) release(ctx context.Context, userId ids.UserId, trackId
 }
 
 func (a supersededAudio) handToRecorder(ctx context.Context, userId ids.UserId, trackId ids.TrackId, old string) {
-	err := queueOrphanedAudio(ctx, a.orphans, domain.OrphanedAudio{
+	queued := queueOrphanedAudio(ctx, a.orphans, domain.OrphanedAudio{
 		AudioRef:  old,
 		UserId:    userId,
 		TrackId:   trackId,
 		NotBefore: a.now().Add(a.grace),
 	})
-	if err != nil {
+	if !queued {
 		return
 	}
 	slog.InfoContext(ctx, "acquisition.replace_superseded_audio_released",

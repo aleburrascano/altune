@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/ids"
 	"context"
 	"reflect"
 	"testing"
@@ -10,7 +11,8 @@ import (
 
 type OutcomeRepoUnderTest interface {
 	ports.OutcomeRecorder
-	Recorded(t *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome
+	Recorded(t *testing.T, trackID ids.TrackId) []domain.AcquisitionOutcome
+	Track(t *testing.T) ids.TrackId
 }
 
 var outcomeRepoContractCases = []struct {
@@ -32,7 +34,7 @@ func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnd
 
 func contractAnOutcomeReadsBackWithEveryFact(t *testing.T, repo OutcomeRepoUnderTest) {
 	want := domain.AcquisitionOutcome{
-		TrackID:         domain.TrackID(contractIDs.NewString()),
+		TrackID:         repo.Track(t),
 		Outcome:         domain.JobSucceeded,
 		Reason:          "stored",
 		ElapsedMs:       4200,
@@ -61,7 +63,7 @@ func contractAnOutcomeReadsBackWithEveryFact(t *testing.T, repo OutcomeRepoUnder
 
 func contractAnOutcomeWithNoOptionalFactsReadsBackEmpty(t *testing.T, repo OutcomeRepoUnderTest) {
 	want := domain.AcquisitionOutcome{
-		TrackID:   domain.TrackID(contractIDs.NewString()),
+		TrackID:   repo.Track(t),
 		Outcome:   domain.JobFailed,
 		Reason:    "no_match_found",
 		ElapsedMs: 15,
@@ -80,7 +82,7 @@ func contractAnOutcomeWithNoOptionalFactsReadsBackEmpty(t *testing.T, repo Outco
 }
 
 func contractOutcomesOfOneTrackAreKeptInOrder(t *testing.T, repo OutcomeRepoUnderTest) {
-	trackID := domain.TrackID(contractIDs.NewString())
+	trackID := repo.Track(t)
 	reasons := []string{"first", "second", "third"}
 
 	for _, reason := range reasons {
@@ -101,7 +103,7 @@ func contractOutcomesOfOneTrackAreKeptInOrder(t *testing.T, repo OutcomeRepoUnde
 func contractAnOutcomeRepoRefusesADoneContext(t *testing.T, repo OutcomeRepoUnderTest) {
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
-	trackID := domain.TrackID(contractIDs.NewString())
+	trackID := repo.Track(t)
 
 	err := repo.Record(done, domain.AcquisitionOutcome{TrackID: trackID, Outcome: domain.JobSucceeded})
 

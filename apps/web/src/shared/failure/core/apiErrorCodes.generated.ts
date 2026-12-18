@@ -142,6 +142,8 @@ export const API_ERROR_CODES = [
   'download.shutting_down',
   'acquisition.paused',
   'download.paused',
+  'acquisition.rate_limited',
+  'download.rate_limited',
 ] as const;
 type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 export const API_ERROR_CODE_KINDS = {
@@ -275,6 +277,8 @@ export const API_ERROR_CODE_KINDS = {
   'download.shutting_down': 'unavailable',
   'acquisition.paused': 'unavailable',
   'download.paused': 'unavailable',
+  'acquisition.rate_limited': 'rate_limited',
+  'download.rate_limited': 'rate_limited',
 } as const satisfies Record<ApiErrorCode, ServerErrorKind>;
 export const API_ERROR = {
   internal: 'internal',
@@ -407,6 +411,8 @@ export const API_ERROR = {
   downloadShuttingDown: 'download.shutting_down',
   acquisitionPaused: 'acquisition.paused',
   downloadPaused: 'download.paused',
+  acquisitionRateLimited: 'acquisition.rate_limited',
+  downloadRateLimited: 'download.rate_limited',
 } as const satisfies Record<string, ApiErrorCode>;
 type AuthErrorCode =
   | 'invalid_credentials'

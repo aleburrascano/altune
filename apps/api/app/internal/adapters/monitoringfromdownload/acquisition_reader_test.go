@@ -3,8 +3,8 @@ package monitoringfromdownload_test
 import (
 	"altune/api/app/internal/adapters/monitoringfromdownload"
 	"altune/api/download"
-	"altune/api/download/downloadtest"
 	"altune/api/platform/monitoring"
+	"altune/api/shared/ids"
 	"context"
 	"reflect"
 	"testing"
@@ -25,9 +25,17 @@ func fixedStatus(status download.Status) *countingStatusSource {
 	return &countingStatusSource{status: func(int) download.Status { return status }}
 }
 
+func jobTrack(name string) ids.TrackId {
+	id, err := ids.ParseTrackId(ids.Derived("job", name))
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 func jobRecord(trackID string, scheduledAt time.Time) download.JobRecord {
 	return download.JobRecord{
-		TrackID:        downloadtest.TrackID(trackID),
+		TrackID:        jobTrack(trackID),
 		Title:          trackID + " title",
 		Artist:         trackID + " artist",
 		Album:          trackID + " album",
@@ -46,7 +54,7 @@ func jobRecord(trackID string, scheduledAt time.Time) download.JobRecord {
 
 func observedJob(trackID string, scheduledAt time.Time) monitoring.AcquisitionJob {
 	return monitoring.AcquisitionJob{
-		TrackID:        trackID,
+		TrackID:        jobTrack(trackID).String(),
 		Title:          trackID + " title",
 		Artist:         trackID + " artist",
 		Album:          trackID + " album",

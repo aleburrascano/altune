@@ -2,6 +2,8 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
+	"altune/api/download/internal/service/matching"
+	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
@@ -25,7 +27,7 @@ type AcquisitionContext struct {
 	ProbedDuration    music.TrackLength
 	DurationVerified  bool
 	IdentityVerified  bool
-	Verdict           AudioVerdict
+	Verdict           matching.AudioVerdict
 	Confidence        float64
 	Evidence          domain.AcquisitionEvidence
 	BestEffort        bool
@@ -66,14 +68,14 @@ type ReplaceState struct {
 	ExcludeKeys    []string
 	PreservedRef   string
 	StoredAcoustID domain.AcoustID
-	Gate           ReplacementGate
+	Gate           matching.ReplacementGate
 
 	StoredKnownWrong bool
 }
 
 type TrackRef struct {
-	ID          string
-	UserID      domain.UserID
+	ID          ids.TrackId
+	UserID      ids.UserId
 	Title       string
 	Artist      string
 	Album       string
@@ -92,7 +94,7 @@ type TrackRef struct {
 }
 
 func (ac *AcquisitionContext) buildEvidence(candidate domain.AudioCandidate, verified verificationResult) domain.AcquisitionEvidence {
-	_, qualifiers := UnrequestedQualifiers(ac.Track.Title, ac.Track.Artist, candidate.Title)
+	_, qualifiers := matching.UnrequestedQualifiers(ac.Track.Title, ac.Track.Artist, candidate.Title)
 	var delta *float64
 	if d, known := ac.durationDelta(candidate, verified.probed); known {
 		delta = &d
@@ -101,7 +103,7 @@ func (ac *AcquisitionContext) buildEvidence(candidate domain.AudioCandidate, ver
 		Verdict:              string(verified.verdict.Kind),
 		AcoustIDScore:        verified.verdict.Score,
 		DurationDeltaSeconds: delta,
-		Channel:              UploaderOf(ac.Track.Artist, candidate),
+		Channel:              matching.UploaderOf(ac.Track.Artist, candidate),
 		Qualifiers:           qualifiers,
 		Resolved:             candidate.IsResolved(),
 		SourceTitle:          candidate.Title,
@@ -120,7 +122,7 @@ func (ac *AcquisitionContext) adopt(ctx context.Context, evidence domain.Acquisi
 	ac.Evidence = evidence
 	ac.Confidence = confidence
 	slog.InfoContext(ctx, "acquisition.confidence",
-		logging.KeyTrackID, ac.Track.ID,
+		logging.KeyTrackID, ac.Track.ID.String(),
 		"confidence", ac.Confidence,
 		"evidence", evidence,
 	)
@@ -130,7 +132,7 @@ func (ac *AcquisitionContext) CollectEvidence() domain.AcquisitionEvidence {
 	evidence := ac.Evidence
 	_, evidence.ISRCSource = ac.provenISRC()
 	if ac.Selected != nil {
-		evidence.SourceKind = SourceKindOf(*ac.Selected, evidence.Channel)
+		evidence.SourceKind = matching.SourceKindOf(*ac.Selected, evidence.Channel)
 	}
 	evidence.PipelineGeneration = domain.PipelineGeneration
 	evidence.SourceFormatID = ac.SourceFormat.ID
@@ -143,24 +145,24 @@ func (ac *AcquisitionContext) gradeFor(kind domain.SourceKind) domain.Grade {
 	if ac.Verdict.Judged.Grade != "" {
 		return ac.Verdict.Judged.Grade
 	}
-	return domain.GradeOf(FingerprintOf(ac.Verdict.Kind), ac.Provenance(), kind)
+	return domain.GradeOf(matching.FingerprintOf(ac.Verdict.Kind), ac.Provenance(), kind)
 }
 
 func (ac *AcquisitionContext) provenISRC() (string, domain.ProofSource) {
-	return ProveISRC(ProofFacts{
+	return matching.ProveISRC(matching.ProofFacts{
 		CatalogISRC: ac.Track.ISRC,
 		CatalogMBID: ac.Track.CatalogMBID,
 		Identity:    ac.Identity,
-		HardVerdict: ac.Verdict.Kind == VerdictHard,
+		HardVerdict: ac.Verdict.Kind == matching.VerdictHard,
 		Surviving:   ac.Verdict.Surviving,
 	})
 }
 
-func (ac *AcquisitionContext) lengths() LengthPolicy {
+func (ac *AcquisitionContext) lengths() matching.LengthPolicy {
 	if ac.Identity.ReferenceDoubted {
-		return DoubtedLengthPolicy(ac.Track.CatalogDuration)
+		return matching.DoubtedLengthPolicy(ac.Track.CatalogDuration)
 	}
-	return NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
+	return matching.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
 }
 
 func (ac *AcquisitionContext) ExpectedLength() music.TrackLength {

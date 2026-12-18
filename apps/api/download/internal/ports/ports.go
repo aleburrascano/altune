@@ -15,6 +15,8 @@ type EvidenceCodec interface {
 	Encode(evidence domain.AcquisitionEvidence) (json.RawMessage, error)
 	Decode(raw json.RawMessage) (domain.AcquisitionEvidence, error)
 	DecodeInPlace(raw json.RawMessage) (domain.InPlaceEvidence, error)
+	UpgradeHistory(raw json.RawMessage) (domain.UpgradeHistory, error)
+	MergeUpgradeState(trackEvidence, state json.RawMessage) (json.RawMessage, error)
 }
 
 type CooldownStore interface {
@@ -30,14 +32,19 @@ type TrackRequeuer interface {
 	Requeue(ctx context.Context, id ids.TrackId) error
 }
 
+type TrackRequeueStep interface {
+	RequeueStep(trackIDs []ids.TrackId) database.Step
+}
+
 type QueueTracks interface {
-	TrackRequeuer
+	TrackRequeueStep
 	StatusRules
 }
 
 type LibraryTracks interface {
 	AudioRefLookup
-	QueueTracks
+	TrackRequeuer
+	StatusRules
 	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error)
 	Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error
 	Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error
@@ -46,6 +53,7 @@ type LibraryTracks interface {
 
 type TrackLibrary interface {
 	LibraryTracks
+	TrackRequeueStep
 	EvidenceAccepted(c domain.Completion) bool
 }
 
@@ -74,6 +82,7 @@ type DownloadQueue interface {
 	UpgradeJobQueue
 	QueueDepthReader
 	Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) error
+	EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind) (refused map[ids.TrackId]error, err error)
 	Claim(ctx context.Context, lease time.Duration) (domain.Job, error)
 	Heartbeat(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, lease time.Duration) error
 	Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error
@@ -168,10 +177,23 @@ type PreviewingSource interface {
 	PreviewFetcher
 }
 
+type SourceCheck struct {
+	Name string
+	Run  func(context.Context) error
+}
+
+type SignInReader interface {
+	SignedOutSince(ctx context.Context) (time.Time, bool)
+}
+
 type SourceOrder struct {
 	First      []AudioSource
 	Fallback   []AudioSource
 	Previewing []PreviewingSource
+
+	Checks         []SourceCheck
+	YtDlpInstalled bool
+	SignIn         SignInReader
 }
 
 func (t SourceOrder) All() []AudioSource {
@@ -187,12 +209,12 @@ type OutcomeRecorder interface {
 }
 
 type PipelineEventRecorder interface {
-	Record(ctx context.Context, event domain.PipelineEvent) error
+	Record(ctx context.Context, events ...domain.PipelineEvent) error
 }
 
 type EventOutbox interface {
 	RetentionPruner
-	Stage(events []domain.PipelineEvent) database.TxWork
+	Stage(events []domain.PipelineEvent) database.Step
 	Due(ctx context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error)
 	MarkSent(ctx context.Context, eventIDs []string, now time.Time) error
 	Defer(ctx context.Context, eventID string, until time.Time) error
@@ -215,7 +237,7 @@ type ScratchFolder interface {
 
 type InPlaceStore interface {
 	RecordInPlace(ctx context.Context, trackID ids.TrackId, record domain.InPlaceRecord) (recorded bool, err error)
-	NoteInPlaceFailure(ctx context.Context, trackID ids.TrackId) (failures int, err error)
+	NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (errCount int, err error)
 }
 
 type InPlaceVerdicts interface {
@@ -224,7 +246,7 @@ type InPlaceVerdicts interface {
 
 type InPlaceState interface {
 	RecordInPlaceState(ctx context.Context, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) error
-	NoteInPlaceFailure(ctx context.Context, trackID ids.TrackId) (int, error)
+	NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (int, error)
 }
 
 type UpgradeStore interface {

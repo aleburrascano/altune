@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/logging"
 	"context"
 	"errors"
@@ -34,7 +35,7 @@ func NewAcquireTrackAudioService(
 	); err != nil {
 		return nil, err
 	}
-	cuts := CutsWithProvenMax(settings.ProvenMaxBitErrorRate)
+	cuts := matching.CutsWithProvenMax(settings.ProvenMaxBitErrorRate)
 	s := &AcquireTrackAudioService{
 		pipeline: &pipeline{
 			ledger:          ledger,
@@ -66,7 +67,7 @@ func NewAcquireTrackAudioService(
 				Cuts:            cuts,
 				ConfidenceFloor: settings.ConfidenceFloor,
 				StoreKeyPrefix:  settings.StoreKeyPrefix,
-				Facts:           pipelineFacts{now: stages.Now, floorKbps: settings.LowBitrateFloorKbps},
+				FloorKbps:       settings.LowBitrateFloorKbps,
 			}),
 			rejections:  newRejectionMemory(rejectionMemoryDeps{Store: stages.Rejections, Now: stages.Now}),
 			storedFiles: storedFileFingerprinter{workspace: workspace, reader: stages.StoredAudio, identifier: wiring.Identifier},

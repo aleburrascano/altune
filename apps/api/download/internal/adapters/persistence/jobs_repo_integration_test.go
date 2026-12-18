@@ -8,6 +8,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -16,12 +17,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -570,6 +573,61 @@ func TestPostgresJobQueue_EnqueueOfAcquireOnAReadyTrackLeavesItReady(t *testing.
 	}
 }
 
+type statementCounter struct{ started atomic.Int64 }
+
+func (c *statementCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.started.Add(1)
+	return ctx
+}
+
+func (c *statementCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestPostgresJobQueue_ABatchTakesTheSameNumberOfStatementsAsOneTrack(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	statementsFor := func(size int) int64 {
+		userID := ids.NewUserId(ids.Real())
+		batch := make([]ids.TrackId, size)
+		for i := range batch {
+			batch[i] = insertTrackWithNoJobRow(t, pool, userID, "pending", time.Hour)
+		}
+		counter := &statementCounter{}
+		queue := persistence.MustNewPostgresJobQueue(dbtest.TracedPool(t, counter), tracksRequeuer{pool: pool})
+		if refused, err := queue.EnqueueAll(t.Context(), batch, domain.JobKindAcquire); err != nil || len(refused) != 0 {
+			t.Fatalf("EnqueueAll of %d = %v, %v, want every track queued", size, refused, err)
+		}
+		return counter.started.Load()
+	}
+
+	one, many := statementsFor(1), statementsFor(40)
+
+	if one == 0 || many != one {
+		t.Errorf("a batch of 40 ran %d statements and a batch of 1 ran %d, want the same", many, one)
+	}
+}
+
+func TestPostgresJobQueue_ABatchQueuesTheRestWhenATrackIsGone(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
+	waiting := insertTrackWithNoJobRow(t, pool, ids.NewUserId(ids.Real()), "pending", time.Hour)
+	gone, ready := ids.NewTrackId(), insertReadyTrack(t, pool).ID
+
+	refused, err := queue.EnqueueAll(t.Context(), []ids.TrackId{gone, ready, waiting}, domain.JobKindAcquire)
+
+	if err != nil || len(refused) != 1 || refused[gone] == nil {
+		t.Fatalf("EnqueueAll = %v, %v, want only the deleted track %s refused", refused, err, gone)
+	}
+	if job, err := queue.Claim(t.Context(), time.Minute); err != nil || job.TrackID != waiting {
+		t.Errorf("Claim = %+v, %v, want the waiting track %s", job, err, waiting)
+	}
+	if got := acquisitionStatus(t, pool, ready); got != "ready" {
+		t.Errorf("status of the ready track = %q, want ready", got)
+	}
+}
+
 func TestPostgresJobQueue_SecondReplaceEnqueueWhileLeasedIsANoop(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -653,6 +711,16 @@ func (r *recordedQueries) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data
 	return ctx
 }
 
+func (r *recordedQueries) claimQueries() []int {
+	var claims []int
+	for i, sql := range r.sql {
+		if strings.Contains(sql, "WITH candidate") {
+			claims = append(claims, i)
+		}
+	}
+	return claims
+}
+
 func (*recordedQueries) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func TestPostgresJobQueue_ClaimPlanUsesScheduledAvailableAtIndex(t *testing.T) {
@@ -665,8 +733,9 @@ func TestPostgresJobQueue_ClaimPlanUsesScheduledAvailableAtIndex(t *testing.T) {
 	if _, err := persistence.MustNewPostgresJobQueue(dbtest.TracedPool(t, recorded), tracksRequeuer{pool: dbtest.Pool(t)}).Claim(ctx, 30*time.Second); err != nil && !errors.Is(err, domain.ErrNoJobAvailable) {
 		t.Fatalf("Claim = %v", err)
 	}
-	if len(recorded.sql) != 1 {
-		t.Fatalf("Claim ran %d queries, want the one claim query", len(recorded.sql))
+	claims := recorded.claimQueries()
+	if len(claims) != 1 {
+		t.Fatalf("Claim ran %d claim queries in %q, want one", len(claims), recorded.sql)
 	}
 
 	tx := dbtest.TxOn(t.Context(), t, pool)
@@ -694,7 +763,7 @@ SELECT id, now() + interval '1 hour' FROM tracks WHERE title = 'plan seed'`)
 	if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
 		t.Fatalf("disable seqscan: %v", err)
 	}
-	rows, err := tx.Query(ctx, "EXPLAIN "+recorded.sql[0], recorded.args[0]...)
+	rows, err := tx.Query(ctx, "EXPLAIN "+recorded.sql[claims[0]], recorded.args[claims[0]]...)
 	if err != nil {
 		t.Fatalf("explain claim: %v", err)
 	}
@@ -1249,15 +1318,62 @@ type tracksRequeuer struct {
 	pool *pgxpool.Pool
 }
 
-func (r tracksRequeuer) Requeue(ctx context.Context, id ids.TrackId) error {
-	if _, err := r.pool.Exec(ctx,
+func (r tracksRequeuer) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error { return requeueTrackRows(ctx, tx, trackIDs) })
+}
+
+func requeueTrackRows(ctx context.Context, tx pgx.Tx, trackIDs []ids.TrackId) error {
+	rows := make([]uuid.UUID, len(trackIDs))
+	for i, id := range trackIDs {
+		rows[i] = id.UUID()
+	}
+	if _, err := tx.Exec(ctx,
 		`UPDATE tracks SET
 			acquisition_status = CASE WHEN acquisition_status = 'failed' THEN 'pending' ELSE acquisition_status END,
 			acquisition_started_at = CASE WHEN acquisition_status = 'failed' THEN now() ELSE acquisition_started_at END,
 			failure_reason = '',
 			version = version + 1
-		 WHERE id = $1 AND (acquisition_status = 'failed' OR COALESCE(failure_reason, '') <> '')`, id.UUID()); err != nil {
-		return fmt.Errorf("requeue track %s: %w", id, err)
+		 WHERE id = ANY($1) AND (acquisition_status = 'failed' OR COALESCE(failure_reason, '') <> '')`, rows); err != nil {
+		return fmt.Errorf("requeue tracks %v: %w", trackIDs, err)
 	}
 	return nil
+}
+
+type requeuerThatFailsFor struct {
+	tracksRequeuer
+	trackID ids.TrackId
+}
+
+func (r requeuerThatFailsFor) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	if slices.Contains(trackIDs, r.trackID) {
+		return database.StepOf(func(context.Context, pgx.Tx) error { return errors.New("status flip refused") })
+	}
+	return r.tracksRequeuer.RequeueStep(trackIDs)
+}
+
+func TestPostgresJobQueue_AJobWhoseStatusFlipKeepsFailingDoesNotBlockTheOneBehindIt(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	ctx := t.Context()
+	stuck := insertFailedTrackForUser(t, pool, ids.NewUserId(ids.Real()))
+	if _, err := pool.Exec(ctx,
+		`UPDATE download_jobs SET available_at = now() - interval '1 hour', needs_pending = true WHERE track_id = $1`, stuck.UUID()); err != nil {
+		t.Fatalf("queue a job whose track still needs its flip: %v", err)
+	}
+	behind := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+	queue := persistence.MustNewPostgresJobQueue(pool, requeuerThatFailsFor{tracksRequeuer{pool: pool}, stuck})
+
+	before := databaseClock(t, pool)
+	if _, err := queue.Claim(ctx, time.Minute); err == nil || errors.Is(err, domain.ErrNoJobAvailable) {
+		t.Fatalf("Claim with a failing status flip = %v, want the flip error", err)
+	}
+	after := databaseClock(t, pool)
+
+	if job, err := queue.Claim(ctx, time.Minute); err != nil || job.TrackID != behind.ID {
+		t.Errorf("the next Claim = %+v, %v, want the job behind the stuck one, %s", job, err, behind.ID)
+	}
+	if at := availableAt(t, pool, stuck); at.Before(before.Add(5*time.Second)) || at.After(after.Add(5*time.Second)) {
+		t.Errorf("the stuck job is available at %v, want five seconds after its failed claim, within [%v, %v]", at, before.Add(5*time.Second), after.Add(5*time.Second))
+	}
 }

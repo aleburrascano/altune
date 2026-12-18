@@ -126,25 +126,21 @@ func (s *AddTrackService) Execute(ctx context.Context, userId ids.UserId, input 
 		logging.KeyTrackID, track.ID().String(),
 	)
 	s.events.TrackAdded(ctx, userId, track)
-	sourceURL := ""
-	if input.SourceURL != nil {
-		sourceURL = *input.SourceURL
-	}
-	s.scheduleAcquisition(ctx, userId, track, sourceURL)
+	s.scheduleAcquisition(ctx, userId, track)
 	return &AddTrackOutput{Track: track, Created: true}, nil
 }
 
 const ScheduleTimeout = 5 * time.Second
 
-func ScheduleBounded(ctx context.Context, scheduler ports.AcquisitionScheduler, userId ids.UserId, trackId domain.TrackId, sourceURL string) error {
+func ScheduleBounded(ctx context.Context, scheduler ports.AcquisitionScheduler, userId ids.UserId, trackId domain.TrackId) error {
 	ctx, cancel := context.WithTimeout(ctx, ScheduleTimeout)
 	defer cancel()
-	return scheduler.Schedule(ctx, userId, trackId, sourceURL)
+	return scheduler.Schedule(ctx, userId, trackId)
 }
 
-func (s *AddTrackService) scheduleAcquisition(ctx context.Context, userId ids.UserId, track *domain.Track, sourceURL string) {
+func (s *AddTrackService) scheduleAcquisition(ctx context.Context, userId ids.UserId, track *domain.Track) {
 	slog.InfoContext(ctx, "acquisition.scheduled", logging.KeyTrackID, track.ID().String())
-	schedErr := ScheduleBounded(ctx, s.scheduler, userId, track.ID(), sourceURL)
+	schedErr := ScheduleBounded(ctx, s.scheduler, userId, track.ID())
 	if schedErr == nil {
 		return
 	}

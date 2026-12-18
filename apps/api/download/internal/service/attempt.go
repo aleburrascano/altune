@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/matching"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/redact"
@@ -10,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 )
 
 type attemptStatus int
@@ -130,17 +132,17 @@ func (a attempt) beats(other attempt) bool {
 	return a.confidence > other.confidence
 }
 
-type downloadFailures struct {
+type downloadErrors struct {
 	searchUnavailable error
 	noted             []error
 	deadSources       map[domain.SourceName]bool
 }
 
-func newDownloadFailures(searchUnavailable error) downloadFailures {
-	return downloadFailures{searchUnavailable: searchUnavailable, deadSources: map[domain.SourceName]bool{}}
+func newDownloadErrors(searchUnavailable error) downloadErrors {
+	return downloadErrors{searchUnavailable: searchUnavailable, deadSources: map[domain.SourceName]bool{}}
 }
 
-func (f *downloadFailures) unavailable() error {
+func (f *downloadErrors) unavailable() error {
 	for i := len(f.noted) - 1; i >= 0; i-- {
 		if domain.IsSourceUnavailable(f.noted[i]) {
 			return f.noted[i]
@@ -149,7 +151,7 @@ func (f *downloadFailures) unavailable() error {
 	return f.searchUnavailable
 }
 
-func (f *downloadFailures) noteAttempt(result attempt) {
+func (f *downloadErrors) noteAttempt(result attempt) {
 	err := result.err()
 	f.note(err)
 	if !domain.IsSourceUnavailable(err) || result.candidate.Source == "" {
@@ -158,7 +160,7 @@ func (f *downloadFailures) noteAttempt(result attempt) {
 	f.deadSources[result.candidate.Source] = true
 }
 
-func (f *downloadFailures) sourceDead(candidate domain.AudioCandidate) bool {
+func (f *downloadErrors) sourceDead(candidate domain.AudioCandidate) bool {
 	return f.deadSources[candidate.Source]
 }
 
@@ -167,21 +169,21 @@ func recordSourceDead(ac *AcquisitionContext, candidate domain.AudioCandidate) {
 		"source reported itself unavailable earlier in this job")
 }
 
-func (f *downloadFailures) note(err error) {
+func (f *downloadErrors) note(err error) {
 	if err == nil {
 		return
 	}
 	f.noted = append(f.noted, err)
 }
 
-func (f *downloadFailures) noneAccepted(ctx context.Context) error {
+func (f *downloadErrors) noneAccepted(ctx context.Context) error {
 	if len(f.noted) == 0 && f.unavailable() == nil {
 		return fmt.Errorf("no candidate produced acceptable audio: %w", ErrNoConfidentMatch)
 	}
 	return f.result(ctx)
 }
 
-func (f *downloadFailures) result(ctx context.Context) error {
+func (f *downloadErrors) result(ctx context.Context) error {
 	unavailable := f.unavailable()
 	if len(f.noted) == 0 && unavailable != nil {
 		return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w", unavailable))
@@ -193,7 +195,18 @@ func (f *downloadFailures) result(ctx context.Context) error {
 	if unavailable != nil && !domain.IsSourceUnavailable(last) {
 		last = fmt.Errorf("%w (last failure: %w)", unavailable, last)
 	}
-	return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w", last))
+	return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w%s", last, f.earlierErrors()))
+}
+
+func (f *downloadErrors) earlierErrors() string {
+	if len(f.noted) < 2 {
+		return ""
+	}
+	texts := make([]string, len(f.noted)-1)
+	for i, err := range f.noted[:len(f.noted)-1] {
+		texts[i] = err.Error()
+	}
+	return " (earlier failures: " + strings.Join(texts, "; ") + ")"
 }
 
 func recordNotAttempted(ac *AcquisitionContext, untried []domain.AudioCandidate) {
@@ -207,15 +220,15 @@ func recordImplausibleDuration(ctx context.Context, ac *AcquisitionContext, cand
 	ac.recordUnmeasuredRejection(candidate.URL, candidate.Title, candidate.Source, RejectDuration,
 		fmt.Sprintf("search duration %.0fs vs expected %.0fs", candidate.Duration.Seconds(), ac.ExpectedLength().Seconds()))
 	slog.InfoContext(ctx, "acquisition.candidate_skipped_duration",
-		logging.KeyTrackID, ac.Track.ID,
-		"url", candidate.URL,
-		"source", candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(),
+		logging.KeyURL, candidate.URL,
+		logging.KeySource, candidate.Source,
 		"search_duration", candidate.Duration.Seconds(),
 		"expected_duration", ac.ExpectedLength().Seconds(),
 	)
 }
 
-func (a attempt) err() error { return a.rejection.failure() }
+func (a attempt) err() error { return a.rejection.asError() }
 
 func (a attempt) applyTo(ctx context.Context, ac *AcquisitionContext) {
 	a.rejection.record(ac, a.candidate)
@@ -257,7 +270,7 @@ func judgeAttempt(ac *AcquisitionContext, candidate domain.AudioCandidate, fileP
 		filePath:     filePath,
 		verified:     verified,
 		evidence:     evidence,
-		confidence:   ScoreConfidence(evidence, ac.ExpectedLength().Seconds()),
+		confidence:   matching.ScoreConfidence(evidence, ac.ExpectedLength().Seconds()),
 		otherVersion: len(evidence.Qualifiers) > 0,
 	}
 	if result.otherVersion && !ac.ExpectedLength().SameRecording(verified.probed) {
@@ -265,13 +278,17 @@ func judgeAttempt(ac *AcquisitionContext, candidate domain.AudioCandidate, fileP
 		return result
 	}
 	result.status = attemptAccepted
-	if result.otherVersion || verified.verdict.Kind == VerdictUnknown {
+	if result.otherVersion || verified.verdict.Kind == matching.VerdictUnknown {
 		result.status = attemptHeld
 	}
 	return result
 }
 
 var errFetchedNoFile = errors.New("fetcher returned no file")
+
+func candidateError(candidate domain.AudioCandidate, err error) error {
+	return fmt.Errorf("download %s from %s: %w", candidate.URL, candidate.Source, err)
+}
 
 func candidateTimedOut(jobCtx, fetchCtx context.Context, candidate domain.AudioCandidate, err error) error {
 	if !domain.RunTimedOut(jobCtx, fetchCtx) {
@@ -287,7 +304,7 @@ type verificationResult struct {
 	duration bool
 	identity bool
 	probed   music.TrackLength
-	verdict  AudioVerdict
+	verdict  matching.AudioVerdict
 }
 
 type downloadRejection struct {
@@ -296,7 +313,7 @@ type downloadRejection struct {
 	err    error
 }
 
-func (r *downloadRejection) failure() error {
+func (r *downloadRejection) asError() error {
 	if r == nil {
 		return nil
 	}
@@ -318,9 +335,9 @@ func durationRejection(
 	held music.TrackLength,
 ) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_rejected_duration",
-		logging.KeyTrackID, ac.Track.ID,
-		"url", candidate.URL,
-		"source", candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(),
+		logging.KeyURL, candidate.URL,
+		logging.KeySource, candidate.Source,
 		"actual_duration", actual.Seconds(),
 		"expected_duration", held.Seconds(),
 		"authoritative", ac.lengths().Resolved().Known(),
@@ -347,7 +364,7 @@ func decodeRejection(
 		}
 	}
 	slog.WarnContext(ctx, "acquisition.candidate_rejected_undecodable",
-		logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
+		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		logging.KeyError, redact.LogError(err))
 	return &downloadRejection{
 		stage:  RejectUndecodable,

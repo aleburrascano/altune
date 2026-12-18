@@ -3,14 +3,11 @@ package persistence_test
 import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/domain"
-	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
-	"altune/api/shared/timingtest"
-	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
-	"time"
 
 	sharedids "altune/api/shared/ids"
 
@@ -41,36 +38,18 @@ func TestPostgresJobQueue_ADeletedTrackTakesItsJobRowWithIt(t *testing.T) {
 	}
 }
 
-func TestPostgresJobNotifier_AJobQueuedBeforeItListensStillWakesIt(t *testing.T) {
+func TestPostgresJobQueue_AJobRowRefusesANegativeAttemptCount(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
 	track := insertFailedTrack(t, pool)
-	if err := queue.Enqueue(t.Context(), track.ID, domain.JobKindReplace, 0); err != nil {
-		t.Fatalf("Enqueue = %v", err)
-	}
 
-	wake := make(chan struct{}, 1)
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() {
-		persistence.MustNewPostgresJobNotifier(pool, clock.Sleep).Listen(ctx, wake)
-		close(done)
-	}()
-	t.Cleanup(func() {
-		cancel()
-		<-done
-	})
-
-	timingtest.Until(t, 5*time.Second, "a wake for a job queued before the notifier's LISTEN began", func() bool {
-		select {
-		case <-wake:
-			return true
-		default:
-			return false
+	for _, column := range []string{"attempts", "run_attempts"} {
+		_, err := pool.Exec(t.Context(), `UPDATE download_jobs SET `+column+` = -1 WHERE track_id = $1`, track.ID.UUID())
+		if err == nil || !strings.Contains(err.Error(), "download_jobs_"+column+"_check") {
+			t.Errorf("%s = -1: %v, want the download_jobs_%s_check refusal", column, err, column)
 		}
-	})
+	}
 }
 
 func upgradeStateOf(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) (map[string]any, []string) {
@@ -103,7 +82,7 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 	if err := store.GiveUp(ctx, id, 4, "nothing better"); err != nil {
 		t.Fatalf("GiveUp = %v", err)
 	}
-	if _, err := store.NoteInPlaceFailure(ctx, id); err != nil {
+	if _, err := store.NoteInPlaceError(ctx, id); err != nil {
 		t.Fatalf("NoteInPlaceFailure = %v", err)
 	}
 
