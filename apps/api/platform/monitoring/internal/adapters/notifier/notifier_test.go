@@ -3,6 +3,7 @@ package notifier_test
 import (
 	"altune/api/platform/monitoring/internal/adapters/notifier"
 	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"encoding/json"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSilentNotifier(t *testing.T) {
@@ -70,6 +72,22 @@ func TestWebhookNotifier_ErrorsOnNon2xx(t *testing.T) {
 
 	if err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), domain.Alert{}); err == nil {
 		t.Fatal("Notify on 500 = nil, want error")
+	}
+}
+
+func TestWebhookNotifier_ReturnsAtOnceOnAReplyThatNeverEndsWithoutReadingIt(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("first part of a reply that never ends"))
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	started := clock.Now()
+	err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), domain.Alert{})
+	if took := clock.Now().Sub(started); err != nil || took > 2*time.Second {
+		t.Fatalf("Notify = %v after %v, want nil at once without waiting for the reply to end", err, took)
 	}
 }
 
