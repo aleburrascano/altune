@@ -30,11 +30,17 @@ func (e *KindedError) Error() string { return e.text }
 func (e *KindedError) Kind() ErrorKind { return e.kind }
 
 func KindOf(err error) (ErrorKind, bool) {
-	var kinded *KindedError
-	if !errors.As(err, &kinded) {
-		return 0, false
+	var kinded interface {
+		error
+		Kind() ErrorKind
 	}
-	return kinded.kind, true
+	if errors.As(err, &kinded) {
+		return kinded.Kind(), true
+	}
+	if errors.Is(err, ErrIllegalTransition) {
+		return KindConflict, true
+	}
+	return 0, false
 }
 
 var (
@@ -59,9 +65,9 @@ var (
 	ErrIllegalTransition = music.ErrIllegalAcquisitionTransition
 	ErrTrackNotFound     = newKindedError(KindNotFound, "track not found")
 
-	ErrNoAudioIdentifier   = errors.New("no audio identifier is wired")
-	ErrNoAudioProber       = errors.New("no audio prober is wired")
-	ErrNoStoredAudioReader = errors.New("no stored-audio reader is wired")
+	ErrNoAudioIdentifier   = newKindedError(KindUnavailable, "no audio identifier is wired")
+	ErrNoAudioProber       = newKindedError(KindUnavailable, "no audio prober is wired")
+	ErrNoStoredAudioReader = newKindedError(KindUnavailable, "no stored-audio reader is wired")
 )
 
 type SourceUnavailableError struct {
@@ -74,6 +80,8 @@ func (e *SourceUnavailableError) Error() string {
 }
 
 func (e *SourceUnavailableError) Unwrap() error { return e.Err }
+
+func (e *SourceUnavailableError) Kind() ErrorKind { return KindUnavailable }
 
 func IsSourceUnavailable(err error) bool {
 	var unavailable *SourceUnavailableError
