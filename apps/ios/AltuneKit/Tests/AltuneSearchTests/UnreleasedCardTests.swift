@@ -140,7 +140,9 @@ struct UnreleasedCardTests {
             #expect(hit.album == row.expect.album, "\(row.name)")
             #expect(hit.identityKey?.value == row.expect.identityKey, "\(row.name)")
             #expect(hit.imageURL?.absoluteString == row.expect.imageUrl, "\(row.name)")
-            #expect(hit.confidence?.rawValue == row.expect.confidence, "\(row.name)")
+            #expect(
+                hit.confidence.map(EventSpelling.confidence) == row.expect.confidence, "\(row.name)"
+            )
         }
     }
 }

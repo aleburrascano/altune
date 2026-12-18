@@ -32,7 +32,7 @@ struct OpenAPIFavoritesServer: FavoritesServer {
         return Wire.FavoriteRequest(
             externalId: source?.externalID,
             imageUrl: ref.imageURL?.absoluteString,
-            kind: ref.section?.rawValue ?? ref.kind.rawValue,
+            kind: (ref.section.map(WireMapping.name) ?? WireMapping.name(ref.kind)).rawValue,
             provider: source?.provider,
             subtitle: ref.subtitle ?? "",
             title: ref.title

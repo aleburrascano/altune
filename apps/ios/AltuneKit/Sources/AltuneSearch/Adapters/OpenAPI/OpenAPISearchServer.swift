@@ -8,7 +8,7 @@ struct OpenAPISearchServer: SearchServer {
     let api: SearchAPI
 
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
-        let kinds = request.kinds.map(\.rawValue).joined(separator: ",")
+        let kinds = request.kinds.map { WireMapping.name($0).rawValue }.joined(separator: ",")
         let query = Operations.GetV1DiscoverySearch.Input.Query(
             kinds: kinds.isEmpty ? nil : kinds,
             limit: request.limit,

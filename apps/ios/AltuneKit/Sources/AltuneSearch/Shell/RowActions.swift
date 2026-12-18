@@ -47,45 +47,10 @@ public final class RowActions {
     }
 
     public func row(for hit: Hit, at index: Int) -> ResultRowValue {
-        let state = saveState(of: hit)
-        let isOn = isFavorite(hit)
-        let owned = hit.playableTrack != nil
-        return ResultRowValue(
-            id: hit.listID(at: index),
-            hit: hit,
-            title: hit.title,
-            line: hit.lineWithDuration,
-            imageURL: hit.imageURL,
-            isRound: hit.kind == .artist,
-            libraryNote: hit.libraryCountText,
-            detail: DetailTarget(hit: hit, searchID: originID()),
-            play: hit.canPlay
-                ? ResultRowValue.Play(
-                    text: owned
-                        ? Strings.Library.Track.Play.action : Strings.Search.Hit.Preview.action,
-                    label: owned
-                        ? Strings.Library.Track.Play.label(title: hit.title)
-                        : Strings.Search.Hit.Preview.label(title: hit.title))
-                : nil,
-            save: hit.kind == .track
-                ? ResultRowValue.Save(
-                    text: state.text,
-                    label: state.label(for: hit.title),
-                    isEnabled: state.isActionable,
-                    state: state,
-                    explanation: state.explanation)
-                : nil,
-            favorite: ResultRowValue.Favorite(
-                text: isOn
-                    ? Strings.Search.Favorite.Added.status : Strings.Search.Favorite.Add.action,
-                label: isOn
-                    ? Strings.Search.Favorite.Remove.label(title: hit.title)
-                    : Strings.Search.Favorite.Add.label(title: hit.title),
-                isOn: isOn,
-                isEnabled: hit.favoriteKey != nil && !marks.isBusy(hit.favoriteKey),
-                isWorking: marks.isBusy(hit.favoriteKey)),
-            error: error(for: hit)
-        )
+        ResultRowValue(
+            hit: hit, at: index, saveState: saveState(of: hit),
+            favorite: FavoriteMark(isOn: isFavorite(hit), isBusy: marks.isBusy(hit.favoriteKey)),
+            detail: DetailTarget(hit: hit, searchID: originID()), error: error(for: hit))
     }
 
     package func isFavorite(_ hit: Hit) -> Bool {

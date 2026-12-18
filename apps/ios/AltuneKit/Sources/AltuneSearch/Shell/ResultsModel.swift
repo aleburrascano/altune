@@ -68,9 +68,7 @@ public final class ResultsModel {
     }
 
     public var chips: [ResultsFilter] {
-        let hasUnreleased = unreleased.value?.isEmpty == false
-        return hasUnreleased || filter == .unreleased
-            ? ResultsFilter.chipOrder + [.unreleased] : ResultsFilter.chipOrder
+        ResultsFilter.chips(hasUnreleased: unreleased.value?.isEmpty == false, selected: filter)
     }
 
     public var filteredHits: [Hit] {
@@ -242,7 +240,8 @@ public final class ResultsModel {
     private func shown(_ hit: Hit) -> ShownResult {
         ShownResult(
             resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
-            confidence: hit.confidence?.rawValue, externalID: hit.sources.first?.externalID,
+            confidence: hit.confidence.map(EventSpelling.confidence),
+            externalID: hit.sources.first?.externalID,
             isTop: isTop(hit))
     }
 

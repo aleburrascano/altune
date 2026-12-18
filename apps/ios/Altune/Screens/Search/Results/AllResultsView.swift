@@ -50,7 +50,7 @@ private struct SectionBlock: View {
                     .accessibilityLabel(
                         section.kind.seeAllLabel ?? Strings.Search.SeeAll.action
                     )
-                    .accessibilityIdentifier("see-all-\(section.kind.rawValue)")
+                    .accessibilityIdentifier("see-all-\(section.kind)")
                 }
             }
             HitRows(hits: section.previewItems, actions: actions)

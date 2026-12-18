@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public struct ResultRowValue: Equatable, Sendable, Identifiable {
@@ -34,4 +35,63 @@ public struct ResultRowValue: Equatable, Sendable, Identifiable {
     public let save: Save?
     public let favorite: Favorite
     public let error: String?
+}
+
+package struct FavoriteMark: Equatable, Sendable {
+    let isOn: Bool
+    let isBusy: Bool
+
+    package init(isOn: Bool, isBusy: Bool) {
+        self.isOn = isOn
+        self.isBusy = isBusy
+    }
+}
+
+extension ResultRowValue {
+    package init(
+        hit: Hit,
+        at index: Int,
+        saveState: SaveState,
+        favorite: FavoriteMark,
+        detail: DetailTarget?,
+        error: String?
+    ) {
+        let owned = hit.playableTrack != nil
+        self.init(
+            id: hit.listID(at: index),
+            hit: hit,
+            title: hit.title,
+            line: hit.lineWithDuration,
+            imageURL: hit.imageURL,
+            isRound: hit.kind == .artist,
+            libraryNote: hit.libraryCountText,
+            detail: detail,
+            play: hit.canPlay
+                ? ResultRowValue.Play(
+                    text: owned
+                        ? Strings.Library.Track.Play.action : Strings.Search.Hit.Preview.action,
+                    label: owned
+                        ? Strings.Library.Track.Play.label(title: hit.title)
+                        : Strings.Search.Hit.Preview.label(title: hit.title))
+                : nil,
+            save: hit.kind == .track
+                ? ResultRowValue.Save(
+                    text: saveState.text,
+                    label: saveState.label(for: hit.title),
+                    isEnabled: saveState.isActionable,
+                    state: saveState,
+                    explanation: saveState.explanation)
+                : nil,
+            favorite: ResultRowValue.Favorite(
+                text: favorite.isOn
+                    ? Strings.Search.Favorite.Added.status : Strings.Search.Favorite.Add.action,
+                label: favorite.isOn
+                    ? Strings.Search.Favorite.Remove.label(title: hit.title)
+                    : Strings.Search.Favorite.Add.label(title: hit.title),
+                isOn: favorite.isOn,
+                isEnabled: hit.favoriteKey != nil && !favorite.isBusy,
+                isWorking: favorite.isBusy),
+            error: error
+        )
+    }
 }

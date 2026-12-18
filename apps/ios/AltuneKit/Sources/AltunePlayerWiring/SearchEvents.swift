@@ -91,7 +91,9 @@ public final class SearchEvents {
         recorder.record(
             ClientEvent.buildResultPicked(
                 position: position,
-                kind: EventResultPickedKind(rawValue: hit.kind.rawValue).map { .some($0) },
+                kind: EventResultPickedKind(rawValue: EventSpelling.kind(hit.kind)).map {
+                    .some($0)
+                },
                 wasTopResult: wasTopResult,
                 via: via,
                 resultSignature: hit.resultSignature.map { .some($0.value) },

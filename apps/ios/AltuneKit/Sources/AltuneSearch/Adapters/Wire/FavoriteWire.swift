@@ -11,7 +11,7 @@ extension WireMapping {
                 subtitle: wire.subtitle,
                 imageURL: webURL(wire.imageUrl),
                 source: favoriteSource(wire),
-                section: FavoriteSection(rawValue: wire.kind.rawValue))
+                section: section(wire.kind))
         )
     }
 

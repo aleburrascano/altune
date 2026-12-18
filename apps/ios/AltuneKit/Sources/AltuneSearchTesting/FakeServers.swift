@@ -299,7 +299,7 @@ public actor FakeFavoritesServer: FavoritesServer {
     }
 
     private static func storedKind(_ ref: FavoriteRef) -> String {
-        ref.section?.rawValue ?? ref.kind.rawValue
+        ref.section.map { "\($0)" } ?? "\(ref.kind)"
     }
 
     private static func matchText(_ text: String) -> String {

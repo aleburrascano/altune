@@ -1,6 +1,6 @@
 import AltuneStrings
 
-public enum FavoriteSection: String, CaseIterable, Equatable, Hashable, Sendable {
+public enum FavoriteSection: CaseIterable, Equatable, Hashable, Sendable {
     case artist
     case album
     case track

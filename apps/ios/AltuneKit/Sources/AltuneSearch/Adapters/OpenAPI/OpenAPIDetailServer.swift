@@ -106,7 +106,7 @@ struct OpenAPIDetailServer: DetailServer {
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
         let input = Operations.GetV1DiscoveryEnrichment.Input(
             query: .init(
-                kind: lookup.kind.rawValue,
+                kind: WireMapping.name(lookup.kind).rawValue,
                 mbid: lookup.mbid,
                 subtitle: lookup.subtitle,
                 title: lookup.title
@@ -120,7 +120,9 @@ struct OpenAPIDetailServer: DetailServer {
 
     func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {
         let input = Operations.GetV1DiscoveryEnrichmentDeezer.Input(
-            query: .init(kind: lookup.kind.rawValue, subtitle: lookup.subtitle, title: lookup.title)
+            query: .init(
+                kind: WireMapping.name(lookup.kind).rawValue, subtitle: lookup.subtitle,
+                title: lookup.title)
         )
         let wire = try await api.call {
             try await api.client.getV1DiscoveryEnrichmentDeezer(input).ok.body.json
@@ -148,7 +150,7 @@ struct OpenAPIDetailServer: DetailServer {
         of report: WrongAlbumReport
     ) throws(RequestFailure) -> OpenAPIObjectContainer {
         let fields: [String: String?] = [
-            "kind": report.kind.rawValue,
+            "kind": WireMapping.name(report.kind).rawValue,
             "provider": report.provider,
             "external_id": report.externalID?.value,
         ]

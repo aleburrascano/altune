@@ -7,7 +7,8 @@ public enum ResultClicks {
     ) -> ClientEvent {
         DiscoveryEvents.resultClicked(
             searchID: searchID?.value,
-            tapped: TappedResult(result: ranked(hit), confidence: hit.confidence?.rawValue),
+            tapped: TappedResult(
+                result: ranked(hit), confidence: hit.confidence.map(EventSpelling.confidence)),
             rowPosition: 0,
             ranked: hits.map(ranked))
     }
@@ -15,7 +16,7 @@ public enum ResultClicks {
     private static func ranked(_ hit: Hit) -> RankedResult {
         let source = hit.sources.first
         return RankedResult(
-            kind: hit.kind.rawValue,
+            kind: EventSpelling.kind(hit.kind),
             provider: source?.provider,
             externalID: source?.externalID.value,
             resultSignature: hit.resultSignature?.value)

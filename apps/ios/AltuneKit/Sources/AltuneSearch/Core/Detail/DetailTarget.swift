@@ -1,4 +1,4 @@
-public enum DetailKind: String, Equatable, Hashable, Sendable {
+public enum DetailKind: Equatable, Hashable, Sendable {
     case track
     case album
     case artist

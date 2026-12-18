@@ -1,4 +1,4 @@
-public enum HitKind: String, Equatable, Hashable, Sendable {
+public enum HitKind: Equatable, Hashable, Sendable {
     case track
     case album
     case artist

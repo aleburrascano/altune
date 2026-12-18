@@ -33,7 +33,7 @@ struct ResultRowView: View {
             NavigationLink(value: SearchRoute(target)) { label }
                 .buttonStyle(.plain)
                 .simultaneousGesture(TapGesture().onEnded { resultTapped(row.hit) })
-                .accessibilityIdentifier("hit-\(row.hit.kind.rawValue)-\(row.title)")
+                .accessibilityIdentifier("hit-\(row.hit.kind)-\(row.title)")
         } else {
             label
         }

@@ -11,6 +11,10 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
     public static let unreleasedPreviewCount = 3
     package static let chipOrder: [ResultsFilter] = [.all, .album, .track, .artist]
 
+    package static func chips(hasUnreleased: Bool, selected: ResultsFilter) -> [ResultsFilter] {
+        hasUnreleased || selected == .unreleased ? chipOrder + [.unreleased] : chipOrder
+    }
+
     public var title: String {
         switch self {
         case .all:

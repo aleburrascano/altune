@@ -48,7 +48,7 @@ enum WireMapping {
             ownership: ownership(extras),
             ownedCount: extras.ownedCount,
             resultSignature: id(wire.resultSignature),
-            confidence: Confidence(rawValue: wire.confidence.rawValue)
+            confidence: confidence(wire.confidence)
         )
     }
 
