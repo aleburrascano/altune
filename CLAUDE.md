@@ -5,5 +5,5 @@
 - Where the code misleads: one product area is `discover` in spec ids, events and iOS screen names, `discovery_*` in table names, and `search` in every code folder. Rename none of them.
 - The root `package.json` and pnpm serve repo tooling only. `apps/web`, `apps/dashboard` and `packages/design-tokens` are separate npm packages with their own `package-lock.json`.
 - In a worktree, get an npm package's `node_modules` with `bash scripts/runner/worktree-deps.sh <dir>`, never `pnpm install` there.
-- `pnpm check` and the hooks skip web, dashboard and Swift lint, typecheck and tests (`tiers="ci"`): run the app's own commands before you push.
+- `pnpm check` and the hooks skip web, dashboard and Swift lint, typecheck and tests (`tiers="ci"`): run the app's targeted test, typecheck and lint for what you changed, and let CI run the rest.
 - A green Go run can hide skipped database tests: see `apps/api/CLAUDE.md`.
