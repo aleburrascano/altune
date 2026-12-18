@@ -13,7 +13,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,11 +26,18 @@ type breakerGauge struct {
 	recordingMetrics
 	gaugeMu  sync.Mutex
 	degraded bool
+	opened   chan struct{}
+	openOnce sync.Once
+}
+
+func newBreakerGauge() *breakerGauge {
+	return &breakerGauge{opened: make(chan struct{})}
 }
 
 func (g *breakerGauge) EnrichmentBreakerOpened() {
 	g.recordingMetrics.EnrichmentBreakerOpened()
 	g.write(true)
+	g.openOnce.Do(func() { close(g.opened) })
 }
 
 func (g *breakerGauge) EnrichmentBreakerClosed() {
@@ -78,7 +84,7 @@ type scriptedGuard struct {
 }
 
 func newScriptedGuard(t *testing.T, clock func() time.Time) *scriptedGuard {
-	gauge := &breakerGauge{}
+	gauge := newBreakerGauge()
 	return &scriptedGuard{
 		t:     t,
 		guard: newGuard(t, trackScript{}, gauge, clock, defaultLookupTimeout),
@@ -108,16 +114,8 @@ func (s *scriptedGuard) degraded() bool {
 	return s.gauge.read(&s.gauge.breakerRejected) > before
 }
 
-func (s *scriptedGuard) awaitDegraded(t *testing.T) {
-	t.Helper()
-	deadline := sharedclock.Now().Add(time.Second)
-	for !s.degraded() {
-		if sharedclock.Now().After(deadline) {
-			t.Error("breaker never tripped on a full run of dependency failures")
-			return
-		}
-		runtime.Gosched()
-	}
+func (s *scriptedGuard) awaitDegraded() {
+	<-s.gauge.opened
 }
 
 func (s *scriptedGuard) assertGaugeMatchesState(t *testing.T, attempt int) {
@@ -161,7 +159,7 @@ func TestBreaker_GaugeMatchesStateWhenARecoverySuccessFollowsTheTrip(t *testing.
 		})
 
 		wg.Go(t.Context(), func() {
-			s.awaitDegraded(t)
+			s.awaitDegraded()
 			clock.advance(enrichmentOpenDuration + time.Second)
 			closedBefore := s.gauge.read(&s.gauge.breakerClosed)
 			if err := s.look(succeedingTrack); err != nil || s.gauge.read(&s.gauge.breakerClosed) != closedBefore+1 {
