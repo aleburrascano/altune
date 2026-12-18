@@ -1,7 +1,6 @@
 import type {
   ContentFailure,
   FavoriteEntry,
-  FavoriteKind,
   FavoriteList,
   FeaturedArtist,
   FeaturedRole,
@@ -24,6 +23,7 @@ import type {
   Suggestion,
   SuggestionKind,
 } from '@features/search/core/hit';
+import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import type { Fields } from '@shared/apiClient';
 import {
   fieldsOf,
@@ -82,8 +82,6 @@ export function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist 
   };
 }
 
-const UNKNOWN_PROVIDER = 'unknown';
-
 function parseLink(value: unknown, at: string): SourceLink | null {
   const fields = fieldsOf(value, at);
   const url = webUrlOrNull(textOrNull(fields.url, `${at}.url`));
@@ -112,9 +110,13 @@ function parseDetails(extras: Fields, at: string): HitDetails {
   };
 }
 
+export function acquisitionOf(value: unknown): OwnedStatus {
+  return oneOf(value, OWNED_STATUSES, 'unknown');
+}
+
 export function ownedStatusOf(extras: Fields, at: string): OwnedStatus | null {
   if (textOrNull(extras.owned_track_id, `${at}.owned_track_id`) === null) return null;
-  return oneOf(extras.owned_acquisition_status, OWNED_STATUSES, 'unknown');
+  return acquisitionOf(extras.owned_acquisition_status);
 }
 
 export function optionalFields(value: unknown, at: string): Fields {
@@ -242,8 +244,6 @@ export function parseHistory(value: unknown): readonly HistoryEntry[] {
   return listOrNone(fields.items, 'history.items', parseHistoryEntry);
 }
 
-const FAVORITE_KINDS: readonly FavoriteKind[] = ['track', 'album', 'artist', 'playlist', 'other'];
-
 function favoriteSourceOf(fields: Fields, at: string): HitSource | null {
   const provider = textOrNull(fields.provider, `${at}.provider`);
   const externalId = textOrNull(fields.external_id, `${at}.external_id`);
@@ -255,7 +255,7 @@ function parseFavorite(value: unknown, at: string): FavoriteEntry {
   const fields = fieldsOf(value, at);
   return {
     key: textOf(fields.key, `${at}.key`),
-    kind: oneOf(fields.kind, FAVORITE_KINDS, 'other'),
+    kind: hitKindOf(fields.kind),
     title: textOf(fields.title, `${at}.title`),
     subtitle: textOrNull(fields.subtitle, `${at}.subtitle`),
     imageUrl: webUrlOrNull(textOrNull(fields.image_url, `${at}.image_url`)),

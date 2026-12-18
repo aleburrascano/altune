@@ -3,6 +3,7 @@ import {
   hitLine,
   kindPlural,
   noneFoundText,
+  playlistLabel,
   relatedTitle,
   seeAllLabel,
   suggestionLabel,
@@ -113,5 +114,13 @@ describe('display', () => {
   it('keys a row by kind, provider and id', () => {
     expect(hitKey(hitOf(), 0)).toBe('track-deezer-100');
     expect(hitKey(hitOf({ sources: [] }), THIRD_ROW)).toBe('track-none-First Light-2');
+  });
+});
+
+describe('the label of a song in the playlist sheet', () => {
+  it('names the song and its artist, or the song alone when it has no artist', () => {
+    expect(playlistLabel('First Light', 'Ada Artist')).toBe('First Light — Ada Artist');
+    expect(playlistLabel('First Light', null)).toBe('First Light');
+    expect(playlistLabel('First Light', '')).toBe('First Light');
   });
 });

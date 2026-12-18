@@ -1,4 +1,5 @@
 import {
+  acquisitionOf,
   optionalFields,
   ownedStatusOf,
   parseFeaturedArtist,
@@ -13,12 +14,12 @@ import type {
   LibraryTrack,
   LibraryTrackPage,
   MusicBrainzEnrichment,
-  OwnedStatus,
   SavedTrack,
   UnreleasedHit,
   UnreleasedList,
   UnreleasedVersion,
 } from '@features/search/core/hit';
+import { isKnownProvider } from '@features/search/core/providers';
 import {
   fieldsOf,
   flagOf,
@@ -27,7 +28,6 @@ import {
   listOrNone,
   numberOf,
   numberOrNull,
-  oneOf,
   textOf,
   textOrNull,
 } from '@shared/apiClient';
@@ -35,11 +35,6 @@ import { webUrlOrNull } from '@shared/ui';
 
 const NO_NAMES: readonly string[] = [];
 const NO_ARTISTS: readonly FeaturedArtist[] = [];
-const ACQUISITION_STATUSES: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
-
-function acquisitionOf(value: unknown): OwnedStatus {
-  return oneOf(value, ACQUISITION_STATUSES, 'unknown');
-}
 
 function parseVersion(value: unknown, at: string): UnreleasedVersion {
   const fields = fieldsOf(value, at);
@@ -61,14 +56,12 @@ function artistNameOf(value: unknown, at: string): string | null {
   return textOf(fieldsOf(value, at).name, `${at}.name`);
 }
 
-const AUDIO_PROVIDER = /^[a-z][a-z0-9]{1,31}$/;
-
 function parseAudioLink(value: unknown, at: string): HitSource | null {
   const fields = fieldsOf(value, at);
   const provider = textOf(fields.provider, `${at}.provider`);
   const externalId = textOf(fields.external_id, `${at}.external_id`);
   const url = textOf(fields.url, `${at}.url`);
-  if (!AUDIO_PROVIDER.test(provider) || externalId === '' || url === '') return null;
+  if (!isKnownProvider(provider) || externalId === '' || url === '') return null;
   return { provider, externalId };
 }
 

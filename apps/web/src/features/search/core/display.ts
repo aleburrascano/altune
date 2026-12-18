@@ -121,3 +121,7 @@ export function hitKey(hit: Hit, index: number): string {
   const identity = source === undefined ? `${hit.title}-${String(index)}` : source.externalId;
   return `${hit.kind}-${source?.provider ?? 'none'}-${identity}`;
 }
+
+export function playlistLabel(title: string, artist: string | null): string {
+  return artist === null || artist === '' ? title : `${title} — ${artist}`;
+}

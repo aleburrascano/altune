@@ -1,4 +1,5 @@
 import type { FavoriteKind, Hit, HitSource } from '@features/search/core/hit';
+import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import { SEARCH_QUERY_PARAM } from '@shared/routes';
 
 export const SEARCH_ROUTE_PATTERNS = {
@@ -23,8 +24,6 @@ export type DetailKind = 'track' | 'album' | 'artist';
 function detailKindOf(kind: FavoriteKind): DetailKind | null {
   return kind === 'track' || kind === 'album' || kind === 'artist' ? kind : null;
 }
-
-const UNKNOWN_PROVIDER = 'unknown';
 
 export function sourceOf(hit: Hit): HitSource | null {
   return (

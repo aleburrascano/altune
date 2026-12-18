@@ -1,3 +1,4 @@
+import { playlistLabel } from '@features/search/core/display';
 import type { LibraryTrack, LibraryTrackPage, OwnedStatus } from '@features/search/core/hit';
 import { libraryTracksOptions } from '@features/search/core/queries';
 import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
@@ -47,7 +48,7 @@ function LibraryRow({ track }: LibraryRowProps) {
         aria-label={strings.library.track.addToPlaylist.label({ title: track.title })}
         title={strings.library.addToPlaylist.action}
         onAct={() => {
-          openSheet({ trackIds: [track.id], label: `${track.title} — ${track.artist}` });
+          openSheet({ trackIds: [track.id], label: playlistLabel(track.title, track.artist) });
         }}
       >
         <Icon name="addCircle" size={ICON_PX} />

@@ -16,6 +16,7 @@ import {
 } from '@features/search/adapters/http/hitDecode';
 import type { FavoriteRef, HitSource, WrongAlbumReport } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
+import { KNOWN_PROVIDERS } from '@features/search/core/providers';
 import type {
   DetailPort,
   FavoritesPort,
@@ -166,22 +167,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
   };
 }
 
-const SENDABLE_PROVIDERS: readonly Schemas['Provider'][] = [
-  'deezer',
-  'musicbrainz',
-  'soundcloud',
-  'itunes',
-  'theaudiodb',
-  'discogs',
-  'youtube',
-  'applemusic',
-  'spotify',
-  'wikidata',
-  'coverartarchive',
-  'fanart',
-  'genius',
-  'ytmusic',
-];
+const SENDABLE_PROVIDERS: readonly Schemas['Provider'][] = KNOWN_PROVIDERS;
 
 function favoriteSourceBody(source: HitSource | null): Schemas['FavoriteRequest'] {
   const provider = SENDABLE_PROVIDERS.find((known) => known === source?.provider);

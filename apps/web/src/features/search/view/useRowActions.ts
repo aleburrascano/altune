@@ -1,3 +1,4 @@
+import { playlistLabel } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
 import { playableOf } from '@features/search/core/owned';
 import type { PlayOrigin } from '@features/search/ports/searchPorts';
@@ -50,7 +51,7 @@ export function useRowActions(searchId: string | null = null): RowActionsControl
         if (hit.ownedTrackId === null) return;
         openSheet({
           trackIds: [hit.ownedTrackId],
-          label: hit.subtitle === null ? hit.title : `${hit.title} — ${hit.subtitle}`,
+          label: playlistLabel(hit.title, hit.subtitle),
         });
       },
       isFavorite: favorites.isFavorite,
