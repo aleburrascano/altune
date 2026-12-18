@@ -1,4 +1,4 @@
-import { tooShortHint, useSubmitSearch } from '@features/search/view/useSubmitSearch';
+import { tooShortHint, useSubmitSearch } from '@features/search/view/searchBox/useSubmitSearch';
 import { strings } from '@generated/strings';
 import { Icon } from '@shared/icons';
 import { searchPath } from '@shared/routes';

@@ -15,24 +15,24 @@ import type { PlayTrack } from '@features/search/ports/searchPorts';
 import { Facts } from '@features/search/view/detail/Facts';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
+import { LibraryTracksSection } from '@features/search/view/detail/LibraryTracksSection';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
+import { TrackSections } from '@features/search/view/detail/TrackSections';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
+import { useEnrichment } from '@features/search/view/detail/useEnrichment';
+import { useSaveAll } from '@features/search/view/detail/useSaveAll';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitNotes } from '@features/search/view/hit/Notes';
-import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { TrackSections } from '@features/search/view/TrackSections';
 import {
   subjectOf,
   useDetailSession,
   useDetailSettled,
 } from '@features/search/view/useDiscoverySignals';
-import { useEnrichment } from '@features/search/view/useEnrichment';
 import { usePlayback } from '@features/search/view/usePlayback';
 import { useRowActions } from '@features/search/view/useRowActions';
-import { useSaveAll } from '@features/search/view/useSaveAll';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';

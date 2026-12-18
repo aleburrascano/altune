@@ -19,12 +19,13 @@ import {
   viewOf,
 } from '@features/search/core/searchView';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
-import { FilterChips } from '@features/search/view/FilterChips';
 import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
-import { RelatedGroups } from '@features/search/view/RelatedGroups';
+import { FilterChips } from '@features/search/view/results/FilterChips';
+import { RelatedGroups } from '@features/search/view/results/RelatedGroups';
+import { TopResult } from '@features/search/view/results/TopResult';
+import { useImpressions } from '@features/search/view/results/useImpressions';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { TopResult } from '@features/search/view/TopResult';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { UnreleasedUnavailable } from '@features/search/view/unreleased/Unavailable';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
@@ -35,7 +36,6 @@ import {
   useResultTap,
   useSearchEnd,
 } from '@features/search/view/useDiscoverySignals';
-import { useImpressions } from '@features/search/view/useImpressions';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';

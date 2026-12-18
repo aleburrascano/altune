@@ -3,7 +3,7 @@ import { resolveHitOptions } from '@features/search/core/queries';
 import type { DetailKind } from '@features/search/core/routes';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useAddressQuery } from '@features/search/view/useAddressQuery';
+import { useAddressQuery } from '@features/search/view/searchBox/useAddressQuery';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { searchPath } from '@shared/routes';

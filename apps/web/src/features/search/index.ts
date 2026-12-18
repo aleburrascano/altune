@@ -15,14 +15,14 @@ export type {
   VisibilityWatch,
   WatchVisibility,
 } from '@features/search/ports/searchPorts';
-export { AlbumScreen } from '@features/search/view/AlbumScreen';
-export { ArtistScreen } from '@features/search/view/ArtistScreen';
 export { DiscoverLanding } from '@features/search/view/DiscoverLanding';
+export { AlbumScreen } from '@features/search/view/detail/AlbumScreen';
+export { ArtistScreen } from '@features/search/view/detail/ArtistScreen';
+export { TrackScreen } from '@features/search/view/detail/TrackScreen';
 export { FavoritesScreen } from '@features/search/view/FavoritesScreen';
 export { FrameSearch } from '@features/search/view/FrameSearch';
 export type { PlaylistSheetProps } from '@features/search/view/SearchProvider';
 export { SearchProvider } from '@features/search/view/SearchProvider';
 export { SearchScreen } from '@features/search/view/SearchScreen';
 export { TopMatchButton } from '@features/search/view/TopMatchButton';
-export { TrackScreen } from '@features/search/view/TrackScreen';
 export { UnreleasedScreen } from '@features/search/view/unreleased/Screen';

@@ -16,6 +16,9 @@ import type { OwnTone } from '@features/search/view/detail/OwnLine';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
+import { useEnrichment } from '@features/search/view/detail/useEnrichment';
+import type { WrongAlbumControl } from '@features/search/view/detail/useWrongAlbum';
+import { useWrongAlbum } from '@features/search/view/detail/useWrongAlbum';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
@@ -26,10 +29,7 @@ import {
   useDetailSession,
   useDetailSettled,
 } from '@features/search/view/useDiscoverySignals';
-import { useEnrichment } from '@features/search/view/useEnrichment';
 import { useRowActions } from '@features/search/view/useRowActions';
-import type { WrongAlbumControl } from '@features/search/view/useWrongAlbum';
-import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { strings } from '@generated/strings';
 import { ActionButton, ActionLink } from '@shared/actions';
 import type { IconName } from '@shared/icons';

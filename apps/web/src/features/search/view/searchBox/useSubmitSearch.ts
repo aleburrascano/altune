@@ -3,7 +3,7 @@ import {
   isSearchableQuery,
   MIN_QUERY_LENGTH,
 } from '@features/search/core/searchQuery';
-import { useRecordQuery } from '@features/search/view/useQueryHistory';
+import { useRecordQuery } from '@features/search/view/searchBox/useQueryHistory';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import { beginSearchSubmitted, holdStarted, useTelemetry } from '@shared/telemetry';

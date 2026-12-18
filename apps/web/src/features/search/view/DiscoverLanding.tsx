@@ -1,8 +1,8 @@
-import { QueryBox } from '@features/search/view/QueryBox';
-import { RecentSearches } from '@features/search/view/RecentSearches';
-import { useQueryHistory } from '@features/search/view/useQueryHistory';
-import { tooShortHint, useSubmitSearch } from '@features/search/view/useSubmitSearch';
-import { useSuggestBox } from '@features/search/view/useSuggestJourney';
+import { QueryBox } from '@features/search/view/searchBox/QueryBox';
+import { RecentSearches } from '@features/search/view/searchBox/RecentSearches';
+import { useQueryHistory } from '@features/search/view/searchBox/useQueryHistory';
+import { tooShortHint, useSubmitSearch } from '@features/search/view/searchBox/useSubmitSearch';
+import { useSuggestBox } from '@features/search/view/searchBox/useSuggestJourney';
 import { strings } from '@generated/strings';
 import { Icon } from '@shared/icons';
 import { searchPath } from '@shared/routes';
