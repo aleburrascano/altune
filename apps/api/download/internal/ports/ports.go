@@ -174,10 +174,23 @@ type PreviewingSource interface {
 	PreviewFetcher
 }
 
+type SourceCheck struct {
+	Name string
+	Run  func(context.Context) error
+}
+
+type SignInReader interface {
+	SignedOutSince(ctx context.Context) (time.Time, bool)
+}
+
 type SourceOrder struct {
 	First      []AudioSource
 	Fallback   []AudioSource
 	Previewing []PreviewingSource
+
+	Checks         []SourceCheck
+	YtDlpInstalled bool
+	SignIn         SignInReader
 }
 
 func (t SourceOrder) All() []AudioSource {

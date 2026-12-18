@@ -425,7 +425,8 @@ func TestYouTubeDownloader_RecordsADownloadsBotCheckUnderTheConfiguredEnvironmen
 
 func TestCheckSources_RecordsAJarsFirstBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
 	jar := botCheckedJar(t)
-	module := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, YtDLPEnabled: true, YtDLPCookieFile: jar, Env: "staging"}, fixtureTiers())
+	cfg := download.Settings{AcquisitionDownloadConcurrency: 1, YtDLPEnabled: true, YtDLPCookieFile: jar, Env: "staging"}
+	module := newOfflineModule(t, cfg, liveSources(t, cfg))
 
 	_ = module.CheckSources(t.Context())
 
@@ -593,7 +594,12 @@ func checkedSourcesWithoutYtDlp(t *testing.T, cfg download.Settings) string {
 func checkedSourcesOnPath(t *testing.T, cfg download.Settings, bin string) string {
 	t.Helper()
 	t.Setenv("PATH", bin)
-	deps := offlineDeps(cfg, downloadtest.SourceOrder{})
+	cfg.AcquisitionFileHostPageTimeout = time.Second
+	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: failingTransport{}, NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
+	if err != nil {
+		t.Fatalf("LiveSources: %v", err)
+	}
+	deps := offlineDeps(cfg, sources)
 	deps.AudioStore = nil
 	deps.Transport = failingTransport{}
 	module, err := download.New(t.Context(), deps)
@@ -638,12 +644,43 @@ func TestChecks_ProbeInnerTubeWithoutYtDlp(t *testing.T) {
 	}
 }
 
+type signedOutAt time.Time
+
+func (s signedOutAt) SignedOutSince(context.Context) (time.Time, bool) { return time.Time(s), true }
+
+func TestNew_TakesItsSourceChecksAndSignInReadingFromTheSourcesAndBuildsNoClientOfItsOwn(t *testing.T) {
+	var built []string
+	since := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	deps := offlineDeps(download.Settings{Env: "test", YtMusicEnabled: true, YtDLPEnabled: true}, downloadtest.SourceOrder{SignIn: signedOutAt(since)})
+	deps.AudioStore = nil
+	deps.NewClient = func(name string, policy outbound.Policy, transport http.RoundTripper) *http.Client {
+		built = append(built, name)
+		return newClient(name, policy, transport)
+	}
+
+	module, err := download.New(t.Context(), deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if module.HasSourceChecks() {
+		t.Error("HasSourceChecks = true with sources that hand over no check, want false: New builds no canary of its own")
+	}
+	if len(built) != 0 {
+		t.Errorf("New built clients %v, want none: the InnerTube client belongs to LiveSources", built)
+	}
+	if status := module.Status(t.Context()); !status.YouTubeSignedOut || !status.YouTubeSignedOutSince.Equal(since) {
+		t.Errorf("Status sign-out = (%v, %v), want (%v, true) read from the sources", status.YouTubeSignedOutSince, status.YouTubeSignedOut, since)
+	}
+}
+
 func TestModule_ReportsSourceChecksOnlyWhenOneExists(t *testing.T) {
 	for _, tt := range []struct {
 		ytMusic bool
 		want    bool
 	}{{true, true}, {false, false}} {
-		deps := offlineDeps(download.Settings{Env: "test", YtMusicEnabled: tt.ytMusic}, downloadtest.SourceOrder{})
+		cfg := download.Settings{Env: "test", YtMusicEnabled: tt.ytMusic}
+		deps := offlineDeps(cfg, liveSources(t, cfg))
 		deps.AudioStore = nil
 
 		module, err := download.New(t.Context(), deps)

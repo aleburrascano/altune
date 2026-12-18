@@ -1,6 +1,7 @@
 package service
 
 import (
+	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"context"
@@ -10,12 +11,7 @@ import (
 	"time"
 )
 
-type Check struct {
-	Name string
-	Run  func(context.Context) error
-}
-
-func RunChecks(ctx context.Context, now clock.Func, checks []Check) error {
+func RunChecks(ctx context.Context, now clock.Func, checks []ports.SourceCheck) error {
 	if now == nil {
 		panic("service.RunChecks: a nil clock")
 	}

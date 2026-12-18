@@ -112,10 +112,6 @@ type SourceDeps struct {
 	Sleep     clock.Sleeper
 }
 
-func (d Deps) sourceDeps() SourceDeps {
-	return SourceDeps{Settings: d.Settings, Redis: d.Redis, Transport: d.Transport, NewClient: d.NewClient, Now: d.Now, Sleep: d.Sleep}
-}
-
 func (d Deps) validate() error {
 	if d.Transport == nil {
 		return errTransportRequired
@@ -149,19 +145,19 @@ func (downloadsOff) Status(context.Context) domain.SchedulerStatus { return doma
 func (downloadsOff) Shutdown(context.Context) {}
 
 type Module struct {
-	routes         handler.Routes
-	downloads      downloads
-	requeue        func(context.Context) error
-	plan           func(context.Context) error
-	planEvery      time.Duration
-	checks         []service.Check
-	signedOutSince func(context.Context) (time.Time, bool)
-	outcomes       ports.RetentionPruner
-	rejections     ports.RetentionPruner
-	unqueued       ports.UnqueuedTrackFinder
-	relay          *service.EventRelay
-	sentEvents     ports.RetentionPruner
-	now            clock.Func
+	routes     handler.Routes
+	downloads  downloads
+	requeue    func(context.Context) error
+	plan       func(context.Context) error
+	planEvery  time.Duration
+	checks     []ports.SourceCheck
+	signIn     ports.SignInReader
+	outcomes   ports.RetentionPruner
+	rejections ports.RetentionPruner
+	unqueued   ports.UnqueuedTrackFinder
+	relay      *service.EventRelay
+	sentEvents ports.RetentionPruner
+	now        clock.Func
 }
 
 const (
@@ -191,7 +187,7 @@ func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.Tr
 
 func (m *Module) Status(ctx context.Context) domain.SchedulerStatus {
 	status := m.downloads.Status(ctx)
-	status.YouTubeSignedOutSince, status.YouTubeSignedOut = m.signedOutSince(ctx)
+	status.YouTubeSignedOutSince, status.YouTubeSignedOut = m.signIn.SignedOutSince(ctx)
 	return status
 }
 
@@ -220,16 +216,6 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	}
 	service.SweepStaleTempDirs(ctx, scratchfiles.New(), d.Now)
 
-	innerTube, err := innerTubeClient(ctx, d.sourceDeps())
-	if err != nil {
-		return nil, err
-	}
-	inner, err := ytmsearch.ForClient(innerTube)
-	if err != nil {
-		return nil, fmt.Errorf("build the ytmusic canary client: %w", err)
-	}
-	canarySearcher := ytDlpSearcher(d.Settings, d.Now, d.Sleep)
-	ytDlpInstalled := canarySearcher.Available()
 	outcomes, rejections := d.Database.Retention()
 	outbox := d.Database.EventOutbox()
 	relay, err := service.NewEventRelay(outbox, d.PipelineEvents, d.Now)
@@ -240,20 +226,28 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		downloads:  downloadsOff{},
 		relay:      relay,
 		sentEvents: outbox,
-		checks: sourceChecks(sourceProbes{
-			ytDlp: canarySearcher, ytDlpAvailable: ytDlpInstalled, innerTube: inner,
-			ytMusicEnabled: d.Settings.YtMusicEnabled, ytDlpEnabled: d.Settings.YtDLPEnabled,
-		}),
-		signedOutSince: canarySearcher.SignedOutSince,
-		outcomes:       outcomes,
-		rejections:     rejections,
-		unqueued:       d.Database.UnqueuedTracks(),
-		now:            d.Now,
+		checks:     d.Sources.Checks,
+		signIn:     signInOf(d.Sources),
+		outcomes:   outcomes,
+		rejections: rejections,
+		unqueued:   d.Database.UnqueuedTracks(),
+		now:        d.Now,
 	}
 	if len(d.Sources.All()) == 0 || d.AudioStore == nil {
 		return m, nil
 	}
-	return m.startAcquisition(ctx, d, domain.Verification{YtDlp: ytDlpInstalled})
+	return m.startAcquisition(ctx, d, domain.Verification{YtDlp: d.Sources.YtDlpInstalled})
+}
+
+type neverSignedOut struct{}
+
+func (neverSignedOut) SignedOutSince(context.Context) (time.Time, bool) { return time.Time{}, false }
+
+func signInOf(sources ports.SourceOrder) ports.SignInReader {
+	if sources.SignIn == nil {
+		return neverSignedOut{}
+	}
+	return sources.SignIn
 }
 
 type YouTubeDownloader interface {
@@ -287,7 +281,8 @@ func innerTubeClient(ctx context.Context, d SourceDeps) (*http.Client, error) {
 func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 	cfg, transport := d.Settings, d.Transport
 	searcher := ytDlpSearcher(cfg, d.Now, d.Sleep)
-	var tiers ports.SourceOrder
+	tiers := ports.SourceOrder{YtDlpInstalled: searcher.Available(), SignIn: searcher}
+	probes := sourceProbes{ytDlp: searcher, ytDlpAvailable: tiers.YtDlpInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
 	switch {
 	case cfg.YtMusicEnabled:
 		innerTube, err := innerTubeClient(ctx, d)
@@ -298,6 +293,7 @@ func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 		if err != nil {
 			return ports.SourceOrder{}, fmt.Errorf("enable audio sources: build the ytmusic search client: %w", err)
 		}
+		probes.innerTube = songs
 		tiers.First = append(tiers.First, ytmsearch.NewSource(songs, searcher), youtubemusic.NewSource(searcher, songs))
 	default:
 		slog.InfoContext(ctx, "acquisition: ytmusic source disabled via YTMUSIC_ENABLED")
@@ -313,6 +309,7 @@ func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 	if len(tiers.All()) > 0 {
 		tiers.First = append([]ports.AudioSource{savedlink.MustNewSource(searcher, savedlink.NewHTTPPageReader(transport, cfg.AcquisitionFileHostPageTimeout))}, tiers.First...)
 	}
+	tiers.Checks = sourceChecks(probes)
 	return tiers, nil
 }
 
@@ -324,22 +321,22 @@ type sourceProbes struct {
 	ytDlpEnabled   bool
 }
 
-func sourceChecks(p sourceProbes) []service.Check {
+func sourceChecks(p sourceProbes) []ports.SourceCheck {
 	checks := ytDlpChecks(p)
 	if p.ytMusicEnabled && p.innerTube != nil {
-		checks = append(checks, service.Check{Name: string(ytmsearch.SourceName), Run: p.innerTube.Canary})
+		checks = append(checks, ports.SourceCheck{Name: string(ytmsearch.SourceName), Run: p.innerTube.Canary})
 	}
 	return checks
 }
 
-func ytDlpChecks(p sourceProbes) []service.Check {
+func ytDlpChecks(p sourceProbes) []ports.SourceCheck {
 	if p.ytDlp == nil || !p.ytDlpAvailable {
 		return nil
 	}
-	probe := func(source ytdlp.CanarySource) service.Check {
-		return service.Check{Name: source.Name, Run: func(ctx context.Context) error { return p.ytDlp.Canary(ctx, source) }}
+	probe := func(source ytdlp.CanarySource) ports.SourceCheck {
+		return ports.SourceCheck{Name: source.Name, Run: func(ctx context.Context) error { return p.ytDlp.Canary(ctx, source) }}
 	}
-	var checks []service.Check
+	var checks []ports.SourceCheck
 	if p.ytDlpEnabled {
 		checks = append(checks, probe(ytdlp.YouTubeCanary))
 	}
