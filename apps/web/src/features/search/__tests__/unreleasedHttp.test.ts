@@ -67,6 +67,20 @@ describe('an unreleased version', () => {
 
     expect(list.items[0]?.versions[0]).toMatchObject({ openUrl: null, audioLinks: [] });
   });
+
+  it('reads no length or date for a version sent without its extras', async () => {
+    const version = { ...unreleasedVersionFactory.build(), extras: undefined };
+    const { detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, {
+        ...unreleasedResponseFactory.build(),
+        items: [{ ...unreleasedItemFactory.build(), versions: [version] }],
+      }),
+    ]);
+
+    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
+
+    expect(list.items[0]?.versions[0]).toMatchObject({ durationSeconds: null, releaseDate: null });
+  });
 });
 
 describe('an unreleased track found by a search', () => {
