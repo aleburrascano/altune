@@ -7,6 +7,7 @@ API=$(cd "$HERE/.." && pwd)
 RUN_ID="migration-search-path-test-$$"
 IMAGE=postgres:17
 FAILURES=0
+. "$(dirname "$0")/postgres-ready-lib.sh"
 
 cleanup() {
     docker rm -fv "$RUN_ID" >/dev/null 2>&1
@@ -29,11 +30,7 @@ admin() {
 
 docker run -d --name "$RUN_ID" -e POSTGRES_PASSWORD=pw -p 127.0.0.1::5432 "$IMAGE" >/dev/null ||
     { echo "FAIL: could not start $IMAGE"; exit 1; }
-for _ in $(seq 1 60); do
-    admin -c 'SELECT 1' >/dev/null 2>&1 && break
-    sleep 1
-done
-admin -c 'SELECT 1' >/dev/null 2>&1 || { echo "FAIL: $IMAGE never became ready"; exit 1; }
+wait_for_postgres "$RUN_ID"
 
 PORT=$(docker port "$RUN_ID" 5432/tcp | head -1 | awk -F: '{print $NF}')
 URL="postgresql://tier_owner:pw@127.0.0.1:$PORT/tier"

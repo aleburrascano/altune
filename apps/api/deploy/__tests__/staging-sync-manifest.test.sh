@@ -8,6 +8,7 @@ FAILURES=0
 RUN_ID="staging-sync-manifest-test-$$"
 IMAGE=postgres:17
 WORK=$(mktemp -d)
+. "$(dirname "$0")/postgres-ready-lib.sh"
 MANIFEST="$HERE/staging-sync.tables"
 
 cleanup() {
@@ -24,13 +25,7 @@ start_postgres() {
     cp -r "$HERE/../migrations" "$WORK/migrations"
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw \
         -v "$WORK:/api" "$IMAGE" >/dev/null || exit 1
-    local attempt
-    for attempt in $(seq 1 60); do
-        docker exec "$RUN_ID" pg_isready -q -U postgres -h 127.0.0.1 && return 0
-        sleep 0.5
-    done
-    printf 'FAIL: postgres never became ready (%s tries)\n' "$attempt"
-    exit 1
+    wait_for_postgres "$RUN_ID"
 }
 
 migrate_fresh_database() {
