@@ -9,6 +9,6 @@ while IFS= read -r file; do
 done < <(git diff --cached --name-only --diff-filter=ACMR) >"$list"
 [ -s "$list" ] || exit 0
 rc=0
-bash scripts/check/check-file.sh --files-from "$list" || rc=$?
+bash scripts/check/check-file.sh --tier commit --files-from "$list" || rc=$?
 [ "$rc" != 2 ] || rc=1
 exit "$rc"

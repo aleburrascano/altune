@@ -34,6 +34,9 @@ run "$scratch/outside.go"; check 2 "a file outside the checkout is refused"
 run "$root/README.md"; check 2 "a file in another checkout is refused"
 run "$clone/README.md"; check 0 "a file nothing checks passes"
 [ -z "$OUT" ] || { echo "FAIL a file nothing checks prints nothing"; fail=1; }
+run --tier push "$clone/README.md"; check 2 "an unknown tier is a usage error"
+run --tier; check 2 "a tier with no name is a usage error"
+run --tier commit "$clone/README.md"; check 0 "the commit tier takes the same paths"
 
 go_dir=$clone/apps/api/zzcheckfileprobe
 go_file=$go_dir/probe.go
@@ -42,20 +45,34 @@ printf 'package zzcheckfileprobe\n\nfunc Before() {\n\n\tprintln("before")\n}\n'
 commit "go probe with an existing finding"
 printf '\nfunc Clean() int { return 1 }\n' >>"$go_file"
 run "$go_file"; check 0 "a clean Go edit passes next to an existing finding"
+run --tier commit "$go_file"; check 0 "a clean Go edit passes the commit tier next to an existing finding"
 printf '\nfunc After() {\n\n\tprintln("after")\n}\n' >>"$go_file"
-run "$go_file"; check 1 "a new Go format finding fails"
+run "$go_file"; check 0 "the edit tier leaves a new format finding in a file that was already unformatted to the commit tier"
+run --tier commit "$go_file"; check 1 "a new Go format finding fails the commit tier"
 expect_out "gofumpt" "the Go failure names the linter"
+
+tidy_go=$go_dir/tidy.go
+printf 'package zzcheckfileprobe\n\nfunc Tidy() int { return 1 }\n' >"$tidy_go"
+git -C "$clone" add "$tidy_go" && git -C "$clone" -c user.name=test -c user.email=test@example.com commit -q --no-verify -m "a gofumpt-formatted go file" -- "$tidy_go"
+printf '\nfunc Untidy() {\n\n\tprintln("untidy")\n}\n' >>"$tidy_go"
+run "$tidy_go"; check 1 "unformatting a formatted Go file fails at the edit"
+expect_out "gofumpt" "the edit format failure names gofumpt"
+expect_out "golangci-lint fmt" "the edit format failure gives the fix command"
+git -C "$clone" checkout -q -- "$tidy_go"
+
 printf 'package zzcheckfileprobe\n\nimport "os"\n\nfunc Before() {\n\n\tprintln("before")\n}\n\nfunc Clean() int { return 1 }\n\nfunc AfterType() { os.Remove("after") }\n' >"$go_file"
-run "$go_file"; check 1 "a new finding that needs type information fails at the edit"
+run "$go_file"; check 0 "a finding that needs type information is left to the commit tier, so the edit stays under a second"
+run --tier commit "$go_file"; check 1 "a new finding that needs type information fails the commit tier"
 expect_out "errcheck" "the type-aware failure names the linter"
 cache_dirs=$(find "$clone/.cache" -maxdepth 1 -name 'golangci-lint*' -exec basename {} \;)
 grep -qE '^golangci-lint-[0-9a-f]{16}$' <<<"$cache_dirs" || { echo "FAIL the Go lint did not use a cache folder keyed by the rules hash: $cache_dirs"; fail=1; }
 ! grep -qx golangci-lint <<<"$cache_dirs" || { echo "FAIL the Go lint used the cache folder shared by every rules version"; fail=1; }
 printf 'package zzcheckfileprobe\n\nfunc Broken() { undefinedCheckfileThing() }\n' >"$go_dir/broken.go"
 run "$go_dir/broken.go"; check 0 "Go that does not compile is left to the push stage"
+run --tier commit "$go_dir/broken.go"; check 0 "Go that does not compile is left to the push stage at commit too"
 cp "$go_file" "$scratch/probe.go.before"
 printf '\nfunc After() {\n\n\tprintln("after")\n}\n' >>"$go_file"
-run "$go_file"; check 1 "a new format finding still fails while the package does not compile"
+run --tier commit "$go_file"; check 1 "a new format finding still fails while the package does not compile"
 expect_out "gofumpt" "the fallback run names the linter"
 cp "$scratch/probe.go.before" "$go_file"
 rm -f "$go_dir/broken.go"
@@ -84,9 +101,10 @@ printf 'const unusedBefore = 1;\nexport const kept = 1;\n' >"$lint_file"
 printf 'export const   spaced = 1;\n' >"$format_file"
 commit "ts probes with an existing eslint error and existing bad formatting"
 printf 'export const added = 2;\n' >>"$lint_file"
-run "$lint_file"; check 0 "a clean TS edit passes next to an existing eslint error"
+run --tier commit "$lint_file"; check 0 "a clean TS edit passes next to an existing eslint error"
 printf 'const unusedAfter = 3;\n' >>"$lint_file"
-run "$lint_file"; check 1 "a new eslint error fails"
+run "$lint_file"; check 0 "eslint is left to the commit tier, so the edit stays under a second"
+run --tier commit "$lint_file"; check 1 "a new eslint error fails the commit tier"
 expect_out "unusedAfter" "the eslint failure names the variable"
 printf 'export const alsoAdded = 2;\n' >>"$format_file"
 run "$format_file"; check 0 "an edit to a file that was already unformatted passes"
@@ -147,7 +165,7 @@ expect_out "zzbatchb/b.go" "the list file failure names the file"
 run "$batch_a" "$clone/no/such/file.go" "$batch_b"; check 2 "a missing file among several is a usage error"
 expect_out "no/such/file.go: no such file" "the missing file is named"
 printf 'const unusedBatch = 4;\n' >>"$lint_file"
-run "$batch_a" "$lint_file" "$format_file"; check 1 "a finding in one of a Go file and two TS files fails"
+run --tier commit "$batch_a" "$lint_file" "$format_file"; check 1 "a finding in one of a Go file and two TS files fails"
 expect_out "zzCheckfileLint.ts" "the TS failure names the file with the finding"
 ! grep -qE '^check-file: .*zzCheckfileFormat\.ts.* fails' <<<"$OUT" || { echo "FAIL the failure names the TS file that passes"; printf '    %s\n' "$OUT"; fail=1; }
 printf 'package zzbatcha\n\nfunc doWork() int { return 2 }\n' >"${batch_a%/*}/vague.go"
@@ -165,8 +183,17 @@ cp "$root/scripts/check/lib.sh" "$clone/scripts/check/"
 OUT=$(cd "$clone" && CHECK_ROOT=$clone bash scripts/check/checks/staged-files.sh 2>&1); CODE=$?
 check 1 "the staged files with one finding fail the commit check"
 expect_out "zzbatchb/b.go" "the commit check names the staged file with the finding"
+typed_go=$go_dir/typed.go
+printf 'package zzcheckfileprobe\n\nimport "os"\n\nfunc RemoveUnchecked() { os.Remove("typed") }\n' >"$typed_go"
+run "$typed_go" "$lint_file"; check 0 "the edit tier passes a type-aware Go finding and an eslint finding"
+git -C "$clone" add "$typed_go" "$lint_file"
+OUT=$(cd "$clone" && CHECK_ROOT=$clone bash scripts/check/checks/staged-files.sh 2>&1); CODE=$?
+check 1 "the commit check fails the findings the edit tier leaves to it"
+expect_out "errcheck" "the commit check runs the type-aware Go linters the edit tier drops"
+expect_out "unusedBatch" "the commit check runs the eslint the edit tier drops"
 git -C "$clone" reset -q
-git -C "$clone" checkout -q -- "$batch_a" "$batch_b"
+rm -f "$typed_go"
+git -C "$clone" checkout -q -- "$batch_a" "$batch_b" "$lint_file"
 OUT=$(cd "$clone" && CHECK_ROOT=$clone bash scripts/check/checks/staged-files.sh 2>&1); CODE=$?
 check 0 "nothing staged passes the commit check"
 

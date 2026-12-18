@@ -1,13 +1,24 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-usage="usage: bash scripts/check/check-file.sh <path>...
-       bash scripts/check/check-file.sh --files-from <list-file>   one path per line, for lists too long for argv
-Runs this repo's fast checks on changed files, each tool once over all the files it applies to (one golangci-lint per Go module, one lintnames, one lintcomments, one eslint and one biome format per JS project).
+usage="usage: bash scripts/check/check-file.sh [--tier edit|commit] <path>...
+       bash scripts/check/check-file.sh [--tier edit|commit] --files-from <list-file>   one path per line, for lists too long for argv
+Runs this repo's per-file checks on changed files, each tool once over all the files it applies to.
+--tier edit (the default, what the editor hook runs after every edit; budget 1 second): gofumpt format (golangci-lint fmt) per Go module, lintnames, lintcomments, biome format per JS project, ast-grep, and biome lint on dashboard files.
+--tier commit (what the commit tier runs on the staged files): the edit checks plus the strict golangci-lint on lines changed since HEAD (or go vet in a module with no strict config) and eslint per JS project.
 Exit 0: clean, or nothing to check for these files (no output).
 Exit 1: a file fails a check (findings on stderr, naming the files).
 Exit 2: usage error, a missing file, or a file outside this checkout.
 Exit 3: a check could not run because a tool or dependency is missing (stderr says which)."
+
+tier=edit
+if [ "${1:-}" = --tier ]; then
+  case ${2:-} in
+    edit | commit) tier=$2 ;;
+    *) echo "$usage" >&2; exit 2 ;;
+  esac
+  shift 2
+fi
 
 paths=()
 if [ "${1:-}" = --files-from ]; then
@@ -159,6 +170,35 @@ go_lint() {
   [ "$rc" = 0 ] || return 1
 }
 
+formatted_at_head() {
+  local module=$1 file=$2 before
+  before=$(git show "HEAD:./$file" 2>/dev/null) || return 1
+  cmp -s <(printf '%s\n' "$before") <(printf '%s\n' "$before" | (cd "$module" && golangci-lint fmt --config .golangci.strict.yml --stdin 2>/dev/null))
+}
+
+go_format() {
+  local module=$1 file out unformatted=()
+  shift
+  bash "$root/scripts/runner/require-golangci.sh" 2>&1 || return 3
+  (cd "$module" && golangci-lint fmt --config .golangci.strict.yml --diff "${@#"$module"/}" >/dev/null 2>&1) && return 0
+  for file in "$@"; do
+    out=$(cd "$module" && golangci-lint fmt --config .golangci.strict.yml --diff "${file#"$module"/}" 2>&1) && continue
+    formatted_at_head "$module" "$file" || continue
+    unformatted+=("$file")
+    echo "$file: not formatted as gofumpt wants:"
+    printf '%s\n' "$out" | head -n 40
+  done
+  [ ${#unformatted[@]} -gt 0 ] || return 0
+  echo "Fix: (cd $module && golangci-lint fmt --config .golangci.strict.yml ${unformatted[*]#"$module"/})"
+  return 1
+}
+
+go_gofmt() {
+  local out
+  out=$(gofmt -l "$@" 2>&1)
+  [ -z "$out" ] || { printf '%s\n' "$out"; echo "Fix: gofmt -w $*"; return 1; }
+}
+
 go_vet() {
   local module=$1 pkg targets=()
   shift
@@ -218,6 +258,8 @@ run_job() {
   case $kind in
     go_lint) go_lint "$@" ;;
     go_vet) go_vet "$@" ;;
+    go_format) go_format "$@" ;;
+    go_gofmt) go_gofmt "$@" ;;
     comment_check) comment_check "$@" ;;
     name_check) name_check "$@" ;;
     js_check) js_check "$@" ;;
@@ -279,7 +321,11 @@ if [ ${#go_files[@]} -gt 0 ]; then
         esac
       done
       unset package_seen
-      if [ -f "$module/.golangci.strict.yml" ]; then
+      if [ "$tier" = edit ] && [ -f "$module/.golangci.strict.yml" ]; then
+        launch "gofumpt format (golangci-lint fmt)" "" "${module_files[$module]}" go_format "$module" "${module_rels[@]}"
+      elif [ "$tier" = edit ]; then
+        launch "gofmt" "" "${module_files[$module]}" go_gofmt "${module_rels[@]}"
+      elif [ -f "$module/.golangci.strict.yml" ]; then
         launch "golangci-lint (every strict linter, lines changed since HEAD)" "" "${module_files[$module]}" go_lint "$module" "$with_tests" "${packages[@]}"
       else
         launch "go vet" "" "${module_files[$module]}" go_vet "$module" "${packages[@]}"
@@ -304,7 +350,7 @@ biome_lint_check() {
 for project in "${!project_files[@]}"; do
   list="$work/js-${#names[@]}.txt"
   printf '%s' "${project_files[$project]}" >"$list"
-  launch "eslint" "" "${project_files[$project]}" js_check eslint "$project" "$list"
+  [ "$tier" = edit ] || launch "eslint" "" "${project_files[$project]}" js_check eslint "$project" "$list"
   launch "biome format" "" "${project_files[$project]}" js_check prettier "$project" "$list"
 done
 if [ ${#js_files[@]} -gt 0 ] && [ -f "$root/sgconfig.yml" ]; then
