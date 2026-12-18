@@ -10,7 +10,7 @@ Until ticket #4481 splits it, the module also serves the start page, the Favouri
 <SearchProvider ports={createSearchPorts(client, player)} playlistSheet={AddToPlaylistSheet}>
   <Route path={SEARCH_PATH} element={<SearchScreen />} />
   <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
-</SearchProvider>
+</SearchProvider>;
 ```
 
 The playlist sheet, the player behind `PlaybackPort` and the featuring page that shows `TopMatchButton` belong to other features. `src/web` passes them in, because a feature never imports another. When settings clears the history, `src/web` calls `searchHistoryChanged(queries)`, so the cached list is asked again without knowing how it is cached.
