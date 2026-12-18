@@ -55,7 +55,7 @@ private struct TrackBody: View {
                 imageURL: hit.imageURL
             ) {
                 HitControls(row: row, actions: model.rows)
-                ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
+                ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
                 if let save = row.save {
                     Text(save.explanation)
                         .textStyle(.label)

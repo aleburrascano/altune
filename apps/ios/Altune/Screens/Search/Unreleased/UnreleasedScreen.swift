@@ -54,7 +54,7 @@ private struct UnreleasedBody: View {
                 onSubmit: {},
                 onClear: { model.edit("") }
             )
-            ActionMessages(failure: model.actions.failure, notice: model.actions.notice)
+            ActionMessages(failure: model.actions.listFailure, notice: model.actions.notice)
             content
         }
     }

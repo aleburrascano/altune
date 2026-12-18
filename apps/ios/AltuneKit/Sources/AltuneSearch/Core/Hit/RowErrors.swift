@@ -11,6 +11,10 @@ struct RowErrors: Equatable, Sendable {
         shown.last?.message
     }
 
+    func message(for key: Key) -> String? {
+        shown.last { $0.key == key }?.message
+    }
+
     mutating func set(_ key: Key, _ message: String?) {
         shown.removeAll { $0.key == key }
         if let message { shown.append((key, message)) }

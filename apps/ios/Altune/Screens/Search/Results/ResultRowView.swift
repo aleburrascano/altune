@@ -15,9 +15,14 @@ struct ResultRowView: View {
     @Environment(\.rowAppeared) private var rowAppeared
 
     var body: some View {
-        HStack(spacing: 0) {
-            main
-            trailing
+        VStack(alignment: .leading, spacing: Tokens.Spacing._2xs) {
+            HStack(spacing: 0) {
+                main
+                trailing
+            }
+            if let error = row.error {
+                ErrorNotice(message: error)
+            }
         }
         .padding(.vertical, Tokens.Spacing.xs)
         .onAppear { rowAppeared() }

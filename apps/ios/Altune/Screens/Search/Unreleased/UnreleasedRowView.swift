@@ -24,6 +24,9 @@ struct UnreleasedRowView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 openLink
                 cardAction
+                if let error = row.error {
+                    ErrorNotice(message: error)
+                }
                 versionsButton
             }
             Spacer(minLength: 0)

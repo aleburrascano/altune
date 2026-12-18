@@ -32,8 +32,17 @@ public final class RowActions {
         self.originID = originID
     }
 
-    public var failure: String? {
+    package var failure: String? {
         errors.latest
+    }
+
+    public var listFailure: String? {
+        errors.message(for: .favoriteList)
+    }
+
+    package func error(for hit: Hit) -> String? {
+        errors.message(for: .save(hit.saveKey))
+            ?? hit.favoriteKey.flatMap { errors.message(for: .favorite($0)) }
     }
 
     public func row(for hit: Hit, at index: Int) -> ResultRowValue {
@@ -73,7 +82,8 @@ public final class RowActions {
                     : Strings.Search.Favorite.Add.label(title: hit.title),
                 isOn: isOn,
                 isEnabled: hit.favoriteKey != nil && !marks.isBusy(hit.favoriteKey),
-                isWorking: marks.isBusy(hit.favoriteKey))
+                isWorking: marks.isBusy(hit.favoriteKey)),
+            error: error(for: hit)
         )
     }
 
@@ -90,7 +100,8 @@ public final class RowActions {
     }
 
     public func unreleasedRow(_ hit: UnreleasedHit) -> UnreleasedRowValue {
-        let row = UnreleasedRowValue(hit)
+        let plain = UnreleasedRowValue(hit)
+        let row = plain.failing(error(for: plain.saveHit))
         return isSaving(row.saveHit) ? row.saving() : row
     }
 

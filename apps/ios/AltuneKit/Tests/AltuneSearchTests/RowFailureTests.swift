@@ -24,6 +24,52 @@ struct RowFailureTests {
         #expect(rows.failure == favouriteFailure)
     }
 
+    @Test("two failed saves each show their own error on their own row, not on the page")
+    func failuresShowOnTheirRows() async {
+        let rows = rig.rowActions()
+        let first = Fixture.track("t1")
+        let second = Fixture.track("t2")
+        let fine = Fixture.track("t3")
+        await rig.library.failAdding(titles: [first.title, second.title])
+
+        await rows.save(first)
+        await rows.save(second)
+
+        #expect(
+            rows.row(for: first, at: 0).error
+                == "Couldn't save. The server had a problem. Try again.")
+        #expect(
+            rows.row(for: second, at: 1).error
+                == "Couldn't save. The server had a problem. Try again.")
+        #expect(rows.row(for: fine, at: 2).error == nil)
+        #expect(rows.listFailure == nil)
+    }
+
+    @Test("an unreleased song whose save fails shows the error on its own row")
+    func unreleasedFailureOnItsRow() async {
+        let rows = rig.rowActions()
+        let leak = UnreleasedHit(
+            identityKey: "leak", title: "Leak", artistName: "Daft Punk",
+            audioLinks: [Fixture.source("leak")])
+        await rig.library.failAdding(titles: [rows.unreleasedRow(leak).saveHit.title])
+
+        await rows.save(rows.unreleasedRow(leak).saveHit)
+
+        #expect(
+            rows.unreleasedRow(leak).error == "Couldn't save. The server had a problem. Try again.")
+    }
+
+    @Test("a favourites list that cannot be read is the page's error, not a row's")
+    func listFailureOnThePage() async {
+        let rows = rig.rowActions()
+        await rig.favorites.failList(with: .timedOut)
+
+        await rows.loadFavorites()
+
+        #expect(rows.listFailure != nil)
+        #expect(rows.row(for: Fixture.track("t1"), at: 0).error == nil)
+    }
+
     @Test(
         "a retry the server does not need says why",
         arguments: [

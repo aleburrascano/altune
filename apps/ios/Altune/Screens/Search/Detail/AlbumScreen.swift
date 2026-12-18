@@ -112,6 +112,6 @@ private struct AlbumBody: View {
                 .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
         }
-        ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
+        ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
     }
 }

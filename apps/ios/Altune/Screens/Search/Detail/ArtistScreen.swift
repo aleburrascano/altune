@@ -49,7 +49,7 @@ private struct ArtistBody: View {
                         .foregroundStyle(palette.accentText)
                 }
                 FavoriteButton(row: model.rows.row(for: hit, at: 0), actions: model.rows)
-                ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
+                ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
             }
             HitListSection(
                 title: Strings.Search.Artist.TopTracks.title,

@@ -61,7 +61,7 @@ struct ResultsView: View {
             }
             FilterChips(
                 filters: model.chips, selected: model.filter, onSelect: { model.select($0) })
-            ActionMessages(failure: actions.failure, notice: actions.notice)
+            ActionMessages(failure: actions.listFailure, notice: actions.notice)
             switch model.filter {
             case .all:
                 AllResultsView(model: model, actions: actions)

@@ -34,6 +34,7 @@ public struct ResultRowValue: Equatable, Sendable, Identifiable {
     public let play: Play?
     public let save: Save?
     public let favorite: Favorite
+    public let error: String?
 }
 
 public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
@@ -47,6 +48,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public private(set) var card: UnreleasedCardState
     public let saveHit: Hit
     public let geniusURL: URL?
+    public private(set) var error: String?
 
     package static let minimumGroupedVersions = 2
 
@@ -84,6 +86,12 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         return hit.versions.enumerated().map {
             VersionRowValue(index: $0.offset, version: $0.element)
         }
+    }
+
+    func failing(_ error: String?) -> UnreleasedRowValue {
+        var row = self
+        row.error = error
+        return row
     }
 
     func saving() -> UnreleasedRowValue {

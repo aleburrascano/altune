@@ -13,6 +13,9 @@ struct HitControls: View {
             HStack(spacing: Tokens.Spacing.sm) { buttons }
             VStack(spacing: Tokens.Spacing.sm) { buttons }
         }
+        if let error = row.error {
+            ErrorNotice(message: error)
+        }
     }
 
     @ViewBuilder private var buttons: some View {
