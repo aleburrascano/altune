@@ -1,8 +1,3 @@
-import { createHttpDetailPort } from '@features/search/adapters/http/detailHttp';
-import { createHttpFavoritesPort } from '@features/search/adapters/http/favoritesHttp';
-import { createHttpLibraryPort } from '@features/search/adapters/http/libraryHttp';
-import { createHttpSearchPort } from '@features/search/adapters/http/searchHttp';
-import { createApiClient } from '@shared/apiClient';
 import { ContractError } from '@shared/failure';
 import {
   contentFetchFactory,
@@ -18,14 +13,14 @@ import {
   unreleasedSearchItemFactory,
   unreleasedSearchResponseFactory,
 } from '@testing/factories';
-import type { ScriptedReply } from '@testing/scriptedFetch';
-import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { acceptedReply, emptyReply, jsonReply } from '@testing/scriptedFetch';
+import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const CLOCK_MS = 1000;
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
-const BASE = 'https://api.example.com';
+const BASE = API_BASE;
 const SOURCE = { provider: 'deezer', externalId: 'a/1' };
 const PAGE_SIZE = 20;
 const OFFSET = 20;
@@ -33,23 +28,6 @@ const DURATION = 215.5;
 const OWNED_COUNT = 3;
 const MB_YEAR = 2019;
 const FAVORITES_TOTAL = 4;
-
-function wired(replies: readonly ScriptedReply[]) {
-  const script = scriptedFetch(replies);
-  const client = createApiClient(
-    { baseUrl: BASE },
-    {
-      fetch: script.fetch,
-      accessToken: () => Promise.resolve('tok'),
-      newCorrelationId: () => 'corr-1',
-    },
-  );
-  return { script, client };
-}
-
-function detailPort(client: ReturnType<typeof wired>['client']) {
-  return createHttpDetailPort(client, { now: () => CLOCK_MS });
-}
 
 describe('the search port over HTTP', () => {
   it('asks without saving history and reads the page, the owned fields and the sections', async () => {
@@ -70,9 +48,9 @@ describe('the search port over HTTP', () => {
       corrected_query: 'beatles',
       original_query: 'beatels',
     });
-    const { script, client } = wired([jsonReply(STATUS_OK, body)]);
+    const { script, search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
 
-    const page = await createHttpSearchPort(client).search({
+    const page = await search.search({
       q: 'first light',
       offset: OFFSET,
       limit: PAGE_SIZE,
@@ -104,14 +82,14 @@ describe('the search port over HTTP', () => {
       kind: 'podcast',
       extras: { owned_track_id: 'lib-1', owned_acquisition_status: 'paused' },
     };
-    const { client } = wired([
+    const { search } = httpSearchPorts([
       jsonReply(STATUS_OK, {
         ...discoverySearchResponseFactory.build(),
         results: [newerServerResult],
       }),
     ]);
 
-    const page = await createHttpSearchPort(client).search({
+    const page = await search.search({
       q: 'x',
       offset: 0,
       limit: PAGE_SIZE,
@@ -123,14 +101,14 @@ describe('the search port over HTTP', () => {
   });
 
   it('reads a playlist result as a playlist', async () => {
-    const { client } = wired([
+    const { search } = httpSearchPorts([
       jsonReply(STATUS_OK, {
         ...discoverySearchResponseFactory.build(),
         results: [searchResultFactory.build({ kind: 'playlist' })],
       }),
     ]);
 
-    const page = await createHttpSearchPort(client).search({
+    const page = await search.search({
       q: 'x',
       offset: 0,
       limit: PAGE_SIZE,
@@ -145,9 +123,9 @@ describe('the search port over HTTP', () => {
     const body = discoverySearchResponseFactory.build({
       results: [searchResultFactory.build({ image_url: 'javascript:alert(1)' })],
     });
-    const { client } = wired([jsonReply(STATUS_OK, body)]);
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
 
-    const page = await createHttpSearchPort(client).search({
+    const page = await search.search({
       q: 'x',
       offset: 0,
       limit: PAGE_SIZE,
@@ -159,9 +137,9 @@ describe('the search port over HTTP', () => {
   });
 
   it('refuses a reply that is not a search page, naming the field', async () => {
-    const { client } = wired([jsonReply(STATUS_OK, { query: 3 })]);
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, { query: 3 })]);
 
-    const failure = await createHttpSearchPort(client)
+    const failure = await search
       .search({ q: 'x', offset: 0, limit: PAGE_SIZE, searchId: null, kinds: [] })
       .catch((error: unknown) => error);
 
@@ -170,9 +148,9 @@ describe('the search port over HTTP', () => {
   });
 
   it('records a search in the history with its query', async () => {
-    const { script, client } = wired([emptyReply()]);
+    const { script, search } = httpSearchPorts([emptyReply()]);
 
-    await createHttpSearchPort(client).recordHistory('a b');
+    await search.recordHistory('a b');
 
     expect(script.requests[0]).toMatchObject({
       method: 'POST',
@@ -182,7 +160,7 @@ describe('the search port over HTTP', () => {
   });
 
   it('lists the last twenty searches', async () => {
-    const { script, client } = wired([
+    const { script, search } = httpSearchPorts([
       jsonReply(
         STATUS_OK,
         searchHistoryResponseFactory.build({
@@ -192,16 +170,16 @@ describe('the search port over HTTP', () => {
       ),
     ]);
 
-    const entries = await createHttpSearchPort(client).listHistory();
+    const entries = await search.listHistory();
 
     expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/search-history?limit=20`);
     expect(entries).toEqual([{ query: 'a b', executedAt: 'now' }]);
   });
 
   it('clears the history', async () => {
-    const { script, client } = wired([emptyReply()]);
+    const { script, search } = httpSearchPorts([emptyReply()]);
 
-    await createHttpSearchPort(client).clearHistory();
+    await search.clearHistory();
 
     expect(script.requests[0]).toMatchObject({
       method: 'DELETE',
@@ -210,21 +188,21 @@ describe('the search port over HTTP', () => {
   });
 
   it('asks for eight suggestions for what is typed', async () => {
-    const { script, client } = wired([
+    const { script, search } = httpSearchPorts([
       jsonReply(
         STATUS_OK,
         suggestResponseFactory.build({ suggestions: [suggestionFactory.build({ text: 'Ada' })] }),
       ),
     ]);
 
-    const suggestions = await createHttpSearchPort(client).suggest('ad a');
+    const suggestions = await search.suggest('ad a');
 
     expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/suggest?q=ad+a&limit=8`);
     expect(suggestions).toEqual([{ text: 'Ada', kind: 'artist' }]);
   });
 
   it('searches the unreleased tracks of every artist by the query', async () => {
-    const { script, client } = wired([
+    const { script, search } = httpSearchPorts([
       jsonReply(
         STATUS_OK,
         unreleasedSearchResponseFactory.build({
@@ -233,7 +211,7 @@ describe('the search port over HTTP', () => {
       ),
     ]);
 
-    const found = await createHttpSearchPort(client).searchUnreleased('lost demo');
+    const found = await search.searchUnreleased('lost demo');
 
     expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/unreleased/search?q=lost+demo`);
     expect(found.map((track) => [track.title, track.artistName])).toEqual([
@@ -242,19 +220,21 @@ describe('the search port over HTTP', () => {
   });
 
   it('reads an empty unreleased search as no tracks', async () => {
-    const { client } = wired([jsonReply(STATUS_OK, unreleasedSearchResponseFactory.build())]);
+    const { search } = httpSearchPorts([
+      jsonReply(STATUS_OK, unreleasedSearchResponseFactory.build()),
+    ]);
 
-    expect(await createHttpSearchPort(client).searchUnreleased('x')).toEqual([]);
+    expect(await search.searchUnreleased('x')).toEqual([]);
   });
 });
 
 describe('what each call asks for', () => {
   it('asks the first page of every kind with no offset or kinds', async () => {
-    const { script, client } = wired([
+    const { script, search } = httpSearchPorts([
       jsonReply(STATUS_OK, discoverySearchResponseFactory.build()),
     ]);
 
-    await createHttpSearchPort(client).search({
+    await search.search({
       q: 'dawn',
       offset: 0,
       limit: PAGE_SIZE,
@@ -268,11 +248,11 @@ describe('what each call asks for', () => {
   });
 
   it('joins several kinds with commas', async () => {
-    const { script, client } = wired([
+    const { script, search } = httpSearchPorts([
       jsonReply(STATUS_OK, discoverySearchResponseFactory.build()),
     ]);
 
-    await createHttpSearchPort(client).search({
+    await search.search({
       q: 'dawn',
       offset: 0,
       limit: PAGE_SIZE,
@@ -284,22 +264,22 @@ describe('what each call asks for', () => {
   });
 
   it('asks the related tracks of a track by its source', async () => {
-    const { script, client } = wired([jsonReply(STATUS_OK, contentFetchFactory.build())]);
+    const { script, detail } = httpSearchPorts([jsonReply(STATUS_OK, contentFetchFactory.build())]);
 
-    await detailPort(client).relatedTracks(SOURCE);
+    await detail.relatedTracks(SOURCE);
 
     expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/tracks/deezer/a%2F1/related`);
   });
 
   it('asks the content of an artist with fifty albums and ten top tracks', async () => {
-    const { script, client } = wired([
+    const { script, detail } = httpSearchPorts([
       jsonReply(STATUS_OK, {
         top_tracks: contentFetchFactory.build(),
         albums: contentFetchFactory.build(),
       }),
     ]);
 
-    await detailPort(client).artistContent(SOURCE);
+    await detail.artistContent(SOURCE);
 
     expect(script.requests[0]?.url).toBe(
       `${BASE}/v1/discovery/artists/deezer/a%2F1/content?albums_limit=50&tracks_limit=10`,
@@ -307,12 +287,11 @@ describe('what each call asks for', () => {
   });
 
   it('lists, adds and removes favourites at their own address', async () => {
-    const { script, client } = wired([
+    const { script, favorites } = httpSearchPorts([
       jsonReply(STATUS_OK, favoritesResponseFactory.build()),
       emptyReply(),
       emptyReply(),
     ]);
-    const port = createHttpFavoritesPort(client);
     const ref = {
       kind: 'track',
       title: 'T',
@@ -321,9 +300,9 @@ describe('what each call asks for', () => {
       source: null,
     } as const;
 
-    await port.list();
-    await port.add(ref);
-    await port.remove(ref);
+    await favorites.list();
+    await favorites.add(ref);
+    await favorites.remove(ref);
 
     expect(script.requests.map((request) => `${request.method ?? 'GET'} ${request.url}`)).toEqual([
       `GET ${BASE}/v1/discovery/favorites`,
@@ -333,9 +312,9 @@ describe('what each call asks for', () => {
   });
 
   it('sends the artwork of a favourite, and no source without an id', async () => {
-    const { script, client } = wired([emptyReply()]);
+    const { script, favorites } = httpSearchPorts([emptyReply()]);
 
-    await createHttpFavoritesPort(client).add({
+    await favorites.add({
       kind: 'album',
       title: 'Dawn',
       subtitle: 'Ada',
@@ -367,9 +346,9 @@ describe('what each call asks for', () => {
     'genius',
     'ytmusic',
   ])('sends the source of a favourite from %s', async (provider) => {
-    const { script, client } = wired([emptyReply()]);
+    const { script, favorites } = httpSearchPorts([emptyReply()]);
 
-    await createHttpFavoritesPort(client).add({
+    await favorites.add({
       kind: 'album',
       title: 'Dawn',
       subtitle: null,
@@ -381,9 +360,11 @@ describe('what each call asks for', () => {
   });
 
   it('saves a track with a POST to the tracks address', async () => {
-    const { script, client } = wired([jsonReply(STATUS_CREATED, trackDtoFactory.build())]);
+    const { script, library } = httpSearchPorts([
+      jsonReply(STATUS_CREATED, trackDtoFactory.build()),
+    ]);
 
-    await createHttpLibraryPort(client).addTrack({
+    await library.addTrack({
       title: 'T',
       artist: 'A',
       album: null,
@@ -406,11 +387,11 @@ describe('what each call asks for', () => {
 describe('the detail port over HTTP', () => {
   it('asks for the library tracks of an album by its identity key', async () => {
     const track = trackDtoFactory.build({ acquisition_status: 'failed' });
-    const { script, client } = wired([
+    const { script, detail } = httpSearchPorts([
       jsonReply(STATUS_OK, { items: [track], total: 1, has_more: false, limit: 100, offset: 0 }),
     ]);
 
-    const page = await detailPort(client).libraryTracks({
+    const page = await detail.libraryTracks({
       by: 'album',
       identityKey: 'album-key',
     });
@@ -420,19 +401,21 @@ describe('the detail port over HTTP', () => {
   });
 
   it('asks for the library tracks of an artist by its identity key', async () => {
-    const { script, client } = wired([
+    const { script, detail } = httpSearchPorts([
       jsonReply(STATUS_OK, { items: [], total: 0, has_more: false, limit: 100, offset: 0 }),
     ]);
 
-    await detailPort(client).libraryTracks({ by: 'artist', identityKey: 'artist-key' });
+    await detail.libraryTracks({ by: 'artist', identityKey: 'artist-key' });
 
     expect(script.requests[0]?.url).toContain('artist_key=artist-key');
   });
 
   it('encodes the ids in the path and maps a provider that is still working', async () => {
-    const { script, client } = wired([jsonReply(STATUS_OK, { items: [], status: 'pending' })]);
+    const { script, detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, { items: [], status: 'pending' }),
+    ]);
 
-    const list = await detailPort(client).albumTracks(SOURCE, {
+    const list = await detail.albumTracks(SOURCE, {
       title: 'Dawn',
       artist: null,
     });
@@ -444,9 +427,9 @@ describe('the detail port over HTTP', () => {
   });
 
   it('maps any other provider status, even a new one, to failed', async () => {
-    const { client } = wired([jsonReply(STATUS_OK, { items: [], status: 'brand_new' })]);
+    const { detail } = httpSearchPorts([jsonReply(STATUS_OK, { items: [], status: 'brand_new' })]);
 
-    const list = await detailPort(client).relatedTracks(SOURCE);
+    const list = await detail.relatedTracks(SOURCE);
 
     expect(list.outcome).toBe('failed');
   });
@@ -460,13 +443,13 @@ describe('the detail port over HTTP', () => {
       audio_links: [],
       versions: [{ title: 'Demo', label: 'Early demo', quality: 'low' }, { title: 'Final' }],
     };
-    const { script, client } = wired([
+    const { script, detail } = httpSearchPorts([
       jsonReply(STATUS_OK, { items: [item], pending: false }),
       jsonReply(STATUS_OK, { items: [], pending: true }),
     ]);
 
-    const filtered = await detailPort(client).artistUnreleased(SOURCE, 'Ada', 'lost');
-    await detailPort(client).artistUnreleased(SOURCE, 'Ada', '');
+    const filtered = await detail.artistUnreleased(SOURCE, 'Ada', 'lost');
+    await detail.artistUnreleased(SOURCE, 'Ada', '');
 
     expect(script.requests[0]?.url).toBe(
       `${BASE}/v1/discovery/artists/deezer/a%2F1/unreleased?name=Ada&q=lost`,
@@ -484,7 +467,7 @@ describe('the detail port over HTTP', () => {
   });
 
   it('reads the year and the featured artists only when the enrichment has content', async () => {
-    const { script, client } = wired([
+    const { script, detail } = httpSearchPorts([
       jsonReply(STATUS_OK, { has_content: true, year: 2019 }),
       jsonReply(STATUS_OK, { has_content: false, year: 2019 }),
       jsonReply(STATUS_OK, {
@@ -492,12 +475,11 @@ describe('the detail port over HTTP', () => {
         featured_artists: [{ name: 'Bo', role: 'featured' }],
       }),
     ]);
-    const port = detailPort(client);
     const lookup = { kind: 'track', title: 'Dawn', subtitle: 'Ada', mbid: 'mb-1' } as const;
 
-    expect((await port.releaseFacts(lookup)).year).toBe(MB_YEAR);
-    expect((await port.releaseFacts(lookup)).year).toBeNull();
-    expect((await port.credits(lookup)).featuredArtists).toEqual([
+    expect((await detail.releaseFacts(lookup)).year).toBe(MB_YEAR);
+    expect((await detail.releaseFacts(lookup)).year).toBeNull();
+    expect((await detail.credits(lookup)).featuredArtists).toEqual([
       { name: 'Bo', role: 'featured' },
     ]);
     expect(script.requests[0]?.url).toBe(
@@ -509,9 +491,9 @@ describe('the detail port over HTTP', () => {
   });
 
   it('sends a wrong-album report as an event with an id and a time', async () => {
-    const { script, client } = wired([emptyReply()]);
+    const { script, detail } = httpSearchPorts([emptyReply()], () => CLOCK_MS);
 
-    await detailPort(client).reportWrongAlbum({
+    await detail.reportWrongAlbum({
       eventId: 'event-1',
       searchId: 's-1',
       kind: 'track',
@@ -539,9 +521,9 @@ describe('the detail port over HTTP', () => {
   });
 
   it('leaves search_id out of a wrong-album report from a page that did not come from a search', async () => {
-    const { script, client } = wired([emptyReply()]);
+    const { script, detail } = httpSearchPorts([emptyReply()], () => CLOCK_MS);
 
-    await detailPort(client).reportWrongAlbum({
+    await detail.reportWrongAlbum({
       eventId: 'event-2',
       searchId: null,
       kind: 'track',
@@ -561,7 +543,7 @@ describe('the detail port over HTTP', () => {
 
 describe('the favourites and library ports over HTTP', () => {
   it('lists favourites, and skips one with an empty key', async () => {
-    const { client } = wired([
+    const { favorites } = httpSearchPorts([
       jsonReply(
         STATUS_OK,
         favoritesResponseFactory.build({
@@ -588,7 +570,7 @@ describe('the favourites and library ports over HTTP', () => {
       ),
     ]);
 
-    const list = await createHttpFavoritesPort(client).list();
+    const list = await favorites.list();
 
     expect(list.total).toBe(FAVORITES_TOTAL);
     expect(list.items).toEqual([
@@ -620,8 +602,7 @@ describe('the favourites and library ports over HTTP', () => {
   });
 
   it('adds and removes a favourite with the same body', async () => {
-    const { script, client } = wired([emptyReply(), emptyReply()]);
-    const port = createHttpFavoritesPort(client);
+    const { script, favorites } = httpSearchPorts([emptyReply(), emptyReply()]);
     const ref = {
       kind: 'track',
       title: 'First Light',
@@ -630,8 +611,8 @@ describe('the favourites and library ports over HTTP', () => {
       source: null,
     } as const;
 
-    await port.add(ref);
-    await port.remove(ref);
+    await favorites.add(ref);
+    await favorites.remove(ref);
 
     expect(script.requests.map((request) => request.method)).toEqual(['PUT', 'DELETE']);
     expect(script.requests[0]?.body).toEqual({
@@ -642,13 +623,12 @@ describe('the favourites and library ports over HTTP', () => {
   });
 
   it('sends the source of a favourite, and never the provider "unknown"', async () => {
-    const { script, client } = wired([emptyReply(), emptyReply(), emptyReply()]);
-    const port = createHttpFavoritesPort(client);
+    const { script, favorites } = httpSearchPorts([emptyReply(), emptyReply(), emptyReply()]);
     const base = { kind: 'album', title: 'Dawn', subtitle: null, imageUrl: null } as const;
 
-    await port.add({ ...base, source: { provider: 'deezer', externalId: '55' } });
-    await port.add({ ...base, source: { provider: 'unknown', externalId: '55' } });
-    await port.add({ ...base, source: { provider: 'nowhere', externalId: '55' } });
+    await favorites.add({ ...base, source: { provider: 'deezer', externalId: '55' } });
+    await favorites.add({ ...base, source: { provider: 'unknown', externalId: '55' } });
+    await favorites.add({ ...base, source: { provider: 'nowhere', externalId: '55' } });
 
     expect(script.requests[0]?.body).toEqual({
       kind: 'album',
@@ -662,14 +642,14 @@ describe('the favourites and library ports over HTTP', () => {
   });
 
   it('saves a track with its sources and reads back the new id and status', async () => {
-    const { script, client } = wired([
+    const { script, library } = httpSearchPorts([
       jsonReply(
         STATUS_CREATED,
         trackDtoFactory.build({ id: 'new-1', acquisition_status: 'pending' }),
       ),
     ]);
 
-    const saved = await createHttpLibraryPort(client).addTrack({
+    const saved = await library.addTrack({
       title: 'First Light',
       artist: 'Ada',
       album: null,
@@ -694,9 +674,9 @@ describe('the favourites and library ports over HTTP', () => {
   });
 
   it('retries a failed download by track id', async () => {
-    const { script, client } = wired([acceptedReply()]);
+    const { script, library } = httpSearchPorts([acceptedReply()]);
 
-    await createHttpLibraryPort(client).retryDownload('t/1');
+    await library.retryDownload('t/1');
 
     expect(script.requests[0]).toMatchObject({ method: 'POST' });
     expect(script.requests[0]?.url).toBe(`${BASE}/v1/tracks/t%2F1/retry`);
