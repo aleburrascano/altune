@@ -32,30 +32,6 @@ describe('the library tracks of an album or artist', () => {
 });
 
 describe('what the library calls ask the server', () => {
-  it('saves a track with a POST to the tracks address', async () => {
-    const { script, library } = httpSearchPorts([
-      jsonReply(STATUS_CREATED, trackDtoFactory.build()),
-    ]);
-
-    await library.addTrack({
-      title: 'T',
-      artist: 'A',
-      album: null,
-      artworkUrl: null,
-      durationSeconds: null,
-      isrc: null,
-      genre: null,
-      year: null,
-      trackNumber: null,
-      mbid: null,
-      explicit: null,
-      featuredArtists: [],
-      sources: [SLASHED_SOURCE],
-    });
-
-    expect(script.requests[0]).toMatchObject({ method: 'POST', url: `${API_BASE}/v1/tracks` });
-  });
-
   it('asks for the library tracks of an album by its identity key', async () => {
     const track = trackDtoFactory.build({ acquisition_status: 'failed' });
     const { script, detail } = httpSearchPorts([

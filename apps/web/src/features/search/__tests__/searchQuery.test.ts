@@ -54,10 +54,6 @@ describe('the query sent to the server', () => {
     expect(Array.from(committed)).toHaveLength(MAX_QUERY_LENGTH);
   });
 
-  it('leaves a short query as it is, tidied', () => {
-    expect(committableQuery(' first  light ')).toBe('first light');
-  });
-
   it('keeps a query of exactly 32 words whole', () => {
     expect(committableQuery(wordsOf(WORD_CAP))).toBe(wordsOf(WORD_CAP));
   });

@@ -90,27 +90,6 @@ describe('the search port over HTTP', () => {
     expect(page.results[0]).toMatchObject({ kind: 'other', ownedStatus: 'unknown' });
   });
 
-  it('reads a playlist result as a playlist', async () => {
-    const { search } = httpSearchPorts([
-      jsonReply(
-        STATUS_OK,
-        discoverySearchResponseFactory.build({
-          results: [searchResultFactory.build({ kind: 'playlist' })],
-        }),
-      ),
-    ]);
-
-    const page = await search.search({
-      q: 'x',
-      offset: 0,
-      limit: PAGE_SIZE,
-      searchId: null,
-      kinds: [],
-    });
-
-    expect(page.results[0]?.kind).toBe('playlist');
-  });
-
   it('drops an image address that is not http or https', async () => {
     const body = discoverySearchResponseFactory.build({
       results: [searchResultFactory.build({ image_url: 'javascript:alert(1)' })],

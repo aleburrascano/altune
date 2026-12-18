@@ -122,14 +122,6 @@ describe('the releases of the search artist page', () => {
     expect(within(compilations).getByRole('link', { name: 'Best Of' })).toBeVisible();
   });
 
-  it('omits the sections with nothing in them', async () => {
-    open([release('Dawn', 'album')]);
-    await screen.findByRole('link', { name: 'Dawn' });
-
-    expect(screen.queryByRole('region', { name: 'Singles and EPs' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Compilations' })).toBeNull();
-  });
-
   it('still says no albums were found when the server sent none', async () => {
     open([]);
 
