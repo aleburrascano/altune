@@ -21,6 +21,7 @@ import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { TrackSections } from '@features/search/view/detail/TrackSections';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { useEnrichment } from '@features/search/view/detail/useEnrichment';
+import type { SaveAllControl } from '@features/search/view/detail/useSaveAll';
 import { useSaveAll } from '@features/search/view/detail/useSaveAll';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
@@ -32,6 +33,7 @@ import {
   useDetailSettled,
 } from '@features/search/view/useDiscoverySignals';
 import { usePlayback } from '@features/search/view/usePlayback';
+import type { RowActions } from '@features/search/view/useRowActions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
@@ -42,6 +44,82 @@ import { useQuery } from '@tanstack/react-query';
 const ICON_PX = 18;
 const NO_PLAYABLE: readonly PlayTrack[] = [];
 const NO_TRACKS: readonly Hit[] = [];
+
+interface AlbumMarksProps {
+  explicit: boolean;
+  owned: string | null;
+}
+
+function AlbumMarks({ explicit, owned }: AlbumMarksProps) {
+  return (
+    <>
+      {explicit && (
+        <p>
+          <span className="pill">{strings.search.mark.explicit.status}</span>
+        </p>
+      )}
+      {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
+    </>
+  );
+}
+
+interface SaveAllButtonProps {
+  saveAll: SaveAllControl;
+  primary: boolean;
+}
+
+function SaveAllButton({ saveAll, primary }: SaveAllButtonProps) {
+  if (saveAll.saving) {
+    return (
+      <span className="pill busy hit-save">
+        <Icon name="retry" size={ICON_PX} />
+        {strings.search.save.saving.status}
+      </span>
+    );
+  }
+  if (saveAll.unsaved === 0) return null;
+  return (
+    <ActionButton
+      action="album-detail.tracks.save-all"
+      className={primary ? 'btn btn-primary' : 'btn'}
+      aria-label={strings.search.album.saveAll.label({ count: saveAll.unsaved })}
+      onAct={saveAll.saveAll}
+    >
+      <Icon name="download" size={ICON_PX} />
+      {strings.search.album.saveAll.action({ count: saveAll.unsaved })}
+    </ActionButton>
+  );
+}
+
+interface AlbumActionsProps {
+  hit: Hit;
+  actions: RowActions;
+  playable: readonly PlayTrack[];
+  saveAll: SaveAllControl;
+  onPlay: () => void;
+}
+
+function AlbumActions({ hit, actions, playable, saveAll, onPlay }: AlbumActionsProps) {
+  const nothingToPlay = playable.length === 0;
+  return (
+    <div className="detail-actions">
+      <ActionButton
+        action="album-detail.tracks.play-all"
+        className={nothingToPlay ? 'btn' : 'btn btn-primary'}
+        disabled={nothingToPlay}
+        onAct={onPlay}
+      >
+        <Icon name="play" size={ICON_PX} />
+        {nothingToPlay
+          ? strings.library.track.play.action
+          : strings.search.album.playAll.action({ count: playable.length })}
+      </ActionButton>
+      <SaveAllButton saveAll={saveAll} primary={nothingToPlay} />
+      <HitControls hit={hit} actions={actions} size="hero" />
+      {nothingToPlay && <p className="caption sx-wide">{strings.search.album.saveToPlay.body}</p>}
+    </div>
+  );
+}
 
 interface AlbumBodyProps {
   hit: Hit;
@@ -64,7 +142,6 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
     count: tracks.data?.items.length ?? 0,
   });
   const playable = tracks.data === undefined ? NO_PLAYABLE : playableTracks(tracks.data.items);
-  const owned = libraryCountText(hit);
   const enrichment = useEnrichment(hit);
   const saveAll = useSaveAll(hit, tracks.data?.items ?? NO_TRACKS);
   const originalYear = originalYearNote(hit, enrichment);
@@ -77,50 +154,18 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
         shape="square"
         backTo={backTo}
       >
-        {isExplicit(hit, enrichment) && (
-          <p>
-            <span className="pill">{strings.search.mark.explicit.status}</span>
-          </p>
-        )}
-        {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
+        <AlbumMarks explicit={isExplicit(hit, enrichment)} owned={libraryCountText(hit)} />
         <HitNotes hit={hit} variant="line" />
         <SourceLinks links={hit.links} />
-        <div className="detail-actions">
-          <ActionButton
-            action="album-detail.tracks.play-all"
-            className={playable.length === 0 ? 'btn' : 'btn btn-primary'}
-            disabled={playable.length === 0}
-            onAct={() => {
-              playback.play({ kind: 'library', tracks: playable });
-            }}
-          >
-            <Icon name="play" size={ICON_PX} />
-            {playable.length === 0
-              ? strings.library.track.play.action
-              : strings.search.album.playAll.action({ count: playable.length })}
-          </ActionButton>
-          {saveAll.saving && (
-            <span className="pill busy hit-save">
-              <Icon name="retry" size={ICON_PX} />
-              {strings.search.save.saving.status}
-            </span>
-          )}
-          {!saveAll.saving && saveAll.unsaved > 0 && (
-            <ActionButton
-              action="album-detail.tracks.save-all"
-              className={playable.length === 0 ? 'btn btn-primary' : 'btn'}
-              aria-label={strings.search.album.saveAll.label({ count: saveAll.unsaved })}
-              onAct={saveAll.saveAll}
-            >
-              <Icon name="download" size={ICON_PX} />
-              {strings.search.album.saveAll.action({ count: saveAll.unsaved })}
-            </ActionButton>
-          )}
-          <HitControls hit={hit} actions={actions} size="hero" />
-          {playable.length === 0 && (
-            <p className="caption sx-wide">{strings.search.album.saveToPlay.body}</p>
-          )}
-        </div>
+        <AlbumActions
+          hit={hit}
+          actions={actions}
+          playable={playable}
+          saveAll={saveAll}
+          onPlay={() => {
+            playback.play({ kind: 'library', tracks: playable });
+          }}
+        />
         {originalYear !== null && <p className="muted">{originalYear}</p>}
         {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
         <ActionMessages failure={null} notice={playback.notice ?? notice} />

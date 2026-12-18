@@ -5,6 +5,7 @@ import { viewOf } from '@features/search/core/searchView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import {
   useNextPageEvents,
+  useReportDegradedSearch,
   useReportQueryFailure,
 } from '@features/search/view/useDiscoverySignals';
 import { strings } from '@generated/strings';
@@ -61,16 +62,18 @@ export function useSearchPages(query: string): SearchPages {
   const first = pages[0];
   const scrolled = useNextPageEvents(pages.length, first?.searchId ?? null);
   useReportQueryFailure(results.error, 'search');
+  const view = viewOf({
+    query,
+    pending: results.isPending,
+    failed: results.isError,
+    pages: results.data?.pages,
+  });
+  useReportDegradedSearch(view === 'results' || view === 'empty' ? first : undefined);
   const failed = results.isFetchNextPageError;
   return {
     pages,
     first,
-    view: viewOf({
-      query,
-      pending: results.isPending,
-      failed: results.isError,
-      pages: results.data?.pages,
-    }),
+    view,
     error: results.error,
     retry: () => {
       void results.refetch();

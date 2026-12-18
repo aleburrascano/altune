@@ -105,19 +105,31 @@ export function hitLine(
   hit: Hit,
   guests: readonly FeaturedArtist[] = hit.kind === 'track' ? hit.featuredArtists : NO_GUESTS,
 ): string {
-  const parts: string[] = [kindLabel(hit.kind)];
-  if (hit.subtitle !== null && hit.subtitle !== '' && hit.kind !== 'artist') {
-    parts.push(withFeaturing(hit.subtitle, guests));
-  }
-  if (hit.kind === 'album' && hit.year !== null) parts.push(String(hit.year));
-  if (hit.kind === 'album' && hit.details.secondaryTypes !== null) {
-    parts.push(hit.details.secondaryTypes);
-  }
-  if (hit.details.disambiguation !== null && hit.details.disambiguation !== '') {
-    parts.push(hit.details.disambiguation);
-  }
-  return parts.join(' · ');
+  return [
+    kindLabel(hit.kind),
+    bylineOf(hit, guests),
+    ...albumFacts(hit),
+    textOrNone(hit.details.disambiguation),
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
 }
+
+function textOrNone(text: string | null): string | null {
+  return text === '' ? null : text;
+}
+
+function bylineOf(hit: Hit, guests: readonly FeaturedArtist[]): string | null {
+  const subtitle = textOrNone(hit.subtitle);
+  return subtitle === null || hit.kind === 'artist' ? null : withFeaturing(subtitle, guests);
+}
+
+function albumFacts(hit: Hit): readonly (string | null)[] {
+  if (hit.kind !== 'album') return NO_FACTS;
+  return [hit.year === null ? null : String(hit.year), hit.details.secondaryTypes];
+}
+
+const NO_FACTS: readonly (string | null)[] = [];
 
 export function hitKey(hit: Hit, index: number): string {
   const source = hit.sources[0];

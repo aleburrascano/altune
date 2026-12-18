@@ -2,7 +2,7 @@ import { parseFeaturedArtist } from '@features/search/adapters/http/readers';
 import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { FeaturedArtist } from '@features/search/core/hit';
 import type { EnrichmentLookup } from '@features/search/ports/searchPorts';
-import type { ApiClient } from '@shared/apiClient';
+import type { ApiClient, Fields } from '@shared/apiClient';
 import {
   fieldsOf,
   flagOf,
@@ -18,21 +18,44 @@ import { webUrlOrNull } from '@shared/ui';
 const NO_NAMES: readonly string[] = [];
 const NO_ARTISTS: readonly FeaturedArtist[] = [];
 
+type ReleaseContent = Omit<ReleaseFacts, 'ratingVotes' | 'degraded'>;
+
+const NO_RELEASE_CONTENT: ReleaseContent = {
+  year: null,
+  genres: NO_NAMES,
+  rating: null,
+  primaryType: null,
+  secondaryTypes: NO_NAMES,
+  artworkUrl: null,
+};
+
+function positiveOrNull(value: number | null): number | null {
+  return value !== null && value > 0 ? value : null;
+}
+
+function releaseContentOf(
+  fields: Fields,
+  year: number | null,
+  rating: number | null,
+): ReleaseContent {
+  return {
+    year,
+    genres: listOrNone(fields.genres, 'enrichment.genres', textOf),
+    rating,
+    primaryType: textOrNull(fields.primary_type, 'enrichment.primary_type'),
+    secondaryTypes: listOrNone(fields.secondary_types, 'enrichment.secondary_types', textOf),
+    artworkUrl: webUrlOrNull(textOrNull(fields.artwork_url, 'enrichment.artwork_url')),
+  };
+}
+
 function parseReleaseFacts(value: unknown): ReleaseFacts {
   const fields = fieldsOf(value, 'enrichment');
-  const year = numberOrNull(fields.year, 'enrichment.year');
+  const year = positiveOrNull(numberOrNull(fields.year, 'enrichment.year'));
   const has = flagOf(fields.has_content, 'enrichment.has_content');
-  const rating = numberOrNull(fields.rating, 'enrichment.rating');
+  const rating = positiveOrNull(numberOrNull(fields.rating, 'enrichment.rating'));
   return {
-    year: has && year !== null && year > 0 ? year : null,
-    genres: has ? listOrNone(fields.genres, 'enrichment.genres', textOf) : NO_NAMES,
-    rating: has && rating !== null && rating > 0 ? rating : null,
+    ...(has ? releaseContentOf(fields, year, rating) : NO_RELEASE_CONTENT),
     ratingVotes: numberOrNull(fields.rating_votes, 'enrichment.rating_votes') ?? 0,
-    primaryType: has ? textOrNull(fields.primary_type, 'enrichment.primary_type') : null,
-    secondaryTypes: has
-      ? listOrNone(fields.secondary_types, 'enrichment.secondary_types', textOf)
-      : NO_NAMES,
-    artworkUrl: has ? webUrlOrNull(textOrNull(fields.artwork_url, 'enrichment.artwork_url')) : null,
     degraded: flagOrNull(fields.degraded, 'enrichment.degraded') ?? false,
   };
 }

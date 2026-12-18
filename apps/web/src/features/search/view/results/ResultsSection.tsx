@@ -9,7 +9,7 @@ import {
   seeAllOffered,
   UNRELEASED_PREVIEW_COUNT,
 } from '@features/search/core/resultsFilter';
-import type { FilteredKind, ProviderNotice } from '@features/search/core/searchView';
+import type { FilteredKind, ProviderNotice, SearchView } from '@features/search/core/searchView';
 import {
   announcement,
   completenessOf,
@@ -31,7 +31,6 @@ import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { UnreleasedUnavailable } from '@features/search/view/unreleased/Unavailable';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import {
-  useReportDegradedSearch,
   useReportQueryFailure,
   useResultTap,
   useSearchEnd,
@@ -253,6 +252,30 @@ function KindResults({ kind, hits, next, actions, tap }: KindResultsProps) {
   );
 }
 
+interface ResultsStatusProps {
+  query: string;
+  view: SearchView;
+  pages: readonly SearchPage[];
+  announceVisibly: boolean;
+}
+
+function ResultsStatus({ query, view, pages, announceVisibly }: ResultsStatusProps) {
+  const first = pages[0];
+  return (
+    <>
+      <p aria-live="polite" className={announceVisibly ? 'caption num' : 'sr-only'}>
+        {announcement(view, first?.total ?? resultsOf(pages).length, completenessOf(first))}
+      </p>
+      {view === 'loading' && <Loading label={strings.search.results.loading.status} />}
+      {view === 'empty' && (
+        <div className="empty">
+          <p>{strings.search.results.noMatch.empty({ query })}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
 interface ResultsSectionProps {
   query: string;
 }
@@ -260,11 +283,11 @@ interface ResultsSectionProps {
 export function ResultsSection({ query }: ResultsSectionProps) {
   const { pages, first, view, error, retry, next } = useSearchPages(query);
   const [filter, setFilter] = useState<ResultsFilter>('all');
-  const { actions, failed, notice } = useRowActions(first?.searchId ?? null);
+  const searchId = first?.searchId ?? null;
+  const { actions, failed, notice } = useRowActions(searchId);
   const impressions = useImpressions(first, query);
   const tap = useResultTap(first);
-  useSearchEnd(first?.searchId ?? null);
-  useReportDegradedSearch(view === 'results' || view === 'empty' ? first : undefined);
+  useSearchEnd(searchId);
   const layout = layoutOf(view, filter, pages);
 
   if (view === 'error') {
@@ -282,15 +305,12 @@ export function ResultsSection({ query }: ResultsSectionProps) {
 
   return (
     <div ref={impressions} className="sx-results">
-      <p aria-live="polite" className={layout.announceVisibly ? 'caption num' : 'sr-only'}>
-        {announcement(view, first?.total ?? resultsOf(pages).length, completenessOf(first))}
-      </p>
-      {view === 'loading' && <Loading label={strings.search.results.loading.status} />}
-      {view === 'empty' && (
-        <div className="empty">
-          <p>{strings.search.results.noMatch.empty({ query })}</p>
-        </div>
-      )}
+      <ResultsStatus
+        query={query}
+        view={view}
+        pages={pages}
+        announceVisibly={layout.announceVisibly}
+      />
       <CorrectionNotice first={first} />
       {layout.providerNotice !== null && <ProviderNoticeBlock notice={layout.providerNotice} />}
       {layout.chips && <FilterChips value={filter} onChange={setFilter} />}
