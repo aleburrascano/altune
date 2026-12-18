@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -132,6 +133,27 @@ func applyMigrations(ctx context.Context, conn *pgx.Conn) error {
 		}
 	}
 	return nil
+}
+
+func RunMigration(t testing.TB, pool *pgxpool.Pool, name string) {
+	t.Helper()
+	dir, err := migrationsDir()
+	if err != nil {
+		t.Fatalf("find the migrations: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatalf("read the migration: %v", err)
+	}
+	acquired, err := pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatalf("acquire a connection for %s: %v", name, err)
+	}
+	conn := acquired.Hijack()
+	defer func() { _ = conn.Close(context.Background()) }()
+	if err := applyMigration(t.Context(), conn, string(raw)); err != nil {
+		t.Fatalf("apply %s: %v", name, err)
+	}
 }
 
 var noTransactionMarker = regexp.MustCompile(`(?mi)^[[:space:]]*--[[:space:]]*migrate:no-transaction[[:space:]]*$`)
