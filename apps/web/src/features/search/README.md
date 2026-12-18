@@ -13,6 +13,8 @@ Until ticket #4481 splits it, the module also serves the start page, the Favouri
 </SearchProvider>;
 ```
 
+The ports also carry the two browser powers the module uses: `newEventId`, which makes the `event_id` of a wrong-album report, and `watchVisibility`, which tells the screen when a result row is in view. The root wiring fills them with `crypto.randomUUID` and `IntersectionObserver`, and a test passes its own.
+
 The playlist sheet, the player behind `PlaybackPort` and the featuring page that shows `TopMatchButton` belong to other features. `src/web` passes them in, because a feature never imports another. When settings clears the history, `src/web` calls `searchHistoryChanged(queries)`, so the cached list is asked again without knowing how it is cached.
 
 ## Addresses

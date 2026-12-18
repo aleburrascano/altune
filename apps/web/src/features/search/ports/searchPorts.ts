@@ -116,10 +116,27 @@ export interface PlaylistSheetProps {
   readonly onClose: () => void;
 }
 
+export interface VisibilityEntry {
+  readonly isIntersecting: boolean;
+  readonly intersectionRatio: number;
+}
+
+export interface VisibilityWatch {
+  observe(element: Element): void;
+  disconnect(): void;
+}
+
+export type WatchVisibility = (
+  onChange: (entries: readonly VisibilityEntry[]) => void,
+  visibleFrom: number,
+) => VisibilityWatch;
+
 export interface SearchPorts {
   readonly search: SearchPort;
   readonly detail: DetailPort;
   readonly favorites: FavoritesPort;
   readonly library: LibraryPort;
   readonly playback: PlaybackPort;
+  readonly newEventId: () => string;
+  readonly watchVisibility: WatchVisibility;
 }

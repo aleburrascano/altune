@@ -408,7 +408,7 @@ describe('TrackScreen', () => {
       externalId: '100',
       resultSignature: 'sig-1',
     });
-    expect(reports[0]?.eventId).not.toBe('');
+    expect(reports[0]?.eventId).toBe('event-1');
   });
 
   it('sends the search id the page was opened from with the wrong-album report', async () => {

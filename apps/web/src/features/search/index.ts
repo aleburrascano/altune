@@ -14,6 +14,9 @@ export type {
   PlaylistSheetProps,
   SearchPort,
   SearchPorts,
+  VisibilityEntry,
+  VisibilityWatch,
+  WatchVisibility,
 } from '@features/search/ports/searchPorts';
 export { AlbumScreen } from '@features/search/view/AlbumScreen';
 export { ArtistScreen } from '@features/search/view/ArtistScreen';

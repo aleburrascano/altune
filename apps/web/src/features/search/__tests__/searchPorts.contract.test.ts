@@ -36,7 +36,7 @@ import {
 } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
-type Ports = Omit<SearchPorts, 'playback'>;
+type Ports = Pick<SearchPorts, 'search' | 'detail' | 'favorites' | 'library'>;
 
 interface FakePatch {
   readonly search?: Partial<SearchPort>;

@@ -40,6 +40,7 @@ export const PLAYER_NOTICE = 'Player coming soon';
 export function portsResolving(hit: Hit, patch: PortPatch = {}): SearchPorts {
   const base = fakeSearchPorts();
   return {
+    ...base,
     search: {
       ...base.search,
       search: () => Promise.resolve(pageOf({ results: [hit] })),

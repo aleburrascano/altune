@@ -1,9 +1,8 @@
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
-import { hitOf, pageOf } from '@testing/searchFakes';
-import type { FakeIntersection } from '@testing/telemetryFakes';
-import { installFakeIntersection, recordingTelemetry } from '@testing/telemetryFakes';
-import { act, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fakeVisibility, hitOf, pageOf } from '@testing/searchFakes';
+import { recordingTelemetry } from '@testing/telemetryFakes';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const PATH = '/search?q=first+light';
 const HALF = 0.5;
@@ -33,25 +32,25 @@ function page(searchId: string | null) {
   });
 }
 
-let intersection: FakeIntersection | null = null;
-
-afterEach(() => {
-  intersection?.restore();
-  intersection = null;
-});
-
 describe('search impressions', () => {
   it('sends one results_shown with a row per result once half of a result is in view', async () => {
-    intersection = installFakeIntersection();
+    const visibility = fakeVisibility();
     const { telemetry, events } = recordingTelemetry();
-    renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
+    renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(page('search-1')) },
+        { watchVisibility: visibility.watch },
+      ),
+      PATH,
+      telemetry,
+    );
     await screen.findByRole('heading', { name: 'Songs' });
 
     act(() => {
-      intersection?.reveal(HALF);
+      visibility.reveal(HALF);
     });
     act(() => {
-      intersection?.reveal(HALF);
+      visibility.reveal(HALF);
     });
 
     expect(events).toEqual([
@@ -70,48 +69,86 @@ describe('search impressions', () => {
   });
 
   it('sends nothing while less than half of every result is in view', async () => {
-    intersection = installFakeIntersection();
+    const visibility = fakeVisibility();
     const { telemetry, events } = recordingTelemetry();
-    renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
+    renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(page('search-1')) },
+        { watchVisibility: visibility.watch },
+      ),
+      PATH,
+      telemetry,
+    );
     await screen.findByRole('heading', { name: 'Songs' });
 
     act(() => {
-      intersection?.reveal(JUST_UNDER_HALF);
+      visibility.reveal(JUST_UNDER_HALF);
     });
 
     expect(events).toEqual([]);
   });
 
   it('watches only the search results, not the unreleased rows', async () => {
-    intersection = installFakeIntersection();
+    const visibility = fakeVisibility();
     const { telemetry } = recordingTelemetry();
-    renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
+    renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(page('search-1')) },
+        { watchVisibility: visibility.watch },
+      ),
+      PATH,
+      telemetry,
+    );
     await screen.findByRole('heading', { name: 'Songs' });
 
-    expect(intersection.observed().every((row) => row.matches('.sx-top, li.hit, li.sx-card'))).toBe(
+    expect(visibility.observed().every((row) => row.matches('.sx-top, li.hit, li.sx-card'))).toBe(
       true,
     );
-    expect(intersection.observed().length).toBeGreaterThan(0);
+    expect(visibility.observed().length).toBeGreaterThan(0);
   });
 
   it('sends nothing for a reply without a search id', async () => {
-    intersection = installFakeIntersection();
+    const visibility = fakeVisibility();
     const { telemetry, events } = recordingTelemetry();
-    renderSearch(portsWith({ search: () => Promise.resolve(page(null)) }), PATH, telemetry);
+    renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(page(null)) },
+        { watchVisibility: visibility.watch },
+      ),
+      PATH,
+      telemetry,
+    );
     await screen.findByRole('heading', { name: 'Songs' });
 
     act(() => {
-      intersection?.reveal(1);
+      visibility.reveal(1);
     });
 
     expect(events).toEqual([]);
   });
 
-  it('shows the results and sends nothing where the browser cannot watch visibility', async () => {
-    const { telemetry, events } = recordingTelemetry();
-    renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
+  it('keeps one watcher while the person types in the search box', async () => {
+    const visibility = fakeVisibility();
+    const { telemetry } = recordingTelemetry();
+    renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(page('search-1')) },
+        { watchVisibility: visibility.watch },
+      ),
+      PATH,
+      telemetry,
+    );
+    await screen.findByRole('heading', { name: 'Songs' });
+    const madeOnShow = visibility.watchersMade();
 
-    expect(await screen.findByRole('heading', { name: 'Songs' })).toBeInTheDocument();
-    expect(events).toEqual([]);
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Search for songs, albums and artists' }),
+      {
+        target: { value: 'first ligh' },
+      },
+    );
+
+    expect(madeOnShow).toBe(1);
+    expect(visibility.watchersMade()).toBe(1);
   });
 });

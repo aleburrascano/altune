@@ -1,4 +1,5 @@
 import type { Hit, SearchPage } from '@features/search/core/hit';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
 import type { ImpressionHit } from '@shared/telemetry';
 import {
   isVisible,
@@ -26,12 +27,13 @@ export function useImpressions(
   shownFilter: string,
 ): RefObject<HTMLDivElement> {
   const telemetry = useTelemetry();
+  const { watchVisibility } = useSearchPorts();
   const container = useRef<HTMLDivElement>(null);
   const emittedFor = useRef<string | null>(null);
 
   useEffect(() => {
     const root = container.current;
-    if (page === undefined || root === null || typeof IntersectionObserver === 'undefined') return;
+    if (page === undefined || root === null) return;
     const { searchId, results } = page;
     const idle = !shouldEmitImpression({
       searchId,
@@ -41,31 +43,28 @@ export function useImpressions(
     });
     if (idle || searchId === null) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visibleCount = entries.filter(
-          (entry) => entry.isIntersecting && isVisible(entry.intersectionRatio),
-        ).length;
-        const due = shouldEmitImpression({
-          searchId,
-          emittedFor: emittedFor.current,
-          resultCount: results.length,
-          visibleCount,
-        });
-        if (!due) return;
-        emittedFor.current = searchId;
-        recordImpression(telemetry, searchId, query, results.map(impressionOf));
-        observer.disconnect();
-      },
-      { threshold: [VISIBLE_FROM] },
-    );
+    const watch = watchVisibility((entries) => {
+      const visibleCount = entries.filter(
+        (entry) => entry.isIntersecting && isVisible(entry.intersectionRatio),
+      ).length;
+      const due = shouldEmitImpression({
+        searchId,
+        emittedFor: emittedFor.current,
+        resultCount: results.length,
+        visibleCount,
+      });
+      if (!due) return;
+      emittedFor.current = searchId;
+      recordImpression(telemetry, searchId, query, results.map(impressionOf));
+      watch.disconnect();
+    }, VISIBLE_FROM);
     root.querySelectorAll(RESULT_ROWS).forEach((row) => {
-      observer.observe(row);
+      watch.observe(row);
     });
     return () => {
-      observer.disconnect();
+      watch.disconnect();
     };
-  }, [page, query, shownFilter, telemetry]);
+  }, [page, query, shownFilter, telemetry, watchVisibility]);
 
   return container;
 }

@@ -1,4 +1,10 @@
-import type { PlaybackPort, SearchPorts } from '@features/search';
+import type {
+  PlaybackPort,
+  SearchPorts,
+  VisibilityEntry,
+  VisibilityWatch,
+  WatchVisibility,
+} from '@features/search';
 import {
   createHttpDetailPort,
   createHttpFavoritesPort,
@@ -22,7 +28,8 @@ import { scriptedFetch } from '@testing/scriptedFetch';
 
 export const API_BASE = 'https://api.example.com';
 
-export interface HttpSearchPorts extends Omit<SearchPorts, 'playback'> {
+export interface HttpSearchPorts
+  extends Pick<SearchPorts, 'search' | 'detail' | 'favorites' | 'library'> {
   readonly script: ScriptedFetch;
 }
 
@@ -225,6 +232,60 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       retryDownload: unscripted('library.retryDownload'),
     },
     playback: recordingPlayback(null).port,
+    newEventId: countingEventIds(),
+    watchVisibility: fakeVisibility().watch,
     ...overrides,
+  };
+}
+
+function countingEventIds(): () => string {
+  let made = 0;
+  return () => {
+    made += 1;
+    return `event-${String(made)}`;
+  };
+}
+
+interface Watcher {
+  readonly onChange: (entries: readonly VisibilityEntry[]) => void;
+  readonly elements: Set<Element>;
+}
+
+export interface FakeVisibility {
+  readonly watch: WatchVisibility;
+  observed(): Element[];
+  watchersMade(): number;
+  reveal(ratio: number): void;
+}
+
+export function fakeVisibility(): FakeVisibility {
+  const watchers = new Set<Watcher>();
+  let made = 0;
+  return {
+    watch: (onChange): VisibilityWatch => {
+      made += 1;
+      const watcher: Watcher = { onChange, elements: new Set() };
+      watchers.add(watcher);
+      return {
+        observe: (element) => {
+          watcher.elements.add(element);
+        },
+        disconnect: () => {
+          watchers.delete(watcher);
+        },
+      };
+    },
+    observed: () => [...watchers].flatMap((watcher) => [...watcher.elements]),
+    watchersMade: () => made,
+    reveal: (ratio) => {
+      for (const watcher of [...watchers]) {
+        watcher.onChange(
+          [...watcher.elements].map(() => ({
+            intersectionRatio: ratio,
+            isIntersecting: ratio > 0,
+          })),
+        );
+      }
+    },
   };
 }

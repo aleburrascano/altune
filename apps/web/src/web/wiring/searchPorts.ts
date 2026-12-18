@@ -1,5 +1,5 @@
 import type { Player } from '@features/playback';
-import type { SearchPorts } from '@features/search';
+import type { SearchPorts, VisibilityWatch, WatchVisibility } from '@features/search';
 import {
   createHttpDetailPort,
   createHttpFavoritesPort,
@@ -10,6 +10,24 @@ import type { ApiClient } from '@shared/apiClient';
 import { wallNow } from '@shared/timing';
 import { createSearchPlayback } from '@/web/wiring/playbackPorts';
 
+const UNWATCHED: VisibilityWatch = {
+  observe: () => undefined,
+  disconnect: () => undefined,
+};
+
+function watchIntersection(
+  onChange: Parameters<WatchVisibility>[0],
+  visibleFrom: number,
+): VisibilityWatch {
+  if (typeof IntersectionObserver === 'undefined') return UNWATCHED;
+  return new IntersectionObserver(
+    (entries) => {
+      onChange(entries);
+    },
+    { threshold: [visibleFrom] },
+  );
+}
+
 export function createSearchPorts(client: ApiClient, player: Player): SearchPorts {
   return {
     search: createHttpSearchPort(client),
@@ -17,5 +35,7 @@ export function createSearchPorts(client: ApiClient, player: Player): SearchPort
     favorites: createHttpFavoritesPort(client),
     library: createHttpLibraryPort(client),
     playback: createSearchPlayback(player),
+    newEventId: () => crypto.randomUUID(),
+    watchVisibility: watchIntersection,
   };
 }

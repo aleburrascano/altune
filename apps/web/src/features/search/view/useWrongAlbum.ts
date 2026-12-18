@@ -14,8 +14,8 @@ export interface WrongAlbumControl {
 }
 
 export function useWrongAlbum(hit: Hit): WrongAlbumControl {
-  const { detail } = useSearchPorts();
-  const [eventId] = useState(() => crypto.randomUUID());
+  const { detail, newEventId } = useSearchPorts();
+  const [eventId] = useState(newEventId);
   const searchId = useOriginId();
   const mutation = useMutation({
     mutationFn: () =>

@@ -3,16 +3,17 @@ import type { FavoriteEntry, SavedTrack } from '@features/search/core/hit';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import { hitOf, pageOf, recordingPlayback, unreleasedHitOf, versionOf } from '@testing/searchFakes';
-import type { FakeIntersection } from '@testing/telemetryFakes';
 import {
-  installFakeIntersection,
-  performedActions,
-  recordingTelemetry,
-  typesOf,
-} from '@testing/telemetryFakes';
+  fakeVisibility,
+  hitOf,
+  pageOf,
+  recordingPlayback,
+  unreleasedHitOf,
+  versionOf,
+} from '@testing/searchFakes';
+import { performedActions, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const UNRELEASED_FAILED = /Couldn't load unreleased songs\..*Try again\./;
 const HALF = 0.5;
@@ -58,13 +59,6 @@ function fullPage() {
     ],
   });
 }
-
-let intersection: FakeIntersection | null = null;
-
-afterEach(() => {
-  intersection?.restore();
-  intersection = null;
-});
 
 function firstPage() {
   return pageOf({
@@ -493,16 +487,19 @@ describe('the events the results send', () => {
   });
 
   it('sends search_ended with no_pick false when a result is picked', async () => {
-    intersection = installFakeIntersection();
+    const visibility = fakeVisibility();
     const { telemetry, events } = recordingTelemetry();
     const user = renderSearch(
-      portsWith({ search: () => Promise.resolve(firstPage()) }),
+      portsWith(
+        { search: () => Promise.resolve(firstPage()) },
+        { watchVisibility: visibility.watch },
+      ),
       PATH,
       telemetry,
     );
     await screen.findByRole('heading', { name: 'Songs' });
     act(() => {
-      intersection?.reveal(HALF);
+      visibility.reveal(HALF);
     });
 
     await user.click(screen.getByRole('link', { name: 'First Light' }));
