@@ -292,7 +292,7 @@ files:
   - apps/web/src/features/search/view/hit/ListSection.tsx
   - apps/web/src/features/search/view/unreleased/List.tsx
   - apps/web/src/features/search/view/unreleased/Rail.tsx
-  - apps/web/src/features/search/view/unreleased/Screen.tsx
+  - apps/web/src/features/search/view/detail/UnreleasedScreen.tsx
   - apps/web/src/features/search/view/unreleased/VersionsSheet.tsx
   - apps/web/src/features/settings/view/AppearanceSection.tsx
   - apps/web/src/features/settings/view/DangerSection.tsx
