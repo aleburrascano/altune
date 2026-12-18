@@ -113,7 +113,12 @@ public final class RowActions {
             let ref = FavoriteRef(
                 kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
                 source: hit.favoriteSource)
-            if adding { try await favorites.add(ref) } else { try await favorites.remove(ref) }
+            if !adding {
+                try await favorites.remove(ref)
+            } else if try await favorites.add(ref) == .full {
+                apply(hit, adding: false)
+                errors.set(.favorite(key), Strings.Search.Favorite.Full.failed)
+            }
         } catch {
             apply(hit, adding: !adding)
             errors.set(.favorite(key), Self.message(error, Strings.Search.Favorite.failed(reason:)))
@@ -132,7 +137,9 @@ public final class RowActions {
         do throws(RequestFailure) {
             if isRetry(hit), let ownership = hit.ownership {
                 signals.retryRequested(ownership.trackID)
-                try await library.retryDownload(trackID: ownership.trackID)
+                errors.set(
+                    .save(key),
+                    Self.message(try await library.retryDownload(trackID: ownership.trackID)))
             } else {
                 let saved = try await addTrack(hit, key: key)
                 signals.trackCreated(key, saved.id)
@@ -212,6 +219,17 @@ public final class RowActions {
                     imageURL: hit.imageURL))
         }
         favoriteEntries = entries
+    }
+
+    private static func message(_ outcome: RetryOutcome) -> String? {
+        switch outcome {
+        case .started:
+            return nil
+        case .notFailed:
+            return Strings.Download.Retry.NotFailed.failed
+        case .gone:
+            return Strings.Download.Retry.Gone.failed
+        }
     }
 
     private static func message(

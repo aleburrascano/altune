@@ -161,7 +161,7 @@ struct OpenAPIDetailServerTests {
     @Test(
         "a detail call that is refused is a failure of the kind the status says",
         arguments: [
-            (404, RequestFailure.refused(.notFound)), (500, .refused(.server)), (504, .timedOut),
+            (500, RequestFailure.refused(.server)), (504, .timedOut),
         ]
     )
     func detailRefusals(status: Int, failure: RequestFailure) async {
@@ -201,7 +201,7 @@ struct OpenAPIDetailServerTests {
             kind: .track, title: "Song", subtitle: nil,
             imageURL: URL(string: "https://img.altune.test/1.jpg"))
 
-        try await servers(transport).favorites.add(ref)
+        _ = try await servers(transport).favorites.add(ref)
         try await servers(transport).favorites.remove(ref)
 
         let sent = transport.requests
@@ -217,16 +217,16 @@ struct OpenAPIDetailServerTests {
         #expect(sent[0].body == sent[1].body)
     }
 
-    @Test("a favourite the server refuses is a failure")
+    @Test("a favourite the server cannot store is a failure")
     func favouriteRefused() async {
-        let transport = StubTransport(status: 409, json: "{}")
+        let transport = StubTransport(status: 500, json: "{}")
 
         let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).favorites.add(
                 FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         }
 
-        #expect(result == .refused(.conflict))
+        #expect(result == .refused(.server))
     }
 
     @Test(
@@ -282,26 +282,53 @@ struct OpenAPIDetailServerTests {
     func retryDownload() async throws {
         let transport = StubTransport(status: 202, json: "")
 
-        try await servers(transport).library.retryDownload(trackID: "a b")
+        let outcome = try await servers(transport).library.retryDownload(trackID: "a b")
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
         #expect(sent.path == "/v1/tracks/a%20b/retry")
+        #expect(outcome == .started)
     }
 
-    @Test("a retry the server will not take says that it is not allowed right now")
-    func retryConflict() async {
-        let transport = StubTransport(status: 409, json: "{}")
+    @Test(
+        "a retry of a track that is not failed or no longer there says so",
+        arguments: [(409, RetryOutcome.notFailed), (404, .gone)]
+    )
+    func retryRefused(status: Int, outcome: RetryOutcome) async throws {
+        let transport = StubTransport(status: status, json: "{}")
 
-        let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).library.retryDownload(trackID: "u1")
-        }
+        let answer = try await servers(transport).library.retryDownload(trackID: "u1")
 
-        #expect(result == .refused(.conflict))
+        #expect(answer == outcome)
     }
 }
 
 extension OpenAPIDetailServerTests {
+    @Test("an album, related tracks or artist the source does not serve is a list that failed")
+    func detailNotServed() async throws {
+        let transport = StubTransport(status: 404, json: "{}")
+        let detail = servers(transport).detail
+
+        let album = try await detail.albumTracks(
+            of: source, hint: AlbumHint(title: "A", artist: nil))
+        let related = try await detail.relatedTracks(of: source)
+        let artist = try await detail.artistContent(of: source)
+
+        #expect(album == HitList(items: [], outcome: .failed))
+        #expect(related == HitList(items: [], outcome: .failed))
+        #expect(artist == ArtistContent(topTracks: album, albums: album))
+    }
+
+    @Test("a favourite the server refuses as a conflict means the favourites are full")
+    func favouritesFull() async throws {
+        let transport = StubTransport(status: 409, json: "{}")
+
+        let outcome = try await servers(transport).favorites.add(
+            FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
+
+        #expect(outcome == .full)
+    }
+
     @Test("artist albums carry their record type, and a missing or empty one reads unknown")
     func artistAlbumRecordTypes() async throws {
         let albums = ["single", "ep", "compilation", "album", ""].enumerated().map {

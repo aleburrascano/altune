@@ -59,13 +59,24 @@ public protocol DetailServer: Sendable {
     func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure)
 }
 
+public enum FavoriteAddOutcome: Equatable, Sendable {
+    case added
+    case full
+}
+
+public enum RetryOutcome: Equatable, Sendable {
+    case started
+    case notFailed
+    case gone
+}
+
 public protocol FavoritesServer: Sendable {
     func list() async throws(RequestFailure) -> FavoriteList
-    func add(_ ref: FavoriteRef) async throws(RequestFailure)
+    func add(_ ref: FavoriteRef) async throws(RequestFailure) -> FavoriteAddOutcome
     func remove(_ ref: FavoriteRef) async throws(RequestFailure)
 }
 
 public protocol LibraryServer: Sendable {
     func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack
-    func retryDownload(trackID: String) async throws(RequestFailure)
+    func retryDownload(trackID: String) async throws(RequestFailure) -> RetryOutcome
 }

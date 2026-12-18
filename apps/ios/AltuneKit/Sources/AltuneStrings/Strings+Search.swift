@@ -143,6 +143,7 @@ extension Strings.Search.Fact.Year {
 extension Strings.Search.Favorite {
     public enum Add {}
     public enum Added {}
+    public enum Full {}
     public enum Remove {}
     public static func failed(reason: String) -> String {
         "Couldn't favourite. \(reason) Try again."
@@ -158,6 +159,10 @@ extension Strings.Search.Favorite.Add {
 
 extension Strings.Search.Favorite.Added {
     public static let status = "Favourited"
+}
+
+extension Strings.Search.Favorite.Full {
+    public static let failed = "Your favourites are full. Remove one to add another."
 }
 
 extension Strings.Search.Favorite.Remove {
@@ -290,8 +295,4 @@ extension Strings.Search.Ownership.Download {
 
 extension Strings.Search.Ownership.Ready {
     public static let status = "In your library."
-}
-
-extension Strings.Search.Ownership.Saving {
-    public static let status = "Downloading to your library…"
 }

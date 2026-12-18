@@ -23,8 +23,8 @@ struct FavoriteSourceWireTests {
             kind: .album, title: "A", subtitle: nil, imageURL: nil,
             source: HitSource(provider: "unknown", externalID: "42"))
 
-        try await servers(transport).favorites.add(known)
-        try await servers(transport).favorites.add(unknown)
+        _ = try await servers(transport).favorites.add(known)
+        _ = try await servers(transport).favorites.add(unknown)
 
         let bodies = try transport.requests.map {
             try #require(
@@ -43,7 +43,7 @@ struct FavoriteSourceWireTests {
         }
         let ref = FavoriteRef(kind: .playlist, title: "Mix", subtitle: nil, imageURL: nil)
 
-        try await servers(transport).favorites.add(ref)
+        _ = try await servers(transport).favorites.add(ref)
 
         let body = try #require(transport.requests.first?.body)
         let sent = try #require(

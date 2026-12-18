@@ -1,3 +1,7 @@
+extension Strings.Search.Ownership.Saving {
+    public static let status = "Downloading to your library…"
+}
+
 extension Strings.Search.Query {
     public enum Clear {}
     public static let placeholder = "Search songs, albums, artists"
@@ -292,8 +296,4 @@ extension Strings.Search.Unreleased.Looking {
 
 extension Strings.Search.Unreleased.NoRelease {
     public static let status = "Release date not known"
-}
-
-extension Strings.Search.Unreleased.OffStreaming {
-    public static let status = "Not on streaming services"
 }

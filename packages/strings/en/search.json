@@ -966,5 +966,10 @@
     },
     "platforms": ["web"],
     "why": "Only the web hit line joins several artist names into one text"
+  },
+  "search.favorite.full.failed": {
+    "text": "Your favourites are full. Remove one to add another.",
+    "platforms": ["ios"],
+    "why": "The web favourite button does not read the full answer yet"
   }
 }

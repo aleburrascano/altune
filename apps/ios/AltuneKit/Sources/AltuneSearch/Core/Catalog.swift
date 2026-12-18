@@ -108,6 +108,8 @@ public enum ProviderOutcome: Equatable, Sendable {
 }
 
 public struct HitList: Equatable, Sendable {
+    package static let unserved = HitList(items: [], outcome: .failed)
+
     public let items: [Hit]
     public let outcome: ProviderOutcome
 

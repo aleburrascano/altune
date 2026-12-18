@@ -176,7 +176,9 @@ struct CannedFavoritesServer: FavoritesServer {
             ], total: 1)
     }
 
-    func add(_ ref: FavoriteRef) async throws(RequestFailure) {}
+    func add(_ ref: FavoriteRef) async throws(RequestFailure) -> FavoriteAddOutcome {
+        .added
+    }
 
     func remove(_ ref: FavoriteRef) async throws(RequestFailure) {}
 }
@@ -186,5 +188,7 @@ struct CannedLibraryServer: LibraryServer {
         SavedTrack(id: "saved", status: .pending)
     }
 
-    func retryDownload(trackID: String) async throws(RequestFailure) {}
+    func retryDownload(trackID: String) async throws(RequestFailure) -> RetryOutcome {
+        .started
+    }
 }

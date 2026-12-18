@@ -17,20 +17,30 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(provider: source.provider, externalId: source.externalID),
             query: .init(artist: hint.artist, title: hint.title)
         )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryAlbumsProviderExternalIdTracks(input).ok.body.json
+        do throws(RequestFailure) {
+            let wire = try await api.call {
+                try await api.client.getV1DiscoveryAlbumsProviderExternalIdTracks(input).ok.body
+                    .json
+            }
+            return WireMapping.hitList(wire)
+        } catch .refused(.notFound) {
+            return .unserved
         }
-        return WireMapping.hitList(wire)
     }
 
     func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input(
             path: .init(provider: source.provider, externalId: source.externalID)
         )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryTracksProviderExternalIdRelated(input).ok.body.json
+        do throws(RequestFailure) {
+            let wire = try await api.call {
+                try await api.client.getV1DiscoveryTracksProviderExternalIdRelated(input).ok.body
+                    .json
+            }
+            return WireMapping.hitList(wire)
+        } catch .refused(.notFound) {
+            return .unserved
         }
-        return WireMapping.hitList(wire)
     }
 
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
@@ -38,8 +48,14 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(provider: source.provider, externalId: source.externalID),
             query: .init(albumsLimit: Self.artistAlbumsLimit, tracksLimit: Self.artistTracksLimit)
         )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryArtistsProviderExternalIdContent(input).ok.body.json
+        let wire: Wire.ArtistContentResponseDTO
+        do throws(RequestFailure) {
+            wire = try await api.call {
+                try await api.client.getV1DiscoveryArtistsProviderExternalIdContent(input).ok.body
+                    .json
+            }
+        } catch .refused(.notFound) {
+            return ArtistContent(topTracks: .unserved, albums: .unserved)
         }
         return ArtistContent(
             topTracks: WireMapping.hitList(wire.topTracks),

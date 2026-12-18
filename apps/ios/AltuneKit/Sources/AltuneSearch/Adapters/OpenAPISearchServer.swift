@@ -92,9 +92,14 @@ struct OpenAPIFavoritesServer: FavoritesServer {
         return FavoriteList(entries: entries, total: wire.total)
     }
 
-    func add(_ ref: FavoriteRef) async throws(RequestFailure) {
+    func add(_ ref: FavoriteRef) async throws(RequestFailure) -> FavoriteAddOutcome {
         let input = Operations.PutV1DiscoveryFavorites.Input(body: .json(Self.body(ref)))
-        _ = try await api.call { try await api.client.putV1DiscoveryFavorites(input).ok }
+        do throws(RequestFailure) {
+            _ = try await api.call { try await api.client.putV1DiscoveryFavorites(input).ok }
+            return .added
+        } catch .refused(.conflict) {
+            return .full
+        }
     }
 
     func remove(_ ref: FavoriteRef) async throws(RequestFailure) {
@@ -141,9 +146,16 @@ struct OpenAPILibraryServer: LibraryServer {
         return SavedTrack(id: wire.id, status: WireMapping.status(wire.acquisitionStatus))
     }
 
-    func retryDownload(trackID: String) async throws(RequestFailure) {
+    func retryDownload(trackID: String) async throws(RequestFailure) -> RetryOutcome {
         let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID))
-        _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
+        do throws(RequestFailure) {
+            _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
+            return .started
+        } catch .refused(.conflict) {
+            return .notFailed
+        } catch .refused(.notFound) {
+            return .gone
+        }
     }
 
     private static func body(_ track: NewTrack) -> Wire.CreateTrackRequest {

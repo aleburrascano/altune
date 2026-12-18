@@ -1,3 +1,7 @@
+extension Strings.Search.Unreleased.OffStreaming {
+    public static let status = "Not on streaming services"
+}
+
 extension Strings.Search.Unreleased.Open {
     public static func label(title: String, host: String) -> String {
         "Open \(title) on \(host)"
