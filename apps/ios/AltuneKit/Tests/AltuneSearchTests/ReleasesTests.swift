@@ -3,8 +3,8 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
-struct ReleaseSectionsTests {
+@Suite("An artist's releases are grouped by type", .timeLimit(.minutes(1)))
+struct ReleasesTests {
     private func release(_ id: String, _ type: RecordType) -> Hit {
         Hit(
             kind: .album, title: "Release \(id)", favoriteKey: "fav-\(id)",

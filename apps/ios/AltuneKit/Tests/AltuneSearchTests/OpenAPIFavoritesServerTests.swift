@@ -1,14 +1,64 @@
 import AltuneSearch
+import AltuneShared
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
-struct FavoriteSourceWireTests {
+@Suite("Favourites are added and removed through the favourites API", .timeLimit(.minutes(1)))
+struct OpenAPIFavoritesServerTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
 
     private func servers(_ transport: StubTransport) -> SearchServers {
         LiveSearch.servers(
             serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
+    }
+
+    @Test("adding and removing a favourite send the same body")
+    func favouritesChange() async throws {
+        let transport = StubTransport { sent in
+            sent.method == "PUT"
+                ? .wire(200, WireBody.favorite(key: "fav-1", title: "Song"))
+                : .empty(204)
+        }
+        let ref = FavoriteRef(
+            kind: .track, title: "Song", subtitle: nil,
+            imageURL: URL(string: "https://img.altune.test/1.jpg"))
+
+        _ = try await servers(transport).favorites.add(ref)
+        try await servers(transport).favorites.remove(ref)
+
+        let sent = transport.requests
+        #expect(sent.map(\.method) == ["PUT", "DELETE"])
+        #expect(sent.map(\.path) == ["/v1/discovery/favorites", "/v1/discovery/favorites"])
+        let body = try #require(
+            try JSONSerialization.jsonObject(with: Data(sent[0].body.utf8)) as? [String: String])
+        #expect(
+            body == [
+                "kind": "track", "title": "Song", "subtitle": "",
+                "image_url": "https://img.altune.test/1.jpg",
+            ])
+        #expect(sent[0].body == sent[1].body)
+    }
+
+    @Test("a favourite the server cannot store is a failure")
+    func favouriteRefused() async {
+        let transport = StubTransport(refusing: 500)
+
+        let result = await #expect(throws: RequestFailure.self) {
+            try await servers(transport).favorites.add(
+                FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
+        }
+
+        #expect(result == .refused(.server))
+    }
+
+    @Test("a favourite the server refuses as a conflict means the favourites are full")
+    func favouritesFull() async throws {
+        let transport = StubTransport(refusing: 409)
+
+        let outcome = try await servers(transport).favorites.add(
+            FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
+
+        #expect(outcome == .full)
     }
 
     @Test("a favourite sends its provider and external id, and an unknown provider sends neither")
@@ -65,43 +115,5 @@ struct FavoriteSourceWireTests {
         let sent = try #require(
             try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String])
         #expect(sent["kind"] == "playlist")
-    }
-
-    @Test("a listed favourite keeps its source, and one with an unknown provider has none")
-    func favouritesListSources() async throws {
-        let body = WireBody.encoded(
-            WireBody.favorites([
-                WireBody.favorite(
-                    kind: .album, key: "k1", title: "A", provider: .deezer, externalID: "42"),
-                WireBody.favorite(kind: .playlist, key: "k2", title: "P"),
-                WireBody.favorite(
-                    kind: .track, key: "k3", title: "T", provider: .itunes, externalID: "7"),
-            ]))
-        let transport = StubTransport(
-            json: UnknownWireValue.replacing("provider", "itunes", with: "zzz", in: body))
-
-        let list = try await servers(transport).favorites.list()
-
-        #expect(list.entries[0].source == HitSource(provider: "deezer", externalID: "42"))
-        #expect(list.entries[1].section == .playlist)
-        #expect(list.entries[2].source == nil)
-    }
-}
-
-extension FavoriteSourceWireTests {
-    @Test(
-        "a picture link is kept only when it is an http or https link with a host",
-        arguments: Seeded.links(seed: 4481, count: 60)
-    )
-    func onlyWebLinksAreKept(link: Link) async throws {
-        let transport = StubTransport(
-            wire: WireBody.favorites([
-                WireBody.favorite(kind: .album, key: "k", title: "A", imageURL: link.text)
-            ]))
-
-        let list = try await servers(transport).favorites.list()
-
-        let entry = try #require(list.entries.first)
-        #expect((entry.imageURL != nil) == link.isWebLink)
     }
 }

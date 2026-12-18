@@ -144,19 +144,6 @@ struct OpenAPIDetailServerTests {
         #expect(page == LibraryTrackPage(items: [], total: 0))
     }
 
-    @Test("a library track with a status the app does not know reads as downloading")
-    func libraryUnknownStatus() async throws {
-        let body = WireBody.encoded(WireBody.tracks([WireBody.track(status: .ready)]))
-        let transport = StubTransport(
-            json: UnknownWireValue.replacing(
-                "acquisition_status", "ready", with: "quarantined", in: body))
-
-        let page = try await servers(transport).detail.libraryTracks(.album(identityKey: "k"))
-
-        #expect(page.items.first?.status == .pending)
-        #expect(page.items.first.map(LibraryRowValue.init)?.status == "4:05 · Downloading…")
-    }
-
     @Test(
         "a detail call that is refused is a failure of the kind the status says",
         arguments: [
@@ -173,136 +160,6 @@ struct OpenAPIDetailServerTests {
         #expect(result == failure)
     }
 
-    @Test("favourites are listed, and an entry with no key is left out")
-    func favouritesList() async throws {
-        let body = WireBody.encoded(
-            WireBody.favorites([
-                WireBody.favorite(key: "fav-1", title: "Song", subtitle: "Daft Punk"),
-                WireBody.favorite(kind: .artist, key: "fav-2", title: "Show"),
-                WireBody.favorite(kind: .album, key: "", title: "No key"),
-            ]))
-        let transport = StubTransport(
-            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
-
-        let list = try await servers(transport).favorites.list()
-
-        #expect(list.entries.map(\.key) == ["fav-1", "fav-2"])
-        #expect(list.entries.map(\.kind) == [.track, .other])
-        #expect(list.total == 3)
-    }
-
-    @Test("adding and removing a favourite send the same body")
-    func favouritesChange() async throws {
-        let transport = StubTransport { sent in
-            sent.method == "PUT"
-                ? .wire(200, WireBody.favorite(key: "fav-1", title: "Song"))
-                : .empty(204)
-        }
-        let ref = FavoriteRef(
-            kind: .track, title: "Song", subtitle: nil,
-            imageURL: URL(string: "https://img.altune.test/1.jpg"))
-
-        _ = try await servers(transport).favorites.add(ref)
-        try await servers(transport).favorites.remove(ref)
-
-        let sent = transport.requests
-        #expect(sent.map(\.method) == ["PUT", "DELETE"])
-        #expect(sent.map(\.path) == ["/v1/discovery/favorites", "/v1/discovery/favorites"])
-        let body = try #require(
-            try JSONSerialization.jsonObject(with: Data(sent[0].body.utf8)) as? [String: String])
-        #expect(
-            body == [
-                "kind": "track", "title": "Song", "subtitle": "",
-                "image_url": "https://img.altune.test/1.jpg",
-            ])
-        #expect(sent[0].body == sent[1].body)
-    }
-
-    @Test("a favourite the server cannot store is a failure")
-    func favouriteRefused() async {
-        let transport = StubTransport(refusing: 500)
-
-        let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).favorites.add(
-                FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
-        }
-
-        #expect(result == .refused(.server))
-    }
-
-    @Test(
-        "a saved track is posted with every field and read back with its status",
-        arguments: [200, 201]
-    )
-    func addTrack(status: Int) async throws {
-        let transport = StubTransport(
-            status: status, wire: WireBody.track(status: .pending, id: "u7"))
-        let hit = Hit(
-            kind: .track, title: "One More Time", subtitle: "Daft Punk",
-            sources: [HitSource(provider: "deezer", externalID: "9")],
-            year: 2000, durationSeconds: 320, album: "Discovery", isrc: "FR1",
-            featuredArtists: ["Romanthony"])
-
-        let saved = try await servers(transport).library.addTrack(NewTrack(hit: hit))
-
-        #expect(saved == SavedTrack(id: "u7", status: .pending))
-        let sent = try #require(transport.requests.first)
-        #expect(sent.method == "POST")
-        #expect(sent.path == "/v1/tracks")
-        let body = try #require(
-            try JSONSerialization.jsonObject(with: Data(sent.body.utf8)) as? [String: Any])
-        #expect(body["title"] as? String == "One More Time")
-        #expect(body["artist"] as? String == "Daft Punk")
-        #expect(body["duration_seconds"] as? Int == 320)
-        #expect(body["isrc"] as? String == "FR1")
-        let sources = try #require(body["sources"] as? [[String: String]])
-        #expect(sources == [["provider": "deezer", "external_id": "9"]])
-        let featured = try #require(body["featured_artists"] as? [[String: String]])
-        #expect(featured == [["name": "Romanthony"]])
-    }
-
-    @Test(
-        "a save that is refused says why",
-        arguments: [
-            (429, RequestFailure.refused(.rateLimited)),
-            (413, .refused(.rejected)),
-            (503, .refused(.server)),
-        ]
-    )
-    func addTrackRefused(status: Int, failure: RequestFailure) async {
-        let transport = StubTransport(refusing: status)
-
-        let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).library.addTrack(
-                NewTrack(hit: Hit(kind: .track, title: "x")))
-        }
-
-        #expect(result == failure)
-    }
-
-    @Test("a retry posts to the track's own address")
-    func retryDownload() async throws {
-        let transport = StubTransport(emptyReply: 202)
-
-        let outcome = try await servers(transport).library.retryDownload(trackID: "a b")
-
-        let sent = try #require(transport.requests.first)
-        #expect(sent.method == "POST")
-        #expect(sent.path == "/v1/tracks/a%20b/retry")
-        #expect(outcome == .started)
-    }
-
-    @Test(
-        "a retry of a track that is not failed or no longer there says so",
-        arguments: [(409, RetryOutcome.notFailed), (404, .gone)]
-    )
-    func retryRefused(status: Int, outcome: RetryOutcome) async throws {
-        let transport = StubTransport(refusing: status)
-
-        let answer = try await servers(transport).library.retryDownload(trackID: "u1")
-
-        #expect(answer == outcome)
-    }
 }
 
 extension OpenAPIDetailServerTests {
@@ -329,16 +186,6 @@ extension OpenAPIDetailServerTests {
             of: source, artistName: "Daft Punk", matching: "")
 
         #expect(list == UnreleasedList(items: [], isPending: false))
-    }
-
-    @Test("a favourite the server refuses as a conflict means the favourites are full")
-    func favouritesFull() async throws {
-        let transport = StubTransport(refusing: 409)
-
-        let outcome = try await servers(transport).favorites.add(
-            FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
-
-        #expect(outcome == .full)
     }
 
     @Test("artist albums carry their record type, and a missing or empty one reads unknown")

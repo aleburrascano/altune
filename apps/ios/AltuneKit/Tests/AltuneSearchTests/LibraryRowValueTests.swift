@@ -1,0 +1,17 @@
+import AltuneSearch
+import Foundation
+import Testing
+
+@Suite("A library row says the track's status", .timeLimit(.minutes(1)))
+struct LibraryRowValueTests {
+    @Test("a library row says its status")
+    func libraryRow() {
+        let row = LibraryRowValue(
+            LibraryTrack(
+                id: "u1", title: "Song", artist: "Daft Punk", album: "Discovery",
+                durationSeconds: 65, status: .failed))
+
+        #expect(row.line == "Daft Punk · Discovery")
+        #expect(row.status == "1:05 · Download failed")
+    }
+}

@@ -3,8 +3,9 @@ import AltuneShared
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
-struct OpenAPIUnreleasedCardTests {
+@Suite(
+    "Unreleased songs from the server keep only what their cards can use", .timeLimit(.minutes(1)))
+struct UnreleasedWireTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
 
     private func servers(_ transport: StubTransport) -> SearchServers {
@@ -61,13 +62,16 @@ struct OpenAPIUnreleasedCardTests {
         #expect(UnreleasedCard.state(for: hit, artistName: "Daft Punk") == .open)
     }
 
-    @Test("a result carries the confidence the server gave it")
-    func resultConfidence() async throws {
-        let transport = StubTransport(wire: WireBody.page([WireBody.hit()]))
+    @Test(
+        "a link that is not an http or https web address is dropped",
+        arguments: ["javascript:alert(1)", "ftp://open.test/leak"]
+    )
+    func unreleasedLinkIsWebOnly(link: String) async throws {
+        let transport = StubTransport(
+            wire: WireBody.unreleasedSearch([WireBody.unreleasedFound(openURL: link)]))
 
-        let page = try await servers(transport).search.search(
-            SearchRequest(query: "daft", limit: 20))
+        let hits = try await servers(transport).search.unreleased(matching: "daft")
 
-        #expect(page.results.first?.confidence == .high)
+        #expect(hits.first?.openURL == nil)
     }
 }

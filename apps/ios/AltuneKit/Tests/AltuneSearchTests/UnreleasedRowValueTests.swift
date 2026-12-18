@@ -1,0 +1,42 @@
+import AltuneSearch
+import Foundation
+import Testing
+
+@Suite("An unreleased row says what is known about the song", .timeLimit(.minutes(1)))
+struct UnreleasedRowValueTests {
+    @Test("an unreleased row says what is known and links only to a web address")
+    func unreleasedRow() {
+        let row = UnreleasedRowValue(
+            UnreleasedHit(
+                identityKey: "k", title: "Leak", artistName: "Daft Punk", releaseDate: "2027-01-01",
+                quality: "Lossless",
+                versions: [
+                    UnreleasedVersion(title: "Leak"),
+                    UnreleasedVersion(title: "Leak (snippet)", label: "Snippet", quality: "Low"),
+                    UnreleasedVersion(title: "Leak (demo)"),
+                ],
+                openURL: URL(string: "https://example.test/leak"),
+                openHost: "example.test", offStreaming: true))
+
+        #expect(row.details == "Daft Punk · 2027-01-01 · Lossless · Not on streaming services")
+        #expect(row.openLabel == "Open Leak on example.test")
+        #expect(row.versionsText == "3 versions")
+        #expect(row.versionsLabel == "Show 3 versions of Leak")
+        #expect(row.versions.map(\.text) == ["Leak", "Snippet", "Leak (demo)"])
+        #expect(row.versions.map(\.quality) == [nil, "Low", nil])
+        #expect(Set(row.versions.map(\.id)).count == 3)
+    }
+
+    @Test("an unreleased track with one version offers no versions list")
+    func unreleasedRowWithOneVersion() {
+        let row = UnreleasedRowValue(
+            UnreleasedHit(
+                identityKey: "k", title: "Leak", versions: [UnreleasedVersion(title: "A")])
+        )
+
+        #expect(row.versions.isEmpty)
+        #expect(row.versionsText == nil)
+        #expect(row.versionsLabel == nil)
+        #expect(row.details == "Release date not known")
+    }
+}
