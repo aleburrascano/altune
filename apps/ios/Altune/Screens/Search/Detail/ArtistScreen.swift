@@ -89,7 +89,10 @@ private struct UnreleasedRail: View {
             case .loading:
                 MutedText(Strings.Search.Unreleased.Checking.status)
             case .failed:
-                MutedText(Strings.Search.Unreleased.Unavailable.failed)
+                ErrorNotice(
+                    message: Strings.Search.Unreleased.Unavailable.failed,
+                    onRetry: { Task { await loader.load() } },
+                    retryAction: .artistDetailListRetry)
             case .loaded(let list):
                 loaded(list)
             }

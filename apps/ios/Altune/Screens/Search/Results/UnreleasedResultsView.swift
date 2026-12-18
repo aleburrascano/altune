@@ -15,7 +15,10 @@ struct UnreleasedResultsView: View {
         case .loading:
             LoadingRow(label: Strings.Search.Unreleased.Looking.status)
         case .failed:
-            MutedText(Strings.Search.Unreleased.Unavailable.failed)
+            ErrorNotice(
+                message: Strings.Search.Unreleased.Unavailable.failed,
+                onRetry: { Task { await model.unreleased.load() } },
+                retryAction: .discoverRetry)
         case .loaded(let hits):
             loaded(hits)
         }
