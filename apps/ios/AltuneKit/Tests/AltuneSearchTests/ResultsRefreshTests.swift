@@ -72,9 +72,7 @@ struct ResultsRefreshTests {
         await gate.open()
         await looking.value
 
-        withKnownIssue("ResultsModel.refresh replaces the pages and drops one loaded meanwhile") {
-            #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
-        }
+        #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
     }
 
     @Test("a second look again while one is running sends nothing")

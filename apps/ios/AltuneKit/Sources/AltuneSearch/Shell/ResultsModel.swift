@@ -119,7 +119,8 @@ public final class ResultsModel {
             guard let next = NextPage.after(fresh) else { break }
             request = next.request(query: query)
         }
-        pages = .loaded(fresh)
+        let loadedMeanwhile = loadedPages.dropFirst(current.count)
+        pages = .loaded(fresh.count == current.count ? fresh + loadedMeanwhile : fresh)
         listLoaded()
         followAcquisitions()
     }
