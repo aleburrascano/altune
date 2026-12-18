@@ -416,3 +416,21 @@ export const searchHistoryItemFactory = Factory.define<Schemas['SearchHistoryIte
 export const searchHistoryResponseFactory = Factory.define<Schemas['SearchHistoryResponse']>(
   () => ({ items: [], total: 0 }),
 );
+
+export const artistContentFactory = Factory.define<Schemas['ArtistContentResponseDTO']>(() => ({
+  albums: contentFetchFactory.build(),
+  top_tracks: contentFetchFactory.build(),
+}));
+
+export const providerStatusFactory = Factory.define<Schemas['ProviderStatusDTO']>(() => ({
+  latency_ms: 0,
+  provider: 'deezer',
+  result_count: 0,
+  status: 'ok',
+}));
+
+export const resultSectionFactory = Factory.define<Schemas['ResultSectionDTO']>(() => ({
+  has_more: false,
+  items: [],
+  kind: 'track',
+}));

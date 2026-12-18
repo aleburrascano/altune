@@ -4,6 +4,7 @@ import {
   discoverySearchResponseFactory,
   favoriteDtoFactory,
   favoritesResponseFactory,
+  providerStatusFactory,
   relatedGroupFactory,
   searchHistoryItemFactory,
   searchHistoryResponseFactory,
@@ -85,8 +86,8 @@ describe('a search page with the details the server sends', () => {
     const page = discoverySearchResponseFactory.build({
       total: TOTAL,
       providers: [
-        { provider: 'deezer', status: 'ok', latency_ms: 5, result_count: 3 },
-        { provider: 'itunes', status: 'circuit_open', latency_ms: 0, result_count: 0 },
+        providerStatusFactory.build({ provider: 'deezer', status: 'ok' }),
+        providerStatusFactory.build({ provider: 'itunes', status: 'circuit_open' }),
       ],
       related: [
         relatedGroupFactory.build({
@@ -101,7 +102,7 @@ describe('a search page with the details the server sends', () => {
       ...page,
       providers: [
         ...page.providers,
-        { provider: 'spotify', status: 'brand_new', latency_ms: 0, result_count: 0 },
+        { ...providerStatusFactory.build({ provider: 'spotify' }), status: 'brand_new' },
       ],
     };
     const { search } = wired([jsonReply(STATUS_OK, newer)]);
@@ -264,7 +265,7 @@ describe('each value the client knows', () => {
       const { search } = wired([
         jsonReply(
           STATUS_OK,
-          pageWith({ providers: [{ provider: 'deezer', status, latency_ms: 0, result_count: 0 }] }),
+          pageWith({ providers: [providerStatusFactory.build({ provider: 'deezer', status })] }),
         ),
       ]);
 

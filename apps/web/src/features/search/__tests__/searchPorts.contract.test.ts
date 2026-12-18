@@ -7,6 +7,7 @@ import type {
 } from '@features/search';
 import { HTTP_SERVER_ERROR_STATUS } from '@shared/failure';
 import {
+  artistContentFactory,
   contentFetchFactory,
   deezerEnrichmentFactory,
   discoverySearchResponseFactory,
@@ -197,10 +198,13 @@ const CASES: readonly ContractCase[] = [
   {
     name: 'an artist with nothing is two empty lists',
     wire: [
-      jsonReply(STATUS_OK, {
-        top_tracks: contentFetchFactory.build({ provider_name: 'unknown' }),
-        albums: contentFetchFactory.build({ provider_name: 'unknown' }),
-      }),
+      jsonReply(
+        STATUS_OK,
+        artistContentFactory.build({
+          top_tracks: contentFetchFactory.build({ provider_name: 'unknown' }),
+          albums: contentFetchFactory.build({ provider_name: 'unknown' }),
+        }),
+      ),
     ],
     act: (ports) => ports.detail.artistContent(SOURCE),
     expected: { topTracks: hitListOf([]), albums: hitListOf([]) },

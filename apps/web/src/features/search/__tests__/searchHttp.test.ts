@@ -1,17 +1,25 @@
 import { ContractError } from '@shared/failure';
 import {
+  artistContentFactory,
   contentFetchFactory,
+  deezerEnrichmentFactory,
   discoverySearchResponseFactory,
+  enrichmentFactory,
   favoriteDtoFactory,
   favoritesResponseFactory,
+  listTracksResponseFactory,
+  resultSectionFactory,
   searchHistoryItemFactory,
   searchHistoryResponseFactory,
   searchResultFactory,
   suggestionFactory,
   suggestResponseFactory,
   trackDtoFactory,
+  unreleasedItemFactory,
+  unreleasedResponseFactory,
   unreleasedSearchItemFactory,
   unreleasedSearchResponseFactory,
+  unreleasedVersionFactory,
 } from '@testing/factories';
 import { acceptedReply, emptyReply, jsonReply } from '@testing/scriptedFetch';
 import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
@@ -43,7 +51,7 @@ describe('the search port over HTTP', () => {
     const body = discoverySearchResponseFactory.build({
       results: [owned],
       top_result: owned,
-      sections: [{ kind: 'track', has_more: true, items: [owned] }],
+      sections: [resultSectionFactory.build({ has_more: true, items: [owned] })],
       has_more: true,
       corrected_query: 'beatles',
       original_query: 'beatels',
@@ -102,10 +110,12 @@ describe('the search port over HTTP', () => {
 
   it('reads a playlist result as a playlist', async () => {
     const { search } = httpSearchPorts([
-      jsonReply(STATUS_OK, {
-        ...discoverySearchResponseFactory.build(),
-        results: [searchResultFactory.build({ kind: 'playlist' })],
-      }),
+      jsonReply(
+        STATUS_OK,
+        discoverySearchResponseFactory.build({
+          results: [searchResultFactory.build({ kind: 'playlist' })],
+        }),
+      ),
     ]);
 
     const page = await search.search({
@@ -273,10 +283,7 @@ describe('what each call asks for', () => {
 
   it('asks the content of an artist with fifty albums and ten top tracks', async () => {
     const { script, detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, {
-        top_tracks: contentFetchFactory.build(),
-        albums: contentFetchFactory.build(),
-      }),
+      jsonReply(STATUS_OK, artistContentFactory.build()),
     ]);
 
     await detail.artistContent(SOURCE);
@@ -388,7 +395,7 @@ describe('the detail port over HTTP', () => {
   it('asks for the library tracks of an album by its identity key', async () => {
     const track = trackDtoFactory.build({ acquisition_status: 'failed' });
     const { script, detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, { items: [track], total: 1, has_more: false, limit: 100, offset: 0 }),
+      jsonReply(STATUS_OK, listTracksResponseFactory.build({ items: [track], total: 1 })),
     ]);
 
     const page = await detail.libraryTracks({
@@ -402,7 +409,7 @@ describe('the detail port over HTTP', () => {
 
   it('asks for the library tracks of an artist by its identity key', async () => {
     const { script, detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, { items: [], total: 0, has_more: false, limit: 100, offset: 0 }),
+      jsonReply(STATUS_OK, listTracksResponseFactory.build()),
     ]);
 
     await detail.libraryTracks({ by: 'artist', identityKey: 'artist-key' });
@@ -412,7 +419,7 @@ describe('the detail port over HTTP', () => {
 
   it('encodes the ids in the path and maps a provider that is still working', async () => {
     const { script, detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, { items: [], status: 'pending' }),
+      jsonReply(STATUS_OK, contentFetchFactory.build({ status: 'pending' })),
     ]);
 
     const list = await detail.albumTracks(SOURCE, {
@@ -427,7 +434,9 @@ describe('the detail port over HTTP', () => {
   });
 
   it('maps any other provider status, even a new one, to failed', async () => {
-    const { detail } = httpSearchPorts([jsonReply(STATUS_OK, { items: [], status: 'brand_new' })]);
+    const { detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, { ...contentFetchFactory.build(), status: 'brand_new' }),
+    ]);
 
     const list = await detail.relatedTracks(SOURCE);
 
@@ -435,17 +444,16 @@ describe('the detail port over HTTP', () => {
   });
 
   it('asks the artist unreleased list for a filter only when there is one, and reads versions', async () => {
-    const item = {
-      identity_key: 'u-1',
-      title: 'Lost Demo',
+    const item = unreleasedItemFactory.build({
       quality: 'high',
-      off_streaming: false,
-      audio_links: [],
-      versions: [{ title: 'Demo', label: 'Early demo', quality: 'low' }, { title: 'Final' }],
-    };
+      versions: [
+        unreleasedVersionFactory.build({ title: 'Demo', label: 'Early demo', quality: 'low' }),
+        unreleasedVersionFactory.build({ title: 'Final' }),
+      ],
+    });
     const { script, detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, { items: [item], pending: false }),
-      jsonReply(STATUS_OK, { items: [], pending: true }),
+      jsonReply(STATUS_OK, unreleasedResponseFactory.build({ items: [item] })),
+      jsonReply(STATUS_OK, unreleasedResponseFactory.build({ pending: true })),
     ]);
 
     const filtered = await detail.artistUnreleased(SOURCE, 'Ada', 'lost');
@@ -468,12 +476,12 @@ describe('the detail port over HTTP', () => {
 
   it('reads the year and the featured artists only when the enrichment has content', async () => {
     const { script, detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, { has_content: true, year: 2019 }),
-      jsonReply(STATUS_OK, { has_content: false, year: 2019 }),
-      jsonReply(STATUS_OK, {
-        has_content: true,
-        featured_artists: [{ name: 'Bo', role: 'featured' }],
-      }),
+      jsonReply(STATUS_OK, enrichmentFactory.build({ year: MB_YEAR })),
+      jsonReply(STATUS_OK, enrichmentFactory.build({ has_content: false, year: MB_YEAR })),
+      jsonReply(
+        STATUS_OK,
+        deezerEnrichmentFactory.build({ featured_artists: [{ name: 'Bo', role: 'featured' }] }),
+      ),
     ]);
     const lookup = { kind: 'track', title: 'Dawn', subtitle: 'Ada', mbid: 'mb-1' } as const;
 
