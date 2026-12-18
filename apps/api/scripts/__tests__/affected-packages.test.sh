@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+dir=$(cd "$(dirname "$0")/.." && pwd)
+fail=0
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+unset GITHUB_REF CHECK_AFFECTED_WHY
+
+repo=$work/repo
+api=$repo/apps/api
+mkdir -p "$api/scripts"
+cp "$dir/affected-packages.sh" "$dir/log-test-reads.sh" "$api/scripts/"
+mod=example.com/api
+
+write() {
+  mkdir -p "$(dirname "$repo/$1")"
+  printf '%s\n' "${2:-}" >"$repo/$1"
+}
+g() { git -C "$repo" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false "$@"; }
+
+write apps/api/go.mod "module $mod"$'\n\ngo 1.24'
+write apps/api/base/base.go $'package base\n\nfunc Name() string { return "base" }'
+write apps/api/mid/mid.go $'package mid\n\nimport "example.com/api/base"\n\nfunc Name() string { return base.Name() }'
+write apps/api/top/top.go $'package top\n\nimport "example.com/api/mid"\n\nfunc Name() string { return mid.Name() }'
+write apps/api/intest/intest.go $'package intest'
+write apps/api/intest/intest_test.go $'package intest\n\nimport (\n\t"example.com/api/base"\n\t"testing"\n)\n\nfunc TestName(t *testing.T) {\n\tif base.Name() != "base" {\n\t\tt.Fatal(base.Name())\n\t}\n}'
+write apps/api/inxtest/inxtest.go $'package inxtest'
+write apps/api/inxtest/inxtest_test.go $'package inxtest_test\n\nimport (\n\t"example.com/api/base"\n\t"testing"\n)\n\nfunc TestName(t *testing.T) { _ = base.Name() }'
+write apps/api/alone/alone.go $'package alone'
+write apps/api/embeds/embeds.go $'package embeds\n\nimport _ "embed"\n\n//go:embed models/one.json\nvar One string'
+write apps/api/embeds/models/one.json '{}'
+write apps/api/reader/reader.go $'package reader'
+write apps/api/reader/reader_test.go $'package reader\n\nimport (\n\t"os"\n\t"testing"\n)\n\nfunc TestReads(t *testing.T) {\n\tif _, err := os.ReadFile("../alone/alone.go"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}'
+write apps/api/everyfile/everyfile.go $'package everyfile'
+write apps/api/base/testdata/in.json '{}'
+write apps/api/_rules/rule.rules ''
+write apps/api/deploy/run.sh ''
+write apps/api/migrations/001.sql ''
+write apps/web/src/a.ts ''
+write apps/api/scripts/test-reads $'* ./everyfile\n*.md none\napps/api/deploy/* none\napps/api/alone/*.go ./reader\nspec/* all'
+g init -qb main
+g add -A
+g commit -qm base
+
+affected() { (cd "$repo" && bash apps/api/scripts/affected-packages.sh "$@" 2>"$work/why") | sed "s|^$mod/||" | tr '\n' ' ' | sed 's/ $//'; }
+every="alone base embeds everyfile intest inxtest mid reader top"
+
+expect() {
+  local desc=$1 want=$2 got
+  shift 2
+  got=$(affected "$@")
+  [ "$got" = "$want" ] || { echo "FAIL $desc: want '$want', got '$got' ($(cat "$work/why"))"; fail=1; }
+}
+says() { grep -qF -- "$1" "$work/why" || { echo "FAIL the reason must say '$1': $(cat "$work/why")"; fail=1; }; }
+
+on_branch() {
+  g switch -q main
+  g switch -qc "$1"
+  shift
+  "$@"
+  g add -A
+  g commit -qm change
+}
+
+expect "a branch equal to its base affects nothing" "" main
+expect "with --tests too" "" --tests main
+
+on_branch leaf write apps/api/base/base.go $'package base\n\nfunc Name() string { return "changed" }'
+expect "a changed package selects every importer, transitively, through tests and external tests" "base intest inxtest mid top" main
+says "selected: 5 of 9 Go packages since main. Changed: ./base, with every package that imports them."
+expect "--tests adds the packages whose tests read the file" "base everyfile intest inxtest mid top" --tests main
+says "Their tests read a changed file: ./everyfile."
+expect "everything is selected for 'all'" "$every" all
+got=$(GITHUB_REF=refs/heads/main affected main)
+[ "$got" = "$every" ] || { echo "FAIL main must select every package: $got"; fail=1; }
+says "main runs everything"
+expect "a base that does not exist selects every package" "$every" no-such-ref
+says "git diff against no-such-ref failed"
+
+on_branch top-only write apps/api/top/top.go $'package top'
+expect "a change nobody imports selects that package alone" "top" main
+
+on_branch alone write apps/api/alone/alone.go $'package alone\n\nconst A = 1'
+expect "an unrelated module selects none of the others" "alone" main
+expect "a file another package's test opens selects that package" "alone everyfile reader" --tests main
+
+on_branch embedded write apps/api/embeds/models/one.json '{"a":1}'
+expect "an embedded file selects the package that embeds it" "embeds" main
+expect "an embedded file needs no line in test-reads" "embeds everyfile" --tests main
+
+on_branch docs write apps/api/README.md words
+expect "a change no test can use selects only the readers of every file" "everyfile" --tests main
+
+on_branch deploy write apps/api/deploy/run.sh 'echo 1'
+expect "a deploy script affects no package" "" main
+expect "a deploy script selects only the readers of every file" "everyfile" --tests main
+
+on_branch web write apps/web/src/a.ts 'export {}'
+expect "a file outside the api affects no package" "" main
+
+everywhere() {
+  local path=$1 reason=$2
+  on_branch "everywhere-$(tr '/.' '--' <<<"$path")" write "$path" changed
+  expect "$path selects every package for the tests" "$every" --tests main
+  says "$reason"
+}
+everywhere apps/api/migrations/001.sql "neither the imports nor test-reads say which tests use it"
+everywhere apps/api/base/testdata/in.json "neither the imports nor test-reads say which tests use it"
+everywhere spec/cases/one.json "test-reads says any test may use it"
+everywhere apps/api/go.sum "apps/api/go.sum changed"
+everywhere apps/api/_rules/rule.rules "it decides what the linters report"
+expect "the linter rules select every package for the linters" "$every" main
+
+remove_alone() { rm -r "$repo/apps/api/alone"; }
+on_branch removed remove_alone
+expect "a removed package selects every package left" "base embeds everyfile intest inxtest mid reader top" main
+says "its folder is not a package now"
+
+on_branch uncommitted write apps/api/README.md words
+printf 'package top\n' >"$api/top/top.go"
+expect "an edit that is not committed counts" "top" main
+g checkout -q -- .
+
+g switch -q main
+reads=$work/reads
+(cd "$api" && TEST_READS_DIR=$reads go test -count=1 -exec "$api/scripts/log-test-reads.sh" ./... >"$work/go.log" 2>&1) || { echo "FAIL the fixture's tests must pass: $(cat "$work/go.log")"; fail=1; }
+out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$reads" 2>&1) || { echo "FAIL a read that test-reads names must verify: $out"; fail=1; }
+grep -q "selects the package that opened it" <<<"$out" || { echo "FAIL --verify says what it proved: $out"; fail=1; }
+
+write apps/api/scripts/test-reads $'* ./everyfile\n*.md none'
+out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$reads" 2>&1) && { echo "FAIL a read that nothing names must fail: $out"; fail=1; }
+grep -qF "$mod/reader opened apps/api/alone/alone.go" <<<"$out" || { echo "FAIL --verify names the test and the file: $out"; fail=1; }
+
+write apps/api/scripts/test-reads '* ./gone'
+out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh main 2>&1)
+[ $? = 3 ] && grep -q "names ./gone, which is not a package" <<<"$out" || { echo "FAIL a stale package in test-reads is refused: $out"; fail=1; }
+
+out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$work/empty" 2>&1) && { echo "FAIL --verify with no reads must fail: $out"; fail=1; }
+out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh 2>&1)
+[ $? = 2 ] && grep -q "usage: affected-packages.sh" <<<"$out" || { echo "FAIL no argument prints the usage: $out"; fail=1; }
+
+[ "$fail" = 0 ] && echo "affected-packages tests ok"
+exit "$fail"

@@ -6,4 +6,5 @@ The checks in `apps/api/checks/` call these scripts, and each has its test in `_
 - `capability-probes.sh`, `noop-reachable.sh`, `deadcode.sh`, `ruleguard-selftest.sh`: Go source guardrails.
 - `migration-banned.sh`, `migration-prefixes.sh`, `migrations-append-only.sh`, `test-backend-migrate.sh`: migration rules and applying them to a test database.
 - `mutate.sh`: mutation-tests the Go lines a change touched.
-- `test-shard.sh` with `test-timings`: splits the Go packages over CI shards by their seconds, and runs the related ones on push.
+- `affected-packages.sh` with `test-reads`: the Go packages a change can affect, through the imports and the files the tests open.
+- `test-shard.sh` with `test-timings`: deals the affected Go packages over CI shards by their seconds, every package on main, and runs the affected ones on push. `log-test-reads.sh` logs what its tests open, which `affected-packages.sh --verify` then holds against `test-reads`.
