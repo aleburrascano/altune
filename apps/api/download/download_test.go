@@ -949,6 +949,53 @@ func TestModule_PruneAcquisitionRowsPrunesOutcomesRejectionsAndSentEventsAtOneIn
 	}
 }
 
+type sourceThatHangs struct{ started chan struct{} }
+
+func (sourceThatHangs) Name() downloadtest.SourceName { return "hangs" }
+
+func (s sourceThatHangs) Find(ctx context.Context, _ downloadtest.FindRequest) ([]downloadtest.AudioCandidate, error) {
+	select {
+	case s.started <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func (sourceThatHangs) Fetch(context.Context, downloadtest.AudioCandidate, string) (downloadtest.FetchedAudio, error) {
+	return downloadtest.FetchedAudio{}, errors.New("nothing to fetch")
+}
+
+func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T) {
+	hang := sourceThatHangs{started: make(chan struct{}, 1)}
+	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionDrainBudgetSeconds: 1}, downloadtest.SourceOrder{First: []downloadtest.AudioSource{hang}})
+	module, err := download.New(t.Context(), deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	library, ok := deps.Library.(*memory.Library)
+	if !ok {
+		t.Fatalf("library = %T, want *memory.Library", deps.Library)
+	}
+	user, track := ids.NewUserId(ids.Real()), ids.NewTrackId()
+	library.Seed(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: domain.TrackPending}})
+	if err := module.Scheduler().Schedule(t.Context(), user, track, ""); err != nil {
+		t.Fatalf("Schedule: %v", err)
+	}
+	select {
+	case <-hang.started:
+	case <-timingtest.After(10 * time.Second):
+		t.Fatal("the scheduled job never reached the source within 10s")
+	}
+	start := clock.Now()
+
+	module.Scheduler().Shutdown(timingtest.CancelAfter(t.Context(), t, 30*time.Second))
+
+	if elapsed := clock.Now().Sub(start); elapsed < time.Second || elapsed > 10*time.Second {
+		t.Errorf("Shutdown returned after %s, want the job's 1s drain budget and then its cancel", elapsed)
+	}
+}
+
 func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {
 	module := newOfflineModule(t, download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
 
