@@ -1,8 +1,10 @@
 package catalog_test
 
 import (
+	"altune/api/playback/internal/adapters/catalog"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
+	"altune/api/playback/playbacktest"
 	sharedclock "altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -11,7 +13,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -25,11 +26,18 @@ type breakerGauge struct {
 	recordingMetrics
 	gaugeMu  sync.Mutex
 	degraded bool
+	opened   chan struct{}
+	openOnce sync.Once
+}
+
+func newBreakerGauge() *breakerGauge {
+	return &breakerGauge{opened: make(chan struct{})}
 }
 
 func (g *breakerGauge) EnrichmentBreakerOpened() {
 	g.recordingMetrics.EnrichmentBreakerOpened()
 	g.write(true)
+	g.openOnce.Do(func() { close(g.opened) })
 }
 
 func (g *breakerGauge) EnrichmentBreakerClosed() {
@@ -68,53 +76,49 @@ func (trackScript) NowPlayingTrack(_ context.Context, _ ids.UserId, id ids.Track
 	}
 }
 
-type scriptedReader struct {
-	t      *testing.T
-	reader nowPlayingLookup
-	gauge  *breakerGauge
-	user   ids.UserId
+type scriptedGuard struct {
+	t     *testing.T
+	guard *catalog.GuardedSource
+	gauge *breakerGauge
+	user  ids.UserId
 }
 
-func newScriptedReader(t *testing.T, clock func() time.Time) *scriptedReader {
-	gauge := &breakerGauge{}
-	return &scriptedReader{
-		t:      t,
-		reader: newReader(trackScript{}, gauge, clock, defaultLookupTimeout),
-		gauge:  gauge,
-		user:   testUser(),
+func newScriptedGuard(t *testing.T, clock func() time.Time) *scriptedGuard {
+	gauge := newBreakerGauge()
+	return &scriptedGuard{
+		t:     t,
+		guard: newGuard(t, trackScript{}, gauge, clock, defaultLookupTimeout),
+		gauge: gauge,
+		user:  playbacktest.NewUser(),
 	}
 }
 
-func (s *scriptedReader) look(trackId string) error {
-	_, err := s.reader.Lookup(s.t.Context(), s.user, trackId)
+func (s *scriptedGuard) look(trackId string) error {
+	id, err := ids.ParseTrackId(trackId)
+	if err != nil {
+		s.t.Fatalf("scripted track id %q: %v", trackId, err)
+	}
+	_, err = s.guard.NowPlayingTrack(s.t.Context(), s.user, id)
 	return errtest.Surface(err)
 }
 
-func (s *scriptedReader) failEnoughToTrip() {
+func (s *scriptedGuard) failEnoughToTrip() {
 	for range enrichmentFailureThreshold {
 		_ = s.look(failingTrack)
 	}
 }
 
-func (s *scriptedReader) degraded() bool {
+func (s *scriptedGuard) degraded() bool {
 	before := s.gauge.read(&s.gauge.breakerRejected)
 	_ = s.look(inspectingTrack)
 	return s.gauge.read(&s.gauge.breakerRejected) > before
 }
 
-func (s *scriptedReader) awaitDegraded(t *testing.T) {
-	t.Helper()
-	deadline := sharedclock.Now().Add(time.Second)
-	for !s.degraded() {
-		if sharedclock.Now().After(deadline) {
-			t.Error("breaker never tripped on a full run of dependency failures")
-			return
-		}
-		runtime.Gosched()
-	}
+func (s *scriptedGuard) awaitDegraded() {
+	<-s.gauge.opened
 }
 
-func (s *scriptedReader) assertGaugeMatchesState(t *testing.T, attempt int) {
+func (s *scriptedGuard) assertGaugeMatchesState(t *testing.T, attempt int) {
 	t.Helper()
 	if gauge, state := s.gauge.readsDegraded(), s.degraded(); gauge != state {
 		t.Fatalf("attempt %d: gauge reads degraded=%v while the breaker is degraded=%v", attempt, gauge, state)
@@ -122,10 +126,10 @@ func (s *scriptedReader) assertGaugeMatchesState(t *testing.T, attempt int) {
 }
 
 func TestBreaker_GaugeMatchesStateWhenASuccessRacesTheTrippingFailure(t *testing.T) {
-	captureLogs(t)
+	playbacktest.CaptureLogs(t)
 
 	for attempt := 0; attempt < gaugeRaceAttempts; attempt++ {
-		s := newScriptedReader(t, sharedclock.Now)
+		s := newScriptedGuard(t, sharedclock.Now)
 
 		wg := timingtest.NewGroup(t)
 		wg.Go(t.Context(), func() {
@@ -143,11 +147,11 @@ func TestBreaker_GaugeMatchesStateWhenASuccessRacesTheTrippingFailure(t *testing
 }
 
 func TestBreaker_GaugeMatchesStateWhenARecoverySuccessFollowsTheTrip(t *testing.T) {
-	captureLogs(t)
+	playbacktest.CaptureLogs(t)
 
 	for attempt := 0; attempt < gaugeRaceAttempts; attempt++ {
 		clock := newTestClock()
-		s := newScriptedReader(t, clock.read)
+		s := newScriptedGuard(t, clock.read)
 
 		wg := timingtest.NewGroup(t)
 		wg.Go(t.Context(), func() {
@@ -155,7 +159,7 @@ func TestBreaker_GaugeMatchesStateWhenARecoverySuccessFollowsTheTrip(t *testing.
 		})
 
 		wg.Go(t.Context(), func() {
-			s.awaitDegraded(t)
+			s.awaitDegraded()
 			clock.advance(enrichmentOpenDuration + time.Second)
 			closedBefore := s.gauge.read(&s.gauge.breakerClosed)
 			if err := s.look(succeedingTrack); err != nil || s.gauge.read(&s.gauge.breakerClosed) != closedBefore+1 {
@@ -202,7 +206,7 @@ func assertLogs(t *testing.T, buf *logging.Capture, want ...[2]string) {
 func TestEnrichmentBreaker_LogsTransitions(t *testing.T) {
 	buf := captureBreakerLogs(t)
 	clock := &testClock{now: time.Unix(1_700_000_000, 0)}
-	s := newScriptedReader(t, clock.read)
+	s := newScriptedGuard(t, clock.read)
 
 	for range enrichmentFailureThreshold - 1 {
 		_ = s.look(failingTrack)
@@ -233,7 +237,7 @@ func TestEnrichmentBreaker_LogsTransitions(t *testing.T) {
 
 func TestEnrichmentBreaker_AFailedProbeReopensAtOnce(t *testing.T) {
 	clock := newTestClock()
-	s := newScriptedReader(t, clock.read)
+	s := newScriptedGuard(t, clock.read)
 	s.failEnoughToTrip()
 
 	clock.advance(enrichmentOpenDuration + time.Second)
@@ -253,23 +257,23 @@ func TestEnrichmentBreaker_AFailureRecordedWhileOpenLogsNothing(t *testing.T) {
 	buf := captureBreakerLogs(t)
 	held, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
-	reader := newReader(sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) {
+	guard := newGuard(t, sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) {
 		if calls.Add(1) == 1 {
 			close(held)
 			<-release
 		}
 		return nil, domain.ErrTrackSourceUnavailable
 	}), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
-	user := testUser()
+	user := playbacktest.NewUser()
 	firstDone := make(chan struct{})
 	go func() {
 		defer close(firstDone)
-		_, _ = lookup(t.Context(), reader, user)
+		_, _ = lookup(t.Context(), guard, user)
 	}()
 	<-held
 
 	for range enrichmentFailureThreshold {
-		_, _ = lookup(t.Context(), reader, user)
+		_, _ = lookup(t.Context(), guard, user)
 	}
 	assertLogs(t, buf, [2]string{"WARN", "now-playing enrichment breaker opened (catalog failing)"})
 

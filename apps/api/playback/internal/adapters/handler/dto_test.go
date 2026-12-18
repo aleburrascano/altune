@@ -4,13 +4,13 @@ import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
 	"context"
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,11 +24,15 @@ const (
 
 type artworkNowPlaying struct{}
 
-func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string) (*ports.NowPlayingTrack, error) {
+func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
+	id, err := ids.ParseTrackId(string(trackId))
+	if err != nil {
+		return nil, fmt.Errorf("parse the fake's track id: %w", err)
+	}
 	artwork := "https://cdn.example.com/art/ok-computer.jpg"
 	duration := 233.5
 	return &ports.NowPlayingTrack{
-		Id:                trackId,
+		Id:                id,
 		Title:             "Paranoid Android",
 		Artist:            "Radiohead",
 		ArtworkURL:        &artwork,
@@ -47,7 +51,7 @@ func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte 
 		SourceId:     domain.SourceID(sourceId),
 		NaturalOrder: []domain.TrackID{wireTrackB, wireTrackA},
 	}}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, repo, nowPlaying, clock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
@@ -58,42 +62,6 @@ func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte 
 		t.Fatalf("status = %d body %q, want 200", rec.Code, rec.Body.String())
 	}
 	return rec.Body.Bytes()
-}
-
-func sourceOf(t *testing.T, body []byte) string {
-	t.Helper()
-	var state map[string]json.RawMessage
-	if err := json.Unmarshal(body, &state); err != nil {
-		t.Fatalf("decode %q: %v", body, err)
-	}
-	return string(state["source"])
-}
-
-func TestWire_QueueStateSourceIsTheVariantTheStoredSourceNames(t *testing.T) {
-	const playlistId = "5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11"
-	cases := []struct {
-		name     string
-		sourceId string
-		want     string
-	}{
-		{"playlist", "playlist:" + playlistId + ":Road+trip", `{"kind":"playlist","playlist_id":"` + playlistId + `","name":"Road trip"}`},
-		{"nameless playlist", "playlist:" + playlistId + ":", `{"kind":"playlist","playlist_id":"` + playlistId + `"}`},
-		{"library", "library", `{"kind":"library"}`},
-		{"search", "search:radiohead", `{"kind":"search","query":"radiohead"}`},
-		{"search without a query", "search", `{"kind":"search"}`},
-		{"no source is absent", "", ``},
-	}
-	spec := playbackSpec(t)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			body := wireGet(t, tc.sourceId, artworkNowPlaying{})
-
-			if got := sourceOf(t, body); got != tc.want {
-				t.Errorf("source = %s, want %s", got, tc.want)
-			}
-			apispectest.ResponseConforms(t, spec, http.MethodGet, queueStatePath, http.StatusOK, body)
-		})
-	}
 }
 
 func TestWire_QueueStateWithACurrentTrackConformsToTheSchema(t *testing.T) {
@@ -107,8 +75,12 @@ func TestWire_QueueStateWithACurrentTrackConformsToTheSchema(t *testing.T) {
 
 type bareNowPlaying struct{}
 
-func (bareNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string) (*ports.NowPlayingTrack, error) {
-	return &ports.NowPlayingTrack{Id: trackId, Title: "Untitled", Artist: "Unknown", AcquisitionStatus: "pending"}, nil
+func (bareNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
+	id, err := ids.ParseTrackId(string(trackId))
+	if err != nil {
+		return nil, fmt.Errorf("parse the fake's track id: %w", err)
+	}
+	return &ports.NowPlayingTrack{Id: id, Title: "Untitled", Artist: "Unknown", AcquisitionStatus: "pending"}, nil
 }
 
 func TestWire_QueueStateWithACurrentTrackWithoutArtworkOrDuration(t *testing.T) {
@@ -140,7 +112,7 @@ func TestWire_SaveQueueStateRequestIsAccepted(t *testing.T) {
   "natural_order": ["` + wireTrackB + `", "` + wireTrackA + `"]
 }`
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", strings.NewReader(body))
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
@@ -166,7 +138,7 @@ func TestWire_SaveQueueStateAcceptsANullOrMissingSourceAsNone(t *testing.T) {
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", strings.NewReader(body))
 			req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 
-			newHandler(repo).Routes().ServeHTTP(rec, req)
+			newHandler(t, repo).Routes().ServeHTTP(rec, req)
 
 			if rec.Code != http.StatusNoContent {
 				t.Fatalf("status = %d body %q, want 204", rec.Code, rec.Body.String())

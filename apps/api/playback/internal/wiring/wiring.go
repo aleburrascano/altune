@@ -4,7 +4,6 @@ import (
 	"altune/api/playback/internal/adapters/catalog"
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/adapters/persistence"
-	playbacktelemetry "altune/api/playback/internal/adapters/telemetry"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/service"
 	"altune/api/shared/clock"
@@ -13,9 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	playbacktelemetry "altune/api/playback/internal/adapters/telemetry"
 )
 
-var errDepsIncomplete = errors.New("playback: New needs a database, a metrics registry, a track source and positive lookup and erasure timeouts")
+var errDepsIncomplete = errors.New("playback: New needs a database, a metrics registry and a track source")
 
 type database interface {
 	persistence.QueueStateDB
@@ -32,7 +33,7 @@ type Deps struct {
 }
 
 func (d Deps) validate() error {
-	if d.DB == nil || d.Metrics == nil || d.Tracks == nil || d.NowPlayingLookupTimeout <= 0 || d.ErasureScanTimeout <= 0 {
+	if d.DB == nil || d.Metrics == nil || d.Tracks == nil {
 		return errDepsIncomplete
 	}
 	return nil
@@ -48,9 +49,17 @@ func New(d Deps) (*Module, error) {
 		return nil, err
 	}
 	metrics := playbacktelemetry.NewPlaybackMetrics(d.Metrics)
-	queueStates := persistence.NewPostgresQueueStateRepository(d.DB, metrics, clock.Now)
-
-	guardedTracks, err := catalog.NewGuardedSource(d.Tracks, metrics, clock.Now, d.NowPlayingLookupTimeout)
+	queueStates, err := persistence.NewPostgresQueueStateRepository(d.DB, metrics, clock.Now)
+	if err != nil {
+		return nil, fmt.Errorf("build the queue state repository: %w", err)
+	}
+	identities, err := persistence.NewPostgresDeletedIdentityRepository(d.DB)
+	if err != nil {
+		return nil, fmt.Errorf("build the deleted identity repository: %w", err)
+	}
+	guardedTracks, err := catalog.NewGuardedSource(catalog.GuardedSourceDeps{
+		Tracks: d.Tracks, Metrics: metrics, Clock: clock.Now, LookupTimeout: d.NowPlayingLookupTimeout,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("guard the track source: %w", err)
 	}
@@ -62,23 +71,26 @@ func New(d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the queue service: %w", err)
 	}
-	queueHandler, err := handler.NewQueueHandler(queues, d.QueueSaveLimit, clock.Now, metrics)
+	queueHandler, err := handler.NewQueueHandler(handler.QueueHandlerDeps{
+		Service: queues, Limit: d.QueueSaveLimit, Clock: clock.Now, Metrics: metrics,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("build the queue handler: %w", err)
 	}
-	return &Module{
-		routes: handler.NewRoutes(queueHandler),
-		sweeper: service.NewErasureSweeper(
-			persistence.NewPostgresDeletedIdentityRepository(d.DB), queues, metrics, queueStates, d.ErasureScanTimeout),
-	}, nil
+	sweeper, err := service.NewErasureSweeper(service.ErasureSweeperDeps{
+		Identities: identities, Queues: queues, Metrics: metrics, Reaper: queueStates, RunBudget: d.ErasureScanTimeout,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("build the erasure sweeper: %w", err)
+	}
+	return &Module{routes: handler.NewRoutes(queueHandler), sweeper: sweeper}, nil
 }
 
 func (m *Module) Routes() handler.Routes { return m.routes }
 
-func (m *Module) EraseDeletedUserData(ctx context.Context) (int, error) {
-	forgotten, err := m.sweeper.Execute(ctx)
-	if err != nil {
-		return forgotten, fmt.Errorf("erase deleted user data: %w", err)
+func (m *Module) EraseDeletedUserData(ctx context.Context) error {
+	if _, err := m.sweeper.Execute(ctx); err != nil {
+		return fmt.Errorf("erase deleted user data: %w", err)
 	}
-	return forgotten, nil
+	return nil
 }

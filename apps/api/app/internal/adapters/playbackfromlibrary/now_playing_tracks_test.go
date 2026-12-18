@@ -41,7 +41,7 @@ func TestNowPlayingTracks_MapsTheUsersCatalogTrack(t *testing.T) {
 		t.Errorf("catalog asked for (%v, %v), want (%v, %v)", askedFor, askedBy, id, user)
 	}
 	want := playback.NowPlayingTrack{
-		Id: id.String(), Title: "Track Y", Artist: "Artist", ArtworkURL: &artwork, DurationSeconds: &duration,
+		Id: id, Title: "Track Y", Artist: "Artist", ArtworkURL: &artwork, DurationSeconds: &duration,
 		AcquisitionStatus: "ready",
 	}
 	if got == nil || got.Id != want.Id || got.Title != want.Title || got.Artist != want.Artist ||

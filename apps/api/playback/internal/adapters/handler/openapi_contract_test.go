@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
-	"altune/api/playback/internal/service"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/apispec"
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
@@ -28,7 +28,7 @@ const (
 
 func playbackSpec(t *testing.T) []byte {
 	t.Helper()
-	routes := handler.NewRoutes(newHandler(&recordingRepo{}))
+	routes := handler.NewRoutes(newHandler(t, &recordingRepo{}))
 	r := chi.NewRouter()
 	r.Route("/v1", routes.Bounded)
 	spec, err := apispec.Build(r)
@@ -107,7 +107,7 @@ func drawResponse(t *rapid.T) handler.QueueStateResponse {
 	if rapid.Bool().Draw(t, "has_source") {
 		source := drawSource(t)
 		resp.Source = handler.NewQueueSourceDTO(domain.QueueSource{
-			Kind: string(source.Kind), PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query,
+			Kind: domain.SourceKind(source.Kind), PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query,
 		})
 	}
 	if rapid.Bool().Draw(t, "has_track") {
@@ -189,7 +189,7 @@ func maybeNil(t *rapid.T, label string) []domain.TrackID {
 
 func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T) {
 	spec := playbackSpec(t)
-	lookups := []nowPlayingReader{absentNowPlaying{}, artworkNowPlaying{}, bareNowPlaying{}, failingNowPlaying{}}
+	lookups := []nowPlayingReader{&playbacktest.NowPlaying{}, artworkNowPlaying{}, bareNowPlaying{}, failingNowPlaying{}}
 	sources := []string{"", "library", "search", "search:radiohead", "playlist:5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11:Road+trip", "mixtape:7"}
 
 	rapid.Check(t, func(rt *rapid.T) {
@@ -203,7 +203,7 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 			NaturalOrder: maybeNil(rt, "natural_order"),
 		}}
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
-		h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, lookup, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
+		h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, repo, lookup, clock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 		rec := httptest.NewRecorder()
@@ -231,7 +231,7 @@ func TestOpenAPI_TheSourceKindEnumIsTheConstBlockAlone(t *testing.T) {
 
 	got := doc.Components.Schemas["QueueSourceKind"].Enum
 
-	want := []string{domain.SourceKindLibrary, domain.SourceKindPlaylist, domain.SourceKindSearch}
+	want := []string{string(domain.SourceKindLibrary), string(domain.SourceKindPlaylist), string(domain.SourceKindSearch)}
 	if !slices.Equal(got, want) {
 		t.Errorf("QueueSourceKind enum = %v, want %v", got, want)
 	}

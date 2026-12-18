@@ -6,12 +6,10 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
-	"altune/api/shared/logging"
 	"context"
 	"database/sql/driver"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,7 +19,11 @@ import (
 
 var _ ports.QueueStateRepository = (*PostgresQueueStateRepository)(nil)
 
-const defaultQueueStateOpTimeout = 3 * time.Second
+const (
+	defaultQueueStateOpTimeout = 3 * time.Second
+	erasureSaveGrace           = defaultQueueStateOpTimeout
+	tombstoneReapAge           = 15 * time.Minute
+)
 
 type corruptStoredStateError struct {
 	cause error
@@ -46,11 +48,16 @@ type PostgresQueueStateRepository struct {
 	now     clock.Func
 }
 
-func NewPostgresQueueStateRepository(pool QueueStateDB, metrics ports.QueueStateMetrics, now clock.Func) *PostgresQueueStateRepository {
-	if pool == nil || metrics == nil || now == nil {
-		panic("persistence: NewPostgresQueueStateRepository requires a database, metrics and a clock")
+func NewPostgresQueueStateRepository(pool QueueStateDB, metrics ports.QueueStateMetrics, now clock.Func) (*PostgresQueueStateRepository, error) {
+	switch {
+	case pool == nil:
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the database: %w", domain.ErrCollaboratorRequired)
+	case metrics == nil:
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the metrics: %w", domain.ErrCollaboratorRequired)
+	case now == nil:
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the clock: %w", domain.ErrCollaboratorRequired)
 	}
-	return &PostgresQueueStateRepository{pool: pool, metrics: metrics, now: now}
+	return &PostgresQueueStateRepository{pool: pool, metrics: metrics, now: now}, nil
 }
 
 func (r *PostgresQueueStateRepository) recordTimeout(parent context.Context, err error) {
@@ -59,28 +66,22 @@ func (r *PostgresQueueStateRepository) recordTimeout(parent context.Context, err
 	}
 }
 
-func (r *PostgresQueueStateRepository) runOp(
-	ctx context.Context,
-	op string,
-	userId ids.UserId,
-	run func(opCtx context.Context) error,
-) error {
+func (r *PostgresQueueStateRepository) runOp(ctx context.Context, run func(opCtx context.Context) error) error {
 	opCtx, cancel := context.WithTimeout(ctx, defaultQueueStateOpTimeout)
 	defer cancel()
 
 	err := run(opCtx)
 	r.recordTimeout(ctx, err)
-	if isUnclassifiedFault(err) {
-		slog.ErrorContext(logging.ContextWithSubjectUser(ctx, userId.String()), "playback.queue_state_op_failed",
-			"op", op, logging.KeyError, err)
-	}
-	if !database.IsTransient(err) {
+	switch {
+	case err == nil, errors.Is(err, context.Canceled):
 		return err
+	case database.IsTransient(err):
+		if !errors.Is(err, context.DeadlineExceeded) {
+			r.metrics.QueueStateOpFailedTransient()
+		}
+		return fmt.Errorf("%w: %w", domain.ErrQueueStateUnavailable, err)
 	}
-	if !errors.Is(err, context.DeadlineExceeded) {
-		r.metrics.QueueStateOpFailedTransient()
-	}
-	return fmt.Errorf("%w: %w", domain.ErrQueueStateUnavailable, err)
+	return fmt.Errorf("%w: %w", domain.ErrQueueStateStorage, err)
 }
 
 func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain.QueueState) error {
@@ -89,7 +90,7 @@ func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain
 	}
 
 	var tag pgconn.CommandTag
-	err := r.runOp(ctx, "upsert", state.UserId, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		var err error
 		tag, err = r.pool.Exec(opCtx,
 			`INSERT INTO playback_queue_state (user_id, track_ids, current_idx, position_ms, shuffled, repeat_mode, source_id, natural_order, updated_at)
@@ -118,7 +119,7 @@ func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain
 			storedSourceId(state.SourceId),
 			trackIDStrings(state.NaturalOrder),
 			handlingAge{stampedAt: state.UpdatedAt, now: r.now},
-			defaultQueueStateOpTimeout.Microseconds(),
+			erasureSaveGrace.Microseconds(),
 		)
 		if err != nil {
 			return fmt.Errorf("upsert queue state: %w", err)
@@ -143,7 +144,7 @@ func (r *PostgresQueueStateRepository) UpdatePosition(ctx context.Context, posit
 	}
 
 	var applied, matched bool
-	err := r.runOp(ctx, "update_position", position.UserId, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		err := r.pool.QueryRow(opCtx,
 			`WITH handled AS (
 		   SELECT statement_timestamp() - $4::bigint * interval '1 microsecond' AS at
@@ -207,7 +208,7 @@ func (r *PostgresQueueStateRepository) GetForUser(
 	userId ids.UserId,
 ) (*domain.QueueState, error) {
 	var row scannedRow
-	err := r.runOp(ctx, "get_for_user", userId, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		err := r.pool.QueryRow(opCtx,
 			`SELECT track_ids, current_idx, position_ms, shuffled, repeat_mode, source_id, natural_order, updated_at
 		 FROM playback_queue_state
@@ -234,18 +235,28 @@ func (r *PostgresQueueStateRepository) GetForUser(
 	return state, err
 }
 
-const erasureFenceWindow = 15 * time.Minute
+func (r *PostgresQueueStateRepository) EraseForUser(ctx context.Context, userId ids.UserId) error {
+	return r.EraseForUsers(ctx, []ids.UserId{userId})
+}
 
-func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId ids.UserId) error {
-	return r.runOp(ctx, "delete_for_user", userId, func(opCtx context.Context) error {
+func (r *PostgresQueueStateRepository) EraseForUsers(ctx context.Context, userIds []ids.UserId) error {
+	if len(userIds) == 0 {
+		return nil
+	}
+	owners := make([]uuid.UUID, len(userIds))
+	for i, id := range userIds {
+		owners[i] = id.UUID()
+	}
+	return r.runOp(ctx, func(opCtx context.Context) error {
 		_, err := r.pool.Exec(opCtx,
 			`WITH reaped AS (
 		   DELETE FROM playback_queue_state
-		   WHERE user_id <> $1
+		   WHERE user_id <> ALL($1::uuid[])
 		     AND erased_at < clock_timestamp() - $2::bigint * interval '1 second'
 		 )
 		 INSERT INTO playback_queue_state (user_id, updated_at, erased_at)
-		 VALUES ($1, clock_timestamp(), clock_timestamp())
+		 SELECT owner, clock_timestamp(), clock_timestamp()
+		 FROM (SELECT DISTINCT unnest($1::uuid[]) AS owner) owners
 		 ON CONFLICT (user_id) DO UPDATE SET
 		   track_ids = '{}',
 		   natural_order = '{}',
@@ -256,8 +267,8 @@ func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId
 		   repeat_mode = $3,
 		   updated_at = EXCLUDED.updated_at,
 		   erased_at = EXCLUDED.erased_at`,
-			userId.UUID(),
-			int64(erasureFenceWindow.Seconds()),
+			owners,
+			int64(tombstoneReapAge.Seconds()),
 			domain.RepeatOff.String(),
 		)
 		if err != nil {
@@ -269,11 +280,11 @@ func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId
 
 func (r *PostgresQueueStateRepository) ReapErasedStates(ctx context.Context) (int64, error) {
 	var reaped int64
-	err := r.runOp(ctx, "reap_erased_states", ids.UserId{}, func(opCtx context.Context) error {
+	err := r.runOp(ctx, func(opCtx context.Context) error {
 		tag, err := r.pool.Exec(opCtx,
 			`DELETE FROM playback_queue_state
 		 WHERE erased_at < clock_timestamp() - $1::bigint * interval '1 second'`,
-			int64(erasureFenceWindow.Seconds()))
+			int64(tombstoneReapAge.Seconds()))
 		reaped = tag.RowsAffected()
 		if err != nil {
 			return fmt.Errorf("reap erased queue states: %w", err)
@@ -295,8 +306,11 @@ type PostgresDeletedIdentityRepository struct {
 	pool DeletedUserDataDB
 }
 
-func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB) *PostgresDeletedIdentityRepository {
-	return &PostgresDeletedIdentityRepository{pool: pool}
+func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB) (*PostgresDeletedIdentityRepository, error) {
+	if pool == nil {
+		return nil, fmt.Errorf("NewPostgresDeletedIdentityRepository: the database: %w", domain.ErrCollaboratorRequired)
+	}
+	return &PostgresDeletedIdentityRepository{pool: pool}, nil
 }
 
 const listOwnersWithoutIdentityOp = "list owners without identity"

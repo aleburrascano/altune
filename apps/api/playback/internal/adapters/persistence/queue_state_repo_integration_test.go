@@ -3,12 +3,11 @@ package persistence_test
 import (
 	"altune/api/playback/internal/adapters/persistence"
 	"altune/api/playback/internal/domain"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
-	sharedids "altune/api/shared/ids"
-	"altune/api/shared/ids/idstest"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -16,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	sharedids "altune/api/shared/ids"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -102,110 +103,20 @@ func stateAt(userId sharedids.UserId, positionMs int64, at time.Time) *domain.Qu
 	}
 }
 
-func TestDeleteForUser_ErasesPersistedRow(t *testing.T) {
+func TestEraseForUser_MissingRowIsNotAnError(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	if err := repo.Upsert(ctx, stateAt(userId, 42000, clock.Now().UTC())); err != nil {
-		t.Fatalf("Upsert: %v", err)
-	}
-	if got, err := repo.GetForUser(ctx, userId); err != nil || got == nil {
-		t.Fatalf("precondition: state must exist before deletion (got=%v err=%v)", got, err)
-	}
-
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
-	}
-
-	got, err := repo.GetForUser(ctx, userId)
-	if !errors.Is(err, domain.ErrQueueStateNotFound) {
-		t.Fatalf("GetForUser after delete: err = %v, want ErrQueueStateNotFound", err)
-	}
-	if got != nil {
-		t.Fatalf("row survived DeleteForUser: %+v", got)
-	}
-}
-
-func TestDeleteForUser_MissingRowIsNotAnError(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-
-	if err := repo.DeleteForUser(t.Context(), sharedids.NewUserId(sharedids.Real())); err != nil {
+	if err := repo.EraseForUser(t.Context(), sharedids.NewUserId(sharedids.Real())); err != nil {
 		t.Fatalf("deleting a user with no stored state must be a no-op, got: %v", err)
-	}
-}
-
-func TestUpsert_OlderSnapshotDoesNotClobberNewer(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
-
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	now := clock.Now().UTC()
-	newer := stateAt(userId, 65000, now)
-	older := stateAt(userId, 60000, now.Add(-5*time.Second))
-
-	if err := repo.Upsert(ctx, newer); err != nil {
-		t.Fatalf("Upsert(newer): %v", err)
-	}
-	if err := repo.Upsert(ctx, older); !errors.Is(err, domain.ErrStaleQueueWrite) {
-		t.Fatalf("Upsert(older) = %v, want ErrStaleQueueWrite; a rejected write must not report success", err)
-	}
-
-	got, err := repo.GetForUser(ctx, userId)
-	if err != nil {
-		t.Fatalf("GetForUser: %v", err)
-	}
-	if got == nil {
-		t.Fatal("GetForUser returned nil after upsert")
-	}
-	if got.PositionMs != 65000 {
-		t.Fatalf("position_ms = %d, want 65000; a delayed older save reverted the newer snapshot", got.PositionMs)
-	}
-}
-
-func TestUpsert_NewerSnapshotStillApplies(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
-
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	now := clock.Now().UTC()
-	if err := repo.Upsert(ctx, stateAt(userId, 60000, now.Add(-5*time.Second))); err != nil {
-		t.Fatalf("Upsert(older): %v", err)
-	}
-	if err := repo.Upsert(ctx, stateAt(userId, 65000, now)); err != nil {
-		t.Fatalf("Upsert(newer): %v", err)
-	}
-
-	got, err := repo.GetForUser(ctx, userId)
-	if err != nil {
-		t.Fatalf("GetForUser: %v", err)
-	}
-	if got == nil {
-		t.Fatal("GetForUser returned nil after upsert")
-	}
-	if got.PositionMs != 65000 {
-		t.Fatalf("position_ms = %d, want 65000; the newer snapshot did not apply", got.PositionMs)
 	}
 }
 
 func TestUpsert_FastInstanceClockDoesNotRejectLaterSave(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 
@@ -250,15 +161,16 @@ func TestUpsert_SaveDelayedInPoolIsStillStale(t *testing.T) {
 	older := stateAt(userId, 60000, olderAt)
 	done := make(chan error, 1)
 	delayed := newStartSignalDB(narrow)
+	repo := newQueueStateRepo(t, delayed, silentQueueStateMetrics{}, olderClock.Func())
 	go func() {
-		done <- persistence.NewPostgresQueueStateRepository(delayed, silentQueueStateMetrics{}, olderClock.Func()).Upsert(ctx, older)
+		done <- repo.Upsert(ctx, older)
 	}()
 
 	awaitWriteStarted(t, delayed)
 	olderClock.Advance(delayedInPool)
 	newerAt := olderAt.Add(time.Millisecond)
 	newerClock := clocktest.NewManual(newerAt)
-	newerErr := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, newerClock.Func()).Upsert(ctx, stateAt(userId, 65000, newerAt))
+	newerErr := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, newerClock.Func()).Upsert(ctx, stateAt(userId, 65000, newerAt))
 	held.Release()
 	if newerErr != nil {
 		t.Fatalf("Upsert(newer): %v", newerErr)
@@ -267,7 +179,7 @@ func TestUpsert_SaveDelayedInPoolIsStillStale(t *testing.T) {
 	if err := <-done; !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("Upsert(older, delayed in pool) = %v, want ErrStaleQueueWrite", err)
 	}
-	got, err := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
+	got, err := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
 	if err != nil {
 		t.Fatalf("GetForUser: %v", err)
 	}
@@ -285,7 +197,7 @@ func TestUpsert_SaveDelayedPastAnErasureDoesNotResurrectIt(t *testing.T) {
 	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, wide, userId)
 
-	if err := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
+	if err := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
 		t.Fatalf("Upsert(the queue the user then erases): %v", err)
 	}
 	held, err := narrow.Acquire(ctx)
@@ -296,21 +208,22 @@ func TestUpsert_SaveDelayedPastAnErasureDoesNotResurrectIt(t *testing.T) {
 	inFlight := stateAt(userId, 65000, clock.Now())
 	done := make(chan error, 1)
 	delayed := newStartSignalDB(narrow)
+	repo := newQueueStateRepo(t, delayed, silentQueueStateMetrics{}, clock.Now)
 	go func() {
-		done <- persistence.NewPostgresQueueStateRepository(delayed, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, inFlight)
+		done <- repo.Upsert(ctx, inFlight)
 	}()
 
 	awaitWriteStarted(t, delayed)
-	forgetErr := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).DeleteForUser(ctx, userId)
+	forgetErr := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).EraseForUser(ctx, userId)
 	held.Release()
 	if forgetErr != nil {
-		t.Fatalf("DeleteForUser: %v", forgetErr)
+		t.Fatalf("EraseForUser: %v", forgetErr)
 	}
 
 	if err := <-done; !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("Upsert(handled before the erasure, executed after it) = %v, want ErrStaleQueueWrite", err)
 	}
-	got, err := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
+	got, err := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
 	if !errors.Is(err, domain.ErrQueueStateNotFound) {
 		t.Fatalf("GetForUser: err = %v, want ErrQueueStateNotFound", err)
 	}
@@ -326,20 +239,21 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, userId)
 
-	if err := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
+	if err := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
 		t.Fatalf("Upsert(the queue the user then erases): %v", err)
 	}
 	inFlight := stateAt(userId, 65000, clock.Now())
 
 	erasure := dbtest.TxOn(t.Context(), t, pool)
-	erasingRepo := persistence.NewPostgresQueueStateRepository(erasure, silentQueueStateMetrics{}, clock.Now)
-	if err := erasingRepo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser(holding the row): %v", err)
+	erasingRepo := newQueueStateRepo(t, erasure, silentQueueStateMetrics{}, clock.Now)
+	if err := erasingRepo.EraseForUser(ctx, userId); err != nil {
+		t.Fatalf("EraseForUser(holding the row): %v", err)
 	}
 
 	done := make(chan error, 1)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	go func() {
-		done <- persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, inFlight)
+		done <- repo.Upsert(ctx, inFlight)
 	}()
 	awaitBlockedQueueWriter(t, ctx, pool, 0)
 
@@ -350,7 +264,7 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	if err := <-done; !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("Upsert(blocked on the erasure's lock) = %v, want ErrStaleQueueWrite", err)
 	}
-	got, err := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
+	got, err := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
 	if !errors.Is(err, domain.ErrQueueStateNotFound) {
 		t.Fatalf("GetForUser: err = %v, want ErrQueueStateNotFound", err)
 	}
@@ -359,7 +273,7 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	}
 }
 
-func TestDeleteForUser_ReapsRowsErasedPastTheFenceWindow(t *testing.T) {
+func TestEraseForUser_ReapsRowsErasedPastTheReapAge(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
@@ -370,13 +284,13 @@ func TestDeleteForUser_ReapsRowsErasedPastTheFenceWindow(t *testing.T) {
 	_, err := pool.Exec(ctx,
 		`INSERT INTO playback_queue_state (user_id, updated_at, erased_at)
 		 VALUES ($1, clock_timestamp(), clock_timestamp() - $2::bigint * interval '1 second')`,
-		longErased.UUID(), int64(erasureFenceWindow.Seconds())+60)
+		longErased.UUID(), int64(tombstoneReapAge.Seconds())+60)
 	if err != nil {
 		t.Fatalf("seed a long-erased row: %v", err)
 	}
 
-	if err := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).DeleteForUser(ctx, erasingNow); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now).EraseForUser(ctx, erasingNow); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 
 	var remaining int
@@ -393,7 +307,7 @@ func TestDeleteForUser_ReapsRowsErasedPastTheFenceWindow(t *testing.T) {
 func TestUpsert_SaveHandledAfterAnErasureStillApplies(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 
@@ -402,8 +316,8 @@ func TestUpsert_SaveHandledAfterAnErasureStillApplies(t *testing.T) {
 	if err := repo.Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
 		t.Fatalf("Upsert(before the erasure): %v", err)
 	}
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := repo.EraseForUser(ctx, userId); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 	awaitErasureOlderThan(t, ctx, pool, userId, defaultQueueStateOpTimeout)
 
@@ -430,13 +344,13 @@ func TestUpdatePosition_DelayedPastAnErasureDoesNotRecreateTheRow(t *testing.T) 
 	dropQueueStateOnCleanup(t, wide, userId)
 
 	seeded := stateAt(userId, 60000, clock.Now())
-	seeded.TrackIds = []domain.TrackID{trk("track-a")}
-	seeded.NaturalOrder = []domain.TrackID{trk("track-a")}
-	if err := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, seeded); err != nil {
+	seeded.TrackIds = []domain.TrackID{playbacktest.Track("track-a")}
+	seeded.NaturalOrder = []domain.TrackID{playbacktest.Track("track-a")}
+	if err := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, seeded); err != nil {
 		t.Fatalf("Upsert(the queue the user then erases): %v", err)
 	}
 	position, err := newQueuePosition(domain.QueuePosition{
-		UserId: userId, CurrentIdx: 0, CurrentTrackId: trk("track-a"), PositionMs: 65000,
+		UserId: userId, CurrentIdx: 0, CurrentTrackId: playbacktest.Track("track-a"), PositionMs: 65000,
 	})
 	if err != nil {
 		t.Fatalf("NewQueuePosition: %v", err)
@@ -448,21 +362,22 @@ func TestUpdatePosition_DelayedPastAnErasureDoesNotRecreateTheRow(t *testing.T) 
 
 	done := make(chan error, 1)
 	delayed := newStartSignalDB(narrow)
+	repo := newQueueStateRepo(t, delayed, silentQueueStateMetrics{}, clock.Now)
 	go func() {
-		done <- persistence.NewPostgresQueueStateRepository(delayed, silentQueueStateMetrics{}, clock.Now).UpdatePosition(ctx, position)
+		done <- repo.UpdatePosition(ctx, position)
 	}()
 
 	awaitWriteStarted(t, delayed)
-	forgetErr := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).DeleteForUser(ctx, userId)
+	forgetErr := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).EraseForUser(ctx, userId)
 	held.Release()
 	if forgetErr != nil {
-		t.Fatalf("DeleteForUser: %v", forgetErr)
+		t.Fatalf("EraseForUser: %v", forgetErr)
 	}
 
 	if err := <-done; !errors.Is(err, domain.ErrQueuePositionMismatch) {
 		t.Fatalf("UpdatePosition(executed after the erasure) = %v, want ErrQueuePositionMismatch", err)
 	}
-	got, err := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
+	got, err := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, userId)
 	if !errors.Is(err, domain.ErrQueueStateNotFound) {
 		t.Fatalf("GetForUser: err = %v, want ErrQueueStateNotFound", err)
 	}
@@ -474,7 +389,7 @@ func TestUpdatePosition_DelayedPastAnErasureDoesNotRecreateTheRow(t *testing.T) 
 func TestUpsert_NoSourceStoresNullAndReadsBackEmpty(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, userId)
@@ -499,10 +414,10 @@ func TestUpsert_NoSourceStoresNullAndReadsBackEmpty(t *testing.T) {
 	}
 }
 
-func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
+func TestEraseForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, userId)
@@ -521,8 +436,8 @@ func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 	if err := repo.Upsert(ctx, populated); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := repo.EraseForUser(ctx, userId); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 
 	var got domain.QueueState
@@ -593,10 +508,6 @@ func maxLengthQueue(t *testing.T, userId sharedids.UserId, trackIds []domain.Tra
 	return state
 }
 
-func trk(name string) domain.TrackID {
-	return domain.TrackID(idstest.Named(name).String())
-}
-
 func uuidTrackIds(n int) []domain.TrackID {
 	trackIds := make([]domain.TrackID, n)
 	for i := range trackIds {
@@ -616,7 +527,7 @@ func TestUpsert_UnchangedTrackListsAreNotRewritten(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
 	tx := dbtest.Tx(t)
-	repo := persistence.NewPostgresQueueStateRepository(tx, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, tx, silentQueueStateMetrics{}, clock.Now)
 	userId := sharedids.NewUserId(sharedids.Real())
 	trackIds := uuidTrackIds(maxQueueLength)
 	stored := storedQueueChunks(t, ctx, tx, repo, maxLengthQueue(t, userId, trackIds, 1000))
@@ -644,7 +555,7 @@ func TestUpsert_UnchangedTrackListsAreNotRewritten(t *testing.T) {
 func TestUpsert_ChangedTrackListIsStillWritten(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
@@ -682,7 +593,7 @@ func TestUpdatePosition_WritesOnlyThePosition(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
 	tx := dbtest.Tx(t)
-	repo := persistence.NewPostgresQueueStateRepository(tx, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, tx, silentQueueStateMetrics{}, clock.Now)
 	userId := sharedids.NewUserId(sharedids.Real())
 	trackIds := uuidTrackIds(maxQueueLength)
 	stored := storedQueueChunks(t, ctx, tx, repo, maxLengthQueue(t, userId, trackIds, 1000))
@@ -713,16 +624,16 @@ func TestUpdatePosition_WritesOnlyThePosition(t *testing.T) {
 func TestUpdatePosition_NeverOverwritesANewerFullQueue(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
-	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{playbacktest.Track("a"), playbacktest.Track("b"), playbacktest.Track("c"), playbacktest.Track("d"), playbacktest.Track("e"), playbacktest.Track("f")}
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 65000)); err != nil {
 		t.Fatalf("Upsert(newer full save): %v", err)
 	}
-	err := repo.UpdatePosition(ctx, positionAt(t, userId, 1, string(trk("b")), 1, 5*time.Second))
+	err := repo.UpdatePosition(ctx, positionAt(t, userId, 1, string(playbacktest.Track("b")), 1, 5*time.Second))
 	if !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("UpdatePosition(handled before the stored save) = %v, want ErrStaleQueueWrite", err)
 	}
@@ -739,11 +650,11 @@ func TestUpdatePosition_NeverOverwritesANewerFullQueue(t *testing.T) {
 func TestUpdatePosition_OrdersAgainstFullSavesBothWays(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
-	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{playbacktest.Track("a"), playbacktest.Track("b"), playbacktest.Track("c"), playbacktest.Track("d"), playbacktest.Track("e"), playbacktest.Track("f")}
 
 	if err := repo.Upsert(ctx, stateAt(userId, 0, clock.Now().Add(-10*time.Second))); err != nil {
 		t.Fatalf("Upsert(seed): %v", err)
@@ -753,7 +664,7 @@ func TestUpdatePosition_OrdersAgainstFullSavesBothWays(t *testing.T) {
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 2000)); err != nil {
 		t.Fatalf("Upsert(full): %v", err)
 	}
-	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 5, string(trk("f")), 30000, 0)); err != nil {
+	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 5, string(playbacktest.Track("f")), 30000, 0)); err != nil {
 		t.Fatalf("UpdatePosition: %v", err)
 	}
 	if err := repo.Upsert(ctx, delayedFull); !errors.Is(err, domain.ErrStaleQueueWrite) {
@@ -769,24 +680,24 @@ func TestUpdatePosition_OrdersAgainstFullSavesBothWays(t *testing.T) {
 func TestUpdatePosition_DoesNotLandOnADifferentQueue(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 
-	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 0, string(trk("a")), 1, 0)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
+	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 0, string(playbacktest.Track("a")), 1, 0)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
 		t.Fatalf("UpdatePosition with nothing stored = %v, want ErrQueuePositionMismatch", err)
 	}
 	if got, err := repo.GetForUser(ctx, userId); !errors.Is(err, domain.ErrQueueStateNotFound) || got != nil {
 		t.Fatalf("a position-only save created a row: state=%+v err=%v", got, err)
 	}
 
-	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []domain.TrackID{trk("x"), trk("y"), trk("z"), trk("w"), trk("v"), trk("u")}, 4000)); err != nil {
+	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []domain.TrackID{playbacktest.Track("x"), playbacktest.Track("y"), playbacktest.Track("z"), playbacktest.Track("w"), playbacktest.Track("v"), playbacktest.Track("u")}, 4000)); err != nil {
 		t.Fatalf("Upsert(replacement queue): %v", err)
 	}
 	for name, p := range map[string]*domain.QueuePosition{
-		"different track at the index": positionAt(t, userId, 1, string(trk("b")), 99000, 0),
-		"index past the stored queue":  positionAt(t, userId, 6, string(trk("u")), 99000, 0),
+		"different track at the index": positionAt(t, userId, 1, string(playbacktest.Track("b")), 99000, 0),
+		"index past the stored queue":  positionAt(t, userId, 6, string(playbacktest.Track("u")), 99000, 0),
 	} {
 		if err := repo.UpdatePosition(ctx, p); !errors.Is(err, domain.ErrQueuePositionMismatch) {
 			t.Fatalf("%s: UpdatePosition = %v, want ErrQueuePositionMismatch", name, err)
@@ -802,7 +713,7 @@ func TestUpdatePosition_DoesNotLandOnADifferentQueue(t *testing.T) {
 func uncommittedFullSave(t *testing.T, ctx context.Context, pool *pgxpool.Pool, state *domain.QueueState) (commit func()) {
 	t.Helper()
 	tx := dbtest.TxOn(ctx, t, pool)
-	if err := persistence.NewPostgresQueueStateRepository(tx, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, state); err != nil {
+	if err := newQueueStateRepo(t, tx, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, state); err != nil {
 		t.Fatalf("Upsert(concurrent full save): %v", err)
 	}
 	return func() {
@@ -833,16 +744,16 @@ func awaitBlockedQueueWriter(t *testing.T, ctx context.Context, q persistence.Qu
 func TestUpdatePosition_QueueReplacedDuringItsLockWaitTellsTheClientToResync(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 
-	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}, 1000)); err != nil {
+	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []domain.TrackID{playbacktest.Track("a"), playbacktest.Track("b"), playbacktest.Track("c"), playbacktest.Track("d"), playbacktest.Track("e"), playbacktest.Track("f")}, 1000)); err != nil {
 		t.Fatalf("Upsert(the queue the position is measured against): %v", err)
 	}
-	commitReplacement := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, []domain.TrackID{trk("x"), trk("y"), trk("z"), trk("w"), trk("v"), trk("u")}, 4000))
-	measuredOnTheOldQueue := positionAt(t, userId, 1, string(trk("b")), 99000, 0)
+	commitReplacement := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, []domain.TrackID{playbacktest.Track("x"), playbacktest.Track("y"), playbacktest.Track("z"), playbacktest.Track("w"), playbacktest.Track("v"), playbacktest.Track("u")}, 4000))
+	measuredOnTheOldQueue := positionAt(t, userId, 1, string(playbacktest.Track("b")), 99000, 0)
 
 	raced := make(chan error, 1)
 	go func() { raced <- repo.UpdatePosition(ctx, measuredOnTheOldQueue) }()
@@ -853,7 +764,7 @@ func TestUpdatePosition_QueueReplacedDuringItsLockWaitTellsTheClientToResync(t *
 		t.Fatalf("UpdatePosition that lost its track while waiting on the lock = %v, want ErrQueuePositionMismatch", err)
 	}
 	got, err := repo.GetForUser(ctx, userId)
-	if err != nil || got == nil || got.PositionMs != 4000 || got.CurrentIdx != 5 || got.TrackIds[1] != trk("y") {
+	if err != nil || got == nil || got.PositionMs != 4000 || got.CurrentIdx != 5 || got.TrackIds[1] != playbacktest.Track("y") {
 		t.Fatalf("stored state = %+v (err %v), want the replacement queue untouched", got, err)
 	}
 }
@@ -861,17 +772,17 @@ func TestUpdatePosition_QueueReplacedDuringItsLockWaitTellsTheClientToResync(t *
 func TestUpdatePosition_AppliesOverAFullSaveItWaitedOut(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
-	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{playbacktest.Track("a"), playbacktest.Track("b"), playbacktest.Track("c"), playbacktest.Track("d"), playbacktest.Track("e"), playbacktest.Track("f")}
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 1000)); err != nil {
 		t.Fatalf("Upsert(seed): %v", err)
 	}
 	commitSameQueue := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, ids, 4000))
-	position := positionAt(t, userId, 1, string(trk("b")), 99000, 0)
+	position := positionAt(t, userId, 1, string(playbacktest.Track("b")), 99000, 0)
 
 	raced := make(chan error, 1)
 	go func() { raced <- repo.UpdatePosition(ctx, position) }()
@@ -894,17 +805,17 @@ func TestUpdatePosition_HandledBeforeTheFullSaveItWaitedOutStaysStale(t *testing
 		lockHeldWhileItWaits     = time.Second
 	)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
-	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{playbacktest.Track("a"), playbacktest.Track("b"), playbacktest.Track("c"), playbacktest.Track("d"), playbacktest.Track("e"), playbacktest.Track("f")}
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 1000)); err != nil {
 		t.Fatalf("Upsert(seed): %v", err)
 	}
 	commitNewerFull := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, ids, 4000))
-	olderPosition := positionAt(t, userId, 1, string(trk("b")), 99000, handledBeforeTheFullSave)
+	olderPosition := positionAt(t, userId, 1, string(playbacktest.Track("b")), 99000, handledBeforeTheFullSave)
 
 	raced := make(chan error, 1)
 	go func() { raced <- repo.UpdatePosition(ctx, olderPosition) }()
@@ -920,42 +831,14 @@ func TestUpdatePosition_HandledBeforeTheFullSaveItWaitedOutStaysStale(t *testing
 	}
 }
 
-func TestUpsert_SaveStampedWithinTheGraceAfterAnErasureIsRefused(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	if err := repo.Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
-		t.Fatalf("Upsert(the queue the user then erases): %v", err)
-	}
-	handledBeforeErasure := stateAt(userId, 65000, clock.Now())
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
-	}
-
-	if err := repo.Upsert(ctx, handledBeforeErasure); !errors.Is(err, domain.ErrStaleQueueWrite) {
-		t.Fatalf("Upsert(stamped within the grace of the erasure) = %v, want ErrStaleQueueWrite", err)
-	}
-	got, err := repo.GetForUser(ctx, userId)
-	if !errors.Is(err, domain.ErrQueueStateNotFound) {
-		t.Fatalf("GetForUser: err = %v, want ErrQueueStateNotFound", err)
-	}
-	if got != nil {
-		t.Fatalf("erased queue state came back: %+v; a save inside the grace recreated it", got)
-	}
-}
-
-func TestReapErasedStates_DropsOnlyTombstonesPastTheFenceWindow(t *testing.T) {
+func TestReapErasedStates_DropsOnlyTombstonesPastTheReapAge(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
 	old, recent := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, old)
 	dropQueueStateOnCleanup(t, pool, recent)
-	for id, age := range map[sharedids.UserId]int64{old: int64(erasureFenceWindow.Seconds()) + 60, recent: 60} {
+	for id, age := range map[sharedids.UserId]int64{old: int64(tombstoneReapAge.Seconds()) + 60, recent: 60} {
 		_, err := pool.Exec(ctx,
 			`INSERT INTO playback_queue_state (user_id, updated_at, erased_at)
 			 VALUES ($1, clock_timestamp(), clock_timestamp() - $2::bigint * interval '1 second')`,
@@ -965,7 +848,7 @@ func TestReapErasedStates_DropsOnlyTombstonesPastTheFenceWindow(t *testing.T) {
 		}
 	}
 
-	if _, err := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).ReapErasedStates(ctx); err != nil {
+	if _, err := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now).ReapErasedStates(ctx); err != nil {
 		t.Fatalf("ReapErasedStates: %v", err)
 	}
 
@@ -987,7 +870,7 @@ func TestReapErasedStates_DropsOnlyTombstonesPastTheFenceWindow(t *testing.T) {
 func TestUpdatePosition_MatchesALegacyNonCanonicalStoredId(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)

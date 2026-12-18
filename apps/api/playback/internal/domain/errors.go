@@ -5,9 +5,13 @@ import (
 )
 
 var (
+	ErrCollaboratorRequired = errors.New("a required collaborator is missing")
+	ErrInvalidSetting       = errors.New("a setting is out of range")
+
 	ErrStaleQueueWrite       = errors.New("queue state not saved: a newer snapshot is already stored")
 	ErrQueuePositionMismatch = errors.New("queue position not saved: the stored queue does not hold that track at that index")
 	ErrQueueStateUnavailable = errors.New("queue state temporarily unavailable")
+	ErrQueueStateStorage     = errors.New("queue state storage refused the operation")
 	ErrCorruptStoredState    = errors.New("corrupt stored queue state")
 	ErrQueueStateNotFound    = errors.New("no stored queue state")
 
@@ -16,10 +20,6 @@ var (
 	ErrTrackSourceUnavailable  = errors.New("now-playing track source unavailable")
 	ErrNowPlayingTrackNotFound = errors.New("now-playing track not found")
 	ErrEnrichmentUnavailable   = errors.New("now-playing enrichment temporarily unavailable")
-
-	ErrCollaboratorRequired = errors.New("nowplaying: a required collaborator is missing")
-	ErrClockRequired        = errors.New("nowplaying: the reader requires a clock")
-	ErrInvalidTimeout       = errors.New("nowplaying: the lookup timeout must be positive")
 )
 
 type ValidationKind string
@@ -38,14 +38,6 @@ const (
 	KindNaturalOrderMismatch  ValidationKind = "natural_order_mismatch"
 )
 
-func ValidationKinds() []ValidationKind {
-	return []ValidationKind{
-		KindPositionMsNegative, KindQueueTooLong, KindStringTooLong, KindStringContainsNul,
-		KindCurrentIdxOutOfRange, KindCurrentTrackIdMissing, KindUnknownRepeatMode,
-		KindUnknownSourceKind, KindUnrecognizedSourceId, KindMalformedTrackId, KindNaturalOrderMismatch,
-	}
-}
-
 type ValidationError struct {
 	Kind ValidationKind
 	msg  string
@@ -56,8 +48,3 @@ func newValidationError(kind ValidationKind, msg string) *ValidationError {
 }
 
 func (e *ValidationError) Error() string { return e.msg }
-
-func (e *ValidationError) Is(target error) bool {
-	other, ok := target.(*ValidationError)
-	return ok && other != nil && other.Kind == e.Kind
-}

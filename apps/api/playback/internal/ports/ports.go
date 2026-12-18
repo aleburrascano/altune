@@ -10,7 +10,8 @@ type QueueStateRepository interface {
 	Upsert(ctx context.Context, state *domain.QueueState) error
 	UpdatePosition(ctx context.Context, position *domain.QueuePosition) error
 	GetForUser(ctx context.Context, userId ids.UserId) (*domain.QueueState, error)
-	DeleteForUser(ctx context.Context, userId ids.UserId) error
+	EraseForUser(ctx context.Context, userId ids.UserId) error
+	EraseForUsers(ctx context.Context, userIds []ids.UserId) error
 }
 
 type QueueStateMetrics interface {
@@ -25,7 +26,7 @@ type RateLimitMetrics interface {
 }
 
 type NowPlayingTrack struct {
-	Id                string
+	Id                ids.TrackId
 	Title             string
 	Artist            string
 	ArtworkURL        *string
@@ -38,7 +39,7 @@ type TrackSource interface {
 }
 
 type NowPlayingReader interface {
-	Lookup(ctx context.Context, userId ids.UserId, trackId string) (*NowPlayingTrack, error)
+	Lookup(ctx context.Context, userId ids.UserId, trackId domain.TrackID) (*NowPlayingTrack, error)
 }
 
 type EnrichmentMetrics interface {

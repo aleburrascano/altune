@@ -246,6 +246,8 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 
 		PlaybackNowPlayingLookupTimeout: 3 * time.Second,
 		PlaybackErasureScanTimeout:      30 * time.Second,
+		PlaybackQueueRateEvery:          2 * time.Second,
+		PlaybackQueueRateBurst:          20,
 	}}
 }
 

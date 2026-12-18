@@ -5,6 +5,7 @@ import (
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/service"
 	"altune/api/shared/music"
+	"fmt"
 )
 
 type saveQueueRequest struct {
@@ -47,9 +48,9 @@ func repeatModeToWire(mode domain.RepeatMode) repeatModeName {
 type queueSourceKind string
 
 const (
-	queueSourceKindLibrary  queueSourceKind = domain.SourceKindLibrary
-	queueSourceKindPlaylist queueSourceKind = domain.SourceKindPlaylist
-	queueSourceKindSearch   queueSourceKind = domain.SourceKindSearch
+	queueSourceKindLibrary  = queueSourceKind(domain.SourceKindLibrary)
+	queueSourceKindPlaylist = queueSourceKind(domain.SourceKindPlaylist)
+	queueSourceKindSearch   = queueSourceKind(domain.SourceKindSearch)
 )
 
 type queueSourceRequest struct {
@@ -105,7 +106,7 @@ func toResponse(view *service.ResumeView) queueStateResponse {
 		Shuffled:     state.Shuffled,
 		RepeatMode:   repeatModeToWire(state.RepeatMode),
 		SourceId:     &state.SourceId,
-		Source:       sourceToDTO(domain.ParseQueueSource(state.SourceId)),
+		Source:       newQueueSourceDTO(domain.ParseQueueSource(state.SourceId)),
 		NaturalOrder: nonNil(state.NaturalOrder),
 
 		CurrentTrackUnavailable: view.CurrentTrackUnavailable,
@@ -125,7 +126,7 @@ func nonNil(values []domain.TrackID) []domain.TrackID {
 
 func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
 	return &currentTrackResponse{
-		Id:                domain.TrackID(c.Id),
+		Id:                domain.TrackID(c.Id.String()),
 		Title:             c.Title,
 		Artist:            c.Artist,
 		ArtworkURL:        c.ArtworkURL,
@@ -134,18 +135,37 @@ func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
 	}
 }
 
+func saveQueueInput(body saveQueueRequest) (service.SaveQueueStateInput, error) {
+	if body.Source != nil && body.Source.Kind == "" {
+		return service.SaveQueueStateInput{}, domain.UnknownSourceKindError("")
+	}
+	sourceId, err := domain.FormatQueueSource(sourceFromDTO(body.Source), body.SourceId)
+	if err != nil {
+		return service.SaveQueueStateInput{}, fmt.Errorf("invalid queue source: %w", err)
+	}
+	repeatMode, err := domain.ParseRepeatMode(body.RepeatMode)
+	if err != nil {
+		return service.SaveQueueStateInput{}, fmt.Errorf("invalid repeat mode: %w", err)
+	}
+	return service.SaveQueueStateInput{
+		TrackIds:     body.TrackIds,
+		CurrentIdx:   body.CurrentIdx,
+		PositionMs:   body.PositionMs,
+		Shuffled:     body.Shuffled,
+		RepeatMode:   repeatMode,
+		SourceId:     sourceId,
+		NaturalOrder: body.NaturalOrder,
+	}, nil
+}
+
 func sourceFromDTO(dto *queueSourceRequest) domain.QueueSource {
 	if dto == nil {
 		return domain.QueueSource{}
 	}
 	return domain.QueueSource{
-		Kind:       string(dto.Kind),
+		Kind:       domain.SourceKind(dto.Kind),
 		PlaylistId: dto.PlaylistId,
 		Name:       dto.Name,
 		Query:      dto.Query,
 	}
-}
-
-func sourceToDTO(source domain.QueueSource) *queueSourceDTO {
-	return newQueueSourceDTO(source)
 }

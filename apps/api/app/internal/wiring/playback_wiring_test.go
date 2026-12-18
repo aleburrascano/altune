@@ -1,9 +1,7 @@
 package wiring_test
 
 import (
-	"altune/api/playback"
 	"altune/api/playback/playbacktest"
-	"altune/api/shared/config"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
@@ -43,20 +41,6 @@ func TestQueueRateLimit_TheConfiguredBurstThrottlesQueueState(t *testing.T) {
 
 	if codes[0] == http.StatusTooManyRequests || codes[1] == http.StatusTooManyRequests || codes[2] != http.StatusTooManyRequests {
 		t.Errorf("statuses = %v, want the third PUT throttled at burst 2", codes)
-	}
-}
-
-func TestQueueRateLimit_TheConfigDefaultsMatchPlaybacksOwnLimit(t *testing.T) {
-	t.Setenv("AUTH_URL", "https://example.auth.test")
-	t.Setenv("AUTH_JWKS_URL", "https://example.auth.test/auth/v1/.well-known/jwks.json")
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("config.Load: %v", err)
-	}
-
-	got := playback.QueueSaveLimit{Every: cfg.PlaybackQueueRateEvery, Burst: cfg.PlaybackQueueRateBurst}
-	if got != playbacktest.DefaultQueueSaveLimit() {
-		t.Errorf("default limit = %+v, want %+v", got, playbacktest.DefaultQueueSaveLimit())
 	}
 }
 

@@ -5,8 +5,10 @@ import (
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -17,14 +19,15 @@ var _ ports.QueueStateRepository = (*QueueStateRepo)(nil)
 
 type QueueStateRepo struct {
 	mu     sync.Mutex
+	now    clock.Func
 	states map[uuid.UUID]*domain.QueueState
 	erased map[uuid.UUID]time.Time
 }
 
-const erasureFenceWindow = 3 * time.Second
+const erasureSaveGrace = 3 * time.Second
 
-func NewQueueStateRepo() *QueueStateRepo {
-	return &QueueStateRepo{states: map[uuid.UUID]*domain.QueueState{}, erased: map[uuid.UUID]time.Time{}}
+func NewQueueStateRepo(now clock.Func) *QueueStateRepo {
+	return &QueueStateRepo{now: now, states: map[uuid.UUID]*domain.QueueState{}, erased: map[uuid.UUID]time.Time{}}
 }
 
 func (r *QueueStateRepo) Seed(state *domain.QueueState) {
@@ -59,7 +62,7 @@ func (r *QueueStateRepo) Upsert(_ context.Context, state *domain.QueueState) err
 	if stored, ok := r.states[state.UserId.UUID()]; ok && stored.UpdatedAt.After(state.UpdatedAt) {
 		return domain.ErrStaleQueueWrite
 	}
-	if erasedAt, ok := r.erased[state.UserId.UUID()]; ok && !erasedAt.Add(erasureFenceWindow).Before(state.UpdatedAt) {
+	if erasedAt, ok := r.erased[state.UserId.UUID()]; ok && !erasedAt.Add(erasureSaveGrace).Before(state.UpdatedAt) {
 		return domain.ErrStaleQueueWrite
 	}
 	copied := *state
@@ -99,10 +102,78 @@ func (r *QueueStateRepo) GetForUser(_ context.Context, userId ids.UserId) (*doma
 	return &copied, nil
 }
 
-func (r *QueueStateRepo) DeleteForUser(_ context.Context, userId ids.UserId) error {
+func (r *QueueStateRepo) EraseForUser(ctx context.Context, userId ids.UserId) error {
+	return r.EraseForUsers(ctx, []ids.UserId{userId})
+}
+
+func (r *QueueStateRepo) EraseForUsers(_ context.Context, userIds []ids.UserId) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.states, userId.UUID())
-	r.erased[userId.UUID()] = clock.Now()
+	erasedAt := r.now()
+	for _, userId := range userIds {
+		delete(r.states, userId.UUID())
+		r.erased[userId.UUID()] = erasedAt
+	}
 	return nil
+}
+
+func (r *QueueStateRepo) ownersAfter(after ids.UserId) []ids.UserId {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	start := after.UUID()
+	var owners []ids.UserId
+	for id := range r.states {
+		if bytes.Compare(id[:], start[:]) > 0 {
+			owners = append(owners, ids.NewUserId(id))
+		}
+	}
+	slices.SortFunc(owners, func(a, b ids.UserId) int {
+		ka, kb := a.UUID(), b.UUID()
+		return bytes.Compare(ka[:], kb[:])
+	})
+	return owners
+}
+
+var _ ports.DeletedUserDataLister = (*DeletedIdentityRepo)(nil)
+
+type DeletedIdentityRepo struct {
+	queues *QueueStateRepo
+	mu     sync.Mutex
+	live   map[uuid.UUID]struct{}
+}
+
+func NewDeletedIdentityRepo(queues *QueueStateRepo) *DeletedIdentityRepo {
+	return &DeletedIdentityRepo{queues: queues, live: map[uuid.UUID]struct{}{}}
+}
+
+func (r *DeletedIdentityRepo) Register(userId ids.UserId) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.live[userId.UUID()] = struct{}{}
+}
+
+func (r *DeletedIdentityRepo) Delete(userId ids.UserId) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.live, userId.UUID())
+}
+
+func (r *DeletedIdentityRepo) ListOwnersWithoutIdentity(_ context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error) {
+	if window <= 0 {
+		return ports.OwnerScanPage{}, fmt.Errorf("list owners without identity: window must be positive, got %d", window)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.live) == 0 {
+		return ports.OwnerScanPage{Next: after, Done: true}, nil
+	}
+	owners := r.queues.ownersAfter(after)
+	page := ports.OwnerScanPage{Next: after, Done: len(owners) < window}
+	for _, owner := range owners[:min(window, len(owners))] {
+		page.Next = owner
+		if _, registered := r.live[owner.UUID()]; !registered {
+			page.Orphaned = append(page.Orphaned, owner)
+		}
+	}
+	return page, nil
 }

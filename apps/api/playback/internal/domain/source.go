@@ -2,19 +2,22 @@ package domain
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 )
 
+type SourceKind string
+
 const (
-	SourceKindLibrary  = "library"
-	SourceKindPlaylist = "playlist"
-	SourceKindSearch   = "search"
+	SourceKindLibrary  SourceKind = "library"
+	SourceKindPlaylist SourceKind = "playlist"
+	SourceKindSearch   SourceKind = "search"
 )
 
 type PlaylistID string
 
 type QueueSource struct {
-	Kind       string
+	Kind       SourceKind
 	PlaylistId PlaylistID
 	Name       string
 	Query      string
@@ -46,14 +49,14 @@ func (s QueueSource) normalized() QueueSource {
 func (s QueueSource) String() string {
 	switch s.Kind {
 	case SourceKindPlaylist:
-		return SourceKindPlaylist + ":" + escape(string(s.PlaylistId)) + ":" + escape(s.Name)
+		return string(SourceKindPlaylist) + ":" + url.QueryEscape(string(s.PlaylistId)) + ":" + url.QueryEscape(s.Name)
 	case SourceKindSearch:
 		if s.Query == "" {
-			return SourceKindSearch
+			return string(SourceKindSearch)
 		}
-		return SourceKindSearch + ":" + escape(s.Query)
+		return string(SourceKindSearch) + ":" + url.QueryEscape(s.Query)
 	case SourceKindLibrary:
-		return SourceKindLibrary
+		return string(SourceKindLibrary)
 	}
 	return ""
 }
@@ -63,10 +66,10 @@ func ParseQueueSource(sourceId SourceID) QueueSource {
 }
 
 func decodeQueueSource(sourceId SourceID) QueueSource {
-	if rest, found := strings.CutPrefix(string(sourceId), SourceKindPlaylist+":"); found {
+	if rest, found := strings.CutPrefix(string(sourceId), string(SourceKindPlaylist)+":"); found {
 		return decodePlaylistSource(rest)
 	}
-	if rest, found := strings.CutPrefix(string(sourceId), SourceKindSearch+":"); found {
+	if rest, found := strings.CutPrefix(string(sourceId), string(SourceKindSearch)+":"); found {
 		return decodeSearchSource(rest)
 	}
 	return decodeKindOnlySource(sourceId)
@@ -74,17 +77,17 @@ func decodeQueueSource(sourceId SourceID) QueueSource {
 
 func decodePlaylistSource(rest string) QueueSource {
 	rawId, rawName, _ := strings.Cut(rest, ":")
-	playlistId, idDecoded := unescape(rawId)
-	name, nameDecoded := unescape(rawName)
-	if !idDecoded || !nameDecoded {
+	playlistId, idErr := url.QueryUnescape(rawId)
+	name, nameErr := url.QueryUnescape(rawName)
+	if idErr != nil || nameErr != nil {
 		return QueueSource{}
 	}
 	return QueueSource{Kind: SourceKindPlaylist, PlaylistId: PlaylistID(playlistId), Name: name}
 }
 
 func decodeSearchSource(rest string) QueueSource {
-	query, decoded := unescape(rest)
-	if !decoded {
+	query, err := url.QueryUnescape(rest)
+	if err != nil {
 		return QueueSource{}
 	}
 	return QueueSource{Kind: SourceKindSearch, Query: query}
@@ -92,9 +95,9 @@ func decodeSearchSource(rest string) QueueSource {
 
 func decodeKindOnlySource(sourceId SourceID) QueueSource {
 	switch string(sourceId) {
-	case SourceKindLibrary:
+	case string(SourceKindLibrary):
 		return QueueSource{Kind: SourceKindLibrary}
-	case SourceKindSearch:
+	case string(SourceKindSearch):
 		return QueueSource{Kind: SourceKindSearch}
 	}
 	return QueueSource{}
@@ -111,79 +114,17 @@ func FormatQueueSource(source QueueSource, fallback SourceID) (SourceID, error) 
 	return SourceID(named.String()), nil
 }
 
-func UnknownSourceKindError(kind string) error {
+func UnknownSourceKindError(kind SourceKind) error {
 	return newValidationError(KindUnknownSourceKind, fmt.Sprintf("unknown queue source kind: %q", kind))
 }
 
 func validatedFallback(fallback SourceID) (SourceID, error) {
 	decoded := decodeQueueSource(fallback)
 	if fallback != "" && decoded.IsZero() {
-		return "", newValidationError(KindUnrecognizedSourceId, fmt.Sprintf("unrecognized legacy source_id: %q", fallback))
+		return "", newValidationError(KindUnrecognizedSourceId, "unrecognized legacy source_id")
 	}
 	if !decoded.namesItsSubject() {
 		return "", nil
 	}
 	return fallback, nil
-}
-
-const (
-	upperHex   = "0123456789ABCDEF"
-	hexDigits  = "0123456789ABCDEFabcdef"
-	unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~"
-
-	lowerHexOffset = len(hexDigits) - len(upperHex)
-)
-
-func escape(value string) string {
-	var out strings.Builder
-	for i := 0; i < len(value); i++ {
-		out.WriteString(escapedForm(value[i]))
-	}
-	return out.String()
-}
-
-func escapedForm(c byte) string {
-	if strings.IndexByte(unreserved, c) >= 0 {
-		return string(c)
-	}
-	if c == ' ' {
-		return "+"
-	}
-	return string([]byte{'%', upperHex[c>>4], upperHex[c&15]})
-}
-
-func unescape(value string) (string, bool) {
-	var out strings.Builder
-	for i := 0; i < len(value); i++ {
-		switch value[i] {
-		case '+':
-			out.WriteByte(' ')
-		case '%':
-			c, ok := escapedByte(value, i)
-			if !ok {
-				return "", false
-			}
-			out.WriteByte(c)
-			i += 2
-		default:
-			out.WriteByte(value[i])
-		}
-	}
-	return out.String(), true
-}
-
-func escapedByte(value string, i int) (byte, bool) {
-	if i+2 >= len(value) {
-		return 0, false
-	}
-	hi, lo := hexDigit(value[i+1]), hexDigit(value[i+2])
-	return byte(hi<<4 | lo), hi >= 0 && lo >= 0
-}
-
-func hexDigit(c byte) int {
-	d := strings.IndexByte(hexDigits, c)
-	if d >= len(upperHex) {
-		return d - lowerHexOffset
-	}
-	return d
 }

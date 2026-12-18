@@ -4,15 +4,10 @@ import (
 	"altune/api/playback/internal/domain"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
-	"altune/api/shared/logging"
-	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"time"
 )
-
-const statusClientClosedRequest = 499
 
 const queueStateRetryAfter = time.Second
 
@@ -27,12 +22,6 @@ func (e *mappedError) Error() string   { return e.cause.Error() }
 func (e *mappedError) Unwrap() []error { return []error{e.coded, e.cause} }
 
 func writeQueueError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
-		slog.InfoContext(r.Context(), "playback.queue_state.client_cancelled",
-			logging.KeyMethod, r.Method, logging.KeyPath, r.URL.Path, logging.KeyError, err)
-		w.WriteHeader(statusClientClosedRequest)
-		return
-	}
 	httpserver.HandleServiceError(w, r, mapQueueError(err))
 }
 

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 )
 
 type QueueService struct {
@@ -18,36 +19,33 @@ type QueueService struct {
 	now        clock.Func
 }
 
-var ErrQueueClockRequired = errors.New("queue: the queue service requires a clock")
-
 func NewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) (*QueueService, error) {
-	if now == nil {
-		return nil, fmt.Errorf("NewQueueService: %w", ErrQueueClockRequired)
+	switch {
+	case repo == nil:
+		return nil, fmt.Errorf("NewQueueService: the queue state repository: %w", domain.ErrCollaboratorRequired)
+	case nowPlaying == nil:
+		return nil, fmt.Errorf("NewQueueService: the now-playing reader: %w", domain.ErrCollaboratorRequired)
+	case now == nil:
+		return nil, fmt.Errorf("NewQueueService: the clock: %w", domain.ErrCollaboratorRequired)
 	}
 	return &QueueService{repo: repo, nowPlaying: nowPlaying, now: now}, nil
 }
 
-func MustNewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *QueueService {
-	s, err := NewQueueService(repo, nowPlaying, now)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
 func (s *QueueService) Forget(ctx context.Context, userId ids.UserId) error {
-	return s.forget(ctx, userId, forgetTriggerSelf)
-}
-
-func (s *QueueService) ForgetDeletedAccount(ctx context.Context, userId ids.UserId) error {
-	return s.forget(ctx, userId, forgetTriggerSweep)
-}
-
-func (s *QueueService) forget(ctx context.Context, userId ids.UserId, trigger string) error {
-	if err := s.repo.DeleteForUser(ctx, userId); err != nil {
+	if err := s.repo.EraseForUser(ctx, userId); err != nil {
 		return err
 	}
-	auditQueueStateForgotten(ctx, userId, trigger)
+	auditQueueStateForgotten(ctx, userId, forgetTriggerSelf)
+	return nil
+}
+
+func (s *QueueService) ForgetDeletedAccounts(ctx context.Context, userIds []ids.UserId) error {
+	if err := s.repo.EraseForUsers(ctx, userIds); err != nil {
+		return err
+	}
+	for _, userId := range userIds {
+		auditQueueStateForgotten(ctx, userId, forgetTriggerSweep)
+	}
 	return nil
 }
 
@@ -79,7 +77,7 @@ func (s *QueueService) ResumeView(ctx context.Context, userId ids.UserId) (*Resu
 		return view, nil
 	}
 
-	current, err := s.nowPlaying.Lookup(ctx, userId, string(trackId))
+	current, err := s.nowPlaying.Lookup(ctx, userId, trackId)
 	if errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
 		return view, nil
 	}
@@ -112,4 +110,58 @@ func (s *QueueService) Save(ctx context.Context, userId ids.UserId, input SaveQu
 		return err
 	}
 	return s.repo.Upsert(ctx, state)
+}
+
+type ResumeView struct {
+	State                   *domain.QueueState
+	CurrentTrack            *ports.NowPlayingTrack
+	CurrentTrackUnavailable bool
+}
+
+type SaveQueuePositionInput struct {
+	CurrentIdx     int
+	CurrentTrackId domain.TrackID
+	PositionMs     int64
+}
+
+type SaveQueueStateInput struct {
+	TrackIds     []domain.TrackID
+	CurrentIdx   int
+	PositionMs   int64
+	Shuffled     bool
+	RepeatMode   domain.RepeatMode
+	SourceId     domain.SourceID
+	NaturalOrder []domain.TrackID
+}
+
+func newQueueState(userId ids.UserId, input SaveQueueStateInput, now time.Time) (*domain.QueueState, error) {
+	state, err := domain.NewQueueState(domain.QueueStateInput{
+		UserId:       userId,
+		TrackIds:     input.TrackIds,
+		CurrentIdx:   input.CurrentIdx,
+		PositionMs:   input.PositionMs,
+		Shuffled:     input.Shuffled,
+		RepeatMode:   input.RepeatMode,
+		SourceId:     input.SourceId,
+		NaturalOrder: input.NaturalOrder,
+	}, now)
+	if err != nil {
+		return nil, fmt.Errorf("invalid queue state: %w", err)
+	}
+	return state, nil
+}
+
+const forgetQueueStateAction = "queue_state.forget"
+
+const (
+	forgetTriggerSelf  = "self"
+	forgetTriggerSweep = "sweep"
+)
+
+func auditQueueStateForgotten(ctx context.Context, userId ids.UserId, trigger string) {
+	ctx = logging.ContextWithSubjectUser(ctx, userId.String())
+	slog.InfoContext(ctx, "playback.queue_state_forgotten",
+		"action", forgetQueueStateAction,
+		"object", "playback_queue_state",
+		"trigger", trigger)
 }

@@ -1,0 +1,8 @@
+{
+  "design.1": ["go run ./scripts/lintdoors --exports .", "go run ./scripts/lintdoors --shape ."],
+  "design.2": "go build ./...",
+  "design.10": "bash -c 'go run ./scripts/lintnames \"$(git rev-list --max-parents=0 HEAD | tail -n 1)\"'",
+  "design.13": "go run ./scripts/lintdoors --shape .",
+  "design.14": "go run ./scripts/lintcomments --all .",
+  "data-access.3": "go run ./scripts/lintarch ."
+}

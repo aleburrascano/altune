@@ -15,18 +15,14 @@ const (
 	enrichmentProbeLease       = 30 * time.Second
 )
 
-type enrichmentBreaker struct {
-	b *resilience.CircuitBreaker
-}
-
-func newEnrichmentBreaker(metrics ports.EnrichmentMetrics, now clock.Func) *enrichmentBreaker {
-	return &enrichmentBreaker{b: resilience.MustNewCircuitBreaker(resilience.CircuitBreakerConfig{
+func newEnrichmentBreaker(metrics ports.EnrichmentMetrics, now clock.Func) *resilience.CircuitBreaker {
+	return resilience.MustNewCircuitBreaker(resilience.CircuitBreakerConfig{
 		Threshold:  enrichmentFailureThreshold,
 		OpenFor:    enrichmentOpenDuration,
 		ProbeLease: enrichmentProbeLease,
 		Now:        now,
 		OnChange:   observeEnrichmentBreaker(metrics),
-	})}
+	})
 }
 
 func observeEnrichmentBreaker(metrics ports.EnrichmentMetrics) func(context.Context, resilience.CircuitChange) {
@@ -44,21 +40,4 @@ func observeEnrichmentBreaker(metrics ports.EnrichmentMetrics) func(context.Cont
 			slog.InfoContext(ctx, "now-playing enrichment breaker closed (catalog recovered)")
 		}
 	}
-}
-
-func (e *enrichmentBreaker) allow(ctx context.Context) (bool, resilience.CircuitAdmission) {
-	adm, ok := e.b.Allow(ctx)
-	return ok, adm
-}
-
-func (e *enrichmentBreaker) release(adm resilience.CircuitAdmission) {
-	e.b.Release(adm)
-}
-
-func (e *enrichmentBreaker) recordSuccess(ctx context.Context, adm resilience.CircuitAdmission) {
-	e.b.Success(ctx, adm)
-}
-
-func (e *enrichmentBreaker) recordFailure(ctx context.Context, adm resilience.CircuitAdmission) {
-	e.b.Failure(ctx, adm)
 }

@@ -9,7 +9,6 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
-	"errors"
 	"fmt"
 	"net/http"
 
@@ -21,29 +20,25 @@ type QueueHandler struct {
 	limiter func(http.Handler) http.Handler
 }
 
-var (
-	ErrCollaboratorRequired = errors.New("handler: a required collaborator is missing")
-	ErrClockRequired        = errors.New("handler: the queue handler requires a clock")
-)
-
-func NewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now clock.Func, metrics ports.RateLimitMetrics) (*QueueHandler, error) {
-	switch {
-	case svc == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", ErrCollaboratorRequired)
-	case now == nil:
-		return nil, fmt.Errorf("NewQueueHandler: %w", ErrClockRequired)
-	case metrics == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", ErrCollaboratorRequired)
-	}
-	return &QueueHandler{svc: svc, limiter: newUserRateLimiter(limit, now, metrics)}, nil
+type QueueHandlerDeps struct {
+	Service *service.QueueService
+	Limit   QueueSaveLimit
+	Clock   clock.Func
+	Metrics ports.RateLimitMetrics
 }
 
-func MustNewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now clock.Func, metrics ports.RateLimitMetrics) *QueueHandler {
-	h, err := NewQueueHandler(svc, limit, now, metrics)
-	if err != nil {
-		panic(err)
+func NewQueueHandler(d QueueHandlerDeps) (*QueueHandler, error) {
+	switch {
+	case d.Service == nil:
+		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", domain.ErrCollaboratorRequired)
+	case d.Clock == nil:
+		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", domain.ErrCollaboratorRequired)
+	case d.Metrics == nil:
+		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", domain.ErrCollaboratorRequired)
+	case d.Limit.Every <= 0 || d.Limit.Burst < 1:
+		return nil, fmt.Errorf("NewQueueHandler: the queue save limit needs a positive interval and burst: %w", domain.ErrInvalidSetting)
 	}
-	return h
+	return &QueueHandler{svc: d.Service, limiter: newUserRateLimiter(d.Limit, d.Clock, d.Metrics)}, nil
 }
 
 type Routes struct {
@@ -129,22 +124,13 @@ func (h *QueueHandler) handleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Source != nil && body.Source.Kind == "" {
-		writeQueueError(w, r, domain.UnknownSourceKindError(""))
+	input, err := saveQueueInput(body)
+	if err != nil {
+		writeQueueError(w, r, err)
 		return
 	}
 
-	err := h.svc.Save(r.Context(), userId, service.SaveQueueStateInput{
-		TrackIds:       body.TrackIds,
-		CurrentIdx:     body.CurrentIdx,
-		PositionMs:     body.PositionMs,
-		Shuffled:       body.Shuffled,
-		RepeatMode:     body.RepeatMode,
-		Source:         sourceFromDTO(body.Source),
-		LegacySourceId: body.SourceId,
-		NaturalOrder:   body.NaturalOrder,
-	})
-	if err != nil {
+	if err := h.svc.Save(r.Context(), userId, input); err != nil {
 		writeQueueError(w, r, err)
 		return
 	}

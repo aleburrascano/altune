@@ -15,13 +15,13 @@ var errEmptyQueueSource = errors.New("queue source holds no variant")
 func newQueueSourceDTO(source domain.QueueSource) *queueSourceDTO {
 	switch source.Kind {
 	case domain.SourceKindLibrary:
-		return &queueSourceDTO{library: &queueSourceLibraryDTO{Kind: domain.SourceKindLibrary}}
+		return &queueSourceDTO{library: &queueSourceLibraryDTO{Kind: string(domain.SourceKindLibrary)}}
 	case domain.SourceKindPlaylist:
 		return &queueSourceDTO{playlist: &queueSourcePlaylistDTO{
-			Kind: domain.SourceKindPlaylist, PlaylistId: source.PlaylistId, Name: source.Name,
+			Kind: string(domain.SourceKindPlaylist), PlaylistId: source.PlaylistId, Name: source.Name,
 		}}
 	case domain.SourceKindSearch:
-		return &queueSourceDTO{search: &queueSourceSearchDTO{Kind: domain.SourceKindSearch, Query: source.Query}}
+		return &queueSourceDTO{search: &queueSourceSearchDTO{Kind: string(domain.SourceKindSearch), Query: source.Query}}
 	}
 	return nil
 }

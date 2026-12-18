@@ -4,8 +4,7 @@ import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
-	wallclock "altune/api/shared/clock"
+	"altune/api/playback/playbacktest"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
 	"context"
@@ -15,9 +14,14 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	wallclock "altune/api/shared/clock"
 )
 
-const validSaveBody = `{"track_ids":[],"repeat_mode":"off","source_id":"library"}`
+func validSaveBody(t *testing.T) string {
+	t.Helper()
+	return saveBody(t, handler.SaveQueueRequest{TrackIds: []domain.TrackID{}, RepeatMode: "off", SourceId: "library"})
+}
 
 type fakeClock struct {
 	mu sync.Mutex
@@ -85,18 +89,18 @@ func TestQueueStateRateLimit_RapidPutsFromOnePrincipalAreThrottled(t *testing.T)
 	clock := newFakeClock()
 	repo := &countingRepo{}
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 5}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, absentNowPlaying{}, wallclock.Now), limit, clock.now, noopRateLimitMetrics{})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
 	for i := range limit.Burst {
-		if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+		if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t))); rec.Code != http.StatusNoContent {
 			t.Fatalf("request %d inside the burst must succeed, got %d body %q", i, rec.Code, rec.Body.String())
 		}
 	}
 
 	const flood = 50
 	for i := range flood {
-		rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
+		rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t)))
 		if rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("flood request %d must be throttled with 429, got %d", i, rec.Code)
 		}
@@ -112,7 +116,7 @@ func TestQueueStateRateLimit_RapidPutsFromOnePrincipalAreThrottled(t *testing.T)
 	}
 
 	clock.advance(limit.Every)
-	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t))); rec.Code != http.StatusNoContent {
 		t.Fatalf("a refilled token must admit the next save, got %d", rec.Code)
 	}
 }
@@ -121,11 +125,11 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 	clock := newFakeClock()
 	metrics := &countingRateLimitMetrics{}
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 3}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), limit, clock.now, metrics)
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, &recordingRepo{}, &playbacktest.NowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: metrics})
 	user := ids.NewUserId(ids.Real())
 
 	for range limit.Burst {
-		serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
+		serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t)))
 	}
 	if got := metrics.count(); got != 0 {
 		t.Fatalf("admitted requests must not count as refusals, got %d", got)
@@ -133,7 +137,7 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 
 	const flood = 7
 	for i := range flood {
-		if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusTooManyRequests {
+		if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t))); rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("flood request %d must be refused, got %d", i, rec.Code)
 		}
 	}
@@ -145,21 +149,21 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 
 func TestQueueStateRateLimit_IsPerPrincipal(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.QueueSaveLimit{Every: time.Minute, Burst: 1}, clock.now, noopRateLimitMetrics{})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, &recordingRepo{}, &playbacktest.NowPlaying{}, wallclock.Now), Limit: handler.QueueSaveLimit{Every: time.Minute, Burst: 1}, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	noisy, quiet := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
 
-	serve(h, requestAs(t, http.MethodPut, noisy, validSaveBody))
-	if rec := serve(h, requestAs(t, http.MethodPut, noisy, validSaveBody)); rec.Code != http.StatusTooManyRequests {
+	serve(h, requestAs(t, http.MethodPut, noisy, validSaveBody(t)))
+	if rec := serve(h, requestAs(t, http.MethodPut, noisy, validSaveBody(t))); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("noisy user must be throttled, got %d", rec.Code)
 	}
-	if rec := serve(h, requestAs(t, http.MethodPut, quiet, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, quiet, validSaveBody(t))); rec.Code != http.StatusNoContent {
 		t.Fatalf("another user's budget must be untouched, got %d", rec.Code)
 	}
 }
 
 func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.DefaultQueueSaveLimit(), clock.now, noopRateLimitMetrics{})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, &recordingRepo{}, &playbacktest.NowPlaying{}, wallclock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
 	for range 3 {
@@ -173,7 +177,7 @@ func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 			saves += 3
 		}
 		for range saves {
-			if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+			if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t))); rec.Code != http.StatusNoContent {
 				t.Fatalf("legitimate autosave at tick %d throttled: %d", tick, rec.Code)
 			}
 		}
@@ -183,10 +187,10 @@ func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 
 func TestQueueStateRateLimit_ForgetIsNeverThrottled(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, clock.now, noopRateLimitMetrics{})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, &recordingRepo{}, &playbacktest.NowPlaying{}, wallclock.Now), Limit: handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
-	serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
+	serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t)))
 	if rec := serve(h, requestAs(t, http.MethodGet, user, "")); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("GET shares the PUT bucket and must be throttled, got %d", rec.Code)
 	}
@@ -198,14 +202,14 @@ func TestQueueStateRateLimit_ForgetIsNeverThrottled(t *testing.T) {
 func TestQueueStateRateLimit_RefusalWireFormat(t *testing.T) {
 	clock := newFakeClock()
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 1}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), limit, clock.now, noopRateLimitMetrics{})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, &recordingRepo{}, &playbacktest.NowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
-	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t))); rec.Code != http.StatusNoContent {
 		t.Fatalf("the request using the last token of the burst must get through, got %d", rec.Code)
 	}
 
-	rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
+	rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t)))
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, want 429", rec.Code)
 	}
@@ -218,7 +222,7 @@ func TestQueueStateRateLimit_RefusalWireFormat(t *testing.T) {
 	}
 
 	clock.advance(limit.Every)
-	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody(t))); rec.Code != http.StatusNoContent {
 		t.Fatalf("after Every the same user must be allowed again, got %d", rec.Code)
 	}
 }

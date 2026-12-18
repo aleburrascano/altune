@@ -16,63 +16,62 @@ var _ ports.TrackSource = (*GuardedSource)(nil)
 
 type GuardedSource struct {
 	next    ports.TrackSource
-	breaker *enrichmentBreaker
+	breaker *resilience.CircuitBreaker
 	metrics ports.EnrichmentMetrics
 	timeout time.Duration
 }
 
-func NewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now clock.Func, lookupTimeout time.Duration) (*GuardedSource, error) {
-	switch {
-	case next == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", domain.ErrCollaboratorRequired)
-	case metrics == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", domain.ErrCollaboratorRequired)
-	case now == nil:
-		return nil, fmt.Errorf("NewGuardedSource: %w", domain.ErrClockRequired)
-	case lookupTimeout <= 0:
-		return nil, fmt.Errorf("NewGuardedSource: %w", domain.ErrInvalidTimeout)
-	}
-	return &GuardedSource{next: next, breaker: newEnrichmentBreaker(metrics, now), metrics: metrics, timeout: lookupTimeout}, nil
+type GuardedSourceDeps struct {
+	Tracks        ports.TrackSource
+	Metrics       ports.EnrichmentMetrics
+	Clock         clock.Func
+	LookupTimeout time.Duration
 }
 
-func MustNewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now clock.Func, lookupTimeout time.Duration) *GuardedSource {
-	g, err := NewGuardedSource(next, metrics, now, lookupTimeout)
-	if err != nil {
-		panic(err)
+func NewGuardedSource(d GuardedSourceDeps) (*GuardedSource, error) {
+	switch {
+	case d.Tracks == nil:
+		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", domain.ErrCollaboratorRequired)
+	case d.Metrics == nil:
+		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", domain.ErrCollaboratorRequired)
+	case d.Clock == nil:
+		return nil, fmt.Errorf("NewGuardedSource: the clock: %w", domain.ErrCollaboratorRequired)
+	case d.LookupTimeout <= 0:
+		return nil, fmt.Errorf("NewGuardedSource: the lookup timeout must be positive: %w", domain.ErrInvalidSetting)
 	}
-	return g
+	return &GuardedSource{next: d.Tracks, breaker: newEnrichmentBreaker(d.Metrics, d.Clock), metrics: d.Metrics, timeout: d.LookupTimeout}, nil
 }
 
 func (g *GuardedSource) NowPlayingTrack(ctx context.Context, userId ids.UserId, id ids.TrackId) (*ports.NowPlayingTrack, error) {
-	admitted, admission := g.breaker.allow(ctx)
+	admission, admitted := g.breaker.Allow(ctx)
 	if !admitted {
 		g.metrics.EnrichmentBreakerRejected()
 		return nil, domain.ErrEnrichmentUnavailable
 	}
-	defer g.breaker.release(admission)
+	defer g.breaker.Release(admission)
 
 	callCtx, cancel := context.WithTimeout(ctx, g.timeout)
 	defer cancel()
 
 	track, err := g.next.NowPlayingTrack(callCtx, userId, id)
 	if errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
-		g.breaker.recordSuccess(ctx, admission)
+		g.breaker.Success(ctx, admission)
 		return nil, domain.ErrNowPlayingTrackNotFound
 	}
 	if err != nil {
-		g.recordLookupFailure(ctx, admission, err)
+		g.recordLookupError(ctx, admission, err)
 		return nil, err
 	}
-	g.breaker.recordSuccess(ctx, admission)
+	g.breaker.Success(ctx, admission)
 	return track, nil
 }
 
-func (g *GuardedSource) recordLookupFailure(ctx context.Context, admission resilience.CircuitAdmission, err error) {
+func (g *GuardedSource) recordLookupError(ctx context.Context, admission resilience.CircuitAdmission, err error) {
 	if ctx.Err() != nil {
 		return
 	}
-	if isDependencyFailure(err) {
-		g.breaker.recordFailure(ctx, admission)
+	if isDependencyError(err) {
+		g.breaker.Failure(ctx, admission)
 	}
 	g.metrics.EnrichmentFailed()
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -80,6 +79,6 @@ func (g *GuardedSource) recordLookupFailure(ctx context.Context, admission resil
 	}
 }
 
-func isDependencyFailure(err error) bool {
+func isDependencyError(err error) bool {
 	return errors.Is(err, domain.ErrTrackSourceUnavailable) || errors.Is(err, context.DeadlineExceeded)
 }

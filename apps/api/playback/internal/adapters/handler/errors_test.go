@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
 	"context"
 	"fmt"
@@ -11,12 +12,17 @@ import (
 )
 
 func TestValidationErrors_EachKindAnswers400WithItsWireCode(t *testing.T) {
-	for _, kind := range domain.ValidationKinds() {
+	kinds := []domain.ValidationKind{
+		domain.KindPositionMsNegative, domain.KindQueueTooLong, domain.KindStringTooLong, domain.KindStringContainsNul,
+		domain.KindCurrentIdxOutOfRange, domain.KindCurrentTrackIdMissing, domain.KindUnknownRepeatMode,
+		domain.KindUnknownSourceKind, domain.KindUnrecognizedSourceId, domain.KindMalformedTrackId, domain.KindNaturalOrderMismatch,
+	}
+	for _, kind := range kinds {
 		t.Run(string(kind), func(t *testing.T) {
 			repo := &recordingRepo{positionErr: fmt.Errorf("wrapped: %w", &domain.ValidationError{Kind: kind})}
 			rec := httptest.NewRecorder()
 
-			newHandler(repo).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"11111111-1111-1111-1111-111111111111","position_ms":1}`))
+			newHandler(t, repo).Routes().ServeHTTP(rec, positionPut(t, positionBody(t, handler.SaveQueuePositionRequest{CurrentTrackId: "11111111-1111-1111-1111-111111111111", PositionMs: 1})))
 
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400; body %s", rec.Code, rec.Body.String())
@@ -45,7 +51,7 @@ func TestStoreErrors_AnswerTheirStatusCodeAndRetryAfter(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 
-			newHandler(&recordingRepo{positionErr: tc.err}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"11111111-1111-1111-1111-111111111111","position_ms":1}`))
+			newHandler(t, &recordingRepo{positionErr: tc.err}).Routes().ServeHTTP(rec, positionPut(t, positionBody(t, handler.SaveQueuePositionRequest{CurrentTrackId: "11111111-1111-1111-1111-111111111111", PositionMs: 1})))
 
 			if rec.Code != tc.status {
 				t.Fatalf("status = %d, want %d; body %s", rec.Code, tc.status, rec.Body.String())
