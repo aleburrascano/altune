@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -48,12 +49,12 @@ func (s QueueSource) normalized() QueueSource {
 func (s QueueSource) String() string {
 	switch s.Kind {
 	case SourceKindPlaylist:
-		return string(SourceKindPlaylist) + ":" + escape(string(s.PlaylistId)) + ":" + escape(s.Name)
+		return string(SourceKindPlaylist) + ":" + url.QueryEscape(string(s.PlaylistId)) + ":" + url.QueryEscape(s.Name)
 	case SourceKindSearch:
 		if s.Query == "" {
 			return string(SourceKindSearch)
 		}
-		return string(SourceKindSearch) + ":" + escape(s.Query)
+		return string(SourceKindSearch) + ":" + url.QueryEscape(s.Query)
 	case SourceKindLibrary:
 		return string(SourceKindLibrary)
 	}
@@ -128,64 +129,7 @@ func validatedFallback(fallback SourceID) (SourceID, error) {
 	return fallback, nil
 }
 
-const (
-	upperHex   = "0123456789ABCDEF"
-	hexDigits  = "0123456789ABCDEFabcdef"
-	unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~"
-
-	lowerHexOffset = len(hexDigits) - len(upperHex)
-)
-
-func escape(value string) string {
-	var out strings.Builder
-	for i := 0; i < len(value); i++ {
-		out.WriteString(escapedForm(value[i]))
-	}
-	return out.String()
-}
-
-func escapedForm(c byte) string {
-	if strings.IndexByte(unreserved, c) >= 0 {
-		return string(c)
-	}
-	if c == ' ' {
-		return "+"
-	}
-	return string([]byte{'%', upperHex[c>>4], upperHex[c&15]})
-}
-
 func unescape(value string) (string, bool) {
-	var out strings.Builder
-	for i := 0; i < len(value); i++ {
-		switch value[i] {
-		case '+':
-			out.WriteByte(' ')
-		case '%':
-			c, ok := escapedByte(value, i)
-			if !ok {
-				return "", false
-			}
-			out.WriteByte(c)
-			i += 2
-		default:
-			out.WriteByte(value[i])
-		}
-	}
-	return out.String(), true
-}
-
-func escapedByte(value string, i int) (byte, bool) {
-	if i+2 >= len(value) {
-		return 0, false
-	}
-	hi, lo := hexDigit(value[i+1]), hexDigit(value[i+2])
-	return byte(hi<<4 | lo), hi >= 0 && lo >= 0
-}
-
-func hexDigit(c byte) int {
-	d := strings.IndexByte(hexDigits, c)
-	if d >= len(upperHex) {
-		return d - lowerHexOffset
-	}
-	return d
+	decoded, err := url.QueryUnescape(value)
+	return decoded, err == nil
 }
