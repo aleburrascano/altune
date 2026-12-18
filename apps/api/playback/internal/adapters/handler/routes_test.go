@@ -774,6 +774,31 @@ func TestHandleSave_BadSourceWinsOverBadRepeatMode(t *testing.T) {
 	}
 }
 
+func TestHandleSave_UnknownRepeatModeIsRejectedNotStored(t *testing.T) {
+	repo := &recordingRepo{}
+	rec := httptest.NewRecorder()
+
+	newHandler(t, repo).Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"bogus","source_id":"library"}`))
+
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"playback.unknown_repeat_mode"`) {
+		t.Fatalf("got status %d body %q, want 400 playback.unknown_repeat_mode", rec.Code, rec.Body.String())
+	}
+	if repo.saved != nil {
+		t.Fatalf("a queue with an unknown repeat mode was stored: %+v", repo.saved)
+	}
+}
+
+func TestHandleSave_TheStructuredSourceWinsOverTheLegacySourceId(t *testing.T) {
+	repo := &recordingRepo{}
+	rec := httptest.NewRecorder()
+
+	newHandler(t, repo).Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source":{"kind":"playlist","playlist_id":"a:b","name":"road trip"},"source_id":"library"}`))
+
+	if rec.Code != http.StatusNoContent || repo.saved == nil || repo.saved.SourceId != "playlist:a%3Ab:road+trip" {
+		t.Fatalf("status %d saved %+v, want 204 and the structured source formatted over the legacy fallback", rec.Code, repo.saved)
+	}
+}
+
 func TestHandleSave_RefusedSourceIdStaysOutOfTheLogs(t *testing.T) {
 	buf := logging.CaptureJSON(t, slog.LevelDebug)
 	rec := httptest.NewRecorder()
