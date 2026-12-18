@@ -40,41 +40,44 @@ func RelayBackoff(attempts int) time.Duration {
 }
 
 func (r *EventRelay) Run(ctx context.Context) error {
+	var failures []error
 	for range relayBatchesPerRun {
-		drained, err := r.relayBatch(ctx)
-		if err != nil || drained {
-			return err
+		moreDue, err := r.relayBatch(ctx)
+		failures = append(failures, err)
+		if !moreDue {
+			break
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }
 
-func (r *EventRelay) relayBatch(ctx context.Context) (drained bool, err error) {
+func (r *EventRelay) relayBatch(ctx context.Context) (moreDue bool, err error) {
 	due, err := r.outbox.Due(ctx, r.now().UTC(), relayBatchSize)
 	if err != nil {
 		return false, fmt.Errorf("find due pipeline events: %w", err)
 	}
 	if len(due) == 0 {
-		return true, nil
+		return false, nil
 	}
 	events := make([]domain.PipelineEvent, len(due))
 	stored := make([]string, len(due))
 	for i, event := range due {
 		events[i], stored[i] = event.PipelineEvent, event.EventID()
 	}
+	everyEventSettled := true
 	recordErr := r.sink.Record(ctx, events...)
 	if recordErr != nil {
-		stored, recordErr = r.relayOneByOne(ctx, due, recordErr)
+		stored, everyEventSettled, recordErr = r.relayOneByOne(ctx, due, recordErr)
 	}
 	if err := r.markStored(ctx, stored); err != nil {
 		return false, errors.Join(err, recordErr)
 	}
-	return len(due) < relayBatchSize, recordErr
+	return everyEventSettled && len(stored) > 0 && len(due) == relayBatchSize, recordErr
 }
 
-func (r *EventRelay) relayOneByOne(ctx context.Context, due []domain.OutboxEvent, batchErr error) (stored []string, err error) {
+func (r *EventRelay) relayOneByOne(ctx context.Context, due []domain.OutboxEvent, batchErr error) (stored []string, everyEventSettled bool, err error) {
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("record %d pipeline events: %w", len(due), batchErr)
+		return nil, false, fmt.Errorf("record %d pipeline events: %w", len(due), batchErr)
 	}
 	slog.WarnContext(ctx, "acquisition.event_batch_refused", "events", len(due), logging.KeyError, batchErr)
 	var failures []error
@@ -87,10 +90,10 @@ func (r *EventRelay) relayOneByOne(ctx context.Context, due []domain.OutboxEvent
 		deferred, failure := r.deferFailed(ctx, event.EventID(), event.Attempts, recordErr)
 		failures = append(failures, failure)
 		if !deferred {
-			break
+			return stored, false, errors.Join(failures...)
 		}
 	}
-	return stored, errors.Join(failures...)
+	return stored, true, errors.Join(failures...)
 }
 
 func (r *EventRelay) markStored(ctx context.Context, stored []string) error {

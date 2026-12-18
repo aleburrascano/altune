@@ -312,3 +312,40 @@ func TestNewEventRelay_RefusesAMissingPort(t *testing.T) {
 		})
 	}
 }
+
+func TestEventRelay_ABadEventDoesNotStopTheBatchesBehindIt(t *testing.T) {
+	outbox := memory.NewEventOutbox()
+	events := stagedEvents(t, outbox, 250)
+	boom := errors.New("payload refused")
+	sink := &poisonedRecorder{PipelineEvents: memory.NewPipelineEvents(), poison: events[1].EventID(), err: boom}
+	relay, err := service.NewEventRelay(outbox, sink, relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+
+	runErr := relay.Run(t.Context())
+
+	if got := len(sink.Events()); got != 249 {
+		t.Errorf("stored %d events in one run, want every good one, 249", got)
+	}
+	if !errors.Is(runErr, boom) {
+		t.Errorf("Run = %v, want the bad event's cause still reported", runErr)
+	}
+}
+
+func TestEventRelay_StopsAfterABatchThatIsRefusedWhole(t *testing.T) {
+	outbox := memory.NewEventOutbox()
+	stagedEvents(t, outbox, 250)
+	relay, err := service.NewEventRelay(outbox, failingFor{memory.NewPipelineEvents(), errors.New("monitoring down")}, relayClock)
+	if err != nil {
+		t.Fatalf("NewEventRelay: %v", err)
+	}
+
+	if err := relay.Run(t.Context()); err == nil {
+		t.Fatal("Run = nil, want the recorder's error")
+	}
+
+	if got := dueCount(t, outbox, relayNow); got != 150 {
+		t.Errorf("%d events still due, want the 150 of the batches behind left untried", got)
+	}
+}
