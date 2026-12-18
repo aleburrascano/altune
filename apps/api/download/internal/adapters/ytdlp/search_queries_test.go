@@ -4,7 +4,6 @@ import (
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/domain"
 	"altune/api/shared/clock"
-	"altune/api/shared/dbtest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,20 +16,18 @@ var searchSpec = regexp.MustCompile(`^\w+search\d*:(.+)$`)
 
 func fakeYtDlpLoggingArgs(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	log := filepath.Join(dir, "args.log")
+	log := filepath.Join(t.TempDir(), "args.log")
 	script := "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '" + log + "'; done\n"
-	if err := os.WriteFile(filepath.Join(dir, "yt-dlp"), []byte(script), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(fakeYtDlpDir(t), "yt-dlp"), []byte(script), 0o755); err != nil {
 		t.Fatalf("write fake yt-dlp: %v", err)
 	}
-	dbtest.PrependPath(t, dir)
 	return log
 }
 
 func searchedQueries(t *testing.T, req domain.FindRequest) []string {
 	t.Helper()
 	log := fakeYtDlpLoggingArgs(t)
-	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
+	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
 	if _, err := source.Find(t.Context(), req); err != nil {
 		t.Fatalf("Find: %v", err)
 	}
@@ -48,6 +45,7 @@ func searchedQueries(t *testing.T, req domain.FindRequest) []string {
 }
 
 func TestFind_SearchesYtDlpWithTheTracksQueries(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		req         domain.FindRequest

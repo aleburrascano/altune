@@ -40,7 +40,7 @@ var searchEngines = []string{"ytsearch5:", "scsearch5:"}
 
 const maxConcurrentSearches = 4
 
-const ytDlpBinary = "yt-dlp"
+const defaultYtDlpBinary = "yt-dlp"
 
 type YouTubeAudioSearcher struct {
 	ytDlpAuth
@@ -53,6 +53,7 @@ type YouTubeAudioSearcher struct {
 }
 
 type SearcherSettings struct {
+	Binary           string
 	RemoteComponents string
 	POTokenURL       string
 	Environment      string
@@ -70,6 +71,7 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 		return nil, err
 	}
 	auth := ytDlpAuth{
+		binary:           defaultYtDlpBinary,
 		cookieFile:       cookieFile,
 		jsRuntime:        jsRuntime,
 		environment:      settings.Environment,
@@ -77,6 +79,9 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 		potURL:           settings.POTokenURL,
 		now:              now,
 		sleep:            sleep,
+	}
+	if settings.Binary != "" {
+		auth.binary = settings.Binary
 	}
 	s := &YouTubeAudioSearcher{
 		ytDlpAuth:       auth,
@@ -132,7 +137,7 @@ func embeddedStderr(stderr string) string {
 }
 
 func (s *YouTubeAudioSearcher) Available() bool {
-	return childprocess.BinaryRunnable(ytDlpBinary)
+	return childprocess.BinaryRunnable(s.binary)
 }
 
 func (s *YouTubeAudioSearcher) classifiedFailure(err error, stderr string, parent, run context.Context) error {
@@ -245,7 +250,7 @@ func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec st
 	defer cookies.cleanup()
 	args = s.authFlags(args, cookies.path)
 
-	lines, stderr, err := outbound.YtdlpDumpJSON(searchCtx, args)
+	lines, stderr, err := outbound.YtdlpDumpJSONFrom(searchCtx, s.binary, args)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
 		return nil, s.classifiedFailure(fmt.Errorf("yt-dlp search: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, searchCtx)
@@ -344,7 +349,7 @@ func (s *YouTubeAudioSearcher) fetchAudio(
 
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	stdout, stderr, err := childprocess.Run(runCtx, ytDlpBinary, args...)
+	stdout, stderr, err := childprocess.Run(runCtx, s.binary, args...)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
 		return domain.FetchedAudio{}, s.classifiedFailure(fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, runCtx)

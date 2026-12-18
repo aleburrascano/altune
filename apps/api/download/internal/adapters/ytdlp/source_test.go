@@ -46,10 +46,11 @@ func findWithYtDlp(t *testing.T, s *ytdlp.YouTubeAudioSearcher) ([]domain.AudioC
 
 func find(t *testing.T) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	return findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
+	return findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
 }
 
 func TestSource_Find_RunsEveryQueryEvenAfterEnoughCandidatesAreFound(t *testing.T) {
+	t.Parallel()
 	calls := installSearch(t, "emit 5")
 
 	got, err := find(t)
@@ -68,7 +69,7 @@ func TestSource_Find_RunsEveryQueryEvenAfterEnoughCandidatesAreFound(t *testing.
 func TestSource_Find_QueryFailureLogRedactsTheCookiePath(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	if _, err := findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", secretCookiePath, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})); err == nil {
+	if _, err := findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", secretCookiePath, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)})); err == nil {
 		t.Fatal("every query failed, Find reported no error")
 	}
 
@@ -87,6 +88,7 @@ func TestSource_Find_QueryFailureLogRedactsTheCookiePath(t *testing.T) {
 }
 
 func TestSource_Find_RunsEveryQueryWhileCandidatesStayScarce(t *testing.T) {
+	t.Parallel()
 	calls := installSearch(t, "emit 1")
 
 	got, err := find(t)
@@ -103,6 +105,7 @@ func TestSource_Find_RunsEveryQueryWhileCandidatesStayScarce(t *testing.T) {
 }
 
 func TestSource_Find_MustHold9_ISRCQueryWithManyHitsStillRunsEveryOtherQueryVariant(t *testing.T) {
+	t.Parallel()
 	calls := installSearch(t, "emit 1", searchAnswer{"*USUG11904206", "emit 10"})
 
 	got, err := find(t)
@@ -143,6 +146,7 @@ func mostSearchesSeenAtOnce(t *testing.T, counts string) int {
 }
 
 func TestSource_Find_NeverRunsMoreThanFourSearchesAtOnce(t *testing.T) {
+	t.Parallel()
 	counts := concurrencyMeasuringSearch(t)
 
 	if _, err := find(t); err != nil {
@@ -155,6 +159,7 @@ func TestSource_Find_NeverRunsMoreThanFourSearchesAtOnce(t *testing.T) {
 }
 
 func TestSource_Find_OrderIsDeterministicAndSurvivesOneFailingSearch(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "emit 1", searchAnswer{"scsearch5:*audio*", "fail 'soundcloud blew up'"})
 
 	first, err := find(t)
@@ -175,6 +180,7 @@ func TestSource_Find_OrderIsDeterministicAndSurvivesOneFailingSearch(t *testing.
 }
 
 func TestSource_Find_ThreeOfFourQueriesFailingStillMergesTheSurvivor(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "fail 'provider blew up'", searchAnswer{`*"Blinding Lights The Weeknd audio"`, "emit 1"})
 
 	got, err := find(t)
@@ -187,6 +193,7 @@ func TestSource_Find_ThreeOfFourQueriesFailingStillMergesTheSurvivor(t *testing.
 }
 
 func TestSource_Find_EveryQueryUnavailableIsSourceUnavailable(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "fail 'ERROR: HTTP Error 429: Too Many Requests'")
 
 	_, err := find(t)
@@ -197,6 +204,7 @@ func TestSource_Find_EveryQueryUnavailableIsSourceUnavailable(t *testing.T) {
 }
 
 func TestSource_Find_NoQueryFindsAnythingReturnsEmptyNotError(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "true")
 
 	got, err := find(t)
@@ -216,7 +224,7 @@ func soundCloudOnlySearch(flatDuration float64, inspect string) string {
 func findUnplayable(t *testing.T, flatDuration float64, inspect string) string {
 	t.Helper()
 	installYtDlp(t, soundCloudOnlySearch(flatDuration, inspect))
-	got, err := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})).
+	got, err := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)})).
 		Find(t.Context(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"})
 	if err != nil {
 		t.Fatalf("Find error: %v", err)
@@ -232,6 +240,7 @@ func inspected(json string) string {
 }
 
 func TestSource_Find_MustHold8_SoundCloudTrackWithOnlyEncryptedFormatsIsMarkedDRM(t *testing.T) {
+	t.Parallel()
 	inspect := inspected(`{"duration":240,"formats":[{"format_id":"hls_aac_160k","vcodec":"none","has_drm":true},{"format_id":"hls_opus_64k","vcodec":"none","protocol":"m3u8_native_encrypted"}]}`)
 
 	if got := findUnplayable(t, 240, inspect); got != "drm" {
@@ -240,6 +249,7 @@ func TestSource_Find_MustHold8_SoundCloudTrackWithOnlyEncryptedFormatsIsMarkedDR
 }
 
 func TestSource_Find_SoundCloudTrackWithAClearFormatStaysPlayable(t *testing.T) {
+	t.Parallel()
 	inspect := inspected(`{"duration":240,"formats":[{"format_id":"hls_aac_160k_encrypted","vcodec":"none","has_drm":true},{"format_id":"http_mp3_0_0","vcodec":"none","has_drm":false}]}`)
 
 	if got := findUnplayable(t, 240, inspect); got != "" {
@@ -248,12 +258,14 @@ func TestSource_Find_SoundCloudTrackWithAClearFormatStaysPlayable(t *testing.T) 
 }
 
 func TestSource_Find_SoundCloudThirtySecondExtractOfALongerTrackIsMarkedPreview(t *testing.T) {
+	t.Parallel()
 	if got := findUnplayable(t, 240, inspected(`{"duration":30}`)); got != "preview" {
 		t.Fatalf("Unplayable = %q, want preview", got)
 	}
 }
 
 func TestSource_Find_SoundCloudPreviewFormatURLIsMarkedPreview(t *testing.T) {
+	t.Parallel()
 	inspect := inspected(`{"duration":240,"formats":[{"format_id":"http_mp3_1_0","vcodec":"none","url":"https://cf-media.sndcdn.com/preview/abc.mp3"}]}`)
 
 	if got := findUnplayable(t, 240, inspect); got != "preview" {
@@ -262,12 +274,14 @@ func TestSource_Find_SoundCloudPreviewFormatURLIsMarkedPreview(t *testing.T) {
 }
 
 func TestSource_Find_TrackThatIsReallyThirtySecondsStaysPlayable(t *testing.T) {
+	t.Parallel()
 	if got := findUnplayable(t, 30, inspected(`{"duration":30}`)); got != "" {
 		t.Fatalf("Unplayable = %q, want playable", got)
 	}
 }
 
 func TestSource_Find_PreviewDurationBoundaries(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		extract    string
@@ -311,9 +325,10 @@ func inspectedURLs(t *testing.T, calls string) []string {
 }
 
 func TestSource_Find_InspectsOnlySoundCloudURLsAndOncePerURL(t *testing.T) {
+	t.Parallel()
 	bothSources := `printf '%s\n%s\n' '{"title":"yt","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":240}' '{"title":"sc","webpage_url":"` + soundCloudTrackURL + `","duration":240}'`
 	calls := installYtDlp(t, ytDlpByMode(bothSources, inspected(`{"duration":240}`), ""))
-	src := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
+	src := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
 
 	for range 2 {
 		if _, err := src.Find(t.Context(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"}); err != nil {
@@ -335,8 +350,9 @@ func soundCloudTracks(from, to int) []domain.AudioCandidate {
 }
 
 func TestMarkUnplayable_RemembersTheLatest500InspectionsAndForgetsTheOldest(t *testing.T) {
+	t.Parallel()
 	calls := installYtDlp(t, inspectedAs(`{"duration":240}`))
-	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
+	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)})
 	mark := func(tracks []domain.AudioCandidate) { s.MarkUnplayable(t.Context(), tracks) }
 
 	mark(soundCloudTracks(0, 0))
@@ -353,10 +369,11 @@ func TestMarkUnplayable_RemembersTheLatest500InspectionsAndForgetsTheOldest(t *t
 }
 
 func TestMarkUnplayable_ReinspectsAURLOnceItsDayIsUp(t *testing.T) {
+	t.Parallel()
 	calls := installYtDlp(t, inspectedAs(`{"duration":240}`))
 	inspectedAt := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	now := inspectedAt
-	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", func() time.Time { return now }, clock.Sleep, ytdlp.SearcherSettings{})
+	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", func() time.Time { return now }, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)})
 	inspectionsAt := func(at time.Time) int {
 		now = at
 		s.MarkUnplayable(t.Context(), soundCloudTracks(0, 0))
@@ -373,10 +390,11 @@ func TestMarkUnplayable_ReinspectsAURLOnceItsDayIsUp(t *testing.T) {
 }
 
 func TestNewYtDlpAudioSearcher_RefusesAMissingClockOrSleeper(t *testing.T) {
-	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", nil, clock.Sleep, ytdlp.SearcherSettings{}); s != nil || !errors.Is(err, ytdlp.ErrSearcherClockRequired) {
+	t.Parallel()
+	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", nil, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}); s != nil || !errors.Is(err, ytdlp.ErrSearcherClockRequired) {
 		t.Errorf("nil clock: got (%v, %v), want ErrSearcherClockRequired", s, err)
 	}
-	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", clock.Now, nil, ytdlp.SearcherSettings{}); s != nil || !errors.Is(err, ytdlp.ErrSearcherSleeperRequired) {
+	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", clock.Now, nil, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}); s != nil || !errors.Is(err, ytdlp.ErrSearcherSleeperRequired) {
 		t.Errorf("nil sleeper: got (%v, %v), want ErrSearcherSleeperRequired", s, err)
 	}
 }

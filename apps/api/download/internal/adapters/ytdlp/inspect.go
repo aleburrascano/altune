@@ -169,7 +169,7 @@ func (s *inspector) runYtDlpInspect(ctx context.Context, trackURL string) (inspe
 	defer cookies.cleanup()
 
 	args := s.auth.authFlags([]string{"-J", "--no-download", "--no-warnings", "--", trackURL}, cookies.path)
-	stdout, stderr, err := childprocess.Run(inspectCtx, ytDlpBinary, args...)
+	stdout, stderr, err := childprocess.Run(inspectCtx, s.auth.binary, args...)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
 		return inspection{}, fmt.Errorf("yt-dlp inspect: %w (stderr: %s)", err, embeddedStderr(stderr))

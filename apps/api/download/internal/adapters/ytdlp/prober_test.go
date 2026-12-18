@@ -43,6 +43,7 @@ func newProber(t testing.TB, ffmpegLocation string, skips skipRecorder, settings
 }
 
 func TestNewFfprobeProber_RefusesAMissingSkipRecorder(t *testing.T) {
+	t.Parallel()
 	p, err := ytdlp.NewFfprobeProber(t.TempDir(), nil, ytdlp.ProberSettings{})
 
 	if !errors.Is(err, ytdlp.ErrSkipRecorderRequired) || p != nil {
@@ -112,6 +113,7 @@ func TestFfprobeProber_ValidateDecodable_MasksTheHostBinPathWhenTheDecoderCannot
 }
 
 func TestFfprobeProber_ValidateDecodable_ReportsWhatTheDecoderRefused(t *testing.T) {
+	t.Parallel()
 	p := newProber(t, refusingFfmpegDir(t, "Invalid data found when processing input"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{})
 
 	err := p.ValidateDecodable(t.Context(), decodedFile)
@@ -125,6 +127,7 @@ func TestFfprobeProber_ValidateDecodable_ReportsWhatTheDecoderRefused(t *testing
 }
 
 func TestFfprobeProber_ValidateDecodable_PropagatesACancelledCaller(t *testing.T) {
+	t.Parallel()
 	started := filepath.Join(t.TempDir(), "started")
 	p := newProber(t, fakeFfmpegDir(t, "#!/bin/sh\ntouch '"+started+"'\nsleep 30\n"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{})
 	ctx := cancelOnceFileExists(t, started)
@@ -141,6 +144,7 @@ type gateRecorder struct{ gates []string }
 func (r *gateRecorder) RecordVerifySkip(gate string) { r.gates = append(r.gates, gate) }
 
 func TestFfprobeProber_ValidateDecodable_RecordsADecodeTimeoutSkip(t *testing.T) {
+	t.Parallel()
 	rec := &gateRecorder{}
 	p := newProber(t, fakeFfmpegDir(t, "#!/bin/sh\nsleep 30\n"), rec, ytdlp.ProberSettings{DecodeTimeout: 100 * time.Millisecond})
 
@@ -178,6 +182,7 @@ func decoderDiagnostic(t *testing.T, stderr string) string {
 }
 
 func TestFfprobeProber_ValidateDecodable_CapsTheDiagnosticOnARuneBoundary(t *testing.T) {
+	t.Parallel()
 	got := decoderDiagnostic(t, strings.Repeat("a", 199)+"é"+"tail")
 	if !utf8.ValidString(got) {
 		t.Fatalf("invalid UTF-8: %q", got)
@@ -188,6 +193,7 @@ func TestFfprobeProber_ValidateDecodable_CapsTheDiagnosticOnARuneBoundary(t *tes
 }
 
 func TestFfprobeProber_ValidateDecodable_LeavesAShortDiagnosticAndCapsLongASCII(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("b", 250)
 	if got := decoderDiagnostic(t, long); got != long[:200] {
 		t.Fatalf("ascii cap changed: len %d", len(got))
@@ -198,6 +204,7 @@ func TestFfprobeProber_ValidateDecodable_LeavesAShortDiagnosticAndCapsLongASCII(
 }
 
 func TestFfprobeProber_ValidateDecodable_ANonPositiveTimeoutKeepsTheDefault(t *testing.T) {
+	t.Parallel()
 	rec := &gateRecorder{}
 	p := newProber(t, fakeFfmpegDir(t, "#!/bin/sh\nexit 0\n"), rec, ytdlp.ProberSettings{DecodeTimeout: 0})
 

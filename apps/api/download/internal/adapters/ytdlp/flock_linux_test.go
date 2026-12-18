@@ -64,6 +64,7 @@ func (w *lockOpens) seen(t *testing.T) int {
 }
 
 func TestCookieJar_AWriteBackRetriesUntilAnotherProcessReleasesTheJarLock(t *testing.T) {
+	t.Parallel()
 	jar := liveJar(t, signedInJar("old"))
 	ytDlpRenewing(t, signedInJar("new"), "echo 212")
 	release := holdJarLock(t, jar)
@@ -97,7 +98,7 @@ func TestCookieJar_AWriteBackGivesUpAndWarnsWhenTheRunEndsWhileTheJarIsLocked(t 
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(ctx, youTubeWatchURL, outDir)
+		_, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(ctx, youTubeWatchURL, outDir)
 		done <- err
 	}()
 	waitFor(t, "a try at the jar lock another process holds", done, func() bool { return opens.seen(t) >= 1 })
@@ -123,7 +124,7 @@ func TestCookieJar_AWriteBackForACallerWithNoDeadlineGivesUpOnALockThatIsNeverRe
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir)
+		_, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(t.Context(), youTubeWatchURL, outDir)
 		done <- err
 	}()
 

@@ -4,16 +4,18 @@ import (
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/domain"
 	"altune/api/shared/clock"
-	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -45,14 +47,32 @@ func cancelOnceFileExists(t *testing.T, path string) context.Context {
 
 func installYtDlp(t *testing.T, body string) string {
 	t.Helper()
-	dir := t.TempDir()
-	calls := filepath.Join(dir, "calls")
+	calls := filepath.Join(t.TempDir(), "calls")
 	script := "#!/bin/sh\nargv=$(printf '%s\\t' \"$@\")\nprintf '%s\\n' \"$argv\" >> '" + calls + "'\n" + body + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "yt-dlp"), []byte(script), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(fakeYtDlpDir(t), "yt-dlp"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	dbtest.PrependPath(t, dir)
 	return calls
+}
+
+func fakeYtDlp(t testing.TB) string {
+	t.Helper()
+	name := sha256.Sum256([]byte(t.Name()))
+	return filepath.Join(os.TempDir(), "ytdlp-test-fakes", strconv.Itoa(os.Getpid()), hex.EncodeToString(name[:8]), "yt-dlp")
+}
+
+func fakeYtDlpDir(t testing.TB) string {
+	t.Helper()
+	dir := filepath.Dir(fakeYtDlp(t))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.RemoveAll(dir)
+		_ = os.Remove(filepath.Dir(dir))
+		_ = os.Remove(filepath.Dir(filepath.Dir(dir)))
+	})
+	return dir
 }
 
 func withoutAnyBinaries(t *testing.T) {
@@ -176,7 +196,7 @@ func downloadWithScript(t *testing.T, body string) (domain.FetchedAudio, error) 
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	fetched, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir)
+	fetched, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(t.Context(), youTubeWatchURL, outDir)
 	return fetched, errtest.Surface(err)
 }
 
