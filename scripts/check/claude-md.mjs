@@ -68,6 +68,13 @@ function lineCount(text) {
   return text === '' ? 0 : text.replace(/\n$/, '').split('\n').length;
 }
 
+function contentLines(text) {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+}
+
 const problems = [];
 
 for (const doc of areaDocs) {
@@ -79,7 +86,7 @@ for (const doc of areaDocs) {
     problems.push(
       `${doc}: missing; ${where} needs a CLAUDE.md of at most ${MAX_LINES} lines with its commands and traps`,
     );
-  } else if (text === IMPORT || lineCount(text) === 0) {
+  } else if (contentLines(text).every((line) => line === IMPORT.trim())) {
     problems.push(
       `${doc}: holds no commands; ${where} needs its commands and traps, not only the README import`,
     );

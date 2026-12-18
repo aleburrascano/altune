@@ -71,6 +71,16 @@ printf '%s\n' '@README.md' >"$repo/apps/web/CLAUDE.md"
 commit "$repo" "import only"
 expect 1 "an area CLAUDE.md that only imports the README fails" "$repo" "apps/web/CLAUDE.md: holds no commands"
 
+repo=$(new_repo area-import-blank)
+printf '%s\n' '@README.md' '' >"$repo/apps/web/CLAUDE.md"
+commit "$repo" "import and a blank line"
+expect 1 "an area CLAUDE.md that holds only the import and blank lines fails" "$repo" "apps/web/CLAUDE.md: holds no commands"
+
+repo=$(new_repo root-empty)
+printf '\n\n' >"$repo/CLAUDE.md"
+commit "$repo" "blank root"
+expect 1 "a root CLAUDE.md of blank lines fails" "$repo" "CLAUDE.md: holds no commands"
+
 repo=$(new_repo module-extra)
 printf '%s\n' '@README.md' 'Run go test.' >"$repo/apps/api/search/CLAUDE.md"
 commit "$repo" "module extra"
