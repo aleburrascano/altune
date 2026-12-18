@@ -3,7 +3,7 @@ import {
   isSearchableQuery,
   MIN_QUERY_LENGTH,
 } from '@features/search/core/searchQuery';
-import { useRecordSearch } from '@features/search/view/useQueryHistory';
+import { useRecordQuery } from '@features/search/view/useQueryHistory';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import { beginSearchSubmitted, holdStarted, useTelemetry } from '@shared/telemetry';
@@ -16,7 +16,7 @@ export function tooShortHint(raw: string): string | null {
 }
 
 export function useSubmitSearch(): (raw: string) => string | null {
-  const record = useRecordSearch();
+  const record = useRecordQuery();
   const perform = usePerformAction();
   const telemetry = useTelemetry();
   return (raw) => {

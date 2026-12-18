@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 const NO_ENTRIES: readonly HistoryEntry[] = [];
 
-export interface SearchHistoryControl {
+export interface QueryHistoryControl {
   items: readonly HistoryEntry[];
   loading: boolean;
   loadFailed: boolean;
@@ -31,11 +31,11 @@ function useRecordMutation() {
   return record;
 }
 
-export function useRecordSearch(): (query: string) => void {
+export function useRecordQuery(): (query: string) => void {
   return useRecordMutation().mutate;
 }
 
-export function useSearchHistory(): SearchHistoryControl {
+export function useQueryHistory(): QueryHistoryControl {
   const { search } = useSearchPorts();
   const client = useQueryClient();
   const telemetry = useTelemetry();

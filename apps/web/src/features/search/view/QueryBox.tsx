@@ -26,7 +26,7 @@ function suggestionIcon(kind: SuggestionKind): IconName {
   }
 }
 
-interface SearchBoxProps {
+interface QueryBoxProps {
   value: string;
   hint: string | null;
   suggestions: readonly Suggestion[];
@@ -41,7 +41,7 @@ function nextIndex(current: number, count: number, step: 'down' | 'up'): number 
   return current <= 0 ? count - 1 : current - 1;
 }
 
-export function SearchBox({
+export function QueryBox({
   value,
   hint,
   suggestions,
@@ -49,7 +49,7 @@ export function SearchBox({
   onSubmit,
   onPick,
   onClear,
-}: SearchBoxProps) {
+}: QueryBoxProps) {
   const ids = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(NO_ACTIVE_OPTION);

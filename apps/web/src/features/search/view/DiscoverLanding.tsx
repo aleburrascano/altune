@@ -1,6 +1,6 @@
-import { SearchBox } from '@features/search/view/QueryBox';
+import { QueryBox } from '@features/search/view/QueryBox';
 import { RecentSearches } from '@features/search/view/RecentSearches';
-import { useSearchHistory } from '@features/search/view/useQueryHistory';
+import { useQueryHistory } from '@features/search/view/useQueryHistory';
 import { tooShortHint, useSubmitSearch } from '@features/search/view/useSubmitSearch';
 import { useSuggestBox } from '@features/search/view/useSuggestJourney';
 import { strings } from '@generated/strings';
@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router-dom';
 
 export function DiscoverLanding() {
   const navigate = useNavigate();
-  const history = useSearchHistory();
+  const history = useQueryHistory();
   const submitSearch = useSubmitSearch();
   const [text, setText] = useState('');
 
@@ -28,7 +28,7 @@ export function DiscoverLanding() {
       <section aria-labelledby="discover-title" className="sx-hero">
         <h1 id="discover-title">{strings.search.screen.title}</h1>
         <p className="sx-lede">{strings.search.start.lede.body}</p>
-        <SearchBox
+        <QueryBox
           value={text}
           hint={tooShortHint(text)}
           suggestions={suggestBox.suggestions}
