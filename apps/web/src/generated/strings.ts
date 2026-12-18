@@ -961,7 +961,7 @@ export const strings = {
       },
       failed: (a: DownloadRetryFailedArgs) => `Couldn't retry the download. ${a.reason} Try again.`,
       gone: {
-        failed: 'This song is no longer in your library.',
+        failed: 'This song is no longer in your library. Save it again to get it back.',
       },
       label: (a: DownloadRetryLabelArgs) => `Retry downloading ${a.title}`,
       notFailed: {
@@ -2196,7 +2196,8 @@ export const strings = {
           a.count === 1
             ? `${a.count} result. Some results may be missing`
             : `${a.count} results. Some results may be missing`,
-        failed: 'Some results may be missing. A music source did not answer in time.',
+        failed:
+          'Some results may be missing. A music source did not answer in time. Search again in a moment.',
       },
       search: {
         failed: (a: SearchResultsSearchFailedArgs) => `Couldn't search. ${a.reason} Try again.`,

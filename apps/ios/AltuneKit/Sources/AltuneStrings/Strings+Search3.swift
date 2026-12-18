@@ -99,7 +99,7 @@ extension Strings.Search.Unreleased.StillChecking {
 }
 
 extension Strings.Search.Unreleased.Unavailable {
-    public static let failed = "Unreleased songs aren't available right now."
+    public static let failed = "Unreleased songs aren't available right now. Try again in a moment."
 }
 
 extension Strings.Search.Versions {

@@ -449,7 +449,7 @@
     }
   },
   "search.results.announcement.failed": "Search failed",
-  "search.results.partial.failed": "Some results may be missing. A music source did not answer in time.",
+  "search.results.partial.failed": "Some results may be missing. A music source did not answer in time. Search again in a moment.",
   "search.unreleased.list.failed": {
     "text": "Couldn't load unreleased songs. {reason} Try again.",
     "args": {
@@ -457,7 +457,7 @@
     }
   },
   "search.unreleased.unavailable.failed": {
-    "text": "Unreleased songs aren't available right now.",
+    "text": "Unreleased songs aren't available right now. Try again in a moment.",
     "platforms": ["ios"],
     "why": "The web rail and results word the failure with a reason and a retry, search.unreleased.load.failed"
   },

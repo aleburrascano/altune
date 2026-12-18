@@ -160,7 +160,10 @@ extension Strings.Search.Results.Partial {
             ? "\(count) result. Some results may be missing"
             : "\(count) results. Some results may be missing"
     }
-    public static let failed = "Some results may be missing. A music source did not answer in time."
+    public static let failed = """
+        Some results may be missing. A music source did not answer in time. Search again in a \
+        moment.
+        """
 }
 
 extension Strings.Search.Results.Search {

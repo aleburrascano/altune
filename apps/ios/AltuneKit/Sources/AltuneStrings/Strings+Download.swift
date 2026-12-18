@@ -158,7 +158,8 @@ extension Strings.Download.Retry.CoolingDown {
 }
 
 extension Strings.Download.Retry.Gone {
-    public static let failed = "This song is no longer in your library."
+    public static let failed =
+        "This song is no longer in your library. Save it again to get it back."
 }
 
 extension Strings.Download.Retry.NotFailed {
