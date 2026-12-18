@@ -81,5 +81,6 @@ var (
 	YouTubeMusicHasExplicitBadge = youtubemusic.HasExplicitBadge
 
 	YtdlpDumpJSON                     = ytdlp.DumpJSON
+	YtdlpDumpJSONFrom                 = ytdlp.DumpJSONFrom
 	YtdlpOutputShowsSourceUnavailable = domain.YtdlpOutputShowsSourceUnavailable
 )

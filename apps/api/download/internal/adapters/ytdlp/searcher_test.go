@@ -28,6 +28,7 @@ const (
 )
 
 func TestYtDlpAudioSearcher_Search(t *testing.T) {
+	t.Parallel()
 	if dbtest.Getenv("YTDLP_LIVE") != "1" {
 		t.Skip("set YTDLP_LIVE=1 to search YouTube and SoundCloud with the real yt-dlp")
 	}
@@ -70,7 +71,8 @@ func downloadArgv(t *testing.T, s *ytdlp.YouTubeAudioSearcher, url string) []str
 }
 
 func TestDownload_MaxFilesizeFlagIsTheDownloadedFileCap(t *testing.T) {
-	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), youTubeWatchURL)
+	t.Parallel()
+	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), youTubeWatchURL)
 
 	if got := flagValue(t, argv, "--max-filesize"); got != "209715200" {
 		t.Fatalf("--max-filesize %q, want the 200 MiB downloaded-file cap", got)
@@ -79,11 +81,12 @@ func TestDownload_MaxFilesizeFlagIsTheDownloadedFileCap(t *testing.T) {
 
 func searchOneQuery(t *testing.T) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	found, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"q"})
+	found, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SearchQueries(t.Context(), []string{"q"})
 	return found, errtest.Surface(err)
 }
 
 func TestSearch_OutputThatParsesToNothingIsAnError(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "printf 'garbage\\nmore garbage\\n'")
 
 	_, err := searchOneQuery(t)
@@ -114,6 +117,7 @@ func TestSearch_MixedOutputKeepsGoodEntriesAndLogsSkipped(t *testing.T) {
 }
 
 func TestSearch_NoOutputIsAnEmptyResult(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "true")
 
 	got, err := searchOneQuery(t)
@@ -126,6 +130,7 @@ func TestSearch_NoOutputIsAnEmptyResult(t *testing.T) {
 }
 
 func TestSearch_ClassifiesASourceThatRefusedToAnswer(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name            string
 		stderr          string
@@ -164,7 +169,7 @@ func TestYtDlpAudioSearcher_Download_MissingBinaryIsAnUnavailableSource(t *testi
 
 func TestYtDlpAudioSearcher_Search_EngineFailureLogRedactsTheCookiePath(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	s := ytdlp.MustNewYtDlpAudioSearcher("", secretCookiePath, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
+	s := ytdlp.MustNewYtDlpAudioSearcher("", secretCookiePath, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)})
 
 	if _, err := s.SearchQueries(t.Context(), []string{"q"}); err == nil {
 		t.Fatal("every engine failed, Search reported no error")
@@ -185,14 +190,16 @@ func TestYtDlpAudioSearcher_Search_EngineFailureLogRedactsTheCookiePath(t *testi
 }
 
 func TestNewYtDlpAudioSearcher_ReturnsNonNil(t *testing.T) {
-	if ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}) == nil {
+	t.Parallel()
+	if ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}) == nil {
 		t.Fatal("NewYtDlpAudioSearcher returned nil")
 	}
 }
 
 func TestNewYtDlpAudioSearcher_PassesItsConfigToYtDlp(t *testing.T) {
+	t.Parallel()
 	jar := cookieJar(t, "cookies.txt", "jar")
-	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("/usr/bin/ffmpeg", jar, "deno", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), youTubeWatchURL)
+	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("/usr/bin/ffmpeg", jar, "deno", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), youTubeWatchURL)
 
 	if !hasFlagValue(argv, "--ffmpeg-location", "/usr/bin/ffmpeg") {
 		t.Errorf("argv = %q, want --ffmpeg-location /usr/bin/ffmpeg", argv)
@@ -213,17 +220,18 @@ func TestYtDlpAudioSearcher_Available_MissingBinary(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Available_PresentBinary(t *testing.T) {
-	withoutAnyBinaries(t)
+	t.Parallel()
 	installYtDlp(t, "")
-	if !ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Available() {
+	if !ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Available() {
 		t.Error("Available() = false for a present yt-dlp binary, want true")
 	}
 }
 
 func TestYtDlpAudioSearcher_Search_QueriesBothEngines(t *testing.T) {
+	t.Parallel()
 	calls := installSearch(t, "emit 1")
 
-	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"song artist"})
+	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SearchQueries(t.Context(), []string{"song artist"})
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
 	}
@@ -237,6 +245,7 @@ func TestYtDlpAudioSearcher_Search_QueriesBothEngines(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Search_DedupsByURL(t *testing.T) {
+	t.Parallel()
 	installSearch(t, `echo '{"title":"Dup","webpage_url":"https://soundcloud.com/x/same"}'`)
 
 	got, err := searchOneQuery(t)
@@ -249,6 +258,7 @@ func TestYtDlpAudioSearcher_Search_DedupsByURL(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Search_OneEngineFails(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "emit 1", searchAnswer{"ytsearch5:q", "fail 'youtube blew up'"})
 
 	got, err := searchOneQuery(t)
@@ -261,6 +271,7 @@ func TestYtDlpAudioSearcher_Search_OneEngineFails(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Search_BothEnginesFail(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "fail 'down'")
 
 	if _, err := searchOneQuery(t); err == nil {
@@ -269,6 +280,7 @@ func TestYtDlpAudioSearcher_Search_BothEnginesFail(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Download_RejectsAnOversizeOutput(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "truncate -s 210M OUT/big.m4a; echo altune-output-path:OUT/big.m4a")
 	if err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Fatalf("Download error = %v, want a too-large rejection", err)
@@ -276,6 +288,7 @@ func TestYtDlpAudioSearcher_Download_RejectsAnOversizeOutput(t *testing.T) {
 }
 
 func TestDownload_UsesThePathYtDlpPrinted(t *testing.T) {
+	t.Parallel()
 	t.Run("returns the printed file even when a larger stray m4a sits beside it", func(t *testing.T) {
 		got, err := downloadWithScript(t, "truncate -s 20K 'OUT/Freewave 6.m4a'; truncate -s 90K OUT/stray.m4a; echo 'altune-output-path:OUT/Freewave 6.m4a'")
 		if err != nil || filepath.Base(got.Path) != "Freewave 6.m4a" {
@@ -307,6 +320,7 @@ func TestDownload_UsesThePathYtDlpPrinted(t *testing.T) {
 }
 
 func TestDownload_ReadsRealYtDlpStdout(t *testing.T) {
+	t.Parallel()
 	stdout, err := filepath.Abs(filepath.Join("testdata", "ytdlp_2026.08.19_soundcloud_download_stdout.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -326,6 +340,7 @@ func TestDownload_ReadsRealYtDlpStdout(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Download_RejectsWhenNothingIsProduced(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "true")
 	if err == nil || !strings.Contains(err.Error(), "no output path printed by yt-dlp") {
 		t.Fatalf("Download error = %v, want a no-output-path rejection", err)
@@ -333,6 +348,7 @@ func TestYtDlpAudioSearcher_Download_RejectsWhenNothingIsProduced(t *testing.T) 
 }
 
 func TestYtDlpAudioSearcher_Download_RejectsAnUndersizeOutput(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "truncate -s 100 OUT/tiny.m4a; echo altune-output-path:OUT/tiny.m4a")
 	want := "downloaded file too small (100 bytes), likely corrupt"
 	if err == nil || err.Error() != want {
@@ -341,6 +357,7 @@ func TestYtDlpAudioSearcher_Download_RejectsAnUndersizeOutput(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Download_ReturnsThePrintedFile(t *testing.T) {
+	t.Parallel()
 	got, err := downloadWithScript(t, "truncate -s 20K OUT/small.m4a; truncate -s 40K OUT/large.m4a; echo altune-output-path:OUT/small.m4a")
 	if err != nil || filepath.Base(got.Path) != "small.m4a" {
 		t.Fatalf("Download = %q, %v, want the printed small.m4a, not the larger large.m4a", got.Path, err)
@@ -348,8 +365,9 @@ func TestYtDlpAudioSearcher_Download_ReturnsThePrintedFile(t *testing.T) {
 }
 
 func TestDownload_TimeoutUnderLiveParentIsSourceUnavailable(t *testing.T) {
+	t.Parallel()
 	installYtDlp(t, "exec sleep 30")
-	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{DownloadTimeout: 100 * time.Millisecond})
+	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t), DownloadTimeout: 100 * time.Millisecond})
 
 	_, err := s.Download(t.Context(), youTubeWatchURL, t.TempDir())
 
@@ -359,11 +377,12 @@ func TestDownload_TimeoutUnderLiveParentIsSourceUnavailable(t *testing.T) {
 }
 
 func TestDownload_ParentCancellationIsNotSourceUnavailable(t *testing.T) {
+	t.Parallel()
 	installYtDlp(t, "exec sleep 30")
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(ctx, youTubeWatchURL, t.TempDir())
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(ctx, youTubeWatchURL, t.TempDir())
 
 	if err == nil || isSourceUnavailable(err) {
 		t.Fatalf("Download err = %v, want a plain error", err)
@@ -371,6 +390,7 @@ func TestDownload_ParentCancellationIsNotSourceUnavailable(t *testing.T) {
 }
 
 func TestDownload_FallsBackToACombinedFormatWhenNoAudioOnlyStreamExists(t *testing.T) {
+	t.Parallel()
 	got := downloadFormat(t)
 
 	audioOnly, combined, ok := strings.Cut(got, "/best[")
@@ -414,10 +434,11 @@ func assertLiveJarRenewedAndStillReadOnly(t *testing.T, jar string) {
 }
 
 func TestYtDlpAudioSearcher_Search_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t *testing.T) {
+	t.Parallel()
 	jarWritingYtDlp(t, t.TempDir())
 	jar := readOnlyLiveJar(t)
 
-	got, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"song"})
+	got, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SearchQueries(t.Context(), []string{"song"})
 	if err != nil {
 		t.Fatalf("search error: %v", err)
 	}
@@ -428,11 +449,12 @@ func TestYtDlpAudioSearcher_Search_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t *
 }
 
 func TestYtDlpAudioSearcher_Download_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t *testing.T) {
+	t.Parallel()
 	outDir := t.TempDir()
 	jarWritingYtDlp(t, outDir)
 	jar := readOnlyLiveJar(t)
 
-	s := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
+	s := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)})
 	if _, err := s.Download(t.Context(), "https://www.youtube.com/watch?v=aaaaaaaaaaa", outDir); err != nil {
 		t.Fatalf("download error: %v", err)
 	}
@@ -440,9 +462,10 @@ func TestYtDlpAudioSearcher_Download_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t
 }
 
 func TestYtDlpAudioSearcher_SearchQueries_MergesEveryQueryAndEngine(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "emit 1")
 
-	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"a", "b"})
+	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SearchQueries(t.Context(), []string{"a", "b"})
 	if err != nil {
 		t.Fatalf("SearchQueries error: %v", err)
 	}
@@ -452,9 +475,10 @@ func TestYtDlpAudioSearcher_SearchQueries_MergesEveryQueryAndEngine(t *testing.T
 }
 
 func TestYtDlpAudioSearcher_SearchQueries_AllQueriesUnavailableIsSourceUnavailable(t *testing.T) {
+	t.Parallel()
 	installSearch(t, "fail 'ERROR: HTTP Error 429: Too Many Requests'")
 
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"a", "b"})
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SearchQueries(t.Context(), []string{"a", "b"})
 
 	if !isSourceUnavailable(err) {
 		t.Fatalf("SearchQueries error = %v, want a source-unavailable error when every query and engine is unavailable", err)
@@ -462,10 +486,11 @@ func TestYtDlpAudioSearcher_SearchQueries_AllQueriesUnavailableIsSourceUnavailab
 }
 
 func TestYtDlpAudioSearcher_DownloadPreview_RequestsOnlyTheLeadingSectionBeforeTheURL(t *testing.T) {
+	t.Parallel()
 	outDir := t.TempDir()
 	calls := installYtDlp(t, stubDownload(outDir))
 
-	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 130); err != nil {
+	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 130); err != nil {
 		t.Fatalf("DownloadPreview error: %v", err)
 	}
 
@@ -481,6 +506,7 @@ func inspectedAs(json string) string {
 }
 
 func TestYtDlpAudioSearcher_MarkUnplayable_SetsTheExactPersistedReasonStrings(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		inspection string
@@ -498,7 +524,7 @@ func TestYtDlpAudioSearcher_MarkUnplayable_SetsTheExactPersistedReasonStrings(t 
 				downloadtest.WithDuration(240),
 			)}
 
-			ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(t.Context(), candidates)
+			ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).MarkUnplayable(t.Context(), candidates)
 
 			if got := candidates[0].Unplayable; got != tc.want {
 				t.Fatalf("Unplayable = %q, want %q", got, tc.want)
@@ -515,7 +541,8 @@ func (panickingContext) Err() error                  { return nil }
 func (panickingContext) Value(any) any               { return nil }
 
 func TestYtDlpAudioSearcher_SearchQueries_APanicInsideEverySearchIsAFailureNotAnEmptyAnswer(t *testing.T) {
-	candidates, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).
+	t.Parallel()
+	candidates, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).
 		SearchQueries(panickingContext{}, []string{"Blinding Lights"})
 
 	if err == nil {
@@ -524,13 +551,14 @@ func TestYtDlpAudioSearcher_SearchQueries_APanicInsideEverySearchIsAFailureNotAn
 }
 
 func TestYtDlpAudioSearcher_MarkUnplayable_APanicInsideAnInspectionLeavesTheCandidatePlayable(t *testing.T) {
+	t.Parallel()
 	candidates := []domain.AudioCandidate{downloadtest.Candidate(
 		soundCloudTrackURL,
 		downloadtest.WithTitle("Drinking in L.A."),
 		downloadtest.WithDuration(240),
 	)}
 
-	ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(panickingContext{}, candidates)
+	ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).MarkUnplayable(panickingContext{}, candidates)
 
 	if got := candidates[0].Unplayable; got != "" {
 		t.Errorf("Unplayable = %q, want it left empty", got)
@@ -565,14 +593,16 @@ func failedError(t *testing.T, err error) string {
 }
 
 func TestYtDlpAudioSearcher_SearchRedactsAndCapsStderr(t *testing.T) {
+	t.Parallel()
 	installYtDlp(t, leakyStderr)
 	_, err := searchOneQuery(t)
 	assertStderrEmbeddedSafely(t, failedError(t, err))
 }
 
 func TestYtDlpAudioSearcher_DownloadRedactsAndCapsStderr(t *testing.T) {
+	t.Parallel()
 	installYtDlp(t, leakyStderr)
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), "https://example.com/v", t.TempDir())
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(t.Context(), "https://example.com/v", t.TempDir())
 	assertStderrEmbeddedSafely(t, failedError(t, err))
 }
 
@@ -581,7 +611,7 @@ func TestYtDlpAudioSearcher_InspectFailureLogCapsStderr(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	candidates := []domain.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))}
 
-	ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(t.Context(), candidates)
+	ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).MarkUnplayable(t.Context(), candidates)
 
 	logged := loggedErrors(t, logs, "acquisition.soundcloud_inspect_failed")
 	if len(logged) != 1 {
@@ -593,7 +623,7 @@ func TestYtDlpAudioSearcher_InspectFailureLogCapsStderr(t *testing.T) {
 func embeddedDownloadStderr(t *testing.T, stderr string) string {
 	t.Helper()
 	installYtDlp(t, "printf '%s' '"+stderr+"' >&2\nexit 1")
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, t.TempDir())
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(t.Context(), youTubeWatchURL, t.TempDir())
 	_, embedded, found := strings.Cut(failedError(t, err), "(stderr: ")
 	if !found {
 		t.Fatalf("Download error = %v, want an embedded stderr section", err)
@@ -602,6 +632,7 @@ func embeddedDownloadStderr(t *testing.T, stderr string) string {
 }
 
 func TestDownload_EmbeddedStderrIsCappedOnARuneBoundaryWithASuffix(t *testing.T) {
+	t.Parallel()
 	got := embeddedDownloadStderr(t, "x"+strings.Repeat("é", embeddedStderrLimit))
 	body, truncated := strings.CutSuffix(got, stderrTruncated)
 	if !truncated {
@@ -644,6 +675,7 @@ func recordedArgv(t *testing.T, s *ytdlp.YouTubeAudioSearcher, caller ytDlpCalle
 }
 
 func TestYtDlpAudioSearcher_RemoteComponentFlags_PerCaller(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		with ytdlp.SearcherSettings
@@ -668,7 +700,9 @@ func TestYtDlpAudioSearcher_RemoteComponentFlags_PerCaller(t *testing.T) {
 	for name, caller := range ytDlpCallers {
 		for _, tc := range cases {
 			t.Run(name+"/"+tc.name, func(t *testing.T) {
-				argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "node", clock.Now, clock.Sleep, tc.with), caller)
+				with := tc.with
+				with.Binary = fakeYtDlp(t)
+				argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "node", clock.Now, clock.Sleep, with), caller)
 				if len(argv) < len(tc.want) || strings.Join(argv[:len(tc.want)], " ") != strings.Join(tc.want, " ") {
 					t.Fatalf("argv = %q, want it to start with %q", argv, tc.want)
 				}
@@ -681,9 +715,10 @@ func TestYtDlpAudioSearcher_RemoteComponentFlags_PerCaller(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_NoJSRuntimeEmitsNoComponentFlags(t *testing.T) {
+	t.Parallel()
 	for name, caller := range ytDlpCallers {
 		t.Run(name, func(t *testing.T) {
-			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), caller)
+			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), caller)
 			if slices.Contains(argv, "--js-runtimes") || slices.Contains(argv, "--remote-components") {
 				t.Fatalf("argv = %q, want no runtime or component flags", argv)
 			}
@@ -692,6 +727,7 @@ func TestYtDlpAudioSearcher_NoJSRuntimeEmitsNoComponentFlags(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_Download_ReportsTheFormatYtDlpFetched(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, line string
 		want       domain.SourceFormat
@@ -713,6 +749,7 @@ func TestYtDlpAudioSearcher_Download_ReportsTheFormatYtDlpFetched(t *testing.T) 
 }
 
 func TestYtDlpAudioSearcher_Download_WithoutAFormatLineStillReturnsTheFile(t *testing.T) {
+	t.Parallel()
 	got, err := downloadWithScript(t, "truncate -s 20K OUT/a.m4a; echo altune-output-path:OUT/a.m4a")
 	if err != nil || filepath.Base(got.Path) != "a.m4a" || got.Format != (domain.SourceFormat{}) {
 		t.Fatalf("Download = %+v, %v, want a.m4a with an unknown format", got, err)
@@ -720,7 +757,8 @@ func TestYtDlpAudioSearcher_Download_WithoutAFormatLineStillReturnsTheFile(t *te
 }
 
 func TestYtDlpAudioSearcher_Download_AsksForTheFormatOnlyOnceTheFileIsFinal(t *testing.T) {
-	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), youTubeWatchURL)
+	t.Parallel()
+	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), youTubeWatchURL)
 
 	printAt, separator := slices.Index(argv, "--print"), slices.Index(argv, "--")
 	if printAt < 0 || printAt > separator || !strings.HasPrefix(argv[printAt+1], "after_move:altune-source-format:") {
@@ -729,10 +767,11 @@ func TestYtDlpAudioSearcher_Download_AsksForTheFormatOnlyOnceTheFileIsFinal(t *t
 }
 
 func TestYtDlpAudioSearcher_POTokenURL_ReachesEveryCaller(t *testing.T) {
+	t.Parallel()
 	const potURL = "http://altune-pot:4416"
 	for name, caller := range ytDlpCallers {
 		t.Run(name, func(t *testing.T) {
-			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "node", clock.Now, clock.Sleep, ytdlp.SearcherSettings{POTokenURL: potURL}), caller)
+			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "node", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t), POTokenURL: potURL}), caller)
 			if !hasFlagValue(argv, "--extractor-args", "youtubepot-bgutilhttp:base_url="+potURL) {
 				t.Fatalf("argv = %q, want --extractor-args youtubepot-bgutilhttp:base_url=%s", argv, potURL)
 			}
@@ -741,9 +780,10 @@ func TestYtDlpAudioSearcher_POTokenURL_ReachesEveryCaller(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_NoPOTokenURLEmitsNoExtractorArgs(t *testing.T) {
+	t.Parallel()
 	for name, caller := range ytDlpCallers {
 		t.Run(name, func(t *testing.T) {
-			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "node", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), caller)
+			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "node", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), caller)
 			if strings.Contains(strings.Join(argv, " "), "youtubepot") {
 				t.Fatalf("argv = %q, want no token provider flag", argv)
 			}
@@ -752,6 +792,7 @@ func TestYtDlpAudioSearcher_NoPOTokenURLEmitsNoExtractorArgs(t *testing.T) {
 }
 
 func TestDownload_SendsYouTubeWatchLinksThroughYouTubeMusic(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"https://www.youtube.com/watch?v=XDC3uH1FSgw":                "https://music.youtube.com/watch?v=XDC3uH1FSgw",
 		"https://youtube.com/watch?v=XDC3uH1FSgw":                    "https://music.youtube.com/watch?v=XDC3uH1FSgw",
@@ -766,7 +807,7 @@ func TestDownload_SendsYouTubeWatchLinksThroughYouTubeMusic(t *testing.T) {
 	}
 	for in, want := range cases {
 		t.Run(in, func(t *testing.T) {
-			argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), in)
+			argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), in)
 			if got := argv[len(argv)-1]; got != want {
 				t.Errorf("Download(%q) fetched %q, want %q", in, got, want)
 			}
@@ -775,6 +816,7 @@ func TestDownload_SendsYouTubeWatchLinksThroughYouTubeMusic(t *testing.T) {
 }
 
 func TestYtDlpAudioSearcher_DownloadPreviewAndCanaryFetchYouTubeThroughYouTubeMusic(t *testing.T) {
+	t.Parallel()
 	for name, caller := range map[string]ytDlpCaller{
 		"download": {"-x", func(ctx context.Context, s *ytdlp.YouTubeAudioSearcher, outDir string) {
 			_, _ = s.Download(ctx, "https://www.youtube.com/watch?v=XDC3uH1FSgw", outDir)
@@ -785,7 +827,7 @@ func TestYtDlpAudioSearcher_DownloadPreviewAndCanaryFetchYouTubeThroughYouTubeMu
 		"canary": ytDlpCallers["canary"],
 	} {
 		t.Run(name, func(t *testing.T) {
-			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), caller)
+			argv := recordedArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), caller)
 			last := argv[len(argv)-1]
 			if !strings.HasPrefix(last, "https://music.youtube.com/watch?v=") {
 				t.Fatalf("yt-dlp got %q, want a music.youtube.com watch URL", last)
@@ -795,7 +837,8 @@ func TestYtDlpAudioSearcher_DownloadPreviewAndCanaryFetchYouTubeThroughYouTubeMu
 }
 
 func TestYtDlpAudioSearcher_Download_AsksForAACIntoM4AWithAFixedEncodeBitrate(t *testing.T) {
-	argv := strings.Join(downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), youTubeWatchURL), "\n")
+	t.Parallel()
+	argv := strings.Join(downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}), youTubeWatchURL), "\n")
 	for _, want := range []string{
 		"-f\n140/bestaudio[ext=m4a]/bestaudio/",
 		"--audio-format\nm4a",
@@ -811,6 +854,7 @@ func TestYtDlpAudioSearcher_Download_AsksForAACIntoM4AWithAFixedEncodeBitrate(t 
 }
 
 func TestYtDlpAudioSearcher_Download_ReturnsThePrintedFileAndIgnoresLeftovers(t *testing.T) {
+	t.Parallel()
 	got, err := downloadWithScript(t, "truncate -s 20K OUT/a.m4a; truncate -s 80K OUT/a.webm; truncate -s 90K OUT/a.m4a.part; truncate -s 70K OUT/a.mp4; echo altune-output-path:OUT/a.m4a")
 	if err != nil || filepath.Base(got.Path) != "a.m4a" {
 		t.Fatalf("Download = %q, %v, want a.m4a", got.Path, err)
@@ -818,6 +862,7 @@ func TestYtDlpAudioSearcher_Download_ReturnsThePrintedFileAndIgnoresLeftovers(t 
 }
 
 func TestYtDlpAudioSearcher_Download_RejectsWhenNoM4AIsProduced(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "truncate -s 40K OUT/a.mp3; echo altune-output-path:OUT/a.mp3")
 	if err == nil || !strings.Contains(err.Error(), "not an m4a") {
 		t.Fatalf("Download error = %v, want a not-m4a rejection", err)
@@ -825,6 +870,7 @@ func TestYtDlpAudioSearcher_Download_RejectsWhenNoM4AIsProduced(t *testing.T) {
 }
 
 func TestSearch_ASearchResultIsAnUpload(t *testing.T) {
+	t.Parallel()
 	installSearch(t, `echo '{"title":"Bruno Mars - Finesse","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":185,"channel":"Bruno Mars","categories":["Music"],"view_count":42}'`)
 
 	got, err := searchOneQuery(t)
@@ -850,11 +896,12 @@ func previewWithScript(t *testing.T, body string) (string, error) {
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	preview, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 30)
+	preview, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 30)
 	return preview, errtest.Surface(err)
 }
 
 func TestDownload_RejectsAPrintedPathThatClimbsOutOfTheOutputDir(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "truncate -s 20K OUT/../escaped.m4a; echo 'altune-output-path:OUT/../escaped.m4a'")
 	if err == nil {
 		t.Fatal("Download accepted a printed path that climbs out of the output dir with ../")
@@ -862,6 +909,7 @@ func TestDownload_RejectsAPrintedPathThatClimbsOutOfTheOutputDir(t *testing.T) {
 }
 
 func TestDownload_RejectsAPrintedPathInASiblingDirSharingTheOutputDirPrefix(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "mkdir -p OUT-evil; truncate -s 20K OUT-evil/a.m4a; echo 'altune-output-path:OUT-evil/a.m4a'")
 	if err == nil {
 		t.Fatal("Download accepted a printed path in a sibling dir whose name starts with the output dir")
@@ -869,6 +917,7 @@ func TestDownload_RejectsAPrintedPathInASiblingDirSharingTheOutputDirPrefix(t *t
 }
 
 func TestDownload_RejectsAPrintedPathThatDoesNotExist(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "echo 'altune-output-path:OUT/missing.m4a'")
 	if err == nil {
 		t.Fatal("Download accepted a printed path with no file behind it")
@@ -876,6 +925,7 @@ func TestDownload_RejectsAPrintedPathThatDoesNotExist(t *testing.T) {
 }
 
 func TestDownload_AnEmptyPrintedPathIsNoPath(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "truncate -s 20K OUT/a.m4a; echo 'altune-output-path:'")
 	if err == nil || err.Error() != "no output path printed by yt-dlp" {
 		t.Fatalf("Download error = %v, want no output path printed by yt-dlp", err)
@@ -883,6 +933,7 @@ func TestDownload_AnEmptyPrintedPathIsNoPath(t *testing.T) {
 }
 
 func TestDownload_APathPrintedOnlyToStderrIsNoPath(t *testing.T) {
+	t.Parallel()
 	_, err := downloadWithScript(t, "truncate -s 20K OUT/a.m4a; echo 'altune-output-path:OUT/a.m4a' >&2")
 	if err == nil || err.Error() != "no output path printed by yt-dlp" {
 		t.Fatalf("Download error = %v, want no output path printed by yt-dlp", err)
@@ -890,6 +941,7 @@ func TestDownload_APathPrintedOnlyToStderrIsNoPath(t *testing.T) {
 }
 
 func TestDownload_ReturnsAPrintedPathWithUnicodeSpacesAndAmpersand(t *testing.T) {
+	t.Parallel()
 	got, err := downloadWithScript(t, "truncate -s 20K 'OUT/Sigur Rós - Hoppípolla (Simon & Garfunkel).m4a'; truncate -s 90K OUT/stray.m4a; echo 'altune-source-format:hls_aac_160k|mp4a.40.2|160'; echo 'altune-output-path:OUT/Sigur Rós - Hoppípolla (Simon & Garfunkel).m4a'")
 	if err != nil || filepath.Base(got.Path) != "Sigur Rós - Hoppípolla (Simon & Garfunkel).m4a" {
 		t.Fatalf("Download = %q, %v, want the printed unicode file", got.Path, err)
@@ -897,6 +949,7 @@ func TestDownload_ReturnsAPrintedPathWithUnicodeSpacesAndAmpersand(t *testing.T)
 }
 
 func TestDownload_FindsThePrintedPathAfterAHugeStdout(t *testing.T) {
+	t.Parallel()
 	got, err := downloadWithScript(t, "truncate -s 20K OUT/a.m4a; truncate -s 90K OUT/stray.m4a; head -c 2000000 /dev/zero | tr '\\000' x; echo; seq 1 100000; echo 'altune-output-path:OUT/a.m4a'")
 	if err != nil || filepath.Base(got.Path) != "a.m4a" {
 		t.Fatalf("Download = %q, %v, want a.m4a after a huge stdout", got.Path, err)
@@ -904,6 +957,7 @@ func TestDownload_FindsThePrintedPathAfterAHugeStdout(t *testing.T) {
 }
 
 func TestDownloadPreview_ReturnsThePrintedFileNotALargerStray(t *testing.T) {
+	t.Parallel()
 	got, err := previewWithScript(t, "truncate -s 20K OUT/preview.m4a; truncate -s 90K OUT/stray.m4a; echo 'altune-output-path:OUT/preview.m4a'")
 	if err != nil || filepath.Base(got) != "preview.m4a" {
 		t.Fatalf("DownloadPreview = %q, %v, want preview.m4a", got, err)
@@ -911,6 +965,7 @@ func TestDownloadPreview_ReturnsThePrintedFileNotALargerStray(t *testing.T) {
 }
 
 func TestDownloadPreview_ErrorsWhenNoPathIsPrinted(t *testing.T) {
+	t.Parallel()
 	_, err := previewWithScript(t, "truncate -s 20K OUT/preview.m4a")
 	if err == nil || !strings.Contains(err.Error(), "no output path printed by yt-dlp") {
 		t.Fatalf("DownloadPreview error = %v, want no output path printed by yt-dlp", err)
@@ -918,9 +973,10 @@ func TestDownloadPreview_ErrorsWhenNoPathIsPrinted(t *testing.T) {
 }
 
 func TestDownload_ANonPositiveTimeoutKeepsTheDefault(t *testing.T) {
+	t.Parallel()
 	outDir := t.TempDir()
 	installYtDlp(t, stubDownload(outDir))
-	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{DownloadTimeout: 0})
+	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t), DownloadTimeout: 0})
 
 	if _, err := s.Download(t.Context(), youTubeWatchURL, outDir); err != nil {
 		t.Fatalf("Download error = %v, want nil: a zero timeout must leave the default in place", err)
@@ -928,11 +984,12 @@ func TestDownload_ANonPositiveTimeoutKeepsTheDefault(t *testing.T) {
 }
 
 func TestDownload_UsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
+	t.Parallel()
 	outDir := t.TempDir()
 	jar := cookieJar(t, "cookies.txt", liveJarContents)
 	capture := captureCookieJar(t, stubDownload(outDir))
 
-	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir); err != nil {
+	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(t.Context(), youTubeWatchURL, outDir); err != nil {
 		t.Fatalf("Download error = %v, want nil", err)
 	}
 
@@ -940,20 +997,22 @@ func TestDownload_UsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
 }
 
 func TestMarkUnplayable_InspectionUsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
+	t.Parallel()
 	jar := cookieJar(t, "cookies.txt", liveJarContents)
 	capture := captureCookieJar(t, "echo '{\"duration\":240}'")
 
-	ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(t.Context(),
+	ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).MarkUnplayable(t.Context(),
 		[]domain.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))})
 
 	capture.assertTempCopyUsedAndRemoved(t, jar)
 }
 
 func TestSearch_UsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
+	t.Parallel()
 	jar := cookieJar(t, "cookies.txt", liveJarContents)
 	capture := captureCookieJar(t, "")
 
-	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"q"}); err != nil {
+	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SearchQueries(t.Context(), []string{"q"}); err != nil {
 		t.Fatalf("SearchQueries error = %v, want nil", err)
 	}
 

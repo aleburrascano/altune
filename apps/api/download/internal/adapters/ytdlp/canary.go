@@ -65,7 +65,7 @@ func (s *canaryProbe) runCanaryProbe(parent context.Context, source CanarySource
 		"--no-warnings", "--simulate", "-f", format, "--print", "%(duration)s", "--", ytDlpURL(source.URL),
 	}, cookies.path)
 
-	stdout, stderr, err := childprocess.Run(ctx, ytDlpBinary, args...)
+	stdout, stderr, err := childprocess.Run(ctx, s.auth.binary, args...)
 	cookies.settle(parent, err, stderr)
 	if stopped := s.canaryStopped(parent, ctx); stopped != nil {
 		return stopped

@@ -83,6 +83,7 @@ type signInFailure struct {
 }
 
 type ytDlpAuth struct {
+	binary           string
 	cookieFile       string
 	environment      string
 	jsRuntime        string
