@@ -1,5 +1,5 @@
 import { kindPlural, noneFoundText, seeAllLabel } from '@features/search/core/display';
-import type { HitKind, HitSection, RelatedGroup, SearchPage } from '@features/search/core/hit';
+import type { Hit, HitKind, HitSection, RelatedGroup, SearchPage } from '@features/search/core/hit';
 import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import {
@@ -47,6 +47,7 @@ import { useState } from 'react';
 
 const NO_PAGES: readonly SearchPage[] = [];
 const NO_GROUPS: readonly RelatedGroup[] = [];
+const NO_HITS: readonly Hit[] = [];
 
 interface SectionBlockProps {
   section: HitSection;
@@ -180,6 +181,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   const correction = correctionOf(first);
   const notes = providerNotes(first);
   const kind = filter === 'all' || filter === 'unreleased' ? null : filter;
+  const ofFilter = kind === null ? NO_HITS : ofKind(all, kind);
 
   if (view === 'error') {
     return (
@@ -260,13 +262,13 @@ export function ResultsSection({ query }: ResultsSectionProps) {
       )}
       {kind !== null && (
         <section aria-label={kindPlural(kind)} className="section">
-          {ofKind(all, kind).length === 0 ? (
+          {ofFilter.length === 0 ? (
             <div className="empty">
               <p>{noneFoundText(kind)}</p>
             </div>
           ) : (
             <HitList
-              hits={ofKind(all, kind)}
+              hits={ofFilter}
               actions={actions}
               tap={tap}
               shape={shapeOfKind(kind, 'cards')}
