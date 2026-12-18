@@ -120,7 +120,7 @@ func UnknownSourceKindError(kind SourceKind) error {
 func validatedFallback(fallback SourceID) (SourceID, error) {
 	decoded := decodeQueueSource(fallback)
 	if fallback != "" && decoded.IsZero() {
-		return "", newValidationError(KindUnrecognizedSourceId, fmt.Sprintf("unrecognized legacy source_id: %q", fallback))
+		return "", newValidationError(KindUnrecognizedSourceId, "unrecognized legacy source_id")
 	}
 	if !decoded.namesItsSubject() {
 		return "", nil

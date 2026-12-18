@@ -771,6 +771,28 @@ func TestHandleSave_BadSourceWinsOverBadRepeatMode(t *testing.T) {
 	}
 }
 
+func TestHandleSave_RefusedSourceIdStaysOutOfTheLogs(t *testing.T) {
+	buf := logging.CaptureJSON(t, slog.LevelDebug)
+	rec := httptest.NewRecorder()
+	body := `{"track_ids":["00000000-0000-4000-8000-000000000001"],"current_index":0,"position_ms":0,` +
+		`"shuffled":false,"repeat_mode":"off","source_id":"mixtape:late night sad songs",` +
+		`"natural_order":["00000000-0000-4000-8000-000000000001"]}`
+
+	newHandler(t, &recordingRepo{}).Routes().ServeHTTP(rec, savePut(t, body))
+
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"playback.unrecognized_source_id"`) {
+		t.Fatalf("got status %d body %q, want 400 playback.unrecognized_source_id", rec.Code, rec.Body.String())
+	}
+	if buf.Len() == 0 {
+		t.Fatal("the refusal logged nothing, so this test proves nothing")
+	}
+	for _, leaked := range []string{"late night sad songs", "mixtape"} {
+		if strings.Contains(buf.String(), leaked) || strings.Contains(rec.Body.String(), leaked) {
+			t.Errorf("the refused source_id %q reached the logs or the response; logs=%s", leaked, buf.String())
+		}
+	}
+}
+
 func TestHandleForget_AuditRecordNamesTheSelfServiceTrigger(t *testing.T) {
 	buf := logging.CaptureJSON(t, slog.LevelInfo)
 	rec := httptest.NewRecorder()
