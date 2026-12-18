@@ -1,5 +1,5 @@
 import type { HistoryEntry } from '@features/search/core/hit';
-import { historyOptions, searchKeys } from '@features/search/core/queries';
+import { historyOptions, searchHistoryChanged, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 import { strings } from '@generated/strings';
@@ -30,7 +30,7 @@ function useRecordMutation() {
     onError: (error) => {
       warn('[search] recording a search failed', error);
     },
-    onSettled: () => client.invalidateQueries({ queryKey: searchKeys.history }),
+    onSettled: () => searchHistoryChanged(client),
   });
   useReportQueryFailure(record.error, 'record_history');
   return record;
@@ -62,7 +62,7 @@ export function useSearchHistory(): SearchHistoryControl {
       client.setQueryData(listKey, context?.before);
     },
     onSettled: async (_reply, error) => {
-      await client.invalidateQueries({ queryKey: searchKeys.history });
+      await searchHistoryChanged(client);
       if (error !== null) return;
       telemetry.record(
         buildSearchHistoryRead({

@@ -1,8 +1,11 @@
-import type { DetailPort, SearchPage, SearchPort } from '@features/search';
+import type { DetailPort, SearchPort } from '@features/search';
+import type { SearchPage } from '@features/search/core/hit';
 import {
   albumTracksOptions,
   enrichmentOptions,
+  historyOptions,
   resolveHitOptions,
+  searchHistoryChanged,
   searchResultsOptions,
 } from '@features/search/core/queries';
 import type { SearchRequest } from '@features/search/ports/searchPorts';
@@ -190,5 +193,17 @@ describe('the enrichment of a detail page', () => {
     });
 
     expect(asked).toEqual(['musicbrainz', 'deezer']);
+  });
+});
+
+describe('the search history', () => {
+  it('is asked again once a caller says it changed', async () => {
+    const client = new QueryClient();
+    const options = historyOptions(fakeSearchPorts().search);
+    client.setQueryData(options.queryKey, []);
+
+    await searchHistoryChanged(client);
+
+    expect(client.getQueryState(options.queryKey)?.isInvalidated).toBe(true);
   });
 });

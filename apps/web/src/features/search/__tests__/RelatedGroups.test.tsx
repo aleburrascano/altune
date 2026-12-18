@@ -1,5 +1,5 @@
-import { NO_DETAILS } from '@features/search';
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
+import { NO_DETAILS } from '@features/search/core/hit';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';

@@ -1,5 +1,5 @@
-import type { Hit, RecordType } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import type { Hit, RecordType } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { discSections, releaseSections } from '@features/search/core/releases';
 import { expectAccessible } from '@testing/axe';

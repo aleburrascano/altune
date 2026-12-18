@@ -1,7 +1,6 @@
 import type {
   DetailPort,
   FavoritesPort,
-  Hit,
   LibraryPort,
   PlaybackPort,
   SearchPort,
@@ -16,6 +15,7 @@ import {
   TrackScreen,
   UnreleasedScreen,
 } from '@features/search';
+import type { Hit } from '@features/search/core/hit';
 import { SEARCH_PATH } from '@shared/routes';
 import type { Telemetry } from '@shared/telemetry';
 import { TelemetryProvider } from '@shared/telemetry';

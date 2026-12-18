@@ -1,5 +1,5 @@
-import type { FavoriteEntry, SavedTrack } from '@features/search';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+import type { FavoriteEntry, SavedTrack } from '@features/search/core/hit';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';

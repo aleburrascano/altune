@@ -1,22 +1,21 @@
+import type { PlaybackPort, SearchPorts } from '@features/search';
+import {
+  createHttpDetailPort,
+  createHttpFavoritesPort,
+  createHttpLibraryPort,
+  createHttpSearchPort,
+} from '@features/search';
 import type {
   DeezerEnrichment,
   Hit,
   HitList,
   LibraryTrackPage,
   MusicBrainzEnrichment,
-  PlaybackPort,
   SearchPage,
-  SearchPorts,
   UnreleasedHit,
   UnreleasedVersion,
-} from '@features/search';
-import {
-  createHttpDetailPort,
-  createHttpFavoritesPort,
-  createHttpLibraryPort,
-  createHttpSearchPort,
-  NO_DETAILS,
-} from '@features/search';
+} from '@features/search/core/hit';
+import { NO_DETAILS } from '@features/search/core/hit';
 import { createApiClient } from '@shared/apiClient';
 import type { ScriptedFetch, ScriptedReply } from '@testing/scriptedFetch';
 import { scriptedFetch } from '@testing/scriptedFetch';

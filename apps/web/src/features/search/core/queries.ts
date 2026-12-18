@@ -11,6 +11,7 @@ import type {
   LibraryFilter,
   SearchPort,
 } from '@features/search/ports/searchPorts';
+import type { QueryClient } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 const SEARCH_PAGE_SIZE = 20;
@@ -142,6 +143,10 @@ export function historyOptions(port: SearchPort) {
     queryKey: searchKeys.history,
     queryFn: ({ signal }) => port.listHistory(signal),
   });
+}
+
+export function searchHistoryChanged(queries: QueryClient): Promise<void> {
+  return queries.invalidateQueries({ queryKey: searchKeys.history });
 }
 
 export function unreleasedSearchOptions(port: SearchPort, q: string) {

@@ -1,5 +1,5 @@
-import type { HistoryEntry, Suggestion } from '@features/search';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+import type { HistoryEntry, Suggestion } from '@features/search/core/hit';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';

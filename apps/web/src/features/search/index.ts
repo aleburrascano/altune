@@ -4,29 +4,7 @@ export {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search/adapters/http/searchHttp';
-export type {
-  ArtistContent,
-  DeezerEnrichment,
-  FavoriteEntry,
-  FavoriteList,
-  HistoryEntry,
-  Hit,
-  HitList,
-  HitSection,
-  HitSource,
-  LibraryTrackPage,
-  MusicBrainzEnrichment,
-  RecordType,
-  SavedTrack,
-  SearchPage,
-  Suggestion,
-  UnreleasedHit,
-  UnreleasedList,
-  UnreleasedVersion,
-  WrongAlbumReport,
-} from '@features/search/core/hit';
-export { NO_DETAILS } from '@features/search/core/hit';
-export { searchKeys } from '@features/search/core/queries';
+export { searchHistoryChanged } from '@features/search/core/queries';
 export { FAVORITES_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search/core/routes';
 export type {
   DetailPort,

@@ -1,9 +1,14 @@
-import type { FavoriteEntry, HitList, SavedTrack, WrongAlbumReport } from '@features/search';
 import {
   PLAYER_NOTICE,
   portsResolving,
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
+import type {
+  FavoriteEntry,
+  HitList,
+  SavedTrack,
+  WrongAlbumReport,
+} from '@features/search/core/hit';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';

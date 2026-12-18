@@ -1,5 +1,5 @@
-import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import type { ArtistContent, Hit, UnreleasedList } from '@features/search/core/hit';
 import { expectAccessible } from '@testing/axe';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitListOf, hitOf, libraryPageOf, pageOf, unreleasedHitOf } from '@testing/searchFakes';

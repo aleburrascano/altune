@@ -1,6 +1,7 @@
-import type { FavoriteEntry, FavoriteList, SearchPorts } from '@features/search';
+import type { SearchPorts } from '@features/search';
 import { FavoritesScreen, SearchProvider } from '@features/search';
 import { portsWith } from '@features/search/__tests__/searchHarness';
+import type { FavoriteEntry, FavoriteList } from '@features/search/core/hit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import { FakePlaylistSheet } from '@testing/playlistSheetFake';

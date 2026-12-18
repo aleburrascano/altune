@@ -1,5 +1,5 @@
-import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { flushPromises } from '@testing/flushPromises';
