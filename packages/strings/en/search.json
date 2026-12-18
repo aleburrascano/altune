@@ -456,7 +456,11 @@
       "reason": "string"
     }
   },
-  "search.unreleased.unavailable.failed": "Unreleased songs aren't available right now.",
+  "search.unreleased.unavailable.failed": {
+    "text": "Unreleased songs aren't available right now.",
+    "platforms": ["ios"],
+    "why": "The web rail and results word the failure with a reason and a retry, search.unreleased.load.failed"
+  },
   "search.recent.clear.failed": {
     "text": "Couldn't clear history. {reason} Try again.",
     "args": {
@@ -904,5 +908,63 @@
     "text": "Updating…",
     "platforms": ["web"],
     "why": "Only the web favourite button shows a working state with its own words while the change is sent"
+  },
+  "search.featuring.line.body": {
+    "text": "{artist} feat. {guests}",
+    "args": {
+      "artist": "string",
+      "guests": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS rows show guests on their own line, not inside the artist line"
+  },
+  "search.unreleased.load.failed": {
+    "text": "Couldn't load unreleased songs. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "The web rail and results offer a retry, so the sentence says why and what to do; iOS keeps search.unreleased.unavailable.failed"
+  },
+  "search.artist.releases.title": {
+    "text": "Albums",
+    "platforms": ["web"],
+    "why": "The web artist page names its album group with search words, apart from the library's Albums chip"
+  },
+  "search.detail.loading.status": {
+    "text": "Loading…",
+    "platforms": ["web"],
+    "why": "The web detail pages show one loading line while the result is found again"
+  },
+  "search.list.loading.status": {
+    "text": "Loading…",
+    "platforms": ["web"],
+    "why": "The web detail lists show one loading line while a source answers"
+  },
+  "search.query.short.body": {
+    "text": "Type at least {count} characters to search.",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS search field words its own hint"
+  },
+  "search.unreleased.count": {
+    "one": "{count} song",
+    "other": "{count} songs",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "Only the web unreleased page counts the songs it lists"
+  },
+  "search.names.more.body": {
+    "text": "{names}, {name}",
+    "args": {
+      "names": "string",
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "Only the web hit line joins several artist names into one text"
   }
 }

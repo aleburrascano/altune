@@ -378,6 +378,11 @@ interface SearchFavoriteRemoveLabelArgs {
   readonly title: string;
 }
 
+interface SearchFeaturingLineBodyArgs {
+  readonly artist: string;
+  readonly guests: string;
+}
+
 interface SearchHitPreviewLabelArgs {
   readonly title: string;
 }
@@ -397,6 +402,11 @@ interface SearchListProviderStatusArgs {
 
 interface SearchLoadFailedArgs {
   readonly reason: string;
+}
+
+interface SearchNamesMoreBodyArgs {
+  readonly names: string;
+  readonly name: string;
 }
 
 interface SearchOwnedCountBodyArgs {
@@ -430,6 +440,10 @@ interface SearchProviderTimeoutFailedArgs {
 
 interface SearchProviderUnknownFailedArgs {
   readonly provider: string;
+}
+
+interface SearchQueryShortBodyArgs {
+  readonly count: number;
 }
 
 interface SearchRatingUnvotedBodyArgs {
@@ -532,6 +546,10 @@ interface SearchUnreleasedBackActionArgs {
   readonly name: string;
 }
 
+interface SearchUnreleasedCountArgs {
+  readonly count: number;
+}
+
 interface SearchUnreleasedGeniusActionArgs {
   readonly title: string;
 }
@@ -542,6 +560,10 @@ interface SearchUnreleasedListFailedArgs {
 
 interface SearchUnreleasedListNoMatchEmptyArgs {
   readonly query: string;
+}
+
+interface SearchUnreleasedLoadFailedArgs {
+  readonly reason: string;
 }
 
 interface SearchUnreleasedOpenLabelArgs {
@@ -1791,6 +1813,9 @@ export const strings = {
       compilations: {
         title: 'Compilations',
       },
+      releases: {
+        title: 'Albums',
+      },
       singles: {
         title: 'Singles and EPs',
       },
@@ -1813,6 +1838,9 @@ export const strings = {
     detail: {
       back: {
         action: 'Back to search',
+      },
+      loading: {
+        status: 'Loading…',
       },
       missing: {
         action: 'Search for it again',
@@ -1888,6 +1916,11 @@ export const strings = {
         status: 'Updating…',
       },
     },
+    featuring: {
+      line: {
+        body: (a: SearchFeaturingLineBodyArgs) => `${a.artist} feat. ${a.guests}`,
+      },
+    },
     filter: {
       all: {
         title: 'All',
@@ -1936,6 +1969,9 @@ export const strings = {
       circuitOpen: {
         failed: 'The source is paused after repeated errors. Try again later.',
       },
+      loading: {
+        status: 'Loading…',
+      },
       partial: {
         status: 'Some items may be missing.',
       },
@@ -1978,6 +2014,11 @@ export const strings = {
       },
       lyrics: {
         status: 'Lyrics',
+      },
+    },
+    names: {
+      more: {
+        body: (a: SearchNamesMoreBodyArgs) => `${a.names}, ${a.name}`,
       },
     },
     owned: {
@@ -2073,6 +2114,9 @@ export const strings = {
         label: 'Search for songs, albums and artists',
       },
       placeholder: 'Search songs, albums, artists',
+      short: {
+        body: (a: SearchQueryShortBodyArgs) => `Type at least ${a.count} characters to search.`,
+      },
     },
     rating: {
       unvoted: {
@@ -2257,6 +2301,8 @@ export const strings = {
       checking: {
         status: 'Checking for unreleased songs…',
       },
+      count: (a: SearchUnreleasedCountArgs) =>
+        a.count === 1 ? `${a.count} song` : `${a.count} songs`,
       empty: 'No unreleased songs found.',
       genius: {
         action: (a: SearchUnreleasedGeniusActionArgs) => `Open ${a.title} on Genius`,
@@ -2280,6 +2326,10 @@ export const strings = {
         slow: {
           status: 'This is taking longer than usual.',
         },
+      },
+      load: {
+        failed: (a: SearchUnreleasedLoadFailedArgs) =>
+          `Couldn't load unreleased songs. ${a.reason} Try again.`,
       },
       looking: {
         status: 'Looking for unreleased songs…',
@@ -2312,9 +2362,6 @@ export const strings = {
         status: 'Still checking for unreleased songs. Check back in a moment.',
       },
       title: 'Unreleased',
-      unavailable: {
-        failed: "Unreleased songs aren't available right now.",
-      },
     },
     versions: {
       close: {

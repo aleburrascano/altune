@@ -8,6 +8,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const TWO_ITEMS = 2;
+const UNRELEASED_FAILED = /Couldn't load unreleased songs\..*Try again\./;
 const PATH = '/artist/deezer/100?q=ada+artist';
 const OWNED_TRACKS = 5;
 const ARTIST: Hit = hitOf({
@@ -223,14 +224,30 @@ describe('ArtistScreen', () => {
     );
   });
 
-  it('says quietly that unreleased tracks are unavailable when that call fails', async () => {
+  it('says quietly that unreleased tracks could not load, and loads them again on retry', async () => {
+    const answers = [
+      () => Promise.reject(new Error('down')),
+      () => Promise.resolve(unreleased({ items: [unreleasedHitOf()] })),
+    ];
+    const asked = { count: 0 };
     const ports = portsResolving(ARTIST, {
-      detail: { artistUnreleased: () => Promise.reject(new Error('down')) },
+      detail: {
+        artistUnreleased: () => {
+          const answer = answers[Math.min(asked.count, answers.length - 1)];
+          asked.count += 1;
+          return answer === undefined ? Promise.reject(new Error('none')) : answer();
+        },
+      },
     });
-    renderDetail(PATH, ports);
+    const user = renderDetail(PATH, ports);
 
-    expect(await screen.findByText("Unreleased songs aren't available right now.")).toBeVisible();
+    expect(await screen.findByText(UNRELEASED_FAILED)).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ada Artist' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Lost Demo', OUTSIDE_ARTWORK)).toBeVisible();
   });
 
   it('says it is still finding more while it shows the unreleased tracks it has', async () => {

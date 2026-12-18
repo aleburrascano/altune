@@ -25,6 +25,7 @@ import { RelatedGroups } from '@features/search/view/RelatedGroups';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { TopResult } from '@features/search/view/TopResult';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
+import { UnreleasedUnavailable } from '@features/search/view/unreleased/Unavailable';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import {
   useNextPageEvents,
@@ -99,8 +100,17 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
   const { search } = useSearchPorts();
   const unreleased = useQuery(unreleasedSearchOptions(search, query));
   useReportQueryFailure(unreleased.error, 'unreleased_search');
-  if (unreleased.isError)
-    return <p className="muted">{strings.search.unreleased.unavailable.failed}</p>;
+  if (unreleased.isError) {
+    return (
+      <UnreleasedUnavailable
+        error={unreleased.error}
+        action="discover.retry"
+        onRetry={() => {
+          void unreleased.refetch();
+        }}
+      />
+    );
+  }
   if (unreleased.isPending) return <Loading label={strings.search.unreleased.looking.status} />;
   const hits = unreleased.data;
   if (hits.length === 0) {

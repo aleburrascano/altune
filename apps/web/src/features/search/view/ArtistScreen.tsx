@@ -40,7 +40,7 @@ interface ArtistBodyProps {
 }
 
 const RELEASE_TITLES: Record<ReleaseGroup, string> = {
-  albums: strings.library.chip.albums.title,
+  albums: strings.search.artist.releases.title,
   singles: strings.search.artist.singles.title,
   compilations: strings.search.artist.compilations.title,
 };

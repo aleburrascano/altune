@@ -14,6 +14,7 @@ import {
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+const UNRELEASED_FAILED = /Couldn't load unreleased songs\..*Try again\./;
 const HALF = 0.5;
 const MORE = hitOf({
   title: 'Second Wind',
@@ -467,9 +468,8 @@ describe('the unreleased tracks', () => {
       PATH,
     );
 
-    expect(
-      await screen.findByText("Unreleased songs aren't available right now."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(UNRELEASED_FAILED)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Top result' })).toBeInTheDocument();
   });

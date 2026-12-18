@@ -8,7 +8,7 @@ import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import { beginSearchSubmitted, holdStarted, useTelemetry } from '@shared/telemetry';
 
-export const TOO_SHORT_HINT = strings.library.search.short.body({ count: MIN_QUERY_LENGTH });
+export const TOO_SHORT_HINT = strings.search.query.short.body({ count: MIN_QUERY_LENGTH });
 
 export function tooShortHint(raw: string): string | null {
   const typed = committableQuery(raw);

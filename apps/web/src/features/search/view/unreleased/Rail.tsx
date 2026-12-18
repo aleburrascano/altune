@@ -4,6 +4,7 @@ import { artistUnreleasedPath } from '@features/search/core/routes';
 import { RAIL_CAP } from '@features/search/core/unreleased';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
+import { UnreleasedUnavailable } from '@features/search/view/unreleased/Unavailable';
 import { strings } from '@generated/strings';
 import { ActionLink } from '@shared/actions';
 import { useQuery } from '@tanstack/react-query';
@@ -21,9 +22,13 @@ export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnrel
   const unreleased = useQuery(artistUnreleasedOptions(detail, source, artistName, ''));
   if (unreleased.isError) {
     return (
-      <p role="status" className="muted">
-        {strings.search.unreleased.unavailable.failed}
-      </p>
+      <UnreleasedUnavailable
+        error={unreleased.error}
+        action="artist-detail.list.retry"
+        onRetry={() => {
+          void unreleased.refetch();
+        }}
+      />
     );
   }
   if (unreleased.data === undefined) {

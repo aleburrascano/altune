@@ -50,7 +50,7 @@ function Body({
 }: Omit<HitListSectionProps, 'title'>): ReactNode {
   switch (view.kind) {
     case 'loading':
-      return <Loading label={strings.library.loading.status} />;
+      return <Loading label={strings.search.list.loading.status} />;
     case 'error':
       return <RetryNotice text={view.text} action={retryAction} onRetry={onRetry} />;
     case 'pending':

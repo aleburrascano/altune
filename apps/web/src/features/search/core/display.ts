@@ -89,11 +89,18 @@ export function suggestionLabel(kind: SuggestionKind): string {
   }
 }
 
+function joinNames([first, ...rest]: readonly string[]): string {
+  return rest.reduce((names, name) => strings.search.names.more.body({ names, name }), first ?? '');
+}
+
 function withFeaturing(artist: string, guests: readonly FeaturedArtist[]): string {
   const featured = guests.filter((guest) => guest.role === 'featured').map((guest) => guest.name);
   const others = guests.filter((guest) => guest.role !== 'featured').map((guest) => guest.name);
-  const named = featured.length === 0 ? artist : `${artist} feat. ${featured.join(', ')}`;
-  return others.length === 0 ? named : `${named}, ${others.join(', ')}`;
+  const named =
+    featured.length === 0
+      ? artist
+      : strings.search.featuring.line.body({ artist, guests: joinNames(featured) });
+  return joinNames([named, ...others]);
 }
 
 const NO_GUESTS: readonly FeaturedArtist[] = [];

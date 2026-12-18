@@ -121,7 +121,7 @@ function Loaded({ found, q, searching, artistName, spent, onCheckAgain }: Loaded
   return (
     <>
       <p className="muted num" aria-live="polite">
-        {strings.library.tracks.count({ count: items.length })}
+        {strings.search.unreleased.count({ count: items.length })}
       </p>
       {items.length === 0 && !pending && !searching && (
         <div className="empty">
