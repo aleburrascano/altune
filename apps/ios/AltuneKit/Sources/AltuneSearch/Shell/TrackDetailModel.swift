@@ -25,7 +25,7 @@ public final class TrackDetailModel {
         wrongAlbum = WrongAlbumModel(
             detail: detail, clock: feature.clock, eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
-        rows.onLibraryChange = { [weak self] in await self?.refresh() }
+        rows.onLibraryChange = { [weak self] _ in await self?.refresh() }
     }
 
     public var relatedView: ListView {

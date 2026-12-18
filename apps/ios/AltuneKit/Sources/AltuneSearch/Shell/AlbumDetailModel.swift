@@ -24,7 +24,7 @@ public final class AlbumDetailModel {
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
         saver = AlbumSaver(library: feature.servers.library, signals: feature.signals)
-        rows.onLibraryChange = { [weak self] in await self?.refresh() }
+        rows.onLibraryChange = { [weak self] _ in await self?.refresh() }
         saver.onFinished = { [weak self] in await self?.refresh() }
     }
 

@@ -30,7 +30,7 @@ public final class UnreleasedListModel {
         source = target.source
         actions = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
-        actions.onLibraryChange = { [weak self] in await self?.lookAgain() }
+        actions.onLibraryChange = { [weak self] _ in await self?.lookAgain() }
     }
 
     public var rows: [UnreleasedRowValue] {

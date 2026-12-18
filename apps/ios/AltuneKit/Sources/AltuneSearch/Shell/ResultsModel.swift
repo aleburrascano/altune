@@ -22,6 +22,7 @@ public final class ResultsModel {
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isRefreshing = false
+    @ObservationIgnored private var queued: [@MainActor (SearchPage) -> Bool] = []
     @ObservationIgnored private var shownFor: SearchID?
 
     init(
@@ -142,10 +143,15 @@ public final class ResultsModel {
         }
     }
 
-    public func refresh() async {
+    package func refresh() async {
         guard !isRefreshing, case .loaded(let current) = pages else { return }
         isRefreshing = true
-        defer { isRefreshing = false }
+        await lookAgain(at: current)
+        isRefreshing = false
+        await runQueued()
+    }
+
+    private func lookAgain(at current: [SearchPage]) async {
         var fresh: [SearchPage] = []
         var request = NextPage.firstRequest(query: query)
         while fresh.count < current.count {
@@ -164,22 +170,46 @@ public final class ResultsModel {
         followAcquisitions()
     }
 
+    package func refresh(after hit: Hit) async {
+        let key = hit.saveKey
+        async let released: Void = unreleased.refresh()
+        await refreshPages { page in page.results.contains { $0.saveKey == key } }
+        await released
+        followAcquisitions()
+    }
+
     private func refreshDownloadingPages() async {
-        guard !isRefreshing, case .loaded(let current) = pages else { return }
+        await refreshPages { $0.results.anyAcquiring }
+    }
+
+    private func refreshPages(where wanted: @escaping @MainActor (SearchPage) -> Bool) async {
+        queued.append(wanted)
+        guard !isRefreshing else { return }
+        await runQueued()
+    }
+
+    private func runQueued() async {
+        guard !isRefreshing, !queued.isEmpty else { return }
         isRefreshing = true
         defer { isRefreshing = false }
-        var updated = current
-        for index in current.indices where current[index].results.anyAcquiring {
-            guard let request = request(forPageAt: index, of: current) else { continue }
-            do throws(RequestFailure) {
-                updated[index] = try await search.search(request)
-            } catch {
-                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
-                return
+        while !queued.isEmpty, case .loaded(let current) = pages {
+            let wanted = queued
+            queued = []
+            var updated = current
+            for index in current.indices where wanted.contains(where: { $0(current[index]) }) {
+                guard let request = request(forPageAt: index, of: current) else { continue }
+                do throws(RequestFailure) {
+                    updated[index] = try await search.search(request)
+                } catch {
+                    signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                    queued = []
+                    return
+                }
             }
+            show(.loaded(updated + loadedPages.dropFirst(current.count)))
+            listLoaded()
         }
-        show(.loaded(updated + loadedPages.dropFirst(current.count)))
-        listLoaded()
+        queued = []
     }
 
     private func request(forPageAt index: Int, of pages: [SearchPage]) -> SearchRequest? {

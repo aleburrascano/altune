@@ -27,7 +27,7 @@ public final class ArtistDetailModel {
         ) { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
-        rows.onLibraryChange = { [weak self] in await self?.refresh() }
+        rows.onLibraryChange = { [weak self] _ in await self?.refresh() }
     }
 
     public var topTracks: ListView {
