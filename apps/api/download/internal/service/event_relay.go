@@ -52,18 +52,18 @@ func (r *EventRelay) relayBatch(ctx context.Context) (drained bool, err error) {
 		return false, fmt.Errorf("find due pipeline events: %w", err)
 	}
 	stored := make([]string, 0, len(due))
-	var failure error
+	var recordErr error
 	for _, event := range due {
-		if failure = r.sink.Record(ctx, event.PipelineEvent); failure != nil {
-			failure = r.deferFailed(ctx, event.EventID(), event.Attempts, failure)
+		if recordErr = r.sink.Record(ctx, event.PipelineEvent); recordErr != nil {
+			recordErr = r.deferFailed(ctx, event.EventID(), event.Attempts, recordErr)
 			break
 		}
 		stored = append(stored, event.EventID())
 	}
 	if err := r.markStored(ctx, stored); err != nil {
-		return false, errors.Join(err, failure)
+		return false, errors.Join(err, recordErr)
 	}
-	return len(due) < relayBatchSize, failure
+	return len(due) < relayBatchSize, recordErr
 }
 
 func (r *EventRelay) markStored(ctx context.Context, stored []string) error {

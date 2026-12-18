@@ -207,11 +207,11 @@ func TestPostgresUpgradeStore_NoteInPlaceFailureCountsAndMakesTheTrackWaitItsTur
 	store := persistence.NewPostgresUpgradeStore(pool)
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
 
-	first, err := store.NoteInPlaceFailure(t.Context(), id)
+	first, err := store.NoteInPlaceError(t.Context(), id)
 	if err != nil {
 		t.Fatalf("NoteInPlaceFailure: %v", err)
 	}
-	second, err := store.NoteInPlaceFailure(t.Context(), id)
+	second, err := store.NoteInPlaceError(t.Context(), id)
 	if err != nil {
 		t.Fatalf("NoteInPlaceFailure: %v", err)
 	}
@@ -547,7 +547,7 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 		{"give up", func(id sharedids.TrackId) error { return store.GiveUp(ctx, id, 1, "nothing better") }},
 		{"record in place", func(id sharedids.TrackId) error { return store.RecordInPlaceState(ctx, id, 1, "acoustid", 0.1) }},
 		{"note in-place failure", func(id sharedids.TrackId) error {
-			_, err := store.NoteInPlaceFailure(ctx, id)
+			_, err := store.NoteInPlaceError(ctx, id)
 			return errtest.Surface(err)
 		}},
 		{"settle acquisition", func(id sharedids.TrackId) error {
@@ -566,7 +566,7 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 func raceOpAgainstTrackDelete(ctx context.Context, t *testing.T, pool *pgxpool.Pool, store *persistence.PostgresUpgradeStore, run func(id sharedids.TrackId) error, label string) {
 	t.Helper()
 	id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("race")})
-	if _, err := store.NoteInPlaceFailure(ctx, id); err != nil {
+	if _, err := store.NoteInPlaceError(ctx, id); err != nil {
 		t.Fatalf("seed the state row: %v", err)
 	}
 

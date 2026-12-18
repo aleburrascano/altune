@@ -167,7 +167,7 @@ func TestCookieJar_EveryKindOfRunRecordsItsFirstSignInFailure(t *testing.T) {
 
 			kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
 
-			records := firstSignInFailures(t, logs)
+			records := firstSignInErrors(t, logs)
 			if len(records) != 1 || records[0]["run"] != kind.name {
 				t.Errorf("first sign-in failure records = %v, want one naming run %q", records, kind.name)
 			}
@@ -391,7 +391,7 @@ func TestCookieJar_WithNoJarConfiguredNothingIsCopiedOrKept(t *testing.T) {
 	}
 }
 
-func firstSignInFailures(t *testing.T, logs *logging.Capture) []map[string]any {
+func firstSignInErrors(t *testing.T, logs *logging.Capture) []map[string]any {
 	t.Helper()
 	return logRecords(t, logs, "acquisition.cookie_session_first_signin_failure")
 }
@@ -411,7 +411,7 @@ func logRecords(t *testing.T, logs *logging.Capture, msg string) []map[string]an
 	return records
 }
 
-func assertOneFirstFailure(t *testing.T, records []map[string]any, ageHours float64, installed time.Time, writeBacks float64) {
+func assertOneFirstError(t *testing.T, records []map[string]any, ageHours float64, installed time.Time, writeBacks float64) {
 	t.Helper()
 	if len(records) != 1 {
 		t.Fatalf("first sign-in failure records = %v, want exactly one", records)
@@ -422,7 +422,7 @@ func assertOneFirstFailure(t *testing.T, records []map[string]any, ageHours floa
 	}
 }
 
-type recordedFailure struct {
+type recordedError struct {
 	At              time.Time `json:"at"`
 	SessionAgeHours float64   `json:"session_age_hours"`
 	Run             string    `json:"run"`
@@ -430,19 +430,19 @@ type recordedFailure struct {
 	Environment     string    `json:"environment"`
 }
 
-func firstFailureOnRecord(t *testing.T, jar string) *recordedFailure {
+func firstErrorOnRecord(t *testing.T, jar string) *recordedError {
 	t.Helper()
 	raw, err := os.ReadFile(jar + ".session.json")
 	if err != nil {
 		t.Fatalf("session file: %v", err)
 	}
 	var session struct {
-		FirstSignInFailure *recordedFailure `json:"first_signin_failure"`
+		FirstSignInError *recordedError `json:"first_signin_failure"`
 	}
 	if err := json.Unmarshal(raw, &session); err != nil {
 		t.Fatalf("session file %q is not JSON: %v", raw, err)
 	}
-	return session.FirstSignInFailure
+	return session.FirstSignInError
 }
 
 func TestCookieJar_TheFirstSignInFailureIsLoggedAndKeptInTheSessionFileWithItsEnvironment(t *testing.T) {
@@ -455,12 +455,12 @@ func TestCookieJar_TheFirstSignInFailureIsLoggedAndKeptInTheSessionFileWithItsEn
 	_ = canaryIn(t, "production", jar)
 
 	after := clock.Now()
-	records := firstSignInFailures(t, logs)
-	assertOneFirstFailure(t, records, 50, installed, 0)
+	records := firstSignInErrors(t, logs)
+	assertOneFirstError(t, records, 50, installed, 0)
 	if records[0]["environment"] != "production" || records[0]["run"] != "canary" {
 		t.Errorf("logged failure = %v, want environment production and run canary", records[0])
 	}
-	got := firstFailureOnRecord(t, jar)
+	got := firstErrorOnRecord(t, jar)
 	if got == nil || got.SessionAgeHours != 50 || got.Run != "canary" || got.WriteBacks != 0 || got.Environment != "production" ||
 		got.At.Before(before) || got.At.After(after) {
 		t.Errorf("first failure on record = %+v, want 50h, canary, 0 write-backs, production, between %v and %v", got, before, after)
@@ -473,13 +473,13 @@ func TestCookieJar_AFailureStagingCaughtFirstStaysOnRecordWhenProductionHitsItTo
 	ytDlpFailing(t, botCheck)
 
 	_ = canaryIn(t, "staging", jar)
-	caught := firstFailureOnRecord(t, jar)
+	caught := firstErrorOnRecord(t, jar)
 	_ = canaryIn(t, "production", jar)
 
-	if records := firstSignInFailures(t, logs); len(records) != 1 || records[0]["environment"] != "staging" {
+	if records := firstSignInErrors(t, logs); len(records) != 1 || records[0]["environment"] != "staging" {
 		t.Errorf("logged failures = %v, want only staging's", records)
 	}
-	if got := firstFailureOnRecord(t, jar); caught == nil || got == nil || *got != *caught || got.Environment != "staging" {
+	if got := firstErrorOnRecord(t, jar); caught == nil || got == nil || *got != *caught || got.Environment != "staging" {
 		t.Errorf("first failure on record = %+v, want staging's %+v kept", got, caught)
 	}
 }
@@ -494,7 +494,7 @@ func TestCookieJar_AFirstFailureIsLoggedOnlyOnceItIsOnRecord(t *testing.T) {
 
 	_ = canaryWith(t, jar)
 
-	if records := firstSignInFailures(t, logs); len(records) != 0 {
+	if records := firstSignInErrors(t, logs); len(records) != 0 {
 		t.Errorf("first sign-in failure records = %v, want none while the session file cannot be written", records)
 	}
 	if warned := loggedErrors(t, logs, "acquisition.cookie_jar_update_failed"); len(warned) != 1 {
@@ -510,7 +510,7 @@ func TestCookieJar_TheFirstSignInFailureLogsTheSessionAgeSinceTheJarWasDroppedIn
 
 	_ = canaryWith(t, jar)
 
-	assertOneFirstFailure(t, firstSignInFailures(t, logs), 50, installed, 0)
+	assertOneFirstError(t, firstSignInErrors(t, logs), 50, installed, 0)
 }
 
 func TestCookieJar_OnlyTheFirstSignInFailureOfAJarIsLoggedEvenAcrossRestarts(t *testing.T) {
@@ -522,7 +522,7 @@ func TestCookieJar_OnlyTheFirstSignInFailureOfAJarIsLoggedEvenAcrossRestarts(t *
 	_ = canaryWith(t, jar)
 	_ = canaryWith(t, jar)
 
-	assertOneFirstFailure(t, firstSignInFailures(t, logs), 50, installed, 0)
+	assertOneFirstError(t, firstSignInErrors(t, logs), 50, installed, 0)
 }
 
 func TestCookieJar_TheSessionAgeCountsFromTheDropInNotFromTheLastRenewal(t *testing.T) {
@@ -537,7 +537,7 @@ func TestCookieJar_TheSessionAgeCountsFromTheDropInNotFromTheLastRenewal(t *test
 	ytDlpFailing(t, botCheck)
 	_ = canaryWith(t, jar)
 
-	assertOneFirstFailure(t, firstSignInFailures(t, logs), 50, installed, 2)
+	assertOneFirstError(t, firstSignInErrors(t, logs), 50, installed, 2)
 }
 
 func TestCookieJar_AJarDroppedInAfterAFailureStartsANewSession(t *testing.T) {
@@ -557,7 +557,7 @@ func TestCookieJar_AJarDroppedInAfterAFailureStartsANewSession(t *testing.T) {
 	}
 	_ = canaryWith(t, jar)
 
-	assertOneFirstFailure(t, firstSignInFailures(t, logs), 2.5, dropped, 0)
+	assertOneFirstError(t, firstSignInErrors(t, logs), 2.5, dropped, 0)
 }
 
 func TestCookieJar_OnlyTheBotCheckCountsAsASignInFailure(t *testing.T) {
@@ -572,7 +572,7 @@ func TestCookieJar_OnlyTheBotCheckCountsAsASignInFailure(t *testing.T) {
 
 			_ = canaryWith(t, jar)
 
-			if records := firstSignInFailures(t, logs); len(records) != 0 {
+			if records := firstSignInErrors(t, logs); len(records) != 0 {
 				t.Errorf("first sign-in failure records = %v, want none for %q", records, stderr)
 			}
 		})
@@ -584,7 +584,7 @@ func TestCookieJar_ABotCheckOnAJarReplacedMidRunIsNotChargedToTheNewJar(t *testi
 	jar := liveJarAt(t, signedInJar("old"), 0o644, clock.Now().Add(-50*time.Hour))
 	ytDlpReplacingTheLiveJar(t, jar, signedInJar("hum"), "echo \""+botCheck+"\" >&2\nexit 1")
 	_ = canaryWith(t, jar)
-	if records := firstSignInFailures(t, logs); len(records) != 0 {
+	if records := firstSignInErrors(t, logs); len(records) != 0 {
 		t.Fatalf("first sign-in failure records = %v, want none: the run used the jar that was replaced", records)
 	}
 
@@ -595,7 +595,7 @@ func TestCookieJar_ABotCheckOnAJarReplacedMidRunIsNotChargedToTheNewJar(t *testi
 	ytDlpFailing(t, botCheck)
 	_ = canaryWith(t, jar)
 
-	assertOneFirstFailure(t, firstSignInFailures(t, logs), 3, dropped, 0)
+	assertOneFirstError(t, firstSignInErrors(t, logs), 3, dropped, 0)
 }
 
 const waitLimit = 5 * time.Second

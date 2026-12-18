@@ -140,7 +140,7 @@ func (s *YouTubeAudioSearcher) Available() bool {
 	return childprocess.BinaryRunnable(s.binary)
 }
 
-func (s *YouTubeAudioSearcher) classifiedFailure(err error, stderr string, parent, run context.Context) error {
+func (s *YouTubeAudioSearcher) classifiedError(err error, stderr string, parent, run context.Context) error {
 	if s.Available() && !domain.RunTimedOut(parent, run) && !outbound.YtdlpOutputShowsSourceUnavailable(stderr) {
 		return err
 	}
@@ -253,7 +253,7 @@ func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec st
 	lines, stderr, err := outbound.YtdlpDumpJSONFrom(searchCtx, s.binary, args)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
-		return nil, s.classifiedFailure(fmt.Errorf("yt-dlp search: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, searchCtx)
+		return nil, s.classifiedError(fmt.Errorf("yt-dlp search: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, searchCtx)
 	}
 
 	candidates, skipped := candidatesFromEntryLines(lines)
@@ -352,7 +352,7 @@ func (s *YouTubeAudioSearcher) fetchAudio(
 	stdout, stderr, err := childprocess.Run(runCtx, s.binary, args...)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
-		return domain.FetchedAudio{}, s.classifiedFailure(fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, runCtx)
+		return domain.FetchedAudio{}, s.classifiedError(fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, runCtx)
 	}
 
 	path, err := validatedOutputPath(outDir, parseOutputPath(stdout))

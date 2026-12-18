@@ -131,17 +131,17 @@ func (a attempt) beats(other attempt) bool {
 	return a.confidence > other.confidence
 }
 
-type downloadFailures struct {
+type downloadErrors struct {
 	searchUnavailable error
 	noted             []error
 	deadSources       map[domain.SourceName]bool
 }
 
-func newDownloadFailures(searchUnavailable error) downloadFailures {
-	return downloadFailures{searchUnavailable: searchUnavailable, deadSources: map[domain.SourceName]bool{}}
+func newDownloadErrors(searchUnavailable error) downloadErrors {
+	return downloadErrors{searchUnavailable: searchUnavailable, deadSources: map[domain.SourceName]bool{}}
 }
 
-func (f *downloadFailures) unavailable() error {
+func (f *downloadErrors) unavailable() error {
 	for i := len(f.noted) - 1; i >= 0; i-- {
 		if domain.IsSourceUnavailable(f.noted[i]) {
 			return f.noted[i]
@@ -150,7 +150,7 @@ func (f *downloadFailures) unavailable() error {
 	return f.searchUnavailable
 }
 
-func (f *downloadFailures) noteAttempt(result attempt) {
+func (f *downloadErrors) noteAttempt(result attempt) {
 	err := result.err()
 	f.note(err)
 	if !domain.IsSourceUnavailable(err) || result.candidate.Source == "" {
@@ -159,7 +159,7 @@ func (f *downloadFailures) noteAttempt(result attempt) {
 	f.deadSources[result.candidate.Source] = true
 }
 
-func (f *downloadFailures) sourceDead(candidate domain.AudioCandidate) bool {
+func (f *downloadErrors) sourceDead(candidate domain.AudioCandidate) bool {
 	return f.deadSources[candidate.Source]
 }
 
@@ -168,21 +168,21 @@ func recordSourceDead(ac *AcquisitionContext, candidate domain.AudioCandidate) {
 		"source reported itself unavailable earlier in this job")
 }
 
-func (f *downloadFailures) note(err error) {
+func (f *downloadErrors) note(err error) {
 	if err == nil {
 		return
 	}
 	f.noted = append(f.noted, err)
 }
 
-func (f *downloadFailures) noneAccepted(ctx context.Context) error {
+func (f *downloadErrors) noneAccepted(ctx context.Context) error {
 	if len(f.noted) == 0 && f.unavailable() == nil {
 		return fmt.Errorf("no candidate produced acceptable audio: %w", ErrNoConfidentMatch)
 	}
 	return f.result(ctx)
 }
 
-func (f *downloadFailures) result(ctx context.Context) error {
+func (f *downloadErrors) result(ctx context.Context) error {
 	unavailable := f.unavailable()
 	if len(f.noted) == 0 && unavailable != nil {
 		return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w", unavailable))
@@ -194,10 +194,10 @@ func (f *downloadFailures) result(ctx context.Context) error {
 	if unavailable != nil && !domain.IsSourceUnavailable(last) {
 		last = fmt.Errorf("%w (last failure: %w)", unavailable, last)
 	}
-	return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w%s", last, f.earlierFailures()))
+	return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w%s", last, f.earlierErrors()))
 }
 
-func (f *downloadFailures) earlierFailures() string {
+func (f *downloadErrors) earlierErrors() string {
 	if len(f.noted) < 2 {
 		return ""
 	}
@@ -227,7 +227,7 @@ func recordImplausibleDuration(ctx context.Context, ac *AcquisitionContext, cand
 	)
 }
 
-func (a attempt) err() error { return a.rejection.failure() }
+func (a attempt) err() error { return a.rejection.asError() }
 
 func (a attempt) applyTo(ctx context.Context, ac *AcquisitionContext) {
 	a.rejection.record(ac, a.candidate)
@@ -285,7 +285,7 @@ func judgeAttempt(ac *AcquisitionContext, candidate domain.AudioCandidate, fileP
 
 var errFetchedNoFile = errors.New("fetcher returned no file")
 
-func candidateFailure(candidate domain.AudioCandidate, err error) error {
+func candidateError(candidate domain.AudioCandidate, err error) error {
 	return fmt.Errorf("download %s from %s: %w", candidate.URL, candidate.Source, err)
 }
 
@@ -312,7 +312,7 @@ type downloadRejection struct {
 	err    error
 }
 
-func (r *downloadRejection) failure() error {
+func (r *downloadRejection) asError() error {
 	if r == nil {
 		return nil
 	}

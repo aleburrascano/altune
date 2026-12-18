@@ -44,7 +44,7 @@ func (s *PostgresOutcomeStore) Record(ctx context.Context, o domain.AcquisitionO
 		o.SourceHost, o.Source.ID, o.Source.Codec, o.Source.Kbps, o.Stored.Bytes, o.Stored.Codec,
 		string(o.Kind), o.Run, o.Provenance, o.Confidence, o.SourceKey, o.TargetSeconds, o.MeasuredSeconds, o.TrackID.UUID())
 	if err != nil {
-		return storeFailure("record outcome", err)
+		return storeError("record outcome", err)
 	}
 	return nil
 }
@@ -61,7 +61,7 @@ WHERE id IN (
 func (s *PostgresOutcomeStore) Prune(ctx context.Context, now time.Time) (int64, error) {
 	pruned, err := pruneInBatches(ctx, s.pool, pruneOutcomesSQL, now.UTC().Add(-OutcomeRetention))
 	if err != nil {
-		return pruned, storeFailure("prune acquisition outcomes", err)
+		return pruned, storeError("prune acquisition outcomes", err)
 	}
 	return pruned, nil
 }

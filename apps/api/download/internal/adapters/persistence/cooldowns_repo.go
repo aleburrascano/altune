@@ -51,7 +51,7 @@ func (s *PostgresCooldownStore) Reserve(ctx context.Context, trackID ids.TrackId
 		return time.Time{}, false, cooldown, nil
 	}
 	if err != nil {
-		return time.Time{}, false, 0, storeFailure("reserve cooldown", err)
+		return time.Time{}, false, 0, storeError("reserve cooldown", err)
 	}
 	if !ok {
 		return time.Time{}, false, time.Duration(waitSecs * float64(time.Second)), nil
@@ -67,7 +67,7 @@ func (s *PostgresCooldownStore) Release(ctx context.Context, trackID ids.TrackId
 		`DELETE FROM download_cooldowns WHERE track_id = $1 AND kind = $2 AND admitted_at = $3`,
 		trackID.UUID(), string(kind), at)
 	if err != nil {
-		return storeFailure("release cooldown", err)
+		return storeError("release cooldown", err)
 	}
 	return nil
 }

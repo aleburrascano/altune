@@ -28,7 +28,7 @@ type retryPolicy func(job domain.AcquisitionJob, err error) bool
 func neverRetry(domain.AcquisitionJob, error) bool { return false }
 
 func WillRetry(job domain.AcquisitionJob, err error) bool {
-	return job.Attempt > 0 && job.Attempt < MaxAcquisitionAttempts && isTransientFailure(err)
+	return job.Attempt > 0 && job.Attempt < MaxAcquisitionAttempts && isTransientError(err)
 }
 
 func settleContext(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -38,14 +38,14 @@ func settleContext(ctx context.Context) (context.Context, context.CancelFunc) {
 func (o outcomeReporter) settleExecute(ctx context.Context, err error, ac *AcquisitionContext) error {
 	job := ac.Job
 	return o.settle(ctx, job, err, WillRetry, func(err error) error {
-		return o.reportAcquireFailure(ctx, job, err, ac)
+		return o.reportAcquireError(ctx, job, err, ac)
 	})
 }
 
 func (o outcomeReporter) settleReplace(ctx context.Context, err error, retry retryPolicy, ac *AcquisitionContext) error {
 	job := ac.Job
 	return o.settle(ctx, job, err, retry, func(err error) error {
-		return o.reportReplaceFailure(ctx, job.UserID, job.TrackID, err, ac)
+		return o.reportReplaceError(ctx, job.UserID, job.TrackID, err, ac)
 	})
 }
 
@@ -61,7 +61,7 @@ func (o outcomeReporter) settle(ctx context.Context, job domain.AcquisitionJob, 
 	return reportTerminal(err)
 }
 
-func (o outcomeReporter) reportReplaceFailure(ctx context.Context, userId ids.UserId, trackId ids.TrackId, err error, ac *AcquisitionContext) error {
+func (o outcomeReporter) reportReplaceError(ctx context.Context, userId ids.UserId, trackId ids.TrackId, err error, ac *AcquisitionContext) error {
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx)
 	defer cancel()
@@ -72,7 +72,7 @@ func (o outcomeReporter) reportReplaceFailure(ctx context.Context, userId ids.Us
 	return err
 }
 
-func (o outcomeReporter) reportAcquireFailure(ctx context.Context, job domain.AcquisitionJob, err error, ac *AcquisitionContext) error {
+func (o outcomeReporter) reportAcquireError(ctx context.Context, job domain.AcquisitionJob, err error, ac *AcquisitionContext) error {
 	userId, trackId := job.UserID, job.TrackID
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx)

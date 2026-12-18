@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func storeFailure(op string, err error) error {
+func storeError(op string, err error) error {
 	if _, kinded := domain.KindOf(err); kinded {
 		return fmt.Errorf("%s: %w", op, err)
 	}

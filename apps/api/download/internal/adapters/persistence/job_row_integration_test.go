@@ -122,7 +122,7 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 	if err := store.GiveUp(ctx, id, 4, "nothing better"); err != nil {
 		t.Fatalf("GiveUp = %v", err)
 	}
-	if _, err := store.NoteInPlaceFailure(ctx, id); err != nil {
+	if _, err := store.NoteInPlaceError(ctx, id); err != nil {
 		t.Fatalf("NoteInPlaceFailure = %v", err)
 	}
 

@@ -34,7 +34,7 @@ func retryBackoff(attempts int, unit random.Unit) time.Duration {
 	return jobRetryBackoff.DelayAt(min(attempts, MaxAcquisitionAttempts), unit())
 }
 
-func isTransientFailure(err error) bool {
+func isTransientError(err error) bool {
 	return domain.IsSourceUnavailable(err) || errors.Is(err, ErrAcquisitionTimedOut)
 }
 

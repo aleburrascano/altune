@@ -234,7 +234,7 @@ type ScratchFolder interface {
 
 type InPlaceStore interface {
 	RecordInPlace(ctx context.Context, trackID ids.TrackId, record domain.InPlaceRecord) (recorded bool, err error)
-	NoteInPlaceFailure(ctx context.Context, trackID ids.TrackId) (failures int, err error)
+	NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (errCount int, err error)
 }
 
 type InPlaceVerdicts interface {
@@ -243,7 +243,7 @@ type InPlaceVerdicts interface {
 
 type InPlaceState interface {
 	RecordInPlaceState(ctx context.Context, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) error
-	NoteInPlaceFailure(ctx context.Context, trackID ids.TrackId) (int, error)
+	NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (int, error)
 }
 
 type UpgradeStore interface {

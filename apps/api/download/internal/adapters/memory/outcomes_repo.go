@@ -68,7 +68,7 @@ func (r *OutcomeRepo) Recorded(trackID ids.TrackId) []domain.AcquisitionOutcome 
 
 func (r *OutcomeRepo) Record(ctx context.Context, o domain.AcquisitionOutcome) error {
 	r.mu.Lock()
-	failure, hang, after := r.err, r.hang, r.after
+	recordErr, hang, after := r.err, r.hang, r.after
 	r.mu.Unlock()
 	r.signal(ctx)
 	if hang > 0 {
@@ -80,8 +80,8 @@ func (r *OutcomeRepo) Record(ctx context.Context, o domain.AcquisitionOutcome) e
 		}
 	}
 	r.calls <- o
-	if failure != nil {
-		return failure
+	if recordErr != nil {
+		return recordErr
 	}
 	if err := ctx.Err(); err != nil {
 		return err

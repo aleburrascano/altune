@@ -29,10 +29,10 @@ func CollectCandidates(
 	n int,
 	run func(i int) ([]AudioCandidate, error),
 	onSuccess func(i int, candidates []AudioCandidate),
-	onFailure func(i int, err error),
+	onError func(i int, err error),
 	allFailed func(firstErr error) error,
 ) ([]AudioCandidate, error) {
-	merged, _, err := CollectCandidatesReportingOutage(n, run, onSuccess, onFailure, allFailed)
+	merged, _, err := CollectCandidatesReportingOutage(n, run, onSuccess, onError, allFailed)
 	return merged, err
 }
 
@@ -40,17 +40,17 @@ func CollectCandidatesReportingOutage(
 	n int,
 	run func(i int) ([]AudioCandidate, error),
 	onSuccess func(i int, candidates []AudioCandidate),
-	onFailure func(i int, err error),
+	onError func(i int, err error),
 	allFailed func(firstErr error) error,
 ) (merged []AudioCandidate, outage, err error) {
 	positionByKey := make(map[string]int)
-	var failed searchFailures
+	var failed searchErrors
 
 	for i := 0; i < n; i++ {
 		candidates, err := run(i)
 		if err != nil {
 			failed.note(err)
-			onFailure(i, err)
+			onError(i, err)
 			continue
 		}
 		onSuccess(i, candidates)
@@ -69,13 +69,13 @@ func CollectCandidatesReportingOutage(
 	return merged, failed.firstUnavailable, nil
 }
 
-type searchFailures struct {
+type searchErrors struct {
 	count            int
 	first            error
 	firstUnavailable error
 }
 
-func (f *searchFailures) note(err error) {
+func (f *searchErrors) note(err error) {
 	f.count++
 	if f.first == nil {
 		f.first = err

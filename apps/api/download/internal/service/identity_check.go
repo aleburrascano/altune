@@ -58,7 +58,7 @@ func (s *identityCheck) previewIdentification(
 	started := s.now()
 	match, err := s.identifyPreview(ctx, ac, candidate, previewer)
 	if err != nil {
-		s.noteIdentifyFailure(ctx, ac, candidate, err, "acquisition.preview_fallback", domain.SkipPreviewFallback)
+		s.noteIdentifyError(ctx, ac, candidate, err, "acquisition.preview_fallback", domain.SkipPreviewFallback)
 		return nil, nil
 	}
 
@@ -84,7 +84,7 @@ func (s *identityCheck) judgePreview(
 	return &identification{verdict: verdict, identity: judged.identity}, nil
 }
 
-func (s *identityCheck) noteIdentifyFailure(
+func (s *identityCheck) noteIdentifyError(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
@@ -95,13 +95,13 @@ func (s *identityCheck) noteIdentifyFailure(
 	if ctx.Err() != nil || errors.Is(err, domain.ErrNoAudioIdentifier) {
 		return
 	}
-	slog.WarnContext(ctx, identifyFailureEvent(err, defaultEvent),
+	slog.WarnContext(ctx, identifyErrorEvent(err, defaultEvent),
 		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 		logging.KeyError, redact.LogError(err))
 	s.recordSkip(gate)
 }
 
-func identifyFailureEvent(err error, defaultEvent string) string {
+func identifyErrorEvent(err error, defaultEvent string) string {
 	if errors.Is(err, domain.ErrIdentifyThrottled) {
 		return "acquisition.identify_throttled"
 	}
@@ -182,7 +182,7 @@ func (s *identityCheck) identify(
 	match, err := s.identifier.Identify(identifyCtx, filePath, music.TrackLength{})
 	identifyDone(err)
 	if err != nil {
-		s.noteIdentifyFailure(ctx, ac, candidate, err, "acquisition.identify_failed", domain.SkipIdentifyFailed)
+		s.noteIdentifyError(ctx, ac, candidate, err, "acquisition.identify_failed", domain.SkipIdentifyFailed)
 		return nil
 	}
 

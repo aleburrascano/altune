@@ -376,7 +376,7 @@ func TestYouTubeDownloader_PassesTheConfiguredRemoteComponentsToYtDlp(t *testing
 	}
 }
 
-type firstSignInFailure struct {
+type firstSignInError struct {
 	Environment string `json:"environment"`
 	Run         string `json:"run"`
 }
@@ -395,19 +395,19 @@ func botCheckedJar(t *testing.T) string {
 	return jar
 }
 
-func readFirstSignInFailure(t *testing.T, jar string) *firstSignInFailure {
+func readFirstSignInError(t *testing.T, jar string) *firstSignInError {
 	t.Helper()
 	raw, err := os.ReadFile(jar + ".session.json")
 	if err != nil {
 		t.Fatalf("session file next to the configured jar: %v", err)
 	}
 	var session struct {
-		FirstSignInFailure *firstSignInFailure `json:"first_signin_failure"`
+		FirstSignInError *firstSignInError `json:"first_signin_failure"`
 	}
 	if err := json.Unmarshal(raw, &session); err != nil {
 		t.Fatalf("session file %q: %v", raw, err)
 	}
-	return session.FirstSignInFailure
+	return session.FirstSignInError
 }
 
 func TestYouTubeDownloader_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
@@ -418,7 +418,7 @@ func TestYouTubeDownloader_RecordsADownloadsBotCheckUnderTheConfiguredEnvironmen
 	if err == nil {
 		t.Fatal("Download() = nil, want the bot check's failure")
 	}
-	if f := readFirstSignInFailure(t, jar); f == nil || f.Environment != "production" || f.Run != "download" {
+	if f := readFirstSignInError(t, jar); f == nil || f.Environment != "production" || f.Run != "download" {
 		t.Errorf("first sign-in failure = %+v, want the download's, recorded under environment production", f)
 	}
 }
@@ -430,7 +430,7 @@ func TestCheckSources_RecordsAJarsFirstBotCheckUnderTheConfiguredEnvironment(t *
 
 	_ = module.CheckSources(t.Context())
 
-	if f := readFirstSignInFailure(t, jar); f == nil || f.Environment != "staging" || f.Run != "canary" {
+	if f := readFirstSignInError(t, jar); f == nil || f.Environment != "staging" || f.Run != "canary" {
 		t.Errorf("first sign-in failure = %+v, want the canary's, recorded under environment staging", f)
 	}
 }

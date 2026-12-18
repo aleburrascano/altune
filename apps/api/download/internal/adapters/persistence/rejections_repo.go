@@ -104,7 +104,7 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.Candi
 	_, err := s.pool.Exec(ctx, recordRejectionsSQL,
 		cols.trackIDs, cols.sourceKeys, cols.reasons, cols.details, cols.expectedSeconds, cols.referenceMBIDs, cols.trackUUIDs)
 	if err != nil {
-		return storeFailure("record acquisition rejections", err)
+		return storeError("record acquisition rejections", err)
 	}
 	return nil
 }
@@ -137,13 +137,13 @@ func (s *PostgresRejectionStore) Active(ctx context.Context, trackID ids.TrackId
 
 	rows, err := s.pool.Query(ctx, activeRejectionsSQL, trackID.UUID(), since)
 	if err != nil {
-		return nil, storeFailure("list active acquisition rejections", err)
+		return nil, storeError("list active acquisition rejections", err)
 	}
 	defer rows.Close()
 
 	prior, err := pgx.CollectRows(rows, scanActiveRejection)
 	if err != nil {
-		return nil, storeFailure("read active acquisition rejections", err)
+		return nil, storeError("read active acquisition rejections", err)
 	}
 	return prior, nil
 }
@@ -166,7 +166,7 @@ func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ..
 		tag, err := pool.Exec(batchCtx, sql, append(args, pruneBatchSize)...)
 		cancel()
 		if err != nil {
-			return total, storeFailure("delete a prune batch", err)
+			return total, storeError("delete a prune batch", err)
 		}
 		total += tag.RowsAffected()
 		if tag.RowsAffected() < pruneBatchSize {
@@ -178,7 +178,7 @@ func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ..
 func (s *PostgresRejectionStore) Prune(ctx context.Context, now time.Time) (int64, error) {
 	pruned, err := pruneInBatches(ctx, s.pool, pruneRejectionsSQL, now.UTC().Add(-RejectionRetention))
 	if err != nil {
-		return pruned, storeFailure("prune acquisition rejections", err)
+		return pruned, storeError("prune acquisition rejections", err)
 	}
 	return pruned, nil
 }

@@ -70,13 +70,13 @@ func (s *DownloadStep) Execute(ctx context.Context, ac *AcquisitionContext, _ Af
 	return (&attemptWindows{step: s}).executeWindowed(ctx, ac)
 }
 
-func (s *DownloadStep) settle(ctx context.Context, ac *AcquisitionContext, holds *holdBook, failures *downloadFailures) (afterDownload, error) {
+func (s *DownloadStep) settle(ctx context.Context, ac *AcquisitionContext, holds *holdBook, errs *downloadErrors) (afterDownload, error) {
 	if muxed, ok := holds.takeMuxed(); ok {
 		return muxed.keep(ctx, ac), nil
 	}
 	held, ok := holds.take()
 	if !ok {
-		return afterDownload{}, failures.noneAccepted(ctx)
+		return afterDownload{}, errs.noneAccepted(ctx)
 	}
 	if held.confidence < s.floor {
 		removeScratch(ctx, holds.ws, held.tmpDir)
@@ -152,10 +152,10 @@ func (s *DownloadStep) fetchFull(
 	fetchDone(err)
 	if err != nil {
 		err = candidateTimedOut(ctx, fetchCtx, candidate, err)
-		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateFailure(candidate, err)}
+		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateError(candidate, err)}
 	}
 	if fetched.Path == "" {
-		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateFailure(candidate, errFetchedNoFile)}
+		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateError(candidate, errFetchedNoFile)}
 	}
 	return fetched, nil
 }

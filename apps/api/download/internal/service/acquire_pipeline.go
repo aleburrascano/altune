@@ -86,12 +86,12 @@ func (s *pipeline) runAcquisition(ctx context.Context, ac *AcquisitionContext) e
 	s.resolveIdentity(identityCtx, ac)
 	identityDone(nil)
 	steps := s.steps.build(ac.Job.UserID, ac.Job.TrackID)
-	failure := RunPipeline(ctx, steps, ac)
-	if failure != nil {
-		failure = s.rerecording().take(ctx, steps, ac, failure)
+	runErr := RunPipeline(ctx, steps, ac)
+	if runErr != nil {
+		runErr = s.rerecording().take(ctx, steps, ac, runErr)
 	}
-	if failure != nil {
-		return failure
+	if runErr != nil {
+		return runErr
 	}
 
 	ac.Job.Progress().Fetched(ac.SourceFormat)

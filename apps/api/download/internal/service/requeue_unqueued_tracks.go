@@ -22,16 +22,16 @@ func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler trackSche
 		if err != nil {
 			return fmt.Errorf("find pending tracks with no job: %w", err)
 		}
-		var failures []error
+		var errs []error
 		requeued := 0
 		for _, track := range unqueued {
 			err := scheduler.Schedule(ctx, track.UserID, track.TrackID)
 			if errors.Is(err, domain.ErrAcquisitionPaused) {
 				slog.InfoContext(ctx, "acquisition.requeue_paused", "waiting", len(unqueued)-requeued)
-				return errors.Join(failures...)
+				return errors.Join(errs...)
 			}
 			if err != nil {
-				failures = append(failures, fmt.Errorf("requeue track %s: %w", track.TrackID, err))
+				errs = append(errs, fmt.Errorf("requeue track %s: %w", track.TrackID, err))
 				continue
 			}
 			requeued++
@@ -40,6 +40,6 @@ func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler trackSche
 		if requeued > 0 {
 			slog.InfoContext(ctx, "acquisition.unqueued_tracks_requeued", "count", requeued)
 		}
-		return errors.Join(failures...)
+		return errors.Join(errs...)
 	}
 }

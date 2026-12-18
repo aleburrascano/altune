@@ -39,10 +39,10 @@ func (r *InPlaceRecorder) RecordInPlace(ctx context.Context, trackID ids.TrackId
 	return true, nil
 }
 
-func (r *InPlaceRecorder) NoteInPlaceFailure(ctx context.Context, trackID ids.TrackId) (int, error) {
-	failures, err := r.state.NoteInPlaceFailure(ctx, trackID)
+func (r *InPlaceRecorder) NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (int, error) {
+	errCount, err := r.state.NoteInPlaceError(ctx, trackID)
 	if err != nil {
-		return failures, fmt.Errorf("note in place failure: %w", err)
+		return errCount, fmt.Errorf("note in place failure: %w", err)
 	}
-	return failures, nil
+	return errCount, nil
 }

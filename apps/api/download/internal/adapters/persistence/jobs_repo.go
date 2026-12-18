@@ -135,10 +135,10 @@ func (q *PostgresJobQueue) applyOrResolveEnqueue(ctx context.Context, trackID id
 
 func (q *PostgresJobQueue) requeueTrack(ctx context.Context, tx pgx.Tx, trackID ids.TrackId) error {
 	if err := q.requeuer.RequeueStep(trackID)(ctx, tx); err != nil {
-		return storeFailure("mark the track pending", err)
+		return storeError("mark the track pending", err)
 	}
 	if _, err := tx.Exec(ctx, clearNeedsPendingSQL, trackID.UUID()); err != nil {
-		return storeFailure("clear needs_pending", err)
+		return storeError("clear needs_pending", err)
 	}
 	return nil
 }
@@ -147,12 +147,12 @@ func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackID ids.TrackId
 	applied := false
 	err := database.InTx(ctx, q.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, ensureJobRowSQL, trackID.UUID()); err != nil {
-			return storeFailure("ensure the job row", err)
+			return storeError("ensure the job row", err)
 		}
 		tag, err := tx.Exec(ctx, enqueueJobSQL, trackID.UUID(), string(kind), delay.Seconds(), logging.CorrelationIDFromContext(ctx).String(),
 			domain.StatusWires(q.requeuer.Claimable()), domain.StatusWires(q.requeuer.Retryable()), domain.StatusWires(q.requeuer.Upgradable()))
 		if err != nil {
-			return storeFailure("claim the job row", err)
+			return storeError("claim the job row", err)
 		}
 		applied = tag.RowsAffected() > 0
 		if !applied {
@@ -161,7 +161,7 @@ func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackID ids.TrackId
 		return q.requeueTrack(ctx, tx, trackID)
 	})
 	if err != nil {
-		return false, storeFailure("enqueue acquisition job", err)
+		return false, storeError("enqueue acquisition job", err)
 	}
 	return applied, nil
 }
@@ -174,7 +174,7 @@ func (q *PostgresJobQueue) resolveRefusedEnqueue(ctx context.Context, trackID id
 		return false, fmt.Errorf("enqueue acquisition job: track %s not found", trackID)
 	}
 	if err != nil {
-		return false, storeFailure("enqueue acquisition job", err)
+		return false, storeError("enqueue acquisition job", err)
 	}
 	if kind == domain.JobKindAcquire && slices.Contains(domain.StatusWires(q.requeuer.Upgradable()), status) {
 		return false, nil
@@ -213,7 +213,7 @@ func (q *PostgresJobQueue) PendingDepth(ctx context.Context) (int, time.Duration
 		oldestSecs float64
 	)
 	if err := q.pool.QueryRow(ctx, pendingDepthSQL, q.claimableArgs()...).Scan(&pending, &oldestSecs); err != nil {
-		return 0, 0, storeFailure("read acquisition pending depth", err)
+		return 0, 0, storeError("read acquisition pending depth", err)
 	}
 	return pending, time.Duration(oldestSecs * float64(time.Second)), nil
 }
@@ -297,7 +297,7 @@ func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Dur
 		return domain.Job{}, domain.ErrNoJobAvailable
 	}
 	if err != nil {
-		return domain.Job{}, storeFailure("claim acquisition job", err)
+		return domain.Job{}, storeError("claim acquisition job", err)
 	}
 	return job, nil
 }
@@ -345,7 +345,7 @@ func (q *PostgresJobQueue) execFenced(ctx context.Context, trackID ids.TrackId, 
 
 	tag, err := q.pool.Exec(ctx, sql, args...)
 	if err != nil {
-		return storeFailure(op+" acquisition job", err)
+		return storeError(op+" acquisition job", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("%s acquisition job for track %s: %w", op, trackID, domain.ErrLeaseLost)
@@ -371,7 +371,7 @@ func (q *PostgresJobQueue) VerifyLease(ctx context.Context, trackID ids.TrackId,
 
 	var held bool
 	if err := q.pool.QueryRow(ctx, verifyLeaseSQL, trackID.UUID(), int(fence)).Scan(&held); err != nil {
-		return storeFailure("verify acquisition lease", err)
+		return storeError("verify acquisition lease", err)
 	}
 	if !held {
 		return fmt.Errorf("verify acquisition lease for track %s: %w", trackID, domain.ErrLeaseLost)
@@ -471,12 +471,12 @@ func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore
 
 	rows, err := u.pool.Query(ctx, findUnqueuedSQL, domain.TrackPending.String(), startedBefore, limit)
 	if err != nil {
-		return nil, storeFailure("find pending tracks with no job", err)
+		return nil, storeError("find pending tracks with no job", err)
 	}
 	defer rows.Close()
 	found, err := pgx.CollectRows(rows, scanUnqueuedTrack)
 	if err != nil {
-		return nil, storeFailure("read pending tracks with no job", err)
+		return nil, storeError("read pending tracks with no job", err)
 	}
 	return found, nil
 }

@@ -1054,7 +1054,7 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 	}
 }
 
-func transientSearchFailure() *fakeAudioSearcher {
+func transientSearchError() *fakeAudioSearcher {
 	return &fakeAudioSearcher{searchErr: &domain.SourceUnavailableError{Source: "fake", Err: errors.New("http error 503")}}
 }
 
@@ -1074,7 +1074,7 @@ func executeOnAttempt(t *testing.T, searcher *fakeAudioSearcher, attempt int) (l
 
 func TestExecute_TransientFailureBelowTheAttemptCap_ReturnsRetryableAndLeavesTheTrackPending(t *testing.T) {
 	for attempt := 1; attempt < service.MaxAcquisitionAttempts; attempt++ {
-		stored, pub, execErr := executeOnAttempt(t, transientSearchFailure(), attempt)
+		stored, pub, execErr := executeOnAttempt(t, transientSearchError(), attempt)
 		if pub == nil {
 			t.Fatal("no publisher")
 		}
@@ -1092,7 +1092,7 @@ func TestExecute_TransientFailureBelowTheAttemptCap_ReturnsRetryableAndLeavesThe
 }
 
 func TestExecute_TransientFailureOnTheLastAttempt_SettlesFailedAsSourceUnavailable(t *testing.T) {
-	stored, pub, execErr := executeOnAttempt(t, transientSearchFailure(), service.MaxAcquisitionAttempts)
+	stored, pub, execErr := executeOnAttempt(t, transientSearchError(), service.MaxAcquisitionAttempts)
 	if pub == nil {
 		t.Fatal("no publisher")
 	}
@@ -2167,7 +2167,7 @@ func newReplaceFixture(t *testing.T, searcher *fakeAudioSearcher, attempt int) r
 
 func TestExecuteReplace_ATransientOutageBelowTheCapIsRetried(t *testing.T) {
 	for attempt := 1; attempt < service.MaxAcquisitionAttempts; attempt++ {
-		f := newReplaceFixture(t, transientSearchFailure(), attempt)
+		f := newReplaceFixture(t, transientSearchError(), attempt)
 		err := f.svc.ExecuteReplace(t.Context(), f.run)
 		stored, store, pub := storedTrack(t, f.ledger, f.track), f.store, f.pub
 
@@ -2187,7 +2187,7 @@ func TestExecuteReplace_ATransientOutageBelowTheCapIsRetried(t *testing.T) {
 }
 
 func TestExecuteReplace_ATransientOutageOnTheLastAttemptFails(t *testing.T) {
-	f := newReplaceFixture(t, transientSearchFailure(), service.MaxAcquisitionAttempts)
+	f := newReplaceFixture(t, transientSearchError(), service.MaxAcquisitionAttempts)
 	err := f.svc.ExecuteReplace(t.Context(), f.run)
 	stored, pub := storedTrack(t, f.ledger, f.track), f.pub
 
@@ -2203,7 +2203,7 @@ func TestExecuteReplace_ATransientOutageOnTheLastAttemptFails(t *testing.T) {
 }
 
 func TestReplaceGated_ATransientOutageBelowTheCapIsNotRetried(t *testing.T) {
-	f := newReplaceFixture(t, transientSearchFailure(), 1)
+	f := newReplaceFixture(t, transientSearchError(), 1)
 	snapshot, err := f.ledger.Get(t.Context(), f.track.ID, f.userId)
 	if err != nil || snapshot == nil {
 		t.Fatalf("load track: snapshot = %v, err = %v", snapshot, err)
