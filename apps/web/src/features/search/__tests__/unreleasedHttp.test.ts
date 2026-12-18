@@ -7,12 +7,13 @@ import {
   unreleasedVersionFactory,
 } from '@testing/factories';
 import { jsonReply } from '@testing/scriptedFetch';
-import { httpSearchPorts } from '@testing/searchFakes';
+import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const SOURCE = { provider: 'deezer', externalId: '1' };
 const DURATION_S = 215;
+const SLASHED_SOURCE = { provider: 'deezer', externalId: 'a/1' };
 
 describe('an unreleased version', () => {
   it('reads where it can be opened and heard, and its own length and date', async () => {
@@ -205,6 +206,65 @@ describe('an unreleased track found by a search', () => {
       artistName: null,
       ownedTrackId: null,
       ownedStatus: null,
+    });
+  });
+});
+
+describe('what the unreleased calls ask the server', () => {
+  it('searches the unreleased tracks of every artist by the query', async () => {
+    const { script, search } = httpSearchPorts([
+      jsonReply(
+        STATUS_OK,
+        unreleasedSearchResponseFactory.build({
+          items: [unreleasedSearchItemFactory.build({ title: 'Lost Demo' })],
+        }),
+      ),
+    ]);
+
+    const found = await search.searchUnreleased('lost demo');
+
+    expect(script.requests[0]?.url).toBe(`${API_BASE}/v1/discovery/unreleased/search?q=lost+demo`);
+    expect(found.map((track) => [track.title, track.artistName])).toEqual([
+      ['Lost Demo', 'Ada Artist'],
+    ]);
+  });
+
+  it('reads an empty unreleased search as no tracks', async () => {
+    const { search } = httpSearchPorts([
+      jsonReply(STATUS_OK, unreleasedSearchResponseFactory.build()),
+    ]);
+
+    expect(await search.searchUnreleased('x')).toEqual([]);
+  });
+
+  it('asks the artist unreleased list for a filter only when there is one, and reads versions', async () => {
+    const item = unreleasedItemFactory.build({
+      quality: 'high',
+      versions: [
+        unreleasedVersionFactory.build({ title: 'Demo', label: 'Early demo', quality: 'low' }),
+        unreleasedVersionFactory.build({ title: 'Final' }),
+      ],
+    });
+    const { script, detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, unreleasedResponseFactory.build({ items: [item] })),
+      jsonReply(STATUS_OK, unreleasedResponseFactory.build({ pending: true })),
+    ]);
+
+    const filtered = await detail.artistUnreleased(SLASHED_SOURCE, 'Ada', 'lost');
+    await detail.artistUnreleased(SLASHED_SOURCE, 'Ada', '');
+
+    expect(script.requests[0]?.url).toBe(
+      `${API_BASE}/v1/discovery/artists/deezer/a%2F1/unreleased?name=Ada&q=lost`,
+    );
+    expect(script.requests[1]?.url).toBe(
+      `${API_BASE}/v1/discovery/artists/deezer/a%2F1/unreleased?name=Ada`,
+    );
+    expect(filtered.items[0]).toMatchObject({
+      quality: 'high',
+      versions: [
+        { title: 'Demo', label: 'Early demo', quality: 'low' },
+        { title: 'Final', label: null, quality: null },
+      ],
     });
   });
 });

@@ -1,6 +1,6 @@
 import { deezerEnrichmentFactory, enrichmentFactory } from '@testing/factories';
 import { jsonReply } from '@testing/scriptedFetch';
-import { httpSearchPorts } from '@testing/searchFakes';
+import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
@@ -136,5 +136,31 @@ describe('the enrichment of an album or song', () => {
       label: null,
       degraded: true,
     });
+  });
+});
+
+describe('what the enrichment calls ask the server', () => {
+  it('reads the year and the featured artists only when the enrichment has content', async () => {
+    const { script, detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, enrichmentFactory.build({ year: MB_YEAR })),
+      jsonReply(STATUS_OK, enrichmentFactory.build({ has_content: false, year: MB_YEAR })),
+      jsonReply(
+        STATUS_OK,
+        deezerEnrichmentFactory.build({ featured_artists: [{ name: 'Bo', role: 'featured' }] }),
+      ),
+    ]);
+    const lookup = { kind: 'track', title: 'Dawn', subtitle: 'Ada', mbid: 'mb-1' } as const;
+
+    expect((await detail.releaseFacts(lookup)).year).toBe(MB_YEAR);
+    expect((await detail.releaseFacts(lookup)).year).toBeNull();
+    expect((await detail.credits(lookup)).featuredArtists).toEqual([
+      { name: 'Bo', role: 'featured' },
+    ]);
+    expect(script.requests[0]?.url).toBe(
+      `${API_BASE}/v1/discovery/enrichment?kind=track&title=Dawn&subtitle=Ada&mbid=mb-1`,
+    );
+    expect(script.requests[2]?.url).toBe(
+      `${API_BASE}/v1/discovery/enrichment/deezer?kind=track&title=Dawn&subtitle=Ada`,
+    );
   });
 });
