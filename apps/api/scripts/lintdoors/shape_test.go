@@ -185,11 +185,12 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			},
 			"nested below domain",
 		},
-		"rule 7: a package nested below service": {
+		"rule 7: a package nested below a slice of service": {
 			sectionLayers, func(t *testing.T, dir string) {
-				writeFile(t, dir, "lib/internal/service/sub/s.go", "package sub\n")
+				writeFile(t, dir, "lib/internal/service/jobs/j.go", "package jobs\n")
+				writeFile(t, dir, "lib/internal/service/jobs/lease/l.go", "package lease\n")
 			},
-			"nested below service",
+			"package folder nested below jobs",
 		},
 		"rule 7: a package nested below an adapter": {
 			sectionLayers, func(t *testing.T, dir string) {
@@ -487,6 +488,10 @@ func TestShapeAcceptsWhatTheTemplateAllows(t *testing.T) {
 		},
 		"a sync.Once held by a struct that New builds": func(t *testing.T, dir string) {
 			writeFile(t, dir, "lib/internal/service/closer.go", "package service\n\nimport \"sync\"\n\ntype closer struct{ once sync.Once }\n")
+		},
+		"a slice folder one level inside service": func(t *testing.T, dir string) {
+			writeFile(t, dir, "lib/internal/service/jobs/j.go", "package jobs\n")
+			writeFile(t, dir, "lib/internal/service/jobs/testdata/a/b.json", "{}")
 		},
 		"a folder with a banned name that holds no code": func(t *testing.T, dir string) {
 			writeFile(t, dir, "lib/internal/adapters/cache/testdata/util/data.json", "{}")
