@@ -66,6 +66,7 @@ func TestPostgresJobNotifier_AJobQueuedBeforeItListensStillWakesIt(t *testing.T)
 		t.Fatalf("Enqueue = %v", err)
 	}
 
+	heldBefore := pool.Stat().AcquiredConns()
 	wake := make(chan struct{}, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -86,6 +87,9 @@ func TestPostgresJobNotifier_AJobQueuedBeforeItListensStillWakesIt(t *testing.T)
 			return false
 		}
 	})
+	if held := pool.Stat().AcquiredConns(); held != heldBefore {
+		t.Errorf("pooled connections held while the notifier listens = %d, want %d as before: LISTEN gets its own connection", held, heldBefore)
+	}
 }
 
 func upgradeStateOf(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) (map[string]any, []string) {

@@ -305,6 +305,10 @@ linters:
         linters:
           - forbidigo
         text: 'use of `time\.'
+      - path: ^shared/database/listener\.go$
+        linters:
+          - forbidigo
+        text: 'use of `pgx\.ConnectConfig`'
       - path: /[^/]*test/
         linters:
           - forbidigo

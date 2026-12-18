@@ -3,6 +3,7 @@ package persistence
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/correlation"
 	"altune/api/shared/database"
@@ -412,6 +413,8 @@ func (q *PostgresJobQueue) Settle(ctx context.Context, trackID ids.TrackId, fenc
 
 const notifierReconnectDelay = time.Second
 
+const notifierCloseTimeout = 2 * time.Second
+
 type PostgresJobNotifier struct {
 	pool  *pgxpool.Pool
 	sleep clock.Sleeper
@@ -493,12 +496,12 @@ func warnNotifierCannotListen(ctx context.Context, err error) {
 }
 
 func (n *PostgresJobNotifier) listenOnce(ctx context.Context, wake chan<- struct{}) {
-	conn, err := n.pool.Acquire(ctx)
+	conn, err := database.OpenListener(ctx, n.pool)
 	if err != nil {
 		warnNotifierCannotListen(ctx, err)
 		return
 	}
-	defer conn.Release()
+	defer closeListenConn(ctx, conn)
 
 	if _, err := conn.Exec(ctx, "LISTEN "+acquisitionJobChannel); err != nil {
 		warnNotifierCannotListen(ctx, err)
@@ -506,10 +509,18 @@ func (n *PostgresJobNotifier) listenOnce(ctx context.Context, wake chan<- struct
 	}
 	wakeWorkers(wake)
 	for {
-		if _, err := conn.Conn().WaitForNotification(ctx); err != nil {
+		if _, err := conn.WaitForNotification(ctx); err != nil {
 			return
 		}
 		wakeWorkers(wake)
+	}
+}
+
+func closeListenConn(ctx context.Context, conn *pgx.Conn) {
+	closeCtx, cancel := background.Detach(ctx, notifierCloseTimeout)
+	defer cancel()
+	if err := conn.Close(closeCtx); err != nil {
+		slog.WarnContext(ctx, "acquisition.notifier_close_failed", logging.KeyError, err)
 	}
 }
 
