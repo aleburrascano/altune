@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"altune/api/playback/internal/adapters/handler"
+	"altune/api/playback/internal/adapters/memory"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/service"
@@ -26,14 +27,12 @@ import (
 
 type recordingRepo struct {
 	saved       *domain.QueueState
-	upserts     int
 	position    *domain.QueuePosition
 	positionErr error
 }
 
 func (r *recordingRepo) Upsert(_ context.Context, state *domain.QueueState) error {
 	r.saved = state
-	r.upserts++
 	return nil
 }
 
@@ -429,20 +428,30 @@ func positionPut(t *testing.T, body string) *http.Request {
 	return req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 }
 
-func TestHandleSavePosition_WritesPositionWithoutTheQueue(t *testing.T) {
-	repo := &recordingRepo{}
+func TestHandleSavePosition_MovesThePositionAndKeepsTheQueue(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	user := ids.NewUserId(ids.Real())
+	tracks := make([]domain.TrackID, 8)
+	for i := range tracks {
+		tracks[i] = domain.TrackID(fmt.Sprintf("00000000-0000-4000-8000-00000000000%d", i+1))
+	}
+	repo.Seed(&domain.QueueState{UserId: user, TrackIds: tracks, NaturalOrder: tracks, RepeatMode: domain.RepeatAll, SourceId: "library", UpdatedAt: clock.Now().Add(-time.Minute)})
 	rec := httptest.NewRecorder()
 
-	newHandler(t, repo).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":7,"current_track_id":"00000000-0000-4000-8000-000000000008","position_ms":93000}`))
+	newHandler(t, repo).Routes().ServeHTTP(rec, asUser(positionPut(t, `{"current_index":7,"current_track_id":"00000000-0000-4000-8000-000000000008","position_ms":93000}`), user))
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("position save must be 204, got %d body %q", rec.Code, rec.Body.String())
 	}
-	if repo.upserts != 0 {
-		t.Fatalf("a position-only save ran the full-state Upsert %d time(s)", repo.upserts)
+	got, err := repo.GetForUser(t.Context(), user)
+	if err != nil || got == nil {
+		t.Fatalf("GetForUser: state=%v err=%v", got, err)
 	}
-	if p := repo.position; p == nil || p.CurrentIdx != 7 || p.CurrentTrackId != "00000000-0000-4000-8000-000000000008" || p.PositionMs != 93000 {
-		t.Fatalf("repository got position %+v, want idx 7, the eighth track, 93000ms", repo.position)
+	if got.CurrentIdx != 7 || got.PositionMs != 93000 {
+		t.Errorf("stored position = idx %d, %d ms; want idx 7, 93000 ms", got.CurrentIdx, got.PositionMs)
+	}
+	if !slices.Equal(got.TrackIds, tracks) || !slices.Equal(got.NaturalOrder, tracks) || got.RepeatMode != domain.RepeatAll || got.SourceId != "library" {
+		t.Errorf("a position-only save changed the rest of the queue: %+v", got)
 	}
 }
 

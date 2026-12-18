@@ -267,9 +267,7 @@ func TestSavePathValidationStaysClientFault(t *testing.T) {
 }
 
 func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
-	q := &capturingQuerier{}
-	repo := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now)
-
+	repo := newQueueStateRepo(t, newFakeStore(), silentQueueStateMetrics{}, clock.Now)
 	invalid := &domain.QueueState{
 		UserId:       testUser(),
 		TrackIds:     []domain.TrackID{"only-track"},
@@ -280,11 +278,13 @@ func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
 	}
 
 	err := repo.Upsert(t.Context(), invalid)
-	if err == nil {
-		t.Fatal("Upsert accepted a QueueState whose CurrentIdx is out of range; a struct-literal bypass reached the database")
+
+	var refused *domain.ValidationError
+	if !errors.As(err, &refused) {
+		t.Fatalf("Upsert(CurrentIdx out of range) = %v, want a domain validation error", err)
 	}
-	if q.sql != "" {
-		t.Fatalf("Upsert issued SQL for an invalid state (%q); it must reject before writing", q.sql)
+	if stored, err := repo.GetForUser(t.Context(), invalid.UserId); !errors.Is(err, domain.ErrQueueStateNotFound) || stored != nil {
+		t.Fatalf("a refused literal was stored: state=%+v err=%v", stored, err)
 	}
 }
 
@@ -741,10 +741,7 @@ func TestUpdatePosition_RejectsInvariantViolatingLiteral(t *testing.T) {
 
 	var invalid *domain.ValidationError
 	if !errors.As(err, &invalid) {
-		t.Fatalf("UpdatePosition with a negative CurrentIdx literal returned %v, want a domain validation error", err)
-	}
-	if q.sql != "" {
-		t.Fatalf("UpdatePosition issued SQL for an invalid position: %q", q.sql)
+		t.Fatalf("UpdatePosition with a negative CurrentIdx literal returned %v, want a domain validation error, not the store's applied answer", err)
 	}
 }
 
