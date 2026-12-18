@@ -1,6 +1,18 @@
 import type { AcquisitionStatus, Hit } from '@features/search/core/hit';
-import type { PlayTrack } from '@features/search/ports/searchPorts';
 import { strings } from '@generated/strings';
+
+export interface PlayOrigin {
+  readonly searchId?: string;
+  readonly resultSignature?: string;
+}
+
+export interface PlayTrack extends PlayOrigin {
+  readonly trackId: string;
+  readonly title: string;
+  readonly artist: string | null;
+  readonly artworkUrl: string | null;
+  readonly durationSeconds: number | null;
+}
 
 export interface LibraryTrack {
   readonly id: string;

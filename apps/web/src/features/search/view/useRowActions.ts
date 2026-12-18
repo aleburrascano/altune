@@ -1,7 +1,7 @@
 import { playlistLabel } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
+import type { PlayOrigin } from '@features/search/core/owned';
 import { playableOf } from '@features/search/core/owned';
-import type { PlayOrigin } from '@features/search/ports/searchPorts';
 import { useOpenPlaylistSheet } from '@features/search/view/SearchProvider';
 import type { FailedAction } from '@features/search/view/useFailedActions';
 import { useFavorites } from '@features/search/view/useFavorites';

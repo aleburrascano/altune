@@ -9,9 +9,9 @@ import {
 } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { listViewOf } from '@features/search/core/listView';
+import type { PlayTrack } from '@features/search/core/owned';
 import { libraryCountText, playableTracks } from '@features/search/core/owned';
 import { albumTracksOptions } from '@features/search/core/queries';
-import type { PlayTrack } from '@features/search/ports/searchPorts';
 import { FactList } from '@features/search/view/detail/FactList';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';

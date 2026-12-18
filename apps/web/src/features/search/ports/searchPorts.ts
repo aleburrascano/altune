@@ -3,7 +3,12 @@ import type { FavoriteList, FavoriteRef } from '@features/search/core/favorites'
 import type { HitKind, HitSource } from '@features/search/core/hit';
 import type { ArtistContent, HitList } from '@features/search/core/listView';
 import type { NewTrack } from '@features/search/core/newTrack';
-import type { LibraryTrackPage, SavedTrack } from '@features/search/core/owned';
+import type {
+  LibraryTrackPage,
+  PlayOrigin,
+  PlayTrack,
+  SavedTrack,
+} from '@features/search/core/owned';
 import type { SearchPage } from '@features/search/core/resultPage';
 import type { HistoryEntry, Suggestion } from '@features/search/core/searchQuery';
 import type { UnreleasedHit, UnreleasedList } from '@features/search/core/unreleased';
@@ -75,19 +80,6 @@ export interface FavoritesPort {
 export interface LibraryPort {
   addTrack(track: NewTrack): Promise<SavedTrack>;
   retryDownload(trackId: string): Promise<void>;
-}
-
-export interface PlayOrigin {
-  readonly searchId?: string;
-  readonly resultSignature?: string;
-}
-
-export interface PlayTrack extends PlayOrigin {
-  readonly trackId: string;
-  readonly title: string;
-  readonly artist: string | null;
-  readonly artworkUrl: string | null;
-  readonly durationSeconds: number | null;
 }
 
 export interface PreviewRequest extends PlayOrigin {
