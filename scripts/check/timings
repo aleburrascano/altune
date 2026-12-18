@@ -7,7 +7,6 @@ apps/api/deploy-ops-tests 103
 apps/api/deadcode 99
 apps/api/mutate-test 90
 apps/api/govulncheck 81
-dependency-scan 71
 spec-generated 58
 apps/ios/api 53
 script-tests-check 48

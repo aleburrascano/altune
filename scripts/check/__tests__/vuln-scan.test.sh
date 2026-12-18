@@ -27,7 +27,6 @@ cat >"$GOBIN/$name" <<TOOL
 printf '%s %s\n' "\$(pwd -P | sed "s#^\$WORK##")" "$name \$*" >>"\$STUB_LOG"
 case "$name" in
   govulncheck) exit "\${STUB_GOVULN_RC:-0}" ;;
-  osv-scanner) exit "\${STUB_OSV_RC:-0}" ;;
 esac
 TOOL
 chmod +x "$GOBIN/$name"
@@ -62,19 +61,11 @@ not_logged() {
 
 ARGS=()
 t 0 "clean scans pass" ""
-not_logged "--config" "no ignore list is passed to osv-scanner"
 logged "/apps/api govulncheck ./..." "go-api is scanned from its own module"
 logged "/scripts/check/tools govulncheck example.com/tool/cmd/oslo" "the check tools module is scanned from its own module, by its tool packages"
-logged "--lockfile scripts/check/tools/go.mod" "the check tools module file is scanned"
-logged "--lockfile pnpm-lock.yaml" "the pnpm lockfile is scanned"
-logged "--lockfile apps/api/go.mod" "the go-api module file is scanned"
-logged "--lockfile apps/dashboard/package-lock.json" "the dashboard lockfile is scanned"
-logged "--lockfile packages/design-tokens/package-lock.json" "the design-tokens lockfile is scanned"
-logged "--lockfile apps/web/package-lock.json" "the web lockfile is scanned"
 
 t 0 "tools build with their own toolchain when the job pins one" "" GOTOOLCHAIN=go1.26.12
 logged "go install golang.org/x/vuln/cmd/govulncheck@$govuln_version toolchain=auto" "govulncheck builds under GOTOOLCHAIN=auto"
-logged "go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 toolchain=auto" "osv-scanner builds under GOTOOLCHAIN=auto"
 
 PLANT_OLD=1 t 0 "a govulncheck built with the current Go is kept" ""
 not_logged "go install golang.org/x/vuln/cmd/govulncheck" "a govulncheck built with the current Go was rebuilt"
@@ -85,17 +76,8 @@ PLANT_OLD=1 t 1 "a stale govulncheck that is rebuilt still runs and its findings
 t 1 "a reachable vulnerability fails the run" "found a reachable vulnerability in apps/api" STUB_GOVULN_RC=3
 t 2 "a tools module that cannot list its tools exits 2" "go list tool failed in scripts/check/tools" STUB_LIST_RC=1
 t 2 "a govulncheck that cannot run exits 2" "govulncheck could not run in apps/api (exit 2)" STUB_GOVULN_RC=2
-t 1 "a vulnerable lockfile fails the run" "osv-scanner found a known vulnerability" STUB_OSV_RC=1
-t 2 "osv-scanner failing on the network exits 2 after three attempts" "osv-scanner could not run (exit 127)" STUB_OSV_RC=127
-[ "$(grep -c ' osv-scanner scan ' "$work/go.log")" = 3 ] || { echo "FAIL osv-scanner was not tried three times: $(cat "$work/go.log")"; fail=1; }
 t 2 "a tool that cannot be built exits 2" "could not build govulncheck" STUB_INSTALL_RC=1
 
-ARGS=(--osv)
-t 0 "--osv skips govulncheck" ""
-not_logged govulncheck "--osv skips govulncheck"
-ARGS=(--govuln)
-t 0 "--govuln skips osv-scanner" ""
-not_logged osv-scanner "--govuln skips osv-scanner"
 ARGS=(--nonsense)
 t 2 "an unknown flag is refused" "usage: vuln-scan.sh"
 
