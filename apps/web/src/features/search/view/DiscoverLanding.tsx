@@ -1,6 +1,5 @@
 import type { Suggestion } from '@features/search/core/hit';
 import { suggestionsOptions } from '@features/search/core/queries';
-import { searchPath } from '@features/search/core/routes';
 import { committableQuery, isSearchableQuery } from '@features/search/core/searchQuery';
 import { SearchBox } from '@features/search/view/QueryBox';
 import { RecentSearches } from '@features/search/view/RecentSearches';
@@ -9,6 +8,7 @@ import { useSearchHistory } from '@features/search/view/useQueryHistory';
 import { tooShortHint, useSubmitSearch } from '@features/search/view/useSubmitSearch';
 import { strings } from '@generated/strings';
 import { Icon } from '@shared/icons';
+import { searchPath } from '@shared/routes';
 import { useDebouncedValue } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';

@@ -8,7 +8,6 @@ import {
   seeAllOffered,
   UNRELEASED_PREVIEW_COUNT,
 } from '@features/search/core/resultsFilter';
-import { searchPath } from '@features/search/core/routes';
 import {
   announcement,
   completenessOf,
@@ -39,6 +38,7 @@ import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton, ActionLink } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
+import { searchPath } from '@shared/routes';
 import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';

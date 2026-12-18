@@ -21,7 +21,6 @@ import {
   ArtistScreen,
   FAVORITES_PATH,
   FavoritesScreen,
-  SEARCH_PATH,
   SEARCH_ROUTE_PATTERNS,
   SearchScreen,
   TopMatchButton,
@@ -31,6 +30,7 @@ import {
 import { SETTINGS_PATH, SettingsScreen } from '@features/settings';
 import type { SessionState } from '@shared/auth';
 import { AUTH_LANDING_PATH, useSession } from '@shared/auth';
+import { SEARCH_PATH } from '@shared/routes';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';

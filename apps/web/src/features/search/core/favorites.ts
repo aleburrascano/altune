@@ -5,8 +5,9 @@ import type {
   FavoriteRef,
   Hit,
 } from '@features/search/core/hit';
-import { detailPathOf, recoveryQuery, searchPath, sourceOf } from '@features/search/core/routes';
+import { detailPathOf, recoveryQuery, sourceOf } from '@features/search/core/routes';
 import { strings } from '@generated/strings';
+import { searchPath } from '@shared/routes';
 
 function favoriteRefOf(hit: Hit): FavoriteRef {
   return {

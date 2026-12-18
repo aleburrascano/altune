@@ -1,8 +1,6 @@
 import type { FavoriteKind, Hit, HitSource } from '@features/search/core/hit';
 import { SEARCH_QUERY_PARAM } from '@shared/routes';
 
-export { SEARCH_PATH, searchPath } from '@shared/routes';
-
 export const SEARCH_ROUTE_PATTERNS = {
   track: '/track/:provider/:externalId',
   album: '/album/:provider/:externalId',

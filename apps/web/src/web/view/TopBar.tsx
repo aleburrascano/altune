@@ -1,4 +1,5 @@
-import { FrameSearch, SEARCH_PATH } from '@features/search';
+import { FrameSearch } from '@features/search';
+import { SEARCH_PATH } from '@shared/routes';
 import { useLocation } from 'react-router-dom';
 import { AccountMenu } from '@/web/view/AccountMenu';
 import type { NavTaps } from '@/web/view/useNavTaps';

@@ -27,12 +27,7 @@ export type {
 } from '@features/search/core/hit';
 export { NO_DETAILS } from '@features/search/core/hit';
 export { searchKeys } from '@features/search/core/queries';
-export {
-  FAVORITES_PATH,
-  SEARCH_PATH,
-  SEARCH_ROUTE_PATTERNS,
-  searchPath,
-} from '@features/search/core/routes';
+export { FAVORITES_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search/core/routes';
 export type {
   DetailPort,
   FavoritesPort,

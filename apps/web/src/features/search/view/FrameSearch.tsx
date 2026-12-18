@@ -1,7 +1,7 @@
-import { searchPath } from '@features/search/core/routes';
 import { tooShortHint, useSubmitSearch } from '@features/search/view/useSubmitSearch';
 import { strings } from '@generated/strings';
 import { Icon } from '@shared/icons';
+import { searchPath } from '@shared/routes';
 import type { FormEvent } from 'react';
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

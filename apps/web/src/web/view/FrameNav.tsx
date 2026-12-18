@@ -1,9 +1,10 @@
 import { LIBRARY_PATH } from '@features/library';
-import { FAVORITES_PATH, SEARCH_PATH } from '@features/search';
+import { FAVORITES_PATH } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { strings } from '@generated/strings';
 import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
+import { SEARCH_PATH } from '@shared/routes';
 import { TabLink } from '@/web/view/TabLink';
 import type { NavTaps } from '@/web/view/useNavTaps';
 

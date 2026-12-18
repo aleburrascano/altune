@@ -10,13 +10,13 @@ import type {
 import {
   AlbumScreen,
   ArtistScreen,
-  SEARCH_PATH,
   SEARCH_ROUTE_PATTERNS,
   SearchProvider,
   TopMatchButton,
   TrackScreen,
   UnreleasedScreen,
 } from '@features/search';
+import { SEARCH_PATH } from '@shared/routes';
 import type { Telemetry } from '@shared/telemetry';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

@@ -1,9 +1,5 @@
-import {
-  artistUnreleasedPath,
-  detailPath,
-  sameSource,
-  searchPath,
-} from '@features/search/core/routes';
+import { artistUnreleasedPath, detailPath, sameSource } from '@features/search/core/routes';
+import { searchPath } from '@shared/routes';
 import { hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
