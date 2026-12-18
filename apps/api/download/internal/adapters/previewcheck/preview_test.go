@@ -5,6 +5,7 @@ import (
 	"altune/api/shared/clock"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -49,6 +50,7 @@ type deezerStub struct {
 	mu        sync.Mutex
 	tracks    []trackRequest
 	trackBody func(request int) string
+	preview   string
 	previews  int
 }
 
@@ -59,6 +61,9 @@ func (s *deezerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 	switch r.URL.Path {
 	case "/preview.mp3":
 		s.previews++
+		if s.preview != "" {
+			body = s.preview
+		}
 	default:
 		s.tracks = append(s.tracks, trackRequest{path: r.URL.Path, at: clock.Now()})
 		body = s.trackBody(len(s.tracks))
@@ -124,6 +129,37 @@ func TestDeezerPreviews_FetchesAndFingerprintsThePreviewOfTheBoundISRC(t *testin
 	}
 	if paths := stub.paths(); len(paths) != 1 || paths[0] != "/track/isrc:USSM11607554" || stub.previews != 1 {
 		t.Errorf("requests = %v with %d preview downloads, want the canonical ISRC lookup then one download", paths, stub.previews)
+	}
+}
+
+type audioPrinter struct {
+	mu    sync.Mutex
+	audio []byte
+}
+
+func (p *audioPrinter) Print(_ context.Context, audioPath string) ([]uint32, error) {
+	audio, err := os.ReadFile(audioPath)
+	if err != nil {
+		return nil, fmt.Errorf("read the preview: %w", err)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.audio = audio
+	return []uint32{1}, nil
+}
+
+func TestDeezerPreviews_FingerprintsTheStartOfAPreviewLongerThanTheAudioCap(t *testing.T) {
+	const audioCap = 4 << 20
+	start := "ID3 start of the preview"
+	stub := &deezerStub{trackBody: func(int) string { return trackJSON }, preview: start + strings.Repeat("x", audioCap)}
+	printer := &audioPrinter{}
+	previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, printer, clock.Sleep, clock.Now)
+
+	if _, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"}); err != nil {
+		t.Fatalf("Clip: %v, want the first %d bytes fingerprinted", err, audioCap)
+	}
+	if len(printer.audio) != audioCap || !strings.HasPrefix(string(printer.audio), start) {
+		t.Errorf("fingerprinted %d bytes, want the first %d bytes of the preview", len(printer.audio), audioCap)
 	}
 }
 
