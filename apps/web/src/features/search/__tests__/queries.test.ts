@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SAME_QUERY = 'first light ada artist';
 const PAGE_SIZE = 20;
-const MAX_PAGES = 25;
+const LAST_OFFSET = 200;
 const POLL_MS = 5_000;
 const QUIET_POLLS = 3;
 const TWO_ASKS = 2;
@@ -36,10 +36,6 @@ function recordingSearch(pages: readonly SearchPage[]) {
     },
   };
   return { port, requests };
-}
-
-function pagesOf(count: number): SearchPage[] {
-  return Array.from({ length: count }, () => pageOf({ hasMore: true, results: [hitOf()] }));
 }
 
 describe('resolveHitOptions', () => {
@@ -92,7 +88,7 @@ describe('the pages of a search', () => {
     ]);
   });
 
-  it('stops when the server has no more, sent an empty page, or after 25 pages', () => {
+  it('stops when the server has no more or sent an empty page', () => {
     const { getNextPageParam } = searchResultsOptions(recordingSearch([]).port, 'dawn');
     const more = pageOf({ hasMore: true, results: [hitOf()] });
 
@@ -100,11 +96,24 @@ describe('the pages of a search', () => {
       getNextPageParam(pageOf({ results: [hitOf()] }), [more], FIRST_PAGE, []),
     ).toBeUndefined();
     expect(getNextPageParam(pageOf({ hasMore: true }), [more], FIRST_PAGE, [])).toBeUndefined();
-    expect(getNextPageParam(more, pagesOf(MAX_PAGES), FIRST_PAGE, [])).toBeUndefined();
-    expect(getNextPageParam(more, pagesOf(MAX_PAGES - 1), FIRST_PAGE, [])).toEqual({
-      offset: 1,
+    expect(getNextPageParam(more, [more], FIRST_PAGE, [])).toEqual({ offset: 1, searchId: null });
+  });
+
+  it('asks for no page past offset 200, the last one the server accepts', () => {
+    const { getNextPageParam } = searchResultsOptions(recordingSearch([]).port, 'dawn');
+    const fullPage = Array.from({ length: PAGE_SIZE }, () => hitOf());
+    const reachesTheEnd = pageOf({
+      hasMore: true,
+      offset: LAST_OFFSET - PAGE_SIZE,
+      results: fullPage,
+    });
+    const atTheEnd = pageOf({ hasMore: true, offset: LAST_OFFSET, results: fullPage });
+
+    expect(getNextPageParam(reachesTheEnd, [reachesTheEnd], FIRST_PAGE, [])).toEqual({
+      offset: LAST_OFFSET,
       searchId: null,
     });
+    expect(getNextPageParam(atTheEnd, [atTheEnd], FIRST_PAGE, [])).toBeUndefined();
   });
 });
 

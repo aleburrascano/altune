@@ -15,7 +15,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 const SEARCH_PAGE_SIZE = 20;
-const MAX_SEARCH_PAGES = 25;
+const LAST_SEARCH_OFFSET = 200;
 const SUGGESTION_STALE_MS = 60_000;
 const RESULTS_STALE_MS = 30_000;
 const DETAIL_STALE_MS = 300_000;
@@ -95,11 +95,10 @@ interface PageParam {
 
 const FIRST_PAGE: PageParam = { offset: 0, searchId: null };
 
-function nextPageParam(last: SearchPage, pages: readonly SearchPage[]): PageParam | undefined {
-  if (!last.hasMore || pages.length >= MAX_SEARCH_PAGES || last.results.length === 0) {
-    return undefined;
-  }
-  return { offset: last.offset + last.results.length, searchId: last.searchId };
+function nextPageParam(last: SearchPage): PageParam | undefined {
+  const offset = last.offset + last.results.length;
+  if (!last.hasMore || last.results.length === 0 || offset > LAST_SEARCH_OFFSET) return undefined;
+  return { offset, searchId: last.searchId };
 }
 
 function pollWhileAcquiring(pages: readonly SearchPage[] | undefined): number | false {
