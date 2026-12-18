@@ -18,7 +18,11 @@ type QueueStateSubject struct {
 	Forget     func(t *testing.T, user ids.UserId)
 }
 
-const erasureSaveGrace = 3 * time.Second
+const (
+	erasureSaveGrace  = 3 * time.Second
+	graceMargin       = 2 * time.Second
+	savedBeforeForget = 10 * time.Second
+)
 
 func QueueStateRepositoryContract(t *testing.T, newSubject func(t *testing.T) QueueStateSubject) {
 	t.Helper()
@@ -221,7 +225,7 @@ func contractSaveBeforeForgetStaysGone(t *testing.T, s QueueStateSubject) {
 		t.Fatalf("DeleteForUser: %v", err)
 	}
 
-	err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now().Add(-10*time.Second), aTrack(), aTrack()))
+	err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now().Add(-savedBeforeForget), aTrack(), aTrack()))
 	_, got := s.Repo.GetForUser(t.Context(), user)
 
 	if !errors.Is(err, domain.ErrStaleQueueWrite) {
@@ -254,7 +258,7 @@ func contractSaveInsideTheEraseGraceIsRefused(t *testing.T, s QueueStateSubject)
 	if err := s.Repo.DeleteForUser(t.Context(), user); err != nil {
 		t.Fatalf("DeleteForUser: %v", err)
 	}
-	s.AgeErasure(t, user, erasureSaveGrace-2*time.Second)
+	s.AgeErasure(t, user, erasureSaveGrace-graceMargin)
 
 	err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now(), aTrack(), aTrack()))
 	_, got := s.Repo.GetForUser(t.Context(), user)
@@ -272,7 +276,7 @@ func contractSaveAfterTheEraseGraceApplies(t *testing.T, s QueueStateSubject) {
 	if err := s.Repo.DeleteForUser(t.Context(), user); err != nil {
 		t.Fatalf("DeleteForUser: %v", err)
 	}
-	s.AgeErasure(t, user, erasureSaveGrace+2*time.Second)
+	s.AgeErasure(t, user, erasureSaveGrace+graceMargin)
 	want := stateOf(t, user, s.Now(), aTrack(), aTrack())
 
 	if err := s.Repo.Upsert(t.Context(), want); err != nil {
@@ -300,7 +304,7 @@ func contractBatchEraseErasesEachOwner(t *testing.T, s QueueStateSubject) {
 		if _, err := s.Repo.GetForUser(t.Context(), user); !errors.Is(err, domain.ErrQueueStateNotFound) {
 			t.Errorf("GetForUser(erased %s) = %v, want ErrQueueStateNotFound", user, err)
 		}
-		err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now().Add(-10*time.Second), aTrack(), aTrack()))
+		err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now().Add(-savedBeforeForget), aTrack(), aTrack()))
 		if !errors.Is(err, domain.ErrStaleQueueWrite) {
 			t.Errorf("Upsert stamped before the batch erase = %v, want ErrStaleQueueWrite", err)
 		}
