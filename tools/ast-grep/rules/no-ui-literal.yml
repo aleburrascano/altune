@@ -274,7 +274,7 @@ files:
   - apps/web/src/features/playback/view/TransportButtons.tsx
   - apps/web/src/features/search/view/detail/AlbumScreen.tsx
   - apps/web/src/features/search/view/detail/ArtistScreen.tsx
-  - apps/web/src/features/search/view/DiscoverLanding.tsx
+  - apps/web/src/features/search/view/searchBox/DiscoverLanding.tsx
   - apps/web/src/features/search/view/results/FilterChips.tsx
   - apps/web/src/features/search/view/detail/LibraryTracksSection.tsx
   - apps/web/src/features/search/view/searchBox/QueryBox.tsx
@@ -282,7 +282,7 @@ files:
   - apps/web/src/features/search/view/hit/ResultRow.tsx
   - apps/web/src/features/search/view/results/ResultsSection.tsx
   - apps/web/src/features/search/view/SearchProvider.tsx
-  - apps/web/src/features/search/view/SearchScreen.tsx
+  - apps/web/src/features/search/view/results/SearchScreen.tsx
   - apps/web/src/features/search/view/TopMatchButton.tsx
   - apps/web/src/features/search/view/detail/TrackScreen.tsx
   - apps/web/src/features/search/view/detail/Gate.tsx
