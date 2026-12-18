@@ -1,4 +1,4 @@
-import { groupView, listViewOf } from '@features/search/view/listView';
+import { groupView, listViewOf } from '@features/search/core/listView';
 import { strings } from '@generated/strings';
 import { failureReason } from '@shared/ui';
 import { hitListOf, hitOf } from '@testing/searchFakes';

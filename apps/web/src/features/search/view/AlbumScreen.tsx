@@ -8,6 +8,7 @@ import {
   originalYearNote,
 } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
+import { listViewOf } from '@features/search/core/listView';
 import { libraryCountText, playableTracks } from '@features/search/core/owned';
 import { albumTracksOptions } from '@features/search/core/queries';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
@@ -21,7 +22,6 @@ import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitNotes } from '@features/search/view/hit/Notes';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
-import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { TrackSections } from '@features/search/view/TrackSections';
 import {

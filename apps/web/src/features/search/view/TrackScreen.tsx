@@ -3,6 +3,7 @@ import type { Enrichment } from '@features/search/core/enrichment';
 import { guestsOf } from '@features/search/core/enrichment';
 import { detailsDegraded, trackFacts } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
+import { listViewOf } from '@features/search/core/listView';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
 import { relatedTracksOptions } from '@features/search/core/queries';
@@ -19,7 +20,6 @@ import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { HitNotes } from '@features/search/view/hit/Notes';
-import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import {
   subjectOf,

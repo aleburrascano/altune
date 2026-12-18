@@ -1,6 +1,6 @@
+import type { ItemsView, ListView } from '@features/search/core/listView';
 import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
-import type { ItemsView, ListView } from '@features/search/view/listView';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';

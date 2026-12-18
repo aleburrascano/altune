@@ -1,7 +1,7 @@
+import type { ListView } from '@features/search/core/listView';
+import { groupView } from '@features/search/core/listView';
 import { discSections } from '@features/search/core/releases';
 import { HitListSection, ListCaptions } from '@features/search/view/hit/ListSection';
-import type { ListView } from '@features/search/view/listView';
-import { groupView } from '@features/search/view/listView';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import type { ActionName } from '@shared/telemetry';

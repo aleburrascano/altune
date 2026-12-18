@@ -1,6 +1,8 @@
 import { hitLine } from '@features/search/core/display';
 import { artistFacts } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
+import type { ListView } from '@features/search/core/listView';
+import { groupView, listViewOf } from '@features/search/core/listView';
 import { libraryCountText } from '@features/search/core/owned';
 import { artistContentOptions } from '@features/search/core/queries';
 import type { ReleaseGroup } from '@features/search/core/releases';
@@ -18,8 +20,6 @@ import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection, ListCaptions } from '@features/search/view/hit/ListSection';
 import { HitNotes } from '@features/search/view/hit/Notes';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
-import type { ListView } from '@features/search/view/listView';
-import { groupView, listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
 import {
