@@ -279,7 +279,7 @@ files:
   - apps/web/src/features/search/view/detail/LibraryTracksSection.tsx
   - apps/web/src/features/search/view/searchBox/QueryBox.tsx
   - apps/web/src/features/search/view/searchBox/RecentSearches.tsx
-  - apps/web/src/features/search/view/results/ResultRow.tsx
+  - apps/web/src/features/search/view/hit/ResultRow.tsx
   - apps/web/src/features/search/view/results/ResultsSection.tsx
   - apps/web/src/features/search/view/SearchProvider.tsx
   - apps/web/src/features/search/view/SearchScreen.tsx
