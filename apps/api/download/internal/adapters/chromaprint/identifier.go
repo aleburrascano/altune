@@ -155,18 +155,17 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (domain.Recordi
 	form.Set("duration", strconv.Itoa(fp.Duration.WholeSeconds()))
 	form.Set("fingerprint", fp.Fingerprint)
 
-	status, body, err := outbound.PostBytesCapped(resilience.MarkRetrySafe(ctx), i.client, i.endpoint, strings.NewReader(form.Encode()), lookupBodyCap+1,
+	status, body, err := outbound.PostBytesCapped(resilience.MarkRetrySafe(ctx), i.client, i.endpoint, strings.NewReader(form.Encode()), lookupBodyCap-1,
 		outbound.WithHeader("Content-Type", "application/x-www-form-urlencoded"))
 	switch {
+	case errors.Is(err, outbound.ErrBodyTooLarge):
+		return domain.RecordingMatch{}, fmt.Errorf("read acoustid response: %w", err)
 	case err != nil:
 		return domain.RecordingMatch{}, fmt.Errorf("acoustid lookup: %w", err)
 	case status == http.StatusTooManyRequests:
 		return domain.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d: %w", status, domain.ErrIdentifyThrottled)
 	case status != http.StatusOK:
 		return domain.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d", status)
-	}
-	if len(body) >= lookupBodyCap {
-		return domain.RecordingMatch{}, fmt.Errorf("read acoustid response: exceeds %d byte cap", lookupBodyCap)
 	}
 
 	var parsed lookupResponse

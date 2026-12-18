@@ -57,6 +57,7 @@ var (
 	ErrBodyTooLarge     = egress.ErrBodyTooLarge
 	GetBytes            = egress.GetBytes
 	GetBytesCapped      = egress.GetBytesCapped
+	GetBytesPrefix      = egress.GetBytesPrefix
 	GetJSON             = egress.GetJSON
 	GetJSONWithStatus   = egress.GetJSONWithStatus
 	GetText             = egress.GetText

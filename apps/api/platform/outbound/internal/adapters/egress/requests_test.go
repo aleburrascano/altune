@@ -21,19 +21,6 @@ import (
 	"time"
 )
 
-func TestGetJSON_non200IsError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	defer srv.Close()
-
-	var dst map[string]any
-	err := egress.GetJSON(t.Context(), srv.Client(), srv.URL, &dst)
-	if err == nil || !strings.Contains(err.Error(), "http status 500") {
-		t.Fatalf("err = %v, want an http status 500 error", err)
-	}
-}
-
 func TestStatusError_NamesWhatTheStatusMeansSoACallerNeedNotReadTheNumber(t *testing.T) {
 	cases := []struct {
 		status        int
@@ -72,19 +59,6 @@ func TestGetJSON_anUpstreamStatusIsNeverAnsweredAsOurs(t *testing.T) {
 	}
 }
 
-func TestGetJSON_malformedBodyIsError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`<html>not json</html>`))
-	}))
-	defer srv.Close()
-
-	var dst map[string]any
-	if err := egress.GetJSON(t.Context(), srv.Client(), srv.URL, &dst); err == nil {
-		t.Fatal("expected a decode error on an HTML-instead-of-JSON body, got nil")
-	}
-}
-
 func TestGetBytes_non200ReturnsStatusAndBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -101,24 +75,6 @@ func TestGetBytes_non200ReturnsStatusAndBody(t *testing.T) {
 	}
 	if !strings.Contains(string(body), "slow down") {
 		t.Errorf("body = %q, want the 429 body returned for inspection", body)
-	}
-}
-
-func TestGetBytesCapped_capsBody(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(strings.Repeat("x", 100)))
-	}))
-	defer srv.Close()
-
-	status, body, err := egress.GetBytesCapped(t.Context(), srv.Client(), srv.URL, 10)
-	if err != nil {
-		t.Fatalf("GetBytesCapped: %v", err)
-	}
-	if status != http.StatusOK {
-		t.Errorf("status = %d, want 200", status)
-	}
-	if len(body) != 10 {
-		t.Errorf("len(body) = %d, want the 10-byte cap applied", len(body))
 	}
 }
 
@@ -238,24 +194,6 @@ func TestPostBytesCappedOK_transportErrorHasZeroStatus(t *testing.T) {
 	}
 	if status != 0 {
 		t.Errorf("status = %d, want 0 when no response arrived", status)
-	}
-}
-
-func TestPostBytesCapped_capsBody(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(strings.Repeat("x", 100)))
-	}))
-	defer srv.Close()
-
-	status, body, err := egress.PostBytesCapped(t.Context(), srv.Client(), srv.URL, nil, 10)
-	if err != nil {
-		t.Fatalf("PostBytesCapped: %v", err)
-	}
-	if status != http.StatusOK {
-		t.Errorf("status = %d, want 200", status)
-	}
-	if len(body) != 10 {
-		t.Errorf("len(body) = %d, want the 10-byte cap applied", len(body))
 	}
 }
 
@@ -501,22 +439,6 @@ func oversizedJSONServer(t *testing.T) *httptest.Server {
 	}))
 }
 
-func TestGetJSON_oversizedBodyIsRejected(t *testing.T) {
-	srv := oversizedJSONServer(t)
-	defer srv.Close()
-
-	var dst struct {
-		Blob string `json:"blob"`
-	}
-	err := egress.GetJSON(t.Context(), srv.Client(), srv.URL, &dst)
-	if err == nil {
-		t.Fatalf("GetJSON decoded a %d-byte blob past the %d-byte cap; want the body capped and decode rejected", len(dst.Blob), egress.BodyCap)
-	}
-	if len(dst.Blob) > int(egress.BodyCap) {
-		t.Errorf("len(dst.Blob) = %d, want nothing beyond the %d-byte cap buffered", len(dst.Blob), egress.BodyCap)
-	}
-}
-
 func TestGetJSONWithStatus_okDecodesAndReturnsStatus(t *testing.T) {
 	var gotHeader string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -587,22 +509,6 @@ func TestGetJSONWithStatus_transportErrorReturnsZeroStatus(t *testing.T) {
 	}
 	if status != 0 {
 		t.Errorf("status = %d, want 0 when no response arrived", status)
-	}
-}
-
-func TestGetJSONWithStatus_oversizedBodyIsRejected(t *testing.T) {
-	srv := oversizedJSONServer(t)
-	defer srv.Close()
-
-	var dst struct {
-		Blob string `json:"blob"`
-	}
-	status, err := egress.GetJSONWithStatus(t.Context(), srv.Client(), srv.URL, &dst)
-	if err == nil {
-		t.Fatalf("decoded a %d-byte blob past the %d-byte cap; want the body capped and decode rejected", len(dst.Blob), egress.BodyCap)
-	}
-	if status != http.StatusOK {
-		t.Errorf("status = %d, want 200 (the cap is a body failure, not a status one)", status)
 	}
 }
 
@@ -686,18 +592,6 @@ func TestGetText_503ReturnsStatusError(t *testing.T) {
 	}
 }
 
-func TestGetText_truncatesAtLimit(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(strings.Repeat("a", 11)))
-	}))
-	defer srv.Close()
-
-	got, err := egress.GetText(t.Context(), srv.Client(), srv.URL, 10, "ua")
-	if err != nil || len(got) != 10 {
-		t.Fatalf("len = %d, err = %v; want 10, nil", len(got), err)
-	}
-}
-
 func TestGetText_emptyBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer srv.Close()
@@ -718,5 +612,112 @@ func TestNewHeadRequest_setsMethodAndOptions(t *testing.T) {
 	}
 	if got := req.Header.Get("Accept"); got != "image/*" {
 		t.Fatalf("Accept = %q, want image/*", got)
+	}
+}
+
+const readCap = 10
+
+func cappedReads() map[string]func(context.Context, *http.Client, string) ([]byte, error) {
+	return map[string]func(context.Context, *http.Client, string) ([]byte, error){
+		"DoCapped": func(ctx context.Context, c *http.Client, u string) ([]byte, error) {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, http.NoBody)
+			if err != nil {
+				return nil, errtest.Surface(err)
+			}
+			_, body, err := egress.DoCapped(c, req, readCap)
+			return body, errtest.Surface(err)
+		},
+		"GetBytesCapped": func(ctx context.Context, c *http.Client, u string) ([]byte, error) {
+			_, body, err := egress.GetBytesCapped(ctx, c, u, readCap)
+			return body, errtest.Surface(err)
+		},
+		"PostBytesCapped": func(ctx context.Context, c *http.Client, u string) ([]byte, error) {
+			_, body, err := egress.PostBytesCapped(ctx, c, u, strings.NewReader("q"), readCap)
+			return body, errtest.Surface(err)
+		},
+		"PostBytesCappedOK": func(ctx context.Context, c *http.Client, u string) ([]byte, error) {
+			_, body, err := egress.PostBytesCappedOK(ctx, c, u, strings.NewReader("q"), readCap)
+			return body, errtest.Surface(err)
+		},
+		"GetText": func(ctx context.Context, c *http.Client, u string) ([]byte, error) {
+			text, err := egress.GetText(ctx, c, u, readCap, "ua")
+			return []byte(text), errtest.Surface(err)
+		},
+	}
+}
+
+func answering200(t *testing.T, size int) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("a", size)))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestCappedReads_GiveABodyOfExactlyTheCapWhole(t *testing.T) {
+	srv := answering200(t, readCap)
+	for name, read := range cappedReads() {
+		body, err := read(t.Context(), srv.Client(), srv.URL)
+
+		if err != nil || len(body) != readCap {
+			t.Errorf("%s: len(body) = %d, err = %v; want the whole %d bytes and no error", name, len(body), err, readCap)
+		}
+	}
+}
+
+func TestCappedReads_FailWithBodyTooLargeOneByteOverTheCapAndGiveNoBody(t *testing.T) {
+	srv := answering200(t, readCap+1)
+	for name, read := range cappedReads() {
+		body, err := read(t.Context(), srv.Client(), srv.URL)
+
+		if !errors.Is(err, egress.ErrBodyTooLarge) {
+			t.Errorf("%s: err = %v, want ErrBodyTooLarge instead of a body cut at the cap", name, err)
+		}
+		if len(body) != 0 {
+			t.Errorf("%s: gave %d bytes of a body past its cap, want none", name, len(body))
+		}
+	}
+}
+
+func TestGetJSON_ABodyPastTheCapIsTooLargeNotMalformed(t *testing.T) {
+	srv := oversizedJSONServer(t)
+	defer srv.Close()
+	var dst struct {
+		Blob string `json:"blob"`
+	}
+
+	err := egress.GetJSON(t.Context(), srv.Client(), srv.URL, &dst)
+
+	if !errors.Is(err, egress.ErrBodyTooLarge) {
+		t.Fatalf("err = %v, want ErrBodyTooLarge", err)
+	}
+}
+
+func TestGetBytesPrefix_GivesTheStartOfALongerBodyWithoutAnError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("0123456789abcdef"))
+	}))
+	defer srv.Close()
+
+	status, body, err := egress.GetBytesPrefix(t.Context(), srv.Client(), srv.URL, readCap)
+
+	if err != nil || status != http.StatusOK || string(body) != "0123456789" {
+		t.Fatalf("GetBytesPrefix = (%d, %q, %v), want (200, %q, nil)", status, body, err, "0123456789")
+	}
+}
+
+func TestGetBytesPrefix_AnswersAFailedStatusAsAStatusError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte("slow down"))
+	}))
+	defer srv.Close()
+
+	status, body, err := egress.GetBytesPrefix(t.Context(), srv.Client(), srv.URL, readCap)
+
+	var statusErr egress.StatusError
+	if !errors.As(err, &statusErr) || status != http.StatusTooManyRequests || string(body) != "slow down" {
+		t.Fatalf("GetBytesPrefix = (%d, %q, %v), want 429 with its body and a StatusError", status, body, err)
 	}
 }

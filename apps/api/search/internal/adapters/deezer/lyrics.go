@@ -192,7 +192,7 @@ func (r *deezerJWTResolver) resolve(ctx context.Context) (string, time.Time, err
 		case 0:
 			return "", time.Time{}, err
 		case http.StatusOK:
-			return "", time.Time{}, fmt.Errorf("decode deezer anonymous jwt: %w", err)
+			return "", time.Time{}, fmt.Errorf("read deezer anonymous jwt: %w", err)
 		default:
 			return "", time.Time{}, fmt.Errorf("deezer anonymous auth returned %d", status)
 		}

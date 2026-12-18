@@ -186,7 +186,7 @@ func (b deezerTrackBody) unavailability() string {
 }
 
 func (d *Previews) track(ctx context.Context, path string) (deezerTrackBody, error) {
-	raw, err := d.get(ctx, d.baseURL+path, deezerTrackCap, isDeezerQuota)
+	raw, err := d.get(ctx, d.baseURL+path, bodyRead{limit: deezerTrackCap, fetch: outbound.GetBytesCapped}, isDeezerQuota)
 	if err != nil {
 		return deezerTrackBody{}, err
 	}
@@ -201,7 +201,7 @@ func (d *Previews) track(ctx context.Context, path string) (deezerTrackBody, err
 }
 
 func (d *Previews) fingerprintPreview(ctx context.Context, previewURL string) ([]uint32, error) {
-	audio, err := d.get(ctx, previewURL, previewAudioCap, noQuotaBody)
+	audio, err := d.get(ctx, previewURL, bodyRead{limit: previewAudioCap, fetch: outbound.GetBytesPrefix}, noQuotaBody)
 	if err != nil {
 		return nil, err
 	}
@@ -228,9 +228,14 @@ func isDeezerQuota(_ int, body []byte) bool {
 	return json.Unmarshal(body, &parsed) == nil && parsed.Error != nil && parsed.Error.Code == deezerQuotaCode
 }
 
-func (d *Previews) get(ctx context.Context, target string, bodyCap int64, isThrottled func(int, []byte) bool) ([]byte, error) {
+type bodyRead struct {
+	limit int64
+	fetch func(context.Context, *http.Client, string, int64, ...outbound.ReqOption) (int, []byte, error)
+}
+
+func (d *Previews) get(ctx context.Context, target string, read bodyRead, isThrottled func(int, []byte) bool) ([]byte, error) {
 	for attempt := 1; attempt <= deezerAttempts; attempt++ {
-		status, body, err := d.getOnce(ctx, target, bodyCap)
+		status, body, err := d.getOnce(ctx, target, read)
 		switch {
 		case err != nil:
 			return nil, err
@@ -255,11 +260,11 @@ func (d *Previews) awaitTurn(ctx context.Context) error {
 	return nil
 }
 
-func (d *Previews) getOnce(ctx context.Context, target string, bodyCap int64) (int, []byte, error) {
+func (d *Previews) getOnce(ctx context.Context, target string, read bodyRead) (int, []byte, error) {
 	if err := d.awaitTurn(ctx); err != nil {
 		return 0, nil, err
 	}
-	status, body, err := outbound.GetBytesCapped(ctx, d.client, target, bodyCap, outbound.WithHeader("User-Agent", deezerUserAgent))
+	status, body, err := read.fetch(ctx, d.client, target, read.limit, outbound.WithHeader("User-Agent", deezerUserAgent))
 	var statusErr outbound.StatusError
 	switch {
 	case errors.As(err, &statusErr):
