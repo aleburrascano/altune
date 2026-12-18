@@ -88,3 +88,21 @@ struct TopMatchTests {
         #expect(model.failure == nil)
     }
 }
+
+extension TopMatchTests {
+    @Test("the name is sent as a committed query, trimmed and single spaced like every lookup")
+    func sendsACommittedQuery() async {
+        await rig.search.onSearch { _ in Fixture.page([]) }
+        let model = rig.feature.makeTopMatch()
+
+        _ = await model.find("  Daft   Punk ")
+
+        let queries = await rig.search.log.calls.compactMap { call -> String? in
+            if case .search(let request) = call { return request.query }
+            return nil
+        }
+        withKnownIssue("TopMatchModel.find sends the name raw, not through SearchQuery") {
+            #expect(queries == ["Daft Punk"])
+        }
+    }
+}

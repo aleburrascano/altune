@@ -140,3 +140,51 @@ struct AlbumSaverTests {
         #expect(await albumCalls() == 1)
     }
 }
+
+extension AlbumSaverTests {
+    @Test(
+        "save all holds at most four in flight and counts every track as saved or failed",
+        arguments: Seeded.saveBatches(seed: 4, count: 24)
+    )
+    func saveAllProperties(batch: SaveBatch) async throws {
+        let tracks = (1...batch.size).map { Fixture.track("t\($0)") }
+        let model = try await page(tracks)
+        await rig.library.failAdding(titles: Set(batch.failing.map { "Song t\($0)" }))
+        let gate = Gate()
+        await rig.library.hold(behind: gate)
+        let first = min(batch.size, SaveAll.maximumInFlight)
+
+        let saving = Task { await model.saveAll() }
+        try await rig.library.log.waitForCalls(first)
+        #expect(await added().count == first)
+        await gate.open()
+        await saving.value
+
+        #expect(await added().count == batch.size)
+        #expect(await rig.library.concurrency.highest <= SaveAll.maximumInFlight)
+        let outcome = SaveAllOutcome(
+            saved: batch.size - batch.failing.count, failed: batch.failing.count)
+        #expect(model.saver.message == outcome.text)
+    }
+
+    @Test("save all does not send again a track whose own save is still in flight")
+    func saveAllSkipsATrackBeingSaved() async throws {
+        let tracks = [Fixture.track("t1"), Fixture.track("t2")]
+        let model = try await page(tracks)
+        let gate = Gate()
+        await rig.library.hold(behind: gate)
+
+        let single = Task { await model.rows.save(tracks[0]) }
+        try await rig.library.log.waitForCalls(1)
+        let all = Task { await model.saveAll() }
+        try await rig.library.log.waitForCalls(2)
+        await gate.open()
+        await single.value
+        await all.value
+
+        let firstSent = await added().filter { $0.title == "Song t1" }.count
+        withKnownIssue("AlbumSaver.saveAll ignores a single save already in flight") {
+            #expect(firstSent == 1)
+        }
+    }
+}

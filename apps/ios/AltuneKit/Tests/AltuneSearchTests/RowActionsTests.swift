@@ -319,3 +319,45 @@ extension RowActionsTests {
         #expect(sent.map(\.section) == [.playlist, .playlist])
     }
 }
+
+extension RowActionsTests {
+    @Test("a save of another track keeps the failure of the save before it")
+    func secondSaveKeepsFirstFailure() async {
+        let rows = rig.rowActions()
+        await rig.library.failAdding(titles: ["Song t1"])
+        await rows.save(Fixture.track("t1"))
+        #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
+
+        await rows.save(Fixture.track("t2"))
+
+        withKnownIssue("RowActions.save clears the one failure slot that every row shares") {
+            #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
+        }
+    }
+
+    @Test("an older favourites answer that arrives last does not undo a newer favourite")
+    func favouriteReloadsDoNotRace() async throws {
+        let rows = rig.rowActions()
+        let first = Fixture.track("t1")
+        let second = Fixture.track("t2")
+        await rows.loadFavorites()
+        let older = Gate()
+        let newer = Gate()
+        await rig.favorites.holdNextList(behind: older)
+        await rig.favorites.holdNextList(behind: newer)
+
+        let firstToggle = Task { await rows.toggleFavorite(first) }
+        try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
+        let secondToggle = Task { await rows.toggleFavorite(second) }
+        try await rig.favorites.log.waitForCalls(3, matching: { $0 == .list })
+        await newer.open()
+        await secondToggle.value
+        await older.open()
+        await firstToggle.value
+
+        #expect(rows.isFavorite(first))
+        withKnownIssue("RowActions.toggleFavorite lets an older list answer replace a newer one") {
+            #expect(rows.isFavorite(second))
+        }
+    }
+}

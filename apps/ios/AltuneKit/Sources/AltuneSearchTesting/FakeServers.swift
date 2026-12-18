@@ -242,6 +242,7 @@ public actor FakeFavoritesServer: FavoritesServer {
     private var listFailure: RequestFailure?
     private var changeFailure: RequestFailure?
     private var changeGate: Gate?
+    private var listGates: [Gate] = []
 
     public init() {}
 
@@ -249,11 +250,14 @@ public actor FakeFavoritesServer: FavoritesServer {
     public func failList(with failure: RequestFailure?) { listFailure = failure }
     public func failChanges(with failure: RequestFailure?) { changeFailure = failure }
     public func holdChanges(behind gate: Gate) { changeGate = gate }
+    public func holdNextList(behind gate: Gate) { listGates.append(gate) }
 
     public func list() async throws(RequestFailure) -> FavoriteList {
         await log.record(.list)
         if let listFailure { throw listFailure }
-        return FavoriteList(entries: entries, total: entries.count)
+        let answer = FavoriteList(entries: entries, total: entries.count)
+        if !listGates.isEmpty { await listGates.removeFirst().pass() }
+        return answer
     }
 
     public func add(_ ref: FavoriteRef) async throws(RequestFailure) {

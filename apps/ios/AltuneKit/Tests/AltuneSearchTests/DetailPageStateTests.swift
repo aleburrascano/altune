@@ -1,0 +1,129 @@
+import AltuneSearch
+import AltuneShared
+import AltuneTestSupport
+import Foundation
+import Testing
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct DetailPageStateTests {
+    let rig = Rig()
+
+    private func target(_ hit: Hit) throws -> DetailTarget {
+        try #require(DetailTarget(hit: hit))
+    }
+
+    private func answer(with hits: [Hit]) async {
+        await rig.search.onSearch { _ in Fixture.page(hits) }
+    }
+
+    @Test("a track page shows loading for its hit and its related tracks until the hit is found")
+    func trackPageLoading() async throws {
+        let wanted = Fixture.track("t1")
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([wanted])
+        }
+        let model = rig.feature.makeTrackDetail(try target(wanted))
+
+        let loading = Task { await model.load() }
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+
+        #expect(model.resolution.phase == .loading)
+        #expect(model.relatedView == .loading)
+        await gate.open()
+        await loading.value
+        #expect(model.resolution.phase == .ready(wanted))
+        #expect(model.relatedView == .empty)
+    }
+
+    @Test("an album page shows its tracks as loading until the album is found")
+    func albumPageLoading() async throws {
+        let album = Fixture.album("a1")
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([album])
+        }
+        let model = rig.feature.makeAlbumDetail(try target(album))
+
+        let loading = Task { await model.load() }
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+
+        #expect(model.resolution.phase == .loading)
+        #expect(model.tracksView == .loading)
+        await gate.open()
+        await loading.value
+        #expect(model.tracksView == .empty)
+    }
+
+    @Test(
+        "an album whose tracks are empty or cannot be loaded says so",
+        arguments: [
+            (Result<HitList, RequestFailure>.success(HitList(items: [])), ListView.empty),
+            (
+                .failure(.refused(.server)),
+                .error("Couldn't load. The server had a problem. Try again.")
+            ),
+        ]
+    )
+    func albumTracksEmptyOrFailed(
+        reply: Result<HitList, RequestFailure>, view: ListView
+    ) async throws {
+        let album = Fixture.album("a1")
+        await answer(with: [album])
+        await rig.detail.set(albumTracks: reply)
+        let model = rig.feature.makeAlbumDetail(try target(album))
+
+        await model.load()
+
+        #expect(model.tracksView == view)
+        #expect(model.resolution.hit == album)
+    }
+
+    @Test(
+        "the artist's unreleased rail shows at most 20 and counts them all",
+        arguments: [(sent: 20, shown: 20), (sent: 21, shown: 20)]
+    )
+    func unreleasedRailLimit(sent: Int, shown: Int) async throws {
+        let artist = Fixture.artist("r1")
+        await answer(with: [artist])
+        let leaks = (1...sent).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks, isPending: false)))
+        let model = rig.feature.makeArtistDetail(try target(artist))
+
+        await model.load()
+
+        #expect(model.unreleasedRail.map(\.id) == leaks.prefix(shown).map(\.identityKey))
+        #expect(model.unreleasedTotal == sent)
+    }
+
+    @Test("a page whose hit cannot be read again keeps showing the hit it found")
+    func refreshFailureKeepsTheHit() async throws {
+        let wanted = Fixture.track("t1")
+        await answer(with: [wanted])
+        let model = rig.feature.makeTrackDetail(try target(wanted))
+        await model.load()
+        await rig.search.onSearch { _ in .failure(.timedOut) }
+
+        await model.refresh()
+
+        #expect(model.resolution.phase == .ready(wanted))
+    }
+
+    @Test("a page whose hit falls out of a later lookup keeps showing the hit it found")
+    func refreshThatLosesTheHitKeepsIt() async throws {
+        let wanted = Fixture.track("t1")
+        await answer(with: [wanted])
+        let model = rig.feature.makeTrackDetail(try target(wanted))
+        await model.load()
+        await answer(with: [Fixture.track("t2")])
+
+        await model.refresh()
+
+        withKnownIssue("HitResolution.load turns a shown page into missing when it loses the hit") {
+            #expect(model.resolution.phase == .ready(wanted))
+        }
+    }
+}

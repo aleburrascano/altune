@@ -103,6 +103,41 @@ struct UnreleasedListModelTests {
         #expect(UnreleasedQuery.emptyText(for: "") == "No playable songs for this artist.")
     }
 
+    @Test("a query is cut at the server's 200 code points, not at 200 characters")
+    func capsTheQueryInCodePoints() {
+        let accented = String(repeating: "e\u{301}", count: 150)
+
+        withKnownIssue("UnreleasedQuery.normalized cuts at 200 characters, not code points") {
+            #expect(
+                UnreleasedQuery.normalized(accented).unicodeScalars.count
+                    <= UnreleasedQuery.maximumLength)
+        }
+    }
+
+    @Test("a new text shows as loading while it is asked, and the old list stays meanwhile")
+    func loadingForANewText() async throws {
+        let model = try await makeModel()
+        await rig.detail.onUnreleased { query in
+            .success(found(query.isEmpty ? [leak("a"), leak("b")] : [leak("b")]))
+        }
+        await model.load()
+        #expect(!model.isLoading)
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "b", behind: gate)
+
+        model.edit("b")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("b") })
+
+        #expect(model.isLoading)
+        #expect(model.rows.map(\.id) == ["a", "b"])
+        await gate.open()
+        await model.settled()
+        #expect(!model.isLoading)
+        #expect(model.rows.map(\.id) == ["b"])
+    }
+
     @Test("an answer for a text that was replaced is not shown")
     func ignoresStaleAnswers() async throws {
         let model = try await makeModel()
