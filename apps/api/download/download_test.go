@@ -497,6 +497,18 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 	}
 }
 
+func TestLiveSources_RefusesABudgetSettingThatPacesNothingInsteadOfRunningWithoutTheBudget(t *testing.T) {
+	redis := goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
+	t.Cleanup(func() { _ = redis.Close() })
+	settings := download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second, YtmInnerTubeMinInterval: 0, YtmInnerTubeCooldown: time.Hour}
+
+	sources, err := download.LiveSources(t.Context(), settings, redis, outbound.DefaultTransport(), newClient)
+
+	if err == nil {
+		t.Fatalf("LiveSources with redis and a zero InnerTube interval built %d sources, want a refusal so no instance calls YouTube Music outside the shared budget", len(sources.First))
+	}
+}
+
 func TestCanaryYTMClient_ACooldownAnotherInstanceRecordedInRedisHoldsItsSearches(t *testing.T) {
 	redis := goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
 	t.Cleanup(func() { _ = redis.Close() })
