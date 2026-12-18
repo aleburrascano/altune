@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -251,14 +252,10 @@ func (r *failingOwnersQueueRepo) EraseForUsers(ctx context.Context, userIds []id
 	return errtest.Surface(r.QueueStateRepo.EraseForUsers(ctx, userIds))
 }
 
-type endlessListing struct {
-	owner ids.UserId
-	calls int
-}
+type listingFunc func(ctx context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error)
 
-func (l *endlessListing) ListOwnersWithoutIdentity(_ context.Context, _ ids.UserId, _ int) (ports.OwnerScanPage, error) {
-	l.calls++
-	return ports.OwnerScanPage{Orphaned: []ids.UserId{l.owner}, Next: l.owner}, nil
+func (f listingFunc) ListOwnersWithoutIdentity(ctx context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error) {
+	return f(ctx, after, window)
 }
 
 func TestErasureSweeper_AFailingPageIsKeptForTheNextRunAndTheScanGoesOn(t *testing.T) {
@@ -317,20 +314,29 @@ func TestErasureSweeper_ErasesEachPageWithOneStatement(t *testing.T) {
 }
 
 func TestErasureSweeper_EndlessScanStopsAtTheRunBudget(t *testing.T) {
-	listing := &endlessListing{owner: ids.NewUserId(ids.Real())}
-	sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: listing, Queues: newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: 20 * time.Millisecond})
+	synctest.Test(t, func(t *testing.T) {
+		const runBudget, pageTime = 20 * time.Millisecond, time.Millisecond
+		owner := ids.NewUserId(ids.Real())
+		calls := 0
+		listing := listingFunc(func(context.Context, ids.UserId, int) (ports.OwnerScanPage, error) {
+			calls++
+			time.Sleep(pageTime)
+			return ports.OwnerScanPage{Orphaned: []ids.UserId{owner}, Next: owner}, nil
+		})
+		sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: listing, Queues: newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: runBudget})
 
-	started := clock.Now()
-	_, err := sweep.Execute(t.Context())
-	if err != nil {
-		t.Fatalf("Execute = %v, want a spent budget to end the run quietly", err)
-	}
-	if elapsed := clock.Now().Sub(started); elapsed > 2*time.Second {
-		t.Errorf("run took %s, want it bounded by its 20ms budget", elapsed)
-	}
-	if listing.calls < 2 {
-		t.Errorf("listed %d pages, want the run to keep paging until its budget", listing.calls)
-	}
+		started := clock.Now()
+		_, err := sweep.Execute(t.Context())
+		if err != nil {
+			t.Fatalf("Execute = %v, want a spent budget to end the run quietly", err)
+		}
+		if elapsed := clock.Now().Sub(started); elapsed > runBudget+pageTime {
+			t.Errorf("run took %s, want it to end within one page of its %s budget", elapsed, runBudget)
+		}
+		if calls < 2 {
+			t.Errorf("listed %d pages, want the run to keep paging until its budget", calls)
+		}
+	})
 }
 
 func deletedOwnersInKeyOrder(t *testing.T, svc *service.QueueService, identities *identityStore, n int) []ids.UserId {
@@ -377,28 +383,30 @@ func TestErasureSweeper_OneRunFinishesAMultiPageTable(t *testing.T) {
 }
 
 func TestErasureSweeper_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
-	repo := memory.NewQueueStateRepo(clock.Now)
-	identities := newIdentityStore(repo)
-	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, ownerScanWindow+1)
-	sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
-	identities.stallOnScan = 2
+	synctest.Test(t, func(t *testing.T) {
+		repo := memory.NewQueueStateRepo(clock.Now)
+		identities := newIdentityStore(repo)
+		owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, ownerScanWindow+1)
+		sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
+		identities.stallOnScan = 2
 
-	forgotten, _, err := runScans(t, sweep, identities)
-	if err != nil {
-		t.Fatalf("Execute(first run) = %v, want a spent budget to end the run quietly", err)
-	}
-	if forgotten != ownerScanWindow {
-		t.Fatalf("first run forgot %d accounts before its deadline, want the %d on the page it finished", forgotten, ownerScanWindow)
-	}
+		forgotten, _, err := runScans(t, sweep, identities)
+		if err != nil {
+			t.Fatalf("Execute(first run) = %v, want a spent budget to end the run quietly", err)
+		}
+		if forgotten != ownerScanWindow {
+			t.Fatalf("first run forgot %d accounts before its deadline, want the %d on the page it finished", forgotten, ownerScanWindow)
+		}
 
-	identities.stallOnScan = 0
-	forgotten, scans, err := runScans(t, sweep, identities)
-	if err != nil {
-		t.Fatalf("Execute(second run): %v", err)
-	}
-	if !slices.Equal(scans, []ids.UserId{owners[ownerScanWindow-1]}) || forgotten != 1 {
-		t.Fatalf("second run scanned after %v and forgot %d, want it to resume after the first page and erase the last owner", scans, forgotten)
-	}
+		identities.stallOnScan = 0
+		forgotten, scans, err := runScans(t, sweep, identities)
+		if err != nil {
+			t.Fatalf("Execute(second run): %v", err)
+		}
+		if !slices.Equal(scans, []ids.UserId{owners[ownerScanWindow-1]}) || forgotten != 1 {
+			t.Fatalf("second run scanned after %v and forgot %d, want it to resume after the first page and erase the last owner", scans, forgotten)
+		}
+	})
 }
 
 func liveOwnerWithKey(t *testing.T, svc *service.QueueService, identities *identityStore, key string) {
@@ -450,19 +458,21 @@ func (stallingEraseRepo) EraseForUsers(ctx context.Context, _ []ids.UserId) erro
 }
 
 func TestErasureSweeper_AnEraseCutOffByTheRunBudgetIsNotAFailure(t *testing.T) {
-	repo := memory.NewQueueStateRepo(clock.Now)
-	identities := newIdentityStore(repo)
-	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 1)
-	stalled := newQueueService(t, stallingEraseRepo{repo}, &fakeNowPlaying{}, clock.Now)
-	sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: stalled, Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
+	synctest.Test(t, func(t *testing.T) {
+		repo := memory.NewQueueStateRepo(clock.Now)
+		identities := newIdentityStore(repo)
+		owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 1)
+		stalled := newQueueService(t, stallingEraseRepo{repo}, &fakeNowPlaying{}, clock.Now)
+		sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: stalled, Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
 
-	forgotten, _, err := runScans(t, sweep, identities)
-	if err != nil {
-		t.Fatalf("Execute = %v, want an erase cut off by the spent budget to end the run quietly", err)
-	}
-	if forgotten != 0 || repo.Len() != len(owners) {
-		t.Fatalf("run forgot %d and left %d queues, want nothing erased and the owner left for the next run", forgotten, repo.Len())
-	}
+		forgotten, _, err := runScans(t, sweep, identities)
+		if err != nil {
+			t.Fatalf("Execute = %v, want an erase cut off by the spent budget to end the run quietly", err)
+		}
+		if forgotten != 0 || repo.Len() != len(owners) {
+			t.Fatalf("run forgot %d and left %d queues, want nothing erased and the owner left for the next run", forgotten, repo.Len())
+		}
+	})
 }
 
 func newFailingOwnersRepo() *failingOwnersQueueRepo {
@@ -470,6 +480,10 @@ func newFailingOwnersRepo() *failingOwnersQueueRepo {
 }
 
 func TestErasureSweeper_PermanentlyFailingPageDoesNotBlockTheTable(t *testing.T) {
+	synctest.Test(t, runsPastAPermanentlyFailingPage)
+}
+
+func runsPastAPermanentlyFailingPage(t *testing.T) {
 	repo := newFailingOwnersRepo()
 	identities := newIdentityStore(repo.QueueStateRepo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 2*ownerScanWindow+1)

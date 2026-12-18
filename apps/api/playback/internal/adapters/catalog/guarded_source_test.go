@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	guardedcatalog "altune/api/playback/internal/adapters/catalog"
@@ -227,18 +228,20 @@ func TestGuardedSource_EnrichmentFailure_IncrementsMetric(t *testing.T) {
 }
 
 func TestGuardedSource_Timeout_IncrementsBothMetrics(t *testing.T) {
-	m := &recordingMetrics{}
-	guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
+	synctest.Test(t, func(t *testing.T) {
+		m := &recordingMetrics{}
+		guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
 
-	if _, err := lookup(t.Context(), guard, testUser()); err == nil {
-		t.Fatal("precondition: a stalled catalog lookup must time out with an error")
-	}
-	if m.enrichmentFailed != 1 {
-		t.Fatalf("EnrichmentFailed counter = %d, want 1 after a lookup timeout", m.enrichmentFailed)
-	}
-	if m.nowPlayingLookupTimedOut != 1 {
-		t.Fatalf("NowPlayingLookupTimedOut counter = %d, want 1 after a lookup timeout", m.nowPlayingLookupTimedOut)
-	}
+		if _, err := lookup(t.Context(), guard, testUser()); err == nil {
+			t.Fatal("precondition: a stalled catalog lookup must time out with an error")
+		}
+		if m.enrichmentFailed != 1 {
+			t.Fatalf("EnrichmentFailed counter = %d, want 1 after a lookup timeout", m.enrichmentFailed)
+		}
+		if m.nowPlayingLookupTimedOut != 1 {
+			t.Fatalf("NowPlayingLookupTimedOut counter = %d, want 1 after a lookup timeout", m.nowPlayingLookupTimedOut)
+		}
+	})
 }
 
 func TestGuardedSource_ClientCancellation_RecordsNoMetric(t *testing.T) {
@@ -258,98 +261,106 @@ func TestGuardedSource_ClientCancellation_RecordsNoMetric(t *testing.T) {
 }
 
 func TestGuardedSource_DerivesDeadlineWhenDependencyBlocks(t *testing.T) {
-	guard := newGuard(t, blockingSource(make(chan struct{})), noopEnrichmentMetrics{}, sharedclock.Now, testLookupTimeout)
+	synctest.Test(t, func(t *testing.T) {
+		guard := newGuard(t, blockingSource(make(chan struct{})), noopEnrichmentMetrics{}, sharedclock.Now, testLookupTimeout)
 
-	done := make(chan error, 1)
-	go func() {
-		_, err := lookup(t.Context(), guard, testUser())
-		done <- err
-	}()
+		done := make(chan error, 1)
+		go func() {
+			_, err := lookup(t.Context(), guard, testUser())
+			done <- err
+		}()
 
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+			}
+		case <-timingtest.After(2 * time.Second):
+			t.Fatal("Lookup did not return; no per-call deadline was derived from the request context")
 		}
-	case <-timingtest.After(2 * time.Second):
-		t.Fatal("Lookup did not return; no per-call deadline was derived from the request context")
-	}
+	})
 }
 
 func TestGuardedSource_FastFailsAfterSustainedCatalogOutage(t *testing.T) {
-	m := &recordingMetrics{}
-	guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
-	user := testUser()
+	synctest.Test(t, func(t *testing.T) {
+		m := &recordingMetrics{}
+		guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
+		user := testUser()
 
-	for i := 0; i < enrichmentFailureThreshold; i++ {
-		if _, err := lookup(t.Context(), guard, user); err == nil {
-			t.Fatalf("call %d: expected a catalog-outage error", i)
+		for i := 0; i < enrichmentFailureThreshold; i++ {
+			if _, err := lookup(t.Context(), guard, user); err == nil {
+				t.Fatalf("call %d: expected a catalog-outage error", i)
+			}
 		}
-	}
 
-	start := sharedclock.Now()
-	_, err := lookup(t.Context(), guard, user)
-	elapsed := sharedclock.Now().Sub(start)
+		start := sharedclock.Now()
+		_, err := lookup(t.Context(), guard, user)
+		elapsed := sharedclock.Now().Sub(start)
 
-	if err == nil || m.read(&m.breakerRejected) != 1 {
-		t.Fatalf("err = %v with %d rejections, want the open breaker to fast-fail the call", err, m.read(&m.breakerRejected))
-	}
-	if elapsed >= testLookupTimeout {
-		t.Fatalf("breaker-open call took %s; expected fast-fail well under the %s timeout", elapsed, testLookupTimeout)
-	}
+		if err == nil || m.read(&m.breakerRejected) != 1 {
+			t.Fatalf("err = %v with %d rejections, want the open breaker to fast-fail the call", err, m.read(&m.breakerRejected))
+		}
+		if elapsed >= testLookupTimeout {
+			t.Fatalf("breaker-open call took %s; expected fast-fail well under the %s timeout", elapsed, testLookupTimeout)
+		}
+	})
 }
 
 func TestGuardedSource_BreakerRecoversAfterCatalogHeals(t *testing.T) {
-	m := &recordingMetrics{}
-	clock := newTestClock()
-	catalog := &switchableSource{current: blockingSource(nil)}
-	guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
-	user := testUser()
+	synctest.Test(t, func(t *testing.T) {
+		m := &recordingMetrics{}
+		clock := newTestClock()
+		catalog := &switchableSource{current: blockingSource(nil)}
+		guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
+		user := testUser()
 
-	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(t.Context(), guard, user)
-	}
-	if !rejected(t, guard, m, user) {
-		t.Fatal("precondition: breaker should be open")
-	}
+		for i := 0; i < enrichmentFailureThreshold; i++ {
+			_, _ = lookup(t.Context(), guard, user)
+		}
+		if !rejected(t, guard, m, user) {
+			t.Fatal("precondition: breaker should be open")
+		}
 
-	catalog.use(healthySource())
-	clock.advance(enrichmentOpenDuration + time.Second)
+		catalog.use(healthySource())
+		clock.advance(enrichmentOpenDuration + time.Second)
 
-	if _, err := lookup(t.Context(), guard, user); err != nil {
-		t.Fatalf("expected recovery once catalog healed, got err = %v", err)
-	}
-	if _, err := lookup(t.Context(), guard, user); err != nil {
-		t.Fatalf("expected breaker closed after recovery, got err = %v", err)
-	}
+		if _, err := lookup(t.Context(), guard, user); err != nil {
+			t.Fatalf("expected recovery once catalog healed, got err = %v", err)
+		}
+		if _, err := lookup(t.Context(), guard, user); err != nil {
+			t.Fatalf("expected breaker closed after recovery, got err = %v", err)
+		}
+	})
 }
 
 func TestGuardedSource_AnAbsentTrackAsTheRecoveryProbeClosesTheBreaker(t *testing.T) {
-	m := &recordingMetrics{}
-	clock := newTestClock()
-	catalog := &switchableSource{current: blockingSource(nil)}
-	guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
-	user := testUser()
+	synctest.Test(t, func(t *testing.T) {
+		m := &recordingMetrics{}
+		clock := newTestClock()
+		catalog := &switchableSource{current: blockingSource(nil)}
+		guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
+		user := testUser()
 
-	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(t.Context(), guard, user)
-	}
-	if !rejected(t, guard, m, user) {
-		t.Fatal("precondition: breaker should be open")
-	}
+		for i := 0; i < enrichmentFailureThreshold; i++ {
+			_, _ = lookup(t.Context(), guard, user)
+		}
+		if !rejected(t, guard, m, user) {
+			t.Fatal("precondition: breaker should be open")
+		}
 
-	catalog.use(absentSource())
-	clock.advance(enrichmentOpenDuration + time.Second)
+		catalog.use(absentSource())
+		clock.advance(enrichmentOpenDuration + time.Second)
 
-	if _, err := lookup(t.Context(), guard, user); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
-		t.Fatalf("probe err = %v, want ErrNowPlayingTrackNotFound", err)
-	}
-	if m.breakerClosed != 1 {
-		t.Fatalf("breakerClosed = %d, want 1: an absent track answers the probe, so the catalog is up", m.breakerClosed)
-	}
-	if rejected(t, guard, m, user) {
-		t.Fatal("the next lookup was rejected: the breaker did not close")
-	}
+		if _, err := lookup(t.Context(), guard, user); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+			t.Fatalf("probe err = %v, want ErrNowPlayingTrackNotFound", err)
+		}
+		if m.breakerClosed != 1 {
+			t.Fatalf("breakerClosed = %d, want 1: an absent track answers the probe, so the catalog is up", m.breakerClosed)
+		}
+		if rejected(t, guard, m, user) {
+			t.Fatal("the next lookup was rejected: the breaker did not close")
+		}
+	})
 }
 
 func TestGuardedSource_AnAbsentTrackResetsTheConsecutiveFailureCount(t *testing.T) {
@@ -449,36 +460,38 @@ func clientVanishingSource(disconnectClient context.CancelFunc) sourceFunc {
 }
 
 func TestGuardedSource_ProbeAbandonedByItsClientDoesNotWedgeBreaker(t *testing.T) {
-	m := &recordingMetrics{}
-	clock := newTestClock()
-	catalog := &switchableSource{current: blockingSource(nil)}
-	guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
-	user := testUser()
+	synctest.Test(t, func(t *testing.T) {
+		m := &recordingMetrics{}
+		clock := newTestClock()
+		catalog := &switchableSource{current: blockingSource(nil)}
+		guard := newGuard(t, catalog, m, clock.read, testLookupTimeout)
+		user := testUser()
 
-	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(t.Context(), guard, user)
-	}
-	if !rejected(t, guard, m, user) {
-		t.Fatal("precondition: breaker should be open")
-	}
+		for i := 0; i < enrichmentFailureThreshold; i++ {
+			_, _ = lookup(t.Context(), guard, user)
+		}
+		if !rejected(t, guard, m, user) {
+			t.Fatal("precondition: breaker should be open")
+		}
 
-	clock.advance(enrichmentOpenDuration + time.Second)
-	clientCtx, disconnect := context.WithCancel(t.Context())
-	defer disconnect()
-	catalog.use(clientVanishingSource(disconnect))
-	if _, err := lookup(clientCtx, guard, user); !errors.Is(err, context.Canceled) {
-		t.Fatalf("precondition: the abandoned probe must fail with its client's cancellation, got err = %v", err)
-	}
+		clock.advance(enrichmentOpenDuration + time.Second)
+		clientCtx, disconnect := context.WithCancel(t.Context())
+		defer disconnect()
+		catalog.use(clientVanishingSource(disconnect))
+		if _, err := lookup(clientCtx, guard, user); !errors.Is(err, context.Canceled) {
+			t.Fatalf("precondition: the abandoned probe must fail with its client's cancellation, got err = %v", err)
+		}
 
-	catalog.use(healthySource())
-	clock.advance(enrichmentOpenDuration + time.Second)
+		catalog.use(healthySource())
+		clock.advance(enrichmentOpenDuration + time.Second)
 
-	if _, err := lookup(t.Context(), guard, user); err != nil {
-		t.Fatalf("breaker wedged after a probe its client abandoned: %v", err)
-	}
-	if _, err := lookup(t.Context(), guard, user); err != nil {
-		t.Fatalf("expected breaker closed after the recovery probe succeeded, got err = %v", err)
-	}
+		if _, err := lookup(t.Context(), guard, user); err != nil {
+			t.Fatalf("breaker wedged after a probe its client abandoned: %v", err)
+		}
+		if _, err := lookup(t.Context(), guard, user); err != nil {
+			t.Fatalf("expected breaker closed after the recovery probe succeeded, got err = %v", err)
+		}
+	})
 }
 
 func TestGuardedSource_AProbeThatNeverSettlesLosesItsLeaseAfterThirtySeconds(t *testing.T) {
