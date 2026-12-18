@@ -193,8 +193,12 @@ func holdATx(t *testing.T, pool *pgxpool.Pool, work func(ctx context.Context, tx
 				return err
 			}
 			close(ready)
-			<-held.release
-			return nil
+			select {
+			case <-held.release:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		})
 	}()
 	select {
