@@ -9,6 +9,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -667,4 +668,31 @@ func countRejectionsOf(t *testing.T, pool *pgxpool.Pool, trackID string) int {
 		t.Fatalf("count rejections: %v", err)
 	}
 	return count
+}
+
+func TestPostgresRejectionStore_ActiveReturnsARejectionTheOldVersionWroteWithNoTrackLink(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresRejectionStore(pool)
+	ctx := t.Context()
+	trackID, other := insertFailedTrack(t, pool).ID.String(), insertFailedTrack(t, pool).ID.String()
+	for _, seed := range []struct{ trackID, key, age string }{
+		{trackID, "unlinked", "1 day"}, {trackID, "unlinked-expired", "45 days"}, {other, "unlinked-other", "1 day"},
+	} {
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, $2, 'no_match', now() - $3::interval)`,
+			seed.trackID, seed.key, seed.age); err != nil {
+			t.Fatalf("seed rejection %s: %v", seed.key, err)
+		}
+	}
+	if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "linked", Reason: "no_match"}}); err != nil {
+		t.Fatalf("Record(...) = %v, want nil", err)
+	}
+
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
+
+	if err != nil || !slices.Equal(keys, []string{"linked", "unlinked"}) {
+		t.Errorf("Active(...) = %v, %v, want [linked unlinked]", keys, err)
+	}
 }

@@ -111,7 +111,7 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.Candi
 
 const activeRejectionsSQL = `
 SELECT source_key, expected_seconds, reference_mbid FROM download_rejections
-WHERE track_uuid = $1 AND rejected_at >= $2
+WHERE (track_uuid = $1 OR (track_uuid IS NULL AND track_id = $1::uuid::text)) AND rejected_at >= $2
 ORDER BY source_key`
 
 func scanActiveRejection(row pgx.CollectableRow) (domain.PriorRejection, error) {
