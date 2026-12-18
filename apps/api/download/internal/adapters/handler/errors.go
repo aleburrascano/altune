@@ -26,6 +26,8 @@ var wireErrors = []struct {
 
 var errInvalidTrackID = apierror.NewError(apierror.CodeCatalogInvalidTrackID, "invalid track ID")
 
+var errUnavailable = apierror.NewError(apierror.CodeServiceUnavailable, "")
+
 func MapError(err error) error {
 	for _, row := range wireErrors {
 		if !errors.Is(err, row.domain) {
@@ -36,6 +38,9 @@ func MapError(err error) error {
 			return row.wire.WithRetryAfter(retryable.RetryAfter())
 		}
 		return row.wire
+	}
+	if kind, ok := domain.KindOf(err); ok && kind == domain.KindUnavailable {
+		return errUnavailable
 	}
 	return err
 }

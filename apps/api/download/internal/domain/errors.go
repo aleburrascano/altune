@@ -6,26 +6,58 @@ import (
 	"fmt"
 )
 
+type ErrorKind int
+
+const (
+	KindNotFound ErrorKind = iota + 1
+	KindConflict
+	KindInvalid
+	KindUnavailable
+	KindRateLimited
+)
+
+type KindedError struct {
+	kind ErrorKind
+	text string
+}
+
+func newKindedError(kind ErrorKind, text string) *KindedError {
+	return &KindedError{kind: kind, text: text}
+}
+
+func (e *KindedError) Error() string { return e.text }
+
+func (e *KindedError) Kind() ErrorKind { return e.kind }
+
+func KindOf(err error) (ErrorKind, bool) {
+	var kinded *KindedError
+	if !errors.As(err, &kinded) {
+		return 0, false
+	}
+	return kinded.kind, true
+}
+
 var (
-	ErrRetryNotFailed    = errors.New("track is not in failed state")
-	ErrCooldownActive    = errors.New("cooldown active, try again later")
-	ErrReacquireNotReady = errors.New("track has no audio to replace")
-	ErrTrackJobInFlight  = errors.New("another acquisition for this track is already running, try again later")
-	ErrSchedulerShutdown = errors.New("acquisition is shutting down, try again later")
-	ErrAcquisitionPaused = errors.New("acquisition is paused, try again later")
+	ErrRetryNotFailed    = newKindedError(KindConflict, "track is not in failed state")
+	ErrCooldownActive    = newKindedError(KindRateLimited, "cooldown active, try again later")
+	ErrReacquireNotReady = newKindedError(KindConflict, "track has no audio to replace")
+	ErrTrackJobInFlight  = newKindedError(KindConflict, "another acquisition for this track is already running, try again later")
+	ErrSchedulerShutdown = newKindedError(KindUnavailable, "acquisition is shutting down, try again later")
+	ErrAcquisitionPaused = newKindedError(KindUnavailable, "acquisition is paused, try again later")
 )
 
 var (
-	ErrLeaseLost        = errors.New("acquisition lease lost")
-	ErrNoJobAvailable   = errors.New("no acquisition job available")
-	ErrJobKindConflict  = errors.New("acquisition job of a different kind is already in flight")
-	ErrSearchDegraded   = errors.New("search degraded: a query or source failed and nothing was found")
-	ErrEmptyFingerprint = errors.New("fpcalc: empty fingerprint")
+	ErrLeaseLost        = newKindedError(KindConflict, "acquisition lease lost")
+	ErrNoJobAvailable   = newKindedError(KindNotFound, "no acquisition job available")
+	ErrJobKindConflict  = newKindedError(KindConflict, "acquisition job of a different kind is already in flight")
+	ErrSearchDegraded   = newKindedError(KindUnavailable, "search degraded: a query or source failed and nothing was found")
+	ErrEmptyFingerprint = newKindedError(KindInvalid, "fpcalc: empty fingerprint")
 
-	ErrIdentifyThrottled = errors.New("acoustid: throttled")
+	ErrIdentifyThrottled = newKindedError(KindUnavailable, "acoustid: throttled")
+	ErrStoreUnavailable  = newKindedError(KindUnavailable, "the download store is unavailable, try again later")
 
 	ErrIllegalTransition = music.ErrIllegalAcquisitionTransition
-	ErrTrackNotFound     = errors.New("track not found")
+	ErrTrackNotFound     = newKindedError(KindNotFound, "track not found")
 
 	ErrNoAudioIdentifier   = errors.New("no audio identifier is wired")
 	ErrNoAudioProber       = errors.New("no audio prober is wired")
