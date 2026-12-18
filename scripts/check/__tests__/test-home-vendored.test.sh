@@ -38,7 +38,7 @@ printf 'const same = 1;\n' >"$work/source.mjs"
 out=$(cd "$repo" && bash "$script" "$work/vendor.sh" 2>&1) || fail "the current copy still passes while a next copy waits: $out"
 printf 'const other = 3;\n' >"$work/source.mjs"
 out=$(cd "$repo" && bash "$script" "$work/vendor.sh" 2>&1) && rc=0 || rc=$?
-[ "$rc" = 1 ] || fail "a source matching neither copy is stale: exit $rc, $out"
+{ [ "$rc" = 1 ] && grep -qF 'is stale' <<<"$out"; } || fail "a source matching neither copy is stale: exit $rc, $out"
 rm "$repo/scripts/check/test-home.next.mjs"
 
 out=$(cd "$repo" && bash "$script" "$work/missing.sh" 2>&1) && rc=0 || rc=$?

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: test-home-vendored.sh VENDOR_SCRIPT   fails when scripts/check/test-home.mjs differs from the copy VENDOR_SCRIPT (~/.claude/bin/vendor-test-home.sh) writes; a scripts/check/test-home.next.mjs that matches instead passes, for the one PR that changes both sides"
+usage="usage: test-home-vendored.sh VENDOR_SCRIPT   fails when scripts/check/test-home.mjs differs from the copy VENDOR_SCRIPT (~/.claude/bin/vendor-test-home.sh) writes; a scripts/check/test-home.next.mjs that matches instead passes while a paired ~/.claude change is in flight, and the follow-up altune PR that moves it into place deletes it and this tolerance"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 vendor=$1
 [ -f "$vendor" ] || { echo "test-home-vendored: $vendor is not a file" >&2; exit 2; }
