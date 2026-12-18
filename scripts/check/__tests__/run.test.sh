@@ -107,6 +107,52 @@ g checkout -q -- other.txt
 rm "$repo/scripts/check/checks/headcheck.sh"
 commit drop-headcheck
 
+narrow_body="echo \"selected: since \$CHECK_AFFECTED_SINCE: \$CHECK_AFFECTED_WHY\""
+stub narrow "narrow check" "ci" "src" "$narrow_body" 'export narrowed="1"'
+commit narrow
+narrow_base=$(g rev-parse HEAD)
+g branch "narrow-base" "$narrow_base"
+printf 'narrow\n' >"$repo/src/a.txt"
+commit "change src"
+narrow_line() { grep -A1 -F "narrow check" <<<"$out"; }
+
+out=$(GITHUB_REF=refs/heads/pr/1 run ci narrow-base) || true
+grep -qF "selected: since $narrow_base:" <<<"$(narrow_line)" || fail "a narrowed check selects since the merge base, and a green run shows what it selected: $out"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci narrow-base) || true
+grep -qF "narrow check (cached" <<<"$out" || fail "the same change on the same base is served from the cache: $out"
+out=$(GITHUB_REF=refs/heads/main run ci narrow-base) || true
+grep -qF "selected: since all: main runs everything" <<<"$(narrow_line)" || fail "main never takes a pull request's partial pass, and runs everything: $out"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci HEAD) || true
+grep -qF "narrow check (cached" <<<"$out" || fail "a pull request takes main's whole pass of the same inputs: $out"
+
+printf 'narrow two\n' >"$repo/src/a.txt"
+commit "change src again"
+printf '\n' >>"$repo/scripts/check/lib.sh"
+commit "change how checks run"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci narrow-base) || true
+grep -qF "selected: since all: scripts/check/lib.sh changed, and it decides how checks run" <<<"$(narrow_line)" || fail "a change to what every check shares runs everything: $out"
+shared_base=$(g rev-parse HEAD)
+stub narrow "narrow check" "ci" "src" "$narrow_body; true" 'export narrowed="1"'
+commit "change the check"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci "$shared_base") || true
+grep -qF "selected: since all: scripts/check/checks/narrow.sh changed" <<<"$(narrow_line)" || fail "a change to the check itself runs everything it checks: $out"
+mkdir -p "$repo/apps/one/checks" "$repo/apps/one/scripts"
+printf 'true\n' >"$repo/apps/one/scripts/tool.sh"
+printf 'true\n' >"$repo/apps/one/scripts/other.sh"
+stub narrow "narrow check" "ci" "apps/one" "$narrow_body; bash apps/one/scripts/tool.sh" 'export narrowed="1"'
+commit "the check runs a script"
+script_base=$(g rev-parse HEAD)
+printf 'echo other\n' >"$repo/apps/one/scripts/other.sh"
+commit "change a script the check does not run"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci "$script_base") || true
+grep -qF "selected: since $script_base:" <<<"$(narrow_line)" || fail "a script the check does not name leaves it narrowed: $out"
+printf 'echo tool\n' >"$repo/apps/one/scripts/tool.sh"
+commit "change the script the check runs"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci "$script_base") || true
+grep -qF "selected: since all: apps/one/scripts/tool.sh changed, and this check runs it" <<<"$(narrow_line)" || fail "a change to a script the check runs, such as the one that pins its tool, runs everything: $out"
+rm -r "$repo/scripts/check/checks/narrow.sh" "$repo/apps/one"
+commit drop-narrow
+
 stub alpha "alpha passes" "push ci" "src" 'echo alpha failing; echo second line; exit 1'
 commit break
 rc=0

@@ -38,6 +38,11 @@ if ! git log --format='%(trailers:key='"$trailer"',valueonly,unfold)' "$base_ref
   exit 2
 fi
 
+if cmp -s "$tmp/base.json" "$spec" && [ -z "$(tr -d '[:space:]' <"$tmp/trailers.txt")" ]; then
+  echo "breaking-changes: ok, $spec keeps every promise of $base_ref (0 declared): it is the same file"
+  exit 0
+fi
+
 oasdiff() {
   (cd "$tmp" && go run "github.com/oasdiff/oasdiff@$oasdiff_version" "$@")
 }

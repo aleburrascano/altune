@@ -10,7 +10,10 @@ const PR_CHECKS = '.github/workflows/pr-checks.yml';
 const GATE_SCRIPT = /bash scripts\/check\/([\w.-]+\.sh)/g;
 
 export const HEAVY = [
-  { name: 'go test ./...', re: /\bgo test\b.*\.\/\.\.\.|apps\/api\/scripts\/test-shard\.sh/ },
+  {
+    name: 'go test ./...',
+    re: /\bgo test\b.*\.\/\.\.\.|apps\/api\/scripts\/test-shard\.sh(?! --plan)/,
+  },
   { name: 'jest', re: /\bnpx jest\b/ },
   {
     name: 'fallow',
