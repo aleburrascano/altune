@@ -32,6 +32,7 @@ const (
 	MinScore           = 0.85
 	defaultEndpoint    = "https://api.acoustid.org/v2/lookup"
 	lookupBodyCap      = 2 << 20
+	largestLookupBody  = lookupBodyCap - 1
 )
 
 var _ ports.AudioIdentifier = (*Identifier)(nil)
@@ -155,7 +156,7 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (domain.Recordi
 	form.Set("duration", strconv.Itoa(fp.Duration.WholeSeconds()))
 	form.Set("fingerprint", fp.Fingerprint)
 
-	status, body, err := outbound.PostBytesCapped(resilience.MarkRetrySafe(ctx), i.client, i.endpoint, strings.NewReader(form.Encode()), lookupBodyCap-1,
+	status, body, err := outbound.PostBytesCapped(resilience.MarkRetrySafe(ctx), i.client, i.endpoint, strings.NewReader(form.Encode()), largestLookupBody,
 		outbound.WithHeader("Content-Type", "application/x-www-form-urlencoded"))
 	switch {
 	case errors.Is(err, outbound.ErrBodyTooLarge):
