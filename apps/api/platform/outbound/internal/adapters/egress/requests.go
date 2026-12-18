@@ -230,8 +230,9 @@ func GetBytesPrefix(ctx context.Context, client *http.Client, rawURL string, lim
 }
 
 func GetText(ctx context.Context, client *http.Client, rawURL string, limit int64, userAgent string) (string, error) {
-	status, body, err := GetBytesCapped(ctx, client, rawURL, limit, WithHeader("User-Agent", userAgent))
-	if err != nil && status != 0 {
+	_, body, err := GetBytesCapped(ctx, client, rawURL, limit, WithHeader("User-Agent", userAgent))
+	var statusErr StatusError
+	if errors.As(err, &statusErr) {
 		return "", fmt.Errorf("GET %s: %w", withoutQuery(rawURL), err)
 	}
 	if err != nil {

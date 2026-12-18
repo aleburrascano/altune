@@ -743,3 +743,13 @@ func TestCappedReads_StopAnEndlessBodyAtTheCapInsteadOfReadingItAll(t *testing.T
 		}
 	}
 }
+
+func TestGetText_ABodyPastTheCapNamesThePathOnceAndNotTheQuery(t *testing.T) {
+	srv := answering200(t, readCap+1)
+
+	_, err := egress.GetText(t.Context(), srv.Client(), srv.URL+"/page?key=secret-key", readCap, "ua")
+
+	if !errors.Is(err, egress.ErrBodyTooLarge) || strings.Count(err.Error(), "/page") != 1 || strings.Contains(err.Error(), "secret-key") {
+		t.Fatalf("err = %v, want ErrBodyTooLarge naming /page once and no query", err)
+	}
+}
