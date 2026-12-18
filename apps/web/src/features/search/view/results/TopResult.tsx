@@ -3,6 +3,7 @@ import type { Hit } from '@features/search/core/hit';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitNotes, OwnedNote } from '@features/search/view/hit/Notes';
+import { useWatchedRow } from '@features/search/view/hit/WatchedRows';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
@@ -17,8 +18,9 @@ interface TopResultProps {
 
 export function TopResult({ hit, actions, tap }: TopResultProps) {
   const path = detailPath(hit, tap.searchId);
+  const watched = useWatchedRow();
   return (
-    <section aria-label={strings.search.results.top.title} className="sx-top">
+    <section ref={watched} aria-label={strings.search.results.top.title} className="sx-top">
       <Thumb
         url={hit.imageUrl}
         label={hit.title}

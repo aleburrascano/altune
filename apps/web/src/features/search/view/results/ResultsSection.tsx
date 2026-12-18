@@ -20,6 +20,7 @@ import {
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import type { ListShape } from '@features/search/view/hit/List';
 import { HitList } from '@features/search/view/hit/List';
+import { WatchedRows } from '@features/search/view/hit/WatchedRows';
 import { FilterChips } from '@features/search/view/results/FilterChips';
 import { RelatedGroups } from '@features/search/view/results/RelatedGroups';
 import { TopResult } from '@features/search/view/results/TopResult';
@@ -304,40 +305,42 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   }
 
   return (
-    <div ref={impressions} className="sx-results">
-      <ResultsStatus
-        query={query}
-        view={view}
-        pages={pages}
-        announceVisibly={layout.announceVisibly}
-      />
-      <CorrectionNotice first={first} />
-      {layout.providerNotice !== null && <ProviderNoticeBlock notice={layout.providerNotice} />}
-      {layout.chips && <FilterChips value={filter} onChange={setFilter} />}
-      <ActionMessages failure={null} notice={notice} />
-      <FailedActionNotices failed={failed} />
-      {layout.overview && (
-        <Overview
+    <WatchedRows watch={impressions}>
+      <div className="sx-results">
+        <ResultsStatus
           query={query}
-          first={first}
-          plainList={layout.plainList}
-          actions={actions}
-          tap={tap}
-          onSeeAll={setFilter}
+          view={view}
+          pages={pages}
+          announceVisibly={layout.announceVisibly}
         />
-      )}
-      {layout.kind !== null && (
-        <KindResults
-          kind={layout.kind}
-          hits={layout.ofKind}
-          next={next}
-          actions={actions}
-          tap={tap}
-        />
-      )}
-      {layout.unreleasedFull && (
-        <UnreleasedBlock query={query} preview="full" onSeeAll={setFilter} />
-      )}
-    </div>
+        <CorrectionNotice first={first} />
+        {layout.providerNotice !== null && <ProviderNoticeBlock notice={layout.providerNotice} />}
+        {layout.chips && <FilterChips value={filter} onChange={setFilter} />}
+        <ActionMessages failure={null} notice={notice} />
+        <FailedActionNotices failed={failed} />
+        {layout.overview && (
+          <Overview
+            query={query}
+            first={first}
+            plainList={layout.plainList}
+            actions={actions}
+            tap={tap}
+            onSeeAll={setFilter}
+          />
+        )}
+        {layout.kind !== null && (
+          <KindResults
+            kind={layout.kind}
+            hits={layout.ofKind}
+            next={next}
+            actions={actions}
+            tap={tap}
+          />
+        )}
+        {layout.unreleasedFull && (
+          <UnreleasedBlock query={query} preview="full" onSeeAll={setFilter} />
+        )}
+      </div>
+    </WatchedRows>
   );
 }

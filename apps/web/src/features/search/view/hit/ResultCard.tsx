@@ -3,6 +3,7 @@ import type { Hit } from '@features/search/core/hit';
 import { detailPath } from '@features/search/core/routes';
 import { FavoriteToggle } from '@features/search/view/hit/Controls';
 import { HitNotes, OwnedNote } from '@features/search/view/hit/Notes';
+import { useWatchedRow } from '@features/search/view/hit/WatchedRows';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
@@ -23,8 +24,9 @@ export function ResultCard({ hit, actions, position, tap }: ResultCardProps) {
   const path = detailPath(hit, tap?.searchId ?? null);
   const round = hit.kind === 'artist';
   const line = cardLine(hit);
+  const watched = useWatchedRow();
   return (
-    <li className="sx-card">
+    <li ref={watched} className="sx-card">
       <div className={round ? 'card center' : 'card'}>
         <Thumb
           url={hit.imageUrl}

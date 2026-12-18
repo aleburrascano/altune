@@ -3,6 +3,7 @@ import type { Hit } from '@features/search/core/hit';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitNotes, OwnedNote } from '@features/search/view/hit/Notes';
+import { useWatchedRow } from '@features/search/view/hit/WatchedRows';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
@@ -17,8 +18,9 @@ interface ResultRowProps {
 
 export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
   const path = detailPath(hit, tap?.searchId ?? null);
+  const watched = useWatchedRow();
   return (
-    <li className="hit">
+    <li ref={watched} className="hit">
       <Thumb
         url={hit.imageUrl}
         label={hit.title}

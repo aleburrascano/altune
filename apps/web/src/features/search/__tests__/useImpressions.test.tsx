@@ -1,7 +1,7 @@
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
 import { fakeVisibility, hitOf, pageOf } from '@testing/searchFakes';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const PATH = '/search?q=first+light';
@@ -105,6 +105,25 @@ describe('search impressions', () => {
       true,
     );
     expect(visibility.observed().length).toBeGreaterThan(0);
+  });
+
+  it('watches each row of a result list, found by its role', async () => {
+    const visibility = fakeVisibility();
+    const { telemetry } = recordingTelemetry();
+    renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(page('search-1')) },
+        { watchVisibility: visibility.watch },
+      ),
+      PATH,
+      telemetry,
+    );
+
+    const songs = await screen.findByRole('region', { name: 'Songs' });
+    const rows = within(songs).getAllByRole('listitem');
+
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => visibility.observed().includes(row))).toBe(true);
   });
 
   it('sends nothing for a reply without a search id', async () => {

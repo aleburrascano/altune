@@ -1,6 +1,7 @@
 import type { Hit } from '@features/search/core/hit';
 import type { SearchPage } from '@features/search/core/resultPage';
 import type { VisibilityWatch } from '@features/search/ports/searchPorts';
+import type { RowWatch } from '@features/search/view/hit/WatchedRows';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import type { ImpressionHit } from '@shared/telemetry';
 import {
@@ -10,10 +11,7 @@ import {
   useTelemetry,
   VISIBLE_FROM,
 } from '@shared/telemetry';
-import type { RefObject } from 'react';
-import { useEffect, useRef } from 'react';
-
-const RESULT_ROWS = '.sx-top, li.hit:not(.lib), li.sx-card';
+import { useEffect, useMemo, useRef } from 'react';
 
 function impressionOf(hit: Hit): ImpressionHit {
   return {
@@ -23,13 +21,10 @@ function impressionOf(hit: Hit): ImpressionHit {
   };
 }
 
-export function useImpressions(
-  page: SearchPage | undefined,
-  query: string,
-): RefObject<HTMLDivElement> {
+export function useImpressions(page: SearchPage | undefined, query: string): RowWatch {
   const telemetry = useTelemetry();
   const { watchVisibility } = useSearchPorts();
-  const container = useRef<HTMLDivElement>(null);
+  const rows = useRef(new Set<Element>());
   const emittedFor = useRef<string | null>(null);
   const watching = useRef<VisibilityWatch | null>(null);
 
@@ -61,18 +56,25 @@ export function useImpressions(
       watch.disconnect();
     }, VISIBLE_FROM);
     watching.current = watch;
+    rows.current.forEach((row) => {
+      watch.observe(row);
+    });
     return () => {
       watching.current = null;
       watch.disconnect();
     };
   }, [page, query, telemetry, watchVisibility]);
 
-  useEffect(() => {
-    const watch = watching.current;
-    container.current?.querySelectorAll(RESULT_ROWS).forEach((row) => {
-      watch?.observe(row);
-    });
-  });
-
-  return container;
+  return useMemo(
+    () => ({
+      add: (row: Element) => {
+        rows.current.add(row);
+        watching.current?.observe(row);
+      },
+      forget: (row: Element) => {
+        rows.current.delete(row);
+      },
+    }),
+    [],
+  );
 }
