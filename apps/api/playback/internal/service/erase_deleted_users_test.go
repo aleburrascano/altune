@@ -123,7 +123,7 @@ func newSweep(t *testing.T, repo *memory.QueueStateRepo, identities *identitySto
 	return newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
 }
 
-func TestForgetDeletedIdentities_ErasesTheQueueStateOfADeletedAccount(t *testing.T) {
+func TestErasureSweeper_ErasesTheQueueStateOfADeletedAccount(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
@@ -147,7 +147,7 @@ func TestForgetDeletedIdentities_ErasesTheQueueStateOfADeletedAccount(t *testing
 	}
 }
 
-func TestForgetDeletedIdentities_LeavesTheSelfServiceAuditRecord(t *testing.T) {
+func TestErasureSweeper_LeavesTheSelfServiceAuditRecord(t *testing.T) {
 	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
@@ -174,7 +174,7 @@ func TestForgetDeletedIdentities_LeavesTheSelfServiceAuditRecord(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_UnreadableIdentityStoreErasesNothing(t *testing.T) {
+func TestErasureSweeper_UnreadableIdentityStoreErasesNothing(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	user := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, "search:pino daniele")
@@ -193,7 +193,7 @@ func TestForgetDeletedIdentities_UnreadableIdentityStoreErasesNothing(t *testing
 	}
 }
 
-func TestForgetDeletedIdentities_ListingFailureIsReported(t *testing.T) {
+func TestErasureSweeper_ListingFailureIsReported(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	dbDown := errors.New("connection refused")
@@ -209,7 +209,7 @@ func TestForgetDeletedIdentities_ListingFailureIsReported(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_FailedErasureStopsTheRun(t *testing.T) {
+func TestErasureSweeper_FailedErasureStopsTheRun(t *testing.T) {
 	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
@@ -261,7 +261,7 @@ func (l *endlessListing) ListOwnersWithoutIdentity(_ context.Context, _ ids.User
 	return ports.OwnerScanPage{Orphaned: []ids.UserId{l.owner}, Next: l.owner}, nil
 }
 
-func TestForgetDeletedIdentities_AFailingPageIsKeptForTheNextRunAndTheScanGoesOn(t *testing.T) {
+func TestErasureSweeper_AFailingPageIsKeptForTheNextRunAndTheScanGoesOn(t *testing.T) {
 	repo := newFailingOwnersRepo()
 	identities := newIdentityStore(repo.QueueStateRepo)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
@@ -299,7 +299,7 @@ func (r *countingEraseRepo) DeleteForUsers(ctx context.Context, userIds []ids.Us
 	return errtest.Surface(r.QueueStateRepo.DeleteForUsers(ctx, userIds))
 }
 
-func TestForgetDeletedIdentities_ErasesEachPageWithOneStatement(t *testing.T) {
+func TestErasureSweeper_ErasesEachPageWithOneStatement(t *testing.T) {
 	repo := &countingEraseRepo{QueueStateRepo: memory.NewQueueStateRepo(clock.Now)}
 	identities := newIdentityStore(repo.QueueStateRepo)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
@@ -316,7 +316,7 @@ func TestForgetDeletedIdentities_ErasesEachPageWithOneStatement(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_EndlessScanStopsAtTheRunBudget(t *testing.T) {
+func TestErasureSweeper_EndlessScanStopsAtTheRunBudget(t *testing.T) {
 	listing := &endlessListing{owner: ids.NewUserId(ids.Real())}
 	sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: listing, Queues: newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: 20 * time.Millisecond})
 
@@ -355,7 +355,7 @@ func runScans(t *testing.T, sweep *service.ErasureSweeper, identities *identityS
 	return forgotten, identities.scans, errtest.Surface(err)
 }
 
-func TestForgetDeletedIdentities_OneRunFinishesAMultiPageTable(t *testing.T) {
+func TestErasureSweeper_OneRunFinishesAMultiPageTable(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 2*ownerScanWindow-1)
@@ -376,7 +376,7 @@ func TestForgetDeletedIdentities_OneRunFinishesAMultiPageTable(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
+func TestErasureSweeper_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, ownerScanWindow+1)
@@ -410,7 +410,7 @@ func liveOwnerWithKey(t *testing.T, svc *service.QueueService, identities *ident
 	identities.live[owner.UUID()] = true
 }
 
-func TestForgetDeletedIdentities_RunStopsAtItsErasureCapAndResumes(t *testing.T) {
+func TestErasureSweeper_RunStopsAtItsErasureCapAndResumes(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
@@ -449,7 +449,7 @@ func (stallingEraseRepo) DeleteForUsers(ctx context.Context, _ []ids.UserId) err
 	return fmt.Errorf("delete queue state: %w", ctx.Err())
 }
 
-func TestForgetDeletedIdentities_AnEraseCutOffByTheRunBudgetIsNotAFailure(t *testing.T) {
+func TestErasureSweeper_AnEraseCutOffByTheRunBudgetIsNotAFailure(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 1)
@@ -469,7 +469,7 @@ func newFailingOwnersRepo() *failingOwnersQueueRepo {
 	return &failingOwnersQueueRepo{QueueStateRepo: memory.NewQueueStateRepo(clock.Now), failing: map[ids.UserId]error{}, attempts: map[ids.UserId]int{}}
 }
 
-func TestForgetDeletedIdentities_PermanentlyFailingPageDoesNotBlockTheTable(t *testing.T) {
+func TestErasureSweeper_PermanentlyFailingPageDoesNotBlockTheTable(t *testing.T) {
 	repo := newFailingOwnersRepo()
 	identities := newIdentityStore(repo.QueueStateRepo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 2*ownerScanWindow+1)
@@ -505,7 +505,7 @@ func TestForgetDeletedIdentities_PermanentlyFailingPageDoesNotBlockTheTable(t *t
 	}
 }
 
-func TestForgetDeletedIdentities_RetriedOwnerLeavesTheRetrySetOnceErased(t *testing.T) {
+func TestErasureSweeper_RetriedOwnerLeavesTheRetrySetOnceErased(t *testing.T) {
 	repo := newFailingOwnersRepo()
 	identities := newIdentityStore(repo.QueueStateRepo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 3)
@@ -528,7 +528,7 @@ func TestForgetDeletedIdentities_RetriedOwnerLeavesTheRetrySetOnceErased(t *test
 	}
 }
 
-func TestForgetDeletedIdentities_FullRetrySetDropsAndCountsTheOverflow(t *testing.T) {
+func TestErasureSweeper_FullRetrySetDropsAndCountsTheOverflow(t *testing.T) {
 	repo := newFailingOwnersRepo()
 	identities := newIdentityStore(repo.QueueStateRepo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, maxRetryOwners+1)
@@ -564,7 +564,7 @@ func (m *sweepMetricsSpy) QueueStateErased(n int) { m.erased += n }
 func (m *sweepMetricsSpy) OwnerScanTimedOut()     { m.scanTimeouts++ }
 func (m *sweepMetricsSpy) RetryOwnerDropped()     { m.retryDropped++ }
 
-func TestForgetDeletedIdentities_IdleSweepIsCounted(t *testing.T) {
+func TestErasureSweeper_IdleSweepIsCounted(t *testing.T) {
 	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
@@ -582,7 +582,7 @@ func TestForgetDeletedIdentities_IdleSweepIsCounted(t *testing.T) {
 	assertNoWarningLogged(t, logs)
 }
 
-func TestForgetDeletedIdentities_IdleSweepReturnsTheCause(t *testing.T) {
+func TestErasureSweeper_IdleSweepReturnsTheCause(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	identities.err = fmt.Errorf("query auth_user_ids: %w", domain.ErrIdentityStoreUnavailable)
@@ -603,7 +603,7 @@ func assertNoWarningLogged(t *testing.T, logs *logging.Capture) {
 	}
 }
 
-func TestForgetDeletedIdentities_ErasedAccountsAreCounted(t *testing.T) {
+func TestErasureSweeper_ErasedAccountsAreCounted(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	user := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, "search:x")
@@ -630,7 +630,7 @@ func (r *reaperSpy) ReapErasedStates(_ context.Context) (int64, error) {
 	return 0, r.err
 }
 
-func TestForgetDeletedIdentities_ReapsWhenNoOwnerIsOrphaned(t *testing.T) {
+func TestErasureSweeper_ReapsWhenNoOwnerIsOrphaned(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	reaper := &reaperSpy{}
@@ -645,7 +645,7 @@ func TestForgetDeletedIdentities_ReapsWhenNoOwnerIsOrphaned(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_ReapsWhenIdentityStoreIsUnavailable(t *testing.T) {
+func TestErasureSweeper_ReapsWhenIdentityStoreIsUnavailable(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	identities.err = fmt.Errorf("query: %w", domain.ErrIdentityStoreUnavailable)
@@ -661,7 +661,7 @@ func TestForgetDeletedIdentities_ReapsWhenIdentityStoreIsUnavailable(t *testing.
 	}
 }
 
-func TestForgetDeletedIdentities_ReapFailureDoesNotStopTheErasure(t *testing.T) {
+func TestErasureSweeper_ReapFailureDoesNotStopTheErasure(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	deleted := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, "search:x")
@@ -679,7 +679,7 @@ func TestForgetDeletedIdentities_ReapFailureDoesNotStopTheErasure(t *testing.T) 
 	}
 }
 
-func TestForgetDeletedIdentities_OwnerScanDeadlineIsCounted(t *testing.T) {
+func TestErasureSweeper_OwnerScanDeadlineIsCounted(t *testing.T) {
 	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
@@ -698,7 +698,7 @@ func TestForgetDeletedIdentities_OwnerScanDeadlineIsCounted(t *testing.T) {
 	assertNoWarningLogged(t, logs)
 }
 
-func TestForgetDeletedIdentities_CancelledRunIsNotAScanTimeout(t *testing.T) {
+func TestErasureSweeper_CancelledRunIsNotAScanTimeout(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	identities.err = context.DeadlineExceeded
@@ -715,7 +715,7 @@ func TestForgetDeletedIdentities_CancelledRunIsNotAScanTimeout(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_AuditRecordNamesTheSweepTrigger(t *testing.T) {
+func TestErasureSweeper_AuditRecordNamesTheSweepTrigger(t *testing.T) {
 	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
