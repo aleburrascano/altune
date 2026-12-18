@@ -4,7 +4,7 @@ import Testing
 
 @Suite("A search shows what state it is in", .timeLimit(.minutes(1)))
 struct SearchViewTests {
-    @Test("the view of a search follows its pages")
+    @Test("a search is idle under two characters, then loading, failed, empty or showing results")
     func searchView() {
         let results = Fixture.page([Fixture.track("t1")])
         let none = Fixture.page([])

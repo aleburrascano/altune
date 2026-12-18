@@ -3,7 +3,9 @@ import AltuneShared
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(
+    "Searches, recent searches and unreleased songs reach the search API, and refusals are worded",
+    .timeLimit(.minutes(1)))
 struct OpenAPISearchServerTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
 

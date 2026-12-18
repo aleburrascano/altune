@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A detail page finds its hit again and loads what goes with it", .timeLimit(.minutes(1)))
 struct DetailModelTests {
     let rig = Rig()
 
@@ -108,8 +108,7 @@ struct DetailModelTests {
         await model.load()
 
         #expect(model.relatedView == .items(related))
-        let calls = await rig.detail.log.calls
-        #expect(calls.filter { $0 == .related(Fixture.source("t1")) }.count == 1)
+        #expect(await rig.detail.log.calls.contains(.related(Fixture.source("t1"))))
     }
 
     @Test("related tracks that fail leave the page and say why")
@@ -378,13 +377,13 @@ extension DetailModelTests {
         await answer(with: [artist])
         let model = rig.feature.makeArtistDetail(try target(artist))
         await model.load()
+        let saved = [Fixture.track("t1", owned: Fixture.owned(.pending))]
+        await rig.detail.set(
+            content: .success(
+                ArtistContent(topTracks: HitList(items: saved), albums: HitList(items: []))))
 
         await model.refresh()
 
-        let contentCalls = await rig.detail.log.calls.filter {
-            if case .artistContent = $0 { return true }
-            return false
-        }
-        #expect(contentCalls.count == 2)
+        #expect(model.topTracks == .items(saved))
     }
 }

@@ -47,7 +47,7 @@ private struct ResultRow: Decodable {
     let expect: ResultExpect
 }
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("An unreleased song's card follows the cases shared with the web", .timeLimit(.minutes(1)))
 struct UnreleasedCardTests {
     private static func status(_ text: String?) throws -> OwnedStatus? {
         switch text {
@@ -121,7 +121,7 @@ struct UnreleasedCardTests {
         }
     }
 
-    @Test("every shared saved result reads the same")
+    @Test("a saved unreleased song becomes the track the shared cases give")
     func results() throws {
         let file = try TestCases.decode(CaseFile.self, at: "search/unreleased-card.json")
         #expect(!file.asResult.isEmpty)

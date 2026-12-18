@@ -6,7 +6,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A result row saves, retries, favourites and plays", .timeLimit(.minutes(1)))
 struct RowActionsTests {
     let rig = Rig()
 

@@ -5,7 +5,7 @@ import AltuneTestSupport
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A save reads again only what it changed", .timeLimit(.minutes(1)))
 struct SaveRefreshTests {
     let rig = Rig()
 

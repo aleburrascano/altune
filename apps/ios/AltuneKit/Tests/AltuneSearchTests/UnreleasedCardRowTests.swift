@@ -2,7 +2,7 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("An unreleased card offers save or open", .timeLimit(.minutes(1)))
 struct UnreleasedCardRowTests {
     private let link = HitSource(provider: "youtube", externalID: "v1")
 

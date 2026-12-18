@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("The live feature reaches the API through one client", .timeLimit(.minutes(1)))
 struct LiveSearchTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
 

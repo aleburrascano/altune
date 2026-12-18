@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A result is saved as a new track with what the server gave", .timeLimit(.minutes(1)))
 struct NewTrackTests {
     @Test("a new track from a hit keeps every field the server gave and caps the sources")
     func newTrack() {

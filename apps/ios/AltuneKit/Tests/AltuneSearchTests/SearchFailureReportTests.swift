@@ -6,7 +6,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A failure the person does not see is reported once", .timeLimit(.minutes(1)))
 struct SearchFailureReportTests {
     private let rig = Rig()
     private let seen = Seen()

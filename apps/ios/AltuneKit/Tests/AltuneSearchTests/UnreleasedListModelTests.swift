@@ -20,7 +20,8 @@ private func asked(_ query: String) -> FakeDetailServer.Call {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(
+    "An artist's unreleased songs are searched and followed while pending", .timeLimit(.minutes(1)))
 struct UnreleasedListModelTests {
     let rig = Rig()
     let artist = Fixture.artist("r1")

@@ -3,7 +3,8 @@ import AltuneShared
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(
+    "Extras and wrong-album reports reach the enrichment and events API", .timeLimit(.minutes(1)))
 struct OpenAPIEnrichmentServerTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
 

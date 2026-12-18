@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A name opens the page of its top match", .timeLimit(.minutes(1)))
 struct TopMatchTests {
     let rig = Rig()
 

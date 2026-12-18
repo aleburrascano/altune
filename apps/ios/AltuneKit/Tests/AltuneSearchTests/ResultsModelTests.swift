@@ -7,7 +7,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("Results load page by page and say when they fail", .timeLimit(.minutes(1)))
 struct ResultsModelTests {
     let rig = Rig()
 
@@ -334,10 +334,12 @@ extension ResultsModelTests {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
         await model.submit("daft")
         await rig.library.fail(with: .refused(.server))
+        let fresh = Fixture.track("t1", title: "Read again")
+        await rig.search.onSearch { _ in Fixture.page([fresh]) }
 
         await model.rows.save(Fixture.track("t1"))
 
-        #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
+        #expect(model.results?.hits == [fresh])
         #expect(model.rows.failure != nil)
     }
 }

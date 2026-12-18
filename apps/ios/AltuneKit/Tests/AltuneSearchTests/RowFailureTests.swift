@@ -3,7 +3,7 @@ import AltuneSearchTesting
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A row's failure shows on that row", .timeLimit(.minutes(1)))
 struct RowFailureTests {
     let rig = Rig()
 

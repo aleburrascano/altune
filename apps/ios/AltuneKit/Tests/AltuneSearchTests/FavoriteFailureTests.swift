@@ -5,7 +5,7 @@ import AltuneTestSupport
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A favourite that fails says what failed", .timeLimit(.minutes(1)))
 struct FavoriteFailureTests {
     let rig = Rig()
 

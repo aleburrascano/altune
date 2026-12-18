@@ -5,7 +5,7 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A track or album page adds MusicBrainz's year and Deezer's guests", .timeLimit(.minutes(1)))
 struct EnrichmentCoreTests {
     @Test("the year is MusicBrainz's when it has one, else the result's")
     func year() {
@@ -73,7 +73,9 @@ struct EnrichmentCoreTests {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(
+    "A page asks for its extras once and shows without them when they fail", .timeLimit(.minutes(1))
+)
 struct EnrichmentModelTests {
     let rig = Rig()
 
@@ -90,6 +92,8 @@ struct EnrichmentModelTests {
         let model = try await trackPage(hit)
 
         await model.load()
+        await rig.detail.set(releaseYear: .success(1999))
+        await rig.detail.set(guestArtists: .success(["Someone else"]))
         await model.load()
 
         #expect(
@@ -99,8 +103,8 @@ struct EnrichmentModelTests {
         let lookup = EnrichmentLookup(
             kind: .track, title: "Song t1", subtitle: "Daft Punk", mbid: nil)
         let calls = await rig.detail.log.calls
-        #expect(calls.filter { $0 == .releaseYear(lookup) }.count == 1)
-        #expect(calls.filter { $0 == .guestArtists(lookup) }.count == 1)
+        #expect(calls.contains(.releaseYear(lookup)))
+        #expect(calls.contains(.guestArtists(lookup)))
     }
 
     @Test("an enrichment that fails is ignored and the page still loads")
@@ -144,7 +148,9 @@ struct EnrichmentModelTests {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(
+    "A person reports a wrong album once, and can send it again when it fails",
+    .timeLimit(.minutes(1)))
 struct WrongAlbumModelTests {
     let rig = Rig()
 

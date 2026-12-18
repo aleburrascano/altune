@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("Find music: a person searches, opens a result and saves it", .timeLimit(.minutes(1)))
 struct SearchFeatureTests {
     let rig = Rig()
 

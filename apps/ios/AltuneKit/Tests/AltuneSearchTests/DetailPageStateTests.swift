@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A detail page keeps what it showed while it loads again", .timeLimit(.minutes(1)))
 struct DetailPageStateTests {
     let rig = Rig()
 

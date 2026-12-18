@@ -73,7 +73,7 @@ final class Seen {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("Search tells the telemetry port what a person did", .timeLimit(.minutes(1)))
 struct SearchSignalsTests {
     private let rig = Rig()
     private let seen = Seen()

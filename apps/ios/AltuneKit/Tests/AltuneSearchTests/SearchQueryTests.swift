@@ -2,7 +2,7 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A query is trimmed and capped as the server takes it", .timeLimit(.minutes(1)))
 struct SearchQueryTests {
     @Test(
         "a query is searchable from two characters, spaces not counted",

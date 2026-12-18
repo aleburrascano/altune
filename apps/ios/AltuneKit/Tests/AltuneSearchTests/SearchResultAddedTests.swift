@@ -6,7 +6,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("An add from search is told once, with the search behind it", .timeLimit(.minutes(1)))
 struct SearchResultAddedTests {
     private let rig = Rig()
     private let seen = Seen()

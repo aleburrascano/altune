@@ -4,7 +4,7 @@ import AltuneTestSupport
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("Results look again while a download runs", .timeLimit(.minutes(1)))
 struct ResultsRefreshTests {
     let rig = Rig()
 

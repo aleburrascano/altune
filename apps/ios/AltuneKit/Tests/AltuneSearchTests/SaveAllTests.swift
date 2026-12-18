@@ -5,7 +5,7 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("Save all picks the tracks not yet saved and counts the outcome", .timeLimit(.minutes(1)))
 struct SaveAllCoreTests {
     @Test("only a track the server does not list as owned in any state is left to save")
     func unsaved() {
@@ -53,7 +53,7 @@ struct SaveAllCoreTests {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("Save all saves four at a time and can be pressed again", .timeLimit(.minutes(1)))
 struct AlbumSaverTests {
     let rig = Rig()
     let album = Fixture.album("a1")

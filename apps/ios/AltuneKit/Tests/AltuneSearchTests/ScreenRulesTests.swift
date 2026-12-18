@@ -7,7 +7,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("The screens show what the models decide", .timeLimit(.minutes(1)))
 struct ScreenRulesTests {
     let rig = Rig()
 

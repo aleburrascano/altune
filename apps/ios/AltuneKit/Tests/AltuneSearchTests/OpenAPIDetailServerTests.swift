@@ -3,7 +3,9 @@ import AltuneShared
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(
+    "Albums, related tracks, artists and library tracks reach the detail API",
+    .timeLimit(.minutes(1)))
 struct OpenAPIDetailServerTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
     private let source = HitSource(provider: "deezer", externalID: "9")

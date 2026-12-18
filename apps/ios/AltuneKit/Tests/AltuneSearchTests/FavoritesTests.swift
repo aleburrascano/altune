@@ -10,7 +10,7 @@ private actor Counter {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("Favourites are grouped, opened and removed", .timeLimit(.minutes(1)))
 struct FavoritesTests {
     let rig = Rig()
 

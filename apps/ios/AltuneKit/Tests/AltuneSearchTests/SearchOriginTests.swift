@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A play remembers the search it came from", .timeLimit(.minutes(1)))
 struct SearchOriginTests {
     let rig = Rig()
 

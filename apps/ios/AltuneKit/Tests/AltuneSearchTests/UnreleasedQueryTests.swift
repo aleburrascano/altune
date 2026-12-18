@@ -2,7 +2,7 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("An unreleased search is trimmed and capped", .timeLimit(.minutes(1)))
 struct UnreleasedQueryTests {
     @Test(
         "any query is trimmed, no longer than the server's code points and a prefix of the trimmed text",

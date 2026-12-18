@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("The screen fixtures reach every page", .timeLimit(.minutes(1)))
 struct ScreenFixturesTests {
     private let clock = ManualWallClock(start: Rig.start)
 
