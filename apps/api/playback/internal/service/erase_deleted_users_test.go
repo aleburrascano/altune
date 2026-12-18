@@ -25,6 +25,8 @@ const (
 	ownerScanWindow = 500
 	maxRetryOwners  = 1000
 
+	maxErasuresPerRun = 1000
+
 	stallingRunBudget = time.Second
 )
 
@@ -377,7 +379,7 @@ func runScans(t *testing.T, sweep *service.ErasureSweeper, identities *identityS
 func TestForgetDeletedIdentities_OneRunFinishesAMultiPageTable(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
-	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 2*ownerScanWindow+1)
+	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 2*ownerScanWindow-1)
 	sweep := newSweep(t, repo, identities)
 
 	forgotten, scans, err := runScans(t, sweep, identities)
@@ -387,7 +389,7 @@ func TestForgetDeletedIdentities_OneRunFinishesAMultiPageTable(t *testing.T) {
 	if forgotten != len(owners) || repo.Len() != 0 {
 		t.Fatalf("one run forgot %d accounts and left %d, want all %d erased in a single pass", forgotten, repo.Len(), len(owners))
 	}
-	if want := []ids.UserId{{}, owners[ownerScanWindow-1], owners[2*ownerScanWindow-1]}; !slices.Equal(scans, want) {
+	if want := []ids.UserId{{}, owners[ownerScanWindow-1]}; !slices.Equal(scans, want) {
 		t.Errorf("run scanned after %v, want every page of the table %v", scans, want)
 	}
 	if _, scans, _ := runScans(t, sweep, identities); len(scans) == 0 || !scans[0].IsZero() {
@@ -398,16 +400,16 @@ func TestForgetDeletedIdentities_OneRunFinishesAMultiPageTable(t *testing.T) {
 func TestForgetDeletedIdentities_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
-	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 2*ownerScanWindow+1)
+	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, ownerScanWindow+1)
 	sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
-	identities.stallOnScan = 3
+	identities.stallOnScan = 2
 
 	forgotten, _, err := runScans(t, sweep, identities)
 	if err != nil {
 		t.Fatalf("Execute(first run) = %v, want a spent budget to end the run quietly", err)
 	}
-	if forgotten != 2*ownerScanWindow {
-		t.Fatalf("first run forgot %d accounts before its deadline, want the %d on the two pages it finished", forgotten, 2*ownerScanWindow)
+	if forgotten != ownerScanWindow {
+		t.Fatalf("first run forgot %d accounts before its deadline, want the %d on the page it finished", forgotten, ownerScanWindow)
 	}
 
 	identities.stallOnScan = 0
@@ -415,8 +417,47 @@ func TestForgetDeletedIdentities_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Execute(second run): %v", err)
 	}
-	if !slices.Equal(scans, []ids.UserId{owners[2*ownerScanWindow-1]}) || forgotten != 1 {
-		t.Fatalf("second run scanned after %v and forgot %d, want it to resume after the second page and erase the last owner", scans, forgotten)
+	if !slices.Equal(scans, []ids.UserId{owners[ownerScanWindow-1]}) || forgotten != 1 {
+		t.Fatalf("second run scanned after %v and forgot %d, want it to resume after the first page and erase the last owner", scans, forgotten)
+	}
+}
+
+func liveOwnerWithKey(t *testing.T, svc *service.QueueService, identities *identityStore, key string) {
+	t.Helper()
+	owner := ids.NewUserId(uuid.MustParse(key))
+	if err := svc.Save(t.Context(), owner, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a")}, RepeatMode: "off"}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	identities.live[owner.UUID()] = true
+}
+
+func TestForgetDeletedIdentities_RunStopsAtItsErasureCapAndResumes(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
+	const live = 3
+	for i := range live {
+		liveOwnerWithKey(t, svc, identities, fmt.Sprintf("00000000-0000-0000-0000-%012d", i+1))
+	}
+	const overflow = 100
+	owners := deletedOwnersInKeyOrder(t, svc, identities, maxErasuresPerRun+overflow)
+	sweep := newSweep(t, repo, identities)
+
+	forgotten, _, err := runScans(t, sweep, identities)
+	if err != nil {
+		t.Fatalf("Execute(first run) = %v, want the cap to end the run quietly", err)
+	}
+	if forgotten != maxErasuresPerRun || repo.Len() != live+overflow {
+		t.Fatalf("first run forgot %d and left %d, want exactly the cap of %d erased, part way through a page", forgotten, repo.Len(), maxErasuresPerRun)
+	}
+
+	forgotten, scans, err := runScans(t, sweep, identities)
+	if err != nil {
+		t.Fatalf("Execute(second run): %v", err)
+	}
+	if len(scans) == 0 || scans[0] != owners[maxErasuresPerRun-1] || forgotten != overflow || repo.Len() != live {
+		t.Fatalf("second run scanned after %v and forgot %d leaving %d, want it to resume after the last erased owner and erase the other %d",
+			scans, forgotten, repo.Len(), overflow)
 	}
 }
 
