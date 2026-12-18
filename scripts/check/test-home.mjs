@@ -24,7 +24,7 @@ export function judge(path, repo) {
   return null;
 }
 
-function goUnit(dir, name, sources, read) {
+function goUnit(dir, name, { sources, read }) {
   let stem = name.slice(0, -'_test.go'.length),
     kind = 'unit';
   const suffix = GO_KINDS.find((k) => stem.endsWith(`_${k}`));
@@ -46,13 +46,13 @@ function goUnit(dir, name, sources, read) {
 function judgeGo(dir, name, repo) {
   const names = repo.list(dir);
   const sources = new Set(names.filter((n) => n.endsWith('.go') && !n.endsWith('_test.go')));
-  const me = goUnit(dir, name, sources, repo.read);
+  const me = goUnit(dir, name, { sources, read: repo.read });
   if (isCross(me.stem)) return null;
   if (!me.unit) return FREE_KINDS.includes(me.kind) ? null : { reason: 'no-unit' };
   const homes = names
     .filter((n) => n !== name && n.endsWith('_test.go'))
     .filter((n) => {
-      const u = goUnit(dir, n, sources, repo.read);
+      const u = goUnit(dir, n, { sources, read: repo.read });
       return !isCross(u.stem) && u.unit === me.unit && u.kind === me.kind;
     })
     .map((n) => posix.join(dir, n));
@@ -118,7 +118,7 @@ export function pickHome(homes) {
   return [...homes].sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
 }
 
-export function gitRepo(cwd, base, added = [], removed = []) {
+export function gitRepo(cwd, base, { added = [], removed = [] } = {}) {
   const git = (args) =>
     execFileSync('git', ['-C', cwd, ...args], {
       encoding: 'utf8',
@@ -257,7 +257,7 @@ function main() {
     const moved = sameNameMoves(
       git(['diff', '--find-renames', '--name-status', '--diff-filter=R', base]),
     );
-    repo = gitRepo('.', base, added, removed);
+    repo = gitRepo('.', base, { added, removed });
     added = added.filter((path) => !moved.has(path));
   } catch (e) {
     console.error(`test-home: could not diff against ${ref}: ${e.message.split('\n')[0]}`);
