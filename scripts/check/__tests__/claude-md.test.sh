@@ -21,14 +21,11 @@ new_repo() {
   local repo=$work/$1
   mkdir -p "$repo/apps/api/search" "$repo/apps/web" "$repo/packages/icons" "$repo/apps/api/scripts"
   git -C "$repo" init -q
-  lines 9 >"$repo/CLAUDE.md"
-  { echo '@README.md'; lines 9; } >"$repo/apps/api/CLAUDE.md"
-  lines 15 >"$repo/apps/web/CLAUDE.md"
+  lines 15 >"$repo/CLAUDE.md"
   printf '%s\n' 'package main' >"$repo/apps/api/main.go"
-  printf '%s\n' 'Web.' >"$repo/apps/web/README.md"
-  for module in apps/api/search packages/icons; do
-    printf '%s\n' 'The job.' >"$repo/$module/README.md"
-    printf '%s\n' '@README.md' >"$repo/$module/CLAUDE.md"
+  for folder in apps/api apps/web apps/api/search packages/icons; do
+    printf '%s\n' 'The job.' >"$repo/$folder/README.md"
+    printf '%s\n' '@README.md' >"$repo/$folder/CLAUDE.md"
   done
   printf '%s\n' 'Scripts.' >"$repo/apps/api/scripts/README.md"
   commit "$repo" base
@@ -43,17 +40,17 @@ expect() {
 }
 
 repo=$(new_repo clean)
-expect 0 "a root, areas of up to 15 lines and one-line module files pass, and a scripts README needs none" "$repo" "the root, 2 areas and 2 module"
+expect 0 "a 15-line root and one-line area and module files pass, and a scripts README needs none" "$repo" "the root, 2 areas and 2 module"
 
 repo=$(new_repo root-16)
 lines 16 >"$repo/CLAUDE.md"
 commit "$repo" "long root"
 expect 1 "a 16-line root CLAUDE.md fails" "$repo" "CLAUDE.md: 16 lines; the root holds at most 15"
 
-repo=$(new_repo area-16)
-lines 16 >"$repo/apps/web/CLAUDE.md"
-commit "$repo" "long area"
-expect 1 "a 16-line area CLAUDE.md fails" "$repo" "apps/web/CLAUDE.md: 16 lines"
+repo=$(new_repo area-extra)
+printf '%s\n' '@README.md' 'Run npm test.' >"$repo/apps/web/CLAUDE.md"
+commit "$repo" "area extra"
+expect 1 "an area CLAUDE.md with a second line fails" "$repo" "put commands, traps and rules in apps/web/README.md"
 
 repo=$(new_repo root-missing)
 git -C "$repo" rm -q CLAUDE.md
@@ -64,27 +61,33 @@ repo=$(new_repo area-missing)
 mkdir -p "$repo/apps/ios"
 printf '%s\n' 'iOS.' >"$repo/apps/ios/README.md"
 commit "$repo" "new app"
-expect 1 "a new app without a CLAUDE.md fails" "$repo" "apps/ios/CLAUDE.md: missing; the area apps/ios"
+expect 1 "a new app without a CLAUDE.md fails" "$repo" "apps/ios/CLAUDE.md: missing"
 
-repo=$(new_repo area-import-only)
-printf '%s\n' '@README.md' >"$repo/apps/web/CLAUDE.md"
-commit "$repo" "import only"
-expect 1 "an area CLAUDE.md that only imports the README fails" "$repo" "apps/web/CLAUDE.md: holds no commands"
-
-repo=$(new_repo area-import-blank)
+repo=$(new_repo area-blank)
 printf '%s\n' '@README.md' '' >"$repo/apps/web/CLAUDE.md"
 commit "$repo" "import and a blank line"
-expect 1 "an area CLAUDE.md that holds only the import and blank lines fails" "$repo" "apps/web/CLAUDE.md: holds no commands"
+expect 1 "an area CLAUDE.md with a blank second line fails" "$repo" "apps/web/CLAUDE.md: is not exactly the one line"
+
+repo=$(new_repo area-symlink)
+rm "$repo/apps/web/CLAUDE.md"
+ln -s README.md "$repo/apps/web/CLAUDE.md"
+commit "$repo" "area symlink"
+expect 1 "an area CLAUDE.md that is a symlink fails" "$repo" "apps/web/CLAUDE.md: is a symlink"
+
+repo=$(new_repo area-no-readme)
+git -C "$repo" rm -q apps/web/README.md
+commit "$repo" "no area README"
+expect 1 "an area CLAUDE.md with no README beside it fails" "$repo" "imports apps/web/README.md, which is not tracked"
 
 repo=$(new_repo root-empty)
 printf '\n\n' >"$repo/CLAUDE.md"
 commit "$repo" "blank root"
-expect 1 "a root CLAUDE.md of blank lines fails" "$repo" "CLAUDE.md: holds no commands"
+expect 1 "a root CLAUDE.md of blank lines fails" "$repo" "CLAUDE.md: holds no rules"
 
 repo=$(new_repo module-extra)
 printf '%s\n' '@README.md' 'Run go test.' >"$repo/apps/api/search/CLAUDE.md"
 commit "$repo" "module extra"
-expect 1 "a module CLAUDE.md with a second line fails" "$repo" "apps/api/search/CLAUDE.md: a module CLAUDE.md holds exactly"
+expect 1 "a module CLAUDE.md with a second line fails" "$repo" "apps/api/search/CLAUDE.md: is not exactly the one line"
 
 repo=$(new_repo module-missing)
 git -C "$repo" rm -q packages/icons/CLAUDE.md
