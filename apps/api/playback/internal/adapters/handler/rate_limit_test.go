@@ -4,7 +4,6 @@ import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
 	"context"
@@ -86,7 +85,7 @@ func TestQueueStateRateLimit_RapidPutsFromOnePrincipalAreThrottled(t *testing.T)
 	clock := newFakeClock()
 	repo := &countingRepo{}
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 5}
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, absentNowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, repo, absentNowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
 	for i := range limit.Burst {
@@ -122,7 +121,7 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 	clock := newFakeClock()
 	metrics := &countingRateLimitMetrics{}
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 3}
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: metrics})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: metrics})
 	user := ids.NewUserId(ids.Real())
 
 	for range limit.Burst {
@@ -146,7 +145,7 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 
 func TestQueueStateRateLimit_IsPerPrincipal(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: handler.QueueSaveLimit{Every: time.Minute, Burst: 1}, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: handler.QueueSaveLimit{Every: time.Minute, Burst: 1}, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	noisy, quiet := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
 
 	serve(h, requestAs(t, http.MethodPut, noisy, validSaveBody))
@@ -160,7 +159,7 @@ func TestQueueStateRateLimit_IsPerPrincipal(t *testing.T) {
 
 func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
 	for range 3 {
@@ -184,7 +183,7 @@ func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 
 func TestQueueStateRateLimit_ForgetIsNeverThrottled(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
 	serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
@@ -199,7 +198,7 @@ func TestQueueStateRateLimit_ForgetIsNeverThrottled(t *testing.T) {
 func TestQueueStateRateLimit_RefusalWireFormat(t *testing.T) {
 	clock := newFakeClock()
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 1}
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: limit, Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
 	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {

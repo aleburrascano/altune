@@ -44,14 +44,6 @@ func NewGuardedSource(d GuardedSourceDeps) (*GuardedSource, error) {
 	return &GuardedSource{next: d.Tracks, breaker: newEnrichmentBreaker(d.Metrics, d.Clock), metrics: d.Metrics, timeout: d.LookupTimeout}, nil
 }
 
-func MustNewGuardedSource(d GuardedSourceDeps) *GuardedSource {
-	g, err := NewGuardedSource(d)
-	if err != nil {
-		panic(err)
-	}
-	return g
-}
-
 func (g *GuardedSource) NowPlayingTrack(ctx context.Context, userId ids.UserId, id ids.TrackId) (*ports.NowPlayingTrack, error) {
 	admitted, admission := g.breaker.allow(ctx)
 	if !admitted {

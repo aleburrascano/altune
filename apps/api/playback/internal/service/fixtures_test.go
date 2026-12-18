@@ -4,6 +4,8 @@ import (
 	"altune/api/playback/internal/adapters/memory"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
+	"altune/api/playback/internal/service"
+	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
@@ -77,4 +79,13 @@ type undeletableQueueRepo struct {
 
 func (r *undeletableQueueRepo) DeleteForUser(_ context.Context, _ ids.UserId) error {
 	return r.Err
+}
+
+func newQueueService(t *testing.T, repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *service.QueueService {
+	t.Helper()
+	svc, err := service.NewQueueService(repo, nowPlaying, now)
+	if err != nil {
+		t.Fatalf("NewQueueService: %v", err)
+	}
+	return svc
 }

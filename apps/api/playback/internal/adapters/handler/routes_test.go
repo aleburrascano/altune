@@ -71,8 +71,9 @@ type sourceDTO struct {
 	Query      string `json:"query,omitempty"`
 }
 
-func newHandler(repo ports.QueueStateRepository) *handler.QueueHandler {
-	return handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, absentNowPlaying{}, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
+func newHandler(t *testing.T, repo ports.QueueStateRepository) *handler.QueueHandler {
+	t.Helper()
+	return newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, repo, absentNowPlaying{}, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 }
 
 func savePut(t *testing.T, body string) *http.Request {
@@ -89,7 +90,7 @@ func deleteReq(t *testing.T) *http.Request {
 
 func TestHandleForget_DeleteRouteErasesPersistedState(t *testing.T) {
 	repo := &recordingRepo{saved: &domain.QueueState{}}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, deleteReq(t))
@@ -104,7 +105,7 @@ func TestHandleForget_DeleteRouteErasesPersistedState(t *testing.T) {
 
 func TestHandleSave_UnknownKindRejectedNotEmpty204(t *testing.T) {
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source":{"kind":"album","playlist_id":"xyz"},"source_id":"album:xyz"}`))
@@ -125,7 +126,7 @@ func TestHandleSave_ASourceWithAnEmptyOrMissingKindIsRejectedWithTheUnknownKindC
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := &recordingRepo{}
-			h := newHandler(repo)
+			h := newHandler(t, repo)
 			rec := httptest.NewRecorder()
 
 			h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source":`+source+`,"source_id":"library"}`))
@@ -142,7 +143,7 @@ func TestHandleSave_ASourceWithAnEmptyOrMissingKindIsRejectedWithTheUnknownKindC
 
 func TestHandleSave_ANullSourceFallsBackToTheLegacySourceId(t *testing.T) {
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source":null,"source_id":"library"}`))
@@ -154,7 +155,7 @@ func TestHandleSave_ANullSourceFallsBackToTheLegacySourceId(t *testing.T) {
 
 func TestHandleSave_KnownSourcePersists(t *testing.T) {
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source":{"kind":"playlist","playlist_id":"a:b","name":"x"}}`))
@@ -179,7 +180,7 @@ func (r *staleRepo) Upsert(_ context.Context, _ *domain.QueueState) error {
 }
 
 func TestHandleSave_RejectedStaleWriteIsConflictNot204(t *testing.T) {
-	h := newHandler(&staleRepo{})
+	h := newHandler(t, &staleRepo{})
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source_id":"library"}`))
@@ -194,7 +195,7 @@ func TestHandleSave_RejectedStaleWriteIsConflictNot204(t *testing.T) {
 
 func TestHandleSave_GarbageLegacySourceIdRejectedNotPersisted(t *testing.T) {
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source_id":"mixtape:7"}`))
@@ -209,7 +210,7 @@ func TestHandleSave_GarbageLegacySourceIdRejectedNotPersisted(t *testing.T) {
 
 func TestHandleSave_LegacySourceIdPassesThrough(t *testing.T) {
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source_id":"library"}`))
@@ -270,7 +271,7 @@ func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {
 		"id-less token with a name": "playlist::Road+trip",
 	} {
 		t.Run(name, func(t *testing.T) {
-			h := newHandler(&recordingRepo{saved: &domain.QueueState{
+			h := newHandler(t, &recordingRepo{saved: &domain.QueueState{
 				TrackIds: []domain.TrackID{"00000000-0000-4000-8000-000000000001"}, NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"}, SourceId: domain.SourceID(storedSourceId),
 			}})
 			rec := httptest.NewRecorder()
@@ -291,7 +292,7 @@ func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {
 }
 
 func TestHandleGet_StillSendsSourceIdWhichTheSpecNoLongerRequires(t *testing.T) {
-	h := newHandler(&recordingRepo{saved: &domain.QueueState{SourceId: "playlist:abc:Road+trip"}})
+	h := newHandler(t, &recordingRepo{saved: &domain.QueueState{SourceId: "playlist:abc:Road+trip"}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
@@ -331,7 +332,7 @@ func TestQueueStateSpec_SourceIdIsOptional(t *testing.T) {
 }
 
 func TestHandleGet_IdlessPlaylistRowResumesWithNoSource(t *testing.T) {
-	h := newHandler(&recordingRepo{saved: &domain.QueueState{SourceId: "playlist::"}})
+	h := newHandler(t, &recordingRepo{saved: &domain.QueueState{SourceId: "playlist::"}})
 
 	got := string(resumedSource(t, h))
 
@@ -342,7 +343,7 @@ func TestHandleGet_IdlessPlaylistRowResumesWithNoSource(t *testing.T) {
 
 func TestHandleSave_IdlessPlaylistSourceIsStoredAsNoSource(t *testing.T) {
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source":{"kind":"playlist","playlist_id":"","name":"Road trip"}}`))
@@ -357,7 +358,7 @@ func TestHandleSave_IdlessPlaylistSourceIsStoredAsNoSource(t *testing.T) {
 
 func TestHandleSave_IdlessPlaylistLegacySourceIdIsStoredAsNoSource(t *testing.T) {
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source_id":"playlist::"}`))
@@ -383,7 +384,7 @@ func getResume(t *testing.T, nowPlaying nowPlayingReader) (int, map[string]json.
 		CurrentIdx:   1,
 		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
 	}}
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, nowPlaying, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, repo, nowPlaying, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
@@ -427,7 +428,7 @@ func TestHandleSavePosition_WritesPositionWithoutTheQueue(t *testing.T) {
 	repo := &recordingRepo{}
 	rec := httptest.NewRecorder()
 
-	newHandler(repo).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":7,"current_track_id":"00000000-0000-4000-8000-000000000008","position_ms":93000}`))
+	newHandler(t, repo).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":7,"current_track_id":"00000000-0000-4000-8000-000000000008","position_ms":93000}`))
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("position save must be 204, got %d body %q", rec.Code, rec.Body.String())
@@ -450,7 +451,7 @@ func TestHandleSavePosition_InvalidBodyIsBadRequest(t *testing.T) {
 			repo := &recordingRepo{}
 			rec := httptest.NewRecorder()
 
-			newHandler(repo).Routes().ServeHTTP(rec, positionPut(t, body))
+			newHandler(t, repo).Routes().ServeHTTP(rec, positionPut(t, body))
 
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("got status %d body %q, want 400", rec.Code, rec.Body.String())
@@ -470,7 +471,7 @@ func TestHandleSavePosition_UnappliedSaveIsConflictWithItsCode(t *testing.T) {
 		t.Run(want, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 
-			newHandler(&recordingRepo{positionErr: err}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"00000000-0000-4000-8000-000000000001","position_ms":1}`))
+			newHandler(t, &recordingRepo{positionErr: err}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"00000000-0000-4000-8000-000000000001","position_ms":1}`))
 
 			if rec.Code != http.StatusConflict {
 				t.Fatalf("got status %d body %q, want 409", rec.Code, rec.Body.String())
@@ -487,7 +488,7 @@ type noopRateLimitMetrics struct{}
 func (noopRateLimitMetrics) QueueStateRateLimited() {}
 
 func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
-	svc := service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, clock.Now)
+	svc := newQueueService(t, &recordingRepo{}, absentNowPlaying{}, clock.Now)
 	cases := map[string]struct {
 		build func() (*handler.QueueHandler, error)
 		want  error
@@ -517,7 +518,7 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 }
 
 func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, clock.Now), Limit: handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, clock.Now), Limit: handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 	as := func(req *http.Request) *http.Request {
 		return req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
@@ -534,7 +535,7 @@ func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {
 }
 
 func TestHandleGet_ResponseIsUncached(t *testing.T) {
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(&recordingRepo{saved: &domain.QueueState{
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{saved: &domain.QueueState{
 		TrackIds:     []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
 		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
 	}}, absentNowPlaying{}, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
@@ -560,7 +561,7 @@ func (unavailableRepo) Upsert(_ context.Context, _ *domain.QueueState) error {
 func TestHandleSave_TransientFailureIsRetryable503(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	newHandler(&unavailableRepo{}).Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source_id":"library"}`))
+	newHandler(t, &unavailableRepo{}).Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source_id":"library"}`))
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503, body %q", rec.Code, rec.Body.String())
@@ -576,7 +577,7 @@ func TestHandleSave_TransientFailureIsRetryable503(t *testing.T) {
 func TestHandleSave_UnavailableWireFormat(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	newHandler(&unavailableRepo{}).Routes().ServeHTTP(rec, savePut(t, validSaveBody))
+	newHandler(t, &unavailableRepo{}).Routes().ServeHTTP(rec, savePut(t, validSaveBody))
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503, body %q", rec.Code, rec.Body.String())
@@ -601,7 +602,7 @@ func (lookAlikeRepo) Upsert(_ context.Context, _ *domain.QueueState) error {
 func TestHandleSave_LookAlikeUnavailableTextIsNot503(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	newHandler(&lookAlikeRepo{}).Routes().ServeHTTP(rec, savePut(t, validSaveBody))
+	newHandler(t, &lookAlikeRepo{}).Routes().ServeHTTP(rec, savePut(t, validSaveBody))
 
 	if rec.Code == http.StatusServiceUnavailable {
 		t.Fatalf("a plain error with the same text must not map to 503, body %q", rec.Body.String())
@@ -666,7 +667,7 @@ func TestHandleSavePosition_ClientCancelIsNotAnErrorOr5xx(t *testing.T) {
 	defer cancel()
 	rec := httptest.NewRecorder()
 
-	newHandler(&cancelingPositionRepo{cancel: cancel}).Routes().ServeHTTP(rec, req.WithContext(ctx))
+	newHandler(t, &cancelingPositionRepo{cancel: cancel}).Routes().ServeHTTP(rec, req.WithContext(ctx))
 
 	if rec.Code >= http.StatusInternalServerError {
 		t.Fatalf("a client disconnect returned %d, want no 5xx (body %q)", rec.Code, rec.Body.String())
@@ -679,7 +680,7 @@ func TestHandleSavePosition_ClientCancelIsNotAnErrorOr5xx(t *testing.T) {
 func TestHandleSavePosition_CanceledErrorWithLiveContextStays500(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	newHandler(&recordingRepo{positionErr: fmt.Errorf("update: %w", context.Canceled)}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"00000000-0000-4000-8000-000000000001","position_ms":1}`))
+	newHandler(t, &recordingRepo{positionErr: fmt.Errorf("update: %w", context.Canceled)}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"00000000-0000-4000-8000-000000000001","position_ms":1}`))
 
 	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), `"code":"internal"`) {
 		t.Fatalf("a cancel the client did not cause must stay 500 internal, got %d body %q", rec.Code, rec.Body.String())
@@ -699,7 +700,7 @@ func TestHandleSavePosition_LiveContextErrorsKeepTheirStatus(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 
-			newHandler(&recordingRepo{positionErr: tc.err}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"00000000-0000-4000-8000-000000000001","position_ms":1}`))
+			newHandler(t, &recordingRepo{positionErr: tc.err}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"00000000-0000-4000-8000-000000000001","position_ms":1}`))
 
 			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), `"code":"`+tc.code+`"`) {
 				t.Fatalf("got %d body %q, want %d with code %q", rec.Code, rec.Body.String(), tc.status, tc.code)
@@ -726,7 +727,7 @@ func asUser(req *http.Request, user ids.UserId) *http.Request {
 }
 
 func TestHandleSavePosition_CaseDifferingTrackIdIsNotAConflict(t *testing.T) {
-	h := newHandler(&exactPositionRepo{})
+	h := newHandler(t, &exactPositionRepo{})
 	user := ids.NewUserId(ids.Real())
 	saved := httptest.NewRecorder()
 	h.Routes().ServeHTTP(saved, asUser(savePut(t, `{"track_ids":["3F2504E0-4F89-11D3-9A0C-0305E82C3301"],"current_index":0,"repeat_mode":"off"}`), user))
@@ -752,7 +753,7 @@ func TestHandleSave_GarbageTrackIdsAreRejectedNotStored(t *testing.T) {
 			repo := &recordingRepo{}
 			rec := httptest.NewRecorder()
 
-			newHandler(repo).Routes().ServeHTTP(rec, savePut(t, body))
+			newHandler(t, repo).Routes().ServeHTTP(rec, savePut(t, body))
 
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("got status %d body %q, want 400", rec.Code, rec.Body.String())
@@ -771,7 +772,7 @@ func TestHandleSavePosition_GarbageTrackIdIsBadRequest(t *testing.T) {
 	repo := &recordingRepo{}
 	rec := httptest.NewRecorder()
 
-	newHandler(repo).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"not-a-uuid","position_ms":1}`))
+	newHandler(t, repo).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"not-a-uuid","position_ms":1}`))
 
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"playback.malformed_track_id"`) {
 		t.Fatalf("got status %d body %q, want 400 playback.malformed_track_id", rec.Code, rec.Body.String())
@@ -784,7 +785,7 @@ func TestHandleSavePosition_GarbageTrackIdIsBadRequest(t *testing.T) {
 func TestHandleSave_BadSourceWinsOverBadRepeatMode(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	newHandler(&recordingRepo{}).Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"sideways","source_id":"mixtape:7"}`))
+	newHandler(t, &recordingRepo{}).Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"sideways","source_id":"mixtape:7"}`))
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("got status %d body %q, want 400", rec.Code, rec.Body.String())
@@ -798,7 +799,7 @@ func TestHandleForget_AuditRecordNamesTheSelfServiceTrigger(t *testing.T) {
 	buf := logging.CaptureJSON(t, slog.LevelInfo)
 	rec := httptest.NewRecorder()
 
-	newHandler(&recordingRepo{}).Routes().ServeHTTP(rec, deleteReq(t))
+	newHandler(t, &recordingRepo{}).Routes().ServeHTTP(rec, deleteReq(t))
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("got status %d body %q, want 204", rec.Code, rec.Body.String())
@@ -816,4 +817,22 @@ func TestHandleForget_AuditRecordNamesTheSelfServiceTrigger(t *testing.T) {
 	if audit["trigger"] != "self" {
 		t.Errorf("trigger = %v, want self; record=%v", audit["trigger"], audit)
 	}
+}
+
+func newQueueService(t *testing.T, repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *service.QueueService {
+	t.Helper()
+	svc, err := service.NewQueueService(repo, nowPlaying, now)
+	if err != nil {
+		t.Fatalf("NewQueueService: %v", err)
+	}
+	return svc
+}
+
+func newQueueHandler(t *testing.T, deps handler.QueueHandlerDeps) *handler.QueueHandler {
+	t.Helper()
+	h, err := handler.NewQueueHandler(deps)
+	if err != nil {
+		t.Fatalf("NewQueueHandler: %v", err)
+	}
+	return h
 }

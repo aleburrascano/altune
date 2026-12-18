@@ -52,7 +52,7 @@ func TestNewQueueState_Validation(t *testing.T) {
 }
 
 func TestResume_WithNothingStoredIsAnEmptyQueue(t *testing.T) {
-	state, err := service.MustNewQueueService(&storeSpy{}, nil, clock.Now).Resume(t.Context(), testUser())
+	state, err := newQueueService(t, &storeSpy{}, nil, clock.Now).Resume(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
 	}

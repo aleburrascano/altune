@@ -79,7 +79,7 @@ func newScriptedReader(t *testing.T, clock func() time.Time) *scriptedReader {
 	gauge := &breakerGauge{}
 	return &scriptedReader{
 		t:      t,
-		reader: newReader(trackScript{}, gauge, clock, defaultLookupTimeout),
+		reader: newReader(t, trackScript{}, gauge, clock, defaultLookupTimeout),
 		gauge:  gauge,
 		user:   testUser(),
 	}
@@ -253,7 +253,7 @@ func TestEnrichmentBreaker_AFailureRecordedWhileOpenLogsNothing(t *testing.T) {
 	buf := captureBreakerLogs(t)
 	held, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
-	reader := newReader(sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) {
+	reader := newReader(t, sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) {
 		if calls.Add(1) == 1 {
 			close(held)
 			<-release

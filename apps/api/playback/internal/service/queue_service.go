@@ -25,14 +25,6 @@ func NewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayin
 	return &QueueService{repo: repo, nowPlaying: nowPlaying, now: now}, nil
 }
 
-func MustNewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *QueueService {
-	s, err := NewQueueService(repo, nowPlaying, now)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
 func (s *QueueService) Forget(ctx context.Context, userId ids.UserId) error {
 	return s.forget(ctx, userId, forgetTriggerSelf)
 }

@@ -39,14 +39,6 @@ func NewQueueHandler(d QueueHandlerDeps) (*QueueHandler, error) {
 	return &QueueHandler{svc: d.Service, limiter: newUserRateLimiter(d.Limit, d.Clock, d.Metrics)}, nil
 }
 
-func MustNewQueueHandler(d QueueHandlerDeps) *QueueHandler {
-	h, err := NewQueueHandler(d)
-	if err != nil {
-		panic(err)
-	}
-	return h
-}
-
 type Routes struct {
 	queue *QueueHandler
 }

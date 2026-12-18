@@ -4,7 +4,6 @@ import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -52,7 +51,7 @@ func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte 
 		SourceId:     domain.SourceID(sourceId),
 		NaturalOrder: []domain.TrackID{wireTrackB, wireTrackA},
 	}}
-	h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, nowPlaying, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, repo, nowPlaying, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
@@ -149,7 +148,7 @@ func TestWire_SaveQueueStateRequestIsAccepted(t *testing.T) {
   "natural_order": ["` + wireTrackB + `", "` + wireTrackA + `"]
 }`
 	repo := &recordingRepo{}
-	h := newHandler(repo)
+	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", strings.NewReader(body))
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
@@ -175,7 +174,7 @@ func TestWire_SaveQueueStateAcceptsANullOrMissingSourceAsNone(t *testing.T) {
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", strings.NewReader(body))
 			req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 
-			newHandler(repo).Routes().ServeHTTP(rec, req)
+			newHandler(t, repo).Routes().ServeHTTP(rec, req)
 
 			if rec.Code != http.StatusNoContent {
 				t.Fatalf("status = %d body %q, want 204", rec.Code, rec.Body.String())

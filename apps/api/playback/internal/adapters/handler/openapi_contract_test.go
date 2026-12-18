@@ -3,7 +3,6 @@ package handler_test
 import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
-	"altune/api/playback/internal/service"
 	"altune/api/shared/apispec"
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
@@ -28,7 +27,7 @@ const (
 
 func playbackSpec(t *testing.T) []byte {
 	t.Helper()
-	routes := handler.NewRoutes(newHandler(&recordingRepo{}))
+	routes := handler.NewRoutes(newHandler(t, &recordingRepo{}))
 	r := chi.NewRouter()
 	r.Route("/v1", routes.Bounded)
 	spec, err := apispec.Build(r)
@@ -203,7 +202,7 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 			NaturalOrder: maybeNil(rt, "natural_order"),
 		}}
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
-		h := handler.MustNewQueueHandler(handler.QueueHandlerDeps{Service: service.MustNewQueueService(repo, lookup, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
+		h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, repo, lookup, clock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 		rec := httptest.NewRecorder()

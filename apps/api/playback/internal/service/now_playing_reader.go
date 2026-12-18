@@ -24,14 +24,6 @@ func NewNowPlayingReader(tracks ports.TrackSource) (*NowPlayingReader, error) {
 	return &NowPlayingReader{tracks: tracks}, nil
 }
 
-func MustNewNowPlayingReader(tracks ports.TrackSource) *NowPlayingReader {
-	r, err := NewNowPlayingReader(tracks)
-	if err != nil {
-		panic(err)
-	}
-	return r
-}
-
 func (r *NowPlayingReader) Lookup(
 	ctx context.Context,
 	userId ids.UserId,

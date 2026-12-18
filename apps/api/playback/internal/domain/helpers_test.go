@@ -1,7 +1,9 @@
 package domain_test
 
 import (
+	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
@@ -64,14 +66,14 @@ func (s *storeSpy) DeleteForUser(context.Context, ids.UserId) error {
 func saveQueue(t *testing.T, in service.SaveQueueStateInput) (*domain.QueueState, error) {
 	t.Helper()
 	store := &storeSpy{}
-	err := service.MustNewQueueService(store, nil, clock.Now).Save(t.Context(), testUser(), in)
+	err := newQueueService(t, store, nil, clock.Now).Save(t.Context(), testUser(), in)
 	return store.saved, errtest.Surface(err)
 }
 
 func savePosition(t *testing.T, in service.SaveQueuePositionInput) (*domain.QueuePosition, error) {
 	t.Helper()
 	store := &storeSpy{}
-	err := service.MustNewQueueService(store, nil, clock.Now).SavePosition(t.Context(), testUser(), in)
+	err := newQueueService(t, store, nil, clock.Now).SavePosition(t.Context(), testUser(), in)
 	return store.position, errtest.Surface(err)
 }
 
@@ -85,4 +87,22 @@ func validationCode(t *testing.T, err error) string {
 		t.Fatalf("error = %T (%v), want a domain validation error", err, err)
 	}
 	return "playback." + string(invalid.Kind)
+}
+
+func newQueueService(t *testing.T, repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *service.QueueService {
+	t.Helper()
+	svc, err := service.NewQueueService(repo, nowPlaying, now)
+	if err != nil {
+		t.Fatalf("NewQueueService: %v", err)
+	}
+	return svc
+}
+
+func newQueueHandler(t *testing.T, deps handler.QueueHandlerDeps) *handler.QueueHandler {
+	t.Helper()
+	h, err := handler.NewQueueHandler(deps)
+	if err != nil {
+		t.Fatalf("NewQueueHandler: %v", err)
+	}
+	return h
 }
