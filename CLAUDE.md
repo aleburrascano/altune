@@ -1,0 +1,9 @@
+- Each app's commands to test, typecheck and lint are in its `CLAUDE.md`: `apps/api`, `apps/web`, `apps/ios`, `apps/dashboard`.
+- The repo checks and what each hook skips are in `scripts/check/README.md` ("Before you push").
+- Run each test, typecheck or build through `bash ~/.claude/bin/heavy.sh <command>`.
+- Before you build a feature, find it: `grep '"says"' spec/features/*.json` lists every feature, and its `code` names its folders on each platform.
+- Where the code misleads: one product area is `discover` in spec ids, events and iOS screen names, `discovery_*` in table names, and `search` in every code folder. Rename none of them.
+- The root `package.json` and pnpm serve repo tooling only. `apps/web`, `apps/dashboard` and `packages/design-tokens` are separate npm packages with their own `package-lock.json`.
+- In a worktree, get an npm package's `node_modules` with `bash scripts/runner/worktree-deps.sh <dir>`, never `pnpm install` there.
+- `pnpm check` and the hooks skip web, dashboard and Swift lint, typecheck and tests (`tiers="ci"`): run the app's targeted test, typecheck and lint for what you changed, and let CI run the rest.
+- A green Go run can hide skipped database tests: see `apps/api/CLAUDE.md`.
