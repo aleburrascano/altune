@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestCodec_EncodeKeepsTheStoredJSONBytes(t *testing.T) {
@@ -87,4 +88,80 @@ func TestCodec_DecodeInPlaceRefusesBadJSON(t *testing.T) {
 	if _, err := evidence.NewCodec().DecodeInPlace(json.RawMessage(`nope`)); err == nil {
 		t.Fatal("DecodeInPlace accepted bad JSON")
 	}
+}
+
+var historyNow = time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+
+func TestCodec_UpgradeHistoryRefusesCorruptEvidenceInsteadOfCallingItNeverTried(t *testing.T) {
+	cases := map[string]json.RawMessage{
+		"not an object":         json.RawMessage(`[]`),
+		"not json":              json.RawMessage(`{"upgrade_tried_at":`),
+		"tries is not a number": upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": historyNow, "upgrade_tries": "two"}),
+		"outcome is not text":   upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": historyNow, "upgrade_last_outcome": 7}),
+	}
+	for name, raw := range cases {
+		t.Run(name, func(t *testing.T) {
+			if history, err := evidence.NewCodec().UpgradeHistory(raw); err == nil {
+				t.Errorf("UpgradeHistory(%s) = %+v, nil, want an error", raw, history)
+			}
+		})
+	}
+}
+
+func TestCodec_UpgradeHistoryReadsTheTriesAndTheLastOutcome(t *testing.T) {
+	got, err := evidence.NewCodec().UpgradeHistory(upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": historyNow, "upgrade_tries": 2, "upgrade_last_outcome": "failed"}))
+	if err != nil {
+		t.Fatalf("UpgradeHistory: %v", err)
+	}
+
+	if want := (domain.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "failed"}); got != want {
+		t.Errorf("UpgradeHistory = %+v, want %+v", got, want)
+	}
+}
+
+func TestCodec_MergeUpgradeStateStateOwnsTheUpgradeKeysAndTheTrackOwnsTheRest(t *testing.T) {
+	t.Parallel()
+
+	track := json.RawMessage(`{"grade":"B","verdict":"match","upgrade_tries":7,"in_place_failures":2}`)
+	state := json.RawMessage(`{"upgrade_tries":1}`)
+
+	merged, err := evidence.NewCodec().MergeUpgradeState(track, state)
+	if err != nil {
+		t.Fatalf("MergeUpgradeState = %v", err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(merged, &got); err != nil {
+		t.Fatalf("merged evidence is not JSON: %v", err)
+	}
+	want := map[string]any{"grade": "B", "verdict": "match", "upgrade_tries": float64(1)}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("merged = %v, want %v (a stale upgrade key on the track must not leak through)", got, want)
+	}
+}
+
+func TestCodec_MergeUpgradeStateNoEvidenceStaysNone(t *testing.T) {
+	t.Parallel()
+
+	merged, err := evidence.NewCodec().MergeUpgradeState(nil, nil)
+	if err != nil || len(merged) != 0 {
+		t.Errorf("MergeUpgradeState(nil, nil) = %q, %v, want empty and nil", merged, err)
+	}
+}
+
+func TestCodec_MergeUpgradeStateANullTrackEvidenceTakesTheStateKeysWithoutPanicking(t *testing.T) {
+	t.Parallel()
+
+	merged, err := evidence.NewCodec().MergeUpgradeState(json.RawMessage(`null`), json.RawMessage(`{"upgrade_tries":1}`))
+	if err != nil || string(merged) != `{"upgrade_tries":1}` {
+		t.Errorf("MergeUpgradeState = %s, %v, want the state keys", merged, err)
+	}
+}
+
+func upgradeHistoryEvidence(t *testing.T, fields map[string]any) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatalf("marshal evidence: %v", err)
+	}
+	return raw
 }

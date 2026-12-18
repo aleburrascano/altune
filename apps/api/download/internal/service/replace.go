@@ -86,7 +86,7 @@ func (s *ReplaceService) noteUpgradeFacts(kind domain.JobKind, track *domain.Tra
 	if kind != domain.JobKindUpgrade {
 		return nil
 	}
-	history, err := domain.ReadUpgradeHistory(track.Evidence)
+	history, err := s.evidence.UpgradeHistory(track.Evidence)
 	if err != nil {
 		return fmt.Errorf("read the upgrade history of track %s: %w", track.ID, err)
 	}

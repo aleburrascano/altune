@@ -15,6 +15,8 @@ type EvidenceCodec interface {
 	Encode(evidence domain.AcquisitionEvidence) (json.RawMessage, error)
 	Decode(raw json.RawMessage) (domain.AcquisitionEvidence, error)
 	DecodeInPlace(raw json.RawMessage) (domain.InPlaceEvidence, error)
+	UpgradeHistory(raw json.RawMessage) (domain.UpgradeHistory, error)
+	MergeUpgradeState(trackEvidence, state json.RawMessage) (json.RawMessage, error)
 }
 
 type CooldownStore interface {

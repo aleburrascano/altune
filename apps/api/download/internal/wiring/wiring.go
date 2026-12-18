@@ -368,7 +368,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
-	ledger, err := service.NewTrackLedger(d.Library, upgrades)
+	ledger, err := service.NewTrackLedger(d.Library, upgrades, evidence.NewCodec())
 	if err != nil {
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}

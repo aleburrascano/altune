@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	evidencecodec "altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/domain"
@@ -13,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -57,6 +59,15 @@ func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool
 	return id
 }
 
+func upgradeStateOwns(t *testing.T, key string) bool {
+	t.Helper()
+	merged, err := evidencecodec.NewCodec().MergeUpgradeState(json.RawMessage("{"+strconv.Quote(key)+":0}"), nil)
+	if err != nil {
+		t.Fatalf("merge a lone %s: %v", key, err)
+	}
+	return string(merged) == "{}"
+}
+
 func splitEvidence(t *testing.T, raw string) (track, state string) {
 	t.Helper()
 	var all map[string]json.RawMessage
@@ -66,7 +77,7 @@ func splitEvidence(t *testing.T, raw string) (track, state string) {
 	trackKeys, stateKeys := map[string]json.RawMessage{}, map[string]json.RawMessage{}
 	for key, value := range all {
 		owner := trackKeys
-		if slices.Contains(domain.UpgradeEvidenceKeys, key) {
+		if upgradeStateOwns(t, key) {
 			owner = stateKeys
 		}
 		owner[key] = value

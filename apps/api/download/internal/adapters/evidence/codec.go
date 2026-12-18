@@ -62,3 +62,75 @@ func (Codec) DecodeInPlace(raw json.RawMessage) (domain.InPlaceEvidence, error) 
 	}
 	return domain.InPlaceEvidence(stored), nil
 }
+
+var upgradeEvidenceKeys = []string{
+	"upgrade_tried_at", "upgrade_tries", "upgrade_last_outcome",
+	"best_available_generation", "best_available_reason", "best_available_at",
+	"in_place_generation", "in_place_at", "in_place_basis", "in_place_bit_error_rate", "in_place_failures",
+}
+
+func (Codec) UpgradeHistory(raw json.RawMessage) (domain.UpgradeHistory, error) {
+	object, err := decodeJSONObject(raw, "upgrade history")
+	if err != nil {
+		return domain.UpgradeHistory{}, err
+	}
+	var history domain.UpgradeHistory
+	_, history.Tried = object["upgrade_tried_at"]
+	if err := readOptionalField(object, "upgrade_tries", &history.Tries); err != nil {
+		return domain.UpgradeHistory{}, err
+	}
+	if err := readOptionalField(object, "upgrade_last_outcome", &history.LastOutcome); err != nil {
+		return domain.UpgradeHistory{}, err
+	}
+	return history, nil
+}
+
+func readOptionalField[T int | string](object map[string]json.RawMessage, key string, into *T) error {
+	raw, ok := object[key]
+	if !ok {
+		return nil
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		return fmt.Errorf("read upgrade history field %s: %w", key, err)
+	}
+	return nil
+}
+
+func decodeJSONObject(raw json.RawMessage, what string) (map[string]json.RawMessage, error) {
+	object := map[string]json.RawMessage{}
+	if len(raw) == 0 {
+		return object, nil
+	}
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return nil, fmt.Errorf("read %s: %w", what, err)
+	}
+	if object == nil {
+		object = map[string]json.RawMessage{}
+	}
+	return object, nil
+}
+
+func (Codec) MergeUpgradeState(trackEvidence, state json.RawMessage) (json.RawMessage, error) {
+	merged, err := decodeJSONObject(trackEvidence, "track evidence")
+	if err != nil {
+		return nil, err
+	}
+	for _, key := range upgradeEvidenceKeys {
+		delete(merged, key)
+	}
+	overlay, err := decodeJSONObject(state, "upgrade state")
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range overlay {
+		merged[key] = value
+	}
+	if len(merged) == 0 && len(trackEvidence) == 0 {
+		return trackEvidence, nil
+	}
+	out, err := json.Marshal(merged)
+	if err != nil {
+		return nil, fmt.Errorf("write merged evidence: %w", err)
+	}
+	return out, nil
+}
