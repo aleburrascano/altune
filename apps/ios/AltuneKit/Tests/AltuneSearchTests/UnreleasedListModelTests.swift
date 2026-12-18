@@ -37,13 +37,6 @@ struct UnreleasedListModelTests {
         }
     }
 
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<1000 where !condition() {
-            await Task.yield()
-        }
-        try #require(condition())
-    }
-
     @Test("the full list is the server's list for the artist, with no filter")
     func loadsTheFullList() async throws {
         let model = try await makeModel()
@@ -244,7 +237,7 @@ struct UnreleasedListModelTests {
         try await rig.clock.waitForSleepers(1)
         await rig.detail.set(unreleased: .success(found([leak("a"), leak("b")])))
         rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
-        try await waitUntil { model.rows.count == 2 }
+        try await eventually { model.rows.count == 2 }
 
         #expect(!model.isStillFinding)
         #expect(!model.isBudgetSpent)
@@ -263,7 +256,7 @@ struct UnreleasedListModelTests {
             rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
             try await rig.detail.log.waitForCalls(round + 1, matching: { $0 == asked("") })
         }
-        try await waitUntil { model.isBudgetSpent }
+        try await eventually { model.isBudgetSpent }
 
         #expect(!model.isStillFinding)
         #expect(rig.clock.pendingDeadlines.isEmpty)

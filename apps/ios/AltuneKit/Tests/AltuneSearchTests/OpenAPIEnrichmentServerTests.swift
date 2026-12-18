@@ -89,7 +89,7 @@ struct OpenAPIEnrichmentServerTests {
 
         let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).detail.reportWrongAlbum(
-                WrongAlbumReport(eventID: "e", occurredAt: Date(), hit: hit))
+                WrongAlbumReport(eventID: "e", occurredAt: Rig.start, hit: hit))
         }
 
         #expect(result == .refused(.rateLimited))

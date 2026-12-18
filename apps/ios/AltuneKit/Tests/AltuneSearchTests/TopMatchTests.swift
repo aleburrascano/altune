@@ -53,7 +53,7 @@ struct TopMatchTests {
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
         model.cancel()
         await gate.open()
-        for _ in 0..<200 { await Task.yield() }
+        try await eventually { !model.isSearching }
 
         #expect(model.match == nil)
         #expect(!model.isSearching)
@@ -68,7 +68,7 @@ struct TopMatchTests {
         let model = rig.feature.makeTopMatch()
 
         model.explore("Daft Punk")
-        for _ in 0..<200 where model.match == nil { await Task.yield() }
+        try await eventually { model.match != nil }
 
         #expect(model.match == DetailTarget(hit: first, searchID: "search-1"))
     }
