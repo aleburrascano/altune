@@ -1,5 +1,6 @@
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
 import type { HistoryEntry, Suggestion } from '@features/search/core/hit';
+import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
@@ -13,6 +14,7 @@ const PAST_DEBOUNCE_MS = 600;
 const SUGGEST_DEBOUNCE_MS = 120;
 const THREE_KEYS = 'abc';
 const ADDRESS_WORDS = 40;
+const SERVER_ERROR = 503;
 const MAX_QUERY_WORDS = 32;
 const SECOND_ATTEMPT = 2;
 const BAND_OPTION = /first light band/;
@@ -409,6 +411,41 @@ describe('the start page search', () => {
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/search?q=first+light');
     expect(typesOf(events)).toEqual(['search_submitted']);
+  });
+
+  it('[discover.suggestion.pick] sends suggestion_picked and opens the picked search', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(
+      portsWith({ suggest: () => Promise.resolve(SUGGESTIONS) }),
+      '/',
+      telemetry,
+    );
+
+    await user.type(screen.getByRole('combobox', { name: SEARCH_LABEL }), 'first');
+    await user.click(await screen.findByRole('option', { name: BAND_OPTION }));
+
+    expect(await screen.findByTestId('location')).toHaveTextContent('/search?q=first+light+band');
+    expect(typesOf(events)).toEqual(
+      expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
+    );
+  });
+
+  it('reports a suggestion call that failed', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const user = renderSearch(
+      portsWith({ suggest: () => Promise.reject(new ApiError(SERVER_ERROR, 'down', undefined)) }),
+      '/',
+      telemetry,
+    );
+
+    await user.type(screen.getByRole('combobox', { name: SEARCH_LABEL }), 'first');
+
+    await waitFor(() => {
+      expect(events).toContainEqual({
+        type: 'search_failed',
+        payload: { source: 'suggest', status: SERVER_ERROR },
+      });
+    });
   });
 
   it('says a query is too short and sends nothing', async () => {

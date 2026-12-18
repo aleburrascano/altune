@@ -1,3 +1,9 @@
+import type { Suggestion } from '@features/search/core/hit';
+import { suggestionsOptions } from '@features/search/core/queries';
+import { committableQuery, isSearchableQuery } from '@features/search/core/searchQuery';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
+import { usePerformAction } from '@shared/actions';
 import type { BuiltEvent } from '@shared/telemetry';
 import {
   beginSuggestRequested,
@@ -6,11 +12,15 @@ import {
   recordStarted,
   useTelemetry,
 } from '@shared/telemetry';
+import { useDebouncedValue } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
 const SUGGEST_SUBJECT = 'suggest';
+const SUGGEST_DEBOUNCE_MS = 120;
+const NO_SUGGESTIONS: readonly Suggestion[] = [];
 
-export interface SuggestJourney {
+interface SuggestJourney {
   readonly picked: (position: number) => BuiltEvent | undefined;
 }
 
@@ -19,7 +29,7 @@ interface SuggestState {
   readonly shown: boolean;
 }
 
-export function useSuggestJourney({ query, shown }: SuggestState): SuggestJourney {
+function useSuggestJourney({ query, shown }: SuggestState): SuggestJourney {
   const telemetry = useTelemetry();
   const requestedFor = useRef<string | null>(null);
   const shownFor = useRef<string | null>(null);
@@ -55,4 +65,39 @@ export function useSuggestJourney({ query, shown }: SuggestState): SuggestJourne
   );
 
   return { picked };
+}
+
+export interface SuggestBox {
+  readonly suggestions: readonly Suggestion[];
+  readonly pick: (picked: string) => void;
+}
+
+interface SuggestBoxInput {
+  readonly text: string;
+  readonly committed: string;
+  readonly submit: (raw: string) => void;
+}
+
+export function useSuggestBox({ text, committed, submit }: SuggestBoxInput): SuggestBox {
+  const { search } = useSearchPorts();
+  const perform = usePerformAction();
+  const asked = committableQuery(useDebouncedValue(text, SUGGEST_DEBOUNCE_MS));
+  const suggestions = useQuery(suggestionsOptions(search, asked));
+  useReportQueryFailure(suggestions.error, 'suggest');
+  const typed = committableQuery(text);
+  const showing = isSearchableQuery(typed) && typed !== committed;
+  const journey = useSuggestJourney({
+    query: showing && isSearchableQuery(asked) ? asked : '',
+    shown: suggestions.isSuccess,
+  });
+  return {
+    suggestions: showing ? (suggestions.data ?? NO_SUGGESTIONS) : NO_SUGGESTIONS,
+    pick: (picked) => {
+      const position =
+        suggestions.data?.findIndex((suggestion) => suggestion.text === picked) ?? -1;
+      const event = journey.picked(Math.max(position, 0));
+      if (event !== undefined) perform('discover.suggestion.pick', event);
+      submit(picked);
+    },
+  };
 }
