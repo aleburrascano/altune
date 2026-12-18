@@ -6,9 +6,9 @@ import Observation
 @MainActor
 @Observable
 public final class RowActions {
-    @ObservationIgnored public var onLibraryChange: (@MainActor @Sendable () async -> Void)?
-    @ObservationIgnored var originID: @MainActor () -> String? = { nil }
-    @ObservationIgnored var signals = SearchSignals.silent
+    @ObservationIgnored var onLibraryChange: (@MainActor @Sendable () async -> Void)?
+    @ObservationIgnored var originID: @MainActor () -> String?
+    @ObservationIgnored private let signals: SearchSignals
 
     public private(set) var saveFailure: String?
     public private(set) var favoriteFailure: String?
@@ -21,14 +21,18 @@ public final class RowActions {
     private var busyFavorites: Set<String> = []
     private var busySaves: Set<String> = []
 
-    public init(
+    init(
         favorites: any FavoritesServer,
         library: any LibraryServer,
-        playback: any PlaybackPort
+        playback: any PlaybackPort,
+        signals: SearchSignals,
+        originID: @escaping @MainActor () -> String?
     ) {
         self.favorites = favorites
         self.library = library
         self.playback = playback
+        self.signals = signals
+        self.originID = originID
     }
 
     public var failure: String? {
