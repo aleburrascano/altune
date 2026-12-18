@@ -53,7 +53,7 @@ public final class TrackDetailModel {
         poll.stop()
     }
 
-    public func waitForPollingToEnd() async {
+    package func waitForPollingToEnd() async {
         await poll.finished()
     }
 
@@ -135,7 +135,7 @@ public final class AlbumDetailModel {
         poll.stop()
     }
 
-    public func waitForPollingToEnd() async {
+    package func waitForPollingToEnd() async {
         await poll.finished()
     }
 

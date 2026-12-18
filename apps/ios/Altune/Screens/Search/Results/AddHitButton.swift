@@ -17,7 +17,7 @@ struct AddHitButton<Label: View>: View {
             JourneyActionButton(
                 begin: { ClientEvent.beginAddTapped(env: $0, searchID: actions.originSearchID) },
                 perform: { journey in
-                    searchEvents?.added(key: RowActions.saveKey(hit), journey: journey)
+                    searchEvents?.added(hit, journey: journey)
                     save()
                 },
                 label: { label }

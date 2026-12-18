@@ -1,10 +1,10 @@
 import AltuneStrings
 
-public struct SaveAllOutcome: Equatable, Sendable {
+package struct SaveAllOutcome: Equatable, Sendable {
     public let saved: Int
     public let failed: Int
 
-    public init(saved: Int, failed: Int) {
+    package init(saved: Int, failed: Int) {
         self.saved = saved
         self.failed = failed
     }
@@ -16,13 +16,13 @@ public struct SaveAllOutcome: Equatable, Sendable {
 }
 
 public enum SaveAll {
-    public static let maximumInFlight = 4
+    package static let maximumInFlight = 4
 
-    public static func unsaved(_ tracks: [Hit]) -> [Hit] {
+    package static func unsaved(_ tracks: [Hit]) -> [Hit] {
         tracks.filter { $0.kind == .track && $0.ownership == nil }
     }
 
-    public static func newTrack(_ track: Hit, from album: Hit) -> NewTrack {
+    package static func newTrack(_ track: Hit, from album: Hit) -> NewTrack {
         NewTrack(
             hit: Hit(
                 kind: track.kind,

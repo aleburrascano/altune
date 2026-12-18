@@ -10,8 +10,8 @@ public final class RowActions {
     @ObservationIgnored var originID: @MainActor () -> String?
     @ObservationIgnored private let signals: SearchSignals
 
-    public private(set) var saveFailure: String?
-    public private(set) var favoriteFailure: String?
+    package private(set) var saveFailure: String?
+    package private(set) var favoriteFailure: String?
     public private(set) var notice: String?
 
     @ObservationIgnored private let favorites: any FavoritesServer
@@ -77,7 +77,7 @@ public final class RowActions {
         )
     }
 
-    public func isFavorite(_ hit: Hit) -> Bool {
+    package func isFavorite(_ hit: Hit) -> Bool {
         guard !hit.favoriteKey.isEmpty, let favoriteEntries else { return false }
         return favoriteEntries.contains { $0.key == hit.favoriteKey }
     }
@@ -152,7 +152,7 @@ public final class RowActions {
         }
     }
 
-    public func canSave(_ hit: Hit) -> Bool {
+    package func canSave(_ hit: Hit) -> Bool {
         hit.saveState.isActionable && !busySaves.contains(Self.saveKey(hit))
     }
 
@@ -207,7 +207,7 @@ public final class RowActions {
         failure == .cancelled ? nil : failed(failure.reason)
     }
 
-    public static func saveKey(_ hit: Hit) -> String {
+    package static func saveKey(_ hit: Hit) -> String {
         hit.identityKey ?? hit.favoriteKey
     }
 }

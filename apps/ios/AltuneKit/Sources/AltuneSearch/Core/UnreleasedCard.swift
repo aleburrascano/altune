@@ -11,10 +11,10 @@ public enum UnreleasedCardState: Equatable, Sendable {
     case disabled
 }
 
-public enum UnreleasedCard {
-    public static let albumName = "UNRELEASED"
+package enum UnreleasedCard {
+    package static let albumName = "UNRELEASED"
 
-    public static func asHit(_ track: UnreleasedHit, artistName: String?) -> Hit {
+    package static func asHit(_ track: UnreleasedHit, artistName: String?) -> Hit {
         Hit(
             kind: .track,
             title: track.bestVersionTitle ?? track.title,

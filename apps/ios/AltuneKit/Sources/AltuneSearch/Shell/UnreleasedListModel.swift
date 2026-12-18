@@ -84,7 +84,7 @@ public final class UnreleasedListModel {
         pollTask = nil
     }
 
-    public func settled() async {
+    package func settled() async {
         await debounceTask?.value
         await fetchTask?.value
     }

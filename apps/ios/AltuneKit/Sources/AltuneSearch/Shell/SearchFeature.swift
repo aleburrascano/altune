@@ -7,7 +7,7 @@ public struct SearchServers: Sendable {
     public let favorites: any FavoritesServer
     public let library: any LibraryServer
 
-    public init(
+    package init(
         search: any SearchServer,
         detail: any DetailServer,
         favorites: any FavoritesServer,

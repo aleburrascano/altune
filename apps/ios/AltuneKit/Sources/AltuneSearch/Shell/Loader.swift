@@ -9,7 +9,7 @@ public final class Loader<Value: Sendable> {
 
     @ObservationIgnored private let fetch: @Sendable () async throws(RequestFailure) -> Value
 
-    public init(_ fetch: @escaping @Sendable () async throws(RequestFailure) -> Value) {
+    package init(_ fetch: @escaping @Sendable () async throws(RequestFailure) -> Value) {
         self.fetch = fetch
     }
 

@@ -38,7 +38,7 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
         }
     }
 
-    public init?(kind: HitKind) {
+    package init?(kind: HitKind) {
         switch kind {
         case .track:
             self = .track

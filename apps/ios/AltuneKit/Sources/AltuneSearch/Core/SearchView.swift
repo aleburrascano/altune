@@ -8,7 +8,7 @@ public enum SearchView: Equatable, Sendable {
     case empty
     case results
 
-    public init(query: String, pages: Load<[SearchPage]>) {
+    package init(query: String, pages: Load<[SearchPage]>) {
         guard SearchQuery.isSearchable(query) else {
             self = .idle
             return
@@ -28,7 +28,7 @@ public struct Correction: Equatable, Sendable {
     public let corrected: String
     public let original: String
 
-    public init?(page: SearchPage?) {
+    package init?(page: SearchPage?) {
         guard let corrected = page?.correctedQuery, !corrected.isEmpty,
             let original = page?.originalQuery, !original.isEmpty
         else { return nil }
@@ -55,7 +55,7 @@ extension SearchView {
 }
 
 extension Sequence where Element == SearchPage {
-    public var allResults: [Hit] {
+    package var allResults: [Hit] {
         flatMap(\.results)
     }
 }

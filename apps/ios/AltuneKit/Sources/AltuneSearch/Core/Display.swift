@@ -1,6 +1,6 @@
 import AltuneStrings
 
-public enum Format {
+package enum Format {
     private static let secondsPerMinute = 60
 
     public static func duration(seconds: Int) -> String {
@@ -15,7 +15,7 @@ public enum Format {
 }
 
 extension HitKind {
-    public var singularTitle: String {
+    package var singularTitle: String {
         switch self {
         case .track:
             return Strings.Search.Kind.Track.title
@@ -106,12 +106,12 @@ extension Hit {
         return parts.joined(separator: " · ")
     }
 
-    public var lineWithDuration: String {
+    package var lineWithDuration: String {
         guard let durationSeconds else { return line }
         return "\(line) · \(Format.duration(seconds: durationSeconds))"
     }
 
-    public func listID(at index: Int) -> String {
+    package func listID(at index: Int) -> String {
         let source = sources.first
         let identity = source?.externalID ?? "\(title)-\(index)"
         return "\(kind.rawValue)-\(source?.provider ?? "none")-\(identity)-\(index)"

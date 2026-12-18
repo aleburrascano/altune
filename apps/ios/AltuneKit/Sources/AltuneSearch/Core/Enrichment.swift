@@ -5,16 +5,16 @@ public struct EnrichmentLookup: Equatable, Sendable {
     public let kind: HitKind
     public let title: String
     public let subtitle: String?
-    public let mbid: String?
+    package let mbid: String?
 
-    public init(kind: HitKind, title: String, subtitle: String?, mbid: String?) {
+    package init(kind: HitKind, title: String, subtitle: String?, mbid: String?) {
         self.kind = kind
         self.title = title
         self.subtitle = subtitle
         self.mbid = mbid
     }
 
-    public init?(hit: Hit) {
+    package init?(hit: Hit) {
         guard hit.kind == .track || hit.kind == .album,
             !hit.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return nil }
@@ -25,10 +25,10 @@ public struct EnrichmentLookup: Equatable, Sendable {
 public struct Enrichment: Equatable, Sendable {
     public static let none = Enrichment(releaseYear: nil, deezerGuests: [])
 
-    public let releaseYear: Int?
-    public let deezerGuests: [String]
+    package let releaseYear: Int?
+    package let deezerGuests: [String]
 
-    public init(releaseYear: Int?, deezerGuests: [String]) {
+    package init(releaseYear: Int?, deezerGuests: [String]) {
         self.releaseYear = releaseYear
         self.deezerGuests = deezerGuests
     }
@@ -75,14 +75,14 @@ extension Hit {
 }
 
 public struct WrongAlbumReport: Equatable, Sendable {
-    public let eventID: String
-    public let occurredAt: Date
+    package let eventID: String
+    package let occurredAt: Date
     public let kind: HitKind
     public let provider: String?
-    public let externalID: String?
+    package let externalID: String?
     public let resultSignature: String?
 
-    public init(eventID: String, occurredAt: Date, hit: Hit) {
+    package init(eventID: String, occurredAt: Date, hit: Hit) {
         self.eventID = eventID
         self.occurredAt = occurredAt
         kind = hit.kind

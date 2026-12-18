@@ -45,7 +45,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public let saveHit: Hit
     public let geniusURL: URL?
 
-    public static let minimumGroupedVersions = 2
+    package static let minimumGroupedVersions = 2
 
     public init(_ hit: UnreleasedHit) {
         card = UnreleasedCard.state(for: hit, artistName: hit.artistName)
@@ -111,7 +111,7 @@ public struct LibraryRowValue: Equatable, Sendable, Identifiable {
     public let line: String
     public let status: String
 
-    public init(_ track: LibraryTrack) {
+    package init(_ track: LibraryTrack) {
         id = track.id
         title = track.title
         line = [track.artist, track.album].compactMap { $0 }.joined(separator: " · ")

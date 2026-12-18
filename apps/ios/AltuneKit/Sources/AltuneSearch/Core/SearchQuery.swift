@@ -2,10 +2,10 @@ import AltuneStrings
 import Foundation
 
 public enum SearchQuery {
-    public static let minimumLength = 2
-    public static let maximumLength = 200
-    public static let maximumWords = 32
-    public static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
+    package static let minimumLength = 2
+    package static let maximumLength = 200
+    package static let maximumWords = 32
+    package static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
 
     public static func isSearchable(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumLength

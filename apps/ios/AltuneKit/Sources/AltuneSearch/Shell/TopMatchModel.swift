@@ -13,7 +13,7 @@ public enum TopMatchOutcome: Equatable, Sendable {
 @MainActor
 @Observable
 public final class TopMatchModel {
-    public static let kinds: [HitKind] = [.artist, .track]
+    package static let kinds: [HitKind] = [.artist, .track]
 
     public private(set) var isSearching = false
     public private(set) var outcome: TopMatchOutcome?

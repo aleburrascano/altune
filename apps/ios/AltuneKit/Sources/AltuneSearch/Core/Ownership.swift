@@ -35,7 +35,7 @@ public enum SaveState: Equatable, Sendable {
         }
     }
 
-    public var isActionable: Bool {
+    package var isActionable: Bool {
         self == .add || self == .failed
     }
 
@@ -69,11 +69,11 @@ extension Hit {
         }
     }
 
-    public var isAcquiring: Bool {
+    package var isAcquiring: Bool {
         ownership?.status == .pending
     }
 
-    public var playableTrack: PlayTrack? {
+    package var playableTrack: PlayTrack? {
         guard let ownership, ownership.status == .ready else { return nil }
         return PlayTrack(
             trackID: ownership.trackID,
@@ -85,7 +85,7 @@ extension Hit {
         )
     }
 
-    public var canPlay: Bool {
+    package var canPlay: Bool {
         playableTrack != nil || (kind == .track && previewURL != nil)
     }
 
@@ -99,11 +99,11 @@ extension Hit {
 }
 
 extension Sequence where Element == Hit {
-    public var anyAcquiring: Bool {
+    package var anyAcquiring: Bool {
         contains { $0.isAcquiring }
     }
 
-    public var playableTracks: [PlayTrack] {
+    package var playableTracks: [PlayTrack] {
         compactMap(\.playableTrack)
     }
 }

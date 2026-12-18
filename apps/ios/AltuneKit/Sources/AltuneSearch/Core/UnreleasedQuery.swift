@@ -1,15 +1,15 @@
 import AltuneStrings
 import Foundation
 
-public enum UnreleasedQuery {
-    public static let maximumLength = 200
-    public static let railLimit = 20
-    public static let searchDebounceSeconds: TimeInterval = 0.25
-    public static let pendingPollSeconds: TimeInterval = 10
-    public static let pendingBudgetSeconds: TimeInterval = 180
-    public static let maximumPendingPolls = Int(pendingBudgetSeconds / pendingPollSeconds)
+package enum UnreleasedQuery {
+    package static let maximumLength = 200
+    package static let railLimit = 20
+    package static let searchDebounceSeconds: TimeInterval = 0.25
+    package static let pendingPollSeconds: TimeInterval = 10
+    package static let pendingBudgetSeconds: TimeInterval = 180
+    package static let maximumPendingPolls = Int(pendingBudgetSeconds / pendingPollSeconds)
 
-    public static func normalized(_ raw: String) -> String {
+    package static func normalized(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maximumLength)))
     }

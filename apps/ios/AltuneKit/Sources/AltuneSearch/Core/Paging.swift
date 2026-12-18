@@ -1,13 +1,13 @@
 import AltuneShared
 import AltuneStrings
 
-public struct NextPage: Equatable, Sendable {
+package struct NextPage: Equatable, Sendable {
     public let offset: Int
     public let searchID: String?
 
-    public static let pageSize = 20
-    public static let maximumPages = 25
-    public static let maximumOffset = 200
+    package static let pageSize = 20
+    package static let maximumPages = 25
+    package static let maximumOffset = 200
 
     public static func after(_ pages: [SearchPage]) -> NextPage? {
         guard let last = pages.last, last.hasMore, pages.count < maximumPages,
@@ -18,7 +18,7 @@ public struct NextPage: Equatable, Sendable {
         return NextPage(offset: offset, searchID: last.searchID)
     }
 
-    public static func firstRequest(query: String) -> SearchRequest {
+    package static func firstRequest(query: String) -> SearchRequest {
         SearchRequest(query: query, limit: pageSize)
     }
 
@@ -37,7 +37,7 @@ public enum ListView: Equatable, Sendable {
 }
 
 extension Load where Value == HitList {
-    public var listView: ListView {
+    package var listView: ListView {
         switch self {
         case .loading:
             return .loading

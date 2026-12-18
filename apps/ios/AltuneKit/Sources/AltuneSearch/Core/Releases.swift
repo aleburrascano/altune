@@ -34,7 +34,7 @@ public struct ReleaseSection: Equatable, Sendable, Identifiable {
 
     public var id: ReleaseGroup { group }
 
-    public init(group: ReleaseGroup, view: ListView) {
+    package init(group: ReleaseGroup, view: ListView) {
         self.group = group
         self.view = view
     }

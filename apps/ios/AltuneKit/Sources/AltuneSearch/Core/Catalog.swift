@@ -12,7 +12,7 @@ public struct Suggestion: Equatable, Sendable {
     public let text: String
     public let kind: SuggestionKind
 
-    public init(text: String, kind: SuggestionKind) {
+    package init(text: String, kind: SuggestionKind) {
         self.text = text
         self.kind = kind
     }
@@ -20,9 +20,9 @@ public struct Suggestion: Equatable, Sendable {
 
 public struct HistoryEntry: Equatable, Sendable {
     public let query: String
-    public let executedAt: String
+    package let executedAt: String
 
-    public init(query: String, executedAt: String) {
+    package init(query: String, executedAt: String) {
         self.query = query
         self.executedAt = executedAt
     }
@@ -37,7 +37,7 @@ public struct FavoriteEntry: Equatable, Sendable {
     public let source: HitSource?
     public let section: FavoriteSection?
 
-    public init(
+    package init(
         key: String,
         kind: HitKind,
         title: String,
@@ -60,7 +60,7 @@ public struct FavoriteList: Equatable, Sendable {
     public let entries: [FavoriteEntry]
     public let total: Int
 
-    public init(entries: [FavoriteEntry], total: Int) {
+    package init(entries: [FavoriteEntry], total: Int) {
         self.entries = entries
         self.total = total
     }
@@ -74,7 +74,7 @@ public struct FavoriteRef: Equatable, Sendable {
     public let source: HitSource?
     public let section: FavoriteSection?
 
-    public init(
+    package init(
         kind: HitKind,
         title: String,
         subtitle: String?,
@@ -90,7 +90,7 @@ public struct FavoriteRef: Equatable, Sendable {
         self.section = section ?? FavoriteSection(kind)
     }
 
-    public init(_ entry: FavoriteEntry) {
+    package init(_ entry: FavoriteEntry) {
         self.init(
             kind: entry.kind, title: entry.title, subtitle: entry.subtitle,
             imageURL: entry.imageURL, source: entry.source, section: entry.section)
@@ -111,7 +111,7 @@ public struct HitList: Equatable, Sendable {
     public let items: [Hit]
     public let outcome: ProviderOutcome
 
-    public init(items: [Hit], outcome: ProviderOutcome = .answered) {
+    package init(items: [Hit], outcome: ProviderOutcome = .answered) {
         self.items = items
         self.outcome = outcome
     }
@@ -121,7 +121,7 @@ public struct ArtistContent: Equatable, Sendable {
     public let topTracks: HitList
     public let albums: HitList
 
-    public init(topTracks: HitList, albums: HitList) {
+    package init(topTracks: HitList, albums: HitList) {
         self.topTracks = topTracks
         self.albums = albums
     }
@@ -132,7 +132,7 @@ public struct UnreleasedVersion: Equatable, Sendable {
     public let label: String?
     public let quality: String?
 
-    public init(title: String, label: String? = nil, quality: String? = nil) {
+    package init(title: String, label: String? = nil, quality: String? = nil) {
         self.title = title
         self.label = label
         self.quality = quality
@@ -144,18 +144,18 @@ public struct UnreleasedHit: Equatable, Sendable {
     public let title: String
     public let artistName: String?
     public let coverURL: URL?
-    public let releaseDate: String?
+    package let releaseDate: String?
     public let quality: String?
     public let versions: [UnreleasedVersion]
     public let openURL: URL?
-    public let openHost: String?
-    public let offStreaming: Bool
+    package let openHost: String?
+    package let offStreaming: Bool
     public let geniusURL: URL?
-    public let bestVersionTitle: String?
-    public let audioLinks: [HitSource]
-    public let ownership: Ownership?
+    package let bestVersionTitle: String?
+    package let audioLinks: [HitSource]
+    package let ownership: Ownership?
 
-    public init(
+    package init(
         identityKey: String,
         title: String,
         artistName: String? = nil,
@@ -187,7 +187,7 @@ public struct UnreleasedHit: Equatable, Sendable {
         self.offStreaming = offStreaming
     }
 
-    public var versionCount: Int {
+    package var versionCount: Int {
         versions.count
     }
 }
@@ -196,7 +196,7 @@ public struct UnreleasedList: Equatable, Sendable {
     public let items: [UnreleasedHit]
     public let isPending: Bool
 
-    public init(items: [UnreleasedHit], isPending: Bool) {
+    package init(items: [UnreleasedHit], isPending: Bool) {
         self.items = items
         self.isPending = isPending
     }
@@ -210,7 +210,7 @@ public struct LibraryTrack: Equatable, Sendable {
     public let durationSeconds: Int?
     public let status: OwnedStatus
 
-    public init(
+    package init(
         id: String,
         title: String,
         artist: String,
@@ -232,7 +232,7 @@ public struct LibraryTrackPage: Equatable, Sendable {
     public let total: Int
     public let hasMore: Bool
 
-    public init(items: [LibraryTrack], total: Int, hasMore: Bool) {
+    package init(items: [LibraryTrack], total: Int, hasMore: Bool) {
         self.items = items
         self.total = total
         self.hasMore = hasMore
@@ -243,7 +243,7 @@ public struct SavedTrack: Equatable, Sendable {
     public let id: String
     public let status: OwnedStatus
 
-    public init(id: String, status: OwnedStatus) {
+    package init(id: String, status: OwnedStatus) {
         self.id = id
         self.status = status
     }

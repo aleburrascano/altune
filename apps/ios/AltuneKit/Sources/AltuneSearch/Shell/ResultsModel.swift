@@ -12,7 +12,7 @@ public final class ResultsModel {
     }
 
     public let query: String
-    public private(set) var pages: Load<[SearchPage]> = .loading
+    package private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
     public let unreleased: Loader<[UnreleasedHit]>
@@ -42,7 +42,7 @@ public final class ResultsModel {
         SearchView(query: query, pages: pages)
     }
 
-    public var loadedPages: [SearchPage] {
+    package var loadedPages: [SearchPage] {
         pages.value ?? []
     }
 
@@ -119,7 +119,7 @@ public final class ResultsModel {
         followAcquisitions()
     }
 
-    public func resumePolling() {
+    package func resumePolling() {
         followAcquisitions()
     }
 
@@ -127,7 +127,7 @@ public final class ResultsModel {
         poll.stop()
     }
 
-    public func waitForPollingToEnd() async {
+    package func waitForPollingToEnd() async {
         await poll.finished()
     }
 

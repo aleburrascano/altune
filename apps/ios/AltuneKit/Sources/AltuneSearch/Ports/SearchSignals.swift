@@ -1,13 +1,13 @@
 import AltuneShared
 
-public struct ShownResult: Equatable, Sendable {
+package struct ShownResult: Equatable, Sendable {
     public let resultSignature: String?
     public let provider: String?
-    public let confidence: String?
-    public let externalID: String?
-    public let isTop: Bool
+    package let confidence: String?
+    package let externalID: String?
+    package let isTop: Bool
 
-    public init(
+    package init(
         resultSignature: String?,
         provider: String?,
         confidence: String?,
@@ -22,13 +22,13 @@ public struct ShownResult: Equatable, Sendable {
     }
 }
 
-public enum AddFailure: Equatable, Sendable {
+package enum AddFailure: Equatable, Sendable {
     case network
     case server
     case rejected
     case cancelled
 
-    public init(_ failure: RequestFailure) {
+    package init(_ failure: RequestFailure) {
         switch failure {
         case .offline, .timedOut, .refused(.timeout):
             self = .network
@@ -42,28 +42,28 @@ public enum AddFailure: Equatable, Sendable {
     }
 }
 
-public typealias SignalFinish = @MainActor @Sendable () -> Void
+package typealias SignalFinish = @MainActor @Sendable () -> Void
 
 public struct SearchSignals: Sendable {
-    public var resultsShown:
+    package var resultsShown:
         @MainActor @Sendable (_ searchID: String, _ results: [ShownResult]) -> Void
-    public var trackCreated: @MainActor @Sendable (_ key: String, _ trackID: String) -> Void
-    public var addFailed: @MainActor @Sendable (_ key: String, _ failure: AddFailure) -> Void
-    public var retryRequested: @MainActor @Sendable (_ trackID: String) -> Void
-    public var typedSearch: @MainActor @Sendable () -> Void
-    public var rowShowsAdded: @MainActor @Sendable (_ key: String) -> Void
-    public var suggestRequested: @MainActor @Sendable () -> Void
-    public var suggestionsShown: @MainActor @Sendable () -> Void
+    package var trackCreated: @MainActor @Sendable (_ key: String, _ trackID: String) -> Void
+    package var addFailed: @MainActor @Sendable (_ key: String, _ failure: AddFailure) -> Void
+    package var retryRequested: @MainActor @Sendable (_ trackID: String) -> Void
+    package var typedSearch: @MainActor @Sendable () -> Void
+    package var rowShowsAdded: @MainActor @Sendable (_ key: String) -> Void
+    package var suggestRequested: @MainActor @Sendable () -> Void
+    package var suggestionsShown: @MainActor @Sendable () -> Void
     public var suggestionPicked: @MainActor @Sendable (_ position: Int) -> Void
-    public var searchLeft: @MainActor @Sendable (_ searchID: String) -> Void
-    public var pageRequested: @MainActor @Sendable (_ searchID: String?) -> SignalFinish
-    public var historyRead: @MainActor @Sendable (_ reappeared: Int, _ afterClear: Bool) -> Void
-    public var rowShowsBusy: @MainActor @Sendable (_ key: String) -> Void
-    public var resultsListed:
+    package var searchLeft: @MainActor @Sendable (_ searchID: String) -> Void
+    package var pageRequested: @MainActor @Sendable (_ searchID: String?) -> SignalFinish
+    package var historyRead: @MainActor @Sendable (_ reappeared: Int, _ afterClear: Bool) -> Void
+    package var rowShowsBusy: @MainActor @Sendable (_ key: String) -> Void
+    package var resultsListed:
         @MainActor @Sendable (_ searchID: String, _ results: [ShownResult]) -> Void
-    public var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: String) -> Void
+    package var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: String) -> Void
 
-    public init(
+    package init(
         resultsShown: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
         trackCreated: @escaping @MainActor @Sendable (String, String) -> Void = { _, _ in },
         addFailed: @escaping @MainActor @Sendable (String, AddFailure) -> Void = { _, _ in },

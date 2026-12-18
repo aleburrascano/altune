@@ -12,7 +12,7 @@ public final class HitResolution {
         case ready(Hit)
     }
 
-    public static let lookupLimit = 20
+    package static let lookupLimit = 20
 
     public let target: DetailTarget
     public private(set) var phase = Phase.loading

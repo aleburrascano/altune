@@ -5,11 +5,11 @@ import Observation
 @MainActor
 @Observable
 public final class SearchModel {
-    public static let searchDebounceSeconds: TimeInterval = 0.3
-    public static let suggestionDebounceSeconds: TimeInterval = 0.12
+    package static let searchDebounceSeconds: TimeInterval = 0.3
+    package static let suggestionDebounceSeconds: TimeInterval = 0.12
 
     public private(set) var text = ""
-    public private(set) var committed = ""
+    package private(set) var committed = ""
     public private(set) var results: ResultsModel?
     public let recent: RecentSearchesModel
     public let rows: RowActions
@@ -90,11 +90,11 @@ public final class SearchModel {
         commit("")
     }
 
-    public func suggestionsSettled() async {
+    package func suggestionsSettled() async {
         await suggestionTask?.value
     }
 
-    public func settled() async {
+    package func settled() async {
         await commitTask?.value
         await suggestionTask?.value
         await resultsTask?.value

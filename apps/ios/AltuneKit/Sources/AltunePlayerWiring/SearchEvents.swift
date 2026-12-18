@@ -52,6 +52,10 @@ public final class SearchEvents {
         searches.hold(journey, key: "search")
     }
 
+    public func added(_ hit: Hit, journey: Journey<AddTappedStart>) {
+        added(key: RowActions.saveKey(hit), journey: journey)
+    }
+
     public func added(key: String, journey: Journey<AddTappedStart>) {
         let shown = recorder.companion(of: journey) { ClientEvent.beginAddTapped(env: $0) }
         adds.hold(

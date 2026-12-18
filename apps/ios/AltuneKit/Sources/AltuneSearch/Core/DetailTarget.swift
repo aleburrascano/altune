@@ -3,7 +3,7 @@ public enum DetailKind: String, Equatable, Hashable, Sendable {
     case album
     case artist
 
-    public var hitKind: HitKind {
+    package var hitKind: HitKind {
         switch self {
         case .track:
             return .track
@@ -14,7 +14,7 @@ public enum DetailKind: String, Equatable, Hashable, Sendable {
         }
     }
 
-    public var singularTitle: String {
+    package var singularTitle: String {
         hitKind.singularTitle
     }
 }
@@ -53,12 +53,12 @@ public struct DetailTarget: Equatable, Hashable, Sendable {
             searchID: searchID.flatMap { $0.isEmpty ? nil : $0 })
     }
 
-    public var isResolvable: Bool {
+    package var isResolvable: Bool {
         !source.provider.isEmpty && !source.externalID.isEmpty
             && SearchQuery.isSearchable(query)
     }
 
-    public func matches(_ hit: Hit) -> Bool {
+    package func matches(_ hit: Hit) -> Bool {
         hit.kind == kind.hitKind && hit.sources.contains(source)
     }
 }

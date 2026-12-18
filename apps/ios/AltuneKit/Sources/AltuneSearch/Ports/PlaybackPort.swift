@@ -9,7 +9,7 @@ public struct PlayTrack: Equatable, Sendable {
     public let resultSignature: String?
     public let searchID: String?
 
-    public init(
+    package init(
         trackID: String,
         title: String,
         artist: String?,

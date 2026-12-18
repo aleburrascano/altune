@@ -3,11 +3,11 @@ import AltuneShared
 public struct SearchRequest: Equatable, Sendable {
     public let query: String
     public let offset: Int
-    public let limit: Int
+    package let limit: Int
     public let searchID: String?
-    public let kinds: [HitKind]
+    package let kinds: [HitKind]
 
-    public init(
+    package init(
         query: String,
         offset: Int = 0,
         limit: Int,
@@ -26,7 +26,7 @@ public struct AlbumHint: Equatable, Sendable {
     public let title: String
     public let artist: String?
 
-    public init(title: String, artist: String?) {
+    package init(title: String, artist: String?) {
         self.title = title
         self.artist = artist
     }

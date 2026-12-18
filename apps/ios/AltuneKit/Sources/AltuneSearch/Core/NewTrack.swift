@@ -1,23 +1,23 @@
 import Foundation
 
 public struct NewTrack: Equatable, Sendable {
-    public static let maximumSources = 16
+    package static let maximumSources = 16
 
     public let title: String
     public let artist: String
     public let album: String?
     public let artworkURL: URL?
     public let durationSeconds: Int?
-    public let isrc: String?
-    public let genre: String?
+    package let isrc: String?
+    package let genre: String?
     public let year: Int?
-    public let trackNumber: Int?
-    public let mbid: String?
-    public let explicit: Bool?
-    public let featuredArtists: [String]
-    public let sources: [HitSource]
+    package let trackNumber: Int?
+    package let mbid: String?
+    package let explicit: Bool?
+    package let featuredArtists: [String]
+    package let sources: [HitSource]
 
-    public init(hit: Hit) {
+    package init(hit: Hit) {
         title = hit.title
         artist = hit.subtitle ?? ""
         album = hit.album

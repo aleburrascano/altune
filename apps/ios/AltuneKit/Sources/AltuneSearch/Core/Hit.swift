@@ -15,7 +15,7 @@ public enum OwnedStatus: Equatable, Sendable {
     case unknown
 }
 
-public enum RecordType: Equatable, Sendable {
+package enum RecordType: Equatable, Sendable {
     case album
     case single
     case extendedPlay
@@ -23,7 +23,7 @@ public enum RecordType: Equatable, Sendable {
     case unknown
 }
 
-public enum Confidence: String, Equatable, Sendable {
+package enum Confidence: String, Equatable, Sendable {
     case low
     case medium
     case high
@@ -31,19 +31,19 @@ public enum Confidence: String, Equatable, Sendable {
 
 public struct HitSource: Equatable, Hashable, Sendable {
     public let provider: String
-    public let externalID: String
+    package let externalID: String
 
-    public init(provider: String, externalID: String) {
+    package init(provider: String, externalID: String) {
         self.provider = provider
         self.externalID = externalID
     }
 }
 
-public struct Ownership: Equatable, Sendable {
+package struct Ownership: Equatable, Sendable {
     public let trackID: String
     public let status: OwnedStatus
 
-    public init(trackID: String, status: OwnedStatus) {
+    package init(trackID: String, status: OwnedStatus) {
         self.trackID = trackID
         self.status = status
     }
@@ -55,26 +55,26 @@ public struct Hit: Equatable, Sendable {
     public let subtitle: String?
     public let imageURL: URL?
     public let identityKey: String?
-    public let favoriteKey: String
-    public let sources: [HitSource]
+    package let favoriteKey: String
+    package let sources: [HitSource]
     public let year: Int?
     public let durationSeconds: Int?
-    public let explicit: Bool?
+    package let explicit: Bool?
     public let album: String?
-    public let isrc: String?
-    public let genre: String?
-    public let mbid: String?
-    public let trackNumber: Int?
-    public let previewURL: URL?
-    public let featuredArtists: [String]
+    package let isrc: String?
+    package let genre: String?
+    package let mbid: String?
+    package let trackNumber: Int?
+    package let previewURL: URL?
+    package let featuredArtists: [String]
     public let trackCount: Int?
-    public let recordType: RecordType
-    public let ownership: Ownership?
-    public let ownedCount: Int?
+    package let recordType: RecordType
+    package let ownership: Ownership?
+    package let ownedCount: Int?
     public let resultSignature: String?
-    public let confidence: Confidence?
+    package let confidence: Confidence?
 
-    public init(
+    package init(
         kind: HitKind,
         title: String,
         subtitle: String? = nil,
@@ -130,7 +130,7 @@ public struct HitSection: Equatable, Sendable {
     public let hasMore: Bool
     public let items: [Hit]
 
-    public init(kind: HitKind, hasMore: Bool, items: [Hit]) {
+    package init(kind: HitKind, hasMore: Bool, items: [Hit]) {
         self.kind = kind
         self.hasMore = hasMore
         self.items = items
@@ -144,13 +144,13 @@ public struct SearchPage: Equatable, Sendable {
     public let total: Int
     public let isPartial: Bool
     public let searchID: String?
-    public let correctedQuery: String?
-    public let originalQuery: String?
+    package let correctedQuery: String?
+    package let originalQuery: String?
     public let topResult: Hit?
     public let sections: [HitSection]
     public let results: [Hit]
 
-    public init(
+    package init(
         query: String,
         offset: Int = 0,
         hasMore: Bool = false,
