@@ -23,6 +23,7 @@ function impressionOf(hit: Hit): ImpressionHit {
 export function useImpressions(
   page: SearchPage | undefined,
   query: string,
+  shownFilter: string,
 ): RefObject<HTMLDivElement> {
   const telemetry = useTelemetry();
   const container = useRef<HTMLDivElement>(null);
@@ -64,7 +65,7 @@ export function useImpressions(
     return () => {
       observer.disconnect();
     };
-  });
+  }, [page, query, shownFilter, telemetry]);
 
   return container;
 }
