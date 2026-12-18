@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-export name="dashboard typecheck, lint, test and bundle budget"
+export name="dashboard typecheck, lint, bundle budget and the tests a change affects (every test on main)"
 export tiers="ci"
-export inputs="apps/dashboard biome.json sgconfig.yml tools/ast-grep/rules mise.toml scripts/check/mise-run.sh"
+export inputs="apps/dashboard biome.json sgconfig.yml tools/ast-grep/rules mise.toml scripts/check/mise-run.sh scripts/check/vitest-affected.sh"
+export narrowed="1"
 export needs="npm"
 export deps="apps/dashboard"
 . "${CHECK_ROOT:?}/scripts/check/lib.sh"
@@ -14,7 +15,7 @@ heavy npx tsc --noEmit --incremental --tsBuildInfoFile "$cache_dir/tsc-dashboard
 p_tsc=$!
 heavy npm run --silent lint >"$out/lint.log" 2>&1 &
 p_lint=$!
-heavy npm run --silent test >"$out/test.log" 2>&1 &
+bash "$CHECK_ROOT/scripts/check/vitest-affected.sh" apps/dashboard >"$out/test.log" 2>&1 &
 p_test=$!
 heavy npx vite build --outDir "$out/dist" --emptyOutDir >"$out/build.log" 2>&1 &
 p_build=$!
@@ -28,4 +29,5 @@ for step in "typecheck:$p_tsc" "lint:$p_lint" "test:$p_test" "build:$p_build"; d
   fi
 done
 [ "$rc" = 0 ] || exit "$rc"
+sed -n '/^selected: /p' "$out/test.log"
 node scripts/size.mjs "$out/dist"
