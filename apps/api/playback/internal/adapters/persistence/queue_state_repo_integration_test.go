@@ -103,12 +103,12 @@ func stateAt(userId sharedids.UserId, positionMs int64, at time.Time) *domain.Qu
 	}
 }
 
-func TestDeleteForUser_MissingRowIsNotAnError(t *testing.T) {
+func TestEraseForUser_MissingRowIsNotAnError(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
 
-	if err := repo.DeleteForUser(t.Context(), sharedids.NewUserId(sharedids.Real())); err != nil {
+	if err := repo.EraseForUser(t.Context(), sharedids.NewUserId(sharedids.Real())); err != nil {
 		t.Fatalf("deleting a user with no stored state must be a no-op, got: %v", err)
 	}
 }
@@ -214,10 +214,10 @@ func TestUpsert_SaveDelayedPastAnErasureDoesNotResurrectIt(t *testing.T) {
 	}()
 
 	awaitWriteStarted(t, delayed)
-	forgetErr := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).DeleteForUser(ctx, userId)
+	forgetErr := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).EraseForUser(ctx, userId)
 	held.Release()
 	if forgetErr != nil {
-		t.Fatalf("DeleteForUser: %v", forgetErr)
+		t.Fatalf("EraseForUser: %v", forgetErr)
 	}
 
 	if err := <-done; !errors.Is(err, domain.ErrStaleQueueWrite) {
@@ -246,8 +246,8 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 
 	erasure := dbtest.TxOn(t.Context(), t, pool)
 	erasingRepo := newQueueStateRepo(t, erasure, silentQueueStateMetrics{}, clock.Now)
-	if err := erasingRepo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser(holding the row): %v", err)
+	if err := erasingRepo.EraseForUser(ctx, userId); err != nil {
+		t.Fatalf("EraseForUser(holding the row): %v", err)
 	}
 
 	done := make(chan error, 1)
@@ -273,7 +273,7 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	}
 }
 
-func TestDeleteForUser_ReapsRowsErasedPastTheReapAge(t *testing.T) {
+func TestEraseForUser_ReapsRowsErasedPastTheReapAge(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
@@ -289,8 +289,8 @@ func TestDeleteForUser_ReapsRowsErasedPastTheReapAge(t *testing.T) {
 		t.Fatalf("seed a long-erased row: %v", err)
 	}
 
-	if err := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now).DeleteForUser(ctx, erasingNow); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now).EraseForUser(ctx, erasingNow); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 
 	var remaining int
@@ -316,8 +316,8 @@ func TestUpsert_SaveHandledAfterAnErasureStillApplies(t *testing.T) {
 	if err := repo.Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
 		t.Fatalf("Upsert(before the erasure): %v", err)
 	}
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := repo.EraseForUser(ctx, userId); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 	awaitErasureOlderThan(t, ctx, pool, userId, defaultQueueStateOpTimeout)
 
@@ -368,10 +368,10 @@ func TestUpdatePosition_DelayedPastAnErasureDoesNotRecreateTheRow(t *testing.T) 
 	}()
 
 	awaitWriteStarted(t, delayed)
-	forgetErr := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).DeleteForUser(ctx, userId)
+	forgetErr := newQueueStateRepo(t, wide, silentQueueStateMetrics{}, clock.Now).EraseForUser(ctx, userId)
 	held.Release()
 	if forgetErr != nil {
-		t.Fatalf("DeleteForUser: %v", forgetErr)
+		t.Fatalf("EraseForUser: %v", forgetErr)
 	}
 
 	if err := <-done; !errors.Is(err, domain.ErrQueuePositionMismatch) {
@@ -414,7 +414,7 @@ func TestUpsert_NoSourceStoresNullAndReadsBackEmpty(t *testing.T) {
 	}
 }
 
-func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
+func TestEraseForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
@@ -436,8 +436,8 @@ func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 	if err := repo.Upsert(ctx, populated); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := repo.EraseForUser(ctx, userId); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 
 	var got domain.QueueState

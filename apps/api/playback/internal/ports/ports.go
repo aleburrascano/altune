@@ -13,8 +13,8 @@ type QueueStateRepository interface {
 	Upsert(ctx context.Context, state *domain.QueueState) error
 	UpdatePosition(ctx context.Context, position *domain.QueuePosition) error
 	GetForUser(ctx context.Context, userId ids.UserId) (*domain.QueueState, error)
-	DeleteForUser(ctx context.Context, userId ids.UserId) error
-	DeleteForUsers(ctx context.Context, userIds []ids.UserId) error
+	EraseForUser(ctx context.Context, userId ids.UserId) error
+	EraseForUsers(ctx context.Context, userIds []ids.UserId) error
 }
 
 type QueueStateMetrics interface {

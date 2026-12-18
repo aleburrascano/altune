@@ -77,11 +77,11 @@ type undeletableQueueRepo struct {
 	Err error
 }
 
-func (r *undeletableQueueRepo) DeleteForUser(_ context.Context, _ ids.UserId) error {
+func (r *undeletableQueueRepo) EraseForUser(_ context.Context, _ ids.UserId) error {
 	return r.Err
 }
 
-func (r *undeletableQueueRepo) DeleteForUsers(_ context.Context, _ []ids.UserId) error {
+func (r *undeletableQueueRepo) EraseForUsers(_ context.Context, _ []ids.UserId) error {
 	return r.Err
 }
 

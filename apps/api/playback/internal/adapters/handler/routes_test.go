@@ -48,12 +48,12 @@ func (r *recordingRepo) GetForUser(_ context.Context, _ ids.UserId) (*domain.Que
 	return r.saved, nil
 }
 
-func (r *recordingRepo) DeleteForUser(_ context.Context, _ ids.UserId) error {
+func (r *recordingRepo) EraseForUser(_ context.Context, _ ids.UserId) error {
 	r.saved = nil
 	return nil
 }
 
-func (r *recordingRepo) DeleteForUsers(_ context.Context, _ []ids.UserId) error {
+func (r *recordingRepo) EraseForUsers(_ context.Context, _ []ids.UserId) error {
 	r.saved = nil
 	return nil
 }

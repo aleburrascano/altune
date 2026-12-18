@@ -237,7 +237,7 @@ type failingOwnersQueueRepo struct {
 	attempts map[ids.UserId]int
 }
 
-func (r *failingOwnersQueueRepo) DeleteForUsers(ctx context.Context, userIds []ids.UserId) error {
+func (r *failingOwnersQueueRepo) EraseForUsers(ctx context.Context, userIds []ids.UserId) error {
 	for _, userId := range userIds {
 		if r.attempts != nil {
 			r.attempts[userId]++
@@ -248,7 +248,7 @@ func (r *failingOwnersQueueRepo) DeleteForUsers(ctx context.Context, userIds []i
 			return err
 		}
 	}
-	return errtest.Surface(r.QueueStateRepo.DeleteForUsers(ctx, userIds))
+	return errtest.Surface(r.QueueStateRepo.EraseForUsers(ctx, userIds))
 }
 
 type endlessListing struct {
@@ -294,9 +294,9 @@ type countingEraseRepo struct {
 	batches int
 }
 
-func (r *countingEraseRepo) DeleteForUsers(ctx context.Context, userIds []ids.UserId) error {
+func (r *countingEraseRepo) EraseForUsers(ctx context.Context, userIds []ids.UserId) error {
 	r.batches++
-	return errtest.Surface(r.QueueStateRepo.DeleteForUsers(ctx, userIds))
+	return errtest.Surface(r.QueueStateRepo.EraseForUsers(ctx, userIds))
 }
 
 func TestErasureSweeper_ErasesEachPageWithOneStatement(t *testing.T) {
@@ -444,7 +444,7 @@ type stallingEraseRepo struct {
 	*memory.QueueStateRepo
 }
 
-func (stallingEraseRepo) DeleteForUsers(ctx context.Context, _ []ids.UserId) error {
+func (stallingEraseRepo) EraseForUsers(ctx context.Context, _ []ids.UserId) error {
 	<-ctx.Done()
 	return fmt.Errorf("delete queue state: %w", ctx.Err())
 }

@@ -232,11 +232,11 @@ func (r *PostgresQueueStateRepository) GetForUser(
 	return state, err
 }
 
-func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId ids.UserId) error {
-	return r.DeleteForUsers(ctx, []ids.UserId{userId})
+func (r *PostgresQueueStateRepository) EraseForUser(ctx context.Context, userId ids.UserId) error {
+	return r.EraseForUsers(ctx, []ids.UserId{userId})
 }
 
-func (r *PostgresQueueStateRepository) DeleteForUsers(ctx context.Context, userIds []ids.UserId) error {
+func (r *PostgresQueueStateRepository) EraseForUsers(ctx context.Context, userIds []ids.UserId) error {
 	if len(userIds) == 0 {
 		return nil
 	}

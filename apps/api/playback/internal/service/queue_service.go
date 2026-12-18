@@ -32,7 +32,7 @@ func NewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayin
 }
 
 func (s *QueueService) Forget(ctx context.Context, userId ids.UserId) error {
-	if err := s.repo.DeleteForUser(ctx, userId); err != nil {
+	if err := s.repo.EraseForUser(ctx, userId); err != nil {
 		return err
 	}
 	auditQueueStateForgotten(ctx, userId, forgetTriggerSelf)
@@ -40,7 +40,7 @@ func (s *QueueService) Forget(ctx context.Context, userId ids.UserId) error {
 }
 
 func (s *QueueService) ForgetDeletedAccounts(ctx context.Context, userIds []ids.UserId) error {
-	if err := s.repo.DeleteForUsers(ctx, userIds); err != nil {
+	if err := s.repo.EraseForUsers(ctx, userIds); err != nil {
 		return err
 	}
 	for _, userId := range userIds {

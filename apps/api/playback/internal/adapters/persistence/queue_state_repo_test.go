@@ -190,14 +190,14 @@ func TestGetForUser_Timeout_IncrementsMetric(t *testing.T) {
 	}
 }
 
-func TestDeleteForUser_ClientCancel_RecordsNoTimeout(t *testing.T) {
+func TestEraseForUser_ClientCancel_RecordsNoTimeout(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := newQueueStateRepo(t, timingOutQuerier{}, m, clock.Now)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if err := repo.DeleteForUser(ctx, testUser()); err == nil {
+	if err := repo.EraseForUser(ctx, testUser()); err == nil {
 		t.Fatal("precondition: a canceled context must surface an error")
 	}
 	if m.queueStateOpTimedOut != 0 {
@@ -267,8 +267,8 @@ func TestQueueStateOp_Deadline(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			q := &deadlineQuerier{}
-			if err := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).DeleteForUser(t.Context(), testUser()); err != nil {
-				t.Fatalf("DeleteForUser: %v", err)
+			if err := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).EraseForUser(t.Context(), testUser()); err != nil {
+				t.Fatalf("EraseForUser: %v", err)
 			}
 			if q.left > tt.want || q.left < tt.want-time.Second {
 				t.Errorf("the database call had %s left, want its deadline %s away", q.left, tt.want)
@@ -507,7 +507,7 @@ var queueStateOps = []struct {
 		return err
 	}},
 	{op: "delete_for_user", call: func(t *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
-		return repo.DeleteForUser(t.Context(), user)
+		return repo.EraseForUser(t.Context(), user)
 	}},
 }
 
@@ -548,7 +548,7 @@ func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 			repo := newQueueStateRepo(t, timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			if err := repo.DeleteForUser(ctx, testUser()); !errors.Is(err, context.Canceled) {
+			if err := repo.EraseForUser(ctx, testUser()); !errors.Is(err, context.Canceled) {
 				t.Fatalf("precondition: err = %v, want context.Canceled", err)
 			}
 		}},
@@ -618,8 +618,8 @@ func failingRepo(t *testing.T, err error) ports.QueueStateRepository {
 	return newQueueStateRepo(t, erroringQuerier{err: err}, silentQueueStateMetrics{}, clock.Now)
 }
 
-func TestDeleteForUser_DeadlineExceeded_IsUnavailable(t *testing.T) {
-	err := failingRepo(t, context.DeadlineExceeded).DeleteForUser(t.Context(), testUser())
+func TestEraseForUser_DeadlineExceeded_IsUnavailable(t *testing.T) {
+	err := failingRepo(t, context.DeadlineExceeded).EraseForUser(t.Context(), testUser())
 
 	if !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("err = %v, want ErrQueueStateUnavailable", err)
@@ -645,7 +645,7 @@ func TestQueueStateOp_TransientClassification(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := failingRepo(t, tc.err).DeleteForUser(t.Context(), testUser())
+			err := failingRepo(t, tc.err).EraseForUser(t.Context(), testUser())
 			if got := errors.Is(err, domain.ErrQueueStateUnavailable); got != tc.want {
 				t.Fatalf("unavailable = %v, want %v (err %v)", got, tc.want, err)
 			}
@@ -828,7 +828,7 @@ func ownerScanDeadline(t *testing.T) time.Duration {
 func requestDeadline(t *testing.T) time.Duration {
 	t.Helper()
 	q := &deadlineQuerier{}
-	_ = newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).DeleteForUser(t.Context(), testUser())
+	_ = newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).EraseForUser(t.Context(), testUser())
 	return q.left
 }
 

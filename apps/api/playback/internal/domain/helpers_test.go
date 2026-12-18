@@ -60,11 +60,11 @@ func (s *storeSpy) GetForUser(context.Context, ids.UserId) (*domain.QueueState, 
 	return s.stored, nil
 }
 
-func (s *storeSpy) DeleteForUser(context.Context, ids.UserId) error {
+func (s *storeSpy) EraseForUser(context.Context, ids.UserId) error {
 	return nil
 }
 
-func (s *storeSpy) DeleteForUsers(context.Context, []ids.UserId) error {
+func (s *storeSpy) EraseForUsers(context.Context, []ids.UserId) error {
 	return nil
 }
 

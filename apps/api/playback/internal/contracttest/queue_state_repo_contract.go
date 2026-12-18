@@ -208,8 +208,8 @@ func contractDeleteIsIdempotent(t *testing.T, s QueueStateSubject) {
 	}
 
 	for range 2 {
-		if err := s.Repo.DeleteForUser(t.Context(), user); err != nil {
-			t.Fatalf("DeleteForUser: %v", err)
+		if err := s.Repo.EraseForUser(t.Context(), user); err != nil {
+			t.Fatalf("EraseForUser: %v", err)
 		}
 	}
 	_, err := s.Repo.GetForUser(t.Context(), user)
@@ -221,8 +221,8 @@ func contractDeleteIsIdempotent(t *testing.T, s QueueStateSubject) {
 
 func contractSaveBeforeForgetStaysGone(t *testing.T, s QueueStateSubject) {
 	user := newUser(t, s)
-	if err := s.Repo.DeleteForUser(t.Context(), user); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := s.Repo.EraseForUser(t.Context(), user); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 
 	err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now().Add(-savedBeforeForget), aTrack(), aTrack()))
@@ -245,8 +245,8 @@ func contractUsersAreIsolated(t *testing.T, s QueueStateSubject) {
 	if _, err := s.Repo.GetForUser(t.Context(), theirs); !errors.Is(err, domain.ErrQueueStateNotFound) {
 		t.Fatalf("another user's GetForUser = %v, want ErrQueueStateNotFound", err)
 	}
-	if err := s.Repo.DeleteForUser(t.Context(), theirs); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := s.Repo.EraseForUser(t.Context(), theirs); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 	if _, err := s.Repo.GetForUser(t.Context(), mine); err != nil {
 		t.Fatalf("deleting another user's state removed mine: %v", err)
@@ -255,8 +255,8 @@ func contractUsersAreIsolated(t *testing.T, s QueueStateSubject) {
 
 func contractSaveInsideTheEraseGraceIsRefused(t *testing.T, s QueueStateSubject) {
 	user := newUser(t, s)
-	if err := s.Repo.DeleteForUser(t.Context(), user); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := s.Repo.EraseForUser(t.Context(), user); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 	s.AgeErasure(t, user, erasureSaveGrace-graceMargin)
 
@@ -273,8 +273,8 @@ func contractSaveInsideTheEraseGraceIsRefused(t *testing.T, s QueueStateSubject)
 
 func contractSaveAfterTheEraseGraceApplies(t *testing.T, s QueueStateSubject) {
 	user := newUser(t, s)
-	if err := s.Repo.DeleteForUser(t.Context(), user); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
+	if err := s.Repo.EraseForUser(t.Context(), user); err != nil {
+		t.Fatalf("EraseForUser: %v", err)
 	}
 	s.AgeErasure(t, user, erasureSaveGrace+graceMargin)
 	want := stateOf(t, user, s.Now(), aTrack(), aTrack())
@@ -296,8 +296,8 @@ func contractBatchEraseErasesEachOwner(t *testing.T, s QueueStateSubject) {
 		}
 	}
 
-	if err := s.Repo.DeleteForUsers(t.Context(), []ids.UserId{first, second, first}); err != nil {
-		t.Fatalf("DeleteForUsers: %v", err)
+	if err := s.Repo.EraseForUsers(t.Context(), []ids.UserId{first, second, first}); err != nil {
+		t.Fatalf("EraseForUsers: %v", err)
 	}
 
 	for _, user := range []ids.UserId{first, second} {
@@ -315,7 +315,7 @@ func contractBatchEraseErasesEachOwner(t *testing.T, s QueueStateSubject) {
 }
 
 func contractEmptyBatchEraseIsFine(t *testing.T, s QueueStateSubject) {
-	if err := s.Repo.DeleteForUsers(t.Context(), nil); err != nil {
-		t.Fatalf("DeleteForUsers(none) = %v, want nil", err)
+	if err := s.Repo.EraseForUsers(t.Context(), nil); err != nil {
+		t.Fatalf("EraseForUsers(none) = %v, want nil", err)
 	}
 }
