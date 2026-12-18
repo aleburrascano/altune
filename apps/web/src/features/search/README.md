@@ -1,6 +1,6 @@
 `search` turns what a person types into music they can save, favourite or play.
 
-Until ticket #4481 splits it, the module also serves the start page, the Favourites page and the button the library's featuring page shows when nothing in the library features an artist.
+The module also serves the start page, the Favourites page and the button the library's featuring page shows when nothing in the library features an artist. Search stays one module: ticket #4481 builds "Find music" and "View an artist's discography" as parts inside it, not as new modules.
 
 ## Use
 
