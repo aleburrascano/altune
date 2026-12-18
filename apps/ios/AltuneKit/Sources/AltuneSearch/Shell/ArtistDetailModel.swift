@@ -78,11 +78,8 @@ public final class ArtistDetailModel {
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
         if library == nil, let identityKey = hit.identityKey {
-            let fetch: @Sendable () async throws(RequestFailure) -> LibraryTrackPage = {
-                try await detail.libraryTracks(.artist(identityKey: identityKey))
-            }
-            library = Loader(
-                signals: signals, work: .refreshArtistLibrary, about: identityKey, fetch)
+            library = .libraryTracks(
+                .artist(identityKey: identityKey), from: detail, signals: signals)
         }
         async let released: Void = unreleased?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()

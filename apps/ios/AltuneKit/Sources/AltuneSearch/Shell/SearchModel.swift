@@ -122,7 +122,7 @@ public final class SearchModel {
     private func scheduleCommit() {
         commitTask?.cancel()
         commitTask = Task { [weak self, clock] in
-            guard await Self.pause(clock, Self.searchDebounceSeconds) else { return }
+            guard await clock.pause(seconds: Self.searchDebounceSeconds) else { return }
             self?.commitTypedText()
         }
     }
@@ -147,18 +147,12 @@ public final class SearchModel {
             return
         }
         suggestionTask = Task { [weak self, search, clock, signals] in
-            guard await Self.pause(clock, Self.suggestionDebounceSeconds) else { return }
+            guard await clock.pause(seconds: Self.suggestionDebounceSeconds) else { return }
             signals.suggestRequested()
             let found = (try? await search.suggest(query)) ?? []
             guard !Task.isCancelled else { return }
             self?.fetchedSuggestions = found
             if !found.isEmpty { signals.suggestionsShown() }
         }
-    }
-
-    private static func pause(_ clock: any WallClock, _ seconds: TimeInterval) async -> Bool {
-        let deadline = clock.now().addingTimeInterval(seconds)
-        guard (try? await clock.sleep(until: deadline)) != nil else { return false }
-        return !Task.isCancelled
     }
 }

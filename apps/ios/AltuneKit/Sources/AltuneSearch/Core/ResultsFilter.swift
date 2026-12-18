@@ -15,11 +15,11 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
         case .all:
             return Strings.Search.Filter.All.title
         case .track:
-            return Strings.Library.Chip.Tracks.title
+            return HitKind.track.pluralTitle
         case .album:
-            return Strings.Library.Chip.Albums.title
+            return HitKind.album.pluralTitle
         case .artist:
-            return Strings.Library.Chip.Artists.title
+            return HitKind.artist.pluralTitle
         case .unreleased:
             return Strings.Search.Unreleased.title
         }

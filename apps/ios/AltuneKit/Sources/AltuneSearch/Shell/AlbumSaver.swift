@@ -17,7 +17,7 @@ public final class AlbumSaver {
     }
 
     public func saveAll(_ tracks: [Hit], from album: Hit) async {
-        let batch = SaveAll.unsaved(tracks).map { SaveAll.newTrack($0, from: album) }
+        let batch = SaveAll.unsaved(tracks).map { NewTrack(hit: $0, from: album) }
         guard !isSaving, !batch.isEmpty else { return }
         isSaving = true
         message = nil

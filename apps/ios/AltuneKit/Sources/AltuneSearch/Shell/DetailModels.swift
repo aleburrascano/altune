@@ -154,25 +154,14 @@ public final class AlbumDetailModel {
                 try await detail.albumTracks(of: source, hint: hint)
             }
         tracks = loader
-        library =
-            library
-            ?? Self.libraryLoader(identityKey: hit.identityKey, detail: detail, signals: signals)
+        if library == nil, let identityKey = hit.identityKey {
+            library = .libraryTracks(
+                .album(identityKey: identityKey), from: detail, signals: signals)
+        }
         async let list: Void = loader.loadIfNeeded()
         async let owned: Void = library?.loadIfNeeded() ?? ()
         async let extras: Void = enrichment.load(for: hit)
         _ = await (list, owned, extras)
-    }
-
-    private static func libraryLoader(
-        identityKey: String?,
-        detail: any DetailServer,
-        signals: SearchSignals
-    ) -> Loader<LibraryTrackPage>? {
-        guard let identityKey else { return nil }
-        return Loader(signals: signals, work: .refreshAlbumLibrary, about: identityKey) {
-            () async throws(RequestFailure) -> LibraryTrackPage in
-            try await detail.libraryTracks(.album(identityKey: identityKey))
-        }
     }
 
     private func followAcquisitions() {

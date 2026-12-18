@@ -58,6 +58,22 @@ public final class Loader<Value: Sendable> {
     }
 }
 
+extension Loader where Value == LibraryTrackPage {
+    static func libraryTracks(
+        _ filter: LibraryFilter, from detail: any DetailServer, signals: SearchSignals
+    ) -> Loader<LibraryTrackPage> {
+        let (work, key): (SearchWork, String) =
+            switch filter {
+            case .album(let identityKey): (.refreshAlbumLibrary, identityKey)
+            case .artist(let identityKey): (.refreshArtistLibrary, identityKey)
+            }
+        return Loader(signals: signals, work: work, about: key) {
+            () async throws(RequestFailure) -> LibraryTrackPage in
+            try await detail.libraryTracks(filter)
+        }
+    }
+}
+
 @MainActor
 final class AcquisitionPoll {
     static let interval: TimeInterval = 5
@@ -79,8 +95,7 @@ final class AcquisitionPoll {
         task = Task { [weak self, clock] in
             var looks = 0
             while !Task.isCancelled, isAcquiring(), looks < Self.maximumLooks {
-                let deadline = clock.now().addingTimeInterval(Self.interval)
-                guard (try? await clock.sleep(until: deadline)) != nil else { return }
+                guard await clock.pause(seconds: Self.interval) else { return }
                 await refresh()
                 looks += 1
             }

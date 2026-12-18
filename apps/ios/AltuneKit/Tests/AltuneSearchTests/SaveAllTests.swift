@@ -31,8 +31,8 @@ struct SaveAllCoreTests {
             kind: .track, title: "Digital Love", subtitle: "Daft Punk",
             imageURL: URL(string: "https://img.test/t.jpg"), year: 2002, album: "Single")
 
-        let filled = SaveAll.newTrack(bare, from: album)
-        let kept = SaveAll.newTrack(own, from: album)
+        let filled = NewTrack(hit: bare, from: album)
+        let kept = NewTrack(hit: own, from: album)
 
         #expect(filled.album == "Discovery")
         #expect(filled.artworkURL == URL(string: "https://img.test/a.jpg"))

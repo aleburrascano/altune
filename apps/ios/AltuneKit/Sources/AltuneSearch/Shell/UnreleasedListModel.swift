@@ -67,7 +67,7 @@ public final class UnreleasedListModel {
         text = newText
         debounceTask?.cancel()
         debounceTask = Task { [weak self, clock] in
-            guard await Self.pause(clock, UnreleasedQuery.searchDebounceSeconds) else { return }
+            guard await clock.pause(seconds: UnreleasedQuery.searchDebounceSeconds) else { return }
             self?.commit(UnreleasedQuery.normalized(newText))
         }
     }
@@ -145,16 +145,10 @@ public final class UnreleasedListModel {
         pollTask = nil
         guard isStillFinding else { return }
         pollTask = Task { [weak self, clock] in
-            guard await Self.pause(clock, UnreleasedQuery.pendingPollSeconds) else { return }
+            guard await clock.pause(seconds: UnreleasedQuery.pendingPollSeconds) else { return }
             guard let self else { return }
             pendingPolls += 1
             await fetch()
         }
-    }
-
-    private static func pause(_ clock: any WallClock, _ seconds: TimeInterval) async -> Bool {
-        let deadline = clock.now().addingTimeInterval(seconds)
-        guard (try? await clock.sleep(until: deadline)) != nil else { return false }
-        return !Task.isCancelled
     }
 }
