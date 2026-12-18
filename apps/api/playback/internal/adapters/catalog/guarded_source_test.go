@@ -159,19 +159,19 @@ func TestNewGuardedSource_RequiresItsSourceMetricsClockAndTimeout(t *testing.T) 
 		"track source": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Metrics: noopEnrichmentMetrics{}, Clock: sharedclock.Now, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
-		}, ports.ErrCollaboratorRequired},
+		}, domain.ErrCollaboratorRequired},
 		"metrics": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Clock: sharedclock.Now, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
-		}, ports.ErrCollaboratorRequired},
+		}, domain.ErrCollaboratorRequired},
 		"clock": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Metrics: noopEnrichmentMetrics{}, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
-		}, ports.ErrCollaboratorRequired},
+		}, domain.ErrCollaboratorRequired},
 		"timeout": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Metrics: noopEnrichmentMetrics{}, Clock: sharedclock.Now})
 			return errtest.Surface(err)
-		}, guardedcatalog.ErrInvalidTimeout},
+		}, domain.ErrInvalidSetting},
 	}
 	for name, tt := range cases {
 		t.Run(name, func(t *testing.T) {

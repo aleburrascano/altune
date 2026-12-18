@@ -329,7 +329,7 @@ func TestNewQueueService_RefusesAMissingCollaborator(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			svc, err := service.NewQueueService(tc.repo, tc.nowPlaying, tc.now)
 
-			if !errors.Is(err, ports.ErrCollaboratorRequired) || svc != nil {
+			if !errors.Is(err, domain.ErrCollaboratorRequired) || svc != nil {
 				t.Fatalf("NewQueueService(%s) = (%v, %v), want ErrCollaboratorRequired and no service", name, svc, err)
 			}
 			if !strings.Contains(err.Error(), "NewQueueService") {

@@ -749,7 +749,7 @@ func TestNewPostgresQueueStateRepository_RefusesAMissingCollaborator(t *testing.
 	}
 	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {
-			if err := build(); !errors.Is(err, ports.ErrCollaboratorRequired) {
+			if err := build(); !errors.Is(err, domain.ErrCollaboratorRequired) {
 				t.Fatalf("a missing %s = %v, want ErrCollaboratorRequired", name, err)
 			}
 		})
@@ -759,7 +759,7 @@ func TestNewPostgresQueueStateRepository_RefusesAMissingCollaborator(t *testing.
 func TestNewPostgresDeletedIdentityRepository_RefusesAMissingDatabase(t *testing.T) {
 	repo, err := persistence.NewPostgresDeletedIdentityRepository(nil)
 
-	if !errors.Is(err, ports.ErrCollaboratorRequired) || repo != nil {
+	if !errors.Is(err, domain.ErrCollaboratorRequired) || repo != nil {
 		t.Fatalf("NewPostgresDeletedIdentityRepository(nil) = (%v, %v), want ErrCollaboratorRequired and no repo", repo, err)
 	}
 }

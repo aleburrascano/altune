@@ -42,20 +42,18 @@ type ErasureSweeperDeps struct {
 	RunBudget  time.Duration
 }
 
-var ErrInvalidRunBudget = errors.New("the erasure run budget must be positive")
-
 func NewErasureSweeper(d ErasureSweeperDeps) (*ErasureSweeper, error) {
 	switch {
 	case d.Identities == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the identity lister: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the identity lister: %w", domain.ErrCollaboratorRequired)
 	case d.Queues == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the queue service: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the queue service: %w", domain.ErrCollaboratorRequired)
 	case d.Metrics == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the sweep metrics: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the sweep metrics: %w", domain.ErrCollaboratorRequired)
 	case d.Reaper == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the reaper: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the reaper: %w", domain.ErrCollaboratorRequired)
 	case d.RunBudget <= 0:
-		return nil, fmt.Errorf("NewErasureSweeper: %w", ErrInvalidRunBudget)
+		return nil, fmt.Errorf("NewErasureSweeper: the run budget must be positive: %w", domain.ErrInvalidSetting)
 	}
 	return &ErasureSweeper{
 		identities: d.Identities,

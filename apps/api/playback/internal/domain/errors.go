@@ -5,6 +5,9 @@ import (
 )
 
 var (
+	ErrCollaboratorRequired = errors.New("a required collaborator is missing")
+	ErrInvalidSetting       = errors.New("a setting is out of range")
+
 	ErrStaleQueueWrite       = errors.New("queue state not saved: a newer snapshot is already stored")
 	ErrQueuePositionMismatch = errors.New("queue position not saved: the stored queue does not hold that track at that index")
 	ErrQueueStateUnavailable = errors.New("queue state temporarily unavailable")

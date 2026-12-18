@@ -22,11 +22,11 @@ type QueueService struct {
 func NewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) (*QueueService, error) {
 	switch {
 	case repo == nil:
-		return nil, fmt.Errorf("NewQueueService: the queue state repository: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueService: the queue state repository: %w", domain.ErrCollaboratorRequired)
 	case nowPlaying == nil:
-		return nil, fmt.Errorf("NewQueueService: the now-playing reader: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueService: the now-playing reader: %w", domain.ErrCollaboratorRequired)
 	case now == nil:
-		return nil, fmt.Errorf("NewQueueService: the clock: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueService: the clock: %w", domain.ErrCollaboratorRequired)
 	}
 	return &QueueService{repo: repo, nowPlaying: nowPlaying, now: now}, nil
 }

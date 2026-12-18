@@ -5,13 +5,10 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
-	"errors"
 	"net/http"
 )
 
 type QueueSaveLimit = httpserver.RateLimit
-
-var ErrInvalidQueueSaveLimit = errors.New("the queue save limit needs a positive interval and burst")
 
 const rateQueueState = "queue-state"
 

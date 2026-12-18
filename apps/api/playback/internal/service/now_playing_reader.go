@@ -19,7 +19,7 @@ type NowPlayingReader struct {
 
 func NewNowPlayingReader(tracks ports.TrackSource) (*NowPlayingReader, error) {
 	if tracks == nil {
-		return nil, fmt.Errorf("NewNowPlayingReader: the track source: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewNowPlayingReader: the track source: %w", domain.ErrCollaboratorRequired)
 	}
 	return &NowPlayingReader{tracks: tracks}, nil
 }

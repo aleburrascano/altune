@@ -751,11 +751,11 @@ func TestNewErasureSweeper_RefusesAMissingCollaboratorOrBudget(t *testing.T) {
 		without func(*service.ErasureSweeperDeps)
 		want    error
 	}{
-		"no identity lister": {func(d *service.ErasureSweeperDeps) { d.Identities = nil }, ports.ErrCollaboratorRequired},
-		"no queue service":   {func(d *service.ErasureSweeperDeps) { d.Queues = nil }, ports.ErrCollaboratorRequired},
-		"no metrics":         {func(d *service.ErasureSweeperDeps) { d.Metrics = nil }, ports.ErrCollaboratorRequired},
-		"no reaper":          {func(d *service.ErasureSweeperDeps) { d.Reaper = nil }, ports.ErrCollaboratorRequired},
-		"no run budget":      {func(d *service.ErasureSweeperDeps) { d.RunBudget = 0 }, service.ErrInvalidRunBudget},
+		"no identity lister": {func(d *service.ErasureSweeperDeps) { d.Identities = nil }, domain.ErrCollaboratorRequired},
+		"no queue service":   {func(d *service.ErasureSweeperDeps) { d.Queues = nil }, domain.ErrCollaboratorRequired},
+		"no metrics":         {func(d *service.ErasureSweeperDeps) { d.Metrics = nil }, domain.ErrCollaboratorRequired},
+		"no reaper":          {func(d *service.ErasureSweeperDeps) { d.Reaper = nil }, domain.ErrCollaboratorRequired},
+		"no run budget":      {func(d *service.ErasureSweeperDeps) { d.RunBudget = 0 }, domain.ErrInvalidSetting},
 	}
 	for name, tt := range cases {
 		t.Run(name, func(t *testing.T) {

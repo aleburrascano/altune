@@ -30,13 +30,13 @@ type QueueHandlerDeps struct {
 func NewQueueHandler(d QueueHandlerDeps) (*QueueHandler, error) {
 	switch {
 	case d.Service == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", domain.ErrCollaboratorRequired)
 	case d.Clock == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", domain.ErrCollaboratorRequired)
 	case d.Metrics == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", domain.ErrCollaboratorRequired)
 	case d.Limit.Every <= 0 || d.Limit.Burst < 1:
-		return nil, fmt.Errorf("NewQueueHandler: %w", ErrInvalidQueueSaveLimit)
+		return nil, fmt.Errorf("NewQueueHandler: the queue save limit needs a positive interval and burst: %w", domain.ErrInvalidSetting)
 	}
 	return &QueueHandler{svc: d.Service, limiter: newUserRateLimiter(d.Limit, d.Clock, d.Metrics)}, nil
 }

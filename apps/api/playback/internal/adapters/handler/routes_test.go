@@ -509,13 +509,16 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 	}{
 		"service": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(handler.QueueHandlerDeps{Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
-		}, ports.ErrCollaboratorRequired},
+		}, domain.ErrCollaboratorRequired},
 		"clock": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Limit: roomyQueueSaveLimit(), Metrics: noopRateLimitMetrics{}})
-		}, ports.ErrCollaboratorRequired},
+		}, domain.ErrCollaboratorRequired},
 		"metrics": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Limit: roomyQueueSaveLimit(), Clock: clock.Now})
-		}, ports.ErrCollaboratorRequired},
+		}, domain.ErrCollaboratorRequired},
+		"queue save limit": {func() (*handler.QueueHandler, error) {
+			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
+		}, domain.ErrInvalidSetting},
 	}
 	for name, tt := range cases {
 		t.Run(name, func(t *testing.T) {

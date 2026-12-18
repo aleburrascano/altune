@@ -14,8 +14,6 @@ import (
 
 var _ ports.TrackSource = (*GuardedSource)(nil)
 
-var ErrInvalidTimeout = errors.New("the lookup timeout must be positive")
-
 type GuardedSource struct {
 	next    ports.TrackSource
 	breaker *enrichmentBreaker
@@ -33,13 +31,13 @@ type GuardedSourceDeps struct {
 func NewGuardedSource(d GuardedSourceDeps) (*GuardedSource, error) {
 	switch {
 	case d.Tracks == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", domain.ErrCollaboratorRequired)
 	case d.Metrics == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", domain.ErrCollaboratorRequired)
 	case d.Clock == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the clock: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewGuardedSource: the clock: %w", domain.ErrCollaboratorRequired)
 	case d.LookupTimeout <= 0:
-		return nil, fmt.Errorf("NewGuardedSource: %w", ErrInvalidTimeout)
+		return nil, fmt.Errorf("NewGuardedSource: the lookup timeout must be positive: %w", domain.ErrInvalidSetting)
 	}
 	return &GuardedSource{next: d.Tracks, breaker: newEnrichmentBreaker(d.Metrics, d.Clock), metrics: d.Metrics, timeout: d.LookupTimeout}, nil
 }

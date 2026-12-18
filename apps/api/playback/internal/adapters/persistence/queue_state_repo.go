@@ -51,11 +51,11 @@ type PostgresQueueStateRepository struct {
 func NewPostgresQueueStateRepository(pool QueueStateDB, metrics ports.QueueStateMetrics, now clock.Func) (*PostgresQueueStateRepository, error) {
 	switch {
 	case pool == nil:
-		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the database: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the database: %w", domain.ErrCollaboratorRequired)
 	case metrics == nil:
-		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the metrics: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the metrics: %w", domain.ErrCollaboratorRequired)
 	case now == nil:
-		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the clock: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the clock: %w", domain.ErrCollaboratorRequired)
 	}
 	return &PostgresQueueStateRepository{pool: pool, metrics: metrics, now: now}, nil
 }
@@ -305,7 +305,7 @@ type PostgresDeletedIdentityRepository struct {
 
 func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB) (*PostgresDeletedIdentityRepository, error) {
 	if pool == nil {
-		return nil, fmt.Errorf("NewPostgresDeletedIdentityRepository: the database: %w", ports.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresDeletedIdentityRepository: the database: %w", domain.ErrCollaboratorRequired)
 	}
 	return &PostgresDeletedIdentityRepository{pool: pool}, nil
 }

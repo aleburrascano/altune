@@ -41,7 +41,7 @@ func newNowPlayingReader(t *testing.T, tracks ports.TrackSource) *service.NowPla
 func TestNewNowPlayingReader_RefusesANilTrackSource(t *testing.T) {
 	reader, err := service.NewNowPlayingReader(nil)
 
-	if !errors.Is(err, ports.ErrCollaboratorRequired) || reader != nil {
+	if !errors.Is(err, domain.ErrCollaboratorRequired) || reader != nil {
 		t.Fatalf("NewNowPlayingReader(nil) = (%v, %v), want ErrCollaboratorRequired and no reader", reader, err)
 	}
 	if !strings.Contains(err.Error(), "NewNowPlayingReader") {

@@ -4,10 +4,7 @@ import (
 	"altune/api/playback/internal/domain"
 	"altune/api/shared/ids"
 	"context"
-	"errors"
 )
-
-var ErrCollaboratorRequired = errors.New("a required collaborator is missing")
 
 type QueueStateRepository interface {
 	Upsert(ctx context.Context, state *domain.QueueState) error
