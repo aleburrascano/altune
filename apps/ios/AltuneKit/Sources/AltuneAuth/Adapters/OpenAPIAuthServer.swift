@@ -13,8 +13,8 @@ public struct OpenAPIAuthServer: AuthServer {
 
     public init(serverURL: URL, transport: any ClientTransport) {
         self.init(
-            client: Client(
-                serverURL: serverURL,
+            client: Client.forServer(
+                at: serverURL,
                 transport: transport,
                 middlewares: [
                     BearerTokenMiddleware(),

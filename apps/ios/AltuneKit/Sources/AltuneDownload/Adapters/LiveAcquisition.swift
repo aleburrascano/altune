@@ -18,8 +18,8 @@ public struct LiveAcquisition: AcquisitionPort {
         session: URLSession = .shared
     ) {
         retrier = URLSessionAcquisition(baseURL: baseURL, tokens: tokens, session: session)
-        client = Client(
-            serverURL: baseURL,
+        client = Client.forServer(
+            at: baseURL,
             transport: transport,
             middlewares: [
                 AccessTokenMiddleware(tokens: tokens),

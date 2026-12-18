@@ -9,8 +9,8 @@ public enum LiveLibrary {
         transport: any ClientTransport,
         tokens: any AccessTokenSource
     ) -> LibraryServers {
-        let client = Client(
-            serverURL: serverURL,
+        let client = Client.forServer(
+            at: serverURL,
             transport: transport,
             middlewares: [
                 AccessTokenMiddleware(tokens: tokens),

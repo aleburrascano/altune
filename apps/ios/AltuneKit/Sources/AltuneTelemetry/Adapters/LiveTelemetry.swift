@@ -33,8 +33,8 @@ public enum LiveTelemetry {
         appVersion: String,
         host: TelemetryHost
     ) -> Telemetry {
-        let client = Client(
-            serverURL: serverURL,
+        let client = Client.forServer(
+            at: serverURL,
             transport: transport,
             middlewares: [
                 AccessTokenMiddleware(tokens: tokens),
