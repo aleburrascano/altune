@@ -1,35 +1,43 @@
-`search` owns how a query becomes the suggestions, history and sectioned results a person sees, and what the track, album and artist pages show and let them do: favourite, save to the library, retry a failed download, and ask the player to play.
+`search` turns what a person types into music they can save, favourite or play.
 
-The query lives in the URL (`/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>`: the page finds its result again with one search of that `q`, kind-filtered, and picks the hit whose source matches the ids in the path. `SearchProvider` hands the screens their ports; `src/web` builds them.
+Until ticket #4481 splits it, the module also serves the start page, the Favourites page and the button the library's featuring page shows when nothing in the library features an artist.
 
-The "Add to playlist" button on a library track opens the sheet that `SearchProvider` receives as its `playlistSheet` prop; `src/web` supplies the `library` one, because a feature never imports another.
+## Use
 
-## Look
+`src/web` builds the ports and the screens' playlist sheet, and places the screens:
 
-The screens are drawn with the shared vocabulary in `src/styles.css` (`.btn`, `.segments`, `.pill`, `.art`, `.detail`, `.facts`, `.cards`, `.rail-row`, `.section`, `.notice`, `.empty`, `.dialog`) plus the last section of that file, which holds only what these screens add (`sx-` and `hit` classes: the start page hero, result rows and cards, the top result, the unreleased cards, the versions list). The start page is titled "Search" and its field has no tinted backdrop. Under the title it says in one line what Search is for and lists the three steps (search every source, save to your library, stream it from there). An artist page groups the releases the server sent by their `record_type` into Albums (an unknown type too), Singles and EPs, and Compilations, in the server's order and with an empty group left out (`core/releases.ts`). Result and detail screens show artwork through the shared `Thumb`, which sets the title as a typographic sleeve (initials for an artist) when there is no image.
+```tsx
+<SearchProvider ports={createSearchPorts(client, player)} playlistSheet={AddToPlaylistSheet}>
+  <Route path={SEARCH_PATH} element={<SearchScreen />} />
+  <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
+</SearchProvider>
+```
 
-The pages show what the server sends and decide none of it. A result row carries the server's marks (in your library, lyrics, "and N more with this name") and its disambiguation; the results page shows the server's `total`, one note per source that did not answer well (named, with its status), and the `related` groups under their own headings after the sections. An album page has a facts list (full release date, label, genres, type, rating, copyright), an explicit mark, the enrichment artwork when the result had none, and its songs grouped by `disc_number`; an artist page has its type, area, fans, genre tags and biography; a song page has its composer. A list the server fetched from one source says which source answered, that it is incomplete, and why it served nothing (`code`). Enrichment that came back `degraded` adds one quiet line. Each detail page links out to its sources, and each unreleased version links to where it can be opened and heard. A guest is worded by the role the server gave. The Favourites screen (`/favorites`, `view/FavoritesScreen.tsx`, owned by the `favorites` catalog feature) shows the server's `total` and the items grouped Artists, Albums, Songs, Playlists (an unknown kind is skipped, an empty group left out, the server's newest-first order kept inside a group). A row opens its detail page when the server stored a source and the kind has a page, else a search for its title and subtitle (`favoriteOpenPath`); a toggle sends the result's first source with an external id, and never the provider `unknown`.
+The playlist sheet, the player behind `PlaybackPort` and the featuring page that shows `TopMatchButton` belong to other features. `src/web` passes them in, because a feature never imports another. When settings clears the history, `src/web` calls `searchHistoryChanged(queries)`, so the cached list is asked again without knowing how it is cached.
 
-A button with visible text carries no `aria-label` that leaves the text out: an accessible name must contain what is shown. So the states of Save that are not actions (Saving…, Saved, In library) are a `.pill` that is not a button, the hero buttons of a detail page have their text as their name, and only an icon-only button (a result row's play, add to playlist and favourite) has a label.
+## Addresses
+
+The query lives in the address (`searchPath(query)` from `@shared/routes`, `/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>[&sid=<search id>]`: the page finds its result again with one search of that `q`, of that kind, and picks the result whose source matches the ids in the path. A link from a result carries the search it came from as `sid`, so the page can send it with `library_add` and `wrong_album`.
+
+## Names a person can read
+
+A button with visible text carries no `aria-label` that leaves the text out, because an accessible name must contain what is shown. So the states of Save that are not actions (Saving…, Saved, In library) are a `.pill`, not a button, and only an icon-only button has a label.
 
 ## Must not
 
 - Decide who owns what. A track is in the library when the server sent `owned_track_id`; an album or artist shows the server's `owned_count`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the entity's `identity_key`. Never compare names.
 - Sort or filter by text. Sections, order and the top result are the server's; the only client filter is by result kind.
 - Record a search in the history unless the person submitted it or picked a suggestion. Typing alone would fill the history with half-typed queries.
-- Send a query the server rejects: `core/searchQuery.ts` owns the minimum length and the word and character caps, and every commit goes through it.
-- Build the player. Playback goes through `PlaybackPort`, which `src/web` fills from the `playback` feature.
-- Show a raw status or error text. `failureReason` in `@shared/ui` words why a request failed, and the feature's own `failed` sentence in `packages/strings` says what it was doing and what to do next.
-- Let a save, retry or favourite send twice: its button is disabled while that call is in flight, and a failure keeps the page as it was and can be retried.
-- Show an unknown kind or status as a known one: a result of a kind this client does not know is a plain row with no link, and an unknown acquisition status reads "In library".
-- Sort, filter or split the unreleased list. The full list (`/artist/:provider/:externalId/unreleased`) shows what the server sent in its order; searching inside it sends the server's `q`, and the pending list is re-asked every 10 seconds for 3 minutes.
+- Send a query the server rejects. `core/searchQuery.ts` owns the minimum length and the word and character caps, and every query, typed or read from the address, goes through it once.
+- Ask for a page of results past offset 200, the last one the server accepts.
+- Build the player. Playback goes through `PlaybackPort`.
+- Show a raw status or error text. `failureReason` in `@shared/ui` words why a request failed, and the feature's own sentence in `packages/strings` says what it was doing and what to do next.
+- Let a save, retry or favourite send twice, or hide its error. Its button is disabled while that call is in flight; a failure names its own song or item, undoes only its own change, and can be retried.
+- Show an unknown kind or status as a known one. A result of a kind this client does not know is a plain row with no link, and an unknown acquisition status reads "In library".
+- Sort, filter or split the unreleased list. The full list shows what the server sent in its order; searching inside it sends the server's `q`, and the pending list is asked again every 10 seconds for 3 minutes.
 - Parse a feature credit out of a title. A track's guests are the result's own, else Deezer's; the year is MusicBrainz's, else the result's. A failed enrichment call is quietly ignored: the page does not depend on it.
-- Save an album's tracks all at once beyond 4 in flight, or save one the server already marks as owned. Save all says how many saved and how many failed, and can be pressed again.
-- Send the wrong-album report twice: it is one `wrong_album` event whose `event_id` is made once per page and kept across retries, so the server drops a duplicate; the button is disabled while sending and after it, and a failure can be retried.
-- Not ported yet: the unreleased sort and filter chips (the server owns order) and the `search_detail_health` telemetry.
-- Send an event with its own payload keys. Impressions (`useImpressions`: one `results_shown` per search once half of a result row is in view), `result_clicked` (a tap on a result link, with its place in the whole result list), `library_add` (a save the server accepted, not a retry), `search_failed` (a search, suggestion or history call that failed, once per error), `search_degraded` (once per partial search, listing the sources that did not answer well) and the `wrong_album` report all build their event in `@shared/telemetry` (`core/discoveryEvents.ts`), whose cases in `spec/cases/telemetry/discovery-events.json` the Swift app runs too. A result's link carries the search it came from as `sid`, so the detail page can send it with `library_add` and `wrong_album`.
-- Offer an unreleased card's action by its state (`unreleasedCardState`, cases in `spec/cases/search/unreleased-card.json`): play a track the library has, save (or retry) one with audio and an artist, else open its link, else its Genius page. Check again after the poll budget resets the query, so the 3 minutes of polling start over.
-
-`TopMatchButton` is what the library's featuring page shows when nothing is in the library for an artist: it searches the name (artist and track kinds, one result) and opens the server's top match. `src/web` passes it to the featuring screen, because a feature never imports another.
-
-The address of a search, `searchPath(query)`, lives in `@shared/routes` (this module re-exports it), so the player panel's artist link builds the same `/search?q=` without importing `search`. `FrameSearch` (a door export) is the search field of the frame's top bar: it submits through the same `useSubmitSearch` as the Search screen, so a top-bar search sends the same `search_submitted` journey, lands in the recent searches, and a query that is too short is refused with the same hint; then it opens `/search?q=`.
+- Save more than 4 of an album's tracks at once, or save one the server already marks as owned.
+- Send the wrong-album report twice. It is one `wrong_album` event whose `event_id` is made once per page and kept across retries, so the server drops a duplicate.
+- Build an event with its own payload keys. Every discovery event is built in `@shared/telemetry`, whose cases in `spec/cases/telemetry/discovery-events.json` the Swift app runs too.
+- Pick an unreleased card's action by hand. `unreleasedCardState` decides it from the cases in `spec/cases/search/unreleased-card.json`, shared with the Swift app.
+- Accept a reply the wire marks broken. A missing required field or a malformed list is refused with its field path, never read as empty.
