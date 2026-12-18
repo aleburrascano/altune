@@ -480,14 +480,6 @@
     "platforms": ["ios"],
     "why": "The web list shows one fixed sentence with no reason, search.recent.failed"
   },
-  "search.favorite.failed": {
-    "text": "Couldn't favourite. {reason} Try again.",
-    "args": {
-      "reason": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web page names the item in each failed favourite, search.favorite.item.failed and search.favorite.remove.failed"
-  },
   "search.save.failed": {
     "text": "Couldn't save. {reason} Try again.",
     "args": {
@@ -872,18 +864,14 @@
     "args": {
       "title": "string",
       "reason": "string"
-    },
-    "platforms": ["web"],
-    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+    }
   },
   "search.favorite.remove.failed": {
     "text": "Couldn't remove {title} from favourites. {reason} Try again.",
     "args": {
       "title": "string",
       "reason": "string"
-    },
-    "platforms": ["web"],
-    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+    }
   },
   "search.unreleased.list.searching.status": {
     "text": "Searching these songs…",

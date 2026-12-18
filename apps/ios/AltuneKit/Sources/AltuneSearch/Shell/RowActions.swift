@@ -107,7 +107,10 @@ public final class RowActions {
         defer { marks.end(key) }
         if !marks.isLoaded, let failure = await marks.fetch() {
             errors.set(
-                .favorite(key), Self.message(failure, Strings.Search.Favorite.failed(reason:)))
+                .favorite(key),
+                Self.message(failure) {
+                    Strings.Search.Favorite.Item.failed(title: hit.title, reason: $0)
+                })
             return
         }
         errors.set(.favoriteList, nil)
@@ -125,7 +128,13 @@ public final class RowActions {
             }
         } catch {
             adding ? marks.showRemoved(key) : marks.showAdded(key)
-            errors.set(.favorite(key), Self.message(error, Strings.Search.Favorite.failed(reason:)))
+            errors.set(
+                .favorite(key),
+                Self.message(error) {
+                    adding
+                        ? Strings.Search.Favorite.Item.failed(title: hit.title, reason: $0)
+                        : Strings.Search.Favorite.Remove.failed(title: hit.title, reason: $0)
+                })
         }
         if let failure = await marks.fetch() { signals.report(.readFavorites, failure) }
     }

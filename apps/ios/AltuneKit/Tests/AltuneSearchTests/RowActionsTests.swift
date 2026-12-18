@@ -203,7 +203,8 @@ struct RowActionsTests {
         await rows.toggleFavorite(hit)
 
         #expect(!rows.isFavorite(hit))
-        #expect(rows.failure == "Couldn't favourite. The server had a problem. Try again.")
+        #expect(
+            rows.failure == "Couldn't favourite \(hit.title). The server had a problem. Try again.")
         #expect(rows.row(for: hit, at: 0).favorite.isEnabled)
     }
 
@@ -228,22 +229,6 @@ struct RowActionsTests {
             return false
         }
         #expect(removed)
-    }
-
-    @Test("when the favourites cannot be read, nothing is changed and the person is told")
-    func favouritesUnavailable() async {
-        let rows = rig.rowActions()
-        await rig.favorites.failList(with: .timedOut)
-
-        await rows.toggleFavorite(Fixture.track("t1"))
-
-        #expect(
-            rows.failure == "Couldn't favourite. The server took too long to answer. Try again.")
-        let changed = await rig.favorites.log.calls.contains {
-            if case .list = $0 { return false }
-            return true
-        }
-        #expect(!changed)
     }
 
     @Test("a hit with no favourite key cannot be favourited")

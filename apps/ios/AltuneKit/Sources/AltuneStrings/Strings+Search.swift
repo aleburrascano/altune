@@ -146,10 +146,8 @@ extension Strings.Search.Favorite {
     public enum Add {}
     public enum Added {}
     public enum Full {}
+    public enum Item {}
     public enum Remove {}
-    public static func failed(reason: String) -> String {
-        "Couldn't favourite. \(reason) Try again."
-    }
 }
 
 extension Strings.Search.Favorite.Add {
@@ -167,7 +165,16 @@ extension Strings.Search.Favorite.Full {
     public static let failed = "Your favourites are full. Remove one to add another."
 }
 
+extension Strings.Search.Favorite.Item {
+    public static func failed(title: String, reason: String) -> String {
+        "Couldn't favourite \(title). \(reason) Try again."
+    }
+}
+
 extension Strings.Search.Favorite.Remove {
+    public static func failed(title: String, reason: String) -> String {
+        "Couldn't remove \(title) from favourites. \(reason) Try again."
+    }
     public static func label(title: String) -> String {
         "Remove \(title) from favourites"
     }
@@ -288,9 +295,4 @@ extension Strings.Search.Names.Next {
     public static func title(names: String, next: String) -> String {
         "\(names), \(next)"
     }
-}
-
-extension Strings.Search.Owned {
-    public enum Count {}
-    public enum Partial {}
 }

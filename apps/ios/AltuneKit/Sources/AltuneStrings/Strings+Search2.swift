@@ -1,3 +1,8 @@
+extension Strings.Search.Owned {
+    public enum Count {}
+    public enum Partial {}
+}
+
 extension Strings.Search.Owned.Count {
     public static func body(count: Int) -> String {
         "\(count) in your library"
