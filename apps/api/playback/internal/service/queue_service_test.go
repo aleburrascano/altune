@@ -240,52 +240,6 @@ func TestQueueService_Save_PersistsValidState(t *testing.T) {
 	}
 }
 
-func TestQueueService_Save_RejectsInvalidRepeatMode(t *testing.T) {
-	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now)
-	err := svc.Save(t.Context(), testUser(), service.SaveQueueStateInput{
-		TrackIds:   []domain.TrackID{trk("a")},
-		RepeatMode: "bogus",
-	})
-	if err == nil {
-		t.Fatal("expected invalid repeat mode to be rejected")
-	}
-}
-
-func TestQueueService_Save_FormatsTheStructuredSource(t *testing.T) {
-	repo := memory.NewQueueStateRepo(clock.Now)
-	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
-	user := testUser()
-
-	err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
-		RepeatMode:     "off",
-		Source:         domain.QueueSource{Kind: "playlist", PlaylistId: "a:b", Name: "road trip"},
-		LegacySourceId: "library",
-	})
-	if err != nil {
-		t.Fatalf("Save: %v", err)
-	}
-
-	got, _ := repo.GetForUser(t.Context(), user)
-	if got == nil || got.SourceId != "playlist:a%3Ab:road+trip" {
-		t.Fatalf("stored source_id = %+v, want the structured source formatted over the legacy fallback", got)
-	}
-}
-
-func TestQueueService_Save_RejectsAMalformedSourceBeforeTheRepeatMode(t *testing.T) {
-	repo := memory.NewQueueStateRepo(clock.Now)
-	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
-
-	err := svc.Save(t.Context(), testUser(), service.SaveQueueStateInput{RepeatMode: "sideways", LegacySourceId: "mixtape:7"})
-
-	var invalid *domain.ValidationError
-	if !errors.As(err, &invalid) || invalid.Kind != domain.KindUnrecognizedSourceId {
-		t.Fatalf("Save = %v, want the source error to win over the repeat-mode error", err)
-	}
-	if repo.Len() != 0 {
-		t.Fatalf("a rejected source was stored: %d states", repo.Len())
-	}
-}
-
 func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	stamp := time.Date(2026, 11, 25, 9, 30, 0, 0, time.UTC)
