@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: vitest-affected.sh APP_DIR [VITEST_ARG...]   runs the vitest tests of APP_DIR (apps/web) that the files changed since CHECK_AFFECTED_SINCE can affect: the tests whose imports reach a changed file (vitest related), and every test that reads files from disk, which imports cannot show. All tests run when CHECK_AFFECTED_SINCE is unset or 'all' (run.sh sets 'all' on main), when the diff cannot be computed, and when a changed file reaches tests without an import: one outside src/ and testing/, a setup file, a generated file, a removed file, spec/, the API spec or the fonts.The 'selected:' lines say what runs and why"
+usage="usage: vitest-affected.sh APP_DIR [VITEST_ARG...]   runs the vitest tests of APP_DIR (apps/web) that the files changed since CHECK_AFFECTED_SINCE can affect: the tests whose imports reach a changed file (vitest related), and every test that reads files from disk, which imports cannot show. All tests run when CHECK_AFFECTED_SINCE is unset or 'all' (run.sh sets 'all' on main), when the diff cannot be computed, and when a changed file reaches tests without an import: one outside src/ and testing/, a setup file, a generated file, a removed file, spec/, the API spec or the fonts. The 'selected:' lines say what runs and why"
 [ $# -ge 1 ] && [ "${1#-}" = "$1" ] || { echo "$usage" >&2; exit 2; }
 app=${1%/}
 shift
@@ -47,7 +47,8 @@ if [ ${#files[@]} = 0 ]; then
   exit 0
 fi
 
-disk_readers=$(git grep -lE "node:(fs|child_process)|import\.meta\.glob" -- "$app/src" "$app/testing" "$app/scripts" || true)
+disk_readers=$(git grep -lE "node:(fs|child_process)|import\.meta\.glob" -- "$app/src" "$app/testing" "$app/scripts") || [ $? = 1 ] ||
+  everything "git grep failed, so the tests that read files from disk are unknown"
 readers=()
 while IFS= read -r file; do
   [ -z "$file" ] || readers+=("${file#"$app"/}")
