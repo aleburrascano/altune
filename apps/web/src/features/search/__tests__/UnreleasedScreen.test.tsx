@@ -8,9 +8,17 @@ import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf, versionOf } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const FAKED_TIMERS: ('setTimeout' | 'clearTimeout' | 'setInterval' | 'clearInterval' | 'Date')[] = [
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'Date',
+];
+const IN_LIST_DEBOUNCE_MS = 250;
 const POLL_MS = 10_000;
 const TWO_POLLS_MS = 20_000;
 const SPENT_AFTER_MS = 240_000;
@@ -73,67 +81,59 @@ describe('UnreleasedScreen', () => {
     );
   });
 
-  it('asks the server to search inside the list and says when nothing matches', async () => {
-    const asked: string[] = [];
-    const user = renderDetail(
-      PATH,
-      portsResolving(ARTIST, {
-        detail: {
-          artistUnreleased: (_source, _name, q) => {
-            asked.push(q);
-            return Promise.resolve(listOf(q === '' ? [demo()] : NONE));
-          },
-        },
-      }),
-    );
-    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
+  describe('searching inside the list asks the server once the typing stops', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    await user.type(screen.getByLabelText('Search these songs'), 'zzz');
+    function renderSearchingInside(answer: (q: string) => Promise<UnreleasedList>): void {
+      vi.useFakeTimers({ toFake: FAKED_TIMERS });
+      renderDetail(
+        PATH,
+        portsResolving(ARTIST, {
+          detail: { artistUnreleased: (_source, _name, q) => answer(q) },
+        }),
+      );
+    }
 
-    expect(await screen.findByText('No matches for “zzz”.')).toBeVisible();
-    expect(asked).toEqual(['', 'zzz']);
-  });
+    async function typeInList(text: string): Promise<void> {
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      fireEvent.change(screen.getByLabelText('Search these songs'), { target: { value: text } });
+      await act(() => vi.advanceTimersByTimeAsync(IN_LIST_DEBOUNCE_MS));
+    }
 
-  it('says it is searching while the server has not answered a new search inside the list', async () => {
-    const later = deferred<UnreleasedList>();
-    const user = renderDetail(
-      PATH,
-      portsResolving(ARTIST, {
-        detail: {
-          artistUnreleased: (_source, _name, q) =>
-            q === '' ? Promise.resolve(listOf([demo()])) : later.promise,
-        },
-      }),
-    );
-    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
+    it('shows only what the server matched, and says when nothing matches', async () => {
+      renderSearchingInside((q) => Promise.resolve(listOf(q === '' ? [demo()] : NONE)));
 
-    await user.type(screen.getByLabelText('Search these songs'), 'zzz');
+      await typeInList('zzz');
 
-    expect(await screen.findByText('Searching these songs…')).toBeVisible();
-    later.resolve(listOf(NONE));
-    expect(await screen.findByText('No matches for “zzz”.')).toBeVisible();
-    expect(screen.queryByText('Searching these songs…')).not.toBeInTheDocument();
-  });
+      expect(screen.getByText('No matches for “zzz”.')).toBeVisible();
+      expect(screen.queryByText('Lost Demo', OUTSIDE_ARTWORK)).not.toBeInTheDocument();
+    });
 
-  it('tidies what is typed before it asks the server', async () => {
-    const asked: string[] = [];
-    const user = renderDetail(
-      PATH,
-      portsResolving(ARTIST, {
-        detail: {
-          artistUnreleased: (_source, _name, q) => {
-            asked.push(q);
-            return Promise.resolve(listOf([demo()]));
-          },
-        },
-      }),
-    );
-    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
+    it('says it is searching while the server has not answered', async () => {
+      const later = deferred<UnreleasedList>();
+      renderSearchingInside((q) => (q === '' ? Promise.resolve(listOf([demo()])) : later.promise));
 
-    await user.type(screen.getByLabelText('Search these songs'), '  lost   demo ');
+      await typeInList('zzz');
 
-    await waitFor(() => {
-      expect(asked.at(-1)).toBe('lost demo');
+      expect(screen.getByText('Searching these songs…')).toBeVisible();
+      later.resolve(listOf(NONE));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText('No matches for “zzz”.')).toBeVisible();
+      expect(screen.queryByText('Searching these songs…')).not.toBeInTheDocument();
+    });
+
+    it('tidies what is typed before it asks', async () => {
+      const tidied = demo({ identityKey: 'u-2', title: 'Tidy Match', versions: [] });
+      renderSearchingInside((q) => {
+        if (q === '') return Promise.resolve(listOf([demo()]));
+        return Promise.resolve(listOf(q === 'lost demo' ? [tidied] : NONE));
+      });
+
+      await typeInList('  lost   demo ');
+
+      expect(screen.getByText('Tidy Match', OUTSIDE_ARTWORK)).toBeVisible();
     });
   });
 

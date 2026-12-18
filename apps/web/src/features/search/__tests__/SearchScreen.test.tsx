@@ -60,11 +60,11 @@ async function settleSuggestions(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(1));
 }
 
-describe('the search box', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+afterEach(() => {
+  vi.useRealTimers();
+});
 
+describe('the search box', () => {
   it('a11y: the search results have no axe violations', async () => {
     const album = hitOf({
       kind: 'album',
@@ -111,10 +111,10 @@ describe('the search box', () => {
   });
 
   it('commits one search after the person stops typing, and records nothing', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers();
     const script = scriptedSearch([pageOf({ results: [hitOf()] })]);
     const recorded: string[] = [];
-    const user = renderSearch(
+    renderSearch(
       portsWith({
         search: script.search,
         recordHistory: (query) => {
@@ -124,15 +124,13 @@ describe('the search box', () => {
       }),
     );
 
-    await user.type(searchInput(), THREE_KEYS);
-    await vi.advanceTimersByTimeAsync(HALF_DEBOUNCE_MS);
+    typeText(THREE_KEYS);
+    await act(() => vi.advanceTimersByTimeAsync(HALF_DEBOUNCE_MS));
     expect(script.queries).toEqual([]);
-    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    await act(() => vi.advanceTimersByTimeAsync(DEBOUNCE_MS));
 
-    await waitFor(() => {
-      expect(script.queries).toEqual([THREE_KEYS]);
-    });
-    await expectLocation('/search?q=abc');
+    expect(script.queries).toEqual([THREE_KEYS]);
+    expect(location()).toBe('/search?q=abc');
     expect(recorded).toEqual([]);
   });
 
@@ -373,34 +371,26 @@ describe('the events a search action sends', () => {
   });
 
   it('[discover.suggestion.pick] sends suggestion_picked with the position of the suggestion', async () => {
+    vi.useFakeTimers();
     const { telemetry, events } = recordingTelemetry();
-    const user = renderSearch(
+    renderSearch(
       portsWith({
         search: () => Promise.resolve(pageOf({ results: [hitOf()] })),
-        suggest: () =>
-          Promise.resolve([
-            { text: 'first light', kind: 'track' },
-            { text: 'first light band', kind: 'artist' },
-          ]),
+        suggest: () => Promise.resolve(SUGGESTIONS),
       }),
       '/search',
       telemetry,
     );
 
-    await user.type(
-      screen.getByRole('combobox', { name: 'Search for songs, albums and artists' }),
-      'first',
-    );
-    await waitFor(() => {
-      expect(typesOf(events)).toContain('suggestions_shown');
-    });
-    await user.click(screen.getByRole('option', { name: BAND_OPTION }));
+    typeText('first');
+    await settleSuggestions();
+    expect(typesOf(events)).toContain('suggestions_shown');
+    fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
 
-    await waitFor(() => {
-      expect(typesOf(events)).toEqual(
-        expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
-      );
-    });
+    expect(typesOf(events)).toEqual(
+      expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
+    );
   });
 
   it.each([
@@ -447,37 +437,36 @@ describe('the start page search', () => {
   });
 
   it('[discover.suggestion.pick] sends suggestion_picked and opens the picked search', async () => {
+    vi.useFakeTimers();
     const { telemetry, events } = recordingTelemetry();
-    const user = renderSearch(
-      portsWith({ suggest: () => Promise.resolve(SUGGESTIONS) }),
-      '/',
-      telemetry,
-    );
+    renderSearch(portsWith({ suggest: () => Promise.resolve(SUGGESTIONS) }), '/', telemetry);
 
-    await user.type(screen.getByRole('combobox', { name: SEARCH_LABEL }), 'first');
-    await user.click(await screen.findByRole('option', { name: BAND_OPTION }));
+    typeText('first');
+    await settleSuggestions();
+    fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
 
-    expect(await screen.findByTestId('location')).toHaveTextContent('/search?q=first+light+band');
+    expect(location()).toBe('/search?q=first+light+band');
     expect(typesOf(events)).toEqual(
       expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
     );
   });
 
   it('reports a suggestion call that failed', async () => {
+    vi.useFakeTimers();
     const { telemetry, events } = recordingTelemetry();
-    const user = renderSearch(
+    renderSearch(
       portsWith({ suggest: () => Promise.reject(new ApiError(SERVER_ERROR, 'down', undefined)) }),
       '/',
       telemetry,
     );
 
-    await user.type(screen.getByRole('combobox', { name: SEARCH_LABEL }), 'first');
+    typeText('first');
+    await settleSuggestions();
 
-    await waitFor(() => {
-      expect(events).toContainEqual({
-        type: 'search_failed',
-        payload: { source: 'suggest', status: SERVER_ERROR },
-      });
+    expect(events).toContainEqual({
+      type: 'search_failed',
+      payload: { source: 'suggest', status: SERVER_ERROR },
     });
   });
 
