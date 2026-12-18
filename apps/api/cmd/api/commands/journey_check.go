@@ -25,5 +25,5 @@ func runJourneyCheckWithConfig(cfg *config.Config) error {
 	if err != nil {
 		return journey.StepFailed("search", err)
 	}
-	return journey.Run(ctx, searcher, download.YtDlpSearcher(app.DownloadSettings(cfg)), os.Stdout)
+	return journey.Run(ctx, searcher, download.NewYouTubeDownloader(app.DownloadSettings(cfg)), os.Stdout)
 }

@@ -345,7 +345,7 @@ func TestNew_ReportsWhetherYtDlpIsInstalled(t *testing.T) {
 	}
 }
 
-func TestYtDlpSearcher_PassesTheConfiguredRemoteComponentsToYtDlp(t *testing.T) {
+func TestYouTubeDownloader_PassesTheConfiguredRemoteComponentsToYtDlp(t *testing.T) {
 	bin := t.TempDir()
 	argv := filepath.Join(t.TempDir(), "argv.txt")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + argv + "\nexit 1\n"
@@ -354,7 +354,7 @@ func TestYtDlpSearcher_PassesTheConfiguredRemoteComponentsToYtDlp(t *testing.T) 
 	}
 	dbtest.PrependPath(t, bin)
 
-	_, _ = download.YtDlpSearcher(download.Settings{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, _ = download.NewYouTubeDownloader(download.Settings{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	raw, err := os.ReadFile(argv)
 	if err != nil {
@@ -399,10 +399,10 @@ func readFirstSignInFailure(t *testing.T, jar string) *firstSignInFailure {
 	return session.FirstSignInFailure
 }
 
-func TestYtDlpSearcher_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
+func TestYouTubeDownloader_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
 	jar := botCheckedJar(t)
 
-	_, err := download.YtDlpSearcher(download.Settings{YtDLPCookieFile: jar, Env: "production"}).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, err := download.NewYouTubeDownloader(download.Settings{YtDLPCookieFile: jar, Env: "production"}).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	if err == nil {
 		t.Fatal("Download() = nil, want the bot check's failure")
@@ -412,11 +412,11 @@ func TestYtDlpSearcher_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t 
 	}
 }
 
-func TestYtDlpSearcher_RecordsAJarsFirstBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
+func TestCheckSources_RecordsAJarsFirstBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
 	jar := botCheckedJar(t)
-	searcher := download.YtDlpSearcher(download.Settings{YtDLPCookieFile: jar, Env: "staging"})
+	module := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, YtDLPEnabled: true, YtDLPCookieFile: jar, Env: "staging"}, fixtureTiers())
 
-	_ = searcher.Canary(t.Context(), download.YouTubeCanary)
+	_ = module.CheckSources(t.Context())
 
 	if f := readFirstSignInFailure(t, jar); f == nil || f.Environment != "staging" || f.Run != "canary" {
 		t.Errorf("first sign-in failure = %+v, want the canary's, recorded under environment staging", f)

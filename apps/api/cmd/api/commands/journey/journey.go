@@ -34,10 +34,6 @@ type Searcher interface {
 	Execute(ctx context.Context, userId ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error)
 }
 
-type Downloader interface {
-	Download(ctx context.Context, url string, outDir string) (download.FetchedAudio, error)
-}
-
 func RankingOnlySearcher(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.SearchService, error) {
 	disc, err := EvalModule(ctx, cfg, pool)
 	if err != nil {
@@ -69,7 +65,7 @@ func EvalModuleWrapped(ctx context.Context, cfg *config.Config, pool *pgxpool.Po
 	return disc, transport, nil
 }
 
-func Run(ctx context.Context, searcher Searcher, downloader Downloader, out io.Writer) error {
+func Run(ctx context.Context, searcher Searcher, downloader download.YouTubeDownloader, out io.Writer) error {
 	resultCount, err := runSearch(ctx, searcher)
 	if err != nil {
 		return StepFailed("search", err)
@@ -106,14 +102,14 @@ func runSearch(ctx context.Context, searcher Searcher) (int, error) {
 	return len(output.Results), nil
 }
 
-func runDownload(ctx context.Context, downloader Downloader) (int64, error) {
+func runDownload(ctx context.Context, downloader download.YouTubeDownloader) (int64, error) {
 	outDir, err := os.MkdirTemp("", "journey-check-*")
 	if err != nil {
 		return 0, fmt.Errorf("mkdir temp: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(outDir) }()
 
-	fetched, err := downloader.Download(ctx, download.YouTubeCanary.URL, outDir)
+	fetched, err := downloader.Download(ctx, download.YouTubeCanaryURL, outDir)
 	if err != nil {
 		return 0, fmt.Errorf("download: %w", err)
 	}

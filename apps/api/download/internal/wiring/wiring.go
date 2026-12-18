@@ -207,7 +207,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the ytmusic canary client: %w", err)
 	}
-	canarySearcher := YtDlpSearcher(d.Settings)
+	canarySearcher := ytDlpSearcher(d.Settings)
 	ytDlpInstalled := canarySearcher.Available()
 	outcomes, rejections := d.Database.Retention()
 	outbox := d.Database.EventOutbox()
@@ -234,7 +234,13 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	return m.startAcquisition(ctx, d, domain.Verification{YtDlp: ytDlpInstalled})
 }
 
-func YtDlpSearcher(cfg Settings) *ytdlp.YouTubeAudioSearcher {
+type YouTubeDownloader interface {
+	Download(ctx context.Context, url, outDir string) (domain.FetchedAudio, error)
+}
+
+func NewYouTubeDownloader(cfg Settings) YouTubeDownloader { return ytDlpSearcher(cfg) }
+
+func ytDlpSearcher(cfg Settings) *ytdlp.YouTubeAudioSearcher {
 	return ytdlp.MustNewYtDlpAudioSearcher(cfg.FFmpegLocation, cfg.YtDLPCookieFile, cfg.YtDLPJSRuntime, clock.Now, clock.Sleep,
 		ytdlp.SearcherSettings{RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env})
 }
@@ -254,7 +260,7 @@ func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, t
 }
 
 func LiveSources(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) (ports.SourceOrder, error) {
-	searcher := YtDlpSearcher(cfg)
+	searcher := ytDlpSearcher(cfg)
 	var tiers ports.SourceOrder
 	switch {
 	case cfg.YtMusicEnabled:

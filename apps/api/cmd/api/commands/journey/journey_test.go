@@ -3,6 +3,7 @@ package journey_test
 import (
 	"altune/api/cmd/api/commands/journey"
 	"altune/api/download"
+	"altune/api/download/downloadtest"
 	"altune/api/search"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
@@ -41,16 +42,16 @@ type fakeJourneyDownloader struct {
 	gotOutDir string
 }
 
-func (f *fakeJourneyDownloader) Download(_ context.Context, url, outDir string) (download.FetchedAudio, error) {
+func (f *fakeJourneyDownloader) Download(_ context.Context, url, outDir string) (downloadtest.FetchedAudio, error) {
 	f.called, f.gotURL, f.gotOutDir = true, url, outDir
 	if f.err != nil {
-		return download.FetchedAudio{}, f.err
+		return downloadtest.FetchedAudio{}, f.err
 	}
 	path := filepath.Join(outDir, "canary.mp3")
 	if err := os.WriteFile(path, f.payload, 0o600); err != nil {
-		return download.FetchedAudio{}, errtest.Surface(err)
+		return downloadtest.FetchedAudio{}, errtest.Surface(err)
 	}
-	return download.FetchedAudio{Path: path}, nil
+	return downloadtest.FetchedAudio{Path: path}, nil
 }
 
 func TestRun(t *testing.T) {
@@ -163,8 +164,8 @@ func TestRunDownloadsTheYouTubeCanaryIntoARemovedTempDir(t *testing.T) {
 	} {
 		_ = journey.Run(context.Background(), &fakeJourneySearcher{results: 1}, downloader, &bytes.Buffer{})
 
-		if downloader.gotURL != download.YouTubeCanary.URL {
-			t.Errorf("Download url = %q, want %q", downloader.gotURL, download.YouTubeCanary.URL)
+		if downloader.gotURL != download.YouTubeCanaryURL {
+			t.Errorf("Download url = %q, want %q", downloader.gotURL, download.YouTubeCanaryURL)
 		}
 		if _, err := os.Stat(downloader.gotOutDir); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("temp dir %q still present after run (download err=%v): stat err = %v", downloader.gotOutDir, downloader.err, err)
@@ -194,8 +195,8 @@ func TestRunRedactsSecretsInASearchFailure(t *testing.T) {
 
 type missingFileDownloader struct{}
 
-func (missingFileDownloader) Download(_ context.Context, _, outDir string) (download.FetchedAudio, error) {
-	return download.FetchedAudio{Path: filepath.Join(outDir, "never-written.mp3")}, nil
+func (missingFileDownloader) Download(_ context.Context, _, outDir string) (downloadtest.FetchedAudio, error) {
+	return downloadtest.FetchedAudio{Path: filepath.Join(outDir, "never-written.mp3")}, nil
 }
 
 func TestRunFailsWhenTheDownloadReportsAFileThatIsNotThere(t *testing.T) {
