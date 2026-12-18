@@ -54,6 +54,11 @@ func (r *recordingRepo) DeleteForUser(_ context.Context, _ ids.UserId) error {
 	return nil
 }
 
+func (r *recordingRepo) DeleteForUsers(_ context.Context, _ []ids.UserId) error {
+	r.saved = nil
+	return nil
+}
+
 type absentNowPlaying struct{}
 
 func (absentNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ domain.TrackID) (*ports.NowPlayingTrack, error) {

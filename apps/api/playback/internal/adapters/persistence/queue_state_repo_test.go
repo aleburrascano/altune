@@ -490,26 +490,28 @@ func newFakeStore() *fakeStore {
 }
 
 func (f *fakeStore) Exec(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	id := args[0].(uuid.UUID)
 	normalized := strings.Join(strings.Fields(sql), " ")
-	switch {
-	case strings.Contains(normalized, "INSERT INTO playback_queue_state (user_id, updated_at, erased_at)"):
-		delete(f.rows, id)
-	case strings.HasPrefix(normalized, "INSERT INTO playback_queue_state (user_id, track_ids"):
-		source, _ := args[6].(*string)
-		f.rows[id] = storedRow{
-			trackIds:     args[1].([]string),
-			currentIdx:   args[2].(int),
-			positionMs:   args[3].(int64),
-			shuffled:     args[4].(bool),
-			repeatMode:   args[5].(string),
-			sourceId:     source,
-			naturalOrder: args[7].([]string),
-			updatedAt:    clock.Now(),
+	if strings.Contains(normalized, "INSERT INTO playback_queue_state (user_id, updated_at, erased_at)") {
+		for _, id := range args[0].([]uuid.UUID) {
+			delete(f.rows, id)
 		}
-		return pgconn.NewCommandTag("INSERT 0 1"), nil
+		return pgconn.CommandTag{}, nil
 	}
-	return pgconn.CommandTag{}, nil
+	if !strings.HasPrefix(normalized, "INSERT INTO playback_queue_state (user_id, track_ids") {
+		return pgconn.CommandTag{}, nil
+	}
+	source, _ := args[6].(*string)
+	f.rows[args[0].(uuid.UUID)] = storedRow{
+		trackIds:     args[1].([]string),
+		currentIdx:   args[2].(int),
+		positionMs:   args[3].(int64),
+		shuffled:     args[4].(bool),
+		repeatMode:   args[5].(string),
+		sourceId:     source,
+		naturalOrder: args[7].([]string),
+		updatedAt:    clock.Now(),
+	}
+	return pgconn.NewCommandTag("INSERT 0 1"), nil
 }
 
 func (f *fakeStore) QueryRow(_ context.Context, _ string, args ...any) pgx.Row {

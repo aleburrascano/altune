@@ -81,6 +81,10 @@ func (r *undeletableQueueRepo) DeleteForUser(_ context.Context, _ ids.UserId) er
 	return r.Err
 }
 
+func (r *undeletableQueueRepo) DeleteForUsers(_ context.Context, _ []ids.UserId) error {
+	return r.Err
+}
+
 func newQueueService(t *testing.T, repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *service.QueueService {
 	t.Helper()
 	svc, err := service.NewQueueService(repo, nowPlaying, now)

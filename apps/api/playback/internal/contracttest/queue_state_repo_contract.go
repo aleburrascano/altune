@@ -36,6 +36,8 @@ func QueueStateRepositoryContract(t *testing.T, newSubject func(t *testing.T) Qu
 		"users do not see each other's state":                            contractUsersAreIsolated,
 		"a save inside the grace after an erasure is refused":            contractSaveInsideTheEraseGraceIsRefused,
 		"a save after the grace following an erasure applies":            contractSaveAfterTheEraseGraceApplies,
+		"a batch erase erases each owner once and only those":            contractBatchEraseErasesEachOwner,
+		"an empty batch erase is fine":                                   contractEmptyBatchEraseIsFine,
 	}
 	for name, check := range contract {
 		t.Run(name, func(t *testing.T) { check(t, newSubject(t)) })
@@ -279,5 +281,37 @@ func contractSaveAfterTheEraseGraceApplies(t *testing.T, s QueueStateSubject) {
 	got, err := s.Repo.GetForUser(t.Context(), user)
 	if err != nil || !slices.Equal(got.TrackIds, want.TrackIds) {
 		t.Fatalf("GetForUser after the save = (%+v, %v), want the saved tracks %v", got, err, want.TrackIds)
+	}
+}
+
+func contractBatchEraseErasesEachOwner(t *testing.T, s QueueStateSubject) {
+	first, second, kept := newUser(t, s), newUser(t, s), newUser(t, s)
+	for _, user := range []ids.UserId{first, second, kept} {
+		if err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now(), aTrack(), aTrack())); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+	}
+
+	if err := s.Repo.DeleteForUsers(t.Context(), []ids.UserId{first, second, first}); err != nil {
+		t.Fatalf("DeleteForUsers: %v", err)
+	}
+
+	for _, user := range []ids.UserId{first, second} {
+		if _, err := s.Repo.GetForUser(t.Context(), user); !errors.Is(err, domain.ErrQueueStateNotFound) {
+			t.Errorf("GetForUser(erased %s) = %v, want ErrQueueStateNotFound", user, err)
+		}
+		err := s.Repo.Upsert(t.Context(), stateOf(t, user, s.Now().Add(-10*time.Second), aTrack(), aTrack()))
+		if !errors.Is(err, domain.ErrStaleQueueWrite) {
+			t.Errorf("Upsert stamped before the batch erase = %v, want ErrStaleQueueWrite", err)
+		}
+	}
+	if _, err := s.Repo.GetForUser(t.Context(), kept); err != nil {
+		t.Errorf("GetForUser(an owner outside the batch) = %v, want its state kept", err)
+	}
+}
+
+func contractEmptyBatchEraseIsFine(t *testing.T, s QueueStateSubject) {
+	if err := s.Repo.DeleteForUsers(t.Context(), nil); err != nil {
+		t.Fatalf("DeleteForUsers(none) = %v, want nil", err)
 	}
 }

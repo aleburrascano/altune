@@ -63,6 +63,10 @@ func (s *storeSpy) DeleteForUser(context.Context, ids.UserId) error {
 	return nil
 }
 
+func (s *storeSpy) DeleteForUsers(context.Context, []ids.UserId) error {
+	return nil
+}
+
 func saveQueue(t *testing.T, in service.SaveQueueStateInput) (*domain.QueueState, error) {
 	t.Helper()
 	store := &storeSpy{}

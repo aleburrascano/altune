@@ -233,15 +233,27 @@ func (r *PostgresQueueStateRepository) GetForUser(
 }
 
 func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId ids.UserId) error {
+	return r.DeleteForUsers(ctx, []ids.UserId{userId})
+}
+
+func (r *PostgresQueueStateRepository) DeleteForUsers(ctx context.Context, userIds []ids.UserId) error {
+	if len(userIds) == 0 {
+		return nil
+	}
+	owners := make([]uuid.UUID, len(userIds))
+	for i, id := range userIds {
+		owners[i] = id.UUID()
+	}
 	return r.runOp(ctx, func(opCtx context.Context) error {
 		_, err := r.pool.Exec(opCtx,
 			`WITH reaped AS (
 		   DELETE FROM playback_queue_state
-		   WHERE user_id <> $1
+		   WHERE user_id <> ALL($1::uuid[])
 		     AND erased_at < clock_timestamp() - $2::bigint * interval '1 second'
 		 )
 		 INSERT INTO playback_queue_state (user_id, updated_at, erased_at)
-		 VALUES ($1, clock_timestamp(), clock_timestamp())
+		 SELECT owner, clock_timestamp(), clock_timestamp()
+		 FROM (SELECT DISTINCT unnest($1::uuid[]) AS owner) owners
 		 ON CONFLICT (user_id) DO UPDATE SET
 		   track_ids = '{}',
 		   natural_order = '{}',
@@ -252,7 +264,7 @@ func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId
 		   repeat_mode = $3,
 		   updated_at = EXCLUDED.updated_at,
 		   erased_at = EXCLUDED.erased_at`,
-			userId.UUID(),
+			owners,
 			int64(tombstoneReapAge.Seconds()),
 			domain.RepeatOff.String(),
 		)

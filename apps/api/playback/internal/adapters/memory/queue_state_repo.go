@@ -100,10 +100,17 @@ func (r *QueueStateRepo) GetForUser(_ context.Context, userId ids.UserId) (*doma
 	return &copied, nil
 }
 
-func (r *QueueStateRepo) DeleteForUser(_ context.Context, userId ids.UserId) error {
+func (r *QueueStateRepo) DeleteForUser(ctx context.Context, userId ids.UserId) error {
+	return r.DeleteForUsers(ctx, []ids.UserId{userId})
+}
+
+func (r *QueueStateRepo) DeleteForUsers(_ context.Context, userIds []ids.UserId) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.states, userId.UUID())
-	r.erased[userId.UUID()] = r.now()
+	erasedAt := r.now()
+	for _, userId := range userIds {
+		delete(r.states, userId.UUID())
+		r.erased[userId.UUID()] = erasedAt
+	}
 	return nil
 }

@@ -205,26 +205,24 @@ func (s *ErasureSweeper) reapErasedStates(ctx context.Context) error {
 }
 
 func (s *ErasureSweeper) forgetAll(ctx context.Context, owners []ids.UserId) eraseOutcome {
-	var outcome eraseOutcome
-	for i, owner := range owners {
-		if ctx.Err() != nil {
-			outcome.unattempted = owners[i:]
-			return outcome
-		}
-		err := s.queue.ForgetDeletedAccount(ctx, owner)
-		if err != nil && ctx.Err() != nil {
-			outcome.unattempted = owners[i:]
-			return outcome
-		}
-		if err != nil {
-			outcome.failures = append(outcome.failures, fmt.Errorf("forget deleted identity %s: %w", owner, err))
-			outcome.failed = append(outcome.failed, owner)
-			continue
-		}
-		outcome.forgotten++
-		s.metrics.QueueStateErased(1)
+	if len(owners) == 0 {
+		return eraseOutcome{}
 	}
-	return outcome
+	if ctx.Err() != nil {
+		return eraseOutcome{unattempted: owners}
+	}
+	err := s.queue.ForgetDeletedAccounts(ctx, owners)
+	switch {
+	case err != nil && ctx.Err() != nil:
+		return eraseOutcome{unattempted: owners}
+	case err != nil:
+		return eraseOutcome{
+			failures: []error{fmt.Errorf("forget %d deleted identities from %s to %s: %w", len(owners), owners[0], owners[len(owners)-1], err)},
+			failed:   owners,
+		}
+	}
+	s.metrics.QueueStateErased(len(owners))
+	return eraseOutcome{forgotten: len(owners)}
 }
 
 func logDeletedIdentitySweep(ctx context.Context, forgotten int) {

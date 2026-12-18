@@ -256,14 +256,18 @@ type failingOwnersQueueRepo struct {
 	attempts map[ids.UserId]int
 }
 
-func (r *failingOwnersQueueRepo) DeleteForUser(ctx context.Context, userId ids.UserId) error {
-	if r.attempts != nil {
-		r.attempts[userId]++
+func (r *failingOwnersQueueRepo) DeleteForUsers(ctx context.Context, userIds []ids.UserId) error {
+	for _, userId := range userIds {
+		if r.attempts != nil {
+			r.attempts[userId]++
+		}
 	}
-	if err := r.failing[userId]; err != nil {
-		return err
+	for _, userId := range userIds {
+		if err := r.failing[userId]; err != nil {
+			return err
+		}
 	}
-	return errtest.Surface(r.QueueStateRepo.DeleteForUser(ctx, userId))
+	return errtest.Surface(r.QueueStateRepo.DeleteForUsers(ctx, userIds))
 }
 
 type endlessListing struct {
@@ -276,38 +280,58 @@ func (l *endlessListing) ListOwnersWithoutIdentity(_ context.Context, _ ids.User
 	return ports.OwnerScanPage{Orphaned: []ids.UserId{l.owner}, Next: l.owner}, nil
 }
 
-func TestForgetDeletedIdentities_OneFailingOwnerDoesNotBlockTheRest(t *testing.T) {
-	repo := &failingOwnersQueueRepo{QueueStateRepo: memory.NewQueueStateRepo(clock.Now), failing: map[ids.UserId]error{}}
+func TestForgetDeletedIdentities_AFailingPageIsKeptForTheNextRunAndTheScanGoesOn(t *testing.T) {
+	repo := newFailingOwnersRepo()
 	identities := newIdentityStore(repo.QueueStateRepo)
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
-	first := saveQueueOf(t, svc, identities, "search:a")
-	failing := saveQueueOf(t, svc, identities, "search:b")
-	last := saveQueueOf(t, svc, identities, "search:c")
-	for _, u := range []ids.UserId{first, failing, last} {
-		identities.deleteAccount(u)
-	}
+	owners := deletedOwnersInKeyOrder(t, svc, identities, ownerScanWindow+1)
 	dbDown := errors.New("connection refused")
-	repo.failing[failing] = dbDown
+	repo.failing[owners[0]] = dbDown
 	sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: svc, Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: service.DefaultSweepRunBudget})
 
 	forgotten, err := sweep.Execute(t.Context())
 
 	if !errors.Is(err, dbDown) {
-		t.Fatalf("Execute = %v, want an error wrapping the failing owner", err)
+		t.Fatalf("Execute = %v, want the failed page reported", err)
 	}
-	if !strings.Contains(err.Error(), failing.String()) {
-		t.Errorf("Execute = %v, want the error to name the owner %s it could not erase", err, failing)
+	if !strings.Contains(err.Error(), owners[0].String()) {
+		t.Errorf("Execute = %v, want the error to name the first owner %s of the page it could not erase", err, owners[0])
 	}
-	if forgotten != 2 {
-		t.Errorf("forgot %d accounts, want the 2 healthy ones", forgotten)
+	if forgotten != 1 || repo.Len() != ownerScanWindow {
+		t.Fatalf("run forgot %d and left %d, want the page after the failed one erased and the failed page of %d kept", forgotten, repo.Len(), ownerScanWindow)
 	}
-	if stored, _ := repo.GetForUser(t.Context(), failing); stored == nil {
-		t.Error("the failing owner's state vanished without an erasure")
+
+	delete(repo.failing, owners[0])
+	forgotten, err = sweep.Execute(t.Context())
+	if err != nil || forgotten != ownerScanWindow || repo.Len() != 0 {
+		t.Fatalf("next run = (%d, %v) leaving %d, want the kept page of %d erased", forgotten, err, repo.Len(), ownerScanWindow)
 	}
-	for _, u := range []ids.UserId{first, last} {
-		if stored, _ := repo.GetForUser(t.Context(), u); stored != nil {
-			t.Errorf("owner %s behind or after the failing one was not erased", u)
-		}
+}
+
+type countingEraseRepo struct {
+	*memory.QueueStateRepo
+	batches int
+}
+
+func (r *countingEraseRepo) DeleteForUsers(ctx context.Context, userIds []ids.UserId) error {
+	r.batches++
+	return errtest.Surface(r.QueueStateRepo.DeleteForUsers(ctx, userIds))
+}
+
+func TestForgetDeletedIdentities_ErasesEachPageWithOneStatement(t *testing.T) {
+	repo := &countingEraseRepo{QueueStateRepo: memory.NewQueueStateRepo(clock.Now)}
+	identities := newIdentityStore(repo.QueueStateRepo)
+	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
+	deletedOwnersInKeyOrder(t, svc, identities, ownerScanWindow+3)
+	sweep := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: svc, Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: service.DefaultSweepRunBudget})
+
+	forgotten, err := sweep.Execute(t.Context())
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	if forgotten != ownerScanWindow+3 || repo.batches != 2 {
+		t.Errorf("run forgot %d accounts in %d erase statements, want %d in 2, one per page", forgotten, repo.batches, ownerScanWindow+3)
 	}
 }
 
@@ -400,7 +424,7 @@ type stallingEraseRepo struct {
 	*memory.QueueStateRepo
 }
 
-func (stallingEraseRepo) DeleteForUser(ctx context.Context, _ ids.UserId) error {
+func (stallingEraseRepo) DeleteForUsers(ctx context.Context, _ []ids.UserId) error {
 	<-ctx.Done()
 	return fmt.Errorf("delete queue state: %w", ctx.Err())
 }
@@ -425,7 +449,7 @@ func newFailingOwnersRepo() *failingOwnersQueueRepo {
 	return &failingOwnersQueueRepo{QueueStateRepo: memory.NewQueueStateRepo(clock.Now), failing: map[ids.UserId]error{}, attempts: map[ids.UserId]int{}}
 }
 
-func TestForgetDeletedIdentities_PermanentlyFailingOwnerDoesNotBlockTheTable(t *testing.T) {
+func TestForgetDeletedIdentities_PermanentlyFailingPageDoesNotBlockTheTable(t *testing.T) {
 	repo := newFailingOwnersRepo()
 	identities := newIdentityStore(repo.QueueStateRepo)
 	owners := deletedOwnersInKeyOrder(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, 2*ownerScanWindow+1)
@@ -435,29 +459,29 @@ func TestForgetDeletedIdentities_PermanentlyFailingOwnerDoesNotBlockTheTable(t *
 	identities.stallOnScan = 2
 
 	forgotten, _, err := runScans(t, sweep, identities)
-	if !errors.Is(err, dbDown) || forgotten != ownerScanWindow-1 || repo.attempts[owners[0]] != 1 {
-		t.Fatalf("first run = (%d, %v) with %d attempts on the failing owner, want %d erased, the failure reported and 1 attempt",
-			forgotten, err, repo.attempts[owners[0]], ownerScanWindow-1)
+	if !errors.Is(err, dbDown) || forgotten != 0 || repo.attempts[owners[0]] != 1 {
+		t.Fatalf("first run = (%d, %v) with %d attempts on the failing page, want nothing erased, the failure reported and 1 attempt",
+			forgotten, err, repo.attempts[owners[0]])
 	}
 
 	identities.stallOnScan = 0
 	forgotten, scans, err := runScans(t, sweep, identities)
 	if !errors.Is(err, dbDown) {
-		t.Fatalf("second run = %v, want the failing owner reported again", err)
+		t.Fatalf("second run = %v, want the failing page reported again", err)
 	}
 	if repo.attempts[owners[0]] != 2 {
-		t.Errorf("failing owner attempted %d times after two runs, want it retried every run", repo.attempts[owners[0]])
+		t.Errorf("failing page attempted %d times after two runs, want it retried every run", repo.attempts[owners[0]])
 	}
 	if len(scans) == 0 || scans[0] != owners[ownerScanWindow-1] {
-		t.Fatalf("second run scanned after %v, want the cursor past the finished first page", scans)
+		t.Fatalf("second run scanned after %v, want the cursor past the failed first page", scans)
 	}
-	if forgotten != ownerScanWindow+1 || repo.Len() != 1 {
+	if forgotten != ownerScanWindow+1 || repo.Len() != ownerScanWindow {
 		t.Fatalf("second run forgot %d and left %d, want the %d owners after the first page erased", forgotten, repo.Len(), ownerScanWindow+1)
 	}
 
 	delete(repo.failing, owners[0])
-	if forgotten, _, err := runScans(t, sweep, identities); err != nil || forgotten != 1 || repo.Len() != 0 {
-		t.Errorf("third run = (%d, %v) leaving %d, want only the failing owner retried and erased", forgotten, err, repo.Len())
+	if forgotten, _, err := runScans(t, sweep, identities); err != nil || forgotten != ownerScanWindow || repo.Len() != 0 {
+		t.Errorf("third run = (%d, %v) leaving %d, want only the kept page retried and erased", forgotten, err, repo.Len())
 	}
 }
 
@@ -469,14 +493,14 @@ func TestForgetDeletedIdentities_RetriedOwnerLeavesTheRetrySetOnceErased(t *test
 	dbDown := errors.New("connection refused")
 	repo.failing[owners[1]] = dbDown
 
-	if forgotten, _, err := runScans(t, sweep, identities); !errors.Is(err, dbDown) || forgotten != 2 {
-		t.Fatalf("first run = (%d, %v), want the 2 healthy owners erased and the failure reported", forgotten, err)
+	if forgotten, _, err := runScans(t, sweep, identities); !errors.Is(err, dbDown) || forgotten != 0 {
+		t.Fatalf("first run = (%d, %v), want the page kept and the failure reported", forgotten, err)
 	}
 
 	delete(repo.failing, owners[1])
 	forgotten, _, err := runScans(t, sweep, identities)
-	if err != nil || forgotten != 1 || repo.Len() != 0 {
-		t.Fatalf("second run = (%d, %v) leaving %d, want the failed owner erased on retry", forgotten, err, repo.Len())
+	if err != nil || forgotten != len(owners) || repo.Len() != 0 {
+		t.Fatalf("second run = (%d, %v) leaving %d, want the kept page erased on retry", forgotten, err, repo.Len())
 	}
 	if forgotten, _, err := runScans(t, sweep, identities); err != nil || forgotten != 0 || repo.attempts[owners[1]] != 2 {
 		t.Errorf("third run = (%d, %v) with %d attempts on the erased owner, want it out of the retry set: 0 erased, 2 attempts",
