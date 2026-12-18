@@ -139,6 +139,7 @@ func TestCatalog_ListsEveryCodeTheAPICanAnswerWith(t *testing.T) {
 		{"acquisition.job_in_flight", apierror.KindConflict},
 		{"acquisition.shutting_down", apierror.KindUnavailable},
 		{"acquisition.paused", apierror.KindUnavailable},
+		{"acquisition.rate_limited", apierror.KindRateLimited},
 	}
 
 	got := apierror.Catalog()

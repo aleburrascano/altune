@@ -129,6 +129,8 @@ public enum ApiErrorCode: String, Sendable {
     case downloadShuttingDown = "download.shutting_down"
     case acquisitionPaused = "acquisition.paused"
     case downloadPaused = "download.paused"
+    case acquisitionRateLimited = "acquisition.rate_limited"
+    case downloadRateLimited = "download.rate_limited"
 }
 
 public enum AuthErrorCode: String, Sendable {

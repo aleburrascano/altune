@@ -130,6 +130,7 @@ var (
 	CodeAcquisitionJobInFlight           = Code{name: "acquisition.job_in_flight", successor: "download.job_in_flight", kind: KindConflict, title: "Another acquisition for this track is already running"}
 	CodeAcquisitionShuttingDown          = Code{name: "acquisition.shutting_down", successor: "download.shutting_down", kind: KindUnavailable, title: "Acquisition is shutting down"}
 	CodeAcquisitionPaused                = Code{name: "acquisition.paused", successor: "download.paused", kind: KindUnavailable, title: "Acquisition is paused"}
+	CodeAcquisitionRateLimited           = Code{name: "acquisition.rate_limited", successor: "download.rate_limited", kind: KindRateLimited, title: "Too many download requests"}
 )
 
 func Catalog() []Code {
@@ -222,5 +223,6 @@ func Catalog() []Code {
 		CodeAcquisitionJobInFlight,
 		CodeAcquisitionShuttingDown,
 		CodeAcquisitionPaused,
+		CodeAcquisitionRateLimited,
 	}
 }

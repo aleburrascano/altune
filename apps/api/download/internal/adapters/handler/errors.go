@@ -26,6 +26,8 @@ var wireErrors = []struct {
 
 var errInvalidTrackID = apierror.NewError(apierror.CodeCatalogInvalidTrackID, "invalid track ID")
 
+var errWriteRateLimited = apierror.NewError(apierror.CodeAcquisitionRateLimited, "too many retry or re-download requests, try again later")
+
 var errUnavailable = apierror.NewError(apierror.CodeServiceUnavailable, "")
 
 func MapError(err error) error {

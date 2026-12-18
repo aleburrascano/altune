@@ -1958,6 +1958,7 @@ export interface components {
       readonly 'acquisition.cooldown_active': 'rate_limited';
       readonly 'acquisition.job_in_flight': 'conflict';
       readonly 'acquisition.paused': 'unavailable';
+      readonly 'acquisition.rate_limited': 'rate_limited';
       readonly 'acquisition.reacquire_not_ready': 'conflict';
       readonly 'acquisition.retry_not_failed': 'conflict';
       readonly 'acquisition.shutting_down': 'unavailable';
@@ -2014,6 +2015,7 @@ export interface components {
       readonly 'download.cooldown_active': 'rate_limited';
       readonly 'download.job_in_flight': 'conflict';
       readonly 'download.paused': 'unavailable';
+      readonly 'download.rate_limited': 'rate_limited';
       readonly 'download.reacquire_not_ready': 'conflict';
       readonly 'download.retry_not_failed': 'conflict';
       readonly 'download.shutting_down': 'unavailable';
@@ -3417,7 +3419,12 @@ interface SharedShape56 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'acquisition.cooldown_active' | 'download.cooldown_active' | 'auth.throttled';
+      readonly code?:
+        | 'acquisition.cooldown_active'
+        | 'download.cooldown_active'
+        | 'acquisition.rate_limited'
+        | 'download.rate_limited'
+        | 'auth.throttled';
     };
   };
 }

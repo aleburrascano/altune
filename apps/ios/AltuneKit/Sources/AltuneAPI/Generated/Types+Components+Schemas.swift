@@ -1942,6 +1942,8 @@ extension Components {
                 case download_shuttingDown = "download.shutting_down"
                 case acquisition_paused = "acquisition.paused"
                 case download_paused = "download.paused"
+                case acquisition_rateLimited = "acquisition.rate_limited"
+                case download_rateLimited = "download.rate_limited"
             }
             public var code: Components.Schemas.Problem.CodePayload
             public var detail: Swift.String

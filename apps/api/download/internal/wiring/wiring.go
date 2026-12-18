@@ -400,6 +400,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	m.routes = handler.NewRoutes(
 		handler.NewRetryHandler(ledger, scheduler, service.NewRetryAdmission(d.Database.Cooldowns())),
 		handler.NewReacquireHandler(ledger, scheduler, service.NewReacquireAdmission(d.Database.Cooldowns())),
+		clock.Now,
 	)
 	planner := service.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
 	if fingerprintingOn(cfg) {
