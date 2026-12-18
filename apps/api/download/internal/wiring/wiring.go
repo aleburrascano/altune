@@ -40,7 +40,7 @@ const (
 
 var (
 	errTransportRequired = errors.New("download: Deps.Transport is required, so acquisition calls never fall back to an unpaced transport")
-	errDepsIncomplete    = errors.New("download: New needs an events publisher, a pipeline event recorder, a client builder, the library half (Library), the orphaned-audio recorder, the stored-audio reader and the three recording ports")
+	errDepsIncomplete    = errors.New("download: New needs an events publisher, a pipeline event recorder, a client builder, the library half (Library), the orphaned-audio recorder, the stored-audio reader, the three recording ports, a clock, a sleeper, a timer, a ticker and a random source")
 	errVerdictsRequired  = errors.New("download: Deps.InPlaceVerdicts is required, so in-place verdicts are never dropped")
 	errDatabaseRequired  = errors.New("download: Deps.Database is required, so job, upgrade and outcome state is never silently kept in memory only")
 )
@@ -95,6 +95,25 @@ type Deps struct {
 	Rerecordings      ports.RerecordingFinder
 
 	Sources ports.SourceOrder
+
+	Now       clock.Func
+	Sleep     clock.Sleeper
+	NewTimer  clock.TimerFunc
+	NewTicker clock.TickerFunc
+	Random    random.Unit
+}
+
+type SourceDeps struct {
+	Settings  Settings
+	Redis     *goredis.Client
+	Transport http.RoundTripper
+	NewClient func(name string, policy outbound.Policy, transport http.RoundTripper) *http.Client
+	Now       clock.Func
+	Sleep     clock.Sleeper
+}
+
+func (d Deps) sourceDeps() SourceDeps {
+	return SourceDeps{Settings: d.Settings, Redis: d.Redis, Transport: d.Transport, NewClient: d.NewClient, Now: d.Now, Sleep: d.Sleep}
 }
 
 func (d Deps) validate() error {
@@ -102,7 +121,8 @@ func (d Deps) validate() error {
 		return errTransportRequired
 	}
 	if d.Events == nil || d.PipelineEvents == nil || d.NewClient == nil || d.Library == nil || d.Orphans == nil || d.StoredAudio == nil ||
-		d.RecordingResolver == nil || d.RecordingLookup == nil || d.Rerecordings == nil {
+		d.RecordingResolver == nil || d.RecordingLookup == nil || d.Rerecordings == nil ||
+		d.Now == nil || d.Sleep == nil || d.NewTimer == nil || d.NewTicker == nil || d.Random == nil {
 		return errDepsIncomplete
 	}
 	if d.Database == nil {
@@ -141,6 +161,7 @@ type Module struct {
 	unqueued       ports.UnqueuedTrackFinder
 	relay          *service.EventRelay
 	sentEvents     ports.RetentionPruner
+	now            clock.Func
 }
 
 const (
@@ -183,23 +204,23 @@ func (m *Module) PlanUpgrades() (plan func(context.Context) error, every time.Du
 func (m *Module) HasSourceChecks() bool { return len(m.checks) > 0 }
 
 func (m *Module) CheckSources(ctx context.Context) error {
-	if err := service.RunChecks(ctx, clock.Now, m.checks); err != nil {
+	if err := service.RunChecks(ctx, m.now, m.checks); err != nil {
 		return fmt.Errorf("run source canary checks: %w", err)
 	}
 	return nil
 }
 
 func (m *Module) PruneAcquisitionRows(ctx context.Context) error {
-	return service.PruneAcquisitionRows(m.outcomes, m.rejections, m.sentEvents, clock.Now)(ctx)
+	return service.PruneAcquisitionRows(m.outcomes, m.rejections, m.sentEvents, m.now)(ctx)
 }
 
 func New(ctx context.Context, d Deps) (*Module, error) {
 	if err := d.validate(); err != nil {
 		return nil, err
 	}
-	service.SweepStaleTempDirs(ctx, scratchfiles.New(), clock.Now)
+	service.SweepStaleTempDirs(ctx, scratchfiles.New(), d.Now)
 
-	innerTube, err := innerTubeClient(ctx, d.Settings, d.Redis, d.Transport, d.NewClient)
+	innerTube, err := innerTubeClient(ctx, d.sourceDeps())
 	if err != nil {
 		return nil, err
 	}
@@ -207,11 +228,11 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the ytmusic canary client: %w", err)
 	}
-	canarySearcher := ytDlpSearcher(d.Settings)
+	canarySearcher := ytDlpSearcher(d.Settings, d.Now, d.Sleep)
 	ytDlpInstalled := canarySearcher.Available()
 	outcomes, rejections := d.Database.Retention()
 	outbox := d.Database.EventOutbox()
-	relay, err := service.NewEventRelay(outbox, d.PipelineEvents, clock.Now)
+	relay, err := service.NewEventRelay(outbox, d.PipelineEvents, d.Now)
 	if err != nil {
 		return nil, fmt.Errorf("build the pipeline event relay: %w", err)
 	}
@@ -227,6 +248,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		outcomes:       outcomes,
 		rejections:     rejections,
 		unqueued:       d.Database.UnqueuedTracks(),
+		now:            d.Now,
 	}
 	if len(d.Sources.All()) == 0 || d.AudioStore == nil {
 		return m, nil
@@ -238,33 +260,37 @@ type YouTubeDownloader interface {
 	Download(ctx context.Context, url, outDir string) (domain.FetchedAudio, error)
 }
 
-func NewYouTubeDownloader(cfg Settings) YouTubeDownloader { return ytDlpSearcher(cfg) }
+func NewYouTubeDownloader(cfg Settings, now clock.Func, sleep clock.Sleeper) YouTubeDownloader {
+	return ytDlpSearcher(cfg, now, sleep)
+}
 
-func ytDlpSearcher(cfg Settings) *ytdlp.YouTubeAudioSearcher {
-	return ytdlp.MustNewYtDlpAudioSearcher(cfg.FFmpegLocation, cfg.YtDLPCookieFile, cfg.YtDLPJSRuntime, clock.Now, clock.Sleep,
+func ytDlpSearcher(cfg Settings, now clock.Func, sleep clock.Sleeper) *ytdlp.YouTubeAudioSearcher {
+	return ytdlp.MustNewYtDlpAudioSearcher(cfg.FFmpegLocation, cfg.YtDLPCookieFile, cfg.YtDLPJSRuntime, now, sleep,
 		ytdlp.SearcherSettings{RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env})
 }
 
-func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) (*http.Client, error) {
+func innerTubeClient(ctx context.Context, d SourceDeps) (*http.Client, error) {
+	cfg, redis, transport, newClient := d.Settings, d.Redis, d.Transport, d.NewClient
 	policy := outbound.Policy{Timeout: ytmSearchTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}
 	settings := outbound.YouTubeMusicBudgetSettings{MinInterval: cfg.YtmInnerTubeMinInterval, Cooldown: cfg.YtmInnerTubeCooldown}
 	if redis == nil {
 		slog.WarnContext(ctx, "acquisition: no redis configured, so InnerTube is paced per process through the shared outbound pacer only")
 		return newClient("innertube", policy, transport), nil
 	}
-	budget, err := outbound.NewYouTubeMusicBudget(redis, settings, clock.Now, clock.Sleep)
+	budget, err := outbound.NewYouTubeMusicBudget(redis, settings, d.Now, d.Sleep)
 	if err != nil {
 		return nil, fmt.Errorf("build the shared InnerTube budget: %w", err)
 	}
 	return newClient("innertube", policy, budget.Transport(transport)), nil
 }
 
-func LiveSources(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) (ports.SourceOrder, error) {
-	searcher := ytDlpSearcher(cfg)
+func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
+	cfg, transport := d.Settings, d.Transport
+	searcher := ytDlpSearcher(cfg, d.Now, d.Sleep)
 	var tiers ports.SourceOrder
 	switch {
 	case cfg.YtMusicEnabled:
-		innerTube, err := innerTubeClient(ctx, cfg, redis, transport, newClient)
+		innerTube, err := innerTubeClient(ctx, d)
 		if err != nil {
 			return ports.SourceOrder{}, fmt.Errorf("enable audio sources: %w", err)
 		}
@@ -377,9 +403,9 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 			Events:        d.Events,
 			DownloadLimit: service.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
 			Observer:      service.NoObserver(),
-			Sleep:         clock.Sleep,
-			Now:           clock.Now,
-			Unit:          random.Real,
+			Sleep:         d.Sleep,
+			Now:           d.Now,
+			Unit:          d.Random,
 		},
 		acquireSettings(cfg),
 	)
@@ -388,7 +414,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	if err != nil {
 		return nil, err
 	}
-	scheduler := service.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, clock.Now,
+	scheduler := service.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, d.Now,
 		schedulerPorts(d, ledger, lane, skips, health, tools),
 		service.SchedulerSettings{
 			Paused:      cfg.AcquisitionPaused,
@@ -396,11 +422,11 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 		},
 	)
 	m.downloads = scheduler
-	m.requeue = service.RequeueUnqueuedTracks(m.unqueued, scheduler, clock.Now)
+	m.requeue = service.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
 	m.routes = handler.NewRoutes(
 		handler.NewRetryHandler(ledger, scheduler, service.NewRetryAdmission(d.Database.Cooldowns())),
 		handler.NewReacquireHandler(ledger, scheduler, service.NewReacquireAdmission(d.Database.Cooldowns())),
-		clock.Now,
+		d.Now,
 	)
 	planner := service.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
 	if fingerprintingOn(cfg) {
@@ -427,17 +453,17 @@ func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*s
 func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
 	cfg := d.Settings
 	printer := previewcheck.NewFpcalcPrinter(childprocess.ResolveBinary("fpcalc", cfg.FFmpegLocation))
-	previews := previewcheck.MustNew(d.NewClient("deezer-preview", outbound.Policy{Timeout: cfg.AcquisitionDeezerPreviewTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport), previewcheck.BaseURL, printer, clock.Sleep, clock.Now)
+	previews := previewcheck.MustNew(d.NewClient("deezer-preview", outbound.Policy{Timeout: cfg.AcquisitionDeezerPreviewTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport), previewcheck.BaseURL, printer, d.Sleep, d.Now)
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 
 func fingerprintingOn(cfg Settings) bool { return cfg.AcoustIDAPIKey != "" }
 
-func inPlaceCheck(cfg Settings, checker *service.InPlaceChecker, recorder ports.InPlaceStore) (service.InPlace, error) {
-	if !fingerprintingOn(cfg) {
+func inPlaceCheck(d Deps, checker *service.InPlaceChecker, recorder ports.InPlaceStore) (service.InPlace, error) {
+	if !fingerprintingOn(d.Settings) {
 		return service.NoInPlaceCheck(), nil
 	}
-	inPlace, err := service.InPlaceCheckOf(checker, recorder, cfg.AcquisitionUpgradeVerifyPerHour, clock.Now, clock.Sleep)
+	inPlace, err := service.InPlaceCheckOf(checker, recorder, d.Settings.AcquisitionUpgradeVerifyPerHour, d.Now, d.Sleep)
 	if err != nil {
 		return service.InPlace{}, fmt.Errorf("build the in-place check: %w", err)
 	}
@@ -453,7 +479,7 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	if err != nil {
 		return service.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
 	}
-	inPlace, err := inPlaceCheck(cfg, checker, recorder)
+	inPlace, err := inPlaceCheck(d, checker, recorder)
 	if err != nil {
 		return service.UpgradeLane{}, err
 	}
@@ -469,14 +495,14 @@ func schedulerPorts(d Deps, ledger ports.QueueTracks, lane service.UpgradeLane, 
 	return service.SchedulerPorts{
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,
-		Notifier:            d.Database.JobNotifier(clock.Sleep),
+		Notifier:            d.Database.JobNotifier(d.Sleep),
 		Outcomes:            d.Database.Outcomes(),
 		Events:              d.Events,
 		VerifySkips:         skips.Count,
 		FingerprintVerified: health.Verified,
-		Timer:               clock.NewTimer,
-		Ticker:              clock.NewTicker,
-		Unit:                random.Real,
+		Timer:               d.NewTimer,
+		Ticker:              d.NewTicker,
+		Unit:                d.Random,
 		Verification:        tools,
 	}
 }

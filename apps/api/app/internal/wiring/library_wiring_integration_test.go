@@ -18,6 +18,7 @@ import (
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
+	"altune/api/shared/random"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -80,6 +81,11 @@ func downloadRelayingTo(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 		RecordingLookup:   recording.Lookup,
 		Rerecordings:      recording.Rerecordings,
 		Sources:           sources,
+		Now:               clock.Now,
+		Sleep:             clock.Sleep,
+		NewTimer:          clock.NewTimer,
+		NewTicker:         clock.NewTicker,
+		Random:            random.Real,
 	})
 	if err != nil {
 		t.Fatalf("download.New: %v", err)

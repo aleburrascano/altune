@@ -52,6 +52,7 @@ type (
 	Settings          = wiring.Settings
 	YouTubeDownloader = wiring.YouTubeDownloader
 	Deps              = wiring.Deps
+	SourceDeps        = wiring.SourceDeps
 	Module            = wiring.Module
 )
 

@@ -18,6 +18,7 @@ import (
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
+	"altune/api/shared/random"
 	"altune/api/shared/requestuser"
 	"altune/api/shared/timingtest"
 	"context"
@@ -78,6 +79,11 @@ func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) downlo
 		RecordingLookup:   download.NoopRecordingLookup(),
 		Rerecordings:      download.NoopRerecordingFinder(),
 		Sources:           sources,
+		Now:               clock.Now,
+		Sleep:             clock.Sleep,
+		NewTimer:          clock.NewTimer,
+		NewTicker:         clock.NewTicker,
+		Random:            random.Real,
 	}
 }
 
@@ -115,6 +121,11 @@ func TestNew_RefusesAMissingCollaboratorInsteadOfPanickingLater(t *testing.T) {
 		"resolver":    func(d *download.Deps) { d.RecordingResolver = nil },
 		"lookup":      func(d *download.Deps) { d.RecordingLookup = nil },
 		"rerecording": func(d *download.Deps) { d.Rerecordings = nil },
+		"clock":       func(d *download.Deps) { d.Now = nil },
+		"sleeper":     func(d *download.Deps) { d.Sleep = nil },
+		"timer":       func(d *download.Deps) { d.NewTimer = nil },
+		"ticker":      func(d *download.Deps) { d.NewTicker = nil },
+		"random":      func(d *download.Deps) { d.Random = nil },
 	}
 	for name, drop := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -244,7 +255,7 @@ func TestNew_ReportsFingerprintingReadyOnlyWithAnAcoustIDKey(t *testing.T) {
 func liveSources(t *testing.T, cfg download.Settings) downloadtest.SourceOrder {
 	t.Helper()
 	cfg.AcquisitionFileHostPageTimeout = time.Second
-	sources, err := download.LiveSources(t.Context(), cfg, nil, outbound.DefaultTransport(), newClient)
+	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
 	if err != nil {
 		t.Fatalf("LiveSources: %v", err)
 	}
@@ -354,7 +365,7 @@ func TestYouTubeDownloader_PassesTheConfiguredRemoteComponentsToYtDlp(t *testing
 	}
 	dbtest.PrependPath(t, bin)
 
-	_, _ = download.NewYouTubeDownloader(download.Settings{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, _ = download.NewYouTubeDownloader(download.Settings{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}, clock.Now, clock.Sleep).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	raw, err := os.ReadFile(argv)
 	if err != nil {
@@ -402,7 +413,7 @@ func readFirstSignInFailure(t *testing.T, jar string) *firstSignInFailure {
 func TestYouTubeDownloader_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
 	jar := botCheckedJar(t)
 
-	_, err := download.NewYouTubeDownloader(download.Settings{YtDLPCookieFile: jar, Env: "production"}).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, err := download.NewYouTubeDownloader(download.Settings{YtDLPCookieFile: jar, Env: "production"}, clock.Now, clock.Sleep).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	if err == nil {
 		t.Fatal("Download() = nil, want the bot check's failure")
@@ -440,7 +451,7 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 func TestLiveSources_TheSavedLinkReadsFileHostPagesThroughTheInjectedTransport(t *testing.T) {
 	transport := &recordingTransport{}
-	tiers, err := download.LiveSources(t.Context(), download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, nil, transport, newClient)
+	tiers, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, Transport: transport, NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
 	if err != nil {
 		t.Fatalf("LiveSources: %v", err)
 	}
@@ -489,7 +500,7 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 	}
 
 	cfg := download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}
-	if _, err := download.LiveSources(t.Context(), cfg, nil, outbound.DefaultTransport(), recording); err != nil {
+	if _, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: recording, Now: clock.Now, Sleep: clock.Sleep}); err != nil {
 		t.Fatalf("LiveSources without redis: %v", err)
 	}
 
@@ -504,7 +515,7 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 	unbounded := func(_ string, _ outbound.Policy, transport http.RoundTripper) *http.Client {
 		return &http.Client{Transport: transport}
 	}
-	if _, err := download.LiveSources(t.Context(), cfg, nil, outbound.DefaultTransport(), unbounded); err == nil {
+	if _, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: unbounded, Now: clock.Now, Sleep: clock.Sleep}); err == nil {
 		t.Error("LiveSources accepted an InnerTube client without a timeout, want a refusal")
 	}
 }
@@ -514,7 +525,7 @@ func TestLiveSources_RefusesABudgetSettingThatPacesNothingInsteadOfRunningWithou
 	t.Cleanup(func() { _ = redis.Close() })
 	settings := download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second, YtmInnerTubeMinInterval: 0, YtmInnerTubeCooldown: time.Hour}
 
-	sources, err := download.LiveSources(t.Context(), settings, redis, outbound.DefaultTransport(), newClient)
+	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: settings, Redis: redis, Transport: outbound.DefaultTransport(), NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
 
 	if err == nil {
 		t.Fatalf("LiveSources with redis and a zero InnerTube interval built %d sources, want a refusal so no instance calls YouTube Music outside the shared budget", len(sources.First))
@@ -531,7 +542,7 @@ func TestCanaryYTMClient_ACooldownAnotherInstanceRecordedInRedisHoldsItsSearches
 	if err := otherInstance.CoolDown(t.Context()); err != nil {
 		t.Fatalf("record the cooldown: %v", err)
 	}
-	sources, err := download.LiveSources(t.Context(), download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second, YtmInnerTubeMinInterval: time.Millisecond, YtmInnerTubeCooldown: time.Hour}, redis, outbound.DefaultTransport(), newClient)
+	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second, YtmInnerTubeMinInterval: time.Millisecond, YtmInnerTubeCooldown: time.Hour}, Redis: redis, Transport: outbound.DefaultTransport(), NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
 	if err != nil {
 		t.Fatalf("LiveSources with redis: %v", err)
 	}
