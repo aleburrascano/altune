@@ -19,7 +19,6 @@ export interface SearchHistoryControl {
   clear: () => void;
   clearing: boolean;
   clearFailure: string | null;
-  record: (query: string) => void;
 }
 
 function useRecordMutation() {
@@ -46,8 +45,6 @@ export function useSearchHistory(): SearchHistoryControl {
   const telemetry = useTelemetry();
   const list = useQuery(historyOptions(search));
   const listKey = historyOptions(search).queryKey;
-
-  const record = useRecordMutation();
 
   const clear = useMutation({
     mutationFn: () => search.clearHistory(),
@@ -90,6 +87,5 @@ export function useSearchHistory(): SearchHistoryControl {
     clearFailure: clear.isError
       ? strings.search.recent.clear.failed({ reason: failureReason(failureKindOf(clear.error)) })
       : null,
-    record: record.mutate,
   };
 }
