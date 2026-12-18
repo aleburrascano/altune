@@ -166,7 +166,7 @@ struct UnreleasedListModelTests {
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
         await model.retry()
         await gate.open()
-        await first.value
+        await first.finished()
 
         #expect(await unreleasedCalls().count == 2)
     }
@@ -186,7 +186,7 @@ struct UnreleasedListModelTests {
         #expect(model.isLoading)
         #expect(model.failure == nil)
         await gate.open()
-        await retrying.value
+        await retrying.finished()
         #expect(!model.isLoading)
         #expect(model.rows.map(\.id) == ["a"])
     }
@@ -204,7 +204,7 @@ struct UnreleasedListModelTests {
 
         #expect(model.isLoading)
         await gate.open()
-        await checking.value
+        await checking.finished()
         #expect(!model.isLoading)
         model.stop()
     }

@@ -95,9 +95,9 @@ public final class SearchModel {
     }
 
     package func settled() async {
-        await commitTask?.value
-        await suggestionTask?.value
-        await resultsTask?.value
+        await commitTask?.finished()
+        await suggestionTask?.finished()
+        await resultsTask?.finished()
     }
 
     private func commit(_ query: String) {

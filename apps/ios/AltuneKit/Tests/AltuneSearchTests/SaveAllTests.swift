@@ -95,7 +95,7 @@ struct AlbumSaverTests {
         await model.saveAll()
         #expect(await added().count == SaveAll.maximumInFlight)
         await gate.open()
-        await saving.value
+        await saving.finished()
 
         #expect(await added().count == 6)
         #expect(await rig.library.concurrency.highest == SaveAll.maximumInFlight)
@@ -158,7 +158,7 @@ extension AlbumSaverTests {
         try await rig.library.log.waitForCalls(first)
         #expect(await added().count == first)
         await gate.open()
-        await saving.value
+        await saving.finished()
 
         #expect(await added().count == batch.size)
         #expect(await rig.library.concurrency.highest <= SaveAll.maximumInFlight)
@@ -179,8 +179,8 @@ extension AlbumSaverTests {
         let all = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(2)
         await gate.open()
-        await single.value
-        await all.value
+        await single.finished()
+        await all.finished()
 
         let firstSent = await added().filter { $0.title == "Song t1" }.count
         #expect(firstSent == 1)

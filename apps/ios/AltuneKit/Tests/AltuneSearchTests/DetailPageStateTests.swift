@@ -33,7 +33,7 @@ struct DetailPageStateTests {
         #expect(model.resolution.phase == .loading)
         #expect(model.relatedView == .loading)
         await gate.open()
-        await loading.value
+        await loading.finished()
         #expect(model.resolution.phase == .ready(wanted))
         #expect(model.relatedView == .empty)
     }
@@ -54,7 +54,7 @@ struct DetailPageStateTests {
         #expect(model.resolution.phase == .loading)
         #expect(model.tracksView == .loading)
         await gate.open()
-        await loading.value
+        await loading.finished()
         #expect(model.tracksView == .empty)
     }
 

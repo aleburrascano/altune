@@ -33,7 +33,7 @@ struct RowActionsTests {
         #expect(rows.isSaving(hit))
         await rows.save(hit)
         await gate.open()
-        await first.value
+        await first.finished()
 
         #expect(await rig.library.log.calls.count == 1)
         #expect(!rows.isSaving(hit))
@@ -140,7 +140,7 @@ struct RowActionsTests {
         #expect(rows.row(for: hit, at: 0).favorite.isEnabled == false)
         #expect(rows.row(for: hit, at: 0).favorite.isWorking)
         await gate.open()
-        await toggle.value
+        await toggle.finished()
         #expect(!rows.row(for: hit, at: 0).favorite.isWorking)
 
         let ref = FavoriteRef(
@@ -351,9 +351,9 @@ extension RowActionsTests {
         let secondToggle = Task { await rows.toggleFavorite(second) }
         try await rig.favorites.log.waitForCalls(3, matching: { $0 == .list })
         await newer.open()
-        await secondToggle.value
+        await secondToggle.finished()
         await older.open()
-        await firstToggle.value
+        await firstToggle.finished()
 
         #expect(rows.isFavorite(first))
         #expect(rows.isFavorite(second))
@@ -375,7 +375,7 @@ extension RowActionsTests {
 
         #expect(!rows.isFavorite(hit))
         await reload.open()
-        await toggle.value
+        await toggle.finished()
     }
 
     @Test("two tracks with the same name are saved apart by their identity")
@@ -392,6 +392,6 @@ extension RowActionsTests {
         #expect(!rows.isSaving(second))
         #expect(rows.canSave(second))
         await gate.open()
-        await saving.value
+        await saving.finished()
     }
 }

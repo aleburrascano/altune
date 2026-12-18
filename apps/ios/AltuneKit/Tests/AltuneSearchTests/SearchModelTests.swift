@@ -200,7 +200,7 @@ struct SearchModelTests {
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
         await model.submit("second")
         await gate.open()
-        await first.value
+        await first.finished()
 
         #expect(model.committed == "second")
         #expect(model.results?.hits == [Fixture.track("second")])
@@ -286,7 +286,7 @@ struct SearchModelTests {
         try await rig.search.log.waitForCalls(1, matching: { $0 == .clearHistory })
         await model.recent.clear()
         await gate.open()
-        await first.value
+        await first.finished()
 
         #expect(await rig.search.log.calls.filter { $0 == .clearHistory }.count == 1)
     }

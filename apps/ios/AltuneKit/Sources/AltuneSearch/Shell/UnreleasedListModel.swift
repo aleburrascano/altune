@@ -105,8 +105,8 @@ public final class UnreleasedListModel {
     }
 
     package func settled() async {
-        await debounceTask?.value
-        await fetchTask?.value
+        await debounceTask?.finished()
+        await fetchTask?.finished()
     }
 
     private func commit(_ wanted: String) {

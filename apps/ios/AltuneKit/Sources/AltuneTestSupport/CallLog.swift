@@ -65,21 +65,36 @@ public actor CallLog<Call: Sendable & Equatable> {
 
 public actor Gate {
     private var isOpen = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     public init() {}
 
     public func pass() async {
         guard !isOpen else { return }
-        await withCheckedContinuation { waiting.append($0) }
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    waiting[id] = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.letGo(id) }
+        }
     }
 
     public func open() {
         isOpen = true
-        let held = waiting
-        waiting = []
+        let held = waiting.values
+        waiting = [:]
         for continuation in held {
             continuation.resume()
         }
+    }
+
+    private func letGo(_ id: UUID) {
+        waiting.removeValue(forKey: id)?.resume()
     }
 }

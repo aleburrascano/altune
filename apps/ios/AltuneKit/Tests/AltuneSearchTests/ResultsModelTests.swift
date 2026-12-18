@@ -30,7 +30,7 @@ struct ResultsModelTests {
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
         #expect(model.results?.view == .loading)
         await gate.open()
-        await submit.value
+        await submit.finished()
 
         #expect(model.results?.view == .results)
     }
@@ -160,7 +160,7 @@ struct ResultsModelTests {
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         await model?.loadMore()
         await gate.open()
-        await loading.value
+        await loading.finished()
 
         #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
     }

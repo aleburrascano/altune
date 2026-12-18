@@ -70,7 +70,7 @@ struct ResultsRefreshTests {
         await model.loadMore()
         #expect(model.hits.count == 2)
         await gate.open()
-        await looking.value
+        await looking.finished()
 
         #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
     }
@@ -111,7 +111,7 @@ struct ResultsRefreshTests {
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         await model.refresh()
         await gate.open()
-        await looking.value
+        await looking.finished()
 
         #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
     }
