@@ -9,7 +9,7 @@ import type { ReleaseGroup } from '@features/search/core/releases';
 import { releaseSections } from '@features/search/core/releases';
 import { detailPath } from '@features/search/core/routes';
 import { Bio } from '@features/search/view/detail/Bio';
-import { Facts } from '@features/search/view/detail/Facts';
+import { FactList } from '@features/search/view/detail/FactList';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
 import { LibraryTracksSection } from '@features/search/view/detail/LibraryTracksSection';
@@ -117,7 +117,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         <ActionMessages failure={null} notice={notice} />
         <FailedActionNotices failed={failed} />
       </DetailHeader>
-      <Facts facts={artistFacts(hit)} />
+      <FactList facts={artistFacts(hit)} />
       <Bio text={hit.details.bio} />
       <HitListSection
         title={strings.search.artist.topTracks.title}

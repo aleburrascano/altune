@@ -5,11 +5,11 @@ export interface FactRow {
   readonly value: ReactNode;
 }
 
-interface FactsProps {
+interface FactListProps {
   facts: readonly FactRow[];
 }
 
-export function Facts({ facts }: FactsProps) {
+export function FactList({ facts }: FactListProps) {
   if (facts.length === 0) return null;
   return (
     <dl className="facts">

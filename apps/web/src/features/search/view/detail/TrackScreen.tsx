@@ -8,8 +8,8 @@ import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
 import { relatedTracksOptions } from '@features/search/core/queries';
 import { featuringPath } from '@features/search/core/routes';
-import type { FactRow } from '@features/search/view/detail/Facts';
-import { Facts } from '@features/search/view/detail/Facts';
+import type { FactRow } from '@features/search/view/detail/FactList';
+import { FactList } from '@features/search/view/detail/FactList';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
 import type { OwnTone } from '@features/search/view/detail/OwnLine';
@@ -163,7 +163,7 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
           </p>
         )}
       </DetailHeader>
-      <Facts facts={facts} />
+      <FactList facts={facts} />
       {detailsDegraded(enrichment) && (
         <p role="status" className="muted">
           {strings.search.enrichment.degraded.status}

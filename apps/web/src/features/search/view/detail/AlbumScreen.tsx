@@ -12,7 +12,7 @@ import { listViewOf } from '@features/search/core/listView';
 import { libraryCountText, playableTracks } from '@features/search/core/owned';
 import { albumTracksOptions } from '@features/search/core/queries';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
-import { Facts } from '@features/search/view/detail/Facts';
+import { FactList } from '@features/search/view/detail/FactList';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
 import { LibraryTracksSection } from '@features/search/view/detail/LibraryTracksSection';
@@ -171,7 +171,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
         <ActionMessages failure={null} notice={playback.notice ?? notice} />
         <FailedActionNotices failed={failed} />
       </DetailHeader>
-      <Facts facts={albumFacts(hit, enrichment)} />
+      <FactList facts={albumFacts(hit, enrichment)} />
       {detailsDegraded(enrichment) && (
         <p role="status" className="muted">
           {strings.search.enrichment.degraded.status}
