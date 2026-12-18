@@ -7,6 +7,7 @@ fail=0
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/check file.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
+export CHECK_FILE_TIME_LOG=$scratch/check-file-times.tsv
 clone=$scratch/repo
 git clone -q --shared "$root" "$clone" || exit 1
 mkdir -p "$clone/scripts/check" "$clone/scripts/runner"
@@ -37,6 +38,14 @@ run "$clone/README.md"; check 0 "a file nothing checks passes"
 run --tier push "$clone/README.md"; check 2 "an unknown tier is a usage error"
 run --tier; check 2 "a tier with no name is a usage error"
 run --tier commit "$clone/README.md"; check 0 "the commit tier takes the same paths"
+grep -qE $'^[0-9]{10}\tedit\t[0-9]+\\.[0-9]{3}\t0\t1$' "$CHECK_FILE_TIME_LOG" || { echo "FAIL an edit run logs its start, tier, seconds, exit code and file count"; cat "$CHECK_FILE_TIME_LOG"; fail=1; }
+grep -qE $'\tcommit\t[0-9]+\\.[0-9]{3}\t0\t1$' "$CHECK_FILE_TIME_LOG" || { echo "FAIL a commit run logs its tier"; cat "$CHECK_FILE_TIME_LOG"; fail=1; }
+logged=$(wc -l <"$CHECK_FILE_TIME_LOG")
+run "$clone/no/such/file.go"
+[ "$(wc -l <"$CHECK_FILE_TIME_LOG")" = "$logged" ] || { echo "FAIL a usage error is not logged as a run"; fail=1; }
+CHECK_FILE_TIME_LOG=$clone/README.md/times.tsv run "$clone/README.md"
+check 0 "a time log that cannot be written never fails the check"
+[ -z "$OUT" ] || { echo "FAIL a time log that cannot be written prints nothing"; printf '    %s\n' "$OUT"; fail=1; }
 
 go_dir=$clone/apps/api/zzcheckfileprobe
 go_file=$go_dir/probe.go

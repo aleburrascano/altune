@@ -9,8 +9,10 @@ Runs this repo's per-file checks on changed files, each tool once over all the f
 Exit 0: clean, or nothing to check for these files (no output).
 Exit 1: a file fails a check (findings on stderr, naming the files).
 Exit 2: usage error, a missing file, or a file outside this checkout.
-Exit 3: a check could not run because a tool or dependency is missing (stderr says which)."
+Exit 3: a check could not run because a tool or dependency is missing (stderr says which).
+Each run past the argument checks appends one line to \$CHECK_FILE_TIME_LOG (default ~/.cache/altune-check/check-file-times.tsv): start epoch, tier, seconds, exit code, file count. Read the trend with: awk -F'\t' '\$2 == \"edit\"' <log> | sort -t\$'\t' -k3,3n"
 
+started=$EPOCHREALTIME
 tier=edit
 if [ "${1:-}" = --tier ]; then
   case ${2:-} in
@@ -70,7 +72,15 @@ export GOFLAGS=-mod=readonly
 
 go_api=apps/api
 work=$(mktemp -d) || exit 3
-trap 'rm -rf "$work"' EXIT
+time_log=${CHECK_FILE_TIME_LOG:-${HOME:-/nonexistent}/.cache/altune-check/check-file-times.tsv}
+log_run_time_and_clean_up() {
+  local code=$? ended=$EPOCHREALTIME micros
+  rm -rf "$work"
+  micros=$((10#${ended//[.,]/} - 10#${started//[.,]/}))
+  [ -d "${time_log%/*}" ] || mkdir -p "${time_log%/*}" 2>/dev/null
+  printf '%s\t%s\t%d.%03d\t%s\t%s\n' "${started%%[.,]*}" "$tier" $((micros / 1000000)) $((micros / 1000 % 1000)) "$code" "${#rels[@]}" 2>/dev/null >>"$time_log"
+}
+trap log_run_time_and_clean_up EXIT
 
 declare -A nearest_memo=()
 nearest=
@@ -374,7 +384,5 @@ for i in "${!pids[@]}"; do
   esac
 done
 [ -s "$work/go.out" ] && { missing_tool=1; echo "check-file: could not check $(list_files "${go_files[@]}"): $(cat "$work/go.out")" >&2; }
-
-[ $failed = 1 ] && exit 1
-[ $missing_tool = 1 ] && exit 3
-exit 0
+[ $failed = 0 ] || exit 1
+[ $missing_tool = 0 ] || exit 3
