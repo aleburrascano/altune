@@ -3,8 +3,6 @@ package persistence
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/shared/background"
-	"altune/api/shared/clock"
 	"altune/api/shared/correlation"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
@@ -302,24 +300,27 @@ func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Dur
 	return job, nil
 }
 
+type claimRow struct {
+	trackID      uuid.UUID
+	userID       uuid.UUID
+	kind         string
+	attempts     int
+	run          int
+	waited       float64
+	corrID       *string
+	needsPending bool
+}
+
 func scanClaimedJob(row pgx.Row) (domain.Job, bool, error) {
-	var (
-		trackID  ids.TrackId
-		userID   ids.UserId
-		kind     string
-		attempts int
-		run      int
-		waited   float64
-		corrID   *string
-	)
-	var needsPending bool
-	if err := scanTrackClaim(row, &trackID, &userID, &kind, &attempts, &run, &waited, &corrID, &needsPending); err != nil {
-		return domain.Job{}, false, err
+	var c claimRow
+	if err := row.Scan(&c.trackID, &c.userID, &c.kind, &c.attempts, &c.run, &c.waited, &c.corrID, &c.needsPending); err != nil {
+		return domain.Job{}, false, fmt.Errorf("scan track claim: %w", err)
 	}
 	return domain.Job{
-		TrackID: trackID, UserID: userID, Kind: domain.JobKind(kind), Run: run, ClaimNumber: domain.ClaimNumber(attempts),
-		Waited: time.Duration(waited * float64(time.Second)), CorrelationID: storedCorrelationID(corrID),
-	}, needsPending, nil
+		TrackID: ids.TrackIdFromUUID(c.trackID), UserID: ids.NewUserId(c.userID), Kind: domain.JobKind(c.kind), Run: c.run,
+		ClaimNumber: domain.ClaimNumber(c.attempts), Waited: time.Duration(c.waited * float64(time.Second)),
+		CorrelationID: storedCorrelationID(c.corrID),
+	}, c.needsPending, nil
 }
 
 func storedCorrelationID(stored *string) correlation.ID {
@@ -327,16 +328,6 @@ func storedCorrelationID(stored *string) correlation.ID {
 		return ""
 	}
 	return correlation.Lenient(*stored)
-}
-
-func scanTrackClaim(row pgx.Row, trackID *ids.TrackId, userID *ids.UserId, kind *string, attempts, run *int, waited *float64, corrID **string, needsPending *bool) error {
-	var rawTrackID, rawUserID uuid.UUID
-	if err := row.Scan(&rawTrackID, &rawUserID, kind, attempts, run, waited, corrID, needsPending); err != nil {
-		return fmt.Errorf("scan track claim: %w", err)
-	}
-	*trackID = ids.TrackIdFromUUID(rawTrackID)
-	*userID = ids.NewUserId(rawUserID)
-	return nil
 }
 
 func (q *PostgresJobQueue) execFenced(ctx context.Context, trackID ids.TrackId, op, sql string, args ...any) error {
@@ -409,124 +400,4 @@ WHERE j.track_id = t.id AND j.attempts = $2`
 
 func (q *PostgresJobQueue) Settle(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
 	return q.execFenced(ctx, trackID, "settle", settleJobSQL, trackID.UUID(), int(fence), domain.StatusWires(q.requeuer.Claimable()))
-}
-
-const notifierReconnectDelay = time.Second
-
-const notifierCloseTimeout = 2 * time.Second
-
-type PostgresJobNotifier struct {
-	pool  *pgxpool.Pool
-	sleep clock.Sleeper
-}
-
-var _ ports.JobNotifier = (*PostgresJobNotifier)(nil)
-
-var ErrNotifierSleeperRequired = errors.New("job notifier needs a sleeper")
-
-func NewPostgresJobNotifier(pool *pgxpool.Pool, sleep clock.Sleeper) (*PostgresJobNotifier, error) {
-	if sleep == nil {
-		return nil, fmt.Errorf("NewPostgresJobNotifier: %w", ErrNotifierSleeperRequired)
-	}
-	return &PostgresJobNotifier{pool: pool, sleep: sleep}, nil
-}
-
-func MustNewPostgresJobNotifier(pool *pgxpool.Pool, sleep clock.Sleeper) *PostgresJobNotifier {
-	notifier, err := NewPostgresJobNotifier(pool, sleep)
-	if err != nil {
-		panic(err)
-	}
-	return notifier
-}
-
-func (n *PostgresJobNotifier) Listen(ctx context.Context, wake chan<- struct{}) {
-	for ctx.Err() == nil {
-		n.listenOnce(ctx, wake)
-		if n.sleep(ctx, notifierReconnectDelay) != nil {
-			return
-		}
-	}
-}
-
-type PostgresUnqueuedTracks struct{ pool *pgxpool.Pool }
-
-var _ ports.UnqueuedTrackFinder = (*PostgresUnqueuedTracks)(nil)
-
-func NewPostgresUnqueuedTracks(pool *pgxpool.Pool) *PostgresUnqueuedTracks {
-	return &PostgresUnqueuedTracks{pool: pool}
-}
-
-const findUnqueuedSQL = `
-SELECT t.id, t.user_id
-FROM library_track_acquisition t
-WHERE t.acquisition_status = $1
-	AND t.acquisition_started_at < $2
-	AND NOT EXISTS (SELECT 1 FROM download_jobs j WHERE j.track_id = t.id)
-ORDER BY t.acquisition_started_at
-LIMIT $3`
-
-func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error) {
-	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
-	defer cancel()
-
-	rows, err := u.pool.Query(ctx, findUnqueuedSQL, domain.TrackPending.String(), startedBefore, limit)
-	if err != nil {
-		return nil, storeError("find pending tracks with no job", err)
-	}
-	defer rows.Close()
-	found, err := pgx.CollectRows(rows, scanUnqueuedTrack)
-	if err != nil {
-		return nil, storeError("read pending tracks with no job", err)
-	}
-	return found, nil
-}
-
-func scanUnqueuedTrack(row pgx.CollectableRow) (domain.UnqueuedTrack, error) {
-	var trackID, userID uuid.UUID
-	if err := row.Scan(&trackID, &userID); err != nil {
-		return domain.UnqueuedTrack{}, fmt.Errorf("scan pending track with no job: %w", err)
-	}
-	return domain.UnqueuedTrack{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID)}, nil
-}
-
-func warnNotifierCannotListen(ctx context.Context, err error) {
-	if ctx.Err() == nil {
-		slog.WarnContext(ctx, "acquisition.notifier_listen_failed", logging.KeyError, err)
-	}
-}
-
-func (n *PostgresJobNotifier) listenOnce(ctx context.Context, wake chan<- struct{}) {
-	conn, err := database.OpenListener(ctx, n.pool)
-	if err != nil {
-		warnNotifierCannotListen(ctx, err)
-		return
-	}
-	defer closeListenConn(ctx, conn)
-
-	if _, err := conn.Exec(ctx, "LISTEN "+acquisitionJobChannel); err != nil {
-		warnNotifierCannotListen(ctx, err)
-		return
-	}
-	wakeWorkers(wake)
-	for {
-		if _, err := conn.WaitForNotification(ctx); err != nil {
-			return
-		}
-		wakeWorkers(wake)
-	}
-}
-
-func closeListenConn(ctx context.Context, conn *pgx.Conn) {
-	closeCtx, cancel := background.Detach(ctx, notifierCloseTimeout)
-	defer cancel()
-	if err := conn.Close(closeCtx); err != nil {
-		slog.WarnContext(ctx, "acquisition.notifier_close_failed", logging.KeyError, err)
-	}
-}
-
-func wakeWorkers(wake chan<- struct{}) {
-	select {
-	case wake <- struct{}{}:
-	default:
-	}
 }
