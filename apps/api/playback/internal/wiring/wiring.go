@@ -16,7 +16,7 @@ import (
 	playbacktelemetry "altune/api/playback/internal/adapters/telemetry"
 )
 
-var errDepsIncomplete = errors.New("playback: New needs a database, a metrics registry, a track source and positive lookup and erasure timeouts")
+var errDepsIncomplete = errors.New("playback: New needs a database, a metrics registry and a track source")
 
 type database interface {
 	persistence.QueueStateDB
@@ -33,7 +33,7 @@ type Deps struct {
 }
 
 func (d Deps) validate() error {
-	if d.DB == nil || d.Metrics == nil || d.Tracks == nil || d.NowPlayingLookupTimeout <= 0 || d.ErasureScanTimeout <= 0 {
+	if d.DB == nil || d.Metrics == nil || d.Tracks == nil {
 		return errDepsIncomplete
 	}
 	return nil
