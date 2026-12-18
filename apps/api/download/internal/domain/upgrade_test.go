@@ -41,6 +41,7 @@ func TestUpgradeEligible(t *testing.T) {
 		{"grade A muxed under the floor", func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "18" }, func(u *domain.UpgradeRules) { u.LowBitrateFloorKbps = 112 }, true},
 		{"grade A muxed with the rescue off", func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "18" }, func(*domain.UpgradeRules) {}, false},
 		{"grade A below the floor", func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceKbps = 111 }, func(u *domain.UpgradeRules) { u.LowBitrateFloorKbps = 112 }, true},
+		{"grade A at the lowest known bitrate", func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceKbps = 1 }, func(u *domain.UpgradeRules) { u.LowBitrateFloorKbps = 112 }, true},
 		{"grade A at the floor", func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceKbps = 112 }, func(u *domain.UpgradeRules) { u.LowBitrateFloorKbps = 112 }, false},
 		{"grade A with an unknown bitrate", func(r *domain.UpgradeRow) { r.Grade = domain.GradeA }, func(u *domain.UpgradeRules) { u.LowBitrateFloorKbps = 112 }, false},
 		{"given up this generation", func(r *domain.UpgradeRow) { r.BestAvailableGeneration = 2 }, func(*domain.UpgradeRules) {}, false},
@@ -59,6 +60,45 @@ func TestUpgradeEligible(t *testing.T) {
 				t.Errorf("UpgradeEligible = %v, want %v", got, tc.wanted)
 			}
 		})
+	}
+}
+
+func upgradeHistoryEvidence(t *testing.T, fields map[string]any) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatalf("marshal evidence: %v", err)
+	}
+	return raw
+}
+
+func TestUpgradeHistory_CooldownReasonFollowsTheLastOutcome(t *testing.T) {
+	cases := []struct {
+		name     string
+		evidence json.RawMessage
+		want     string
+	}{
+		{"never tried", upgradeHistoryEvidence(t, map[string]any{"grade": "C"}), "none"},
+		{"not an object", json.RawMessage(`[]`), "none"},
+		{"no better source", upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": "no_better_source"}), "no_better_source"},
+		{"kept the current file", upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": "kept_current"}), "recent_attempt"},
+		{"failed", upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": "failed"}), "recent_attempt"},
+		{"any other outcome", upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": "upgraded"}), "other"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := domain.ReadUpgradeHistory(tc.evidence).CooldownReason(); got != tc.want {
+				t.Errorf("CooldownReason = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestReadUpgradeHistory_ReadsTheTriesAndTheLastOutcome(t *testing.T) {
+	got := domain.ReadUpgradeHistory(upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_tries": 2, "upgrade_last_outcome": "failed"}))
+
+	if want := (domain.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "failed"}); got != want {
+		t.Errorf("ReadUpgradeHistory = %+v, want %+v", got, want)
 	}
 }
 
