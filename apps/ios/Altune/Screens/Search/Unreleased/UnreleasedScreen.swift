@@ -64,9 +64,15 @@ private struct UnreleasedBody: View {
             ErrorNotice(
                 message: failure, onRetry: { Task { await model.retry() } },
                 retryAction: .artistUnreleasedListRetry)
-        } else if model.list == nil {
-            LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
+        }
+        if model.list == nil {
+            if model.failure == nil {
+                LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
+            }
         } else {
+            if model.isLoading {
+                LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
+            }
             loaded
         }
     }

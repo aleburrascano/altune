@@ -136,6 +136,24 @@ struct UnreleasedListModelTests {
         #expect(model.rows.map(\.id) == ["b"])
     }
 
+    @Test("a look again at a pending list of the same text does not show as loading")
+    func pendingLookIsNotLoading() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+
+        #expect(!model.isLoading)
+        #expect(model.rows.map(\.id) == ["a"])
+        await gate.open()
+        model.stop()
+    }
+
     @Test("an answer for a text that was replaced is not shown")
     func ignoresStaleAnswers() async throws {
         let model = try await makeModel()

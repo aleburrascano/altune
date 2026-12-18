@@ -12,7 +12,8 @@ public final class UnreleasedListModel {
     public private(set) var query = ""
     public private(set) var list: UnreleasedList?
     public private(set) var failure: String?
-    public private(set) var isLoading = false
+    private var asking = false
+    private var listQuery: String?
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
@@ -33,6 +34,10 @@ public final class UnreleasedListModel {
 
     public var rows: [UnreleasedRowValue] {
         (list?.items ?? []).map(UnreleasedRowValue.init)
+    }
+
+    public var isLoading: Bool {
+        asking && listQuery != query
     }
 
     public var isPending: Bool {
@@ -101,18 +106,19 @@ public final class UnreleasedListModel {
     private func fetch() async {
         guard let hit = resolution.hit else { return }
         let asked = query
-        isLoading = true
+        asking = true
         do throws(RequestFailure) {
             let found = try await detail.artistUnreleased(
                 of: source, artistName: hit.title, matching: asked)
             guard asked == query else { return }
             list = found
+            listQuery = asked
             failure = nil
-            isLoading = false
+            asking = false
             followPending()
         } catch {
             guard asked == query else { return }
-            isLoading = false
+            asking = false
             if error != .cancelled {
                 failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
             }
