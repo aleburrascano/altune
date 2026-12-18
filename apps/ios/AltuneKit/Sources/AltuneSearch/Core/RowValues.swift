@@ -138,9 +138,3 @@ public struct FactValue: Equatable, Sendable, Identifiable {
 
     public var id: String { label }
 }
-
-extension Hit {
-    public var facts: [FactValue] {
-        facts(enrichment: .none)
-    }
-}
