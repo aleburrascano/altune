@@ -28,7 +28,7 @@ struct OpenAPIFavoritesServer: FavoritesServer {
     }
 
     private static func body(_ ref: FavoriteRef) -> Wire.FavoriteRequest {
-        let source = wireSource(ref.source)
+        let source = WireMapping.favoriteSource(ref.source)
         return Wire.FavoriteRequest(
             externalId: source?.externalID,
             imageUrl: ref.imageURL?.absoluteString,
@@ -37,14 +37,5 @@ struct OpenAPIFavoritesServer: FavoritesServer {
             subtitle: ref.subtitle ?? "",
             title: ref.title
         )
-    }
-
-    private static func wireSource(
-        _ source: HitSource?
-    ) -> (provider: Wire.Provider, externalID: String)? {
-        guard let source, !source.externalID.value.isEmpty,
-            let provider = Wire.Provider(rawValue: source.provider), provider != .unknown
-        else { return nil }
-        return (provider, source.externalID.value)
     }
 }

@@ -572,21 +572,22 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SerialWork.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SessionEffects.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/TelemetryWiring.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Detail/OpenAPIDetailServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Detail/UnreleasedWire.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Favorites/FavoriteWire.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Favorites/OpenAPIFavoritesServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Library/LibraryWire.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Library/OpenAPILibraryServer.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/LiveSearch.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPIDetailServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPIFavoritesServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPILibraryServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPI/OpenAPISearchServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Search/OpenAPISearchServer.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/SearchAPI.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/FavoriteWire.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/LibraryWire.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/UnreleasedWire.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Wire/WireMapping.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/WireMapping.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/DetailTarget.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/Enrichment.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/FactValue.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/HitList.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/ListView.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/SaveAll.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/WrongAlbumReport.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Favorites/FavoriteEntry.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/Confidence.swift
@@ -601,7 +602,6 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/PlayTrack.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/RecordType.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/ResultRowValue.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/SaveAll.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit/SaveState.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Library/LibraryRowValue.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Library/LibraryTrack.swift
