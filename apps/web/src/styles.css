@@ -2297,8 +2297,8 @@ kbd {
 }
 
 .sx-hero .sx-box input {
-  font-size: 20px;
-  line-height: 26px;
+  font-size: var(--text-style-title-font-size);
+  line-height: var(--text-style-title-line-height);
 }
 
 .sx-box input::placeholder {
@@ -2702,7 +2702,7 @@ a.hit-title:hover {
 
 .sx-unrel .link {
   justify-self: start;
-  line-height: 20px;
+  line-height: var(--text-style-label-line-height);
   text-align: left;
 }
 
@@ -2768,8 +2768,8 @@ a.hit-title:hover {
   }
 
   .sx-hero .sx-box input {
-    font-size: 18px;
-    line-height: 24px;
+    font-size: var(--text-style-body-font-size);
+    line-height: var(--text-style-body-line-height);
   }
 
   .sx-hero .sx-box .btn-primary {
