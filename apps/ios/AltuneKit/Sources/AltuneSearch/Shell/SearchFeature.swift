@@ -24,7 +24,7 @@ public struct SearchFeature: Sendable {
     let servers: SearchServers
     let playback: any PlaybackPort
     let clock: any WallClock
-    let makeEventID: @Sendable () -> String
+    let makeEventID: @Sendable () -> EventID
     let signals: SearchSignals
 
     public init(
@@ -32,7 +32,7 @@ public struct SearchFeature: Sendable {
         playback: any PlaybackPort,
         clock: any WallClock,
         signals: SearchSignals,
-        makeEventID: @escaping @Sendable () -> String
+        makeEventID: @escaping @Sendable () -> EventID
     ) {
         self.servers = servers
         self.playback = playback
@@ -42,7 +42,7 @@ public struct SearchFeature: Sendable {
     }
 
     @MainActor
-    func makeRowActions(searchID: String? = nil) -> RowActions {
+    func makeRowActions(searchID: SearchID? = nil) -> RowActions {
         RowActions(
             favorites: servers.favorites,
             library: servers.library,

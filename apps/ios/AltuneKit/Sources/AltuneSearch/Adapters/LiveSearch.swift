@@ -38,7 +38,7 @@ public enum LiveSearch {
             playback: playback,
             clock: clock,
             signals: signals,
-            makeEventID: { UUID().uuidString }
+            makeEventID: { EventID(UUID()) }
         )
     }
 }

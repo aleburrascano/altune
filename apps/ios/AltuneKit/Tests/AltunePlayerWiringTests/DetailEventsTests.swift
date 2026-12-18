@@ -1,5 +1,6 @@
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTelemetry
 import Foundation
@@ -55,7 +56,7 @@ struct DetailEventsTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: id)])
+        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: ExternalID(id))])
     }
 
     @Test("[track-detail.result.open] a detail settles and is left once, on the same journey")

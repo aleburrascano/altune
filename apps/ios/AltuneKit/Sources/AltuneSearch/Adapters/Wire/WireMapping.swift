@@ -10,7 +10,7 @@ enum WireMapping {
             offset: wire.offset,
             hasMore: wire.hasMore,
             isPartial: wire.partial,
-            searchID: wire.searchId.isEmpty ? nil : wire.searchId,
+            searchID: id(wire.searchId),
             correctedQuery: wire.correctedQuery,
             originalQuery: wire.originalQuery,
             topResult: wire.topResult.map(hit),
@@ -30,8 +30,8 @@ enum WireMapping {
             title: wire.title,
             subtitle: wire.subtitle,
             imageURL: webURL(wire.imageUrl),
-            identityKey: nonEmpty(wire.identityKey),
-            favoriteKey: wire.favoriteKey,
+            identityKey: id(wire.identityKey),
+            favoriteKey: id(wire.favoriteKey),
             sources: wire.sources.compactMap(source),
             year: extras.year,
             durationSeconds: extras.duration,
@@ -47,7 +47,7 @@ enum WireMapping {
             recordType: recordType(extras.recordType),
             ownership: ownership(extras),
             ownedCount: extras.ownedCount,
-            resultSignature: nonEmpty(wire.resultSignature),
+            resultSignature: id(wire.resultSignature),
             confidence: Confidence(rawValue: wire.confidence.rawValue)
         )
     }
@@ -57,7 +57,8 @@ enum WireMapping {
             guard link.provider != .unknown, !link.externalId.isEmpty, !link.url.isEmpty else {
                 return nil
             }
-            return HitSource(provider: link.provider.rawValue, externalID: link.externalId)
+            return HitSource(
+                provider: link.provider.rawValue, externalID: ExternalID(link.externalId))
         }
     }
 
@@ -113,7 +114,7 @@ enum WireMapping {
 
     static func source(_ wire: Wire.SourceRefDTO) -> HitSource? {
         guard wire.provider != .unknown else { return nil }
-        return HitSource(provider: wire.provider.rawValue, externalID: wire.externalId)
+        return HitSource(provider: wire.provider.rawValue, externalID: ExternalID(wire.externalId))
     }
 
     static func recordType(_ wire: Wire.RecordType?) -> RecordType {
@@ -132,7 +133,7 @@ enum WireMapping {
     }
 
     static func ownership(_ extras: Wire.ExtrasDTO) -> Ownership? {
-        guard let trackID = nonEmpty(extras.ownedTrackId) else { return nil }
+        guard let trackID: TrackID = id(extras.ownedTrackId) else { return nil }
         let status = extras.ownedAcquisitionStatus.map(status) ?? .unknown
         return Ownership(trackID: trackID, status: status)
     }
@@ -146,6 +147,10 @@ enum WireMapping {
         case .timeout, .error, .rateLimited, .circuitOpen:
             return .failed
         }
+    }
+
+    static func id<Kind>(_ text: String?) -> Identifier<Kind>? {
+        nonEmpty(text).map(Identifier.init)
     }
 
     static func nonEmpty(_ text: String?) -> String? {

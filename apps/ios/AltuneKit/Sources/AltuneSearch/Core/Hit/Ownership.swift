@@ -69,6 +69,10 @@ extension Hit {
         }
     }
 
+    package var saveKey: SaveKey {
+        SaveKey(identityKey?.value ?? favoriteKey?.value ?? "")
+    }
+
     package var isAcquiring: Bool {
         ownership?.status == .pending
     }

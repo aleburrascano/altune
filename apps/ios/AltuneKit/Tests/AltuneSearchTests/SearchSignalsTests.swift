@@ -9,7 +9,7 @@ final class IssuedIDs: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
 
-    func next() -> String {
+    func next() -> SearchID {
         lock.withLock {
             count += 1
             return "id-\(count)"
@@ -40,26 +40,31 @@ final class Seen {
 
     var signals: SearchSignals {
         SearchSignals(
-            resultsShown: { [self] searchID, results in shown.append((searchID, results.count)) },
-            trackCreated: { [self] key, trackID in created.append("\(key)>\(trackID)") },
+            resultsShown: { [self] searchID, results in
+                shown.append((searchID.value, results.count))
+            },
+            trackCreated: { [self] key, trackID in created.append("\(key.value)>\(trackID.value)")
+            },
             addFailed: { [self] _, failure in failed.append(failure) },
-            retryRequested: { [self] trackID in retried.append(trackID) },
+            retryRequested: { [self] trackID in retried.append(trackID.value) },
             typedSearch: { [self] in typed += 1 },
-            rowShowsAdded: { [self] key in rowsShown.append(key) },
+            rowShowsAdded: { [self] key in rowsShown.append(key.value) },
             suggestRequested: { [self] in suggestRequests += 1 },
             suggestionsShown: { [self] in suggestionsShown += 1 },
             suggestionPicked: { [self] position in picked.append(position) },
-            searchLeft: { [self] searchID in left.append(searchID) },
+            searchLeft: { [self] searchID in left.append(searchID.value) },
             pageRequested: { [self] searchID in
-                pages.append(searchID)
+                pages.append(searchID?.value)
                 return { [self] in pagesFinished += 1 }
             },
             historyRead: { [self] reappeared, afterClear in
                 history.append("\(reappeared)/\(afterClear)")
             },
-            rowShowsBusy: { [self] key in busy.append(key) },
-            resultsListed: { [self] searchID, results in listed.append((searchID, results.count)) },
-            resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID)") },
+            rowShowsBusy: { [self] key in busy.append(key.value) },
+            resultsListed: { [self] searchID, results in
+                listed.append((searchID.value, results.count))
+            },
+            resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID.value)") },
             failed: { [self] work, about, _ in
                 reports.append(work)
                 reportedAbout.append(about)
@@ -130,8 +135,8 @@ struct SearchSignalsTests {
 
         await rows.save(hit)
 
-        #expect(seen.created == ["\(RowActions.saveKey(hit))>saved-1"])
-        #expect(seen.rowsShown == [RowActions.saveKey(hit)])
+        #expect(seen.created == ["\(hit.saveKey.value)>saved-1"])
+        #expect(seen.rowsShown == [hit.saveKey.value])
         #expect(seen.failed.isEmpty)
         #expect(seen.retried.isEmpty)
     }
@@ -239,7 +244,7 @@ struct SearchSignalsTests {
         #expect(seen.busy.isEmpty)
 
         await rows.save(fresh)
-        #expect(seen.busy == [RowActions.saveKey(fresh)])
+        #expect(seen.busy == [fresh.saveKey.value])
     }
 
     @Test("[discover.recent.clear] clearing the history tells the port what is read back")

@@ -11,7 +11,7 @@ public final class FavoritesModel {
     @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored private let favorites: any FavoritesServer
     @ObservationIgnored private let signals: SearchSignals
-    private var removing: Set<String> = []
+    private var removing: Set<FavoriteKey> = []
 
     init(favorites: any FavoritesServer, signals: SearchSignals) {
         self.favorites = favorites

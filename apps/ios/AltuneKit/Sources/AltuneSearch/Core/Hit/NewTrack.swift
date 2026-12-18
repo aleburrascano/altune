@@ -30,6 +30,7 @@ public struct NewTrack: Equatable, Sendable {
         mbid = hit.mbid
         explicit = hit.explicit
         featuredArtists = hit.featuredArtists
-        sources = Array(hit.sources.filter { !$0.externalID.isEmpty }.prefix(Self.maximumSources))
+        sources = Array(
+            hit.sources.filter { !$0.externalID.value.isEmpty }.prefix(Self.maximumSources))
     }
 }

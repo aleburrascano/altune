@@ -1,5 +1,5 @@
 public struct LibraryTrack: Equatable, Sendable {
-    public let id: String
+    public let id: TrackID
     public let title: String
     public let artist: String
     public let album: String?
@@ -7,7 +7,7 @@ public struct LibraryTrack: Equatable, Sendable {
     public let status: OwnedStatus
 
     package init(
-        id: String,
+        id: TrackID,
         title: String,
         artist: String,
         album: String?,
@@ -34,16 +34,16 @@ public struct LibraryTrackPage: Equatable, Sendable {
 }
 
 public struct SavedTrack: Equatable, Sendable {
-    public let id: String
+    public let id: TrackID
     public let status: OwnedStatus
 
-    package init(id: String, status: OwnedStatus) {
+    package init(id: TrackID, status: OwnedStatus) {
         self.id = id
         self.status = status
     }
 }
 
 public enum LibraryFilter: Equatable, Hashable, Sendable {
-    case album(identityKey: String)
-    case artist(identityKey: String)
+    case album(identityKey: IdentityKey)
+    case artist(identityKey: IdentityKey)
 }

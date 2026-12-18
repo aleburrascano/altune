@@ -5,7 +5,7 @@ enum Fixture {
     static let provider = "deezer"
 
     static func source(_ id: String) -> HitSource {
-        HitSource(provider: provider, externalID: id)
+        HitSource(provider: provider, externalID: ExternalID(id))
     }
 
     static func track(
@@ -64,7 +64,7 @@ enum Fixture {
     }
 
     static func owned(_ status: OwnedStatus, id: String = "u1") -> Ownership {
-        Ownership(trackID: id, status: status)
+        Ownership(trackID: TrackID(id), status: status)
     }
 
     static func page(
@@ -72,7 +72,7 @@ enum Fixture {
         query: String = "daft",
         offset: Int = 0,
         hasMore: Bool = false,
-        searchID: String? = "search-1",
+        searchID: SearchID? = "search-1",
         partial: Bool = false,
         sections: [HitSection]? = nil
     ) -> SearchPage {

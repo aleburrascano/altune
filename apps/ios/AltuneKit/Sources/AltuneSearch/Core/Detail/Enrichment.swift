@@ -75,14 +75,14 @@ extension Hit {
 }
 
 public struct WrongAlbumReport: Equatable, Sendable {
-    package let eventID: String
+    package let eventID: EventID
     package let occurredAt: Date
     public let kind: HitKind
     public let provider: String?
-    package let externalID: String?
-    public let resultSignature: String?
+    package let externalID: ExternalID?
+    public let resultSignature: ResultSignature?
 
-    package init(eventID: String, occurredAt: Date, hit: Hit) {
+    package init(eventID: EventID, occurredAt: Date, hit: Hit) {
         self.eventID = eventID
         self.occurredAt = occurredAt
         kind = hit.kind

@@ -15,7 +15,7 @@ struct OpenAPISearchServer: SearchServer {
             offset: request.offset > 0 ? request.offset : nil,
             q: request.query,
             saveHistory: "false",
-            searchId: request.searchID
+            searchId: request.searchID?.value
         )
         let wire = try await api.call {
             try await api.client.getV1DiscoverySearch(.init(query: query)).ok.body.json

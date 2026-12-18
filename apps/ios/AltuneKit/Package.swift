@@ -299,6 +299,7 @@ let package = Package(
                 "AltunePlayback",
                 "AltunePlaybackTesting",
                 "AltuneSearch",
+                "AltuneSearchTesting",
                 "AltuneTelemetry",
                 "AltuneTelemetryTesting",
                 "AltuneTestSupport",

@@ -31,23 +31,23 @@ package enum Confidence: String, Equatable, Sendable {
 
 public struct HitSource: Equatable, Hashable, Sendable {
     public let provider: String
-    package let externalID: String
+    package let externalID: ExternalID
 
-    package init(provider: String, externalID: String) {
+    package init(provider: String, externalID: ExternalID) {
         self.provider = provider
         self.externalID = externalID
     }
 
     package var reference: String {
-        "\(provider):\(externalID)"
+        "\(provider):\(externalID.value)"
     }
 }
 
 package struct Ownership: Equatable, Sendable {
-    public let trackID: String
+    public let trackID: TrackID
     public let status: OwnedStatus
 
-    package init(trackID: String, status: OwnedStatus) {
+    package init(trackID: TrackID, status: OwnedStatus) {
         self.trackID = trackID
         self.status = status
     }
@@ -58,8 +58,8 @@ public struct Hit: Equatable, Sendable {
     public let title: String
     public let subtitle: String?
     public let imageURL: URL?
-    public let identityKey: String?
-    package let favoriteKey: String
+    public let identityKey: IdentityKey?
+    package let favoriteKey: FavoriteKey?
     package let sources: [HitSource]
     public let year: Int?
     public let durationSeconds: Int?
@@ -75,7 +75,7 @@ public struct Hit: Equatable, Sendable {
     package let recordType: RecordType
     package let ownership: Ownership?
     package let ownedCount: Int?
-    public let resultSignature: String?
+    public let resultSignature: ResultSignature?
     package let confidence: Confidence?
 
     package init(
@@ -83,8 +83,8 @@ public struct Hit: Equatable, Sendable {
         title: String,
         subtitle: String? = nil,
         imageURL: URL? = nil,
-        identityKey: String? = nil,
-        favoriteKey: String = "",
+        identityKey: IdentityKey? = nil,
+        favoriteKey: FavoriteKey? = nil,
         sources: [HitSource] = [],
         year: Int? = nil,
         durationSeconds: Int? = nil,
@@ -100,7 +100,7 @@ public struct Hit: Equatable, Sendable {
         recordType: RecordType = .unknown,
         ownership: Ownership? = nil,
         ownedCount: Int? = nil,
-        resultSignature: String? = nil,
+        resultSignature: ResultSignature? = nil,
         confidence: Confidence? = nil
     ) {
         self.confidence = confidence
@@ -146,7 +146,7 @@ public struct SearchPage: Equatable, Sendable {
     public let offset: Int
     public let hasMore: Bool
     public let isPartial: Bool
-    public let searchID: String?
+    public let searchID: SearchID?
     package let correctedQuery: String?
     package let originalQuery: String?
     public let topResult: Hit?
@@ -158,7 +158,7 @@ public struct SearchPage: Equatable, Sendable {
         offset: Int = 0,
         hasMore: Bool = false,
         isPartial: Bool = false,
-        searchID: String? = nil,
+        searchID: SearchID? = nil,
         correctedQuery: String? = nil,
         originalQuery: String? = nil,
         topResult: Hit? = nil,

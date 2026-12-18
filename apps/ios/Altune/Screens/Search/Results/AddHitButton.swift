@@ -15,7 +15,9 @@ struct AddHitButton<Label: View>: View {
             ActionButton(.discoverResultRetry, perform: save) { label }
         } else {
             JourneyActionButton(
-                begin: { ClientEvent.beginAddTapped(env: $0, searchID: actions.originSearchID) },
+                begin: {
+                    ClientEvent.beginAddTapped(env: $0, searchID: actions.originSearchID?.value)
+                },
                 perform: { journey in
                     searchEvents?.added(hit, journey: journey)
                     save()

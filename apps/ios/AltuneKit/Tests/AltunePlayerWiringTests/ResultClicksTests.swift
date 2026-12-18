@@ -1,14 +1,17 @@
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneTelemetry
 import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct ResultClicksTests {
-    private func hit(_ id: String, signature: String? = nil, confidence: Confidence? = nil) -> Hit {
+    private func hit(
+        _ id: String, signature: ResultSignature? = nil, confidence: Confidence? = nil
+    ) -> Hit {
         Hit(
             kind: .track, title: "Title \(id)", subtitle: "Sub \(id)",
-            sources: [HitSource(provider: "spotify", externalID: id)],
+            sources: [HitSource(provider: "spotify", externalID: ExternalID(id))],
             resultSignature: signature, confidence: confidence)
     }
 

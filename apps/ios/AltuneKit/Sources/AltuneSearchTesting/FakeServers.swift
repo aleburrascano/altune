@@ -292,7 +292,7 @@ public actor FakeFavoritesServer: FavoritesServer {
 public actor FakeLibraryServer: LibraryServer {
     public enum Call: Equatable, Sendable {
         case add(NewTrack)
-        case retry(String)
+        case retry(TrackID)
     }
 
     public let log = CallLog<Call>()
@@ -320,7 +320,7 @@ public actor FakeLibraryServer: LibraryServer {
         return SavedTrack(id: "saved-1", status: .pending)
     }
 
-    public func retryDownload(trackID: String) async throws(RequestFailure) -> RetryOutcome {
+    public func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome {
         await log.record(.retry(trackID))
         await gate?.pass()
         if let failure { throw failure }

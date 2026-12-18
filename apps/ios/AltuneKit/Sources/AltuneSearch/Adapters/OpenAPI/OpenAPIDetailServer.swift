@@ -14,7 +14,7 @@ struct OpenAPIDetailServer: DetailServer {
         hint: AlbumHint
     ) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input(
-            path: .init(provider: source.provider, externalId: source.externalID),
+            path: .init(provider: source.provider, externalId: source.externalID.value),
             query: .init(artist: hint.artist, title: hint.title)
         )
         do throws(RequestFailure) {
@@ -30,7 +30,7 @@ struct OpenAPIDetailServer: DetailServer {
 
     func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input(
-            path: .init(provider: source.provider, externalId: source.externalID)
+            path: .init(provider: source.provider, externalId: source.externalID.value)
         )
         do throws(RequestFailure) {
             let wire = try await api.call {
@@ -45,7 +45,7 @@ struct OpenAPIDetailServer: DetailServer {
 
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input(
-            path: .init(provider: source.provider, externalId: source.externalID),
+            path: .init(provider: source.provider, externalId: source.externalID.value),
             query: .init(albumsLimit: Self.artistAlbumsLimit, tracksLimit: Self.artistTracksLimit)
         )
         let wire: Wire.ArtistContentResponseDTO
@@ -69,7 +69,7 @@ struct OpenAPIDetailServer: DetailServer {
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input(
-            path: .init(provider: source.provider, externalId: source.externalID),
+            path: .init(provider: source.provider, externalId: source.externalID.value),
             query: .init(name: artistName, q: query.isEmpty ? nil : query)
         )
         let wire = try await api.call {
@@ -86,9 +86,9 @@ struct OpenAPIDetailServer: DetailServer {
         var query = Operations.GetV1Tracks.Input.Query(limit: Self.libraryTrackLimit)
         switch filter {
         case .album(let identityKey):
-            query.albumKey = identityKey
+            query.albumKey = identityKey.value
         case .artist(let identityKey):
-            query.artistKey = identityKey
+            query.artistKey = identityKey.value
         }
         let input = Operations.GetV1Tracks.Input(query: query)
         let wire = try await api.call { try await api.client.getV1Tracks(input).ok.body.json }
@@ -125,12 +125,12 @@ struct OpenAPIDetailServer: DetailServer {
 
     func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure) {
         let payload = Wire.EventPayloadDTO(
-            resultSignature: report.resultSignature,
+            resultSignature: report.resultSignature?.value,
             additionalProperties: try Self.details(of: report)
         )
         let body = Wire.DiscoveryEventRequest(
             clientOccurredAt: report.occurredAt.ISO8601Format(),
-            eventId: report.eventID,
+            eventId: report.eventID.value,
             payload: payload,
             _type: .wrongAlbum
         )
@@ -145,7 +145,7 @@ struct OpenAPIDetailServer: DetailServer {
         let fields: [String: String?] = [
             "kind": report.kind.rawValue,
             "provider": report.provider,
-            "external_id": report.externalID,
+            "external_id": report.externalID?.value,
         ]
         do {
             return try OpenAPIObjectContainer(unvalidatedValue: fields.compactMapValues { $0 })

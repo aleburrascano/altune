@@ -1,6 +1,6 @@
 package struct NextPage: Equatable, Sendable {
     public let offset: Int
-    public let searchID: String?
+    public let searchID: SearchID?
 
     package static let pageSize = 20
     package static let maximumPages = 25

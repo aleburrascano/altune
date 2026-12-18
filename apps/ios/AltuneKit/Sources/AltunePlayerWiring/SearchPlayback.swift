@@ -5,13 +5,13 @@ import Foundation
 extension QueueTrack {
     public init(_ track: PlayTrack) {
         self = .library(
-            id: track.trackID,
+            id: track.trackID.value,
             title: track.title,
             artist: track.artist,
             artworkURL: track.artworkURL,
             durationSeconds: track.durationSeconds.map(Double.init),
-            resultSignature: track.resultSignature,
-            searchID: track.searchID)
+            resultSignature: track.resultSignature?.value,
+            searchID: track.searchID?.value)
     }
 }
 

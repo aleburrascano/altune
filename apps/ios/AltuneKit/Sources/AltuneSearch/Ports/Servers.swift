@@ -56,5 +56,5 @@ public protocol FavoritesServer: Sendable {
 
 public protocol LibraryServer: Sendable {
     func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack
-    func retryDownload(trackID: String) async throws(RequestFailure) -> RetryOutcome
+    func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome
 }

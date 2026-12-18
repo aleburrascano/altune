@@ -52,7 +52,7 @@ public enum ScreenFixtures {
     ]
 
     static func source(_ id: String) -> HitSource {
-        HitSource(provider: "deezer", externalID: id)
+        HitSource(provider: "deezer", externalID: ExternalID(id))
     }
 
     private static func album(
@@ -188,7 +188,7 @@ struct CannedLibraryServer: LibraryServer {
         SavedTrack(id: "saved", status: .pending)
     }
 
-    func retryDownload(trackID: String) async throws(RequestFailure) -> RetryOutcome {
+    func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome {
         .started
     }
 }

@@ -45,7 +45,7 @@ struct SearchFeatureTests {
             let titles = query.isEmpty ? ["Leak a", "Leak b"] : ["Leak b"]
             return .success(
                 UnreleasedList(
-                    items: titles.map { UnreleasedHit(identityKey: $0, title: $0) },
+                    items: titles.map { UnreleasedHit(identityKey: IdentityKey($0), title: $0) },
                     isPending: false))
         }
         let target = try #require(DetailTarget(hit: artist))

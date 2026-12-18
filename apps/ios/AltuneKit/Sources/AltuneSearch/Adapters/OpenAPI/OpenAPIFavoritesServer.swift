@@ -8,7 +8,7 @@ struct OpenAPIFavoritesServer: FavoritesServer {
         let wire = try await api.call {
             try await api.client.getV1DiscoveryFavorites(.init()).ok.body.json
         }
-        let entries = wire.items.map(WireMapping.favorite).filter { !$0.key.isEmpty }
+        let entries = wire.items.compactMap(WireMapping.favorite)
         return FavoriteList(entries: entries, total: wire.total)
     }
 
@@ -42,9 +42,9 @@ struct OpenAPIFavoritesServer: FavoritesServer {
     private static func wireSource(
         _ source: HitSource?
     ) -> (provider: Wire.Provider, externalID: String)? {
-        guard let source, !source.externalID.isEmpty,
+        guard let source, !source.externalID.value.isEmpty,
             let provider = Wire.Provider(rawValue: source.provider), provider != .unknown
         else { return nil }
-        return (provider, source.externalID)
+        return (provider, source.externalID.value)
     }
 }

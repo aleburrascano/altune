@@ -1,7 +1,7 @@
 struct RowErrors: Equatable, Sendable {
     enum Key: Hashable, Sendable {
-        case save(String)
-        case favorite(String)
+        case save(SaveKey)
+        case favorite(FavoriteKey)
         case favoriteList
     }
 

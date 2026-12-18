@@ -13,7 +13,7 @@ public struct UnreleasedVersion: Equatable, Sendable {
 }
 
 public struct UnreleasedHit: Equatable, Sendable {
-    public let identityKey: String
+    public let identityKey: IdentityKey
     public let title: String
     public let artistName: String?
     public let coverURL: URL?
@@ -29,7 +29,7 @@ public struct UnreleasedHit: Equatable, Sendable {
     package let ownership: Ownership?
 
     package init(
-        identityKey: String,
+        identityKey: IdentityKey,
         title: String,
         artistName: String? = nil,
         coverURL: URL? = nil,

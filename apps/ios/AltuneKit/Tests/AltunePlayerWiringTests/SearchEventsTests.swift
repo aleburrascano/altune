@@ -1,6 +1,7 @@
 import AltuneDownload
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTelemetry
 import Foundation
@@ -71,7 +72,7 @@ struct SearchEventsTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: id)])
+        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: ExternalID(id))])
     }
 
     @Test("a search failure is reported as a client error of a write or a read")

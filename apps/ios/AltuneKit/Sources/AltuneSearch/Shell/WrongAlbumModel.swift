@@ -16,9 +16,9 @@ public final class WrongAlbumModel {
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
-    @ObservationIgnored private let eventID: String
+    @ObservationIgnored private let eventID: EventID
 
-    init(detail: any DetailServer, clock: any WallClock, eventID: String) {
+    init(detail: any DetailServer, clock: any WallClock, eventID: EventID) {
         self.detail = detail
         self.clock = clock
         self.eventID = eventID

@@ -18,11 +18,11 @@ struct OpenAPILibraryServer: LibraryServer {
                 throw UnexpectedReply()
             }
         }
-        return SavedTrack(id: wire.id, status: WireMapping.status(wire.acquisitionStatus))
+        return SavedTrack(id: TrackID(wire.id), status: WireMapping.status(wire.acquisitionStatus))
     }
 
-    func retryDownload(trackID: String) async throws(RequestFailure) -> RetryOutcome {
-        let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID))
+    func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome {
+        let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID.value))
         do throws(RequestFailure) {
             _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
             return .started
@@ -44,7 +44,9 @@ struct OpenAPILibraryServer: LibraryServer {
             genre: track.genre,
             isrc: track.isrc,
             mbid: track.mbid,
-            sources: track.sources.map { .init(externalId: $0.externalID, provider: $0.provider) },
+            sources: track.sources.map {
+                .init(externalId: $0.externalID.value, provider: $0.provider)
+            },
             title: track.title,
             trackNumber: track.trackNumber,
             year: track.year

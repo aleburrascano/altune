@@ -76,7 +76,7 @@ struct UnreleasedCardTests {
         for row in file.state {
             let spec = row.track
             let ownership = try Self.status(spec.ownedStatus).flatMap { status in
-                spec.ownedTrackId.map { Ownership(trackID: $0, status: status) }
+                spec.ownedTrackId.map { Ownership(trackID: TrackID($0), status: status) }
             }
             let track = UnreleasedHit(
                 identityKey: "u", title: "t",
@@ -127,7 +127,7 @@ struct UnreleasedCardTests {
         #expect(!file.asResult.isEmpty)
         for row in file.asResult {
             let track = UnreleasedHit(
-                identityKey: row.track.identityKey, title: row.track.title,
+                identityKey: IdentityKey(row.track.identityKey), title: row.track.title,
                 coverURL: row.track.coverUrl.flatMap(URL.init(string:)),
                 bestVersionTitle: row.track.bestVersionTitle)
 
@@ -138,7 +138,7 @@ struct UnreleasedCardTests {
             #expect(hit.title == row.expect.title, "\(row.name)")
             #expect(hit.subtitle == row.expect.subtitle, "\(row.name)")
             #expect(hit.album == row.expect.album, "\(row.name)")
-            #expect(hit.identityKey == row.expect.identityKey, "\(row.name)")
+            #expect(hit.identityKey?.value == row.expect.identityKey, "\(row.name)")
             #expect(hit.imageURL?.absoluteString == row.expect.imageUrl, "\(row.name)")
             #expect(hit.confidence?.rawValue == row.expect.confidence, "\(row.name)")
         }

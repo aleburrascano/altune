@@ -7,7 +7,7 @@ import Testing
 
 private func leak(_ id: String, versions: Int = 0) -> UnreleasedHit {
     UnreleasedHit(
-        identityKey: id, title: "Leak \(id)",
+        identityKey: IdentityKey(id), title: "Leak \(id)",
         versions: (0..<versions).map { UnreleasedVersion(title: "v\($0)") })
 }
 

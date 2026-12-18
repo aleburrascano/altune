@@ -292,12 +292,13 @@ struct SearchModelTests {
     }
 
     @Test("favourites are loaded when the screen appears")
-    func favouritesLoad() async {
+    func favouritesLoad() async throws {
         let model = rig.searchModel()
         let hit = Fixture.track("t1")
         await rig.favorites.holding([
             FavoriteEntry(
-                key: hit.favoriteKey, kind: .track, title: hit.title, subtitle: nil, imageURL: nil)
+                key: try #require(hit.favoriteKey), kind: .track, title: hit.title, subtitle: nil,
+                imageURL: nil)
         ])
 
         await model.appear()

@@ -63,8 +63,8 @@ extension Loader where Value == LibraryTrackPage {
     ) -> Loader<LibraryTrackPage> {
         let (work, key): (SearchWork, String) =
             switch filter {
-            case .album(let identityKey): (.refreshAlbumLibrary, identityKey)
-            case .artist(let identityKey): (.refreshArtistLibrary, identityKey)
+            case .album(let identityKey): (.refreshAlbumLibrary, identityKey.value)
+            case .artist(let identityKey): (.refreshArtistLibrary, identityKey.value)
             }
         return Loader(signals: signals, work: work, about: key) {
             () async throws(RequestFailure) -> LibraryTrackPage in

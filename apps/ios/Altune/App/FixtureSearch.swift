@@ -9,7 +9,7 @@
         static func makeFeature(playback: any PlaybackPort) -> SearchFeature {
             SearchFeature(
                 servers: ScreenFixtures.servers(), playback: playback, clock: SystemWallClock(),
-                signals: .silent, makeEventID: { UUID().uuidString })
+                signals: .silent, makeEventID: { EventID(UUID()) })
         }
     }
 #endif

@@ -1,22 +1,22 @@
 import Foundation
 
 public struct PlayTrack: Equatable, Sendable {
-    public let trackID: String
+    public let trackID: TrackID
     public let title: String
     public let artist: String?
     public let artworkURL: URL?
     public let durationSeconds: Int?
-    public let resultSignature: String?
-    public let searchID: String?
+    public let resultSignature: ResultSignature?
+    public let searchID: SearchID?
 
     package init(
-        trackID: String,
+        trackID: TrackID,
         title: String,
         artist: String?,
         artworkURL: URL?,
         durationSeconds: Int?,
-        resultSignature: String? = nil,
-        searchID: String? = nil
+        resultSignature: ResultSignature? = nil,
+        searchID: SearchID? = nil
     ) {
         self.trackID = trackID
         self.title = title
@@ -27,7 +27,7 @@ public struct PlayTrack: Equatable, Sendable {
         self.searchID = searchID
     }
 
-    func found(in searchID: String?) -> PlayTrack {
+    func found(in searchID: SearchID?) -> PlayTrack {
         PlayTrack(
             trackID: trackID, title: title, artist: artist, artworkURL: artworkURL,
             durationSeconds: durationSeconds, resultSignature: resultSignature,

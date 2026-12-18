@@ -35,7 +35,7 @@ public struct ResultRowValue: Equatable, Sendable, Identifiable {
 }
 
 public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
-    public let id: String
+    public let id: IdentityKey
     public let title: String
     public let details: String
     public let coverURL: URL?
@@ -107,7 +107,7 @@ public struct VersionRowValue: Equatable, Sendable, Identifiable {
 }
 
 public struct LibraryRowValue: Equatable, Sendable, Identifiable {
-    public let id: String
+    public let id: TrackID
     public let title: String
     public let line: String
     public let status: String

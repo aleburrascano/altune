@@ -1,7 +1,7 @@
 import Foundation
 
 public struct FavoriteEntry: Equatable, Sendable {
-    public let key: String
+    public let key: FavoriteKey
     public let kind: HitKind
     public let title: String
     public let subtitle: String?
@@ -10,7 +10,7 @@ public struct FavoriteEntry: Equatable, Sendable {
     public let section: FavoriteSection?
 
     package init(
-        key: String,
+        key: FavoriteKey,
         kind: HitKind,
         title: String,
         subtitle: String?,

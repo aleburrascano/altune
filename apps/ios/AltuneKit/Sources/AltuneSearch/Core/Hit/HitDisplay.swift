@@ -84,7 +84,7 @@ extension Hit {
 
     package func listID(at index: Int) -> String {
         let source = sources.first
-        let identity = source?.externalID ?? "\(title)-\(index)"
+        let identity = source?.externalID.value ?? "\(title)-\(index)"
         return "\(kind.rawValue)-\(source?.provider ?? "none")-\(identity)-\(index)"
     }
 }

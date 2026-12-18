@@ -1,5 +1,6 @@
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTelemetry
 import Foundation
@@ -48,7 +49,7 @@ struct AddTimingTests {
             recorder: recorder, acquisitions: AcquisitionJourneys(recorder: recorder))
     }
 
-    private func tap(_ key: String) {
+    private func tap(_ key: SaveKey) {
         events.added(key: key, journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
     }
 

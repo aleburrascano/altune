@@ -108,7 +108,8 @@ extension FavoriteEntry {
 extension Hit {
     package var favoriteSource: HitSource? {
         sources.first {
-            !$0.externalID.isEmpty && !$0.provider.isEmpty && $0.provider != Self.unknownProvider
+            !$0.externalID.value.isEmpty && !$0.provider.isEmpty
+                && $0.provider != Self.unknownProvider
         }
     }
 

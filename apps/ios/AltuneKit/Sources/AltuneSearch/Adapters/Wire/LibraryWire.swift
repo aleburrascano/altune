@@ -3,7 +3,7 @@ import AltuneAPI
 extension WireMapping {
     static func libraryTrack(_ wire: Wire.TrackDTO) -> LibraryTrack {
         LibraryTrack(
-            id: wire.id,
+            id: TrackID(wire.id),
             title: wire.title,
             artist: wire.artist,
             album: wire.album,

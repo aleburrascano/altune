@@ -13,7 +13,7 @@ extension WireMapping {
         _ wire: some UnreleasedWire, artistName: String?
     ) -> UnreleasedHit {
         UnreleasedHit(
-            identityKey: wire.identityKey,
+            identityKey: IdentityKey(wire.identityKey),
             title: wire.title,
             artistName: artistName,
             coverURL: webURL(wire.coverUrl),

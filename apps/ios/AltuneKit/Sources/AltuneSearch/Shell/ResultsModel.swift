@@ -22,7 +22,7 @@ public final class ResultsModel {
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isRefreshing = false
-    @ObservationIgnored private var shownFor: String?
+    @ObservationIgnored private var shownFor: SearchID?
 
     init(
         query: String,
@@ -110,7 +110,7 @@ public final class ResultsModel {
             do throws(RequestFailure) {
                 fresh.append(try await search.search(request))
             } catch {
-                signals.report(.refreshResults, about: firstPage?.searchID, error)
+                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
                 return
             }
             guard let next = NextPage.after(fresh) else { break }
@@ -132,7 +132,7 @@ public final class ResultsModel {
             do throws(RequestFailure) {
                 updated[index] = try await search.search(request)
             } catch {
-                signals.report(.refreshResults, about: firstPage?.searchID, error)
+                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
                 return
             }
         }
@@ -175,7 +175,7 @@ public final class ResultsModel {
     }
 
     public func rowAppeared() {
-        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty,
+        guard let searchID = firstPage?.searchID, !searchID.value.isEmpty, !hits.isEmpty,
             shownFor != searchID
         else { return }
         shownFor = searchID
@@ -183,7 +183,7 @@ public final class ResultsModel {
     }
 
     private func listLoaded() {
-        guard let searchID = firstPage?.searchID, !searchID.isEmpty else { return }
+        guard let searchID = firstPage?.searchID, !searchID.value.isEmpty else { return }
         signals.resultsListed(searchID, hits.map { shown($0) })
     }
 
