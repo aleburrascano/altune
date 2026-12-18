@@ -2,7 +2,7 @@ import { hitLine } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
 import { detailPath } from '@features/search/core/routes';
 import { FavoriteToggle } from '@features/search/view/hit/Controls';
-import { HitNotes } from '@features/search/view/hit/Notes';
+import { HitNotes, OwnedNote } from '@features/search/view/hit/Notes';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
@@ -48,6 +48,7 @@ export function ResultCard({ hit, actions, position, tap }: ResultCardProps) {
             </ActionLink>
           )}
           {line !== '' && <span className="sub">{line}</span>}
+          <OwnedNote hit={hit} variant="sub" />
           <HitNotes hit={hit} variant="sub" />
         </div>
       </div>

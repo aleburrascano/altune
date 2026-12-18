@@ -139,7 +139,7 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         backTo={backTo}
       >
         <OwnLine icon={ownership.icon} tone={ownership.tone} text={ownership.text} />
-        <HitNotes hit={hit} variant="line" withOwned={false} />
+        <HitNotes hit={hit} variant="line" />
         <SourceLinks links={hit.links} />
         <div className="detail-actions">
           <HitControls hit={hit} actions={actions} size="hero" />

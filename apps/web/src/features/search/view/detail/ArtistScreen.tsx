@@ -109,7 +109,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         backTo={backTo}
       >
         {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
-        <HitNotes hit={hit} variant="line" withOwned={false} />
+        <HitNotes hit={hit} variant="line" />
         <SourceLinks links={hit.links} />
         <div className="detail-actions">
           <HitControls hit={hit} actions={actions} size="hero" />

@@ -2,7 +2,7 @@ import { hitLine } from '@features/search/core/display';
 import type { Hit } from '@features/search/core/hit';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
-import { HitNotes } from '@features/search/view/hit/Notes';
+import { HitNotes, OwnedNote } from '@features/search/view/hit/Notes';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import type { RowActions } from '@features/search/view/useRowActions';
 import { ActionLink } from '@shared/actions';
@@ -44,6 +44,7 @@ export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
           {hitLine(hit)}
           {hit.durationSeconds !== null && ` · ${formatDuration(hit.durationSeconds)}`}
         </p>
+        <OwnedNote hit={hit} variant="line" />
         <HitNotes hit={hit} variant="line" />
       </div>
       <div className="hit-actions">

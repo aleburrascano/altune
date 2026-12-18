@@ -83,7 +83,7 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
           </p>
         )}
         {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
-        <HitNotes hit={hit} variant="line" withOwned={false} />
+        <HitNotes hit={hit} variant="line" />
         <SourceLinks links={hit.links} />
         <div className="detail-actions">
           <ActionButton
