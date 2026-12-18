@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/logging"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -270,6 +271,35 @@ func contractCorrelationID(t *testing.T, raw string) correlation.ID {
 	return id
 }
 
+func contractABatchQueuesEveryTrackAndNamesTheOnesItRefuses(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	replacing := q.AddTrack(t, userID)
+	enqueue(t, q, replacing, domain.JobKindReplace)
+	claim(t, q)
+	first, second := q.AddTrack(t, userID), q.AddTrack(t, userID)
+
+	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{first, replacing, second}, domain.JobKindAcquire)
+	if err != nil {
+		t.Fatalf("EnqueueAll: %v", err)
+	}
+
+	if len(refused) != 1 || !errors.Is(refused[replacing], domain.ErrJobKindConflict) {
+		t.Errorf("refused = %v, want only track %s with ErrJobKindConflict", refused, replacing)
+	}
+	got := []ids.TrackId{claim(t, q).TrackID, claim(t, q).TrackID}
+	if !slices.Contains(got, first) || !slices.Contains(got, second) {
+		t.Errorf("claimed %v, want the two tracks the batch accepted: %s and %s", got, first, second)
+	}
+	wantNothingToClaim(t, q, "after the batch is claimed")
+}
+
+func contractABatchOfNothingQueuesNothing(t *testing.T, q JobQueueUnderTest) {
+	if refused, err := q.EnqueueAll(context.Background(), nil, domain.JobKindAcquire); err != nil || len(refused) != 0 {
+		t.Errorf("EnqueueAll of no tracks = %v, %v, want nothing refused", refused, err)
+	}
+	wantNothingToClaim(t, q, "after an empty batch")
+}
+
 func contractTheEnqueuingRequestsCorrelationIDTravelsWithEveryRunOfTheJob(t *testing.T, q JobQueueUnderTest) {
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
 	want := contractCorrelationID(t, "corr-contract")
@@ -367,6 +397,8 @@ var contractCases = []struct {
 	{"the enqueuing request's correlation id travels with every run of the job", contractTheEnqueuingRequestsCorrelationIDTravelsWithEveryRunOfTheJob},
 	{"a job enqueued without a correlation id claims with a minted one", contractAJobEnqueuedWithoutACorrelationIDClaimsWithAMintedOne},
 	{"an accepted second enqueue of the same kind takes the latest request's correlation id", contractAnAcceptedSecondEnqueueOfTheSameKindTakesTheLatestRequestsCorrelationID},
+	{"a batch queues every track and names the ones it refuses", contractABatchQueuesEveryTrackAndNamesTheOnesItRefuses},
+	{"a batch of nothing queues nothing", contractABatchOfNothingQueuesNothing},
 	{"a refused enqueue leaves the running job's correlation id alone", contractARefusedEnqueueLeavesTheRunningJobsCorrelationIDAlone},
 }
 

@@ -105,7 +105,7 @@ func (s *fakeStore) Requeue(context.Context, librarydoor.TrackId) error {
 	return nil
 }
 
-func (s *fakeStore) RequeueStep(librarydoor.TrackId) database.TxWork {
+func (s *fakeStore) RequeueStep([]librarydoor.TrackId) database.TxWork {
 	return database.NoTxWork
 }
 

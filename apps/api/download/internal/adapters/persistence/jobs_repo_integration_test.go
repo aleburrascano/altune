@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -568,6 +569,61 @@ func TestPostgresJobQueue_EnqueueOfAcquireOnAReadyTrackLeavesItReady(t *testing.
 	}
 	if _, err := queue.Claim(t.Context(), time.Minute); !errors.Is(err, domain.ErrNoJobAvailable) {
 		t.Errorf("Claim = %v, want ErrNoJobAvailable", err)
+	}
+}
+
+type statementCounter struct{ started atomic.Int64 }
+
+func (c *statementCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.started.Add(1)
+	return ctx
+}
+
+func (c *statementCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestPostgresJobQueue_ABatchTakesTheSameNumberOfStatementsAsOneTrack(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	statementsFor := func(size int) int64 {
+		userID := ids.NewUserId(ids.Real())
+		batch := make([]ids.TrackId, size)
+		for i := range batch {
+			batch[i] = insertTrackWithNoJobRow(t, pool, userID, "pending", time.Hour)
+		}
+		counter := &statementCounter{}
+		queue := persistence.MustNewPostgresJobQueue(dbtest.TracedPool(t, counter), tracksRequeuer{pool: pool})
+		if refused, err := queue.EnqueueAll(t.Context(), batch, domain.JobKindAcquire); err != nil || len(refused) != 0 {
+			t.Fatalf("EnqueueAll of %d = %v, %v, want every track queued", size, refused, err)
+		}
+		return counter.started.Load()
+	}
+
+	one, many := statementsFor(1), statementsFor(40)
+
+	if one == 0 || many != one {
+		t.Errorf("a batch of 40 ran %d statements and a batch of 1 ran %d, want the same", many, one)
+	}
+}
+
+func TestPostgresJobQueue_ABatchQueuesTheRestWhenATrackIsGone(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
+	waiting := insertTrackWithNoJobRow(t, pool, ids.NewUserId(ids.Real()), "pending", time.Hour)
+	gone, ready := ids.NewTrackId(), insertReadyTrack(t, pool).ID
+
+	refused, err := queue.EnqueueAll(t.Context(), []ids.TrackId{gone, ready, waiting}, domain.JobKindAcquire)
+
+	if err != nil || len(refused) != 1 || refused[gone] == nil {
+		t.Fatalf("EnqueueAll = %v, %v, want only the deleted track %s refused", refused, err, gone)
+	}
+	if job, err := queue.Claim(t.Context(), time.Minute); err != nil || job.TrackID != waiting {
+		t.Errorf("Claim = %+v, %v, want the waiting track %s", job, err, waiting)
+	}
+	if got := acquisitionStatus(t, pool, ready); got != "ready" {
+		t.Errorf("status of the ready track = %q, want ready", got)
 	}
 }
 
@@ -1261,19 +1317,23 @@ type tracksRequeuer struct {
 	pool *pgxpool.Pool
 }
 
-func (r tracksRequeuer) RequeueStep(id ids.TrackId) database.Step {
-	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error { return requeueTrackRow(ctx, tx, id) })
+func (r tracksRequeuer) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error { return requeueTrackRows(ctx, tx, trackIDs) })
 }
 
-func requeueTrackRow(ctx context.Context, tx pgx.Tx, id ids.TrackId) error {
+func requeueTrackRows(ctx context.Context, tx pgx.Tx, trackIDs []ids.TrackId) error {
+	rows := make([]uuid.UUID, len(trackIDs))
+	for i, id := range trackIDs {
+		rows[i] = id.UUID()
+	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE tracks SET
 			acquisition_status = CASE WHEN acquisition_status = 'failed' THEN 'pending' ELSE acquisition_status END,
 			acquisition_started_at = CASE WHEN acquisition_status = 'failed' THEN now() ELSE acquisition_started_at END,
 			failure_reason = '',
 			version = version + 1
-		 WHERE id = $1 AND (acquisition_status = 'failed' OR COALESCE(failure_reason, '') <> '')`, id.UUID()); err != nil {
-		return fmt.Errorf("requeue track %s: %w", id, err)
+		 WHERE id = ANY($1) AND (acquisition_status = 'failed' OR COALESCE(failure_reason, '') <> '')`, rows); err != nil {
+		return fmt.Errorf("requeue tracks %v: %w", trackIDs, err)
 	}
 	return nil
 }

@@ -574,7 +574,7 @@ func trackRepoMethods(f repoFixture) []repoCall {
 			return repo(p).Requeue(ctx, tr.ID())
 		}},
 		{"PostgresTrackRepository.RequeueStep", func(ctx context.Context, p *pgxpool.Pool) error {
-			return repo(p).RequeueStep(tr.ID())(ctx, poolTx{pool: p})
+			return repo(p).RequeueStep([]domain.TrackId{tr.ID()})(ctx, poolTx{pool: p})
 		}},
 		{"PostgresTrackRepository.Update", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Update(ctx, tr, tr.Version())

@@ -33,7 +33,7 @@ type TrackRequeuer interface {
 }
 
 type TrackRequeueStep interface {
-	RequeueStep(id ids.TrackId) database.Step
+	RequeueStep(trackIDs []ids.TrackId) database.Step
 }
 
 type QueueTracks interface {
@@ -82,6 +82,7 @@ type DownloadQueue interface {
 	UpgradeJobQueue
 	QueueDepthReader
 	Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) error
+	EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind) (refused map[ids.TrackId]error, err error)
 	Claim(ctx context.Context, lease time.Duration) (domain.Job, error)
 	Heartbeat(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, lease time.Duration) error
 	Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error

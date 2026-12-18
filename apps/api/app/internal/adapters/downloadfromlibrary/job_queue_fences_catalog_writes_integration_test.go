@@ -422,8 +422,8 @@ type flakyRequeuer struct {
 	fail  atomic.Bool
 }
 
-func (f *flakyRequeuer) RequeueStep(id ids.TrackId) database.Step {
-	step := f.inner.RequeueStep(id)
+func (f *flakyRequeuer) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	step := f.inner.RequeueStep(trackIDs)
 	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
 		if f.fail.Load() {
 			return errors.New("ledger unavailable")
@@ -487,6 +487,36 @@ func TestPostgresJobQueue_EnqueueWhoseStatusFlipFailsQueuesNothingAndSaysSo(t *t
 	}
 	if got := acquisitionStatus(t, pool, snap.ID); got != "pending" {
 		t.Errorf("status after the Enqueue = %q, want pending", got)
+	}
+}
+
+func TestPostgresJobQueue_ABatchWhoseStatusFlipFailsQueuesNoneOfIt(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	ledger := download.TrackLibrary(downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real, discardEvents()))
+	requeuer := &flakyRequeuer{inner: ledger}
+	queue := downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), requeuer)
+	batch := []ids.TrackId{insertFailedTrack(t.Context(), t, pool).ID, insertFailedTrack(t.Context(), t, pool).ID}
+
+	requeuer.fail.Store(true)
+	if _, err := queue.EnqueueAll(t.Context(), batch, downloadtest.JobKindAcquire); err == nil {
+		t.Fatal("EnqueueAll with a failing status flip = nil, want the flip error")
+	}
+	for _, id := range batch {
+		if queued, status := jobIsQueued(t, pool, id), acquisitionStatus(t, pool, id); queued || status != "failed" {
+			t.Errorf("after the failed batch track %s is queued %v with status %q, want the job and the flip rolled back together", id, queued, status)
+		}
+	}
+
+	requeuer.fail.Store(false)
+	if refused, err := queue.EnqueueAll(t.Context(), batch, downloadtest.JobKindAcquire); err != nil || len(refused) != 0 {
+		t.Fatalf("EnqueueAll after the outage = %v, %v, want every track queued", refused, err)
+	}
+	for _, id := range batch {
+		if queued, status := jobIsQueued(t, pool, id), acquisitionStatus(t, pool, id); !queued || status != "pending" {
+			t.Errorf("after the batch track %s is queued %v with status %q, want it queued and pending", id, queued, status)
+		}
 	}
 }
 

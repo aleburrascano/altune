@@ -2687,6 +2687,82 @@ func (q *conflictingQueue) Claim(ctx context.Context, lease time.Duration) (doma
 	}
 }
 
+func (q *conflictingQueue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind) (map[ids.TrackId]error, error) {
+	refused := map[ids.TrackId]error{}
+	for _, id := range trackIDs {
+		if err := q.Enqueue(ctx, id, kind, 0); err != nil {
+			refused[id] = err
+		}
+	}
+	return refused, nil
+}
+
+type brokenBatchQueue struct{ *memJobQueue }
+
+var errBatchDown = errors.New("queue unavailable")
+
+func (brokenBatchQueue) EnqueueAll(context.Context, []ids.TrackId, domain.JobKind) (map[ids.TrackId]error, error) {
+	return nil, errBatchDown
+}
+
+func startedBatchScheduler(t *testing.T, opts ...any) *service.BackgroundAcquisitionScheduler {
+	t.Helper()
+	svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
+	return newTestScheduler(t, svc, 1, clock.Now, opts...)
+}
+
+func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFlight(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		accepted, inFlight := unqueuedTrack(), unqueuedTrack()
+		queue := &conflictingQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), gate: make(chan struct{})}
+		scheduler := startedBatchScheduler(t, withTestQueue(queue), withTestPollInterval(5*time.Millisecond))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+
+		refused, err := scheduler.ScheduleAll(t.Context(), []domain.UnqueuedTrack{accepted, inFlight})
+
+		if err != nil || len(refused) != 1 || !errors.Is(refused[inFlight.TrackID], domain.ErrTrackJobInFlight) {
+			t.Errorf("ScheduleAll = %v, %v, want only %s refused as in flight", refused, err, inFlight.TrackID)
+		}
+		if got := scheduler.Status(t.Context()).Pending; got != 1 {
+			t.Errorf("pending = %d, want the one accepted track", got)
+		}
+		close(queue.gate)
+		awaitIdle(t, scheduler, time.Sleep)
+	})
+}
+
+func TestBackgroundScheduler_ScheduleAll_AFailedBatchLeavesNoTrackPending(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		scheduler := startedBatchScheduler(t, withTestQueue(brokenBatchQueue{newMemJobQueue(make(chan struct{}, 1))}))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+
+		_, err := scheduler.ScheduleAll(t.Context(), []domain.UnqueuedTrack{unqueuedTrack(), unqueuedTrack()})
+
+		if !errors.Is(err, errBatchDown) {
+			t.Errorf("ScheduleAll = %v, want the queue's error", err)
+		}
+		if got := scheduler.Status(t.Context()).Pending; got != 0 {
+			t.Errorf("pending = %d after a failed batch, want 0", got)
+		}
+	})
+}
+
+func TestBackgroundScheduler_ScheduleAll_IsRefusedWhilePausedAndAfterShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		scheduler := startedBatchScheduler(t)
+		batch := []domain.UnqueuedTrack{unqueuedTrack()}
+
+		scheduler.Pause()
+		if _, err := scheduler.ScheduleAll(t.Context(), batch); !errors.Is(err, domain.ErrAcquisitionPaused) {
+			t.Errorf("ScheduleAll while paused = %v, want ErrAcquisitionPaused", err)
+		}
+		scheduler.Shutdown(timingtest.CleanupContext(t))
+		if _, err := scheduler.ScheduleAll(t.Context(), batch); !errors.Is(err, domain.ErrSchedulerShutdown) {
+			t.Errorf("ScheduleAll after shutdown = %v, want ErrSchedulerShutdown", err)
+		}
+	})
+}
+
 func TestBackgroundScheduler_Schedule_RejectedSecondRequestKeepsTheQueuedJobsCorrelationID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}

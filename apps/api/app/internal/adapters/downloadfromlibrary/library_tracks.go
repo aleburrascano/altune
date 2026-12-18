@@ -23,7 +23,7 @@ type TrackStore interface {
 	UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error
 	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID library.TrackId) (bool, error)
 	Requeue(ctx context.Context, id library.TrackId) error
-	RequeueStep(id library.TrackId) database.TxWork
+	RequeueStep(trackIDs []library.TrackId) database.TxWork
 }
 
 type EventStager interface {
@@ -68,8 +68,8 @@ func (l *LibraryTracks) Requeue(ctx context.Context, id ids.TrackId) error {
 	return nil
 }
 
-func (l *LibraryTracks) RequeueStep(id ids.TrackId) database.Step {
-	return database.StepOf(l.store.RequeueStep(id))
+func (l *LibraryTracks) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	return database.StepOf(l.store.RequeueStep(trackIDs))
 }
 
 func (l *LibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*download.TrackSnapshot, error) {

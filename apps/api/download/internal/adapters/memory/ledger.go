@@ -172,8 +172,15 @@ func (l *Ledger) RevertAt(_ context.Context, snapshot domain.TrackSnapshot) erro
 	return l.write(track)
 }
 
-func (l *Ledger) RequeueStep(id ids.TrackId) database.Step {
-	return database.StepOf(func(ctx context.Context, _ pgx.Tx) error { return l.Requeue(ctx, id) })
+func (l *Ledger) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	return database.StepOf(func(ctx context.Context, _ pgx.Tx) error {
+		for _, id := range trackIDs {
+			if err := l.Requeue(ctx, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {

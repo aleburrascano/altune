@@ -106,7 +106,9 @@ func (l *TrackLedger) Retryable() []domain.TrackStatus { return l.library.Retrya
 
 func (l *TrackLedger) Upgradable() []domain.TrackStatus { return l.library.Upgradable() }
 
-func (l *TrackLedger) RequeueStep(id ids.TrackId) database.Step { return l.library.RequeueStep(id) }
+func (l *TrackLedger) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	return l.library.RequeueStep(trackIDs)
+}
 
 func (l *TrackLedger) Requeue(ctx context.Context, id ids.TrackId) error {
 	if err := l.library.Requeue(ctx, id); err != nil {

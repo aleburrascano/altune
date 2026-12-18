@@ -83,6 +83,16 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.Jo
 	return nil
 }
 
+func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind) (map[ids.TrackId]error, error) {
+	refused := map[ids.TrackId]error{}
+	for _, trackID := range trackIDs {
+		if err := q.Enqueue(ctx, trackID, kind, 0); err != nil {
+			refused[trackID] = err
+		}
+	}
+	return refused, nil
+}
+
 func (j *job) requeue(kind domain.JobKind, availableAt time.Time) {
 	if j.leased {
 		j.fence++
