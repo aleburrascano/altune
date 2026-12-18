@@ -21,7 +21,7 @@ jobs:
         run: |
           git -C "$REPO" fetch -q gitea || { sleep 5; git -C "$REPO" fetch -q gitea; } || { sleep 5; git -C "$REPO" fetch -q gitea; }
           git -C "$REPO" show "${{ github.sha }}:scripts/runner/checkout.sh" | bash -s "${{ github.sha }}"
-      - name: govulncheck and osv-scanner
+      - name: govulncheck
         run: |
           cd "${WT:?checkout did not run}"
           bash scripts/check/vuln-scan.sh

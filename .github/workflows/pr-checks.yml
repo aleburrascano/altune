@@ -232,7 +232,6 @@ jobs:
           CHECK_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           CHECK_CACHE_DIR: ${{ runner.temp }}/altune-check
           CHECK_BUDGET: enforce
-          VULN_SCAN_TOOLS: ${{ runner.temp }}/altune-check/vuln-tools
         run: bash scripts/check/ci-precheck.sh
       - name: keep the passes and tool caches (actions/cache 4.2.3, pinned)
         if: ${{ !cancelled() }}
