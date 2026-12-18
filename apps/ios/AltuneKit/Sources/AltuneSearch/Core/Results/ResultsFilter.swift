@@ -9,6 +9,7 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
 
     public static let sectionPreviewCount = 5
     public static let unreleasedPreviewCount = 3
+    package static let chipOrder: [ResultsFilter] = [.all, .album, .track, .artist]
 
     public var title: String {
         switch self {
@@ -53,6 +54,10 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
 }
 
 extension HitSection {
+    public var previewItems: [Hit] {
+        Array(items.prefix(ResultsFilter.sectionPreviewCount))
+    }
+
     public var seeAllFilter: ResultsFilter? {
         guard let filter = ResultsFilter(kind: kind),
             hasMore || items.count > ResultsFilter.sectionPreviewCount

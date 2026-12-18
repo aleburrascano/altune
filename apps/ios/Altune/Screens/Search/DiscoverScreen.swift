@@ -40,9 +40,6 @@ struct DiscoverTab: View {
 struct DiscoverScreen: View {
     let model: SearchModel
 
-    @Environment(\.telemetry) private var telemetry
-    @Environment(\.searchEvents) private var searchEvents
-
     var body: some View {
         ScreenScaffold(title: Strings.Search.Discover.title) {
             ScrollView {
@@ -89,9 +86,6 @@ struct DiscoverScreen: View {
     }
 
     private func submit(_ text: String) {
-        if SearchQuery.isSearchable(SearchQuery.committable(text)) {
-            SearchTaps.submitted(telemetry, searchEvents)
-        }
         Task { await model.submit(text) }
     }
 }

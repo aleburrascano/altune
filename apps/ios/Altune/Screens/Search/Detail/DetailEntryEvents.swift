@@ -14,14 +14,9 @@ enum DetailEntryEvents {
     }
 
     @MainActor
-    static func resultPicked(
-        _ events: SearchEvents?, hit: Hit, among hits: [Hit], page: SearchPage?
-    ) {
-        let position = hits.firstIndex(of: hit) ?? 0
-        let top = page?.topResult?.resultSignature
+    static func resultPicked(_ events: SearchEvents?, _ pick: ResultPick) {
         events?.resultPicked(
-            hit: hit, position: position,
-            wasTopResult: top != nil && top == hit.resultSignature,
-            searchID: page?.searchID)
+            hit: pick.hit, position: pick.position, wasTopResult: pick.wasTopResult,
+            searchID: pick.searchID)
     }
 }

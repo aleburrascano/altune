@@ -43,6 +43,10 @@ private struct TrackBody: View {
         model.enrichment.enrichment
     }
 
+    private var row: ResultRowValue {
+        model.rows.row(for: hit, at: 0)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing._2xl) {
             DetailHeader(
@@ -50,18 +54,17 @@ private struct TrackBody: View {
                 line: hit.line(enrichment: enrichment),
                 imageURL: hit.imageURL
             ) {
-                HitControls(row: model.rows.row(for: hit, at: 0), actions: model.rows)
+                HitControls(row: row, actions: model.rows)
                 ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
-                Text(hit.saveState.explanation)
-                    .textStyle(.label)
-                    .foregroundStyle(palette.textSecondary)
-                    .multilineTextAlignment(.center)
+                if let save = row.save {
+                    Text(save.explanation)
+                        .textStyle(.label)
+                        .foregroundStyle(palette.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
                 WrongAlbumButton(hit: hit, model: model.wrongAlbum)
             }
-            FactsList(
-                facts: hit.facts(enrichment: enrichment),
-                guests: enrichment.guests(of: hit)
-            )
+            FactsList(facts: hit.facts(enrichment: enrichment))
             HitListSection(
                 title: Strings.Search.Track.Related.title,
                 view: model.relatedView,
@@ -108,7 +111,6 @@ private struct WrongAlbumButton: View {
 private struct FactsList: View {
     @Environment(\.openSearchRoute) private var openRoute
     let facts: [FactValue]
-    let guests: [String]
 
     @Environment(\.palette) private var palette
 
@@ -129,8 +131,8 @@ private struct FactsList: View {
     }
 
     @ViewBuilder private func value(of fact: FactValue) -> some View {
-        if fact.label == Strings.Library.Featuring.title {
-            ForEach(guests, id: \.self) { guest in
+        if !fact.links.isEmpty {
+            ForEach(fact.links, id: \.self) { guest in
                 ActionButton(.trackDetailFeaturingOpen) {
                     openRoute(.featuring(FeaturedArtist(name: guest)))
                 } label: {

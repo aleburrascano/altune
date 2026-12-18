@@ -11,6 +11,8 @@ public struct ResultRowValue: Equatable, Sendable, Identifiable {
         public let text: String
         public let label: String
         public let isEnabled: Bool
+        public let state: SaveState
+        public let explanation: String
     }
 
     public struct Favorite: Equatable, Sendable {
@@ -42,7 +44,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public let openURL: URL?
     public let openLabel: String?
     public let versions: [VersionRowValue]
-    public let card: UnreleasedCardState
+    public private(set) var card: UnreleasedCardState
     public let saveHit: Hit
     public let geniusURL: URL?
 
@@ -82,6 +84,23 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         return hit.versions.enumerated().map {
             VersionRowValue(index: $0.offset, version: $0.element)
         }
+    }
+
+    func saving() -> UnreleasedRowValue {
+        var row = self
+        row.card = .saving
+        return row
+    }
+
+    public var saveTitle: String {
+        card == .failed
+            ? Strings.Search.Unreleased.Retry.action : Strings.Search.Unreleased.Save.action
+    }
+
+    public var saveLabel: String {
+        card == .failed
+            ? Strings.Search.Unreleased.Retry.label(title: title)
+            : Strings.Search.Unreleased.Save.label(title: title)
     }
 
     public var versionsText: String? {
@@ -139,6 +158,13 @@ public struct LibraryRowValue: Equatable, Sendable, Identifiable {
 public struct FactValue: Equatable, Sendable, Identifiable {
     public let label: String
     public let value: String
+    public let links: [String]
+
+    init(label: String, value: String, links: [String] = []) {
+        self.label = label
+        self.value = value
+        self.links = links
+    }
 
     public var id: String { label }
 }

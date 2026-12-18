@@ -28,18 +28,18 @@ struct UnreleasedResultsView: View {
         if hits.isEmpty {
             if !isPreview { MutedText(Strings.Search.Unreleased.empty) }
         } else if isPreview {
-            preview(hits)
+            preview
         } else {
             rows(hits)
         }
     }
 
-    private func preview(_ hits: [UnreleasedHit]) -> some View {
+    private var preview: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             HStack {
                 SectionTitle(Strings.Search.Unreleased.title)
                 Spacer()
-                if hits.count > model.unreleasedPreviewCount {
+                if model.hasMoreUnreleased {
                     ActionButton(Strings.Search.SeeAll.action, action: .discoverSeeAllOpen) {
                         model.select(.unreleased)
                     }
@@ -50,13 +50,13 @@ struct UnreleasedResultsView: View {
                     .accessibilityIdentifier("see-all-unreleased")
                 }
             }
-            rows(Array(hits.prefix(model.unreleasedPreviewCount)))
+            rows(model.unreleasedPreview)
         }
     }
 
     private func rows(_ hits: [UnreleasedHit]) -> some View {
         LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-            ForEach(hits.map(UnreleasedRowValue.init)) { row in
+            ForEach(hits.map(actions.unreleasedRow)) { row in
                 UnreleasedRowView(row: row, actions: actions)
             }
         }

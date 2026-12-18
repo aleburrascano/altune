@@ -64,8 +64,50 @@ public final class ResultsModel {
         view.announcement(count: hits.count, isPartial: firstPage?.isPartial == true)
     }
 
-    public var unreleasedPreviewCount: Int {
-        ResultsFilter.unreleasedPreviewCount
+    public var chips: [ResultsFilter] {
+        let hasUnreleased = unreleased.value?.isEmpty == false
+        return hasUnreleased || filter == .unreleased
+            ? ResultsFilter.chipOrder + [.unreleased] : ResultsFilter.chipOrder
+    }
+
+    public var filteredHits: [Hit] {
+        filter.kind.map(hits.ofKind) ?? []
+    }
+
+    public var plainResults: [Hit] {
+        guard let page = firstPage, page.sections.isEmpty, page.topResult == nil else { return [] }
+        return page.results
+    }
+
+    public var showsLoadMore: Bool {
+        hasMorePages || morePages != .idle
+    }
+
+    public var loadMoreTitle: String {
+        switch morePages {
+        case .loading: Strings.Search.LoadMore.Loading.status
+        case .failed: Strings.Search.LoadMore.Retry.action
+        case .idle: Strings.Library.LoadMore.action
+        }
+    }
+
+    public var unreleasedPreview: [UnreleasedHit] {
+        Array((unreleased.value ?? []).prefix(ResultsFilter.unreleasedPreviewCount))
+    }
+
+    public var hasMoreUnreleased: Bool {
+        (unreleased.value ?? []).count > ResultsFilter.unreleasedPreviewCount
+    }
+
+    public func pick(_ hit: Hit) -> ResultPick {
+        ResultPick(
+            hit: hit, position: hits.firstIndex(of: hit) ?? 0, wasTopResult: isTop(hit),
+            searchID: firstPage?.searchID, among: hits)
+    }
+
+    private func isTop(_ hit: Hit) -> Bool {
+        let top = firstPage?.topResult?.resultSignature
+        return top != nil && top == hit.resultSignature
     }
 
     public func select(_ filter: ResultsFilter) {
@@ -188,11 +230,10 @@ public final class ResultsModel {
     }
 
     private func shown(_ hit: Hit) -> ShownResult {
-        let top = firstPage?.topResult?.resultSignature
-        return ShownResult(
+        ShownResult(
             resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
             confidence: hit.confidence?.rawValue, externalID: hit.sources.first?.externalID,
-            isTop: top != nil && top == hit.resultSignature)
+            isTop: isTop(hit))
     }
 
     private func followAcquisitions() {

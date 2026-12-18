@@ -5,8 +5,6 @@ import AltuneTelemetry
 import SwiftUI
 
 struct ResultsView: View {
-    private static let chipOrder: [ResultsFilter] = [.all, .album, .track, .artist]
-
     let model: ResultsModel
     let actions: RowActions
     let onSearchInstead: (String) -> Void
@@ -41,11 +39,10 @@ struct ResultsView: View {
         .environment(\.resultTapped) { [telemetry, searchEvents, model] hit in
             DetailEntryEvents.resultTapped(
                 telemetry, searchEvents, hit: hit, searchID: model.firstPage?.searchID)
-            DetailEntryEvents.resultPicked(
-                searchEvents, hit: hit, among: model.hits, page: model.firstPage)
+            let pick = model.pick(hit)
+            DetailEntryEvents.resultPicked(searchEvents, pick)
             telemetry.record(
-                ResultClicks.event(
-                    tapped: hit, among: model.hits, searchID: model.firstPage?.searchID))
+                ResultClicks.event(tapped: hit, among: pick.among, searchID: pick.searchID))
         }
     }
 
@@ -62,7 +59,8 @@ struct ResultsView: View {
             if model.firstPage?.isPartial == true {
                 MutedText(Strings.Search.Results.Partial.failed)
             }
-            FilterChips(filters: chips, selected: model.filter, onSelect: { model.select($0) })
+            FilterChips(
+                filters: model.chips, selected: model.filter, onSelect: { model.select($0) })
             ActionMessages(failure: actions.failure, notice: actions.notice)
             switch model.filter {
             case .all:
@@ -92,11 +90,5 @@ struct ResultsView: View {
                 .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
             }
         }
-    }
-
-    private var chips: [ResultsFilter] {
-        let hasUnreleased = model.unreleased.value?.isEmpty == false
-        return hasUnreleased || model.filter == .unreleased
-            ? Self.chipOrder + [.unreleased] : Self.chipOrder
     }
 }

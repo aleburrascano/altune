@@ -76,6 +76,7 @@ public final class SearchModel {
     public func submit(_ raw: String) async {
         let query = SearchQuery.committable(raw)
         guard SearchQuery.isSearchable(query) else { return }
+        signals.typedSearch()
         commit(query)
         await recent.record(query)
         await resultsTask?.value

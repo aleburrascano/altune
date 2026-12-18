@@ -16,8 +16,8 @@ struct AllResultsView: View {
                         ResultRowView(row: actions.row(for: top, at: 0), actions: actions)
                     }
                 }
-                if page.sections.isEmpty && page.topResult == nil {
-                    HitRows(hits: page.results, actions: actions)
+                if !model.plainResults.isEmpty {
+                    HitRows(hits: model.plainResults, actions: actions)
                 }
                 ForEach(Array(page.sections.enumerated()), id: \.offset) { _, section in
                     SectionBlock(section: section, actions: actions, onSeeAll: { model.select($0) })
@@ -53,10 +53,7 @@ private struct SectionBlock: View {
                     .accessibilityIdentifier("see-all-\(section.kind.rawValue)")
                 }
             }
-            HitRows(
-                hits: Array(section.items.prefix(ResultsFilter.sectionPreviewCount)),
-                actions: actions
-            )
+            HitRows(hits: section.previewItems, actions: actions)
         }
     }
 }

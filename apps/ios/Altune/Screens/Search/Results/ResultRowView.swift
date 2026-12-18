@@ -61,8 +61,8 @@ struct ResultRowView: View {
 
     private var trailing: some View {
         HStack(spacing: 0) {
-            if row.save != nil {
-                SaveButton(hit: row.hit, actions: actions, isDisabled: savesDisabled)
+            if let save = row.save {
+                SaveButton(hit: row.hit, save: save, actions: actions, isDisabled: savesDisabled)
             }
             if let play = row.play {
                 IconButton(name: .discoverResultPlay, icon: Icon.play, label: play.label) {
@@ -90,32 +90,29 @@ struct ResultRowView: View {
 
 struct SaveButton: View {
     let hit: Hit
+    let save: ResultRowValue.Save
     let actions: RowActions
     var isDisabled = false
 
     @Environment(\.palette) private var palette
 
-    private var state: SaveState {
-        actions.isSaving(hit) ? .saving : hit.saveState
-    }
-
     var body: some View {
-        switch state {
+        switch save.state {
         case .saving:
             ProgressView()
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
-                .accessibilityLabel(state.label(for: hit.title))
+                .accessibilityLabel(save.label)
         case .ready, .unknown:
             Image(systemName: Icon.checkCircleFilled.systemName)
                 .foregroundStyle(palette.accentText)
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
-                .accessibilityLabel(state.label(for: hit.title))
+                .accessibilityLabel(save.label)
         case .add, .failed:
             AddHitButton(hit: hit, actions: actions) {
-                IconGlyph(icon: state == .failed ? Icon.retryCircle : Icon.addCircle)
+                IconGlyph(icon: save.state == .failed ? Icon.retryCircle : Icon.addCircle)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(state.label(for: hit.title))
+            .accessibilityLabel(save.label)
             .disabled(isDisabled)
         }
     }

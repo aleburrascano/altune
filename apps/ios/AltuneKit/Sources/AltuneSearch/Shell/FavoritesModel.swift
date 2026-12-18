@@ -9,12 +9,10 @@ public final class FavoritesModel {
     public private(set) var removeFailure: String?
 
     @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
-    @ObservationIgnored private let favorites: any FavoritesServer
+    @ObservationIgnored private let marks: FavoriteMarks
     @ObservationIgnored private let signals: SearchSignals
-    private var removing: Set<FavoriteKey> = []
-
-    init(favorites: any FavoritesServer, signals: SearchSignals) {
-        self.favorites = favorites
+    init(marks: FavoriteMarks, signals: SearchSignals) {
+        self.marks = marks
         self.signals = signals
     }
 
@@ -29,29 +27,29 @@ public final class FavoritesModel {
     }
 
     public func isRemoving(_ entry: FavoriteEntry) -> Bool {
-        removing.contains(entry.key)
+        marks.isBusy(entry.key)
     }
 
     public func remove(_ entry: FavoriteEntry) async {
-        guard !removing.contains(entry.key) else { return }
-        removing.insert(entry.key)
+        guard marks.begin(entry.key) else { return }
         removeFailure = nil
-        defer { removing.remove(entry.key) }
+        defer { marks.end(entry.key) }
         do throws(RequestFailure) {
-            try await favorites.remove(FavoriteRef(entry))
+            try await marks.favorites.remove(FavoriteRef(entry))
         } catch {
             if error != .cancelled {
                 removeFailure = Strings.Favorites.Remove.failed(reason: error.reason)
             }
             return
         }
+        marks.showRemoved(entry.key)
         await fetch()
         await onRemoved?()
     }
 
     private func fetch() async {
         do throws(RequestFailure) {
-            state = .loaded(FavoritesView(list: try await favorites.list()))
+            state = .loaded(FavoritesView(list: try await marks.list()))
         } catch .cancelled {
             if state.value == nil { state = .loading }
         } catch {

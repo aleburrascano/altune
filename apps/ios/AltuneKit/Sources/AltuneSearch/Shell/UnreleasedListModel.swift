@@ -34,7 +34,7 @@ public final class UnreleasedListModel {
     }
 
     public var rows: [UnreleasedRowValue] {
-        (list?.items ?? []).map(UnreleasedRowValue.init)
+        (list?.items ?? []).map(actions.unreleasedRow)
     }
 
     public var isLoading: Bool {

@@ -13,23 +13,19 @@ public final class RowActions {
     private var errors = RowErrors()
     public private(set) var notice: String?
 
-    @ObservationIgnored private let favorites: any FavoritesServer
+    @ObservationIgnored private let marks: FavoriteMarks
     @ObservationIgnored private let library: any LibraryServer
     @ObservationIgnored private let playback: any PlaybackPort
-    private var favoriteKeys: Set<FavoriteKey>?
-    private var busyFavorites: Set<FavoriteKey> = []
     private var busySaves: Set<SaveKey> = []
-    @ObservationIgnored private var listsAsked = 0
-    @ObservationIgnored private var listShown = 0
 
     init(
-        favorites: any FavoritesServer,
+        marks: FavoriteMarks,
         library: any LibraryServer,
         playback: any PlaybackPort,
         signals: SearchSignals,
         originID: @escaping @MainActor () -> SearchID?
     ) {
-        self.favorites = favorites
+        self.marks = marks
         self.library = library
         self.playback = playback
         self.signals = signals
@@ -41,7 +37,7 @@ public final class RowActions {
     }
 
     public func row(for hit: Hit, at index: Int) -> ResultRowValue {
-        let state = isSaving(hit) ? SaveState.saving : hit.saveState
+        let state = saveState(of: hit)
         let isOn = isFavorite(hit)
         let owned = hit.playableTrack != nil
         return ResultRowValue(
@@ -65,7 +61,9 @@ public final class RowActions {
                 ? ResultRowValue.Save(
                     text: state.text,
                     label: state.label(for: hit.title),
-                    isEnabled: state.isActionable)
+                    isEnabled: state.isActionable,
+                    state: state,
+                    explanation: state.explanation)
                 : nil,
             favorite: ResultRowValue.Favorite(
                 text: isOn
@@ -74,55 +72,62 @@ public final class RowActions {
                     ? Strings.Search.Favorite.Remove.label(title: hit.title)
                     : Strings.Search.Favorite.Add.label(title: hit.title),
                 isOn: isOn,
-                isEnabled: hit.favoriteKey.map { !busyFavorites.contains($0) } ?? false,
-                isWorking: hit.favoriteKey.map(busyFavorites.contains) ?? false)
+                isEnabled: hit.favoriteKey != nil && !marks.isBusy(hit.favoriteKey),
+                isWorking: marks.isBusy(hit.favoriteKey))
         )
     }
 
     package func isFavorite(_ hit: Hit) -> Bool {
-        guard let key = hit.favoriteKey, let favoriteKeys else { return false }
-        return favoriteKeys.contains(key)
+        marks.isOn(hit.favoriteKey)
     }
 
     public func isSaving(_ hit: Hit) -> Bool {
         busySaves.contains(hit.saveKey)
     }
 
+    package func saveState(of hit: Hit) -> SaveState {
+        isSaving(hit) ? .saving : hit.saveState
+    }
+
+    public func unreleasedRow(_ hit: UnreleasedHit) -> UnreleasedRowValue {
+        let row = UnreleasedRowValue(hit)
+        return isSaving(row.saveHit) ? row.saving() : row
+    }
+
     public func loadFavorites() async {
-        let failure = await fetchFavorites()
+        let failure = await marks.fetch()
         errors.set(
             .favoriteList,
             failure.flatMap { Self.message($0, Strings.Favorites.Load.failed(reason:)) })
     }
 
     public func toggleFavorite(_ hit: Hit) async {
-        guard let key = hit.favoriteKey, !busyFavorites.contains(key) else { return }
-        busyFavorites.insert(key)
+        guard let key = hit.favoriteKey, marks.begin(key) else { return }
         errors.set(.favorite(key), nil)
-        defer { busyFavorites.remove(key) }
-        if favoriteKeys == nil, let failure = await fetchFavorites() {
+        defer { marks.end(key) }
+        if !marks.isLoaded, let failure = await marks.fetch() {
             errors.set(
                 .favorite(key), Self.message(failure, Strings.Search.Favorite.failed(reason:)))
             return
         }
         errors.set(.favoriteList, nil)
         let adding = !isFavorite(hit)
-        adding ? showAdded(key) : showRemoved(key)
+        adding ? marks.showAdded(key) : marks.showRemoved(key)
         do throws(RequestFailure) {
             let ref = FavoriteRef(
                 kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
                 source: hit.favoriteSource)
             if !adding {
-                try await favorites.remove(ref)
-            } else if try await favorites.add(ref) == .full {
-                showRemoved(key)
+                try await marks.favorites.remove(ref)
+            } else if try await marks.favorites.add(ref) == .full {
+                marks.showRemoved(key)
                 errors.set(.favorite(key), Strings.Search.Favorite.Full.failed)
             }
         } catch {
-            adding ? showRemoved(key) : showAdded(key)
+            adding ? marks.showRemoved(key) : marks.showAdded(key)
             errors.set(.favorite(key), Self.message(error, Strings.Search.Favorite.failed(reason:)))
         }
-        if let failure = await fetchFavorites() { signals.report(.readFavorites, failure) }
+        if let failure = await marks.fetch() { signals.report(.readFavorites, failure) }
     }
 
     public func save(_ hit: Hit) async {
@@ -190,28 +195,6 @@ public final class RowActions {
         guard !tracks.isEmpty else { return }
         let origin = originID()
         notice = playback.play(.library(tracks: tracks.map { $0.found(in: origin) })).notice
-    }
-
-    private func fetchFavorites() async -> RequestFailure? {
-        listsAsked += 1
-        let asked = listsAsked
-        do throws(RequestFailure) {
-            let entries = try await favorites.list().entries
-            guard asked > listShown else { return nil }
-            listShown = asked
-            favoriteKeys = Set(entries.map(\.key))
-            return nil
-        } catch {
-            return error
-        }
-    }
-
-    private func showAdded(_ key: FavoriteKey) {
-        favoriteKeys = (favoriteKeys ?? []).union([key])
-    }
-
-    private func showRemoved(_ key: FavoriteKey) {
-        favoriteKeys = (favoriteKeys ?? []).subtracting([key])
     }
 
     private static func message(_ outcome: RetryOutcome) -> String? {

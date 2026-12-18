@@ -26,6 +26,7 @@ public struct SearchFeature: Sendable {
     let clock: any WallClock
     let makeEventID: @Sendable () -> EventID
     let signals: SearchSignals
+    let marks: FavoriteMarks
 
     public init(
         servers: SearchServers,
@@ -39,12 +40,13 @@ public struct SearchFeature: Sendable {
         self.clock = clock
         self.signals = signals
         self.makeEventID = makeEventID
+        marks = FavoriteMarks(favorites: servers.favorites)
     }
 
     @MainActor
     func makeRowActions(searchID: SearchID? = nil) -> RowActions {
         RowActions(
-            favorites: servers.favorites,
+            marks: marks,
             library: servers.library,
             playback: playback,
             signals: signals,
@@ -59,7 +61,7 @@ public struct SearchFeature: Sendable {
 
     @MainActor
     public func makeFavoritesModel() -> FavoritesModel {
-        FavoritesModel(favorites: servers.favorites, signals: signals)
+        FavoritesModel(marks: marks, signals: signals)
     }
 
     @MainActor

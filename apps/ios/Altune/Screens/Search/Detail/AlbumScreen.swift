@@ -79,13 +79,13 @@ private struct AlbumBody: View {
         ActionButton(.albumDetailTracksPlayAll) {
             model.playAll()
         } label: {
-            Label(playTitle, systemImage: Icon.play.systemName)
+            Label(model.playTitle, systemImage: Icon.play.systemName)
         }
         .buttonStyle(PillButtonStyle(kind: .primary))
         .disabled(model.playable.isEmpty)
         .accessibilityIdentifier("play-album")
         if !model.unsavedTracks.isEmpty {
-            ActionButton(saveAllTitle, action: .albumDetailTracksSaveAll) {
+            ActionButton(model.saveAllTitle, action: .albumDetailTracksSaveAll) {
                 Task { await model.saveAll() }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
@@ -113,17 +113,5 @@ private struct AlbumBody: View {
                 .multilineTextAlignment(.center)
         }
         ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
-    }
-
-    private var playTitle: String {
-        model.playable.isEmpty
-            ? Strings.Library.Track.Play.action
-            : Strings.Search.Album.PlayAll.action(count: model.playable.count)
-    }
-
-    private var saveAllTitle: String {
-        model.saver.isSaving
-            ? Strings.Search.Save.Saving.status
-            : Strings.Search.Album.SaveAll.action(count: model.unsavedTracks.count)
     }
 }

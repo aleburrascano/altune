@@ -101,6 +101,18 @@ struct SearchSignalsTests {
         #expect(seen.typed == 1)
     }
 
+    @Test("[discover.query.submit] a submitted search is told to the port, a too short one is not")
+    func submitSignals() async {
+        let model = feature.makeSearchModel()
+        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+
+        await model.submit("d")
+        #expect(seen.typed == 0)
+        await model.submit("daft")
+
+        #expect(seen.typed == 1)
+    }
+
     @Test("[discover.query.submit] a first page with results is shown once a row appears")
     func firstPageShown() async {
         let model = feature.makeSearchModel()
