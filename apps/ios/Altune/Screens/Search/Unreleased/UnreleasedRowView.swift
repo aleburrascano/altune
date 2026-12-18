@@ -60,7 +60,7 @@ struct UnreleasedRowView: View {
             ) {
                 actions.play(row.saveHit)
             }
-            .buttonStyle(PillButtonStyle(kind: .primary))
+            .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityLabel(Strings.Library.Track.Play.label(title: row.title))
             .accessibilityIdentifier("unreleased-play-\(row.title)")
         case .add, .failed:
