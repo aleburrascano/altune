@@ -15,7 +15,15 @@ import (
 const neutralProviderText = "unknown"
 
 func checkProviderHome(report reporter, moduleDir string) error {
-	home := filepath.Join(moduleDir, "internal", "domain", "provider.go")
+	for _, layer := range []string{"core", "domain"} {
+		if err := checkProviderHomeIn(report, moduleDir, filepath.Join(moduleDir, "internal", layer, "provider.go")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkProviderHomeIn(report reporter, moduleDir, home string) error {
 	texts, err := providerTexts(home)
 	if err != nil || len(texts) == 0 {
 		return err
@@ -54,7 +62,7 @@ func flagProviderTexts(report reporter, path string, fset *token.FileSet, f *ast
 			return true
 		}
 		if text, err := strconv.Unquote(lit.Value); err == nil && texts[text] {
-			report(path, fset.Position(lit.Pos()).Line, sectionFileMap, "the provider text %q is spelled here by hand; a music service has one type and one home, so name it with its constant in domain/provider.go", text)
+			report(path, fset.Position(lit.Pos()).Line, sectionFileMap, "the provider text %q is spelled here by hand; a music service has one type and one home, so name it with its constant in core/provider.go", text)
 		}
 		return true
 	})

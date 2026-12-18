@@ -176,8 +176,8 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			"domain imports an adapter",
 		},
 		"rule 7: a package folder beside the layers": {
-			sectionLayers, func(t *testing.T, dir string) { writeFile(t, dir, "lib/internal/core/c.go", "package core\n") },
-			"package folder core under internal/",
+			sectionLayers, func(t *testing.T, dir string) { writeFile(t, dir, "lib/internal/engine/e.go", "package engine\n") },
+			"package folder engine under internal/",
 		},
 		"rule 7: a package nested below domain": {
 			sectionLayers, func(t *testing.T, dir string) {
