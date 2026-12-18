@@ -99,6 +99,14 @@ func errWithoutURLQuery(err error) error {
 	return err
 }
 
+func hostOf(rawURL string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return parsed.Host
+}
+
 func withoutQuery(rawURL string) string {
 	if queryStart := strings.IndexByte(rawURL, '?'); queryStart >= 0 {
 		return rawURL[:queryStart]
@@ -233,13 +241,9 @@ func GetText(ctx context.Context, client *http.Client, rawURL string, limit int6
 }
 
 func PostBytesCappedOK(ctx context.Context, client *http.Client, rawURL string, body io.Reader, limit int64, opts ...ReqOption) (int, []byte, error) {
-	req, err := newPostRequest(ctx, rawURL, body, opts...)
-	if err != nil {
-		return 0, nil, err
-	}
-	status, payload, err := DoCapped(client, req, limit)
+	status, payload, err := PostBytesCapped(ctx, client, rawURL, body, limit, opts...)
 	if err == nil && status != http.StatusOK {
-		err = StatusError{Status: status, Host: req.URL.Host}
+		err = StatusError{Status: status, Host: hostOf(rawURL)}
 	}
 	return status, payload, err
 }

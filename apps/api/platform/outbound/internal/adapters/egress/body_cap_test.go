@@ -40,9 +40,18 @@ func readAll(t *testing.T, client *http.Client, target string) ([]byte, error) {
 	return body, errtest.Surface(err)
 }
 
+func cappedClient(t *testing.T, transport http.RoundTripper, bodyCap int64) *http.Client {
+	t.Helper()
+	client, err := egress.NewCappedClient("capped", testPolicy(time.Second), transport, bodyCap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
 func TestNewCappedClient_FailsAStreamedBodyOverTheCap(t *testing.T) {
 	srv := chunkedServer(t, 100)
-	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), nil, 64)
+	client := cappedClient(t, nil, 64)
 
 	got, err := readAll(t, client, srv.URL)
 
@@ -56,7 +65,7 @@ func TestNewCappedClient_FailsAStreamedBodyOverTheCap(t *testing.T) {
 
 func TestNewCappedClient_PassesABodyAtTheCap(t *testing.T) {
 	srv := chunkedServer(t, 64)
-	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), nil, 64)
+	client := cappedClient(t, nil, 64)
 
 	got, err := readAll(t, client, srv.URL)
 
@@ -70,7 +79,7 @@ func TestNewCappedClient_RefusesAnAnnouncedLengthOverTheCap(t *testing.T) {
 		_, _ = io.WriteString(w, strings.Repeat("x", 100))
 	}))
 	t.Cleanup(srv.Close)
-	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), nil, 64)
+	client := cappedClient(t, nil, 64)
 
 	_, err := readAll(t, client, srv.URL)
 
@@ -83,7 +92,7 @@ func TestNewCappedClient_RefusesAnAnnouncedLengthOneByteOverTheCapBeforeReading(
 	announced := func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, ContentLength: 65, Body: io.NopCloser(strings.NewReader(strings.Repeat("x", 65)))}, nil
 	}
-	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), stubbedRoundTrip(announced), 64)
+	client := cappedClient(t, stubbedRoundTrip(announced), 64)
 
 	resp, err := timingtest.GetVia(t, client, "https://example.test/x")
 	if err == nil {
@@ -116,7 +125,7 @@ func TestNewCappedClient_AnyStreamedBodyReadsAtMostTheCapAndFailsOnlyPastIt(t *t
 	rapid.Check(t, func(r *rapid.T) {
 		bodyCap := rapid.Int64Range(1, 4096).Draw(r, "cap")
 		size := rapid.IntRange(0, 8192).Draw(r, "size")
-		client := egress.MustNewCappedClient("capped", testPolicy(time.Second), streamingBody(size), bodyCap)
+		client := cappedClient(t, streamingBody(size), bodyCap)
 
 		got, err := readAll(t, client, "https://example.test/x")
 
