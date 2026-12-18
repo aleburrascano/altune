@@ -1,7 +1,7 @@
 import type { Hit, HitSource, UnreleasedList as UnreleasedData } from '@features/search/core/hit';
 import { artistUnreleasedOptions } from '@features/search/core/queries';
 import { detailPath } from '@features/search/core/routes';
-import { MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
+import { committableQuery, MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
 import { pollBudgetSpent } from '@features/search/core/unreleased';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
@@ -38,7 +38,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
   const { detail } = useSearchPorts();
   const searchId = useId();
   const [typed, setTyped] = useState('');
-  const q = useDebouncedValue(typed.trim(), SEARCH_DEBOUNCE_MS);
+  const q = useDebouncedValue(committableQuery(typed), SEARCH_DEBOUNCE_MS);
   const client = useQueryClient();
   const options = artistUnreleasedOptions(detail, source, hit.title, q);
   const list = useQuery({ ...options, placeholderData: keepPreviousData });

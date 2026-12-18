@@ -12,6 +12,8 @@ const HALF_DEBOUNCE_MS = 150;
 const PAST_DEBOUNCE_MS = 600;
 const SUGGEST_DEBOUNCE_MS = 120;
 const THREE_KEYS = 'abc';
+const ADDRESS_WORDS = 40;
+const MAX_QUERY_WORDS = 32;
 const SECOND_ATTEMPT = 2;
 const BAND_OPTION = /first light band/;
 const NO_HISTORY_TEXT = /Nothing searched yet/;
@@ -89,6 +91,20 @@ describe('the search box', () => {
     renderSearch(portsWith({ search: scriptedSearch([pageOf({ results: [] })]).search }));
 
     expect(searchInput().closest('search')).not.toBeNull();
+  });
+
+  it('tidies the query in the address before it searches, as it tidies a typed one', async () => {
+    const words = Array.from({ length: ADDRESS_WORDS }, (_, index) => `w${String(index)}`);
+    const script = scriptedSearch([pageOf({ results: [] })]);
+    renderSearch(
+      portsWith({ search: script.search }),
+      `/search?q=${encodeURIComponent(`  ${words.join('   ')}  `)}`,
+    );
+
+    await waitFor(() => {
+      expect(script.queries).toHaveLength(1);
+    });
+    expect(script.queries[0]).toBe(words.slice(0, MAX_QUERY_WORDS).join(' '));
   });
 
   it('commits one search after the person stops typing, and records nothing', async () => {

@@ -6,6 +6,7 @@ import { SearchBox } from '@features/search/view/QueryBox';
 import { RecentSearches } from '@features/search/view/RecentSearches';
 import { ResultsSection } from '@features/search/view/ResultsSection';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useAddressQuery } from '@features/search/view/useAddressQuery';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 import { useSearchHistory } from '@features/search/view/useQueryHistory';
 import { TOO_SHORT_HINT, useSubmitSearch } from '@features/search/view/useSubmitSearch';
@@ -25,8 +26,8 @@ type CommitMode = 'push' | 'replace';
 
 export function SearchScreen() {
   const { search } = useSearchPorts();
-  const [params, setParams] = useSearchParams();
-  const committed = params.get(QUERY_PARAM) ?? '';
+  const [, setParams] = useSearchParams();
+  const committed = useAddressQuery();
   const [text, setText] = useState(committed);
   const debounced = useDebouncedValue(text, SEARCH_DEBOUNCE_MS);
   const handled = useRef(debounced);

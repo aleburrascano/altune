@@ -6,7 +6,7 @@ import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf, versionOf } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const POLL_MS = 10_000;
@@ -90,6 +90,28 @@ describe('UnreleasedScreen', () => {
 
     expect(await screen.findByText('No matches for “zzz”.')).toBeVisible();
     expect(asked).toEqual(['', 'zzz']);
+  });
+
+  it('tidies what is typed before it asks the server', async () => {
+    const asked: string[] = [];
+    const user = renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        detail: {
+          artistUnreleased: (_source, _name, q) => {
+            asked.push(q);
+            return Promise.resolve(listOf([demo()]));
+          },
+        },
+      }),
+    );
+    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
+
+    await user.type(screen.getByLabelText('Search these songs'), '  lost   demo ');
+
+    await waitFor(() => {
+      expect(asked.at(-1)).toBe('lost demo');
+    });
   });
 
   it('says it is still finding more while the server is pending', async () => {

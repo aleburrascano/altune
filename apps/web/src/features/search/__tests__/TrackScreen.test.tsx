@@ -112,6 +112,26 @@ describe('TrackScreen', () => {
     );
   });
 
+  it('tidies the query in the address before it finds the track again', async () => {
+    const asked: string[] = [];
+    renderDetail(
+      `/track/deezer/100?q=${encodeURIComponent('  first   light  ')}`,
+      portsResolving(UNOWNED, {
+        search: {
+          search: (request) => {
+            asked.push(request.q);
+            return Promise.resolve(pageOf({ results: [UNOWNED] }));
+          },
+        },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    expect(asked).toEqual(['first light']);
+  });
+
   it('says it cannot find the track when the page has no search to repeat', async () => {
     renderDetail('/track/deezer/100', portsResolving(UNOWNED));
 
