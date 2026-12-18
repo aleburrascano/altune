@@ -2,6 +2,7 @@
 cd "$(dirname "$0")/.." || exit 1
 script=$PWD/affected-only.mjs
 fail=0
+unset tiers inputs header body trigger job_if
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
 mkdir -p "$repo/.github/workflows" "$repo/scripts/check/checks" "$repo/apps/web/checks"

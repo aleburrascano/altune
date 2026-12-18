@@ -68,8 +68,13 @@ run_tests_parallel() {
 
 affected_go_packages() {
   local module packages
+  if [ "${CHECK_AFFECTED_SINCE:-all}" = all ]; then
+    echo "selected: all Go packages: ${CHECK_AFFECTED_WHY:-no base to compare with}" >&2
+    echo ./...
+    return 0
+  fi
   module=$(cd "$CHECK_ROOT/apps/api" && go list -m) || return 1
-  packages=$(bash "$CHECK_ROOT/apps/api/scripts/affected-packages.sh" "${CHECK_AFFECTED_SINCE:-all}") || return 1
+  packages=$(bash "$CHECK_ROOT/apps/api/scripts/affected-packages.sh" "$CHECK_AFFECTED_SINCE") || return 1
   awk -v skip="${#module}" '$0 != "" { print "." substr($0, skip + 1) }' <<<"$packages"
 }
 

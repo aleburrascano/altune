@@ -4,6 +4,7 @@ root=$PWD
 script=$root/apps/api/checks/lint.sh
 pin=$(awk -F= '$1 == "golangci_version" { sub(/^v/, "", $2); print $2; exit }' "$root/scripts/runner/go-tools.sh")
 fail=0
+unset CHECK_AFFECTED_SINCE CHECK_AFFECTED_WHY
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
 mkdir -p "$work/stale" "$work/pinned"
@@ -23,7 +24,7 @@ fi
 [ ! -e "$work/lint.log" ] || { echo "FAIL the stale golangci-lint still linted"; fail=1; }
 
 out=$(CHECK_ROOT="$root" CHECK_PROJECT=apps/api PATH="$work/pinned:$PATH" bash "$script" 2>&1) && rc=0 || rc=$?
-if [ "$rc" != 0 ] || [ -n "$out" ]; then
+if [ "$rc" != 0 ] || [ "$out" != "selected: all Go packages: no base to compare with" ]; then
   echo "FAIL the pinned golangci-lint: exit $rc (want 0), output: $out"
   fail=1
 fi
