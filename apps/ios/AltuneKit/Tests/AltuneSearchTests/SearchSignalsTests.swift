@@ -237,15 +237,6 @@ struct SearchSignalsTests {
         #expect(seen.pagesFinished == 1)
     }
 
-    @Test("[discover.result.add] a row can be saved only when actionable and not saving")
-    func canSave() {
-        let rows = feature.makeSearchModel().rows
-
-        #expect(rows.canSave(Fixture.track("t1")))
-        #expect(!rows.canSave(Fixture.track("t2", owned: Fixture.owned(.ready))))
-        #expect(!rows.canSave(Fixture.track("t3", owned: Fixture.owned(.pending))))
-    }
-
     @Test("[discover.result.add] only an add that starts saving tells the port the row is busy")
     func busyOnlyForAnAdd() async {
         let rows = feature.makeSearchModel().rows

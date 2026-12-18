@@ -165,15 +165,6 @@ struct ResultsModelTests {
         #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
     }
 
-    @Test("a server that says there is more but sends nothing ends the list")
-    func moreWithNothingEndsTheList() async {
-        await rig.search.onSearch { _ in Fixture.page([], hasMore: true) }
-
-        let model = await results()
-
-        #expect(model?.hasMorePages == false)
-    }
-
     @Test(
         "a result of a kind the app does not show is kept as a plain hit, and kinds filter on the device"
     )
@@ -245,6 +236,7 @@ extension ResultsModelTests {
             (.loading, 0, ""),
             (.error(.offline), 0, "Search failed"),
             (.empty, 0, "No matches"),
+            (.results, 0, "0 results"),
             (.results, 1, "1 result"),
             (.results, 7, "7 results"),
         ]

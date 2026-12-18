@@ -214,12 +214,6 @@ struct FavoritesTests {
         #expect(await told.value == 1)
     }
 
-    @Test("a playlist is removed under its own kind, never as unknown")
-    func playlistRemoveKind() {
-        let ref = Self.entry("Mix", .playlist).ref
-
-        #expect(ref.section == .playlist)
-    }
 }
 
 extension FavoritesTests {

@@ -27,12 +27,4 @@ struct SearchViewTests {
         #expect(correction?.corrected == "x")
         #expect(correction?.original == "y")
     }
-
-    @Test(
-        "a count of results takes a plural except for one",
-        arguments: [(0, "0 results"), (1, "1 result"), (2, "2 results")]
-    )
-    func counts(count: Int, text: String) {
-        #expect(SearchView.results.announcement(count: count, isPartial: false) == text)
-    }
 }
