@@ -7,6 +7,7 @@ FAILURES=0
 RUN_ID="db-role-test-$$"
 IMAGE=postgres:17
 WORK=$(mktemp -d)
+. "$(dirname "$0")/../../__tests__/postgres-ready-lib.sh"
 REF=testref
 MIGRATOR=migrator
 APP=altune_app
@@ -80,12 +81,7 @@ start_postgres() {
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw \
         -v "$WORK/api:/api" -v "$RUN_ID-tls:/tls:ro" "$IMAGE" \
         postgres -c log_statement=all -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key >/dev/null || exit 1
-    for _ in $(seq 1 60); do
-        docker exec "$RUN_ID" pg_isready -q -U postgres -h 127.0.0.1 && return 0
-        sleep 0.5
-    done
-    printf 'FAIL: postgres never became ready\n'
-    exit 1
+    wait_for_postgres "$RUN_ID"
 }
 
 build_hosted_auth_like_schema() {

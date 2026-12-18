@@ -14,7 +14,7 @@ services:
     volumes:
       - altune-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U altune -d altune"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U altune -d altune"]
       interval: 5s
       timeout: 5s
       retries: 10

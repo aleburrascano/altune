@@ -7,6 +7,7 @@ FAILURES=0
 RUN_ID="restore-snapshot-test-$$"
 IMAGE=postgres:17
 WORK=$(mktemp -d)
+. "$(dirname "$0")/../../__tests__/postgres-ready-lib.sh"
 MIGRATOR=migrator
 SECRET=s3cretpw-restore
 
@@ -46,11 +47,7 @@ start_postgres() {
     cp "$HERE/ops/restore-snapshot.sh" "$WORK/api/deploy/ops/"
     chmod 777 "$WORK/api"
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw -v "$WORK/api:/api" "$IMAGE" >/dev/null || exit 1
-    for _ in $(seq 1 60); do
-        docker exec "$RUN_ID" pg_isready -q -U postgres -h 127.0.0.1 && break
-        sleep 0.5
-    done
-    docker exec "$RUN_ID" pg_isready -q -U postgres -h 127.0.0.1 || { printf 'FAIL: postgres never became ready\n'; exit 1; }
+    wait_for_postgres "$RUN_ID"
     docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres <<SQL || exit 1
 CREATE ROLE "$MIGRATOR" LOGIN CREATEROLE CREATEDB PASSWORD '$SECRET';
 CREATE DATABASE app OWNER "$MIGRATOR";
