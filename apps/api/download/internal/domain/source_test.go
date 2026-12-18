@@ -51,6 +51,15 @@ func ytMusicWatchURL(t *testing.T, videoID string) string {
 	return found[0].URL
 }
 
+func TestSourceFormat_IsMuxedFallbackOnlyForTheMuxedFormat(t *testing.T) {
+	formats := map[domain.SourceFormatID]bool{domain.MuxedFallbackFormatID: true, "251": false, "140": false, "": false}
+	for id, want := range formats {
+		if got := (domain.SourceFormat{ID: id}).IsMuxedFallback(); got != want {
+			t.Errorf("format %q IsMuxedFallback = %v, want %v", id, got, want)
+		}
+	}
+}
+
 func TestYouTubeMusicWatchURL_KeysAsTheVideo(t *testing.T) {
 	const id = "dQw4w9WgXcQ"
 	url := ytMusicWatchURL(t, id)

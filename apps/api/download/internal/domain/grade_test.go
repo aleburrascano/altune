@@ -64,3 +64,16 @@ func TestWorstFirst_ListsEveryRankedGradeWorstToBestAndIsACopy(t *testing.T) {
 		t.Errorf("WorstFirst()[0] = %q after a caller changed its copy, want %q", again[0], domain.GradeF)
 	}
 }
+
+func TestGrade_IsVerifiedOnlyForAAUserAndB(t *testing.T) {
+	verified := map[domain.Grade]bool{
+		domain.GradeA: true, domain.GradeAUser: true, domain.GradeB: true,
+		domain.GradeC: false, domain.GradeD: false, domain.GradeF: false,
+		domain.BestAvailable: false,
+	}
+	for grade, want := range verified {
+		if got := grade.IsVerified(); got != want {
+			t.Errorf("%q.IsVerified() = %v, want %v", grade, got, want)
+		}
+	}
+}
