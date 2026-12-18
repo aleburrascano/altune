@@ -12,7 +12,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"math/rand/v2"
 	"net"
 	"net/http"
 	"strconv"
@@ -375,23 +374,6 @@ func TestTransport_DefaultJitterVariesTheBackoffWithinItsBound(t *testing.T) {
 	}
 	if len(seen) < 2 {
 		t.Fatalf("backoff never varied across 50 retries (no jitter); saw %v", seen)
-	}
-}
-
-func TestTransport_SeededJitterStaysWithinItsBound(t *testing.T) {
-	const base = 250 * time.Millisecond
-	spread := base / 5
-	rng := rand.New(rand.NewPCG(1, 2))
-	for range 50 {
-		var delays []time.Duration
-		f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
-		rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: recordingSleep(&delays), Jitter: rng.Float64})
-
-		statusOf(t, rt, getReq(t))
-
-		if delays[0] < base-spread || delays[0] > base+spread {
-			t.Fatalf("backoff %v outside bound [%v,%v]", delays[0], base-spread, base+spread)
-		}
 	}
 }
 

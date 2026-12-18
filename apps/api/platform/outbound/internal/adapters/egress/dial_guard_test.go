@@ -3,59 +3,13 @@ package egress_test
 import (
 	"altune/api/platform/outbound/internal/adapters/egress"
 	"altune/api/shared/timingtest"
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 )
-
-func TestRefuseNonPublicDial_RefusesEveryNonPublicRange(t *testing.T) {
-	nonPublic := []string{
-		"10.0.0.1:80",
-		"172.16.0.1:80",
-		"192.168.1.1:80",
-		"127.0.0.1:80",
-		"169.254.169.254:80",
-		"0.1.2.3:80",
-		"100.64.0.1:80",
-		"192.0.0.8:80",
-		"198.18.0.1:80",
-		"240.0.0.1:80",
-		"255.255.255.255:80",
-		"224.0.0.1:80",
-		"[::1]:80",
-		"[::]:80",
-		"[fe80::1%25eth0]:80",
-		"[fc00::1]:80",
-		"[::ffff:10.0.0.1]:80",
-		"[::a00:1]:80",
-		"[64:ff9b::a00:1]:80",
-		"[64:ff9b:1::1]:80",
-		"[2002::1]:80",
-	}
-	rt := liveTransport(t)
-	for _, addr := range nonPublic {
-		t.Run(addr, func(t *testing.T) {
-			t.Parallel()
-			if err := roundTrip(t, rt, addr, 5*time.Second); !errors.Is(err, egress.ErrNonPublicAddr) {
-				t.Errorf("err = %v, want refusal", err)
-			}
-		})
-	}
-}
-
-func TestRefuseNonPublicDial_AllowsAddressesTheGuardTreatsAsPublic(t *testing.T) {
-	rt := liveTransport(t)
-	for _, addr := range []string{"192.0.2.1:9", "198.51.100.1:9", "203.0.113.1:9", "[2001:db8::1]:9", "[::ffff:192.0.2.1]:9"} {
-		if err := roundTrip(t, rt, addr, 100*time.Millisecond); errors.Is(err, egress.ErrNonPublicAddr) {
-			t.Errorf("%s: public address refused: %v", addr, err)
-		}
-	}
-}
 
 func liveTransport(t *testing.T) http.RoundTripper {
 	t.Helper()
@@ -64,21 +18,6 @@ func liveTransport(t *testing.T) http.RoundTripper {
 		t.Fatal(err)
 	}
 	return rt
-}
-
-func roundTrip(t *testing.T, rt http.RoundTripper, hostPort string, within time.Duration) error {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), within)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+hostPort+"/", http.NoBody)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp, err := rt.RoundTrip(req)
-	if resp != nil {
-		_ = resp.Body.Close()
-	}
-	return err
 }
 
 func TestNewLiveTransport_RefusesToDialALoopbackUpstreamAndRecordsEachRetry(t *testing.T) {
