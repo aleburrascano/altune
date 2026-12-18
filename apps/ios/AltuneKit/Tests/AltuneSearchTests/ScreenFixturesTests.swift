@@ -58,8 +58,9 @@ struct ScreenFixturesTests {
         #expect(model.rows.first?.versionsText == "3 versions")
         #expect(model.rows.last?.versionsText == nil)
 
+        let sleeping = clock.pendingDeadlines.count
         model.edit("studio")
-        try await clock.waitForSleepers(1)
+        try await clock.waitForSleepers(sleeping + 1)
         clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
         await model.settled()
 
