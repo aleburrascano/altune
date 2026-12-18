@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneSearchTesting
 import Foundation
 
 enum Fixture {
@@ -22,7 +23,7 @@ enum Fixture {
             subtitle: artist,
             imageURL: URL(string: "https://img.altune.test/\(id).jpg"),
             identityKey: "identity-\(id)",
-            favoriteKey: "fav-\(name)",
+            favoriteKey: FakeFavoritesServer.key(kind: .track, title: name, subtitle: artist),
             sources: [source(id)],
             year: 2001,
             durationSeconds: 245,
@@ -44,7 +45,7 @@ enum Fixture {
             title: name,
             subtitle: "Daft Punk",
             identityKey: "identity-\(id)",
-            favoriteKey: "fav-\(name)",
+            favoriteKey: FakeFavoritesServer.key(kind: .album, title: name, subtitle: "Daft Punk"),
             sources: [source(id)],
             year: 2001,
             trackCount: trackCount,
@@ -57,7 +58,8 @@ enum Fixture {
             kind: .artist,
             title: "Artist \(id)",
             identityKey: "identity-\(id)",
-            favoriteKey: "fav-Artist \(id)",
+            favoriteKey: FakeFavoritesServer.key(
+                kind: .artist, title: "Artist \(id)", subtitle: nil),
             sources: [source(id)],
             ownedCount: ownedCount
         )

@@ -290,7 +290,9 @@ extension RowActionsTests {
     @Test("a playlist hit is favourited and unfavourited under kind playlist")
     func playlistHitFavourite() async {
         let rows = rig.rowActions()
-        let hit = Hit(kind: .playlist, title: "Mix", favoriteKey: "fav-Mix")
+        let hit = Hit(
+            kind: .playlist, title: "Mix",
+            favoriteKey: FakeFavoritesServer.key(kind: .playlist, title: "Mix", subtitle: nil))
         await rows.loadFavorites()
 
         await rows.toggleFavorite(hit)

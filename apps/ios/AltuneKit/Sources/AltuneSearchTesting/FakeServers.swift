@@ -266,10 +266,14 @@ public actor FakeFavoritesServer: FavoritesServer {
         await log.record(.add(ref))
         await changeGate?.pass()
         if let changeFailure { throw changeFailure }
+        guard !Self.matchText(ref.title).isEmpty else { throw .refused(.rejected) }
+        let entry = Self.entry(ref)
+        if let index = entries.firstIndex(where: { Self.sameFavorite($0, entry) }) {
+            entries[index] = entry
+            return .added
+        }
         if isFull { return .full }
-        entries.append(
-            FavoriteEntry(key: "fav-\(ref.title)", ref: ref)
-        )
+        entries.insert(entry, at: 0)
         return .added
     }
 
@@ -277,7 +281,31 @@ public actor FakeFavoritesServer: FavoritesServer {
         await log.record(.remove(ref))
         await changeGate?.pass()
         if let changeFailure { throw changeFailure }
-        entries.removeAll { $0.title == ref.title }
+        let removed = Self.entry(ref)
+        entries.removeAll { Self.sameFavorite($0, removed) }
+    }
+
+    public static func entry(_ ref: FavoriteRef) -> FavoriteEntry {
+        FavoriteEntry(key: key(kind: ref.kind, title: ref.title, subtitle: ref.subtitle), ref: ref)
+    }
+
+    public static func key(kind: HitKind, title: String, subtitle: String?) -> FavoriteKey {
+        guard kind != .artist else { return FavoriteKey(matchText(title)) }
+        return FavoriteKey(matchText(subtitle ?? "") + "|" + matchText(title))
+    }
+
+    private static func sameFavorite(_ left: FavoriteEntry, _ right: FavoriteEntry) -> Bool {
+        left.key == right.key && storedKind(left.ref) == storedKind(right.ref)
+    }
+
+    private static func storedKind(_ ref: FavoriteRef) -> String {
+        ref.section?.rawValue ?? ref.kind.rawValue
+    }
+
+    private static func matchText(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
     }
 }
 

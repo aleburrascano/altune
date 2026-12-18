@@ -20,9 +20,8 @@ struct FavoritesTests {
         subtitle: String? = nil,
         source: HitSource? = nil
     ) -> FavoriteEntry {
-        FavoriteEntry(
-            key: "fav-\(title)",
-            ref: FavoriteRef(
+        FakeFavoritesServer.entry(
+            FavoriteRef(
                 kind: .other, title: title, subtitle: subtitle, imageURL: nil,
                 source: source, section: section))
     }
@@ -152,11 +151,10 @@ struct FavoritesTests {
 
     @Test("removing a favourite sends it to the server and reloads the list")
     func modelRemoves() async {
-        let kept = FavoriteEntry(
-            key: "k1", ref: FavoriteRef(kind: .track, title: "Keep", subtitle: nil, imageURL: nil))
-        let gone = FavoriteEntry(
-            key: "k2",
-            ref: FavoriteRef(
+        let kept = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Keep", subtitle: nil, imageURL: nil))
+        let gone = FakeFavoritesServer.entry(
+            FavoriteRef(
                 kind: .album, title: "Gone", subtitle: "Ada", imageURL: nil,
                 source: Self.source))
         await rig.favorites.holding([kept, gone])
@@ -172,8 +170,8 @@ struct FavoritesTests {
 
     @Test("a removal the server refuses keeps the list and says so")
     func modelRemoveFails() async {
-        let entry = FavoriteEntry(
-            key: "k1", ref: FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
+        let entry = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         await rig.favorites.holding([entry])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
@@ -199,8 +197,8 @@ struct FavoritesTests {
 
     @Test("a removal tells Discover's favourites to look again, and a refused one does not")
     func removalNotifies() async {
-        let entry = FavoriteEntry(
-            key: "k1", ref: FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
+        let entry = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         await rig.favorites.holding([entry])
         let model = rig.feature.makeFavoritesModel()
         let told = Counter()
