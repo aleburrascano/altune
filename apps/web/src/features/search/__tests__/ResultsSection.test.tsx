@@ -90,7 +90,7 @@ describe('the results', () => {
     expect(screen.getByRole('heading', { name: 'Albums' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAttribute(
       'href',
-      '/album/deezer/200?q=Dawn+Ada+Artist',
+      '/album/deezer/200?q=Dawn+Ada+Artist&sid=search-1',
     );
     expect(rowOf('Dawn')).toHaveTextContent('3 of 10 in your library');
     expect(screen.getByRole('button', { name: 'See all songs' })).toBeInTheDocument();
@@ -390,6 +390,7 @@ describe('what a person can do with a result', () => {
             artist: 'Ada Artist',
             artworkUrl: null,
             durationSeconds: null,
+            searchId: 'search-1',
           },
         ],
       },

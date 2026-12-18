@@ -156,7 +156,7 @@ export function pageOf(overrides: Partial<SearchPage> = {}): SearchPage {
     hasMore: false,
     total: overrides.results?.length ?? 0,
     partial: false,
-    searchId: null,
+    searchId: 'search-1',
     correctedQuery: null,
     originalQuery: null,
     topResult: null,

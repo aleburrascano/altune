@@ -96,7 +96,10 @@ describe('the pages of a search', () => {
       getNextPageParam(pageOf({ results: [hitOf()] }), [more], FIRST_PAGE, []),
     ).toBeUndefined();
     expect(getNextPageParam(pageOf({ hasMore: true }), [more], FIRST_PAGE, [])).toBeUndefined();
-    expect(getNextPageParam(more, [more], FIRST_PAGE, [])).toEqual({ offset: 1, searchId: null });
+    expect(getNextPageParam(more, [more], FIRST_PAGE, [])).toEqual({
+      offset: 1,
+      searchId: 'search-1',
+    });
   });
 
   it('asks for no page past offset 200, the last one the server accepts', () => {
@@ -111,7 +114,7 @@ describe('the pages of a search', () => {
 
     expect(getNextPageParam(reachesTheEnd, [reachesTheEnd], FIRST_PAGE, [])).toEqual({
       offset: LAST_OFFSET,
-      searchId: null,
+      searchId: 'search-1',
     });
     expect(getNextPageParam(atTheEnd, [atTheEnd], FIRST_PAGE, [])).toBeUndefined();
   });

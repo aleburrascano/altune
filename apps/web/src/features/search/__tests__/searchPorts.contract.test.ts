@@ -112,13 +112,10 @@ function rejecting(): Promise<never> {
 
 const CASES: readonly ContractCase[] = [
   {
-    name: 'an empty search is a page with nothing in it and no more',
+    name: 'an empty search is a page with nothing in it, no more, and the id of the search',
     wire: [jsonReply(STATUS_OK, discoverySearchResponseFactory.build())],
-    fake: {
-      search: { search: () => Promise.resolve(pageOf({ searchId: 'search-1' })) },
-    },
     act: (ports) => ports.search.search(REQUEST),
-    expected: pageOf({ searchId: 'search-1' }),
+    expected: pageOf(),
   },
   {
     name: 'a plain search result reads as the hit the fakes build',
@@ -133,7 +130,7 @@ const CASES: readonly ContractCase[] = [
     ],
     fake: {
       search: {
-        search: () => Promise.resolve(pageOf({ searchId: 'search-1', results: [PLAIN_HIT] })),
+        search: () => Promise.resolve(pageOf({ results: [PLAIN_HIT] })),
       },
     },
     act: async (ports) => (await ports.search.search(REQUEST)).results,
