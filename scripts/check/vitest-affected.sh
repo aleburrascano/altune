@@ -32,7 +32,7 @@ while IFS= read -r file; do
   case $file in
     '') continue ;;
     spec/* | apps/api/openapi.json | packages/design-tokens/fonts/*) everything "$file changed" ;;
-    "$app"/*.md | "$app"/eslint/* | "$app"/eslint.config* | "$app"/fallow/* | "$app"/.fallowrc.json | "$app"/review-checks.json) continue ;;
+    "$app"/*.md) continue ;;
     "$app"/src/generated/* | "$app"/*/setup.ts) everything "$file changed, and it reaches tests that do not import it" ;;
     "$app"/src/* | "$app"/testing/*)
       [ -f "$file" ] || everything "$file was removed, so the imports cannot show who used it"

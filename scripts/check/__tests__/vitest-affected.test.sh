@@ -67,11 +67,11 @@ rc=0
 
 on_branch fake write apps/web/testing/fakes.ts 'export {};'
 expect "a changed test helper runs the tests that import it" "web|vitest related --run testing/fakes.ts src/disk.test.ts -t not a11y" "testing/fakes.ts"
-for path in apps/web/README.md apps/web/eslint/rule.js apps/ios/x.swift; do
+for path in apps/web/README.md apps/ios/x.swift; do
   on_branch "none-$(tr '/.' '--' <<<"$path")" write "$path" changed
   expect "$path reaches no test" "" "no file its tests can reach changed"
 done
-for path in apps/web/package.json apps/web/package-lock.json apps/web/vite.config.ts apps/web/testing/setup.ts apps/web/src/generated/wire.ts spec/cases/one.json apps/api/openapi.json; do
+for path in apps/web/eslint/rule.js apps/web/review-checks.json apps/web/package.json apps/web/package-lock.json apps/web/vite.config.ts apps/web/testing/setup.ts apps/web/src/generated/wire.ts spec/cases/one.json apps/api/openapi.json; do
   on_branch "every-$(tr '/.' '--' <<<"$path")" write "$path" changed
   expect "$path runs everything" "$every" "$path changed"
 done
