@@ -48,8 +48,4 @@ public struct FavoriteRef: Equatable, Sendable {
         self.source = source
         self.section = section ?? FavoriteSection(kind)
     }
-
-    var wireKind: String {
-        section?.rawValue ?? kind.rawValue
-    }
 }

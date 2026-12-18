@@ -157,7 +157,7 @@ struct RowActionsTests {
             kind: .album, title: "Discovery", favoriteKey: "fav-discovery",
             sources: [
                 HitSource(provider: "deezer", externalID: ""),
-                HitSource(provider: "unknown", externalID: "x1"),
+                HitSource(provider: "", externalID: "x1"),
                 HitSource(provider: "itunes", externalID: "i9"),
                 HitSource(provider: "deezer", externalID: "d2"),
             ])
@@ -172,13 +172,13 @@ struct RowActionsTests {
         #expect(sent == [HitSource(provider: "itunes", externalID: "i9")])
     }
 
-    @Test("a hit whose sources are all unknown or empty is favourited with no source")
+    @Test("a hit whose sources all lack an id or a provider is favourited with no source")
     func favouriteWithoutSource() async {
         let rows = rig.rowActions()
         let hit = Hit(
             kind: .track, title: "Odd", favoriteKey: "fav-odd",
             sources: [
-                HitSource(provider: "unknown", externalID: "x1"),
+                HitSource(provider: "", externalID: "x1"),
                 HitSource(provider: "deezer", externalID: ""),
             ])
         await rows.loadFavorites()
