@@ -10,7 +10,9 @@ struct ScreenFixturesTests {
     private let clock = ManualWallClock(start: Rig.start)
 
     private var feature: SearchFeature {
-        SearchFeature(servers: ScreenFixtures.servers(), clock: clock)
+        SearchFeature(
+            servers: ScreenFixtures.servers(), playback: PlayerComingSoon(), clock: clock,
+            signals: .silent, makeEventID: { Rig.eventID })
     }
 
     private func results() async throws -> (SearchModel, ResultsModel) {

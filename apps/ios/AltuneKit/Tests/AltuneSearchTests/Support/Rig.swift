@@ -24,6 +24,7 @@ struct Rig {
             ),
             playback: playback,
             clock: clock,
+            signals: .silent,
             makeEventID: { Self.eventID }
         )
     }

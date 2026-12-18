@@ -4,7 +4,7 @@ import Foundation
 import OpenAPIRuntime
 
 public enum LiveSearch {
-    public static func servers(
+    package static func servers(
         serverURL: URL,
         transport: any ClientTransport,
         tokens: any AccessTokenSource
@@ -29,7 +29,7 @@ public enum LiveSearch {
         serverURL: URL,
         transport: any ClientTransport,
         tokens: any AccessTokenSource,
-        playback: any PlaybackPort = PlayerComingSoon(),
+        playback: any PlaybackPort,
         clock: any WallClock,
         signals: SearchSignals = .silent
     ) -> SearchFeature {
@@ -37,7 +37,8 @@ public enum LiveSearch {
             servers: servers(serverURL: serverURL, transport: transport, tokens: tokens),
             playback: playback,
             clock: clock,
-            signals: signals
+            signals: signals,
+            makeEventID: { UUID().uuidString }
         )
     }
 }

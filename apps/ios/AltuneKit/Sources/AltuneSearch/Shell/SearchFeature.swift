@@ -29,10 +29,10 @@ public struct SearchFeature: Sendable {
 
     public init(
         servers: SearchServers,
-        playback: any PlaybackPort = PlayerComingSoon(),
+        playback: any PlaybackPort,
         clock: any WallClock,
-        signals: SearchSignals = .silent,
-        makeEventID: @escaping @Sendable () -> String = { UUID().uuidString }
+        signals: SearchSignals,
+        makeEventID: @escaping @Sendable () -> String
     ) {
         self.servers = servers
         self.playback = playback

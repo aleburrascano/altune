@@ -14,7 +14,8 @@ struct LiveSearchTests {
         let transport = StubTransport(json: Json.page([Json.hit(kind: "artist", id: "7")]))
         let feature = LiveSearch.feature(
             serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"),
-            clock: ManualWallClock(start: Rig.start))
+            playback: RecordingPlayback(), clock: ManualWallClock(start: Rig.start),
+            signals: .silent)
 
         let model = feature.makeTopMatch()
         _ = await model.find("Daft Punk")
@@ -32,7 +33,7 @@ struct LiveSearchTests {
         let feature = LiveSearch.feature(
             serverURL: baseURL, transport: StubTransport(json: Json.page([])),
             tokens: FixedTokens(token: nil), playback: playback,
-            clock: ManualWallClock(start: Rig.start))
+            clock: ManualWallClock(start: Rig.start), signals: .silent)
         let owned = Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1"))
 
         feature.makeSearchModel().rows.play(owned)

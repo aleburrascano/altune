@@ -1,4 +1,3 @@
-import AltuneStrings
 import Foundation
 
 public struct PlayTrack: Equatable, Sendable {
@@ -53,14 +52,4 @@ public struct PlayOutcome: Equatable, Sendable {
 
 public protocol PlaybackPort: Sendable {
     func play(_ request: PlayRequest) -> PlayOutcome
-}
-
-public struct PlayerComingSoon: PlaybackPort {
-    public static let notice = Strings.Playback.Player.ComingSoon.status
-
-    public init() {}
-
-    public func play(_ request: PlayRequest) -> PlayOutcome {
-        PlayOutcome(started: false, notice: Self.notice)
-    }
 }

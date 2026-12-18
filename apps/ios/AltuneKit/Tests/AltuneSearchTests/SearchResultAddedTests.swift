@@ -16,7 +16,8 @@ struct SearchResultAddedTests {
             servers: SearchServers(
                 search: rig.search, detail: rig.detail, favorites: rig.favorites,
                 library: rig.library),
-            playback: rig.playback, clock: rig.clock, signals: seen.signals)
+            playback: rig.playback, clock: rig.clock, signals: seen.signals,
+            makeEventID: { Rig.eventID })
     }
 
     @Test("[discover.result.add] an add from a search result tells the port once")
