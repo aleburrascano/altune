@@ -108,6 +108,7 @@ everywhere() {
 everywhere apps/api/migrations/001.sql "neither the imports nor test-reads say which tests use it"
 everywhere apps/api/base/testdata/in.json "neither the imports nor test-reads say which tests use it"
 everywhere apps/api/alone/testdata/probe.go "neither the imports nor test-reads say which tests use it"
+everywhere apps/api/base/testdata/page.md "neither the imports nor test-reads say which tests use it"
 everywhere spec/cases/one.json "test-reads says any test may use it"
 everywhere apps/api/go.sum "apps/api/go.sum changed"
 everywhere apps/api/_rules/rule.rules "it decides what the linters report"

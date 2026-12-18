@@ -89,14 +89,12 @@ place() {
     [[ $file =~ $regex ]] || continue
     case ${readers[$i]} in
       all) placed_everywhere="$file changed, and test-reads says any test may use it" ;;
-      none) placed=1 ;;
-      *)
-        placed_readers+=("$module${readers[$i]#.}")
-        if [ "${patterns[$i]}" = '*' ]; then continue; fi
-        if [[ $file == */testdata/* && ${patterns[$i]} != */testdata/* ]]; then continue; fi
-        placed=1
-        ;;
+      none) ;;
+      *) placed_readers+=("$module${readers[$i]#.}") ;;
     esac
+    if [ "${patterns[$i]}" = '*' ]; then continue; fi
+    if [[ $file == */testdata/* && ${patterns[$i]} != */testdata/* ]]; then continue; fi
+    placed=1
   done
   if [ "$placed" = 0 ] && [ -z "$placed_everywhere" ] && [[ $file == apps/api/* ]]; then
     placed_everywhere="$file changed, and neither the imports nor test-reads say which tests use it"

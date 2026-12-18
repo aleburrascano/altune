@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="web unit and component tests a change affects (vitest, every test on main)"
 export tiers="ci"
-export inputs="apps/web apps/api/openapi.json spec/cases packages/design-tokens/fonts scripts/check/vitest-affected.sh"
+export inputs="apps/web apps/api/openapi.json spec/cases spec/events packages/design-tokens/fonts scripts/check/vitest-affected.sh"
 export narrowed="1"
 export needs="npx"
 export deps="apps/web"

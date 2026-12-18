@@ -153,5 +153,16 @@ g commit -qam "rename the job"
 out=$(flags "$base")
 grep -qx 'ios=true' <<<"$out" || fail "a job this script cannot find in the workflow runs: $(tr '\n' ' ' <<<"$out")"
 
+new_repo go-tests-read
+count=0
+while read -r pattern _; do
+  case $pattern in '*' | '*.md') continue ;; esac
+  count=$((count + 1))
+  g checkout -q --detach "$base"
+  change "${pattern//\*/x}"
+  grep -qx 'backend=true' <<<"$(flags "$base")" || fail "apps/api/scripts/test-reads names $pattern, and a change there must start the Go jobs: $(cat "$work/why")"
+done <"${script%/*}/../../apps/api/scripts/test-reads"
+[ "$count" -gt 10 ] || fail "test-reads named only $count patterns, so the test of them proved nothing"
+
 [ "$failures" = 0 ] || { echo "changes tests: $failures failed"; exit 1; }
 echo "changes tests ok"
