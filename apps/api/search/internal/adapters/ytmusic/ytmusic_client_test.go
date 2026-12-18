@@ -1,7 +1,11 @@
 package ytmusic_test
 
 import (
+	"altune/api/search/internal/adapters/ytmusic"
+	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/domain"
+	"altune/api/shared/clock"
+	"altune/api/shared/random"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -96,6 +100,17 @@ func searchTrack(t *testing.T, item any) domain.SearchResult {
 		t.Fatalf("Search = %d results, want exactly the one item", len(results))
 	}
 	return results[0]
+}
+
+func TestYouTubeMusicAdapter_Search_MarksItsPostRetrySafe(t *testing.T) {
+	srv := servePage(t, ytmShelfPage(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", nil, nil)))
+	marks := &contracttest.PostMarks{Next: &contracttest.RedirectTransport{TargetURL: srv.URL}}
+
+	if _, err := ytmusic.MustNewYouTubeMusicAdapter(marks, clock.Sleep, random.Real).Search(t.Context(), "q", contracttest.TrackKinds()); err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+
+	marks.RequireEveryPostMarkedRetrySafe(t, 1)
 }
 
 func TestYouTubeMusicAdapter_Search_DurationIsTheTrailingBylineRun(t *testing.T) {
