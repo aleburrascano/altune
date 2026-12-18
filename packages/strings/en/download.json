@@ -86,37 +86,37 @@
   "download.failure.noMatch.status": {
     "text": "Couldn't find this song",
     "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
+    "why": "iOS shows that a download failed, not why"
   },
   "download.failure.sourceUnavailable.status": {
     "text": "Couldn't reach the music source. Try again.",
     "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
+    "why": "iOS shows that a download failed, not why"
   },
   "download.failure.downloadFailed.status": {
     "text": "The download failed",
     "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
+    "why": "iOS shows that a download failed, not why"
   },
   "download.failure.storageFailed.status": {
     "text": "Couldn't save this song",
     "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
+    "why": "iOS shows that a download failed, not why"
   },
   "download.failure.cancelled.status": {
     "text": "The download was cancelled",
     "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
+    "why": "iOS shows that a download failed, not why"
   },
   "download.failure.refused.status": {
     "text": "Too busy to get this song. Try again.",
     "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
+    "why": "iOS shows that a download failed, not why"
   },
   "download.failure.generic.status": {
     "text": "Couldn't get this song",
     "platforms": ["web"],
-    "why": "iOS shows the server's failure message that the track list carries"
+    "why": "iOS shows that a download failed, not why"
   },
   "download.retry.failed": {
     "text": "Couldn't retry the download. {reason} Try again.",
