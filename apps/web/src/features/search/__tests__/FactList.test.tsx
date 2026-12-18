@@ -366,7 +366,7 @@ describe('the artist page shows what the server sent about the artist', () => {
 });
 
 describe('the song page shows what the server sent about the song', () => {
-  it('shows the composer', async () => {
+  it('shows the composer under its label', async () => {
     renderDetail(
       TRACK_PATH,
       portsResolving(hitOf({ details: { ...NO_DETAILS, composer: 'Cy Composer' } })),

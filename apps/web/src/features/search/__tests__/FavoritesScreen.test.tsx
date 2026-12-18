@@ -67,7 +67,7 @@ const MIXED = listOf([
   entryOf({ key: 'b1', kind: 'album', title: 'Dawn', subtitle: 'Ada Artist' }),
 ]);
 
-describe('FavoritesScreen', () => {
+describe('the favourites page', () => {
   it('shows the server total and groups by kind in a fixed order, keeping the server order inside a group', async () => {
     renderFavorites(portsListing(() => Promise.resolve(listOf(MIXED.items, SERVER_TOTAL))));
 
@@ -180,7 +180,7 @@ describe('FavoritesScreen', () => {
     ).toBeVisible();
   });
 
-  it('shows loading first', () => {
+  it('says it is loading until the list arrives', () => {
     renderFavorites(portsListing(() => new Promise<FavoriteList>(() => undefined)));
 
     expect(screen.getByText('Loading favourites…')).toBeVisible();

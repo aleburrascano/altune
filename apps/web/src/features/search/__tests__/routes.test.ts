@@ -3,7 +3,7 @@ import { searchPath } from '@shared/routes';
 import { hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
-describe('routes', () => {
+describe('the address of a search or a result', () => {
   it('keeps the query in the address and drops it when empty', () => {
     expect(searchPath('first light')).toBe('/search?q=first+light');
     expect(searchPath('')).toBe('/search');

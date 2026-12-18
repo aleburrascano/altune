@@ -71,7 +71,7 @@ function libraryPage(): LibraryTrackPage {
   });
 }
 
-describe('AlbumScreen', () => {
+describe('the album page', () => {
   it('a11y: the album page has no axe violations', async () => {
     const ports = portsResolving(ALBUM, {
       detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK])) },

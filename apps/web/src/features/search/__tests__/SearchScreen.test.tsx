@@ -388,9 +388,9 @@ describe('the events a search action sends', () => {
     fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
     await act(() => vi.advanceTimersByTimeAsync(0));
 
-    expect(typesOf(events)).toEqual(
-      expect.arrayContaining(['suggest_requested', 'suggestions_shown', 'suggestion_picked']),
-    );
+    expect(events.find((event) => event.type === 'suggestion_picked')).toMatchObject({
+      payload: { picked: true, picked_position: 1 },
+    });
   });
 
   it.each([

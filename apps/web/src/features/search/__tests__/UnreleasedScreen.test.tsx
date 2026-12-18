@@ -44,7 +44,7 @@ function listOf(items: readonly UnreleasedHit[], pending = false): UnreleasedLis
   return { items, pending };
 }
 
-describe('UnreleasedScreen', () => {
+describe('the unreleased list of an artist', () => {
   it('a11y: the full unreleased list has no axe violations', async () => {
     renderDetail(
       PATH,

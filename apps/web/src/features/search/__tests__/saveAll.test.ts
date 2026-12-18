@@ -116,7 +116,7 @@ describe('save all', () => {
     expect(await saveBounded([], () => Promise.resolve())).toEqual({ saved: 0, failed: 0 });
   });
 
-  it('words the outcome', () => {
+  it('says how many were saved, and how many failed with a way forward', () => {
     expect(saveAllText({ saved: 3, failed: 0 })).toBe('Saved 3 to your library.');
     expect(saveAllText({ saved: 1, failed: 2 })).toBe(
       'Saved 1, but 2 could not be saved. Try again.',

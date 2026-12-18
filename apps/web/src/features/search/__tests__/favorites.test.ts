@@ -19,7 +19,7 @@ const ENTRY: FavoriteEntry = {
   source: null,
 };
 
-describe('favoriteEntryOf', () => {
+describe('the favourite saved for a result', () => {
   it('takes the first source that has an external id', () => {
     const hit = hitOf({
       sources: [
@@ -45,7 +45,7 @@ describe('favoriteEntryOf', () => {
   });
 });
 
-describe('applyFavoriteChange', () => {
+describe('the favourites list after a change', () => {
   it('puts an added favourite first and counts it once', () => {
     const list = { items: [ENTRY], total: TOTAL };
     const added = { ...ENTRY, key: 'new' };
@@ -68,7 +68,7 @@ describe('applyFavoriteChange', () => {
   });
 });
 
-describe('isFavorite', () => {
+describe('whether a result is a favourite', () => {
   it('is a favourite only when an entry has the result key', () => {
     expect(isFavorite(favoriteKeysOf([{ ...ENTRY, key: 'fav-1' }]), hitOf())).toBe(true);
     expect(isFavorite(favoriteKeysOf([{ ...ENTRY, key: 'fav-2' }]), hitOf())).toBe(false);

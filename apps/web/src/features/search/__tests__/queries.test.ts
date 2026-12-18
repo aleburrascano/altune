@@ -38,7 +38,7 @@ function recordingSearch(pages: readonly SearchPage[]) {
   return { port, requests };
 }
 
-describe('resolveHitOptions', () => {
+describe('finding the result of a detail page again', () => {
   it('keeps two results with the same title and artist apart', async () => {
     const first = hitOf({ sources: [{ provider: 'deezer', externalId: '1' }] });
     const second = hitOf({ sources: [{ provider: 'deezer', externalId: '2' }] });

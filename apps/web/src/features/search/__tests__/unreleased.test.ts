@@ -25,7 +25,7 @@ const LAST_POLL = 18;
 const OVER_BUDGET = 19;
 const SECONDS = 215;
 
-describe('unreleased polling', () => {
+describe('asking again for a pending unreleased list', () => {
   it('polls every ten seconds while pending, for three minutes', () => {
     expect(pendingPollInterval(PENDING, 1)).toBe(POLL_MS);
     expect(pendingPollInterval(PENDING, LAST_POLL)).toBe(POLL_MS);

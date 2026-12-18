@@ -35,7 +35,7 @@ function relatedOf(list: HitList) {
   return { relatedTracks: () => Promise.resolve(list) };
 }
 
-describe('TrackScreen events', () => {
+describe('the events the song page sends', () => {
   it('sends detail_shown, then detail_settled with the related tracks it shows, and detail_left on leaving', async () => {
     const recorded = recordingTelemetry();
     const user = renderDetail(
@@ -60,7 +60,7 @@ describe('TrackScreen events', () => {
   });
 });
 
-describe('TrackScreen', () => {
+describe('the song page', () => {
   it('a11y: the track page has no axe violations', async () => {
     renderDetail(PATH, portsResolving(hitOf({ album: 'Dawn', year: 2021, durationSeconds: 215 })));
     await screen.findByRole('heading', { name: 'First Light' });

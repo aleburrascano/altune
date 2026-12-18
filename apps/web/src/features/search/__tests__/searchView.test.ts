@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 const FOUND = pageOf({ results: [hitOf()] });
 const FIVE = 5;
 
-describe('viewOf', () => {
+describe('which state the search screen is in', () => {
   it('is idle until the query is long enough', () => {
     expect(viewOf({ query: 'a', pending: false, failed: false, pages: undefined })).toBe('idle');
   });
@@ -39,7 +39,7 @@ describe('viewOf', () => {
   });
 });
 
-describe('search answers', () => {
+describe('what the screen says about a search answer', () => {
   it('offers a correction only when the server sent both texts', () => {
     expect(correctionOf(pageOf({ correctedQuery: 'beatles', originalQuery: 'beatels' }))).toEqual({
       corrected: 'beatles',
@@ -103,7 +103,7 @@ describe('search answers', () => {
   });
 });
 
-describe('layoutOf', () => {
+describe('how the results are laid out', () => {
   const album = hitOf({ kind: 'album', title: 'Dawn' });
   const pages = [pageOf({ results: [hitOf(), album] })];
 

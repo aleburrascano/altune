@@ -38,7 +38,7 @@ function unreleased(overrides: Partial<UnreleasedList> = {}): UnreleasedList {
   return { items: [], pending: false, ...overrides };
 }
 
-describe('ArtistScreen', () => {
+describe('the artist page', () => {
   it('a11y: the artist page has no axe violations', async () => {
     renderDetail(
       PATH,

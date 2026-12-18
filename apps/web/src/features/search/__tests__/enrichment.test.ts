@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const MB_YEAR = 2019;
 const HIT_YEAR = 2021;
 
-describe('enrichment', () => {
+describe('the year and guests a detail page shows', () => {
   it('prefers the MusicBrainz year, then the result year', () => {
     const hit = hitOf({ year: HIT_YEAR });
 

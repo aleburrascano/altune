@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 const THIRD_ROW = 2;
 
-describe('display', () => {
+describe('the words a result is shown with', () => {
   it('words the kind, with a fallback for one it does not know', () => {
     expect(hitLine(hitOf({ kind: 'other', subtitle: null }))).toBe('Result');
     expect(kindPlural('album')).toBe('Albums');

@@ -28,7 +28,7 @@ const rawQuery = fc.oneof(
     .map((parts) => parts.map(([text, gap]) => `${text}${gap}`).join('')),
 );
 
-describe('searchQuery', () => {
+describe('the query sent to the server', () => {
   it('collapses runs of spaces and trims the ends', () => {
     expect(committableQuery('  first   light \t ')).toBe('first light');
   });
