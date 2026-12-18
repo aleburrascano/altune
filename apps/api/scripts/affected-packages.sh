@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules, and with --tests any other file under apps/api). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
+usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules, and with --tests any other file under apps/api). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package; for a folder of Go files a test listed, it also judges a file added there, and a package added there when the test listed the folders inside too. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
 mode=changed
 case ${1:-} in
   --tests | --verify) mode=${1#--}; shift ;;
@@ -92,7 +92,9 @@ place() {
       none) placed=1 ;;
       *)
         placed_readers+=("$module${readers[$i]#.}")
-        [ "${patterns[$i]}" = '*' ] || placed=1
+        if [ "${patterns[$i]}" = '*' ]; then continue; fi
+        if [[ $file == */testdata/* && ${patterns[$i]} != */testdata/* ]]; then continue; fi
+        placed=1
         ;;
     esac
   done
@@ -139,19 +141,39 @@ opened_files() {
   done | sort -u
 }
 
+new_package=a_package_added_later
+
+with_files_added_later() {
+  awk -F '\t' -v new="$new_package" '
+    function parent(path) { return path ~ /\// ? substr(path, 1, match(path, /\/[^\/]*$/) - 1) : "" }
+    NR == FNR { tracked[$0] = 1; if ($0 ~ /\.go$/) go_folder[parent($0)] = 1; next }
+    $2 in tracked { print }
+    $2 in go_folder { print $1 "\t" $2 "/a_file_added_later.go" }
+    { listed[$1, $2] = 1; package[NR] = $1; path[NR] = $2 }
+    END {
+      for (row in path) {
+        above = parent(path[row])
+        if (path[row] in go_folder && (package[row], above) in listed) print package[row] "\t" above "/" new "/new.go"
+      }
+    }' "$1" "$2" | sort -u
+}
+
 verify() {
-  local opened file package tracked missed
-  opened=$(opened_files)
-  [ -n "$opened" ] || { echo "affected-packages: $target holds no file reads, so nothing was verified" >&2; exit 2; }
-  tracked=$(git -C "$repo" -c core.quotePath=false ls-files)
-  opened=$(awk -F '\t' 'NR == FNR { tracked[$0] = 1; next } $2 in tracked' <(echo "$tracked") <(echo "$opened"))
+  local opened file package missed
+  [ -n "$(find "$target" -name reads -type f 2>/dev/null | head -n 1)" ] ||
+    { echo "affected-packages: $target holds no log of a test, so nothing was verified" >&2; exit 2; }
+  opened=$(with_files_added_later <(git -C "$repo" -c core.quotePath=false ls-files) <(opened_files))
+  if [ -z "$opened" ]; then
+    echo "affected-packages: these tests opened no tracked file, so there is nothing to select them by"
+    return 0
+  fi
   missed=$(
     {
       echo "$graph"
       while IFS= read -r file; do
         [ -n "$file" ] || continue
         place "$file"
-        [ -z "$placed_everywhere" ] || echo "everywhere $file"
+        [ -z "$placed_everywhere" ] || [[ $file == */$new_package/* ]] || echo "everywhere $file"
         for package in ${placed_in[@]+"${placed_in[@]}"}; do echo "in $package $file"; done
         for package in ${placed_readers[@]+"${placed_readers[@]}"}; do echo "reader $package $file"; done
       done < <(cut -f2 <<<"$opened" | sort -u)

@@ -107,6 +107,7 @@ everywhere() {
 }
 everywhere apps/api/migrations/001.sql "neither the imports nor test-reads say which tests use it"
 everywhere apps/api/base/testdata/in.json "neither the imports nor test-reads say which tests use it"
+everywhere apps/api/alone/testdata/probe.go "neither the imports nor test-reads say which tests use it"
 everywhere spec/cases/one.json "test-reads says any test may use it"
 everywhere apps/api/go.sum "apps/api/go.sum changed"
 everywhere apps/api/_rules/rule.rules "it decides what the linters report"
@@ -134,6 +135,22 @@ grep -qF "$mod/reader opened apps/api/alone/alone.go" <<<"$out" || { echo "FAIL 
 write apps/api/scripts/test-reads '* ./gone'
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh main 2>&1)
 { [ $? = 3 ] && grep -q "names ./gone, which is not a package" <<<"$out"; } || { echo "FAIL a stale package in test-reads is refused: $out"; fail=1; }
+
+verify_log() {
+  local package=$1 log=$work/log-$2 rows=$3
+  mkdir -p "$log$api/$package"
+  printf '%s' "$rows" >"$log$api/$package/reads"
+  (cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$log" 2>&1)
+}
+write apps/api/scripts/test-reads $'* ./everyfile\n*.md none'
+write apps/api/top/inner/inner.go $'package inner'
+g add -A
+out=$(verify_log reader walk $'open ../top\nopen ../top/inner\n') && { echo "FAIL a walked folder must select its reader for a package added there: $out"; fail=1; }
+grep -qF "$mod/reader opened apps/api/top/a_package_added_later/new.go" <<<"$out" || { echo "FAIL --verify names the folder a new package could land in: $out"; fail=1; }
+write apps/api/scripts/test-reads $'* ./everyfile\n*.md none\napps/api/top/*.go ./reader'
+out=$(verify_log reader named $'open ../top\nopen ../top/inner\n') || { echo "FAIL a walked folder that test-reads names must verify: $out"; fail=1; }
+out=$(verify_log alone none $'getenv HOME\n') || { echo "FAIL a test that opened no tracked file must verify: $out"; fail=1; }
+grep -qF "opened no tracked file" <<<"$out" || { echo "FAIL --verify says that no file was opened: $out"; fail=1; }
 
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$work/empty" 2>&1) && { echo "FAIL --verify with no reads must fail: $out"; fail=1; }
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh 2>&1)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="go-api collaborators, every package a change affects: no nil guard on a required one, no collaborator option (collabcheck, whole module on main)"
 export tiers="ci"
-export inputs="apps/api"
+export inputs="apps/api scripts/check/go-tool.sh"
 export narrowed="1"
 export needs="go"
 . "${CHECK_ROOT:?}/scripts/check/lib.sh"

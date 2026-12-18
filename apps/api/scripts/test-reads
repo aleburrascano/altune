@@ -4,6 +4,8 @@ apps/api/*.go ./scripts/featurefacts
 apps/api/*.go ./shared/httpserver
 apps/api/*.go ./shared/music
 apps/api/app/*.go ./app
+apps/api/cmd/api/commands/*.go ./cmd/api/commands
+apps/api/overseer/internal/*.go ./overseer/internal/contracttest
 apps/api/search/internal/adapters/*.go ./cmd/providerschema
 docs/providers/schema/* ./cmd/providerschema
 apps/api/README.md ./scripts/lintdoors
