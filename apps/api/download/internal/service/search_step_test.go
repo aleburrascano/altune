@@ -295,3 +295,40 @@ func TestSearchStep_AResolvedFallbackHitDoesNotMarkTheFallbackSkipped(t *testing
 		t.Error("Pass = fallback skipped, want not: the fallback ran, only its candidate is resolved")
 	}
 }
+
+func TestSearchStep_OutageWithOnlyStoredFileMatch_IsSourceUnavailable(t *testing.T) {
+	healthy := &searchSource{name: "healthy", found: []domain.AudioCandidate{matchingCandidate}}
+	ac := &service.AcquisitionContext{
+		Track:   blindingLightsRef(),
+		Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(matchingCandidate.URL)}},
+	}
+
+	err := runPipeline(t.Context(), service.NewSourceRegistry(throttled(), healthy), ac)
+
+	if failedStep(t, err).Step != "search" || !domain.IsSourceUnavailable(err) {
+		t.Fatalf("err = %v, want search failing as source-unavailable", err)
+	}
+}
+
+func TestSearchStep_FirstTierHoldingOnlyTheStoredFileStillOpensTheFallbackTier(t *testing.T) {
+	storedArtTrack := downloadtest.Candidate(
+		"https://music.youtube.com/watch?v=TB0z2HVFxEE",
+		downloadtest.WithTitle("Phone (Interlude)"),
+		downloadtest.WithDuration(112),
+		downloadtest.WithKind(domain.KindArtTrack),
+		downloadtest.WithArtists([]string{"SLAYR"}),
+	)
+	first := &searchSource{name: "ytmsearch", found: []domain.AudioCandidate{storedArtTrack}}
+	fallback := &searchSource{name: "ytdlp"}
+	ac := &service.AcquisitionContext{
+		Track:   service.TrackRef{Title: "Phone (Interlude)", Artist: "SLAYR", CatalogDuration: music.KnownTrackLength(128)},
+		Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(storedArtTrack.URL)}},
+	}
+
+	_ = runPipeline(t.Context(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
+
+	seen := fallback.seen()
+	if len(seen) != 1 || seen[0].Tier != domain.TierFallbackOnly {
+		t.Fatalf("fallback requests = %+v, want one fallback-only search after the first tier held only the stored file", seen)
+	}
+}

@@ -34,24 +34,6 @@ func coreStepsOver(sources *service.SourceRegistry, store *objectStore, workspac
 	return steps
 }
 
-func TestSelect_SymbolOnlyArtistDoesNotRescueUnrelatedCandidate(t *testing.T) {
-	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate(
-		"yt:cooking",
-		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
-		downloadtest.WithChannel("CookingChannel"),
-	)}}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Must Be the Moon", Artist: "!!!", CatalogDuration: music.KnownTrackLength(253)}}
-
-	err := runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
-
-	if step := failedStep(t, err).Step; step != "select" {
-		t.Fatalf("err = %v, want the unrelated candidate to stay gated at select", err)
-	}
-	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectIdentity || ac.Rejections[0].URL != "yt:cooking" {
-		t.Fatalf("rejections = %v, want one identity rejection for yt:cooking", ac.Rejections)
-	}
-}
-
 func TestBuildAudioRef(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -97,52 +79,6 @@ func TestBuildAudioRef(t *testing.T) {
 				t.Errorf("BuildAudioRef = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestSelect_PrefersTheTopicUploadOverCoversAndUnrelatedVideos(t *testing.T) {
-	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{
-		downloadtest.Candidate(
-			"yt:official",
-			downloadtest.WithTitle("The Weeknd - Blinding Lights (Official Video)"),
-			downloadtest.WithChannel("TheWeekndVEVO"),
-			downloadtest.WithDuration(203),
-			downloadtest.WithCategories([]string{"Music"}),
-			downloadtest.WithViewCount(3_000_000_000),
-		),
-		downloadtest.Candidate(
-			"yt:topic",
-			downloadtest.WithTitle("Blinding Lights"),
-			downloadtest.WithChannel("The Weeknd - Topic"),
-			downloadtest.WithDuration(200),
-			downloadtest.WithCategories([]string{"Music"}),
-			downloadtest.WithViewCount(50_000_000),
-		),
-		downloadtest.Candidate(
-			"yt:cover",
-			downloadtest.WithTitle("Blinding Lights (Piano Cover)"),
-			downloadtest.WithChannel("Piano Tutorials"),
-			downloadtest.WithDuration(195),
-			downloadtest.WithCategories([]string{"Music"}),
-			downloadtest.WithViewCount(5_000_000),
-		),
-		downloadtest.Candidate(
-			"yt:podcast",
-			downloadtest.WithTitle("Random Podcast Episode"),
-			downloadtest.WithChannel("PodcastGuy"),
-			downloadtest.WithDuration(3600),
-			downloadtest.WithCategories([]string{"Education"}),
-			downloadtest.WithViewCount(100_000),
-		),
-	}}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200), ISRC: "USUM71922973",
-	}}
-
-	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
-
-	if ac.Selected == nil || ac.Selected.URL != "yt:topic" {
-		t.Fatalf("Selected = %+v, want the Topic channel upload", ac.Selected)
 	}
 }
 

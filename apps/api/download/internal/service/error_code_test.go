@@ -292,58 +292,6 @@ func TestExecute_ABrokenSearchBesideEmptyResultsIsNotNoMatch(t *testing.T) {
 	}
 }
 
-func TestScheduler_AFirstTierOutageOnAnEarlyRunIsReleasedForARetry(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		track := pendingSong()
-		ledger := memory.NewLedger(track)
-		svc := acquireService(ledger, firstTierOutage(), &objectStore{objects: map[string]string{}})
-
-		outcome := runOneJob(t, svc, track)
-
-		if !outcome.released || outcome.delay != 30*time.Second {
-			t.Errorf("outcome = %+v, want the first run released for 30s: the first tier was down, not empty", outcome)
-		}
-		if got, _ := ledger.Track(track.ID); got.Status != domain.TrackPending {
-			t.Errorf("status = %v, want pending while the job waits for its retry", got.Status)
-		}
-	})
-}
-
-func TestScheduler_ABrokenSearchIsSettledWithoutARetry(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		track := pendingSong()
-		ledger := memory.NewLedger(track)
-		svc := acquireService(ledger, brokenSearchBesideEmptyResults(), &objectStore{objects: map[string]string{}})
-
-		outcome := runOneJob(t, svc, track)
-
-		if outcome.released {
-			t.Errorf("outcome = %+v, want a degraded search settled, not retried", outcome)
-		}
-		if code := persistedCode(t, ledger, track.ID); code != music.FailureAcquisitionFailed {
-			t.Errorf("persisted failure code = %q, want acquisition_failed", code)
-		}
-	})
-}
-
-func TestScheduler_AJobThatRunsOutItsOwnTimeIsRetried(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		track := pendingSong()
-		ledger := memory.NewLedger(track)
-		stalled := service.NewSourceRegistry(&answeringSource{name: "ytdlp", stall: true})
-		svc := acquireService(ledger, stalled, &objectStore{objects: map[string]string{}})
-
-		outcome := runOneJob(t, svc, track)
-
-		if !outcome.released {
-			t.Errorf("outcome = %+v, want the job released: its own timeout is transient", outcome)
-		}
-		if got, _ := ledger.Track(track.ID); got.Status != domain.TrackPending {
-			t.Errorf("status = %v, want pending while the job waits for its retry", got.Status)
-		}
-	})
-}
-
 func TestFailureCode_OwnTimeoutIsReportedAsSourceUnavailable(t *testing.T) {
 	err := fmt.Errorf("%w: %w", service.ErrAcquisitionTimedOut, &service.StepError{Step: "download", Err: context.DeadlineExceeded})
 

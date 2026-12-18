@@ -176,3 +176,11 @@ func TestExecute_EmbedsOnlyTheProvenISRC(t *testing.T) {
 		}
 	}
 }
+
+func TestNewTagStep_RefusesAMissingTagger(t *testing.T) {
+	_, err := service.NewTagStep(nil)
+
+	if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), "tagger") {
+		t.Errorf("error = %v, want ErrMissingCollaborator naming the tagger", err)
+	}
+}

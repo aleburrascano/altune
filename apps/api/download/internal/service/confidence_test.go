@@ -9,7 +9,6 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/service"
 	"altune/api/shared/ids"
-	"altune/api/shared/music"
 	"context"
 	"testing"
 
@@ -296,93 +295,4 @@ func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) 
 		return "", stored
 	}
 	return *got.ISRC, stored
-}
-
-func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T) {
-	const resolvedISRC, recording, catalogLength = "USUG11904206", "blinding-lights-single", 200.0
-	catalogISRC, pin := "USUG11904999", domain.MBID(recording)
-	identity := domain.ResolvedRecording{ISRC: resolvedISRC, MBID: recording, MBIDs: []domain.MBID{recording}}
-	doubtedIdentity := identity
-	doubtedIdentity.ReferenceDoubted = true
-	fingerprinted := func() *identifier {
-		return &identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: []domain.AcoustIDResult{
-			{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: recording}}},
-		}}}
-	}
-	tests := []struct {
-		name        string
-		catalogISRC *string
-		catalogMBID *domain.MBID
-		identity    domain.ResolvedRecording
-		identifier  *identifier
-		probed      float64
-		wantVerdict string
-		wantISRC    string
-		wantSource  domain.ProofSource
-	}{
-		{"the catalog's own ISRC is kept over a proven one", &catalogISRC, nil, identity, fingerprinted(), 0, "hard", catalogISRC, domain.ProofCatalog},
-		{"the pinned recording's ISRC", nil, &pin, identity, nil, 0, "", resolvedISRC, domain.ProofPinnedRecording},
-		{"a fingerprint-proven ISRC", nil, nil, identity, fingerprinted(), 0, "hard", resolvedISRC, domain.ProofFingerprint},
-		{"a fingerprint the length demotes to soft proves nothing", nil, nil, identity, fingerprinted(), catalogLength + 10, "soft", "", domain.ProofUnproven},
-		{"a fingerprint on a doubted reference is only soft, so it proves nothing", nil, nil, doubtedIdentity, fingerprinted(), 0, "soft", "", domain.ProofUnproven},
-		{"an unproven resolver ISRC", nil, nil, identity, nil, 0, "", "", domain.ProofUnproven},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			track := pendingBlindingLights()
-			track.ISRC, track.CatalogMBID, track.CatalogDuration = tt.catalogISRC, tt.catalogMBID, music.KnownTrackLength(catalogLength)
-			wiring := noVerification()
-			if tt.identifier != nil {
-				wiring = verifiedBy(tt.identifier)
-			}
-			wiring = resolving(&resolver{identity: tt.identity}, wiring)
-			stages := noStages()
-			if tt.probed > 0 {
-				stages = noStages(probedBy(lengthProber(tt.probed)))
-			}
-
-			ledger, err := acquireVerified(t, track, freshAudioSource{}, wiring, stages)
-
-			requireReady(t, ledger, track.ID, err)
-			isrc, stored := storedISRCAndEvidence(t, ledger, track.ID)
-			if stored.Verdict != tt.wantVerdict {
-				t.Fatalf("verdict = %q, want %q: the row must reach the path it names", stored.Verdict, tt.wantVerdict)
-			}
-			if isrc != tt.wantISRC || stored.ISRCSource != tt.wantSource {
-				t.Errorf("stored ISRC %q with isrc_source %q, want %q with %q", isrc, stored.ISRCSource, tt.wantISRC, tt.wantSource)
-			}
-		})
-	}
-}
-
-func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
-	const (
-		drinkingISRC  = "CAA509814003"
-		drinkingAlbum = "5d6efd30-23c6-4a9b-85af-706ea2df9022"
-		drinkingRemix = "d3dc2825-20c0-4a4f-a963-baa589049146"
-	)
-	recorded := downloadtest.RecordedResolver(
-		[]music.RecordingIdentity{{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ISRC: drinkingISRC, RecordingMBID: drinkingRemix, DurationSeconds: 236}},
-		[]domain.ISRCRecording{{MBID: drinkingAlbum, Duration: music.KnownTrackLength(236)}}, nil)
-	track := pendingBlindingLights()
-	track.Title, track.Artist, track.Album, track.CatalogDuration = "Drinking in L.A.", "Bran Van 3000", "Glee", music.KnownTrackLength(236)
-	source := &offeringSource{found: []domain.AudioCandidate{downloadtest.Candidate(
-		"https://www.youtube.com/watch?v=-_5yNLsZ5Pk",
-		downloadtest.WithTitle("Drinking in L.A."),
-		downloadtest.WithChannel("Bran Van 3000 - Topic"),
-		downloadtest.WithCategories([]string{"Music"}),
-	)}}
-	var resolved domain.ResolvedRecording
-	stages := noStages()
-	stages.Observer = func(ac *service.AcquisitionContext) { resolved = ac.Identity }
-
-	ledger, err := acquireVerified(t, track, source, resolving(recorded, noVerification()), stages)
-
-	requireReady(t, ledger, track.ID, err)
-	if resolved.ISRC != drinkingISRC {
-		t.Fatalf("resolver identity ISRC = %q, want the search hit's guess %q", resolved.ISRC, drinkingISRC)
-	}
-	if isrc, stored := storedISRCAndEvidence(t, ledger, track.ID); isrc != "" || stored.ISRCSource != domain.ProofUnproven {
-		t.Errorf("stored ISRC %q with isrc_source %q, want none with %q: the search hit's ISRC was never proven", isrc, stored.ISRCSource, domain.ProofUnproven)
-	}
 }

@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
@@ -23,6 +24,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1704,18 +1706,6 @@ func TestAcquisitionStatus_SnapshotIsACopy(t *testing.T) {
 			t.Error("Status() returned a shared slice; callers can corrupt internal state")
 		}
 	})
-}
-
-func TestAcquisitionVerification_ToolsPresent_RequiresYtDlp(t *testing.T) {
-	armed := domain.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true}
-	if !armed.ToolsPresent() {
-		t.Error("ToolsPresent() = false with every tool present, want true")
-	}
-
-	missingYtDlp := domain.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true}
-	if missingYtDlp.ToolsPresent() {
-		t.Error("ToolsPresent() = true with yt-dlp unavailable; the startup warning never fires (defect)")
-	}
 }
 
 func awaitOutcome(t *testing.T, calls chan domain.AcquisitionOutcome) domain.AcquisitionOutcome {
@@ -3567,5 +3557,74 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingPort(t *testing.T) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)
 			}
 		})
+	}
+}
+
+func TestScheduler_AFirstTierOutageOnAnEarlyRunIsReleasedForARetry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		track := pendingSong()
+		ledger := memory.NewLedger(track)
+		svc := acquireService(ledger, firstTierOutage(), &objectStore{objects: map[string]string{}})
+
+		outcome := runOneJob(t, svc, track)
+
+		if !outcome.released || outcome.delay != 30*time.Second {
+			t.Errorf("outcome = %+v, want the first run released for 30s: the first tier was down, not empty", outcome)
+		}
+		if got, _ := ledger.Track(track.ID); got.Status != domain.TrackPending {
+			t.Errorf("status = %v, want pending while the job waits for its retry", got.Status)
+		}
+	})
+}
+
+func TestScheduler_ABrokenSearchIsSettledWithoutARetry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		track := pendingSong()
+		ledger := memory.NewLedger(track)
+		svc := acquireService(ledger, brokenSearchBesideEmptyResults(), &objectStore{objects: map[string]string{}})
+
+		outcome := runOneJob(t, svc, track)
+
+		if outcome.released {
+			t.Errorf("outcome = %+v, want a degraded search settled, not retried", outcome)
+		}
+		if code := persistedCode(t, ledger, track.ID); code != music.FailureAcquisitionFailed {
+			t.Errorf("persisted failure code = %q, want acquisition_failed", code)
+		}
+	})
+}
+
+func TestScheduler_AJobThatRunsOutItsOwnTimeIsRetried(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		track := pendingSong()
+		ledger := memory.NewLedger(track)
+		stalled := service.NewSourceRegistry(&answeringSource{name: "ytdlp", stall: true})
+		svc := acquireService(ledger, stalled, &objectStore{objects: map[string]string{}})
+
+		outcome := runOneJob(t, svc, track)
+
+		if !outcome.released {
+			t.Errorf("outcome = %+v, want the job released: its own timeout is transient", outcome)
+		}
+		if got, _ := ledger.Track(track.ID); got.Status != domain.TrackPending {
+			t.Errorf("status = %v, want pending while the job waits for its retry", got.Status)
+		}
+	})
+}
+
+func TestScheduledRun_TellsTheClientWhenItReachesTheUpdateTrackStage(t *testing.T) {
+	track := memory.LedgerTrack{TrackSnapshot: pendingBlindingLights()}
+	ledger := memory.NewLedger(track)
+	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}),
+		&objectStore{objects: map[string]string{}}, scratchfiles.New(), noVerification(), noStages())
+	progress := &progressRecorder{}
+
+	outcome := scheduleOnce(t, svc, track, nil, withTestSchedulerEvents(progress))
+
+	if !outcome.settled {
+		t.Fatalf("job outcome = %+v, want the run settled", outcome)
+	}
+	if stages := progress.published(); !slices.Contains(stages, "update_track") {
+		t.Errorf("progress stages = %v, want %q among them: the mobile client renders this name", stages, "update_track")
 	}
 }

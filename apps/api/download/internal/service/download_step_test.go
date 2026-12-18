@@ -231,32 +231,6 @@ func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
 	}
 }
 
-func TestNewTagStep_RefusesAMissingTagger(t *testing.T) {
-	_, err := service.NewTagStep(nil)
-
-	if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), "tagger") {
-		t.Errorf("error = %v, want ErrMissingCollaborator naming the tagger", err)
-	}
-}
-
-func TestNewStoreStep_RefusesAMissingCollaborator(t *testing.T) {
-	_, err := service.NewStoreStep(service.StoreStepDeps{Workspace: osWorkspace{}}, service.StoreSettings{})
-
-	for _, name := range []string{"prober", "orphan recorder", "audio ref lookup", "sleeper", "jitter source"} {
-		if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
-			t.Errorf("error = %v, want ErrMissingCollaborator naming the %s", err, name)
-		}
-	}
-}
-
-func TestDirectDeleteOrphans_RefusesAMissingAudioStore(t *testing.T) {
-	_, err := service.DirectDeleteOrphans(nil)
-
-	if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), "audio store") {
-		t.Errorf("error = %v, want ErrMissingCollaborator naming the audio store", err)
-	}
-}
-
 func TestCoreSteps_RefuseAMissingCollaborator(t *testing.T) {
 	_, err := service.CoreSteps(service.CoreStepDeps{Sources: service.NewSourceRegistry(), Now: clock.Now, Workspace: osWorkspace{}}, service.DefaultDownloadSettings(), service.StoreSettings{})
 

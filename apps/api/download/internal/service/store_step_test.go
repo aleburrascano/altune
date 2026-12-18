@@ -700,3 +700,13 @@ func TestStoreRollback_DeletesTheAudioAfterTheJobContextIsCancelled(t *testing.T
 		t.Errorf("objects = %v, want the audio deleted although the job context was cancelled", store.objects)
 	}
 }
+
+func TestNewStoreStep_RefusesAMissingCollaborator(t *testing.T) {
+	_, err := service.NewStoreStep(service.StoreStepDeps{Workspace: osWorkspace{}}, service.StoreSettings{})
+
+	for _, name := range []string{"prober", "orphan recorder", "audio ref lookup", "sleeper", "jitter source"} {
+		if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
+			t.Errorf("error = %v, want ErrMissingCollaborator naming the %s", err, name)
+		}
+	}
+}

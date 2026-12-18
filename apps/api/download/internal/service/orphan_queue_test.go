@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -199,4 +200,12 @@ func TestStoreRollback_SharedRefIsNeverQueued(t *testing.T) {
 			t.Errorf("recorded = %+v, want none", recorded)
 		}
 	})
+}
+
+func TestDirectDeleteOrphans_RefusesAMissingAudioStore(t *testing.T) {
+	_, err := service.DirectDeleteOrphans(nil)
+
+	if !errors.Is(err, service.ErrMissingCollaborator) || !strings.Contains(err.Error(), "audio store") {
+		t.Errorf("error = %v, want ErrMissingCollaborator naming the audio store", err)
+	}
 }

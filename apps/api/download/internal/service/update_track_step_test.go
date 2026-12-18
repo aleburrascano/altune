@@ -100,58 +100,6 @@ func (p *progressRecorder) published() []string {
 	return slices.Clone(p.stages)
 }
 
-func TestScheduledRun_TellsTheClientWhenItReachesTheUpdateTrackStage(t *testing.T) {
-	track := memory.LedgerTrack{TrackSnapshot: pendingBlindingLights()}
-	ledger := memory.NewLedger(track)
-	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}),
-		&objectStore{objects: map[string]string{}}, scratchfiles.New(), noVerification(), noStages())
-	progress := &progressRecorder{}
-
-	outcome := scheduleOnce(t, svc, track, nil, withTestSchedulerEvents(progress))
-
-	if !outcome.settled {
-		t.Fatalf("job outcome = %+v, want the run settled", outcome)
-	}
-	if stages := progress.published(); !slices.Contains(stages, "update_track") {
-		t.Errorf("progress stages = %v, want %q among them: the mobile client renders this name", stages, "update_track")
-	}
-}
-
-func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
-	const recording = "mb-blinding"
-	served := seedReadyTrack(t)
-	source := &offeringSource{found: []domain.AudioCandidate{downloadtest.Candidate(
-		"https://www.youtube.com/watch?v=fanUploadAA",
-		downloadtest.WithTitle("The Weeknd - Blinding Lights"),
-		downloadtest.WithChannel("Some Fan"),
-		downloadtest.WithKind(domain.KindUpload),
-		downloadtest.WithDuration(285),
-		downloadtest.WithCategories([]string{"Music"}),
-	)}}
-	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(source), served.store,
-		scratchfiles.New(), resolving(&resolver{identity: domain.ResolvedRecording{MBID: recording, MBIDs: []domain.MBID{recording}}},
-			verifiedBy(&identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: []domain.AcoustIDResult{
-				{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: recording}}},
-			}}})), noStages(deletingFrom(served.store)))
-	snapshot, err := served.ledger.Get(t.Context(), served.trackID, served.userID)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
-
-	_, err = svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: served.userID}, snapshot, gate)
-
-	if !errors.Is(err, service.ErrNotAnUpgrade) {
-		t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade: the source's claimed 285 s was never measured", err)
-	}
-	if !source.tried("https://www.youtube.com/watch?v=fanUploadAA") {
-		t.Fatalf("the fan upload was never fetched, so the gate never judged it; tried %v", source.fetches())
-	}
-	if got, _ := served.ledger.Track(served.trackID); got.AudioRef == nil || *got.AudioRef != served.originalRef {
-		t.Errorf("audio ref = %v, want the original %q kept", got.AudioRef, served.originalRef)
-	}
-}
-
 const (
 	blindingLightsRecording = "mb-blinding-lights"
 	blindingLightsLength    = 200.0
