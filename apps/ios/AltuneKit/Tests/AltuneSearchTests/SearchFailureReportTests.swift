@@ -67,7 +67,7 @@ struct SearchFailureReportTests {
 
         await rows.loadFavorites()
 
-        #expect(rows.favoriteFailure?.hasPrefix("Couldn't load your favourites.") == true)
+        #expect(rows.failure?.hasPrefix("Couldn't load your favourites.") == true)
     }
 
     @Test("each track save all could not save is reported once as a write")

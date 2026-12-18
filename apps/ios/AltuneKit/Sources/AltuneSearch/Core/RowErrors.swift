@@ -1,0 +1,23 @@
+struct RowErrors: Equatable, Sendable {
+    enum Key: Hashable, Sendable {
+        case save(String)
+        case favorite(String)
+        case favoriteList
+    }
+
+    private var shown: [(key: Key, message: String)] = []
+
+    var latest: String? {
+        shown.last?.message
+    }
+
+    mutating func set(_ key: Key, _ message: String?) {
+        shown.removeAll { $0.key == key }
+        if let message { shown.append((key, message)) }
+    }
+
+    static func == (left: RowErrors, right: RowErrors) -> Bool {
+        left.shown.map(\.key) == right.shown.map(\.key)
+            && left.shown.map(\.message) == right.shown.map(\.message)
+    }
+}

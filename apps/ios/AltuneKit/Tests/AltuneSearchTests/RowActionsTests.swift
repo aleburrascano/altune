@@ -330,9 +330,7 @@ extension RowActionsTests {
 
         await rows.save(Fixture.track("t2"))
 
-        withKnownIssue("RowActions.save clears the one failure slot that every row shares") {
-            #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
-        }
+        #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
     }
 
     @Test("an older favourites answer that arrives last does not undo a newer favourite")

@@ -10,8 +10,7 @@ public final class RowActions {
     @ObservationIgnored var originID: @MainActor () -> String?
     @ObservationIgnored private let signals: SearchSignals
 
-    package private(set) var saveFailure: String?
-    package private(set) var favoriteFailure: String?
+    private var errors = RowErrors()
     public private(set) var notice: String?
 
     @ObservationIgnored private let favorites: any FavoritesServer
@@ -36,7 +35,7 @@ public final class RowActions {
     }
 
     public var failure: String? {
-        saveFailure ?? favoriteFailure
+        errors.latest
     }
 
     public func row(for hit: Hit, at index: Int) -> ResultRowValue {
@@ -87,22 +86,24 @@ public final class RowActions {
     }
 
     public func loadFavorites() async {
-        guard let failure = await fetchFavorites() else { return }
-        if favoriteFailure == nil {
-            favoriteFailure = Self.message(failure, Strings.Favorites.Load.failed(reason:))
-        }
+        let failure = await fetchFavorites()
+        errors.set(
+            .favoriteList,
+            failure.flatMap { Self.message($0, Strings.Favorites.Load.failed(reason:)) })
     }
 
     public func toggleFavorite(_ hit: Hit) async {
         let key = hit.favoriteKey
         guard !key.isEmpty, !busyFavorites.contains(key) else { return }
         busyFavorites.insert(key)
-        favoriteFailure = nil
+        errors.set(.favorite(key), nil)
         defer { busyFavorites.remove(key) }
         if favoriteEntries == nil, let failure = await fetchFavorites() {
-            favoriteFailure = Self.message(failure, Strings.Search.Favorite.failed(reason:))
+            errors.set(
+                .favorite(key), Self.message(failure, Strings.Search.Favorite.failed(reason:)))
             return
         }
+        errors.set(.favoriteList, nil)
         let adding = !isFavorite(hit)
         apply(hit, adding: adding)
         do throws(RequestFailure) {
@@ -112,7 +113,7 @@ public final class RowActions {
             if adding { try await favorites.add(ref) } else { try await favorites.remove(ref) }
         } catch {
             apply(hit, adding: !adding)
-            favoriteFailure = Self.message(error, Strings.Search.Favorite.failed(reason:))
+            errors.set(.favorite(key), Self.message(error, Strings.Search.Favorite.failed(reason:)))
         }
         if let failure = await fetchFavorites() { signals.report(.readFavorites, failure) }
     }
@@ -122,7 +123,7 @@ public final class RowActions {
         guard canSave(hit) else { return }
         busySaves.insert(key)
         if !isRetry(hit) { signals.rowShowsBusy(key) }
-        saveFailure = nil
+        errors.set(.save(key), nil)
         let retrying = hit.saveState == .failed
         var added = false
         do throws(RequestFailure) {
@@ -136,10 +137,11 @@ public final class RowActions {
                 added = true
             }
         } catch {
-            saveFailure =
+            errors.set(
+                .save(key),
                 retrying
-                ? Self.message(error, Strings.Search.Save.Retry.failed(reason:))
-                : Self.message(error, Strings.Search.Save.failed(reason:))
+                    ? Self.message(error, Strings.Search.Save.Retry.failed(reason:))
+                    : Self.message(error, Strings.Search.Save.failed(reason:)))
         }
         busySaves.remove(key)
         await onLibraryChange?()
