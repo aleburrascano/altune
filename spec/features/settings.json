@@ -7,7 +7,7 @@
     ],
     "ios": [
       "apps/ios/Altune/Screens/Settings",
-      "apps/ios/AltuneKit/Sources/AltuneSearch"
+      "apps/ios/AltuneKit/Sources/AltuneLibrary"
     ],
     "server": [
       "apps/api/search"
