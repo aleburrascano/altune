@@ -6,6 +6,8 @@ A check file starts with `export` lines the runner reads, then sources `scripts/
 - `tiers`: any of `commit`, `push`, `ci`, space separated.
 - `inputs`: the paths whose git tree hashes decide whether the check reran; `.` is the whole tree, `@head` the commit, `@daily` the date, `@shell` every tracked shell script. Empty means never cached.
 - `base_key`: `1` when the result depends on the base commit.
+- `narrowed`: `1` when the check runs only what the change affects. The runner exports `CHECK_AFFECTED_SINCE`, the base commit to select from, or `all` on main and when the check itself or a script the checks share changed, with the reason in `CHECK_AFFECTED_WHY`. The check passes it to a selector (`affected_go_packages` in `lib.sh`, `vitest-affected.sh`, `affected-tests.sh`). A partial pass is cached for that base only; a whole pass of the same inputs serves any branch.
+- `whole`: why a slow check whose inputs are a whole app cannot select. `affected-only.mjs` asks for `narrowed` or `whole`.
 - `needs`: tools that must be installed, else the check is skipped.
 - `deps`: node folders whose `node_modules` must be linked.
 - `locks`: shared resources (`docker`) that only one check may hold at a time.

@@ -66,6 +66,13 @@ run_tests_parallel() {
   return "$rc"
 }
 
+affected_go_packages() {
+  local module packages
+  module=$(cd "$CHECK_ROOT/apps/api" && go list -m) || return 1
+  packages=$(bash "$CHECK_ROOT/apps/api/scripts/affected-packages.sh" "${CHECK_AFFECTED_SINCE:-all}") || return 1
+  sed "s|^$module|.|" <<<"$packages"
+}
+
 changed_files() {
   git -c core.quotePath=false diff --name-only --diff-filter=ACMR "$CHECK_BASE" -- "$@"
 }

@@ -60,6 +60,16 @@ else
 fi
 export CHECK_ROOT=$root CHECK_TIER=$tier CHECK_BASE=$base CHECK_BASE_REF=$base_ref
 
+shared_by_checks=(scripts/check/run.sh scripts/check/lib.sh scripts/check/ci-precheck.sh scripts/check/affected-tests.sh scripts/check/vitest-affected.sh apps/api/scripts/affected-packages.sh scripts/runner .github/workflows/pr-checks.yml)
+runs_everything=
+if [ "${GITHUB_REF:-}" = refs/heads/main ]; then
+  runs_everything="main runs everything"
+elif shared_changed=$(git diff --name-only "$base" -- "${shared_by_checks[@]}"); then
+  [ -z "$shared_changed" ] || runs_everything="${shared_changed%%$'\n'*} changed, and it decides how checks run"
+else
+  runs_everything="git diff against $base failed, so the change is unknown"
+fi
+
 budget=$(awk -v tier="$tier" '$1 == tier { print $2 }' "$here/budgets")
 case $budget in '' | *[!0-9]*) echo "run: scripts/check/budgets has no whole-seconds budget for the $tier tier"; exit 3 ;; esac
 
@@ -180,6 +190,7 @@ cache_key() {
     parts+=("$p=$fp")
   done
   [ -z "$base_key" ] || parts+=("base=$base" "baseref=$(git rev-parse --verify --quiet "$base_ref")")
+  [ "${2:-}" != affected ] || parts+=("affected since=$base")
   { printf '%s\n' "v1" "$(git hash-object "$file")" "$(git hash-object "$here/lib.sh")" "${parts[@]}" "$cache_toolchain"; } | sha256sum | cut -d' ' -f1
 }
 
@@ -226,6 +237,7 @@ run_job() {
   case $rc in
     0)
       echo "ok    $name (${secs}s)"
+      sed -n 's/^selected: /      selected: /p' "$log"
       [ -z "$key" ] || cache_store "$key"
       ;;
     3)
@@ -320,6 +332,17 @@ link_deps() {
 enqueue() {
   local file=$1 key locks_sorted id
   key=$(cache_key "$file") || key=
+  CHECK_AFFECTED_SINCE=all
+  CHECK_AFFECTED_WHY=$runs_everything
+  if [ -n "$narrowed" ] && [ -z "$runs_everything" ]; then
+    if ! git diff --quiet "$base" -- "$file"; then
+      CHECK_AFFECTED_WHY="${file#"$root"/} changed"
+    elif [ -z "$key" ] || ! cache_hit "$key"; then
+      CHECK_AFFECTED_SINCE=$base
+      [ -z "$key" ] || key=$(cache_key "$file" affected) || key=
+    fi
+  fi
+  export CHECK_AFFECTED_SINCE CHECK_AFFECTED_WHY
   locks_sorted=$(tr ' ' '\n' <<<"$locks" | sort -u | tr '\n' ' ')
   if [ -n "$alone" ]; then drain; fi
   while [ $running -ge "$jobs_max" ]; do reap_one; done
@@ -380,8 +403,8 @@ fi
 selected=0
 for row in "${check_rows[@]}"; do
   file=$root/${row#*$'\t'}
-  name='' tiers='' inputs='' needs='' locks='' deps='' base_key='' alone=''
-  eval "$(grep -E '^export (name|tiers|inputs|needs|locks|deps|base_key|alone)=' "$file")"
+  name='' tiers='' inputs='' needs='' locks='' deps='' base_key='' alone='' narrowed=''
+  eval "$(grep -E '^export (name|tiers|inputs|needs|locks|deps|base_key|alone|narrowed)=' "$file")"
   if [ -z "$name" ] || [ -z "$tiers" ]; then
     say "FAIL  ${file#"$root"/}: the header must set name= and tiers="
     failed=1
