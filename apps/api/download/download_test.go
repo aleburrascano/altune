@@ -828,6 +828,24 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 	}
 }
 
+func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInPlaceCheck(t *testing.T) {
+	db := memory.NewDatabase(clock.Now)
+	j := newJourneyOn(t, db, download.Settings{Env: "development", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
+	id := j.seedReady(t, domain.GradeF)
+	upgradeStateOf(t, db).PickCandidates([]domain.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(domain.GradeF)}}, nil)
+	plan, _ := j.module.PlanUpgrades()
+
+	if err := plan(t.Context()); err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+
+	got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file with no in-place check")
+	stored, err := evidence.NewCodec().Decode(got.Evidence)
+	if err != nil || !stored.Grade.Beats(domain.GradeF) {
+		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
+	}
+}
+
 type observedDatabase struct {
 	*memory.Database
 	unqueued   []domain.UnqueuedTrack

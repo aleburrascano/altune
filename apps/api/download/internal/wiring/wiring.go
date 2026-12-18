@@ -401,15 +401,18 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 		handler.NewRetryHandler(ledger, scheduler, service.NewRetryAdmission(d.Database.Cooldowns())),
 		handler.NewReacquireHandler(ledger, scheduler, service.NewReacquireAdmission(d.Database.Cooldowns())),
 	)
-	m.plan = service.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter).
-		CheckingUploads().UpgradingFrom(d.Library).RescuingLowBitrate(cfg.AcquisitionLowBitrateFloorKbps).PlanNext
+	planner := service.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
+	if fingerprintingOn(cfg) {
+		planner = planner.CheckingUploads()
+	}
+	m.plan = planner.UpgradingFrom(d.Library).RescuingLowBitrate(cfg.AcquisitionLowBitrateFloorKbps).PlanNext
 	m.planEvery = service.PlanInterval(cfg.AcquisitionUpgradePerHour)
 	return m, nil
 }
 
 func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*service.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
 	cfg := d.Settings
-	if cfg.AcoustIDAPIKey == "" {
+	if !fingerprintingOn(cfg) {
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
 		return service.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
 	}
@@ -427,6 +430,19 @@ func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 
+func fingerprintingOn(cfg Settings) bool { return cfg.AcoustIDAPIKey != "" }
+
+func inPlaceCheck(cfg Settings, checker *service.InPlaceChecker, recorder ports.InPlaceStore) (service.InPlace, error) {
+	if !fingerprintingOn(cfg) {
+		return service.NoInPlaceCheck(), nil
+	}
+	inPlace, err := service.InPlaceCheckOf(checker, recorder, cfg.AcquisitionUpgradeVerifyPerHour, clock.Now, clock.Sleep)
+	if err != nil {
+		return service.InPlace{}, fmt.Errorf("build the in-place check: %w", err)
+	}
+	return inPlace, nil
+}
+
 func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks, replace *service.ReplaceService, checker *service.InPlaceChecker) (service.UpgradeLane, error) {
 	cfg := d.Settings
 	if cfg.AcquisitionUpgradeConcurrency < 1 {
@@ -436,9 +452,9 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	if err != nil {
 		return service.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
 	}
-	inPlace, err := service.InPlaceCheckOf(checker, recorder, cfg.AcquisitionUpgradeVerifyPerHour, clock.Now, clock.Sleep)
+	inPlace, err := inPlaceCheck(cfg, checker, recorder)
 	if err != nil {
-		return service.UpgradeLane{}, fmt.Errorf("build the in-place check: %w", err)
+		return service.UpgradeLane{}, err
 	}
 	runner := service.MustNewRunner(ledger, replace, store, evidence.NewCodec(),
 		service.RunnerConfig{
