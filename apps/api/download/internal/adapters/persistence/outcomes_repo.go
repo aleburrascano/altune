@@ -58,7 +58,7 @@ DELETE FROM download_outcomes
 WHERE id IN (
 	SELECT o.id FROM download_outcomes o
 	WHERE o.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-	AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.id = o.track_id::uuid)
+	AND NOT EXISTS (SELECT 1 FROM library_track_acquisition t WHERE t.id = o.track_id::uuid)
 	LIMIT $1)`
 
 func (s *PostgresOutcomeStore) Prune(ctx context.Context, now time.Time) (int64, error) {

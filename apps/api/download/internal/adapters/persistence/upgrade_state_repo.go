@@ -28,21 +28,21 @@ func NewPostgresUpgradeStore(pool *pgxpool.Pool) *PostgresUpgradeStore {
 }
 
 const upgradeCandidatesSQL = `
-SELECT t.id, t.user_id, COALESCE(t.acquisition_evidence->>'grade', $9::text)
-FROM tracks t
+SELECT t.id, t.user_id, COALESCE(t.grade, $9::text)
+FROM library_track_acquisition t
 LEFT JOIN download_upgrade_state s ON s.track_id = t.id
 LEFT JOIN download_jobs j ON j.track_id = t.id
 WHERE t.acquisition_status = ANY($8::text[])
-	AND t.audio_ref IS NOT NULL
-	AND (COALESCE(t.audio_source_url, '') <> '' OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2))
+	AND t.has_audio
+	AND (t.has_source_url OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2))
 	AND j.available_at IS NULL
-	AND COALESCE(t.acquisition_evidence->>'grade', $9::text) <> ALL($10::text[])
+	AND COALESCE(t.grade, $9::text) <> ALL($10::text[])
 	AND (
-		COALESCE(t.acquisition_evidence->>'grade', $9::text) <> $11::text
+		COALESCE(t.grade, $9::text) <> $11::text
 		OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2)
 		OR ($6::int > 0 AND (
-			t.acquisition_evidence->>'source_format_id' = $12::text
-			OR COALESCE(NULLIF(t.acquisition_evidence->>'source_kbps', '')::int, 0) BETWEEN 1 AND $6::int - 1))
+			t.source_format_id = $12::text
+			OR COALESCE(t.source_kbps, 0) BETWEEN 1 AND $6::int - 1))
 	)
 	AND COALESCE((s.evidence->>'best_available_generation')::int, 0) < $2
 	AND COALESCE((s.evidence->>'upgrade_tried_at')::timestamptz, '-infinity') < now() - make_interval(secs => $3)
@@ -50,7 +50,7 @@ WHERE t.acquisition_status = ANY($8::text[])
 		SELECT count(*) FROM download_jobs q
 		WHERE q.job_kind = 'upgrade' AND q.available_at IS NOT NULL
 	) < $4
-ORDER BY array_position($7::text[], COALESCE(t.acquisition_evidence->>'grade', $9::text)) ASC NULLS FIRST,
+ORDER BY array_position($7::text[], COALESCE(t.grade, $9::text)) ASC NULLS FIRST,
 	(s.evidence->>'upgrade_tried_at')::timestamptz ASC NULLS FIRST,
 	t.id
 LIMIT $1`
@@ -111,7 +111,7 @@ INSERT INTO download_upgrade_state AS s (track_id, evidence, rejected_source_key
 SELECT t.id,
 	jsonb_build_object('upgrade_tried_at', now(), 'upgrade_tries', $3::int, 'upgrade_last_outcome', $5::text),
 	CASE WHEN $2::text = '' THEN '{}'::text[] ELSE ARRAY[$2::text] END
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = s.evidence || jsonb_build_object(
 		'upgrade_tried_at', now(),
@@ -148,7 +148,7 @@ SELECT t.id, jsonb_build_object(
 		'best_available_reason', $3::text,
 		'best_available_at', now(),
 		'upgrade_tries', 0)
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = s.evidence || EXCLUDED.evidence`
 
@@ -169,7 +169,7 @@ SELECT t.id, jsonb_strip_nulls(jsonb_build_object(
 		'in_place_at', now(),
 		'in_place_basis', NULLIF($3::text, ''),
 		'in_place_bit_error_rate', NULLIF($4::float8, 0)))
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = (s.evidence - 'in_place_failures') || EXCLUDED.evidence`
 
@@ -186,7 +186,7 @@ func (s *PostgresUpgradeStore) RecordInPlaceState(ctx context.Context, trackID i
 const noteInPlaceFailureSQL = `
 INSERT INTO download_upgrade_state AS s (track_id, evidence)
 SELECT t.id, jsonb_build_object('upgrade_tried_at', now(), 'in_place_failures', 1)
-FROM tracks t WHERE t.id = $1 FOR NO KEY UPDATE OF t
+FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = s.evidence || jsonb_build_object(
 		'upgrade_tried_at', now(),
@@ -223,7 +223,7 @@ func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (
 	return snapshot, nil
 }
 
-const lockTrackSQL = `SELECT 1 FROM tracks WHERE id = $1 FOR NO KEY UPDATE`
+const lockTrackSQL = `SELECT 1 FROM library_track_acquisition WHERE id = $1 FOR NO KEY UPDATE`
 
 const readJobFenceSQL = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
 
@@ -240,7 +240,7 @@ func checkJobFence(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, fence do
 }
 
 const ensureUpgradeStateSQL = `
-INSERT INTO download_upgrade_state (track_id) SELECT id FROM tracks WHERE id = $1 ON CONFLICT (track_id) DO NOTHING`
+INSERT INTO download_upgrade_state (track_id) SELECT id FROM library_track_acquisition WHERE id = $1 ON CONFLICT (track_id) DO NOTHING`
 
 const lockUpgradeStateSQL = `SELECT rejected_source_keys FROM download_upgrade_state WHERE track_id = $1 FOR UPDATE`
 

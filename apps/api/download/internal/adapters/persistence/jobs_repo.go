@@ -52,7 +52,7 @@ func MustNewPostgresJobQueue(pool *pgxpool.Pool, requeuer ports.QueueTracks) *Po
 	return queue
 }
 
-const ensureJobRowSQL = `INSERT INTO download_jobs (track_id) SELECT id FROM tracks WHERE id = $1 FOR UPDATE ON CONFLICT (track_id) DO NOTHING`
+const ensureJobRowSQL = `INSERT INTO download_jobs (track_id) SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE ON CONFLICT (track_id) DO NOTHING`
 
 const (
 	claimableParam = 2
@@ -69,7 +69,7 @@ func (q *PostgresJobQueue) claimableArgs() []any {
 
 const clearNeedsPendingSQL = `
 UPDATE download_jobs j SET needs_pending = false
-FROM (SELECT id FROM tracks WHERE id = $1 FOR UPDATE) t
+FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.needs_pending`
 
 const enqueueJobSQL = `
@@ -90,7 +90,7 @@ SET job_kind = $2,
 	run_attempts = 0,
 	correlation_id = NULLIF($4, ''),
 	needs_pending = (t.acquisition_status = ANY($6))
-FROM (SELECT id, acquisition_status FROM tracks WHERE id = $1 FOR UPDATE) t
+FROM (SELECT id, acquisition_status FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id
 	AND NOT ($2 = 'acquire' AND t.acquisition_status = ANY($7))
 	AND (
@@ -107,7 +107,7 @@ WHERE j.track_id = t.id
 
 const jobStateForRefusedEnqueueSQL = `
 SELECT j.job_kind, t.acquisition_status, COALESCE(j.lease_until >= now(), false)
-FROM tracks t JOIN download_jobs j ON j.track_id = t.id
+FROM library_track_acquisition t JOIN download_jobs j ON j.track_id = t.id
 WHERE t.id = $1`
 
 func (q *PostgresJobQueue) Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) error {
@@ -197,7 +197,7 @@ func conflictUnlessSameKind(held, requested domain.JobKind) error {
 var pendingDepthSQL = `
 SELECT count(*),
 	COALESCE(EXTRACT(EPOCH FROM now() - min(j.available_at) FILTER (WHERE j.available_at <= now())), 0)::float8
-FROM download_jobs j JOIN tracks t ON t.id = j.track_id
+FROM download_jobs j JOIN library_track_acquisition t ON t.id = j.track_id
 WHERE j.available_at IS NOT NULL
 	AND ` + claimableJobSQL(1, 2) + `
 	AND (j.lease_until IS NULL OR j.lease_until < now())`
@@ -219,13 +219,13 @@ func (q *PostgresJobQueue) PendingDepth(ctx context.Context) (int, time.Duration
 var claimJobSQL = `
 WITH candidate AS (
 	SELECT j.track_id AS id
-	FROM download_jobs j JOIN tracks t ON t.id = j.track_id
+	FROM download_jobs j JOIN library_track_acquisition t ON t.id = j.track_id
 	WHERE j.available_at <= now()
 		AND j.job_kind <> 'upgrade'
 		AND ` + claimableJobSQL(claimableParam, retryableParam) + `
 		AND (j.lease_until IS NULL OR j.lease_until < now())
 	ORDER BY (
-			SELECT count(*) FROM download_jobs u JOIN tracks ut ON ut.id = u.track_id
+			SELECT count(*) FROM download_jobs u JOIN library_track_acquisition ut ON ut.id = u.track_id
 			WHERE ut.user_id = t.user_id
 				AND u.available_at IS NOT NULL
 				AND u.lease_until >= now()
@@ -238,12 +238,12 @@ WITH candidate AS (
 var claimUpgradeJobSQL = `
 WITH candidate AS (
 	SELECT j.track_id AS id
-	FROM download_jobs j JOIN tracks t ON t.id = j.track_id
+	FROM download_jobs j JOIN library_track_acquisition t ON t.id = j.track_id
 	WHERE j.available_at <= now()
 		AND j.job_kind = 'upgrade'
 		AND (j.lease_until IS NULL OR j.lease_until < now())
 		AND NOT EXISTS (
-			SELECT 1 FROM download_jobs u JOIN tracks ut ON ut.id = u.track_id
+			SELECT 1 FROM download_jobs u JOIN library_track_acquisition ut ON ut.id = u.track_id
 			WHERE u.available_at <= now()
 				AND u.job_kind <> 'upgrade'
 				AND (ut.acquisition_status = ANY($2) OR u.job_kind = 'replace' OR (ut.acquisition_status = ANY($3) AND u.needs_pending))
@@ -262,7 +262,7 @@ SET lease_until = now() + make_interval(secs => $1),
 FROM candidate
 WHERE j.track_id = candidate.id
 	AND (j.lease_until IS NULL OR j.lease_until < now())
-RETURNING j.track_id, (SELECT t.user_id FROM tracks t WHERE t.id = j.track_id), j.job_kind, j.attempts, j.run_attempts,
+RETURNING j.track_id, (SELECT t.user_id FROM library_track_acquisition t WHERE t.id = j.track_id), j.job_kind, j.attempts, j.run_attempts,
 	GREATEST(EXTRACT(EPOCH FROM now() - j.available_at), 0)::float8,
 	j.correlation_id,
 	j.needs_pending`
@@ -365,7 +365,7 @@ func (q *PostgresJobQueue) execFenced(ctx context.Context, trackID ids.TrackId, 
 const heartbeatJobSQL = `
 UPDATE download_jobs j
 SET lease_until = now() + make_interval(secs => $3)
-FROM (SELECT id FROM tracks WHERE id = $1 FOR UPDATE) t
+FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2 AND j.available_at IS NOT NULL AND j.lease_until >= now()`
 
 const verifyLeaseSQL = `
@@ -395,7 +395,7 @@ func (q *PostgresJobQueue) Heartbeat(ctx context.Context, trackID ids.TrackId, f
 const releaseJobSQL = `
 UPDATE download_jobs j
 SET lease_until = NULL, available_at = now() + make_interval(secs => $3)
-FROM (SELECT id FROM tracks WHERE id = $1 FOR UPDATE) t
+FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
 func (q *PostgresJobQueue) Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error {
@@ -405,7 +405,7 @@ func (q *PostgresJobQueue) Release(ctx context.Context, trackID ids.TrackId, fen
 const releaseUnstartedJobSQL = `
 UPDATE download_jobs j
 SET lease_until = NULL, available_at = now() + make_interval(secs => $3), run_attempts = GREATEST(j.run_attempts - 1, 0)
-FROM (SELECT id FROM tracks WHERE id = $1 FOR UPDATE) t
+FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
 func (q *PostgresJobQueue) releaseUnstarted(ctx context.Context, job domain.Job) error {
@@ -423,7 +423,7 @@ SET lease_until = NULL,
 		WHEN t.acquisition_status = ANY($3) THEN j.job_kind
 		ELSE 'acquire'
 	END
-FROM (SELECT id, acquisition_status FROM tracks WHERE id = $1 FOR UPDATE) t
+FROM (SELECT id, acquisition_status FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
 func (q *PostgresJobQueue) Settle(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
@@ -475,7 +475,7 @@ func NewPostgresUnqueuedTracks(pool *pgxpool.Pool) *PostgresUnqueuedTracks {
 
 const findUnqueuedSQL = `
 SELECT t.id, t.user_id
-FROM tracks t
+FROM library_track_acquisition t
 WHERE t.acquisition_status = $1
 	AND t.acquisition_started_at < $2
 	AND NOT EXISTS (SELECT 1 FROM download_jobs j WHERE j.track_id = t.id)

@@ -1434,3 +1434,45 @@ func TestPostgresTrackRepo_ListForUser_ReturnsTheCountsFailure(t *testing.T) {
 		t.Fatalf("err = %v, want the count's context.Canceled", err)
 	}
 }
+
+func TestTrackAcquisitionView_PublishesOnlyItsColumnsLocksTracksAndRefusesWrites(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ctx := t.Context()
+	id := seedTrackForDB(ctx, t, pool, ids.NewUserId(ids.Real()))
+
+	rows, err := pool.Query(ctx, `SELECT column_name FROM information_schema.columns
+		WHERE table_name = 'library_track_acquisition' AND table_schema = current_schema() ORDER BY ordinal_position`)
+	if err != nil {
+		t.Fatalf("list the view's columns: %v", err)
+	}
+	columns, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatalf("read the view's columns: %v", err)
+	}
+	want := []string{"id", "user_id", "acquisition_status", "acquisition_started_at", "has_audio", "has_source_url", "grade", "source_format_id", "source_kbps"}
+	if strings.Join(columns, ",") != strings.Join(want, ",") {
+		t.Errorf("view columns = %v, want %v", columns, want)
+	}
+
+	tx := dbtest.TxOn(ctx, t, pool)
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM library_track_acquisition WHERE id = $1 FOR UPDATE`, id.UUID()); err != nil {
+		t.Fatalf("lock through the view: %v", err)
+	}
+	locked, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	if _, err := pool.Exec(locked, `SELECT 1 FROM tracks WHERE id = $1 FOR UPDATE NOWAIT`, id.UUID()); err == nil {
+		t.Error("the tracks row is free while the view holds it, want it locked")
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+
+	for _, write := range []string{
+		`UPDATE library_track_acquisition SET acquisition_status = 'failed' WHERE id = $1`,
+		`DELETE FROM library_track_acquisition WHERE id = $1`,
+	} {
+		if _, err := pool.Exec(ctx, write, id.UUID()); err == nil {
+			t.Errorf("%s = nil, want the read-only view to refuse it", write)
+		}
+	}
+}

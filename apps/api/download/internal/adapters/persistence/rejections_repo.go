@@ -157,7 +157,7 @@ DELETE FROM download_rejections
 WHERE (track_id, source_key) IN (
 	SELECT r.track_id, r.source_key FROM download_rejections r
 	WHERE r.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-	AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.id = r.track_id::uuid)
+	AND NOT EXISTS (SELECT 1 FROM library_track_acquisition t WHERE t.id = r.track_id::uuid)
 	LIMIT $1)`
 
 func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ...any) (int64, error) {
