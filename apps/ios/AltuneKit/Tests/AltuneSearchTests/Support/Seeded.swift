@@ -1,3 +1,4 @@
+import AltuneSearch
 import Testing
 
 struct Seeded: RandomNumberGenerator {
@@ -44,6 +45,25 @@ struct Seeded: RandomNumberGenerator {
             return SaveBatch(size: size, failing: failing)
         }
     }
+
+    static func releaseLists(seed: UInt64, count: Int) -> [ReleaseList] {
+        var random = Seeded(seed: seed)
+        let types: [RecordType] = [.album, .single, .extendedPlay, .compilation, .unknown]
+        return (0..<count).map { _ in
+            let size = Int.random(in: 0...30, using: &random)
+            let picked = (0..<size).map { _ in types.randomElement(using: &random) ?? .album }
+            return ReleaseList(types: picked)
+        }
+    }
+
+    static func sourceMixes(seed: UInt64, count: Int) -> [SourceMix] {
+        var random = Seeded(seed: seed)
+        return (0..<count).map { _ in
+            let size = Int.random(in: 0...40, using: &random)
+            let hasID = (0..<size).map { _ in Int.random(in: 0..<3, using: &random) != 0 }
+            return SourceMix(hasID: hasID)
+        }
+    }
 }
 
 struct SaveBatch: Sendable, CustomTestStringConvertible {
@@ -52,5 +72,21 @@ struct SaveBatch: Sendable, CustomTestStringConvertible {
 
     var testDescription: String {
         "\(size) tracks, \(failing.count) failing"
+    }
+}
+
+struct ReleaseList: Sendable, CustomTestStringConvertible {
+    let types: [RecordType]
+
+    var testDescription: String {
+        "\(types.count) releases"
+    }
+}
+
+struct SourceMix: Sendable, CustomTestStringConvertible {
+    let hasID: [Bool]
+
+    var testDescription: String {
+        "\(hasID.count) sources, \(hasID.filter { !$0 }.count) with no id"
     }
 }

@@ -11,6 +11,11 @@ struct ReleaseSectionsTests {
             sources: [Fixture.source(id)], recordType: type)
     }
 
+    private let expectedGroup: [RecordType: ReleaseGroup] = [
+        .album: .albums, .unknown: .albums, .single: .singles, .extendedPlay: .singles,
+        .compilation: .compilations,
+    ]
+
     private func titles(_ section: ReleaseSection) -> [String] {
         guard case .items(let hits) = section.view else { return [] }
         return hits.map(\.title)
@@ -47,6 +52,31 @@ struct ReleaseSectionsTests {
 
         #expect(sections.map(\.group) == [.singles])
         #expect(titles(sections[0]) == ["Release e1", "Release s1"])
+    }
+
+    @Test(
+        "any list of releases keeps each release once, in its group, in the server's order",
+        arguments: Seeded.releaseLists(seed: 4481, count: 80)
+    )
+    func sectionProperties(list: ReleaseList) {
+        let hits = list.types.enumerated().map { release("r\($0.offset)", $0.element) }
+
+        let sections = ListView.items(hits).releaseSections
+        let groups = sections.map(\.group)
+        let kept = sections.flatMap { section -> [Hit] in
+            guard case .items(let items) = section.view else { return [] }
+            #expect(!items.isEmpty)
+            #expect(items.allSatisfy { expectedGroup[$0.recordType] == section.group })
+            return items
+        }
+
+        #expect(groups == ReleaseGroup.allCases.filter(groups.contains))
+        #expect(kept.count == hits.count)
+        #expect(Set(kept.map(\.title)).count == hits.count)
+        for section in sections {
+            guard case .items(let items) = section.view else { continue }
+            #expect(items == hits.filter { expectedGroup[$0.recordType] == section.group })
+        }
     }
 
     @Test("a list that is not showing items stays one albums section with its own state")
