@@ -213,8 +213,10 @@ struct RowActionsTests {
         let hit = Fixture.track("t1")
         await rig.favorites.holding([
             FavoriteEntry(
-                key: try #require(hit.favoriteKey), kind: .track, title: hit.title, subtitle: nil,
-                imageURL: nil)
+                key: try #require(hit.favoriteKey),
+                ref: FavoriteRef(
+                    kind: .track, title: hit.title, subtitle: nil,
+                    imageURL: nil))
         ])
         await rows.loadFavorites()
         #expect(rows.isFavorite(hit))

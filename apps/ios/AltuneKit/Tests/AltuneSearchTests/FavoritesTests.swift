@@ -21,8 +21,10 @@ struct FavoritesTests {
         source: HitSource? = nil
     ) -> FavoriteEntry {
         FavoriteEntry(
-            key: "fav-\(title)", kind: .other, title: title, subtitle: subtitle, imageURL: nil,
-            source: source, section: section)
+            key: "fav-\(title)",
+            ref: FavoriteRef(
+                kind: .other, title: title, subtitle: subtitle, imageURL: nil,
+                source: source, section: section))
     }
 
     private static let source = HitSource(provider: "deezer", externalID: "42")
@@ -120,9 +122,11 @@ struct FavoritesTests {
     func modelLoads() async {
         await rig.favorites.holding([
             FavoriteEntry(
-                key: "k1", kind: .track, title: "Song", subtitle: "Ada", imageURL: nil),
+                key: "k1",
+                ref: FavoriteRef(kind: .track, title: "Song", subtitle: "Ada", imageURL: nil)),
             FavoriteEntry(
-                key: "k2", kind: .artist, title: "Ada", subtitle: nil, imageURL: nil),
+                key: "k2",
+                ref: FavoriteRef(kind: .artist, title: "Ada", subtitle: nil, imageURL: nil)),
         ])
         let model = rig.feature.makeFavoritesModel()
         #expect(model.state == .loading)
@@ -149,17 +153,19 @@ struct FavoritesTests {
     @Test("removing a favourite sends it to the server and reloads the list")
     func modelRemoves() async {
         let kept = FavoriteEntry(
-            key: "k1", kind: .track, title: "Keep", subtitle: nil, imageURL: nil)
+            key: "k1", ref: FavoriteRef(kind: .track, title: "Keep", subtitle: nil, imageURL: nil))
         let gone = FavoriteEntry(
-            key: "k2", kind: .album, title: "Gone", subtitle: "Ada", imageURL: nil,
-            source: Self.source)
+            key: "k2",
+            ref: FavoriteRef(
+                kind: .album, title: "Gone", subtitle: "Ada", imageURL: nil,
+                source: Self.source))
         await rig.favorites.holding([kept, gone])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
 
         await model.remove(gone)
 
-        #expect(await rig.favorites.log.calls.contains(.remove(FavoriteRef(gone))))
+        #expect(await rig.favorites.log.calls.contains(.remove(gone.ref)))
         #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Keep"])
         #expect(model.removeFailure == nil)
     }
@@ -167,7 +173,7 @@ struct FavoritesTests {
     @Test("a removal the server refuses keeps the list and says so")
     func modelRemoveFails() async {
         let entry = FavoriteEntry(
-            key: "k1", kind: .track, title: "Song", subtitle: nil, imageURL: nil)
+            key: "k1", ref: FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         await rig.favorites.holding([entry])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
@@ -194,7 +200,7 @@ struct FavoritesTests {
     @Test("a removal tells Discover's favourites to look again, and a refused one does not")
     func removalNotifies() async {
         let entry = FavoriteEntry(
-            key: "k1", kind: .track, title: "Song", subtitle: nil, imageURL: nil)
+            key: "k1", ref: FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         await rig.favorites.holding([entry])
         let model = rig.feature.makeFavoritesModel()
         let told = Counter()
@@ -212,7 +218,7 @@ struct FavoritesTests {
 
     @Test("a playlist is removed under its own kind, never as unknown")
     func playlistRemoveKind() {
-        let ref = FavoriteRef(Self.entry("Mix", .playlist))
+        let ref = Self.entry("Mix", .playlist).ref
 
         #expect(ref.section == .playlist)
     }
@@ -235,8 +241,10 @@ extension FavoritesTests {
     func groupingKeepsEachFavouriteOnce(mix: FavouriteMix) {
         let entries = mix.sections.enumerated().map { index, section in
             FavoriteEntry(
-                key: "k\(index)", kind: .track, title: "T\(index)", subtitle: nil, imageURL: nil,
-                section: section)
+                key: "k\(index)",
+                ref: FavoriteRef(
+                    kind: .track, title: "T\(index)", subtitle: nil, imageURL: nil,
+                    section: section))
         }
 
         let view = FavoritesView(list: FavoriteList(entries: entries, total: entries.count))

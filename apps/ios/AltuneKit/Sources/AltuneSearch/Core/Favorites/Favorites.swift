@@ -96,7 +96,7 @@ public enum FavoriteOpening: Equatable, Sendable {
     }
 }
 
-extension FavoriteEntry {
+extension FavoriteRef {
     public var opening: FavoriteOpening {
         let query = SearchQuery.committable("\(title) \(subtitle ?? "")")
         guard let kind = section?.detailKind, let source else { return .search(query) }

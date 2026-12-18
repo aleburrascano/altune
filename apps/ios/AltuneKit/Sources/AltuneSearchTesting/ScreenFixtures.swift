@@ -171,8 +171,10 @@ struct CannedFavoritesServer: FavoritesServer {
         FavoriteList(
             entries: [
                 FavoriteEntry(
-                    key: "fav-lucky", kind: .track, title: ScreenFixtures.trackTitle,
-                    subtitle: ScreenFixtures.artistName, imageURL: nil)
+                    key: "fav-lucky",
+                    ref: FavoriteRef(
+                        kind: .track, title: ScreenFixtures.trackTitle,
+                        subtitle: ScreenFixtures.artistName, imageURL: nil))
             ], total: 1)
     }
 

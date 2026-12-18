@@ -1,30 +1,17 @@
 import Foundation
 
+@dynamicMemberLookup
 public struct FavoriteEntry: Equatable, Sendable {
     public let key: FavoriteKey
-    public let kind: HitKind
-    public let title: String
-    public let subtitle: String?
-    public let imageURL: URL?
-    public let source: HitSource?
-    public let section: FavoriteSection?
+    public let ref: FavoriteRef
 
-    package init(
-        key: FavoriteKey,
-        kind: HitKind,
-        title: String,
-        subtitle: String?,
-        imageURL: URL?,
-        source: HitSource? = nil,
-        section: FavoriteSection? = nil
-    ) {
+    package init(key: FavoriteKey, ref: FavoriteRef) {
         self.key = key
-        self.kind = kind
-        self.title = title
-        self.subtitle = subtitle
-        self.imageURL = imageURL
-        self.source = source
-        self.section = section ?? FavoriteSection(kind)
+        self.ref = ref
+    }
+
+    public subscript<Value>(dynamicMember path: KeyPath<FavoriteRef, Value>) -> Value {
+        ref[keyPath: path]
     }
 }
 
@@ -60,12 +47,6 @@ public struct FavoriteRef: Equatable, Sendable {
         self.imageURL = imageURL
         self.source = source
         self.section = section ?? FavoriteSection(kind)
-    }
-
-    package init(_ entry: FavoriteEntry) {
-        self.init(
-            kind: entry.kind, title: entry.title, subtitle: entry.subtitle,
-            imageURL: entry.imageURL, source: entry.source, section: entry.section)
     }
 
     var wireKind: String {

@@ -268,15 +268,7 @@ public actor FakeFavoritesServer: FavoritesServer {
         if let changeFailure { throw changeFailure }
         if isFull { return .full }
         entries.append(
-            FavoriteEntry(
-                key: "fav-\(ref.title)",
-                kind: ref.kind,
-                title: ref.title,
-                subtitle: ref.subtitle,
-                imageURL: ref.imageURL,
-                source: ref.source,
-                section: ref.section
-            )
+            FavoriteEntry(key: "fav-\(ref.title)", ref: ref)
         )
         return .added
     }

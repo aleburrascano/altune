@@ -69,11 +69,15 @@ struct SearchFeatureTests {
         let song = Fixture.track("t1")
         await rig.favorites.holding([
             FavoriteEntry(
-                key: "fav-1", kind: .track, title: song.title, subtitle: "Daft Punk", imageURL: nil,
-                source: Fixture.source("t1")),
+                key: "fav-1",
+                ref: FavoriteRef(
+                    kind: .track, title: song.title, subtitle: "Daft Punk", imageURL: nil,
+                    source: Fixture.source("t1"))),
             FavoriteEntry(
-                key: "fav-2", kind: .album, title: "Homework", subtitle: "Daft Punk",
-                imageURL: nil),
+                key: "fav-2",
+                ref: FavoriteRef(
+                    kind: .album, title: "Homework", subtitle: "Daft Punk",
+                    imageURL: nil)),
         ])
         await rig.search.onSearch { _ in Fixture.page([song]) }
         let favorites = rig.feature.makeFavoritesModel()
