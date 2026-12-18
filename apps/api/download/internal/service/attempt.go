@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 )
 
 type attemptStatus int
@@ -193,7 +194,18 @@ func (f *downloadFailures) result(ctx context.Context) error {
 	if unavailable != nil && !domain.IsSourceUnavailable(last) {
 		last = fmt.Errorf("%w (last failure: %w)", unavailable, last)
 	}
-	return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w", last))
+	return withCancellation(ctx, fmt.Errorf("no candidate produced acceptable audio: %w%s", last, f.earlierFailures()))
+}
+
+func (f *downloadFailures) earlierFailures() string {
+	if len(f.noted) < 2 {
+		return ""
+	}
+	texts := make([]string, len(f.noted)-1)
+	for i, err := range f.noted[:len(f.noted)-1] {
+		texts[i] = err.Error()
+	}
+	return " (earlier failures: " + strings.Join(texts, "; ") + ")"
 }
 
 func recordNotAttempted(ac *AcquisitionContext, untried []domain.AudioCandidate) {
@@ -272,6 +284,10 @@ func judgeAttempt(ac *AcquisitionContext, candidate domain.AudioCandidate, fileP
 }
 
 var errFetchedNoFile = errors.New("fetcher returned no file")
+
+func candidateFailure(candidate domain.AudioCandidate, err error) error {
+	return fmt.Errorf("download %s from %s: %w", candidate.URL, candidate.Source, err)
+}
 
 func candidateTimedOut(jobCtx, fetchCtx context.Context, candidate domain.AudioCandidate, err error) error {
 	if !domain.RunTimedOut(jobCtx, fetchCtx) {

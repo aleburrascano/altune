@@ -11,6 +11,7 @@ import (
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
+	"altune/api/shared/redact"
 	"altune/api/shared/timingtest"
 	"context"
 	"encoding/json"
@@ -2256,19 +2257,34 @@ func assertNoCookiePathInText(t *testing.T, logs, wantMsg string) {
 	}
 }
 
-func TestDownloadStep_CandidateDownloadFailedLogRedactsCookiePath(t *testing.T) {
+func TestDownloadStep_ACandidatesDownloadErrorNamesTheCandidateAndRedactsTheCookiePath(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
 	step := newTestDownloadStep(&fileWritingSearcher{err: ytdlpCookieErr()})
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://example.com/x", downloadtest.WithSource("youtube"))}}
 
-	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
+
+	if err == nil {
 		t.Fatal("expected download error")
 	}
+	if strings.Contains(logs.String(), "exit status 1") {
+		t.Errorf("the step logged the error it returns:\n%s", logs.String())
+	}
+	reported := redact.LogError(err)
+	assertNoCookiePathInText(t, reported, "https://example.com/x from youtube")
+}
 
-	out := logs.String()
-	assertNoCookiePathInText(t, out, "acquisition.candidate_download_failed")
-	if !strings.Contains(out, "https://example.com/x") {
-		t.Fatalf("candidate URL should stay in the log for triage:\n%s", out)
+func TestDownloadStep_TheErrorOfEveryFailedCandidateReachesTheStepError(t *testing.T) {
+	step := newTestDownloadStep(&fileWritingSearcher{err: errors.New("fetch boom")})
+	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{
+		downloadtest.Candidate("https://example.com/first", downloadtest.WithSource("youtube")),
+		downloadtest.Candidate("https://example.com/second", downloadtest.WithSource("youtube")),
+	}}
+
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
+
+	if err == nil || !strings.Contains(err.Error(), "https://example.com/first") || !strings.Contains(err.Error(), "https://example.com/second") {
+		t.Errorf("step error = %v, want both candidates' failures in it", err)
 	}
 }
 

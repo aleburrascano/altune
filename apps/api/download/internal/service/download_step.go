@@ -152,15 +152,10 @@ func (s *DownloadStep) fetchFull(
 	fetchDone(err)
 	if err != nil {
 		err = candidateTimedOut(ctx, fetchCtx, candidate, err)
-		slog.WarnContext(ctx, "acquisition.candidate_download_failed",
-			logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
-			logging.KeyError, redact.LogError(err))
-		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: err}
+		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateFailure(candidate, err)}
 	}
 	if fetched.Path == "" {
-		slog.WarnContext(ctx, "acquisition.candidate_download_no_file",
-			logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source)
-		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: errFetchedNoFile}
+		return domain.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateFailure(candidate, errFetchedNoFile)}
 	}
 	return fetched, nil
 }
