@@ -29,6 +29,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       overseer: ${{ steps.filter.outputs.overseer }}
       ios: ${{ steps.filter.outputs.ios }}
+      go_shards: ${{ steps.go.outputs.go_shards }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,22 +41,27 @@ jobs:
         run: bash scripts/check/pr-not-empty.sh origin/main
       - name: paths
         id: filter
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          base=origin/main
-          if [ "$GITHUB_REF" = refs/heads/main ]; then base=$BEFORE; fi
-          bash scripts/check/changes.sh "$base"
+        run: bash scripts/check/changes.sh origin/main
+      - uses: actions/setup-go@v5
+        if: steps.filter.outputs.backend == 'true'
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: the Go packages the change affects, dealt over shards
+        id: go
+        if: steps.filter.outputs.backend == 'true'
+        run: bash apps/api/scripts/test-shard.sh --plan origin/main
 
   backend-tests-shard:
+    name: backend-tests-shard (${{ matrix.go.shard }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.go_shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        go: ${{ fromJSON(needs.changes.outputs.go_shards) }}
     services:
       postgres:
         image: postgres:16-alpine
@@ -87,8 +93,8 @@ jobs:
       - name: go test with integration tests, under the race detector, this shard's packages
         env:
           INTEGRATION: "1"
-          GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: bash apps/api/scripts/test-shard.sh "$GO_TEST_SHARD"
+          GO_TEST_PACKAGES: ${{ matrix.go.packages }}
+        run: bash apps/api/scripts/test-shard.sh --packages "$GO_TEST_PACKAGES"
 
   backend-tests:
     needs: [changes, backend-tests-shard]
@@ -96,12 +102,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: every go test shard is green
         env:
           RESULT: ${{ needs.backend-tests-shard.result }}
-        run: |
-          echo "backend-tests-shard: $RESULT"
-          [ "$RESULT" = success ]
+          ANY_SHARD: ${{ needs.changes.result == 'success' && needs.changes.outputs.go_shards != '[]' }}
+        run: bash scripts/check/gate-result.sh "backend-tests-shard=$RESULT:$ANY_SHARD"
 
   ios-simulator:
     needs: changes
@@ -128,7 +134,7 @@ jobs:
           path: |
             apps/ios/DerivedData/Build
             apps/ios/DerivedData/ModuleCache.noindex
-          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/**', '!apps/ios/DerivedData/**', 'packages/design-tokens/**', 'packages/icons/**', 'packages/strings/**', 'spec/cases/**', 'apps/api/openapi.json', '.github/workflows/pr-checks.yml', 'scripts/check/changes.sh') }}
+          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/**', '!apps/ios/DerivedData/**', 'packages/design-tokens/fonts/**', 'packages/design-tokens/generated/swift/**', 'spec/cases/**', 'apps/api/openapi.json', 'scripts/check/changes.sh') }}
       - name: build and test the app on an iOS simulator
         run: bash apps/ios/scripts/xcodebuild.sh
       - name: keep the screen captures
@@ -258,11 +264,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: summarise
+      - uses: actions/checkout@v4
+      - name: every job is green, or was skipped because the change does not reach it
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "results: $RESULTS"
-          case " $RESULTS " in
-            *" failure "*|*" cancelled "*) exit 1 ;;
-          esac
+          CHANGES: ${{ needs.changes.result }}
+          BACKEND: ${{ needs.backend-tests.result }}:${{ needs.changes.outputs.backend }}
+          IOS: ${{ needs.ios-simulator.result }}:${{ needs.changes.outputs.ios }}
+          WORKFLOW_LINT: ${{ needs.workflow-lint.result }}
+          PRECHECK: ${{ needs.precheck.result }}
+        run: bash scripts/check/gate-result.sh "changes=$CHANGES" "backend-tests=$BACKEND" "ios-simulator=$IOS" "workflow-lint=$WORKFLOW_LINT" "precheck=$PRECHECK"

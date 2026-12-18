@@ -29,7 +29,7 @@ expand() {
 ios_line=$(grep -F "flag ios '" "$changes" || true)
 [ -n "$ios_line" ] || { echo "FAIL changes.sh has no iOS path filter"; exit 1; }
 pattern=${ios_line#*\'}
-pattern=${pattern%\'}
+pattern=${pattern%%\'*}
 body=${pattern#'^('}
 body=${body%')'}
 
@@ -45,6 +45,13 @@ while IFS= read -r p; do
   listed+=("$p")
 done < <(expand "$body" | tr '|' '\n' | sort -u)
 [ "${#listed[@]}" -gt 0 ] || fail "changes.sh lists no paths for the iOS job"
+
+outside=$(sed -n 's|.*path = "\{0,1\}\.\./\.\./\([^";]*\)"\{0,1\};.*|\1|p' "$PWD/apps/ios/Altune.xcodeproj/project.pbxproj" | sort -u)
+[ -n "$outside" ] || fail "project.pbxproj names no folder outside apps/ios, so this test cannot compare them"
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  grep -qE "$pattern" <<<"$p/any-file" || fail "project.pbxproj builds from $p, and a change there does not turn on the iOS job in scripts/check/changes.sh"
+done <<<"$outside"
 
 key=$(grep -F 'key: ios-build-' "$workflow" || true)
 [ -n "$key" ] || fail "pr-checks.yml has no ios-build cache key"
