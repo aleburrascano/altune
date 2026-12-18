@@ -356,9 +356,7 @@ extension RowActionsTests {
         await firstToggle.value
 
         #expect(rows.isFavorite(first))
-        withKnownIssue("RowActions.toggleFavorite lets an older list answer replace a newer one") {
-            #expect(rows.isFavorite(second))
-        }
+        #expect(rows.isFavorite(second))
     }
 }
 

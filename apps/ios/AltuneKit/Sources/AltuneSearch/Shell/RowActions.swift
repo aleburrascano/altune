@@ -19,6 +19,8 @@ public final class RowActions {
     private var favoriteEntries: [FavoriteEntry]?
     private var busyFavorites: Set<String> = []
     private var busySaves: Set<String> = []
+    @ObservationIgnored private var listsAsked = 0
+    @ObservationIgnored private var listShown = 0
 
     init(
         favorites: any FavoritesServer,
@@ -185,8 +187,13 @@ public final class RowActions {
     }
 
     private func fetchFavorites() async -> RequestFailure? {
+        listsAsked += 1
+        let asked = listsAsked
         do throws(RequestFailure) {
-            favoriteEntries = try await favorites.list().entries
+            let entries = try await favorites.list().entries
+            guard asked > listShown else { return nil }
+            listShown = asked
+            favoriteEntries = entries
             return nil
         } catch {
             return error
