@@ -6,11 +6,11 @@ It hides the server's search API: its paths, its wire shapes and the fallbacks f
 
 ## Unknown values from the server
 
-The generated enums are closed, so one value the app does not know would fail the whole reply. `EnumFallbackMiddleware` in `AltuneAPI` replaces it before the client decodes, with the shared rules of `AltuneAPI/EnumRules.swift`. A result kind the app does not know becomes a plain row with no link; a source from an unknown provider is dropped; an unknown download status reads as still downloading, so the page keeps looking for a while.
+The generated enums are closed, so one value the app does not know would fail the whole reply. `EnumFallbackMiddleware` in `AltuneAPI` replaces it before the client decodes, with the shared rules of `AltuneAPI/EnumRules.swift`, so an app already released keeps reading replies that gained a value.
 
 ## Failures
 
-A reply that is not a success becomes a `RequestFailure` from `AltuneShared` in the transport, so no screen reads a status, and each screen's `*.failed(reason:)` string says what to do next. A call the person walked away from shows nothing. A failure the screen does not show, such as a look again that keeps the old rows, goes to the `failed` signal once, which the telemetry wiring reports as a client error with no query text.
+A reply that is not a success becomes a `RequestFailure` from `AltuneShared` in the transport, so no screen reads a status. A failure the screen does not show goes to the `failed` signal, so it is reported once instead of lost; the report carries no query text, because a query is private.
 
 ## Telemetry
 
