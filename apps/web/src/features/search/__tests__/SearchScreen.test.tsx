@@ -12,6 +12,7 @@ const DEBOUNCE_MS = 300;
 const HALF_DEBOUNCE_MS = 150;
 const PAST_DEBOUNCE_MS = 600;
 const SUGGEST_DEBOUNCE_MS = 120;
+const WITHIN_SUGGEST_DEBOUNCE_MS = 60;
 const THREE_KEYS = 'abc';
 const ADDRESS_WORDS = 40;
 const SERVER_ERROR = 503;
@@ -401,6 +402,35 @@ describe('the events a search action sends', () => {
       );
     });
   });
+
+  it.each([
+    ['longer', 'fir', 'first'],
+    ['shorter', 'first', 'firs'],
+  ])(
+    'sends suggestion_picked for a pick from the list of the earlier query within its debounce, typed %s',
+    async (_case, shown, typed) => {
+      vi.useFakeTimers();
+      const { telemetry, events } = recordingTelemetry();
+      renderSearch(
+        portsWith({
+          suggest: () => Promise.resolve(SUGGESTIONS),
+          searchUnreleased: () => Promise.resolve([]),
+        }),
+        '/search',
+        telemetry,
+      );
+      typeText(shown);
+      await settleSuggestions();
+      typeText(typed);
+      await act(() => vi.advanceTimersByTimeAsync(WITHIN_SUGGEST_DEBOUNCE_MS));
+
+      fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      vi.useRealTimers();
+
+      expect(typesOf(events)).toContain('suggestion_picked');
+    },
+  );
 });
 
 describe('the start page search', () => {
