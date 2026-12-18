@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -49,30 +50,30 @@ func installYtDlp(t *testing.T, body string) string {
 	t.Helper()
 	calls := filepath.Join(t.TempDir(), "calls")
 	script := "#!/bin/sh\nargv=$(printf '%s\\t' \"$@\")\nprintf '%s\\n' \"$argv\" >> '" + calls + "'\n" + body + "\n"
-	if err := os.WriteFile(filepath.Join(fakeYtDlpDir(t), "yt-dlp"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeFakeYtDlp(t, script)
 	return calls
 }
 
 func fakeYtDlp(t testing.TB) string {
 	t.Helper()
 	name := sha256.Sum256([]byte(t.Name()))
-	return filepath.Join(os.TempDir(), "ytdlp-test-fakes", strconv.Itoa(os.Getpid()), hex.EncodeToString(name[:8]), "yt-dlp")
+	return filepath.Join(os.TempDir(), "ytdlp-fake-"+strconv.Itoa(os.Getpid())+"-"+hex.EncodeToString(name[:8]), "yt-dlp")
 }
 
-func fakeYtDlpDir(t testing.TB) string {
+func writeFakeYtDlp(t testing.TB, script string) {
 	t.Helper()
-	dir := filepath.Dir(fakeYtDlp(t))
+	path := fakeYtDlp(t)
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = os.RemoveAll(dir)
-		_ = os.Remove(filepath.Dir(dir))
-		_ = os.Remove(filepath.Dir(filepath.Dir(dir)))
-	})
-	return dir
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(path, []byte(script), 0o755)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func withoutAnyBinaries(t *testing.T) {

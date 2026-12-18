@@ -18,9 +18,7 @@ func fakeYtDlpLoggingArgs(t *testing.T) string {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "args.log")
 	script := "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '" + log + "'; done\n"
-	if err := os.WriteFile(filepath.Join(fakeYtDlpDir(t), "yt-dlp"), []byte(script), 0o755); err != nil {
-		t.Fatalf("write fake yt-dlp: %v", err)
-	}
+	writeFakeYtDlp(t, script)
 	return log
 }
 
