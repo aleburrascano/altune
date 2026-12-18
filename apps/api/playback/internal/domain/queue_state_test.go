@@ -2,7 +2,6 @@ package domain_test
 
 import (
 	"altune/api/playback/internal/domain"
-	"altune/api/playback/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"encoding/json"
@@ -326,7 +325,7 @@ func TestQueueStateValidation_EachCauseHasItsOwnCode(t *testing.T) {
 		},
 		{
 			name:     "unknown repeat mode",
-			reject:   func() error { _, err := saveQueue(t, service.SaveQueueStateInput{RepeatMode: "sometimes"}); return err },
+			reject:   func() error { _, err := domain.ParseRepeatMode("sometimes"); return err },
 			wantCode: "playback.unknown_repeat_mode",
 		},
 	}
