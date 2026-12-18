@@ -3003,7 +3003,7 @@ func TestDownloadStep_WhenEveryCandidateIsMuxedTheFirstAcceptedFileIsStored(t *t
 
 func TestResolvedIdentity_StandingInTheDarkCatalogLengthConflictReachesTheReaders(t *testing.T) {
 	const isrc, mbid = "USAAA2400001", "standing-in-the-dark-live"
-	resolver := service.NewRecordedResolver(
+	resolver := downloadtest.RecordedResolver(
 		[]music.RecordingIdentity{{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, RecordingMBID: mbid, DurationSeconds: 197}},
 		[]domain.ISRCRecording{{MBID: mbid, Duration: music.KnownTrackLength(197)}}, nil)
 	ac := &service.AcquisitionContext{

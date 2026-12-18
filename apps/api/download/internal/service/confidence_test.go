@@ -361,7 +361,7 @@ func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
 		drinkingAlbum = "5d6efd30-23c6-4a9b-85af-706ea2df9022"
 		drinkingRemix = "d3dc2825-20c0-4a4f-a963-baa589049146"
 	)
-	recorded := service.NewRecordedResolver(
+	recorded := downloadtest.RecordedResolver(
 		[]music.RecordingIdentity{{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ISRC: drinkingISRC, RecordingMBID: drinkingRemix, DurationSeconds: 236}},
 		[]domain.ISRCRecording{{MBID: drinkingAlbum, Duration: music.KnownTrackLength(236)}}, nil)
 	track := pendingBlindingLights()
