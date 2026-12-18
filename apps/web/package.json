@@ -21,7 +21,8 @@
     "fallow:dead-code": "fallow dead-code --fail-on-issues",
     "fallow:rules": "bash -c 'fallow dead-code -c fallow/modules.json --boundary-violations & p1=$!; fallow dead-code -c fallow/parts.json --boundary-violations & p2=$!; fallow dupes --threshold 0.0001 & p3=$!; rc=0; wait $p1 || rc=1; wait $p2 || rc=1; wait $p3 || rc=1; exit $rc'",
     "prove": "node scripts/proveGate.ts",
-    "mutate": "bash -c '[ $# -eq 1 ] || { echo \"usage: npm run mutate -- <file,file,...>\" >&2; exit 2; }; stryker run --mutate \"$1\"' mutate"
+    "mutate": "node scripts/mutate.ts",
+    "mutate:again": "node scripts/mutate.ts --again"
   },
   "dependencies": {
     "@tanstack/react-query": "5.101.1",
