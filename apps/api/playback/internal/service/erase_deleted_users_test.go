@@ -568,31 +568,20 @@ func TestErasureSweeper_IdleSweepIsCounted(t *testing.T) {
 	logs := captureLogs(t)
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
-	identities.err = fmt.Errorf("query: %w", domain.ErrIdentityStoreUnavailable)
+	identities.err = fmt.Errorf("query auth_user_ids: %w", domain.ErrIdentityStoreUnavailable)
 	spy := &sweepMetricsSpy{}
 	svc := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
 
-	if _, err := svc.Execute(t.Context()); !errors.Is(err, domain.ErrIdentityStoreUnavailable) {
-		t.Fatalf("Execute = %v, want ErrIdentityStoreUnavailable", err)
+	_, err := svc.Execute(t.Context())
+
+	if !errors.Is(err, domain.ErrIdentityStoreUnavailable) || !strings.Contains(err.Error(), "query auth_user_ids") {
+		t.Fatalf("Execute = %v, want ErrIdentityStoreUnavailable with the identity store's own error", err)
 	}
 
 	if spy.idle != 1 || spy.erased != 0 {
 		t.Errorf("idle=%d erased=%d, want 1 and 0", spy.idle, spy.erased)
 	}
 	assertNoWarningLogged(t, logs)
-}
-
-func TestErasureSweeper_IdleSweepReturnsTheCause(t *testing.T) {
-	repo := memory.NewQueueStateRepo(clock.Now)
-	identities := newIdentityStore(repo)
-	identities.err = fmt.Errorf("query auth_user_ids: %w", domain.ErrIdentityStoreUnavailable)
-	svc := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
-
-	_, err := svc.Execute(t.Context())
-
-	if err == nil || !strings.Contains(err.Error(), "query auth_user_ids") {
-		t.Errorf("Execute = %v, want the identity store's own failure in the returned error", err)
-	}
 }
 
 func assertNoWarningLogged(t *testing.T, logs *logging.Capture) {
