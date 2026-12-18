@@ -1,6 +1,8 @@
 import AltuneAPI
 import AltuneShared
 
+struct UnexpectedReply: Error {}
+
 struct SearchAPI: Sendable {
     let client: any APIProtocol
 
@@ -139,8 +141,11 @@ struct OpenAPILibraryServer: LibraryServer {
             switch output {
             case .created(let created):
                 return try created.body.json
-            default:
-                return try output.ok.body.json
+            case .ok(let found):
+                return try found.body.json
+            case .badRequest, .unauthorized, .contentTooLarge, .tooManyRequests,
+                .internalServerError, .serviceUnavailable, .undocumented:
+                throw UnexpectedReply()
             }
         }
         return SavedTrack(id: wire.id, status: WireMapping.status(wire.acquisitionStatus))

@@ -36,7 +36,8 @@ package enum AddFailure: Equatable, Sendable {
             self = .rejected
         case .cancelled:
             self = .cancelled
-        default:
+        case .refused(.server), .refused(.unauthorized), .refused(.notFound), .refused(.unknown),
+            .unreadableReply:
             self = .server
         }
     }
