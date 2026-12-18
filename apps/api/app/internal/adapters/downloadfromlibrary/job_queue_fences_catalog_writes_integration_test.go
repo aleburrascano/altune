@@ -7,6 +7,7 @@ import (
 	"altune/api/library"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
@@ -16,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -420,11 +422,14 @@ type flakyRequeuer struct {
 	fail  atomic.Bool
 }
 
-func (f *flakyRequeuer) Requeue(ctx context.Context, id ids.TrackId) error {
-	if f.fail.Load() {
-		return errors.New("ledger unavailable")
+func (f *flakyRequeuer) RequeueStep(id ids.TrackId) database.TxWork {
+	step := f.inner.RequeueStep(id)
+	return func(ctx context.Context, tx pgx.Tx) error {
+		if f.fail.Load() {
+			return errors.New("ledger unavailable")
+		}
+		return step(ctx, tx)
 	}
-	return f.inner.Requeue(ctx, id)
 }
 
 func TestPostgresJobQueue_ARefusedTrackMarkedFailedByTheCatalogIsNotClaimed(t *testing.T) {
@@ -455,16 +460,7 @@ func TestPostgresJobQueue_ARefusedTrackMarkedFailedByTheCatalogIsNotClaimed(t *t
 	}
 }
 
-func jobRowExists(t *testing.T, pool *pgxpool.Pool, id ids.TrackId) bool {
-	t.Helper()
-	var n int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM download_jobs WHERE track_id = $1`, id.UUID()).Scan(&n); err != nil {
-		t.Fatalf("count job rows: %v", err)
-	}
-	return n == 1
-}
-
-func TestPostgresJobQueue_EnqueueWhoseStatusFlipFailsStillQueuesTheJobAndTheClaimConverges(t *testing.T) {
+func TestPostgresJobQueue_EnqueueWhoseStatusFlipFailsQueuesNothingAndSaysSo(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -475,26 +471,35 @@ func TestPostgresJobQueue_EnqueueWhoseStatusFlipFailsStillQueuesTheJobAndTheClai
 
 	snap := insertFailedTrack(ctx, t, pool)
 	requeuer.fail.Store(true)
-	if err := queue.Enqueue(ctx, snap.ID, downloadtest.JobKindAcquire, 0); err != nil {
-		t.Fatalf("Enqueue with a failing status flip = %v, want nil (the job is durable)", err)
+	if err := queue.Enqueue(ctx, snap.ID, downloadtest.JobKindAcquire, 0); err == nil {
+		t.Fatal("Enqueue with a failing status flip = nil, want the flip error")
 	}
-	if !jobRowExists(t, pool, snap.ID) {
-		t.Fatal("no job row after Enqueue, want the job queued")
+	if queued := jobIsQueued(t, pool, snap.ID); queued {
+		t.Fatal("a job is queued after the failed Enqueue, want the job and the flip rolled back together")
 	}
 	if got := acquisitionStatus(t, pool, snap.ID); got != "failed" {
-		t.Fatalf("status = %q, want failed until a claim converges it", got)
+		t.Fatalf("status = %q, want failed after the rolled-back Enqueue", got)
 	}
 
 	requeuer.fail.Store(false)
-	if _, err := queue.Claim(ctx, time.Minute); err != nil {
-		t.Fatalf("Claim = %v, want the queued job", err)
+	if err := queue.Enqueue(ctx, snap.ID, downloadtest.JobKindAcquire, 0); err != nil {
+		t.Fatalf("Enqueue after the outage = %v, want nil", err)
 	}
 	if got := acquisitionStatus(t, pool, snap.ID); got != "pending" {
-		t.Errorf("status after the claim = %q, want pending", got)
+		t.Errorf("status after the Enqueue = %q, want pending", got)
 	}
 }
 
-func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsReleasesTheJob(t *testing.T) {
+func jobIsQueued(t *testing.T, pool *pgxpool.Pool, id ids.TrackId) bool {
+	t.Helper()
+	var queued bool
+	if err := pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM download_jobs WHERE track_id = $1 AND available_at IS NOT NULL)`, id.UUID()).Scan(&queued); err != nil {
+		t.Fatalf("read the job row: %v", err)
+	}
+	return queued
+}
+
+func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsTakesNoLease(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -504,10 +509,11 @@ func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsReleasesTheJob(t *testing.T) 
 	ctx := t.Context()
 
 	snap := insertFailedTrack(ctx, t, pool)
-	requeuer.fail.Store(true)
-	if err := queue.Enqueue(ctx, snap.ID, downloadtest.JobKindAcquire, 0); err != nil {
-		t.Fatalf("Enqueue = %v", err)
+	if _, err := pool.Exec(ctx,
+		`UPDATE download_jobs SET available_at = now() - interval '1 second', needs_pending = true WHERE track_id = $1`, snap.ID.UUID()); err != nil {
+		t.Fatalf("queue a job whose track still needs its flip: %v", err)
 	}
+	requeuer.fail.Store(true)
 	if _, err := queue.Claim(ctx, time.Minute); err == nil || errors.Is(err, downloadtest.ErrNoJobAvailable) {
 		t.Fatalf("Claim with a failing status flip = %v, want the flip error", err)
 	}
@@ -516,19 +522,19 @@ func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsReleasesTheJob(t *testing.T) 
 		t.Fatalf("read lease: %v", err)
 	}
 	if leased {
-		t.Error("the job is still leased after the failed claim, want it released")
+		t.Error("the job is leased after the failed claim, want the claim rolled back with the flip")
 	}
 
 	requeuer.fail.Store(false)
-	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET available_at = now() - interval '1 second' WHERE track_id = $1`, snap.ID.UUID()); err != nil {
-		t.Fatalf("make the job due: %v", err)
-	}
 	job, err := queue.Claim(ctx, time.Minute)
 	if err != nil {
 		t.Fatalf("Claim after the outage = %v, want the job", err)
 	}
 	if job.Run != 1 {
-		t.Errorf("Run = %d after claims that never started, want 1 (the retry cap counts only real runs)", job.Run)
+		t.Errorf("Run = %d after a claim that rolled back, want 1 (the retry cap counts only real runs)", job.Run)
+	}
+	if got := acquisitionStatus(t, pool, snap.ID); got != "pending" {
+		t.Errorf("status after the claim = %q, want pending", got)
 	}
 }
 

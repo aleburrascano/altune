@@ -8,6 +8,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -653,6 +654,16 @@ func (r *recordedQueries) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data
 	return ctx
 }
 
+func (r *recordedQueries) claimQueries() []int {
+	var claims []int
+	for i, sql := range r.sql {
+		if strings.Contains(sql, "WITH candidate") {
+			claims = append(claims, i)
+		}
+	}
+	return claims
+}
+
 func (*recordedQueries) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func TestPostgresJobQueue_ClaimPlanUsesScheduledAvailableAtIndex(t *testing.T) {
@@ -665,8 +676,9 @@ func TestPostgresJobQueue_ClaimPlanUsesScheduledAvailableAtIndex(t *testing.T) {
 	if _, err := persistence.MustNewPostgresJobQueue(dbtest.TracedPool(t, recorded), tracksRequeuer{pool: dbtest.Pool(t)}).Claim(ctx, 30*time.Second); err != nil && !errors.Is(err, domain.ErrNoJobAvailable) {
 		t.Fatalf("Claim = %v", err)
 	}
-	if len(recorded.sql) != 1 {
-		t.Fatalf("Claim ran %d queries, want the one claim query", len(recorded.sql))
+	claims := recorded.claimQueries()
+	if len(claims) != 1 {
+		t.Fatalf("Claim ran %d claim queries in %q, want one", len(claims), recorded.sql)
 	}
 
 	tx := dbtest.TxOn(t.Context(), t, pool)
@@ -694,7 +706,7 @@ SELECT id, now() + interval '1 hour' FROM tracks WHERE title = 'plan seed'`)
 	if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
 		t.Fatalf("disable seqscan: %v", err)
 	}
-	rows, err := tx.Query(ctx, "EXPLAIN "+recorded.sql[0], recorded.args[0]...)
+	rows, err := tx.Query(ctx, "EXPLAIN "+recorded.sql[claims[0]], recorded.args[claims[0]]...)
 	if err != nil {
 		t.Fatalf("explain claim: %v", err)
 	}
@@ -1249,8 +1261,12 @@ type tracksRequeuer struct {
 	pool *pgxpool.Pool
 }
 
-func (r tracksRequeuer) Requeue(ctx context.Context, id ids.TrackId) error {
-	if _, err := r.pool.Exec(ctx,
+func (r tracksRequeuer) RequeueStep(id ids.TrackId) database.TxWork {
+	return func(ctx context.Context, tx pgx.Tx) error { return requeueTrackRow(ctx, tx, id) }
+}
+
+func requeueTrackRow(ctx context.Context, tx pgx.Tx, id ids.TrackId) error {
+	if _, err := tx.Exec(ctx,
 		`UPDATE tracks SET
 			acquisition_status = CASE WHEN acquisition_status = 'failed' THEN 'pending' ELSE acquisition_status END,
 			acquisition_started_at = CASE WHEN acquisition_status = 'failed' THEN now() ELSE acquisition_started_at END,

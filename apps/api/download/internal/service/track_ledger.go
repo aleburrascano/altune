@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -103,6 +104,8 @@ func (l *TrackLedger) Claimable() []domain.TrackStatus { return l.library.Claima
 func (l *TrackLedger) Retryable() []domain.TrackStatus { return l.library.Retryable() }
 
 func (l *TrackLedger) Upgradable() []domain.TrackStatus { return l.library.Upgradable() }
+
+func (l *TrackLedger) RequeueStep(id ids.TrackId) database.TxWork { return l.library.RequeueStep(id) }
 
 func (l *TrackLedger) Requeue(ctx context.Context, id ids.TrackId) error {
 	if err := l.library.Requeue(ctx, id); err != nil {

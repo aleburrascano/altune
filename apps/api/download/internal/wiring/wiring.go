@@ -465,7 +465,7 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	return service.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
 }
 
-func schedulerPorts(d Deps, ledger ports.LibraryTracks, lane service.UpgradeLane, skips *service.VerifySkipCounter, health *service.FingerprintHealth, tools domain.Verification) service.SchedulerPorts {
+func schedulerPorts(d Deps, ledger ports.QueueTracks, lane service.UpgradeLane, skips *service.VerifySkipCounter, health *service.FingerprintHealth, tools domain.Verification) service.SchedulerPorts {
 	return service.SchedulerPorts{
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,

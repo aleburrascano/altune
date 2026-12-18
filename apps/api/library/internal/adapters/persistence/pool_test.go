@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -571,10 +573,23 @@ func trackRepoMethods(f repoFixture) []repoCall {
 		{"PostgresTrackRepository.Requeue", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Requeue(ctx, tr.ID())
 		}},
+		{"PostgresTrackRepository.RequeueStep", func(ctx context.Context, p *pgxpool.Pool) error {
+			return repo(p).RequeueStep(tr.ID())(ctx, poolTx{pool: p})
+		}},
 		{"PostgresTrackRepository.Update", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Update(ctx, tr, tr.Version())
 		}},
 	}
+}
+
+type poolTx struct {
+	pgx.Tx
+	pool *pgxpool.Pool
+}
+
+func (t poolTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	tag, err := t.pool.Exec(ctx, sql, args...)
+	return tag, errtest.Surface(err)
 }
 
 func catalogTrackRepoMethods(f repoFixture) []repoCall {

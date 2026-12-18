@@ -22,8 +22,6 @@ import (
 
 const acquisitionJobChannel = "acquisition_jobs"
 
-const claimRequeueRetryDelay = 5 * time.Second
-
 type PostgresJobQueue struct {
 	pool     *pgxpool.Pool
 	requeuer ports.QueueTracks
@@ -119,7 +117,6 @@ func (q *PostgresJobQueue) Enqueue(ctx context.Context, trackID ids.TrackId, kin
 	if err != nil || !applied {
 		return err
 	}
-	q.requeueTrack(ctx, trackID)
 	if _, err := q.pool.Exec(ctx, "NOTIFY "+acquisitionJobChannel); err != nil {
 		slog.WarnContext(ctx, "acquisition.enqueue_notify_failed",
 			logging.KeyTrackID, trackID.String(), logging.KeyError, err)
@@ -135,13 +132,14 @@ func (q *PostgresJobQueue) applyOrResolveEnqueue(ctx context.Context, trackID id
 	return q.resolveRefusedEnqueue(ctx, trackID, kind, delay)
 }
 
-func (q *PostgresJobQueue) requeueTrack(ctx context.Context, trackID ids.TrackId) {
-	if err := q.requeuer.Requeue(ctx, trackID); err != nil {
-		slog.WarnContext(ctx, "acquisition.enqueue_requeue_failed",
-			logging.KeyTrackID, trackID.String(), logging.KeyError, err)
-		return
+func (q *PostgresJobQueue) requeueTrack(ctx context.Context, tx pgx.Tx, trackID ids.TrackId) error {
+	if err := q.requeuer.RequeueStep(trackID)(ctx, tx); err != nil {
+		return storeFailure("mark the track pending", err)
 	}
-	q.clearNeedsPending(ctx, trackID)
+	if _, err := tx.Exec(ctx, clearNeedsPendingSQL, trackID.UUID()); err != nil {
+		return storeFailure("clear needs_pending", err)
+	}
+	return nil
 }
 
 func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) (bool, error) {
@@ -156,7 +154,10 @@ func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackID ids.TrackId
 			return storeFailure("claim the job row", err)
 		}
 		applied = tag.RowsAffected() > 0
-		return nil
+		if !applied {
+			return nil
+		}
+		return q.requeueTrack(ctx, tx, trackID)
 	})
 	if err != nil {
 		return false, storeFailure("enqueue acquisition job", err)
@@ -279,29 +280,25 @@ func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Dur
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	job, needsPending, err := scanClaimedJob(q.pool.QueryRow(ctx, sql, append([]any{lease.Seconds()}, q.claimableArgs()...)...))
+	var job domain.Job
+	err := database.InTx(ctx, q.pool, func(tx pgx.Tx) error {
+		claimed, needsPending, err := scanClaimedJob(tx.QueryRow(ctx, sql, append([]any{lease.Seconds()}, q.claimableArgs()...)...))
+		if err != nil {
+			return err
+		}
+		job = claimed
+		if !needsPending {
+			return nil
+		}
+		return q.requeueTrack(ctx, tx, claimed.TrackID)
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Job{}, domain.ErrNoJobAvailable
 	}
 	if err != nil {
 		return domain.Job{}, storeFailure("claim acquisition job", err)
 	}
-	if !needsPending {
-		return job, nil
-	}
-	if err := q.requeuer.Requeue(ctx, job.TrackID); err != nil {
-		q.giveBackClaim(ctx, job)
-		return domain.Job{}, storeFailure("mark the claimed track pending", err)
-	}
-	q.clearNeedsPending(ctx, job.TrackID)
 	return job, nil
-}
-
-func (q *PostgresJobQueue) giveBackClaim(ctx context.Context, job domain.Job) {
-	if err := q.releaseUnstarted(ctx, job); err != nil {
-		slog.WarnContext(ctx, "acquisition.claim_release_failed",
-			logging.KeyTrackID, job.TrackID.String(), logging.KeyError, err)
-	}
 }
 
 func scanClaimedJob(row pgx.Row) (domain.Job, bool, error) {
@@ -339,13 +336,6 @@ func scanTrackClaim(row pgx.Row, trackID *ids.TrackId, userID *ids.UserId, kind 
 	*trackID = ids.TrackIdFromUUID(rawTrackID)
 	*userID = ids.NewUserId(rawUserID)
 	return nil
-}
-
-func (q *PostgresJobQueue) clearNeedsPending(ctx context.Context, trackID ids.TrackId) {
-	if _, err := q.pool.Exec(ctx, clearNeedsPendingSQL, trackID.UUID()); err != nil {
-		slog.WarnContext(ctx, "acquisition.clear_needs_pending_failed",
-			logging.KeyTrackID, trackID.String(), logging.KeyError, err)
-	}
 }
 
 func (q *PostgresJobQueue) execFenced(ctx context.Context, trackID ids.TrackId, op, sql string, args ...any) error {
@@ -400,16 +390,6 @@ WHERE j.track_id = t.id AND j.attempts = $2`
 
 func (q *PostgresJobQueue) Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error {
 	return q.execFenced(ctx, trackID, "release", releaseJobSQL, trackID.UUID(), int(fence), delay.Seconds())
-}
-
-const releaseUnstartedJobSQL = `
-UPDATE download_jobs j
-SET lease_until = NULL, available_at = now() + make_interval(secs => $3), run_attempts = GREATEST(j.run_attempts - 1, 0)
-FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
-WHERE j.track_id = t.id AND j.attempts = $2`
-
-func (q *PostgresJobQueue) releaseUnstarted(ctx context.Context, job domain.Job) error {
-	return q.execFenced(ctx, job.TrackID, "release", releaseUnstartedJobSQL, job.TrackID.UUID(), int(job.ClaimNumber), claimRequeueRetryDelay.Seconds())
 }
 
 const settleJobSQL = `

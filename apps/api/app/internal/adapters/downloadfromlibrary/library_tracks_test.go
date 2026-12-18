@@ -103,6 +103,10 @@ func (s *fakeStore) Requeue(context.Context, librarydoor.TrackId) error {
 	return nil
 }
 
+func (s *fakeStore) RequeueStep(librarydoor.TrackId) database.TxWork {
+	return database.NoTxWork
+}
+
 func (s *fakeStore) AudioRefInUse(context.Context, string, librarydoor.TrackId) (bool, error) {
 	return false, nil
 }

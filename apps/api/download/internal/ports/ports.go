@@ -30,14 +30,19 @@ type TrackRequeuer interface {
 	Requeue(ctx context.Context, id ids.TrackId) error
 }
 
+type TrackRequeueStep interface {
+	RequeueStep(id ids.TrackId) database.TxWork
+}
+
 type QueueTracks interface {
-	TrackRequeuer
+	TrackRequeueStep
 	StatusRules
 }
 
 type LibraryTracks interface {
 	AudioRefLookup
-	QueueTracks
+	TrackRequeuer
+	StatusRules
 	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error)
 	Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error
 	Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error
@@ -46,6 +51,7 @@ type LibraryTracks interface {
 
 type TrackLibrary interface {
 	LibraryTracks
+	TrackRequeueStep
 	EvidenceAccepted(c domain.Completion) bool
 }
 
