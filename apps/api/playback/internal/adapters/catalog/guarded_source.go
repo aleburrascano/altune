@@ -16,7 +16,7 @@ var _ ports.TrackSource = (*GuardedSource)(nil)
 
 type GuardedSource struct {
 	next    ports.TrackSource
-	breaker *enrichmentBreaker
+	breaker *resilience.CircuitBreaker
 	metrics ports.EnrichmentMetrics
 	timeout time.Duration
 }
@@ -43,26 +43,26 @@ func NewGuardedSource(d GuardedSourceDeps) (*GuardedSource, error) {
 }
 
 func (g *GuardedSource) NowPlayingTrack(ctx context.Context, userId ids.UserId, id ids.TrackId) (*ports.NowPlayingTrack, error) {
-	admitted, admission := g.breaker.allow(ctx)
+	admission, admitted := g.breaker.Allow(ctx)
 	if !admitted {
 		g.metrics.EnrichmentBreakerRejected()
 		return nil, domain.ErrEnrichmentUnavailable
 	}
-	defer g.breaker.release(admission)
+	defer g.breaker.Release(admission)
 
 	callCtx, cancel := context.WithTimeout(ctx, g.timeout)
 	defer cancel()
 
 	track, err := g.next.NowPlayingTrack(callCtx, userId, id)
 	if errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
-		g.breaker.recordSuccess(ctx, admission)
+		g.breaker.Success(ctx, admission)
 		return nil, domain.ErrNowPlayingTrackNotFound
 	}
 	if err != nil {
 		g.recordLookupError(ctx, admission, err)
 		return nil, err
 	}
-	g.breaker.recordSuccess(ctx, admission)
+	g.breaker.Success(ctx, admission)
 	return track, nil
 }
 
@@ -71,7 +71,7 @@ func (g *GuardedSource) recordLookupError(ctx context.Context, admission resilie
 		return
 	}
 	if isDependencyError(err) {
-		g.breaker.recordFailure(ctx, admission)
+		g.breaker.Failure(ctx, admission)
 	}
 	g.metrics.EnrichmentFailed()
 	if errors.Is(err, context.DeadlineExceeded) {
