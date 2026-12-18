@@ -696,3 +696,30 @@ func TestPostgresRejectionStore_ActiveReturnsARejectionTheOldVersionWroteWithNoT
 		t.Errorf("Active(...) = %v, %v, want [linked unlinked]", keys, err)
 	}
 }
+
+func TestPostgresRejectionStore_PruneRemovesUnlinkedRowsWhoseTrackIsGoneInMoreThanOneBatch(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresRejectionStore(pool)
+	ctx := t.Context()
+	live, gone := insertFailedTrack(t, pool).ID.String(), ids.Real().String()
+	for _, trackID := range []string{live, gone} {
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO download_rejections (track_id, source_key, reason) SELECT $1, 'k' || g, 'no_match' FROM generate_series(1, $2) g`,
+			trackID, storePruneBatch+5); err != nil {
+			t.Fatalf("seed unlinked rejections: %v", err)
+		}
+	}
+
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
+		t.Fatalf("Prune(...) = %v, want nil", err)
+	}
+
+	if left := countRejectionsOf(t, pool, gone); left != 0 {
+		t.Errorf("unlinked rejections of the track that is gone = %d, want none", left)
+	}
+	if left := countRejectionsOf(t, pool, live); left != storePruneBatch+5 {
+		t.Errorf("unlinked rejections of the live track = %d, want all %d", left, storePruneBatch+5)
+	}
+}

@@ -58,10 +58,36 @@ WHERE id IN (
 	WHERE completed_at < $1
 	LIMIT $2)`
 
+const pruneOrphanOutcomesSQL = `
+DELETE FROM download_outcomes
+WHERE id IN (
+	SELECT o.id FROM download_outcomes o
+	WHERE o.track_uuid IS NULL
+		AND o.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+		AND NOT EXISTS (SELECT 1 FROM library_track_acquisition t WHERE t.id = o.track_id::uuid)
+	LIMIT $1)`
+
 func (s *PostgresOutcomeStore) Prune(ctx context.Context, now time.Time) (int64, error) {
+	expired, err := s.pruneExpired(ctx, now)
+	if err != nil {
+		return expired, err
+	}
+	orphans, err := s.pruneOrphans(ctx)
+	return expired + orphans, err
+}
+
+func (s *PostgresOutcomeStore) pruneExpired(ctx context.Context, now time.Time) (int64, error) {
 	pruned, err := pruneInBatches(ctx, s.pool, pruneOutcomesSQL, now.UTC().Add(-OutcomeRetention))
 	if err != nil {
 		return pruned, storeError("prune acquisition outcomes", err)
+	}
+	return pruned, nil
+}
+
+func (s *PostgresOutcomeStore) pruneOrphans(ctx context.Context) (int64, error) {
+	pruned, err := pruneInBatches(ctx, s.pool, pruneOrphanOutcomesSQL)
+	if err != nil {
+		return pruned, storeError("prune the outcomes of deleted tracks", err)
 	}
 	return pruned, nil
 }

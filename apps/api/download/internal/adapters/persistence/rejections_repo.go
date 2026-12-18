@@ -175,10 +175,36 @@ func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ..
 	}
 }
 
+const pruneOrphanRejectionsSQL = `
+DELETE FROM download_rejections
+WHERE (track_id, source_key) IN (
+	SELECT r.track_id, r.source_key FROM download_rejections r
+	WHERE r.track_uuid IS NULL
+		AND r.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+		AND NOT EXISTS (SELECT 1 FROM library_track_acquisition t WHERE t.id = r.track_id::uuid)
+	LIMIT $1)`
+
 func (s *PostgresRejectionStore) Prune(ctx context.Context, now time.Time) (int64, error) {
+	expired, err := s.pruneExpired(ctx, now)
+	if err != nil {
+		return expired, err
+	}
+	orphans, err := s.pruneOrphans(ctx)
+	return expired + orphans, err
+}
+
+func (s *PostgresRejectionStore) pruneExpired(ctx context.Context, now time.Time) (int64, error) {
 	pruned, err := pruneInBatches(ctx, s.pool, pruneRejectionsSQL, now.UTC().Add(-RejectionRetention))
 	if err != nil {
 		return pruned, storeError("prune acquisition rejections", err)
+	}
+	return pruned, nil
+}
+
+func (s *PostgresRejectionStore) pruneOrphans(ctx context.Context) (int64, error) {
+	pruned, err := pruneInBatches(ctx, s.pool, pruneOrphanRejectionsSQL)
+	if err != nil {
+		return pruned, storeError("prune the rejections of deleted tracks", err)
 	}
 	return pruned, nil
 }
