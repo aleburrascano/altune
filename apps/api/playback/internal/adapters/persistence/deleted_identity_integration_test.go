@@ -2,6 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/playback/internal/adapters/persistence"
+	"altune/api/playback/internal/contracttest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"testing"
@@ -44,6 +45,21 @@ func registerIdentity(t *testing.T, tx pgx.Tx, owner ids.UserId) {
 	if _, err := tx.Exec(t.Context(), `INSERT INTO auth.users (id) VALUES ($1)`, owner.UUID()); err != nil {
 		t.Fatalf("register identity: %v", err)
 	}
+}
+
+func TestPostgresDeletedIdentityRepository_KeepsTheListerContract(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	contracttest.DeletedUserDataListerContract(t, func(t *testing.T) contracttest.DeletedUserDataSubject {
+		tx := identityStoreTx(t)
+		if _, err := tx.Exec(t.Context(), `DELETE FROM playback_queue_state`); err != nil {
+			t.Fatalf("clear queue states: %v", err)
+		}
+		return contracttest.DeletedUserDataSubject{
+			Lister:     newDeletedIdentityRepo(t, tx),
+			StoreQueue: func(t *testing.T, owner ids.UserId) { storeQueueOf(t, tx, owner) },
+			Register:   func(t *testing.T, owner ids.UserId) { registerIdentity(t, tx, owner) },
+		}
+	})
 }
 
 func orphanedOwners(t *testing.T, repo *persistence.PostgresDeletedIdentityRepository) []ids.UserId {

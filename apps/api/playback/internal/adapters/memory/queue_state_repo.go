@@ -5,8 +5,10 @@ import (
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -113,4 +115,65 @@ func (r *QueueStateRepo) EraseForUsers(_ context.Context, userIds []ids.UserId) 
 		r.erased[userId.UUID()] = erasedAt
 	}
 	return nil
+}
+
+func (r *QueueStateRepo) ownersAfter(after ids.UserId) []ids.UserId {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	start := after.UUID()
+	var owners []ids.UserId
+	for id := range r.states {
+		if bytes.Compare(id[:], start[:]) > 0 {
+			owners = append(owners, ids.NewUserId(id))
+		}
+	}
+	slices.SortFunc(owners, func(a, b ids.UserId) int {
+		ka, kb := a.UUID(), b.UUID()
+		return bytes.Compare(ka[:], kb[:])
+	})
+	return owners
+}
+
+var _ ports.DeletedUserDataLister = (*DeletedIdentityRepo)(nil)
+
+type DeletedIdentityRepo struct {
+	queues *QueueStateRepo
+	mu     sync.Mutex
+	live   map[uuid.UUID]struct{}
+}
+
+func NewDeletedIdentityRepo(queues *QueueStateRepo) *DeletedIdentityRepo {
+	return &DeletedIdentityRepo{queues: queues, live: map[uuid.UUID]struct{}{}}
+}
+
+func (r *DeletedIdentityRepo) Register(userId ids.UserId) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.live[userId.UUID()] = struct{}{}
+}
+
+func (r *DeletedIdentityRepo) Delete(userId ids.UserId) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.live, userId.UUID())
+}
+
+func (r *DeletedIdentityRepo) ListOwnersWithoutIdentity(_ context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error) {
+	if window <= 0 {
+		return ports.OwnerScanPage{}, fmt.Errorf("list owners without identity: window must be positive, got %d", window)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.live) == 0 {
+		return ports.OwnerScanPage{Next: after, Done: true}, nil
+	}
+	owners := r.queues.ownersAfter(after)
+	page := ports.OwnerScanPage{Next: after, Done: len(owners) < window}
+	for _, owner := range owners[:min(window, len(owners))] {
+		page.Next = owner
+		if _, registered := r.live[owner.UUID()]; !registered {
+			page.Orphaned = append(page.Orphaned, owner)
+		}
+	}
+	return page, nil
 }
