@@ -77,17 +77,17 @@ func decodeQueueSource(sourceId SourceID) QueueSource {
 
 func decodePlaylistSource(rest string) QueueSource {
 	rawId, rawName, _ := strings.Cut(rest, ":")
-	playlistId, idDecoded := unescape(rawId)
-	name, nameDecoded := unescape(rawName)
-	if !idDecoded || !nameDecoded {
+	playlistId, idErr := url.QueryUnescape(rawId)
+	name, nameErr := url.QueryUnescape(rawName)
+	if idErr != nil || nameErr != nil {
 		return QueueSource{}
 	}
 	return QueueSource{Kind: SourceKindPlaylist, PlaylistId: PlaylistID(playlistId), Name: name}
 }
 
 func decodeSearchSource(rest string) QueueSource {
-	query, decoded := unescape(rest)
-	if !decoded {
+	query, err := url.QueryUnescape(rest)
+	if err != nil {
 		return QueueSource{}
 	}
 	return QueueSource{Kind: SourceKindSearch, Query: query}
@@ -127,9 +127,4 @@ func validatedFallback(fallback SourceID) (SourceID, error) {
 		return "", nil
 	}
 	return fallback, nil
-}
-
-func unescape(value string) (string, bool) {
-	decoded, err := url.QueryUnescape(value)
-	return decoded, err == nil
 }
