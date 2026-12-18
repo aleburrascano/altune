@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -23,12 +24,15 @@ func NewPostgresRejectionStore(pool *pgxpool.Pool) *PostgresRejectionStore {
 }
 
 const recordRejectionsSQL = `
-INSERT INTO download_rejections (track_id, source_key, reason, detail, expected_seconds, reference_mbid, rejected_at)
-SELECT track_id, source_key, reason, detail, expected_seconds, reference_mbid, now()
-FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::double precision[], $6::text[])
-	AS u(track_id, source_key, reason, detail, expected_seconds, reference_mbid)
+INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, detail, expected_seconds, reference_mbid, rejected_at)
+SELECT u.track_id, t.id, u.source_key, u.reason, u.detail, u.expected_seconds, u.reference_mbid, now()
+FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::double precision[], $6::text[], $7::uuid[])
+	AS u(track_id, source_key, reason, detail, expected_seconds, reference_mbid, track_uuid)
+JOIN library_track_acquisition t ON t.id = u.track_uuid
+FOR KEY SHARE OF t
 ON CONFLICT (track_id, source_key) DO UPDATE
-	SET reason = EXCLUDED.reason,
+	SET track_uuid = EXCLUDED.track_uuid,
+		reason = EXCLUDED.reason,
 		detail = EXCLUDED.detail,
 		expected_seconds = EXCLUDED.expected_seconds,
 		reference_mbid = EXCLUDED.reference_mbid,
@@ -63,9 +67,10 @@ type rejectionColumns struct {
 	details         []string
 	expectedSeconds []float64
 	referenceMBIDs  []string
+	trackUUIDs      []uuid.UUID
 }
 
-func columnsOf(recs []domain.CandidateRejectionRecord) rejectionColumns {
+func columnsOf(recs []domain.CandidateRejectionRecord) (rejectionColumns, error) {
 	cols := rejectionColumns{
 		trackIDs:        make([]string, len(recs)),
 		sourceKeys:      make([]string, len(recs)),
@@ -73,8 +78,14 @@ func columnsOf(recs []domain.CandidateRejectionRecord) rejectionColumns {
 		details:         make([]string, len(recs)),
 		expectedSeconds: make([]float64, len(recs)),
 		referenceMBIDs:  make([]string, len(recs)),
+		trackUUIDs:      make([]uuid.UUID, len(recs)),
 	}
 	for i, r := range recs {
+		trackID, err := ids.ParseTrackId(string(r.TrackID))
+		if err != nil {
+			return rejectionColumns{}, fmt.Errorf("track id %q: %w", r.TrackID, err)
+		}
+		cols.trackUUIDs[i] = trackID.UUID()
 		cols.trackIDs[i] = string(r.TrackID)
 		cols.sourceKeys[i] = r.SourceKey
 		cols.reasons[i] = r.Reason
@@ -82,7 +93,7 @@ func columnsOf(recs []domain.CandidateRejectionRecord) rejectionColumns {
 		cols.expectedSeconds[i] = r.Basis.ExpectedSeconds
 		cols.referenceMBIDs[i] = string(r.Basis.ReferenceMBID)
 	}
-	return cols
+	return cols, nil
 }
 
 func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.CandidateRejectionRecord) error {
@@ -93,9 +104,12 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.Candi
 		return nil
 	}
 
-	cols := columnsOf(dedupeLastWins(recs))
-	_, err := s.pool.Exec(ctx, recordRejectionsSQL,
-		cols.trackIDs, cols.sourceKeys, cols.reasons, cols.details, cols.expectedSeconds, cols.referenceMBIDs)
+	cols, err := columnsOf(dedupeLastWins(recs))
+	if err != nil {
+		return storeFailure("record acquisition rejections", err)
+	}
+	_, err = s.pool.Exec(ctx, recordRejectionsSQL,
+		cols.trackIDs, cols.sourceKeys, cols.reasons, cols.details, cols.expectedSeconds, cols.referenceMBIDs, cols.trackUUIDs)
 	if err != nil {
 		return storeFailure("record acquisition rejections", err)
 	}
@@ -152,14 +166,6 @@ WHERE (track_id, source_key) IN (
 	WHERE rejected_at < $1
 	LIMIT $2)`
 
-const pruneOrphanRejectionsSQL = `
-DELETE FROM download_rejections
-WHERE (track_id, source_key) IN (
-	SELECT r.track_id, r.source_key FROM download_rejections r
-	WHERE r.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-	AND NOT EXISTS (SELECT 1 FROM library_track_acquisition t WHERE t.id = r.track_id::uuid)
-	LIMIT $1)`
-
 func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ...any) (int64, error) {
 	var total int64
 	for {
@@ -177,22 +183,9 @@ func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ..
 }
 
 func (s *PostgresRejectionStore) Prune(ctx context.Context, now time.Time) (int64, error) {
-	pruned, err := s.pruneExpired(ctx, now)
-	if err == nil {
-		var orphans int64
-		orphans, err = s.pruneOrphans(ctx)
-		pruned += orphans
-	}
+	pruned, err := pruneInBatches(ctx, s.pool, pruneRejectionsSQL, now.UTC().Add(-RejectionRetention))
 	if err != nil {
 		return pruned, storeFailure("prune acquisition rejections", err)
 	}
 	return pruned, nil
-}
-
-func (s *PostgresRejectionStore) pruneExpired(ctx context.Context, now time.Time) (int64, error) {
-	return pruneInBatches(ctx, s.pool, pruneRejectionsSQL, now.UTC().Add(-RejectionRetention))
-}
-
-func (s *PostgresRejectionStore) pruneOrphans(ctx context.Context) (int64, error) {
-	return pruneInBatches(ctx, s.pool, pruneOrphanRejectionsSQL)
 }

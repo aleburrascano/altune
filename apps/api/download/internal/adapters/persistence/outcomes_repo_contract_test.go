@@ -50,6 +50,10 @@ func (r readableOutcomes) Recorded(t *testing.T, trackID domain.TrackID) []domai
 	return got
 }
 
+func (r readableOutcomes) Track(t *testing.T) domain.TrackID {
+	return domain.TrackID(insertFailedTrack(t, r.pool).ID.String())
+}
+
 func decodeStageMs(t *testing.T, raw []byte) map[string]int64 {
 	t.Helper()
 	if len(raw) == 0 {
