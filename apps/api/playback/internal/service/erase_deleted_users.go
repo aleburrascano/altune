@@ -106,9 +106,7 @@ func (s *ErasureSweeper) retryFailedOwners(ctx, runCtx context.Context, run *swe
 	owners := s.retryOwners
 	s.retryOwners = nil
 	outcome := s.forgetAll(runCtx, owners)
-	run.forgotten += outcome.forgotten
-	run.failures = append(run.failures, outcome.failures...)
-	s.keepForRetry(ctx, outcome.failed)
+	s.settle(ctx, run, outcome)
 	s.keepForRetry(ctx, outcome.unattempted)
 	if outcome.interrupted() {
 		s.recordRunInterrupted(ctx, runCtx, run)
@@ -121,10 +119,13 @@ func (s *ErasureSweeper) scanOwners(ctx, runCtx context.Context, run *sweepRun) 
 	for {
 		page, err := s.identities.ListOwnersWithoutIdentity(runCtx, run.cursor, s.scanWindow)
 		if err != nil {
-			s.recordScanFailure(ctx, runCtx, run, err)
+			s.recordScanFailure(ctx, run, scanFailure{err: err, budgetSpent: ctx.Err() == nil && runCtx.Err() != nil})
 			return
 		}
-		if !s.erasePage(ctx, runCtx, run, page) {
+		outcome := s.forgetAll(runCtx, page.Orphaned)
+		s.settle(ctx, run, outcome)
+		if outcome.interrupted() {
+			s.recordRunInterrupted(ctx, runCtx, run)
 			return
 		}
 		run.cursor = page.Next
@@ -135,16 +136,10 @@ func (s *ErasureSweeper) scanOwners(ctx, runCtx context.Context, run *sweepRun) 
 	}
 }
 
-func (s *ErasureSweeper) erasePage(ctx, runCtx context.Context, run *sweepRun, page ports.OwnerScanPage) bool {
-	outcome := s.forgetAll(runCtx, page.Orphaned)
+func (s *ErasureSweeper) settle(ctx context.Context, run *sweepRun, outcome eraseOutcome) {
 	run.forgotten += outcome.forgotten
 	run.failures = append(run.failures, outcome.failures...)
 	s.keepForRetry(ctx, outcome.failed)
-	if outcome.interrupted() {
-		s.recordRunInterrupted(ctx, runCtx, run)
-		return false
-	}
-	return true
 }
 
 func (s *ErasureSweeper) keepForRetry(ctx context.Context, owners []ids.UserId) {
@@ -161,16 +156,21 @@ func (s *ErasureSweeper) keepForRetry(ctx context.Context, owners []ids.UserId) 
 	}
 }
 
-func (s *ErasureSweeper) recordScanFailure(ctx, runCtx context.Context, run *sweepRun, err error) {
+type scanFailure struct {
+	err         error
+	budgetSpent bool
+}
+
+func (s *ErasureSweeper) recordScanFailure(ctx context.Context, run *sweepRun, failure scanFailure) {
 	switch {
-	case errors.Is(err, domain.ErrIdentityStoreUnavailable):
+	case errors.Is(failure.err, domain.ErrIdentityStoreUnavailable):
 		s.metrics.SweepIdle()
-		run.failures = append(run.failures, fmt.Errorf("deleted identity sweep idle: %w", err))
-	case ctx.Err() == nil && runCtx.Err() != nil:
+		run.failures = append(run.failures, fmt.Errorf("deleted identity sweep idle: %w", failure.err))
+	case failure.budgetSpent:
 		logRunBudgetSpent(ctx, run)
 	default:
-		s.recordOwnerScanTimeout(ctx, err)
-		run.failures = append(run.failures, fmt.Errorf("list deleted identities: %w", err))
+		s.recordOwnerScanTimeout(ctx, failure.err)
+		run.failures = append(run.failures, fmt.Errorf("list deleted identities: %w", failure.err))
 	}
 }
 
