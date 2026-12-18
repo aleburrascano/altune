@@ -6,7 +6,6 @@ import (
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
 	"altune/api/download/internal/wiring"
 	"context"
 	"fmt"
@@ -36,7 +35,7 @@ type (
 	MBID       = domain.MBID
 	ExternalID = domain.ExternalID
 
-	RecordingResolverPorts = service.ResolverPorts
+	RecordingResolverPorts = wiring.RecordingResolverPorts
 	RecordingResolverPort  = ports.RecordingResolver
 	RecordingLookup        = ports.RecordingLookup
 	RecordingSearch        = ports.RecordingSearch
@@ -62,7 +61,7 @@ var (
 
 	NewDatabase = persistence.NewDatabase
 
-	NewRecordingResolver  = service.NewMusicBrainzResolver
+	NewRecordingResolver  = wiring.NewRecordingResolver
 	NoopISRCLookup        = memory.NoopISRCLookup
 	NoopRecordingLookup   = memory.NoopRecordingLookup
 	NoopRecordingResolver = memory.NoopRecordingResolver

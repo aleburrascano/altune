@@ -258,6 +258,27 @@ func NewYouTubeDownloader(cfg Settings, now clock.Func, sleep clock.Sleeper) You
 	return ytDlpSearcher(cfg, now, sleep)
 }
 
+type RecordingResolverPorts struct {
+	Search      ports.RecordingSearch
+	ISRC        ports.ISRCLookup
+	Recording   ports.RecordingLookup
+	Rerecording ports.RerecordingLookup
+}
+
+type RecordingResolution interface {
+	ports.RecordingResolver
+	ports.RecordingLookup
+	ports.RerecordingFinder
+}
+
+func NewRecordingResolver(p RecordingResolverPorts) (RecordingResolution, error) {
+	resolver, err := service.NewMusicBrainzResolver(service.ResolverPorts(p))
+	if err != nil {
+		return nil, fmt.Errorf("build the recording resolver: %w", err)
+	}
+	return resolver, nil
+}
+
 func ytDlpSearcher(cfg Settings, now clock.Func, sleep clock.Sleeper) *ytdlp.YouTubeAudioSearcher {
 	return ytdlp.MustNewYtDlpAudioSearcher(cfg.FFmpegLocation, cfg.YtDLPCookieFile, cfg.YtDLPJSRuntime, now, sleep,
 		ytdlp.SearcherSettings{RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env})
