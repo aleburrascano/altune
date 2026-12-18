@@ -16,9 +16,10 @@ struct LiveSearchTests {
             serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"),
             clock: ManualWallClock(start: Rig.start))
 
-        let target = await feature.makeTopMatch().find("Daft Punk")
+        let model = feature.makeTopMatch()
+        _ = await model.find("Daft Punk")
 
-        #expect(target?.source == HitSource(provider: "deezer", externalID: "7"))
+        #expect(model.match?.source == HitSource(provider: "deezer", externalID: "7"))
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/search")
         #expect(sent.query["q"] == "Daft Punk")

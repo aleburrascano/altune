@@ -15,9 +15,9 @@ struct TopMatchTests {
         await rig.search.onSearch { _ in Fixture.page([first, Fixture.track("t2")]) }
         let model = rig.feature.makeTopMatch()
 
-        let target = await model.find("Daft Punk")
+        let outcome = await model.find("Daft Punk")
 
-        #expect(target == DetailTarget(hit: first, searchID: "search-1"))
+        #expect(outcome == .found(try #require(DetailTarget(hit: first, searchID: "search-1"))))
         #expect(model.failure == nil)
         #expect(!model.isSearching)
         let searches = await rig.search.log.calls.filter(\.isSearch)
@@ -32,9 +32,10 @@ struct TopMatchTests {
         await rig.search.onSearch { _ in Fixture.page([]) }
         let model = rig.feature.makeTopMatch()
 
-        let target = await model.find("Nobody")
+        let outcome = await model.find("Nobody")
 
-        #expect(target == nil)
+        #expect(outcome == .noMatch("Nothing found for Nobody."))
+        #expect(model.match == nil)
         #expect(model.missing == "Nothing found for Nobody.")
         #expect(model.failure == nil)
     }
@@ -73,18 +74,18 @@ struct TopMatchTests {
     }
 
     @Test("a failed search says why and can be tried again")
-    func searchFails() async {
+    func searchFails() async throws {
         await rig.search.onSearch { _ in .failure(.offline) }
         let model = rig.feature.makeTopMatch()
         let failed = await model.find("Ann")
-        #expect(failed == nil)
         #expect(model.failure != nil)
+        #expect(failed == model.failure.map(TopMatchOutcome.failed))
 
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         let retried = await model.find("Ann")
 
-        #expect(retried == DetailTarget(hit: hit, searchID: "search-1"))
+        #expect(retried == .found(try #require(DetailTarget(hit: hit, searchID: "search-1"))))
         #expect(model.failure == nil)
     }
 }
@@ -101,8 +102,16 @@ extension TopMatchTests {
             if case .search(let request) = call { return request.query }
             return nil
         }
-        withKnownIssue("TopMatchModel.find sends the name raw, not through SearchQuery") {
-            #expect(queries == ["Daft Punk"])
-        }
+        #expect(queries == ["Daft Punk"])
+    }
+
+    @Test("a name too short to search finds nothing and sends nothing")
+    func shortNameSendsNothing() async {
+        let model = rig.feature.makeTopMatch()
+
+        let outcome = await model.find(" A ")
+
+        #expect(outcome == .noMatch("Nothing found for A."))
+        #expect(await !rig.search.log.calls.contains(where: \.isSearch))
     }
 }
