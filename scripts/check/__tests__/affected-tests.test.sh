@@ -31,7 +31,7 @@ tests=(api/deploy/__tests__/release.test.sh api/deploy/__tests__/smoke.test.sh a
 expect() {
   local desc=$1 want=$2 reason=$3 got
   got=$(cd "$repo" && CHECK_AFFECTED_SINCE=${since-main} bash "$script" api/deploy "${tests[@]}" 2>"$work/why" | xargs -rn1 basename | sed 's/\.test\.sh$//' | tr '\n' ' ')
-  [ "${got% }" = "$want" ] && grep -qF -- "$reason" "$work/why" ||
+  { [ "${got% }" = "$want" ] && grep -qF -- "$reason" "$work/why"; } ||
     { echo "FAIL $desc: want '$want' because '$reason', got '${got% }' ($(cat "$work/why"))"; failures=$((failures + 1)); }
 }
 on_branch() {
@@ -65,9 +65,9 @@ on_branch removed remove_smoke
 expect "a removed script selects every test" "release smoke static" "api/deploy/smoke.sh was removed"
 
 out=$(cd "$repo" && bash "$script" api/deploy 2>&1)
-[ $? = 2 ] && grep -q "usage: affected-tests.sh" <<<"$out" || { echo "FAIL no tests prints the usage: $out"; failures=$((failures + 1)); }
+{ [ $? = 2 ] && grep -q "usage: affected-tests.sh" <<<"$out"; } || { echo "FAIL no tests prints the usage: $out"; failures=$((failures + 1)); }
 out=$(cd "$repo" && bash "$script" api/gone a.test.sh 2>&1)
-[ $? = 2 ] && grep -q "is not a folder" <<<"$out" || { echo "FAIL a missing folder is refused: $out"; failures=$((failures + 1)); }
+{ [ $? = 2 ] && grep -q "is not a folder" <<<"$out"; } || { echo "FAIL a missing folder is refused: $out"; failures=$((failures + 1)); }
 
 [ "$failures" = 0 ] || { echo "affected-tests tests: $failures failed"; exit 1; }
 echo "affected-tests tests ok"

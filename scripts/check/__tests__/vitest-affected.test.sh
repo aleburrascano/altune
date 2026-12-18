@@ -41,7 +41,7 @@ expect() {
   rm -f "$work/ran"
   (cd "$repo" && PATH="$work/bin:$PATH" HOME="$work/home" STUB_LOG="$work/ran" CHECK_AFFECTED_SINCE=${since-main} bash "$script" apps/web -t 'not a11y' 2>"$work/why")
   got=$(cat "$work/ran" 2>/dev/null || true)
-  [ "$got" = "$want" ] && grep -qF -- "$reason" "$work/why" ||
+  { [ "$got" = "$want" ] && grep -qF -- "$reason" "$work/why"; } ||
     { echo "FAIL $desc: want '$want' because '$reason', got '$got' ($(cat "$work/why"))"; failures=$((failures + 1)); }
 }
 on_branch() {
@@ -80,9 +80,9 @@ on_branch removed remove_source
 expect "a removed source runs everything" "$every" "apps/web/src/a.ts was removed"
 
 out=$(cd "$repo" && bash "$script" 2>&1)
-[ $? = 2 ] && grep -q "usage: vitest-affected.sh" <<<"$out" || { echo "FAIL no app prints the usage: $out"; failures=$((failures + 1)); }
+{ [ $? = 2 ] && grep -q "usage: vitest-affected.sh" <<<"$out"; } || { echo "FAIL no app prints the usage: $out"; failures=$((failures + 1)); }
 out=$(cd "$repo" && bash "$script" apps/gone 2>&1)
-[ $? = 2 ] && grep -q "has no package.json" <<<"$out" || { echo "FAIL a folder that is no app is refused: $out"; failures=$((failures + 1)); }
+{ [ $? = 2 ] && grep -q "has no package.json" <<<"$out"; } || { echo "FAIL a folder that is no app is refused: $out"; failures=$((failures + 1)); }
 
 [ "$failures" = 0 ] || { echo "vitest-affected tests: $failures failed"; exit 1; }
 echo "vitest-affected tests ok"

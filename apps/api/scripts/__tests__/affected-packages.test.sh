@@ -112,8 +112,7 @@ everywhere apps/api/go.sum "apps/api/go.sum changed"
 everywhere apps/api/_rules/rule.rules "it decides what the linters report"
 expect "the linter rules select every package for the linters" "$every" main
 
-remove_alone() { rm -r "$repo/apps/api/alone"; }
-on_branch removed remove_alone
+on_branch removed rm -r "$repo/apps/api/alone"
 expect "a removed package selects every package left" "base embeds everyfile intest inxtest mid reader top" main
 says "its folder is not a package now"
 
@@ -134,11 +133,11 @@ grep -qF "$mod/reader opened apps/api/alone/alone.go" <<<"$out" || { echo "FAIL 
 
 write apps/api/scripts/test-reads '* ./gone'
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh main 2>&1)
-[ $? = 3 ] && grep -q "names ./gone, which is not a package" <<<"$out" || { echo "FAIL a stale package in test-reads is refused: $out"; fail=1; }
+{ [ $? = 3 ] && grep -q "names ./gone, which is not a package" <<<"$out"; } || { echo "FAIL a stale package in test-reads is refused: $out"; fail=1; }
 
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$work/empty" 2>&1) && { echo "FAIL --verify with no reads must fail: $out"; fail=1; }
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh 2>&1)
-[ $? = 2 ] && grep -q "usage: affected-packages.sh" <<<"$out" || { echo "FAIL no argument prints the usage: $out"; fail=1; }
+{ [ $? = 2 ] && grep -q "usage: affected-packages.sh" <<<"$out"; } || { echo "FAIL no argument prints the usage: $out"; fail=1; }
 
 [ "$fail" = 0 ] && echo "affected-packages tests ok"
 exit "$fail"

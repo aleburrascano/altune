@@ -107,7 +107,7 @@ g checkout -q -- other.txt
 rm "$repo/scripts/check/checks/headcheck.sh"
 commit drop-headcheck
 
-narrow_body='echo "selected: since $CHECK_AFFECTED_SINCE: $CHECK_AFFECTED_WHY" | tee -a "$CHECK_ROOT/calls.log"'
+narrow_body="echo \"selected: since \$CHECK_AFFECTED_SINCE: \$CHECK_AFFECTED_WHY\""
 stub narrow "narrow check" "ci" "src" "$narrow_body" 'export narrowed="1"'
 commit narrow
 narrow_base=$(g rev-parse HEAD)

@@ -39,7 +39,7 @@ echo "apps/web/test 33" >"$repo/scripts/check/timings"
 t() {
   local want=$1 desc=$2 contains=$3 out rc=0
   out=$(node "$script" "$repo" 2>&1) || rc=$?
-  [ "$rc" = "$want" ] && grep -qF -- "$contains" <<<"$out" ||
+  { [ "$rc" = "$want" ] && grep -qF -- "$contains" <<<"$out"; } ||
     { echo "FAIL $desc: exit $rc (want $want), output: $out"; fail=1; }
 }
 
@@ -58,7 +58,7 @@ header='export narrowed="1"' body='bash scripts/check/vitest-affected.sh apps/we
 t 0 "a check that selects what is affected passes" ""
 header='export narrowed="1"' check
 t 1 "a check that only says it is narrowed fails" "calls no selector"
-body='packages=$(affected_go_packages)' inputs=apps/web/src check
+body="packages=\$(affected_go_packages)"inputs=apps/web/src check
 t 1 "a check that selects without saying so fails, because its pass would be cached as whole" "would serve its partial pass as a whole one"
 inputs='' check
 t 1 "a check with no inputs fails" "has no inputs"

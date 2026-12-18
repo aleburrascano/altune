@@ -70,7 +70,7 @@ affected_go_packages() {
   local module packages
   module=$(cd "$CHECK_ROOT/apps/api" && go list -m) || return 1
   packages=$(bash "$CHECK_ROOT/apps/api/scripts/affected-packages.sh" "${CHECK_AFFECTED_SINCE:-all}") || return 1
-  sed "s|^$module|.|" <<<"$packages"
+  awk -v skip="${#module}" '$0 != "" { print "." substr($0, skip + 1) }' <<<"$packages"
 }
 
 changed_files() {

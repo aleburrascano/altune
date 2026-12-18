@@ -16,7 +16,7 @@ grep -qx 'open ../go.mod' "$work/reads$work/mod/one/reads" || { echo "FAIL the f
 out=$(MUST_FAIL=1 run) && { echo "FAIL a red test stays red: $out"; fail=1; }
 
 out=$(env -u TEST_READS_DIR bash "$script" true 2>&1)
-[ $? = 2 ] && grep -q "usage: go test -exec" <<<"$out" || { echo "FAIL no folder prints the usage: $out"; fail=1; }
+{ [ $? = 2 ] && grep -q "usage: go test -exec" <<<"$out"; } || { echo "FAIL no folder prints the usage: $out"; fail=1; }
 
 [ "$fail" = 0 ] && echo "log-test-reads tests ok"
 exit "$fail"

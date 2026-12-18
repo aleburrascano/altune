@@ -32,13 +32,12 @@ if [ "$mode" != verify ]; then
     every_package "git diff against $target failed, so the change is unknown"
 fi
 
-go_list_format='{{$p := .ImportPath}}
-{{range .Imports}}import {{$p}} {{.}}
-{{end}}{{range .TestImports}}import {{$p}} {{.}}
-{{end}}{{range .XTestImports}}import {{$p}} {{.}}
-{{end}}{{range .EmbedFiles}}embed {{$p}} {{.}}
-{{end}}{{range .TestEmbedFiles}}embed {{$p}} {{.}}
-{{end}}{{range .XTestEmbedFiles}}embed {{$p}} {{.}}
+go_list_format='{{range .Imports}}import {{$.ImportPath}} {{.}}
+{{end}}{{range .TestImports}}import {{$.ImportPath}} {{.}}
+{{end}}{{range .XTestImports}}import {{$.ImportPath}} {{.}}
+{{end}}{{range .EmbedFiles}}embed {{$.ImportPath}} {{.}}
+{{end}}{{range .TestEmbedFiles}}embed {{$.ImportPath}} {{.}}
+{{end}}{{range .XTestEmbedFiles}}embed {{$.ImportPath}} {{.}}
 {{end}}'
 graph=$(go list -f "$go_list_format" ./...) ||
   { echo "affected-packages: go list could not read the imports" >&2; exit 3; }
@@ -102,14 +101,16 @@ place() {
   fi
 }
 
-reaching='
+reaching=$(cat <<'AWK'
   function reach(pkg, into,    k, count, users) {
     if ((into, pkg) in reached) return
     reached[into, pkg] = 1
     count = split(importers[pkg], users, " ")
     for (k = 1; k <= count; k++) reach(users[k], into)
   }
-  $1 == "import" { importers[$3] = importers[$3] " " $2 }'
+  $1 == "import" { importers[$3] = importers[$3] " " $2 }
+AWK
+)
 
 opened_files() {
   (cd "$target" && find . -name reads -type f) | while IFS= read -r log; do
