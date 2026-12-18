@@ -38,7 +38,7 @@ func logEvaluated(ctx context.Context, track TrackRef, ev RankEvaluation) {
 	c := ev.Candidate
 	slog.InfoContext(ctx, "candidate_evaluated",
 		logging.KeyTrackID, track.ID,
-		"source", c.Source,
+		logging.KeySource, c.Source,
 		"candidate_title", c.Title,
 		"candidate_channel", c.Channel,
 		"candidate_duration", c.Duration.Seconds(),

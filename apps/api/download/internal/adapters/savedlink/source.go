@@ -133,7 +133,7 @@ func usablePinURL(ctx context.Context, req domain.FindRequest, pin domain.Catalo
 	}
 	if !isSoundCloudURL(pin.URL) {
 		slog.WarnContext(ctx, "acquisition.catalogpin_url_rejected",
-			"url", pin.URL, "title", req.Title)
+			logging.KeyURL, pin.URL, "title", req.Title)
 		return false
 	}
 	return true

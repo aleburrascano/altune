@@ -222,7 +222,7 @@ func (s *DownloadStep) probeDuration(
 		return false, music.TrackLength{}, nil
 	case err != nil:
 		slog.WarnContext(ctx, "acquisition.probe_failed_accepting",
-			logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
+			logging.KeyTrackID, ac.Track.ID, logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
 			"probed_seconds", probed.Seconds(), logging.KeyError, redact.LogError(err))
 		s.recordSkip(domain.SkipProbeFailed)
 		return false, music.TrackLength{}, nil

@@ -61,10 +61,10 @@ func filterCandidates(ctx context.Context, ac *AcquisitionContext, candidates []
 		switch {
 		case ac.Replace.excludesCandidate(c):
 			slog.InfoContext(ctx, "acquisition.candidate_excluded",
-				logging.KeyTrackID, ac.Track.ID, "url", c.URL, "source", c.Source)
+				logging.KeyTrackID, ac.Track.ID, logging.KeyURL, c.URL, logging.KeySource, c.Source)
 		case ac.priorRejected(c.URL):
 			slog.InfoContext(ctx, "acquisition.candidate_skipped_prior_rejection",
-				logging.KeyTrackID, ac.Track.ID, "key", sourceKey(c.URL), "source", c.Source)
+				logging.KeyTrackID, ac.Track.ID, "key", sourceKey(c.URL), logging.KeySource, c.Source)
 			skipped = append(skipped, c)
 		default:
 			kept = append(kept, c)

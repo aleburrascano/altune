@@ -132,16 +132,16 @@ func mergeSlotsReportingOutage(
 		func(i int) ([]domain.AudioCandidate, error) { return slots[i], errs[i] },
 		func(i int, candidates []domain.AudioCandidate) {
 			slog.InfoContext(ctx, "acquisition.source_find_results",
-				"source", sources[i].Name(), "candidates", len(candidates))
+				logging.KeySource, sources[i].Name(), "candidates", len(candidates))
 			for _, c := range candidates {
 				if !c.HasSourceKey() {
-					slog.WarnContext(ctx, "acquisition.candidate_dropped_no_source_key", "url", c.URL, "source", c.Source)
+					slog.WarnContext(ctx, "acquisition.candidate_dropped_no_source_key", logging.KeyURL, c.URL, logging.KeySource, c.Source)
 				}
 			}
 		},
 		func(i int, err error) {
 			slog.WarnContext(ctx, "acquisition.source_find_failed",
-				"source", sources[i].Name(), logging.KeyError, redact.LogError(err))
+				logging.KeySource, sources[i].Name(), logging.KeyError, redact.LogError(err))
 		},
 		func(firstErr error) error {
 			return fmt.Errorf("every audio source failed: %w", firstErr)

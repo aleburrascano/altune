@@ -178,7 +178,7 @@ func (s *YouTubeAudioSearcher) runSearchPairs(ctx context.Context, queries []str
 func logDroppedCandidates(ctx context.Context, candidates []domain.AudioCandidate) {
 	for _, c := range candidates {
 		if !c.HasSourceKey() {
-			slog.WarnContext(ctx, "acquisition.candidate_dropped_no_source_key", "url", c.URL, "source", c.Source)
+			slog.WarnContext(ctx, "acquisition.candidate_dropped_no_source_key", logging.KeyURL, c.URL, logging.KeySource, c.Source)
 		}
 	}
 }

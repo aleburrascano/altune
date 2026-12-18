@@ -37,9 +37,9 @@ func RunChecks(ctx context.Context, now clock.Func, checks []Check) error {
 func logCheckResult(ctx context.Context, source string, duration time.Duration, err error) {
 	if err != nil {
 		slog.InfoContext(ctx, "acquisition.source_canary",
-			"source", source, "ok", false, logging.KeyDurationMS, duration.Milliseconds(), logging.KeyError, err)
+			logging.KeySource, source, "ok", false, logging.KeyDurationMS, duration.Milliseconds(), logging.KeyError, err)
 		return
 	}
 	slog.InfoContext(ctx, "acquisition.source_canary",
-		"source", source, "ok", true, logging.KeyDurationMS, duration.Milliseconds())
+		logging.KeySource, source, "ok", true, logging.KeyDurationMS, duration.Milliseconds())
 }
