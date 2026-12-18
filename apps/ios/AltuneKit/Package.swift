@@ -60,7 +60,7 @@ let package = Package(
                 "AltuneTelemetry",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             ],
-            exclude: ["README.md"]
+            exclude: ["README.md", "CLAUDE.md"]
         ),
         .target(
             name: "AltuneAuthTesting",
@@ -87,7 +87,7 @@ let package = Package(
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ],
-            exclude: ["README.md"]
+            exclude: ["README.md", "CLAUDE.md"]
         ),
         .target(
             name: "AltuneLibrary",
@@ -98,7 +98,7 @@ let package = Package(
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ],
-            exclude: ["README.md"]
+            exclude: ["README.md", "CLAUDE.md"]
         ),
         .target(
             name: "AltuneTestSupport",
@@ -120,7 +120,7 @@ let package = Package(
                 "AltuneStrings",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             ],
-            exclude: ["README.md"]
+            exclude: ["README.md", "CLAUDE.md"]
         ),
         .target(
             name: "AltuneDownloadTesting",
@@ -134,7 +134,7 @@ let package = Package(
                 "AltuneStrings",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             ],
-            exclude: ["README.md"]
+            exclude: ["README.md", "CLAUDE.md"]
         ),
         .target(
             name: "AltunePlaybackTesting",
@@ -148,7 +148,7 @@ let package = Package(
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ],
-            exclude: ["README.md"]
+            exclude: ["README.md", "CLAUDE.md"]
         ),
         .target(
             name: "AltuneTelemetryTesting",
@@ -170,7 +170,7 @@ let package = Package(
         .target(
             name: "AltuneOffline",
             dependencies: ["AltunePlayback", "AltuneShared", "AltuneStrings"],
-            exclude: ["README.md"]
+            exclude: ["README.md", "CLAUDE.md"]
         ),
         .target(
             name: "AltuneOfflineTesting",
