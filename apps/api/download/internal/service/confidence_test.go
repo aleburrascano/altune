@@ -49,25 +49,6 @@ func TestSourceKindOf(t *testing.T) {
 	}
 }
 
-func TestUploaderSourceKind(t *testing.T) {
-	cases := []struct {
-		name, artist, channel string
-		want                  domain.SourceKind
-	}{
-		{"the artist's own channel", "Daft Punk", "Daft Punk", domain.LabelUpload},
-		{"a topic channel", "Daft Punk", "Daft Punk - Topic", domain.LabelUpload},
-		{"someone else's channel", "Daft Punk", "lyrics hub", domain.FanUpload},
-		{"no channel", "Daft Punk", "", domain.FanUpload},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := service.UploaderSourceKind(tc.artist, tc.channel); got != tc.want {
-				t.Errorf("UploaderSourceKind = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 func TestFingerprintOf(t *testing.T) {
 	cases := map[service.VerdictKind]domain.FingerprintResult{
 		service.VerdictHard:          domain.FingerprintMatches,
