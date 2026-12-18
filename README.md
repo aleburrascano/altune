@@ -41,7 +41,7 @@ cd apps/web && npm run dev
 ## Conventions
 
 - PR titles: `type(scope): subject`, checked by `scripts/check/pr-shape.sh`
-- One edited file: `bash scripts/check/check-file.sh <path>` runs the fast checks on it; the editor's post-edit hook calls it
+- One edited file: `bash scripts/check/check-file.sh <path>` runs the fast checks on it (format, comments, names, ast-grep); the editor's post-edit hook calls it. `--tier commit` adds the strict golangci-lint and eslint, as the commit hook runs them
 - Go formatting: `bash apps/api/scripts/guardrails.sh fmt` is the formatter of record — golangci-lint's bundled gofumpt, the exact formatter the CI gate enforces, across both Go modules. **Never run standalone `gofumpt -w`:** it splits stdlib from local imports while the gate wants a single alphabetical group (local `altune/...` first), so its output is rejected by CI.
 - The noun is `Track`, never "Song": the `no-banned-noun` eslint rule fails it in the app's source (the Go API has no such check)
 - Features are planned and tracked as Gitea issues — one ticket per unit of work, closed by its PR
