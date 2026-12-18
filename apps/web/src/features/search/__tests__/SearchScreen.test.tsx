@@ -390,7 +390,10 @@ describe('the events a search action sends', () => {
       screen.getByRole('combobox', { name: 'Search for songs, albums and artists' }),
       'first',
     );
-    await user.click(await screen.findByRole('option', { name: BAND_OPTION }));
+    await waitFor(() => {
+      expect(typesOf(events)).toContain('suggestions_shown');
+    });
+    await user.click(screen.getByRole('option', { name: BAND_OPTION }));
 
     await waitFor(() => {
       expect(typesOf(events)).toEqual(
