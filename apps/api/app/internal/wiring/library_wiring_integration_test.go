@@ -115,7 +115,7 @@ func acquireThroughPostgres(t *testing.T) (library.Track, string, download.Verif
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers()).Scheduler()
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID(), ""); err != nil {
+	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
 	return awaitReady(t, repo, track, userID), musicDir, scheduler.Status(t.Context()).Verification
@@ -201,7 +201,7 @@ func TestCatalogAcquisition_RecordsTheOutcomeThroughThePostgresStore(t *testing.
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers()).Scheduler()
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID(), ""); err != nil {
+	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
 
@@ -257,7 +257,7 @@ func TestCatalogAcquisition_StoresTheServerPipelineEventsOfARealAcquisition(t *t
 	scheduler := module.Scheduler()
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID(), ""); err != nil {
+	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
 	awaitReady(t, repo, track, userID)
@@ -400,7 +400,7 @@ func TestCatalogAcquisition_ShutdownCancelsAJobThatOutlivesTheConfiguredDrainBud
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, downloadtest.SourceOrder{First: []downloadtest.AudioSource{hang}}).Scheduler()
 	var shutdown sync.Once
 	t.Cleanup(func() { shutdown.Do(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) }) })
-	if err := scheduler.Schedule(t.Context(), userID, track.ID(), ""); err != nil {
+	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
 	select {

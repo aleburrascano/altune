@@ -180,7 +180,7 @@ func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 	userA := ids.NewUserId(ids.Real())
 	const pastOldGlobalDepth = concurrency*4 + 5
 	for i := 0; i < pastOldGlobalDepth; i++ {
-		if err := s.Schedule(t.Context(), userA, ids.NewTrackId(), ""); err != nil {
+		if err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil {
 			t.Fatalf("schedule %d of %d for one user: err = %v, want nil (the queue has no depth limit)", i+1, pastOldGlobalDepth, err)
 		}
 	}
@@ -193,11 +193,11 @@ func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 
 	userA := ids.NewUserId(ids.Real())
 	for i := 0; i < principalCap+2; i++ {
-		if err := s.Schedule(t.Context(), userA, ids.NewTrackId(), ""); err != nil {
+		if err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil {
 			t.Fatalf("schedule %d past userA's old share: err = %v, want nil (the cap no longer refuses)", i+1, err)
 		}
 	}
-	if err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
+	if err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
 		t.Fatalf("schedule for second principal: err = %v, want nil", err)
 	}
 }
@@ -689,7 +689,7 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 	j := newJourney(t, download.Settings{Env: "test"})
 	id := j.seed(domain.TrackPending)
 
-	if err := j.module.Scheduler().Schedule(t.Context(), j.user, id, ""); err != nil {
+	if err := j.module.Scheduler().Schedule(t.Context(), j.user, id); err != nil {
 		t.Fatalf("Schedule: %v", err)
 	}
 
@@ -979,7 +979,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 	}
 	user, track := ids.NewUserId(ids.Real()), ids.NewTrackId()
 	library.Seed(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: domain.TrackPending}})
-	if err := module.Scheduler().Schedule(t.Context(), user, track, ""); err != nil {
+	if err := module.Scheduler().Schedule(t.Context(), user, track); err != nil {
 		t.Fatalf("Schedule: %v", err)
 	}
 	select {

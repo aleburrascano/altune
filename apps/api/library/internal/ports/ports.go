@@ -16,14 +16,14 @@ type TrackEvents interface {
 }
 
 type AcquisitionScheduler interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId domain.TrackId, sourceURL string) error
+	Schedule(ctx context.Context, userId ids.UserId, trackId domain.TrackId) error
 }
 
 func NoopAcquisitionScheduler() AcquisitionScheduler { return noopAcquisitionScheduler{} }
 
 type noopAcquisitionScheduler struct{}
 
-func (noopAcquisitionScheduler) Schedule(context.Context, ids.UserId, domain.TrackId, string) error {
+func (noopAcquisitionScheduler) Schedule(context.Context, ids.UserId, domain.TrackId) error {
 	return nil
 }
 

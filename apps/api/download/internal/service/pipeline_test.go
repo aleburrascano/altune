@@ -304,7 +304,7 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 		}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, opts...)
 		defer scheduler.Shutdown(t.Context())
-		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
+		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		<-queue.outcome

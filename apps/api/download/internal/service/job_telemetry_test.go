@@ -66,7 +66,7 @@ func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring serv
 		progress := &progressStages{}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(t.Context())
-		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
+		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 

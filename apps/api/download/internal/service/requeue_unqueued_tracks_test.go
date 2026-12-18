@@ -28,7 +28,7 @@ type requeueScheduler struct {
 	refuse    map[ids.TrackId]error
 }
 
-func (s *requeueScheduler) Schedule(_ context.Context, _ ids.UserId, trackID ids.TrackId, _ string) error {
+func (s *requeueScheduler) Schedule(_ context.Context, _ ids.UserId, trackID ids.TrackId) error {
 	if err := s.refuse[trackID]; err != nil {
 		return err
 	}

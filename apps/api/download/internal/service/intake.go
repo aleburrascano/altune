@@ -38,7 +38,7 @@ func (s *intake) ScheduleUpgrade(ctx context.Context, userId ids.UserId, trackId
 	return s.enqueue(ctx, userId, trackId, domain.JobKindUpgrade)
 }
 
-func (s *intake) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId, _ string) error {
+func (s *intake) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
 	return s.enqueue(ctx, userId, trackId, domain.JobKindAcquire)
 }
 

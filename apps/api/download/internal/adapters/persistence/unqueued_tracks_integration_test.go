@@ -55,7 +55,7 @@ func (u contractPgxUnqueued) AddFailedWithoutJob(t *testing.T, userID ids.UserId
 
 type enqueueingScheduler struct{ queue *persistence.PostgresJobQueue }
 
-func (s enqueueingScheduler) Schedule(ctx context.Context, _ ids.UserId, trackID ids.TrackId, _ string) error {
+func (s enqueueingScheduler) Schedule(ctx context.Context, _ ids.UserId, trackID ids.TrackId) error {
 	return errtest.Surface(s.queue.Enqueue(ctx, trackID, domain.JobKindAcquire, 0))
 }
 

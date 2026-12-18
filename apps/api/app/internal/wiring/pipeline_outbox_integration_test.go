@@ -77,7 +77,7 @@ func acquireOnce(t *testing.T, pool *pgxpool.Pool, repo *library.PostgresTrackRe
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM download_event_outbox WHERE user_id = $1`, userID.UUID())
 	})
 	scheduler := downloadRelayingTo(t, outboxConfig(t), pool, repo, fixtureTiers(), recorderOver(t, pool)).Scheduler()
-	if err := scheduler.Schedule(t.Context(), userID, track.ID(), ""); err != nil {
+	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
 	awaitReady(t, repo, track, userID)

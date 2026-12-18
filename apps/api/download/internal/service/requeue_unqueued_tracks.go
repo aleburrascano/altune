@@ -13,7 +13,7 @@ import (
 )
 
 type trackScheduler interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId, sourceURL string) error
+	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
 }
 
 func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler trackScheduler, clk clock.Func) func(context.Context) error {
@@ -25,7 +25,7 @@ func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler trackSche
 		var failures []error
 		requeued := 0
 		for _, track := range unqueued {
-			err := scheduler.Schedule(ctx, track.UserID, track.TrackID, "")
+			err := scheduler.Schedule(ctx, track.UserID, track.TrackID)
 			if errors.Is(err, domain.ErrAcquisitionPaused) {
 				slog.InfoContext(ctx, "acquisition.requeue_paused", "waiting", len(unqueued)-requeued)
 				return errors.Join(failures...)
