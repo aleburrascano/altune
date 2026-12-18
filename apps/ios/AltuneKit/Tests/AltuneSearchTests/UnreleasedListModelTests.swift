@@ -53,6 +53,20 @@ struct UnreleasedListModelTests {
         #expect(model.failure == nil)
     }
 
+    @Test("an artist that could not be found is looked up again on retry, then its list loads")
+    func retryLoadFindsTheArtist() async throws {
+        await rig.search.onSearch { _ in .failure(.timedOut) }
+        let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
+        await rig.detail.set(unreleased: .success(found([leak("a")])))
+        await model.load()
+        #expect(model.rows.isEmpty)
+
+        await rig.search.onSearch { _ in Fixture.page([Fixture.artist("r1")]) }
+        await model.retryLoad()
+
+        #expect(model.rows.map(\.id) == ["a"])
+    }
+
     @Test("a source that does not serve unreleased songs shows a failure, not an empty list")
     func unservedIsAFailure() async throws {
         let model = try await makeModel()

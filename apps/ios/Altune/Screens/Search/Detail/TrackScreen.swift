@@ -26,10 +26,7 @@ struct TrackScreen: View {
     }
 
     private func retry() {
-        Task {
-            await model.resolution.retry()
-            await model.load()
-        }
+        Task { await model.retryLoad() }
     }
 }
 
@@ -83,22 +80,19 @@ private struct WrongAlbumButton: View {
     let model: WrongAlbumModel
 
     var body: some View {
-        if hit.album != nil {
+        if model.isOffered(for: hit) {
             VStack(spacing: Tokens.Spacing.sm) {
                 ActionButton(.artistDetailWrongAlbumReport) {
                     Task { await model.report(hit) }
                 } label: {
-                    if model.state == .sending {
+                    if model.isSending {
                         ProgressView()
                     } else {
-                        Text(
-                            model.state == .reported
-                                ? Strings.Search.WrongAlbum.Thanks.status
-                                : Strings.Search.WrongAlbum.action)
+                        Text(model.actionText)
                     }
                 }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
-                .disabled(model.state != .idle)
+                .disabled(!model.canReport)
                 .accessibilityIdentifier("wrong-album")
                 if let failure = model.failure {
                     ErrorNotice(message: failure)

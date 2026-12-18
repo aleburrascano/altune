@@ -12,22 +12,19 @@ struct AddHitButton<Label: View>: View {
 
     var body: some View {
         if actions.isRetry(hit) {
-            ActionButton(.discoverResultRetry, perform: save) { label }
+            ActionButton(.discoverResultRetry) {
+                SaveTaps.retry(hit, actions: actions)
+            } label: {
+                label
+            }
         } else {
             JourneyActionButton(
                 begin: {
                     ClientEvent.beginAddTapped(env: $0, searchID: actions.originSearchID?.value)
                 },
-                perform: { journey in
-                    searchEvents?.added(hit, journey: journey)
-                    save()
-                },
+                perform: { SaveTaps.add(hit, actions: actions, events: searchEvents, journey: $0) },
                 label: { label }
             )
         }
-    }
-
-    private func save() {
-        Task { await actions.save(hit) }
     }
 }

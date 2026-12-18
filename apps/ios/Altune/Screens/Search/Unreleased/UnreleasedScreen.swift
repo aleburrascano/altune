@@ -24,10 +24,7 @@ struct UnreleasedScreen: View {
     }
 
     private func retry() {
-        Task {
-            await model.resolution.retry()
-            await model.load()
-        }
+        Task { await model.retryLoad() }
     }
 }
 

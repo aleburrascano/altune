@@ -169,6 +169,17 @@ struct WrongAlbumModelTests {
         }
     }
 
+    @Test("the report is offered only for a track with an album, and says what it will do")
+    func offered() async throws {
+        let (model, hit) = try await page()
+        let single = Hit(kind: .track, title: "Single", sources: [Fixture.source("s1")])
+
+        #expect(model.wrongAlbum.isOffered(for: hit))
+        #expect(!model.wrongAlbum.isOffered(for: single))
+        #expect(model.wrongAlbum.actionText == "Wrong album?")
+        #expect(model.wrongAlbum.canReport)
+    }
+
     @Test("the report is one event with the page's id, sent once, and not while it is sending")
     func sendsOnce() async throws {
         let (model, hit) = try await page()
@@ -178,12 +189,16 @@ struct WrongAlbumModelTests {
         let sending = Task { await model.wrongAlbum.report(hit) }
         try await rig.detail.log.waitForCalls(1, matching: { $0.isWrongAlbum })
         #expect(model.wrongAlbum.state == .sending)
+        #expect(model.wrongAlbum.isSending)
+        #expect(!model.wrongAlbum.canReport)
         await model.wrongAlbum.report(hit)
         await gate.open()
         await sending.finished()
         await model.wrongAlbum.report(hit)
 
         #expect(model.wrongAlbum.state == .reported)
+        #expect(model.wrongAlbum.actionText == "Thanks, noted")
+        #expect(!model.wrongAlbum.canReport)
         #expect(model.wrongAlbum.failure == nil)
         let sent = await reports()
         #expect(sent.count == 1)

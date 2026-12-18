@@ -68,7 +68,7 @@ struct DetailModelTests {
         #expect(await rig.search.log.calls.isEmpty)
     }
 
-    @Test("a page the server cannot answer says why and loads again on request")
+    @Test("a page the server cannot answer says why, and a retry finds the hit and loads the page")
     func resolutionFails() async throws {
         let wanted = Fixture.track("t1")
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
@@ -80,9 +80,12 @@ struct DetailModelTests {
         #expect(model.related.state == .loading)
 
         await answer(with: [wanted])
-        await model.resolution.retry()
+        await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
+        await model.retryLoad()
 
         #expect(model.resolution.phase == .ready(wanted))
+        #expect(model.related.state == .loaded(HitList(items: [Fixture.track("t2")])))
+        model.stopPolling()
     }
 
     @Test("a lookup that times out says so")

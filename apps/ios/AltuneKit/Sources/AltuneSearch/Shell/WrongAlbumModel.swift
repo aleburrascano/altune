@@ -24,6 +24,23 @@ public final class WrongAlbumModel {
         self.eventID = eventID
     }
 
+    public func isOffered(for hit: Hit) -> Bool {
+        hit.album != nil
+    }
+
+    public var isSending: Bool {
+        state == .sending
+    }
+
+    public var canReport: Bool {
+        state == .idle
+    }
+
+    public var actionText: String {
+        state == .reported
+            ? Strings.Search.WrongAlbum.Thanks.status : Strings.Search.WrongAlbum.action
+    }
+
     public func report(_ hit: Hit) async {
         guard state == .idle else { return }
         state = .sending

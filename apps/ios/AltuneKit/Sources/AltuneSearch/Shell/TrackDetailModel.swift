@@ -47,6 +47,11 @@ public final class TrackDetailModel {
         followAcquisitions()
     }
 
+    public func retryLoad() async {
+        await resolution.retry()
+        await load()
+    }
+
     @discardableResult
     public func refresh() async -> RequestFailure? {
         await resolution.load()

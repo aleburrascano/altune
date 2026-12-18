@@ -75,6 +75,11 @@ public final class UnreleasedListModel {
         }
     }
 
+    public func retryLoad() async {
+        await resolution.retry()
+        await load()
+    }
+
     public func retry() async {
         guard !asking else { return }
         failure = nil
