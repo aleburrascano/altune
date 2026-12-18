@@ -10,8 +10,8 @@ public enum LivePlayback {
         tokens: any AccessTokenSource,
         playStarts: any PlayStartSink
     ) -> PlaybackServers {
-        let client = Client(
-            serverURL: serverURL,
+        let client = Client.forServer(
+            at: serverURL,
             transport: transport,
             middlewares: [
                 AccessTokenMiddleware(tokens: tokens),

@@ -15,7 +15,7 @@ public enum LiveSearch {
             EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
         ]
         let api = SearchAPI(
-            client: Client(serverURL: serverURL, transport: transport, middlewares: middlewares)
+            client: Client.forServer(at: serverURL, transport: transport, middlewares: middlewares)
         )
         return SearchServers(
             search: OpenAPISearchServer(api: api),

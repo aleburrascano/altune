@@ -64,7 +64,12 @@ let package = Package(
         ),
         .target(
             name: "AltuneAuthTesting",
-            dependencies: ["AltuneAuth", "AltuneShared"]
+            dependencies: [
+                "AltuneAuth",
+                "AltuneShared",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ]
         ),
         .target(
             name: "AltuneNetworking",
@@ -195,6 +200,7 @@ let package = Package(
         .testTarget(
             name: "AltuneAuthTests",
             dependencies: [
+                "AltuneAPI",
                 "AltuneAuth",
                 "AltuneAuthTesting",
                 "AltuneShared",
