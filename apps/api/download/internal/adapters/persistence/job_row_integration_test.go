@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,6 +39,20 @@ func TestPostgresJobQueue_ADeletedTrackTakesItsJobRowWithIt(t *testing.T) {
 	}
 	if rows != 0 {
 		t.Errorf("job rows for a deleted track = %d, want 0", rows)
+	}
+}
+
+func TestPostgresJobQueue_AJobRowRefusesANegativeAttemptCount(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	track := insertFailedTrack(t, pool)
+
+	for _, column := range []string{"attempts", "run_attempts"} {
+		_, err := pool.Exec(t.Context(), `UPDATE download_jobs SET `+column+` = -1 WHERE track_id = $1`, track.ID.UUID())
+		if err == nil || !strings.Contains(err.Error(), "download_jobs_"+column+"_check") {
+			t.Errorf("%s = -1: %v, want the download_jobs_%s_check refusal", column, err, column)
+		}
 	}
 }
 
