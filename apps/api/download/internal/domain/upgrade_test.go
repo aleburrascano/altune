@@ -79,7 +79,7 @@ func TestUpgradeHistory_CooldownReasonFollowsTheLastOutcome(t *testing.T) {
 		want     string
 	}{
 		{"never tried", upgradeHistoryEvidence(t, map[string]any{"grade": "C"}), "none"},
-		{"not an object", json.RawMessage(`[]`), "none"},
+		{"no evidence yet", nil, "none"},
 		{"no better source", upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": "no_better_source"}), "no_better_source"},
 		{"kept the current file", upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": "kept_current"}), "recent_attempt"},
 		{"failed", upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": "failed"}), "recent_attempt"},
@@ -87,15 +87,38 @@ func TestUpgradeHistory_CooldownReasonFollowsTheLastOutcome(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := domain.ReadUpgradeHistory(tc.evidence).CooldownReason(); got != tc.want {
+			history, err := domain.ReadUpgradeHistory(tc.evidence)
+			if err != nil {
+				t.Fatalf("ReadUpgradeHistory: %v", err)
+			}
+			if got := history.CooldownReason(); got != tc.want {
 				t.Errorf("CooldownReason = %q, want %q", got, tc.want)
 			}
 		})
 	}
 }
 
+func TestReadUpgradeHistory_RefusesCorruptEvidenceInsteadOfCallingItNeverTried(t *testing.T) {
+	cases := map[string]json.RawMessage{
+		"not an object":         json.RawMessage(`[]`),
+		"not json":              json.RawMessage(`{"upgrade_tried_at":`),
+		"tries is not a number": upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_tries": "two"}),
+		"outcome is not text":   upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_last_outcome": 7}),
+	}
+	for name, evidence := range cases {
+		t.Run(name, func(t *testing.T) {
+			if history, err := domain.ReadUpgradeHistory(evidence); err == nil {
+				t.Errorf("ReadUpgradeHistory(%s) = %+v, nil, want an error", evidence, history)
+			}
+		})
+	}
+}
+
 func TestReadUpgradeHistory_ReadsTheTriesAndTheLastOutcome(t *testing.T) {
-	got := domain.ReadUpgradeHistory(upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_tries": 2, "upgrade_last_outcome": "failed"}))
+	got, err := domain.ReadUpgradeHistory(upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": specNow, "upgrade_tries": 2, "upgrade_last_outcome": "failed"}))
+	if err != nil {
+		t.Fatalf("ReadUpgradeHistory: %v", err)
+	}
 
 	if want := (domain.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "failed"}); got != want {
 		t.Errorf("ReadUpgradeHistory = %+v, want %+v", got, want)

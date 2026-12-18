@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
+	"fmt"
 	"log/slog"
 )
 
@@ -62,13 +63,13 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.Acquisiti
 	trackId := track.ID
 	job.TrackID = trackId
 	ac := s.startAcquisition(ctx, job, track, kind)
-	if kind == domain.JobKindUpgrade {
-		ac.Upgrade = s.upgradeFactsOf(track)
-	}
 	ac.Replace.Gate = gate
 	ac.Replace.StoredKnownWrong = storedFileKnownWrong(s.evidence, track)
 	defer s.observe(ac)
 	defer CleanupTemp(ctx, s.workspace, ac)
+	if err := s.noteUpgradeFacts(kind, track, ac); err != nil {
+		return ac, s.outcomes().settleReplace(ctx, err, retry, ac)
+	}
 	if err := configureReplaceExclusion(ctx, ac, track, trackId); err != nil {
 		return ac, s.outcomes().settleReplace(ctx, err, retry, ac)
 	}
@@ -81,13 +82,21 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.Acquisiti
 	return ac, nil
 }
 
-func (s *ReplaceService) upgradeFactsOf(track *domain.TrackSnapshot) *UpgradeFacts {
-	facts := &UpgradeFacts{History: domain.ReadUpgradeHistory(track.Evidence)}
+func (s *ReplaceService) noteUpgradeFacts(kind domain.JobKind, track *domain.TrackSnapshot, ac *AcquisitionContext) error {
+	if kind != domain.JobKindUpgrade {
+		return nil
+	}
+	history, err := domain.ReadUpgradeHistory(track.Evidence)
+	if err != nil {
+		return fmt.Errorf("read the upgrade history of track %s: %w", track.ID, err)
+	}
+	facts := &UpgradeFacts{History: history}
 	if stored, err := s.evidence.Decode(track.Evidence); err == nil {
 		facts.ReplacedWrittenAt = stored.CompletedAt
 		facts.ReplacedBelow = domain.SourceFormat{ID: stored.SourceFormatID, Kbps: stored.SourceKbps}.IsLowBitrate(s.floorKbps)
 	}
-	return facts
+	ac.Upgrade = facts
+	return nil
 }
 
 func storedFileKnownWrong(codec ports.EvidenceCodec, track *domain.TrackSnapshot) bool {

@@ -91,16 +91,31 @@ type UpgradeHistory struct {
 	LastOutcome string
 }
 
-func ReadUpgradeHistory(evidence json.RawMessage) UpgradeHistory {
+func ReadUpgradeHistory(evidence json.RawMessage) (UpgradeHistory, error) {
 	object, err := decodeJSONObject(evidence, "upgrade history")
 	if err != nil {
-		return UpgradeHistory{}
+		return UpgradeHistory{}, err
 	}
 	var history UpgradeHistory
 	_, history.Tried = object["upgrade_tried_at"]
-	_ = json.Unmarshal(object["upgrade_tries"], &history.Tries)
-	_ = json.Unmarshal(object["upgrade_last_outcome"], &history.LastOutcome)
-	return history
+	if err := readOptionalField(object, "upgrade_tries", &history.Tries); err != nil {
+		return UpgradeHistory{}, err
+	}
+	if err := readOptionalField(object, "upgrade_last_outcome", &history.LastOutcome); err != nil {
+		return UpgradeHistory{}, err
+	}
+	return history, nil
+}
+
+func readOptionalField[T int | string](object map[string]json.RawMessage, key string, into *T) error {
+	raw, ok := object[key]
+	if !ok {
+		return nil
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		return fmt.Errorf("read upgrade history field %s: %w", key, err)
+	}
+	return nil
 }
 
 func (h UpgradeHistory) CooldownReason() string {
