@@ -1,5 +1,4 @@
 import { playlistLabel } from '@features/search/core/display';
-import type { AcquisitionStatus } from '@features/search/core/hit';
 import type { LibraryTrack, LibraryTrackPage } from '@features/search/core/owned';
 import { libraryTracksOptions } from '@features/search/core/queries';
 import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
@@ -7,24 +6,18 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
 import { Icon } from '@shared/icons';
-import { failureReason, formatDuration, Loading, RetryNotice } from '@shared/ui';
+import {
+  acquisitionStatusText,
+  failureReason,
+  formatDuration,
+  Loading,
+  RetryNotice,
+} from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 
 const NO_IDENTITY = '';
 const ICON_PX = 18;
-
-function statusText(status: AcquisitionStatus): string {
-  switch (status) {
-    case 'pending':
-      return strings.library.track.pending.status;
-    case 'failed':
-      return strings.library.track.failed.status;
-    case 'ready':
-    case 'unknown':
-      return strings.library.track.ready.status;
-  }
-}
 
 interface LibraryRowProps {
   track: LibraryTrack;
@@ -41,7 +34,7 @@ function LibraryRow({ track }: LibraryRowProps) {
       </div>
       <span className="hit-line num">
         {track.durationSeconds === null ? '' : `${formatDuration(track.durationSeconds)} · `}
-        {statusText(track.status)}
+        {acquisitionStatusText(track.status)}
       </span>
       <ActionButton
         action="playlists.picker.open"
