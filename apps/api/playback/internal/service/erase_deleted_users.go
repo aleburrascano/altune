@@ -15,10 +15,9 @@ import (
 )
 
 const (
-	ownerScanWindow       = 500
-	maxRetryOwners        = 1000
-	maxErasuresPerRun     = 1000
-	DefaultSweepRunBudget = 30 * time.Second
+	ownerScanWindow   = 500
+	maxRetryOwners    = 1000
+	maxErasuresPerRun = 1000
 )
 
 type ErasureSweeper struct {
