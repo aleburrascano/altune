@@ -366,6 +366,10 @@ files:
   - apps/ios/Altune/Screens/Auth/SignInView.swift
   - apps/ios/Altune/Screens/Auth/SignUpView.swift
   - apps/ios/Altune/Screens/Auth/SignedOutFlow.swift
+  - apps/ios/Altune/Screens/Components/Artwork.swift
+  - apps/ios/Altune/Screens/Components/IconButton.swift
+  - apps/ios/Altune/Screens/Components/Notices.swift
+  - apps/ios/Altune/Screens/Components/PillButtonStyle.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsBar.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsComposition.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsEnvironment.swift
@@ -399,10 +403,6 @@ files:
   - apps/ios/Altune/Screens/Player/QueueSheet.swift
   - apps/ios/Altune/Screens/RootView.swift
   - apps/ios/Altune/Screens/ScreenScaffold.swift
-  - apps/ios/Altune/Screens/Search/Components/Artwork.swift
-  - apps/ios/Altune/Screens/Search/Components/IconButton.swift
-  - apps/ios/Altune/Screens/Search/Components/Notices.swift
-  - apps/ios/Altune/Screens/Search/Components/PillButtonStyle.swift
   - apps/ios/Altune/Screens/Search/Detail/AlbumScreen.swift
   - apps/ios/Altune/Screens/Search/Detail/ArtistScreen.swift
   - apps/ios/Altune/Screens/Search/Detail/DetailScaffold.swift
