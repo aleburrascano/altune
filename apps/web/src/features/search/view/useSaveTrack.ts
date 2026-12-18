@@ -8,7 +8,6 @@ import { useFailedActions } from '@features/search/view/useFailedActions';
 import { strings } from '@generated/strings';
 import { usePerformAction } from '@shared/actions';
 import { failureKindOf } from '@shared/failure';
-import { warn } from '@shared/log';
 import type { ActionName } from '@shared/telemetry';
 import {
   beginAddTapped,
@@ -97,7 +96,6 @@ export function useSaveTrack(searchId: string | null): SaveControl {
       failures.forget(saveKeyOf(hit));
     },
     onError: (error, hit) => {
-      warn('[search] saving a track failed', error);
       failures.remember(saveKeyOf(hit), saveFailureText(hit, error));
     },
     onSettled: async (savedId, error, hit) => {

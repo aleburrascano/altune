@@ -4,7 +4,6 @@ import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { warn } from '@shared/log';
 import { buildSearchHistoryRead, useTelemetry } from '@shared/telemetry';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,9 +25,6 @@ function useRecordMutation() {
   const client = useQueryClient();
   const record = useMutation({
     mutationFn: (query: string) => search.recordHistory(query),
-    onError: (error) => {
-      warn('[search] recording a search failed', error);
-    },
     onSettled: () => searchHistoryChanged(client),
   });
   useReportQueryFailure(record.error, 'record_history');
@@ -54,8 +50,7 @@ export function useSearchHistory(): SearchHistoryControl {
       client.setQueryData(listKey, NO_ENTRIES);
       return { before };
     },
-    onError: (error, _variables, context) => {
-      warn('[search] clearing the history failed', error);
+    onError: (_error, _variables, context) => {
       client.setQueryData(listKey, context?.before);
     },
     onSettled: async (_reply, error) => {

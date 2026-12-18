@@ -12,7 +12,6 @@ import type { FailedAction } from '@features/search/view/useFailedActions';
 import { useFailedActions } from '@features/search/view/useFailedActions';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { warn } from '@shared/log';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -67,7 +66,6 @@ function useFavoriteChanges(wordsOf: FailureWords) {
       applyToList(request);
     },
     onError: (error, request) => {
-      warn('[search] favourite change failed', error);
       applyToList(undone(request));
       failures.remember(request.entry.key, wordsOf(request, error));
     },
