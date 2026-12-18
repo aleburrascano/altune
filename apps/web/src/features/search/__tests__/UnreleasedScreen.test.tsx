@@ -2,6 +2,7 @@ import { portsResolving, renderDetail } from '@features/search/__tests__/detailH
 import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
+import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf, versionOf } from '@testing/searchFakes';
@@ -90,6 +91,27 @@ describe('UnreleasedScreen', () => {
 
     expect(await screen.findByText('No matches for “zzz”.')).toBeVisible();
     expect(asked).toEqual(['', 'zzz']);
+  });
+
+  it('says it is searching while the server has not answered a new search inside the list', async () => {
+    const later = deferred<UnreleasedList>();
+    const user = renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        detail: {
+          artistUnreleased: (_source, _name, q) =>
+            q === '' ? Promise.resolve(listOf([demo()])) : later.promise,
+        },
+      }),
+    );
+    await screen.findByText('Lost Demo', OUTSIDE_ARTWORK);
+
+    await user.type(screen.getByLabelText('Search these songs'), 'zzz');
+
+    expect(await screen.findByText('Searching these songs…')).toBeVisible();
+    later.resolve(listOf(NONE));
+    expect(await screen.findByText('No matches for “zzz”.')).toBeVisible();
+    expect(screen.queryByText('Searching these songs…')).not.toBeInTheDocument();
   });
 
   it('tidies what is typed before it asks the server', async () => {

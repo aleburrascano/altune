@@ -3,6 +3,8 @@ import { hitOf, libraryPageOf } from '@testing/searchFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+const LIBRARY_TOTAL = 140;
+
 const ALBUM = hitOf({
   kind: 'album',
   title: 'Dawn',
@@ -42,5 +44,29 @@ describe('the library tracks listed on an album page', () => {
     expect(screen.getByRole('dialog', { name: 'Playlist sheet' })).toHaveTextContent(
       'Held Track — Ada Artist [lib-2]',
     );
+  });
+
+  it('says the list is cut when the server holds more than it sent', async () => {
+    const track = {
+      id: 'lib-2',
+      title: 'Held Track',
+      artist: 'Ada Artist',
+      album: 'Dawn',
+      durationSeconds: null,
+      status: 'ready',
+    } as const;
+    renderDetail(
+      '/album/deezer/100?q=dawn+ada+artist',
+      portsResolving(ALBUM, {
+        detail: {
+          libraryTracks: () =>
+            Promise.resolve(libraryPageOf({ total: LIBRARY_TOTAL, hasMore: true, items: [track] })),
+        },
+      }),
+    );
+
+    expect(
+      await screen.findByText(`Showing the first 1 of ${String(LIBRARY_TOTAL)} songs.`),
+    ).toBeVisible();
   });
 });

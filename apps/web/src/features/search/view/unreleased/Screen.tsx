@@ -86,10 +86,16 @@ function UnreleasedBody({ hit, source }: BodyProps) {
       {list.data === undefined && !list.isError && (
         <Loading label={strings.search.unreleased.list.loading.status} />
       )}
+      {list.isPlaceholderData && (
+        <p role="status" className="muted">
+          {strings.search.unreleased.list.searching.status}
+        </p>
+      )}
       {list.data !== undefined && (
         <Loaded
           found={list.data}
           q={q}
+          searching={list.isPlaceholderData}
           artistName={hit.title}
           spent={pollBudgetSpent(list.data, updates)}
           onCheckAgain={() => {
@@ -104,19 +110,20 @@ function UnreleasedBody({ hit, source }: BodyProps) {
 interface LoadedProps {
   found: UnreleasedData;
   q: string;
+  searching: boolean;
   artistName: string;
   spent: boolean;
   onCheckAgain: () => void;
 }
 
-function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
+function Loaded({ found, q, searching, artistName, spent, onCheckAgain }: LoadedProps) {
   const { items, pending } = found;
   return (
     <>
       <p className="muted num" aria-live="polite">
         {strings.library.tracks.count({ count: items.length })}
       </p>
-      {items.length === 0 && !pending && (
+      {items.length === 0 && !pending && !searching && (
         <div className="empty">
           <p>
             {q === ''

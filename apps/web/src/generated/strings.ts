@@ -386,6 +386,11 @@ interface SearchLibraryCountArgs {
   readonly count: number;
 }
 
+interface SearchLibraryPartialStatusArgs {
+  readonly shown: number;
+  readonly total: number;
+}
+
 interface SearchListProviderStatusArgs {
   readonly provider: string;
 }
@@ -1918,6 +1923,10 @@ export const strings = {
       loading: {
         status: 'Loading your library…',
       },
+      partial: {
+        status: (a: SearchLibraryPartialStatusArgs) =>
+          `Showing the first ${a.shown} of ${a.total} songs.`,
+      },
       title: 'In your library',
     },
     list: {
@@ -2261,6 +2270,9 @@ export const strings = {
         },
         noMatch: {
           empty: (a: SearchUnreleasedListNoMatchEmptyArgs) => `No matches for “${a.query}”.`,
+        },
+        searching: {
+          status: 'Searching these songs…',
         },
         slow: {
           status: 'This is taking longer than usual.',

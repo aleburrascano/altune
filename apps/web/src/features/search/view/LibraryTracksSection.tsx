@@ -77,6 +77,11 @@ function LibraryList({ page }: LibraryListProps) {
           <LibraryRow key={track.id} track={track} />
         ))}
       </ul>
+      {page.hasMore && (
+        <p className="muted num">
+          {strings.search.library.partial.status({ shown: page.items.length, total: page.total })}
+        </p>
+      )}
     </>
   );
 }

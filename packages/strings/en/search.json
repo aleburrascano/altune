@@ -880,5 +880,19 @@
     },
     "platforms": ["web"],
     "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+  },
+  "search.unreleased.list.searching.status": {
+    "text": "Searching these songs…",
+    "platforms": ["web"],
+    "why": "Only the web list keeps the old rows on screen while a search inside it is asked"
+  },
+  "search.library.partial.status": {
+    "text": "Showing the first {shown} of {total} songs.",
+    "args": {
+      "shown": "int",
+      "total": "int"
+    },
+    "platforms": ["web"],
+    "why": "Only the web album and artist pages list the library songs, and the server sends at most a page of them"
   }
 }

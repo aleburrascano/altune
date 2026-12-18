@@ -233,6 +233,19 @@ describe('ArtistScreen', () => {
     expect(screen.getByRole('heading', { name: 'Ada Artist' })).toBeVisible();
   });
 
+  it('says it is still finding more while it shows the unreleased tracks it has', async () => {
+    const ports = portsResolving(ARTIST, {
+      detail: {
+        artistUnreleased: () =>
+          Promise.resolve(unreleased({ items: [unreleasedHitOf()], pending: true })),
+      },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByText('Lost Demo', OUTSIDE_ARTWORK)).toBeVisible();
+    expect(screen.getByText('Still finding more…')).toBeVisible();
+  });
+
   it('says it is still checking when unreleased tracks are pending', async () => {
     const ports = portsResolving(ARTIST, {
       detail: { artistUnreleased: () => Promise.resolve(unreleased({ pending: true })) },

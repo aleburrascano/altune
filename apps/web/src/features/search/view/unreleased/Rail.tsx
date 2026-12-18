@@ -58,6 +58,11 @@ export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnrel
         )}
       </div>
       <UnreleasedList hits={items.slice(0, RAIL_CAP)} artistName={artistName} layout="rail" />
+      {unreleased.data.pending && (
+        <p role="status" className="muted">
+          {strings.search.unreleased.list.finding.status}
+        </p>
+      )}
     </section>
   );
 }
