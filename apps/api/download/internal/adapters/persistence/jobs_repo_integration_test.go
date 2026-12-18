@@ -1261,8 +1261,8 @@ type tracksRequeuer struct {
 	pool *pgxpool.Pool
 }
 
-func (r tracksRequeuer) RequeueStep(id ids.TrackId) database.TxWork {
-	return func(ctx context.Context, tx pgx.Tx) error { return requeueTrackRow(ctx, tx, id) }
+func (r tracksRequeuer) RequeueStep(id ids.TrackId) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error { return requeueTrackRow(ctx, tx, id) })
 }
 
 func requeueTrackRow(ctx context.Context, tx pgx.Tx, id ids.TrackId) error {

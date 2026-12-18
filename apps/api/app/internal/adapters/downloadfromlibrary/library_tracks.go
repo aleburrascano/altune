@@ -27,7 +27,7 @@ type TrackStore interface {
 }
 
 type EventStager interface {
-	Stage(events []download.PipelineEvent) database.TxWork
+	Stage(events []download.PipelineEvent) database.Step
 }
 
 type LibraryTracks struct {
@@ -68,8 +68,8 @@ func (l *LibraryTracks) Requeue(ctx context.Context, id ids.TrackId) error {
 	return nil
 }
 
-func (l *LibraryTracks) RequeueStep(id ids.TrackId) database.TxWork {
-	return l.store.RequeueStep(id)
+func (l *LibraryTracks) RequeueStep(id ids.TrackId) database.Step {
+	return database.StepOf(l.store.RequeueStep(id))
 }
 
 func (l *LibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*download.TrackSnapshot, error) {
@@ -137,7 +137,7 @@ func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
 }
 
 func (l *LibraryTracks) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, c download.Completion) error {
-	return l.loadAndUpdate(ctx, id, userId, fence, l.outbox.Stage(c.Events), func(track *library.Track) error {
+	return l.loadAndUpdate(ctx, id, userId, fence, l.outbox.Stage(c.Events).Run, func(track *library.Track) error {
 		return complete(ctx, track, c, l.source, l.now)
 	})
 }

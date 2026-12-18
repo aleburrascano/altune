@@ -134,7 +134,7 @@ func (q *PostgresJobQueue) applyOrResolveEnqueue(ctx context.Context, trackID id
 }
 
 func (q *PostgresJobQueue) requeueTrack(ctx context.Context, tx pgx.Tx, trackID ids.TrackId) error {
-	if err := q.requeuer.RequeueStep(trackID)(ctx, tx); err != nil {
+	if err := q.requeuer.RequeueStep(trackID).Run(ctx, tx); err != nil {
 		return storeError("mark the track pending", err)
 	}
 	if _, err := tx.Exec(ctx, clearNeedsPendingSQL, trackID.UUID()); err != nil {

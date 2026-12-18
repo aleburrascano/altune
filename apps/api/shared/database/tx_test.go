@@ -167,3 +167,13 @@ func TestInTx_CancelledContextNeverRunsFn(t *testing.T) {
 		t.Fatal("fn ran on a cancelled context")
 	}
 }
+
+func TestStep_RunsTheWorkItWasMadeOf(t *testing.T) {
+	if err := database.StepOf(database.NoTxWork).Run(t.Context(), nil); err != nil {
+		t.Errorf("StepOf(NoTxWork).Run = %v, want nil", err)
+	}
+	want := errors.New("the work ran")
+	if err := database.StepOf(func(context.Context, pgx.Tx) error { return want }).Run(t.Context(), nil); !errors.Is(err, want) {
+		t.Errorf("StepOf(work).Run = %v, want the work's own error", err)
+	}
+}

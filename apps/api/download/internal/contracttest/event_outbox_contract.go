@@ -13,7 +13,7 @@ import (
 
 type EventOutboxUnderTest interface {
 	ports.EventOutbox
-	Commit(t *testing.T, work database.TxWork)
+	Commit(t *testing.T, work database.Step)
 }
 
 const (

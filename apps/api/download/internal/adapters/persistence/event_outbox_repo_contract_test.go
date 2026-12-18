@@ -16,9 +16,9 @@ type committingOutbox struct {
 	pool *pgxpool.Pool
 }
 
-func (o committingOutbox) Commit(t *testing.T, work database.TxWork) {
+func (o committingOutbox) Commit(t *testing.T, work database.Step) {
 	t.Helper()
-	err := database.InTx(t.Context(), o.pool, func(tx pgx.Tx) error { return work(t.Context(), tx) })
+	err := database.InTx(t.Context(), o.pool, func(tx pgx.Tx) error { return work.Run(t.Context(), tx) })
 	if err != nil {
 		t.Fatalf("commit: %v", err)
 	}

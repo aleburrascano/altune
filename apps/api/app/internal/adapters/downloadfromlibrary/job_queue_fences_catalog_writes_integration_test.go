@@ -422,14 +422,14 @@ type flakyRequeuer struct {
 	fail  atomic.Bool
 }
 
-func (f *flakyRequeuer) RequeueStep(id ids.TrackId) database.TxWork {
+func (f *flakyRequeuer) RequeueStep(id ids.TrackId) database.Step {
 	step := f.inner.RequeueStep(id)
-	return func(ctx context.Context, tx pgx.Tx) error {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
 		if f.fail.Load() {
 			return errors.New("ledger unavailable")
 		}
-		return step(ctx, tx)
-	}
+		return step.Run(ctx, tx)
+	})
 }
 
 func TestPostgresJobQueue_ARefusedTrackMarkedFailedByTheCatalogIsNotClaimed(t *testing.T) {

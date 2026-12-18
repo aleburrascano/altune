@@ -33,7 +33,7 @@ type TrackRequeuer interface {
 }
 
 type TrackRequeueStep interface {
-	RequeueStep(id ids.TrackId) database.TxWork
+	RequeueStep(id ids.TrackId) database.Step
 }
 
 type QueueTracks interface {
@@ -213,7 +213,7 @@ type PipelineEventRecorder interface {
 
 type EventOutbox interface {
 	RetentionPruner
-	Stage(events []domain.PipelineEvent) database.TxWork
+	Stage(events []domain.PipelineEvent) database.Step
 	Due(ctx context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error)
 	MarkSent(ctx context.Context, eventIDs []string, now time.Time) error
 	Defer(ctx context.Context, eventID string, until time.Time) error

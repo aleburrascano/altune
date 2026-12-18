@@ -953,7 +953,7 @@ func TestModule_RelayPipelineEventsHandsStagedEventsToTheRecorderEveryTenSeconds
 		t.Fatalf("New: %v", err)
 	}
 	event := domain.PipelineEvent{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId(), Name: domain.PipelineGradeWritten, OccurredAt: clock.Now().Add(-time.Minute)}
-	if err := db.outbox.Stage([]domain.PipelineEvent{event})(t.Context(), nil); err != nil {
+	if err := db.outbox.Stage([]domain.PipelineEvent{event}).Run(t.Context(), nil); err != nil {
 		t.Fatalf("stage: %v", err)
 	}
 	run, every := module.RelayPipelineEvents()

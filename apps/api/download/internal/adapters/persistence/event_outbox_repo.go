@@ -32,8 +32,8 @@ SELECT e::uuid, u::uuid, t::uuid, n, s, c, f::jsonb, o, o
 FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::timestamptz[]) AS x(e, u, t, n, s, c, f, o)
 ON CONFLICT (event_id) DO NOTHING`
 
-func (o *PostgresEventOutbox) Stage(events []domain.PipelineEvent) database.TxWork {
-	return func(ctx context.Context, tx pgx.Tx) error {
+func (o *PostgresEventOutbox) Stage(events []domain.PipelineEvent) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
 		if len(events) == 0 {
 			return nil
 		}
@@ -46,7 +46,7 @@ func (o *PostgresEventOutbox) Stage(events []domain.PipelineEvent) database.TxWo
 			return storeError("stage pipeline events", err)
 		}
 		return nil
-	}
+	})
 }
 
 type stagedRows struct {

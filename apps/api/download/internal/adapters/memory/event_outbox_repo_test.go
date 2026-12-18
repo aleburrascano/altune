@@ -9,9 +9,9 @@ import (
 
 type committingOutbox struct{ *memory.EventOutbox }
 
-func (o committingOutbox) Commit(t *testing.T, work database.TxWork) {
+func (o committingOutbox) Commit(t *testing.T, work database.Step) {
 	t.Helper()
-	if err := work(t.Context(), nil); err != nil {
+	if err := work.Run(t.Context(), nil); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
 }

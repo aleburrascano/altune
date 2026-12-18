@@ -29,7 +29,7 @@ func stagedEvents(t *testing.T, outbox *memory.EventOutbox, count int) []domain.
 			Subject: "ref-" + strconv.Itoa(i), OccurredAt: relayNow.Add(-time.Minute),
 		}
 	}
-	if err := outbox.Stage(events)(t.Context(), nil); err != nil {
+	if err := outbox.Stage(events).Run(t.Context(), nil); err != nil {
 		t.Fatalf("stage: %v", err)
 	}
 	return events
