@@ -13,6 +13,7 @@ public final class UnreleasedListModel {
     public private(set) var list: UnreleasedList?
     public private(set) var failure: String?
     private var asking = false
+    private var askedByPerson = false
     private var listQuery: String?
 
     @ObservationIgnored private let detail: any DetailServer
@@ -29,7 +30,7 @@ public final class UnreleasedListModel {
         source = target.source
         actions = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
-        actions.onLibraryChange = { [weak self] in await self?.retry() }
+        actions.onLibraryChange = { [weak self] in await self?.lookAgain() }
     }
 
     public var rows: [UnreleasedRowValue] {
@@ -37,7 +38,7 @@ public final class UnreleasedListModel {
     }
 
     public var isLoading: Bool {
-        asking && listQuery != query
+        asking && (listQuery != query || askedByPerson)
     }
 
     public var isPending: Bool {
@@ -73,12 +74,24 @@ public final class UnreleasedListModel {
 
     public func retry() async {
         guard !asking else { return }
-        await fetch()
+        failure = nil
+        await fetchForPerson()
     }
 
     public func checkAgain() async {
         guard !asking else { return }
         pendingPolls = 0
+        await fetchForPerson()
+    }
+
+    private func lookAgain() async {
+        guard !asking else { return }
+        await fetch()
+    }
+
+    private func fetchForPerson() async {
+        askedByPerson = true
+        defer { askedByPerson = false }
         await fetch()
     }
 

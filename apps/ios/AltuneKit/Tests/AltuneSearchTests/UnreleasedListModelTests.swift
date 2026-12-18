@@ -171,6 +171,44 @@ struct UnreleasedListModelTests {
         #expect(await unreleasedCalls().count == 2)
     }
 
+    @Test("a retry after a failure shows as loading, with the error put away, while it is asked")
+    func retryShowsWorking() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .failure(.offline))
+        await model.load()
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+        await rig.detail.set(unreleased: .success(found([leak("a")])))
+
+        let retrying = Task { await model.retry() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+
+        #expect(model.isLoading)
+        #expect(model.failure == nil)
+        await gate.open()
+        await retrying.value
+        #expect(!model.isLoading)
+        #expect(model.rows.map(\.id) == ["a"])
+    }
+
+    @Test("check again shows as loading while it is asked")
+    func checkAgainShowsWorking() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+
+        let checking = Task { await model.checkAgain() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+
+        #expect(model.isLoading)
+        await gate.open()
+        await checking.value
+        #expect(!model.isLoading)
+        model.stop()
+    }
+
     @Test("an answer for a text that was replaced is not shown")
     func ignoresStaleAnswers() async throws {
         let model = try await makeModel()
