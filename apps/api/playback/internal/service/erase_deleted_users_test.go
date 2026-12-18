@@ -44,8 +44,7 @@ func (silentSweepMetrics) OwnerScanTimedOut()   {}
 func (silentSweepMetrics) RetryOwnerDropped()   {}
 
 type identityStore struct {
-	queue *memory.QueueStateRepo
-	live  map[uuid.UUID]bool
+	*memory.DeletedIdentityRepo
 	err   error
 	scans []ids.UserId
 
@@ -53,11 +52,9 @@ type identityStore struct {
 }
 
 func newIdentityStore(queue *memory.QueueStateRepo) *identityStore {
-	return &identityStore{queue: queue, live: map[uuid.UUID]bool{}}
-}
-
-func (s *identityStore) deleteAccount(userId ids.UserId) {
-	delete(s.live, userId.UUID())
+	identities := &identityStore{DeletedIdentityRepo: memory.NewDeletedIdentityRepo(queue)}
+	identities.Register(testUser())
+	return identities
 }
 
 func (s *identityStore) ListOwnersWithoutIdentity(ctx context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error) {
@@ -69,30 +66,7 @@ func (s *identityStore) ListOwnersWithoutIdentity(ctx context.Context, after ids
 	if s.err != nil {
 		return ports.OwnerScanPage{}, s.err
 	}
-	if window <= 0 {
-		return ports.OwnerScanPage{}, fmt.Errorf("window must be positive, got %d", window)
-	}
-	var keys []uuid.UUID
-	for _, owner := range s.queue.UserIds() {
-		id := owner.UUID()
-		if bytes.Compare(id[:], afterKey(after)) > 0 {
-			keys = append(keys, id)
-		}
-	}
-	slices.SortFunc(keys, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
-	page := ports.OwnerScanPage{Next: after, Done: len(keys) < window}
-	for _, id := range keys[:min(window, len(keys))] {
-		page.Next = ids.NewUserId(id)
-		if !s.live[id] {
-			page.Orphaned = append(page.Orphaned, page.Next)
-		}
-	}
-	return page, nil
-}
-
-func afterKey(after ids.UserId) []byte {
-	key := after.UUID()
-	return key[:]
+	return errtest.SurfaceValue(s.DeletedIdentityRepo.ListOwnersWithoutIdentity(ctx, after, window))
 }
 
 func saveQueueOf(t *testing.T, svc *service.QueueService, identities *identityStore, sourceId string) ids.UserId {
@@ -106,7 +80,7 @@ func saveQueueOf(t *testing.T, svc *service.QueueService, identities *identitySt
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	identities.live[user.UUID()] = true
+	identities.Register(user)
 	return user
 }
 
@@ -130,7 +104,7 @@ func TestErasureSweeper_ErasesTheQueueStateOfADeletedAccount(t *testing.T) {
 	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
 	deleted := saveQueueOf(t, svc, identities, "search:mac demarco")
 	stillRegistered := saveQueueOf(t, svc, identities, "search:pino daniele")
-	identities.deleteAccount(deleted)
+	identities.Delete(deleted)
 
 	forgotten, err := newSweep(t, repo, identities).Execute(t.Context())
 	if err != nil {
@@ -154,7 +128,7 @@ func TestErasureSweeper_LeavesTheSelfServiceAuditRecord(t *testing.T) {
 	identities := newIdentityStore(repo)
 	const privateSourceId = "search:mac demarco"
 	deleted := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, privateSourceId)
-	identities.deleteAccount(deleted)
+	identities.Delete(deleted)
 
 	if _, err := newSweep(t, repo, identities).Execute(t.Context()); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -215,7 +189,7 @@ func TestErasureSweeper_FailedErasureStopsTheRun(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	deleted := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, "search:mac demarco")
-	identities.deleteAccount(deleted)
+	identities.Delete(deleted)
 	dbDown := errors.New("connection refused")
 	svc := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, &undeletableQueueRepo{Err: dbDown}, &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
 
@@ -344,7 +318,7 @@ func deletedOwnersInKeyOrder(t *testing.T, svc *service.QueueService, identities
 	var owners []ids.UserId
 	for range n {
 		owner := saveQueueOf(t, svc, identities, "search:pino daniele")
-		identities.deleteAccount(owner)
+		identities.Delete(owner)
 		owners = append(owners, owner)
 	}
 	slices.SortFunc(owners, func(a, b ids.UserId) int {
@@ -415,7 +389,7 @@ func liveOwnerWithKey(t *testing.T, svc *service.QueueService, identities *ident
 	if err := svc.Save(t.Context(), owner, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a")}, RepeatMode: domain.RepeatOff}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	identities.live[owner.UUID()] = true
+	identities.Register(owner)
 }
 
 func TestErasureSweeper_RunStopsAtItsErasureCapAndResumes(t *testing.T) {
@@ -610,7 +584,7 @@ func TestErasureSweeper_ErasedAccountsAreCounted(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	user := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, "search:x")
-	identities.deleteAccount(user)
+	identities.Delete(user)
 	spy := &sweepMetricsSpy{}
 	svc := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
 
@@ -668,7 +642,7 @@ func TestErasureSweeper_ReapFailureDoesNotStopTheErasure(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	identities := newIdentityStore(repo)
 	deleted := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, "search:x")
-	identities.deleteAccount(deleted)
+	identities.Delete(deleted)
 	dbDown := errors.New("connection refused")
 	svc := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: &reaperSpy{err: dbDown}, RunBudget: sweepRunBudget})
 
@@ -724,7 +698,7 @@ func TestErasureSweeper_AuditRecordNamesTheSweepTrigger(t *testing.T) {
 	identities := newIdentityStore(repo)
 	const privateSourceId = "search:mac demarco"
 	deleted := saveQueueOf(t, newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), identities, privateSourceId)
-	identities.deleteAccount(deleted)
+	identities.Delete(deleted)
 
 	if _, err := newSweep(t, repo, identities).Execute(t.Context()); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -744,7 +718,7 @@ func TestErasureSweeper_AuditRecordNamesTheSweepTrigger(t *testing.T) {
 
 func TestNewErasureSweeper_RefusesAMissingCollaboratorOrBudget(t *testing.T) {
 	complete := service.ErasureSweeperDeps{
-		Identities: &identityStore{queue: memory.NewQueueStateRepo(clock.Now), live: map[uuid.UUID]bool{}},
+		Identities: newIdentityStore(memory.NewQueueStateRepo(clock.Now)),
 		Queues:     newQueueService(t, memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, clock.Now),
 		Metrics:    silentSweepMetrics{},
 		Reaper:     silentCleaner{},
