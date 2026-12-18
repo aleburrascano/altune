@@ -16,7 +16,7 @@ struct UnreleasedQueryTests {
 
         let query = UnreleasedQuery.normalized(raw).unicodeScalars
 
-        #expect(query.count == min(trimmed.count, UnreleasedQuery.maximumLength))
+        #expect(query.count == min(trimmed.count, UnreleasedQuery.maximumCodePoints))
         #expect(trimmed.starts(with: query))
     }
 }

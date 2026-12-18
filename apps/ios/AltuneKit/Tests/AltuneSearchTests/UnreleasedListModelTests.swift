@@ -98,7 +98,7 @@ struct UnreleasedListModelTests {
     func capsTheQuery() {
         let long = String(repeating: "a", count: 300)
 
-        #expect(UnreleasedQuery.normalized(long).count == UnreleasedQuery.maximumLength)
+        #expect(UnreleasedQuery.normalized(long).count == UnreleasedQuery.maximumCodePoints)
         #expect(UnreleasedQuery.normalized("  x\n") == "x")
         #expect(UnreleasedQuery.emptyText(for: "") == "No playable songs for this artist.")
     }
@@ -109,7 +109,7 @@ struct UnreleasedListModelTests {
 
         #expect(
             UnreleasedQuery.normalized(accented).unicodeScalars.count
-                == UnreleasedQuery.maximumLength)
+                == UnreleasedQuery.maximumCodePoints)
     }
 
     @Test("a new text shows as loading while it is asked, and the old list stays meanwhile")

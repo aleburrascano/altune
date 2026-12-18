@@ -23,14 +23,14 @@ public struct EnrichmentLookup: Equatable, Sendable {
 }
 
 public struct Enrichment: Equatable, Sendable {
-    public static let none = Enrichment(releaseYear: nil, deezerGuests: [])
+    public static let none = Enrichment(releaseYear: nil, lookedUpGuests: [])
 
     package let releaseYear: Int?
-    package let deezerGuests: [String]
+    package let lookedUpGuests: [String]
 
-    package init(releaseYear: Int?, deezerGuests: [String]) {
+    package init(releaseYear: Int?, lookedUpGuests: [String]) {
         self.releaseYear = releaseYear
-        self.deezerGuests = deezerGuests
+        self.lookedUpGuests = lookedUpGuests
     }
 
     public func year(of hit: Hit) -> Int? {
@@ -38,7 +38,7 @@ public struct Enrichment: Equatable, Sendable {
     }
 
     public func guests(of hit: Hit) -> [String] {
-        hit.featuredArtists.isEmpty ? deezerGuests : hit.featuredArtists
+        hit.featuredArtists.isEmpty ? lookedUpGuests : hit.featuredArtists
     }
 }
 

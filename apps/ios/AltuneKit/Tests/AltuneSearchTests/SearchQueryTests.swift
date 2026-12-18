@@ -103,7 +103,7 @@ struct SearchQueryTests {
         let words = committed.split(separator: " ")
         let collapsed = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
 
-        #expect(committed.unicodeScalars.count <= SearchQuery.maximumLength)
+        #expect(committed.unicodeScalars.count <= SearchQuery.maximumCodePoints)
         #expect(words.count <= SearchQuery.maximumWords)
         #expect(!committed.contains("  "))
         #expect(committed.trimmingCharacters(in: .whitespacesAndNewlines) == committed)

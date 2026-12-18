@@ -108,7 +108,7 @@ public final class RowActions {
         }
         errors.set(.favoriteList, nil)
         let adding = !isFavorite(hit)
-        apply(hit, adding: adding)
+        adding ? showAdded(hit) : showRemoved(hit)
         do throws(RequestFailure) {
             let ref = FavoriteRef(
                 kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
@@ -116,11 +116,11 @@ public final class RowActions {
             if !adding {
                 try await favorites.remove(ref)
             } else if try await favorites.add(ref) == .full {
-                apply(hit, adding: false)
+                showRemoved(hit)
                 errors.set(.favorite(key), Strings.Search.Favorite.Full.failed)
             }
         } catch {
-            apply(hit, adding: !adding)
+            adding ? showRemoved(hit) : showAdded(hit)
             errors.set(.favorite(key), Self.message(error, Strings.Search.Favorite.failed(reason:)))
         }
         if let failure = await fetchFavorites() { signals.report(.readFavorites, failure) }
@@ -207,18 +207,19 @@ public final class RowActions {
         }
     }
 
-    private func apply(_ hit: Hit, adding: Bool) {
-        var entries = (favoriteEntries ?? []).filter { $0.key != hit.favoriteKey }
-        if adding {
-            entries.append(
-                FavoriteEntry(
-                    key: hit.favoriteKey,
-                    kind: hit.kind,
-                    title: hit.title,
-                    subtitle: hit.subtitle,
-                    imageURL: hit.imageURL))
-        }
-        favoriteEntries = entries
+    private func showAdded(_ hit: Hit) {
+        showRemoved(hit)
+        favoriteEntries?.append(
+            FavoriteEntry(
+                key: hit.favoriteKey,
+                kind: hit.kind,
+                title: hit.title,
+                subtitle: hit.subtitle,
+                imageURL: hit.imageURL))
+    }
+
+    private func showRemoved(_ hit: Hit) {
+        favoriteEntries = (favoriteEntries ?? []).filter { $0.key != hit.favoriteKey }
     }
 
     private static func message(_ outcome: RetryOutcome) -> String? {

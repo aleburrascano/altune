@@ -139,7 +139,7 @@ struct CoreTests {
         let target = try #require(DetailTarget(hit: hit))
 
         #expect(target.query.split(separator: " ").count == SearchQuery.maximumWords)
-        #expect(target.query.unicodeScalars.count <= SearchQuery.maximumLength)
+        #expect(target.query.unicodeScalars.count <= SearchQuery.maximumCodePoints)
     }
 
     @Test("a new track from a hit keeps every field the server gave and caps the sources")

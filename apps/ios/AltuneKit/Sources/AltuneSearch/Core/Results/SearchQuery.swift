@@ -3,7 +3,7 @@ import Foundation
 
 public enum SearchQuery {
     package static let minimumLength = 2
-    package static let maximumLength = 200
+    package static let maximumCodePoints = 200
     package static let maximumWords = 32
     package static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
 
@@ -12,7 +12,7 @@ public enum SearchQuery {
     }
 
     public static func committable(_ raw: String) -> String {
-        let scalars = firstWords(of: raw).unicodeScalars.prefix(maximumLength)
+        let scalars = firstWords(of: raw).unicodeScalars.prefix(maximumCodePoints)
         return String(String.UnicodeScalarView(scalars))
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")

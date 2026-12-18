@@ -29,7 +29,7 @@ public final class EnrichmentModel {
             signals.report(.readGuests, about: about, failure)
         }
         enrichment = Enrichment(
-            releaseYear: try? yearRead.get(), deezerGuests: (try? guestsRead.get()) ?? [])
+            releaseYear: try? yearRead.get(), lookedUpGuests: (try? guestsRead.get()) ?? [])
     }
 }
 

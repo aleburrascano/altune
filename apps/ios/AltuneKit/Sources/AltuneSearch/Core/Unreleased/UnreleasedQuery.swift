@@ -2,7 +2,7 @@ import AltuneStrings
 import Foundation
 
 package enum UnreleasedQuery {
-    package static let maximumLength = 200
+    package static let maximumCodePoints = 200
     package static let railLimit = 20
     package static let searchDebounceSeconds: TimeInterval = 0.25
     package static let pendingPollSeconds: TimeInterval = 10
@@ -11,7 +11,7 @@ package enum UnreleasedQuery {
 
     package static func normalized(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maximumLength)))
+        return String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maximumCodePoints)))
     }
 
     public static func emptyText(for query: String) -> String {

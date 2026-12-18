@@ -11,7 +11,7 @@ struct EnrichmentCoreTests {
     func year() {
         let hit = Hit(kind: .track, title: "x", year: 2001)
 
-        #expect(Enrichment(releaseYear: 1999, deezerGuests: []).year(of: hit) == 1999)
+        #expect(Enrichment(releaseYear: 1999, lookedUpGuests: []).year(of: hit) == 1999)
         #expect(Enrichment.none.year(of: hit) == 2001)
         #expect(Enrichment.none.year(of: Hit(kind: .track, title: "x")) == nil)
     }
@@ -20,7 +20,7 @@ struct EnrichmentCoreTests {
     func guests() {
         let own = Hit(kind: .track, title: "x", featuredArtists: ["Own"])
         let bare = Hit(kind: .track, title: "x")
-        let deezer = Enrichment(releaseYear: nil, deezerGuests: ["Pharrell", "Nile"])
+        let deezer = Enrichment(releaseYear: nil, lookedUpGuests: ["Pharrell", "Nile"])
 
         #expect(deezer.guests(of: own) == ["Own"])
         #expect(deezer.guests(of: bare) == ["Pharrell", "Nile"])
@@ -32,7 +32,7 @@ struct EnrichmentCoreTests {
         let hit = Hit(
             kind: .track, title: "Get Lucky", subtitle: "Daft Punk", year: 2013,
             durationSeconds: 369, album: "RAM", genre: "Disco")
-        let enrichment = Enrichment(releaseYear: 2014, deezerGuests: ["Pharrell"])
+        let enrichment = Enrichment(releaseYear: 2014, lookedUpGuests: ["Pharrell"])
 
         let facts = hit.facts(enrichment: enrichment).map { "\($0.label): \($0.value)" }
 
@@ -49,8 +49,8 @@ struct EnrichmentCoreTests {
     )
     func albumLineYear() {
         let album = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk", year: 2001)
-        let corrected = Enrichment(releaseYear: 2002, deezerGuests: [])
-        let silent = Enrichment(releaseYear: nil, deezerGuests: [])
+        let corrected = Enrichment(releaseYear: 2002, lookedUpGuests: [])
+        let silent = Enrichment(releaseYear: nil, lookedUpGuests: [])
         let yearless = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk")
 
         #expect(album.line(enrichment: corrected) == "Album · Daft Punk · 2002")
@@ -93,7 +93,8 @@ struct EnrichmentModelTests {
         await model.load()
 
         #expect(
-            model.enrichment.enrichment == Enrichment(releaseYear: 2004, deezerGuests: ["Pharrell"])
+            model.enrichment.enrichment
+                == Enrichment(releaseYear: 2004, lookedUpGuests: ["Pharrell"])
         )
         let lookup = EnrichmentLookup(
             kind: .track, title: "Song t1", subtitle: "Daft Punk", mbid: nil)
