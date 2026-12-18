@@ -2393,7 +2393,13 @@ kbd {
 }
 
 .sx-recent .icon {
+  flex-shrink: 0;
   color: var(--color-text-secondary);
+}
+
+.sx-recent-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sx-results-head {

@@ -74,7 +74,7 @@ export function RecentSearches({
                 }}
               >
                 <Icon name="recent" size={ICON_PX} />
-                <span className="ellipsis">{item.query}</span>
+                <span className="sx-recent-text">{item.query}</span>
               </ActionButton>
             </li>
           ))}
