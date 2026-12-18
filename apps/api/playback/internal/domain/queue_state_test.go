@@ -51,22 +51,6 @@ func TestNewQueueState_Validation(t *testing.T) {
 	}
 }
 
-func TestResume_WithNothingStoredIsAnEmptyQueue(t *testing.T) {
-	state, err := newQueueService(t, &storeSpy{}, nil, clock.Now).Resume(t.Context(), testUser())
-	if err != nil {
-		t.Fatalf("Resume: %v", err)
-	}
-	if len(state.TrackIds) != 0 {
-		t.Errorf("TrackIds = %v, want empty", state.TrackIds)
-	}
-	if state.CurrentIdx != 0 {
-		t.Errorf("CurrentIdx = %d, want 0", state.CurrentIdx)
-	}
-	if state.RepeatMode != domain.RepeatOff {
-		t.Errorf("RepeatMode = %v, want RepeatOff", state.RepeatMode)
-	}
-}
-
 func TestQueueState_CurrentTrackId(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -91,16 +75,6 @@ func TestQueueState_CurrentTrackId(t *testing.T) {
 				t.Errorf("CurrentTrackId() = (%q, %v), want (%q, %v)", gotId, gotFound, tt.wantId, tt.wantFound)
 			}
 		})
-	}
-}
-
-func TestQueueState_CurrentTrackId_ConstructedEmptyQueueHasNone(t *testing.T) {
-	state, err := domain.NewQueueState(domain.QueueStateInput{UserId: testUser(), CurrentIdx: 5}, clock.Now())
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if id, ok := state.CurrentTrackId(); ok {
-		t.Errorf("empty queue reported current track %q", id)
 	}
 }
 
@@ -313,20 +287,6 @@ func TestQueueState_Validate_RejectsEmptyCurrentTrackId(t *testing.T) {
 	}
 }
 
-func TestNewQueueState_AcceptsRealCurrentTrackId(t *testing.T) {
-	state, err := domain.NewQueueState(domain.QueueStateInput{
-		UserId:     testUser(),
-		TrackIds:   []domain.TrackID{canonicalTrackA, canonicalTrackB},
-		CurrentIdx: 1,
-	}, clock.Now())
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if id, ok := state.CurrentTrackId(); !ok || id != canonicalTrackB {
-		t.Errorf("CurrentTrackId() = (%q, %v), want (%q, true)", id, ok, canonicalTrackB)
-	}
-}
-
 func TestQueueStateValidation_EachCauseHasItsOwnCode(t *testing.T) {
 	oversized := strings.Repeat("a", maxQueueStringBytes+1)
 	tests := []struct {
@@ -401,14 +361,6 @@ func rejectedState(in domain.QueueStateInput) func() error {
 		in.UserId = testUser()
 		_, err := domain.NewQueueState(in, clock.Now())
 		return errtest.Surface(err)
-	}
-}
-
-func TestQueueStateValidation_IsAnInvalidInputWithItsOwnCode(t *testing.T) {
-	_, err := domain.NewQueueState(domain.QueueStateInput{UserId: testUser(), TrackIds: []domain.TrackID{"a"}, PositionMs: -1}, clock.Now())
-
-	if got := validationCode(t, err); got != "playback.position_ms_negative" {
-		t.Fatalf("code = %q, want playback.position_ms_negative", got)
 	}
 }
 

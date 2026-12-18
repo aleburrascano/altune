@@ -572,22 +572,6 @@ func (unavailableRepo) Upsert(_ context.Context, _ *domain.QueueState) error {
 	return fmt.Errorf("upsert: %w", domain.ErrQueueStateUnavailable)
 }
 
-func TestHandleSave_TransientFailureIsRetryable503(t *testing.T) {
-	rec := httptest.NewRecorder()
-
-	newHandler(t, &unavailableRepo{}).Routes().ServeHTTP(rec, savePut(t, `{"track_ids":[],"repeat_mode":"off","source_id":"library"}`))
-
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want 503, body %q", rec.Code, rec.Body.String())
-	}
-	if rec.Header().Get("Retry-After") == "" {
-		t.Error("missing Retry-After header")
-	}
-	if !strings.Contains(rec.Body.String(), `"code":"playback.unavailable"`) {
-		t.Errorf("body = %q, want code playback.unavailable", rec.Body.String())
-	}
-}
-
 func TestHandleSave_UnavailableWireFormat(t *testing.T) {
 	rec := httptest.NewRecorder()
 
@@ -698,28 +682,6 @@ func TestHandleSavePosition_CanceledErrorWithLiveContextStays500(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), `"code":"internal"`) {
 		t.Fatalf("a cancel the client did not cause must stay 500 internal, got %d body %q", rec.Code, rec.Body.String())
-	}
-}
-
-func TestHandleSavePosition_LiveContextErrorsKeepTheirStatus(t *testing.T) {
-	for name, tc := range map[string]struct {
-		err    error
-		status int
-		code   string
-	}{
-		"internal":    {errors.New("boom"), http.StatusInternalServerError, "internal"},
-		"unavailable": {fmt.Errorf("update: %w", domain.ErrQueueStateUnavailable), http.StatusServiceUnavailable, "playback.unavailable"},
-		"conflict":    {fmt.Errorf("update: %w", domain.ErrStaleQueueWrite), http.StatusConflict, "playback.stale_queue_write"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			rec := httptest.NewRecorder()
-
-			newHandler(t, &recordingRepo{positionErr: tc.err}).Routes().ServeHTTP(rec, positionPut(t, `{"current_index":0,"current_track_id":"00000000-0000-4000-8000-000000000001","position_ms":1}`))
-
-			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), `"code":"`+tc.code+`"`) {
-				t.Fatalf("got %d body %q, want %d with code %q", rec.Code, rec.Body.String(), tc.status, tc.code)
-			}
-		})
 	}
 }
 

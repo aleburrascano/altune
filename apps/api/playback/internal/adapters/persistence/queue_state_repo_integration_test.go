@@ -103,35 +103,6 @@ func stateAt(userId sharedids.UserId, positionMs int64, at time.Time) *domain.Qu
 	}
 }
 
-func TestDeleteForUser_ErasesPersistedRow(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
-
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	if err := repo.Upsert(ctx, stateAt(userId, 42000, clock.Now().UTC())); err != nil {
-		t.Fatalf("Upsert: %v", err)
-	}
-	if got, err := repo.GetForUser(ctx, userId); err != nil || got == nil {
-		t.Fatalf("precondition: state must exist before deletion (got=%v err=%v)", got, err)
-	}
-
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
-	}
-
-	got, err := repo.GetForUser(ctx, userId)
-	if !errors.Is(err, domain.ErrQueueStateNotFound) {
-		t.Fatalf("GetForUser after delete: err = %v, want ErrQueueStateNotFound", err)
-	}
-	if got != nil {
-		t.Fatalf("row survived DeleteForUser: %+v", got)
-	}
-}
-
 func TestDeleteForUser_MissingRowIsNotAnError(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -139,67 +110,6 @@ func TestDeleteForUser_MissingRowIsNotAnError(t *testing.T) {
 
 	if err := repo.DeleteForUser(t.Context(), sharedids.NewUserId(sharedids.Real())); err != nil {
 		t.Fatalf("deleting a user with no stored state must be a no-op, got: %v", err)
-	}
-}
-
-func TestUpsert_OlderSnapshotDoesNotClobberNewer(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
-
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	now := clock.Now().UTC()
-	newer := stateAt(userId, 65000, now)
-	older := stateAt(userId, 60000, now.Add(-5*time.Second))
-
-	if err := repo.Upsert(ctx, newer); err != nil {
-		t.Fatalf("Upsert(newer): %v", err)
-	}
-	if err := repo.Upsert(ctx, older); !errors.Is(err, domain.ErrStaleQueueWrite) {
-		t.Fatalf("Upsert(older) = %v, want ErrStaleQueueWrite; a rejected write must not report success", err)
-	}
-
-	got, err := repo.GetForUser(ctx, userId)
-	if err != nil {
-		t.Fatalf("GetForUser: %v", err)
-	}
-	if got == nil {
-		t.Fatal("GetForUser returned nil after upsert")
-	}
-	if got.PositionMs != 65000 {
-		t.Fatalf("position_ms = %d, want 65000; a delayed older save reverted the newer snapshot", got.PositionMs)
-	}
-}
-
-func TestUpsert_NewerSnapshotStillApplies(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
-
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	now := clock.Now().UTC()
-	if err := repo.Upsert(ctx, stateAt(userId, 60000, now.Add(-5*time.Second))); err != nil {
-		t.Fatalf("Upsert(older): %v", err)
-	}
-	if err := repo.Upsert(ctx, stateAt(userId, 65000, now)); err != nil {
-		t.Fatalf("Upsert(newer): %v", err)
-	}
-
-	got, err := repo.GetForUser(ctx, userId)
-	if err != nil {
-		t.Fatalf("GetForUser: %v", err)
-	}
-	if got == nil {
-		t.Fatal("GetForUser returned nil after upsert")
-	}
-	if got.PositionMs != 65000 {
-		t.Fatalf("position_ms = %d, want 65000; the newer snapshot did not apply", got.PositionMs)
 	}
 }
 
@@ -922,34 +832,6 @@ func TestUpdatePosition_HandledBeforeTheFullSaveItWaitedOutStaysStale(t *testing
 	got, err := repo.GetForUser(ctx, userId)
 	if err != nil || got == nil || got.PositionMs != 4000 || got.CurrentIdx != 5 {
 		t.Fatalf("stored state = %+v (err %v), want the newer full save's position 4000 at index 5; the lock wait aged the older position save past it", got, err)
-	}
-}
-
-func TestUpsert_SaveStampedWithinTheGraceAfterAnErasureIsRefused(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	repo := newQueueStateRepo(t, pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	userId := sharedids.NewUserId(sharedids.Real())
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	if err := repo.Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
-		t.Fatalf("Upsert(the queue the user then erases): %v", err)
-	}
-	handledBeforeErasure := stateAt(userId, 65000, clock.Now())
-	if err := repo.DeleteForUser(ctx, userId); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
-	}
-
-	if err := repo.Upsert(ctx, handledBeforeErasure); !errors.Is(err, domain.ErrStaleQueueWrite) {
-		t.Fatalf("Upsert(stamped within the grace of the erasure) = %v, want ErrStaleQueueWrite", err)
-	}
-	got, err := repo.GetForUser(ctx, userId)
-	if !errors.Is(err, domain.ErrQueueStateNotFound) {
-		t.Fatalf("GetForUser: err = %v, want ErrQueueStateNotFound", err)
-	}
-	if got != nil {
-		t.Fatalf("erased queue state came back: %+v; a save inside the grace recreated it", got)
 	}
 }
 

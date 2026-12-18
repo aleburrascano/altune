@@ -55,6 +55,9 @@ func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
 	if view.CurrentTrack.Id != trkId("y") || view.CurrentTrack.Title != "Track Y" {
 		t.Errorf("wrong current track embedded: %+v", view.CurrentTrack)
 	}
+	if view.CurrentTrackUnavailable {
+		t.Error("a successful lookup must not mark the current track unavailable")
+	}
 }
 
 func TestQueueService_ResumeView_UnknownTrackOmitsCurrentTrackWithoutFailing(t *testing.T) {
@@ -537,7 +540,8 @@ func corruptStoredRow() error {
 }
 
 func TestQueueService_Resume_CorruptStoredRowFallsBackToEmpty(t *testing.T) {
-	svc := newQueueService(t, &failingQueueRepo{err: corruptStoredRow()}, &fakeNowPlaying{}, clock.Now)
+	stamp := time.Date(2026, 11, 25, 9, 30, 0, 0, time.UTC)
+	svc := newQueueService(t, &failingQueueRepo{err: corruptStoredRow()}, &fakeNowPlaying{}, func() time.Time { return stamp })
 	user := testUser()
 
 	state, err := svc.Resume(t.Context(), user)
@@ -545,17 +549,7 @@ func TestQueueService_Resume_CorruptStoredRowFallsBackToEmpty(t *testing.T) {
 		t.Fatalf("corrupt stored row must degrade to an empty queue, got error: %v", err)
 	}
 	if state == nil || len(state.TrackIds) != 0 || state.UserId != user {
-		t.Errorf("expected empty queue state for the user, got %+v", state)
-	}
-}
-
-func TestQueueService_Resume_CorruptStoredRowIsStampedWithTheInjectedClock(t *testing.T) {
-	stamp := time.Date(2026, 11, 25, 9, 30, 0, 0, time.UTC)
-	svc := newQueueService(t, &failingQueueRepo{err: corruptStoredRow()}, &fakeNowPlaying{}, func() time.Time { return stamp })
-
-	state, err := svc.Resume(t.Context(), testUser())
-	if err != nil {
-		t.Fatalf("corrupt stored row must degrade to an empty queue, got error: %v", err)
+		t.Fatalf("expected empty queue state for the user, got %+v", state)
 	}
 	if !state.UpdatedAt.Equal(stamp) {
 		t.Errorf("empty state UpdatedAt = %v, want the injected clock's %v", state.UpdatedAt, stamp)
@@ -580,43 +574,5 @@ func TestQueueService_Resume_InfrastructureErrorStillFails(t *testing.T) {
 
 	if _, err := svc.Resume(t.Context(), testUser()); !errors.Is(err, dbDown) {
 		t.Fatalf("non-corruption repo errors must still propagate, got %v", err)
-	}
-}
-
-type countingNowPlaying struct {
-	calls int
-}
-
-func (c *countingNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
-	c.calls++
-	id, err := ids.ParseTrackId(string(trackId))
-	if err != nil {
-		return nil, fmt.Errorf("parse the fake's track id: %w", err)
-	}
-	return &ports.NowPlayingTrack{Id: id, Title: "Track " + string(trackId)}, nil
-}
-
-func TestQueueService_ResumeView_LooksUpTheNowPlayingTrackWhilePlaying(t *testing.T) {
-	reader := &countingNowPlaying{}
-	svc := newQueueService(t, memory.NewQueueStateRepo(clock.Now), reader, clock.Now)
-	user := testUser()
-	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
-		TrackIds: []domain.TrackID{trk("x"), trk("y")}, CurrentIdx: 1, RepeatMode: "off",
-	}); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-
-	view, err := svc.ResumeView(t.Context(), user)
-	if err != nil {
-		t.Fatalf("resume: %v", err)
-	}
-	if reader.calls != 1 {
-		t.Errorf("nowPlaying.Lookup calls = %d, want 1 while a track is playing", reader.calls)
-	}
-	if view.CurrentTrack == nil || view.CurrentTrack.Id != trkId("y") {
-		t.Errorf("current track = %+v, want the playing track %s embedded", view.CurrentTrack, trk("y"))
-	}
-	if view.CurrentTrackUnavailable {
-		t.Error("a successful lookup must not mark the current track unavailable")
 	}
 }

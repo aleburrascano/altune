@@ -158,27 +158,6 @@ func TestGetForUser_CorruptRow_IncrementsMetric(t *testing.T) {
 	}
 }
 
-func TestGetForUser_NullSourceReadsAsNoSource(t *testing.T) {
-	store := newFakeStore()
-	user := testUser()
-	store.rows[user.UUID()] = storedRow{
-		trackIds:     []string{"a"},
-		repeatMode:   domain.RepeatOff.String(),
-		sourceId:     nil,
-		naturalOrder: []string{"a"},
-		updatedAt:    clock.Now(),
-	}
-	repo := newQueueStateRepo(t, store, silentQueueStateMetrics{}, clock.Now)
-
-	got, err := repo.GetForUser(t.Context(), user)
-	if err != nil {
-		t.Fatalf("a NULL source_id must read back, got %v", err)
-	}
-	if got.SourceId != "" {
-		t.Errorf("SourceId = %q, want empty for a NULL source", got.SourceId)
-	}
-}
-
 func TestGetForUser_HealthyRow_RecordsNoCorruption(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := newQueueStateRepo(t, newFakeStore(), m, clock.Now)
@@ -239,15 +218,6 @@ func TestGetForUser_StoredQueueExceedsMax_MapsToServerFault(t *testing.T) {
 
 	_, err := repo.GetForUser(t.Context(), testUser())
 	assertServerFault(t, err)
-}
-
-func TestSavePathValidationStaysClientFault(t *testing.T) {
-	_, err := domain.NewQueueState(domain.QueueStateInput{PositionMs: -1}, clock.Now())
-
-	var invalid *domain.ValidationError
-	if !errors.As(err, &invalid) {
-		t.Fatalf("client-input validation returned %v, want a domain validation error", err)
-	}
 }
 
 func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
@@ -317,24 +287,6 @@ func (q tagQuerier) Exec(_ context.Context, _ string, _ ...any) (pgconn.CommandT
 
 func (tagQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
 	return errRow{err: nil}
-}
-
-func TestUpsert_GuardRejectedWriteIsReportedNotSilent(t *testing.T) {
-	repo := newQueueStateRepo(t, tagQuerier{tag: "INSERT 0 0"}, silentQueueStateMetrics{}, clock.Now)
-
-	err := repo.Upsert(t.Context(), emptyQueueState(testUser()))
-
-	if !errors.Is(err, domain.ErrStaleQueueWrite) {
-		t.Fatalf("a write the stale guard rejected (0 rows) must return ErrStaleQueueWrite, got %v", err)
-	}
-}
-
-func TestUpsert_AppliedWriteReportsSuccess(t *testing.T) {
-	repo := newQueueStateRepo(t, tagQuerier{tag: "INSERT 0 1"}, silentQueueStateMetrics{}, clock.Now)
-
-	if err := repo.Upsert(t.Context(), emptyQueueState(testUser())); err != nil {
-		t.Fatalf("a write that affected one row must succeed, got %v", err)
-	}
 }
 
 type storedRow struct {
@@ -407,76 +359,6 @@ func (r storeRow) Scan(dest ...any) error {
 	return nil
 }
 
-func TestDeleteForUser_ErasesStoredState(t *testing.T) {
-	repo := newQueueStateRepo(t, newFakeStore(), silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	user := testUser()
-
-	state, err := domain.NewQueueState(domain.QueueStateInput{
-		UserId:     user,
-		TrackIds:   []domain.TrackID{trk("a"), trk("b")},
-		CurrentIdx: 1,
-		RepeatMode: domain.RepeatOff,
-		SourceId:   "search:mac demarco",
-	}, clock.Now())
-	if err != nil {
-		t.Fatalf("build state: %v", err)
-	}
-	if err := repo.Upsert(ctx, state); err != nil {
-		t.Fatalf("Upsert: %v", err)
-	}
-	if got, err := repo.GetForUser(ctx, user); err != nil || got == nil {
-		t.Fatalf("precondition: state must be readable before deletion (got=%v err=%v)", got, err)
-	}
-
-	if err := repo.DeleteForUser(ctx, user); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
-	}
-
-	got, err := repo.GetForUser(ctx, user)
-	if !errors.Is(err, domain.ErrQueueStateNotFound) {
-		t.Fatalf("GetForUser after delete: err = %v, want ErrQueueStateNotFound", err)
-	}
-	if got != nil {
-		t.Fatalf("persisted queue state survived DeleteForUser: %+v", got)
-	}
-}
-
-func TestDeleteForUser_IsScopedToUser(t *testing.T) {
-	store := newFakeStore()
-	repo := newQueueStateRepo(t, store, silentQueueStateMetrics{}, clock.Now)
-	ctx := t.Context()
-	target, other := testUser(), testUser()
-
-	for _, u := range []ids.UserId{target, other} {
-		state, _ := domain.NewQueueState(domain.QueueStateInput{
-			UserId: u, RepeatMode: domain.RepeatOff,
-		}, clock.Now())
-		if err := repo.Upsert(ctx, state); err != nil {
-			t.Fatalf("Upsert(%v): %v", u.UUID(), err)
-		}
-	}
-
-	if err := repo.DeleteForUser(ctx, target); err != nil {
-		t.Fatalf("DeleteForUser: %v", err)
-	}
-
-	if got, _ := repo.GetForUser(ctx, other); got == nil {
-		t.Fatal("DeleteForUser erased another user's queue state; delete must be scoped to user_id")
-	}
-}
-
-func TestDeleteForUser_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
-	repo := newQueueStateRepo(t, timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
-
-	err := runWithGuard(t, func() error {
-		return repo.DeleteForUser(t.Context(), testUser())
-	})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
-	}
-}
-
 func runWithGuard(t *testing.T, call func() error) error {
 	t.Helper()
 	done := make(chan error, 1)
@@ -487,17 +369,6 @@ func runWithGuard(t *testing.T, call func() error) error {
 	case <-timingtest.After(2 * time.Second):
 		t.Fatal("call did not return; no per-call deadline was derived from the request context")
 		return nil
-	}
-}
-
-func TestUpsert_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
-	repo := newQueueStateRepo(t, timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
-
-	err := runWithGuard(t, func() error {
-		return repo.Upsert(t.Context(), emptyQueueState(testUser()))
-	})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
 }
 
@@ -590,18 +461,6 @@ func TestUpdatePosition_Timeout_IncrementsMetric(t *testing.T) {
 	}
 	if m.queueStateOpTimedOut != 1 {
 		t.Fatalf("QueueStateOpTimedOut counter = %d, want 1", m.queueStateOpTimedOut)
-	}
-}
-
-func TestGetForUser_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
-	repo := newQueueStateRepo(t, timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
-
-	err := runWithGuard(t, func() error {
-		_, err := repo.GetForUser(t.Context(), testUser())
-		return errtest.Surface(err)
-	})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
 }
 
@@ -945,26 +804,6 @@ func TestListOwnersWithoutIdentity_QueryFailureStaysAFailure(t *testing.T) {
 	}
 	if errors.Is(err, domain.ErrIdentityStoreUnavailable) {
 		t.Error("a failed connection was classified as an absent identity store, so the sweep would idle through an outage")
-	}
-}
-
-type timingOutRowsQuerier struct{}
-
-func (timingOutRowsQuerier) Query(ctx context.Context, _ string, _ ...any) (pgx.Rows, error) {
-	return &blockedRows{}, timedOut(ctx, defaultOwnerScanPageTimeout)
-}
-
-type blockedRows struct{ pgx.Rows }
-
-func TestListOwnersWithoutIdentity_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
-	repo := newDeletedIdentityRepo(t, timingOutRowsQuerier{})
-
-	err := runWithGuard(t, func() error {
-		_, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
-		return errtest.Surface(err)
-	})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
 }
 

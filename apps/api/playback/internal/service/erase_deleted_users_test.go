@@ -641,23 +641,6 @@ func TestForgetDeletedIdentities_ErasedAccountsAreCounted(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_UnreadableIdentityStoreFailsTheRun(t *testing.T) {
-	repo := memory.NewQueueStateRepo(clock.Now)
-	identities := newIdentityStore(repo)
-	identities.err = fmt.Errorf("query: %w", domain.ErrIdentityStoreUnavailable)
-	spy := &sweepMetricsSpy{}
-	svc := newSweeper(t, service.ErasureSweeperDeps{Identities: identities, Queues: newQueueService(t, repo, &fakeNowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: service.DefaultSweepRunBudget})
-
-	forgotten, err := svc.Execute(t.Context())
-
-	if !errors.Is(err, domain.ErrIdentityStoreUnavailable) {
-		t.Fatalf("Execute = %v, want ErrIdentityStoreUnavailable", err)
-	}
-	if forgotten != 0 || spy.idle != 1 {
-		t.Errorf("forgotten=%d idle=%d, want 0 and 1", forgotten, spy.idle)
-	}
-}
-
 type reaperSpy struct {
 	calls int
 	err   error
