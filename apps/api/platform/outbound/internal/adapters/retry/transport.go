@@ -94,7 +94,7 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 		return nil, attemptResult{err: err}, true
 	}
 	resp, err := t.base.RoundTrip(req)
-	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, domain.ErrNonPublicAddr)) {
 		return nil, attemptResult{err: err}, true
 	}
 	if err != nil {

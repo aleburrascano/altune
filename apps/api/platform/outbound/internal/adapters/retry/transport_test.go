@@ -3,6 +3,7 @@ package retry_test
 import (
 	"altune/api/platform/outbound/internal/adapters/pacing"
 	"altune/api/platform/outbound/internal/adapters/retry"
+	"altune/api/platform/outbound/internal/domain"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/resilience"
@@ -374,8 +375,9 @@ func TestTransport_DefaultJitterVariesTheBackoffWithinItsBound(t *testing.T) {
 	}
 }
 
-func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
-	for _, final := range []error{context.DeadlineExceeded, context.Canceled} {
+func TestTransport_NoRetryOnContextDeadlineCancelOrARefusedAddress(t *testing.T) {
+	refusedDial := &net.OpError{Op: "dial", Net: "tcp", Err: domain.ErrNonPublicAddr}
+	for _, final := range []error{context.DeadlineExceeded, context.Canceled, refusedDial} {
 		f := &fakeRT{steps: []fakeStep{{err: final}}}
 
 		resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(getReq(t))
@@ -387,7 +389,7 @@ func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
 			t.Fatalf("err = %v, want %v", err, final)
 		}
 		if f.calls != 1 {
-			t.Errorf("%v: calls = %d, want 1 (budget gone, no further attempts)", final, f.calls)
+			t.Errorf("%v: calls = %d, want 1 (a final answer, no further attempts)", final, f.calls)
 		}
 	}
 }
