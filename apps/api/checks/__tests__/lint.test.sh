@@ -31,5 +31,35 @@ fi
 grep -qF "lint run --config .golangci.strict.yml --allow-serial-runners ./..." "$work/lint.log" 2>/dev/null \
   || { echo "FAIL the pinned golangci-lint did not run the strict lint"; fail=1; }
 
+repo=$work/repo
+mkdir -p "$repo/scripts/check" "$repo/scripts/runner" "$repo/apps/api/scripts" "$repo/apps/api/changed" "$repo/apps/api/unrelated"
+cp "$root/scripts/check/lib.sh" "$repo/scripts/check/"
+cp "$root/scripts/runner/go-tools.sh" "$root/scripts/runner/golangci-cache.sh" "$root/scripts/runner/require-golangci.sh" "$repo/scripts/runner/"
+cp "$root/apps/api/scripts/affected-packages.sh" "$repo/apps/api/scripts/"
+: >"$repo/apps/api/scripts/test-reads"
+printf 'module example.com/api\n\n%s\n' "$(grep '^go ' "$root/apps/api/go.mod")" >"$repo/apps/api/go.mod"
+printf 'package changed\n' >"$repo/apps/api/changed/changed.go"
+printf 'package unrelated\n' >"$repo/apps/api/unrelated/unrelated.go"
+git init -qb main "$repo"
+git -C "$repo" add -A
+git -C "$repo" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false commit -qm base
+
+narrowed_lint() {
+  rm -f "$work/lint.log"
+  out=$(env -u GITHUB_REF CHECK_ROOT="$repo" CHECK_PROJECT=apps/api CHECK_AFFECTED_SINCE=main PATH="$work/pinned:$PATH" bash "$script" 2>&1) && rc=0 || rc=$?
+  linted=$(cat "$work/lint.log" 2>/dev/null || true)
+}
+narrowed_lint
+if [ "$rc" != 0 ] || [ -n "$linted" ] || ! grep -qF "selected: 0 of 2 Go packages" <<<"$out"; then
+  echo "FAIL a change to no Go package lints nothing and says so: exit $rc, linted '$linted', output: $out"
+  fail=1
+fi
+printf 'package changed\n\nconst Added = 1\n' >"$repo/apps/api/changed/changed.go"
+narrowed_lint
+if [ "$rc" != 0 ] || [ "$linted" != "lint run --config .golangci.strict.yml --allow-serial-runners ./changed" ]; then
+  echo "FAIL a narrowed run lints the changed package and no other: exit $rc, linted '$linted', output: $out"
+  fail=1
+fi
+
 [ $fail = 0 ] && echo "lint.test.sh: all cases pass"
 exit $fail

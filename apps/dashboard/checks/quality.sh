@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="dashboard typecheck, lint, bundle budget and the tests a change affects (every test on main)"
 export tiers="ci"
-export inputs="apps/dashboard biome.json sgconfig.yml tools/ast-grep/rules mise.toml scripts/check/mise-run.sh scripts/check/vitest-affected.sh"
+export inputs="apps/dashboard biome.json sgconfig.yml tools/ast-grep/rules mise.toml scripts/check/mise-run.sh scripts/check/ast-grep-tracked.sh scripts/check/vitest-affected.sh"
 export narrowed="1"
 export needs="npm"
 export deps="apps/dashboard"
