@@ -9,6 +9,8 @@ import { searchPath } from '@shared/routes';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const ICON_PX = 18;
+
 export function DiscoverLanding() {
   const navigate = useNavigate();
   const history = useQueryHistory();
@@ -43,15 +45,15 @@ export function DiscoverLanding() {
         />
         <ol className="sx-steps" aria-label={strings.search.start.steps.label}>
           <li>
-            <Icon name="search" size={18} />
+            <Icon name="search" size={ICON_PX} />
             {strings.search.start.steps.find.title}
           </li>
           <li>
-            <Icon name="download" size={18} />
+            <Icon name="download" size={ICON_PX} />
             {strings.search.start.steps.save.title}
           </li>
           <li>
-            <Icon name="play" size={18} />
+            <Icon name="play" size={ICON_PX} />
             {strings.search.start.steps.stream.title}
           </li>
         </ol>
