@@ -33,8 +33,12 @@ export function favoriteRefOfEntry(entry: FavoriteEntry): FavoriteRef {
   };
 }
 
-export function isFavorite(favorites: readonly FavoriteEntry[], hit: Hit): boolean {
-  return hit.favoriteKey !== '' && favorites.some((entry) => entry.key === hit.favoriteKey);
+export function favoriteKeysOf(favorites: readonly FavoriteEntry[]): ReadonlySet<string> {
+  return new Set(favorites.map((entry) => entry.key));
+}
+
+export function isFavorite(favoriteKeys: ReadonlySet<string>, hit: Hit): boolean {
+  return hit.favoriteKey !== '' && favoriteKeys.has(hit.favoriteKey);
 }
 
 export function addFavoriteLabel(title: string): string {

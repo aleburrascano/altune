@@ -2,6 +2,7 @@ import {
   applyFavoriteChange,
   type FavoriteChange,
   favoriteEntryOf,
+  favoriteKeysOf,
   favoriteRefOfEntry,
   isFavorite,
 } from '@features/search/core/favorites';
@@ -14,7 +15,7 @@ import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { failureReason } from '@shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 const NO_KEYS: readonly string[] = [];
 
@@ -97,14 +98,15 @@ export function useFavorites(): FavoritesControl {
   const { change, busy, failed } = useFavoriteChanges(toggleFailureText);
 
   const entries = list.data?.items;
+  const keys = useMemo(() => (entries === undefined ? null : favoriteKeysOf(entries)), [entries]);
   return {
-    isFavorite: (hit) => entries !== undefined && isFavorite(entries, hit),
+    isFavorite: (hit) => keys !== null && isFavorite(keys, hit),
     isBusy: (hit) => busy.includes(hit.favoriteKey),
     toggle: (hit) => {
-      if (entries === undefined || hit.favoriteKey === '') return;
+      if (keys === null || hit.favoriteKey === '') return;
       change.mutate({
         entry: favoriteEntryOf(hit),
-        wanted: isFavorite(entries, hit) ? 'remove' : 'add',
+        wanted: isFavorite(keys, hit) ? 'remove' : 'add',
       });
     },
     failed,
