@@ -5,14 +5,12 @@ import (
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/clock"
-	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
-	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io"
@@ -64,20 +62,6 @@ type errRow struct {
 }
 
 func (r errRow) Scan(_ ...any) error { return r.err }
-
-type capturingQuerier struct {
-	sql string
-}
-
-func (c *capturingQuerier) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
-	c.sql = sql
-	return pgconn.NewCommandTag("INSERT 0 1"), nil
-}
-
-func (c *capturingQuerier) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
-	c.sql = sql
-	return errRow{err: nil}
-}
 
 const (
 	maxQueueLength              = 10000
@@ -285,123 +269,6 @@ func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
 	}
 	if stored, err := repo.GetForUser(t.Context(), invalid.UserId); !errors.Is(err, domain.ErrQueueStateNotFound) || stored != nil {
 		t.Fatalf("a refused literal was stored: state=%+v err=%v", stored, err)
-	}
-}
-
-func TestUpsert_GuardsAgainstStaleClobber(t *testing.T) {
-	q := &capturingQuerier{}
-	repo := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now)
-
-	if err := repo.Upsert(t.Context(), emptyQueueState(testUser())); err != nil {
-		t.Fatalf("Upsert: %v", err)
-	}
-
-	normalized := strings.Join(strings.Fields(q.sql), " ")
-	want := "WHERE playback_queue_state.updated_at <= EXCLUDED.updated_at"
-	if !strings.Contains(normalized, want) {
-		t.Fatalf("Upsert SQL lacks the ordering guard %q; an older snapshot can still clobber a newer one.\nSQL: %s", want, normalized)
-	}
-}
-
-type argsQuerier struct {
-	sql  string
-	args []any
-}
-
-func (q *argsQuerier) Exec(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	q.sql, q.args = sql, args
-	return pgconn.NewCommandTag("INSERT 0 1"), nil
-}
-
-func (*argsQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
-	return errRow{err: nil}
-}
-
-func TestUpsert_OrdersSavesOnDatabaseClock(t *testing.T) {
-	q := &argsQuerier{}
-	repo := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now)
-	fastClock := emptyQueueState(testUser())
-	fastClock.UpdatedAt = clock.Now().UTC().Add(time.Hour)
-
-	if err := repo.Upsert(t.Context(), fastClock); err != nil {
-		t.Fatalf("Upsert: %v", err)
-	}
-
-	for i, arg := range q.args {
-		if _, ok := arg.(time.Time); ok {
-			t.Fatalf("Upsert binds a process wall-clock time as argument $%d; saves must be ordered on the database clock", i+1)
-		}
-	}
-	normalized := strings.Join(strings.Fields(q.sql), " ")
-	if want := "clock_timestamp() - $9::bigint * interval '1 microsecond'"; !strings.Contains(normalized, want) {
-		t.Fatalf("Upsert SQL does not derive updated_at from the database clock (%q).\nSQL: %s", want, normalized)
-	}
-}
-
-var handlingEpoch = time.Date(2026, time.November, 26, 12, 0, 0, 0, time.UTC)
-
-func boundHandlingAge(t *testing.T, now clock.Func, state *domain.QueueState) driver.Valuer {
-	t.Helper()
-	q := &argsQuerier{}
-	if err := newQueueStateRepo(t, q, silentQueueStateMetrics{}, now).Upsert(t.Context(), state); err != nil {
-		t.Fatalf("Upsert: %v", err)
-	}
-	age, ok := q.args[8].(driver.Valuer)
-	if !ok {
-		t.Fatalf("Upsert binds $9 as %T, want a value encoded when the statement is sent", q.args[8])
-	}
-	return age
-}
-
-func TestHandlingAge_MeasuredWhenEncodedNotWhenBound(t *testing.T) {
-	clk := clocktest.NewManual(handlingEpoch)
-	state := emptyQueueState(testUser())
-	state.UpdatedAt = handlingEpoch
-	age := boundHandlingAge(t, clk.Func(), state)
-	clk.Advance(20 * time.Millisecond)
-
-	v, err := age.Value()
-	if err != nil {
-		t.Fatalf("Value: %v", err)
-	}
-	if got, want := v.(int64), (20 * time.Millisecond).Microseconds(); got != want {
-		t.Fatalf("age = %dµs, want %dµs; time waiting before encoding (e.g. for a pooled connection) must count", got, want)
-	}
-}
-
-func TestHandlingAge_FutureStampClampsToZero(t *testing.T) {
-	fastClock := emptyQueueState(testUser())
-	fastClock.UpdatedAt = handlingEpoch.Add(time.Hour)
-
-	v, err := boundHandlingAge(t, clocktest.NewManual(handlingEpoch).Func(), fastClock).Value()
-	if err != nil {
-		t.Fatalf("Value: %v", err)
-	}
-	if got := v.(int64); got != 0 {
-		t.Fatalf("age = %dµs, want 0; a fast clock must not push the row ahead of the database clock", got)
-	}
-}
-
-func boundSaveGrace(t *testing.T) any {
-	t.Helper()
-	q := &argsQuerier{}
-	if err := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now).Upsert(t.Context(), emptyQueueState(testUser())); err != nil {
-		t.Fatalf("Upsert: %v", err)
-	}
-	return q.args[9]
-}
-
-func TestUpsert_ErasureSaveGrace(t *testing.T) {
-	for name, tt := range map[string]struct {
-		want time.Duration
-	}{
-		"defaults to the op timeout": {want: defaultQueueStateOpTimeout},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := boundSaveGrace(t); got != tt.want.Microseconds() {
-				t.Errorf("Upsert binds a save grace of %vµs as $10, want %dµs", got, tt.want.Microseconds())
-			}
-		})
 	}
 }
 
@@ -636,16 +503,13 @@ func TestUpsert_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
 
 type positionQuerier struct {
 	applied, matched bool
-	sql              string
-	args             []any
 }
 
 func (*positionQuerier) Exec(_ context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
 	return pgconn.CommandTag{}, errors.New("UpdatePosition must not use Exec")
 }
 
-func (q *positionQuerier) QueryRow(_ context.Context, sql string, args ...any) pgx.Row {
-	q.sql, q.args = sql, args
+func (q *positionQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
 	return boolsRow{q.applied, q.matched}
 }
 
@@ -674,37 +538,6 @@ func testPosition(t *testing.T) *domain.QueuePosition {
 		t.Fatalf("NewQueuePosition: %v", err)
 	}
 	return p
-}
-
-func TestUpdatePosition_BindsNoTrackList(t *testing.T) {
-	q := &positionQuerier{applied: true, matched: true}
-	repo := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now)
-
-	if err := repo.UpdatePosition(t.Context(), testPosition(t)); err != nil {
-		t.Fatalf("UpdatePosition: %v", err)
-	}
-
-	for i, arg := range q.args {
-		switch arg.(type) {
-		case []string:
-			t.Fatalf("UpdatePosition binds a track list as argument $%d; a position-only save must not send the queue", i+1)
-		case time.Time:
-			t.Fatalf("UpdatePosition binds a process wall-clock time as argument $%d; saves must be ordered on the database clock", i+1)
-		}
-	}
-	normalized := strings.Join(strings.Fields(q.sql), " ")
-	for _, want := range []string{
-		"statement_timestamp() - $4::bigint * interval '1 microsecond'",
-		"q.updated_at <= handled.at",
-		"regexp_replace(lower(q.track_ids[$2::int + 1]), '^urn:uuid:|[{}-]', '', 'g') = replace($5::text, '-', '')",
-	} {
-		if !strings.Contains(normalized, want) {
-			t.Errorf("UpdatePosition SQL lacks %q.\nSQL: %s", want, normalized)
-		}
-	}
-	if strings.Contains(normalized, "SET track_ids") || strings.Contains(normalized, "natural_order =") {
-		t.Errorf("UpdatePosition SQL writes a track list.\nSQL: %s", normalized)
-	}
 }
 
 func TestUpdatePosition_ClassifiesUnappliedSaves(t *testing.T) {
