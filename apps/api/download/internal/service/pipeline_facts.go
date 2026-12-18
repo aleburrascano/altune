@@ -29,10 +29,6 @@ type pipelineFacts struct {
 	floorKbps int
 }
 
-func defaultFacts() pipelineFacts {
-	return pipelineFacts{now: clock.Now}
-}
-
 func (f pipelineFacts) writtenAt() time.Time {
 	return f.now().UTC()
 }

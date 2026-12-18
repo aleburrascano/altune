@@ -3020,7 +3020,7 @@ func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverC
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	acq := &committingUpgrader{
-		step:      service.NewUpdateTrackStep(ledger, evidence.NewCodec(), userId, track.ID),
+		step:      service.NewUpdateTrackStep(service.UpdateTrackDeps{Ledger: ledger, Evidence: evidence.NewCodec(), Now: clock.Now}, userId, track.ID),
 		started:   make(chan struct{}),
 		proceed:   make(chan struct{}),
 		commitErr: make(chan error, 1),

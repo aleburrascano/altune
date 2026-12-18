@@ -8,6 +8,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -59,7 +60,7 @@ func TestStepName_IsTheOneItsFailureCodeIsKeyedOn(t *testing.T) {
 		{mustNewDownloadStep(&fileWritingSearcher{}, scratchfiles.New(), memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited()), "download", music.FailureDownloadFailed},
 		{mustNewTagStep(memory.NoopAudioTagger()), "tag", music.FailureAcquisitionFailed},
 		{mustNewStoreStep(newFakeAudioStore(), scratchfiles.New(), downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(&objectStore{objects: map[string]string{}}), downloadtest.SilentAudioRefLookup()), "store", music.FailureStorageFailed},
-		{service.NewUpdateTrackStep(nil, evidence.NewCodec(), ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
+		{service.NewUpdateTrackStep(service.UpdateTrackDeps{Evidence: evidence.NewCodec(), Now: clock.Now}, ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
 	}
 
 	for _, tt := range tests {

@@ -3,6 +3,7 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -17,18 +18,20 @@ type UpdateTrackStep struct {
 	facts    pipelineFacts
 }
 
-func (s *UpdateTrackStep) withFacts(facts pipelineFacts) *UpdateTrackStep {
-	s.facts = facts
-	return s
+type UpdateTrackDeps struct {
+	Ledger    ports.LibraryTracks
+	Evidence  ports.EvidenceCodec
+	Now       clock.Func
+	FloorKbps int
 }
 
-func NewUpdateTrackStep(ledger ports.LibraryTracks, evidence ports.EvidenceCodec, userId ids.UserId, trackId ids.TrackId) *UpdateTrackStep {
+func NewUpdateTrackStep(deps UpdateTrackDeps, userId ids.UserId, trackId ids.TrackId) *UpdateTrackStep {
 	return &UpdateTrackStep{
-		ledger:   ledger,
-		evidence: evidence,
+		ledger:   deps.Ledger,
+		evidence: deps.Evidence,
 		userId:   userId,
 		trackId:  trackId,
-		facts:    defaultFacts(),
+		facts:    pipelineFacts{now: deps.Now, floorKbps: deps.FloorKbps},
 	}
 }
 

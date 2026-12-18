@@ -26,7 +26,7 @@ type stepFactoryDeps struct {
 	Cuts            Cuts
 	ConfidenceFloor float64
 	StoreKeyPrefix  string
-	Facts           pipelineFacts
+	FloorKbps       int
 }
 
 type stepFactory struct {
@@ -42,5 +42,5 @@ func (f stepFactory) build(userId ids.UserId, trackId ids.TrackId) Pipeline {
 	return buildCoreSteps(d.Sources, d.Tagger, d.Store, d.Prober, d.Identifier, d.Lookup, d.Skips, d.Orphans, d.Ledger, d.Sleep, d.Unit, d.Now, d.Workspace, d.Limit,
 		DownloadSettings{Cuts: d.Cuts, VerifyWidth: ProdVerifyWidth, CandidateTimeout: DefaultCandidateTimeout, ConfidenceFloor: d.ConfidenceFloor},
 		StoreSettings{OwnerID: userId, OwnTrackID: trackId, KeyPrefix: d.StoreKeyPrefix}).
-		withUpdateTrack(NewUpdateTrackStep(d.Ledger, d.Evidence, userId, trackId).withFacts(d.Facts))
+		withUpdateTrack(NewUpdateTrackStep(UpdateTrackDeps{Ledger: d.Ledger, Evidence: d.Evidence, Now: d.Now, FloorKbps: d.FloorKbps}, userId, trackId))
 }
