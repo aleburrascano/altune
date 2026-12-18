@@ -1,5 +1,6 @@
-import type { Hit, HitKind, SearchPage } from '@features/search/core/hit';
+import type { Hit, HitKind } from '@features/search/core/hit';
 import { providerNote } from '@features/search/core/providers';
+import type { SearchPage } from '@features/search/core/resultPage';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
 

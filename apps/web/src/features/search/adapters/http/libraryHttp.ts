@@ -1,6 +1,6 @@
 import { acquisitionOf } from '@features/search/adapters/http/readers';
-import type { LibraryTrack, LibraryTrackPage, SavedTrack } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
+import type { LibraryTrack, LibraryTrackPage, SavedTrack } from '@features/search/core/owned';
 import type { LibraryFilter, LibraryPort } from '@features/search/ports/searchPorts';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';

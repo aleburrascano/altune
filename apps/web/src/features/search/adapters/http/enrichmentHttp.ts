@@ -1,9 +1,6 @@
 import { parseFeaturedArtist } from '@features/search/adapters/http/readers';
-import type {
-  DeezerEnrichment,
-  FeaturedArtist,
-  MusicBrainzEnrichment,
-} from '@features/search/core/hit';
+import type { DeezerEnrichment, MusicBrainzEnrichment } from '@features/search/core/enrichment';
+import type { FeaturedArtist } from '@features/search/core/hit';
 import type { EnrichmentLookup } from '@features/search/ports/searchPorts';
 import type { ApiClient } from '@shared/apiClient';
 import {

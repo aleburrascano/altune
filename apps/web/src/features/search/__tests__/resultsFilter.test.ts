@@ -1,4 +1,4 @@
-import type { HitSection } from '@features/search/core/hit';
+import type { HitSection } from '@features/search/core/resultPage';
 import {
   filterOfKind,
   RESULT_FILTERS,

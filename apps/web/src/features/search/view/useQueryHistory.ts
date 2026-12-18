@@ -1,5 +1,5 @@
-import type { HistoryEntry } from '@features/search/core/hit';
 import { historyOptions, searchHistoryChanged, searchKeys } from '@features/search/core/queries';
+import type { HistoryEntry } from '@features/search/core/searchQuery';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 import { strings } from '@generated/strings';

@@ -1,4 +1,5 @@
-import type { ContentFailure, SearchProviderOutcome } from '@features/search/core/hit';
+import type { ContentFailure } from '@features/search/core/listView';
+import type { SearchProviderOutcome } from '@features/search/core/resultPage';
 import { strings } from '@generated/strings';
 
 export const UNKNOWN_PROVIDER = 'unknown';

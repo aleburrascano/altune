@@ -1,7 +1,8 @@
-import type { Hit, HitSource, UnreleasedList as UnreleasedData } from '@features/search/core/hit';
+import type { Hit, HitSource } from '@features/search/core/hit';
 import { artistUnreleasedOptions } from '@features/search/core/queries';
 import { detailPath } from '@features/search/core/routes';
 import { committableQuery, MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
+import type { UnreleasedList as UnreleasedData } from '@features/search/core/unreleased';
 import { pollBudgetSpent } from '@features/search/core/unreleased';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';

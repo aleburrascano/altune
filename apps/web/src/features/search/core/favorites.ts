@@ -1,13 +1,31 @@
-import type {
-  FavoriteEntry,
-  FavoriteKind,
-  FavoriteList,
-  FavoriteRef,
-  Hit,
-} from '@features/search/core/hit';
+import type { Hit, HitKind, HitSource } from '@features/search/core/hit';
 import { detailPathOf, recoveryQuery, sourceOf } from '@features/search/core/routes';
 import { strings } from '@generated/strings';
 import { searchPath } from '@shared/routes';
+
+export type FavoriteKind = HitKind;
+
+export interface FavoriteEntry {
+  readonly key: string;
+  readonly kind: FavoriteKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly imageUrl: string | null;
+  readonly source: HitSource | null;
+}
+
+export interface FavoriteList {
+  readonly items: readonly FavoriteEntry[];
+  readonly total: number;
+}
+
+export interface FavoriteRef {
+  readonly kind: FavoriteKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly imageUrl: string | null;
+  readonly source: HitSource | null;
+}
 
 function favoriteRefOf(hit: Hit): FavoriteRef {
   return {

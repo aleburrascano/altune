@@ -1,8 +1,31 @@
-import type { Hit, HitList } from '@features/search/core/hit';
+import type { Hit } from '@features/search/core/hit';
 import { failureText, providerName } from '@features/search/core/providers';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { failureReason } from '@shared/ui';
+
+export type ProviderOutcome = 'ok' | 'pending' | 'failed';
+
+export type ContentFailure =
+  | 'unserved'
+  | 'timeout'
+  | 'rate_limited'
+  | 'circuit_open'
+  | 'error'
+  | 'unknown';
+
+export interface HitList {
+  readonly items: readonly Hit[];
+  readonly outcome: ProviderOutcome;
+  readonly failure: ContentFailure | null;
+  readonly partial: boolean;
+  readonly provider: string | null;
+}
+
+export interface ArtistContent {
+  readonly topTracks: HitList;
+  readonly albums: HitList;
+}
 
 export interface ItemsView {
   readonly kind: 'items';

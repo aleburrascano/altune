@@ -1,5 +1,6 @@
 import { playlistLabel } from '@features/search/core/display';
-import type { LibraryTrack, LibraryTrackPage, OwnedStatus } from '@features/search/core/hit';
+import type { OwnedStatus } from '@features/search/core/hit';
+import type { LibraryTrack, LibraryTrackPage } from '@features/search/core/owned';
 import { libraryTracksOptions } from '@features/search/core/queries';
 import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
 import { strings } from '@generated/strings';

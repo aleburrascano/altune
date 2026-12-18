@@ -1,5 +1,5 @@
-import type { Suggestion } from '@features/search/core/hit';
 import { suggestionsOptions } from '@features/search/core/queries';
+import type { Suggestion } from '@features/search/core/searchQuery';
 import { committableQuery, isSearchableQuery } from '@features/search/core/searchQuery';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';

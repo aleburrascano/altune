@@ -1,3 +1,4 @@
+import type { FavoriteEntry, FavoriteList } from '@features/search/core/favorites';
 import {
   applyFavoriteChange,
   type FavoriteChange,
@@ -6,7 +7,7 @@ import {
   favoriteRefOfEntry,
   isFavorite,
 } from '@features/search/core/favorites';
-import type { FavoriteEntry, FavoriteList, Hit } from '@features/search/core/hit';
+import type { Hit } from '@features/search/core/hit';
 import { favoritesOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import type { FailedAction } from '@features/search/view/useFailedActions';

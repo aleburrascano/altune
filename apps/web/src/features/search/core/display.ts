@@ -1,10 +1,6 @@
-import type {
-  FeaturedArtist,
-  Hit,
-  HitKind,
-  RelatedGroup,
-  SuggestionKind,
-} from '@features/search/core/hit';
+import type { FeaturedArtist, Hit, HitKind } from '@features/search/core/hit';
+import type { RelatedGroup } from '@features/search/core/resultPage';
+import type { SuggestionKind } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
 
 export function relatedTitle({ relationship, relatedTo }: RelatedGroup): string {

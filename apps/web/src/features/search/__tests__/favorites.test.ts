@@ -1,10 +1,10 @@
+import type { FavoriteEntry } from '@features/search/core/favorites';
 import {
   applyFavoriteChange,
   favoriteEntryOf,
   favoriteKeysOf,
   isFavorite,
 } from '@features/search/core/favorites';
-import type { FavoriteEntry } from '@features/search/core/hit';
 import { hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 

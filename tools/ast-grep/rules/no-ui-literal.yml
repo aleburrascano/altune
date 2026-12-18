@@ -97,6 +97,7 @@ files:
   - apps/web/src/features/search/core/newTrack.ts
   - apps/web/src/features/search/core/owned.ts
   - apps/web/src/features/search/core/queries.ts
+  - apps/web/src/features/search/core/resultPage.ts
   - apps/web/src/features/search/core/resultsFilter.ts
   - apps/web/src/features/search/core/routes.ts
   - apps/web/src/features/search/core/saveAll.ts

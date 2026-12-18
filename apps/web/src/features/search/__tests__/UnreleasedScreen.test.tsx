@@ -1,6 +1,7 @@
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
-import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
+import type { Hit } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
+import type { UnreleasedHit, UnreleasedList } from '@features/search/core/unreleased';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';

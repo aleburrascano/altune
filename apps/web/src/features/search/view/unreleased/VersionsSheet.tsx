@@ -1,5 +1,5 @@
-import type { UnreleasedHit, UnreleasedVersion } from '@features/search/core/hit';
 import { providerName } from '@features/search/core/providers';
+import type { UnreleasedHit, UnreleasedVersion } from '@features/search/core/unreleased';
 import { versionLine } from '@features/search/core/unreleased';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';

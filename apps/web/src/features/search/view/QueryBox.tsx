@@ -1,5 +1,5 @@
 import { suggestionLabel } from '@features/search/core/display';
-import type { Suggestion, SuggestionKind } from '@features/search/core/hit';
+import type { Suggestion, SuggestionKind } from '@features/search/core/searchQuery';
 import { MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
 import { ActionButton, SubmitButton } from '@shared/actions';

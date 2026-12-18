@@ -3,12 +3,10 @@ import {
   portsResolving,
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
-import type {
-  FavoriteEntry,
-  HitList,
-  SavedTrack,
-  WrongAlbumReport,
-} from '@features/search/core/hit';
+import type { FavoriteEntry } from '@features/search/core/favorites';
+import type { HitList } from '@features/search/core/listView';
+import type { SavedTrack } from '@features/search/core/owned';
+import type { WrongAlbumReport } from '@features/search/ports/searchPorts';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';

@@ -11,17 +11,13 @@ import {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search';
-import type {
-  DeezerEnrichment,
-  Hit,
-  HitList,
-  LibraryTrackPage,
-  MusicBrainzEnrichment,
-  SearchPage,
-  UnreleasedHit,
-  UnreleasedVersion,
-} from '@features/search/core/hit';
+import type { DeezerEnrichment, MusicBrainzEnrichment } from '@features/search/core/enrichment';
+import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
+import type { HitList } from '@features/search/core/listView';
+import type { LibraryTrackPage } from '@features/search/core/owned';
+import type { SearchPage } from '@features/search/core/resultPage';
+import type { UnreleasedHit, UnreleasedVersion } from '@features/search/core/unreleased';
 import { createApiClient } from '@shared/apiClient';
 import type { ScriptedFetch, ScriptedReply } from '@testing/scriptedFetch';
 import { scriptedFetch } from '@testing/scriptedFetch';

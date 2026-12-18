@@ -1,4 +1,5 @@
-import type { Hit, HitSource, SearchPage } from '@features/search/core/hit';
+import type { Hit, HitSource } from '@features/search/core/hit';
+import type { SearchPage } from '@features/search/core/resultPage';
 import { usePerformAction } from '@shared/actions';
 import type { QueryFailureSource, RankedResult } from '@shared/telemetry';
 import {

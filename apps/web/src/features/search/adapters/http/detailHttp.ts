@@ -10,10 +10,9 @@ import type {
   ContentFailure,
   HitList,
   ProviderOutcome,
-  WrongAlbumReport,
-} from '@features/search/core/hit';
+} from '@features/search/core/listView';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
-import type { DetailPort } from '@features/search/ports/searchPorts';
+import type { DetailPort, WrongAlbumReport } from '@features/search/ports/searchPorts';
 import { buildWrongAlbum } from '@generated/events.generated';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';

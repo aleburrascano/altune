@@ -1,4 +1,4 @@
-import type { HistoryEntry } from '@features/search/core/hit';
+import type { HistoryEntry } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';

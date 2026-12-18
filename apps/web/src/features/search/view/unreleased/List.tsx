@@ -1,5 +1,5 @@
-import type { UnreleasedHit } from '@features/search/core/hit';
 import { playableOf } from '@features/search/core/owned';
+import type { UnreleasedHit } from '@features/search/core/unreleased';
 import {
   detailLine,
   hasManyVersions,

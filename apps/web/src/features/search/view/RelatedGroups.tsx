@@ -1,5 +1,5 @@
 import { relatedTitle } from '@features/search/core/display';
-import type { RelatedGroup } from '@features/search/core/hit';
+import type { RelatedGroup } from '@features/search/core/resultPage';
 import { HitList } from '@features/search/view/hit/List';
 import type { RowActions } from '@features/search/view/useRowActions';
 

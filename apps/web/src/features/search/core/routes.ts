@@ -1,4 +1,5 @@
-import type { FavoriteKind, Hit, HitSource } from '@features/search/core/hit';
+import type { FavoriteKind } from '@features/search/core/favorites';
+import type { Hit, HitSource } from '@features/search/core/hit';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import { SEARCH_QUERY_PARAM } from '@shared/routes';
 

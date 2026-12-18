@@ -1,5 +1,4 @@
 import type { DetailPort, SearchPort } from '@features/search';
-import type { SearchPage } from '@features/search/core/hit';
 import {
   albumTracksOptions,
   enrichmentOptions,
@@ -8,6 +7,7 @@ import {
   searchHistoryChanged,
   searchResultsOptions,
 } from '@features/search/core/queries';
+import type { SearchPage } from '@features/search/core/resultPage';
 import type { SearchRequest } from '@features/search/ports/searchPorts';
 import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { fakeSearchPorts, hitListOf, hitOf, pageOf } from '@testing/searchFakes';

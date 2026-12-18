@@ -1,5 +1,5 @@
 import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
-import type { FavoriteEntry, FavoriteRef } from '@features/search/core/hit';
+import type { FavoriteEntry, FavoriteRef } from '@features/search/core/favorites';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { screen } from '@testing-library/react';

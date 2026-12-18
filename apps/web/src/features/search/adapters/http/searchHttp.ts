@@ -1,18 +1,16 @@
 import { hitKindOf } from '@features/search/adapters/http/readers';
 import { parseHit } from '@features/search/adapters/http/resultReader';
 import { searchUnreleased } from '@features/search/adapters/http/unreleasedHttp';
+import type { Hit } from '@features/search/core/hit';
 import type {
-  HistoryEntry,
-  Hit,
   HitSection,
   ProviderStatus,
   RelatedGroup,
   RelationshipKind,
   SearchPage,
   SearchProviderOutcome,
-  Suggestion,
-  SuggestionKind,
-} from '@features/search/core/hit';
+} from '@features/search/core/resultPage';
+import type { HistoryEntry, Suggestion, SuggestionKind } from '@features/search/core/searchQuery';
 import type { SearchPort } from '@features/search/ports/searchPorts';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';

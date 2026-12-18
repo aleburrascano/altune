@@ -1,10 +1,6 @@
 import { hitKindOf } from '@features/search/adapters/http/readers';
-import type {
-  FavoriteEntry,
-  FavoriteList,
-  FavoriteRef,
-  HitSource,
-} from '@features/search/core/hit';
+import type { FavoriteEntry, FavoriteList, FavoriteRef } from '@features/search/core/favorites';
+import type { HitSource } from '@features/search/core/hit';
 import { KNOWN_PROVIDERS, UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import type { FavoritesPort } from '@features/search/ports/searchPorts';
 import type { components } from '@generated/wire.generated';

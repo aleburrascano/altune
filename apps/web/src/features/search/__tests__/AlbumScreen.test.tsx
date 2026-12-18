@@ -4,8 +4,9 @@ import {
   portsResolving,
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
-import type { Hit, HitSource, LibraryTrackPage, SavedTrack } from '@features/search/core/hit';
+import type { Hit, HitSource } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
+import type { LibraryTrackPage, SavedTrack } from '@features/search/core/owned';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';

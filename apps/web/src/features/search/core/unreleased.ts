@@ -1,20 +1,55 @@
-import type {
-  Hit,
-  UnreleasedHit,
-  UnreleasedList,
-  UnreleasedVersion,
-} from '@features/search/core/hit';
+import type { Hit, HitSource, OwnedStatus, SourceLink } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
 import { strings } from '@generated/strings';
 import { formatDuration } from '@shared/ui';
 
+export interface UnreleasedVersion {
+  readonly title: string;
+  readonly label: string | null;
+  readonly quality: string | null;
+  readonly openUrl: string | null;
+  readonly openHost: string | null;
+  readonly audioLinks: readonly SourceLink[];
+  readonly durationSeconds: number | null;
+  readonly releaseDate: string | null;
+}
+
+export interface UnreleasedHit {
+  readonly identityKey: string;
+  readonly title: string;
+  readonly artistName: string | null;
+  readonly coverUrl: string | null;
+  readonly releaseDate: string | null;
+  readonly quality: string | null;
+  readonly versions: readonly UnreleasedVersion[];
+  readonly openUrl: string | null;
+  readonly openHost: string | null;
+  readonly offStreaming: boolean;
+  readonly geniusUrl: string | null;
+  readonly hasMedia: boolean | null;
+  readonly bestVersionTitle: string | null;
+  readonly audioLinks: readonly HitSource[];
+  readonly ownedTrackId: string | null;
+  readonly ownedStatus: OwnedStatus | null;
+}
+
+export interface UnreleasedList {
+  readonly items: readonly UnreleasedHit[];
+  readonly pending: boolean;
+}
+
 const UNRELEASED_ALBUM = 'UNRELEASED';
+
 const MIN_GROUPED_VERSIONS = 2;
+
 export const RAIL_CAP = 20;
+
 const PENDING_POLL_MS = 10_000;
+
 const PENDING_POLL_BUDGET_MS = 180_000;
+
 const MAX_PENDING_POLLS = PENDING_POLL_BUDGET_MS / PENDING_POLL_MS;
 
 export function hasManyVersions(hit: UnreleasedHit): boolean {

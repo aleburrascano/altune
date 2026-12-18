@@ -1,4 +1,5 @@
-import type { Hit, SearchPage } from '@features/search/core/hit';
+import type { Hit } from '@features/search/core/hit';
+import type { SearchPage } from '@features/search/core/resultPage';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import type { ImpressionHit } from '@shared/telemetry';
 import {

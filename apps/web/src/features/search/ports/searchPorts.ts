@@ -1,22 +1,21 @@
-import type {
-  ArtistContent,
-  DeezerEnrichment,
-  FavoriteList,
-  FavoriteRef,
-  HistoryEntry,
-  HitKind,
-  HitList,
-  HitSource,
-  LibraryTrackPage,
-  MusicBrainzEnrichment,
-  SavedTrack,
-  SearchPage,
-  Suggestion,
-  UnreleasedHit,
-  UnreleasedList,
-  WrongAlbumReport,
-} from '@features/search/core/hit';
+import type { DeezerEnrichment, MusicBrainzEnrichment } from '@features/search/core/enrichment';
+import type { FavoriteList, FavoriteRef } from '@features/search/core/favorites';
+import type { HitKind, HitSource } from '@features/search/core/hit';
+import type { ArtistContent, HitList } from '@features/search/core/listView';
 import type { NewTrack } from '@features/search/core/newTrack';
+import type { LibraryTrackPage, SavedTrack } from '@features/search/core/owned';
+import type { SearchPage } from '@features/search/core/resultPage';
+import type { HistoryEntry, Suggestion } from '@features/search/core/searchQuery';
+import type { UnreleasedHit, UnreleasedList } from '@features/search/core/unreleased';
+
+export interface WrongAlbumReport {
+  readonly eventId: string;
+  readonly searchId: string | null;
+  readonly kind: HitKind;
+  readonly provider: string | null;
+  readonly externalId: string | null;
+  readonly resultSignature: string | null;
+}
 
 export interface SearchRequest {
   readonly q: string;

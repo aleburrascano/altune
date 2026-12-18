@@ -1,5 +1,7 @@
-import type { HitKind, HitList, HitSource, SearchPage } from '@features/search/core/hit';
+import type { HitKind, HitSource } from '@features/search/core/hit';
+import type { HitList } from '@features/search/core/listView';
 import { anyAcquiring } from '@features/search/core/owned';
+import type { SearchPage } from '@features/search/core/resultPage';
 import { detailPath, sameSource } from '@features/search/core/routes';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { pendingPollInterval } from '@features/search/core/unreleased';

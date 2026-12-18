@@ -1,10 +1,10 @@
+import type { FavoriteEntry } from '@features/search/core/favorites';
 import {
   type FavoriteGroup,
   favoriteGroupTitle,
   favoriteOpenPath,
   groupFavorites,
 } from '@features/search/core/favorites';
-import type { FavoriteEntry } from '@features/search/core/hit';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { useFavoritesList } from '@features/search/view/useFavorites';
 import { strings } from '@generated/strings';

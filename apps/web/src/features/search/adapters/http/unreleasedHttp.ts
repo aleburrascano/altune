@@ -1,11 +1,11 @@
 import { optionalFields, ownedStatusOf, parseLinks } from '@features/search/adapters/http/readers';
+import type { HitSource } from '@features/search/core/hit';
+import { isKnownProvider } from '@features/search/core/providers';
 import type {
-  HitSource,
   UnreleasedHit,
   UnreleasedList,
   UnreleasedVersion,
-} from '@features/search/core/hit';
-import { isKnownProvider } from '@features/search/core/providers';
+} from '@features/search/core/unreleased';
 import type { ApiClient } from '@shared/apiClient';
 import {
   fieldsOf,

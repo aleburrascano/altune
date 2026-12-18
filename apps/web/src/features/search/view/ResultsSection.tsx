@@ -1,6 +1,7 @@
 import { kindPlural, noneFoundText, seeAllLabel } from '@features/search/core/display';
-import type { Hit, HitKind, HitSection, RelatedGroup, SearchPage } from '@features/search/core/hit';
+import type { Hit, HitKind } from '@features/search/core/hit';
 import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
+import type { HitSection, RelatedGroup, SearchPage } from '@features/search/core/resultPage';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import {
   filterOfKind,
