@@ -15,6 +15,7 @@ import {
   enumOf,
   holdCopy,
   holdStarted,
+  listPosition,
   RESULT_PICKED_KIND,
   recordEnded,
   recordStarted,
@@ -75,10 +76,11 @@ export function useResultTap(page: SearchPage | undefined): ResultTap {
   const searchId = page?.searchId ?? null;
   return {
     searchId,
-    onTap: (hit, position) => {
+    onTap: (hit, rowPosition) => {
       const tapped = { ...rankedOf(hit), confidence: hit.confidence };
       const ranked = page === undefined ? NO_RANKED : page.results.map(rankedOf);
-      telemetry.record(resultClickedEvent(searchId, tapped, position, ranked));
+      const position = listPosition(ranked, tapped, rowPosition);
+      telemetry.record(resultClickedEvent(searchId, tapped, rowPosition, ranked));
       const started =
         searchId === null
           ? beginResultTapped(telemetry.journeyEnv)

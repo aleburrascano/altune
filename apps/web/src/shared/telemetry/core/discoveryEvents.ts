@@ -93,13 +93,21 @@ function resultRank(ranked: readonly RankedResult[], tapped: RankedResult): numb
   return bySource >= 0 ? bySource : ranked.findIndex((row) => sameSignature(tapped, row));
 }
 
+export function listPosition(
+  ranked: readonly RankedResult[],
+  tapped: RankedResult,
+  rowPosition: number,
+): number {
+  const rank = resultRank(ranked, tapped);
+  return rank >= 0 ? rank : rowPosition;
+}
+
 export function resultClickedEvent(
   searchId: string | null,
   tapped: TappedResult,
   rowPosition: number,
   ranked: readonly RankedResult[],
 ): BuiltEvent {
-  const rank = resultRank(ranked, tapped);
   return buildResultClicked(
     {
       kind: enumOf(RESULT_CLICKED_KIND, tapped.kind),
@@ -107,7 +115,7 @@ export function resultClickedEvent(
       provider: optionalId('provider', tapped.provider),
       external_id: optionalId('external_id', tapped.externalId),
       ...signatureField(tapped.resultSignature),
-      position: rank >= 0 ? rank : rowPosition,
+      position: listPosition(ranked, tapped, rowPosition),
     },
     searchIdOf(searchId),
   );
