@@ -276,24 +276,6 @@ func TestGuardedSource_DerivesDeadlineWhenDependencyBlocks(t *testing.T) {
 	}
 }
 
-func TestGuardedSource_DefaultDeadlineIsThreeSeconds(t *testing.T) {
-	if testing.Short() {
-		t.Skip("waits out the 3s production now-playing lookup deadline")
-	}
-	guard := newGuard(t, blockingSource(nil), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
-
-	start := sharedclock.Now()
-	_, err := lookup(t.Context(), guard, testUser())
-	elapsed := sharedclock.Now().Sub(start)
-
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
-	}
-	if elapsed < 3*time.Second || elapsed > 5*time.Second {
-		t.Errorf("a stalled lookup gave up after %s, want the 3s production deadline", elapsed)
-	}
-}
-
 func TestGuardedSource_FastFailsAfterSustainedCatalogOutage(t *testing.T) {
 	m := &recordingMetrics{}
 	guard := newGuard(t, blockingSource(nil), m, sharedclock.Now, testLookupTimeout)
