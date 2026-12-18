@@ -5,17 +5,18 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct UnreleasedQueryTests {
     @Test(
-        "any query is trimmed, no longer than the cap and a prefix of the trimmed text",
-        arguments: Seeded.queries(seed: 2000, count: 120)
+        "any query is trimmed, no longer than the server's code points and a prefix of the trimmed text",
+        arguments: Seeded.queries(seed: 2000, count: 120) + [
+            String(repeating: "e\u{301}", count: 150),
+            " " + String(repeating: "👩‍👩‍👧", count: 60),
+        ]
     )
     func normalizedProperties(raw: String) {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars
 
-        let query = UnreleasedQuery.normalized(raw)
+        let query = UnreleasedQuery.normalized(raw).unicodeScalars
 
-        #expect(query.count <= UnreleasedQuery.maximumLength)
-        #expect(trimmed.hasPrefix(query))
-        #expect(query.first?.isWhitespace != true)
         #expect(query.count == min(trimmed.count, UnreleasedQuery.maximumLength))
+        #expect(trimmed.starts(with: query))
     }
 }

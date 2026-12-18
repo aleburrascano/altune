@@ -11,7 +11,7 @@ public enum UnreleasedQuery {
 
     public static func normalized(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(trimmed.prefix(maximumLength))
+        return String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maximumLength)))
     }
 
     public static func emptyText(for query: String) -> String {

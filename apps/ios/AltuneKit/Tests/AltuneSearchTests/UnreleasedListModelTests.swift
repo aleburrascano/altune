@@ -107,11 +107,9 @@ struct UnreleasedListModelTests {
     func capsTheQueryInCodePoints() {
         let accented = String(repeating: "e\u{301}", count: 150)
 
-        withKnownIssue("UnreleasedQuery.normalized cuts at 200 characters, not code points") {
-            #expect(
-                UnreleasedQuery.normalized(accented).unicodeScalars.count
-                    <= UnreleasedQuery.maximumLength)
-        }
+        #expect(
+            UnreleasedQuery.normalized(accented).unicodeScalars.count
+                == UnreleasedQuery.maximumLength)
     }
 
     @Test("a new text shows as loading while it is asked, and the old list stays meanwhile")
