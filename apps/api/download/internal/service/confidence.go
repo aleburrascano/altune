@@ -95,10 +95,6 @@ func officialVideoKind(c domain.AudioCandidate) domain.SourceKind {
 	return domain.FanUpload
 }
 
-func UploaderSourceKind(trackArtist, channel string) domain.SourceKind {
-	return uploadSourceKind(UploaderOf(trackArtist, domain.AudioCandidate{Channel: channel, Kind: domain.KindUpload}))
-}
-
 func uploadSourceKind(channelClass string) domain.SourceKind {
 	if channelClass == ChannelTopic || channelClass == ChannelArtist {
 		return domain.LabelUpload
