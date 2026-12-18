@@ -299,6 +299,7 @@ func TestPostgresTrainingStore_ADeletedIdentitySweepThatStartsDuringAnInsertDele
 		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM search_training_records WHERE search_id = $1::uuid`, string(search.id))
 	})
 	adoptStoredOwners(t, pool)
+	registerIdentity(t, pool, ids.NewUserId(ids.Real()))
 	forgetIdentity(t, pool, user)
 	insert := holdAnInFlightInsert(t, pool, search.id)
 	swept := make(chan error, 1)

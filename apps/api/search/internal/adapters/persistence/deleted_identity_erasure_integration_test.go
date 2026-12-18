@@ -55,6 +55,14 @@ func forgetIdentity(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	}
 }
 
+func registerIdentity(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO auth.users (id) VALUES ($1) ON CONFLICT DO NOTHING`, owner.UUID()); err != nil {
+		t.Fatalf("register identity: %v", err)
+	}
+}
+
 const seededQuery = "mac demarco"
 
 type storedRowsOf struct {
