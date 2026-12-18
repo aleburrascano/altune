@@ -1,3 +1,40 @@
+extension Strings.Search.Unreleased.List {
+    public enum Finding {}
+    public enum Loading {}
+    public enum NoMatch {}
+    public enum Slow {}
+    public static let empty = "No playable songs for this artist."
+    public static func failed(reason: String) -> String {
+        "Couldn't load unreleased songs. \(reason) Try again."
+    }
+}
+
+extension Strings.Search.Unreleased.List.Finding {
+    public static let status = "Still finding more…"
+}
+
+extension Strings.Search.Unreleased.List.Loading {
+    public static let status = "Loading unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.List.NoMatch {
+    public static func empty(query: String) -> String {
+        "No matches for “\(query)”."
+    }
+}
+
+extension Strings.Search.Unreleased.List.Slow {
+    public static let status = "This is taking longer than usual."
+}
+
+extension Strings.Search.Unreleased.Looking {
+    public static let status = "Looking for unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.NoRelease {
+    public static let status = "Release date not known"
+}
+
 extension Strings.Search.Unreleased.OffStreaming {
     public static let status = "Not on streaming services"
 }

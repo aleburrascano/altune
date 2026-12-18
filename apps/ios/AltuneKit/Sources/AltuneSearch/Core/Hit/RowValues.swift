@@ -54,15 +54,15 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         geniusURL = hit.geniusURL
         id = hit.identityKey
         title = hit.title
-        details = [
-            hit.artistName,
-            hit.releaseDate ?? Strings.Search.Unreleased.NoRelease.status,
-            hit.quality,
-            hit.offStreaming ? Strings.Search.Unreleased.OffStreaming.status : nil,
-        ]
-        .compactMap { $0 }
-        .filter { !$0.isEmpty }
-        .joined(separator: " · ")
+        details = Format.line(
+            [
+                hit.artistName,
+                hit.releaseDate ?? Strings.Search.Unreleased.NoRelease.status,
+                hit.quality,
+                hit.offStreaming ? Strings.Search.Unreleased.OffStreaming.status : nil,
+            ]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty })
         coverURL = hit.coverURL
         openURL = hit.openURL
         openLabel = Self.openLabel(for: hit)
@@ -115,9 +115,13 @@ public struct LibraryRowValue: Equatable, Sendable, Identifiable {
     package init(_ track: LibraryTrack) {
         id = track.id
         title = track.title
-        line = [track.artist, track.album].compactMap { $0 }.joined(separator: " · ")
-        let length = track.durationSeconds.map { "\(Format.duration(seconds: $0)) · " } ?? ""
-        status = length + Self.statusText(track.status)
+        line = Format.line([track.artist, track.album].compactMap { $0 })
+        status = Format.line(
+            [
+                track.durationSeconds.map { Format.duration(seconds: $0) },
+                Self.statusText(track.status),
+            ]
+            .compactMap { $0 })
     }
 
     private static func statusText(_ status: OwnedStatus) -> String {

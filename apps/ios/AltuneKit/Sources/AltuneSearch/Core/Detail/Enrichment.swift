@@ -64,7 +64,7 @@ extension Hit {
         if !guests.isEmpty {
             facts.append(
                 FactValue(
-                    label: Strings.Library.Featuring.title, value: guests.joined(separator: ", ")))
+                    label: Strings.Library.Featuring.title, value: Format.names(guests)))
         }
         return facts
     }

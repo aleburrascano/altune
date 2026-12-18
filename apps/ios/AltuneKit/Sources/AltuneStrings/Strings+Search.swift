@@ -14,9 +14,11 @@ extension Strings.Search {
     public enum Hit {}
     public enum Kind {}
     public enum Library {}
+    public enum Line {}
     public enum List {}
     public enum Load {}
     public enum LoadMore {}
+    public enum Names {}
     public enum Owned {}
     public enum Ownership {}
     public enum Query {}
@@ -226,6 +228,23 @@ extension Strings.Search.Library {
     public static let title = "In your library"
 }
 
+extension Strings.Search.Line {
+    public enum Featuring {}
+    public enum Next {}
+}
+
+extension Strings.Search.Line.Featuring {
+    public static func title(artist: String, guests: String) -> String {
+        "\(artist) feat. \(guests)"
+    }
+}
+
+extension Strings.Search.Line.Next {
+    public static func title(line: String, next: String) -> String {
+        "\(line) · \(next)"
+    }
+}
+
 extension Strings.Search.List {
     public enum Pending {}
     public enum Source {}
@@ -261,38 +280,17 @@ extension Strings.Search.LoadMore.Retry {
     public static let action = "Try loading more again"
 }
 
+extension Strings.Search.Names {
+    public enum Next {}
+}
+
+extension Strings.Search.Names.Next {
+    public static func title(names: String, next: String) -> String {
+        "\(names), \(next)"
+    }
+}
+
 extension Strings.Search.Owned {
     public enum Count {}
     public enum Partial {}
-}
-
-extension Strings.Search.Owned.Count {
-    public static func body(count: Int) -> String {
-        "\(count) in your library"
-    }
-}
-
-extension Strings.Search.Owned.Partial {
-    public static func body(owned: Int, total: Int) -> String {
-        "\(owned) of \(total) in your library"
-    }
-}
-
-extension Strings.Search.Ownership {
-    public enum Add {}
-    public enum Download {}
-    public enum Ready {}
-    public enum Saving {}
-}
-
-extension Strings.Search.Ownership.Add {
-    public static let status = "Not in your library yet. Save it to download it."
-}
-
-extension Strings.Search.Ownership.Download {
-    public static let failed = "The download failed. Press Retry to try again."
-}
-
-extension Strings.Search.Ownership.Ready {
-    public static let status = "In your library."
 }

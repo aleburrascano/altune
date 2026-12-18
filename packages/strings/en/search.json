@@ -971,5 +971,23 @@
     "text": "Your favourites are full. Remove one to add another.",
     "platforms": ["ios"],
     "why": "The web favourite button does not read the full answer yet"
+  },
+  "search.line.featuring.title": {
+    "text": "{artist} feat. {guests}",
+    "args": { "artist": "string", "guests": "string" },
+    "platforms": ["ios"],
+    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
+  },
+  "search.line.next.title": {
+    "text": "{line} · {next}",
+    "args": { "line": "string", "next": "string" },
+    "platforms": ["ios"],
+    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
+  },
+  "search.names.next.title": {
+    "text": "{names}, {next}",
+    "args": { "names": "string", "next": "string" },
+    "platforms": ["ios"],
+    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
   }
 }
