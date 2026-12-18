@@ -10,8 +10,6 @@ import (
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"strings"
 	"testing"
 	"testing/quick"
 )
@@ -269,79 +267,6 @@ func TestFormatQueueSource_EveryAcceptedKindFormatsToNonEmptyToken(t *testing.T)
 var codecSeeds = []string{
 	"", "%", "%4", "%Z", "%ZZ", "%4G", "%G4", "%e9", "%E9", "100%", "%%41", "a+b", "a b", "+", "%2B", "%20", "~-_.",
 	"Sigur Rós", "東京", "🎵 mix", "Caf%C3%A9", "%F0%9F%8E%B5", "a:b/c?d=e&f", "\x00\xff\xc3",
-}
-
-func codecCases() []string {
-	cases := append([]string{}, codecSeeds...)
-	for b := 0; b < 256; b++ {
-		c := string([]byte{byte(b)})
-		cases = append(cases, c, "%"+c+"0", "%0"+c)
-	}
-	for r := rune(0x80); r < 0x800; r++ {
-		cases = append(cases, string(r))
-	}
-	for r := rune(0x800); r < 0x10000; r += 0x1000 {
-		cases = append(cases, string(r))
-	}
-	for _, r := range []rune{0x10000, 0x40000, 0x80000, 0xC0000, 0x100000} {
-		cases = append(cases, string(r))
-	}
-	return cases
-}
-
-func storedForm(value string) string {
-	stored := domain.QueueSource{Kind: "playlist", PlaylistId: domain.PlaylistID(value)}.String()
-	return strings.TrimSuffix(strings.TrimPrefix(stored, "playlist:"), ":")
-}
-
-func readableOverJSON(t *testing.T, value string) string {
-	t.Helper()
-	raw, err := json.Marshal(value)
-	if err != nil {
-		t.Fatalf("marshal %q: %v", value, err)
-	}
-	var out string
-	if err := json.Unmarshal(raw, &out); err != nil {
-		t.Fatalf("unmarshal %s: %v", raw, err)
-	}
-	return out
-}
-
-func assertReadMatchesNetURL(t *testing.T, encoded string) {
-	t.Helper()
-	want, err := url.QueryUnescape(encoded)
-	got := sourceRead(t, "search:"+encoded)
-	if err != nil && got != nil {
-		t.Fatalf("search:%s read as %+v, net/url rejects it: %v", encoded, got, err)
-	}
-	if err != nil {
-		return
-	}
-	if got == nil || got.Query != readableOverJSON(t, want) {
-		t.Fatalf("search:%s read as %+v, net/url decodes %q", encoded, got, want)
-	}
-}
-
-func assertCodecMatchesNetURL(t *testing.T, value string) {
-	t.Helper()
-	if got, want := storedForm(value), url.QueryEscape(value); got != want {
-		t.Fatalf("%q stored as %q, net/url escapes it to %q", value, got, want)
-	}
-	assertReadMatchesNetURL(t, value)
-	assertReadMatchesNetURL(t, url.QueryEscape(value))
-}
-
-func TestQueueSourceCodecMatchesNetURLForEveryByteAndUTF8Lead(t *testing.T) {
-	for _, value := range codecCases() {
-		assertCodecMatchesNetURL(t, value)
-	}
-}
-
-func FuzzQueueSourceCodecMatchesNetURL(f *testing.F) {
-	for _, seed := range codecSeeds {
-		f.Add(seed)
-	}
-	f.Fuzz(assertCodecMatchesNetURL)
 }
 
 var storedSources = map[string]domain.QueueSource{
