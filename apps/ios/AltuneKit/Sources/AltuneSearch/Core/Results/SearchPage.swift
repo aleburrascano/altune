@@ -1,0 +1,36 @@
+public struct SearchPage: Equatable, Sendable {
+    public let query: String
+    public let offset: Int
+    public let hasMore: Bool
+    public let isPartial: Bool
+    public let searchID: SearchID?
+    package let correctedQuery: String?
+    package let originalQuery: String?
+    public let topResult: Hit?
+    public let sections: [HitSection]
+    public let results: [Hit]
+
+    package init(
+        query: String,
+        offset: Int = 0,
+        hasMore: Bool = false,
+        isPartial: Bool = false,
+        searchID: SearchID? = nil,
+        correctedQuery: String? = nil,
+        originalQuery: String? = nil,
+        topResult: Hit? = nil,
+        sections: [HitSection] = [],
+        results: [Hit] = []
+    ) {
+        self.query = query
+        self.offset = offset
+        self.hasMore = hasMore
+        self.isPartial = isPartial
+        self.searchID = searchID
+        self.correctedQuery = correctedQuery
+        self.originalQuery = originalQuery
+        self.topResult = topResult
+        self.sections = sections
+        self.results = results
+    }
+}

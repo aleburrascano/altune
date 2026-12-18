@@ -1,58 +1,5 @@
 import Foundation
 
-public enum HitKind: String, Equatable, Hashable, Sendable {
-    case track
-    case album
-    case artist
-    case playlist
-    case other
-}
-
-public enum OwnedStatus: Equatable, Sendable {
-    case pending
-    case ready
-    case failed
-    case unknown
-}
-
-package enum RecordType: Equatable, Sendable {
-    case album
-    case single
-    case extendedPlay
-    case compilation
-    case unknown
-}
-
-package enum Confidence: String, Equatable, Sendable {
-    case low
-    case medium
-    case high
-}
-
-public struct HitSource: Equatable, Hashable, Sendable {
-    public let provider: String
-    package let externalID: ExternalID
-
-    package init(provider: String, externalID: ExternalID) {
-        self.provider = provider
-        self.externalID = externalID
-    }
-
-    package var reference: String {
-        "\(provider):\(externalID.value)"
-    }
-}
-
-package struct Ownership: Equatable, Sendable {
-    public let trackID: TrackID
-    public let status: OwnedStatus
-
-    package init(trackID: TrackID, status: OwnedStatus) {
-        self.trackID = trackID
-        self.status = status
-    }
-}
-
 public struct Hit: Equatable, Sendable {
     public let kind: HitKind
     public let title: String
@@ -126,54 +73,5 @@ public struct Hit: Equatable, Sendable {
         self.ownership = ownership
         self.ownedCount = ownedCount
         self.resultSignature = resultSignature
-    }
-}
-
-public struct HitSection: Equatable, Sendable {
-    public let kind: HitKind
-    public let hasMore: Bool
-    public let items: [Hit]
-
-    package init(kind: HitKind, hasMore: Bool, items: [Hit]) {
-        self.kind = kind
-        self.hasMore = hasMore
-        self.items = items
-    }
-}
-
-public struct SearchPage: Equatable, Sendable {
-    public let query: String
-    public let offset: Int
-    public let hasMore: Bool
-    public let isPartial: Bool
-    public let searchID: SearchID?
-    package let correctedQuery: String?
-    package let originalQuery: String?
-    public let topResult: Hit?
-    public let sections: [HitSection]
-    public let results: [Hit]
-
-    package init(
-        query: String,
-        offset: Int = 0,
-        hasMore: Bool = false,
-        isPartial: Bool = false,
-        searchID: SearchID? = nil,
-        correctedQuery: String? = nil,
-        originalQuery: String? = nil,
-        topResult: Hit? = nil,
-        sections: [HitSection] = [],
-        results: [Hit] = []
-    ) {
-        self.query = query
-        self.offset = offset
-        self.hasMore = hasMore
-        self.isPartial = isPartial
-        self.searchID = searchID
-        self.correctedQuery = correctedQuery
-        self.originalQuery = originalQuery
-        self.topResult = topResult
-        self.sections = sections
-        self.results = results
     }
 }

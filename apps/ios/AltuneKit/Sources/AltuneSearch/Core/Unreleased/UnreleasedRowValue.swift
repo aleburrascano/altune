@@ -1,42 +1,6 @@
 import AltuneStrings
 import Foundation
 
-public struct ResultRowValue: Equatable, Sendable, Identifiable {
-    public struct Play: Equatable, Sendable {
-        public let text: String
-        public let label: String
-    }
-
-    public struct Save: Equatable, Sendable {
-        public let text: String
-        public let label: String
-        public let isEnabled: Bool
-        public let state: SaveState
-        public let explanation: String
-    }
-
-    public struct Favorite: Equatable, Sendable {
-        public let text: String
-        public let label: String
-        public let isOn: Bool
-        public let isEnabled: Bool
-        public let isWorking: Bool
-    }
-
-    public let id: String
-    public let hit: Hit
-    public let title: String
-    public let line: String
-    public let imageURL: URL?
-    public let isRound: Bool
-    public let libraryNote: String?
-    public let detail: DetailTarget?
-    public let play: Play?
-    public let save: Save?
-    public let favorite: Favorite
-    public let error: String?
-}
-
 public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public let id: IdentityKey
     public let title: String
@@ -119,60 +83,4 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         versions.isEmpty
             ? nil : Strings.Search.Versions.Show.label(count: versions.count, title: title)
     }
-}
-
-public struct VersionRowValue: Equatable, Sendable, Identifiable {
-    public let id: String
-    public let text: String
-    public let quality: String?
-
-    init(index: Int, version: UnreleasedVersion) {
-        id = "\(index):\(version.title)"
-        text = version.label ?? version.title
-        quality = version.quality
-    }
-}
-
-public struct LibraryRowValue: Equatable, Sendable, Identifiable {
-    public let id: TrackID
-    public let title: String
-    public let line: String
-    public let status: String
-
-    package init(_ track: LibraryTrack) {
-        id = track.id
-        title = track.title
-        line = Format.line([track.artist, track.album].compactMap { $0 })
-        status = Format.line(
-            [
-                track.durationSeconds.map { Format.duration(seconds: $0) },
-                Self.statusText(track.status),
-            ]
-            .compactMap { $0 })
-    }
-
-    private static func statusText(_ status: OwnedStatus) -> String {
-        switch status {
-        case .pending:
-            return Strings.Library.Track.Pending.status
-        case .failed:
-            return Strings.Library.Track.Failed.status
-        case .ready, .unknown:
-            return Strings.Library.Track.Ready.status
-        }
-    }
-}
-
-public struct FactValue: Equatable, Sendable, Identifiable {
-    public let label: String
-    public let value: String
-    public let links: [String]
-
-    init(label: String, value: String, links: [String] = []) {
-        self.label = label
-        self.value = value
-        self.links = links
-    }
-
-    public var id: String { label }
 }
