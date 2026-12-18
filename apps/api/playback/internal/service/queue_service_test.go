@@ -315,14 +315,27 @@ func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
 	}
 }
 
-func TestNewQueueService_RefusesANilClock(t *testing.T) {
-	svc, err := service.NewQueueService(memory.NewQueueStateRepo(clock.Now), &fakeNowPlaying{}, nil)
-
-	if !errors.Is(err, ports.ErrCollaboratorRequired) || svc != nil {
-		t.Fatalf("NewQueueService(nil clock) = (%v, %v), want ErrCollaboratorRequired and no service", svc, err)
+func TestNewQueueService_RefusesAMissingCollaborator(t *testing.T) {
+	cases := map[string]struct {
+		repo       ports.QueueStateRepository
+		nowPlaying ports.NowPlayingReader
+		now        clock.Func
+	}{
+		"no repository":         {nowPlaying: &fakeNowPlaying{}, now: clock.Now},
+		"no now-playing reader": {repo: memory.NewQueueStateRepo(clock.Now), now: clock.Now},
+		"no clock":              {repo: memory.NewQueueStateRepo(clock.Now), nowPlaying: &fakeNowPlaying{}},
 	}
-	if !strings.Contains(err.Error(), "NewQueueService") {
-		t.Fatalf("error %q does not name the constructor", err)
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			svc, err := service.NewQueueService(tc.repo, tc.nowPlaying, tc.now)
+
+			if !errors.Is(err, ports.ErrCollaboratorRequired) || svc != nil {
+				t.Fatalf("NewQueueService(%s) = (%v, %v), want ErrCollaboratorRequired and no service", name, svc, err)
+			}
+			if !strings.Contains(err.Error(), "NewQueueService") {
+				t.Fatalf("error %q does not name the constructor", err)
+			}
+		})
 	}
 }
 

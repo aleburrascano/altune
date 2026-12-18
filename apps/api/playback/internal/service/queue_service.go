@@ -20,7 +20,12 @@ type QueueService struct {
 }
 
 func NewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) (*QueueService, error) {
-	if now == nil {
+	switch {
+	case repo == nil:
+		return nil, fmt.Errorf("NewQueueService: the queue state repository: %w", ports.ErrCollaboratorRequired)
+	case nowPlaying == nil:
+		return nil, fmt.Errorf("NewQueueService: the now-playing reader: %w", ports.ErrCollaboratorRequired)
+	case now == nil:
 		return nil, fmt.Errorf("NewQueueService: the clock: %w", ports.ErrCollaboratorRequired)
 	}
 	return &QueueService{repo: repo, nowPlaying: nowPlaying, now: now}, nil

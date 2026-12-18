@@ -70,14 +70,14 @@ func (s *storeSpy) DeleteForUsers(context.Context, []ids.UserId) error {
 func saveQueue(t *testing.T, in service.SaveQueueStateInput) (*domain.QueueState, error) {
 	t.Helper()
 	store := &storeSpy{}
-	err := newQueueService(t, store, nil, clock.Now).Save(t.Context(), testUser(), in)
+	err := newQueueService(t, store, noNowPlaying{}, clock.Now).Save(t.Context(), testUser(), in)
 	return store.saved, errtest.Surface(err)
 }
 
 func savePosition(t *testing.T, in service.SaveQueuePositionInput) (*domain.QueuePosition, error) {
 	t.Helper()
 	store := &storeSpy{}
-	err := newQueueService(t, store, nil, clock.Now).SavePosition(t.Context(), testUser(), in)
+	err := newQueueService(t, store, noNowPlaying{}, clock.Now).SavePosition(t.Context(), testUser(), in)
 	return store.position, errtest.Surface(err)
 }
 
@@ -91,6 +91,12 @@ func validationCode(t *testing.T, err error) string {
 		t.Fatalf("error = %T (%v), want a domain validation error", err, err)
 	}
 	return "playback." + string(invalid.Kind)
+}
+
+type noNowPlaying struct{}
+
+func (noNowPlaying) Lookup(context.Context, ids.UserId, domain.TrackID) (*ports.NowPlayingTrack, error) {
+	return nil, domain.ErrNowPlayingTrackNotFound
 }
 
 func newQueueService(t *testing.T, repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *service.QueueService {
