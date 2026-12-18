@@ -77,7 +77,7 @@ struct RecentSearchesView: View {
                 Text(entry.query)
                     .textStyle(.body)
                     .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: Tokens.Size.minInteractiveHeight)

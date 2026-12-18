@@ -41,16 +41,16 @@ struct ResultRowView: View {
                 Text(row.title)
                     .textStyle(.bodyStrong)
                     .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Text(row.line)
                     .textStyle(.label)
                     .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 if let note = row.libraryNote {
                     Text(note)
                         .textStyle(.caption)
                         .foregroundStyle(palette.accentText)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
