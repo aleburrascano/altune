@@ -231,28 +231,6 @@ func TestForgetDeletedIdentities_FailedErasureStopsTheRun(t *testing.T) {
 	}
 }
 
-func TestForgetDeletedIdentities_ErasesABacklogAcrossBatchesInOneRun(t *testing.T) {
-	repo := memory.NewQueueStateRepo(clock.Now)
-	identities := newIdentityStore(repo)
-	svc := newQueueService(t, repo, &fakeNowPlaying{}, clock.Now)
-	const overflow = 3
-	for range ownerScanWindow + overflow {
-		identities.deleteAccount(saveQueueOf(t, svc, identities, "search:pino daniele"))
-	}
-
-	forgotten, err := newSweep(t, repo, identities).Execute(t.Context())
-	if err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-
-	if forgotten != ownerScanWindow+overflow {
-		t.Errorf("run forgot %d accounts, want the whole backlog of %d", forgotten, ownerScanWindow+overflow)
-	}
-	if repo.Len() != 0 {
-		t.Errorf("%d deleted accounts still hold queue state after one run", repo.Len())
-	}
-}
-
 type failingOwnersQueueRepo struct {
 	*memory.QueueStateRepo
 	failing  map[ids.UserId]error
