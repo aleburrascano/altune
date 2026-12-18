@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,11 +24,12 @@ type flakyRecorder struct {
 	failures atomic.Int32
 }
 
-func (f *flakyRecorder) Record(ctx context.Context, event download.PipelineEvent) error {
-	if event.UserID == f.victim && f.failures.Add(-1) >= 0 {
+func (f *flakyRecorder) Record(ctx context.Context, events ...download.PipelineEvent) error {
+	carriesVictim := slices.ContainsFunc(events, func(e download.PipelineEvent) bool { return e.UserID == f.victim })
+	if carriesVictim && f.failures.Add(-1) >= 0 {
 		return errors.New("monitoring unavailable")
 	}
-	return f.inner.Record(ctx, event)
+	return f.inner.Record(ctx, events...)
 }
 
 type outboxCounts struct{ pending, sent, stored, distinctStored int }
@@ -122,16 +124,16 @@ func TestPipelineOutbox_ARelayFailureRetriesWithoutDuplicates(t *testing.T) {
 	userID := acquireOnce(t, pool, repo)
 	total := countOutbox(t.Context(), t, pool, userID).pending
 	flaky := &flakyRecorder{inner: recorderOver(t, pool), victim: userID}
-	flaky.failures.Store(1)
+	flaky.failures.Store(2)
 	relay := relayTo(t, pool, repo, flaky)
 
-	t.Run("a failing recorder fails the run, stores nothing and backs the row off", func(t *testing.T) {
+	t.Run("a batch and then one event failing fails the run, backs that row off and stores the rest", func(t *testing.T) {
 		if err := relay(t.Context()); err == nil {
 			t.Fatal("relay succeeded over a failing recorder")
 		}
-		expectOutbox(t, pool, userID, outboxCounts{pending: total})
+		expectOutbox(t, pool, userID, outboxCounts{pending: 1, sent: total - 1, stored: total - 1, distinctStored: total - 1})
 	})
-	t.Run("the backed-off row is not hammered, the rest go through", func(t *testing.T) {
+	t.Run("the backed-off row is not hammered", func(t *testing.T) {
 		runRelay(t, relay)
 		expectOutbox(t, pool, userID, outboxCounts{pending: 1, sent: total - 1, stored: total - 1, distinctStored: total - 1})
 	})

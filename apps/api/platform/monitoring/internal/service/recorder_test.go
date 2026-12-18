@@ -14,11 +14,11 @@ type recordingStore struct {
 	err      error
 }
 
-func (s *recordingStore) Append(_ context.Context, e domain.ClientEvent) error {
+func (s *recordingStore) Append(_ context.Context, events ...domain.ClientEvent) error {
 	if s.err != nil {
 		return s.err
 	}
-	s.appended = append(s.appended, e)
+	s.appended = append(s.appended, events...)
 	return nil
 }
 

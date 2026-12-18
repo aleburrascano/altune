@@ -1,11 +1,14 @@
 package service
 
 import (
+	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/logging"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 )
 
@@ -51,19 +54,43 @@ func (r *EventRelay) relayBatch(ctx context.Context) (drained bool, err error) {
 	if err != nil {
 		return false, fmt.Errorf("find due pipeline events: %w", err)
 	}
-	stored := make([]string, 0, len(due))
-	var recordErr error
-	for _, event := range due {
-		if recordErr = r.sink.Record(ctx, event.PipelineEvent); recordErr != nil {
-			recordErr = r.deferFailed(ctx, event.EventID(), event.Attempts, recordErr)
-			break
-		}
-		stored = append(stored, event.EventID())
+	if len(due) == 0 {
+		return true, nil
+	}
+	events := make([]domain.PipelineEvent, len(due))
+	stored := make([]string, len(due))
+	for i, event := range due {
+		events[i], stored[i] = event.PipelineEvent, event.EventID()
+	}
+	recordErr := r.sink.Record(ctx, events...)
+	if recordErr != nil {
+		stored, recordErr = r.relayOneByOne(ctx, due, recordErr)
 	}
 	if err := r.markStored(ctx, stored); err != nil {
 		return false, errors.Join(err, recordErr)
 	}
 	return len(due) < relayBatchSize, recordErr
+}
+
+func (r *EventRelay) relayOneByOne(ctx context.Context, due []domain.OutboxEvent, batchErr error) (stored []string, err error) {
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("record %d pipeline events: %w", len(due), batchErr)
+	}
+	slog.WarnContext(ctx, "acquisition.event_batch_refused", "events", len(due), logging.KeyError, batchErr)
+	var failures []error
+	for _, event := range due {
+		recordErr := r.sink.Record(ctx, event.PipelineEvent)
+		if recordErr == nil {
+			stored = append(stored, event.EventID())
+			continue
+		}
+		deferred, failure := r.deferFailed(ctx, event.EventID(), event.Attempts, recordErr)
+		failures = append(failures, failure)
+		if !deferred {
+			break
+		}
+	}
+	return stored, errors.Join(failures...)
 }
 
 func (r *EventRelay) markStored(ctx context.Context, stored []string) error {
@@ -76,13 +103,13 @@ func (r *EventRelay) markStored(ctx context.Context, stored []string) error {
 	return nil
 }
 
-func (r *EventRelay) deferFailed(ctx context.Context, eventID string, attempts int, cause error) error {
+func (r *EventRelay) deferFailed(ctx context.Context, eventID string, attempts int, cause error) (deferred bool, err error) {
 	if ctx.Err() != nil {
-		return fmt.Errorf("record pipeline event: %w", cause)
+		return false, fmt.Errorf("record pipeline event: %w", cause)
 	}
 	until := r.now().UTC().Add(RelayBackoff(attempts))
 	if err := r.outbox.Defer(ctx, eventID, until); err != nil {
-		return errors.Join(fmt.Errorf("record pipeline event: %w", cause), fmt.Errorf("defer pipeline event: %w", err))
+		return false, errors.Join(fmt.Errorf("record pipeline event: %w", cause), fmt.Errorf("defer pipeline event: %w", err))
 	}
-	return fmt.Errorf("record pipeline event, retrying at %s: %w", until.Format(time.RFC3339), cause)
+	return true, fmt.Errorf("record pipeline event, retrying at %s: %w", until.Format(time.RFC3339), cause)
 }

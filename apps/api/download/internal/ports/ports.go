@@ -209,7 +209,7 @@ type OutcomeRecorder interface {
 }
 
 type PipelineEventRecorder interface {
-	Record(ctx context.Context, event domain.PipelineEvent) error
+	Record(ctx context.Context, events ...domain.PipelineEvent) error
 }
 
 type EventOutbox interface {

@@ -114,6 +114,23 @@ func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId
 	}
 }
 
+func TestPostgresClientEventStore_ABatchTheDatabaseRefusesStoresNoneOfIt(t *testing.T) {
+	store := persistence.NewPostgresClientEventStore(dbtest.Pool(t))
+	owner := newOwner()
+	good := domain.ClientEvent{UserId: owner, Type: domain.ClientEventClientError, OccurredAt: clock.Now()}
+	bad := good
+	bad.Payload = domain.Payload{"message": json.RawMessage(`"\u0000"`)}
+
+	err := store.Append(t.Context(), good, bad)
+
+	if err == nil {
+		t.Errorf("Append = %v, want the database's refusal of the null byte", err)
+	}
+	if got := countClientEvents(t, dbtest.Pool(t), owner); got != 0 {
+		t.Errorf("rows = %d after a refused batch, want 0 so a retry one by one is safe", got)
+	}
+}
+
 func TestPostgresClientEventStore_AppendStoresPlatformAndAppVersionOrNull(t *testing.T) {
 	ctx := t.Context()
 	pool := dbtest.Pool(t)
