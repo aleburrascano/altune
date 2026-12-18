@@ -52,7 +52,7 @@ struct UnreleasedResultsView: View {
     }
 
     private func rows(_ hits: [UnreleasedHit]) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+        LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             ForEach(hits.map(UnreleasedRowValue.init)) { row in
                 UnreleasedRowView(row: row, actions: actions)
             }

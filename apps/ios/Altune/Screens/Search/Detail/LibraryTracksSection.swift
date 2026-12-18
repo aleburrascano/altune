@@ -34,8 +34,10 @@ struct LibraryTracksSection: View {
             Text(Strings.Search.Library.count(count: page.total))
                 .textStyle(.label)
                 .foregroundStyle(palette.textSecondary)
-            ForEach(page.items.map(LibraryRowValue.init)) { row in
-                libraryRow(row)
+            LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+                ForEach(page.items.map(LibraryRowValue.init)) { row in
+                    libraryRow(row)
+                }
             }
         }
     }

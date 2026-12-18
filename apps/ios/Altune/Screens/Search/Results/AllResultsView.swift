@@ -67,7 +67,7 @@ struct HitRows: View {
     var savesDisabled = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(hits.enumerated().map { actions.row(for: $1, at: $0) }) { row in
                 ResultRowView(row: row, actions: actions, savesDisabled: savesDisabled)
             }

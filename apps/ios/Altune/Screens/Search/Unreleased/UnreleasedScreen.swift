@@ -80,8 +80,10 @@ private struct UnreleasedBody: View {
         if rows.isEmpty && !model.isPending {
             MutedText(model.emptyText)
         }
-        ForEach(rows) { row in
-            UnreleasedRowView(row: row, actions: model.actions)
+        LazyVStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
+            ForEach(rows) { row in
+                UnreleasedRowView(row: row, actions: model.actions)
+            }
         }
         if model.isStillFinding {
             MutedText(Strings.Search.Unreleased.List.Finding.status)
