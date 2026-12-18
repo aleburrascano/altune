@@ -39,6 +39,7 @@ public enum LiveTelemetry {
             middlewares: [
                 AccessTokenMiddleware(tokens: tokens),
                 RefusalMiddleware(),
+                EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
             ]
         )
         return Telemetry(

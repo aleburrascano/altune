@@ -18,6 +18,9 @@ private enum AccountReplies {
         """
 
     static let withoutIdentities = user.replacingOccurrences(of: identities, with: "[]")
+
+    static let withUnknownProvider = user.replacingOccurrences(
+        of: "\"provider\":\"email\"", with: "\"provider\":\"brand_new_provider\"")
 }
 
 @Suite(.timeLimit(.minutes(1)))
@@ -50,6 +53,16 @@ struct OpenAPIAccountServerTests {
     @Test("a sign-up answered with a user and an identity awaits its confirmation")
     func signUpAwaits() async throws {
         let transport = StubTransport(status: 200, json: AccountReplies.user)
+
+        let outcome = try await server(transport).signUp(
+            email: "a@altune.test", password: "pw", challenge: "c", redirectTo: "r")
+
+        #expect(outcome == .awaitingConfirmation)
+    }
+
+    @Test("a sign-up whose identity provider this app does not know still awaits its confirmation")
+    func signUpWithUnknownProvider() async throws {
+        let transport = StubTransport(status: 200, json: AccountReplies.withUnknownProvider)
 
         let outcome = try await server(transport).signUp(
             email: "a@altune.test", password: "pw", challenge: "c", redirectTo: "r")
