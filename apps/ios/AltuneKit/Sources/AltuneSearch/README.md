@@ -18,10 +18,7 @@ A reply that is not a success becomes a `RequestFailure` from `AltuneShared` in 
 
 ## Must not
 
-- Import SwiftUI or any UI or device framework. The screens live in the app target.
-- Decide who owns what. A track is in the library when the server sent `owned_track_id`; an album or artist shows the server's `owned_count`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to its `identity_key`. Never compare names.
-- Sort or filter by text. Sections, order and the top result are the server's; the only client filter is by result kind.
+- Decide who owns what. A track is in the library when the server sent `owned_track_id`; an album or artist shows the server's `owned_count`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to its `identity_key`. Never compare names: one song has different names on different sources, so a match by name marks the wrong song as owned.
+- Sort or filter by text. Sections, order and the top result are the server's; the only client filter is by result kind. The server ranks across every source, and a second order on the phone would differ from the web's.
 - Record a search in the recent searches unless the person submitted it or picked a recent search. Typing alone would fill the history with half-typed queries.
-- Send a query the server rejects. `SearchQuery` owns the minimum length and the word and code point caps, and every commit, detail lookup and top match goes through it.
-- Let a save, retry or favourite send twice while the first is in flight, or let one row's failure hide another's.
-- Read the clock or sleep other than through `WallClock`, so tests run on a fake clock.
+- Send a query the server rejects. `SearchQuery` owns the minimum length and the word and code point caps, and every commit, detail lookup and top match goes through it. A rejected query shows the person an error for a limit they cannot see.
