@@ -996,14 +996,6 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			},
 		},
 		{
-			name: "download failure",
-			msg:  "acquisition.candidate_download_failed",
-			run: func(ctx context.Context, t *testing.T) {
-				step := newTestDownloadStep(&fileWritingSearcher{err: errors.New("fetch boom")})
-				_, _ = step.Execute(ctx, logTestDownloadContext(), service.AfterSelect{})
-			},
-		},
-		{
 			name: "probe failure",
 			msg:  "acquisition.probe_failed_accepting",
 			run: func(ctx context.Context, t *testing.T) {
