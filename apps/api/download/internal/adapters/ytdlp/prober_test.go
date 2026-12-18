@@ -4,12 +4,14 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/shared/logging"
+	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -20,15 +22,30 @@ const decodedFile = "/tmp/altune-acquire-test/audio.opus"
 func fakeFfmpegDir(t *testing.T, script string) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "ffmpeg"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeProgram(t, filepath.Join(dir, "ffmpeg"), script)
 	return dir
 }
 
 func refusingFfmpegDir(t *testing.T, stderr string) string {
 	t.Helper()
 	return fakeFfmpegDir(t, "#!/bin/sh\nprintf '%s\\n' '"+stderr+"' >&2\nexit 1\n")
+}
+
+func TestFakeFfmpeg_IsNotWrittenWhileAProcessStarts(t *testing.T) {
+	t.Parallel()
+	written := make(chan struct{})
+	syscall.ForkLock.Lock()
+	go func() {
+		defer close(written)
+		fakeFfmpegDir(t, "#!/bin/sh\nexit 0\n")
+	}()
+	select {
+	case <-written:
+		t.Error("the fake ffmpeg was written while a process was starting: that process can hold it open, and Linux then refuses to run it with \"text file busy\"")
+	case <-timingtest.After(50 * time.Millisecond):
+	}
+	syscall.ForkLock.Unlock()
+	<-written
 }
 
 type skipRecorder interface{ RecordVerifySkip(gate string) }

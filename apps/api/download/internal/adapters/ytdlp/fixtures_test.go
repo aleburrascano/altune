@@ -68,6 +68,11 @@ func writeFakeYtDlp(t testing.TB, script string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	writeProgram(t, path, script)
+}
+
+func writeProgram(t testing.TB, path, script string) {
+	t.Helper()
 	syscall.ForkLock.RLock()
 	err := os.WriteFile(path, []byte(script), 0o755)
 	syscall.ForkLock.RUnlock()
