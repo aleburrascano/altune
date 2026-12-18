@@ -353,6 +353,7 @@ extension DetailModelTests {
         await model.load()
 
         #expect(model.unreleased?.state == .loaded(UnreleasedList(items: [leak], isPending: false)))
+        #expect(model.unreleasedRailState == .shown)
         let calls = await rig.detail.log.calls
         #expect(calls.contains(.library(.artist(identityKey: "identity-r1"))))
         #expect(calls.contains(.artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "")))

@@ -1,6 +1,7 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -50,6 +51,16 @@ struct UnreleasedListModelTests {
         #expect(await unreleasedCalls() == [asked("")])
         #expect(!model.isLoading)
         #expect(model.failure == nil)
+    }
+
+    @Test("a source that does not serve unreleased songs shows a failure, not an empty list")
+    func unservedIsAFailure() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(.unserved))
+
+        await model.load()
+
+        #expect(model.failure == Strings.Search.Unreleased.Unavailable.failed)
     }
 
     @Test("typing sends the text as q once the person pauses, and the old list stays meanwhile")

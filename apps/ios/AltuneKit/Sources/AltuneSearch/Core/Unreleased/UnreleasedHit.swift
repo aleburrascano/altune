@@ -62,13 +62,25 @@ public struct UnreleasedHit: Equatable, Sendable {
 }
 
 public struct UnreleasedList: Equatable, Sendable {
-    package static let unserved = UnreleasedList(items: [], isPending: false)
+    package static let unserved = UnreleasedList(items: [], outcome: .failed)
 
     public let items: [UnreleasedHit]
-    public let isPending: Bool
+    public let outcome: ProviderOutcome
+
+    package init(items: [UnreleasedHit], outcome: ProviderOutcome = .answered) {
+        self.items = items
+        self.outcome = outcome
+    }
 
     package init(items: [UnreleasedHit], isPending: Bool) {
-        self.items = items
-        self.isPending = isPending
+        self.init(items: items, outcome: isPending ? .pending : .answered)
+    }
+
+    public var isPending: Bool {
+        outcome == .pending
+    }
+
+    public var isServed: Bool {
+        outcome != .failed
     }
 }

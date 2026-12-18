@@ -180,14 +180,17 @@ extension OpenAPIDetailServerTests {
         #expect(artist == ArtistContent(topTracks: album, albums: album))
     }
 
-    @Test("an artist whose unreleased songs the source does not serve has none, not an error")
+    @Test(
+        "an artist whose unreleased songs the source does not serve is a source failure, not an empty list"
+    )
     func artistUnreleasedNotServed() async throws {
         let transport = StubTransport(refusing: 404)
 
         let list = try await servers(transport).detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "")
 
-        #expect(list == UnreleasedList(items: [], isPending: false))
+        #expect(list == UnreleasedList(items: [], outcome: .failed))
+        #expect(list != UnreleasedList(items: [], isPending: false))
     }
 
     @Test("artist albums carry their record type, and a missing or empty one reads unknown")

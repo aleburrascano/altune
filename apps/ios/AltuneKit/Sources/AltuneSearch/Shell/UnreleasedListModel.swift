@@ -131,7 +131,7 @@ public final class UnreleasedListModel {
             guard asked == query else { return }
             list = found
             listQuery = asked
-            failure = nil
+            failure = found.isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
             asking = false
             followPending()
         } catch {

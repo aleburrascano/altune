@@ -49,6 +49,10 @@ public final class ArtistDetailModel {
         (unreleased?.value?.items ?? []).prefix(UnreleasedQuery.railLimit).map(rows.unreleasedRow)
     }
 
+    public var unreleasedRailState: UnreleasedRail {
+        unreleased?.state.rail ?? .hidden
+    }
+
     public var unreleasedTotal: Int {
         unreleased?.value?.items.count ?? 0
     }

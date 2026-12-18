@@ -100,6 +100,19 @@ struct DetailPageStateTests {
         #expect(model.unreleasedTotal == sent)
     }
 
+    @Test("an artist whose source does not serve unreleased songs shows the rail as unavailable")
+    func unreleasedUnserved() async throws {
+        let artist = Fixture.artist("r1")
+        await answer(with: [artist])
+        await rig.detail.set(unreleased: .success(.unserved))
+        let model = rig.feature.makeArtistDetail(try target(artist))
+
+        await model.load()
+
+        #expect(model.unreleasedRailState == .unavailable)
+        #expect(model.unreleasedRail.isEmpty)
+    }
+
     @Test("a page whose hit cannot be read again keeps showing the hit it found")
     func refreshFailureKeepsTheHit() async throws {
         let wanted = Fixture.track("t1")
