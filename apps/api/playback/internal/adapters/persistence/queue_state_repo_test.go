@@ -530,6 +530,24 @@ func TestQueueStateOp_UnclassifiedFailure_IsReturnedAndNotLogged(t *testing.T) {
 	}
 }
 
+func TestQueueStateOp_NonTransientDriverErrorHasTheStorageKind(t *testing.T) {
+	for _, tt := range queueStateOps {
+		t.Run(tt.op, func(t *testing.T) {
+			driverErr := &pgconn.PgError{Code: "23505"}
+			repo := newQueueStateRepo(t, faultingQuerier{cause: driverErr}, silentQueueStateMetrics{}, clock.Now)
+
+			err := tt.call(t, repo, testUser())
+
+			if !errors.Is(err, domain.ErrQueueStateStorage) || errors.Is(err, domain.ErrQueueStateUnavailable) {
+				t.Fatalf("err = %v, want the storage kind and not unavailable", err)
+			}
+			if got := answeredStatus(t, err); got != http.StatusInternalServerError {
+				t.Errorf("a refused statement answered %d, want 500", got)
+			}
+		})
+	}
+}
+
 func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 	tests := []struct {
 		outcome string

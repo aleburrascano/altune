@@ -72,13 +72,16 @@ func (r *PostgresQueueStateRepository) runOp(ctx context.Context, run func(opCtx
 
 	err := run(opCtx)
 	r.recordTimeout(ctx, err)
-	if !database.IsTransient(err) {
+	switch {
+	case err == nil, errors.Is(err, context.Canceled):
 		return err
+	case database.IsTransient(err):
+		if !errors.Is(err, context.DeadlineExceeded) {
+			r.metrics.QueueStateOpFailedTransient()
+		}
+		return fmt.Errorf("%w: %w", domain.ErrQueueStateUnavailable, err)
 	}
-	if !errors.Is(err, context.DeadlineExceeded) {
-		r.metrics.QueueStateOpFailedTransient()
-	}
-	return fmt.Errorf("%w: %w", domain.ErrQueueStateUnavailable, err)
+	return fmt.Errorf("%w: %w", domain.ErrQueueStateStorage, err)
 }
 
 func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain.QueueState) error {
