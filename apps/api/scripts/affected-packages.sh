@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules, and with --tests any other file under apps/api). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package; for a folder of Go files a test listed, it also judges a file added there, and a package added there when the test listed the folders inside too. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
+usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules, and with --tests any other file under apps/api). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package; for a folder of Go files a test listed, it also judges a file added there, and a package added there when the test listed the folders inside too. It also fails on a test that runs go list and whose package test-reads does not name, as a log cannot show what that reads. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
 mode=changed
 case ${1:-} in
   --tests | --verify) mode=${1#--}; shift ;;
@@ -158,10 +158,25 @@ with_files_added_later() {
     }' "$1" "$2" | sort -u
 }
 
+refuse_unnamed_go_list() {
+  local file package
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    package=.${file#apps/api}
+    package=${package%/*}
+    ! printf '%s\n' "${readers[@]}" | grep -xF -- "$package" >/dev/null || continue
+    echo "affected-packages: $file runs go list, and the packages that reads are in no log. Name the files it depends on and $package in apps/api/scripts/test-reads" >&2
+    exit 1
+  done < <(git -C "$repo" grep -lE '"go", "list"' -- 'apps/api/*_test.go' || true)
+}
+
 verify() {
-  local opened file package missed
-  [ -n "$(find "$target" -name reads -type f 2>/dev/null | head -n 1)" ] ||
-    { echo "affected-packages: $target holds no log of a test, so nothing was verified" >&2; exit 2; }
+  local opened file package missed logs elsewhere
+  logs=$(cd "$target" 2>/dev/null && find . -name reads -type f)
+  [ -n "$logs" ] || { echo "affected-packages: $target holds no log of a test, so nothing was verified" >&2; exit 2; }
+  elsewhere=$(awk -v here=".$repo/apps/api/" 'index($0, here) != 1 { print; exit }' <<<"$logs")
+  [ -z "$elsewhere" ] || { echo "affected-packages: $elsewhere is the log of a test in another checkout, so nothing was verified" >&2; exit 2; }
+  refuse_unnamed_go_list
   opened=$(with_files_added_later <(git -C "$repo" -c core.quotePath=false ls-files) <(opened_files))
   if [ -z "$opened" ]; then
     echo "affected-packages: these tests opened no tracked file, so there is nothing to select them by"

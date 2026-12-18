@@ -152,6 +152,18 @@ out=$(verify_log reader named $'open ../top\nopen ../top/inner\n') || { echo "FA
 out=$(verify_log alone none $'getenv HOME\n') || { echo "FAIL a test that opened no tracked file must verify: $out"; fail=1; }
 grep -qF "opened no tracked file" <<<"$out" || { echo "FAIL --verify says that no file was opened: $out"; fail=1; }
 
+mkdir -p "$work/other/somewhere/apps/api/alone"
+printf 'open a.go\n' >"$work/other/somewhere/apps/api/alone/reads"
+out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$work/other" 2>&1) && { echo "FAIL logs of another checkout must not verify: $out"; fail=1; }
+grep -qF "in another checkout" <<<"$out" || { echo "FAIL --verify says the log is of another checkout: $out"; fail=1; }
+
+write apps/api/alone/alone_test.go $'package alone\n\nvar command = []string{"go", "list", "-deps"}'
+g add -A
+out=$(verify_log alone lister $'getenv HOME\n') && { echo "FAIL a test that runs go list and is not named must fail: $out"; fail=1; }
+grep -qF "apps/api/alone/alone_test.go runs go list" <<<"$out" || { echo "FAIL --verify names the test that runs go list: $out"; fail=1; }
+write apps/api/scripts/test-reads $'* ./everyfile\n*.md none\napps/api/*.go ./alone'
+out=$(verify_log alone lister-named $'getenv HOME\n') || { echo "FAIL a test that runs go list and is named must verify: $out"; fail=1; }
+
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh --verify "$work/empty" 2>&1) && { echo "FAIL --verify with no reads must fail: $out"; fail=1; }
 out=$(cd "$repo" && bash apps/api/scripts/affected-packages.sh 2>&1)
 { [ $? = 2 ] && grep -q "usage: affected-packages.sh" <<<"$out"; } || { echo "FAIL no argument prints the usage: $out"; fail=1; }
