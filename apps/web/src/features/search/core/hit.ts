@@ -1,8 +1,8 @@
+import type { AcquisitionStatus } from '@shared/ui';
+
 export type HitKind = 'track' | 'album' | 'artist' | 'playlist' | 'other';
 
 export type RecordType = 'album' | 'single' | 'ep' | 'compilation' | 'unknown';
-
-export type AcquisitionStatus = 'pending' | 'ready' | 'failed' | 'unknown';
 
 export interface HitSource {
   readonly provider: string;

@@ -25,7 +25,7 @@ The query lives in the address (`searchPath(query)` from `@shared/routes`, `/sea
 
 - A hit (`Hit`) is one item the search found: a track, album, artist or playlist. The code does not call it a result, because "results" already names the ranked list of a search page (`SearchPage.results`) and the area that shows it (`view/results/`).
 - Release facts (`ReleaseFacts`) are a release's year, types, genres, rating and artwork, and credits (`Credits`) are its guests, genres, label and explicit flag. The port asks for each by what it needs; the HTTP adapter gets release facts from MusicBrainz and credits from Deezer.
-- An acquisition status (`AcquisitionStatus`) is how far the server has got with fetching a track's audio, and has the wire's name.
+- An acquisition status (`AcquisitionStatus`) is how far the server has got with fetching a track's audio, and has the wire's name. Its one declaration is in `@shared/ui`, which also words it.
 
 ## Names a person can read
 

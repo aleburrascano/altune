@@ -1,5 +1,4 @@
 import type {
-  AcquisitionStatus,
   FeaturedArtist,
   FeaturedRole,
   HitKind,
@@ -9,6 +8,7 @@ import type {
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import type { Fields } from '@shared/apiClient';
 import { fieldsOf, listOrNone, oneOf, textOf, textOrNull } from '@shared/apiClient';
+import type { AcquisitionStatus } from '@shared/ui';
 import { webUrlOrNull } from '@shared/ui';
 
 const HIT_KINDS: readonly HitKind[] = ['track', 'album', 'artist', 'playlist', 'other'];

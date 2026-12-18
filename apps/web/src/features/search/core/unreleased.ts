@@ -1,8 +1,9 @@
-import type { AcquisitionStatus, Hit, HitSource, SourceLink } from '@features/search/core/hit';
+import type { Hit, HitSource, SourceLink } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
 import { strings } from '@generated/strings';
+import type { AcquisitionStatus } from '@shared/ui';
 import { formatDuration } from '@shared/ui';
 
 export interface UnreleasedVersion {

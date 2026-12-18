@@ -1,4 +1,3 @@
-import type { AcquisitionStatus } from '@features/search/core/hit';
 import {
   detailLine,
   hasManyVersions,
@@ -12,6 +11,7 @@ import {
 import { strings } from '@generated/strings';
 import type { Fields } from '@shared/apiClient';
 import { fieldsOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
+import type { AcquisitionStatus } from '@shared/ui';
 import { hitOf, unreleasedHitOf, versionOf } from '@testing/searchFakes';
 import { loadCases, namedRows } from '@testing/testCases';
 import { describe, expect, it } from 'vitest';

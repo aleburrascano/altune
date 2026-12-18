@@ -1,5 +1,6 @@
-import type { AcquisitionStatus, Hit } from '@features/search/core/hit';
+import type { Hit } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
+import type { AcquisitionStatus } from '@shared/ui';
 
 export interface PlayOrigin {
   readonly searchId?: string;
