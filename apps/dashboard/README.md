@@ -6,6 +6,7 @@ No test here needs a database.
 
 - Get `node_modules` from the repo root with `bash scripts/runner/worktree-deps.sh apps/dashboard`. This app uses npm and its own `package-lock.json`, never pnpm.
 - Run these from `apps/dashboard`. Test what a change touches: `bash ~/.claude/bin/heavy.sh npx vitest related --run <file>`. One test file: `bash ~/.claude/bin/heavy.sh npx vitest run <file>`. All tests: `bash ~/.claude/bin/heavy.sh npm test`.
+- Debug a test, without heavy.sh, which can send it to another machine: `npx vitest run --inspect-brk --no-file-parallelism <file>` waits for a debugger on port 9229.
 - Typecheck: `bash ~/.claude/bin/heavy.sh npm run typecheck`.
 - Lint: `npm run lint`, without heavy.sh. heavy.sh can send it to a runner without mise, where it fails with "mise is not installed".
 - `npm run dev` serves the page at `/overseer/` with no data: it has no proxy, and the API it calls is the overseer binary's own.

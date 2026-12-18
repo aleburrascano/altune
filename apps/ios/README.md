@@ -5,10 +5,11 @@
 No test here needs a database.
 
 - Swift on this Linux box lives in swiftly's folder: `export PATH=$HOME/.local/share/swiftly/bin:$PATH` before any `swift` command.
-- Test one module, from `apps/ios/AltuneKit`: `bash ~/.claude/bin/heavy.sh swift test --filter AltuneSearchTests`. Expect 3 to 5 minutes, nearly all of it the build.
+- Test one module, from `apps/ios/AltuneKit`: `bash ~/.claude/bin/heavy.sh swift test --filter AltuneSearchTests`. Expect 3 to 5 minutes, nearly all of it the build. One suite: `--filter AltuneSearchTests.KindTitleTests`.
+- Debug a test, after such a run has built it here: `lldb -- .build/debug/AltuneSearchTests-test-runner --testing-library swift-testing --filter AltuneSearchTests.KindTitleTests`, then `breakpoint set --file CoreTests.swift --line 292` and `run`.
 - From the repo root: `bash apps/ios/scripts/checks.sh build` builds with warnings as errors and runs every package test. `format`, `lint` and `api` in place of `build` run the other Swift checks. `lint` needs the pinned SwiftLint: `bash apps/ios/scripts/swiftlint-install.sh`.
 - After a change to `apps/api/openapi.json` or to the paths in `openapi-generator-config.yaml`: `bash apps/ios/scripts/openapi-generate.sh`, then commit the files it rewrites. A feature adds its paths to that filter when it first calls them.
-- On a Mac only: `bash apps/ios/scripts/xcodebuild.sh` builds the app and runs its tests on a simulator.
+- On a Mac only: `bash apps/ios/scripts/xcodebuild.sh` builds the app and runs its tests on a simulator. To run or debug the app, open `apps/ios/Altune.xcodeproj` in Xcode and run the `Altune` scheme. Nothing runs the app on Linux.
 - A file in a module folder that is not Swift, such as `README.md` or `CLAUDE.md`, must be in that target's `exclude` list in `AltuneKit/Package.swift`.
 - The build, format, lint and api checks run in CI only (`tiers="ci"` in `checks/`), and the simulator build and UI tests only in CI on macOS, so the hooks and `pnpm check` say nothing about them.
 
@@ -30,7 +31,7 @@ They apply to this app exactly as to the web app.
 - The app supports iOS 17, so it uses `@Observable` instead of `ObservableObject`, and `onChange` with two parameters.
 - No comments in code; a name or a test says it.
 
-The bundle id `com.altune.app.native` and the auth link scheme `altune-native` differ from the earlier app's (`com.altune.app`, `altune`), so with both installed iOS never sends one app's link to the other. The API must list `altune-native://**` in `AUTH_REDIRECT_ALLOW_LIST`, or sign-up, reset and Google links fall back to the site.
+The bundle id `com.altune.app.native` and the auth link scheme `altune-native` differ from the earlier app's (`com.altune.app`, `altune`), so with both installed iOS never sends one app's link to the other. A release replaces the earlier app once this one reaches parity with the web app. The API must list `altune-native://**` in `AUTH_REDIRECT_ALLOW_LIST`, or sign-up, reset and Google links fall back to the site.
 
 ## The API client
 

@@ -10,6 +10,7 @@ No test here needs a database.
 - Run these from `apps/web`, each through `bash ~/.claude/bin/heavy.sh`, unless the line says without it.
 - Run it, without heavy.sh, where it would hold a slot for as long as it runs: `npm run dev`, with `ALTUNE_API_URL` set as below.
 - Test what a change touches: `npx vitest related --run <file>`. It is the fastest targeted run. One test file: `npx vitest run <file>`.
+- Debug a test, without heavy.sh, which can send it to another machine: `npx vitest run --inspect-brk --no-file-parallelism <file>` waits for a debugger on port 9229.
 - `npm test` leaves out the tests titled `a11y: ...`; `npm run test:a11y` runs those. `npm run test:rules` tests the lint rules.
 - Typecheck: `npm run typecheck`. Lint one file: `npx eslint <file>`. Lint all: `npm run lint`.
 - Without heavy.sh, which can send them to a runner without mise, where they fail with "mise is not installed": `npm run format:check` checks format, import order and lint, and `npm run gen:wire` rewrites the API types after a change to `apps/api/openapi.json`. Commit what it rewrites.
