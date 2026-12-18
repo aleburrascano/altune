@@ -60,15 +60,28 @@ else
 fi
 export CHECK_ROOT=$root CHECK_TIER=$tier CHECK_BASE=$base CHECK_BASE_REF=$base_ref
 
-shared_by_checks=(scripts/check/run.sh scripts/check/lib.sh scripts/check/ci-precheck.sh scripts/check/affected-tests.sh scripts/check/vitest-affected.sh apps/api/scripts/affected-packages.sh scripts/runner .github/workflows/pr-checks.yml)
+shared_by_checks=(scripts/check/run.sh scripts/check/lib.sh scripts/check/ci-precheck.sh scripts/check/affected-tests.sh scripts/check/vitest-affected.sh scripts/check/go-tool.sh scripts/check/mise-run.sh scripts/check/check-files.sh apps/api/scripts/affected-packages.sh scripts/runner .github/workflows/pr-checks.yml)
+changed_files=()
 runs_everything=
 if [ "${GITHUB_REF:-}" = refs/heads/main ]; then
   runs_everything="main runs everything"
 elif shared_changed=$(git diff --name-only "$base" -- "${shared_by_checks[@]}"); then
   [ -z "$shared_changed" ] || runs_everything="${shared_changed%%$'\n'*} changed, and it decides how checks run"
+  mapfile -t changed_files < <(git -c core.quotePath=false diff --name-only --no-renames "$base")
 else
   runs_everything="git diff against $base failed, so the change is unknown"
 fi
+
+changed_file_of() {
+  local file=${1#"$root"/} changed text
+  text=$(<"$1")
+  for changed in ${changed_files[@]+"${changed_files[@]}"}; do
+    if [ "$changed" = "$file" ] || [[ $text == *"$changed"* || $text == *"${changed#"${file%/checks/*}/"}"* ]]; then
+      echo "$changed"
+      return 0
+    fi
+  done
+}
 
 budget=$(awk -v tier="$tier" '$1 == tier { print $2 }' "$here/budgets")
 case $budget in '' | *[!0-9]*) echo "run: scripts/check/budgets has no whole-seconds budget for the $tier tier"; exit 3 ;; esac
@@ -330,13 +343,14 @@ link_deps() {
 }
 
 enqueue() {
-  local file=$1 key locks_sorted id
+  local file=$1 key locks_sorted id changed
   key=$(cache_key "$file") || key=
   CHECK_AFFECTED_SINCE=all
   CHECK_AFFECTED_WHY=$runs_everything
   if [ -n "$narrowed" ] && [ -z "$runs_everything" ]; then
-    if ! git diff --quiet "$base" -- "$file"; then
-      CHECK_AFFECTED_WHY="${file#"$root"/} changed"
+    changed=$(changed_file_of "$file")
+    if [ -n "$changed" ]; then
+      CHECK_AFFECTED_WHY="$changed changed, and this check runs it"
     elif [ -z "$key" ] || ! cache_hit "$key"; then
       CHECK_AFFECTED_SINCE=$base
       [ -z "$key" ] || key=$(cache_key "$file" affected) || key=

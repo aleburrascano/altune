@@ -136,7 +136,21 @@ stub narrow "narrow check" "ci" "src" "$narrow_body; true" 'export narrowed="1"'
 commit "change the check"
 out=$(GITHUB_REF=refs/heads/pr/1 run ci "$shared_base") || true
 grep -qF "selected: since all: scripts/check/checks/narrow.sh changed" <<<"$(narrow_line)" || fail "a change to the check itself runs everything it checks: $out"
-rm "$repo/scripts/check/checks/narrow.sh"
+mkdir -p "$repo/apps/one/checks" "$repo/apps/one/scripts"
+printf 'true\n' >"$repo/apps/one/scripts/tool.sh"
+printf 'true\n' >"$repo/apps/one/scripts/other.sh"
+stub narrow "narrow check" "ci" "apps/one" "$narrow_body; bash apps/one/scripts/tool.sh" 'export narrowed="1"'
+commit "the check runs a script"
+script_base=$(g rev-parse HEAD)
+printf 'echo other\n' >"$repo/apps/one/scripts/other.sh"
+commit "change a script the check does not run"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci "$script_base") || true
+grep -qF "selected: since $script_base:" <<<"$(narrow_line)" || fail "a script the check does not name leaves it narrowed: $out"
+printf 'echo tool\n' >"$repo/apps/one/scripts/tool.sh"
+commit "change the script the check runs"
+out=$(GITHUB_REF=refs/heads/pr/1 run ci "$script_base") || true
+grep -qF "selected: since all: apps/one/scripts/tool.sh changed, and this check runs it" <<<"$(narrow_line)" || fail "a change to a script the check runs, such as the one that pins its tool, runs everything: $out"
+rm -r "$repo/scripts/check/checks/narrow.sh" "$repo/apps/one"
 commit drop-narrow
 
 stub alpha "alpha passes" "push ci" "src" 'echo alpha failing; echo second line; exit 1'
