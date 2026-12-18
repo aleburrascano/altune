@@ -50,7 +50,7 @@ public final class HitResolution {
             let page = try await search.search(request)
             if let found = page.results.first(where: target.matches) {
                 phase = .ready(found)
-            } else {
+            } else if hit == nil {
                 phase = .missing
             }
         } catch .cancelled {

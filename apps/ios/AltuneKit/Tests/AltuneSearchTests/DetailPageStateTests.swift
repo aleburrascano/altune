@@ -122,9 +122,7 @@ struct DetailPageStateTests {
 
         await model.refresh()
 
-        withKnownIssue("HitResolution.load turns a shown page into missing when it loses the hit") {
-            #expect(model.resolution.phase == .ready(wanted))
-        }
+        #expect(model.resolution.phase == .ready(wanted))
     }
 }
 
