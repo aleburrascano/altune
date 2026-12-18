@@ -775,14 +775,14 @@ func TestAcquire_DuplicateFailureKeepsOriginalReason(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := seedTrackInRepo(t, ledger, userId, func(tr *ledgerTrack) {
-		makeFailed(tr, string(music.FailureAcquisitionInterrupted))
+		makeFailed(tr, string(music.FailureDownloadFailed))
 	})
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 
 	svc.RefuseQueued(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	got := storedTrack(t, ledger, track)
-	if got.FailureReason != string(music.FailureAcquisitionInterrupted) {
+	if got.FailureReason != string(music.FailureDownloadFailed) {
 		t.Errorf("FailureReason = %v, want the first failure's reason kept", got.FailureReason)
 	}
 }

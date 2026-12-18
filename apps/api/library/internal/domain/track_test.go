@@ -798,7 +798,7 @@ func TestTrack_MarkFailed_ClearsInFlightMarker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
-	if err := track.MarkFailed(string(domain.FailureAcquisitionInterrupted)); err != nil {
+	if err := track.MarkFailed(string(domain.FailureDownloadFailed)); err != nil {
 		t.Fatalf("MarkFailed: %v", err)
 	}
 	if track.AcquisitionStartedAt() != nil {
