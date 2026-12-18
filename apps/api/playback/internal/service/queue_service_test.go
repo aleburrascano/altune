@@ -40,7 +40,7 @@ func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
 		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
-		RepeatMode: "off",
+		RepeatMode: domain.RepeatOff,
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestQueueService_ResumeView_UnknownTrackOmitsCurrentTrackWithoutFailing(t *
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
 		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
-		RepeatMode: "off",
+		RepeatMode: domain.RepeatOff,
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestQueueService_ResumeView_CatalogErrorDegradesButKeepsResume(t *testing.T
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
 		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
-		RepeatMode: "off",
+		RepeatMode: domain.RepeatOff,
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestQueueService_ResumeView_EnrichmentFailureLogsUserId(t *testing.T) {
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
 		TrackIds:   []domain.TrackID{trk("x"), nowPlayingId},
 		CurrentIdx: 1,
-		RepeatMode: "off",
+		RepeatMode: domain.RepeatOff,
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestQueueService_ResumeView_CanceledLookupDegradesButKeepsResume(t *testing
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
 		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
-		RepeatMode: "off",
+		RepeatMode: domain.RepeatOff,
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -221,11 +221,11 @@ func TestQueueService_Save_PersistsValidState(t *testing.T) {
 	user := testUser()
 
 	err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
-		TrackIds:       []domain.TrackID{trk("a"), trk("b"), trk("c")},
-		CurrentIdx:     2,
-		PositionMs:     1000,
-		RepeatMode:     "all",
-		LegacySourceId: "library",
+		TrackIds:   []domain.TrackID{trk("a"), trk("b"), trk("c")},
+		CurrentIdx: 2,
+		PositionMs: 1000,
+		RepeatMode: domain.RepeatAll,
+		SourceId:   "library",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -252,7 +252,7 @@ func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
 		t.Fatalf("Resume of an unknown user = %v/%v, want an empty state stamped %v", empty, err, stamp)
 	}
 	stamp = stamp.Add(time.Minute)
-	if err := svc.Save(ctx, user, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a"), trk("b")}, NaturalOrder: []domain.TrackID{trk("a"), trk("b")}, RepeatMode: "off"}); err != nil {
+	if err := svc.Save(ctx, user, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a"), trk("b")}, NaturalOrder: []domain.TrackID{trk("a"), trk("b")}, RepeatMode: domain.RepeatOff}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	saved, _ := repo.GetForUser(ctx, user)
@@ -299,7 +299,7 @@ func TestQueueService_SavePosition_MovesPositionWithinStoredQueue(t *testing.T) 
 	user := testUser()
 	ctx := t.Context()
 	if err := svc.Save(ctx, user, service.SaveQueueStateInput{
-		TrackIds: []domain.TrackID{trk("a"), trk("b"), trk("c")}, NaturalOrder: []domain.TrackID{trk("c"), trk("b"), trk("a")}, CurrentIdx: 0, PositionMs: 1000, RepeatMode: "all",
+		TrackIds: []domain.TrackID{trk("a"), trk("b"), trk("c")}, NaturalOrder: []domain.TrackID{trk("c"), trk("b"), trk("a")}, CurrentIdx: 0, PositionMs: 1000, RepeatMode: domain.RepeatAll,
 	}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -381,10 +381,10 @@ func TestQueueService_Forget_ErasesPersistedState(t *testing.T) {
 	user := testUser()
 
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
-		TrackIds:       []domain.TrackID{trk("a"), trk("b")},
-		CurrentIdx:     1,
-		RepeatMode:     "off",
-		LegacySourceId: "search:mac demarco",
+		TrackIds:   []domain.TrackID{trk("a"), trk("b")},
+		CurrentIdx: 1,
+		RepeatMode: domain.RepeatOff,
+		SourceId:   "search:mac demarco",
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -419,10 +419,10 @@ func TestQueueService_Forget_LeavesAnAuditRecord(t *testing.T) {
 	const privateSourceId = "search:mac demarco"
 	const privateTrackId = "3b9c77e4-5d1a-4f0e-9c2b-7a6e1f4d8c30"
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
-		TrackIds:       []domain.TrackID{trk("a"), privateTrackId},
-		CurrentIdx:     1,
-		RepeatMode:     "off",
-		LegacySourceId: privateSourceId,
+		TrackIds:   []domain.TrackID{trk("a"), privateTrackId},
+		CurrentIdx: 1,
+		RepeatMode: domain.RepeatOff,
+		SourceId:   privateSourceId,
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -479,7 +479,7 @@ func TestQueueService_Resume_ReturnsStored(t *testing.T) {
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
 		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
-		RepeatMode: "one",
+		RepeatMode: domain.RepeatOne,
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}

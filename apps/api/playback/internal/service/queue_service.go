@@ -125,41 +125,24 @@ type SaveQueuePositionInput struct {
 }
 
 type SaveQueueStateInput struct {
-	TrackIds       []domain.TrackID
-	CurrentIdx     int
-	PositionMs     int64
-	Shuffled       bool
-	RepeatMode     string
-	Source         domain.QueueSource
-	LegacySourceId domain.SourceID
-	NaturalOrder   []domain.TrackID
-}
-
-func parseSourceAndRepeat(input SaveQueueStateInput) (domain.SourceID, domain.RepeatMode, error) {
-	sourceId, err := domain.FormatQueueSource(input.Source, input.LegacySourceId)
-	if err != nil {
-		return "", 0, fmt.Errorf("invalid queue source: %w", err)
-	}
-	rm, err := domain.ParseRepeatMode(input.RepeatMode)
-	if err != nil {
-		return "", 0, fmt.Errorf("invalid repeat mode: %w", err)
-	}
-	return sourceId, rm, nil
+	TrackIds     []domain.TrackID
+	CurrentIdx   int
+	PositionMs   int64
+	Shuffled     bool
+	RepeatMode   domain.RepeatMode
+	SourceId     domain.SourceID
+	NaturalOrder []domain.TrackID
 }
 
 func newQueueState(userId ids.UserId, input SaveQueueStateInput, now time.Time) (*domain.QueueState, error) {
-	sourceId, rm, err := parseSourceAndRepeat(input)
-	if err != nil {
-		return nil, err
-	}
 	state, err := domain.NewQueueState(domain.QueueStateInput{
 		UserId:       userId,
 		TrackIds:     input.TrackIds,
 		CurrentIdx:   input.CurrentIdx,
 		PositionMs:   input.PositionMs,
 		Shuffled:     input.Shuffled,
-		RepeatMode:   rm,
-		SourceId:     sourceId,
+		RepeatMode:   input.RepeatMode,
+		SourceId:     input.SourceId,
 		NaturalOrder: input.NaturalOrder,
 	}, now)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/service"
 	"altune/api/shared/music"
+	"fmt"
 )
 
 type saveQueueRequest struct {
@@ -132,6 +133,29 @@ func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
 		DurationSeconds:   c.DurationSeconds,
 		AcquisitionStatus: music.AcquisitionStatusName(c.AcquisitionStatus),
 	}
+}
+
+func saveQueueInput(body saveQueueRequest) (service.SaveQueueStateInput, error) {
+	if body.Source != nil && body.Source.Kind == "" {
+		return service.SaveQueueStateInput{}, domain.UnknownSourceKindError("")
+	}
+	sourceId, err := domain.FormatQueueSource(sourceFromDTO(body.Source), body.SourceId)
+	if err != nil {
+		return service.SaveQueueStateInput{}, fmt.Errorf("invalid queue source: %w", err)
+	}
+	repeatMode, err := domain.ParseRepeatMode(body.RepeatMode)
+	if err != nil {
+		return service.SaveQueueStateInput{}, fmt.Errorf("invalid repeat mode: %w", err)
+	}
+	return service.SaveQueueStateInput{
+		TrackIds:     body.TrackIds,
+		CurrentIdx:   body.CurrentIdx,
+		PositionMs:   body.PositionMs,
+		Shuffled:     body.Shuffled,
+		RepeatMode:   repeatMode,
+		SourceId:     sourceId,
+		NaturalOrder: body.NaturalOrder,
+	}, nil
 }
 
 func sourceFromDTO(dto *queueSourceRequest) domain.QueueSource {

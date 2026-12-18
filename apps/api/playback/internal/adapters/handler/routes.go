@@ -124,22 +124,13 @@ func (h *QueueHandler) handleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Source != nil && body.Source.Kind == "" {
-		writeQueueError(w, r, domain.UnknownSourceKindError(""))
+	input, err := saveQueueInput(body)
+	if err != nil {
+		writeQueueError(w, r, err)
 		return
 	}
 
-	err := h.svc.Save(r.Context(), userId, service.SaveQueueStateInput{
-		TrackIds:       body.TrackIds,
-		CurrentIdx:     body.CurrentIdx,
-		PositionMs:     body.PositionMs,
-		Shuffled:       body.Shuffled,
-		RepeatMode:     body.RepeatMode,
-		Source:         sourceFromDTO(body.Source),
-		LegacySourceId: body.SourceId,
-		NaturalOrder:   body.NaturalOrder,
-	})
-	if err != nil {
+	if err := h.svc.Save(r.Context(), userId, input); err != nil {
 		writeQueueError(w, r, err)
 		return
 	}

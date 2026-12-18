@@ -98,10 +98,10 @@ func saveQueueOf(t *testing.T, svc *service.QueueService, identities *identitySt
 	t.Helper()
 	user := testUser()
 	if err := svc.Save(t.Context(), user, service.SaveQueueStateInput{
-		TrackIds:       []domain.TrackID{trk("a"), trk("b")},
-		CurrentIdx:     1,
-		RepeatMode:     "off",
-		LegacySourceId: domain.SourceID(sourceId),
+		TrackIds:   []domain.TrackID{trk("a"), trk("b")},
+		CurrentIdx: 1,
+		RepeatMode: domain.RepeatOff,
+		SourceId:   domain.SourceID(sourceId),
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -404,7 +404,7 @@ func TestErasureSweeper_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
 func liveOwnerWithKey(t *testing.T, svc *service.QueueService, identities *identityStore, key string) {
 	t.Helper()
 	owner := ids.NewUserId(uuid.MustParse(key))
-	if err := svc.Save(t.Context(), owner, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a")}, RepeatMode: "off"}); err != nil {
+	if err := svc.Save(t.Context(), owner, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a")}, RepeatMode: domain.RepeatOff}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
 	identities.live[owner.UUID()] = true
