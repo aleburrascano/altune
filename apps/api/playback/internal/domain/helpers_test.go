@@ -12,6 +12,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func joinIDs(trackIds []domain.TrackID) string {
@@ -115,4 +116,8 @@ func newQueueHandler(t *testing.T, deps handler.QueueHandlerDeps) *handler.Queue
 		t.Fatalf("NewQueueHandler: %v", err)
 	}
 	return h
+}
+
+func roomyQueueSaveLimit() handler.QueueSaveLimit {
+	return handler.QueueSaveLimit{Every: time.Second, Burst: 20}
 }

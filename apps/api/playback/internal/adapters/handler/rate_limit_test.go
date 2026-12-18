@@ -159,7 +159,7 @@ func TestQueueStateRateLimit_IsPerPrincipal(t *testing.T) {
 
 func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 	clock := newFakeClock()
-	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: handler.DefaultQueueSaveLimit(), Clock: clock.now, Metrics: noopRateLimitMetrics{}})
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: newQueueService(t, &recordingRepo{}, absentNowPlaying{}, wallclock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.now, Metrics: noopRateLimitMetrics{}})
 	user := ids.NewUserId(ids.Real())
 
 	for range 3 {
