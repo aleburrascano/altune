@@ -36,7 +36,7 @@ public final class ResultsModel {
         let fetch: @Sendable () async throws(RequestFailure) -> [UnreleasedHit] = {
             try await search.unreleased(matching: query)
         }
-        unreleased = Loader(signals: signals, fetch)
+        unreleased = Loader(signals: signals, work: .refreshResultsUnreleased, about: nil, fetch)
     }
 
     public var view: SearchView {
@@ -113,7 +113,7 @@ public final class ResultsModel {
             do throws(RequestFailure) {
                 fresh.append(try await search.search(request))
             } catch {
-                signals.report(.refreshResults, error)
+                signals.report(.refreshResults, about: firstPage?.searchID, error)
                 return
             }
             guard let next = NextPage.after(fresh) else { break }
@@ -135,7 +135,7 @@ public final class ResultsModel {
             do throws(RequestFailure) {
                 updated[index] = try await search.search(request)
             } catch {
-                signals.report(.refreshResults, error)
+                signals.report(.refreshResults, about: firstPage?.searchID, error)
                 return
             }
         }

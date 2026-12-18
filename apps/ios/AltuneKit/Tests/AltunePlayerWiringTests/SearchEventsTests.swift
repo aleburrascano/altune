@@ -81,11 +81,13 @@ struct SearchEventsTests {
             recorder: recorder, acquisitions: acquisitions,
             reportError: { facts, source in reported.add(facts, source) })
 
-        events.signals.failed(.recordSearch, .offline)
-        events.signals.failed(.refreshResults, .timedOut)
+        events.signals.failed(.recordSearch, nil, .offline)
+        events.signals.failed(.refreshRelated, "deezer:t1", .timedOut)
 
         #expect(reported.all.map(\.source) == [.mutation, .query])
-        #expect(reported.all.first?.message.hasPrefix("search record_search failed") == true)
+        #expect(reported.all.first?.message == "search record_search failed: offline")
+        #expect(
+            reported.all.last?.message == "search refresh_related failed for deezer:t1: timedOut")
     }
 
     @Test("[discover.query.submit] a submitted search ends as results shown with the search id")

@@ -156,9 +156,10 @@ public final class SearchEvents {
             rowShowsBusy: { [self] key in rowShowsBusy(key) },
             resultsListed: { [self] searchID, results in resultsListed(searchID, results) },
             resultAdded: { [self] hit, searchID in resultAdded(hit, searchID) },
-            failed: { [reportError] work, failure in
+            failed: { [reportError] work, about, failure in
+                let place = about.map { " for \($0)" } ?? ""
                 reportError(
-                    ErrorFacts(message: "search \(work.rawValue) failed: \(failure)"),
+                    ErrorFacts(message: "search \(work.rawValue) failed\(place): \(failure)"),
                     work.isWrite ? .mutation : .query)
             })
     }

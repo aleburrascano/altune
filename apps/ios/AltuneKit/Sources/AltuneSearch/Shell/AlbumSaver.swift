@@ -32,15 +32,15 @@ public final class AlbumSaver {
         to library: any LibraryServer,
         signals: SearchSignals
     ) async -> SaveAllOutcome {
-        let saved = await withTaskGroup(of: RequestFailure?.self) { group in
+        let saved = await withTaskGroup(of: (String?, RequestFailure?).self) { group in
             for track in tracks.prefix(SaveAll.maximumInFlight) {
                 group.addTask { await Self.saveOne(track, to: library) }
             }
             var waiting = tracks.dropFirst(SaveAll.maximumInFlight)
             var count = 0
-            for await failure in group {
+            for await (about, failure) in group {
                 if let failure {
-                    signals.report(.saveAllTrack, failure)
+                    signals.report(.saveAllTrack, about: about, failure)
                 } else {
                     count += 1
                 }
@@ -55,12 +55,13 @@ public final class AlbumSaver {
 
     private static func saveOne(
         _ track: NewTrack, to library: any LibraryServer
-    ) async -> RequestFailure? {
+    ) async -> (String?, RequestFailure?) {
+        let about = track.sources.first?.reference
         do throws(RequestFailure) {
             _ = try await library.addTrack(track)
-            return nil
+            return (about, nil)
         } catch {
-            return error
+            return (about, error)
         }
     }
 }

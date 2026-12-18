@@ -22,8 +22,9 @@ public final class ArtistDetailModel {
         signals = feature.signals
         rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
-        content = Loader(signals: feature.signals) {
-            () async throws(RequestFailure) -> ArtistContent in
+        content = Loader(
+            signals: feature.signals, work: .refreshArtistContent, about: source.reference
+        ) { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
         rows.onLibraryChange = { [weak self] in await self?.refresh() }
@@ -72,14 +73,16 @@ public final class ArtistDetailModel {
         let name = hit.title
         unreleased =
             unreleased
-            ?? Loader(signals: signals) { () async throws(RequestFailure) -> UnreleasedList in
+            ?? Loader(signals: signals, work: .refreshArtistUnreleased, about: source.reference) {
+                () async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
         if library == nil, let identityKey = hit.identityKey {
             let fetch: @Sendable () async throws(RequestFailure) -> LibraryTrackPage = {
                 try await detail.libraryTracks(.artist(identityKey: identityKey))
             }
-            library = Loader(signals: signals, fetch)
+            library = Loader(
+                signals: signals, work: .refreshArtistLibrary, about: identityKey, fetch)
         }
         async let released: Void = unreleased?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()

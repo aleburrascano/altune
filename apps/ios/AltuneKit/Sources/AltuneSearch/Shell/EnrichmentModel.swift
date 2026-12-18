@@ -22,8 +22,13 @@ public final class EnrichmentModel {
         async let year = detail.yearOutcome(of: lookup)
         async let guests = detail.guestsOutcome(of: lookup)
         let (yearRead, guestsRead) = await (year, guests)
-        if case .failure(let failure) = yearRead { signals.report(.readExtras, failure) }
-        if case .failure(let failure) = guestsRead { signals.report(.readExtras, failure) }
+        let about = hit.sources.first?.reference
+        if case .failure(let failure) = yearRead {
+            signals.report(.readYear, about: about, failure)
+        }
+        if case .failure(let failure) = guestsRead {
+            signals.report(.readGuests, about: about, failure)
+        }
         enrichment = Enrichment(
             releaseYear: try? yearRead.get(), deezerGuests: (try? guestsRead.get()) ?? [])
     }

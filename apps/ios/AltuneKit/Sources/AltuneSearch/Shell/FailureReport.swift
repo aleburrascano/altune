@@ -2,8 +2,8 @@ import AltuneShared
 
 extension SearchSignals {
     @MainActor
-    func report(_ work: SearchWork, _ failure: RequestFailure) {
+    func report(_ work: SearchWork, about: String? = nil, _ failure: RequestFailure) {
         guard failure != .cancelled else { return }
-        failed(work, failure)
+        failed(work, about, failure)
     }
 }

@@ -46,9 +46,17 @@ package enum SearchWork: String, Equatable, Sendable {
     case recordSearch = "record_search"
     case readHistory = "read_history"
     case refreshResults = "refresh_results"
-    case refreshPage = "refresh_page"
+    case refreshResultsUnreleased = "refresh_results_unreleased"
+    case refreshHit = "refresh_hit"
+    case refreshRelated = "refresh_related"
+    case refreshAlbumTracks = "refresh_album_tracks"
+    case refreshAlbumLibrary = "refresh_album_library"
+    case refreshArtistContent = "refresh_artist_content"
+    case refreshArtistUnreleased = "refresh_artist_unreleased"
+    case refreshArtistLibrary = "refresh_artist_library"
     case readFavorites = "read_favorites"
-    case readExtras = "read_extras"
+    case readYear = "read_year"
+    case readGuests = "read_guests"
     case saveAllTrack = "save_all_track"
 
     package var isWrite: Bool {
@@ -57,6 +65,8 @@ package enum SearchWork: String, Equatable, Sendable {
 }
 
 package typealias SignalFinish = @MainActor @Sendable () -> Void
+package typealias FailureSignal =
+    @MainActor @Sendable (_ work: SearchWork, _ about: String?, _ failure: RequestFailure) -> Void
 
 public struct SearchSignals: Sendable {
     package var resultsShown:
@@ -76,7 +86,7 @@ public struct SearchSignals: Sendable {
     package var resultsListed:
         @MainActor @Sendable (_ searchID: String, _ results: [ShownResult]) -> Void
     package var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: String) -> Void
-    package var failed: @MainActor @Sendable (_ work: SearchWork, _ failure: RequestFailure) -> Void
+    package var failed: FailureSignal
 
     package init(
         resultsShown: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
@@ -94,7 +104,7 @@ public struct SearchSignals: Sendable {
         rowShowsBusy: @escaping @MainActor @Sendable (String) -> Void = { _ in },
         resultsListed: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
         resultAdded: @escaping @MainActor @Sendable (Hit, String) -> Void = { _, _ in },
-        failed: @escaping @MainActor @Sendable (SearchWork, RequestFailure) -> Void = { _, _ in }
+        failed: @escaping FailureSignal = { _, _, _ in }
     ) {
         self.failed = failed
         self.rowShowsBusy = rowShowsBusy

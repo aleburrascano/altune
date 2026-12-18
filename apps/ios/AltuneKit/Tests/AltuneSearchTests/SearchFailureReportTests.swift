@@ -29,6 +29,7 @@ struct SearchFailureReportTests {
         await model.submit("daft punk")
 
         #expect(seen.reports == [.recordSearch])
+        #expect(seen.reportedAbout == [nil])
         #expect(SearchWork.recordSearch.isWrite)
         #expect(try #require(model.results).hits.map(\.title) == ["Song t1"])
     }
@@ -44,6 +45,7 @@ struct SearchFailureReportTests {
         await results.refresh()
 
         #expect(seen.reports == [.refreshResults])
+        #expect(seen.reportedAbout == ["search-1"])
         #expect(!SearchWork.refreshResults.isWrite)
         #expect(results.hits.map(\.title) == ["Song t1"])
     }
@@ -84,6 +86,7 @@ struct SearchFailureReportTests {
         await model.saveAll()
 
         #expect(seen.reports == [.saveAllTrack, .saveAllTrack])
+        #expect(Set(seen.reportedAbout) == ["deezer:t1", "deezer:t3"])
     }
 
     @Test("extras that cannot be read are reported, and the page shows without them")
@@ -95,7 +98,8 @@ struct SearchFailureReportTests {
 
         await model.load()
 
-        #expect(seen.reports == [.readExtras])
+        #expect(seen.reports == [.readYear])
+        #expect(seen.reportedAbout == ["deezer:t1"])
         #expect(model.resolution.hit == hit)
         #expect(model.enrichment.enrichment == .none)
     }
@@ -111,7 +115,8 @@ struct SearchFailureReportTests {
 
         await model.related.refresh()
 
-        #expect(seen.reports == [.refreshPage])
+        #expect(seen.reports == [.refreshRelated])
+        #expect(seen.reportedAbout == ["deezer:t1"])
         #expect(model.related.value?.items.map(\.title) == ["Song t2"])
     }
 }

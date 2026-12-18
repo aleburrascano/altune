@@ -17,7 +17,8 @@ public final class TrackDetailModel {
         let source = target.source
         rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
-        related = Loader(signals: feature.signals) { () async throws(RequestFailure) -> HitList in
+        related = Loader(signals: feature.signals, work: .refreshRelated, about: source.reference) {
+            () async throws(RequestFailure) -> HitList in
             try await detail.relatedTracks(of: source)
         }
         enrichment = EnrichmentModel(detail: detail, signals: feature.signals)
@@ -148,7 +149,8 @@ public final class AlbumDetailModel {
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
         let loader =
             tracks
-            ?? Loader(signals: signals) { () async throws(RequestFailure) -> HitList in
+            ?? Loader(signals: signals, work: .refreshAlbumTracks, about: source.reference) {
+                () async throws(RequestFailure) -> HitList in
                 try await detail.albumTracks(of: source, hint: hint)
             }
         tracks = loader
@@ -167,7 +169,8 @@ public final class AlbumDetailModel {
         signals: SearchSignals
     ) -> Loader<LibraryTrackPage>? {
         guard let identityKey else { return nil }
-        return Loader(signals: signals) { () async throws(RequestFailure) -> LibraryTrackPage in
+        return Loader(signals: signals, work: .refreshAlbumLibrary, about: identityKey) {
+            () async throws(RequestFailure) -> LibraryTrackPage in
             try await detail.libraryTracks(.album(identityKey: identityKey))
         }
     }

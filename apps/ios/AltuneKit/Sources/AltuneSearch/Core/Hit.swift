@@ -37,6 +37,10 @@ public struct HitSource: Equatable, Hashable, Sendable {
         self.provider = provider
         self.externalID = externalID
     }
+
+    package var reference: String {
+        "\(provider):\(externalID)"
+    }
 }
 
 package struct Ownership: Equatable, Sendable {

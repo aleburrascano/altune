@@ -9,12 +9,18 @@ public final class Loader<Value: Sendable> {
 
     @ObservationIgnored private let fetch: @Sendable () async throws(RequestFailure) -> Value
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let work: SearchWork
+    @ObservationIgnored private let about: String?
 
     init(
         signals: SearchSignals,
+        work: SearchWork,
+        about: String?,
         _ fetch: @escaping @Sendable () async throws(RequestFailure) -> Value
     ) {
         self.signals = signals
+        self.work = work
+        self.about = about
         self.fetch = fetch
     }
 
@@ -37,7 +43,7 @@ public final class Loader<Value: Sendable> {
         do throws(RequestFailure) {
             state = .loaded(try await fetch())
         } catch {
-            signals.report(.refreshPage, error)
+            signals.report(work, about: about, error)
         }
     }
 

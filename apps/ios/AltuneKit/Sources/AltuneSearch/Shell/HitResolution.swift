@@ -59,7 +59,7 @@ public final class HitResolution {
             if hit == nil {
                 phase = .failed(Strings.Search.Load.failed(reason: error.reason))
             } else {
-                signals.report(.refreshPage, error)
+                signals.report(.refreshHit, about: target.source.reference, error)
             }
         }
     }
