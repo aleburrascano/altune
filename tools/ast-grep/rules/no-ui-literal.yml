@@ -82,9 +82,14 @@ files:
   - apps/web/src/features/playback/shell/urlBook.ts
   - apps/web/src/features/playback/view/useLyrics.ts
   - apps/web/src/features/playback/view/useShortcuts.ts
-  - apps/web/src/features/search/adapters/http/entityDecode.ts
-  - apps/web/src/features/search/adapters/http/hitDecode.ts
+  - apps/web/src/features/search/adapters/http/detailHttp.ts
+  - apps/web/src/features/search/adapters/http/enrichmentHttp.ts
+  - apps/web/src/features/search/adapters/http/favoritesHttp.ts
+  - apps/web/src/features/search/adapters/http/libraryHttp.ts
+  - apps/web/src/features/search/adapters/http/readers.ts
+  - apps/web/src/features/search/adapters/http/resultReader.ts
   - apps/web/src/features/search/adapters/http/searchHttp.ts
+  - apps/web/src/features/search/adapters/http/unreleasedHttp.ts
   - apps/web/src/features/search/core/display.ts
   - apps/web/src/features/search/core/enrichment.ts
   - apps/web/src/features/search/core/favorites.ts

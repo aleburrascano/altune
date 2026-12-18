@@ -1,9 +1,7 @@
-import {
-  createHttpDetailPort,
-  createHttpFavoritesPort,
-  createHttpLibraryPort,
-  createHttpSearchPort,
-} from '@features/search/adapters/http/searchHttp';
+import { createHttpDetailPort } from '@features/search/adapters/http/detailHttp';
+import { createHttpFavoritesPort } from '@features/search/adapters/http/favoritesHttp';
+import { createHttpLibraryPort } from '@features/search/adapters/http/libraryHttp';
+import { createHttpSearchPort } from '@features/search/adapters/http/searchHttp';
 import { createApiClient } from '@shared/apiClient';
 import { ContractError } from '@shared/failure';
 import {

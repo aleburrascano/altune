@@ -1,9 +1,5 @@
 import { ContractError } from '@shared/failure';
 import {
-  deezerEnrichmentFactory,
-  enrichmentFactory,
-  listTracksResponseFactory,
-  trackDtoFactory,
   unreleasedItemFactory,
   unreleasedResponseFactory,
   unreleasedSearchItemFactory,
@@ -16,142 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const SOURCE = { provider: 'deezer', externalId: '1' };
-const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
-const VOTES = 120;
-const RATING = 4.25;
 const DURATION_S = 215;
-const MB_YEAR = 2019;
-const LIBRARY_TOTAL = 2;
-
-describe('the enrichment of an album or song', () => {
-  it('reads the MusicBrainz genres, rating, kinds, artwork and degraded mark', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(
-        STATUS_OK,
-        enrichmentFactory.build({
-          genres: ['rock'],
-          rating: RATING,
-          rating_votes: VOTES,
-          primary_type: 'Album',
-          secondary_types: ['Live'],
-          artwork_url: 'https://art.example/a.jpg',
-          degraded: true,
-        }),
-      ),
-    ]);
-
-    expect(await detail.musicBrainz(LOOKUP)).toMatchObject({
-      genres: ['rock'],
-      rating: RATING,
-      ratingVotes: VOTES,
-      primaryType: 'Album',
-      secondaryTypes: ['Live'],
-      artworkUrl: 'https://art.example/a.jpg',
-      degraded: true,
-    });
-  });
-
-  it('reads no rating when the server sent zero, and drops an artwork address that is not http', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, enrichmentFactory.build({ artwork_url: 'javascript:alert(1)' })),
-    ]);
-
-    expect(await detail.musicBrainz(LOOKUP)).toMatchObject({ rating: null, artworkUrl: null });
-  });
-
-  it('reads nothing but the degraded mark from MusicBrainz when it has no content', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(
-        STATUS_OK,
-        enrichmentFactory.build({
-          has_content: false,
-          year: MB_YEAR,
-          genres: ['rock'],
-          rating: RATING,
-          primary_type: 'Album',
-          secondary_types: ['Live'],
-          artwork_url: 'https://art.example/a.jpg',
-          degraded: true,
-        }),
-      ),
-    ]);
-
-    expect(await detail.musicBrainz(LOOKUP)).toEqual({
-      year: null,
-      genres: [],
-      rating: null,
-      ratingVotes: 0,
-      primaryType: null,
-      secondaryTypes: [],
-      artworkUrl: null,
-      degraded: true,
-    });
-  });
-
-  it('is not degraded and not explicit when the server left the marks out', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, { ...enrichmentFactory.build(), degraded: undefined }),
-      jsonReply(STATUS_OK, {
-        ...deezerEnrichmentFactory.build(),
-        degraded: undefined,
-        explicit: undefined,
-      }),
-    ]);
-
-    expect((await detail.musicBrainz(LOOKUP)).degraded).toBe(false);
-    expect(await detail.deezer(LOOKUP)).toMatchObject({ degraded: false, explicit: false });
-  });
-
-  it('reads no year when the server sent zero', async () => {
-    const { detail } = httpSearchPorts([jsonReply(STATUS_OK, enrichmentFactory.build())]);
-
-    expect((await detail.musicBrainz(LOOKUP)).year).toBeNull();
-  });
-
-  it('reads the Deezer explicit mark, genres, label and degraded mark', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(
-        STATUS_OK,
-        deezerEnrichmentFactory.build({
-          explicit: true,
-          genres: ['pop'],
-          label: 'Example Records',
-          degraded: true,
-        }),
-      ),
-    ]);
-
-    expect(await detail.deezer(LOOKUP)).toMatchObject({
-      explicit: true,
-      genres: ['pop'],
-      label: 'Example Records',
-      degraded: true,
-    });
-  });
-
-  it('keeps the degraded mark even when the source had nothing', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(
-        STATUS_OK,
-        deezerEnrichmentFactory.build({
-          has_content: false,
-          explicit: true,
-          genres: ['pop'],
-          label: 'Example Records',
-          degraded: true,
-        }),
-      ),
-    ]);
-
-    expect(await detail.deezer(LOOKUP)).toEqual({
-      featuredArtists: [],
-      explicit: false,
-      genres: [],
-      label: null,
-      degraded: true,
-    });
-  });
-});
 
 describe('an unreleased version', () => {
   it('reads where it can be opened and heard, and its own length and date', async () => {
@@ -345,28 +206,5 @@ describe('an unreleased track found by a search', () => {
       ownedTrackId: null,
       ownedStatus: null,
     });
-  });
-});
-
-describe('the library tracks of an album or artist', () => {
-  it('reads each track, and reads a status it does not know as unknown', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, {
-        ...listTracksResponseFactory.build({ total: LIBRARY_TOTAL, has_more: true }),
-        items: [
-          trackDtoFactory.build({ id: 't-1', acquisition_status: 'ready' }),
-          { ...trackDtoFactory.build({ id: 't-2' }), acquisition_status: 'paused' },
-        ],
-      }),
-    ]);
-
-    const page = await detail.libraryTracks({ by: 'album', identityKey: 'album-key' });
-
-    expect(page.total).toBe(LIBRARY_TOTAL);
-    expect(page.hasMore).toBe(true);
-    expect(page.items.map((track) => [track.id, track.status])).toEqual([
-      ['t-1', 'ready'],
-      ['t-2', 'unknown'],
-    ]);
   });
 });

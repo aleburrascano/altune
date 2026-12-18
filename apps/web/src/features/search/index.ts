@@ -1,9 +1,7 @@
-export {
-  createHttpDetailPort,
-  createHttpFavoritesPort,
-  createHttpLibraryPort,
-  createHttpSearchPort,
-} from '@features/search/adapters/http/searchHttp';
+export { createHttpDetailPort } from '@features/search/adapters/http/detailHttp';
+export { createHttpFavoritesPort } from '@features/search/adapters/http/favoritesHttp';
+export { createHttpLibraryPort } from '@features/search/adapters/http/libraryHttp';
+export { createHttpSearchPort } from '@features/search/adapters/http/searchHttp';
 export { searchHistoryChanged } from '@features/search/core/queries';
 export { FAVORITES_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search/core/routes';
 export type {
