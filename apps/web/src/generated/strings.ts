@@ -1884,6 +1884,9 @@ export const strings = {
           `Couldn't remove ${a.title} from favourites. ${a.reason} Try again.`,
         label: (a: SearchFavoriteRemoveLabelArgs) => `Remove ${a.title} from favourites`,
       },
+      working: {
+        status: 'Updating…',
+      },
     },
     filter: {
       all: {
@@ -2338,6 +2341,9 @@ export const strings = {
     wrongAlbum: {
       action: 'Wrong album?',
       failed: (a: SearchWrongAlbumFailedArgs) => `Couldn't send that. ${a.reason} Try again.`,
+      sending: {
+        status: 'Sending…',
+      },
       thanks: {
         status: 'Thanks, noted',
       },

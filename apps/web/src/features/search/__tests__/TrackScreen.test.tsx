@@ -297,6 +297,48 @@ describe('TrackScreen', () => {
     );
   });
 
+  it('shows the favourite is being sent until the server answers', async () => {
+    const answer = deferred<undefined>();
+    const ports = portsResolving(UNOWNED, {
+      favorites: {
+        list: () => Promise.resolve({ items: [], total: 0 }),
+        add: () => answer.promise,
+      },
+    });
+    const user = renderDetail(PATH, ports);
+    await screen.findByRole('heading', { name: 'First Light' });
+    await flushPromises();
+
+    await user.click(screen.getByRole('button', { name: 'Favourite' }));
+
+    const working = await screen.findByRole('button', { name: 'Updating…' });
+    expect(working).toHaveAttribute('aria-busy', 'true');
+    expect(working).toBeDisabled();
+    answer.resolve(undefined);
+    expect(await screen.findByRole('button', { name: 'Favourited' })).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  });
+
+  it('shows the wrong-album report is being sent until the server answers', async () => {
+    const answer = deferred<undefined>();
+    const user = renderDetail(
+      PATH,
+      portsResolving(hitOf({ album: 'Wrong One' }), {
+        detail: { reportWrongAlbum: () => answer.promise },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Wrong album?' }));
+
+    const working = screen.getByRole('button', { name: 'Sending…' });
+    expect(working).toHaveAttribute('aria-busy', 'true');
+    expect(working).toBeDisabled();
+    answer.resolve(undefined);
+    expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
+  });
+
   it('lists related tracks as links to their own pages', async () => {
     const related = hitOf({
       title: 'Second Light',

@@ -28,6 +28,7 @@ import {
 } from '@features/search/view/useDiscoverySignals';
 import { useEnrichment } from '@features/search/view/useEnrichment';
 import { useRowActions } from '@features/search/view/useRowActions';
+import type { WrongAlbumControl } from '@features/search/view/useWrongAlbum';
 import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { strings } from '@generated/strings';
 import { ActionButton, ActionLink } from '@shared/actions';
@@ -147,11 +148,10 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
               action="artist-detail.wrong-album.report"
               className="btn btn-quiet"
               disabled={wrongAlbum.state !== 'idle'}
+              aria-busy={wrongAlbum.state === 'sending'}
               onAct={wrongAlbum.report}
             >
-              {wrongAlbum.state === 'reported'
-                ? strings.search.wrongAlbum.thanks.status
-                : strings.search.wrongAlbum.action}
+              {wrongAlbumText(wrongAlbum.state)}
             </ActionButton>
           )}
         </div>
@@ -181,6 +181,17 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
       />
     </div>
   );
+}
+
+function wrongAlbumText(state: WrongAlbumControl['state']): string {
+  switch (state) {
+    case 'idle':
+      return strings.search.wrongAlbum.action;
+    case 'sending':
+      return strings.search.wrongAlbum.sending.status;
+    case 'reported':
+      return strings.search.wrongAlbum.thanks.status;
+  }
 }
 
 export function TrackScreen() {

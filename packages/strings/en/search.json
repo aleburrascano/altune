@@ -894,5 +894,15 @@
     },
     "platforms": ["web"],
     "why": "Only the web album and artist pages list the library songs, and the server sends at most a page of them"
+  },
+  "search.wrongAlbum.sending.status": {
+    "text": "Sending…",
+    "platforms": ["web"],
+    "why": "Only the web button stays on screen with its own words while the report is sent"
+  },
+  "search.favorite.working.status": {
+    "text": "Updating…",
+    "platforms": ["web"],
+    "why": "Only the web favourite button shows a working state with its own words while the change is sent"
   }
 }

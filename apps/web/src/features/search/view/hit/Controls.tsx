@@ -18,10 +18,29 @@ interface HitControlsProps {
   size?: ControlsSize;
 }
 
+type FavoriteState = 'working' | 'favourite' | 'not-favourite';
+
+function favoriteText(state: FavoriteState): string {
+  switch (state) {
+    case 'working':
+      return strings.search.favorite.working.status;
+    case 'favourite':
+      return strings.search.favorite.added.status;
+    case 'not-favourite':
+      return strings.search.favorite.add.action;
+  }
+}
+
+function favoriteStateOf(hit: Hit, actions: RowActions): FavoriteState {
+  if (actions.favoriteBusy(hit)) return 'working';
+  return actions.isFavorite(hit) ? 'favourite' : 'not-favourite';
+}
+
 export function FavoriteToggle({ hit, actions, size }: Required<HitControlsProps>) {
   const favorite = actions.isFavorite(hit);
-  const disabled = actions.favoriteBusy(hit) || hit.favoriteKey === '';
-  const text = favorite ? strings.search.favorite.added.status : strings.search.favorite.add.action;
+  const busy = actions.favoriteBusy(hit);
+  const disabled = busy || hit.favoriteKey === '';
+  const text = favoriteText(favoriteStateOf(hit, actions));
   const icon = <Icon name={favorite ? 'favoriteFilled' : 'favorite'} size={ICON_PX} />;
   if (size === 'hero') {
     return (
@@ -29,6 +48,7 @@ export function FavoriteToggle({ hit, actions, size }: Required<HitControlsProps
         action="discover.favorite.toggle"
         className="btn"
         aria-pressed={favorite}
+        aria-busy={busy}
         disabled={disabled}
         onAct={() => {
           actions.toggleFavorite(hit);
@@ -46,6 +66,7 @@ export function FavoriteToggle({ hit, actions, size }: Required<HitControlsProps
       aria-pressed={favorite}
       aria-label={favorite ? removeFavoriteLabel(hit.title) : addFavoriteLabel(hit.title)}
       title={text}
+      aria-busy={busy}
       disabled={disabled}
       onAct={() => {
         actions.toggleFavorite(hit);
