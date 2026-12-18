@@ -87,7 +87,10 @@ public final class RowActions {
     }
 
     public func loadFavorites() async {
-        _ = await fetchFavorites()
+        guard let failure = await fetchFavorites() else { return }
+        if favoriteFailure == nil {
+            favoriteFailure = Self.message(failure, Strings.Favorites.Load.failed(reason:))
+        }
     }
 
     public func toggleFavorite(_ hit: Hit) async {
@@ -111,7 +114,7 @@ public final class RowActions {
             apply(hit, adding: !adding)
             favoriteFailure = Self.message(error, Strings.Search.Favorite.failed(reason:))
         }
-        _ = await fetchFavorites()
+        if let failure = await fetchFavorites() { signals.report(.readFavorites, failure) }
     }
 
     public func save(_ hit: Hit) async {

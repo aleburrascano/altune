@@ -42,6 +42,20 @@ package enum AddFailure: Equatable, Sendable {
     }
 }
 
+package enum SearchWork: String, Equatable, Sendable {
+    case recordSearch = "record_search"
+    case readHistory = "read_history"
+    case refreshResults = "refresh_results"
+    case refreshPage = "refresh_page"
+    case readFavorites = "read_favorites"
+    case readExtras = "read_extras"
+    case saveAllTrack = "save_all_track"
+
+    package var isWrite: Bool {
+        self == .recordSearch || self == .saveAllTrack
+    }
+}
+
 package typealias SignalFinish = @MainActor @Sendable () -> Void
 
 public struct SearchSignals: Sendable {
@@ -62,6 +76,7 @@ public struct SearchSignals: Sendable {
     package var resultsListed:
         @MainActor @Sendable (_ searchID: String, _ results: [ShownResult]) -> Void
     package var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: String) -> Void
+    package var failed: @MainActor @Sendable (_ work: SearchWork, _ failure: RequestFailure) -> Void
 
     package init(
         resultsShown: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
@@ -78,8 +93,10 @@ public struct SearchSignals: Sendable {
         historyRead: @escaping @MainActor @Sendable (Int, Bool) -> Void = { _, _ in },
         rowShowsBusy: @escaping @MainActor @Sendable (String) -> Void = { _ in },
         resultsListed: @escaping @MainActor @Sendable (String, [ShownResult]) -> Void = { _, _ in },
-        resultAdded: @escaping @MainActor @Sendable (Hit, String) -> Void = { _, _ in }
+        resultAdded: @escaping @MainActor @Sendable (Hit, String) -> Void = { _, _ in },
+        failed: @escaping @MainActor @Sendable (SearchWork, RequestFailure) -> Void = { _, _ in }
     ) {
+        self.failed = failed
         self.rowShowsBusy = rowShowsBusy
         self.resultsListed = resultsListed
         self.resultAdded = resultAdded

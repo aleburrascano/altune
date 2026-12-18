@@ -35,6 +35,7 @@ final class Seen {
     var busy: [String] = []
     var listed: [(searchID: String, count: Int)] = []
     var added: [String] = []
+    var reports: [SearchWork] = []
 
     var signals: SearchSignals {
         SearchSignals(
@@ -57,7 +58,8 @@ final class Seen {
             },
             rowShowsBusy: { [self] key in busy.append(key) },
             resultsListed: { [self] searchID, results in listed.append((searchID, results.count)) },
-            resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID)") })
+            resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID)") },
+            failed: { [self] work, _ in reports.append(work) })
     }
 }
 

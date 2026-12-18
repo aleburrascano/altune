@@ -25,9 +25,16 @@ public final class SearchEvents {
     private var listings: [String: [ShownResult]] = [:]
     private var listingOrder: [String] = []
 
-    public init(recorder: TelemetryRecorder, acquisitions: AcquisitionJourneys) {
+    private let reportError: @Sendable (ErrorFacts, ClientErrorSource) -> Void
+
+    public init(
+        recorder: TelemetryRecorder,
+        acquisitions: AcquisitionJourneys,
+        reportError: @escaping @Sendable (ErrorFacts, ClientErrorSource) -> Void = { _, _ in }
+    ) {
         self.recorder = recorder
         self.acquisitions = acquisitions
+        self.reportError = reportError
         details = DetailJourneys(recorder: recorder)
     }
 
@@ -148,7 +155,12 @@ public final class SearchEvents {
             },
             rowShowsBusy: { [self] key in rowShowsBusy(key) },
             resultsListed: { [self] searchID, results in resultsListed(searchID, results) },
-            resultAdded: { [self] hit, searchID in resultAdded(hit, searchID) })
+            resultAdded: { [self] hit, searchID in resultAdded(hit, searchID) },
+            failed: { [reportError] work, failure in
+                reportError(
+                    ErrorFacts(message: "search \(work.rawValue) failed: \(failure)"),
+                    work.isWrite ? .mutation : .query)
+            })
     }
 
     private func resultsShown(_ searchID: String, _ results: [ShownResult]) {

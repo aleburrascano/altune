@@ -16,11 +16,11 @@ public final class TrackDetailModel {
         let detail = feature.servers.detail
         let source = target.source
         rows = feature.makeRowActions(searchID: target.searchID)
-        resolution = HitResolution(target: target, search: feature.servers.search)
-        related = Loader { () async throws(RequestFailure) -> HitList in
+        resolution = HitResolution(target: target, feature: feature)
+        related = Loader(signals: feature.signals) { () async throws(RequestFailure) -> HitList in
             try await detail.relatedTracks(of: source)
         }
-        enrichment = EnrichmentModel(detail: detail)
+        enrichment = EnrichmentModel(detail: detail, signals: feature.signals)
         wrongAlbum = WrongAlbumModel(
             detail: detail, clock: feature.clock, eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
@@ -81,15 +81,17 @@ public final class AlbumDetailModel {
     public let saver: AlbumSaver
 
     @ObservationIgnored private let detail: any DetailServer
+    @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let poll: AcquisitionPoll
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
+        signals = feature.signals
         rows = feature.makeRowActions(searchID: target.searchID)
-        resolution = HitResolution(target: target, search: feature.servers.search)
+        resolution = HitResolution(target: target, feature: feature)
         poll = AcquisitionPoll(clock: feature.clock)
-        enrichment = EnrichmentModel(detail: feature.servers.detail)
-        saver = AlbumSaver(library: feature.servers.library)
+        enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
+        saver = AlbumSaver(library: feature.servers.library, signals: feature.signals)
         rows.onLibraryChange = { [weak self] in await self?.refresh() }
         saver.onFinished = { [weak self] in await self?.refresh() }
     }
@@ -145,11 +147,13 @@ public final class AlbumDetailModel {
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
         let loader =
             tracks
-            ?? Loader { () async throws(RequestFailure) -> HitList in
+            ?? Loader(signals: signals) { () async throws(RequestFailure) -> HitList in
                 try await detail.albumTracks(of: source, hint: hint)
             }
         tracks = loader
-        library = library ?? Self.libraryLoader(identityKey: hit.identityKey, detail: detail)
+        library =
+            library
+            ?? Self.libraryLoader(identityKey: hit.identityKey, detail: detail, signals: signals)
         async let list: Void = loader.loadIfNeeded()
         async let owned: Void = library?.loadIfNeeded() ?? ()
         async let extras: Void = enrichment.load(for: hit)
@@ -158,10 +162,11 @@ public final class AlbumDetailModel {
 
     private static func libraryLoader(
         identityKey: String?,
-        detail: any DetailServer
+        detail: any DetailServer,
+        signals: SearchSignals
     ) -> Loader<LibraryTrackPage>? {
         guard let identityKey else { return nil }
-        return Loader { () async throws(RequestFailure) -> LibraryTrackPage in
+        return Loader(signals: signals) { () async throws(RequestFailure) -> LibraryTrackPage in
             try await detail.libraryTracks(.album(identityKey: identityKey))
         }
     }

@@ -23,7 +23,11 @@ public final class RecentSearchesModel {
         } catch .cancelled {
             return
         } catch {
-            if entries.value == nil { entries = .failed(error) }
+            if entries.value == nil {
+                entries = .failed(error)
+            } else {
+                signals.report(.readHistory, error)
+            }
         }
     }
 
@@ -33,7 +37,11 @@ public final class RecentSearchesModel {
     }
 
     func record(_ query: String) async {
-        _ = try? await search.record(query: query)
+        do throws(RequestFailure) {
+            try await search.record(query: query)
+        } catch {
+            signals.report(.recordSearch, error)
+        }
         await load()
     }
 

@@ -33,9 +33,10 @@ public final class ResultsModel {
         self.search = search
         self.poll = poll
         self.signals = signals
-        unreleased = Loader { [search] () async throws(RequestFailure) -> [UnreleasedHit] in
+        let fetch: @Sendable () async throws(RequestFailure) -> [UnreleasedHit] = {
             try await search.unreleased(matching: query)
         }
+        unreleased = Loader(signals: signals, fetch)
     }
 
     public var view: SearchView {
@@ -109,8 +110,12 @@ public final class ResultsModel {
         var fresh: [SearchPage] = []
         var request = NextPage.firstRequest(query: query)
         while fresh.count < current.count {
-            guard let page = try? await search.search(request) else { return }
-            fresh.append(page)
+            do throws(RequestFailure) {
+                fresh.append(try await search.search(request))
+            } catch {
+                signals.report(.refreshResults, error)
+                return
+            }
             guard let next = NextPage.after(fresh) else { break }
             request = next.request(query: query)
         }

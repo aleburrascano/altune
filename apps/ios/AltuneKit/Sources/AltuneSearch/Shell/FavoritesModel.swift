@@ -10,10 +10,12 @@ public final class FavoritesModel {
 
     @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored private let favorites: any FavoritesServer
+    @ObservationIgnored private let signals: SearchSignals
     private var removing: Set<String> = []
 
-    init(favorites: any FavoritesServer) {
+    init(favorites: any FavoritesServer, signals: SearchSignals) {
         self.favorites = favorites
+        self.signals = signals
     }
 
     public func load() async {
@@ -53,7 +55,11 @@ public final class FavoritesModel {
         } catch .cancelled {
             if state.value == nil { state = .loading }
         } catch {
-            if state.value == nil { state = .failed(error) }
+            if state.value == nil {
+                state = .failed(error)
+            } else {
+                signals.report(.readFavorites, error)
+            }
         }
     }
 }

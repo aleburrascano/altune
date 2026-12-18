@@ -59,7 +59,7 @@ public struct SearchFeature: Sendable {
 
     @MainActor
     public func makeFavoritesModel() -> FavoritesModel {
-        FavoritesModel(favorites: servers.favorites)
+        FavoritesModel(favorites: servers.favorites, signals: signals)
     }
 
     @MainActor

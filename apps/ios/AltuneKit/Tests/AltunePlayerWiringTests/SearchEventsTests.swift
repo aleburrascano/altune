@@ -31,6 +31,19 @@ private final class Counter: @unchecked Sendable {
     }
 }
 
+private final class Reported: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [(message: String, source: ClientErrorSource)] = []
+
+    var all: [(message: String, source: ClientErrorSource)] {
+        lock.withLock { stored }
+    }
+
+    func add(_ facts: ErrorFacts, _ source: ClientErrorSource) {
+        lock.withLock { stored.append((facts.message, source)) }
+    }
+}
+
 private struct FrozenClock: MonotonicClock {
     func nowMs() -> Int { 1_000 }
 }
@@ -59,6 +72,20 @@ struct SearchEventsTests {
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
         Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: id)])
+    }
+
+    @Test("a search failure is reported as a client error of a write or a read")
+    func failuresReported() {
+        let reported = Reported()
+        let events = SearchEvents(
+            recorder: recorder, acquisitions: acquisitions,
+            reportError: { facts, source in reported.add(facts, source) })
+
+        events.signals.failed(.recordSearch, .offline)
+        events.signals.failed(.refreshResults, .timedOut)
+
+        #expect(reported.all.map(\.source) == [.mutation, .query])
+        #expect(reported.all.first?.message.hasPrefix("search record_search failed") == true)
     }
 
     @Test("[discover.query.submit] a submitted search ends as results shown with the search id")

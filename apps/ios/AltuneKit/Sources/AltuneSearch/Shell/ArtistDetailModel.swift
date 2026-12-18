@@ -12,15 +12,18 @@ public final class ArtistDetailModel {
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let source: HitSource
+    @ObservationIgnored private let signals: SearchSignals
 
     init(target: DetailTarget, feature: SearchFeature) {
         let detail = feature.servers.detail
         let source = target.source
         self.detail = detail
         self.source = source
+        signals = feature.signals
         rows = feature.makeRowActions(searchID: target.searchID)
-        resolution = HitResolution(target: target, search: feature.servers.search)
-        content = Loader { () async throws(RequestFailure) -> ArtistContent in
+        resolution = HitResolution(target: target, feature: feature)
+        content = Loader(signals: feature.signals) {
+            () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
         rows.onLibraryChange = { [weak self] in await self?.refresh() }
@@ -69,13 +72,14 @@ public final class ArtistDetailModel {
         let name = hit.title
         unreleased =
             unreleased
-            ?? Loader { () async throws(RequestFailure) -> UnreleasedList in
+            ?? Loader(signals: signals) { () async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
         if library == nil, let identityKey = hit.identityKey {
-            library = Loader { () async throws(RequestFailure) -> LibraryTrackPage in
+            let fetch: @Sendable () async throws(RequestFailure) -> LibraryTrackPage = {
                 try await detail.libraryTracks(.artist(identityKey: identityKey))
             }
+            library = Loader(signals: signals, fetch)
         }
         async let released: Void = unreleased?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()

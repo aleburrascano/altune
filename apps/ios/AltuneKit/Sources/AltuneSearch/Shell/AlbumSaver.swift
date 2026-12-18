@@ -9,9 +9,11 @@ public final class AlbumSaver {
 
     @ObservationIgnored public var onFinished: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored private let library: any LibraryServer
+    @ObservationIgnored private let signals: SearchSignals
 
-    init(library: any LibraryServer) {
+    init(library: any LibraryServer, signals: SearchSignals) {
         self.library = library
+        self.signals = signals
     }
 
     public func saveAll(_ tracks: [Hit], from album: Hit) async {
@@ -19,7 +21,7 @@ public final class AlbumSaver {
         guard !isSaving, !batch.isEmpty else { return }
         isSaving = true
         message = nil
-        let outcome = await Self.save(batch, to: library)
+        let outcome = await Self.save(batch, to: library, signals: signals)
         message = outcome.text
         isSaving = false
         await onFinished?()
@@ -27,16 +29,21 @@ public final class AlbumSaver {
 
     private static func save(
         _ tracks: [NewTrack],
-        to library: any LibraryServer
+        to library: any LibraryServer,
+        signals: SearchSignals
     ) async -> SaveAllOutcome {
-        let saved = await withTaskGroup(of: Bool.self) { group in
+        let saved = await withTaskGroup(of: RequestFailure?.self) { group in
             for track in tracks.prefix(SaveAll.maximumInFlight) {
                 group.addTask { await Self.saveOne(track, to: library) }
             }
             var waiting = tracks.dropFirst(SaveAll.maximumInFlight)
             var count = 0
-            for await done in group {
-                if done { count += 1 }
+            for await failure in group {
+                if let failure {
+                    await signals.report(.saveAllTrack, failure)
+                } else {
+                    count += 1
+                }
                 if let track = waiting.popFirst() {
                     group.addTask { await Self.saveOne(track, to: library) }
                 }
@@ -46,12 +53,14 @@ public final class AlbumSaver {
         return SaveAllOutcome(saved: saved, failed: tracks.count - saved)
     }
 
-    private static func saveOne(_ track: NewTrack, to library: any LibraryServer) async -> Bool {
+    private static func saveOne(
+        _ track: NewTrack, to library: any LibraryServer
+    ) async -> RequestFailure? {
         do throws(RequestFailure) {
             _ = try await library.addTrack(track)
-            return true
+            return nil
         } catch {
-            return false
+            return error
         }
     }
 }

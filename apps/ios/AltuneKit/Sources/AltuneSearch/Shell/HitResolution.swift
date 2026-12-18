@@ -18,10 +18,12 @@ public final class HitResolution {
     public private(set) var phase = Phase.loading
 
     @ObservationIgnored private let search: any SearchServer
+    @ObservationIgnored private let signals: SearchSignals
 
-    init(target: DetailTarget, search: any SearchServer) {
+    init(target: DetailTarget, feature: SearchFeature) {
         self.target = target
-        self.search = search
+        search = feature.servers.search
+        signals = feature.signals
     }
 
     public var hit: Hit? {
@@ -54,7 +56,11 @@ public final class HitResolution {
         } catch .cancelled {
             return
         } catch {
-            if hit == nil { phase = .failed(Strings.Search.Load.failed(reason: error.reason)) }
+            if hit == nil {
+                phase = .failed(Strings.Search.Load.failed(reason: error.reason))
+            } else {
+                signals.report(.refreshPage, error)
+            }
         }
     }
 
