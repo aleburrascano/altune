@@ -102,7 +102,8 @@ public final class AlbumDetailModel {
 
     public func saveAll() async {
         guard let album = resolution.hit else { return }
-        await saver.saveAll(tracks?.value?.items ?? [], from: album)
+        let notInFlight = (tracks?.value?.items ?? []).filter { !rows.isSaving($0) }
+        await saver.saveAll(notInFlight, from: album)
     }
 
     public var playable: [PlayTrack] {

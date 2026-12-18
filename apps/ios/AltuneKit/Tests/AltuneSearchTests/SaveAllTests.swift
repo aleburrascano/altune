@@ -183,8 +183,6 @@ extension AlbumSaverTests {
         await all.value
 
         let firstSent = await added().filter { $0.title == "Song t1" }.count
-        withKnownIssue("AlbumSaver.saveAll ignores a single save already in flight") {
-            #expect(firstSent == 1)
-        }
+        #expect(firstSent == 1)
     }
 }
