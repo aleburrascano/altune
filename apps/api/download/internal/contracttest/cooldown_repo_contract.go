@@ -25,80 +25,92 @@ const (
 
 var neverReservedAt = time.Unix(1_700_000_000, 0).UTC()
 
-func reserve(t *testing.T, s CooldownUnderTest, id ids.TrackId, kind core.CooldownKind, cooldown time.Duration) (time.Time, bool, time.Duration) {
+type cooldownSlot struct {
+	store   CooldownUnderTest
+	trackID ids.TrackId
+	kind    core.CooldownKind
+}
+
+func retrySlot(t *testing.T, s CooldownUnderTest) cooldownSlot {
 	t.Helper()
-	at, ok, wait, err := s.Reserve(context.Background(), id, kind, cooldown)
+	return cooldownSlot{store: s, trackID: s.AddTrack(t), kind: core.CooldownRetry}
+}
+
+func (c cooldownSlot) reserve(t *testing.T, cooldown time.Duration) (time.Time, bool, time.Duration) {
+	t.Helper()
+	at, ok, wait, err := c.store.Reserve(context.Background(), c.trackID, c.kind, cooldown)
 	if err != nil {
-		t.Fatalf("Reserve %s: %v", kind, err)
+		t.Fatalf("Reserve %s: %v", c.kind, err)
 	}
 	return at, ok, wait
 }
 
-func wantAdmitted(t *testing.T, s CooldownUnderTest, id ids.TrackId, kind core.CooldownKind, cooldown time.Duration, when string) time.Time {
+func (c cooldownSlot) wantAdmitted(t *testing.T, cooldown time.Duration, when string) time.Time {
 	t.Helper()
-	at, ok, wait := reserve(t, s, id, kind, cooldown)
+	at, ok, wait := c.reserve(t, cooldown)
 	if !ok || at.IsZero() || wait != 0 {
 		t.Fatalf("Reserve %s = (%v, %v, %v), want admitted with a time and no wait", when, at, ok, wait)
 	}
 	return at
 }
 
-func wantRefused(t *testing.T, s CooldownUnderTest, id ids.TrackId, kind core.CooldownKind, cooldown time.Duration, when string) {
+func (c cooldownSlot) wantRefused(t *testing.T, cooldown time.Duration, when string) {
 	t.Helper()
-	at, ok, wait := reserve(t, s, id, kind, cooldown)
+	at, ok, wait := c.reserve(t, cooldown)
 	if ok || !at.IsZero() || wait <= 0 || wait > cooldown {
 		t.Errorf("Reserve %s = (%v, %v, %v), want refused with 0 < wait <= %v", when, at, ok, wait, cooldown)
 	}
 }
 
-func release(t *testing.T, s CooldownUnderTest, id ids.TrackId, kind core.CooldownKind, at time.Time) {
+func (c cooldownSlot) release(t *testing.T, at time.Time) {
 	t.Helper()
-	if err := s.Release(context.Background(), id, kind, at); err != nil {
-		t.Fatalf("Release %s: %v", kind, err)
+	if err := c.store.Release(context.Background(), c.trackID, c.kind, at); err != nil {
+		t.Fatalf("Release %s: %v", c.kind, err)
 	}
 }
 
 func contractAReservationInsideTheCooldownIsRefusedWithTheWait(t *testing.T, s CooldownUnderTest) {
-	id := s.AddTrack(t)
-	wantAdmitted(t, s, id, core.CooldownRetry, contractCooldown, "the first time")
-	wantRefused(t, s, id, core.CooldownRetry, contractCooldown, "inside the cooldown")
+	slot := retrySlot(t, s)
+	slot.wantAdmitted(t, contractCooldown, "the first time")
+	slot.wantRefused(t, contractCooldown, "inside the cooldown")
 }
 
 func contractKindsAndTracksHaveTheirOwnCooldowns(t *testing.T, s CooldownUnderTest) {
-	id, other := s.AddTrack(t), s.AddTrack(t)
-	wantAdmitted(t, s, id, core.CooldownRetry, contractCooldown, "retry")
-	wantAdmitted(t, s, id, core.CooldownReacquire, contractCooldown, "reacquire after a retry on the same track")
-	wantAdmitted(t, s, other, core.CooldownRetry, contractCooldown, "retry on another track")
+	retry := retrySlot(t, s)
+	reacquire := cooldownSlot{store: s, trackID: retry.trackID, kind: core.CooldownReacquire}
+	retry.wantAdmitted(t, contractCooldown, "retry")
+	reacquire.wantAdmitted(t, contractCooldown, "reacquire after a retry on the same track")
+	retrySlot(t, s).wantAdmitted(t, contractCooldown, "retry on another track")
 }
 
 func contractTheCooldownEndsAndAdmitsAgainWithALaterTime(t *testing.T, s CooldownUnderTest) {
-	id := s.AddTrack(t)
-	first := wantAdmitted(t, s, id, core.CooldownRetry, shortCooldown, "the first time")
+	slot := retrySlot(t, s)
+	first := slot.wantAdmitted(t, shortCooldown, "the first time")
 	s.PassCooldown(t, pastShortWindow)
-	second := wantAdmitted(t, s, id, core.CooldownRetry, shortCooldown, "after the cooldown")
+	second := slot.wantAdmitted(t, shortCooldown, "after the cooldown")
 	if !second.After(first) {
 		t.Errorf("second admission at %v, want it after the first at %v", second, first)
 	}
 }
 
 func contractReleasingTheCurrentReservationFreesTheSlot(t *testing.T, s CooldownUnderTest) {
-	id := s.AddTrack(t)
-	at := wantAdmitted(t, s, id, core.CooldownRetry, contractCooldown, "the first time")
-	release(t, s, id, core.CooldownRetry, at)
-	wantAdmitted(t, s, id, core.CooldownRetry, contractCooldown, "after the release")
+	slot := retrySlot(t, s)
+	at := slot.wantAdmitted(t, contractCooldown, "the first time")
+	slot.release(t, at)
+	slot.wantAdmitted(t, contractCooldown, "after the release")
 }
 
 func contractReleasingAStaleReservationLeavesTheNewerOne(t *testing.T, s CooldownUnderTest) {
-	id := s.AddTrack(t)
-	stale := wantAdmitted(t, s, id, core.CooldownRetry, shortCooldown, "the first time")
+	slot := retrySlot(t, s)
+	stale := slot.wantAdmitted(t, shortCooldown, "the first time")
 	s.PassCooldown(t, pastShortWindow)
-	wantAdmitted(t, s, id, core.CooldownRetry, shortCooldown, "after the cooldown")
-	release(t, s, id, core.CooldownRetry, stale)
-	wantRefused(t, s, id, core.CooldownRetry, contractCooldown, "after releasing the stale one")
+	slot.wantAdmitted(t, shortCooldown, "after the cooldown")
+	slot.release(t, stale)
+	slot.wantRefused(t, contractCooldown, "after releasing the stale one")
 }
 
 func contractReleasingWhatWasNeverReservedIsNotAnError(t *testing.T, s CooldownUnderTest) {
-	release(t, s, s.AddTrack(t), core.CooldownRetry, neverReservedAt)
+	retrySlot(t, s).release(t, neverReservedAt)
 }
 
 func contractReservingForADeletedTrackSaysTheTrackIsMissing(t *testing.T, s CooldownUnderTest) {

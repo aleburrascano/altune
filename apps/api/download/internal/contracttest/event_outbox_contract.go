@@ -36,24 +36,30 @@ func staged(t *testing.T, o EventOutboxUnderTest, events ...core.PipelineEvent) 
 	o.Commit(t, o.Stage(events))
 }
 
-func dueEntry(t *testing.T, o EventOutboxUnderTest, at time.Time, event core.PipelineEvent) (core.OutboxEvent, bool) {
+type dueEvents []core.OutboxEvent
+
+func dueAt(t *testing.T, o EventOutboxUnderTest, at time.Time) dueEvents {
 	t.Helper()
 	due, err := o.Due(context.Background(), at, outboxScan)
 	if err != nil {
 		t.Fatalf("Due: %v", err)
 	}
-	at2 := slices.IndexFunc(due, func(have core.OutboxEvent) bool { return have.EventID() == event.EventID() })
-	if at2 < 0 {
+	return due
+}
+
+func (d dueEvents) entry(event core.PipelineEvent) (core.OutboxEvent, bool) {
+	index := slices.IndexFunc(d, func(have core.OutboxEvent) bool { return have.EventID() == event.EventID() })
+	if index < 0 {
 		return core.OutboxEvent{}, false
 	}
-	return due[at2], true
+	return d[index], true
 }
 
 func contractAStagedEventIsDueWithEverythingItWasStagedWith(t *testing.T, o EventOutboxUnderTest) {
 	event := probeEvent("ref-a")
 	staged(t, o, event)
 
-	got, ok := dueEntry(t, o, clock.Now().UTC(), event)
+	got, ok := dueAt(t, o, clock.Now().UTC()).entry(event)
 	if !ok {
 		t.Fatal("a committed event is not due")
 	}
@@ -71,12 +77,8 @@ func contractStagingAnEventTwiceKeepsOneRow(t *testing.T, o EventOutboxUnderTest
 	staged(t, o, event, event)
 	staged(t, o, event)
 
-	due, err := o.Due(context.Background(), clock.Now().UTC(), outboxScan)
-	if err != nil {
-		t.Fatalf("Due: %v", err)
-	}
 	copies := 0
-	for _, have := range due {
+	for _, have := range dueAt(t, o, clock.Now().UTC()) {
 		if have.EventID() == event.EventID() {
 			copies++
 		}
@@ -91,10 +93,10 @@ func contractAnEventNotYetDueIsHeldBack(t *testing.T, o EventOutboxUnderTest) {
 	event.OccurredAt = clock.Now().UTC().Add(time.Hour).Truncate(time.Microsecond)
 	staged(t, o, event)
 
-	if _, ok := dueEntry(t, o, clock.Now().UTC(), event); ok {
+	if _, ok := dueAt(t, o, clock.Now().UTC()).entry(event); ok {
 		t.Error("an event whose time has not come is due")
 	}
-	if _, ok := dueEntry(t, o, event.OccurredAt, event); !ok {
+	if _, ok := dueAt(t, o, event.OccurredAt).entry(event); !ok {
 		t.Error("an event is not due at its own time")
 	}
 }
@@ -109,7 +111,7 @@ func contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless(t *testing.T, o 
 		}
 	}
 
-	if _, ok := dueEntry(t, o, clock.Now().UTC().Add(time.Hour), event); ok {
+	if _, ok := dueAt(t, o, clock.Now().UTC().Add(time.Hour)).entry(event); ok {
 		t.Error("a sent event is still due")
 	}
 }
@@ -123,10 +125,10 @@ func contractDeferringAnEventCountsTheAttemptAndHoldsItBack(t *testing.T, o Even
 		t.Fatalf("Defer: %v", err)
 	}
 
-	if _, ok := dueEntry(t, o, clock.Now().UTC(), event); ok {
+	if _, ok := dueAt(t, o, clock.Now().UTC()).entry(event); ok {
 		t.Error("a deferred event is due before its retry time")
 	}
-	got, ok := dueEntry(t, o, until.Add(time.Second), event)
+	got, ok := dueAt(t, o, until.Add(time.Second)).entry(event)
 	if !ok || got.Attempts != 1 {
 		t.Errorf("deferred event after its retry time = %+v, %v, want it due with 1 attempt", got, ok)
 	}
@@ -150,13 +152,13 @@ func contractPruneRemovesOnlySentEventsOlderThanTheRetention(t *testing.T, o Eve
 	}
 
 	staged(t, o, old, recent, unsent)
-	if _, ok := dueEntry(t, o, now, old); !ok {
+	if _, ok := dueAt(t, o, now).entry(old); !ok {
 		t.Error("the expired sent event survived the prune")
 	}
-	if _, ok := dueEntry(t, o, now, recent); ok {
+	if _, ok := dueAt(t, o, now).entry(recent); ok {
 		t.Error("a recently sent event was pruned")
 	}
-	if _, ok := dueEntry(t, o, now, unsent); !ok {
+	if _, ok := dueAt(t, o, now).entry(unsent); !ok {
 		t.Error("an unsent event was pruned")
 	}
 }
