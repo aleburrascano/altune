@@ -70,7 +70,7 @@ func (o outcomeReporter) reportReplaceError(ctx context.Context, err error, ac *
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if o.trackIsGone(settleCtx, ac.Job) {
+	if trackIsGone(settleCtx, o.ledger, ac.Job) {
 		return errors.Join(err, core.ErrLeaseLost)
 	}
 	o.events.Publish(settleCtx, userId, events.TrackReplaceFailed{
@@ -95,8 +95,8 @@ func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *
 	return err
 }
 
-func (o outcomeReporter) trackIsGone(ctx context.Context, job core.AcquisitionJob) bool {
-	_, err := o.ledger.Get(ctx, job.TrackID, job.UserID)
+func trackIsGone(ctx context.Context, ledger ports.LibraryTracks, job core.AcquisitionJob) bool {
+	_, err := ledger.Get(ctx, job.TrackID, job.UserID)
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		return false
 	}

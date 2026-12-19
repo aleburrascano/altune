@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -439,6 +440,85 @@ func TestRunner_ATrackDeletedBeforeItsFailedCheckIsNotedEndsAsALostLeaseAndPubli
 		t.Errorf("ExecuteUpgrade = %v after %d searches, %d verdicts and %d events, want ErrLeaseLost and nothing done for a deleted track", err, w.source.finds, len(recorder.records), published.published)
 	}
 	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
+}
+
+type unmatchedInPlaceStore struct {
+	recordingInPlaceStore
+	meanwhile func()
+}
+
+func (s *unmatchedInPlaceStore) RecordInPlace(context.Context, ids.TrackId, core.InPlaceRecord) (bool, error) {
+	s.meanwhile()
+	return false, nil
+}
+
+const fileChangedAtInfo = "level=INFO msg=acquisition.upgrade_in_place_file_changed"
+
+type unmatchedVerdict struct {
+	finding      pipeline.Finding
+	userUpload   bool
+	wantSearches int
+}
+
+func unmatchedVerdicts() map[string]unmatchedVerdict {
+	return map[string]unmatchedVerdict{
+		"a proven file":          {finding: replaceHardMatch},
+		"a wrong file":           {finding: otherTake, wantSearches: 1},
+		"a proven user upload":   {finding: replaceHardMatch, userUpload: true},
+		"a file nobody can tell": {finding: noAnswer, wantSearches: 1},
+	}
+}
+
+type unmatchedRun struct {
+	err       error
+	logged    string
+	published int
+}
+
+func (v unmatchedVerdict) run(w *world, meanwhile func()) unmatchedRun {
+	logs, published := logging.CaptureText(w.t, slog.LevelInfo), &publisher{}
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
+	if v.userUpload {
+		w.asUserUpload()
+	}
+	wired := pipeline.InPlacePorts{Checker: &fixedChecker{finding: v.finding}, Recorder: &unmatchedInPlaceStore{meanwhile: meanwhile}}
+	err := w.pacedRunner(published, 1, wired).ExecuteUpgrade(w.t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+	return unmatchedRun{err: err, logged: logs.String(), published: published.published}
+}
+
+func TestRunner_ATrackDeletedDuringASuccessfulCheckEndsAsALostLeaseAndPublishesNothing(t *testing.T) {
+	for name, verdict := range unmatchedVerdicts() {
+		t.Run(name, func(t *testing.T) {
+			w := seed(t, core.GradeC)
+
+			got := verdict.run(w, func() { w.tracks.DeleteTrack(w.trackId) })
+
+			if !errors.Is(got.err, core.ErrLeaseLost) || w.source.finds != 0 || got.published != 0 {
+				t.Errorf("ExecuteUpgrade = %v after %d searches and %d events, want ErrLeaseLost and nothing done for a deleted track", got.err, w.source.finds, got.published)
+			}
+			if strings.Contains(got.logged, fileChangedAtInfo) {
+				t.Errorf("logged %q, want no changed file: there is no track to have one", got.logged)
+			}
+			wantTrackMissingAtInfo(t, got.logged, w.trackId)
+		})
+	}
+}
+
+func TestRunner_AFileChangedDuringItsCheckIsLoggedAndTheRunGoesOn(t *testing.T) {
+	for name, verdict := range unmatchedVerdicts() {
+		t.Run(name, func(t *testing.T) {
+			w := seed(t, core.GradeC)
+
+			got := verdict.run(w, func() {})
+
+			if settled := verdict.wantSearches == 0; errors.Is(got.err, core.ErrLeaseLost) || (settled && got.err != nil) || w.source.finds != verdict.wantSearches {
+				t.Errorf("ExecuteUpgrade = %v after %d searches, want %d searches and no lost lease: the track still exists", got.err, w.source.finds, verdict.wantSearches)
+			}
+			if !strings.Contains(got.logged, fileChangedAtInfo+" track_id="+w.trackId.String()) || strings.Contains(got.logged, "acquisition.track_missing") {
+				t.Errorf("logged %q, want the changed file and no missing track", got.logged)
+			}
+		})
+	}
 }
 
 func TestRunner_InPlaceChecksAreSpreadEvenlyOverTheHour(t *testing.T) {

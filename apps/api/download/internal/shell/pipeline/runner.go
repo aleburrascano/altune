@@ -68,7 +68,7 @@ func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 			return nil, fmt.Errorf("%w: %s", ErrMissingRunnerPort, port.name)
 		}
 	}
-	return &Runner{ledger: p.Ledger, replacer: p.Replacer, store: p.Store, timeout: p.Timeout, cfg: cfg, recheck: inPlaceRechecker{evidence: p.Evidence, inPlace: p.InPlace}}, nil
+	return &Runner{ledger: p.Ledger, replacer: p.Replacer, store: p.Store, timeout: p.Timeout, cfg: cfg, recheck: inPlaceRechecker{ledger: p.Ledger, evidence: p.Evidence, inPlace: p.InPlace}}, nil
 }
 
 func MustNewRunner(p RunnerPorts, cfg RunnerConfig) *Runner {
