@@ -10,7 +10,7 @@ struct ResultsRefreshTests {
 
     private func results(for query: String = "daft") async -> ResultsModel? {
         let model = rig.searchModel()
-        await model.submit(query)
+        await ended { await model.submit(query) }
         return model.results
     }
 
@@ -24,12 +24,12 @@ struct ResultsRefreshTests {
             try await rig.clock.waitForSleepers(1)
             rig.clock.advance(by: 5)
         }
-        await model.waitForPollingToEnd()
+        await ended { await model.waitForPollingToEnd() }
         let looked = await rig.search.log.calls.filter(\.isSearch).count
 
         #expect(looked == 37)
         #expect(rig.clock.pendingDeadlines.isEmpty)
-        await model.refresh()
+        await ended { await model.refresh() }
         try await rig.clock.waitForSleepers(1)
         #expect(rig.clock.pendingDeadlines.count == 1)
     }
@@ -40,9 +40,9 @@ struct ResultsRefreshTests {
         let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = try #require(await results())
-        await model.loadMore()
+        await ended { await model.loadMore() }
 
-        await model.refresh()
+        await ended { await model.refresh() }
 
         #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
         let offsets = await rig.search.log.calls.compactMap { call -> Int? in
@@ -67,10 +67,11 @@ struct ResultsRefreshTests {
 
         let looking = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        await model.loadMore()
-        #expect(model.hits.count == 2)
+        let paging = Task { await model.loadMore() }
+        try await eventually { model.waitingReads == 1 || model.hits.count == 2 }
         await gate.open()
-        await looking.finished()
+        await ended(looking)
+        await ended(paging)
 
         #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
     }
@@ -82,7 +83,7 @@ struct ResultsRefreshTests {
         let second = Fixture.page([pending], offset: 1, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = try #require(await results())
-        await model.loadMore()
+        await ended { await model.loadMore() }
         model.resumePolling()
 
         try await rig.clock.waitForSleepers(1)
@@ -109,9 +110,9 @@ struct ResultsRefreshTests {
 
         let looking = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        await model.refresh()
+        await ended { await model.refresh() }
         await gate.open()
-        await looking.finished()
+        await ended(looking)
 
         #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
     }
@@ -122,10 +123,10 @@ struct ResultsRefreshTests {
         let model = try #require(await results())
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
 
-        await model.refresh()
+        await ended { await model.refresh() }
         let failed = model.refreshFailure
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
-        await model.refresh()
+        await ended { await model.refresh() }
         model.stopPolling()
 
         #expect(
@@ -137,7 +138,7 @@ struct ResultsRefreshTests {
     func pullWithoutResultsReadsRecent() async {
         let model = rig.searchModel()
 
-        await model.refresh()
+        await ended { await model.refresh() }
 
         #expect(await rig.search.log.calls == [.history])
     }

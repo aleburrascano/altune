@@ -40,6 +40,10 @@ public final class ResultsModel {
         }
     }
 
+    package var waitingReads: Int {
+        reads.waiting + pageReads.waiting
+    }
+
     public var view: SearchView {
         SearchView(query: query, pages: pages)
     }
