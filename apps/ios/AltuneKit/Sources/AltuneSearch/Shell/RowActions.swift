@@ -88,7 +88,6 @@ public final class RowActions {
             errors.set(.favorite(key), hit.favoriteFailure(failure, adding: true))
             return
         }
-        errors.set(.favoriteList, nil)
         let ref = FavoriteRef(
             kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
             source: hit.favoriteSource)
@@ -99,7 +98,9 @@ public final class RowActions {
             let answer = await marks.add(ref, key: key)
             errors.set(.favorite(key), hit.favoriteMessage(added: answer))
         }
-        if let failure = await marks.fetch() { signals.report(.readFavorites, failure) }
+        let failure = await marks.fetch()
+        if let failure { signals.report(.readFavorites, failure) }
+        errors.set(.favoriteList, FailureMessage.favoritesLoad(after: failure, shown: listFailure))
     }
 
     public func save(_ hit: Hit) async {

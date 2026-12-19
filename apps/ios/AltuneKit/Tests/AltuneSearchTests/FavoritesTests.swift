@@ -275,4 +275,42 @@ extension FavoritesTests {
         await model.refresh()
         #expect(model.refreshFailure == nil)
     }
+
+    @Test(
+        "a heart tap keeps a shown list failure until a read works, and shows it when its own read fails"
+    )
+    func heartTapKeepsListFailure() async {
+        await rig.favorites.holding([Self.entry("Song", .track)])
+        let feature = rig.feature
+        let favourites = feature.makeFavoritesModel()
+        let rows = feature.makeSearchModel().rows
+        await favourites.load()
+        await rig.favorites.failList(with: .offline)
+        await rows.loadFavorites()
+        let shown = rows.listFailure
+
+        await rows.toggleFavorite(Fixture.track("t2"))
+
+        #expect(shown != nil)
+        #expect(rows.listFailure == shown)
+        await rig.favorites.failList(with: nil)
+        await rows.toggleFavorite(Fixture.track("t2"))
+        #expect(rows.listFailure == nil)
+    }
+
+    @Test("a remove whose own read fails keeps the list and says the refresh failed")
+    func removeReadFailureShown() async throws {
+        let song = Self.entry("Song", .track)
+        await rig.favorites.holding([song, Self.entry("Other", .track)])
+        let model = rig.feature.makeFavoritesModel()
+        await model.load()
+        await rig.favorites.failList(with: .offline)
+
+        await model.remove(song)
+
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Other"])
+        #expect(
+            model.refreshFailure
+                == Strings.Search.Refresh.failed(reason: RequestFailure.offline.reason))
+    }
 }

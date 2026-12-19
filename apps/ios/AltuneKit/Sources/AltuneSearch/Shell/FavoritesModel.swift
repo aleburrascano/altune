@@ -49,7 +49,8 @@ public final class FavoritesModel {
         let failure = await marks.remove(entry.ref, key: entry.key, showsFirst: false)
         removeFailure = FailureMessage.favoriteRemove(failure)
         guard failure == nil else { return }
-        await fetch()
+        let unread = await pull()
+        refreshFailure = FailureMessage.refresh(after: unread, shown: refreshFailure)
         await onRemoved?()
     }
 
