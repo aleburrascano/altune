@@ -26,7 +26,7 @@ type AudioCandidate struct {
 	Title                 string
 	Duration              music.TrackLength
 	URL                   string
-	SourceKey             string
+	SourceKey             SourceKey
 	Channel               string
 	ChannelFacts          ChannelFacts
 	IsMarkedMusic         bool

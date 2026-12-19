@@ -12,7 +12,7 @@ import (
 )
 
 type SourceKeyer interface {
-	SourceKey(url string) string
+	SourceKey(url string) core.SourceKey
 }
 
 type EvidenceCodec interface {
@@ -151,7 +151,7 @@ type RecordingSearch interface {
 }
 
 type ISRCLookup interface {
-	RecordingsByISRC(ctx context.Context, isrc string) ([]core.ISRCRecording, error)
+	RecordingsByISRC(ctx context.Context, isrc core.ISRC) ([]core.ISRCRecording, error)
 }
 
 type RerecordingLookup interface {
@@ -225,7 +225,7 @@ type EventOutbox interface {
 }
 
 type StoredAudioReader interface {
-	CopyStored(ctx context.Context, audioRef, dir string) (path string, err error)
+	CopyStored(ctx context.Context, audioRef core.AudioRef, dir string) (path string, err error)
 }
 
 type AudioTagger interface {
@@ -265,11 +265,11 @@ type UpgradeState interface {
 }
 
 type AudioWriter interface {
-	Exists(ctx context.Context, audioRef string) (bool, error)
-	Store(ctx context.Context, sourcePath string, audioRef string) error
-	Delete(ctx context.Context, audioRef string) error
+	Exists(ctx context.Context, audioRef core.AudioRef) (bool, error)
+	Store(ctx context.Context, sourcePath string, audioRef core.AudioRef) error
+	Delete(ctx context.Context, audioRef core.AudioRef) error
 }
 
 type AudioRefLookup interface {
-	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID ids.TrackId) (bool, error)
+	AudioRefInUse(ctx context.Context, audioRef core.AudioRef, excludeTrackID ids.TrackId) (bool, error)
 }

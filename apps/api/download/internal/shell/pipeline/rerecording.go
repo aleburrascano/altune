@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/redact"
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 )
 
@@ -31,7 +32,7 @@ func (r rerecording) take(ctx context.Context, steps Pipeline, ac *AcquisitionCo
 		return nil
 	}
 	logRerecordingTier(ctx, ac, rerecordingTier{original: originalMBID, rerecording: label.MBID, outcome: "pass_failed", err: err})
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || errors.Is(err, core.ErrLeaseLost) {
 		return err
 	}
 	return originalErr

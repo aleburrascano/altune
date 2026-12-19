@@ -19,10 +19,11 @@ func finesseCandidate(url string, kind core.CandidateKind, seconds float64) core
 	)
 }
 
-func wantComparison(t *testing.T, got matching.CandidateComparison, pipelineURL, judgeURL string, verdict matching.ComparisonVerdict) {
+func wantComparison(t *testing.T, got, want matching.CandidateComparison) {
 	t.Helper()
-	if got.PipelineURL != pipelineURL || got.JudgeURL != judgeURL || got.Verdict != verdict {
-		t.Errorf("comparison = %+v, want pipeline %q, judge %q, verdict %s", got, pipelineURL, judgeURL, verdict)
+	want.Reason = got.Reason
+	if got != want {
+		t.Errorf("comparison = %+v, want %+v", got, want)
 	}
 }
 
@@ -32,7 +33,7 @@ func TestCompare_TheCatalogPinIsJudgedAsThePinnedVideo(t *testing.T) {
 
 	got := matching.CompareCandidates(finesse, matching.KeptCandidate{Candidate: &pin}, []core.AudioCandidate{art, pin})
 
-	wantComparison(t, got, "pin", "pin", matching.VerdictAgree)
+	wantComparison(t, got, matching.CandidateComparison{PipelineURL: "pin", JudgeURL: "pin", Verdict: matching.VerdictAgree})
 	if got.Reason == "" || got.Reason == "no candidate accepted" {
 		t.Errorf("reason = %q, want the judge's own reason for the candidate it chose", got.Reason)
 	}
@@ -43,7 +44,7 @@ func TestCompare_AnAbstainingJudgeIsNotADisagreement(t *testing.T) {
 
 	got := matching.CompareCandidates(finesse, matching.KeptCandidate{Candidate: &upload, ProbedSeconds: 191}, []core.AudioCandidate{upload})
 
-	wantComparison(t, got, upload.URL, "", matching.VerdictJudgeAbstained)
+	wantComparison(t, got, matching.CandidateComparison{PipelineURL: upload.URL, JudgeURL: "", Verdict: matching.VerdictJudgeAbstained})
 	if got.Reason == "" {
 		t.Error("an abstaining judge must say why")
 	}
@@ -56,7 +57,7 @@ func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
 
 	got := matching.CompareCandidates(target, matching.KeptCandidate{Candidate: &kept, ProbedSeconds: 191}, []core.AudioCandidate{kept, other})
 
-	wantComparison(t, got, "kept", "other", matching.VerdictDisagree)
+	wantComparison(t, got, matching.CandidateComparison{PipelineURL: "kept", JudgeURL: "other", Verdict: matching.VerdictDisagree})
 }
 
 func TestCompare_APipelineThatKeptNothingFailed(t *testing.T) {
@@ -64,5 +65,5 @@ func TestCompare_APipelineThatKeptNothingFailed(t *testing.T) {
 
 	got := matching.CompareCandidates(finesse, matching.KeptCandidate{}, []core.AudioCandidate{art})
 
-	wantComparison(t, got, "", "art", matching.VerdictPipelineFailed)
+	wantComparison(t, got, matching.CandidateComparison{PipelineURL: "", JudgeURL: "art", Verdict: matching.VerdictPipelineFailed})
 }

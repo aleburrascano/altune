@@ -76,7 +76,7 @@ func TestBuildAudioRef(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := pipeline.BuildAudioRef(tt.track, tt.tempPath); got != tt.want {
+			if got := pipeline.BuildAudioRef(tt.track, tt.tempPath); string(got) != tt.want {
 				t.Errorf("BuildAudioRef = %q, want %q", got, tt.want)
 			}
 		})
@@ -168,7 +168,7 @@ func TestRunPipeline_FallbackWindowsContinueTheFirstTiersCount(t *testing.T) {
 		[]ports.AudioSource{tierSource{name: "fallback", url: fallback}})
 	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}}
 	workspace := scratchfiles.New()
-	steps := coreStepsOver(registry, &objectStore{objects: map[string]string{}}, workspace)
+	steps := coreStepsOver(registry, &objectStore{objects: map[core.AudioRef]string{}}, workspace)
 
 	if err := pipeline.RunPipeline(t.Context(), steps, ac); err != nil {
 		t.Fatalf("RunPipeline: %v", err)
@@ -225,8 +225,7 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 	synctest.Test(t, func(t *testing.T) {
 		track := pending("Song", "Artist", "Album")
 		store, orphans := newRecordingStore(), &recordingOrphanQueue{}
-		svc := mustAcquisitionServices(waitingCommitLedger{memory.NewLedger(track)}, sourceFor(track), store,
-			scratchfiles.New(), downloadtest.VerificationPorts(), noStages(orphaningInto(orphans)))
+		svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: waitingCommitLedger{memory.NewLedger(track)}, Sources: sourceFor(track), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages(orphaningInto(orphans))})
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		if lease == leaseLostMidCommit {
@@ -267,7 +266,7 @@ func TestRunPipeline_ElapsedAcquireDeadlineStillDeletesTheStoredAudio(t *testing
 }
 
 func TestCoreSteps_StopAfterStore(t *testing.T) {
-	workspace, store := scratchfiles.New(), &objectStore{objects: map[string]string{}}
+	workspace, store := scratchfiles.New(), &objectStore{objects: map[core.AudioRef]string{}}
 	steps := coreStepsOver(pipeline.NewSourceRegistry(tierSource{name: "only", url: "https://example.com/a"}), store, workspace)
 	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{
 		ID: ids.TrackIdFromUUID(idstest.Named("t1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: music.KnownTrackLength(200),
@@ -359,8 +358,7 @@ func TestRunPipeline_ACancelledJobStopsBeforeTheNextStage(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	store := newRecordingStore()
-	svc := mustAcquisitionServices(memory.NewLedger(track), sourceFor(track), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages(taggedBy(cancellingTagger{cancel})))
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: memory.NewLedger(track), Sources: sourceFor(track), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages(taggedBy(cancellingTagger{cancel}))})
 
 	err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -438,7 +436,7 @@ func shadowedRun(t *testing.T, source finesseSource) (*pipeline.AcquisitionConte
 	t.Helper()
 	ring := logging.CaptureRing(t, "debug")
 	workspace := scratchfiles.New()
-	steps := coreStepsOver(pipeline.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
+	steps := coreStepsOver(pipeline.NewSourceRegistry(source), &objectStore{objects: map[core.AudioRef]string{}}, workspace)
 	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{
 		ID: ids.TrackIdFromUUID(idstest.Named("track-1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
@@ -520,7 +518,7 @@ func TestSearch_AReplaceExcludesAVideoUnderItsOtherURLSpelling(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			source := &searchSource{name: "ytdlp", found: []core.AudioCandidate{downloadtest.Candidate(tt.url)}}
-			ac := &pipeline.AcquisitionContext{Replace: pipeline.ReplaceState{ExcludeKeys: []string{excluded}}}
+			ac := &pipeline.AcquisitionContext{Replace: pipeline.ReplaceState{ExcludeKeys: []core.SourceKey{excluded}}}
 
 			_ = runPipeline(t.Context(), pipeline.NewSourceRegistry(source), ac)
 
@@ -550,7 +548,7 @@ func TestRunPipeline_APanicInsideTheShadowJudgeIsLoggedAndTheRunStillSucceeds(t 
 	logging.UseHandler(t, panicOnShadowHandler{slog.NewTextHandler(&logs, nil)})
 	workspace := scratchfiles.New()
 	source := finesseSource{candidates: []core.AudioCandidate{finesseOn(finesseAlbumURL, "24K Magic")}}
-	steps := coreStepsOver(pipeline.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
+	steps := coreStepsOver(pipeline.NewSourceRegistry(source), &objectStore{objects: map[core.AudioRef]string{}}, workspace)
 	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{
 		ID: ids.TrackIdFromUUID(idstest.Named("track-1")), UserID: ids.NewUserId(idstest.Named("u1")), Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
@@ -585,7 +583,7 @@ func TestAcquisitionContext_ASnapshotSharesNoSliceOrPointerWithTheOriginal(t *te
 		Attempted:       withSpareCapacity(pipeline.AttemptedCandidate{URL: "https://example.test/d", Window: 1}),
 		Evidence:        core.AcquisitionEvidence{Qualifiers: withSpareCapacity("live"), DurationDeltaSeconds: &delta},
 		Rejections:      withSpareCapacity(pipeline.RejectionEntry{URL: "https://example.test/e"}),
-		Replace:         pipeline.ReplaceState{ExcludeKeys: withSpareCapacity("key-1")},
+		Replace:         pipeline.ReplaceState{ExcludeKeys: withSpareCapacity[core.SourceKey]("key-1")},
 		PriorRejections: withSpareCapacity(core.PriorRejection{SourceKey: "prior"}),
 		Relabel:         &core.TrackLabel{Title: "relabel"},
 	}
@@ -625,7 +623,7 @@ func TestAcquisitionContext_ASnapshotSharesNoSliceOrPointerWithTheOriginal(t *te
 		"Evidence.Qualifiers":           slices.Equal(original.Evidence.Qualifiers, []string{"live"}),
 		"Evidence.DurationDeltaSeconds": *original.Evidence.DurationDeltaSeconds == 1.5,
 		"Rejections":                    len(original.Rejections) == 1 && original.Rejections[0].URL == "https://example.test/e",
-		"Replace.ExcludeKeys":           slices.Equal(original.Replace.ExcludeKeys, []string{"key-1"}),
+		"Replace.ExcludeKeys":           slices.Equal(original.Replace.ExcludeKeys, []core.SourceKey{"key-1"}),
 		"PriorRejections":               len(original.PriorRejections) == 1 && original.PriorRejections[0].SourceKey == "prior",
 		"Relabel":                       original.Relabel.Title == "relabel",
 	}

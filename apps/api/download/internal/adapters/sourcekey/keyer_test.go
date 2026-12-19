@@ -3,6 +3,7 @@ package sourcekey_test
 import (
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/adapters/youtube"
+	"altune/api/download/internal/core"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func TestOf_CollapsesTheSameYouTubeVideo(t *testing.T) {
 		"https://www.youtube.com:443/watch?v=dQw4w9WgXcQ",
 	}
 
-	want := "youtube:dQw4w9WgXcQ"
+	want := core.SourceKey("youtube:dQw4w9WgXcQ")
 	for _, raw := range same {
 		if got := sourcekey.Of(raw); got != want {
 			t.Errorf("sourcekey.Of(%q) = %q, want %q — the same video under two spellings must exclude as one", raw, got, want)
@@ -57,7 +58,7 @@ func TestOf_RefusesAVideoIDFromALookalikeHost(t *testing.T) {
 
 	for _, raw := range imposters {
 		got := sourcekey.Of(raw)
-		if strings.HasPrefix(got, "youtube:") {
+		if strings.HasPrefix(string(got), "youtube:") {
 			t.Errorf("sourcekey.Of(%q) = %q, want a key of its own — a lookalike host must not take a video's identity", raw, got)
 		}
 	}
@@ -71,7 +72,7 @@ func TestOf_NormalizesNonYouTubeURLs(t *testing.T) {
 		{"yt:master", "yt:master"},
 	}
 	for _, tt := range tests {
-		if got := sourcekey.Of(tt.in); got != tt.want {
+		if got := sourcekey.Of(tt.in); string(got) != tt.want {
 			t.Errorf("sourcekey.Of(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
@@ -98,7 +99,7 @@ func TestOf_CollapsesEveryURLSpellingOfOneUpload(t *testing.T) {
 	}
 	for _, tt := range tests {
 		for _, raw := range tt.in {
-			if got := sourcekey.Of(raw); got != tt.want {
+			if got := sourcekey.Of(raw); string(got) != tt.want {
 				t.Errorf("%s: sourcekey.Of(%q) = %q, want %q", tt.name, raw, got, tt.want)
 			}
 		}
@@ -129,7 +130,7 @@ func TestOf_CollapsesYouTubeSpellingsWithCaseQueryAndFragment(t *testing.T) {
 		"http://youtube-nocookie.com/embed/dQw4w9WgXcQ#x",
 	}
 
-	want := "youtube:dQw4w9WgXcQ"
+	want := core.SourceKey("youtube:dQw4w9WgXcQ")
 	for _, raw := range same {
 		if got := sourcekey.Of(raw); got != want {
 			t.Errorf("sourcekey.Of(%q) = %q, want %q", raw, got, want)
@@ -174,14 +175,14 @@ func TestOf_RefusesAVideoIDFromALookalikeOfTheNewHostsAndPaths(t *testing.T) {
 		"https://www.youtube.com.:443@evil.test/live/dQw4w9WgXcQ",
 	}
 	for _, raw := range imposters {
-		if got := sourcekey.Of(raw); strings.HasPrefix(got, "youtube:") {
+		if got := sourcekey.Of(raw); strings.HasPrefix(string(got), "youtube:") {
 			t.Errorf("sourcekey.Of(%q) = %q, want a key that is not a YouTube video key", raw, got)
 		}
 	}
 }
 
 func TestOf_KeepsALookalikeSoundCloudHostOffTheSoundCloudKey(t *testing.T) {
-	want := "soundcloud.com/artist/song"
+	want := core.SourceKey("soundcloud.com/artist/song")
 	imposters := []string{
 		"https://m.soundcloud.com.attacker.net/artist/song",
 		"https://soundcloud.com.attacker.net/artist/song",
@@ -194,7 +195,7 @@ func TestOf_KeepsALookalikeSoundCloudHostOffTheSoundCloudKey(t *testing.T) {
 	}
 	for _, raw := range imposters {
 		got := sourcekey.Of(raw)
-		if got == want || strings.HasPrefix(got, "soundcloud.com/") {
+		if got == want || strings.HasPrefix(string(got), "soundcloud.com/") {
 			t.Errorf("sourcekey.Of(%q) = %q, want a key that is not a soundcloud.com key", raw, got)
 		}
 	}
@@ -221,7 +222,7 @@ func TestOf_CollapsesMobileSoundCloudSpellingsOfOneUpload(t *testing.T) {
 	}
 	for _, tt := range tests {
 		for _, raw := range tt.in {
-			if got := sourcekey.Of(raw); got != tt.want {
+			if got := sourcekey.Of(raw); string(got) != tt.want {
 				t.Errorf("sourcekey.Of(%q) = %q, want %q", raw, got, tt.want)
 			}
 		}
@@ -306,7 +307,7 @@ func TestOf_CollapsesAnUppercaseMobileSoundCloudHost(t *testing.T) {
 		{"https://M.SoundCloud.com/Artist/Sets/Album/", "soundcloud.com/artist/sets/album"},
 	}
 	for _, tt := range tests {
-		if got := sourcekey.Of(tt.in); got != tt.want {
+		if got := sourcekey.Of(tt.in); string(got) != tt.want {
 			t.Errorf("sourcekey.Of(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
@@ -315,7 +316,7 @@ func TestOf_CollapsesAnUppercaseMobileSoundCloudHost(t *testing.T) {
 func TestOf_EveryYouTubeFormOfAVideoGivesOneKey(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		id := rapid.StringMatching(`[A-Za-z0-9_-]{11}`).Draw(t, "id")
-		want := "youtube:" + id
+		want := core.SourceKey("youtube:" + id)
 		for _, form := range []string{
 			"https://www.youtube.com/watch?v=" + id,
 			"https://youtu.be/" + id,

@@ -51,7 +51,7 @@ func warnCurrentFileUnidentified(ctx context.Context, trackId ids.TrackId, reaso
 		"effect", "no candidate is excluded as the current file")
 }
 
-func (f storedFileFingerprinter) identify(ctx context.Context, audioRef string, durationHint music.TrackLength) (core.RecordingMatch, error) {
+func (f storedFileFingerprinter) identify(ctx context.Context, audioRef core.AudioRef, durationHint music.TrackLength) (core.RecordingMatch, error) {
 	dir, err := f.workspace.Create("stored-*")
 	if err != nil {
 		return core.RecordingMatch{}, fmt.Errorf("create stored-audio dir: %w", err)

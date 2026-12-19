@@ -271,13 +271,13 @@ func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID id
 		if _, err := tx.Exec(ctx, ensureUpgradeStateSQL, trackID.UUID()); err != nil {
 			return storeError("ensure upgrade state", err)
 		}
-		var existing []string
+		var existing []core.SourceKey
 		if err := tx.QueryRow(ctx, lockUpgradeStateSQL, trackID.UUID()).Scan(&existing); err != nil {
 			return trackWriteError("lock upgrade state", err)
 		}
 		merged := core.AppendRejectedSourceKeys(existing, settlement.RejectedSourceKeys)
 		if merged == nil {
-			merged = []string{}
+			merged = []core.SourceKey{}
 		}
 		if _, err := tx.Exec(ctx, settleUpgradeStateSQL, trackID.UUID(), merged, settlement.Evidence == core.ResetEvidence); err != nil {
 			return storeError("settle upgrade state", err)

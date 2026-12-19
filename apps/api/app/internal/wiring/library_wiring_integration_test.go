@@ -74,7 +74,7 @@ func downloadRelayingTo(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 		NewClient:         outbound.MustNewClient,
 		Library:           downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: database.EventOutbox()}),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(repo),
-		AudioStore:        store,
+		AudioStore:        downloadfromlibrary.NewAudioWriter(store),
 		StoredAudio:       downloadfromlibrary.NewStoredAudioReader(store),
 		Orphans:           downloadfromlibrary.NewOrphanedAudioRecorder(library.NewPostgresOrphanedAudioRepository(pool, metrics)),
 		RecordingResolver: recording.Resolver,

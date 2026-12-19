@@ -27,6 +27,7 @@ type (
 	ObjectAge                       = ports.ObjectAge
 	TrackReadWriter                 = ports.TrackReadWriter
 	InPlaceVerdict                  = ports.InPlaceVerdict
+	WriteGuard                      = core.WriteGuard
 	AcquisitionScheduler            = ports.AcquisitionScheduler
 	DBCallMetrics                   = ports.DBCallMetrics
 	OrphanedAudio                   = ports.OrphanedAudio

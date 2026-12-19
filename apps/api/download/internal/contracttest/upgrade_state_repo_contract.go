@@ -125,19 +125,19 @@ func contractAnUnsettledTrackHasNoState(t *testing.T, repo UpgradeStateRepoUnder
 func contractSettlingKeepsRejectedKeysInOrderWithoutEmptiesOrRepeats(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	track := newUpgradeTrack(t, repo)
 
-	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a", "", "yt:b", "yt:a"}, Evidence: core.KeepEvidence})
-	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:c", "yt:b"}, Evidence: core.KeepEvidence})
+	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a", "", "yt:b", "yt:a"}, Evidence: core.KeepEvidence})
+	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:c", "yt:b"}, Evidence: core.KeepEvidence})
 
-	if got, want := track.state(t).RejectedSourceKeys, []string{"yt:a", "yt:b", "yt:c"}; !reflect.DeepEqual(got, want) {
+	if got, want := track.state(t).RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b", "yt:c"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("RejectedSourceKeys = %v, want %v", got, want)
 	}
 }
 
 func contractSettlingKeepsOnlyTheNewestRejectedKeys(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	track := newUpgradeTrack(t, repo)
-	var keys []string
+	var keys []core.SourceKey
 	for i := range core.MaxRejectedSourceKeys + 5 {
-		keys = append(keys, fmt.Sprintf("yt:%02d", i))
+		keys = append(keys, core.SourceKey(fmt.Sprintf("yt:%02d", i)))
 	}
 
 	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: keys, Evidence: core.KeepEvidence})
@@ -151,7 +151,7 @@ func contractSettlingWithEvidenceKeptLeavesItAlone(t *testing.T, repo UpgradeSta
 	track := newUpgradeTrack(t, repo)
 	repo.SeedEvidence(t, track.id, json.RawMessage(`{"upgrade_tries":2}`))
 
-	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a"}, Evidence: core.KeepEvidence})
+	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.KeepEvidence})
 
 	if keys := upgradeEvidenceKeys(t, track.state(t)); string(keys["upgrade_tries"]) != "2" {
 		t.Errorf("evidence = %v, want upgrade_tries kept at 2", keys)
@@ -162,10 +162,10 @@ func contractSettlingWithEvidenceResetEmptiesItAndKeepsRejectedKeys(t *testing.T
 	track := newUpgradeTrack(t, repo)
 	repo.SeedEvidence(t, track.id, json.RawMessage(`{"upgrade_tries":2}`))
 
-	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a"}, Evidence: core.ResetEvidence})
+	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.ResetEvidence})
 
 	got := track.state(t)
-	if len(upgradeEvidenceKeys(t, got)) != 0 || !reflect.DeepEqual(got.RejectedSourceKeys, []string{"yt:a"}) {
+	if len(upgradeEvidenceKeys(t, got)) != 0 || !reflect.DeepEqual(got.RejectedSourceKeys, []core.SourceKey{"yt:a"}) {
 		t.Errorf("State = %+v, want no evidence and the rejected key kept", got)
 	}
 }
@@ -189,11 +189,11 @@ func contractAnAttemptThatCountsRaisesTheTries(t *testing.T, repo UpgradeStateRe
 func contractAnAttemptRemembersTheRejectedSourceOnce(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	track := newUpgradeTrack(t, repo)
 
-	for _, key := range []string{"yt:a", "", "yt:a", "yt:b"} {
+	for _, key := range []core.SourceKey{"yt:a", "", "yt:a", "yt:b"} {
 		track.noteAttempt(t, core.UpgradeAttempt{RejectedSourceKey: key})
 	}
 
-	if got, want := track.state(t).RejectedSourceKeys, []string{"yt:a", "yt:b"}; !reflect.DeepEqual(got, want) {
+	if got, want := track.state(t).RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("RejectedSourceKeys = %v, want %v", got, want)
 	}
 }
@@ -261,7 +261,7 @@ func contractSettlingWithNoClaimNumberIsRefused(t *testing.T, repo UpgradeStateR
 	track := newUpgradeTrack(t, repo)
 	var forgotten core.ClaimNumber
 
-	err := repo.SettleAcquisition(context.Background(), track.id, forgotten, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a"}, Evidence: core.KeepEvidence})
+	err := repo.SettleAcquisition(context.Background(), track.id, forgotten, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.KeepEvidence})
 
 	if !errors.Is(err, core.ErrClaimNumberMissing) {
 		t.Errorf("SettleAcquisition with the claim number forgotten = %v, want ErrClaimNumberMissing", err)
@@ -276,7 +276,7 @@ func (u upgradeTrack) wantEveryAnsweringWriteRefused(t *testing.T) {
 	ctx := context.Background()
 	_, attemptErr := u.repo.NoteAttempt(ctx, u.id, core.UpgradeAttempt{CountsAsTry: true, RejectedSourceKey: "yt:a"})
 	_, inPlaceErr := u.repo.NoteInPlaceError(ctx, u.id)
-	settleErr := u.repo.SettleAcquisition(ctx, u.id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a"}, Evidence: core.KeepEvidence})
+	settleErr := u.repo.SettleAcquisition(ctx, u.id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.KeepEvidence})
 	for write, err := range map[string]error{"NoteAttempt": attemptErr, "NoteInPlaceError": inPlaceErr, "SettleAcquisition": settleErr} {
 		if !errors.Is(err, core.ErrTrackMissing) {
 			t.Errorf("%s = %v, want ErrTrackMissing", write, err)
@@ -318,7 +318,7 @@ func contractAWriteWithNoAnswerChangesNothingForATrackThatNeverExisted(t *testin
 func contractUpgradeStateBelongsToItsOwnTrack(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	mine, other := newUpgradeTrack(t, repo), newUpgradeTrack(t, repo)
 
-	other.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a"}, Evidence: core.KeepEvidence})
+	other.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.KeepEvidence})
 
 	if got := mine.state(t); len(got.RejectedSourceKeys) != 0 {
 		t.Errorf("State for another track = %+v, want none", got)

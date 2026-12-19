@@ -54,7 +54,7 @@ func (s *offeringSource) tried(url string) bool {
 	return slices.Contains(s.fetches(), url)
 }
 
-func readyTrackRejecting(t *testing.T, sourceURL string, rejected ...string) servedTrack {
+func readyTrackRejecting(t *testing.T, sourceURL string, rejected ...core.SourceKey) servedTrack {
 	t.Helper()
 	served := seedReadyTrack(t)
 	track, _ := served.ledger.Track(served.trackID)
@@ -85,8 +85,7 @@ func TestExecuteReplace_SeedsExclusionsFromMemoryAndTheCurrentSource(t *testing.
 		"https://www.youtube.com/watch?v=previousAAA",
 		"https://www.youtube.com/watch?v=freshAAAAAA",
 	)}
-	svc := mustAcquisitionServices(track.ledger, pipeline.NewSourceRegistry(source), track.store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: track.ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: track.store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
 	_ = svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID})
 
@@ -109,7 +108,7 @@ func TestExecuteReplace_RemembersTheReplacedSourceBesideTheEarlierRejectedOnes(t
 	}
 
 	updated, _ := track.ledger.Track(track.trackID)
-	if want := []string{"youtube:previousAAA", "youtube:currentAAAA"}; !slices.Equal(updated.RejectedSourceKeys, want) {
+	if want := []core.SourceKey{"youtube:previousAAA", "youtube:currentAAAA"}; !slices.Equal(updated.RejectedSourceKeys, want) {
 		t.Fatalf("rejected keys = %v, want %v: the earlier rejection kept and the replaced source added", updated.RejectedSourceKeys, want)
 	}
 	if updated.AudioSourceURL == nil || *updated.AudioSourceURL != "https://www.youtube.com/watch?v=freshAAAAAA" {
@@ -134,7 +133,7 @@ func TestExecute_PersistsRejectionSummaryInFailureReason(t *testing.T) {
 		downloadtest.WithChannel("CookingChannel"),
 	)}}
 
-	_ = acquireService(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}).
+	_ = acquireService(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[core.AudioRef]string{}}).
 		Execute(t.Context(), core.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 
 	if code := persistedCode(t, ledger, song.ID); code != music.FailureNoMatchFound {
@@ -158,7 +157,7 @@ func TestExecute_AttemptCapReportsUntriedCandidatesApart(t *testing.T) {
 		))
 	}
 
-	_ = acquireService(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}).
+	_ = acquireService(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[core.AudioRef]string{}}).
 		Execute(t.Context(), core.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 
 	if got := len(source.fetches()); got != attemptCap {
@@ -180,8 +179,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	short, probed := offered[0].URL, offered[1].URL
 	source := &offeringSource{found: offered}
 	remembered := memory.NewRejectionRepo(clock.Now, song.ID)
-	svc := mustAcquisitionServices(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[string]string{}},
-		scratchfiles.New(), resolving(resolvedTo(mbid), downloadtest.VerificationPorts()), noStages(rejectingInto(remembered), probedBy(lengthProber(30))))
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: &objectStore{objects: map[core.AudioRef]string{}}, Workspace: scratchfiles.New(), Verification: resolving(resolvedTo(mbid), downloadtest.VerificationPorts()), Stages: noStages(rejectingInto(remembered), probedBy(lengthProber(30)))})
 
 	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 

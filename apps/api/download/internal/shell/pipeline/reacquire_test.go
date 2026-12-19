@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-const reacquireRef = "user/artist/album/song.mp3"
+const reacquireRef core.AudioRef = "user/artist/album/song.mp3"
 
 type reacquireSource struct{ finds atomic.Int32 }
 
@@ -34,13 +34,13 @@ type reacquireStore struct {
 	existsErr error
 }
 
-func (s reacquireStore) Exists(_ context.Context, audioRef string) (bool, error) {
+func (s reacquireStore) Exists(_ context.Context, audioRef core.AudioRef) (bool, error) {
 	return s.stored && audioRef == reacquireRef, s.existsErr
 }
 
-func (reacquireStore) Store(context.Context, string, string) error { return nil }
+func (reacquireStore) Store(context.Context, string, core.AudioRef) error { return nil }
 
-func (reacquireStore) Delete(context.Context, string) error { return nil }
+func (reacquireStore) Delete(context.Context, core.AudioRef) error { return nil }
 
 func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 	t.Parallel()
@@ -52,7 +52,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 	tests := []struct {
 		name        string
 		status      core.TrackStatus
-		audioRef    *string
+		audioRef    *core.AudioRef
 		streamable  bool
 		store       reacquireStore
 		writeErr    error
@@ -98,15 +98,15 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 				t.Errorf("searched = %v, want %v", searched, tt.wantSearch)
 			}
 			got, _ := ledger.Track(track.ID)
-			requireReconciledTrack(t, got, tt.wantStatus, tt.wantReason, tt.wantVersion)
+			requireReconciledTrack(t, got, memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{Status: tt.wantStatus, Version: tt.wantVersion}, FailureReason: tt.wantReason})
 		})
 	}
 }
 
-func requireReconciledTrack(t *testing.T, got memory.LedgerTrack, wantStatus core.TrackStatus, wantReason string, wantVersion int) {
+func requireReconciledTrack(t *testing.T, got, want memory.LedgerTrack) {
 	t.Helper()
-	if got.Status != wantStatus || got.FailureReason != wantReason || got.Version != wantVersion {
+	if got.Status != want.Status || got.FailureReason != want.FailureReason || got.Version != want.Version {
 		t.Errorf("track = status %v reason %q version %d, want status %v reason %q version %d",
-			got.Status, got.FailureReason, got.Version, wantStatus, wantReason, wantVersion)
+			got.Status, got.FailureReason, got.Version, want.Status, want.FailureReason, want.Version)
 	}
 }

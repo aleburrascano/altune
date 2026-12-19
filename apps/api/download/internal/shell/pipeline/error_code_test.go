@@ -55,9 +55,9 @@ func TestStepName_IsTheOneItsFailureCodeIsKeyedOn(t *testing.T) {
 	}{
 		{pipeline.NewSearchStep(nil), "search", music.FailureNoMatchFound},
 		{pipeline.NewSelectStep(), "select", music.FailureNoMatchFound},
-		{mustNewDownloadStep(&fileWritingSearcher{}, scratchfiles.New(), memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited()), "download", music.FailureDownloadFailed},
+		{mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: scratchfiles.New()}), "download", music.FailureDownloadFailed},
 		{mustNewTagStep(memory.NoopAudioTagger()), "tag", music.FailureAcquisitionFailed},
-		{mustNewStoreStep(newFakeAudioStore(), scratchfiles.New(), downloadtest.SilentAudioProber(), pipeline.MustDirectDeleteOrphans(&objectStore{objects: map[string]string{}}), downloadtest.SilentAudioRefLookup()), "store", music.FailureStorageFailed},
+		{mustNewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(&objectStore{objects: map[core.AudioRef]string{}})}), "store", music.FailureStorageFailed},
 		{pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Evidence: evidence.NewCodec(), Now: clock.Now}, ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
 	}
 
@@ -133,7 +133,7 @@ func TestExecute_SourceThatCouldNotAnswer_IsNotReportedAsNoMatch(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			track := pendingSong()
 			ledger := memory.NewLedger(track)
-			svc := acquireService(ledger, pipeline.NewSourceRegistry(&downloadtest.AnsweringSource{Source: "ytdlp", FindErr: tt.searchErr}), &objectStore{objects: map[string]string{}})
+			svc := acquireService(ledger, pipeline.NewSourceRegistry(&downloadtest.AnsweringSource{Source: "ytdlp", FindErr: tt.searchErr}), &objectStore{objects: map[core.AudioRef]string{}})
 
 			_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -149,7 +149,7 @@ func TestExecute_AStoreThatFailsWithTheContextLiveKeepsTheStorageReason(t *testi
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID: trackID, UserId: userID, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", Status: core.TrackPending,
 	}})
-	store := &objectStore{objects: map[string]string{}, storeErr: errors.New("put object: connection reset")}
+	store := &objectStore{objects: map[core.AudioRef]string{}, storeErr: errors.New("put object: connection reset")}
 	svc := acquireService(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store)
 
 	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userID, TrackID: trackID})
@@ -219,7 +219,7 @@ func TestFailureReason_DownloadStepWrappingNoConfidentMatch(t *testing.T) {
 func TestExecute_AFirstTierOutageSurvivesAnEmptyFallback(t *testing.T) {
 	track := pendingSong()
 	ledger := memory.NewLedger(track)
-	svc := acquireService(ledger, downloadtest.FirstTierOutage(), &objectStore{objects: map[string]string{}})
+	svc := acquireService(ledger, downloadtest.FirstTierOutage(), &objectStore{objects: map[core.AudioRef]string{}})
 
 	execErr := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
@@ -231,7 +231,7 @@ func TestExecute_AFirstTierOutageSurvivesAnEmptyFallback(t *testing.T) {
 func TestExecute_ABrokenSearchBesideEmptyResultsIsNotNoMatch(t *testing.T) {
 	track := pendingSong()
 	ledger := memory.NewLedger(track)
-	svc := acquireService(ledger, downloadtest.BrokenSearchBesideEmptyResults(), &objectStore{objects: map[string]string{}})
+	svc := acquireService(ledger, downloadtest.BrokenSearchBesideEmptyResults(), &objectStore{objects: map[core.AudioRef]string{}})
 
 	execErr := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

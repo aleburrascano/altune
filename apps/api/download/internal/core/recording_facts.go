@@ -7,7 +7,7 @@ type RecordingFacts struct {
 	Title          string
 	Disambiguation string
 	Artists        []string
-	ISRCs          []string
+	ISRCs          []ISRC
 	Duration       music.TrackLength
 }
 
@@ -38,7 +38,7 @@ type RecordingDetail struct {
 	MBID             MBID
 	Title            string
 	ArtistIDs        []MBID
-	ISRCs            []string
+	ISRCs            []ISRC
 	Duration         music.TrackLength
 	FirstReleaseDate string
 	Releases         []RecordingRelease

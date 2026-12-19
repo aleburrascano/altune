@@ -49,7 +49,7 @@ func (s *searchSource) seen() []core.FindRequest {
 }
 
 func runPipeline(ctx context.Context, registry *pipeline.SourceRegistry, ac *pipeline.AcquisitionContext) error {
-	steps := coreStepsOver(registry, &objectStore{objects: map[string]string{}}, scratchfiles.New())
+	steps := coreStepsOver(registry, &objectStore{objects: map[core.AudioRef]string{}}, scratchfiles.New())
 	return errtest.Surface(pipeline.RunPipeline(ctx, steps, ac))
 }
 
@@ -178,7 +178,7 @@ func searchWithAllExcluded(t *testing.T, down *searchSource) error {
 	t.Helper()
 	const url = "https://example.com/a"
 	healthy := &searchSource{name: "healthy", found: []core.AudioCandidate{downloadtest.Candidate(url)}}
-	ac := &pipeline.AcquisitionContext{Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(url)}}}
+	ac := &pipeline.AcquisitionContext{Replace: pipeline.ReplaceState{ExcludeKeys: []core.SourceKey{sourcekey.Of(url)}}}
 	err := runPipeline(t.Context(), pipeline.NewSourceRegistry(down, healthy), ac)
 	if failedStep(t, err).Step != "search" {
 		t.Fatalf("err = %v, want the search step to fail", err)
@@ -301,7 +301,7 @@ func TestSearchStep_OutageWithOnlyStoredFileMatch_IsSourceUnavailable(t *testing
 	healthy := &searchSource{name: "healthy", found: []core.AudioCandidate{matchingCandidate}}
 	ac := &pipeline.AcquisitionContext{
 		Track:   blindingLightsRef(),
-		Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(matchingCandidate.URL)}},
+		Replace: pipeline.ReplaceState{ExcludeKeys: []core.SourceKey{sourcekey.Of(matchingCandidate.URL)}},
 	}
 
 	err := runPipeline(t.Context(), pipeline.NewSourceRegistry(throttled(), healthy), ac)
@@ -323,7 +323,7 @@ func TestSearchStep_FirstTierHoldingOnlyTheStoredFileStillOpensTheFallbackTier(t
 	fallback := &searchSource{name: "ytdlp"}
 	ac := &pipeline.AcquisitionContext{
 		Track:   pipeline.TrackRef{Title: "Phone (Interlude)", Artist: "SLAYR", CatalogDuration: music.KnownTrackLength(128)},
-		Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(storedArtTrack.URL)}},
+		Replace: pipeline.ReplaceState{ExcludeKeys: []core.SourceKey{sourcekey.Of(storedArtTrack.URL)}},
 	}
 
 	_ = runPipeline(t.Context(), pipeline.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)

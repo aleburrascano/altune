@@ -86,14 +86,14 @@ func TestUpgradeHistory_CooldownReasonFollowsTheLastOutcome(t *testing.T) {
 func TestAppendRejectedSourceKeys_IsIdempotentIgnoresEmptyAndBounded(t *testing.T) {
 	t.Parallel()
 
-	keys := core.AppendRejectedSourceKeys(nil, []string{"youtube:aaa", "youtube:aaa", ""})
-	if !reflect.DeepEqual(keys, []string{"youtube:aaa"}) {
+	keys := core.AppendRejectedSourceKeys(nil, []core.SourceKey{"youtube:aaa", "youtube:aaa", ""})
+	if !reflect.DeepEqual(keys, []core.SourceKey{"youtube:aaa"}) {
 		t.Fatalf("keys = %v, want one key with the duplicate and the empty key ignored", keys)
 	}
 
-	var added []string
+	var added []core.SourceKey
 	for i := range 60 {
-		added = append(added, string(rune('a'+i%26))+string(rune('0'+i/26)))
+		added = append(added, core.SourceKey(string(rune('a'+i%26))+string(rune('0'+i/26))))
 	}
 	keys = core.AppendRejectedSourceKeys(nil, added)
 	if want := added[len(added)-core.MaxRejectedSourceKeys:]; !reflect.DeepEqual(keys, want) {

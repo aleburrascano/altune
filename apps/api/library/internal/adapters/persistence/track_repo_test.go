@@ -370,7 +370,7 @@ func TestPostgresTrackRepo_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
 		t.Fatalf("MarkReady: %v", err)
 	}
 
-	err = repo.UpdateFenced(ctx, loaded, loaded.Version(), 1, database.NoTxWork)
+	err = repo.UpdateFenced(ctx, loaded, core.WriteGuard{Version: loaded.Version(), Fence: 1}, database.NoTxWork)
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("UpdateFenced() on a deleted row = %v, want it to wrap ErrTrackNotFound", err)

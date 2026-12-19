@@ -5,7 +5,6 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
-	"altune/api/shared/music"
 	"altune/api/shared/resilience"
 	"context"
 	"encoding/json"
@@ -58,7 +57,7 @@ type Clip struct {
 }
 
 type Target struct {
-	ISRC          string
+	ISRC          core.ISRC
 	DeezerTrackID TrackID
 }
 
@@ -172,7 +171,7 @@ type deezerTrackBody struct {
 func trackPath(identity Target) string {
 	switch {
 	case identity.ISRC != "":
-		return "/track/isrc:" + url.PathEscape(music.CanonicalISRC(identity.ISRC))
+		return "/track/isrc:" + url.PathEscape(identity.ISRC.Canonical())
 	case identity.DeezerTrackID != "":
 		return "/track/" + url.PathEscape(string(identity.DeezerTrackID))
 	}

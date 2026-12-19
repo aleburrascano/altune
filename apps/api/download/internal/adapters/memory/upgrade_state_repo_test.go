@@ -38,13 +38,13 @@ func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t
 	id := ids.NewTrackId()
 	state := memory.NewUpgradeState(clock.Now, id)
 
-	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"a"}, Evidence: core.KeepEvidence}); err != nil {
+	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"a"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := state.State(ctx, id); len(got.RejectedSourceKeys) != 1 || got.Evidence != nil {
 		t.Fatalf("State after a keep = %+v, want the key and no evidence", got)
 	}
-	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"b"}, Evidence: core.ResetEvidence}); err != nil {
+	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"b"}, Evidence: core.ResetEvidence}); err != nil {
 		t.Fatal(err)
 	}
 

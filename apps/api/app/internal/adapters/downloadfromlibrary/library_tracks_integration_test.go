@@ -162,12 +162,12 @@ type claimDuringUpdateStore struct {
 	claimed bool
 }
 
-func (s *claimDuringUpdateStore) UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error {
+func (s *claimDuringUpdateStore) UpdateFenced(ctx context.Context, track *library.Track, guard library.WriteGuard, alongside database.TxWork) error {
 	if !s.claimed {
 		s.claimed = true
 		reclaimTrack(ctx, s.t, s.pool, track.ID())
 	}
-	return errtest.Surface(s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence, alongside))
+	return errtest.Surface(s.PostgresTrackRepository.UpdateFenced(ctx, track, guard, alongside))
 }
 
 func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateShutsOutTheWriter(t *testing.T) {
@@ -198,7 +198,7 @@ func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) 
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.ID = snapshot.ID
 		s.DownloadStatus = snapshot.Status
-		s.AudioRef = snapshot.AudioRef
+		s.AudioRef = (*string)(snapshot.AudioRef)
 		s.Duration = snapshot.StoredDuration
 	})
 	if _, created, err := l.store.Add(t.Context(), track); err != nil || !created {

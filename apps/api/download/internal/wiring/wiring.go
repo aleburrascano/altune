@@ -437,12 +437,26 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 		},
 	}, acquireSettings(cfg))
 	replaceSvc := pipeline.NewReplaceService(acquireSvc)
-	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, pipeline.NewInPlaceChecker(acquireSvc))
+	lane, err := upgradeLane(d, ledger, acquireSvc)
 	if err != nil {
 		return nil, err
 	}
 	scheduler, err := jobs.NewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc},
-		schedulerPorts(d, ledger, lane, skips, health, tools),
+		jobs.SchedulerPorts{
+			Now:                 d.Now,
+			Queue:               d.Database.JobQueue(ledger),
+			Upgrades:            lane,
+			Notifier:            d.Database.JobNotifier(d.Sleep),
+			Outcomes:            d.Database.Outcomes(),
+			Events:              d.Events,
+			VerifySkips:         skips.Count,
+			FingerprintVerified: health.Verified,
+			Timer:               d.NewTimer,
+			Ticker:              d.NewTicker,
+			Timeout:             d.NewTimeout,
+			Unit:                d.Random,
+			Verification:        tools,
+		},
 		jobs.SchedulerSettings{
 			Workers:     cfg.AcquisitionConcurrency,
 			Paused:      cfg.AcquisitionPaused,
@@ -517,23 +531,24 @@ func inPlaceCheck(d Deps, checker *pipeline.InPlaceChecker, recorder ports.InPla
 	return inPlace, nil
 }
 
-func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks, replace *pipeline.ReplaceService, checker *pipeline.InPlaceChecker) (jobs.UpgradeLane, error) {
+func upgradeLane(d Deps, ledger ports.LibraryTracks, svc *pipeline.AcquireTrackAudioService) (jobs.UpgradeLane, error) {
 	cfg := d.Settings
 	if cfg.AcquisitionUpgradeConcurrency < 1 {
 		return jobs.NoUpgradeLane(), nil
 	}
+	store := d.Database.Upgrades()
 	recorder, err := pipeline.NewInPlaceRecorder(d.InPlaceVerdicts, store)
 	if err != nil {
 		return jobs.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
 	}
-	inPlace, err := inPlaceCheck(d, checker, recorder)
+	inPlace, err := inPlaceCheck(d, pipeline.NewInPlaceChecker(svc), recorder)
 	if err != nil {
 		return jobs.UpgradeLane{}, err
 	}
 	runner := pipeline.MustNewRunner(
 		pipeline.RunnerPorts{
 			Ledger:   ledger,
-			Replacer: replace,
+			Replacer: pipeline.NewReplaceService(svc),
 			Store:    store,
 			Evidence: evidence.NewCodec(),
 			InPlace:  inPlace,
@@ -544,22 +559,4 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 			LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,
 		})
 	return jobs.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
-}
-
-func schedulerPorts(d Deps, ledger ports.RequeueRules, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools core.Verification) jobs.SchedulerPorts {
-	return jobs.SchedulerPorts{
-		Now:                 d.Now,
-		Queue:               d.Database.JobQueue(ledger),
-		Upgrades:            lane,
-		Notifier:            d.Database.JobNotifier(d.Sleep),
-		Outcomes:            d.Database.Outcomes(),
-		Events:              d.Events,
-		VerifySkips:         skips.Count,
-		FingerprintVerified: health.Verified,
-		Timer:               d.NewTimer,
-		Ticker:              d.NewTicker,
-		Timeout:             d.NewTimeout,
-		Unit:                d.Random,
-		Verification:        tools,
-	}
 }

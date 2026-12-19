@@ -28,8 +28,8 @@ func NewRecordings(mb musicBrainz) Recordings {
 	return Recordings{musicBrainz: mb}
 }
 
-func (r Recordings) RecordingsByISRC(ctx context.Context, isrc string) ([]download.ISRCRecording, error) {
-	found, err := r.musicBrainz.RecordingsByISRC(ctx, isrc)
+func (r Recordings) RecordingsByISRC(ctx context.Context, isrc download.ISRC) ([]download.ISRCRecording, error) {
+	found, err := r.musicBrainz.RecordingsByISRC(ctx, string(isrc))
 	if err != nil {
 		return nil, fmt.Errorf("recordings by isrc: %w", err)
 	}
@@ -50,7 +50,7 @@ func (r Recordings) RecordingByMBID(ctx context.Context, mbid download.MBID) (do
 		Title:          recording.Title,
 		Disambiguation: recording.Disambiguation,
 		Artists:        recording.Artists,
-		ISRCs:          recording.ISRCs,
+		ISRCs:          isrcsOf(recording.ISRCs),
 		Duration:       recording.Duration,
 	}, found, nil
 }
@@ -82,7 +82,7 @@ func (r Recordings) RecordingDetail(ctx context.Context, mbid download.MBID) (do
 		MBID:             download.MBID(detail.MBID),
 		Title:            detail.Title,
 		ArtistIDs:        mbidsOf(detail.ArtistIDs),
-		ISRCs:            detail.ISRCs,
+		ISRCs:            isrcsOf(detail.ISRCs),
 		Duration:         detail.Duration,
 		FirstReleaseDate: detail.FirstReleaseDate,
 		Releases:         releasesOf(detail.Releases),
@@ -96,6 +96,17 @@ func mbidsOf(ids []string) []download.MBID {
 	out := make([]download.MBID, len(ids))
 	for i, id := range ids {
 		out[i] = download.MBID(id)
+	}
+	return out
+}
+
+func isrcsOf(texts []string) []download.ISRC {
+	if texts == nil {
+		return nil
+	}
+	out := make([]download.ISRC, len(texts))
+	for i, text := range texts {
+		out[i] = download.ISRC(text)
 	}
 	return out
 }

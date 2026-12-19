@@ -19,6 +19,7 @@ type (
 	ScheduleOutcome = core.ScheduleOutcome
 
 	TrackLibrary    = ports.TrackLibrary
+	AudioWriter     = ports.AudioWriter
 	StatusRules     = ports.StatusRules
 	InPlaceVerdicts = ports.InPlaceVerdicts
 	InPlaceRecord   = core.InPlaceRecord
@@ -35,6 +36,8 @@ type (
 	PipelineEvent         = core.PipelineEvent
 	PipelineEventRecorder = ports.PipelineEventRecorder
 
+	AudioRef   = core.AudioRef
+	ISRC       = core.ISRC
 	MBID       = core.MBID
 	ExternalID = core.ExternalID
 

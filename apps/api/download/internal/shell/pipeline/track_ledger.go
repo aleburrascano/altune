@@ -88,7 +88,7 @@ func (l *TrackLedger) RevertAt(ctx context.Context, snapshot core.TrackSnapshot)
 	return nil
 }
 
-func (l *TrackLedger) AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID ids.TrackId) (bool, error) {
+func (l *TrackLedger) AudioRefInUse(ctx context.Context, audioRef core.AudioRef, excludeTrackID ids.TrackId) (bool, error) {
 	inUse, err := l.library.AudioRefInUse(ctx, audioRef, excludeTrackID)
 	if err != nil {
 		return false, fmt.Errorf("audio ref in use: %w", err)

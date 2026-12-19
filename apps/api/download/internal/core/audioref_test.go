@@ -13,7 +13,7 @@ import (
 )
 
 func collisionRef(title string) string {
-	return core.NewAudioRef(core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u")), Artist: "A", Album: "B", Title: title}, "x.mp3")
+	return string(core.NewAudioRef(core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u")), Artist: "A", Album: "B", Title: title}, "x.mp3"))
 }
 
 func TestBuild_DistinctRecordingsNeverShareAKey(t *testing.T) {
@@ -37,7 +37,7 @@ func TestBuild_VariantsOfOneRecordingShareAKey(t *testing.T) {
 }
 
 func legacySegment(s string) string {
-	return strings.Split(core.LegacyAudioRef(core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u")), Artist: s, Album: "b", Title: "t"}, "x.mp3"), "/")[1]
+	return strings.Split(string(core.LegacyAudioRef(core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u")), Artist: s, Album: "b", Title: "t"}, "x.mp3")), "/")[1]
 }
 
 const testAttemptID = "11111111-1111-1111-1111-111111111111"
@@ -50,12 +50,12 @@ func longTracks() map[string]core.AudioRefParts {
 }
 
 func TestBuild_SegmentsFitFilesystemLimit(t *testing.T) {
-	builders := map[string]func(core.AudioRefParts, string) string{"canonical": core.NewAudioRef, "legacy": core.LegacyAudioRef}
+	builders := map[string]func(core.AudioRefParts, string) core.AudioRef{"canonical": core.NewAudioRef, "legacy": core.LegacyAudioRef}
 	for name, track := range longTracks() {
 		for builder, build := range builders {
 			ref := build(track, "/tmp/x.mp3")
-			for _, r := range []string{ref, core.StagedReplace(ref, testAttemptID)} {
-				requireFilesystemSafe(t, name+"/"+builder, r)
+			for _, r := range []core.AudioRef{ref, core.StagedReplace(ref, testAttemptID)} {
+				requireFilesystemSafe(t, name+"/"+builder, string(r))
 			}
 		}
 	}
@@ -79,7 +79,7 @@ func TestBuild_LongNamesStoreOnFilesystem(t *testing.T) {
 		if err := os.WriteFile(src, []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		dest := filepath.Join(t.TempDir(), core.StagedReplace(core.NewAudioRef(track, src), testAttemptID))
+		dest := filepath.Join(t.TempDir(), string(core.StagedReplace(core.NewAudioRef(track, src), testAttemptID)))
 		if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
 			t.Fatalf("%s: mkdir failed: %v", name, err)
 		}
@@ -91,7 +91,7 @@ func TestBuild_LongNamesStoreOnFilesystem(t *testing.T) {
 
 func TestBuild_ShortNamesUnchanged(t *testing.T) {
 	track := core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "Björk", Album: "", Title: "Army of Me"}
-	if got, want := core.LegacyAudioRef(track, "x.flac"), idstest.Named("u1").String()+"/Björk/Unknown Album/Army of Me.flac"; got != want {
+	if got, want := core.LegacyAudioRef(track, "x.flac"), core.AudioRef(idstest.Named("u1").String()+"/Björk/Unknown Album/Army of Me.flac"); got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
@@ -100,7 +100,7 @@ func TestBuild_StripsControlBytesAndInvalidUTF8(t *testing.T) {
 	track := core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "Bad\x01Artist", Album: "Album", Title: "Title\xffBytes"}
 	ref := core.LegacyAudioRef(track, "x.mp3")
 
-	if !utf8.ValidString(ref) {
+	if !utf8.ValidString(string(ref)) {
 		t.Fatalf("ref is not valid UTF-8: %q", ref)
 	}
 	for _, r := range ref {
@@ -125,7 +125,7 @@ func TestBuildLegacy_DropsAControlCharDeterministically(t *testing.T) {
 func TestBuild_LongNamesDifferingInTailDoNotCollide(t *testing.T) {
 	base := strings.Repeat("x", 200)
 	mk := func(tail string) string {
-		return core.NewAudioRef(core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "a", Album: "b", Title: base + tail}, "x.mp3")
+		return string(core.NewAudioRef(core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u1")), Artist: "a", Album: "b", Title: base + tail}, "x.mp3"))
 	}
 	if mk("1") == mk("2") {
 		t.Fatal("distinct long titles collided")
@@ -177,7 +177,7 @@ func TestBuild(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := core.NewAudioRef(tt.track, "/tmp/acquire/downloaded.mp3")
-			if got != tt.want {
+			if string(got) != tt.want {
 				t.Errorf("Build() = %q, want %q", got, tt.want)
 			}
 		})
@@ -209,7 +209,7 @@ func TestBuildLegacy_SanitizesEachSegment(t *testing.T) {
 func TestTrackScoped_PutsTheTrackIDBeforeTheExtension(t *testing.T) {
 	id := ids.NewTrackId()
 	got := core.TrackScoped("u/a/b/song.opus", id)
-	if want := "u/a/b/song." + id.String() + ".opus"; got != want {
+	if want := core.AudioRef("u/a/b/song." + id.String() + ".opus"); got != want {
 		t.Errorf("TrackScoped = %q, want %q", got, want)
 	}
 }
@@ -217,14 +217,14 @@ func TestTrackScoped_PutsTheTrackIDBeforeTheExtension(t *testing.T) {
 func TestTrackScoped_IgnoresDotsInTheDirectories(t *testing.T) {
 	id := ids.NewTrackId()
 	got := core.TrackScoped("staging.v2/u/mr. big/x/to be with you.opus", id)
-	if want := "staging.v2/u/mr. big/x/to be with you." + id.String() + ".opus"; got != want {
+	if want := core.AudioRef("staging.v2/u/mr. big/x/to be with you." + id.String() + ".opus"); got != want {
 		t.Errorf("TrackScoped = %q, want %q", got, want)
 	}
 }
 
 func legacyTitle(title string) string {
 	ref := core.LegacyAudioRef(core.AudioRefParts{UserID: ids.NewUserId(idstest.Named("u")), Artist: "a", Album: "b", Title: title}, "x.mp3")
-	return strings.TrimSuffix(strings.Split(ref, "/")[3], ".mp3")
+	return strings.TrimSuffix(strings.Split(string(ref), "/")[3], ".mp3")
 }
 
 func TestBuildLegacy_ASegmentOfExactlyTheCapIsKeptWhole(t *testing.T) {

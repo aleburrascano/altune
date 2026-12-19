@@ -284,14 +284,14 @@ func (r *PostgresTrackRepository) Update(ctx context.Context, track *core.Track,
 	return r.updateRow(ctx, r.pool, track, expectedVersion)
 }
 
-func (r *PostgresTrackRepository) UpdateFenced(ctx context.Context, track *core.Track, expectedVersion, fence int, alongside database.TxWork) error {
+func (r *PostgresTrackRepository) UpdateFenced(ctx context.Context, track *core.Track, guard core.WriteGuard, alongside database.TxWork) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 	return classifyDBError(database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := checkHeldFence(ctx, tx, track, fence); err != nil {
+		if err := checkHeldFence(ctx, tx, track, guard.Fence); err != nil {
 			return err
 		}
-		if err := r.updateRow(ctx, tx, track, expectedVersion); err != nil {
+		if err := r.updateRow(ctx, tx, track, guard.Version); err != nil {
 			return err
 		}
 		return alongside(ctx, tx)

@@ -45,7 +45,7 @@ type JobRecord struct {
 	Stored         StoredFile
 
 	Confidence      float64
-	SourceKey       string
+	SourceKey       SourceKey
 	TargetSeconds   float64
 	MeasuredSeconds float64
 }

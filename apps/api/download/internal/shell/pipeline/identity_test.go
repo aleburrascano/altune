@@ -101,7 +101,7 @@ func inPlaceChecker(w inPlaceWiring) *pipeline.InPlaceChecker {
 }
 
 func inPlaceTrack() *core.TrackSnapshot {
-	ref, isrc := inPlaceRef, "GBAAA8000001"
+	ref, isrc := core.AudioRef(inPlaceRef), core.ISRC("GBAAA8000001")
 	return &core.TrackSnapshot{
 		ID: ids.TrackIdFromUUID(ids.Real()), Title: "Boys Don't Cry", Artist: "The Cure",
 		AudioRef: &ref, ISRC: &isrc, StoredDuration: music.KnownTrackLength(155),

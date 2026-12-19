@@ -55,7 +55,7 @@ func (a *downloadWiring) wireDownload(
 		NewClient:         outbound.MustNewClient,
 		Library:           downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: trackRepo, Now: clock.Now, IDs: ids.Real, Outbox: downloadDB.EventOutbox()}),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(trackRepo),
-		AudioStore:        audioStore,
+		AudioStore:        downloadfromlibrary.NewAudioWriter(audioStore),
 		StoredAudio:       downloadfromlibrary.NewStoredAudioReader(audioStore),
 		Orphans:           downloadfromlibrary.NewOrphanedAudioRecorder(library.NewPostgresOrphanedAudioRepository(a.pool, dbMetrics)),
 		RecordingResolver: recording.Resolver,

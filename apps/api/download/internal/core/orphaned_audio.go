@@ -6,7 +6,7 @@ import (
 )
 
 type OrphanedAudio struct {
-	AudioRef  string
+	AudioRef  AudioRef
 	UserId    ids.UserId
 	TrackId   ids.TrackId
 	NotBefore time.Time

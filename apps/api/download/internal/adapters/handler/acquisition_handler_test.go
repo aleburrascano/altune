@@ -385,7 +385,7 @@ func failedTrack(userId ids.UserId) memory.LedgerTrack {
 
 func readyTrack(userId ids.UserId) memory.LedgerTrack {
 	track := pendingTrack(userId)
-	audioRef := "audio/ready.opus"
+	audioRef := core.AudioRef("audio/ready.opus")
 	track.AudioRef, track.Status, track.Streamable = &audioRef, core.TrackReady, true
 	return track
 }

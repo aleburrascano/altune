@@ -6,14 +6,14 @@ import (
 )
 
 type ProofFacts struct {
-	CatalogISRC string
+	CatalogISRC core.ISRC
 	CatalogMBID core.MBID
 	Identity    core.ResolvedRecording
 	HardVerdict bool
 	Surviving   []core.LinkedRecording
 }
 
-func ProveISRC(f ProofFacts) (string, core.ProofSource) {
+func ProveISRC(f ProofFacts) (core.ISRC, core.ProofSource) {
 	switch {
 	case f.CatalogISRC != "":
 		return f.CatalogISRC, core.ProofCatalog

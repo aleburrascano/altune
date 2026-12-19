@@ -1,6 +1,7 @@
 package downloadfromlibrary
 
 import (
+	"altune/api/download"
 	"altune/api/library"
 	"context"
 	"fmt"
@@ -17,14 +18,14 @@ func NewStoredAudioReader(store library.AudioStore) StoredAudioReader {
 	return StoredAudioReader{store: store}
 }
 
-func (r StoredAudioReader) CopyStored(ctx context.Context, audioRef, dir string) (string, error) {
-	stream, _, err := r.store.Stream(ctx, audioRef)
+func (r StoredAudioReader) CopyStored(ctx context.Context, audioRef download.AudioRef, dir string) (string, error) {
+	stream, _, err := r.store.Stream(ctx, string(audioRef))
 	if err != nil {
 		return "", fmt.Errorf("open the stored audio: %w", err)
 	}
 	defer func() { _ = stream.Close() }()
 
-	path := filepath.Join(dir, "stored"+filepath.Ext(audioRef))
+	path := filepath.Join(dir, "stored"+filepath.Ext(string(audioRef)))
 	dst, err := os.Create(path)
 	if err != nil {
 		return "", fmt.Errorf("create the working copy: %w", err)

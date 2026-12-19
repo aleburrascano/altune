@@ -16,6 +16,11 @@ var ParseTrackId = ids.ParseTrackId
 
 func TrackIdFromUUID(id [16]byte) TrackId { return ids.TrackIdFromUUID(id) }
 
+type WriteGuard struct {
+	Version int
+	Fence   int
+}
+
 type Track struct {
 	audioState
 

@@ -48,7 +48,7 @@ func TestGetOverlaysTheUpgradeStateOnTheTrackEvidence(t *testing.T) {
 	f := newLedgerFixture(t, true, func(s *core.TrackSnapshot) {
 		s.Evidence = json.RawMessage(`{"grade":"B","upgrade_tries":9}`)
 	})
-	f.state.Seed(f.id, core.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":2}`), RejectedSourceKeys: []string{"bad"}})
+	f.state.Seed(f.id, core.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":2}`), RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	snap, err := f.ledger.Get(t.Context(), f.id, f.user)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestGetReturnsTheTrackNotFoundOfTheLibraryHalfWithoutReadingTheState(t *tes
 func TestCompleteMarksPendingTrackReadyAndSettlesTheRejectedKeys(t *testing.T) {
 	f := newLedgerFixture(t, true, nil)
 
-	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad-key"}})
+	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad-key"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestCompleteReturnsTheStateErrorAndLeavesTheTrackUntouchedSoTheSchedulerRet
 	stateErr := errors.New("state unavailable")
 	f.state.FailWith(stateErr)
 
-	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	if !errors.Is(err, stateErr) {
 		t.Fatalf("Complete = %v, want the state error", err)
@@ -121,7 +121,7 @@ func TestCompleteReturnsTheStateErrorAndLeavesTheTrackUntouchedSoTheSchedulerRet
 
 func TestCompleteThatFailsAfterTheStateWriteIsRetriedWithTheSameStateWrite(t *testing.T) {
 	f := newLedgerFixture(t, true, nil)
-	completion := core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}, Confidence: 0.5, Evidence: json.RawMessage(`{"k":1}`)}
+	completion := core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}, Confidence: 0.5, Evidence: json.RawMessage(`{"k":1}`)}
 	f.library.FailWrites(errors.New("library down"))
 
 	if err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, completion); err == nil {
@@ -144,7 +144,7 @@ func TestCompleteHandsTheClaimNumberToTheStateWriteAndReturnsALostLease(t *testi
 	f := newLedgerFixture(t, true, nil)
 	f.state.FailWith(core.ErrLeaseLost)
 
-	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: 4}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: 4}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Fatalf("Complete = %v, want ErrLeaseLost from the state write under an old claim", err)
@@ -170,7 +170,7 @@ func TestCompleteResetsTheUpgradeEvidenceOnlyWhenTheLibraryAcceptsTheNewEvidence
 		t.Run(tc.name, func(t *testing.T) {
 			f := newLedgerFixture(t, tc.accepts, nil)
 
-			err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+			err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -184,7 +184,7 @@ func TestCompleteResetsTheUpgradeEvidenceOnlyWhenTheLibraryAcceptsTheNewEvidence
 func TestCompleteByAnotherOwnerWritesNoUpgradeState(t *testing.T) {
 	f := newLedgerFixture(t, true, nil)
 
-	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: ids.NewUserId(ids.Real()), Number: 1}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: ids.NewUserId(ids.Real()), Number: 1}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Fatalf("Complete = %v, want ErrTrackNotFound", err)
@@ -222,7 +222,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 		t.Fatal(err)
 	}
 
-	if err := ledger.Complete(t.Context(), core.TrackClaim{TrackID: id, UserID: user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}}); err != nil {
+	if err := ledger.Complete(t.Context(), core.TrackClaim{TrackID: id, UserID: user, Number: core.NoClaim}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}}); err != nil {
 		t.Fatal(err)
 	}
 	snap, err := ledger.Get(t.Context(), id, user)
@@ -239,7 +239,7 @@ func TestCompleteOfATrackDeletedBeforeItsStateIsSettledIsNotFound(t *testing.T) 
 	f := newLedgerFixture(t, true, nil)
 	f.state.DeleteTrack(f.id)
 
-	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: 1}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: 1}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Complete = %v, want ErrTrackNotFound, as when the track is gone a moment earlier or later", err)

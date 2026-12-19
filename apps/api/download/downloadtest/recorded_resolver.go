@@ -54,6 +54,6 @@ func (s recordedSearch) SearchRecordings(context.Context, string, int) ([]music.
 
 type recordedISRCLookup []core.ISRCRecording
 
-func (a recordedISRCLookup) RecordingsByISRC(context.Context, string) ([]core.ISRCRecording, error) {
+func (a recordedISRCLookup) RecordingsByISRC(context.Context, core.ISRC) ([]core.ISRCRecording, error) {
 	return slices.Clone(a), nil
 }

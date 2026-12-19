@@ -35,7 +35,7 @@ func (v Verdict) HoldsFor(current IdentityVersion) bool {
 
 type IdentityEvidence struct {
 	Version        IdentityVersion
-	ISRC           string
+	ISRC           core.ISRC
 	MBID           core.MBID
 	MergedMBIDs    []core.MBID
 	Doubted        bool
@@ -241,8 +241,8 @@ func (a AudioEvidence) isBound(identity IdentityEvidence, recording core.LinkedR
 		return true
 	}
 	facts, found := a.RecordingFacts[recording.MBID]
-	return found && identity.ISRC != "" && slices.ContainsFunc(facts.ISRCs, func(isrc string) bool {
-		return music.CanonicalISRC(isrc) == music.CanonicalISRC(identity.ISRC)
+	return found && identity.ISRC != "" && slices.ContainsFunc(facts.ISRCs, func(isrc core.ISRC) bool {
+		return isrc.Canonical() == identity.ISRC.Canonical()
 	})
 }
 

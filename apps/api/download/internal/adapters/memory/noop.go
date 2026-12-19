@@ -29,7 +29,7 @@ type noopISRCLookup struct{}
 
 func NoopISRCLookup() ports.ISRCLookup { return noopISRCLookup{} }
 
-func (noopISRCLookup) RecordingsByISRC(context.Context, string) ([]core.ISRCRecording, error) {
+func (noopISRCLookup) RecordingsByISRC(context.Context, core.ISRC) ([]core.ISRCRecording, error) {
 	return nil, nil
 }
 
@@ -75,7 +75,7 @@ type noopStoredAudioReader struct{}
 
 func NoopStoredAudioReader() ports.StoredAudioReader { return noopStoredAudioReader{} }
 
-func (noopStoredAudioReader) CopyStored(context.Context, string, string) (string, error) {
+func (noopStoredAudioReader) CopyStored(context.Context, core.AudioRef, string) (string, error) {
 	return "", core.ErrNoStoredAudioReader
 }
 

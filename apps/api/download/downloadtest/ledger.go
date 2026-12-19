@@ -30,7 +30,7 @@ func PendingTrack(track core.TrackSnapshot) LedgerTrack {
 	return LedgerTrack{TrackSnapshot: track}
 }
 
-func MakeReady(track *LedgerTrack, audioRef string) {
+func MakeReady(track *LedgerTrack, audioRef core.AudioRef) {
 	track.Status, track.AudioRef, track.FailureReason, track.Streamable = core.TrackReady, &audioRef, "", true
 }
 

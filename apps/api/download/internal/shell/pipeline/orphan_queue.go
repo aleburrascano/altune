@@ -16,7 +16,7 @@ import (
 const orphanRecordTimeout = 5 * time.Second
 
 type audioDeleter interface {
-	Delete(ctx context.Context, audioRef string) error
+	Delete(ctx context.Context, audioRef core.AudioRef) error
 }
 
 type directDeleteOrphans struct{ store audioDeleter }

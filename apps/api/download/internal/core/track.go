@@ -23,7 +23,7 @@ type TrackLabel struct {
 	Title    string
 	Album    string
 	Year     int
-	ISRC     string
+	ISRC     ISRC
 	Duration music.TrackLength
 }
 
@@ -43,15 +43,15 @@ type TrackSnapshot struct {
 	CatalogMBID        *MBID
 	CatalogExplicit    *bool
 	CatalogSources     []CatalogSource
-	ISRC               *string
+	ISRC               *ISRC
 	Year               *int
 	TrackNumber        *int
 	AlbumArtist        *string
 	Genre              *string
-	AudioRef           *string
+	AudioRef           *AudioRef
 	AudioSourceURL     *string
 	StoredDuration     music.TrackLength
-	RejectedSourceKeys []string
+	RejectedSourceKeys []SourceKey
 	Evidence           json.RawMessage
 	Status             TrackStatus
 	Streamable         bool
@@ -84,5 +84,5 @@ type TrackTags struct {
 	Genre       string
 	Year        int
 	TrackNumber int
-	ISRC        string
+	ISRC        ISRC
 }

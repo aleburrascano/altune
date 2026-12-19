@@ -829,7 +829,7 @@ func lengthsOf(ac *pipeline.AcquisitionContext) matching.LengthPolicy {
 	return matching.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
 }
 
-func provenISRCOf(ac *pipeline.AcquisitionContext) (string, core.ProofSource) {
+func provenISRCOf(ac *pipeline.AcquisitionContext) (core.ISRC, core.ProofSource) {
 	return matching.ProveISRC(matching.ProofFacts{
 		CatalogISRC: ac.Track.ISRC,
 		CatalogMBID: ac.Track.CatalogMBID,
@@ -960,7 +960,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 				step := pipeline.NewSearchStep(downloadtest.PlainFinder(&downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{c, other}}))
 				ac := &pipeline.AcquisitionContext{
 					Track:   pipeline.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"},
-					Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(c.URL)}},
+					Replace: pipeline.ReplaceState{ExcludeKeys: []core.SourceKey{sourcekey.Of(c.URL)}},
 				}
 				_, _ = step.Execute(ctx, ac, pipeline.PipelineStart{})
 			},
@@ -2121,7 +2121,7 @@ func TestDownloadStep_UnavailableSourceIsFetchedOncePerJob(t *testing.T) {
 
 func TestDownloadStep_WorkspaceRejectedCandidateLeavesNoLiveDir(t *testing.T) {
 	ws := newCreationRecordingWorkspace()
-	step := mustNewDownloadStep(&fileWritingSearcher{err: errors.New("boom")}, ws, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited())
+	step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{err: errors.New("boom")}), Workspace: ws})
 	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
 
 	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err == nil {
@@ -2144,7 +2144,7 @@ func TestDownloadStep_WorkspaceWindowRemovesLoserAndKeepsWinnerUntilCleanup(t *t
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := mustNewDownloadStep(fetcher, ws, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited(), withTestVerifyWidth(2)).Execute(t.Context(), ac, pipeline.AfterSelect{})
+		_, err := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: ws}, withTestVerifyWidth(2)).Execute(t.Context(), ac, pipeline.AfterSelect{})
 		done <- err
 	}()
 	for range 2 {
@@ -2184,7 +2184,7 @@ func TestDownloadStep_WorkspacePreviewDirCreatedAndRemovedAfterIdentify(t *testi
 	ws := newCreationRecordingWorkspace()
 	fetcher := &previewingFetcher{fileWritingSearcher: fileWritingSearcher{writeFile: true}}
 	identifier := &durationRecordingIdentifier{match: previewMatch("mb-live", "Nessun dorma (live)")}
-	step := mustNewDownloadStep(fetcher, ws, identifier, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited())
+	step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: ws, Identifier: identifier})
 
 	if _, err := step.Execute(t.Context(), previewContext(), pipeline.AfterSelect{}); err == nil {
 		t.Fatal("expected the live preview to reject the only candidate")
@@ -2212,7 +2212,7 @@ func TestDownloadStep_WorkspaceRollbackWithOnlyTempPathRemovesThatFile(t *testin
 		t.Fatal(err)
 	}
 
-	step := mustNewDownloadStep(&fileWritingSearcher{}, ws, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited())
+	step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: ws})
 	if err := step.Rollback(t.Context(), &pipeline.AcquisitionContext{TempPath: file}); err != nil {
 		t.Fatalf("Rollback error: %v", err)
 	}
@@ -2325,7 +2325,7 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 			_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
 			switch {
 			case tt.wantReject != "":
-				requireRejectedAs(t, err, ac, tt.wantReject)
+				requireReason(t, rejectionOf(err, ac), tt.wantReject)
 			case tt.wantVerdict == matching.VerdictUnknown:
 				requireHeldBelowTheFloor(t, err)
 			default:
@@ -2341,11 +2341,18 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 	}
 }
 
-func requireRejectedAs(t *testing.T, err error, ac *pipeline.AcquisitionContext, wantReject string) {
+func requireReason(t *testing.T, got, want string) {
 	t.Helper()
-	if err == nil || len(ac.Rejections) == 0 || !strings.HasPrefix(ac.Rejections[0].Reason, wantReject) {
-		t.Fatalf("err = %v, rejections = %+v, want every candidate rejected as %q", err, ac.Rejections, wantReject)
+	if !strings.HasPrefix(got, want) {
+		t.Fatalf("first rejection = %q, want every candidate rejected as %q", got, want)
 	}
+}
+
+func rejectionOf(err error, ac *pipeline.AcquisitionContext) string {
+	if err == nil || len(ac.Rejections) == 0 {
+		return fmt.Sprintf("none, err = %v", err)
+	}
+	return ac.Rejections[0].Reason
 }
 
 func requireHeldBelowTheFloor(t *testing.T, err error) {
@@ -2930,7 +2937,7 @@ func selectedAmongMuxedAndAudioOnly(t *testing.T, width int, muxedKind core.Cand
 		muxedURL:     {ID: "18", Kbps: 96},
 		audioOnlyURL: {ID: "hls_aac_160k", Kbps: 160},
 	}}
-	step := mustNewDownloadStep(fetcher, osWorkspace{}, &stubIdentifier{match: referenceMatch()}, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited(), withTestVerifyWidth(width))
+	step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: osWorkspace{}, Identifier: &stubIdentifier{match: referenceMatch()}}, withTestVerifyWidth(width))
 	ac := downloadContext("mb-master")
 	ac.Ranked = []core.AudioCandidate{downloadtest.Candidate(muxedURL, downloadtest.WithKind(muxedKind)), downloadtest.Candidate(audioOnlyURL, downloadtest.WithKind(core.KindUpload))}
 	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
@@ -2963,7 +2970,7 @@ func TestDownloadStep_WhenEveryCandidateIsMuxedTheFirstAcceptedFileIsStored(t *t
 			firstURL:  {ID: "18", Kbps: 96},
 			secondURL: {ID: "18", Kbps: 96},
 		}}
-		step := mustNewDownloadStep(fetcher, osWorkspace{}, &stubIdentifier{match: referenceMatch()}, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited(), withTestVerifyWidth(width))
+		step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: osWorkspace{}, Identifier: &stubIdentifier{match: referenceMatch()}}, withTestVerifyWidth(width))
 		ac := downloadContext("mb-master")
 		ac.Ranked = []core.AudioCandidate{downloadtest.Candidate(firstURL, downloadtest.WithKind(core.KindUpload)), downloadtest.Candidate(secondURL, downloadtest.WithKind(core.KindUpload))}
 		if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
@@ -3008,7 +3015,7 @@ func TestResolvedIdentity_StandingInTheDarkCatalogLengthConflictReachesTheReader
 
 func TestDownloadStep_RollbackLogsAScratchFolderItCouldNotRemove(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	step := mustNewDownloadStep(&fileWritingSearcher{}, failingRemoveWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited())
+	step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: failingRemoveWorkspace{}})
 
 	if err := step.Rollback(t.Context(), &pipeline.AcquisitionContext{TempDir: "/tmp/altune-acquire-x"}); err != nil {
 		t.Fatalf("Rollback: %v, want nil", err)

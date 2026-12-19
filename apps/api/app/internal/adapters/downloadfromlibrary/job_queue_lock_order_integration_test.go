@@ -23,6 +23,7 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	queue := newQueue(pool)
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
+	race := catalogWriteRace{pool: pool, queue: queue, repo: repo}
 	ctx := t.Context()
 
 	ops := []lockOrderOp{
@@ -41,7 +42,7 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
 			for i := 0; i < 30; i++ {
-				raceQueueOpAgainstCatalogWrite(ctx, t, pool, queue, repo, op, i)
+				race.run(ctx, t, op, i)
 			}
 		})
 	}
@@ -53,13 +54,19 @@ type lockOrderOp struct {
 	run        func(id ids.TrackId) error
 }
 
-func raceQueueOpAgainstCatalogWrite(ctx context.Context, t *testing.T, pool *pgxpool.Pool, queue downloadtest.DownloadQueue, repo *library.PostgresTrackRepository, op lockOrderOp, round int) {
+type catalogWriteRace struct {
+	pool  *pgxpool.Pool
+	queue downloadtest.DownloadQueue
+	repo  *library.PostgresTrackRepository
+}
+
+func (r catalogWriteRace) run(ctx context.Context, t *testing.T, op lockOrderOp, round int) {
 	t.Helper()
-	track := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
+	track := insertPendingTrack(ctx, t, r.pool, clock.Now().Add(-time.Minute))
 	if op.needsLease {
-		claimLease(ctx, t, queue, round)
+		claimLease(ctx, t, r.queue, round)
 	}
-	loaded, err := repo.GetByID(ctx, track.ID, track.UserId)
+	loaded, err := r.repo.GetByID(ctx, track.ID, track.UserId)
 	if err != nil {
 		t.Fatalf("GetByID = %v", err)
 	}
@@ -70,7 +77,7 @@ func raceQueueOpAgainstCatalogWrite(ctx context.Context, t *testing.T, pool *pgx
 	var opErr, updateErr error
 	start := make(chan struct{})
 	wg.Go(ctx, func() { <-start; opErr = op.run(track.ID) })
-	wg.Go(ctx, func() { <-start; updateErr = repo.Update(ctx, loaded, loaded.Version()) })
+	wg.Go(ctx, func() { <-start; updateErr = r.repo.Update(ctx, loaded, loaded.Version()) })
 	close(start)
 	wg.Wait()
 
@@ -80,7 +87,7 @@ func raceQueueOpAgainstCatalogWrite(ctx context.Context, t *testing.T, pool *pgx
 	if updateErr != nil && !errors.Is(updateErr, library.ErrTrackVersionConflict) {
 		t.Fatalf("round %d: Update = %v, want nil or a version conflict, never a deadlock", round, updateErr)
 	}
-	_, _ = pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
+	_, _ = r.pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 }
 
 func claimLease(ctx context.Context, t *testing.T, queue downloadtest.DownloadQueue, round int) {

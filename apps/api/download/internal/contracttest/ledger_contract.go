@@ -15,7 +15,7 @@ type LedgerUnderTest interface {
 	AddTrack(t *testing.T, track core.TrackSnapshot)
 }
 
-const contractAudioRef = "audio/contract.opus"
+const contractAudioRef core.AudioRef = "audio/contract.opus"
 
 func contractTrack(status core.TrackStatus) core.TrackSnapshot {
 	track := core.TrackSnapshot{

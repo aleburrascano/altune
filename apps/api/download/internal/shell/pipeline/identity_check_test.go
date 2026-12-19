@@ -43,7 +43,7 @@ func (l *pendingLedger) Requeue(context.Context, ids.TrackId) error {
 	return nil
 }
 
-func (l *pendingLedger) AudioRefInUse(context.Context, string, ids.TrackId) (bool, error) {
+func (l *pendingLedger) AudioRefInUse(context.Context, core.AudioRef, ids.TrackId) (bool, error) {
 	return false, nil
 }
 

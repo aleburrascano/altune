@@ -224,8 +224,8 @@ func (r *TrackRepo) Requeue(_ context.Context, id core.TrackId) error {
 	return nil
 }
 
-func (r *TrackRepo) UpdateFenced(ctx context.Context, track *core.Track, expectedVersion, _ int, _ database.TxWork) error {
-	return r.Update(ctx, track, expectedVersion)
+func (r *TrackRepo) UpdateFenced(ctx context.Context, track *core.Track, guard core.WriteGuard, _ database.TxWork) error {
+	return r.Update(ctx, track, guard.Version)
 }
 
 func (r *TrackRepo) Delete(_ context.Context, id core.TrackId, userId sharedids.UserId) (bool, *string, error) {

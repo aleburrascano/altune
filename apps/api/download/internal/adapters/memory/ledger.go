@@ -85,6 +85,12 @@ func (l *Ledger) Track(id ids.TrackId) (LedgerTrack, bool) {
 	return copyTrack(track), true
 }
 
+func (l *Ledger) DeleteTrack(id ids.TrackId) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.tracks, id)
+}
+
 func (l *Ledger) FailWrites(err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -102,7 +108,7 @@ func (l *Ledger) Get(_ context.Context, id ids.TrackId, userId ids.UserId) (*cor
 	return &snapshot, nil
 }
 
-func (l *Ledger) AudioRefInUse(_ context.Context, audioRef string, excludeTrackID ids.TrackId) (bool, error) {
+func (l *Ledger) AudioRefInUse(_ context.Context, audioRef core.AudioRef, excludeTrackID ids.TrackId) (bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for id, track := range l.tracks {
@@ -270,7 +276,7 @@ func recordCompletion(track *LedgerTrack, c core.Completion) {
 	}
 }
 
-func withRejected(stored, rejected []string) []string {
+func withRejected(stored, rejected []core.SourceKey) []core.SourceKey {
 	for _, key := range rejected {
 		if key != "" && !slices.Contains(stored, key) {
 			stored = append(stored, key)
@@ -285,7 +291,7 @@ func validConfidence(confidence float64, evidence json.RawMessage) bool {
 	return inRange && (len(evidence) == 0 || json.Valid(evidence))
 }
 
-func adoptISRC(track *LedgerTrack, isrc string) {
+func adoptISRC(track *LedgerTrack, isrc core.ISRC) {
 	if isrc != "" && (track.ISRC == nil || *track.ISRC == "") {
 		track.ISRC = &isrc
 	}
@@ -310,7 +316,7 @@ func relabel(track *LedgerTrack, given *core.TrackLabel) error {
 	return nil
 }
 
-func labelOptionals(label core.TrackLabel) (year *int, isrc *string, duration music.TrackLength) {
+func labelOptionals(label core.TrackLabel) (year *int, isrc *core.ISRC, duration music.TrackLength) {
 	if label.Year != 0 {
 		year = &label.Year
 	}

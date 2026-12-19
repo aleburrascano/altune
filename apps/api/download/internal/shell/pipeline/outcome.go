@@ -70,6 +70,9 @@ func (o outcomeReporter) reportReplaceError(ctx context.Context, err error, ac *
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
+	if o.trackIsGone(settleCtx, ac.Job) {
+		return errors.Join(err, core.ErrLeaseLost)
+	}
 	o.events.Publish(settleCtx, userId, events.TrackReplaceFailed{
 		TrackID: trackId.String(),
 		Reason:  reason,
@@ -92,6 +95,15 @@ func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *
 	return err
 }
 
+func (o outcomeReporter) trackIsGone(ctx context.Context, job core.AcquisitionJob) bool {
+	_, err := o.ledger.Get(ctx, job.TrackID, job.UserID)
+	if !errors.Is(err, core.ErrTrackNotFound) {
+		return false
+	}
+	slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, job.TrackID.String())
+	return true
+}
+
 func rejectionAwareReason(ctx context.Context, trackId ids.TrackId, err error, ac *AcquisitionContext) string {
 	summary := SummarizeRejections(ac.Rejections)
 	if summary == "" {
@@ -102,7 +114,7 @@ func rejectionAwareReason(ctx context.Context, trackId ids.TrackId, err error, a
 	return music.JoinFailureReason(failureCode(err), summary)
 }
 
-func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, trackId ids.TrackId, audioRef string) {
+func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, trackId ids.TrackId, audioRef core.AudioRef) {
 	slog.InfoContext(ctx, "track_acquisition_completed",
 		logging.KeyTrackID, trackId.String(),
 		"audio_ref", audioRef,
@@ -138,6 +150,9 @@ func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob,
 	case errors.Is(err, core.ErrLeaseLost):
 		slog.InfoContext(ctx, "mark_failed: lease lost, failure not persisted",
 			logging.KeyTrackID, trackId.String(), logging.KeyError, redact.LogError(err))
+		return failLeaseLost
+	case errors.Is(err, core.ErrTrackNotFound):
+		slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, trackId.String())
 		return failLeaseLost
 	}
 	slog.ErrorContext(ctx, "mark_failed: could not persist failure",

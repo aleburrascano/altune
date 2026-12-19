@@ -56,7 +56,7 @@ func (t *Tagger) Tag(ctx context.Context, filePath string, tags core.TrackTags) 
 	}
 
 	if tags.ISRC != "" {
-		tag.AddTextFrame("TSRC", id3v2.EncodingUTF8, tags.ISRC)
+		tag.AddTextFrame("TSRC", id3v2.EncodingUTF8, string(tags.ISRC))
 	}
 
 	if err := tag.Save(); err != nil {

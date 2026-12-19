@@ -21,7 +21,7 @@ var rejectionBasis = core.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: "1
 
 func anHourAgo() time.Time { return clock.Now().Add(-time.Hour) }
 
-func rejectionRecord(trackID ids.TrackId, key string, b core.RejectionBasis) core.CandidateRejectionRecord {
+func rejectionRecord(trackID ids.TrackId, key core.SourceKey, b core.RejectionBasis) core.CandidateRejectionRecord {
 	return core.CandidateRejectionRecord{TrackID: trackID, SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
 }
 
@@ -126,11 +126,11 @@ func contractActiveRejectionsComeBackInSourceKeyOrder(t *testing.T, repo Rejecti
 
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:ccc", rejectionBasis), rejectionRecord(trackID, "yt:aaa", rejectionBasis), rejectionRecord(trackID, "yt:bbb", rejectionBasis))
 
-	var keys []string
+	var keys []core.SourceKey
 	for _, p := range activeRejections(t, repo, trackID) {
 		keys = append(keys, p.SourceKey)
 	}
-	if want := []string{"yt:aaa", "yt:bbb", "yt:ccc"}; !reflect.DeepEqual(keys, want) {
+	if want := []core.SourceKey{"yt:aaa", "yt:bbb", "yt:ccc"}; !reflect.DeepEqual(keys, want) {
 		t.Errorf("keys = %v, want %v", keys, want)
 	}
 }

@@ -866,7 +866,7 @@ func (j *journey) seedReady(t *testing.T, grade core.Grade) ids.TrackId {
 	if err != nil {
 		t.Fatalf("encode evidence: %v", err)
 	}
-	ref, source := oldAudioRef, "https://fixture.invalid/old.mp3"
+	ref, source := core.AudioRef(oldAudioRef), "https://fixture.invalid/old.mp3"
 	track := memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
 		CatalogDuration: music.KnownTrackLength(212), Status: core.TrackReady, Streamable: true,
@@ -967,7 +967,7 @@ type libraryHoldingItsCommit struct {
 }
 
 func (l libraryHoldingItsCommit) Complete(ctx context.Context, _ core.TrackClaim, c core.Completion) error {
-	l.reached <- c.AudioRef
+	l.reached <- string(c.AudioRef)
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -1047,7 +1047,7 @@ func (h *heldJourney) loseTheLease(t *testing.T) {
 	}
 }
 
-func (h *heldJourney) assertKeptForTheSweep(t *testing.T, id ids.TrackId, storedRef string) {
+func (h *heldJourney) assertKeptForTheSweep(t *testing.T, id ids.TrackId, storedRef core.AudioRef) {
 	t.Helper()
 	if kept, err := h.audio.Exists(t.Context(), storedRef); err != nil || !kept {
 		t.Errorf("audio store has %s = %v, %v, want it kept: the new lease owner may be serving it", storedRef, kept, err)
@@ -1077,7 +1077,7 @@ func TestJourney_AJobWhoseLeaseRunsOutStopsAtItsCommitAndQueuesItsStoredAudioFor
 
 			h.loseTheLease(t)
 
-			h.assertKeptForTheSweep(t, id, storedRef)
+			h.assertKeptForTheSweep(t, id, core.AudioRef(storedRef))
 			if after, _ := h.library.Track(id); !reflect.DeepEqual(after, before) {
 				t.Errorf("track = %+v, want it left as it was for the new owner: %+v", after, before)
 			}

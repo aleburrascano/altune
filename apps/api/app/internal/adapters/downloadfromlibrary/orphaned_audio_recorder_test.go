@@ -32,7 +32,7 @@ func TestOrphanedAudioRecorderPassesFieldsThrough(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := library.OrphanedAudio{AudioRef: orphan.AudioRef, UserId: orphan.UserId, TrackId: orphan.TrackId, NotBefore: orphan.NotBefore}
+	want := library.OrphanedAudio{AudioRef: string(orphan.AudioRef), UserId: orphan.UserId, TrackId: orphan.TrackId, NotBefore: orphan.NotBefore}
 	if q.got != want {
 		t.Errorf("got %+v, want %+v", q.got, want)
 	}

@@ -176,8 +176,10 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 	for channel, isTopic := range map[string]bool{"Artist": false, "Artist - Topic": true} {
 		want := maps.Clone(common)
 		want["is_topic"] = isTopic
-		requireRecordHolds(t, channel, byChannel[channel], want)
-		requireRecordNumbers(t, channel, byChannel[channel], "identity_score", "metadata_rank")
+		t.Run(channel, func(t *testing.T) {
+			requireRecordHolds(t, byChannel[channel], want)
+			requireRecordNumbers(t, byChannel[channel], "identity_score", "metadata_rank")
+		})
 	}
 }
 
@@ -196,20 +198,20 @@ func evaluationsByChannel(t *testing.T, logs string) map[string]map[string]any {
 	return byChannel
 }
 
-func requireRecordHolds(t *testing.T, channel string, record, want map[string]any) {
+func requireRecordHolds(t *testing.T, record, want map[string]any) {
 	t.Helper()
 	for k, v := range want {
 		if record[k] != v {
-			t.Errorf("%s: %s = %v, want %v", channel, k, record[k], v)
+			t.Errorf("%s = %v, want %v", k, record[k], v)
 		}
 	}
 }
 
-func requireRecordNumbers(t *testing.T, channel string, record map[string]any, keys ...string) {
+func requireRecordNumbers(t *testing.T, record map[string]any, keys ...string) {
 	t.Helper()
 	for _, k := range keys {
 		if _, ok := record[k].(float64); !ok {
-			t.Errorf("%s: %s = %v, want a number", channel, k, record[k])
+			t.Errorf("%s = %v, want a number", k, record[k])
 		}
 	}
 }
