@@ -74,16 +74,16 @@ expect 0 "the repo's generated files match its catalogs" "match spec/" --check "
 
 good=$(catalog "$(event screen_view operational live "$both"),$(event results_shown discovery live "$both"),$(event wrong_album discovery live '{"web":"api","ios":"api"}'),$(event failure_shown operational planned '{}'),$(event user_action operational legacy '{}'),$(event not_yet_sent operational planned '{}')")
 root=$(tree good "$good")
-expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/domain/event_types.generated.go" "$root"
+expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root"
 expect 0 "a second generation finds every file current" "were already current" "$root"
 expect 0 "--check passes on fresh files" "match spec/" --check "$root"
-for accepted in "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go" "$root/apps/api/search/internal/domain/event_types.generated.go"; do
+for accepted in "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root/apps/api/search/internal/domain/event_types.generated.go"; do
   if grep -q 'not_yet_sent' "$accepted"; then fail "an event nobody sends was accepted by $accepted"; fi
   grep -q 'user_action' "$accepted" || fail "a legacy event was not accepted by $accepted"
 done
 printf '%s\n' "package domain" >"$root/apps/api/search/internal/domain/event_types.generated.go"
 expect 1 "--check fails on a file that was edited" "event_types.generated.go differs from a fresh generation" --check "$root"
-if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go"; then fail "a discovery event leaked into the operational file"; fi
+if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go"; then fail "a discovery event leaked into the operational file"; fi
 
 web=$root/apps/web/src/generated/events.generated.ts
 grep -q 'export function buildScreenView' "$web" || fail "a live web event got no builder"
@@ -449,8 +449,8 @@ server_tree() {
 server_good=$(catalog "$(event grade_written operational live "$server")")
 root=$(server_tree server-ok "$server_good")
 expect 0 "a live operational server event is generated" "wrote" "$root"
-grep -q 'ServerEventGradeWritten' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go" || fail "a server event is not a ServerEventType constant"
-if grep -q 'ClientEventGradeWritten' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go"; then fail "a server event is accepted from a client"; fi
+grep -q 'ServerEventGradeWritten' "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go" || fail "a server event is not a ServerEventType constant"
+if grep -q 'ClientEventGradeWritten' "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go"; then fail "a server event is accepted from a client"; fi
 if grep -rq 'grade_written' "$root/apps/ios" "$root/apps/web" 2>/dev/null; then fail "a server event got a web or iOS builder"; fi
 
 server_planned=$(catalog "$(event grade_written operational planned "$server")")

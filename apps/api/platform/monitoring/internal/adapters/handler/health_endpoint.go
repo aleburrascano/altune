@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -13,7 +13,7 @@ import (
 
 const (
 	endpointCacheTTL = 2 * time.Second
-	endpointBudget   = 3 * service.DefaultProbeTimeout
+	endpointBudget   = 3 * shell.DefaultProbeTimeout
 )
 
 type Endpoint struct {

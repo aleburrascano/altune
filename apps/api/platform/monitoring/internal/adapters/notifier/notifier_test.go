@@ -2,7 +2,7 @@ package notifier_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/notifier"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"encoding/json"
@@ -15,7 +15,7 @@ import (
 )
 
 func TestSilentNotifier(t *testing.T) {
-	if err := (notifier.SilentNotifier{}).Notify(t.Context(), domain.Alert{}); err != nil {
+	if err := (notifier.SilentNotifier{}).Notify(t.Context(), core.Alert{}); err != nil {
 		t.Fatalf("SilentNotifier.Notify returned %v, want nil", err)
 	}
 }
@@ -23,7 +23,7 @@ func TestSilentNotifier(t *testing.T) {
 func TestSilentNotifier_LogsFiringAlertAtError(t *testing.T) {
 	buf := logging.CaptureText(t, slog.LevelInfo)
 
-	if err := (notifier.SilentNotifier{}).Notify(t.Context(), domain.Alert{Title: "dep down", Message: "state down"}); err != nil {
+	if err := (notifier.SilentNotifier{}).Notify(t.Context(), core.Alert{Title: "dep down", Message: "state down"}); err != nil {
 		t.Fatalf("SilentNotifier.Notify returned %v, want nil", err)
 	}
 
@@ -52,14 +52,14 @@ func TestWebhookNotifier_PostsAlertJSON(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), domain.Alert{Title: "t", Message: "m", Severity: domain.SeverityWatch})
+	err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), core.Alert{Title: "t", Message: "m", Severity: core.SeverityWatch})
 	if err != nil {
 		t.Fatalf("Notify = %v, want nil", err)
 	}
 	if method != http.MethodPost || contentType != "application/json" {
 		t.Errorf("method %q content-type %q", method, contentType)
 	}
-	if got.Title != "t" || got.Message != "m" || got.Severity != int(domain.SeverityWatch) {
+	if got.Title != "t" || got.Message != "m" || got.Severity != int(core.SeverityWatch) {
 		t.Errorf("payload = %+v", got)
 	}
 }
@@ -70,7 +70,7 @@ func TestWebhookNotifier_ErrorsOnNon2xx(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), domain.Alert{}); err == nil {
+	if err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), core.Alert{}); err == nil {
 		t.Fatal("Notify on 500 = nil, want error")
 	}
 }
@@ -85,7 +85,7 @@ func TestWebhookNotifier_ReturnsAtOnceOnAReplyThatNeverEndsWithoutReadingIt(t *t
 	defer srv.Close()
 
 	started := clock.Now()
-	err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), domain.Alert{})
+	err := notifier.NewWebhookNotifier(srv.URL).Notify(t.Context(), core.Alert{})
 	if took := clock.Now().Sub(started); err != nil || took > 4*time.Second {
 		t.Fatalf("Notify = %v after %v, want nil at once without waiting for the reply to end", err, took)
 	}
@@ -96,7 +96,7 @@ func TestWebhookNotifier_ErrorsWhenUnreachable(t *testing.T) {
 	url := srv.URL
 	srv.Close()
 
-	if err := notifier.NewWebhookNotifier(url).Notify(t.Context(), domain.Alert{}); err == nil {
+	if err := notifier.NewWebhookNotifier(url).Notify(t.Context(), core.Alert{}); err == nil {
 		t.Fatal("Notify to a closed server = nil, want error")
 	}
 }
@@ -106,7 +106,7 @@ func TestWebhookNotifier_ErrorNeverContainsWebhookURL(t *testing.T) {
 	hookURL := srv.URL + "/hook/SECRET123"
 	srv.Close()
 
-	err := notifier.NewWebhookNotifier(hookURL).Notify(t.Context(), domain.Alert{})
+	err := notifier.NewWebhookNotifier(hookURL).Notify(t.Context(), core.Alert{})
 	if err == nil {
 		t.Fatal("Notify to a closed server = nil, want error")
 	}
@@ -116,7 +116,7 @@ func TestWebhookNotifier_ErrorNeverContainsWebhookURL(t *testing.T) {
 }
 
 func TestWebhookNotifier_BadURLErrorNeverContainsWebhookURL(t *testing.T) {
-	err := notifier.NewWebhookNotifier("http://host/hook/SECRET123\x7f").Notify(t.Context(), domain.Alert{})
+	err := notifier.NewWebhookNotifier("http://host/hook/SECRET123\x7f").Notify(t.Context(), core.Alert{})
 	if err == nil {
 		t.Fatal("Notify to a malformed URL = nil, want error")
 	}

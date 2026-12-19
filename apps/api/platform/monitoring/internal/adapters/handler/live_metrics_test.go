@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/adapters/notifier"
-	"altune/api/platform/monitoring/internal/domain"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/core"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -27,13 +27,13 @@ type fixedSnapshot struct{ value any }
 
 func (f fixedSnapshot) Snapshot() any { return f.value }
 
-type fixedLatency struct{ latency domain.RequestLatency }
+type fixedLatency struct{ latency core.RequestLatency }
 
-func (f fixedLatency) RequestLatency() domain.RequestLatency { return f.latency }
+func (f fixedLatency) RequestLatency() core.RequestLatency { return f.latency }
 
-type fixedLeader struct{ counters domain.LeaderCounters }
+type fixedLeader struct{ counters core.LeaderCounters }
 
-func (f fixedLeader) LeaderCounters() domain.LeaderCounters { return f.counters }
+func (f fixedLeader) LeaderCounters() core.LeaderCounters { return f.counters }
 
 type liveSources struct {
 	handler.LiveSources
@@ -43,8 +43,8 @@ type liveSources struct {
 func newLiveSources(t *testing.T) liveSources {
 	t.Helper()
 	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	tap := service.MustNewEventTap(bus, clock.Now)
-	alertMonitor, err := service.NewAlertMonitor(notifier.SilentNotifier{}, time.Second, clock.Now)
+	tap := shell.MustNewEventTap(bus, clock.Now)
+	alertMonitor, err := shell.NewAlertMonitor(notifier.SilentNotifier{}, time.Second, clock.Now)
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
@@ -60,7 +60,7 @@ func newLiveSources(t *testing.T) liveSources {
 			PoolStats:    func() database.PoolStats { return database.PoolStats{} },
 			EventBus:     bus,
 			EventTap:     tap,
-			EventFeed:    service.NewEventFeed(),
+			EventFeed:    shell.NewEventFeed(),
 			AlertMonitor: alertMonitor,
 			Background:   &background.Tracker{},
 		},
@@ -89,7 +89,7 @@ func decodeLive(t *testing.T, raw []byte, into any) {
 
 func TestLive_CarriesEverySourceUnderItsOwnKey(t *testing.T) {
 	s := newLiveSources(t)
-	s.Leader = fixedLeader{counters: domain.LeaderCounters{Failures: 7}}
+	s.Leader = fixedLeader{counters: core.LeaderCounters{Failures: 7}}
 
 	var out map[string]json.RawMessage
 	decodeLive(t, servedLive(t, s.LiveSources), &out)
@@ -120,7 +120,7 @@ func TestLive_CarriesEverySourceUnderItsOwnKey(t *testing.T) {
 
 func TestLive_LeaderAndAlertMonitorKeepTheirWireKeys(t *testing.T) {
 	src := newLiveSources(t)
-	src.Leader = fixedLeader{counters: domain.LeaderCounters{Attempts: 4, Wins: 3, Contended: 1, Failures: 7, TermEnds: 2, HoldsLost: 5}}
+	src.Leader = fixedLeader{counters: core.LeaderCounters{Attempts: 4, Wins: 3, Contended: 1, Failures: 7, TermEnds: 2, HoldsLost: 5}}
 
 	raw := servedLive(t, src.LiveSources)
 
@@ -147,11 +147,11 @@ func TestLive_LeaderAndAlertMonitorKeepTheirWireKeys(t *testing.T) {
 
 func TestLive_LatencyKeepsItsWireKeys(t *testing.T) {
 	src := newLiveSources(t)
-	src.Latency = fixedLatency{latency: domain.RequestLatency{Routes: map[string]domain.RouteLatency{
+	src.Latency = fixedLatency{latency: core.RequestLatency{Routes: map[string]core.RouteLatency{
 		"/v1/probe/{id}": {
 			Count: 1, SumMs: 5,
-			Buckets: []domain.LatencyBucket{{LeMs: "10", Count: 1}, {LeMs: "+Inf", Count: 1}},
-			Status:  domain.StatusClasses{Count5xx: 1},
+			Buckets: []core.LatencyBucket{{LeMs: "10", Count: 1}, {LeMs: "+Inf", Count: 1}},
+			Status:  core.StatusClasses{Count5xx: 1},
 		},
 	}}}
 

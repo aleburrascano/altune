@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,19 +14,19 @@ import (
 type fakeCoverage struct {
 	gotSince, gotUntil time.Time
 	gotDeadline        bool
-	report             domain.CoverageReport
+	report             core.CoverageReport
 	err                error
 }
 
-func (f *fakeCoverage) Coverage(ctx context.Context, since, until time.Time) (domain.CoverageReport, error) {
+func (f *fakeCoverage) Coverage(ctx context.Context, since, until time.Time) (core.CoverageReport, error) {
 	f.gotSince, f.gotUntil = since, until
 	_, f.gotDeadline = ctx.Deadline()
 	if f.err != nil {
-		return domain.CoverageReport{}, f.err
+		return core.CoverageReport{}, f.err
 	}
 	report := f.report
 	if report.Platforms == nil {
-		report = domain.EmptyCoverage(since, until)
+		report = core.EmptyCoverage(since, until)
 	}
 	return report, nil
 }
@@ -86,10 +86,10 @@ func TestCoverage_WithNoReaderAnswersTheFullShapeOfZeros(t *testing.T) {
 }
 
 func TestCoverage_ReadsTheRequestedWindowUnderADeadlineAndReportsWhatTheReaderCounted(t *testing.T) {
-	report := domain.EmptyCoverage(time.Time{}, time.Time{})
+	report := core.EmptyCoverage(time.Time{}, time.Time{})
 	report.QueryMs = 7
-	report.AddEvents(domain.RefusalPlatformIOS, domain.RefusalChannelClient, 12, 4)
-	report.AddRefusals(domain.RefusalPlatformIOS, domain.RefusalRateLimited, 3)
+	report.AddEvents(core.RefusalPlatformIOS, core.RefusalChannelClient, 12, 4)
+	report.AddRefusals(core.RefusalPlatformIOS, core.RefusalRateLimited, 3)
 	reader := &fakeCoverage{report: report}
 
 	rec := serveRead(t, handler.Deps{Coverage: reader}, "/telemetry/coverage?window_hours=6")

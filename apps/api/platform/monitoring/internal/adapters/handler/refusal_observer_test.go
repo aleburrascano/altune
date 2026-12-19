@@ -2,8 +2,8 @@ package handler_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
-	"altune/api/platform/monitoring/internal/domain"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/core"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"net/http"
@@ -12,9 +12,9 @@ import (
 	"testing"
 )
 
-func refusalRig(t *testing.T, status int) (http.Handler, *service.RefusalCounter) {
+func refusalRig(t *testing.T, status int) (http.Handler, *shell.RefusalCounter) {
 	t.Helper()
-	counter := service.NewRefusalCounter(clock.Now)
+	counter := shell.NewRefusalCounter(clock.Now)
 	handle := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
 	chain := httpserver.ObserveRequests(clock.Now)(httpserver.ObserveRoutes(handler.NewRefusalObserver(counter))(handle))
 	return chain, counter
@@ -29,7 +29,7 @@ func send(t *testing.T, h http.Handler, method, path, platform string) {
 	h.ServeHTTP(httptest.NewRecorder(), req)
 }
 
-func cell(deltas []domain.RefusalDelta, channel domain.RefusalChannel, platform domain.RefusalPlatform, reason domain.RefusalReason) uint64 {
+func cell(deltas []core.RefusalDelta, channel core.RefusalChannel, platform core.RefusalPlatform, reason core.RefusalReason) uint64 {
 	for _, d := range deltas {
 		if d.Key.Channel == channel && d.Key.Platform == platform && d.Key.Reason == reason {
 			return d.Count
@@ -41,22 +41,22 @@ func cell(deltas []domain.RefusalDelta, channel domain.RefusalChannel, platform 
 func TestRefusalObserver_CountsEachEventRouteUnderItsChannelAndThePlatformHeader(t *testing.T) {
 	cases := []struct {
 		path    string
-		channel domain.RefusalChannel
+		channel core.RefusalChannel
 	}{
-		{"/v1/discovery/events", domain.RefusalChannelSearch},
-		{"/v1/telemetry/events", domain.RefusalChannelClient},
-		{"/v1/public/telemetry/events", domain.RefusalChannelOpen},
+		{"/v1/discovery/events", core.RefusalChannelSearch},
+		{"/v1/telemetry/events", core.RefusalChannelClient},
+		{"/v1/public/telemetry/events", core.RefusalChannelOpen},
 	}
 	for _, status := range []struct {
 		code int
-		want domain.RefusalReason
+		want core.RefusalReason
 	}{
-		{401, domain.RefusalUnauthorized}, {413, domain.RefusalTooLarge}, {429, domain.RefusalRateLimited}, {503, domain.RefusalUnavailable}, {400, domain.RefusalInvalid},
+		{401, core.RefusalUnauthorized}, {413, core.RefusalTooLarge}, {429, core.RefusalRateLimited}, {503, core.RefusalUnavailable}, {400, core.RefusalInvalid},
 	} {
 		for _, c := range cases {
 			h, counter := refusalRig(t, status.code)
 			send(t, h, http.MethodPost, c.path, "ios")
-			if got := cell(counter.Drain(), c.channel, domain.RefusalPlatformIOS, status.want); got != 1 {
+			if got := cell(counter.Drain(), c.channel, core.RefusalPlatformIOS, status.want); got != 1 {
 				t.Errorf("%d on %s counted %d under %s/ios/%s, want 1", status.code, c.path, got, c.channel, status.want)
 			}
 		}
@@ -92,7 +92,7 @@ func TestRefusalObserver_AHostileOrMissingPlatformHeaderIsCountedAsOther(t *test
 
 	deltas := counter.Drain()
 
-	if len(deltas) != 1 || cell(deltas, domain.RefusalChannelOpen, domain.RefusalPlatformOther, domain.RefusalInvalid) != 3 {
+	if len(deltas) != 1 || cell(deltas, core.RefusalChannelOpen, core.RefusalPlatformOther, core.RefusalInvalid) != 3 {
 		t.Fatalf("deltas = %+v, want one other/invalid cell of 3", deltas)
 	}
 }

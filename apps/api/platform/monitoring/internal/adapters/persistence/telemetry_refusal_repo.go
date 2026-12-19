@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"context"
 	"fmt"
@@ -31,7 +31,7 @@ const addTelemetryRefusalsSQL = `INSERT INTO telemetry_refusals (hour, channel, 
 	ON CONFLICT (hour, channel, platform, reason) DO UPDATE SET
 		count = telemetry_refusals.count + EXCLUDED.count`
 
-func (s *PostgresRefusalStore) Add(ctx context.Context, deltas []domain.RefusalDelta) error {
+func (s *PostgresRefusalStore) Add(ctx context.Context, deltas []core.RefusalDelta) error {
 	n := len(deltas)
 	hours, channels, platforms, reasons, counts := make([]time.Time, 0, n), make([]string, 0, n), make([]string, 0, n), make([]string, 0, n), make([]int64, 0, n)
 	for _, d := range deltas {
@@ -50,7 +50,7 @@ func (s *PostgresRefusalStore) Add(ctx context.Context, deltas []domain.RefusalD
 const pruneTelemetryRefusalsSQL = `DELETE FROM telemetry_refusals WHERE hour < $1`
 
 func (s *PostgresRefusalStore) Prune(ctx context.Context, now time.Time) (int64, error) {
-	tag, err := s.pool.Exec(ctx, pruneTelemetryRefusalsSQL, now.UTC().Add(-domain.RefusalRetention))
+	tag, err := s.pool.Exec(ctx, pruneTelemetryRefusalsSQL, now.UTC().Add(-core.RefusalRetention))
 	if err != nil {
 		return 0, fmt.Errorf("prune telemetry_refusals: %w", err)
 	}

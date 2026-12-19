@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/logging"
 	"altune/api/shared/requestuser"
 	"context"
@@ -30,7 +30,7 @@ func streamActor(ctx context.Context) string {
 	return "unknown"
 }
 
-func projectTapEvent(ev service.TapEvent) tapEventDTO {
+func projectTapEvent(ev shell.TapEvent) tapEventDTO {
 	return tapEventDTO{
 		Type:      ev.Type,
 		Timestamp: ev.Timestamp,

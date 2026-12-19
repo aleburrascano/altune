@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"testing"
 	"time"
@@ -28,14 +28,14 @@ func SLOStoreContract(t *testing.T, newStore func(t *testing.T) ports.SLOStore) 
 	}
 }
 
-func upsertOrFail(t *testing.T, s ports.SLOStore, day time.Time, rows ...domain.SLODailyRow) {
+func upsertOrFail(t *testing.T, s ports.SLOStore, day time.Time, rows ...core.SLODailyRow) {
 	t.Helper()
 	if err := s.UpsertDaily(t.Context(), day, rows); err != nil {
 		t.Fatalf("UpsertDaily: %v", err)
 	}
 }
 
-func totalOf(t *testing.T, s ports.SLOStore, slo string, since, until time.Time) domain.SLODailyTotal {
+func totalOf(t *testing.T, s ports.SLOStore, slo string, since, until time.Time) core.SLODailyTotal {
 	t.Helper()
 	totals, err := s.DailyTotals(t.Context(), since, until)
 	if err != nil {
@@ -46,11 +46,11 @@ func totalOf(t *testing.T, s ports.SLOStore, slo string, since, until time.Time)
 			return total
 		}
 	}
-	return domain.SLODailyTotal{SLO: slo}
+	return core.SLODailyTotal{SLO: slo}
 }
 
 func contractUpsertIsIdempotent(t *testing.T, s ports.SLOStore) {
-	row := domain.SLODailyRow{SLO: ContractSLOPrefix + "-a", Platform: "web", AppVersion: "1.0", Good: 8, Total: 10}
+	row := core.SLODailyRow{SLO: ContractSLOPrefix + "-a", Platform: "web", AppVersion: "1.0", Good: 8, Total: 10}
 	upsertOrFail(t, s, contractDay1, row)
 	upsertOrFail(t, s, contractDay1, row)
 
@@ -63,8 +63,8 @@ func contractUpsertIsIdempotent(t *testing.T, s ports.SLOStore) {
 
 func contractUpsertReplaces(t *testing.T, s ports.SLOStore) {
 	slo := ContractSLOPrefix + "-b"
-	upsertOrFail(t, s, contractDay1, domain.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 8, Total: 10})
-	upsertOrFail(t, s, contractDay1, domain.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 9, Total: 12})
+	upsertOrFail(t, s, contractDay1, core.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 8, Total: 10})
+	upsertOrFail(t, s, contractDay1, core.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 9, Total: 12})
 
 	got := totalOf(t, s, slo, contractDay1, contractDay2)
 
@@ -76,10 +76,10 @@ func contractUpsertReplaces(t *testing.T, s ports.SLOStore) {
 func contractTotalsSumTheRange(t *testing.T, s ports.SLOStore) {
 	slo := ContractSLOPrefix + "-c"
 	upsertOrFail(t, s, contractDay1,
-		domain.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 1, Total: 2},
-		domain.SLODailyRow{SLO: slo, Platform: "ios", AppVersion: "2.0", Good: 3, Total: 4})
-	upsertOrFail(t, s, contractDay2, domain.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 5, Total: 6})
-	upsertOrFail(t, s, contractDay3, domain.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 100, Total: 100})
+		core.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 1, Total: 2},
+		core.SLODailyRow{SLO: slo, Platform: "ios", AppVersion: "2.0", Good: 3, Total: 4})
+	upsertOrFail(t, s, contractDay2, core.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 5, Total: 6})
+	upsertOrFail(t, s, contractDay3, core.SLODailyRow{SLO: slo, Platform: "web", AppVersion: "1.0", Good: 100, Total: 100})
 
 	got := totalOf(t, s, slo, contractDay1, contractDay3)
 

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"time"
 )
 
@@ -12,22 +12,22 @@ func optionalMs(t time.Time) int64 {
 	return t.UnixMilli()
 }
 
-func sloStatusText(state domain.SLOState) SLOStatusText {
+func sloStatusText(state core.SLOState) SLOStatusText {
 	switch state {
-	case domain.SLOStateOK:
+	case core.SLOStateOK:
 		return SLOStatusOK
-	case domain.SLOStateBurning:
+	case core.SLOStateBurning:
 		return SLOStatusBurning
-	case domain.SLOStatePendingEvents:
+	case core.SLOStatePendingEvents:
 		return SLOStatusPendingEvents
-	case domain.SLOStateStale:
+	case core.SLOStateStale:
 		return SLOStatusStale
-	case domain.SLOStateNotEvaluating:
+	case core.SLOStateNotEvaluating:
 	}
 	return SLOStatusNotEvaluating
 }
 
-func projectSLOs(report domain.SLOReport) slosResponse {
+func projectSLOs(report core.SLOReport) slosResponse {
 	out := slosResponse{
 		Evaluating: report.Evaluating, LiveIntervalSecs: int64(report.LiveInterval / time.Second),
 		LiveCadenceLowered: report.LiveCadenceLowered, SlowestQuery: string(report.SlowestQuery),
@@ -41,10 +41,10 @@ func projectSLOs(report domain.SLOReport) slosResponse {
 			WindowDays: st.Spec.WindowDays, Good: st.Counts.Good, Total: st.Counts.Total,
 			Burn1h: st.Burn1h, Burn24h: st.Burn24h, Status: sloStatusText(st.State), EvaluatedAtMs: optionalMs(st.EvaluatedAt),
 		}
-		if v, ok := domain.Attainment(st.Counts); ok {
+		if v, ok := core.Attainment(st.Counts); ok {
 			dto.Attainment = &v
 		}
-		if v, ok := domain.BudgetRemaining(st.Counts, st.Spec.Target); ok {
+		if v, ok := core.BudgetRemaining(st.Counts, st.Spec.Target); ok {
 			dto.BudgetRemaining = &v
 		}
 		out.SLOs = append(out.SLOs, dto)

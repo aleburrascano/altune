@@ -4,9 +4,9 @@ import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/adapters/notifier"
 	"altune/api/platform/monitoring/internal/adapters/persistence"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/clock"
 	"context"
 	"fmt"
@@ -14,20 +14,20 @@ import (
 )
 
 type (
-	Condition                = domain.Condition
-	AlertSources             = service.AlertSources
+	Condition                = core.Condition
+	AlertSources             = shell.AlertSources
 	AcquisitionJob           = ports.AcquisitionJob
 	AcquisitionReader        = ports.AcquisitionReader
 	AcquisitionTools         = ports.AcquisitionTools
 	AlertNotifier            = ports.AlertNotifier
 	ClientEventStore         = ports.ClientEventStore
-	ServerEvent              = domain.ServerEvent
-	ServerEventRecorder      = service.ServerRecorder
-	ClientEventID            = domain.ClientEventID
-	EventPayload             = domain.Payload
+	ServerEvent              = core.ServerEvent
+	ServerEventRecorder      = shell.ServerRecorder
+	ClientEventID            = core.ClientEventID
+	EventPayload             = core.Payload
 	OpenClientEventStore     = ports.OpenClientEventStore
 	CoverageEvents           = ports.CoverageEvents
-	RefusalCounter           = service.RefusalCounter
+	RefusalCounter           = shell.RefusalCounter
 	RefusalStore             = ports.RefusalStore
 	DiscographyCase          = ports.DiscographyCase
 	DiscographyGroupBy       = ports.DiscographyGroupBy
@@ -38,62 +38,62 @@ type (
 	Deps                     = handler.Deps
 	Handler                  = handler.Handler
 	JobHealthReader          = ports.JobHealthReader
-	JobState                 = domain.JobState
-	LatencyBucket            = domain.LatencyBucket
-	LeaderCounters           = domain.LeaderCounters
+	JobState                 = core.JobState
+	LatencyBucket            = core.LatencyBucket
+	LeaderCounters           = core.LeaderCounters
 	LeaderReader             = ports.LeaderReader
 	LiveSources              = handler.LiveSources
 	NotifierSettings         = notifier.Settings
-	AlertMonitor             = service.AlertMonitor
-	EventFeed                = service.EventFeed
-	EventTap                 = service.EventTap
+	AlertMonitor             = shell.AlertMonitor
+	EventFeed                = shell.EventFeed
+	EventTap                 = shell.EventTap
 	PostgresHealthReader     = ports.PostgresHealthReader
-	Probes                   = service.Probes
-	RequestLatency           = domain.RequestLatency
+	Probes                   = shell.Probes
+	RequestLatency           = core.RequestLatency
 	RequestLatencyReader     = ports.RequestLatencyReader
-	RouteFilter              = domain.RouteFilter
-	RouteLatency             = domain.RouteLatency
+	RouteFilter              = core.RouteFilter
+	RouteLatency             = core.RouteLatency
 	RouteOutcomeReader       = ports.RouteOutcomeReader
-	WindowCounts             = domain.WindowCounts
-	SLOEvaluator             = service.SLOEvaluator
+	WindowCounts             = core.WindowCounts
+	SLOEvaluator             = shell.SLOEvaluator
 	SnapshotReader           = ports.SnapshotReader
 	SourceSessions           = ports.SourceSessions
-	StatusClasses            = domain.StatusClasses
+	StatusClasses            = core.StatusClasses
 )
 
 const (
-	DefaultProbeTimeout = service.DefaultProbeTimeout
-	SLOLiveInterval     = service.SLOLiveInterval
+	DefaultProbeTimeout = shell.DefaultProbeTimeout
+	SLOLiveInterval     = shell.SLOLiveInterval
 )
 
 var (
-	AlertConditions                      = service.AlertConditions
-	CheckDependencies                    = service.CheckDependencies
-	EraseClientEventsOfDeletedIdentities = service.EraseClientEventsOfDeletedIdentities
+	AlertConditions                      = shell.AlertConditions
+	CheckDependencies                    = shell.CheckDependencies
+	EraseClientEventsOfDeletedIdentities = shell.EraseClientEventsOfDeletedIdentities
 	OperatorGate                         = handler.OperatorGate
-	NewAlertMonitor                      = service.NewAlertMonitor
-	NewEventFeed                         = service.NewEventFeed
-	NewEventTap                          = service.NewEventTap
+	NewAlertMonitor                      = shell.NewAlertMonitor
+	NewEventFeed                         = shell.NewEventFeed
+	NewEventTap                          = shell.NewEventTap
 	NewHealthEndpoint                    = handler.NewEndpoint
 	NewLiveMetrics                       = handler.NewLiveMetrics
 	NewPostgresClientEventStore          = persistence.NewPostgresClientEventStore
-	NewServerEventRecorder               = service.NewServerRecorder
+	NewServerEventRecorder               = shell.NewServerRecorder
 	NewPostgresOpenClientEventStore      = persistence.NewPostgresOpenClientEventStore
-	PruneOpenClientEvents                = service.PruneOpenClientEvents
+	PruneOpenClientEvents                = shell.PruneOpenClientEvents
 	NewPostgresCoverageReader            = persistence.NewPostgresCoverageReader
 	NewPostgresRefusalStore              = persistence.NewPostgresRefusalStore
-	NewRefusalCounter                    = service.NewRefusalCounter
-	NewRefusalFlusher                    = service.NewRefusalFlusher
+	NewRefusalCounter                    = shell.NewRefusalCounter
+	NewRefusalFlusher                    = shell.NewRefusalFlusher
 	NewRefusalObserver                   = handler.NewRefusalObserver
-	PruneTelemetryRefusals               = service.PruneTelemetryRefusals
+	PruneTelemetryRefusals               = shell.PruneTelemetryRefusals
 	NewPostgresHealthStore               = persistence.NewPostgresHealthStore
 	NewPostgresSLOStore                  = persistence.NewPostgresSLOStore
-	PruneClientEvents                    = service.PruneClientEvents
+	PruneClientEvents                    = shell.PruneClientEvents
 )
 
 func NewSLOEvaluator(store ports.SLOStore, routes ports.RouteOutcomeReader, now clock.Func) (*SLOEvaluator, error) {
-	evaluator, err := service.NewSLOEvaluator(service.SLOEvalDeps{
-		Store: store, Routes: routes, Clock: now, Specs: domain.SLOSpecs(), Queries: domain.SLOQueries(), Alerts: domain.SLOAlerts(),
+	evaluator, err := shell.NewSLOEvaluator(shell.SLOEvalDeps{
+		Store: store, Routes: routes, Clock: now, Specs: core.SLOSpecs(), Queries: core.SLOQueries(), Alerts: core.SLOAlerts(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("slo evaluator: %w", err)
@@ -110,8 +110,8 @@ func New(d Deps) *Handler {
 }
 
 func NewOpenEventRoutes(store OpenClientEventStore, now clock.Func) (http.Handler, error) {
-	limits := domain.DefaultOpenEventLimits
-	recorder, err := service.NewOpenRecorder(store, now, limits.DailyRows)
+	limits := core.DefaultOpenEventLimits
+	recorder, err := shell.NewOpenRecorder(store, now, limits.DailyRows)
 	if err != nil {
 		return nil, fmt.Errorf("open client events: %w", err)
 	}
@@ -119,7 +119,7 @@ func NewOpenEventRoutes(store OpenClientEventStore, now clock.Func) (http.Handle
 }
 
 func NewClientEventRoutes(store ClientEventStore, sink handler.ClientEventSink, now clock.Func) (http.Handler, error) {
-	recorder, err := service.NewRecorder(store, now)
+	recorder, err := shell.NewRecorder(store, now)
 	if err != nil {
 		return nil, fmt.Errorf("client events: %w", err)
 	}

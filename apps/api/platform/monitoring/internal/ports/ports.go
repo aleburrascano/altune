@@ -1,7 +1,7 @@
 package ports
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"context"
 	"errors"
 	"fmt"
@@ -50,46 +50,46 @@ type AcquisitionReader interface {
 }
 
 type AlertNotifier interface {
-	Notify(ctx context.Context, a domain.Alert) error
+	Notify(ctx context.Context, a core.Alert) error
 	Silent() bool
 }
 
 type SLOStore interface {
-	RunQuery(ctx context.Context, id domain.SLOQueryID, since, until time.Time) ([]domain.SLOQueryRow, error)
-	UpsertDaily(ctx context.Context, day time.Time, rows []domain.SLODailyRow) error
-	DailyTotals(ctx context.Context, since, until time.Time) ([]domain.SLODailyTotal, error)
+	RunQuery(ctx context.Context, id core.SLOQueryID, since, until time.Time) ([]core.SLOQueryRow, error)
+	UpsertDaily(ctx context.Context, day time.Time, rows []core.SLODailyRow) error
+	DailyTotals(ctx context.Context, since, until time.Time) ([]core.SLODailyTotal, error)
 }
 
 type RouteOutcomeReader interface {
-	RouteCounts(ctx context.Context, f domain.RouteFilter, since, until time.Time) (domain.WindowCounts, error)
+	RouteCounts(ctx context.Context, f core.RouteFilter, since, until time.Time) (core.WindowCounts, error)
 }
 
 type SLOReportReader interface {
-	SLOReport() domain.SLOReport
+	SLOReport() core.SLOReport
 }
 
 type ClientEventStore interface {
-	Append(ctx context.Context, events ...domain.ClientEvent) error
+	Append(ctx context.Context, events ...core.ClientEvent) error
 	EraseRowsOfDeletedIdentities(ctx context.Context) (int64, error)
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }
 
 type PostgresHealthReader interface {
-	PostgresHealth(ctx context.Context) (domain.PostgresHealth, error)
+	PostgresHealth(ctx context.Context) (core.PostgresHealth, error)
 }
 
 type OpenClientEventStore interface {
-	Append(ctx context.Context, event domain.OpenClientEvent) error
+	Append(ctx context.Context, event core.OpenClientEvent) error
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }
 
 type RefusalStore interface {
-	Add(ctx context.Context, deltas []domain.RefusalDelta) error
+	Add(ctx context.Context, deltas []core.RefusalDelta) error
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }
 
 type CoverageReader interface {
-	Coverage(ctx context.Context, since, until time.Time) (domain.CoverageReport, error)
+	Coverage(ctx context.Context, since, until time.Time) (core.CoverageReport, error)
 }
 
 type ClientEventPruner interface {
@@ -110,16 +110,16 @@ type SourceSessions interface {
 }
 
 type RequestLatencyReader interface {
-	RequestLatency() domain.RequestLatency
+	RequestLatency() core.RequestLatency
 }
 
 type LeaderReader interface {
-	LeaderCounters() domain.LeaderCounters
+	LeaderCounters() core.LeaderCounters
 }
 
 type JobHealthReader interface {
 	Alertable() []string
-	State(name string) domain.JobState
+	State(name string) core.JobState
 }
 
 type SnapshotReader interface {

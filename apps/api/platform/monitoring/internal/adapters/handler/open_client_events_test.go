@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/adapters/memory"
-	"altune/api/platform/monitoring/internal/domain"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/core"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
 	"altune/api/shared/telemetry"
@@ -23,11 +23,11 @@ type openFixture struct {
 	now  time.Time
 }
 
-func newOpenFixture(t *testing.T, limits domain.OpenEventLimits) *openFixture {
+func newOpenFixture(t *testing.T, limits core.OpenEventLimits) *openFixture {
 	t.Helper()
 	f := &openFixture{repo: memory.NewOpenClientEventRepo(), now: time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)}
 	clk := func() time.Time { return f.now }
-	recorder, err := service.NewOpenRecorder(f.repo, clk, limits.DailyRows)
+	recorder, err := shell.NewOpenRecorder(f.repo, clk, limits.DailyRows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +53,8 @@ func openBody(eventType, payload string) string {
 	return fmt.Sprintf(`{"type":%q,"event_id":%q,"correlation_id":%q,"payload":%s}`, eventType, newID(), newID(), payload)
 }
 
-func generous() domain.OpenEventLimits {
-	return domain.OpenEventLimits{ClientPerMinute: 6000, ClientBurst: 1000, GlobalPerMinute: 6000, GlobalBurst: 1000, DailyRows: 1000}
+func generous() core.OpenEventLimits {
+	return core.OpenEventLimits{ClientPerMinute: 6000, ClientBurst: 1000, GlobalPerMinute: 6000, GlobalBurst: 1000, DailyRows: 1000}
 }
 
 func TestOpenEvents_AnAllowedEventAnswers204AndIsStored(t *testing.T) {
@@ -308,7 +308,7 @@ func TestOpenEvents_NoUserIsStoredEvenWhenTheRequestCarriesOne(t *testing.T) {
 			t.Errorf("stored row %s holds %q", stored, leak)
 		}
 	}
-	typ := reflect.TypeOf(domain.OpenClientEvent{})
+	typ := reflect.TypeOf(core.OpenClientEvent{})
 	for i := range typ.NumField() {
 		name := strings.ToLower(typ.Field(i).Name)
 		if strings.Contains(name, "user") || strings.Contains(name, "session") || strings.Contains(name, "addr") || name == "ip" {

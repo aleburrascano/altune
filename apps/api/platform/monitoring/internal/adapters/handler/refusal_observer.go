@@ -1,31 +1,31 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/core"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/telemetry"
 	"net/http"
 )
 
-func refusalChannelOf(method, path string) (domain.RefusalChannel, bool) {
+func refusalChannelOf(method, path string) (core.RefusalChannel, bool) {
 	if method != http.MethodPost {
 		return "", false
 	}
 	switch path {
 	case "/v1/discovery/events":
-		return domain.RefusalChannelSearch, true
+		return core.RefusalChannelSearch, true
 	case "/v1/telemetry/events":
-		return domain.RefusalChannelClient, true
+		return core.RefusalChannelClient, true
 	case "/v1/public/telemetry/events":
-		return domain.RefusalChannelOpen, true
+		return core.RefusalChannelOpen, true
 	default:
 		return "", false
 	}
 }
 
-func NewRefusalObserver(counter *service.RefusalCounter) httpserver.Observer {
+func NewRefusalObserver(counter *shell.RefusalCounter) httpserver.Observer {
 	if counter == nil {
 		panic("handler.NewRefusalObserver: a counter is required")
 	}

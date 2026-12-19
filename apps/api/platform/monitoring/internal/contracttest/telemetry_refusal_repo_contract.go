@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"testing"
 	"time"
@@ -27,17 +27,17 @@ const refusalContractDay = 24 * time.Hour
 
 var refusalContractHour = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 
-func refusalContractDelta(hour time.Time, platform domain.RefusalPlatform, count uint64) domain.RefusalDelta {
-	return domain.RefusalDelta{
-		Key:   domain.RefusalKey{Hour: hour, Channel: domain.RefusalChannelClient, Platform: platform, Reason: domain.RefusalRateLimited},
+func refusalContractDelta(hour time.Time, platform core.RefusalPlatform, count uint64) core.RefusalDelta {
+	return core.RefusalDelta{
+		Key:   core.RefusalKey{Hour: hour, Channel: core.RefusalChannelClient, Platform: platform, Reason: core.RefusalRateLimited},
 		Count: count,
 	}
 }
 
 func contractRefusalsAddUpInOneRow(t *testing.T, r RefusalRepoUnderTest) {
-	batch := []domain.RefusalDelta{
-		refusalContractDelta(refusalContractHour, domain.RefusalPlatformWeb, 40),
-		refusalContractDelta(refusalContractHour, domain.RefusalPlatformIOS, 2),
+	batch := []core.RefusalDelta{
+		refusalContractDelta(refusalContractHour, core.RefusalPlatformWeb, 40),
+		refusalContractDelta(refusalContractHour, core.RefusalPlatformIOS, 2),
 	}
 	for range 3 {
 		if err := r.Add(t.Context(), batch); err != nil {
@@ -51,9 +51,9 @@ func contractRefusalsAddUpInOneRow(t *testing.T, r RefusalRepoUnderTest) {
 
 func contractRefusalsPruneKeepsTheRetention(t *testing.T, r RefusalRepoUnderTest) {
 	now := refusalContractHour.Add(refusalContractDay)
-	if err := r.Add(t.Context(), []domain.RefusalDelta{
-		refusalContractDelta(now.Add(-domain.RefusalRetention-time.Hour), domain.RefusalPlatformWeb, 1),
-		refusalContractDelta(now.Add(-domain.RefusalRetention+time.Hour), domain.RefusalPlatformWeb, 1),
+	if err := r.Add(t.Context(), []core.RefusalDelta{
+		refusalContractDelta(now.Add(-core.RefusalRetention-time.Hour), core.RefusalPlatformWeb, 1),
+		refusalContractDelta(now.Add(-core.RefusalRetention+time.Hour), core.RefusalPlatformWeb, 1),
 	}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}

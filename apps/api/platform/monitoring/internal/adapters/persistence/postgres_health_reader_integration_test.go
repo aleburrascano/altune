@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/persistence"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/dbtest"
 	"context"
 	"errors"
@@ -35,7 +35,7 @@ func TestPostgresHealthStore_ReportsAnUnreadableSourceAsUnavailable(t *testing.T
 
 	_, err := store.PostgresHealth(ctx)
 
-	if !errors.Is(err, domain.ErrPostgresHealthUnavailable) {
+	if !errors.Is(err, core.ErrPostgresHealthUnavailable) {
 		t.Errorf("err = %v, want ErrPostgresHealthUnavailable", err)
 	}
 }

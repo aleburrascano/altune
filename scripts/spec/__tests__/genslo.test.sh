@@ -5,7 +5,7 @@ fixture=$PWD/__tests__/fixtures/slo
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
-generated=apps/api/platform/monitoring/internal/domain/slo_definitions.generated.go
+generated=apps/api/platform/monitoring/internal/core/slo_definitions.generated.go
 indent='              '
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
@@ -48,7 +48,7 @@ printf '%s\n' '{}' >"$journeys"
 expect 1 "--check fails on edited journeys" "slo_synth.generated.json differs from a fresh generation" --check "$root"
 expect 0 "a generation rewrites the journeys file" "wrote apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json" "$root"
 
-printf '%s\n' "package domain" >"$file"
+printf '%s\n' "package core" >"$file"
 expect 1 "--check fails on an edited file" "differs from a fresh generation" --check "$root"
 rm "$file"
 expect 1 "--check fails on a missing file" "differs from a fresh generation" --check "$root"
@@ -89,10 +89,10 @@ grep -qF "ORDER BY e.user_id, e.search_id, (e.event_type = 'pick_made') DESC, e.
 grep -qF "count(*) FILTER (WHERE e.event_type = 'pick_made' AND ((e.payload->>'position')::bigint <= 0)) AS good_0" "$file" || fail "a per-search good count is not limited to the end event"
 
 module=$work/module
-mkdir -p "$module/domain"
-cp "$file" "$module/domain/"
+mkdir -p "$module/core"
+cp "$file" "$module/core/"
 printf 'module slocheck\n\ngo 1.22\n' >"$module/go.mod"
-printf 'package domain\n\nfunc Count() int { return len(SLOSpecs()) + len(SLOQueries()) + len(SLOAlerts()) }\n' >"$module/domain/count.go"
+printf 'package core\n\nfunc Count() int { return len(SLOSpecs()) + len(SLOQueries()) + len(SLOAlerts()) }\n' >"$module/core/count.go"
 (cd "$module" && go vet ./...) || fail "the generated Go does not compile"
 
 synth=$work/synth.json

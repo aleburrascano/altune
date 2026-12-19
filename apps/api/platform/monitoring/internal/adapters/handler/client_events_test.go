@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/apierror"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -18,11 +18,11 @@ import (
 )
 
 type stubRecorder struct {
-	recorded []domain.ClientEvent
+	recorded []core.ClientEvent
 	err      error
 }
 
-func (s *stubRecorder) Record(_ context.Context, e domain.ClientEvent) error {
+func (s *stubRecorder) Record(_ context.Context, e core.ClientEvent) error {
 	if s.err != nil {
 		return s.err
 	}
@@ -65,7 +65,7 @@ func TestClientEvents_ARecordedEventAnswers204AndIsEmittedWithTheBoundedCorrelat
 		t.Fatalf("recorded = %d events, want 1", len(rec.recorded))
 	}
 	got := rec.recorded[0]
-	if got.Type != domain.ClientEventClientError || got.UserId != owner || got.CorrelationId != "corr-1" || got.ClientOccurredAt.IsZero() {
+	if got.Type != core.ClientEventClientError || got.UserId != owner || got.CorrelationId != "corr-1" || got.ClientOccurredAt.IsZero() {
 		t.Errorf("recorded = %+v, want the typed event with the owner, correlation id and client time", got)
 	}
 	if len(sink.emitted) != 1 || sink.emitted[0].CorrelationID != "corr-1" || sink.emitted[0].AppVersion != "1.2.3" || sink.emitted[0].Platform != "ios" {
@@ -82,7 +82,7 @@ func TestClientEvents_TheRecordedEventCarriesThePlatformAndAppVersionOfTheReques
 	if resp.Code != http.StatusNoContent || len(rec.recorded) != 1 {
 		t.Fatalf("status = %d, recorded = %d, want 204 and 1", resp.Code, len(rec.recorded))
 	}
-	if got := rec.recorded[0]; got.Platform != "ios" || got.AppVersion != "1.2.3" || got.Type != domain.ClientEventPlayStart {
+	if got := rec.recorded[0]; got.Platform != "ios" || got.AppVersion != "1.2.3" || got.Type != core.ClientEventPlayStart {
 		t.Errorf("recorded = %+v, want a play_start with platform ios and app version 1.2.3", got)
 	}
 }
@@ -234,7 +234,7 @@ func TestClientEvents_AMalformedBodyIs400(t *testing.T) {
 }
 
 func TestClientEvents_AnInvalidEventFromTheRecorderIs400AndIsNotEmitted(t *testing.T) {
-	rec, sink := &stubRecorder{err: domain.NewInvalidClientEventError("event_id is required")}, &stubSink{}
+	rec, sink := &stubRecorder{err: core.NewInvalidClientEventError("event_id is required")}, &stubSink{}
 	h := clientEventsRouter(t, rec, sink, handler.DefaultClientEventLimit)
 
 	resp := postClientEvent(t, h, ids.NewUserId(ids.Real()), `{"type":"client_error"}`)

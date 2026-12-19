@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/clock"
 	"context"
@@ -44,40 +44,40 @@ const coverageRefusalsSQL = `SELECT platform, reason, sum(count)::bigint
 	FROM telemetry_refusals WHERE hour >= $1 AND hour < $2
 	GROUP BY 1, 2`
 
-func (r *PostgresCoverageReader) Coverage(ctx context.Context, since, until time.Time) (domain.CoverageReport, error) {
-	report := domain.EmptyCoverage(since, until)
+func (r *PostgresCoverageReader) Coverage(ctx context.Context, since, until time.Time) (core.CoverageReport, error) {
+	report := core.EmptyCoverage(since, until)
 	started := r.now()
 	events, err := r.pool.Query(ctx, coverageEventsSQL, since.UTC(), until.UTC())
 	if err != nil {
-		return domain.CoverageReport{}, fmt.Errorf("read event coverage: %w", err)
+		return core.CoverageReport{}, fmt.Errorf("read event coverage: %w", err)
 	}
 	defer events.Close()
 	for events.Next() {
 		var channel, platform string
 		var count, types int64
 		if err := events.Scan(&channel, &platform, &count, &types); err != nil {
-			return domain.CoverageReport{}, fmt.Errorf("scan event coverage: %w", err)
+			return core.CoverageReport{}, fmt.Errorf("scan event coverage: %w", err)
 		}
-		report.AddEvents(domain.CoveragePlatformOf(platform), domain.RefusalChannel(channel), count, types)
+		report.AddEvents(core.CoveragePlatformOf(platform), core.RefusalChannel(channel), count, types)
 	}
 	if err := events.Err(); err != nil {
-		return domain.CoverageReport{}, fmt.Errorf("read event coverage: %w", err)
+		return core.CoverageReport{}, fmt.Errorf("read event coverage: %w", err)
 	}
-	refusals, err := r.pool.Query(ctx, coverageRefusalsSQL, domain.RefusalHourOf(since), until.UTC())
+	refusals, err := r.pool.Query(ctx, coverageRefusalsSQL, core.RefusalHourOf(since), until.UTC())
 	if err != nil {
-		return domain.CoverageReport{}, fmt.Errorf("read refusal coverage: %w", err)
+		return core.CoverageReport{}, fmt.Errorf("read refusal coverage: %w", err)
 	}
 	defer refusals.Close()
 	for refusals.Next() {
 		var platform, reason string
 		var count int64
 		if err := refusals.Scan(&platform, &reason, &count); err != nil {
-			return domain.CoverageReport{}, fmt.Errorf("scan refusal coverage: %w", err)
+			return core.CoverageReport{}, fmt.Errorf("scan refusal coverage: %w", err)
 		}
-		report.AddRefusals(domain.RefusalPlatformOf(platform), domain.RefusalReason(reason), count)
+		report.AddRefusals(core.RefusalPlatformOf(platform), core.RefusalReason(reason), count)
 	}
 	if err := refusals.Err(); err != nil {
-		return domain.CoverageReport{}, fmt.Errorf("read refusal coverage: %w", err)
+		return core.CoverageReport{}, fmt.Errorf("read refusal coverage: %w", err)
 	}
 	report.QueryMs = r.now().Sub(started).Milliseconds()
 	return report, nil

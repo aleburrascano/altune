@@ -1,7 +1,7 @@
 package notifier
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/outbound"
 	"bytes"
 	"context"
@@ -45,7 +45,7 @@ type resendError struct {
 
 func (n *EmailNotifier) Silent() bool { return false }
 
-func (n *EmailNotifier) Notify(ctx context.Context, a domain.Alert) error {
+func (n *EmailNotifier) Notify(ctx context.Context, a core.Alert) error {
 	req, err := n.buildRequest(ctx, a)
 	if err != nil {
 		return err
@@ -60,7 +60,7 @@ func (n *EmailNotifier) Notify(ctx context.Context, a domain.Alert) error {
 	return nil
 }
 
-func (n *EmailNotifier) buildRequest(ctx context.Context, a domain.Alert) (*http.Request, error) {
+func (n *EmailNotifier) buildRequest(ctx context.Context, a core.Alert) (*http.Request, error) {
 	body, err := json.Marshal(resendEmail{
 		From:    alertEmailFrom,
 		To:      n.to,
@@ -82,7 +82,7 @@ func (n *EmailNotifier) buildRequest(ctx context.Context, a domain.Alert) (*http
 	return req, nil
 }
 
-func idempotencyKey(a domain.Alert) string {
+func idempotencyKey(a core.Alert) string {
 	sum := sha256.Sum256([]byte(a.Key + a.FiredAt.UTC().Format(time.RFC3339Nano)))
 	return "altune-alert-" + hex.EncodeToString(sum[:])
 }

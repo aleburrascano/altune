@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/events"
 	"time"
 )
@@ -106,7 +106,7 @@ type evalQueryDTO struct {
 type evalStatusDTO struct {
 	Enabled  bool           `json:"enabled"`
 	Paused   bool           `json:"paused"`
-	State    service.State  `json:"state"`
+	State    shell.State    `json:"state"`
 	Score    *float64       `json:"score,omitempty"`
 	Baseline *float64       `json:"baseline,omitempty"`
 	Errored  int            `json:"errored,omitempty"`
@@ -332,29 +332,29 @@ type acquisitionTrackID string
 
 type ignoredID string
 
-type clientEventPayload domain.Payload
+type clientEventPayload core.Payload
 
 func (clientEventPayload) JSONSchemaBytes() ([]byte, error) {
 	return []byte(`{"type":["object","null"],"additionalProperties":true}`), nil
 }
 
-type publicEventPayload domain.Payload
+type publicEventPayload core.Payload
 
 func (publicEventPayload) JSONSchemaBytes() ([]byte, error) {
 	return []byte(`{"type":["object","null"],"maxProperties":12,"additionalProperties":{"type":["string","number","boolean","null"]}}`), nil
 }
 
 type publicClientEventRequest struct {
-	Type             domain.OpenEventType       `json:"type"`
-	EventID          domain.ClientEventID       `json:"event_id" format:"uuid"`
-	CorrelationID    domain.ClientCorrelationID `json:"correlation_id" format:"uuid"`
-	ClientOccurredAt string                     `json:"client_occurred_at" format:"date-time"`
-	Payload          publicEventPayload         `json:"payload"`
+	Type             core.OpenEventType       `json:"type"`
+	EventID          core.ClientEventID       `json:"event_id" format:"uuid"`
+	CorrelationID    core.ClientCorrelationID `json:"correlation_id" format:"uuid"`
+	ClientOccurredAt string                   `json:"client_occurred_at" format:"date-time"`
+	Payload          publicEventPayload       `json:"payload"`
 }
 
 type clientEventRequest struct {
-	Type             domain.ClientEventType   `json:"type"`
-	EventID          *domain.ClientEventID    `json:"event_id" minLength:"1"`
+	Type             core.ClientEventType     `json:"type"`
+	EventID          *core.ClientEventID      `json:"event_id" minLength:"1"`
 	CorrelationID    clientEventCorrelationID `json:"correlation_id"`
 	ClientOccurredAt string                   `json:"client_occurred_at"`
 	Payload          clientEventPayload       `json:"payload"`

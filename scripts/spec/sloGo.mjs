@@ -1,4 +1,4 @@
-export const SLO_GO = 'apps/api/platform/monitoring/internal/domain/slo_definitions.generated.go';
+export const SLO_GO = 'apps/api/platform/monitoring/internal/core/slo_definitions.generated.go';
 
 function goString(text) {
   return JSON.stringify(text);
@@ -42,7 +42,7 @@ function alertLiteral(alert) {
 
 export function sloDefinitionsGo(model) {
   return [
-    'package domain',
+    'package core',
     '',
     'type SLOQueryID string',
     '',

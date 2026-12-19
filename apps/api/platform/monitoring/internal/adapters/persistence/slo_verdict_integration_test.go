@@ -1,7 +1,7 @@
 package persistence_test
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/dbtest"
 	"testing"
 	"time"
@@ -30,15 +30,15 @@ func seedSearchRows(t *testing.T, tx pgx.Tx, rows []searchRow) {
 	}
 }
 
-func verdictSpec(t *testing.T) domain.SLOSpec {
+func verdictSpec(t *testing.T) core.SLOSpec {
 	t.Helper()
-	for _, spec := range domain.SLOSpecs() {
+	for _, spec := range core.SLOSpecs() {
 		if spec.Name == verdictSLO {
 			return spec
 		}
 	}
 	t.Fatalf("%s is not a defined SLO", verdictSLO)
-	return domain.SLOSpec{}
+	return core.SLOSpec{}
 }
 
 func TestSLOQueries_TopResultRightCountsOneVerdictPerSearch(t *testing.T) {
@@ -124,7 +124,7 @@ func TestSLOQueries_TheThreeTopResultSLOsJudgeTheSameSearches(t *testing.T) {
 	}
 	queries := queriesByID()
 
-	for _, spec := range domain.SLOSpecs() {
+	for _, spec := range core.SLOSpecs() {
 		wantGood, judged := want[spec.Name]
 		if !judged {
 			continue

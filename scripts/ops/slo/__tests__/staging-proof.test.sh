@@ -232,7 +232,7 @@ expect 2 "run 'staging-proof.sh send staging' first"
 stop_fake
 
 REPO=$(cd "$HERE/../../.." && pwd)
-OPEN_LIMITS="$REPO/apps/api/platform/monitoring/internal/domain/open_client_event.go"
+OPEN_LIMITS="$REPO/apps/api/platform/monitoring/internal/core/open_client_event.go"
 CLIENT_LIMITS="$REPO/apps/api/platform/monitoring/internal/adapters/handler/client_events.go"
 SEARCH_LIMITS="$REPO/apps/api/search/internal/adapters/handler/search_rate_limit.go"
 limit_of() {

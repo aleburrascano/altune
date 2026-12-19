@@ -1,7 +1,7 @@
 package persistence_test
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/dbtest"
 	"encoding/json"
 	"os"
@@ -126,9 +126,9 @@ func runQuery(t *testing.T, tx pgx.Tx, sql, column string) (good, total int64) {
 	return got[0][column].(int64), got[0]["total"].(int64)
 }
 
-func queriesByID() map[domain.SLOQueryID]string {
-	byID := make(map[domain.SLOQueryID]string)
-	for _, q := range domain.SLOQueries() {
+func queriesByID() map[core.SLOQueryID]string {
+	byID := make(map[core.SLOQueryID]string)
+	for _, q := range core.SLOQueries() {
 		byID[q.ID] = q.SQL
 	}
 	return byID
@@ -145,7 +145,7 @@ func TestSLOQueries_EverySLOCountsOneGoodAndOneBadJourneyOnTheRealSchema(t *test
 	journeys := readSynth(t)
 	queries := queriesByID()
 	tablesCovered := map[string]bool{}
-	for _, spec := range domain.SLOSpecs() {
+	for _, spec := range core.SLOSpecs() {
 		if spec.Shape == "route" {
 			continue
 		}
@@ -171,7 +171,7 @@ func markTables(covered map[string]bool, pair synthJourneys) {
 	}
 }
 
-func checkPair(t *testing.T, tx pgx.Tx, spec domain.SLOSpec, pair synthJourneys, sql string) {
+func checkPair(t *testing.T, tx pgx.Tx, spec core.SLOSpec, pair synthJourneys, sql string) {
 	t.Helper()
 	seedJourney(t, tx, pair.Good, false)
 	seedJourney(t, tx, pair.Bad, false)
@@ -188,7 +188,7 @@ func TestSLOQueries_RowsCopiedFromProdDoNotMoveTheCounts(t *testing.T) {
 	pool := dbtest.Pool(t)
 	journeys := readSynth(t)
 	queries := queriesByID()
-	for _, spec := range domain.SLOSpecs() {
+	for _, spec := range core.SLOSpecs() {
 		if spec.Shape == "route" {
 			continue
 		}
@@ -228,8 +228,8 @@ func TestSLOQueries_ASignedOutStartJoinsItsSignedInEndByCorrelationIdAlone(t *te
 	const slo = "account-signin-1s"
 	const correlation = "00000000-0000-4000-8000-0000000000c1"
 	pair := readSynth(t)[slo]
-	var spec domain.SLOSpec
-	for _, candidate := range domain.SLOSpecs() {
+	var spec core.SLOSpec
+	for _, candidate := range core.SLOSpecs() {
 		if candidate.Name == slo {
 			spec = candidate
 		}
@@ -252,8 +252,8 @@ func TestSLOQueries_AnIOSOnlySLODoesNotCountAWebStart(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	const slo = "offline-open-1s"
 	pair := readSynth(t)[slo]
-	var spec domain.SLOSpec
-	for _, candidate := range domain.SLOSpecs() {
+	var spec core.SLOSpec
+	for _, candidate := range core.SLOSpecs() {
 		if candidate.Name == slo {
 			spec = candidate
 		}

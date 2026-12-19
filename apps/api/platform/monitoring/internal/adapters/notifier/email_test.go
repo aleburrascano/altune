@@ -2,7 +2,7 @@ package notifier_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/notifier"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/platform/outbound"
 	"altune/api/shared/clock"
@@ -72,10 +72,10 @@ func (s *resendStub) notifier() ports.AlertNotifier {
 func TestEmailNotifier_PostsTheAlertToResendAsOneEmail(t *testing.T) {
 	stub := newResendStub(t, http.StatusOK, `{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}`)
 
-	err := stub.notifier().Notify(t.Context(), domain.Alert{
+	err := stub.notifier().Notify(t.Context(), core.Alert{
 		Title:    "altune dependency down",
 		Message:  "dependencies down: db",
-		Severity: domain.SeverityWatch,
+		Severity: core.SeverityWatch,
 	})
 	if err != nil {
 		t.Fatalf("Notify = %v, want nil", err)
@@ -106,18 +106,18 @@ func TestEmailNotifier_PostsTheAlertToResendAsOneEmail(t *testing.T) {
 
 func TestEmailNotifier_NamesEachSeverityInWords(t *testing.T) {
 	cases := []struct {
-		severity domain.Severity
+		severity core.Severity
 		want     string
 	}{
-		{severity: domain.SeverityActNow, want: "m\n\nSeverity: fix"},
-		{severity: domain.SeverityRecord, want: "m\n\nSeverity: log"},
-		{severity: domain.SeverityWatch, want: "m\n\nSeverity: signal"},
-		{severity: domain.Severity(7), want: "m\n\nSeverity: unknown (7)"},
+		{severity: core.SeverityActNow, want: "m\n\nSeverity: fix"},
+		{severity: core.SeverityRecord, want: "m\n\nSeverity: log"},
+		{severity: core.SeverityWatch, want: "m\n\nSeverity: signal"},
+		{severity: core.Severity(7), want: "m\n\nSeverity: unknown (7)"},
 	}
 	for _, tc := range cases {
 		stub := newResendStub(t, http.StatusOK, `{}`)
 
-		if err := stub.notifier().Notify(t.Context(), domain.Alert{Title: "t", Message: "m", Severity: tc.severity}); err != nil {
+		if err := stub.notifier().Notify(t.Context(), core.Alert{Title: "t", Message: "m", Severity: tc.severity}); err != nil {
 			t.Fatalf("Notify = %v, want nil", err)
 		}
 		if got := stub.sent[0].body["text"]; got != tc.want {
@@ -168,7 +168,7 @@ func TestEmailNotifier_ARejectionNamesResendsReasonWithoutTheKey(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			stub := newResendStub(t, tc.status, tc.reply)
 
-			err := stub.notifier().Notify(t.Context(), domain.Alert{Title: "t", Message: "m"})
+			err := stub.notifier().Notify(t.Context(), core.Alert{Title: "t", Message: "m"})
 
 			if err == nil {
 				t.Fatalf("Notify on %d = nil, want an error", tc.status)
@@ -186,7 +186,7 @@ func TestEmailNotifier_ARejectionNamesResendsReasonWithoutTheKey(t *testing.T) {
 func TestEmailNotifier_ARejectionReadsWholeWhenTheKeyIsEmpty(t *testing.T) {
 	stub := newResendStub(t, http.StatusUnauthorized, `{"name":"missing_api_key","message":"Missing API key in the authorization header"}`)
 
-	err := notifier.NewEmailNotifier("", "ops@example.com", stub).Notify(t.Context(), domain.Alert{})
+	err := notifier.NewEmailNotifier("", "ops@example.com", stub).Notify(t.Context(), core.Alert{})
 
 	want := "send alert email: status 401: missing_api_key: Missing API key in the authorization header"
 	if err == nil || err.Error() != want {
@@ -198,7 +198,7 @@ func TestEmailNotifier_AnyTwoHundredStatusIsADelivery(t *testing.T) {
 	for _, status := range []int{http.StatusOK, http.StatusAccepted, 299} {
 		stub := newResendStub(t, status, "")
 
-		if err := stub.notifier().Notify(t.Context(), domain.Alert{}); err != nil {
+		if err := stub.notifier().Notify(t.Context(), core.Alert{}); err != nil {
 			t.Errorf("Notify on %d = %v, want nil", status, err)
 		}
 	}
@@ -208,7 +208,7 @@ func TestEmailNotifier_AnOverlongRejectionIsCutBeforeItIsRead(t *testing.T) {
 	reply := `{"name":"validation_error","message":"` + strings.Repeat("x", 8<<10) + `"}`
 	stub := newResendStub(t, http.StatusUnprocessableEntity, reply)
 
-	err := stub.notifier().Notify(t.Context(), domain.Alert{})
+	err := stub.notifier().Notify(t.Context(), core.Alert{})
 
 	if err == nil || err.Error() != "send alert email: status 422" {
 		t.Errorf("error = %v, want the bare status once the reply is cut", err)
@@ -220,7 +220,7 @@ func TestEmailNotifier_AnUnreachableResendFailsWithoutTheKey(t *testing.T) {
 		return nil, errors.New("dial tcp: connection refused")
 	})
 
-	err := notifier.NewEmailNotifier(testResendKey, "ops@example.com", failing).Notify(t.Context(), domain.Alert{})
+	err := notifier.NewEmailNotifier(testResendKey, "ops@example.com", failing).Notify(t.Context(), core.Alert{})
 
 	if err == nil {
 		t.Fatal("Notify with no connection = nil, want an error")
@@ -241,7 +241,7 @@ func TestEmailNotifier_GivesUpOnAResendThatNeverAnswersAfterTenSeconds(t *testin
 		})
 		start := clock.Now()
 
-		err := notifier.NewEmailNotifier(testResendKey, "ops@example.com", hanging).Notify(t.Context(), domain.Alert{})
+		err := notifier.NewEmailNotifier(testResendKey, "ops@example.com", hanging).Notify(t.Context(), core.Alert{})
 
 		if err == nil {
 			t.Fatal("Notify against a silent Resend = nil, want an error")
@@ -255,7 +255,7 @@ func TestEmailNotifier_GivesUpOnAResendThatNeverAnswersAfterTenSeconds(t *testin
 func TestEmailNotifier_RetriesOfOneFiringShareAnIdempotencyKeyAndANewFiringGetsANewOne(t *testing.T) {
 	stub := newResendStub(t, http.StatusOK, `{}`)
 	firedAt := time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)
-	sends := []domain.Alert{
+	sends := []core.Alert{
 		{Key: "dependency_down", FiredAt: firedAt, Message: "dependencies down: db"},
 		{Key: "dependency_down", FiredAt: firedAt, Message: "dependencies down: db"},
 		{Key: "dependency_down", FiredAt: firedAt.In(time.FixedZone("CET", 3600)), Message: "dependencies down: db"},
@@ -290,7 +290,7 @@ func TestEmailNotifier_RetriesOfOneFiringShareAnIdempotencyKeyAndANewFiringGetsA
 }
 
 func TestEmailNotifier_AnAlertThatNamesNoFiringSendsNoIdempotencyKey(t *testing.T) {
-	cases := map[string]domain.Alert{
+	cases := map[string]core.Alert{
 		"no condition key": {FiredAt: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)},
 		"no firing time":   {Key: "dependency_down"},
 	}

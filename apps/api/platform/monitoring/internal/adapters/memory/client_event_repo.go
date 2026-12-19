@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -18,7 +18,7 @@ type eventKey struct {
 
 type ClientEventRepo struct {
 	mu         sync.Mutex
-	rows       []domain.ClientEvent
+	rows       []core.ClientEvent
 	seen       map[eventKey]struct{}
 	identities map[ids.UserId]struct{}
 }
@@ -27,7 +27,7 @@ func NewClientEventRepo() *ClientEventRepo {
 	return &ClientEventRepo{seen: map[eventKey]struct{}{}, identities: map[ids.UserId]struct{}{}}
 }
 
-func (r *ClientEventRepo) Append(_ context.Context, events ...domain.ClientEvent) error {
+func (r *ClientEventRepo) Append(_ context.Context, events ...core.ClientEvent) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, event := range events {
@@ -38,7 +38,7 @@ func (r *ClientEventRepo) Append(_ context.Context, events ...domain.ClientEvent
 	return nil
 }
 
-func (r *ClientEventRepo) firstSighting(event domain.ClientEvent) bool {
+func (r *ClientEventRepo) firstSighting(event core.ClientEvent) bool {
 	key := eventKey{user: event.UserId, eventID: string(event.EventId)}
 	if _, dup := r.seen[key]; dup {
 		return false
@@ -50,8 +50,8 @@ func (r *ClientEventRepo) firstSighting(event domain.ClientEvent) bool {
 func (r *ClientEventRepo) Prune(_ context.Context, now time.Time) (int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	cutoff := now.UTC().Add(-domain.ClientEventRetention)
-	return r.deleteWhere(func(e domain.ClientEvent) bool { return e.OccurredAt.UTC().Before(cutoff) }), nil
+	cutoff := now.UTC().Add(-core.ClientEventRetention)
+	return r.deleteWhere(func(e core.ClientEvent) bool { return e.OccurredAt.UTC().Before(cutoff) }), nil
 }
 
 func (r *ClientEventRepo) EraseRowsOfDeletedIdentities(context.Context) (int64, error) {
@@ -61,7 +61,7 @@ func (r *ClientEventRepo) EraseRowsOfDeletedIdentities(context.Context) (int64, 
 		return 0, nil
 	}
 	system := ids.SystemUserId()
-	return r.deleteWhere(func(e domain.ClientEvent) bool {
+	return r.deleteWhere(func(e core.ClientEvent) bool {
 		_, alive := r.identities[e.UserId]
 		return e.UserId != system && !alive
 	}), nil
@@ -85,7 +85,7 @@ func (r *ClientEventRepo) Count(user ids.UserId) int {
 	return n
 }
 
-func (r *ClientEventRepo) deleteWhere(drop func(domain.ClientEvent) bool) int64 {
+func (r *ClientEventRepo) deleteWhere(drop func(core.ClientEvent) bool) int64 {
 	kept := r.rows[:0]
 	var removed int64
 	for _, e := range r.rows {

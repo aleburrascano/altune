@@ -1,22 +1,22 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"context"
 	"net/http"
 	"time"
 )
 
 type (
-	DepStatus        = domain.DepStatus
-	DependencyDetail = domain.DependencyDetail
-	DependencyHealth = domain.DependencyHealth
+	DepStatus        = core.DepStatus
+	DependencyDetail = core.DependencyDetail
+	DependencyHealth = core.DependencyHealth
 )
 
 const (
-	DepUp            = domain.DepUp
-	DepNotConfigured = domain.DepNotConfigured
-	DepDown          = domain.DepDown
+	DepUp            = core.DepUp
+	DepNotConfigured = core.DepNotConfigured
+	DepDown          = core.DepDown
 )
 
 const (
