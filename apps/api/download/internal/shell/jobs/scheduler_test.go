@@ -1046,6 +1046,7 @@ func TestBackgroundScheduler_RuntimeKillSwitchTogglesAdmission(t *testing.T) {
 
 		toggled := killSwitchRun{scheduler: scheduler, acquirer: acq, user: user}
 		toggled.runOneJobWhileEnabled(t)
+		awaitIdle(t, scheduler, time.Sleep)
 		scheduler.Pause()
 		paused := toggled.requireAdmissionRefused(t)
 		scheduler.Resume()
@@ -1069,7 +1070,6 @@ func (k killSwitchRun) runOneJobWhileEnabled(t *testing.T) {
 		t.Fatal("Status().Paused = true before any Pause, want false")
 	}
 	close(k.acquirer.release)
-	awaitIdle(t, k.scheduler, time.Sleep)
 }
 
 func (k killSwitchRun) requireAdmissionRefused(t *testing.T) ids.TrackId {
@@ -1462,15 +1462,12 @@ func (a outcomeAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) er
 
 func (outcomeAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
 
-func finishJobs(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, count int) {
+func finishOneJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, sleep func(time.Duration)) {
 	t.Helper()
-	userId := ids.NewUserId(ids.Real())
-	for range count {
-		if outcome, err := s.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("schedule: %v, %v", outcome, err)
-		}
-		awaitIdle(t, s, time.Sleep)
+	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
+	awaitIdle(t, s, sleep)
 }
 
 func newOutcomeScheduler(t *testing.T, err error) *jobs.BackgroundAcquisitionScheduler {
@@ -1483,9 +1480,11 @@ func newOutcomeScheduler(t *testing.T, err error) *jobs.BackgroundAcquisitionSch
 func TestAcquisitionStatus_Counts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		succeeding := newOutcomeScheduler(t, nil)
-		finishJobs(t, succeeding, 5)
+		for range 5 {
+			finishOneJob(t, succeeding, time.Sleep)
+		}
 		failing := newOutcomeScheduler(t, errors.New("yt-dlp exited 1"))
-		finishJobs(t, failing, 1)
+		finishOneJob(t, failing, time.Sleep)
 
 		if got := succeeding.Status(t.Context()); got.Succeeded != 5 || got.Failed != 0 || len(got.Recent) != 5 {
 			t.Errorf("succeeding scheduler status = succeeded %d, failed %d, recent %d, want 5, 0, 5", got.Succeeded, got.Failed, len(got.Recent))
@@ -1503,7 +1502,9 @@ func TestAcquisitionStatus_Counts(t *testing.T) {
 func TestAcquisitionStatus_RecentBounded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newOutcomeScheduler(t, errors.New("boom"))
-		finishJobs(t, s, jobs.RecentJobCap+10)
+		for range jobs.RecentJobCap + 10 {
+			finishOneJob(t, s, time.Sleep)
+		}
 
 		if got := len(s.Status(t.Context()).Recent); got != jobs.RecentJobCap {
 			t.Errorf("recent = %d, want capped at %d", got, jobs.RecentJobCap)
@@ -1514,7 +1515,7 @@ func TestAcquisitionStatus_RecentBounded(t *testing.T) {
 func TestAcquisitionStatus_SnapshotIsACopy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newOutcomeScheduler(t, errors.New("boom"))
-		finishJobs(t, s, 1)
+		finishOneJob(t, s, time.Sleep)
 		snap := s.Status(t.Context())
 		reason := snap.Recent[0].Reason
 		snap.Recent[0].Reason = "mutated"
