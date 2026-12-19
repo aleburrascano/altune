@@ -1,6 +1,7 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -184,5 +185,16 @@ extension AlbumSaverTests {
 
         let firstSent = await added().filter { $0.title == "Song t1" }.count
         #expect(firstSent == 1)
+    }
+
+    @Test("the album buttons say play or play all, and save all or saving")
+    func titles() {
+        #expect(SaveAll.playTitle(playable: 0) == Strings.Library.Track.Play.action)
+        #expect(SaveAll.playTitle(playable: 3) == Strings.Search.Album.PlayAll.action(count: 3))
+        #expect(
+            SaveAll.saveAllTitle(isSaving: true, unsaved: 3) == Strings.Search.Save.Saving.status)
+        #expect(
+            SaveAll.saveAllTitle(isSaving: false, unsaved: 3)
+                == Strings.Search.Album.SaveAll.action(count: 3))
     }
 }

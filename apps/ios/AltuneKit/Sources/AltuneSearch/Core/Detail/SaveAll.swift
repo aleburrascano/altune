@@ -21,4 +21,16 @@ public enum SaveAll {
     package static func unsaved(_ tracks: [Hit]) -> [Hit] {
         tracks.filter { $0.kind == .track && $0.ownership == nil }
     }
+
+    package static func playTitle(playable: Int) -> String {
+        playable == 0
+            ? Strings.Library.Track.Play.action
+            : Strings.Search.Album.PlayAll.action(count: playable)
+    }
+
+    package static func saveAllTitle(isSaving: Bool, unsaved: Int) -> String {
+        isSaving
+            ? Strings.Search.Save.Saving.status
+            : Strings.Search.Album.SaveAll.action(count: unsaved)
+    }
 }

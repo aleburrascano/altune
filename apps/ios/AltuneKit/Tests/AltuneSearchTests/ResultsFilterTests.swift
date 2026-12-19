@@ -29,4 +29,15 @@ struct ResultsFilterTests {
     func chips(hasUnreleased: Bool, selected: ResultsFilter, chips: [ResultsFilter]) {
         #expect(ResultsFilter.chips(hasUnreleased: hasUnreleased, selected: selected) == chips)
     }
+
+    @Test("the results preview the first three unreleased songs and say when there are more")
+    func unreleasedPreview() {
+        let songs = (1...4).map {
+            UnreleasedHit(identityKey: IdentityKey("u\($0)"), title: "U\($0)")
+        }
+
+        #expect(ResultsFilter.unreleasedPreview(of: songs) == Array(songs.prefix(3)))
+        #expect(ResultsFilter.hasMoreUnreleased(than: songs))
+        #expect(!ResultsFilter.hasMoreUnreleased(than: Array(songs.prefix(3))))
+    }
 }

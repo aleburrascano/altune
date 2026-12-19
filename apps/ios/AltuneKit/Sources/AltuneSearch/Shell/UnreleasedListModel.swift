@@ -41,7 +41,7 @@ public final class UnreleasedListModel {
     public var view: UnreleasedListView {
         UnreleasedListView(
             list: list, rows: rows, failure: failure, isAsking: isLoading, emptyText: emptyText,
-            isBudgetSpent: pendingPolls >= UnreleasedQuery.maximumPendingPolls)
+            follow: follow)
     }
 
     public var rows: [UnreleasedRowValue] {
@@ -60,12 +60,16 @@ public final class UnreleasedListModel {
         list?.isPending == true
     }
 
+    private var follow: PendingFollow {
+        PendingFollow(isPending: isPending, polls: pendingPolls)
+    }
+
     public var isBudgetSpent: Bool {
-        isPending && pendingPolls >= UnreleasedQuery.maximumPendingPolls
+        follow == .budgetSpent
     }
 
     public var isStillFinding: Bool {
-        isPending && !isBudgetSpent
+        follow == .finding
     }
 
     public var emptyText: String {

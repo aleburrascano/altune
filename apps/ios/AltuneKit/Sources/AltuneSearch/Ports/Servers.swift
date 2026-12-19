@@ -15,12 +15,6 @@ public enum FavoriteAddOutcome: Equatable, Sendable {
     case full
 }
 
-public enum RetryOutcome: Equatable, Sendable {
-    case started
-    case notFailed
-    case gone
-}
-
 public protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
     func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion]

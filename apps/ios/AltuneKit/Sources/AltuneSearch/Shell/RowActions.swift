@@ -77,7 +77,7 @@ public final class RowActions {
         let failure = await marks.fetch()
         errors.set(
             .favoriteList,
-            failure.flatMap { Self.message($0, Strings.Favorites.Load.failed(reason:)) })
+            failure.flatMap { FailureMessage.text($0, Strings.Favorites.Load.failed(reason:)) })
     }
 
     public func toggleFavorite(_ hit: Hit) async {
@@ -87,7 +87,7 @@ public final class RowActions {
         if !marks.isLoaded, let failure = await marks.fetch() {
             errors.set(
                 .favorite(key),
-                Self.message(failure) {
+                FailureMessage.text(failure) {
                     Strings.Search.Favorite.Item.failed(title: hit.title, reason: $0)
                 })
             return
@@ -109,7 +109,7 @@ public final class RowActions {
             adding ? marks.showRemoved(key) : marks.showAdded(key)
             errors.set(
                 .favorite(key),
-                Self.message(error) {
+                FailureMessage.text(error) {
                     adding
                         ? Strings.Search.Favorite.Item.failed(title: hit.title, reason: $0)
                         : Strings.Search.Favorite.Remove.failed(title: hit.title, reason: $0)
@@ -131,7 +131,7 @@ public final class RowActions {
                 signals.retryRequested(ownership.trackID)
                 errors.set(
                     .save(key),
-                    Self.message(try await library.retryDownload(trackID: ownership.trackID)))
+                    try await library.retryDownload(trackID: ownership.trackID).message)
             } else {
                 let saved = try await addTrack(hit, key: key)
                 signals.trackCreated(key, saved.id)
@@ -142,8 +142,8 @@ public final class RowActions {
             errors.set(
                 .save(key),
                 retrying
-                    ? Self.message(error, Strings.Search.Save.Retry.failed(reason:))
-                    : Self.message(error, Strings.Search.Save.failed(reason:)))
+                    ? FailureMessage.text(error, Strings.Search.Save.Retry.failed(reason:))
+                    : FailureMessage.text(error, Strings.Search.Save.failed(reason:)))
         }
         var unread: RequestFailure?
         if let onLibraryChange { unread = await onLibraryChange(hit) }
@@ -151,7 +151,8 @@ public final class RowActions {
         if let unread, errors.message(for: .save(key)) == nil {
             unreadSaves.insert(key)
             errors.set(
-                .save(key), Self.message(unread, Strings.Search.Save.Refresh.failed(reason:)))
+                .save(key), FailureMessage.text(unread, Strings.Search.Save.Refresh.failed(reason:))
+            )
         }
         if added { signals.rowShowsAdded(key) }
     }
@@ -194,22 +195,5 @@ public final class RowActions {
         guard !tracks.isEmpty else { return }
         let origin = originID()
         notice = playback.play(.library(tracks: tracks.map { $0.found(in: origin) })).notice
-    }
-
-    private static func message(_ outcome: RetryOutcome) -> String? {
-        switch outcome {
-        case .started:
-            return nil
-        case .notFailed:
-            return Strings.Download.Retry.NotFailed.failed
-        case .gone:
-            return Strings.Download.Retry.Gone.failed
-        }
-    }
-
-    private static func message(
-        _ failure: RequestFailure, _ failed: (String) -> String
-    ) -> String? {
-        failure == .cancelled ? nil : failed(failure.reason)
     }
 }

@@ -15,7 +15,7 @@ public struct UnreleasedListView: Equatable, Sendable {
         failure: String?,
         isAsking: Bool,
         emptyText: String,
-        isBudgetSpent: Bool
+        follow: PendingFollow
     ) {
         self.failure = failure
         guard let list else {
@@ -39,7 +39,7 @@ public struct UnreleasedListView: Equatable, Sendable {
         count = Strings.Library.Tracks.count(count: rows.count)
         self.emptyText = rows.isEmpty && !list.isPending ? emptyText : nil
         self.rows = rows
-        isStillFinding = list.isPending && !isBudgetSpent
-        self.isBudgetSpent = list.isPending && isBudgetSpent
+        isStillFinding = follow == .finding
+        isBudgetSpent = follow == .budgetSpent
     }
 }

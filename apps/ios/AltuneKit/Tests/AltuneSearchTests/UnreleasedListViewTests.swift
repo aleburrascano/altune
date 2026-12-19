@@ -10,11 +10,11 @@ struct UnreleasedListViewTests {
         rows: [UnreleasedRowValue] = [],
         failure: String? = nil,
         isAsking: Bool = false,
-        isBudgetSpent: Bool = false
+        follow: PendingFollow = .done
     ) -> UnreleasedListView {
         UnreleasedListView(
             list: list, rows: rows, failure: failure, isAsking: isAsking, emptyText: "None.",
-            isBudgetSpent: isBudgetSpent)
+            follow: follow)
     }
 
     @Test("before any list, it loads, unless the first read failed")
@@ -46,12 +46,10 @@ struct UnreleasedListViewTests {
     func pending() {
         let pending = UnreleasedList(items: [], isPending: true)
 
-        #expect(view(pending).isStillFinding)
-        #expect(view(pending).emptyText == nil)
-        #expect(view(pending, isBudgetSpent: true).isBudgetSpent)
-        #expect(!view(pending, isBudgetSpent: true).isStillFinding)
-        #expect(
-            !view(UnreleasedList(items: [], isPending: false), isBudgetSpent: true).isBudgetSpent)
+        #expect(view(pending, follow: .finding).isStillFinding)
+        #expect(view(pending, follow: .finding).emptyText == nil)
+        #expect(view(pending, follow: .budgetSpent).isBudgetSpent)
+        #expect(!view(pending, follow: .budgetSpent).isStillFinding)
     }
 
     @Test("a list with songs shows them, counts them, and shows loading while asked again")

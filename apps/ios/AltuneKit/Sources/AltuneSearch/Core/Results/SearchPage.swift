@@ -34,3 +34,9 @@ public struct SearchPage: Equatable, Sendable {
         self.results = results
     }
 }
+
+extension SearchPage {
+    package var plainResults: [Hit] {
+        sections.isEmpty && topResult == nil ? results : []
+    }
+}

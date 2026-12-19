@@ -1,5 +1,4 @@
 import AltuneShared
-import AltuneStrings
 import Observation
 
 @MainActor
@@ -42,15 +41,11 @@ public final class AlbumDetailModel {
     }
 
     public var playTitle: String {
-        playable.isEmpty
-            ? Strings.Library.Track.Play.action
-            : Strings.Search.Album.PlayAll.action(count: playable.count)
+        SaveAll.playTitle(playable: playable.count)
     }
 
     public var saveAllTitle: String {
-        saver.isSaving
-            ? Strings.Search.Save.Saving.status
-            : Strings.Search.Album.SaveAll.action(count: unsavedTracks.count)
+        SaveAll.saveAllTitle(isSaving: saver.isSaving, unsaved: unsavedTracks.count)
     }
 
     public var playable: [PlayTrack] {

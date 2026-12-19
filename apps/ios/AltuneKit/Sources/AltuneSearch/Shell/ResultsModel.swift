@@ -5,11 +5,7 @@ import Observation
 @MainActor
 @Observable
 public final class ResultsModel {
-    public enum MorePages: Equatable, Sendable {
-        case idle
-        case loading
-        case failed(String)
-    }
+    public typealias MorePages = AltuneSearch.MorePages
 
     public let query: String
     package private(set) var pages: Load<[SearchPage]> = .loading
@@ -78,8 +74,7 @@ public final class ResultsModel {
     }
 
     public var plainResults: [Hit] {
-        guard let page = firstPage, page.sections.isEmpty, page.topResult == nil else { return [] }
-        return page.results
+        firstPage?.plainResults ?? []
     }
 
     public var showsLoadMore: Bool {
@@ -87,19 +82,15 @@ public final class ResultsModel {
     }
 
     public var loadMoreTitle: String {
-        switch morePages {
-        case .loading: Strings.Search.LoadMore.Loading.status
-        case .failed: Strings.Search.LoadMore.Retry.action
-        case .idle: Strings.Library.LoadMore.action
-        }
+        morePages.title
     }
 
     public var unreleasedPreview: [UnreleasedHit] {
-        Array((unreleased.value ?? []).prefix(ResultsFilter.unreleasedPreviewCount))
+        ResultsFilter.unreleasedPreview(of: unreleased.value ?? [])
     }
 
     public var hasMoreUnreleased: Bool {
-        (unreleased.value ?? []).count > ResultsFilter.unreleasedPreviewCount
+        ResultsFilter.hasMoreUnreleased(than: unreleased.value ?? [])
     }
 
     public func pick(_ hit: Hit) -> ResultPick {
