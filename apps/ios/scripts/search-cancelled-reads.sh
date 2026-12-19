@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled or .failed on any type (Load.failed(error) too), reads .isCancelled on anything but Task, catches one failure case, names a RequestFailure case or compares a failure's reason, sets state in an onCancel handler, or when Task.isCancelled is true (in an if, bracketed or not, or compared with true or false, or in the else of a guard or if on !Task.isCancelled, on one line or several), names CancellationError, judges a failure by its text through String(describing:) or localizedDescription, or keeps Task.isCancelled in a let or var to test later. Words from Strings and Task.isCancelled pass. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled or .failed on any type (Load.failed(error) too), reads .isCancelled on anything but Task, catches one failure case, names a RequestFailure case or compares a failure's reason, sets state in an onCancel handler (by = or by a mutating call such as removeAll or append), or when Task.isCancelled is true (in an if, bracketed or not, or compared with true or false, or in the else of a guard or if on !Task.isCancelled, on one line or several), names CancellationError, judges a failure by its text through String(describing:) or localizedDescription, or keeps Task.isCancelled in a let or var to test later. Words from Strings and Task.isCancelled pass. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -14,7 +14,7 @@ program=$(cat <<'AWK'
 {
   line = $0
   if (cancelling) {
-    if (line ~ /(^|[^=!<>])=([^=]|$)/) printf "%d:%s\n", FNR, $0
+    if (line ~ /(^|[^=!<>])=([^=]|$)/ || line ~ /[.](append|insert|remove|removeAll|removeFirst|removeLast|popLast|popFirst|removeValue|updateValue|formUnion|formIntersection|subtract|sort|reverse|shuffle|merge|swapAt)[ \t]*[({]/) printf "%d:%s\n", FNR, $0
     cancelOpen = line
     cancelClose = line
     cancelDepth += gsub(/[{]/, "{", cancelOpen) - gsub(/[}]/, "}", cancelClose)
@@ -25,7 +25,7 @@ program=$(cat <<'AWK'
     cancelOpen = cancelText
     cancelClose = cancelText
     cancelDepth = gsub(/[{]/, "{", cancelOpen) - gsub(/[}]/, "}", cancelClose)
-    if (cancelText ~ /(^|[^=!<>])=([^=]|$)/) printf "%d:%s\n", FNR, $0
+    if (cancelText ~ /(^|[^=!<>])=([^=]|$)/ || cancelText ~ /[.](append|insert|remove|removeAll|removeFirst|removeLast|popLast|popFirst|removeValue|updateValue|formUnion|formIntersection|subtract|sort|reverse|shuffle|merge|swapAt)[ \t]*[({]/) printf "%d:%s\n", FNR, $0
     if (cancelDepth > 0) cancelling = 1
   }
   if (inside) {

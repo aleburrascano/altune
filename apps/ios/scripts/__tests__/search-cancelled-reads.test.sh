@@ -70,6 +70,12 @@ run
 expect 1 "setting state in an onCancel over several lines fails"
 expect_out "Bad.swift:6"
 rm "$DIR/Bad.swift"
+printf '%s\n' 'final class Bad {' '    func f() async {' '        await withTaskCancellationHandler {' '            await run()' '        } onCancel: {' '            Task { @MainActor [weak self] in self?.line.removeAll() }' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "a mutating call in an onCancel over several lines fails"
+expect_out "Bad.swift:6"
+rm "$DIR/Bad.swift"
+plant 'await withTaskCancellationHandler { await run() } onCancel: { waiters.append(place) }' "a mutating call in a one-line onCancel fails"
 
 printf '%s\n' 'final class Clean2 {' '    func f() async {' '        await withTaskCancellationHandler {' '            await run()' '        } onCancel: {' '            Task { @MainActor [weak self] in self?.leave(place) }' '        }' '    }' '}' >"$DIR/Clean2.swift"
 run
