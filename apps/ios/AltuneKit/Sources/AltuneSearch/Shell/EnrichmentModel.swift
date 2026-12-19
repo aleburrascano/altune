@@ -18,7 +18,10 @@ public final class EnrichmentModel {
 
     public func load(for hit: Hit) async {
         guard let lookup = EnrichmentLookup(hit: hit) else { return }
-        await reads.run { await read(lookup, about: hit.sources.first?.reference) }
+        await reads.run {
+            await read(lookup, about: hit.sources.first?.reference)
+            return ReadEnded()
+        }
     }
 
     private func read(_ lookup: EnrichmentLookup, about: String?) async {

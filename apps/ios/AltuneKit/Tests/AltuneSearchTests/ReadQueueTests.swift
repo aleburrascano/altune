@@ -1,0 +1,81 @@
+import AltuneSearch
+import AltuneShared
+import AltuneTestSupport
+import Observation
+import Testing
+
+@MainActor
+@Observable
+private final class Steps {
+    var taken: [String] = []
+}
+
+@MainActor
+@Suite("A read waiting for its turn leaves the line when cancelled", .timeLimit(.minutes(1)))
+struct ReadQueueTests {
+    @Test("a cancelled waiter leaves without reading, and the reads after it still run in order")
+    func cancelledWaiterLeaves() async throws {
+        let queue = ReadQueue()
+        let gate = Gate()
+        let steps = Steps()
+        let held = Task {
+            await queue.run { () -> RequestFailure? in
+                steps.taken.append("started")
+                await gate.passEvenIfCancelled()
+                steps.taken.append("held")
+                return nil
+            }
+        }
+        try await eventually { steps.taken == ["started"] }
+        let cancelled = Task {
+            await queue.run { () -> RequestFailure? in
+                steps.taken.append("cancelled")
+                return nil
+            }
+        }
+        try await eventually { queue.waiting == 1 }
+        let after = Task {
+            await queue.run { () -> RequestFailure? in
+                steps.taken.append("after")
+                return nil
+            }
+        }
+        try await eventually { queue.waiting == 2 }
+
+        cancelled.cancel()
+        try await eventually { queue.waiting == 1 }
+        await ended(cancelled)
+        await gate.open()
+        await ended(held)
+        await ended(after)
+
+        #expect(steps.taken == ["started", "held", "after"])
+    }
+
+    @Test("a cancelled waiter is told its read was cancelled")
+    func cancelledWaiterHearsCancelled() async throws {
+        let queue = ReadQueue()
+        let gate = Gate()
+        let steps = Steps()
+        let held = Task {
+            await queue.run { () -> RequestFailure? in
+                steps.taken.append("started")
+                await gate.passEvenIfCancelled()
+                return nil
+            }
+        }
+        try await eventually { steps.taken == ["started"] }
+        let waiting = Task { () -> RequestFailure? in
+            await queue.run { () -> RequestFailure? in nil }
+        }
+        try await eventually { queue.waiting == 1 }
+
+        waiting.cancel()
+        try await eventually { queue.waiting == 0 }
+        let answer = await ended(waiting)
+        await gate.open()
+        await ended(held)
+
+        #expect(answer == .some(.some(.cancelled)))
+    }
+}

@@ -50,7 +50,10 @@ public final class FavoritesModel {
     }
 
     private func fetch() async {
-        await marks.read { answer in show(answer) }
+        await marks.read { answer in
+            show(answer)
+            return ReadEnded()
+        }
     }
 
     private func show(_ answer: Result<FavoriteList, RequestFailure>) {

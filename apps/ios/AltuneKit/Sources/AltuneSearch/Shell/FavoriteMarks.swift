@@ -65,17 +65,22 @@ final class FavoriteMarks {
         reads.waiting
     }
 
-    func read<Outcome>(
+    @discardableResult
+    func read<Outcome: SkippedRead>(
         _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
     ) async -> Outcome {
-        await reads.run {
-            let asked = order.ask()
-            let answer = await listOnce()
-            if case .success(let list) = answer {
-                keys = order.shown(listed: Set(list.entries.map(\.key)), over: keys, asked: asked)
-            }
-            return use(answer)
+        await reads.run { await readOnce(use) }
+    }
+
+    private func readOnce<Outcome>(
+        _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
+    ) async -> Outcome {
+        let asked = order.ask()
+        let answer = await listOnce()
+        if case .success(let list) = answer {
+            keys = order.shown(listed: Set(list.entries.map(\.key)), over: keys, asked: asked)
         }
+        return use(answer)
     }
 
     func fetch() async -> RequestFailure? {

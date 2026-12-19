@@ -6,23 +6,51 @@ package final class ReadQueue {
     package private(set) var waiting = 0
 
     @ObservationIgnored private var isReading = false
-    @ObservationIgnored private var turns: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var line: [Int] = []
+    @ObservationIgnored private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
+    @ObservationIgnored private var issued = 0
 
     package nonisolated init() {}
 
-    package func run<Result>(_ read: () async -> Result) async -> Result {
-        if isReading {
-            waiting += 1
-            await withCheckedContinuation { turns.append($0) }
-            waiting -= 1
+    @discardableResult
+    package func run<Result: SkippedRead>(_ read: () async -> Result) async -> Result {
+        guard await turn() else { return .skipped }
+        defer { pass() }
+        return await read()
+    }
+
+    private func turn() async -> Bool {
+        guard isReading else {
+            isReading = true
+            return true
         }
-        isReading = true
-        let result = await read()
-        if turns.isEmpty {
-            isReading = false
-        } else {
-            turns.removeFirst().resume()
+        issued += 1
+        let place = issued
+        waiting += 1
+        defer { waiting -= 1 }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                line.append(place)
+                waiters[place] = continuation
+                if Task.isCancelled { leave(place) }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.leave(place) }
         }
-        return result
+    }
+
+    private func leave(_ place: Int) {
+        waiters.removeValue(forKey: place)?.resume(returning: false)
+    }
+
+    private func pass() {
+        while let next = line.first {
+            line.removeFirst()
+            if let waiter = waiters.removeValue(forKey: next) {
+                waiter.resume(returning: true)
+                return
+            }
+        }
+        isReading = false
     }
 }

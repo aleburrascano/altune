@@ -122,7 +122,10 @@ public final class ResultsModel {
     public func loadMore() async {
         guard morePages.canLoad, NextPage.after(loadedPages) != nil else { return }
         morePages = .loading
-        await pageReads.run { await readNextPage() }
+        await pageReads.run {
+            await readNextPage()
+            return ReadEnded()
+        }
     }
 
     private func readNextPage() async {
