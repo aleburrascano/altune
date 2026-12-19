@@ -197,12 +197,12 @@ opened_files() {
 with_link_targets() {
   local i
   awk -F '\t' '
-    NR == FNR { target[$1] = $2; next }
+    input == "links" { target[$1] = $2; next }
     { print }
     {
       for (link in target)
         if ($2 == link || index($2, link "/") == 1) print $1 "\t" target[link] substr($2, length(link) + 1)
-    }' <(for i in "${!links[@]}"; do printf '%s\t%s\n' "${links[$i]}" "${link_targets[$i]}"; done) -
+    }' input=links <(for i in "${!links[@]}"; do printf '%s\t%s\n' "${links[$i]}" "${link_targets[$i]}"; done) input=reads -
 }
 
 new_package=a_package_added_later

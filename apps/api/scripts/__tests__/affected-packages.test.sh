@@ -215,6 +215,9 @@ out=$(verify_log alone through-a-foreign-link $'open ../intest/testdata/in.json\
 grep -qF "$mod/alone opened apps/api/base/testdata/in.json" <<<"$out" || { echo "FAIL --verify names the target of the link: $out"; fail=1; }
 out=$(verify_log alone borrower $'open ../base/testdata/in.json\n') && { echo "FAIL a reader of another package's testdata must be named: $out"; fail=1; }
 grep -qF "$mod/alone opened apps/api/base/testdata/in.json" <<<"$out" || { echo "FAIL --verify names the reader of another package's testdata: $out"; fail=1; }
+g rm -qf apps/api/top/testdata/linked.json apps/api/intest/testdata
+out=$(verify_log alone no-link-in-git $'open ../base/testdata/in.json\n') && { echo "FAIL a read that nothing names must fail in a repo without a link too: $out"; fail=1; }
+grep -qF "$mod/alone opened apps/api/base/testdata/in.json" <<<"$out" || { echo "FAIL --verify names that read: $out"; fail=1; }
 
 mkdir -p "$work/other/somewhere/apps/api/alone"
 printf 'open a.go\n' >"$work/other/somewhere/apps/api/alone/reads"
