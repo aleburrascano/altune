@@ -14,6 +14,7 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/platform/outbound/outboundtest"
 	"altune/api/shared/clock"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -714,13 +715,18 @@ func newJourneyOn(t *testing.T, db ports.Database, cfg download.Settings) *journ
 	j := &journey{library: memory.NewLibrary(), audio: memory.NewAudioStore(), user: ids.NewUserId(ids.Real())}
 	deps := offlineDeps(cfg, fixtureTiers())
 	deps.Library, deps.AudioStore, deps.Database = j.library, j.audio, db
+	j.start(t, deps)
+	return j
+}
+
+func (j *journey) start(t *testing.T, deps download.Deps) {
+	t.Helper()
 	module, err := download.New(t.Context(), deps)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
 	j.module = module
-	return j
 }
 
 func (j *journey) seed(status core.TrackStatus) ids.TrackId {
@@ -893,6 +899,109 @@ func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInP
 	stored, err := evidence.NewCodec().Decode(got.Evidence)
 	if err != nil || !stored.Grade.Beats(core.GradeF) {
 		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
+	}
+}
+
+type libraryHoldingItsCommit struct {
+	*memory.Library
+	reached chan string
+}
+
+func (l libraryHoldingItsCommit) Complete(ctx context.Context, _ core.TrackClaim, c core.Completion) error {
+	l.reached <- c.AudioRef
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+type orphanQueue struct{ recorded chan core.OrphanedAudio }
+
+func (q orphanQueue) RecordOrphanedAudio(_ context.Context, orphan core.OrphanedAudio) error {
+	q.recorded <- orphan
+	return nil
+}
+
+type heldJourney struct {
+	*journey
+	commits chan string
+	sweep   orphanQueue
+	clock   *clocktest.Manual
+}
+
+func newHeldJourney(t *testing.T) *heldJourney {
+	t.Helper()
+	h := &heldJourney{
+		journey: &journey{library: memory.NewLibrary(), audio: memory.NewAudioStore(), user: ids.NewUserId(ids.Real())},
+		commits: make(chan string, 1),
+		sweep:   orphanQueue{recorded: make(chan core.OrphanedAudio, 2)},
+		clock:   clocktest.NewManual(clock.Now()),
+	}
+	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionDrainBudgetSeconds: 1}, fixtureTiers())
+	deps.Library, deps.AudioStore, deps.Orphans = libraryHoldingItsCommit{Library: h.library, reached: h.commits}, h.audio, h.sweep
+	deps.Database, deps.Now, deps.NewTimer, deps.NewTicker = memory.NewDatabase(h.clock.Func()), h.clock.Func(), h.clock.Timer(), h.clock.Ticker()
+	h.start(t, deps)
+	return h
+}
+
+func (h *heldJourney) holdAtCommit(t *testing.T, id ids.TrackId, action string) (storedRef string) {
+	t.Helper()
+	if code := h.post(t, id, action); code != http.StatusAccepted {
+		t.Fatalf("POST %s = %d, want %d", action, code, http.StatusAccepted)
+	}
+	select {
+	case storedRef = <-h.commits:
+		return storedRef
+	case <-timingtest.After(20 * time.Second):
+		t.Fatal("the job never reached its commit within 20s")
+		return ""
+	}
+}
+
+const pastAnyLease = time.Hour
+
+func (h *heldJourney) loseTheLease(t *testing.T) {
+	t.Helper()
+	h.clock.Advance(pastAnyLease)
+	timingtest.Until(t, 10*time.Second, "the failed heartbeat to end the job", func() bool { return h.module.Status(t.Context()).InFlight == 0 })
+	if recent := h.module.Status(t.Context()).Recent; len(recent) != 1 || recent[0].State != core.JobCancelled || recent[0].Reason != "lease_lost" {
+		t.Errorf("ended jobs = %+v, want one cancelled as lease_lost", recent)
+	}
+}
+
+func (h *heldJourney) assertKeptForTheSweep(t *testing.T, id ids.TrackId, storedRef string) {
+	t.Helper()
+	if kept, err := h.audio.Exists(t.Context(), storedRef); err != nil || !kept {
+		t.Errorf("audio store has %s = %v, %v, want it kept: the new lease owner may be serving it", storedRef, kept, err)
+	}
+	if len(h.sweep.recorded) != 1 {
+		t.Fatalf("queued %d orphans, want the stored audio queued once for the sweep", len(h.sweep.recorded))
+	}
+	want := core.OrphanedAudio{AudioRef: storedRef, UserId: h.user, TrackId: id}
+	if got := <-h.sweep.recorded; got != want {
+		t.Errorf("queued %+v, want %+v", got, want)
+	}
+}
+
+func TestJourney_AJobWhoseLeaseRunsOutStopsAtItsCommitAndQueuesItsStoredAudioForTheSweep(t *testing.T) {
+	for name, job := range map[string]struct {
+		seed   func(t *testing.T, j *journey) ids.TrackId
+		action string
+	}{
+		"acquire": {func(_ *testing.T, j *journey) ids.TrackId { return j.seed(core.TrackFailed) }, "retry"},
+		"replace": {func(t *testing.T, j *journey) ids.TrackId { return j.seedReady(t, core.GradeF) }, "reacquire"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHeldJourney(t)
+			id := job.seed(t, h.journey)
+			storedRef := h.holdAtCommit(t, id, job.action)
+			before, _ := h.library.Track(id)
+
+			h.loseTheLease(t)
+
+			h.assertKeptForTheSweep(t, id, storedRef)
+			if after, _ := h.library.Track(id); !reflect.DeepEqual(after, before) {
+				t.Errorf("track = %+v, want it left as it was for the new owner: %+v", after, before)
+			}
+		})
 	}
 }
 
