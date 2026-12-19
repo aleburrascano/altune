@@ -15,9 +15,9 @@ import (
 )
 
 type SettleCall struct {
-	Fence core.ClaimNumber
-	Keys  []string
-	Reset bool
+	ClaimNumber core.ClaimNumber
+	Keys        []string
+	Reset       bool
 }
 
 type upgradeRow struct {
@@ -236,10 +236,10 @@ func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (core.Upgra
 	return snapshot, nil
 }
 
-func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber, settlement core.UpgradeSettlement) error {
+func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, settlement core.UpgradeSettlement) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.settled = append(s.settled, SettleCall{Fence: fence, Keys: slices.Clone(settlement.RejectedSourceKeys), Reset: settlement.Evidence == core.ResetEvidence})
+	s.settled = append(s.settled, SettleCall{ClaimNumber: claimNumber, Keys: slices.Clone(settlement.RejectedSourceKeys), Reset: settlement.Evidence == core.ResetEvidence})
 	if s.err != nil {
 		return s.err
 	}

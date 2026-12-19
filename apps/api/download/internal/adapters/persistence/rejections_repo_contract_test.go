@@ -15,7 +15,7 @@ type liveTrackRejections struct {
 	pool *pgxpool.Pool
 }
 
-func (r liveTrackRejections) Track(t *testing.T) ids.TrackId {
+func (r liveTrackRejections) AddTrack(t *testing.T) ids.TrackId {
 	return insertFailedTrack(t, r.pool).ID
 }
 

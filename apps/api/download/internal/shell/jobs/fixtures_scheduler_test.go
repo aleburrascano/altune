@@ -84,7 +84,7 @@ func runOneJobAs(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run
 
 func scheduleOnce(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run *int, opts ...any) jobOutcome {
 	t.Helper()
-	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
+	queue := &firstOutcomeQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
 	opts = append([]any{withTestQueue(queue)}, opts...)
 	scheduler := newTestScheduler(t, acquirer, 1, clock.Now, opts...)
 	defer scheduler.Shutdown(t.Context())

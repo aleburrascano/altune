@@ -149,7 +149,7 @@ func TestCompleteHandsTheClaimFenceToTheStateWriteAndReturnsALostLease(t *testin
 	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Fatalf("Complete = %v, want ErrLeaseLost from the fenced state write", err)
 	}
-	if len(f.state.Settled()) != 1 || f.state.Settled()[0].Fence != 4 {
+	if len(f.state.Settled()) != 1 || f.state.Settled()[0].ClaimNumber != 4 {
 		t.Errorf("settled = %+v, want one write carrying fence 4", f.state.Settled())
 	}
 	if got, _ := f.library.Track(f.id); got.Status != core.TrackPending {

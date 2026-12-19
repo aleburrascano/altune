@@ -13,7 +13,7 @@ import (
 
 type RejectionRepoUnderTest interface {
 	ports.RejectionStore
-	Track(t *testing.T) ids.TrackId
+	AddTrack(t *testing.T) ids.TrackId
 }
 
 var rejectionBasis = core.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: "11111111-2222-3333-4444-555555555555"}
@@ -62,7 +62,7 @@ func RejectionRepoContract(t *testing.T, newRepo func(t *testing.T) RejectionRep
 }
 
 func contractARecordedRejectionIsActiveWithItsBasis(t *testing.T, repo RejectionRepoUnderTest) {
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 	basis := rejectionBasis
 
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:aaa", basis))
@@ -74,7 +74,7 @@ func contractARecordedRejectionIsActiveWithItsBasis(t *testing.T, repo Rejection
 }
 
 func contractActiveRejectionsBelongToTheirOwnTrack(t *testing.T, repo RejectionRepoUnderTest) {
-	mine, other := repo.Track(t), repo.Track(t)
+	mine, other := repo.AddTrack(t), repo.AddTrack(t)
 
 	recordRejections(t, repo, rejectionRecord(other, "yt:aaa", rejectionBasis))
 
@@ -84,7 +84,7 @@ func contractActiveRejectionsBelongToTheirOwnTrack(t *testing.T, repo RejectionR
 }
 
 func contractARejectionOlderThanTheWindowIsNotActive(t *testing.T, repo RejectionRepoUnderTest) {
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:aaa", rejectionBasis))
 
 	if got, err := repo.Active(context.Background(), trackID, clock.Now().Add(time.Hour)); err != nil || len(got) != 0 {
@@ -93,7 +93,7 @@ func contractARejectionOlderThanTheWindowIsNotActive(t *testing.T, repo Rejectio
 }
 
 func contractRejectingASourceAgainReplacesIt(t *testing.T, repo RejectionRepoUnderTest) {
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 	later := core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: "another"}
 
 	for _, b := range []core.RejectionBasis{rejectionBasis, later} {
@@ -107,7 +107,7 @@ func contractRejectingASourceAgainReplacesIt(t *testing.T, repo RejectionRepoUnd
 }
 
 func contractABatchNamingOneSourceTwiceKeepsTheLast(t *testing.T, repo RejectionRepoUnderTest) {
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 	last := core.RejectionBasis{ExpectedSeconds: 99, ReferenceMBID: "last"}
 
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:aaa", rejectionBasis), rejectionRecord(trackID, "yt:aaa", last))
@@ -119,7 +119,7 @@ func contractABatchNamingOneSourceTwiceKeepsTheLast(t *testing.T, repo Rejection
 }
 
 func contractActiveRejectionsComeBackInSourceKeyOrder(t *testing.T, repo RejectionRepoUnderTest) {
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:ccc", rejectionBasis), rejectionRecord(trackID, "yt:aaa", rejectionBasis), rejectionRecord(trackID, "yt:bbb", rejectionBasis))
 
@@ -139,7 +139,7 @@ func contractRecordingNothingIsNotAnError(t *testing.T, repo RejectionRepoUnderT
 }
 
 func contractARejectionRepoRefusesADoneContext(t *testing.T, repo RejectionRepoUnderTest) {
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
 

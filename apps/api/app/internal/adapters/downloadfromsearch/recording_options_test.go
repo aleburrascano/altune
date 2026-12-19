@@ -103,7 +103,7 @@ func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *downloa
 	}
 	_ = downloadtest.AcquireWithNoSource(t.Context(), ledger,
 		downloadtest.RecordingPorts{Lookup: recording.Lookup, Rerecordings: recording.Rerecordings, Resolver: recording.Resolver},
-		track.UserId, track.ID)
+		track)
 
 	got, err := ledger.Get(t.Context(), track.ID, track.UserId)
 	if err != nil || got == nil || got.Status != music.AcquisitionFailed {

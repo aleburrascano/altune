@@ -27,7 +27,7 @@ var (
 
 var ErrJobQueueRequeuerRequired = errors.New("job queue needs a track requeuer")
 
-func NewPostgresJobQueue(pool *pgxpool.Pool, requeuer ports.QueueTracks) (*PostgresJobQueue, error) {
+func NewPostgresJobQueue(pool *pgxpool.Pool, requeuer ports.RequeueRules) (*PostgresJobQueue, error) {
 	if requeuer == nil {
 		return nil, fmt.Errorf("NewPostgresJobQueue: %w", ErrJobQueueRequeuerRequired)
 	}
@@ -37,7 +37,7 @@ func NewPostgresJobQueue(pool *pgxpool.Pool, requeuer ports.QueueTracks) (*Postg
 	}, nil
 }
 
-func MustNewPostgresJobQueue(pool *pgxpool.Pool, requeuer ports.QueueTracks) *PostgresJobQueue {
+func MustNewPostgresJobQueue(pool *pgxpool.Pool, requeuer ports.RequeueRules) *PostgresJobQueue {
 	queue, err := NewPostgresJobQueue(pool, requeuer)
 	if err != nil {
 		panic(err)

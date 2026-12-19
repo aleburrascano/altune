@@ -20,7 +20,7 @@ const failedFlipRetryDelay = 5 * time.Second
 
 type jobLeases struct {
 	pool     *pgxpool.Pool
-	requeuer ports.QueueTracks
+	requeuer ports.RequeueRules
 }
 
 const (
@@ -222,12 +222,12 @@ SELECT EXISTS (
 	WHERE track_id = $1 AND attempts = $2 AND available_at IS NOT NULL AND lease_until >= now()
 )`
 
-func (q *jobLeases) VerifyLease(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
+func (q *jobLeases) VerifyLease(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
 	var held bool
-	if err := q.pool.QueryRow(ctx, verifyLeaseSQL, trackID.UUID(), int(fence)).Scan(&held); err != nil {
+	if err := q.pool.QueryRow(ctx, verifyLeaseSQL, trackID.UUID(), int(claimNumber)).Scan(&held); err != nil {
 		return storeError("verify acquisition lease", err)
 	}
 	if !held {
@@ -236,8 +236,8 @@ func (q *jobLeases) VerifyLease(ctx context.Context, trackID ids.TrackId, fence 
 	return nil
 }
 
-func (q *jobLeases) Heartbeat(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, lease time.Duration) error {
-	return q.execFenced(ctx, trackID, fencedUpdate{op: "heartbeat", sql: heartbeatJobSQL}, trackID.UUID(), int(fence), lease.Seconds())
+func (q *jobLeases) Heartbeat(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error {
+	return q.execFenced(ctx, trackID, fencedUpdate{op: "heartbeat", sql: heartbeatJobSQL}, trackID.UUID(), int(claimNumber), lease.Seconds())
 }
 
 const releaseJobSQL = `
@@ -246,8 +246,8 @@ SET lease_until = NULL, available_at = now() + make_interval(secs => $3)
 FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
-func (q *jobLeases) Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
-	return q.execFenced(ctx, trackID, fencedUpdate{op: "release", sql: releaseJobSQL}, trackID.UUID(), int(fence), delay.Seconds())
+func (q *jobLeases) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+	return q.execFenced(ctx, trackID, fencedUpdate{op: "release", sql: releaseJobSQL}, trackID.UUID(), int(claimNumber), delay.Seconds())
 }
 
 const settleJobSQL = `
@@ -264,6 +264,6 @@ SET lease_until = NULL,
 FROM (SELECT id, acquisition_status FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
-func (q *jobLeases) Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
-	return q.execFenced(ctx, trackID, fencedUpdate{op: "settle", sql: settleJobSQL}, trackID.UUID(), int(fence), core.StatusWires(q.requeuer.Claimable()))
+func (q *jobLeases) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
+	return q.execFenced(ctx, trackID, fencedUpdate{op: "settle", sql: settleJobSQL}, trackID.UUID(), int(claimNumber), core.StatusWires(q.requeuer.Claimable()))
 }

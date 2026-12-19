@@ -36,7 +36,7 @@ import (
 
 type memJobQueue = memory.Queue
 
-func newMemJobQueue(wake chan<- struct{}) *memJobQueue { return memory.New(wake, clock.Now) }
+func newMemJobQueue(wake chan<- struct{}) *memJobQueue { return memory.NewQueue(wake, clock.Now) }
 
 type emptyLedger struct{ contracttest.Rules }
 
@@ -237,7 +237,7 @@ func scheduleWhileShuttingDown(t *testing.T) (accepted []string, settled map[str
 	t.Helper()
 	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	var queueAhead atomic.Int64
-	queue := memory.New(make(chan struct{}, 1), func() time.Time { return clock.Now().Add(time.Duration(queueAhead.Load())) })
+	queue := memory.NewQueue(make(chan struct{}, 1), func() time.Time { return clock.Now().Add(time.Duration(queueAhead.Load())) })
 	scheduler := newTestScheduler(t, svc, 4, clock.Now,
 		withTestQueue(queue), withTestPollInterval(time.Millisecond))
 

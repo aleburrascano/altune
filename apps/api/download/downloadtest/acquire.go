@@ -9,7 +9,6 @@ import (
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
-	"altune/api/shared/ids"
 	"altune/api/shared/random"
 	"context"
 	"fmt"
@@ -34,11 +33,11 @@ type RecordingPorts struct {
 	Resolver     ports.RecordingResolver
 }
 
-func AcquireWithNoSource(ctx context.Context, ledger *memory.Ledger, recording RecordingPorts, userID ids.UserId, trackID ids.TrackId) error {
+func AcquireWithNoSource(ctx context.Context, ledger *memory.Ledger, recording RecordingPorts, track core.TrackSnapshot) error {
 	verification := VerificationPorts()
 	verification.RecordingLookup, verification.Rerecordings, verification.Recordings = recording.Lookup, recording.Rerecordings, recording.Resolver
 	svc := NewAcquisitionServices(ledger, pipeline.NewSourceRegistry(), memory.NewAudioStore(), scratchfiles.New(), verification, StagePorts(), pipeline.DefaultAcquireSettings())
-	if err := svc.Execute(ctx, core.AcquisitionJob{UserID: userID, TrackID: trackID}); err != nil {
+	if err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err != nil {
 		return fmt.Errorf("execute the acquisition job: %w", err)
 	}
 	return nil

@@ -225,16 +225,16 @@ func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (
 
 const lockTrackSQL = `SELECT 1 FROM library_track_acquisition WHERE id = $1 FOR NO KEY UPDATE`
 
-const readJobFenceSQL = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
+const readClaimNumberSQL = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
 
-func checkJobFence(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, fence core.ClaimNumber) error {
+func checkClaimNumber(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	var current int
-	err := tx.QueryRow(ctx, readJobFenceSQL, trackID.UUID()).Scan(&current)
+	err := tx.QueryRow(ctx, readClaimNumberSQL, trackID.UUID()).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return storeError("read job fence", err)
 	}
-	if fence > 0 && current > 0 && current != int(fence) {
-		return fmt.Errorf("track %s claimed by attempt %d, caller holds %d: %w", trackID, current, fence, core.ErrLeaseLost)
+	if claimNumber > 0 && current > 0 && current != int(claimNumber) {
+		return fmt.Errorf("track %s claimed by attempt %d, caller holds %d: %w", trackID, current, claimNumber, core.ErrLeaseLost)
 	}
 	return nil
 }
@@ -250,7 +250,7 @@ SET rejected_source_keys = $2,
 	evidence = CASE WHEN $3::boolean THEN '{}'::jsonb ELSE evidence END
 WHERE track_id = $1`
 
-func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, settlement core.UpgradeSettlement) error {
+func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, settlement core.UpgradeSettlement) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -258,7 +258,7 @@ func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID id
 		if _, err := tx.Exec(ctx, lockTrackSQL, trackID.UUID()); err != nil {
 			return storeError("lock track", err)
 		}
-		if err := checkJobFence(ctx, tx, trackID, fence); err != nil {
+		if err := checkClaimNumber(ctx, tx, trackID, claimNumber); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, ensureUpgradeStateSQL, trackID.UUID()); err != nil {

@@ -82,7 +82,7 @@ func (db *Database) Cooldowns() ports.CooldownStore {
 	return NewPostgresCooldownStore(db.pool)
 }
 
-func (db *Database) JobQueue(requeuer ports.QueueTracks) ports.QueueFactory {
+func (db *Database) JobQueue(requeuer ports.RequeueRules) ports.QueueFactory {
 	queue := MustNewPostgresJobQueue(db.pool, requeuer)
 	return func(chan<- struct{}, clock.Func) ports.DownloadQueue { return queue }
 }

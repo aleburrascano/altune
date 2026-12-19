@@ -10,7 +10,7 @@ import (
 
 type anyTrackRejections struct{ *memory.RejectionRepo }
 
-func (anyTrackRejections) Track(*testing.T) ids.TrackId { return ids.NewTrackId() }
+func (anyTrackRejections) AddTrack(*testing.T) ids.TrackId { return ids.NewTrackId() }
 
 func TestRejectionRepo_KeepsTheRejectionRepoContract(t *testing.T) {
 	contracttest.RejectionRepoContract(t, func(*testing.T) contracttest.RejectionRepoUnderTest {

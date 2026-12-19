@@ -19,7 +19,7 @@ import (
 
 type jobEnqueuer struct {
 	pool     *pgxpool.Pool
-	requeuer ports.QueueTracks
+	requeuer ports.RequeueRules
 }
 
 const ensureJobRowsSQL = `INSERT INTO download_jobs (track_id) SELECT id FROM library_track_acquisition WHERE id = ANY($1) ORDER BY id FOR UPDATE ON CONFLICT (track_id) DO NOTHING`

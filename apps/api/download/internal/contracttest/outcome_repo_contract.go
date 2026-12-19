@@ -12,7 +12,7 @@ import (
 type OutcomeRepoUnderTest interface {
 	ports.OutcomeRecorder
 	Recorded(t *testing.T, trackID ids.TrackId) []core.AcquisitionOutcome
-	Track(t *testing.T) ids.TrackId
+	AddTrack(t *testing.T) ids.TrackId
 }
 
 var outcomeRepoContractCases = []struct {
@@ -34,7 +34,7 @@ func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnd
 
 func contractAnOutcomeReadsBackWithEveryFact(t *testing.T, repo OutcomeRepoUnderTest) {
 	want := core.AcquisitionOutcome{
-		TrackID:         repo.Track(t),
+		TrackID:         repo.AddTrack(t),
 		Outcome:         core.JobSucceeded,
 		Reason:          "stored",
 		ElapsedMs:       4200,
@@ -63,7 +63,7 @@ func contractAnOutcomeReadsBackWithEveryFact(t *testing.T, repo OutcomeRepoUnder
 
 func contractAnOutcomeWithNoOptionalFactsReadsBackEmpty(t *testing.T, repo OutcomeRepoUnderTest) {
 	want := core.AcquisitionOutcome{
-		TrackID:   repo.Track(t),
+		TrackID:   repo.AddTrack(t),
 		Outcome:   core.JobFailed,
 		Reason:    "no_match_found",
 		ElapsedMs: 15,
@@ -82,7 +82,7 @@ func contractAnOutcomeWithNoOptionalFactsReadsBackEmpty(t *testing.T, repo Outco
 }
 
 func contractOutcomesOfOneTrackAreKeptInOrder(t *testing.T, repo OutcomeRepoUnderTest) {
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 	reasons := []string{"first", "second", "third"}
 
 	for _, reason := range reasons {
@@ -103,7 +103,7 @@ func contractOutcomesOfOneTrackAreKeptInOrder(t *testing.T, repo OutcomeRepoUnde
 func contractAnOutcomeRepoRefusesADoneContext(t *testing.T, repo OutcomeRepoUnderTest) {
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
-	trackID := repo.Track(t)
+	trackID := repo.AddTrack(t)
 
 	err := repo.Record(done, core.AcquisitionOutcome{TrackID: trackID, Outcome: core.JobSucceeded})
 
