@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+script=$PWD/search-cancelled-reads.sh
+fail=0
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+
+failed() { echo "FAIL $1"; fail=1; }
+
+repo=$work/repo
+app=$repo/apps/ios
+DIR="$app/AltuneKit/Sources/AltuneSearch/Shell"
+mkdir -p "$app/scripts" "$DIR"
+cp "$PWD/app.pin" "$app/scripts/"
+git -C "$repo" init -q
+
+run() { git -C "$repo" add -A -- .; OUT=$(bash "$script" "$repo" 2>&1); CODE=$?; }
+expect() { [ "$CODE" = "$1" ] || failed "want exit $1 got $CODE: $2: $OUT"; }
+expect_out() { grep -qF -- "$1" <<<"$OUT" || failed "output should mention '$1': $OUT"; }
+
+cat >"$DIR/Clean.swift" <<'SWIFT'
+final class Clean {
+    func read() async {
+        do throws(RequestFailure) {
+            state = .loaded(try await fetch())
+        } catch {
+            if state.reports(error) { report(error) }
+            state = state.after(error)
+        }
+        guard !Task.isCancelled else { return }
+        message = Strings.Search.Load.failed(reason: text)
+    }
+}
+SWIFT
+run
+expect 0 "a read that leaves its failure to the Core rule passes"
+expect_out "goes through the Core rule"
+
+plant() { printf '%s\n' "final class Bad { func f() { $1 } }" >"$DIR/Bad.swift"; run; expect 1 "$2"; expect_out "Bad.swift:1"; rm "$DIR/Bad.swift"; }
+plant 'if failure == .cancelled { return }' "naming .cancelled fails"
+plant 'state = .failed(error)' "building .failed( fails"
+plant 'do { try a() } catch .cancelled { b() }' "catching one case fails"
+
+rm -rf "$DIR"
+run
+expect 2 "a tree with no file to check is an error, not a pass"
+
+OUT=$(bash "$script" "$work" 2>&1); CODE=$?
+expect 2 "a folder that is not a checkout is an error"
+
+[ "$fail" = 0 ] && echo "search-cancelled-reads tests passed"
+exit "$fail"
