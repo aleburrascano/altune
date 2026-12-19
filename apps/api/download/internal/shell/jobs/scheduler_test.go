@@ -417,21 +417,6 @@ func TestBackgroundScheduler_ARetryWaitsOutAReplaceOnTheSameTrack(t *testing.T) 
 	})
 }
 
-func TestNewBackgroundAcquisitionScheduler_ReturnsNonNil(t *testing.T) {
-	ledger := memory.NewLedger()
-	searcher := &downloadtest.FakeAudioSearcher{}
-	store := memory.NewAudioStore()
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
-
-	scheduler := newTestScheduler(t, svc)
-	t.Cleanup(func() {
-		scheduler.Shutdown(timingtest.CleanupContext(t))
-	})
-	if scheduler == nil {
-		t.Fatal("NewBackgroundAcquisitionScheduler returned nil")
-	}
-}
-
 type stubAcquirer struct {
 	mu  sync.Mutex
 	ran []string

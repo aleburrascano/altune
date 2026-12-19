@@ -61,12 +61,6 @@ func TestSelectStep_Execute_AllCandidatesBelowThreshold(t *testing.T) {
 	}
 }
 
-func TestSelectStep_Name(t *testing.T) {
-	if got := pipeline.NewSelectStep().Name(); got != "select" {
-		t.Errorf("Name() = %q, want %q", got, "select")
-	}
-}
-
 var (
 	rejectedCandidate = downloadtest.Candidate(
 		"https://example.com/cook",

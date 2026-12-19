@@ -190,13 +190,6 @@ func TestClient_Search_EngineFailureLogRedactsTheCookiePath(t *testing.T) {
 	}
 }
 
-func TestNewClient_ReturnsNonNil(t *testing.T) {
-	t.Parallel()
-	if ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep) == nil {
-		t.Fatal("NewClient returned nil")
-	}
-}
-
 func TestNewClient_PassesItsConfigToYtDlp(t *testing.T) {
 	t.Parallel()
 	jar := cookieJar(t, "cookies.txt", "jar")

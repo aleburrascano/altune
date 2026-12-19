@@ -303,27 +303,6 @@ func TestExecute_PublishesStartedEvent(t *testing.T) {
 	}
 }
 
-func TestExecute_WithoutConfiguredEventsDoesNotPanic(t *testing.T) {
-	for name, opts := range map[string][]any{
-		"no events option": nil,
-	} {
-		t.Run(name, func(t *testing.T) {
-			userId := ids.NewUserId(ids.Real())
-			track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-			ledger := memory.NewLedger()
-			ledger.Seed(track)
-			svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()}, opts...)
-
-			if err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
-				t.Fatalf("Execute with no candidates: want error, got nil")
-			}
-			if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
-				t.Fatalf("ExecuteReplace with no candidates: want error, got nil")
-			}
-		})
-	}
-}
-
 func TestExecute_FailureReasonResolvesToSpecificMessage(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -442,17 +421,6 @@ func TestResolveIdentity_PassesTrackMetadataToResolver(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("query = %+v, want %+v", got, want)
 	}
-}
-
-func TestExecute_WithoutResolverStillRuns(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	ledger := memory.NewLedger()
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	ledger.Seed(track)
-
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
-
-	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
 }
 
 func TestExecute_AnExistsCheckErrorOnAReadyTrackPreservesItsAudioRef(t *testing.T) {

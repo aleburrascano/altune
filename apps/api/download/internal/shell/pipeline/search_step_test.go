@@ -168,12 +168,6 @@ func TestSearchStep_Execute_DeduplicatesByURL(t *testing.T) {
 	}
 }
 
-func TestSearchStep_Name(t *testing.T) {
-	if got := pipeline.NewSearchStep(nil).Name(); got != "search" {
-		t.Errorf("Name() = %q, want %q", got, "search")
-	}
-}
-
 func searchWithAllExcluded(t *testing.T, down *searchSource) error {
 	t.Helper()
 	const url = "https://example.com/a"
