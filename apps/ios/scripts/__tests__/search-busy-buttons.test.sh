@@ -108,6 +108,52 @@ expect 1 "a component that starts a save with no .disabled( fails too"
 expect_out "Components/Bad.swift:3"
 rm -rf "$app/Altune/Screens/Components"
 
+FAV="$app/Altune/Screens/Favorites"
+mkdir -p "$FAV"
+cat >"$FAV/Rows.swift" <<'SWIFT'
+struct Rows: View {
+    var body: some View {
+        Row(
+            isRemoving: model.isRemoving(entry),
+            onOpen: { onOpen(entry.opening) },
+            onRemove: { Task { await model.remove(entry) } }
+        )
+        Notice(onRetry: { Task { await model.load() } })
+    }
+}
+
+struct Row: View {
+    let isRemoving: Bool
+    let onOpen: @MainActor () -> Void
+    let onRemove: @MainActor () -> Void
+
+    var body: some View {
+        ActionButton(.favoritesItemOpen, perform: onOpen) { label }
+        IconButton(
+            name: .favoritesItemRemove,
+            isActive: true,
+            action: onRemove
+        )
+        .disabled(isRemoving)
+    }
+}
+SWIFT
+run
+expect 0 "a favourites remove button disabled while it runs passes, and an open button filled with no work passes"
+expect_out "disabled while it runs"
+
+python3 -I - "$FAV/Rows.swift" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read().replace("        .disabled(isRemoving)\n", "")
+open(path, "w").write(text)
+PY
+run
+expect 1 "a favourites remove button whose filled action starts work, with no .disabled(, fails"
+expect_out "Favorites/Rows.swift:19"
+grep -q "Rows.swift:18" <<<"$OUT" && failed "an open button filled with no work should pass: $OUT"
+rm -rf "$FAV"
+
 rm -rf "$DIR"
 run
 expect 2 "a tree with no file to check is an error, not a pass"

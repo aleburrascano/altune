@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-busy-buttons.sh [repo-root]   fails when an ActionButton, JourneyActionButton or IconButton in the search screens or the shared components starts a write or read (its action holds Task {, await or SaveTaps., itself or in the function it names) and carries no .disabled( other than .disabled(false) in its modifier chain, or when an onRetry: closure or function starts work without load, reload, retry or retryLoad, which show loading in place of the button, so a second press while the first runs could send it again. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-busy-buttons.sh [repo-root]   fails when an ActionButton, JourneyActionButton or IconButton in the search or favourites screens or the shared components starts a write or read (its perform:, or an IconButton's action:, holds Task {, await or SaveTaps., itself, in the function it names, or in the closure the same file passes for the property it names) and carries no .disabled( other than .disabled(false) in its modifier chain, or when an onRetry: closure or function starts work without load, reload, retry or retryLoad, which show loading in place of the button, so a second press while the first runs could send it again. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -10,9 +10,9 @@ git -C "$root" rev-parse --show-toplevel >/dev/null 2>&1 \
 . "$root/apps/ios/scripts/app.pin"
 
 screens=$swift_app_dir/Altune/Screens
-mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$screens/Search/*.swift" "$screens/Components/*.swift")
+mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$screens/Search/*.swift" "$screens/Favorites/*.swift" "$screens/Components/*.swift")
 [ ${#files[@]} -gt 0 ] \
-  || { echo "search-busy-buttons: git tracks no .swift file under $screens/Search or $screens/Components, so there is nothing to check" >&2; exit 2; }
+  || { echo "search-busy-buttons: git tracks no .swift file under $screens/Search, $screens/Favorites or $screens/Components, so there is nothing to check" >&2; exit 2; }
 
 program=$(cat <<'AWK'
 function works(text) {
@@ -31,6 +31,18 @@ function judgeRetry(text, at, shown) {
 }
 FNR == NR {
   line = $0
+  if (filling) {
+    ftext = ftext " " line
+    plevel += count(line, "[{]") - count(line, "[}]")
+    if (plevel <= 0) { if (works(ftext)) fills[fillName] = 1; filling = 0 }
+  } else if (match(line, /[A-Za-z_][A-Za-z0-9_]*:[ ]*[{]/)) {
+    fillName = substr(line, RSTART, RLENGTH)
+    sub(/:.*$/, "", fillName)
+    ftext = substr(line, RSTART)
+    plevel = count(ftext, "[{]") - count(ftext, "[}]")
+    if (plevel <= 0) { if (works(ftext)) fills[fillName] = 1 }
+    else filling = 1
+  }
   if (match(line, /(let|var)[ ]+[A-Za-z_][A-Za-z0-9_]*[ ]*:[^=]*->/)) {
     name = substr(line, RSTART, RLENGTH)
     sub(/^(let|var)[ ]+/, "", name)
@@ -84,14 +96,16 @@ function finish() {
   }
   if (!open && line ~ /(^|[^A-Za-z0-9_])(ActionButton|JourneyActionButton|IconButton)[ ]*[(]/) {
     open = 1; chain = 0; busy = 0; disabled = 0; level = 0; start = FNR; first = line
+    handler = (line ~ /(^|[^A-Za-z0-9_])IconButton[ ]*[(]/) ? "action" : "perform"
     sub(/^.*(ActionButton|JourneyActionButton|IconButton)[ ]*/, "", line)
   }
   if (open && !chain) {
     if (works(line)) busy = 1
-    if (match(line, /perform:[ ]*[A-Za-z_][A-Za-z0-9_]*/)) {
+    if (match(line, handler ":[ ]*[A-Za-z_][A-Za-z0-9_]*")) {
       name = substr(line, RSTART, RLENGTH)
-      sub(/^perform:[ ]*/, "", name)
+      sub(/^[a-z]+:[ ]*/, "", name)
       if (name in body) { if (works(body[name])) busy = 1 }
+      else if (name in fills) busy = 1
       else if (!(name in passed)) busy = 1
     }
     level += count(line, "[({]") - count(line, "[)}]")
