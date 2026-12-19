@@ -37,6 +37,9 @@ write apps/api/base/testdata/in.json '{}'
 write apps/api/top/testdata/own.json '{}'
 ln -s ../../base/testdata/in.json "$api/top/testdata/linked.json"
 ln -s ../base/testdata "$api/intest/testdata"
+mkdir -p "$api/mid/testdata"
+ln -s ../../top/testdata/linked.json "$api/mid/testdata/link-to-a-link.json"
+ln -s link-to-itself.json "$api/mid/testdata/link-to-itself.json"
 write apps/api/_rules/rule.rules ''
 write apps/api/deploy/run.sh ''
 write apps/api/migrations/001.sql ''
@@ -142,7 +145,7 @@ expect "and no importer of that package" "everyfile mid" --tests main
 on_branch data-page write apps/api/top/testdata/page.md words
 expect "a page in testdata is data too" "everyfile top" --tests main
 on_branch linked write apps/api/base/testdata/in.json '{"a":1}'
-expect "the target of a link selects the readers of the link, of a file or of its folder" "base everyfile intest top" --tests main
+expect "the target of a link selects the readers of the link, of a file or of its folder, and of a link to the link" "base everyfile intest mid top" --tests main
 on_branch linked-folder write apps/api/base/testdata/new.json '{"a":1}'
 expect "a new file in a linked folder selects the readers of the folder's link" "base everyfile intest" --tests main
 on_branch link-to-nothing rm -r "$repo/apps/api/base/testdata"
@@ -211,11 +214,13 @@ write apps/api/scripts/test-reads $'* ./everyfile\n*.sql none'
 out=$(verify_log base owner $'open testdata/in.json\n') || { echo "FAIL a package that reads its own testdata must verify: $out"; fail=1; }
 out=$(verify_log top through-a-link $'open testdata/linked.json\n') || { echo "FAIL a package that reads its own link must verify: $out"; fail=1; }
 grep -qF "(2 reads)" <<<"$out" || { echo "FAIL --verify judges the target of a link as well as the link: $out"; fail=1; }
+out=$(verify_log mid through-two-links $'open testdata/link-to-a-link.json\n') || { echo "FAIL a package that reads its own link to a link must verify: $out"; fail=1; }
+grep -qF "(3 reads)" <<<"$out" || { echo "FAIL --verify judges every target behind a link to a link: $out"; fail=1; }
 out=$(verify_log alone through-a-foreign-link $'open ../intest/testdata/in.json\n') && { echo "FAIL a reader of another package's link must be named: $out"; fail=1; }
 grep -qF "$mod/alone opened apps/api/base/testdata/in.json" <<<"$out" || { echo "FAIL --verify names the target of the link: $out"; fail=1; }
 out=$(verify_log alone borrower $'open ../base/testdata/in.json\n') && { echo "FAIL a reader of another package's testdata must be named: $out"; fail=1; }
 grep -qF "$mod/alone opened apps/api/base/testdata/in.json" <<<"$out" || { echo "FAIL --verify names the reader of another package's testdata: $out"; fail=1; }
-g rm -qf apps/api/top/testdata/linked.json apps/api/intest/testdata
+g rm -qf apps/api/top/testdata/linked.json apps/api/intest/testdata apps/api/mid/testdata/link-to-a-link.json apps/api/mid/testdata/link-to-itself.json
 out=$(verify_log alone no-link-in-git $'open ../base/testdata/in.json\n') && { echo "FAIL a read that nothing names must fail in a repo without a link too: $out"; fail=1; }
 grep -qF "$mod/alone opened apps/api/base/testdata/in.json" <<<"$out" || { echo "FAIL --verify names that read: $out"; fail=1; }
 

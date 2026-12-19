@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. A change to the target of a link in git counts as a change to the link too. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads (an importers-of line selects the packages whose test binary holds the named package), and the package that owns the testdata folder of a changed data file. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules without --tests, and with --tests any other file under apps/api and any file test-reads marks all-unless-named). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package; for a folder of Go files a test listed, it also judges a file added there, a package added there when the test listed the folders inside too, and in any folder a file added there of a type the test opened in it. It also fails on a package that runs the go command (build, list, run, test or vet) and that test-reads does not name, as a log cannot show what that reads. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
+usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads (an importers-of line selects the packages whose test binary holds the named package), and the package that owns the testdata folder of a changed data file; with it, a change to the target of a link in git counts as a change to the link too. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules without --tests, and with --tests any other file under apps/api and any file test-reads marks all-unless-named that no other line places). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package; for a folder of Go files a test listed, it also judges a file added there, a package added there when the test listed the folders inside too, and in any folder a test listed, a file added there of a type that test opened in it. It also fails on a package that runs the go command (build, list, run, test or vet) and that test-reads does not name, as a log cannot show what that reads. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
 mode=changed
 case ${1:-} in
   --tests | --verify) mode=${1#--}; shift ;;
@@ -83,15 +83,21 @@ matches() {
 links=()
 link_targets=()
 read_links() {
-  local link target folder root
+  local link at target folder root hops most_hops=40
   root=$(cd "$repo" && pwd -P)
   while IFS= read -r link; do
-    target=$(readlink "$repo/$link") || continue
-    folder=$(cd "$repo/$(dirname "$link")" 2>/dev/null && cd "$(dirname "$target")" 2>/dev/null && pwd -P) ||
-      { [ "$mode" = verify ] || every_package "the link $link leads to a folder that is gone"; continue; }
-    links+=("$link")
-    target=$folder/$(basename "$target")
-    link_targets+=("${target#"$root/"}")
+    at=$link
+    for ((hops = 0; hops < most_hops; hops++)); do
+      [ -L "$repo/$at" ] || break
+      target=$(readlink "$repo/$at")
+      folder=$(cd "$repo/$(dirname "$at")" 2>/dev/null && cd "$(dirname "$target")" 2>/dev/null && pwd -P) ||
+        { [ "$mode" = verify ] || every_package "the link $at leads to a folder that is gone"; break; }
+      at=$folder/$(basename "$target")
+      at=${at#"$root/"}
+      links+=("$link")
+      link_targets+=("$at")
+      [ "$at" != "$link" ] || break
+    done
   done < <(git -C "$repo" -c core.quotePath=false ls-files -s | awk -F '\t' '/^120000 / { print $2 }')
 }
 
@@ -197,11 +203,11 @@ opened_files() {
 with_link_targets() {
   local i
   awk -F '\t' '
-    input == "links" { target[$1] = $2; next }
+    input == "links" { link[++count] = $1; target[count] = $2; next }
     { print }
     {
-      for (link in target)
-        if ($2 == link || index($2, link "/") == 1) print $1 "\t" target[link] substr($2, length(link) + 1)
+      for (k = 1; k <= count; k++)
+        if ($2 == link[k] || index($2, link[k] "/") == 1) print $1 "\t" target[k] substr($2, length(link[k]) + 1)
     }' input=links <(for i in "${!links[@]}"; do printf '%s\t%s\n' "${links[$i]}" "${link_targets[$i]}"; done) input=reads -
 }
 
