@@ -55,7 +55,21 @@ extension SearchPage {
         results + (topResult.map { [$0] } ?? []) + sections.flatMap(\.items)
     }
 
+    package func shows(_ key: SaveKey) -> Bool {
+        shownHits.contains { $0.saveKey == key }
+    }
+
+    package var isAcquiring: Bool {
+        shownHits.anyAcquiring
+    }
+
     package var plainResults: [Hit] {
         sections.isEmpty && topResult == nil ? results : []
+    }
+}
+
+extension Array where Element == SearchPage {
+    package var anyAcquiring: Bool {
+        contains { $0.isAcquiring }
     }
 }

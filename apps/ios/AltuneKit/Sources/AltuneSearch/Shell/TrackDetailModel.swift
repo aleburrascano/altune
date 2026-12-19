@@ -59,8 +59,8 @@ public final class TrackDetailModel {
     public func refresh() async -> RequestFailure? {
         let found = await resolution.load()
         let read = await related.refresh()
-        let failure = found ?? read
-        refreshFailure = FailureMessage.refresh(failure)
+        let failure = FailureMessage.chosen([found, read])
+        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         followAcquisitions()
         return failure
     }

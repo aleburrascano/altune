@@ -75,8 +75,8 @@ public final class AlbumDetailModel {
         async let list = tracks?.refresh()
         async let owned = library?.refresh()
         let failures = await [found] + [list, owned].map { $0.flatMap { $0 } }
-        let failure = failures.compactMap { $0 }.first
-        refreshFailure = FailureMessage.refresh(failure)
+        let failure = FailureMessage.chosen(failures)
+        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         followAcquisitions()
         return failure
     }

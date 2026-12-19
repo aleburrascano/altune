@@ -142,14 +142,15 @@ public final class ResultsModel {
         guard case .loaded(let current) = pages else { return await reload() }
         isRefreshing = true
         async let released = unreleased.refresh()
-        await lookAgain(at: current)
-        _ = await released
+        let pagesFailure = await lookAgain(at: current)
+        let failure = FailureMessage.chosen([pagesFailure, await released])
+        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         isRefreshing = false
         await runQueued()
         settle()
     }
 
-    private func lookAgain(at current: [SearchPage]) async {
+    private func lookAgain(at current: [SearchPage]) async -> RequestFailure? {
         var fresh: [SearchPage] = []
         var request = NextPage.firstRequest(query: query)
         while fresh.count < current.count {
@@ -157,32 +158,30 @@ public final class ResultsModel {
                 fresh.append(try await search.search(request))
             } catch {
                 signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
-                refreshFailure = FailureMessage.refresh(error)
-                return
+                return error
             }
             guard let next = NextPage.after(fresh) else { break }
             request = next.request(query: query)
         }
         show(.loaded(loadedPages.refreshed(with: fresh, asked: current.count)))
-        refreshFailure = nil
         onRowsRead?(fresh.flatMap(\.shownHits))
         listLoaded()
         followAcquisitions()
+        return nil
     }
 
     @discardableResult
     package func refresh(after hit: Hit) async -> RequestFailure? {
         let key = hit.saveKey
         async let released = unreleased.refresh()
-        let pagesFailure = await refreshPages { page in page.results.contains { $0.saveKey == key }
-        }
-        let unreleasedFailure = await released
+        let pagesFailure = await refreshPages { $0.shows(key) }
+        let failure = FailureMessage.chosen([pagesFailure, await released])
         followAcquisitions()
-        return pagesFailure ?? unreleasedFailure
+        return failure
     }
 
     private func refreshDownloadingPages() async {
-        await refreshPages { $0.results.anyAcquiring }
+        await refreshPages { $0.isAcquiring }
     }
 
     private func request(forPageAt index: Int, of pages: [SearchPage]) -> SearchRequest? {
@@ -239,7 +238,7 @@ public final class ResultsModel {
 
     private func followAcquisitions() {
         poll.start(
-            while: { [weak self] in self?.hits.anyAcquiring == true },
+            while: { [weak self] in self?.loadedPages.anyAcquiring == true },
             refresh: { [weak self] in await self?.refreshDownloadingPages() }
         )
     }
