@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/expiringcache"
 	"altune/api/shared/logging"
@@ -90,10 +90,10 @@ func inspectionFromInfo(info inspectedInfo) inspection {
 
 func (i inspection) unplayableFor(flatDuration music.TrackLength) string {
 	if i.PreviewFormat || i.isPreviewDuration(flatDuration) {
-		return domain.UnplayablePreview
+		return core.UnplayablePreview
 	}
 	if i.AudioFormats > 0 && i.EncryptedAudio == i.AudioFormats {
-		return domain.UnplayableDRM
+		return core.UnplayableDRM
 	}
 	return ""
 }
@@ -121,7 +121,7 @@ type inspector struct {
 	inspections *expiringcache.Memo[string, inspection]
 }
 
-func (s *inspector) MarkUnplayable(ctx context.Context, candidates []domain.AudioCandidate) {
+func (s *inspector) MarkUnplayable(ctx context.Context, candidates []core.AudioCandidate) {
 	g := parallel.New("acquisition.soundcloud_inspect_panic", inspectConcurrency)
 	for i := range candidates {
 		if !isSoundCloudURL(candidates[i].URL) {
@@ -134,7 +134,7 @@ func (s *inspector) MarkUnplayable(ctx context.Context, candidates []domain.Audi
 	_ = g.Wait()
 }
 
-func (s *inspector) unplayableReason(ctx context.Context, c domain.AudioCandidate) string {
+func (s *inspector) unplayableReason(ctx context.Context, c core.AudioCandidate) string {
 	result, err := s.inspectCached(ctx, c.URL)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.soundcloud_inspect_failed",

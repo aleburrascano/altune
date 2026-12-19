@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/correlation"
 	"altune/api/shared/database"
@@ -32,7 +32,7 @@ SELECT e::uuid, u::uuid, t::uuid, n, s, c, f::jsonb, o, o
 FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::timestamptz[]) AS x(e, u, t, n, s, c, f, o)
 ON CONFLICT (event_id) DO NOTHING`
 
-func (o *PostgresEventOutbox) Stage(events []domain.PipelineEvent) database.Step {
+func (o *PostgresEventOutbox) Stage(events []core.PipelineEvent) database.Step {
 	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
 		if len(events) == 0 {
 			return nil
@@ -54,11 +54,11 @@ type stagedRows struct {
 	occurredAt                                                         []time.Time
 }
 
-func stagedColumns(events []domain.PipelineEvent) (stagedRows, error) {
+func stagedColumns(events []core.PipelineEvent) (stagedRows, error) {
 	var rows stagedRows
 	for _, event := range events {
 		if event.Fields == nil {
-			event.Fields = domain.PipelineFields{}
+			event.Fields = core.PipelineFields{}
 		}
 		fields, err := json.Marshal(event.Fields)
 		if err != nil {
@@ -83,7 +83,7 @@ WHERE sent_at IS NULL AND retry_at <= $1
 ORDER BY retry_at, occurred_at
 LIMIT $2`
 
-func (o *PostgresEventOutbox) Due(ctx context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error) {
+func (o *PostgresEventOutbox) Due(ctx context.Context, now time.Time, limit int) ([]core.OutboxEvent, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -98,22 +98,22 @@ func (o *PostgresEventOutbox) Due(ctx context.Context, now time.Time, limit int)
 	return due, nil
 }
 
-func scanOutboxEvent(row pgx.CollectableRow) (domain.OutboxEvent, error) {
+func scanOutboxEvent(row pgx.CollectableRow) (core.OutboxEvent, error) {
 	var (
 		userID, trackID uuid.UUID
 		name            string
 		correlationText string
 		fields          []byte
-		event           domain.OutboxEvent
+		event           core.OutboxEvent
 	)
 	if err := row.Scan(&userID, &trackID, &name, &event.Subject, &correlationText, &fields, &event.OccurredAt, &event.Attempts); err != nil {
-		return domain.OutboxEvent{}, fmt.Errorf("scan pipeline event: %w", err)
+		return core.OutboxEvent{}, fmt.Errorf("scan pipeline event: %w", err)
 	}
 	if err := json.Unmarshal(fields, &event.Fields); err != nil {
-		return domain.OutboxEvent{}, fmt.Errorf("decode the fields of pipeline event %s: %w", name, err)
+		return core.OutboxEvent{}, fmt.Errorf("decode the fields of pipeline event %s: %w", name, err)
 	}
 	event.UserID, event.TrackID = ids.NewUserId(userID), ids.TrackIdFromUUID(trackID)
-	event.Name, event.Correlation = domain.PipelineEventName(name), correlation.Lenient(correlationText)
+	event.Name, event.Correlation = core.PipelineEventName(name), correlation.Lenient(correlationText)
 	return event, nil
 }
 
@@ -153,7 +153,7 @@ WHERE event_id IN (
 	LIMIT $2)`
 
 func (o *PostgresEventOutbox) Prune(ctx context.Context, now time.Time) (int64, error) {
-	pruned, err := pruneInBatches(ctx, o.pool, pruneSentEventsSQL, now.UTC().Add(-domain.EventOutboxRetention))
+	pruned, err := pruneInBatches(ctx, o.pool, pruneSentEventsSQL, now.UTC().Add(-core.EventOutboxRetention))
 	if err != nil {
 		return pruned, storeError("prune sent pipeline events", err)
 	}

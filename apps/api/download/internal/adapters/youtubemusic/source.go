@@ -2,7 +2,7 @@ package youtubemusic
 
 import (
 	"altune/api/download/internal/adapters/ytmsearch"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
 	"context"
@@ -11,12 +11,12 @@ import (
 )
 
 const (
-	SourceName  domain.SourceName = "ytmusic"
-	identityKey                   = domain.ProviderYouTube
+	SourceName  core.SourceName = "ytmusic"
+	identityKey                 = core.ProviderYouTube
 )
 
 type audioFetcher interface {
-	Download(ctx context.Context, url string, outDir string) (domain.FetchedAudio, error)
+	Download(ctx context.Context, url string, outDir string) (core.FetchedAudio, error)
 }
 
 type videoLookup interface {
@@ -34,14 +34,14 @@ func NewSource(fetcher audioFetcher, lookup videoLookup) *Source {
 	return &Source{fetcher: fetcher, lookup: lookup}
 }
 
-func (s *Source) Name() domain.SourceName { return SourceName }
+func (s *Source) Name() core.SourceName { return SourceName }
 
-func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error) {
 	videoID, fromCatalogPin := pinnedVideoID(req)
 	if videoID == "" {
 		return nil, nil
 	}
-	if !domain.IsYouTubeVideoID(videoID) {
+	if !core.IsYouTubeVideoID(videoID) {
 		slog.WarnContext(ctx, "acquisition.ytmusic_video_id_rejected",
 			"video_id", videoID, "title", req.Title)
 		return nil, nil
@@ -50,10 +50,10 @@ func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.Aud
 	slog.InfoContext(ctx, "acquisition.ytmusic_resolved",
 		"video_id", videoID, "title", req.Title)
 
-	return []domain.AudioCandidate{s.pinnedCandidate(ctx, videoID, fromCatalogPin)}, nil
+	return []core.AudioCandidate{s.pinnedCandidate(ctx, videoID, fromCatalogPin)}, nil
 }
 
-func pinnedVideoID(req domain.FindRequest) (videoID string, fromCatalogPin bool) {
+func pinnedVideoID(req core.FindRequest) (videoID string, fromCatalogPin bool) {
 	for _, pin := range req.CatalogSources {
 		if pin.Provider == string(identityKey) && pin.ExternalID != "" {
 			return string(pin.ExternalID), true
@@ -63,21 +63,21 @@ func pinnedVideoID(req domain.FindRequest) (videoID string, fromCatalogPin bool)
 	return string(resolved.ExternalID), false
 }
 
-func (s *Source) pinnedCandidate(ctx context.Context, videoID string, fromCatalogPin bool) domain.AudioCandidate {
+func (s *Source) pinnedCandidate(ctx context.Context, videoID string, fromCatalogPin bool) core.AudioCandidate {
 	return CandidateForWatch(videoID, s.observe(ctx, videoID), fromCatalogPin)
 }
 
-func CandidateForWatch(videoID string, observed ytmsearch.Watch, pinned bool) domain.AudioCandidate {
+func CandidateForWatch(videoID string, observed ytmsearch.Watch, pinned bool) core.AudioCandidate {
 	resolved := pinned || isCatalogVideo(observed.Type)
-	kind := domain.KindUpload
+	kind := core.KindUpload
 	if resolved {
 		kind = resolvedKind(observed.Type)
 	}
-	return domain.AudioCandidate{
+	return core.AudioCandidate{
 		Title:       observed.Title,
 		Artists:     observed.Artists,
 		Explicit:    observed.Explicit,
-		URL:         domain.YouTubeMusicWatchURL(videoID),
+		URL:         core.YouTubeMusicWatchURL(videoID),
 		Categories:  []string{"Music"},
 		Kind:        kind,
 		ObservedOMV: observed.Type == ytmsearch.VideoTypeOfficialVideo,
@@ -88,11 +88,11 @@ func isCatalogVideo(videoType ytmsearch.VideoType) bool {
 	return videoType == ytmsearch.VideoTypeAudioOnly || videoType == ytmsearch.VideoTypeOfficialVideo
 }
 
-func resolvedKind(videoType ytmsearch.VideoType) domain.CandidateKind {
+func resolvedKind(videoType ytmsearch.VideoType) core.CandidateKind {
 	if videoType == ytmsearch.VideoTypeAudioOnly {
-		return domain.KindArtTrack
+		return core.KindArtTrack
 	}
-	return domain.KindPinnedVideo
+	return core.KindPinnedVideo
 }
 
 func (s *Source) observe(ctx context.Context, videoID string) ytmsearch.Watch {
@@ -104,7 +104,7 @@ func (s *Source) observe(ctx context.Context, videoID string) ytmsearch.Watch {
 	return watch
 }
 
-func (s *Source) Fetch(ctx context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
+func (s *Source) Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	r0, err := s.fetcher.Download(ctx, candidate.URL, outDir)
 	if err != nil {
 		return r0, fmt.Errorf("download audio: %w", err)

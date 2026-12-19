@@ -2,27 +2,27 @@ package downloadtest
 
 import (
 	"altune/api/download/internal/adapters/fakesources"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 )
 
 type (
 	AudioSource    = ports.AudioSource
-	AudioCandidate = domain.AudioCandidate
-	FindRequest    = domain.FindRequest
-	FetchedAudio   = domain.FetchedAudio
-	SourceName     = domain.SourceName
+	AudioCandidate = core.AudioCandidate
+	FindRequest    = core.FindRequest
+	FetchedAudio   = core.FetchedAudio
+	SourceName     = core.SourceName
 	SourceOrder    = ports.SourceOrder
 )
 
 const (
 	ArtTrackURL    = fakesources.ArtTrackURL
-	JobKindAcquire = domain.JobKindAcquire
-	JobKindReplace = domain.JobKindReplace
+	JobKindAcquire = core.JobKindAcquire
+	JobKindReplace = core.JobKindReplace
 )
 
 var (
 	NewArtTrackSource = fakesources.NewArtTrackSource
 	NewUploadSource   = fakesources.NewUploadSource
-	ErrNoJobAvailable = domain.ErrNoJobAvailable
+	ErrNoJobAvailable = core.ErrNoJobAvailable
 )

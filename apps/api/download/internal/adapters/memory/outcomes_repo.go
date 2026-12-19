@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -16,11 +16,11 @@ const outcomeSignalBuffer = 8
 type OutcomeRepo struct {
 	mu        sync.Mutex
 	now       clock.Func
-	recorded  []domain.AcquisitionOutcome
+	recorded  []core.AcquisitionOutcome
 	err       error
 	hang      time.Duration
 	after     func(time.Duration) <-chan time.Time
-	calls     chan domain.AcquisitionOutcome
+	calls     chan core.AcquisitionOutcome
 	deadlines chan time.Duration
 	ctxErrs   chan error
 }
@@ -30,7 +30,7 @@ var _ ports.OutcomeRecorder = (*OutcomeRepo)(nil)
 func NewOutcomeRepo(now clock.Func) *OutcomeRepo {
 	return &OutcomeRepo{
 		now:       now,
-		calls:     make(chan domain.AcquisitionOutcome, outcomeSignalBuffer),
+		calls:     make(chan core.AcquisitionOutcome, outcomeSignalBuffer),
 		deadlines: make(chan time.Duration, outcomeSignalBuffer),
 		ctxErrs:   make(chan error, outcomeSignalBuffer),
 	}
@@ -48,16 +48,16 @@ func (r *OutcomeRepo) HangFor(d time.Duration, after func(time.Duration) <-chan 
 	r.hang, r.after = d, after
 }
 
-func (r *OutcomeRepo) Calls() chan domain.AcquisitionOutcome { return r.calls }
+func (r *OutcomeRepo) Calls() chan core.AcquisitionOutcome { return r.calls }
 
 func (r *OutcomeRepo) Deadlines() <-chan time.Duration { return r.deadlines }
 
 func (r *OutcomeRepo) ContextErrors() <-chan error { return r.ctxErrs }
 
-func (r *OutcomeRepo) Recorded(trackID ids.TrackId) []domain.AcquisitionOutcome {
+func (r *OutcomeRepo) Recorded(trackID ids.TrackId) []core.AcquisitionOutcome {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var got []domain.AcquisitionOutcome
+	var got []core.AcquisitionOutcome
 	for _, o := range r.recorded {
 		if o.TrackID == trackID {
 			got = append(got, o)
@@ -66,7 +66,7 @@ func (r *OutcomeRepo) Recorded(trackID ids.TrackId) []domain.AcquisitionOutcome 
 	return got
 }
 
-func (r *OutcomeRepo) Record(ctx context.Context, o domain.AcquisitionOutcome) error {
+func (r *OutcomeRepo) Record(ctx context.Context, o core.AcquisitionOutcome) error {
 	r.mu.Lock()
 	recordErr, hang, after := r.err, r.hang, r.after
 	r.mu.Unlock()
@@ -103,7 +103,7 @@ func (r *OutcomeRepo) signal(ctx context.Context) {
 	}
 }
 
-func (r *OutcomeRepo) keep(o domain.AcquisitionOutcome) {
+func (r *OutcomeRepo) keep(o core.AcquisitionOutcome) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	o.StageMs = maps.Clone(o.StageMs)

@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/download/internal/adapters/persistence"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/dbtest"
 	"encoding/json"
 	"slices"
@@ -22,7 +22,7 @@ func TestPostgresJobQueue_ADeletedTrackTakesItsJobRowWithIt(t *testing.T) {
 	ctx := t.Context()
 
 	track := insertFailedTrack(t, pool)
-	if err := queue.Enqueue(ctx, track.ID, domain.JobKindReplace, 0); err != nil {
+	if err := queue.Enqueue(ctx, track.ID, core.JobKindReplace, 0); err != nil {
 		t.Fatalf("Enqueue = %v", err)
 	}
 	if _, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, track.ID.UUID()); err != nil {
@@ -76,7 +76,7 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","source_kbps":96}`, sourceURL: sourceURL("state")})
 
-	if _, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "yt:bad", CountsAsTry: true}); err != nil {
+	if _, err := store.NoteAttempt(ctx, id, core.UpgradeAttempt{RejectedSourceKey: "yt:bad", CountsAsTry: true}); err != nil {
 		t.Fatalf("NoteAttempt = %v", err)
 	}
 	if err := store.GiveUp(ctx, id, 4, "nothing better"); err != nil {

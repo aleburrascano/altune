@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -12,7 +12,7 @@ import (
 
 type UnqueuedTracksUnderTest interface {
 	ports.UnqueuedTrackFinder
-	Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) error
+	Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error
 	Now() time.Time
 	AddPendingWithoutJob(t *testing.T, userID ids.UserId, age time.Duration) ids.TrackId
 	AddFailedWithoutJob(t *testing.T, userID ids.UserId, age time.Duration) ids.TrackId
@@ -20,7 +20,7 @@ type UnqueuedTracksUnderTest interface {
 
 const unqueuedCutoff = time.Minute
 
-func findUnqueued(t *testing.T, u UnqueuedTracksUnderTest, limit int) []domain.UnqueuedTrack {
+func findUnqueued(t *testing.T, u UnqueuedTracksUnderTest, limit int) []core.UnqueuedTrack {
 	t.Helper()
 	found, err := u.FindUnqueued(context.Background(), u.Now().Add(-unqueuedCutoff), limit)
 	if err != nil {
@@ -29,7 +29,7 @@ func findUnqueued(t *testing.T, u UnqueuedTracksUnderTest, limit int) []domain.U
 	return found
 }
 
-func trackIDsOf(found []domain.UnqueuedTrack) []ids.TrackId {
+func trackIDsOf(found []core.UnqueuedTrack) []ids.TrackId {
 	out := make([]ids.TrackId, len(found))
 	for i, f := range found {
 		out[i] = f.TrackID
@@ -63,7 +63,7 @@ func contractAPendingTrackStartedInsideTheGraceIsLeftAlone(t *testing.T, u Unque
 
 func contractATrackWithAJobIsNotFound(t *testing.T, u UnqueuedTracksUnderTest) {
 	trackID := u.AddPendingWithoutJob(t, contractIDs.NewUserId(), time.Hour)
-	if err := u.Enqueue(context.Background(), trackID, domain.JobKindAcquire, 0); err != nil {
+	if err := u.Enqueue(context.Background(), trackID, core.JobKindAcquire, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
 

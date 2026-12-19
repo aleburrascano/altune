@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -12,42 +12,42 @@ import (
 
 type LedgerUnderTest interface {
 	ports.LibraryTracks
-	AddTrack(t *testing.T, track domain.TrackSnapshot)
+	AddTrack(t *testing.T, track core.TrackSnapshot)
 }
 
 const contractAudioRef = "audio/contract.opus"
 
-func contractTrack(status domain.TrackStatus) domain.TrackSnapshot {
-	track := domain.TrackSnapshot{
+func contractTrack(status core.TrackStatus) core.TrackSnapshot {
+	track := core.TrackSnapshot{
 		ID: contractIDs.NewTrackId(), UserId: contractIDs.NewUserId(),
 		Title: "Song", Artist: "Artist", Album: "Album", Status: status,
 	}
-	if status == domain.TrackReady {
+	if status == core.TrackReady {
 		track.Streamable = true
 		return withFileOnRecord(track)
 	}
 	return withoutFileOnRecord(track)
 }
 
-func withFileOnRecord(track domain.TrackSnapshot) domain.TrackSnapshot {
+func withFileOnRecord(track core.TrackSnapshot) core.TrackSnapshot {
 	ref := contractAudioRef
 	track.AudioRef = &ref
 	return track
 }
 
-func withoutFileOnRecord(track domain.TrackSnapshot) domain.TrackSnapshot {
+func withoutFileOnRecord(track core.TrackSnapshot) core.TrackSnapshot {
 	track.AudioRef = nil
 	return track
 }
 
-func added(t *testing.T, l LedgerUnderTest, status domain.TrackStatus) domain.TrackSnapshot {
+func added(t *testing.T, l LedgerUnderTest, status core.TrackStatus) core.TrackSnapshot {
 	t.Helper()
 	track := contractTrack(status)
 	l.AddTrack(t, track)
 	return track
 }
 
-func ownersView(t *testing.T, l LedgerUnderTest, track domain.TrackSnapshot) domain.TrackSnapshot {
+func ownersView(t *testing.T, l LedgerUnderTest, track core.TrackSnapshot) core.TrackSnapshot {
 	t.Helper()
 	got, err := l.Get(context.Background(), track.ID, track.UserId)
 	if err != nil || got == nil {
@@ -59,20 +59,20 @@ func ownersView(t *testing.T, l LedgerUnderTest, track domain.TrackSnapshot) dom
 func someoneElse() ids.UserId { return contractIDs.NewUserId() }
 
 func contractGetFindsATrackOnlyForItsOwner(t *testing.T, l LedgerUnderTest) {
-	track := added(t, l, domain.TrackPending)
+	track := added(t, l, core.TrackPending)
 
 	if got := ownersView(t, l, track); got.ID != track.ID || got.UserId != track.UserId {
 		t.Errorf("Get as the owner = %+v, want track %v of user %v", got, track.ID, track.UserId)
 	}
-	if got, err := l.Get(context.Background(), track.ID, someoneElse()); got != nil || !errors.Is(err, domain.ErrTrackNotFound) {
+	if got, err := l.Get(context.Background(), track.ID, someoneElse()); got != nil || !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Get as another user = %+v, %v; want ErrTrackNotFound, exactly as for a missing track", got, err)
 	}
-	if got, err := l.Get(context.Background(), contractIDs.NewTrackId(), track.UserId); got != nil || !errors.Is(err, domain.ErrTrackNotFound) {
+	if got, err := l.Get(context.Background(), contractIDs.NewTrackId(), track.UserId); got != nil || !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Get of a missing track = %+v, %v; want ErrTrackNotFound", got, err)
 	}
 }
 
-func wantUntouched(t *testing.T, l LedgerUnderTest, track, before domain.TrackSnapshot) {
+func wantUntouched(t *testing.T, l LedgerUnderTest, track, before core.TrackSnapshot) {
 	t.Helper()
 	after := ownersView(t, l, track)
 	if after.Status != before.Status || after.Version != before.Version || after.AudioRef != nil {
@@ -81,24 +81,24 @@ func wantUntouched(t *testing.T, l LedgerUnderTest, track, before domain.TrackSn
 }
 
 func contractCompleteOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T, l LedgerUnderTest) {
-	track := added(t, l, domain.TrackPending)
+	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
-	err := l.Complete(context.Background(), track.ID, someoneElse(), 0, domain.Completion{AudioRef: contractAudioRef})
+	err := l.Complete(context.Background(), track.ID, someoneElse(), 0, core.Completion{AudioRef: contractAudioRef})
 
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Complete as another user = %v, want ErrTrackNotFound", err)
 	}
 	wantUntouched(t, l, track, before)
 }
 
 func contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T, l LedgerUnderTest) {
-	track := added(t, l, domain.TrackPending)
+	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
 	err := l.Fail(context.Background(), track.ID, someoneElse(), 0, "no_match_found")
 
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Fail as another user = %v, want ErrTrackNotFound", err)
 	}
 	wantUntouched(t, l, track, before)
@@ -106,16 +106,16 @@ func contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T, l 
 
 func contractGetReportsEachStatusAndWhetherTheTrackIsStreamable(t *testing.T, l LedgerUnderTest) {
 	for _, tt := range []struct {
-		status     domain.TrackStatus
+		status     core.TrackStatus
 		withFile   bool
 		streamable bool
 	}{
-		{domain.TrackPending, false, false},
-		{domain.TrackPending, true, false},
-		{domain.TrackReady, true, true},
-		{domain.TrackReady, false, false},
-		{domain.TrackFailed, false, false},
-		{domain.TrackFailed, true, false},
+		{core.TrackPending, false, false},
+		{core.TrackPending, true, false},
+		{core.TrackReady, true, true},
+		{core.TrackReady, false, false},
+		{core.TrackFailed, false, false},
+		{core.TrackFailed, true, false},
 	} {
 		track := withoutFileOnRecord(contractTrack(tt.status))
 		if tt.withFile {
@@ -130,16 +130,16 @@ func contractGetReportsEachStatusAndWhetherTheTrackIsStreamable(t *testing.T, l 
 	}
 }
 
-func completeWithLength(t *testing.T, l LedgerUnderTest, prior, length music.TrackLength) domain.TrackSnapshot {
+func completeWithLength(t *testing.T, l LedgerUnderTest, prior, length music.TrackLength) core.TrackSnapshot {
 	t.Helper()
-	track := contractTrack(domain.TrackPending)
+	track := contractTrack(core.TrackPending)
 	track.StoredDuration = prior
 	l.AddTrack(t, track)
-	if err := l.Complete(context.Background(), track.ID, track.UserId, 0, domain.Completion{AudioRef: contractAudioRef, Duration: length}); err != nil {
+	if err := l.Complete(context.Background(), track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef, Duration: length}); err != nil {
 		t.Fatalf("Complete with length %v = %v, want the track marked ready", length.Seconds(), err)
 	}
 	got := ownersView(t, l, track)
-	if got.Status != domain.TrackReady {
+	if got.Status != core.TrackReady {
 		t.Errorf("after completing with length %v the track is %v, want ready", length.Seconds(), got.Status)
 	}
 	return got
@@ -182,41 +182,41 @@ func LedgerContract(t *testing.T, newLedger func(t *testing.T) LedgerUnderTest) 
 }
 
 func contractTheStatusRulesAnswerTheSameTableForEveryStatusAndEvent(t *testing.T, l LedgerUnderTest) {
-	p, r, f := domain.TrackPending, domain.TrackReady, domain.TrackFailed
-	legal := map[domain.TrackEvent]map[domain.TrackStatus]domain.TrackStatus{
-		domain.EventMarkReady:       {p: r, r: r, f: r},
-		domain.EventReplaceAudio:    {r: r},
-		domain.EventMarkFailed:      {p: f, r: f},
-		domain.EventFailPending:     {p: f},
-		domain.EventRevertToPending: {r: p, f: p},
+	p, r, f := core.TrackPending, core.TrackReady, core.TrackFailed
+	legal := map[core.TrackEvent]map[core.TrackStatus]core.TrackStatus{
+		core.EventMarkReady:       {p: r, r: r, f: r},
+		core.EventReplaceAudio:    {r: r},
+		core.EventMarkFailed:      {p: f, r: f},
+		core.EventFailPending:     {p: f},
+		core.EventRevertToPending: {r: p, f: p},
 	}
-	for _, event := range domain.TrackEvents() {
-		for _, from := range domain.TrackStatuses() {
+	for _, event := range core.TrackEvents() {
+		for _, from := range core.TrackStatuses() {
 			next, err := l.Next(from, event)
 			want, ok := legal[event][from]
 			switch {
-			case !ok && !errors.Is(err, domain.ErrIllegalTransition):
+			case !ok && !errors.Is(err, core.ErrIllegalTransition):
 				t.Errorf("event %d from %s: err = %v, want an illegal transition", event, from, err)
 			case ok && (err != nil || next != want):
 				t.Errorf("event %d from %s: next = %s, %v; want %s", event, from, next, err, want)
 			}
 		}
 	}
-	for name, got := range map[string][]domain.TrackStatus{"claimable": l.Claimable(), "retryable": l.Retryable(), "upgradable": l.Upgradable()} {
-		want := map[string]domain.TrackStatus{"claimable": p, "retryable": f, "upgradable": r}[name]
+	for name, got := range map[string][]core.TrackStatus{"claimable": l.Claimable(), "retryable": l.Retryable(), "upgradable": l.Upgradable()} {
+		want := map[string]core.TrackStatus{"claimable": p, "retryable": f, "upgradable": r}[name]
 		if len(got) != 1 || got[0] != want {
-			t.Errorf("%s = %v, want [%s]", name, domain.StatusWires(got), want)
+			t.Errorf("%s = %v, want [%s]", name, core.StatusWires(got), want)
 		}
 	}
 }
 
 type ledgerWrite struct {
 	name  string
-	event domain.TrackEvent
-	do    func(track domain.TrackSnapshot) error
+	event core.TrackEvent
+	do    func(track core.TrackSnapshot) error
 }
 
-func checkWriteFollowsTheRules(t *testing.T, l LedgerUnderTest, write ledgerWrite, from domain.TrackStatus) {
+func checkWriteFollowsTheRules(t *testing.T, l LedgerUnderTest, write ledgerWrite, from core.TrackStatus) {
 	track := added(t, l, from)
 	snapshot := ownersView(t, l, track)
 
@@ -225,7 +225,7 @@ func checkWriteFollowsTheRules(t *testing.T, l LedgerUnderTest, write ledgerWrit
 	next, legal := l.Next(from, write.event)
 	switch {
 	case legal != nil:
-		if !errors.Is(err, domain.ErrIllegalTransition) {
+		if !errors.Is(err, core.ErrIllegalTransition) {
 			t.Errorf("%s from %s: err = %v, want an illegal transition", write.name, from, err)
 		}
 	case err != nil:
@@ -240,19 +240,19 @@ func checkWriteFollowsTheRules(t *testing.T, l LedgerUnderTest, write ledgerWrit
 func contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent(t *testing.T, l LedgerUnderTest) {
 	ctx := context.Background()
 	writes := []ledgerWrite{
-		{"fail", domain.EventFailPending, func(track domain.TrackSnapshot) error {
+		{"fail", core.EventFailPending, func(track core.TrackSnapshot) error {
 			return l.Fail(ctx, track.ID, track.UserId, 0, "no_match_found")
 		}},
-		{"revert", domain.EventRevertToPending, func(track domain.TrackSnapshot) error { return l.RevertAt(ctx, track) }},
-		{"complete", domain.EventMarkReady, func(track domain.TrackSnapshot) error {
-			return l.Complete(ctx, track.ID, track.UserId, 0, domain.Completion{AudioRef: contractAudioRef})
+		{"revert", core.EventRevertToPending, func(track core.TrackSnapshot) error { return l.RevertAt(ctx, track) }},
+		{"complete", core.EventMarkReady, func(track core.TrackSnapshot) error {
+			return l.Complete(ctx, track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef})
 		}},
-		{"replace", domain.EventReplaceAudio, func(track domain.TrackSnapshot) error {
-			return l.Complete(ctx, track.ID, track.UserId, 0, domain.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
+		{"replace", core.EventReplaceAudio, func(track core.TrackSnapshot) error {
+			return l.Complete(ctx, track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
 		}},
 	}
 	for _, write := range writes {
-		for _, from := range domain.TrackStatuses() {
+		for _, from := range core.TrackStatuses() {
 			checkWriteFollowsTheRules(t, l, write, from)
 		}
 	}

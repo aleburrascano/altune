@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/correlation"
 	"altune/api/shared/ids"
@@ -24,18 +24,18 @@ const contractLease = time.Minute
 func enqueued(t *testing.T, q JobQueueUnderTest, userID ids.UserId) ids.TrackId {
 	t.Helper()
 	trackID := q.AddTrack(t, userID)
-	enqueue(t, q, trackID, domain.JobKindAcquire)
+	enqueue(t, q, trackID, core.JobKindAcquire)
 	return trackID
 }
 
-func enqueue(t *testing.T, q JobQueueUnderTest, trackID ids.TrackId, kind domain.JobKind) {
+func enqueue(t *testing.T, q JobQueueUnderTest, trackID ids.TrackId, kind core.JobKind) {
 	t.Helper()
 	if err := q.Enqueue(context.Background(), trackID, kind, 0); err != nil {
 		t.Fatalf("Enqueue %s: %v", kind, err)
 	}
 }
 
-func claim(t *testing.T, q JobQueueUnderTest) domain.Job {
+func claim(t *testing.T, q JobQueueUnderTest) core.Job {
 	t.Helper()
 	job, err := q.Claim(context.Background(), contractLease)
 	if err != nil {
@@ -46,14 +46,14 @@ func claim(t *testing.T, q JobQueueUnderTest) domain.Job {
 
 func wantNothingToClaim(t *testing.T, q JobQueueUnderTest, when string) {
 	t.Helper()
-	if job, err := q.Claim(context.Background(), contractLease); !errors.Is(err, domain.ErrNoJobAvailable) {
+	if job, err := q.Claim(context.Background(), contractLease); !errors.Is(err, core.ErrNoJobAvailable) {
 		t.Errorf("Claim %s = %+v, %v, want ErrNoJobAvailable", when, job, err)
 	}
 }
 
 func wantLeaseLost(t *testing.T, op string, err error) {
 	t.Helper()
-	if !errors.Is(err, domain.ErrLeaseLost) {
+	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("%s = %v, want ErrLeaseLost", op, err)
 	}
 }
@@ -68,7 +68,7 @@ func contractAnEnqueuedJobIsClaimedOnceWithItsTrackUserAndKind(t *testing.T, q J
 
 	job := claim(t, q)
 
-	if job.TrackID != trackID || job.UserID != userID || job.Kind != domain.JobKindAcquire || job.Run != 1 {
+	if job.TrackID != trackID || job.UserID != userID || job.Kind != core.JobKindAcquire || job.Run != 1 {
 		t.Errorf("Claim = %+v, want track %s user %s kind acquire run 1", job, trackID, userID)
 	}
 	wantNothingToClaim(t, q, "while the lease is live")
@@ -77,7 +77,7 @@ func contractAnEnqueuedJobIsClaimedOnceWithItsTrackUserAndKind(t *testing.T, q J
 func contractAJobEnqueuedWithADelayIsNotClaimableYet(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
-	if err := q.Enqueue(ctx, trackID, domain.JobKindAcquire, time.Hour); err != nil {
+	if err := q.Enqueue(ctx, trackID, core.JobKindAcquire, time.Hour); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
 
@@ -179,7 +179,7 @@ func contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndFence(t *testing.T, q 
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	owner := claim(t, q)
 
-	enqueue(t, q, trackID, domain.JobKindAcquire)
+	enqueue(t, q, trackID, core.JobKindAcquire)
 
 	wantNothingToClaim(t, q, "while the owner's lease is live")
 	if err := q.Heartbeat(ctx, trackID, owner.ClaimNumber, contractLease); err != nil {
@@ -191,7 +191,7 @@ func contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable(t *testing.
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	owner := claim(t, q)
-	enqueue(t, q, trackID, domain.JobKindAcquire)
+	enqueue(t, q, trackID, core.JobKindAcquire)
 
 	if err := q.Settle(ctx, trackID, owner.ClaimNumber); err != nil {
 		t.Fatalf("owner Settle = %v, want nil", err)
@@ -207,7 +207,7 @@ func contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts(t *testing.T, q JobQu
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	claim(t, q)
 
-	if err := q.Enqueue(ctx, trackID, domain.JobKindReplace, 0); !errors.Is(err, domain.ErrJobKindConflict) {
+	if err := q.Enqueue(ctx, trackID, core.JobKindReplace, 0); !errors.Is(err, core.ErrJobKindConflict) {
 		t.Errorf("Enqueue replace over a running acquire = %v, want ErrJobKindConflict", err)
 	}
 }
@@ -218,7 +218,7 @@ func contractAnEnqueueOverALapsedLeaseFencesOutTheStaleWorkerAndKeepsTheNewJob(t
 	stale := claim(t, q)
 	q.ExpireLease(t, trackID)
 
-	enqueue(t, q, trackID, domain.JobKindAcquire)
+	enqueue(t, q, trackID, core.JobKindAcquire)
 
 	wantLeaseLost(t, "stale Heartbeat", q.Heartbeat(ctx, trackID, stale.ClaimNumber, contractLease))
 	wantLeaseLost(t, "stale Release", q.Release(ctx, trackID, stale.ClaimNumber, time.Hour))
@@ -232,13 +232,13 @@ func contractAnEnqueueOverALapsedLeaseFencesOutTheStaleWorkerAndKeepsTheNewJob(t
 func contractAStaleSettleAfterPriorClaimsAndAReenqueueIsLeaseLost(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
-	var stale domain.Job
+	var stale core.Job
 	for range 3 {
 		stale = claim(t, q)
 		q.ExpireLease(t, trackID)
 	}
 
-	enqueue(t, q, trackID, domain.JobKindAcquire)
+	enqueue(t, q, trackID, core.JobKindAcquire)
 
 	wantLeaseLost(t, "stale Settle", q.Settle(ctx, trackID, stale.ClaimNumber))
 	if fresh := claim(t, q); fresh.Run != 1 {
@@ -274,16 +274,16 @@ func contractCorrelationID(t *testing.T, raw string) correlation.ID {
 func contractABatchQueuesEveryTrackAndNamesTheOnesItRefuses(t *testing.T, q JobQueueUnderTest) {
 	userID := contractIDs.NewUserId()
 	replacing := q.AddTrack(t, userID)
-	enqueue(t, q, replacing, domain.JobKindReplace)
+	enqueue(t, q, replacing, core.JobKindReplace)
 	claim(t, q)
 	first, second := q.AddTrack(t, userID), q.AddTrack(t, userID)
 
-	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{first, replacing, second}, domain.JobKindAcquire)
+	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{first, replacing, second}, core.JobKindAcquire)
 	if err != nil {
 		t.Fatalf("EnqueueAll: %v", err)
 	}
 
-	if len(refused) != 1 || !errors.Is(refused[replacing], domain.ErrJobKindConflict) {
+	if len(refused) != 1 || !errors.Is(refused[replacing], core.ErrJobKindConflict) {
 		t.Errorf("refused = %v, want only track %s with ErrJobKindConflict", refused, replacing)
 	}
 	got := []ids.TrackId{claim(t, q).TrackID, claim(t, q).TrackID}
@@ -294,7 +294,7 @@ func contractABatchQueuesEveryTrackAndNamesTheOnesItRefuses(t *testing.T, q JobQ
 }
 
 func contractABatchOfNothingQueuesNothing(t *testing.T, q JobQueueUnderTest) {
-	if refused, err := q.EnqueueAll(context.Background(), nil, domain.JobKindAcquire); err != nil || len(refused) != 0 {
+	if refused, err := q.EnqueueAll(context.Background(), nil, core.JobKindAcquire); err != nil || len(refused) != 0 {
 		t.Errorf("EnqueueAll of no tracks = %v, %v, want nothing refused", refused, err)
 	}
 	wantNothingToClaim(t, q, "after an empty batch")
@@ -304,7 +304,7 @@ func contractTheEnqueuingRequestsCorrelationIDTravelsWithEveryRunOfTheJob(t *tes
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
 	want := contractCorrelationID(t, "corr-contract")
 	ctx := logging.ContextWithCorrelationID(context.Background(), want)
-	if err := q.Enqueue(ctx, trackID, domain.JobKindAcquire, 0); err != nil {
+	if err := q.Enqueue(ctx, trackID, core.JobKindAcquire, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
 
@@ -322,14 +322,14 @@ func contractTheEnqueuingRequestsCorrelationIDTravelsWithEveryRunOfTheJob(t *tes
 func contractAJobEnqueuedWithoutACorrelationIDClaimsWithAMintedOne(t *testing.T, q JobQueueUnderTest) {
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
 	old := contractCorrelationID(t, "corr-old")
-	if err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), old), trackID, domain.JobKindAcquire, 0); err != nil {
+	if err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), old), trackID, core.JobKindAcquire, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
 	first := claim(t, q)
 	if err := q.Settle(context.Background(), trackID, first.ClaimNumber); err != nil {
 		t.Fatalf("Settle: %v", err)
 	}
-	enqueue(t, q, trackID, domain.JobKindAcquire)
+	enqueue(t, q, trackID, core.JobKindAcquire)
 
 	got := claim(t, q).CorrelationID
 	if got.IsZero() || got == old {
@@ -344,7 +344,7 @@ func contractAnAcceptedSecondEnqueueOfTheSameKindTakesTheLatestRequestsCorrelati
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
 	for _, raw := range []string{"corr-first", "corr-latest"} {
 		id := contractCorrelationID(t, raw)
-		if err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), id), trackID, domain.JobKindAcquire, 0); err != nil {
+		if err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), id), trackID, core.JobKindAcquire, 0); err != nil {
 			t.Fatalf("Enqueue under %s: %v", id, err)
 		}
 	}
@@ -356,13 +356,13 @@ func contractAnAcceptedSecondEnqueueOfTheSameKindTakesTheLatestRequestsCorrelati
 
 func contractARefusedEnqueueLeavesTheRunningJobsCorrelationIDAlone(t *testing.T, q JobQueueUnderTest) {
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
-	if err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), contractCorrelationID(t, "corr-running")), trackID, domain.JobKindAcquire, 0); err != nil {
+	if err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), contractCorrelationID(t, "corr-running")), trackID, core.JobKindAcquire, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
 	running := claim(t, q)
 
-	err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), contractCorrelationID(t, "corr-refused")), trackID, domain.JobKindReplace, 0)
-	if !errors.Is(err, domain.ErrJobKindConflict) {
+	err := q.Enqueue(logging.ContextWithCorrelationID(context.Background(), contractCorrelationID(t, "corr-refused")), trackID, core.JobKindReplace, 0)
+	if !errors.Is(err, core.ErrJobKindConflict) {
 		t.Fatalf("Enqueue of another kind over a live lease = %v, want ErrJobKindConflict", err)
 	}
 	if err := q.Release(context.Background(), trackID, running.ClaimNumber, 0); err != nil {

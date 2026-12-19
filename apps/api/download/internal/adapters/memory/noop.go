@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -13,23 +13,23 @@ type noopAudioIdentifier struct{}
 
 func NoopAudioIdentifier() ports.AudioIdentifier { return noopAudioIdentifier{} }
 
-func (noopAudioIdentifier) Identify(context.Context, string, music.TrackLength) (domain.RecordingMatch, error) {
-	return domain.RecordingMatch{}, domain.ErrNoAudioIdentifier
+func (noopAudioIdentifier) Identify(context.Context, string, music.TrackLength) (core.RecordingMatch, error) {
+	return core.RecordingMatch{}, core.ErrNoAudioIdentifier
 }
 
 type noopRecordingLookup struct{}
 
 func NoopRecordingLookup() ports.RecordingLookup { return noopRecordingLookup{} }
 
-func (noopRecordingLookup) RecordingByMBID(context.Context, domain.MBID) (domain.RecordingFacts, bool, error) {
-	return domain.RecordingFacts{}, false, nil
+func (noopRecordingLookup) RecordingByMBID(context.Context, core.MBID) (core.RecordingFacts, bool, error) {
+	return core.RecordingFacts{}, false, nil
 }
 
 type noopISRCLookup struct{}
 
 func NoopISRCLookup() ports.ISRCLookup { return noopISRCLookup{} }
 
-func (noopISRCLookup) RecordingsByISRC(context.Context, string) ([]domain.ISRCRecording, error) {
+func (noopISRCLookup) RecordingsByISRC(context.Context, string) ([]core.ISRCRecording, error) {
 	return nil, nil
 }
 
@@ -37,37 +37,37 @@ type noopRerecordingLookup struct{}
 
 func NoopRerecordingLookup() ports.RerecordingLookup { return noopRerecordingLookup{} }
 
-func (noopRerecordingLookup) WorkRecordings(context.Context, domain.MBID) ([]domain.WorkRecording, error) {
+func (noopRerecordingLookup) WorkRecordings(context.Context, core.MBID) ([]core.WorkRecording, error) {
 	return nil, nil
 }
 
-func (noopRerecordingLookup) RecordingDetail(context.Context, domain.MBID) (domain.RecordingDetail, bool, error) {
-	return domain.RecordingDetail{}, false, nil
+func (noopRerecordingLookup) RecordingDetail(context.Context, core.MBID) (core.RecordingDetail, bool, error) {
+	return core.RecordingDetail{}, false, nil
 }
 
 type noopRerecordingFinder struct{}
 
 func NoopRerecordingFinder() ports.RerecordingFinder { return noopRerecordingFinder{} }
 
-func (noopRerecordingFinder) FindRerecording(context.Context, domain.RerecordingQuery) (domain.TrackLabel, bool, error) {
-	return domain.TrackLabel{}, false, nil
+func (noopRerecordingFinder) FindRerecording(context.Context, core.RerecordingQuery) (core.TrackLabel, bool, error) {
+	return core.TrackLabel{}, false, nil
 }
 
 type noopAudioTagger struct{}
 
 func NoopAudioTagger() ports.AudioTagger { return noopAudioTagger{} }
 
-func (noopAudioTagger) Tag(context.Context, string, domain.TrackTags) error { return nil }
+func (noopAudioTagger) Tag(context.Context, string, core.TrackTags) error { return nil }
 
 type noopRejectionStore struct{}
 
 func NoopRejectionStore() ports.RejectionStore { return noopRejectionStore{} }
 
-func (noopRejectionStore) Record(context.Context, []domain.CandidateRejectionRecord) error {
+func (noopRejectionStore) Record(context.Context, []core.CandidateRejectionRecord) error {
 	return nil
 }
 
-func (noopRejectionStore) Active(context.Context, ids.TrackId, time.Time) ([]domain.PriorRejection, error) {
+func (noopRejectionStore) Active(context.Context, ids.TrackId, time.Time) ([]core.PriorRejection, error) {
 	return nil, nil
 }
 
@@ -76,7 +76,7 @@ type noopStoredAudioReader struct{}
 func NoopStoredAudioReader() ports.StoredAudioReader { return noopStoredAudioReader{} }
 
 func (noopStoredAudioReader) CopyStored(context.Context, string, string) (string, error) {
-	return "", domain.ErrNoStoredAudioReader
+	return "", core.ErrNoStoredAudioReader
 }
 
 type noopVerifySkipRecorder struct{}
@@ -91,14 +91,14 @@ type noopPreviewMatcher struct{}
 
 func NoopPreviewMatcher() ports.PreviewMatcher { return noopPreviewMatcher{} }
 
-func (noopPreviewMatcher) MatchesPreview(context.Context, string, domain.PreviewTarget) (domain.PreviewComparison, error) {
-	return domain.PreviewComparison{Unavailable: previewMatcherNotWired}, nil
+func (noopPreviewMatcher) MatchesPreview(context.Context, string, core.PreviewTarget) (core.PreviewComparison, error) {
+	return core.PreviewComparison{Unavailable: previewMatcherNotWired}, nil
 }
 
 type noopRecordingResolver struct{}
 
 func NoopRecordingResolver() ports.RecordingResolver { return noopRecordingResolver{} }
 
-func (noopRecordingResolver) Resolve(context.Context, music.RecordingIdentity) (domain.ResolvedRecording, error) {
-	return domain.ResolvedRecording{}, nil
+func (noopRecordingResolver) Resolve(context.Context, music.RecordingIdentity) (core.ResolvedRecording, error) {
+	return core.ResolvedRecording{}, nil
 }

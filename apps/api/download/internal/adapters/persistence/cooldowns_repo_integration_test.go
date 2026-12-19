@@ -3,8 +3,8 @@ package persistence_test
 import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service/jobs"
+	"altune/api/download/internal/core"
+	"altune/api/download/internal/shell/jobs"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func insertFailedTrack(t *testing.T, pool *pgxpool.Pool) *domain.TrackSnapshot {
+func insertFailedTrack(t *testing.T, pool *pgxpool.Pool) *core.TrackSnapshot {
 	t.Helper()
 	track := failedTrack(t)
 	_, err := pool.Exec(t.Context(),
@@ -78,7 +78,7 @@ func TestPostgresCooldownStore_SurvivesRestart(t *testing.T) {
 		t.Fatalf("first Admit = %v, want nil", err)
 	}
 	err := jobs.NewRetryAdmission(persistence.NewPostgresCooldownStore(second)).Admit(ctx, track, queued)
-	if !errors.Is(err, domain.ErrCooldownActive) {
+	if !errors.Is(err, core.ErrCooldownActive) {
 		t.Errorf("Admit from restarted process = %v, want ErrCooldownActive", err)
 	}
 }
@@ -91,32 +91,32 @@ func TestPostgresCooldownStore_AdmitsAfterWindowAndReleasesOnlyItsOwn(t *testing
 	track := insertFailedTrack(t, pool)
 	ctx := t.Context()
 
-	old, ok, _, err := store.Reserve(ctx, track.ID, domain.CooldownRetry, time.Minute)
+	old, ok, _, err := store.Reserve(ctx, track.ID, core.CooldownRetry, time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("first Reserve = %v, %v; want ok", ok, err)
 	}
-	if _, ok, _, _ := store.Reserve(ctx, track.ID, domain.CooldownReacquire, time.Minute); !ok {
+	if _, ok, _, _ := store.Reserve(ctx, track.ID, core.CooldownReacquire, time.Minute); !ok {
 		t.Error("reacquire Reserve blocked by a retry admission; kinds must be independent")
 	}
 	passCooldown(t, pool, 20*time.Millisecond)
-	newer, ok, _, err := store.Reserve(ctx, track.ID, domain.CooldownRetry, 10*time.Millisecond)
+	newer, ok, _, err := store.Reserve(ctx, track.ID, core.CooldownRetry, 10*time.Millisecond)
 	if err != nil || !ok {
 		t.Fatalf("Reserve after window = %v, %v; want ok", ok, err)
 	}
-	if err := store.Release(ctx, track.ID, domain.CooldownRetry, old); err != nil {
+	if err := store.Release(ctx, track.ID, core.CooldownRetry, old); err != nil {
 		t.Fatalf("Release stale: %v", err)
 	}
-	_, admitted, wait, _ := store.Reserve(ctx, track.ID, domain.CooldownRetry, time.Minute)
+	_, admitted, wait, _ := store.Reserve(ctx, track.ID, core.CooldownRetry, time.Minute)
 	switch {
 	case admitted:
 		t.Error("releasing an older reservation removed the newer one")
 	case wait <= 0 || wait > time.Minute:
 		t.Errorf("refused Reserve wait = %v, want 0 < wait <= %v", wait, time.Minute)
 	}
-	if err := store.Release(ctx, track.ID, domain.CooldownRetry, newer); err != nil {
+	if err := store.Release(ctx, track.ID, core.CooldownRetry, newer); err != nil {
 		t.Fatalf("Release newer: %v", err)
 	}
-	if _, ok, _, _ := store.Reserve(ctx, track.ID, domain.CooldownRetry, time.Minute); !ok {
+	if _, ok, _, _ := store.Reserve(ctx, track.ID, core.CooldownRetry, time.Minute); !ok {
 		t.Error("Reserve after releasing the current reservation was refused")
 	}
 }
@@ -134,7 +134,7 @@ func TestPostgresCooldownStore_ConcurrentReservesAdmitOne(t *testing.T) {
 		wg.Go(t.Context(), func() {
 			<-start
 			store := persistence.NewPostgresCooldownStore(pool)
-			_, ok, _, err := store.Reserve(t.Context(), track.ID, domain.CooldownRetry, time.Minute)
+			_, ok, _, err := store.Reserve(t.Context(), track.ID, core.CooldownRetry, time.Minute)
 			if err != nil {
 				t.Errorf("Reserve: %v", err)
 			}

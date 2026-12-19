@@ -2,7 +2,7 @@ package evidence_test
 
 import (
 	"altune/api/download/internal/adapters/evidence"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"encoding/json"
 	"reflect"
 	"testing"
@@ -11,7 +11,7 @@ import (
 
 func TestCodec_EncodeKeepsTheStoredJSONBytes(t *testing.T) {
 	delta := 1.5
-	full := domain.AcquisitionEvidence{
+	full := core.AcquisitionEvidence{
 		Verdict:              "hard",
 		AcoustIDScore:        0.93,
 		DurationDeltaSeconds: &delta,
@@ -19,19 +19,19 @@ func TestCodec_EncodeKeepsTheStoredJSONBytes(t *testing.T) {
 		Qualifiers:           []string{"live"},
 		Resolved:             true,
 		SourceTitle:          "Song",
-		ISRCSource:           domain.ProofCatalog,
-		SourceKind:           domain.ArtTrack,
+		ISRCSource:           core.ProofCatalog,
+		SourceKind:           core.ArtTrack,
 		PipelineGeneration:   3,
-		Grade:                domain.GradeA,
+		Grade:                core.GradeA,
 		SourceFormatID:       "251",
 		SourceKbps:           128,
 	}
 	cases := map[string]struct {
-		in   domain.AcquisitionEvidence
+		in   core.AcquisitionEvidence
 		want string
 	}{
 		"every key":                        {full, `{"verdict":"hard","acoustid_score":0.93,"duration_delta_seconds":1.5,"channel":"Artist - Topic","qualifiers":["live"],"resolved":true,"source_title":"Song","isrc_source":"catalog","source_kind":"art_track","pipeline_generation":3,"grade":"A","source_format_id":"251","source_kbps":128}`},
-		"zero value omits the format keys": {domain.AcquisitionEvidence{}, `{"verdict":"","acoustid_score":0,"duration_delta_seconds":null,"channel":"","qualifiers":null,"resolved":false,"source_title":"","isrc_source":"","source_kind":"","pipeline_generation":0,"grade":""}`},
+		"zero value omits the format keys": {core.AcquisitionEvidence{}, `{"verdict":"","acoustid_score":0,"duration_delta_seconds":null,"channel":"","qualifiers":null,"resolved":false,"source_title":"","isrc_source":"","source_kind":"","pipeline_generation":0,"grade":""}`},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -48,7 +48,7 @@ func TestCodec_EncodeKeepsTheStoredJSONBytes(t *testing.T) {
 
 func TestCodec_DecodeReturnsWhatEncodeStored(t *testing.T) {
 	delta := 2.0
-	in := domain.AcquisitionEvidence{Verdict: "soft", DurationDeltaSeconds: &delta, Qualifiers: []string{"remix"}, Grade: domain.GradeB, SourceKbps: 96}
+	in := core.AcquisitionEvidence{Verdict: "soft", DurationDeltaSeconds: &delta, Qualifiers: []string{"remix"}, Grade: core.GradeB, SourceKbps: 96}
 	codec := evidence.NewCodec()
 	raw, err := codec.Encode(in)
 	if err != nil {
@@ -75,7 +75,7 @@ func TestCodec_DecodeInPlaceReadsTheStoredKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeInPlace: %v", err)
 	}
-	want := domain.InPlaceEvidence{Grade: domain.GradeB, SourceKind: domain.ArtTrack, InPlaceGeneration: 2, SourceFormatID: "139", SourceKbps: 48}
+	want := core.InPlaceEvidence{Grade: core.GradeB, SourceKind: core.ArtTrack, InPlaceGeneration: 2, SourceFormatID: "139", SourceKbps: 48}
 	if got != want {
 		t.Fatalf("got %+v want %+v", got, want)
 	}
@@ -114,7 +114,7 @@ func TestCodec_UpgradeHistoryReadsTheTriesAndTheLastOutcome(t *testing.T) {
 		t.Fatalf("UpgradeHistory: %v", err)
 	}
 
-	if want := (domain.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "failed"}); got != want {
+	if want := (core.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "failed"}); got != want {
 		t.Errorf("UpgradeHistory = %+v, want %+v", got, want)
 	}
 }

@@ -2,7 +2,7 @@ package previewcheck_test
 
 import (
 	"altune/api/download/internal/adapters/previewcheck"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"context"
 	"errors"
@@ -351,7 +351,7 @@ func TestDeezerPreviews_WritesThePreviewInAFolderTheStartupSweepOwns(t *testing.
 		t.Fatalf("Clip: %v", err)
 	}
 
-	if folder := <-folders; !strings.HasPrefix(folder, domain.TempDirPrefix) {
-		t.Errorf("preview folder %q, want the prefix %q that the startup sweep removes", folder, domain.TempDirPrefix)
+	if folder := <-folders; !strings.HasPrefix(folder, core.TempDirPrefix) {
+		t.Errorf("preview folder %q, want the prefix %q that the startup sweep removes", folder, core.TempDirPrefix)
 	}
 }

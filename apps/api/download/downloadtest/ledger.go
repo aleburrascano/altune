@@ -2,7 +2,7 @@ package downloadtest
 
 import (
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
 	"context"
@@ -26,18 +26,18 @@ func PendingTrack(userId ids.UserId, title, artist, album string) LedgerTrack {
 	if strings.TrimSpace(album) == "" {
 		album = title
 	}
-	return LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
+	return LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID:     ids.NewTrackId(),
 		UserId: userId,
 		Title:  title,
 		Artist: artist,
 		Album:  album,
-		Status: domain.TrackPending,
+		Status: core.TrackPending,
 	}}
 }
 
 func MakeReady(track *LedgerTrack, audioRef string) {
-	track.Status, track.AudioRef, track.FailureReason, track.Streamable = domain.TrackReady, &audioRef, "", true
+	track.Status, track.AudioRef, track.FailureReason, track.Streamable = core.TrackReady, &audioRef, "", true
 }
 
 func CommittedTrack(t *testing.T, ledger *Ledger, id ids.TrackId) LedgerTrack {
@@ -51,28 +51,28 @@ func CommittedTrack(t *testing.T, ledger *Ledger, id ids.TrackId) LedgerTrack {
 
 type LiveContextLedger struct{ *Ledger }
 
-func (l LiveContextLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error) {
+func (l LiveContextLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	return errtest.SurfaceValue(l.Ledger.Get(ctx, id, userId))
 }
 
-func (l LiveContextLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error {
+func (l LiveContextLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return errtest.Surface(l.Ledger.Complete(ctx, id, userId, fence, c))
 }
 
-func (l LiveContextLedger) RevertAt(ctx context.Context, track domain.TrackSnapshot) error {
+func (l LiveContextLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return errtest.Surface(l.Ledger.RevertAt(ctx, track))
 }
 
-func (l LiveContextLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error {
+func (l LiveContextLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

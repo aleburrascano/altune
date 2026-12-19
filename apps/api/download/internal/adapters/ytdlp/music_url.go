@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"net/url"
 	"strings"
 )
@@ -18,10 +18,10 @@ func ytDlpURL(raw string) string {
 		return raw
 	}
 	id := youTubeWatchID(parsed)
-	if !domain.IsYouTubeVideoID(id) {
+	if !core.IsYouTubeVideoID(id) {
 		return raw
 	}
-	return domain.YouTubeMusicWatchURL(id)
+	return core.YouTubeMusicWatchURL(id)
 }
 
 func youTubeWatchID(u *url.URL) string {

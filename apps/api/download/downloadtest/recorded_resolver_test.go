@@ -2,7 +2,7 @@ package downloadtest_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"slices"
 	"testing"
@@ -14,7 +14,7 @@ const (
 )
 
 var (
-	cureStudioFacts = domain.RecordingFacts{
+	cureStudioFacts = core.RecordingFacts{
 		MBID: cureStudioMBID, Title: "Boys Don\u2019t Cry", Artists: []string{"The Cure"}, Duration: music.KnownTrackLength(157.306),
 	}
 	drinkingQuery = music.RecordingIdentity{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ISRC: "CAA509814003"}
@@ -37,11 +37,11 @@ func TestRecordedResolver_ServesThePinnedFactsForThePinnedMBIDAlone(t *testing.T
 
 func TestRecordedResolver_ResolvesFromTheRecordedSearchAndISRCAnswers(t *testing.T) {
 	hits := []music.RecordingIdentity{{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ISRC: "CAA509814003", RecordingMBID: "remix-mbid", DurationSeconds: 236}}
-	isrc := []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}
+	isrc := []core.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}
 
 	identity, err := downloadtest.RecordedResolver(hits, isrc, nil).Resolve(t.Context(), drinkingQuery)
 
-	if err != nil || identity.MBID != "album-version" || !slices.Equal(identity.MBIDs, []domain.MBID{"album-version"}) {
+	if err != nil || identity.MBID != "album-version" || !slices.Equal(identity.MBIDs, []core.MBID{"album-version"}) {
 		t.Errorf("identity %+v, err %v; want the recorded ISRC recording to anchor the recorded search hit", identity, err)
 	}
 	if hits[0].RecordingMBID != "remix-mbid" || isrc[0].MBID != "album-version" {

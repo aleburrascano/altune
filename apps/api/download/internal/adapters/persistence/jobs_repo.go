@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/correlation"
 	"altune/api/shared/database"
@@ -63,7 +63,7 @@ func claimableJobSQL(claimable, retryable int) string {
 }
 
 func (q *PostgresJobQueue) claimableArgs() []any {
-	return []any{domain.StatusWires(q.requeuer.Claimable()), domain.StatusWires(q.requeuer.Retryable())}
+	return []any{core.StatusWires(q.requeuer.Claimable()), core.StatusWires(q.requeuer.Retryable())}
 }
 
 const clearNeedsPendingSQL = `
@@ -110,7 +110,7 @@ SELECT t.id, j.job_kind, t.acquisition_status, COALESCE(j.lease_until >= now(), 
 FROM library_track_acquisition t JOIN download_jobs j ON j.track_id = t.id
 WHERE t.id = ANY($1)`
 
-func (q *PostgresJobQueue) Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) error {
+func (q *PostgresJobQueue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error {
 	refused, err := q.enqueue(ctx, []ids.TrackId{trackID}, kind, delay)
 	if err != nil {
 		return err
@@ -118,11 +118,11 @@ func (q *PostgresJobQueue) Enqueue(ctx context.Context, trackID ids.TrackId, kin
 	return refused[trackID]
 }
 
-func (q *PostgresJobQueue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind) (map[ids.TrackId]error, error) {
+func (q *PostgresJobQueue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (map[ids.TrackId]error, error) {
 	return q.enqueue(ctx, trackIDs, kind, 0)
 }
 
-func (q *PostgresJobQueue) enqueue(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind, delay time.Duration) (map[ids.TrackId]error, error) {
+func (q *PostgresJobQueue) enqueue(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind, delay time.Duration) (map[ids.TrackId]error, error) {
 	if len(trackIDs) == 0 {
 		return refusals{}, nil
 	}
@@ -175,14 +175,14 @@ func (q *PostgresJobQueue) requeueTracks(ctx context.Context, tx pgx.Tx, trackID
 	return nil
 }
 
-func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind, delay time.Duration) ([]ids.TrackId, error) {
+func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind, delay time.Duration) ([]ids.TrackId, error) {
 	var applied []ids.TrackId
 	err := database.InTx(ctx, q.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, ensureJobRowsSQL, trackUUIDs(trackIDs)); err != nil {
 			return storeError("ensure the job rows", err)
 		}
 		rows, err := tx.Query(ctx, enqueueJobsSQL, trackUUIDs(trackIDs), string(kind), delay.Seconds(), logging.CorrelationIDFromContext(ctx).String(),
-			domain.StatusWires(q.requeuer.Claimable()), domain.StatusWires(q.requeuer.Retryable()), domain.StatusWires(q.requeuer.Upgradable()))
+			core.StatusWires(q.requeuer.Claimable()), core.StatusWires(q.requeuer.Retryable()), core.StatusWires(q.requeuer.Upgradable()))
 		if err != nil {
 			return storeError("claim the job rows", err)
 		}
@@ -249,7 +249,7 @@ func (r refusals) add(trackID ids.TrackId, err error) {
 	}
 }
 
-func (q *PostgresJobQueue) resolveUnapplied(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind, delay time.Duration) (refused refusals, retried []ids.TrackId) {
+func (q *PostgresJobQueue) resolveUnapplied(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind, delay time.Duration) (refused refusals, retried []ids.TrackId) {
 	refused = refusals{}
 	if len(trackIDs) == 0 {
 		return refused, nil
@@ -261,16 +261,16 @@ func (q *PostgresJobQueue) resolveUnapplied(ctx context.Context, trackIDs []ids.
 		}
 		return refused, nil
 	}
-	upgradable := domain.StatusWires(q.requeuer.Upgradable())
+	upgradable := core.StatusWires(q.requeuer.Upgradable())
 	var lapsed []ids.TrackId
 	for _, id := range trackIDs {
 		job, found := held[id]
 		switch {
 		case !found:
 			refused.add(id, fmt.Errorf("enqueue acquisition job: track %s not found", id))
-		case kind == domain.JobKindAcquire && slices.Contains(upgradable, job.status):
+		case kind == core.JobKindAcquire && slices.Contains(upgradable, job.status):
 		case job.leaseIsLive:
-			refused.add(id, conflictUnlessSameKind(domain.JobKind(job.kind), kind))
+			refused.add(id, conflictUnlessSameKind(core.JobKind(job.kind), kind))
 		default:
 			lapsed = append(lapsed, id)
 		}
@@ -278,7 +278,7 @@ func (q *PostgresJobQueue) resolveUnapplied(ctx context.Context, trackIDs []ids.
 	return refused, q.retryLapsed(ctx, lapsed, held, kind, delay, refused)
 }
 
-func (q *PostgresJobQueue) retryLapsed(ctx context.Context, lapsed []ids.TrackId, held map[ids.TrackId]heldJob, kind domain.JobKind, delay time.Duration, refused refusals) []ids.TrackId {
+func (q *PostgresJobQueue) retryLapsed(ctx context.Context, lapsed []ids.TrackId, held map[ids.TrackId]heldJob, kind core.JobKind, delay time.Duration, refused refusals) []ids.TrackId {
 	if len(lapsed) == 0 {
 		return nil
 	}
@@ -288,14 +288,14 @@ func (q *PostgresJobQueue) retryLapsed(ctx context.Context, lapsed []ids.TrackId
 			refused.add(id, err)
 			continue
 		}
-		refused.add(id, conflictUnlessSameKind(domain.JobKind(held[id].kind), kind))
+		refused.add(id, conflictUnlessSameKind(core.JobKind(held[id].kind), kind))
 	}
 	return applied
 }
 
-func conflictUnlessSameKind(held, requested domain.JobKind) error {
+func conflictUnlessSameKind(held, requested core.JobKind) error {
 	if held != requested {
-		return domain.ErrJobKindConflict
+		return core.ErrJobKindConflict
 	}
 	return nil
 }
@@ -373,19 +373,19 @@ RETURNING j.track_id, (SELECT t.user_id FROM library_track_acquisition t WHERE t
 	j.correlation_id,
 	j.needs_pending`
 
-func (q *PostgresJobQueue) Claim(ctx context.Context, lease time.Duration) (domain.Job, error) {
+func (q *PostgresJobQueue) Claim(ctx context.Context, lease time.Duration) (core.Job, error) {
 	return q.claim(ctx, claimJobSQL, lease)
 }
 
-func (q *PostgresJobQueue) ClaimUpgrade(ctx context.Context, lease time.Duration) (domain.Job, error) {
+func (q *PostgresJobQueue) ClaimUpgrade(ctx context.Context, lease time.Duration) (core.Job, error) {
 	return q.claim(ctx, claimUpgradeJobSQL, lease)
 }
 
-func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Duration) (domain.Job, error) {
+func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Duration) (core.Job, error) {
 	txCtx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	var job domain.Job
+	var job core.Job
 	var flipErr error
 	err := database.InTx(txCtx, q.pool, func(tx pgx.Tx) error {
 		claimed, needsPending, err := scanClaimedJob(tx.QueryRow(txCtx, sql, append([]any{lease.Seconds()}, q.claimableArgs()...)...))
@@ -400,13 +400,13 @@ func (q *PostgresJobQueue) claim(ctx context.Context, sql string, lease time.Dur
 		return flipErr
 	})
 	if flipErr != nil {
-		return domain.Job{}, errors.Join(storeError("claim acquisition job", err), q.postponeUnclaimed(ctx, job))
+		return core.Job{}, errors.Join(storeError("claim acquisition job", err), q.postponeUnclaimed(ctx, job))
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Job{}, domain.ErrNoJobAvailable
+		return core.Job{}, core.ErrNoJobAvailable
 	}
 	if err != nil {
-		return domain.Job{}, storeError("claim acquisition job", err)
+		return core.Job{}, storeError("claim acquisition job", err)
 	}
 	return job, nil
 }
@@ -417,7 +417,7 @@ SET available_at = now() + make_interval(secs => $3)
 FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2 AND (j.lease_until IS NULL OR j.lease_until < now())`
 
-func (q *PostgresJobQueue) postponeUnclaimed(ctx context.Context, rolledBack domain.Job) error {
+func (q *PostgresJobQueue) postponeUnclaimed(ctx context.Context, rolledBack core.Job) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -439,14 +439,14 @@ type claimRow struct {
 	needsPending bool
 }
 
-func scanClaimedJob(row pgx.Row) (domain.Job, bool, error) {
+func scanClaimedJob(row pgx.Row) (core.Job, bool, error) {
 	var c claimRow
 	if err := row.Scan(&c.trackID, &c.userID, &c.kind, &c.attempts, &c.run, &c.waited, &c.corrID, &c.needsPending); err != nil {
-		return domain.Job{}, false, fmt.Errorf("scan track claim: %w", err)
+		return core.Job{}, false, fmt.Errorf("scan track claim: %w", err)
 	}
-	return domain.Job{
-		TrackID: ids.TrackIdFromUUID(c.trackID), UserID: ids.NewUserId(c.userID), Kind: domain.JobKind(c.kind), Run: c.run,
-		ClaimNumber: domain.ClaimNumber(c.attempts), Waited: time.Duration(c.waited * float64(time.Second)),
+	return core.Job{
+		TrackID: ids.TrackIdFromUUID(c.trackID), UserID: ids.NewUserId(c.userID), Kind: core.JobKind(c.kind), Run: c.run,
+		ClaimNumber: core.ClaimNumber(c.attempts), Waited: time.Duration(c.waited * float64(time.Second)),
 		CorrelationID: storedCorrelationID(c.corrID),
 	}, c.needsPending, nil
 }
@@ -467,7 +467,7 @@ func (q *PostgresJobQueue) execFenced(ctx context.Context, trackID ids.TrackId, 
 		return storeError(op+" acquisition job", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("%s acquisition job for track %s: %w", op, trackID, domain.ErrLeaseLost)
+		return fmt.Errorf("%s acquisition job for track %s: %w", op, trackID, core.ErrLeaseLost)
 	}
 	return nil
 }
@@ -484,7 +484,7 @@ SELECT EXISTS (
 	WHERE track_id = $1 AND attempts = $2 AND available_at IS NOT NULL AND lease_until >= now()
 )`
 
-func (q *PostgresJobQueue) VerifyLease(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
+func (q *PostgresJobQueue) VerifyLease(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -493,12 +493,12 @@ func (q *PostgresJobQueue) VerifyLease(ctx context.Context, trackID ids.TrackId,
 		return storeError("verify acquisition lease", err)
 	}
 	if !held {
-		return fmt.Errorf("verify acquisition lease for track %s: %w", trackID, domain.ErrLeaseLost)
+		return fmt.Errorf("verify acquisition lease for track %s: %w", trackID, core.ErrLeaseLost)
 	}
 	return nil
 }
 
-func (q *PostgresJobQueue) Heartbeat(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, lease time.Duration) error {
+func (q *PostgresJobQueue) Heartbeat(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, lease time.Duration) error {
 	return q.execFenced(ctx, trackID, "heartbeat", heartbeatJobSQL, trackID.UUID(), int(fence), lease.Seconds())
 }
 
@@ -508,7 +508,7 @@ SET lease_until = NULL, available_at = now() + make_interval(secs => $3)
 FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
-func (q *PostgresJobQueue) Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error {
+func (q *PostgresJobQueue) Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
 	return q.execFenced(ctx, trackID, "release", releaseJobSQL, trackID.UUID(), int(fence), delay.Seconds())
 }
 
@@ -526,6 +526,6 @@ SET lease_until = NULL,
 FROM (SELECT id, acquisition_status FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
-func (q *PostgresJobQueue) Settle(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
-	return q.execFenced(ctx, trackID, "settle", settleJobSQL, trackID.UUID(), int(fence), domain.StatusWires(q.requeuer.Claimable()))
+func (q *PostgresJobQueue) Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
+	return q.execFenced(ctx, trackID, "settle", settleJobSQL, trackID.UUID(), int(fence), core.StatusWires(q.requeuer.Claimable()))
 }

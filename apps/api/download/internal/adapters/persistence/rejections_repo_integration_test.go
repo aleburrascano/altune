@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/download/internal/adapters/persistence"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -41,14 +41,14 @@ func TestPostgresRejectionStore_ActiveReturnsTheRecordedBasis(t *testing.T) {
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
-	basis := domain.RejectionBasis{ExpectedSeconds: 322.5, ReferenceMBID: "mbid-1"}
+	basis := core.RejectionBasis{ExpectedSeconds: 322.5, ReferenceMBID: "mbid-1"}
 
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, 'legacy', 'duration', now())`,
 		trackID); err != nil {
 		t.Fatalf("seed legacy rejection: %v", err)
 	}
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "with-basis", Reason: "duration", Basis: basis},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
@@ -77,7 +77,7 @@ func TestPostgresRejectionStore_RecordThenActiveKeysReturnsRecordedKeys(t *testi
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
 
-	err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "bad hash"},
 		{TrackID: mustTrackId(trackID), SourceKey: "source-b", Reason: "checksum_mismatch"},
 	})
@@ -102,7 +102,7 @@ func TestPostgresRejectionStore_AnUpperCaseTrackIdFindsTheRowRecordedFromTheType
 	ctx := t.Context()
 	lower := insertFailedTrack(t, pool).ID.String()
 
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(strings.ToUpper(lower)), SourceKey: "source-a", Reason: "no_match"},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
@@ -125,12 +125,12 @@ func TestPostgresRejectionStore_RecordUpsertsOnTrackAndSourceKey(t *testing.T) {
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
 
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "first"},
 	}); err != nil {
 		t.Fatalf("first Record(...) = %v, want nil", err)
 	}
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "checksum_mismatch", Detail: "second"},
 	}); err != nil {
 		t.Fatalf("second Record(...) = %v, want nil", err)
@@ -175,7 +175,7 @@ func activeKeysAfterStaleThenRecord(t *testing.T, staleKey, recordedKey, recorde
 		trackID, staleKey, "no_match"); err != nil {
 		t.Fatalf("seed stale rejection: %v", err)
 	}
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: recordedKey, Reason: recordedReason},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
@@ -202,7 +202,7 @@ func TestPostgresRejectionStore_RecordRejectsEmptySourceKey(t *testing.T) {
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
 
-	err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: insertFailedTrack(t, pool).ID, SourceKey: "", Reason: "no_match"},
 	})
 	if err == nil {
@@ -218,7 +218,7 @@ func TestPostgresRejectionStore_RecordWithCancelledContextReturnsError(t *testin
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: insertFailedTrack(t, pool).ID, SourceKey: "source-a", Reason: "no_match"},
 	})
 	if !errors.Is(err, context.Canceled) {
@@ -232,7 +232,7 @@ func TestPostgresRejectionStore_RecordOnClosedPoolReturnsError(t *testing.T) {
 	store := persistence.NewPostgresRejectionStore(pool)
 	pool.Close()
 
-	err := store.Record(t.Context(), []domain.CandidateRejectionRecord{
+	err := store.Record(t.Context(), []core.CandidateRejectionRecord{
 		{TrackID: ids.NewTrackId(), SourceKey: "source-a", Reason: "no_match"},
 	})
 	if err == nil {
@@ -256,7 +256,7 @@ func TestPostgresRejectionStore_ActiveKeysOnlyReturnsTheRequestedTracksKeys(t *t
 	trackA := insertFailedTrack(t, pool).ID.String()
 	trackB := insertFailedTrack(t, pool).ID.String()
 
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackA), SourceKey: "shared-source", Reason: "drm"},
 		{TrackID: mustTrackId(trackB), SourceKey: "shared-source", Reason: "no_match"},
 		{TrackID: mustTrackId(trackB), SourceKey: "only-b-source", Reason: "no_match"},
@@ -297,7 +297,7 @@ func TestPostgresRejectionStore_SourceKeyWithQuotesAndUnicodeRoundTripsVerbatim(
 	trackID := insertFailedTrack(t, pool).ID.String()
 	hostile := `https://example.com/watch?v=x'); DROP TABLE download_rejections;-- "Beyoncé" ☃`
 
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: hostile, Reason: "qualifier", Detail: `it's "live"`},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
@@ -345,7 +345,7 @@ func TestPostgresRejectionStore_RecordBatchWithOneInvalidRecordStoresNothing(t *
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
 
-	err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "valid-source", Reason: "no_match"},
 		{TrackID: mustTrackId(trackID), SourceKey: "", Reason: "no_match"},
 	})
@@ -369,7 +369,7 @@ func TestPostgresRejectionStore_RecordWithDuplicateKeyInBatchKeepsLastAndStoresO
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
 
-	err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match", Detail: "first pass"},
 		{TrackID: mustTrackId(trackID), SourceKey: "source-b", Reason: "drm"},
 		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "checksum_mismatch", Detail: "second pass"},
@@ -422,7 +422,7 @@ func TestPostgresRejectionStore_ConcurrentRecordsOfTheSameKeysAllSucceed(t *test
 	errs := make(chan error, 8)
 	for i := 0; i < 8; i++ {
 		go func() {
-			errs <- store.Record(ctx, []domain.CandidateRejectionRecord{
+			errs <- store.Record(ctx, []core.CandidateRejectionRecord{
 				{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match"},
 				{TrackID: mustTrackId(trackID), SourceKey: "source-b", Reason: "drm"},
 			})
@@ -513,8 +513,8 @@ func TestPostgresRejectionStore_ARejectionJudgedWithNoLengthOrMBIDKeepsAnEmptyBa
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
 
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: mustTrackId(trackID), SourceKey: "unknown-length", Reason: "identity", Basis: domain.RejectionBasis{}},
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
+		{TrackID: mustTrackId(trackID), SourceKey: "unknown-length", Reason: "identity", Basis: core.RejectionBasis{}},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -526,7 +526,7 @@ func TestPostgresRejectionStore_ARejectionJudgedWithNoLengthOrMBIDKeepsAnEmptyBa
 	if len(prior) != 1 {
 		t.Fatalf("Active(...) = %+v, want one rejection", prior)
 	}
-	if prior[0].Basis == nil || *prior[0].Basis != (domain.RejectionBasis{}) {
+	if prior[0].Basis == nil || *prior[0].Basis != (core.RejectionBasis{}) {
 		t.Errorf("basis = %v, want a recorded basis of 0s and no MBID, not the nil of a legacy row", prior[0].Basis)
 	}
 }
@@ -538,14 +538,14 @@ func TestPostgresRejectionStore_ReRecordingALegacyRowWritesItsBasis(t *testing.T
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
-	basis := domain.RejectionBasis{ExpectedSeconds: 201, ReferenceMBID: "mbid-now"}
+	basis := core.RejectionBasis{ExpectedSeconds: 201, ReferenceMBID: "mbid-now"}
 
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, 'legacy', 'duration', now() - interval '2 days')`,
 		trackID); err != nil {
 		t.Fatalf("seed legacy rejection: %v", err)
 	}
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "legacy", Reason: "duration", Basis: basis},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
@@ -567,14 +567,14 @@ func TestPostgresRejectionStore_ReRecordingOnANewBasisReplacesTheOldOne(t *testi
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
-	newer := domain.RejectionBasis{ExpectedSeconds: 0, ReferenceMBID: ""}
+	newer := core.RejectionBasis{ExpectedSeconds: 0, ReferenceMBID: ""}
 
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "duration", Basis: domain.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: "mbid-old"}},
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
+		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "duration", Basis: core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: "mbid-old"}},
 	}); err != nil {
 		t.Fatalf("first Record(...) = %v, want nil", err)
 	}
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "fingerprint", Basis: newer},
 	}); err != nil {
 		t.Fatalf("second Record(...) = %v, want nil", err)
@@ -598,7 +598,7 @@ func TestPostgresRejectionStore_DeletingATrackDeletesItsRejections(t *testing.T)
 	kept := insertFailedTrack(t, pool).ID.String()
 	deleted := insertFailedTrack(t, pool).ID
 	for _, trackID := range []string{kept, deleted.String()} {
-		if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match"}}); err != nil {
+		if err := store.Record(ctx, []core.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "source-a", Reason: "no_match"}}); err != nil {
 			t.Fatalf("Record(...) = %v, want nil", err)
 		}
 	}
@@ -623,7 +623,7 @@ func TestPostgresRejectionStore_RecordForATrackThatIsGoneStoresOnlyTheLiveTracks
 	live := insertFailedTrack(t, pool).ID.String()
 	gone := ids.Real().String()
 
-	if err := store.Record(t.Context(), []domain.CandidateRejectionRecord{
+	if err := store.Record(t.Context(), []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(gone), SourceKey: "source-a", Reason: "no_match"},
 		{TrackID: mustTrackId(live), SourceKey: "source-a", Reason: "no_match"},
 	}); err != nil {
@@ -651,7 +651,7 @@ func TestPostgresRejectionStore_ReRecordingARowWithNoTrackLinkLinksIt(t *testing
 		t.Fatalf("seed a rejection written before the link: %v", err)
 	}
 
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: trackID, SourceKey: "source-a", Reason: "duration"}}); err != nil {
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{{TrackID: trackID, SourceKey: "source-a", Reason: "duration"}}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
@@ -686,7 +686,7 @@ func TestPostgresRejectionStore_ActiveReturnsARejectionTheOldVersionWroteWithNoT
 			t.Fatalf("seed rejection %s: %v", seed.key, err)
 		}
 	}
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "linked", Reason: "no_match"}}); err != nil {
+	if err := store.Record(ctx, []core.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "linked", Reason: "no_match"}}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 

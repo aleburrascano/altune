@@ -2,7 +2,7 @@ package ytdlp_test
 
 import (
 	"altune/api/download/internal/adapters/ytdlp"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"os"
 	"path/filepath"
@@ -22,7 +22,7 @@ func fakeYtDlpLoggingArgs(t *testing.T) string {
 	return log
 }
 
-func searchedQueries(t *testing.T, req domain.FindRequest) []string {
+func searchedQueries(t *testing.T, req core.FindRequest) []string {
 	t.Helper()
 	log := fakeYtDlpLoggingArgs(t)
 	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
@@ -46,13 +46,13 @@ func TestFind_SearchesYtDlpWithTheTracksQueries(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name        string
-		req         domain.FindRequest
+		req         core.FindRequest
 		wantQueries []string
 		wantMin     int
 	}{
 		{
 			name: "basic track produces title+artist queries",
-			req:  domain.FindRequest{Title: "Blinding Lights", Artist: "The Weeknd"},
+			req:  core.FindRequest{Title: "Blinding Lights", Artist: "The Weeknd"},
 			wantQueries: []string{
 				"Blinding Lights The Weeknd",
 				"Blinding Lights The Weeknd audio",
@@ -61,7 +61,7 @@ func TestFind_SearchesYtDlpWithTheTracksQueries(t *testing.T) {
 		},
 		{
 			name: "track with album adds album query",
-			req:  domain.FindRequest{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding"},
+			req:  core.FindRequest{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding"},
 			wantQueries: []string{
 				"Circles Post Malone",
 				"Circles Post Malone Hollywood's Bleeding",
@@ -71,7 +71,7 @@ func TestFind_SearchesYtDlpWithTheTracksQueries(t *testing.T) {
 		},
 		{
 			name: "track with ISRC includes ISRC as first query",
-			req:  domain.FindRequest{Title: "HUMBLE.", Artist: "Kendrick Lamar", ISRC: "USUM71700626"},
+			req:  core.FindRequest{Title: "HUMBLE.", Artist: "Kendrick Lamar", ISRC: "USUM71700626"},
 			wantQueries: []string{
 				"USUM71700626",
 				"HUMBLE. Kendrick Lamar",
@@ -80,7 +80,7 @@ func TestFind_SearchesYtDlpWithTheTracksQueries(t *testing.T) {
 		},
 		{
 			name:    "empty album skips album query",
-			req:     domain.FindRequest{Title: "Song", Artist: "Artist", Album: ""},
+			req:     core.FindRequest{Title: "Song", Artist: "Artist", Album: ""},
 			wantMin: 2,
 		},
 	}

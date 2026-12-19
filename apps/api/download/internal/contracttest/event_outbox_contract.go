@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -21,30 +21,30 @@ const (
 	contractDeferral = 10 * time.Minute
 )
 
-func probeEvent(subject string) domain.PipelineEvent {
-	fields := domain.PipelineFields{}
+func probeEvent(subject string) core.PipelineEvent {
+	fields := core.PipelineFields{}
 	fields.Int("elapsed_ms", 7)
 	fields.Word("grade", "A")
-	return domain.PipelineEvent{
-		UserID: contractIDs.NewUserId(), TrackID: contractIDs.NewTrackId(), Name: domain.PipelineGradeWritten,
+	return core.PipelineEvent{
+		UserID: contractIDs.NewUserId(), TrackID: contractIDs.NewTrackId(), Name: core.PipelineGradeWritten,
 		Subject: subject, Correlation: "contract-correlation", Fields: fields, OccurredAt: clock.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond),
 	}
 }
 
-func staged(t *testing.T, o EventOutboxUnderTest, events ...domain.PipelineEvent) {
+func staged(t *testing.T, o EventOutboxUnderTest, events ...core.PipelineEvent) {
 	t.Helper()
 	o.Commit(t, o.Stage(events))
 }
 
-func dueEntry(t *testing.T, o EventOutboxUnderTest, at time.Time, event domain.PipelineEvent) (domain.OutboxEvent, bool) {
+func dueEntry(t *testing.T, o EventOutboxUnderTest, at time.Time, event core.PipelineEvent) (core.OutboxEvent, bool) {
 	t.Helper()
 	due, err := o.Due(context.Background(), at, outboxScan)
 	if err != nil {
 		t.Fatalf("Due: %v", err)
 	}
-	at2 := slices.IndexFunc(due, func(have domain.OutboxEvent) bool { return have.EventID() == event.EventID() })
+	at2 := slices.IndexFunc(due, func(have core.OutboxEvent) bool { return have.EventID() == event.EventID() })
 	if at2 < 0 {
-		return domain.OutboxEvent{}, false
+		return core.OutboxEvent{}, false
 	}
 	return due[at2], true
 }
@@ -136,12 +136,12 @@ func contractPruneRemovesOnlySentEventsOlderThanTheRetention(t *testing.T, o Eve
 	now := clock.Now().UTC()
 	old, recent, unsent := probeEvent("ref-old"), probeEvent("ref-recent"), probeEvent("ref-unsent")
 	staged(t, o, old, recent, unsent)
-	mark := func(event domain.PipelineEvent, at time.Time) {
+	mark := func(event core.PipelineEvent, at time.Time) {
 		if err := o.MarkSent(context.Background(), []string{event.EventID()}, at); err != nil {
 			t.Fatalf("MarkSent: %v", err)
 		}
 	}
-	mark(old, now.Add(-domain.EventOutboxRetention-time.Hour))
+	mark(old, now.Add(-core.EventOutboxRetention-time.Hour))
 	mark(recent, now.Add(-time.Hour))
 
 	pruned, err := o.Prune(context.Background(), now)

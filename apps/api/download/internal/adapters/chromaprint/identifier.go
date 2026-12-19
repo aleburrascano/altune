@@ -1,7 +1,7 @@
 package chromaprint
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
@@ -91,13 +91,13 @@ type fingerprint struct {
 	Fingerprint string            `json:"fingerprint"`
 }
 
-func (i *Identifier) Identify(ctx context.Context, filePath string, fullLengthForPreview music.TrackLength) (domain.RecordingMatch, error) {
+func (i *Identifier) Identify(ctx context.Context, filePath string, fullLengthForPreview music.TrackLength) (core.RecordingMatch, error) {
 	fp, err := i.fingerprintFile(ctx, filePath)
 	if err != nil {
-		return domain.RecordingMatch{}, err
+		return core.RecordingMatch{}, err
 	}
 	if fp.Fingerprint == "" || !fp.Duration.Known() {
-		return domain.RecordingMatch{}, fmt.Errorf("%s: %w", filePath, domain.ErrEmptyFingerprint)
+		return core.RecordingMatch{}, fmt.Errorf("%s: %w", filePath, core.ErrEmptyFingerprint)
 	}
 	if fullLengthForPreview.Known() {
 		fp.Duration = music.KnownTrackLength(math.Round(fullLengthForPreview.Seconds()))
@@ -145,9 +145,9 @@ type lookupResponse struct {
 	} `json:"results"`
 }
 
-func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (domain.RecordingMatch, error) {
+func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (core.RecordingMatch, error) {
 	if i.apiKey == "" {
-		return domain.RecordingMatch{}, ErrMissingAPIKey
+		return core.RecordingMatch{}, ErrMissingAPIKey
 	}
 
 	form := url.Values{}
@@ -160,29 +160,29 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (domain.Recordi
 		outbound.WithHeader("Content-Type", "application/x-www-form-urlencoded"))
 	switch {
 	case errors.Is(err, outbound.ErrBodyTooLarge):
-		return domain.RecordingMatch{}, fmt.Errorf("read acoustid response: %w", err)
+		return core.RecordingMatch{}, fmt.Errorf("read acoustid response: %w", err)
 	case err != nil:
-		return domain.RecordingMatch{}, fmt.Errorf("acoustid lookup: %w", err)
+		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: %w", err)
 	case status == http.StatusTooManyRequests:
-		return domain.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d: %w", status, domain.ErrIdentifyThrottled)
+		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d: %w", status, core.ErrIdentifyThrottled)
 	case status != http.StatusOK:
-		return domain.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d", status)
+		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d", status)
 	}
 
 	var parsed lookupResponse
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return domain.RecordingMatch{}, fmt.Errorf("parse acoustid response: %w", err)
+		return core.RecordingMatch{}, fmt.Errorf("parse acoustid response: %w", err)
 	}
 	if parsed.Status != "ok" {
-		return domain.RecordingMatch{}, fmt.Errorf("acoustid lookup: %s", parsed.Error.Message)
+		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: %s", parsed.Error.Message)
 	}
 
 	return matchOf(acoustIDResults(parsed)), nil
 }
 
-func matchOf(results []domain.AcoustIDResult) domain.RecordingMatch {
+func matchOf(results []core.AcoustIDResult) core.RecordingMatch {
 	for _, result := range results {
-		mbids := make([]domain.MBID, 0, len(result.Recordings))
+		mbids := make([]core.MBID, 0, len(result.Recordings))
 		for _, rec := range result.Recordings {
 			if rec.MBID != "" {
 				mbids = append(mbids, rec.MBID)
@@ -191,19 +191,19 @@ func matchOf(results []domain.AcoustIDResult) domain.RecordingMatch {
 		if result.ID == "" && len(mbids) == 0 {
 			continue
 		}
-		return domain.RecordingMatch{AcoustID: result.ID, MBIDs: mbids, Score: result.Score, Results: results}
+		return core.RecordingMatch{AcoustID: result.ID, MBIDs: mbids, Score: result.Score, Results: results}
 	}
-	return domain.RecordingMatch{Results: results}
+	return core.RecordingMatch{Results: results}
 }
 
-func acoustIDResults(full lookupResponse) []domain.AcoustIDResult {
-	results := make([]domain.AcoustIDResult, 0, len(full.Results))
+func acoustIDResults(full lookupResponse) []core.AcoustIDResult {
+	results := make([]core.AcoustIDResult, 0, len(full.Results))
 	for _, result := range full.Results {
 		if result.Score < MinScore {
 			continue
 		}
-		results = append(results, domain.AcoustIDResult{
-			ID:         domain.AcoustID(result.ID),
+		results = append(results, core.AcoustIDResult{
+			ID:         core.AcoustID(result.ID),
 			Score:      result.Score,
 			Recordings: linkedRecordings(result.Recordings),
 		})
@@ -212,11 +212,11 @@ func acoustIDResults(full lookupResponse) []domain.AcoustIDResult {
 	return results
 }
 
-func linkedRecordings(recordings []lookupRecording) []domain.LinkedRecording {
-	linked := make([]domain.LinkedRecording, 0, len(recordings))
+func linkedRecordings(recordings []lookupRecording) []core.LinkedRecording {
+	linked := make([]core.LinkedRecording, 0, len(recordings))
 	for _, recording := range recordings {
-		linked = append(linked, domain.LinkedRecording{
-			MBID:          domain.MBID(recording.ID),
+		linked = append(linked, core.LinkedRecording{
+			MBID:          core.MBID(recording.ID),
 			Title:         recording.Title,
 			Artists:       artistNames(recording.Artists),
 			Duration:      recording.Duration,
@@ -239,14 +239,14 @@ func artistNames(artists []struct {
 	return names
 }
 
-func releaseGroups(recording lookupRecording) []domain.ReleaseGroup {
+func releaseGroups(recording lookupRecording) []core.ReleaseGroup {
 	if len(recording.ReleaseGroups) == 0 {
 		return nil
 	}
-	groups := make([]domain.ReleaseGroup, 0, len(recording.ReleaseGroups))
+	groups := make([]core.ReleaseGroup, 0, len(recording.ReleaseGroups))
 	for _, group := range recording.ReleaseGroups {
-		groups = append(groups, domain.ReleaseGroup{
-			MBID:           domain.MBID(group.ID),
+		groups = append(groups, core.ReleaseGroup{
+			MBID:           core.MBID(group.ID),
 			Title:          group.Title,
 			Type:           group.Type,
 			SecondaryTypes: group.SecondaryTypes,

@@ -1,79 +1,79 @@
 package downloadtest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 )
 
-type CandidateOption func(*domain.AudioCandidate)
+type CandidateOption func(*core.AudioCandidate)
 
-func Candidate(url string, opts ...CandidateOption) domain.AudioCandidate {
-	c := domain.AudioCandidate{URL: url}
+func Candidate(url string, opts ...CandidateOption) core.AudioCandidate {
+	c := core.AudioCandidate{URL: url}
 	for _, opt := range opts {
 		opt(&c)
 	}
 	return c
 }
 
-func CandidatePtr(url string, opts ...CandidateOption) *domain.AudioCandidate {
+func CandidatePtr(url string, opts ...CandidateOption) *core.AudioCandidate {
 	c := Candidate(url, opts...)
 	return &c
 }
 
-func ResolvedCandidate(url string, opts ...CandidateOption) domain.AudioCandidate {
-	return Candidate(url, append([]CandidateOption{WithKind(domain.KindArtTrack)}, opts...)...)
+func ResolvedCandidate(url string, opts ...CandidateOption) core.AudioCandidate {
+	return Candidate(url, append([]CandidateOption{WithKind(core.KindArtTrack)}, opts...)...)
 }
 
 func WithTitle(title string) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Title = title }
+	return func(c *core.AudioCandidate) { c.Title = title }
 }
 
 func WithDuration(seconds float64) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Duration = music.KnownTrackLength(seconds) }
+	return func(c *core.AudioCandidate) { c.Duration = music.KnownTrackLength(seconds) }
 }
 
 func WithChannel(channel string) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Channel = channel }
+	return func(c *core.AudioCandidate) { c.Channel = channel }
 }
 
 func WithCategories(categories []string) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Categories = categories }
+	return func(c *core.AudioCandidate) { c.Categories = categories }
 }
 
 func WithViewCount(views int64) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.ViewCount = views }
+	return func(c *core.AudioCandidate) { c.ViewCount = views }
 }
 
-func WithSource(source domain.SourceName) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Source = source }
+func WithSource(source core.SourceName) CandidateOption {
+	return func(c *core.AudioCandidate) { c.Source = source }
 }
 
 func WithExplicit(explicit bool) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Explicit = explicit }
+	return func(c *core.AudioCandidate) { c.Explicit = explicit }
 }
 
 func WithObservedOMV(observed bool) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.ObservedOMV = observed }
+	return func(c *core.AudioCandidate) { c.ObservedOMV = observed }
 }
 
 func WithUnplayable(reason string) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Unplayable = reason }
+	return func(c *core.AudioCandidate) { c.Unplayable = reason }
 }
 
 func WithArtists(artists []string) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Artists = artists }
+	return func(c *core.AudioCandidate) { c.Artists = artists }
 }
 
 func WithAlbum(album string) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Album = album }
+	return func(c *core.AudioCandidate) { c.Album = album }
 }
 
-func WithKind(kind domain.CandidateKind) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Kind = kind }
+func WithKind(kind core.CandidateKind) CandidateOption {
+	return func(c *core.AudioCandidate) { c.Kind = kind }
 }
 
-func BlindingLightsAt(urls ...string) []domain.AudioCandidate {
-	out := make([]domain.AudioCandidate, 0, len(urls))
+func BlindingLightsAt(urls ...string) []core.AudioCandidate {
+	out := make([]core.AudioCandidate, 0, len(urls))
 	for _, url := range urls {
 		out = append(out, Candidate(
 			url,

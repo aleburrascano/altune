@@ -2,18 +2,18 @@ package memory_test
 
 import (
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/ids"
 	"testing"
 )
 
-func pipelineEvent(user ids.UserId, track ids.TrackId, name domain.PipelineEventName) domain.PipelineEvent {
-	return domain.PipelineEvent{UserID: user, TrackID: track, Name: name, Subject: "fixture"}
+func pipelineEvent(user ids.UserId, track ids.TrackId, name core.PipelineEventName) core.PipelineEvent {
+	return core.PipelineEvent{UserID: user, TrackID: track, Name: name, Subject: "fixture"}
 }
 
 func TestPipelineEvents_AnEventRelayedTwiceIsKeptOnce(t *testing.T) {
 	events := memory.NewPipelineEvents()
-	event := pipelineEvent(ids.NewUserId(ids.Real()), ids.NewTrackId(), domain.PipelineGradeWritten)
+	event := pipelineEvent(ids.NewUserId(ids.Real()), ids.NewTrackId(), core.PipelineGradeWritten)
 
 	for range 2 {
 		if err := events.Record(t.Context(), event); err != nil {
@@ -30,10 +30,10 @@ func TestPipelineEvents_KeepsEachUsersCopyAndTheOrderTheyCameIn(t *testing.T) {
 	events := memory.NewPipelineEvents()
 	track := ids.NewTrackId()
 	first, second := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
-	want := []domain.PipelineEvent{
-		pipelineEvent(first, track, domain.PipelineLengthMeasured),
-		pipelineEvent(second, track, domain.PipelineLengthMeasured),
-		pipelineEvent(first, track, domain.PipelineGradeWritten),
+	want := []core.PipelineEvent{
+		pipelineEvent(first, track, core.PipelineLengthMeasured),
+		pipelineEvent(second, track, core.PipelineLengthMeasured),
+		pipelineEvent(first, track, core.PipelineGradeWritten),
 	}
 
 	for _, event := range want {
@@ -55,13 +55,13 @@ func TestPipelineEvents_KeepsEachUsersCopyAndTheOrderTheyCameIn(t *testing.T) {
 
 func TestPipelineEvents_ACallerCannotChangeWhatWasRecordedThroughTheListItRead(t *testing.T) {
 	events := memory.NewPipelineEvents()
-	if err := events.Record(t.Context(), pipelineEvent(ids.NewUserId(ids.Real()), ids.NewTrackId(), domain.PipelineGradeWritten)); err != nil {
+	if err := events.Record(t.Context(), pipelineEvent(ids.NewUserId(ids.Real()), ids.NewTrackId(), core.PipelineGradeWritten)); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 
-	events.Events()[0].Name = domain.PipelineVersionChecked
+	events.Events()[0].Name = core.PipelineVersionChecked
 
-	if got := events.Events()[0].Name; got != domain.PipelineGradeWritten {
-		t.Errorf("recorded event name = %s after the caller changed its copy, want %s", got, domain.PipelineGradeWritten)
+	if got := events.Events()[0].Name; got != core.PipelineGradeWritten {
+		t.Errorf("recorded event name = %s after the caller changed its copy, want %s", got, core.PipelineGradeWritten)
 	}
 }

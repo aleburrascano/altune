@@ -9,7 +9,7 @@ import (
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/platform/outbound"
 	"altune/api/platform/outbound/outboundtest"
@@ -49,11 +49,11 @@ func fixtureTiers() downloadtest.SourceOrder {
 
 type orphanSink struct{}
 
-func (orphanSink) RecordOrphanedAudio(context.Context, domain.OrphanedAudio) error { return nil }
+func (orphanSink) RecordOrphanedAudio(context.Context, core.OrphanedAudio) error { return nil }
 
 type verdictSink struct{}
 
-func (verdictSink) RecordInPlaceVerdict(context.Context, ids.TrackId, domain.InPlaceRecord) (bool, error) {
+func (verdictSink) RecordInPlaceVerdict(context.Context, ids.TrackId, core.InPlaceRecord) (bool, error) {
 	return true, nil
 }
 
@@ -463,7 +463,7 @@ func TestLiveSources_TheSavedLinkReadsFileHostPagesThroughTheInjectedTransport(t
 
 	candidates, err := link.Find(t.Context(), downloadtest.FindRequest{
 		Title:          "Song",
-		CatalogSources: []domain.CatalogSource{{Provider: "imgurgg", ExternalID: "abcde12345"}},
+		CatalogSources: []core.CatalogSource{{Provider: "imgurgg", ExternalID: "abcde12345"}},
 	})
 	if err != nil {
 		t.Fatalf("Find: %v", err)
@@ -476,15 +476,15 @@ func TestLiveSources_TheSavedLinkReadsFileHostPagesThroughTheInjectedTransport(t
 	}
 }
 
-func sourceNames(sources []downloadtest.AudioSource) []domain.SourceName {
-	names := make([]domain.SourceName, 0, len(sources))
+func sourceNames(sources []downloadtest.AudioSource) []core.SourceName {
+	names := make([]core.SourceName, 0, len(sources))
 	for _, s := range sources {
 		names = append(names, s.Name())
 	}
 	return names
 }
 
-func containsSource(list []domain.SourceName, want domain.SourceName) bool {
+func containsSource(list []core.SourceName, want core.SourceName) bool {
 	for _, s := range list {
 		if s == want {
 			return true
@@ -558,7 +558,7 @@ func TestCanaryYTMClient_ACooldownAnotherInstanceRecordedInRedisHoldsItsSearches
 	}
 }
 
-func sourceNamed(t *testing.T, sources downloadtest.SourceOrder, name domain.SourceName) downloadtest.AudioSource {
+func sourceNamed(t *testing.T, sources downloadtest.SourceOrder, name core.SourceName) downloadtest.AudioSource {
 	t.Helper()
 	for _, s := range sources.All() {
 		if s.Name() == name {
@@ -721,8 +721,8 @@ func newJourneyOn(t *testing.T, db ports.Database, cfg download.Settings) *journ
 	return j
 }
 
-func (j *journey) seed(status domain.TrackStatus) ids.TrackId {
-	track := memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
+func (j *journey) seed(status core.TrackStatus) ids.TrackId {
+	track := memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
 		CatalogDuration: music.KnownTrackLength(212), Status: status,
 	}}
@@ -735,14 +735,14 @@ func (j *journey) awaitReady(t *testing.T, id ids.TrackId, what string) memory.L
 	var got memory.LedgerTrack
 	timingtest.Until(t, 20*time.Second, what, func() bool {
 		got, _ = j.library.Track(id)
-		return got.Status == domain.TrackReady
+		return got.Status == core.TrackReady
 	})
 	return got
 }
 
 func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) {
 	j := newJourney(t, download.Settings{Env: "test"})
-	id := j.seed(domain.TrackPending)
+	id := j.seed(core.TrackPending)
 
 	if err := j.module.Schedule(t.Context(), j.user, id); err != nil {
 		t.Fatalf("Schedule: %v", err)
@@ -776,7 +776,7 @@ func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
 
 func TestJourney_AFailedTrackRetriedOverHTTPRunsAgainAndBecomesReady(t *testing.T) {
 	j := newJourney(t, download.Settings{Env: "test"})
-	id := j.seed(domain.TrackFailed)
+	id := j.seed(core.TrackFailed)
 
 	if code := j.post(t, id, "retry"); code != http.StatusAccepted {
 		t.Fatalf("POST retry = %d, want %d", code, http.StatusAccepted)
@@ -792,16 +792,16 @@ func TestJourney_AFailedTrackRetriedOverHTTPRunsAgainAndBecomesReady(t *testing.
 
 const oldAudioRef = "fixture/old.mp3"
 
-func (j *journey) seedReady(t *testing.T, grade domain.Grade) ids.TrackId {
+func (j *journey) seedReady(t *testing.T, grade core.Grade) ids.TrackId {
 	t.Helper()
-	graded, err := evidence.NewCodec().Encode(domain.AcquisitionEvidence{Grade: grade, PipelineGeneration: 1})
+	graded, err := evidence.NewCodec().Encode(core.AcquisitionEvidence{Grade: grade, PipelineGeneration: 1})
 	if err != nil {
 		t.Fatalf("encode evidence: %v", err)
 	}
 	ref, source := oldAudioRef, "https://fixture.invalid/old.mp3"
-	track := memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
+	track := memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
-		CatalogDuration: music.KnownTrackLength(212), Status: domain.TrackReady, Streamable: true,
+		CatalogDuration: music.KnownTrackLength(212), Status: core.TrackReady, Streamable: true,
 		AudioRef: &ref, AudioSourceURL: &source, Evidence: graded,
 	}, Confidence: 0.5}
 	old := filepath.Join(t.TempDir(), "old.mp3")
@@ -827,14 +827,14 @@ func (j *journey) awaitNewFile(t *testing.T, id ids.TrackId, what string) memory
 
 func TestJourney_AReadyTrackReacquiredOverHTTPGetsItsFileSwapped(t *testing.T) {
 	j := newJourney(t, download.Settings{Env: "test"})
-	id := j.seedReady(t, domain.GradeF)
+	id := j.seedReady(t, core.GradeF)
 
 	if code := j.post(t, id, "reacquire"); code != http.StatusAccepted {
 		t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
 	}
 
 	got := j.awaitNewFile(t, id, "the reacquired track to point at a new file")
-	if got.Status != domain.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
+	if got.Status != core.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
 		t.Errorf("reacquired track = %s from %v, want ready from %s", got.Status, got.AudioSourceURL, downloadtest.ArtTrackURL)
 	}
 	if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
@@ -854,12 +854,12 @@ func upgradeStateOf(t *testing.T, db *memory.Database) *memory.UpgradeState {
 func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABetterOne(t *testing.T) {
 	db := memory.NewDatabase(clock.Now)
 	j := newJourneyOn(t, db, download.Settings{Env: "test", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
-	id := j.seedReady(t, domain.GradeF)
+	id := j.seedReady(t, core.GradeF)
 	state := upgradeStateOf(t, db)
-	if err := state.RecordInPlaceState(t.Context(), id, domain.PipelineGeneration, "fingerprint", 0); err != nil {
+	if err := state.RecordInPlaceState(t.Context(), id, core.PipelineGeneration, "fingerprint", 0); err != nil {
 		t.Fatalf("record the in-place check: %v", err)
 	}
-	state.PickCandidates([]domain.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(domain.GradeF)}}, nil)
+	state.PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)
 	plan, every := j.module.PlanUpgrades()
 
 	if err := plan(t.Context()); err != nil {
@@ -871,7 +871,7 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 	}
 	got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file")
 	stored, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil || !stored.Grade.Beats(domain.GradeF) {
+	if err != nil || !stored.Grade.Beats(core.GradeF) {
 		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
 	}
 }
@@ -879,8 +879,8 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInPlaceCheck(t *testing.T) {
 	db := memory.NewDatabase(clock.Now)
 	j := newJourneyOn(t, db, download.Settings{Env: "development", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
-	id := j.seedReady(t, domain.GradeF)
-	upgradeStateOf(t, db).PickCandidates([]domain.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(domain.GradeF)}}, nil)
+	id := j.seedReady(t, core.GradeF)
+	upgradeStateOf(t, db).PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)
 	plan, _ := j.module.PlanUpgrades()
 
 	if err := plan(t.Context()); err != nil {
@@ -889,14 +889,14 @@ func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInP
 
 	got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file with no in-place check")
 	stored, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil || !stored.Grade.Beats(domain.GradeF) {
+	if err != nil || !stored.Grade.Beats(core.GradeF) {
 		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
 	}
 }
 
 type observedDatabase struct {
 	*memory.Database
-	unqueued   []domain.UnqueuedTrack
+	unqueued   []core.UnqueuedTrack
 	outcomes   *recordingPruner
 	rejections *recordingPruner
 	outbox     *prunedOutbox
@@ -920,7 +920,7 @@ func (o *prunedOutbox) Prune(ctx context.Context, now time.Time) (int64, error) 
 
 type foundUnqueued struct{ db *observedDatabase }
 
-func (f foundUnqueued) FindUnqueued(context.Context, time.Time, int) ([]domain.UnqueuedTrack, error) {
+func (f foundUnqueued) FindUnqueued(context.Context, time.Time, int) ([]core.UnqueuedTrack, error) {
 	return f.db.unqueued, nil
 }
 
@@ -952,8 +952,8 @@ func TestModule_RelayPipelineEventsHandsStagedEventsToTheRecorderEveryTenSeconds
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	event := domain.PipelineEvent{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId(), Name: domain.PipelineGradeWritten, OccurredAt: clock.Now().Add(-time.Minute)}
-	if err := db.outbox.Stage([]domain.PipelineEvent{event}).Run(t.Context(), nil); err != nil {
+	event := core.PipelineEvent{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId(), Name: core.PipelineGradeWritten, OccurredAt: clock.Now().Add(-time.Minute)}
+	if err := db.outbox.Stage([]core.PipelineEvent{event}).Run(t.Context(), nil); err != nil {
 		t.Fatalf("stage: %v", err)
 	}
 	run, every := module.RelayPipelineEvents()
@@ -973,8 +973,8 @@ func TestModule_RelayPipelineEventsHandsStagedEventsToTheRecorderEveryTenSeconds
 func TestModule_RequeueUnqueuedSchedulesATrackWhoseAddDiedBeforeQueueingEveryMinute(t *testing.T) {
 	db := newObservedDatabase()
 	j := newJourneyOn(t, db, download.Settings{Env: "test"})
-	id := j.seed(domain.TrackPending)
-	db.unqueued = []domain.UnqueuedTrack{{TrackID: id, UserID: j.user}}
+	id := j.seed(core.TrackPending)
+	db.unqueued = []core.UnqueuedTrack{{TrackID: id, UserID: j.user}}
 	run, every := j.module.RequeueUnqueued()
 
 	if err := run(t.Context()); err != nil {
@@ -1051,7 +1051,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 		t.Fatalf("library = %T, want *memory.Library", deps.Library)
 	}
 	user, track := ids.NewUserId(ids.Real()), ids.NewTrackId()
-	library.Seed(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: domain.TrackPending}})
+	library.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: core.TrackPending}})
 	if err := module.Schedule(t.Context(), user, track); err != nil {
 		t.Fatalf("Schedule: %v", err)
 	}

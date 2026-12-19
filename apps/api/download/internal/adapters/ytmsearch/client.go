@@ -1,7 +1,7 @@
 package ytmsearch
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/platform/outbound"
 	"bytes"
 	"context"
@@ -103,7 +103,7 @@ func (c *Client) outage(ctx context.Context, err error) error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		err = fmt.Errorf("ytmsearch: timed out after %v", c.timeout)
 	}
-	return &domain.SourceUnavailableError{Source: SourceName, Err: err}
+	return &core.SourceUnavailableError{Source: SourceName, Err: err}
 }
 
 func (c *Client) OEmbed(ctx context.Context, videoID string) (OEmbed, error) {

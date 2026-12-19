@@ -13,11 +13,11 @@ import (
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service/jobs"
-	"altune/api/download/internal/service/matching"
-	"altune/api/download/internal/service/pipeline"
+	"altune/api/download/internal/shell/jobs"
+	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/shell/pipeline"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
@@ -134,7 +134,7 @@ func (d Deps) validate() error {
 
 type downloads interface {
 	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
-	Status(ctx context.Context) domain.SchedulerStatus
+	Status(ctx context.Context) core.SchedulerStatus
 	Shutdown(ctx context.Context)
 }
 
@@ -142,7 +142,7 @@ type downloadsOff struct{}
 
 func (downloadsOff) Schedule(context.Context, ids.UserId, ids.TrackId) error { return nil }
 
-func (downloadsOff) Status(context.Context) domain.SchedulerStatus { return domain.SchedulerStatus{} }
+func (downloadsOff) Status(context.Context) core.SchedulerStatus { return core.SchedulerStatus{} }
 
 func (downloadsOff) Shutdown(context.Context) {}
 
@@ -187,7 +187,7 @@ func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.Tr
 	return nil
 }
 
-func (m *Module) Status(ctx context.Context) domain.SchedulerStatus {
+func (m *Module) Status(ctx context.Context) core.SchedulerStatus {
 	return m.downloads.Status(ctx)
 }
 
@@ -240,7 +240,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if len(d.Sources.All()) == 0 || d.AudioStore == nil {
 		return m, nil
 	}
-	return m.startAcquisition(ctx, d, domain.Verification{YtDlp: d.Sources.YtDlpInstalled})
+	return m.startAcquisition(ctx, d, core.Verification{YtDlp: d.Sources.YtDlpInstalled})
 }
 
 type neverSignedOut struct{}
@@ -255,7 +255,7 @@ func signInOf(sources ports.SourceOrder) ports.SignInReader {
 }
 
 type YouTubeDownloader interface {
-	Download(ctx context.Context, url, outDir string) (domain.FetchedAudio, error)
+	Download(ctx context.Context, url, outDir string) (core.FetchedAudio, error)
 }
 
 func NewYouTubeDownloader(cfg Settings, now clock.Func, sleep clock.Sleeper) YouTubeDownloader {
@@ -389,7 +389,7 @@ func acquireSettings(cfg Settings) pipeline.AcquireSettings {
 	return settings
 }
 
-func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Verification) (*Module, error) {
+func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verification) (*Module, error) {
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
@@ -459,7 +459,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	return m, nil
 }
 
-func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*matching.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
+func fingerprinting(ctx context.Context, d Deps, tools *core.Verification) (*matching.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
 	cfg := d.Settings
 	if !fingerprintingOn(cfg) {
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
@@ -513,7 +513,7 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	return jobs.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
 }
 
-func schedulerPorts(d Deps, ledger ports.QueueTracks, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools domain.Verification) jobs.SchedulerPorts {
+func schedulerPorts(d Deps, ledger ports.QueueTracks, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools core.Verification) jobs.SchedulerPorts {
 	return jobs.SchedulerPorts{
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,

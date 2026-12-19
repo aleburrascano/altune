@@ -1,7 +1,7 @@
 package savedlink
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -13,13 +13,13 @@ import (
 	"strings"
 )
 
-const SourceName domain.SourceName = "catalogpin"
+const SourceName core.SourceName = "catalogpin"
 
-const pinnedProvider = domain.ProviderSoundCloud
+const pinnedProvider = core.ProviderSoundCloud
 
 type audioFetcher interface {
-	Download(ctx context.Context, url string, outDir string) (domain.FetchedAudio, error)
-	MarkUnplayable(ctx context.Context, candidates []domain.AudioCandidate)
+	Download(ctx context.Context, url string, outDir string) (core.FetchedAudio, error)
+	MarkUnplayable(ctx context.Context, candidates []core.AudioCandidate)
 }
 
 var _ ports.AudioSource = (*Source)(nil)
@@ -63,23 +63,23 @@ func NoPageReader() pageReader { return noPageReader{} }
 
 func (noPageReader) ReadPage(context.Context, string) ([]byte, error) { return nil, ErrNoPageReader }
 
-func (s *Source) Name() domain.SourceName { return SourceName }
+func (s *Source) Name() core.SourceName { return SourceName }
 
-func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error) {
 	candidates := s.pinnedCandidates(ctx, req)
 	s.fetcher.MarkUnplayable(ctx, candidates)
 	return candidates, nil
 }
 
-func (s *Source) pinnedCandidates(ctx context.Context, req domain.FindRequest) []domain.AudioCandidate {
+func (s *Source) pinnedCandidates(ctx context.Context, req core.FindRequest) []core.AudioCandidate {
 	if files := s.fileHostCandidates(ctx, req); len(files) > 0 {
 		return files
 	}
 	return soundCloudCandidates(ctx, req)
 }
 
-func (s *Source) fileHostCandidates(ctx context.Context, req domain.FindRequest) []domain.AudioCandidate {
-	var files []domain.AudioCandidate
+func (s *Source) fileHostCandidates(ctx context.Context, req core.FindRequest) []core.AudioCandidate {
+	var files []core.AudioCandidate
 	for _, pin := range req.CatalogSources {
 		if !music.IsFileHost(pin.Provider) {
 			continue
@@ -94,7 +94,7 @@ func (s *Source) fileHostCandidates(ctx context.Context, req domain.FindRequest)
 	return files
 }
 
-func (s *Source) fileURL(ctx context.Context, pin domain.CatalogSource) (string, bool) {
+func (s *Source) fileURL(ctx context.Context, pin core.CatalogSource) (string, bool) {
 	if download, ok := music.FileHostDownloadURL(pin.Provider, string(pin.ExternalID)); ok {
 		return download, true
 	}
@@ -111,8 +111,8 @@ func (s *Source) fileURL(ctx context.Context, pin domain.CatalogSource) (string,
 	return string(file), file != nil
 }
 
-func soundCloudCandidates(ctx context.Context, req domain.FindRequest) []domain.AudioCandidate {
-	var pinned []domain.AudioCandidate
+func soundCloudCandidates(ctx context.Context, req core.FindRequest) []core.AudioCandidate {
+	var pinned []core.AudioCandidate
 	for _, pin := range req.CatalogSources {
 		if pin.Provider != string(pinnedProvider) || !usablePinURL(ctx, req, pin) {
 			continue
@@ -120,12 +120,12 @@ func soundCloudCandidates(ctx context.Context, req domain.FindRequest) []domain.
 		pinned = append(pinned, pinnedCandidate(req, pin.URL))
 	}
 	if len(pinned) == 0 && isHTTPSURL(req.KnownSourceURL) {
-		return []domain.AudioCandidate{pinnedCandidate(req, req.KnownSourceURL)}
+		return []core.AudioCandidate{pinnedCandidate(req, req.KnownSourceURL)}
 	}
 	return pinned
 }
 
-func usablePinURL(ctx context.Context, req domain.FindRequest, pin domain.CatalogSource) bool {
+func usablePinURL(ctx context.Context, req core.FindRequest, pin core.CatalogSource) bool {
 	if pin.URL == "" {
 		slog.DebugContext(ctx, "acquisition.catalogpin_url_missing",
 			"external_id", pin.ExternalID, "title", req.Title)
@@ -139,12 +139,12 @@ func usablePinURL(ctx context.Context, req domain.FindRequest, pin domain.Catalo
 	return true
 }
 
-func pinnedCandidate(req domain.FindRequest, pinURL string) domain.AudioCandidate {
-	return domain.AudioCandidate{
+func pinnedCandidate(req core.FindRequest, pinURL string) core.AudioCandidate {
+	return core.AudioCandidate{
 		URL:     pinURL,
 		Title:   req.Title,
 		Artists: []string{req.Artist},
-		Kind:    domain.KindCatalogPin,
+		Kind:    core.KindCatalogPin,
 	}
 }
 
@@ -165,7 +165,7 @@ func isSoundCloudURL(rawURL string) bool {
 	return host == "soundcloud.com" || strings.HasSuffix(host, ".soundcloud.com")
 }
 
-func (s *Source) Fetch(ctx context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
+func (s *Source) Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	r0, err := s.fetcher.Download(ctx, candidate.URL, outDir)
 	if err != nil {
 		return r0, fmt.Errorf("download audio: %w", err)

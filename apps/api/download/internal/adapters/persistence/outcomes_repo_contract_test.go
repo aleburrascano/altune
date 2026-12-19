@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"encoding/json"
@@ -24,16 +24,16 @@ SELECT track_id, outcome, reason, elapsed_ms, stage_ms,
 	COALESCE(target_seconds, 0), COALESCE(measured_seconds, 0)
 FROM download_outcomes WHERE track_id = $1 ORDER BY id`
 
-func (r readableOutcomes) Recorded(t *testing.T, trackID ids.TrackId) []domain.AcquisitionOutcome {
+func (r readableOutcomes) Recorded(t *testing.T, trackID ids.TrackId) []core.AcquisitionOutcome {
 	t.Helper()
 	rows, err := r.pool.Query(t.Context(), readOutcomesSQL, trackID.String())
 	if err != nil {
 		t.Fatalf("query download_outcomes: %v", err)
 	}
 	defer rows.Close()
-	var got []domain.AcquisitionOutcome
+	var got []core.AcquisitionOutcome
 	for rows.Next() {
-		var o domain.AcquisitionOutcome
+		var o core.AcquisitionOutcome
 		var storedTrackID, outcome, kind string
 		var stageMs []byte
 		if err := rows.Scan(&storedTrackID, &outcome, &o.Reason, &o.ElapsedMs, &stageMs,
@@ -41,7 +41,7 @@ func (r readableOutcomes) Recorded(t *testing.T, trackID ids.TrackId) []domain.A
 			&kind, &o.Run, &o.Provenance, &o.Confidence, &o.SourceKey, &o.TargetSeconds, &o.MeasuredSeconds); err != nil {
 			t.Fatalf("scan download_outcomes row: %v", err)
 		}
-		o.TrackID, o.Outcome, o.Kind = mustTrackId(storedTrackID), domain.JobState(outcome), domain.JobKind(kind)
+		o.TrackID, o.Outcome, o.Kind = mustTrackId(storedTrackID), core.JobState(outcome), core.JobKind(kind)
 		o.StageMs = decodeStageMs(t, stageMs)
 		got = append(got, o)
 	}

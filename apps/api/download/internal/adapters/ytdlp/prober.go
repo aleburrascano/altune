@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/logging"
@@ -123,14 +123,14 @@ func (p *FfprobeProber) ValidateDecodable(ctx context.Context, filePath string) 
 	case errors.Is(decodeCtx.Err(), context.DeadlineExceeded):
 		slog.WarnContext(ctx, "acquisition.decode_timeout_accepting",
 			"file", filePath, "timeout", p.decodeTimeout.String())
-		p.recordSkip(domain.SkipDecodeTimeout)
+		p.recordSkip(core.SkipDecodeTimeout)
 		return nil
 	case errors.As(err, &exitErr):
 		return fmt.Errorf("audio stream failed to decode: %s", firstLine(stderr))
 	default:
 		slog.WarnContext(ctx, "acquisition.decoder_unavailable_accepting",
 			"file", filePath, logging.KeyError, redact.LogError(err))
-		p.recordSkip(domain.SkipDecoderUnavailable)
+		p.recordSkip(core.SkipDecoderUnavailable)
 		return nil
 	}
 }

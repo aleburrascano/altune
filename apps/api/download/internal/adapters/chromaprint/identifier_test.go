@@ -2,7 +2,7 @@ package chromaprint_test
 
 import (
 	"altune/api/download/internal/adapters/chromaprint"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/platform/outbound"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -94,7 +94,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func matchFromBody(t *testing.T, body string) domain.RecordingMatch {
+func matchFromBody(t *testing.T, body string) core.RecordingMatch {
 	t.Helper()
 	srv := lookupServerServing(body)
 	t.Cleanup(srv.Close)
@@ -394,7 +394,7 @@ func TestIdentify_ReturnsEveryResultAboveTheScoreFloorWithLinkedRecordings(t *te
 		t.Errorf("Results order = [%s %s], want [ac-top ac-second]", match.Results[0].ID, match.Results[1].ID)
 	}
 	got := match.Results[0].Recordings[0]
-	want := domain.LinkedRecording{MBID: "mb-top", Title: "Song One", Artists: []string{"Artist A"}, Duration: music.KnownTrackLength(236)}
+	want := core.LinkedRecording{MBID: "mb-top", Title: "Song One", Artists: []string{"Artist A"}, Duration: music.KnownTrackLength(236)}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("linked recording = %+v, want %+v", got, want)
 	}
@@ -417,7 +417,7 @@ func TestIdentify_CarriesReleaseGroupsOnLinkedRecordings(t *testing.T) {
 	}
 
 	recs := match.Results[0].Recordings
-	want := []domain.ReleaseGroup{
+	want := []core.ReleaseGroup{
 		{MBID: "rg-1", Title: "Song Live", Type: "Album", SecondaryTypes: []string{"Live", "Compilation"}},
 		{MBID: "rg-2", Title: "Song", Type: "Single"},
 	}
@@ -445,7 +445,7 @@ func TestIdentify_TheMatchIsTheTopResult(t *testing.T) {
 
 	top := match.Results[0]
 	if top.ID != "ac-first" || match.AcoustID != top.ID || match.Score != top.Score ||
-		!reflect.DeepEqual(match.MBIDs, []domain.MBID{"mb-first"}) {
+		!reflect.DeepEqual(match.MBIDs, []core.MBID{"mb-first"}) {
 		t.Errorf("match = %+v, want it derived from Results[0] = %+v", match, top)
 	}
 }
@@ -702,7 +702,7 @@ func TestIdentify_AThrottledAnswerSurfacesErrIdentifyThrottledWithoutAnAdapterRe
 
 	_, err := id.Identify(t.Context(), "/tmp/a.mp3", music.TrackLength{})
 
-	if !errors.Is(err, domain.ErrIdentifyThrottled) {
+	if !errors.Is(err, core.ErrIdentifyThrottled) {
 		t.Fatalf("err = %v, want ErrIdentifyThrottled", err)
 	}
 	if *hits != 1 {
@@ -724,7 +724,7 @@ func TestIdentify_NoMatchIsZeroMatchAndServerErrorIsNotThrottled(t *testing.T) {
 	defer failing.Close()
 	id = newIdentifier(t, fakeFpcalcDir(t, 130), "real-key", chromaprint.Settings{Endpoint: failing.URL})
 	_, err = id.Identify(t.Context(), "/tmp/a.mp3", music.TrackLength{})
-	if err == nil || errors.Is(err, domain.ErrIdentifyThrottled) {
+	if err == nil || errors.Is(err, core.ErrIdentifyThrottled) {
 		t.Errorf("500 err = %v, want a non-throttled error", err)
 	}
 }
@@ -770,7 +770,7 @@ func TestIdentify_EmptyFingerprintIsAnError(t *testing.T) {
 
 	_, err := id.Identify(t.Context(), "/tmp/broken.mp3", music.TrackLength{})
 
-	if !errors.Is(err, domain.ErrEmptyFingerprint) {
+	if !errors.Is(err, core.ErrEmptyFingerprint) {
 		t.Fatalf("err = %v, want ErrEmptyFingerprint", err)
 	}
 	if hits != 0 {

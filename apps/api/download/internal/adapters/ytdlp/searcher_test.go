@@ -3,7 +3,7 @@ package ytdlp_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/ytdlp"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -79,7 +79,7 @@ func TestDownload_MaxFilesizeFlagIsTheDownloadedFileCap(t *testing.T) {
 	}
 }
 
-func searchOneQuery(t *testing.T) ([]domain.AudioCandidate, error) {
+func searchOneQuery(t *testing.T) ([]core.AudioCandidate, error) {
 	t.Helper()
 	found, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SearchQueries(t.Context(), []string{"q"})
 	return found, errtest.Surface(err)
@@ -334,7 +334,7 @@ func TestDownload_ReadsRealYtDlpStdout(t *testing.T) {
 	if want := "The Sound Of Silence (Simon & Garfunkel).m4a"; filepath.Base(got.Path) != want {
 		t.Fatalf("Download path = %q, want %q", got.Path, want)
 	}
-	if want := (domain.SourceFormat{ID: "hls_aac_160k", Codec: "mp4a.40.2", Kbps: 160}); got.Format != want {
+	if want := (core.SourceFormat{ID: "hls_aac_160k", Codec: "mp4a.40.2", Kbps: 160}); got.Format != want {
 		t.Fatalf("Download format = %+v, want %+v", got.Format, want)
 	}
 }
@@ -518,7 +518,7 @@ func TestYtDlpAudioSearcher_MarkUnplayable_SetsTheExactPersistedReasonStrings(t 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			installYtDlp(t, inspectedAs(tc.inspection))
-			candidates := []domain.AudioCandidate{downloadtest.Candidate(
+			candidates := []core.AudioCandidate{downloadtest.Candidate(
 				soundCloudTrackURL,
 				downloadtest.WithTitle("Drinking in L.A."),
 				downloadtest.WithDuration(240),
@@ -552,7 +552,7 @@ func TestYtDlpAudioSearcher_SearchQueries_APanicInsideEverySearchIsAFailureNotAn
 
 func TestYtDlpAudioSearcher_MarkUnplayable_APanicInsideAnInspectionLeavesTheCandidatePlayable(t *testing.T) {
 	t.Parallel()
-	candidates := []domain.AudioCandidate{downloadtest.Candidate(
+	candidates := []core.AudioCandidate{downloadtest.Candidate(
 		soundCloudTrackURL,
 		downloadtest.WithTitle("Drinking in L.A."),
 		downloadtest.WithDuration(240),
@@ -609,7 +609,7 @@ func TestYtDlpAudioSearcher_DownloadRedactsAndCapsStderr(t *testing.T) {
 func TestYtDlpAudioSearcher_InspectFailureLogCapsStderr(t *testing.T) {
 	installYtDlp(t, leakyStderr)
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	candidates := []domain.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))}
+	candidates := []core.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))}
 
 	ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).MarkUnplayable(t.Context(), candidates)
 
@@ -659,7 +659,7 @@ var ytDlpCallers = map[string]ytDlpCaller{
 		_, _ = s.Download(ctx, youTubeWatchURL, outDir)
 	}},
 	"inspect": {"-J", func(ctx context.Context, s *ytdlp.YouTubeAudioSearcher, _ string) {
-		s.MarkUnplayable(ctx, []domain.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/a/b")})
+		s.MarkUnplayable(ctx, []core.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/a/b")})
 	}},
 	"canary": {"--simulate", func(ctx context.Context, s *ytdlp.YouTubeAudioSearcher, _ string) {
 		_ = s.Canary(ctx, ytdlp.YouTubeCanary)
@@ -730,10 +730,10 @@ func TestYtDlpAudioSearcher_Download_ReportsTheFormatYtDlpFetched(t *testing.T) 
 	t.Parallel()
 	cases := []struct {
 		name, line string
-		want       domain.SourceFormat
+		want       core.SourceFormat
 	}{
-		{"audio-only opus", "251|opus|129.6", domain.SourceFormat{ID: "251", Codec: "opus", Kbps: 130}},
-		{"combined video has no audio bitrate", "18|mp4a.40.2|NA", domain.SourceFormat{ID: "18", Codec: "mp4a.40.2"}},
+		{"audio-only opus", "251|opus|129.6", core.SourceFormat{ID: "251", Codec: "opus", Kbps: 130}},
+		{"combined video has no audio bitrate", "18|mp4a.40.2|NA", core.SourceFormat{ID: "18", Codec: "mp4a.40.2"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -751,7 +751,7 @@ func TestYtDlpAudioSearcher_Download_ReportsTheFormatYtDlpFetched(t *testing.T) 
 func TestYtDlpAudioSearcher_Download_WithoutAFormatLineStillReturnsTheFile(t *testing.T) {
 	t.Parallel()
 	got, err := downloadWithScript(t, "truncate -s 20K OUT/a.m4a; echo altune-output-path:OUT/a.m4a")
-	if err != nil || filepath.Base(got.Path) != "a.m4a" || got.Format != (domain.SourceFormat{}) {
+	if err != nil || filepath.Base(got.Path) != "a.m4a" || got.Format != (core.SourceFormat{}) {
 		t.Fatalf("Download = %+v, %v, want a.m4a with an unknown format", got, err)
 	}
 }
@@ -884,7 +884,7 @@ func TestSearch_ASearchResultIsAnUpload(t *testing.T) {
 		downloadtest.WithChannel("Bruno Mars"),
 		downloadtest.WithCategories([]string{"Music"}),
 		downloadtest.WithViewCount(42),
-		downloadtest.WithKind(domain.KindUpload),
+		downloadtest.WithKind(core.KindUpload),
 	)
 	if c := got[0]; c.Title != want.Title || c.Duration != want.Duration || c.URL != want.URL || c.Channel != want.Channel ||
 		!slices.Equal(c.Categories, want.Categories) || c.ViewCount != want.ViewCount || c.Kind != want.Kind {
@@ -1002,7 +1002,7 @@ func TestMarkUnplayable_InspectionUsesATempCopyOfTheCookieJarAndCleansItUp(t *te
 	capture := captureCookieJar(t, "echo '{\"duration\":240}'")
 
 	ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).MarkUnplayable(t.Context(),
-		[]domain.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))})
+		[]core.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))})
 
 	capture.assertTempCopyUsedAndRemoved(t, jar)
 }

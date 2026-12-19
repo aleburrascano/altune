@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -37,7 +37,7 @@ UNION ALL
 SELECT c.admitted_at, false, EXTRACT(EPOCH FROM c.admitted_at + make_interval(secs => $3) - clock_timestamp())::float8
 FROM download_cooldowns c WHERE c.track_id = $1 AND c.kind = $2 AND NOT EXISTS (SELECT 1 FROM up)`
 
-func (s *PostgresCooldownStore) Reserve(ctx context.Context, trackID ids.TrackId, kind domain.CooldownKind, cooldown time.Duration) (time.Time, bool, time.Duration, error) {
+func (s *PostgresCooldownStore) Reserve(ctx context.Context, trackID ids.TrackId, kind core.CooldownKind, cooldown time.Duration) (time.Time, bool, time.Duration, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -59,7 +59,7 @@ func (s *PostgresCooldownStore) Reserve(ctx context.Context, trackID ids.TrackId
 	return at, true, 0, nil
 }
 
-func (s *PostgresCooldownStore) Release(ctx context.Context, trackID ids.TrackId, kind domain.CooldownKind, at time.Time) error {
+func (s *PostgresCooldownStore) Release(ctx context.Context, trackID ids.TrackId, kind core.CooldownKind, at time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 

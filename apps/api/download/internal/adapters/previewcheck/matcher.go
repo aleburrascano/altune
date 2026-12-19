@@ -1,7 +1,7 @@
 package previewcheck
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"context"
 	"fmt"
@@ -21,26 +21,26 @@ func NewMatcher(previews *Previews, printer RawFingerprint, matchMax float64) *M
 	return &Matcher{previews: previews, printer: printer, matchMax: matchMax}
 }
 
-func (m *Matcher) MatchesPreview(ctx context.Context, filePath string, target domain.PreviewTarget) (domain.PreviewComparison, error) {
+func (m *Matcher) MatchesPreview(ctx context.Context, filePath string, target core.PreviewTarget) (core.PreviewComparison, error) {
 	clip, err := m.previews.Clip(ctx, Target{ISRC: target.ISRC, DeezerTrackID: string(target.DeezerTrackID)})
 	if err != nil {
-		return domain.PreviewComparison{}, err
+		return core.PreviewComparison{}, err
 	}
 	if clip.Unavailable != "" {
-		return domain.PreviewComparison{Unavailable: clip.Unavailable}, nil
+		return core.PreviewComparison{Unavailable: clip.Unavailable}, nil
 	}
 	filePrint, err := m.printer.Print(ctx, filePath)
 	if err != nil {
-		return domain.PreviewComparison{}, fmt.Errorf("fingerprint the file: %w", err)
+		return core.PreviewComparison{}, fmt.Errorf("fingerprint the file: %w", err)
 	}
 	if reason := NotComparable(filePrint, clip.Print); reason != "" {
-		return domain.PreviewComparison{Unavailable: reason}, nil
+		return core.PreviewComparison{Unavailable: reason}, nil
 	}
 	aligned, err := BestOffset(filePrint, clip.Print)
 	if err != nil {
-		return domain.PreviewComparison{}, err
+		return core.PreviewComparison{}, err
 	}
-	return domain.PreviewComparison{
+	return core.PreviewComparison{
 		Matched:        aligned.BitErrorRate <= m.matchMax,
 		BitErrorRate:   aligned.BitErrorRate,
 		OverlapSeconds: OverlapSeconds(len(clip.Print)),

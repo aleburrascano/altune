@@ -1,7 +1,7 @@
 package id3
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/logging"
 	"context"
 	"errors"
@@ -22,7 +22,7 @@ type Tagger struct{}
 
 func NewTagger() *Tagger { return &Tagger{} }
 
-func (t *Tagger) Tag(ctx context.Context, filePath string, tags domain.TrackTags) error {
+func (t *Tagger) Tag(ctx context.Context, filePath string, tags core.TrackTags) error {
 	if !strings.HasSuffix(strings.ToLower(filePath), ".mp3") {
 		return fmt.Errorf("%w: %s", ErrUnsupportedContainer, filepath.Ext(filePath))
 	}

@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service/jobs"
+	"altune/api/download/internal/core"
+	"altune/api/download/internal/shell/jobs"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/httpserver"
@@ -111,7 +111,7 @@ func retryAfterSeconds(t *testing.T, header string) int {
 
 func TestHandleRetryAcquisition_ShuttingDownSurfaces503AndKeepsCooldown(t *testing.T) {
 	repo := memory.NewLedger()
-	scheduler := &retryFakeScheduler{err: domain.ErrSchedulerShutdown}
+	scheduler := &retryFakeScheduler{err: core.ErrSchedulerShutdown}
 	track := failedTrack(retryTestUserId)
 	repo.Seed(track)
 	router := buildRetryRouter(repo, scheduler)
@@ -129,7 +129,7 @@ func TestHandleRetryAcquisition_ShuttingDownSurfaces503AndKeepsCooldown(t *testi
 
 func TestHandleReacquire_ShuttingDownSurfaces503AndKeepsCooldown(t *testing.T) {
 	repo := memory.NewLedger()
-	scheduler := &reacquireFakeScheduler{err: domain.ErrSchedulerShutdown}
+	scheduler := &reacquireFakeScheduler{err: core.ErrSchedulerShutdown}
 	track := readyTrack(reacquireTestUserId)
 	repo.Seed(track)
 	router := buildReacquireRouter(repo, scheduler)
@@ -163,7 +163,7 @@ func assertShuttingDown(t *testing.T, status int, body []byte) {
 
 type admitAlways struct{}
 
-func (admitAlways) Admit(_ context.Context, _ *domain.TrackSnapshot, schedule func() error) error {
+func (admitAlways) Admit(_ context.Context, _ *core.TrackSnapshot, schedule func() error) error {
 	return schedule()
 }
 
@@ -365,21 +365,21 @@ func signedInAs(userID ids.UserId) func(http.Handler) http.Handler {
 }
 
 func pendingTrack(userId ids.UserId) memory.LedgerTrack {
-	return memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
-		ID: ids.NewTrackId(), UserId: userId, Title: "Song", Artist: "Artist", Album: "Album", Status: domain.TrackPending,
+	return memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
+		ID: ids.NewTrackId(), UserId: userId, Title: "Song", Artist: "Artist", Album: "Album", Status: core.TrackPending,
 	}}
 }
 
 func failedTrack(userId ids.UserId) memory.LedgerTrack {
 	track := pendingTrack(userId)
-	track.Status = domain.TrackFailed
+	track.Status = core.TrackFailed
 	return track
 }
 
 func readyTrack(userId ids.UserId) memory.LedgerTrack {
 	track := pendingTrack(userId)
 	audioRef := "audio/ready.opus"
-	track.AudioRef, track.Status, track.Streamable = &audioRef, domain.TrackReady, true
+	track.AudioRef, track.Status, track.Streamable = &audioRef, core.TrackReady, true
 	return track
 }
 
@@ -449,7 +449,7 @@ func buildRetryRouter(trackRepo *memory.Ledger, scheduler *retryFakeScheduler) c
 
 type unreachableLedger struct{ *memory.Ledger }
 
-func (unreachableLedger) Get(context.Context, ids.TrackId, ids.UserId) (*domain.TrackSnapshot, error) {
+func (unreachableLedger) Get(context.Context, ids.TrackId, ids.UserId) (*core.TrackSnapshot, error) {
 	return nil, errors.New("database unavailable")
 }
 

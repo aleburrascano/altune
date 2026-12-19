@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/correlation"
@@ -28,7 +28,7 @@ type Queue struct {
 
 type job struct {
 	userID      ids.UserId
-	kind        domain.JobKind
+	kind        core.JobKind
 	availableAt time.Time
 	leaseUntil  time.Time
 	fence       int
@@ -64,11 +64,11 @@ func (q *Queue) RememberUser(trackID ids.TrackId, userID ids.UserId) {
 	q.pendingUsers[trackID] = userID
 }
 
-func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) error {
+func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error {
 	q.mu.Lock()
-	if existing, queued := q.jobs[trackID]; queued && kind == domain.JobKindUpgrade && existing.kind != domain.JobKindUpgrade {
+	if existing, queued := q.jobs[trackID]; queued && kind == core.JobKindUpgrade && existing.kind != core.JobKindUpgrade {
 		q.mu.Unlock()
-		return domain.ErrJobKindConflict
+		return core.ErrJobKindConflict
 	}
 	j := q.jobOrNew(trackID)
 	availableAt := q.now().Add(delay)
@@ -83,7 +83,7 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.Jo
 	return nil
 }
 
-func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind) (map[ids.TrackId]error, error) {
+func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (map[ids.TrackId]error, error) {
 	refused := map[ids.TrackId]error{}
 	for _, trackID := range trackIDs {
 		if err := q.Enqueue(ctx, trackID, kind, 0); err != nil {
@@ -93,7 +93,7 @@ func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind dom
 	return refused, nil
 }
 
-func (j *job) requeue(kind domain.JobKind, availableAt time.Time) {
+func (j *job) requeue(kind core.JobKind, availableAt time.Time) {
 	if j.leased {
 		j.fence++
 	}
@@ -115,17 +115,17 @@ func (q *Queue) jobOrNew(trackID ids.TrackId) *job {
 	return j
 }
 
-func (q *Queue) enqueueLive(j *job, kind domain.JobKind, availableAt time.Time, correlationID correlation.ID) (held bool, err error) {
+func (q *Queue) enqueueLive(j *job, kind core.JobKind, availableAt time.Time, correlationID correlation.ID) (held bool, err error) {
 	if !j.leased || !q.now().Before(j.leaseUntil) {
 		return false, nil
 	}
 	running := j.kind
-	if running == domain.JobKindUpgrade && kind != domain.JobKindUpgrade {
+	if running == core.JobKindUpgrade && kind != core.JobKindUpgrade {
 		return false, nil
 	}
 	if running != kind {
 		q.mu.Unlock()
-		return true, domain.ErrJobKindConflict
+		return true, core.ErrJobKindConflict
 	}
 	j.reenqueued = true
 	j.run = 0
@@ -136,38 +136,38 @@ func (q *Queue) enqueueLive(j *job, kind domain.JobKind, availableAt time.Time, 
 	return true, nil
 }
 
-func (q *Queue) Claim(_ context.Context, lease time.Duration) (domain.Job, error) {
+func (q *Queue) Claim(_ context.Context, lease time.Duration) (core.Job, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.claimMatching(lease, isUserJob)
 }
 
-func (q *Queue) ClaimUpgrade(_ context.Context, lease time.Duration) (domain.Job, error) {
+func (q *Queue) ClaimUpgrade(_ context.Context, lease time.Duration) (core.Job, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if _, userJob := q.findClaimable(q.now(), isUserJob); userJob != nil {
-		return domain.Job{}, domain.ErrNoJobAvailable
+		return core.Job{}, core.ErrNoJobAvailable
 	}
 	return q.claimMatching(lease, isUpgradeJob)
 }
 
-func isUserJob(j *job) bool { return j.kind != domain.JobKindUpgrade }
+func isUserJob(j *job) bool { return j.kind != core.JobKindUpgrade }
 
-func isUpgradeJob(j *job) bool { return j.kind == domain.JobKindUpgrade }
+func isUpgradeJob(j *job) bool { return j.kind == core.JobKindUpgrade }
 
-func (q *Queue) claimMatching(lease time.Duration, match func(*job) bool) (domain.Job, error) {
+func (q *Queue) claimMatching(lease time.Duration, match func(*job) bool) (core.Job, error) {
 	now := q.now()
 	bestID, best := q.findClaimable(now, match)
 	if best == nil {
-		return domain.Job{}, domain.ErrNoJobAvailable
+		return core.Job{}, core.ErrNoJobAvailable
 	}
 	best.leased = true
 	best.leaseUntil = now.Add(lease)
 	best.fence++
 	best.run++
 	best.reenqueued = false
-	return domain.Job{
-		TrackID: bestID, UserID: best.userID, Kind: best.kind, Run: best.run, ClaimNumber: domain.ClaimNumber(best.fence),
+	return core.Job{
+		TrackID: bestID, UserID: best.userID, Kind: best.kind, Run: best.run, ClaimNumber: core.ClaimNumber(best.fence),
 		Waited: max(now.Sub(best.availableAt), 0), CorrelationID: best.correlationID,
 	}, nil
 }
@@ -228,40 +228,40 @@ func (q *Queue) liveLeases(now time.Time, userID ids.UserId) int {
 	return live
 }
 
-func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, fence domain.ClaimNumber, lease time.Duration) error {
+func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber, lease time.Duration) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
 	if !ok {
-		return domain.ErrLeaseLost
+		return core.ErrLeaseLost
 	}
 	now := q.now()
-	if !j.leased || domain.ClaimNumber(j.fence) != fence || !now.Before(j.leaseUntil) {
-		return domain.ErrLeaseLost
+	if !j.leased || core.ClaimNumber(j.fence) != fence || !now.Before(j.leaseUntil) {
+		return core.ErrLeaseLost
 	}
 	j.leaseUntil = now.Add(lease)
 	return nil
 }
 
-func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
+func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
-	if !ok || !j.leased || domain.ClaimNumber(j.fence) != fence || !q.now().Before(j.leaseUntil) {
-		return domain.ErrLeaseLost
+	if !ok || !j.leased || core.ClaimNumber(j.fence) != fence || !q.now().Before(j.leaseUntil) {
+		return core.ErrLeaseLost
 	}
 	return nil
 }
 
-func (q *Queue) Release(_ context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error {
+func (q *Queue) Release(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
 	if !ok {
 		return fmt.Errorf("release acquisition job: track %s not found", trackID)
 	}
-	if domain.ClaimNumber(j.fence) != fence {
-		return domain.ErrLeaseLost
+	if core.ClaimNumber(j.fence) != fence {
+		return core.ErrLeaseLost
 	}
 	j.leased = false
 	j.availableAt = q.now().Add(delay)
@@ -269,15 +269,15 @@ func (q *Queue) Release(_ context.Context, trackID ids.TrackId, fence domain.Cla
 	return nil
 }
 
-func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
+func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
 	if !ok {
 		return nil
 	}
-	if domain.ClaimNumber(j.fence) != fence {
-		return domain.ErrLeaseLost
+	if core.ClaimNumber(j.fence) != fence {
+		return core.ErrLeaseLost
 	}
 	if j.reenqueued {
 		j.leased = false
@@ -289,7 +289,7 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, fence domain.Clai
 }
 
 type pendingTrack struct {
-	track     domain.UnqueuedTrack
+	track     core.UnqueuedTrack
 	startedAt time.Time
 	failed    bool
 }
@@ -309,19 +309,19 @@ func NewUnqueuedTracks(queue *Queue) *UnqueuedTracks {
 func (u *UnqueuedTracks) AddPending(trackID ids.TrackId, userID ids.UserId, startedAt time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.pending = append(u.pending, pendingTrack{track: domain.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt})
+	u.pending = append(u.pending, pendingTrack{track: core.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt})
 }
 
 func (u *UnqueuedTracks) AddFailed(trackID ids.TrackId, userID ids.UserId, startedAt time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.pending = append(u.pending, pendingTrack{track: domain.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt, failed: true})
+	u.pending = append(u.pending, pendingTrack{track: core.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt, failed: true})
 }
 
-func (u *UnqueuedTracks) FindUnqueued(_ context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error) {
+func (u *UnqueuedTracks) FindUnqueued(_ context.Context, startedBefore time.Time, limit int) ([]core.UnqueuedTrack, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	var found []domain.UnqueuedTrack
+	var found []core.UnqueuedTrack
 	for _, p := range u.pending {
 		if len(found) == limit {
 			break

@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/redact"
 	"context"
@@ -13,16 +13,16 @@ import (
 	"time"
 )
 
-const cookieCopyDirPattern = domain.TempDirPrefix + "cookies-*"
+const cookieCopyDirPattern = core.TempDirPrefix + "cookies-*"
 
 const canaryTimeout = 60 * time.Second
 
 const soundCloudPreviewDuration = 30.0
 
 const (
-	youtubeCanaryName    = string(domain.ProviderYouTube)
+	youtubeCanaryName    = string(core.ProviderYouTube)
 	ytMusicCanaryName    = "ytmusic"
-	soundCloudCanaryName = string(domain.ProviderSoundCloud)
+	soundCloudCanaryName = string(core.ProviderSoundCloud)
 )
 
 type CanarySource struct {
@@ -80,7 +80,7 @@ func (s *canaryProbe) runCanaryProbe(parent context.Context, source CanarySource
 }
 
 func (s *canaryProbe) canaryStopped(parent, run context.Context) error {
-	if domain.RunTimedOut(parent, run) {
+	if core.RunTimedOut(parent, run) {
 		return fmt.Errorf("timed out after %s", s.canaryTimeout)
 	}
 	if err := parent.Err(); err != nil {

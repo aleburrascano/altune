@@ -3,7 +3,7 @@ package memory_test
 import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
@@ -16,7 +16,7 @@ type knownTracks struct{ *memory.UpgradeState }
 func (knownTracks) AddTrack(*testing.T) ids.TrackId { return ids.NewTrackId() }
 
 func (k knownTracks) SeedEvidence(_ *testing.T, trackID ids.TrackId, evidence json.RawMessage) {
-	k.Seed(trackID, domain.UpgradeStateSnapshot{Evidence: evidence})
+	k.Seed(trackID, core.UpgradeStateSnapshot{Evidence: evidence})
 }
 
 func TestUpgradeState_KeepsTheUpgradeStateRepoContract(t *testing.T) {
@@ -30,13 +30,13 @@ func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t
 	state := memory.NewUpgradeState(clock.Now)
 	id := ids.NewTrackId()
 
-	if err := state.SettleAcquisition(ctx, id, 0, []string{"a"}, domain.KeepEvidence); err != nil {
+	if err := state.SettleAcquisition(ctx, id, 0, []string{"a"}, core.KeepEvidence); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := state.State(ctx, id); len(got.RejectedSourceKeys) != 1 || got.Evidence != nil {
 		t.Fatalf("State after a keep = %+v, want the key and no evidence", got)
 	}
-	if err := state.SettleAcquisition(ctx, id, 0, []string{"b"}, domain.ResetEvidence); err != nil {
+	if err := state.SettleAcquisition(ctx, id, 0, []string{"b"}, core.ResetEvidence); err != nil {
 		t.Fatal(err)
 	}
 
@@ -49,10 +49,10 @@ func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t
 func TestUpgradeState_ACorruptTryCountPanicsInsteadOfCountingZero(t *testing.T) {
 	state := memory.NewUpgradeState(clock.Now)
 	id := ids.NewTrackId()
-	state.Seed(id, domain.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":"many"}`)})
+	state.Seed(id, core.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":"many"}`)})
 
 	timingtest.ExpectPanic(t, "NoteAttempt on a corrupt try count returned instead of failing loudly", func() {
-		_, _ = state.NoteAttempt(t.Context(), id, domain.UpgradeAttempt{CountsAsTry: true})
+		_, _ = state.NoteAttempt(t.Context(), id, core.UpgradeAttempt{CountsAsTry: true})
 	})
 }
 

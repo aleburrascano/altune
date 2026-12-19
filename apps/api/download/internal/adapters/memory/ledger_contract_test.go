@@ -3,13 +3,13 @@ package memory_test
 import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"testing"
 )
 
 type seededLedger struct{ *memory.Ledger }
 
-func (l seededLedger) AddTrack(_ *testing.T, track domain.TrackSnapshot) {
+func (l seededLedger) AddTrack(_ *testing.T, track core.TrackSnapshot) {
 	l.Seed(memory.LedgerTrack{TrackSnapshot: track})
 }
 

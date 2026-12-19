@@ -23,10 +23,10 @@
 ./playback/internal/adapters/persistence 7
 ./search/internal/adapters/cache 7
 ./shared/apispec 7
-./download/internal/service/jobs 7
+./download/internal/shell/jobs 7
 ./search/internal/shell 6
 ./shared/redis 6
-./download/internal/service/pipeline 6
+./download/internal/shell/pipeline 6
 ./app/internal/adapters/downloadfromlibrary 5
 ./platform/outbound/internal/adapters/youtubemusic 5
 ./search/internal/adapters/artworkfallback 5

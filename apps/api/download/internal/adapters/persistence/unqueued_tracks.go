@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -30,11 +30,11 @@ WHERE t.acquisition_status = $1
 ORDER BY t.acquisition_started_at
 LIMIT $3`
 
-func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error) {
+func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]core.UnqueuedTrack, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	rows, err := u.pool.Query(ctx, findUnqueuedSQL, domain.TrackPending.String(), startedBefore, limit)
+	rows, err := u.pool.Query(ctx, findUnqueuedSQL, core.TrackPending.String(), startedBefore, limit)
 	if err != nil {
 		return nil, storeError("find pending tracks with no job", err)
 	}
@@ -46,10 +46,10 @@ func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore
 	return found, nil
 }
 
-func scanUnqueuedTrack(row pgx.CollectableRow) (domain.UnqueuedTrack, error) {
+func scanUnqueuedTrack(row pgx.CollectableRow) (core.UnqueuedTrack, error) {
 	var trackID, userID uuid.UUID
 	if err := row.Scan(&trackID, &userID); err != nil {
-		return domain.UnqueuedTrack{}, fmt.Errorf("scan pending track with no job: %w", err)
+		return core.UnqueuedTrack{}, fmt.Errorf("scan pending track with no job: %w", err)
 	}
-	return domain.UnqueuedTrack{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID)}, nil
+	return core.UnqueuedTrack{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID)}, nil
 }

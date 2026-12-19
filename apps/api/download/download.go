@@ -4,7 +4,7 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/adapters/ytdlp"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/wiring"
 	"context"
@@ -12,39 +12,39 @@ import (
 )
 
 type (
-	Status       = domain.SchedulerStatus
-	Verification = domain.Verification
-	JobRecord    = domain.JobRecord
+	Status       = core.SchedulerStatus
+	Verification = core.Verification
+	JobRecord    = core.JobRecord
 
 	TrackLibrary    = ports.TrackLibrary
 	StatusRules     = ports.StatusRules
 	InPlaceVerdicts = ports.InPlaceVerdicts
-	InPlaceRecord   = domain.InPlaceRecord
-	TrackSnapshot   = domain.TrackSnapshot
-	TrackStatus     = domain.TrackStatus
-	TrackEvent      = domain.TrackEvent
-	TrackLabel      = domain.TrackLabel
-	CatalogSource   = domain.CatalogSource
-	Completion      = domain.Completion
-	ClaimNumber     = domain.ClaimNumber
-	OrphanedAudio   = domain.OrphanedAudio
+	InPlaceRecord   = core.InPlaceRecord
+	TrackSnapshot   = core.TrackSnapshot
+	TrackStatus     = core.TrackStatus
+	TrackEvent      = core.TrackEvent
+	TrackLabel      = core.TrackLabel
+	CatalogSource   = core.CatalogSource
+	Completion      = core.Completion
+	ClaimNumber     = core.ClaimNumber
+	OrphanedAudio   = core.OrphanedAudio
 
-	PipelineEvent         = domain.PipelineEvent
+	PipelineEvent         = core.PipelineEvent
 	PipelineEventRecorder = ports.PipelineEventRecorder
 
-	MBID       = domain.MBID
-	ExternalID = domain.ExternalID
+	MBID       = core.MBID
+	ExternalID = core.ExternalID
 
 	RecordingResolverPorts = wiring.RecordingResolverPorts
 	RecordingResolverPort  = ports.RecordingResolver
 	RecordingLookup        = ports.RecordingLookup
 	RecordingSearch        = ports.RecordingSearch
-	RecordingDetail        = domain.RecordingDetail
-	RecordingRelease       = domain.RecordingRelease
-	RecordingFacts         = domain.RecordingFacts
-	WorkRecording          = domain.WorkRecording
+	RecordingDetail        = core.RecordingDetail
+	RecordingRelease       = core.RecordingRelease
+	RecordingFacts         = core.RecordingFacts
+	WorkRecording          = core.WorkRecording
 	ISRCLookup             = ports.ISRCLookup
-	ISRCRecording          = domain.ISRCRecording
+	ISRCRecording          = core.ISRCRecording
 	RerecordingLookup      = ports.RerecordingLookup
 	RerecordingFinder      = ports.RerecordingFinder
 
@@ -56,8 +56,8 @@ type (
 )
 
 var (
-	ErrTrackNotFound = domain.ErrTrackNotFound
-	ErrLeaseLost     = domain.ErrLeaseLost
+	ErrTrackNotFound = core.ErrTrackNotFound
+	ErrLeaseLost     = core.ErrLeaseLost
 
 	NewDatabase = persistence.NewDatabase
 

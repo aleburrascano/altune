@@ -3,7 +3,7 @@ package ffmpegtag_test
 import (
 	"altune/api/download/internal/adapters/ffmpegtag"
 	"altune/api/download/internal/adapters/id3"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/childprocess"
 	"bytes"
 	"context"
@@ -40,12 +40,12 @@ func audioFile(t *testing.T, name, content string) string {
 
 type recordingTagger struct{ paths []string }
 
-func (r *recordingTagger) Tag(_ context.Context, filePath string, _ domain.TrackTags) error {
+func (r *recordingTagger) Tag(_ context.Context, filePath string, _ core.TrackTags) error {
 	r.paths = append(r.paths, filePath)
 	return nil
 }
 
-var fullTags = domain.TrackTags{
+var fullTags = core.TrackTags{
 	Title: "Remember Them Days", Artist: "Slayr", Album: "Remember Them Days",
 	AlbumArtist: "Slayr", Year: 2024, TrackNumber: 3, Genre: "Hip-Hop",
 }
@@ -85,7 +85,7 @@ func TestTagger_LeavesOptionalTagsOutWhenUnknown(t *testing.T) {
 	binary, argvFile := fakeFfmpeg(t, `printf tagged > "$last"`)
 	path := audioFile(t, "audio.m4a", "original")
 
-	tags := domain.TrackTags{Title: "Gorah", Artist: "Nitefreak"}
+	tags := core.TrackTags{Title: "Gorah", Artist: "Nitefreak"}
 	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(t.Context(), path, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}

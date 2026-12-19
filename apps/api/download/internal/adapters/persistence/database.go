@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -13,7 +13,7 @@ import (
 )
 
 func storeError(op string, err error) error {
-	if _, kinded := domain.KindOf(err); kinded {
+	if _, kinded := core.KindOf(err); kinded {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	var cause error
@@ -23,7 +23,7 @@ func storeError(op string, err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		cause = context.DeadlineExceeded
 	case database.IsTransient(err):
-		cause = domain.ErrStoreUnavailable
+		cause = core.ErrStoreUnavailable
 	default:
 		return fmt.Errorf("%s: %s", op, err.Error())
 	}

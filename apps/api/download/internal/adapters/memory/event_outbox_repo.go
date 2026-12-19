@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/database"
 	"context"
@@ -13,7 +13,7 @@ import (
 )
 
 type outboxRow struct {
-	event   domain.PipelineEvent
+	event   core.PipelineEvent
 	retryAt time.Time
 	sentAt  time.Time
 	tries   int
@@ -31,7 +31,7 @@ func NewEventOutbox() *EventOutbox {
 	return &EventOutbox{rows: map[string]*outboxRow{}}
 }
 
-func (o *EventOutbox) Stage(events []domain.PipelineEvent) database.Step {
+func (o *EventOutbox) Stage(events []core.PipelineEvent) database.Step {
 	return database.StepOf(func(context.Context, pgx.Tx) error {
 		o.mu.Lock()
 		defer o.mu.Unlock()
@@ -47,17 +47,17 @@ func (o *EventOutbox) Stage(events []domain.PipelineEvent) database.Step {
 	})
 }
 
-func (o *EventOutbox) Due(_ context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error) {
+func (o *EventOutbox) Due(_ context.Context, now time.Time, limit int) ([]core.OutboxEvent, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	var due []domain.OutboxEvent
+	var due []core.OutboxEvent
 	for _, id := range o.order {
 		row := o.rows[id]
 		if row.sentAt.IsZero() && !row.retryAt.After(now) {
-			due = append(due, domain.OutboxEvent{PipelineEvent: row.event, Attempts: row.tries})
+			due = append(due, core.OutboxEvent{PipelineEvent: row.event, Attempts: row.tries})
 		}
 	}
-	slices.SortStableFunc(due, func(a, b domain.OutboxEvent) int {
+	slices.SortStableFunc(due, func(a, b core.OutboxEvent) int {
 		return o.rows[a.EventID()].retryAt.Compare(o.rows[b.EventID()].retryAt)
 	})
 	if len(due) > limit {
@@ -91,7 +91,7 @@ func (o *EventOutbox) Prune(_ context.Context, now time.Time) (int64, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var pruned int64
-	cutoff := now.Add(-domain.EventOutboxRetention)
+	cutoff := now.Add(-core.EventOutboxRetention)
 	kept := o.order[:0]
 	for _, id := range o.order {
 		if row := o.rows[id]; !row.sentAt.IsZero() && row.sentAt.Before(cutoff) {
