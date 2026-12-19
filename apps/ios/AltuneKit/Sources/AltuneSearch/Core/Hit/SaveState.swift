@@ -157,6 +157,10 @@ package enum SaveGuard {
         isBusy || (isUnread && hit.saveState == .add)
     }
 
+    package static func isSaving(_ hit: Hit, busy: Set<SaveKey>, unread: Set<SaveKey>) -> Bool {
+        isSaving(hit, isBusy: busy.contains(hit.saveKey), isUnread: unread.contains(hit.saveKey))
+    }
+
     package static func canSave(_ hit: Hit, isSaving: Bool) -> Bool {
         hit.saveState.isActionable && !isSaving
     }

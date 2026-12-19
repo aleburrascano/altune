@@ -61,9 +61,7 @@ public final class RowActions {
     }
 
     public func isSaving(_ hit: Hit) -> Bool {
-        SaveGuard.isSaving(
-            hit, isBusy: busySaves.contains(hit.saveKey),
-            isUnread: unreadSaves.contains(hit.saveKey))
+        SaveGuard.isSaving(hit, busy: busySaves, unread: unreadSaves)
     }
 
     package func saveState(of hit: Hit) -> SaveState {

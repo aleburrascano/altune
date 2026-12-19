@@ -97,6 +97,9 @@ struct SaveStateTests {
         #expect(SaveGuard.isSaving(plain, isBusy: false, isUnread: true))
         #expect(!SaveGuard.isSaving(owned, isBusy: false, isUnread: true))
         #expect(!SaveGuard.isSaving(plain, isBusy: false, isUnread: false))
+        #expect(SaveGuard.isSaving(plain, busy: [plain.saveKey], unread: []))
+        #expect(SaveGuard.isSaving(plain, busy: [], unread: [plain.saveKey]))
+        #expect(!SaveGuard.isSaving(plain, busy: [Fixture.track("t2").saveKey], unread: []))
         #expect(SaveGuard.canSave(plain, isSaving: false))
         #expect(!SaveGuard.canSave(plain, isSaving: true))
     }
