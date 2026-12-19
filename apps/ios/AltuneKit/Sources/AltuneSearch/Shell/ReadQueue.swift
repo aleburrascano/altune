@@ -1,20 +1,5 @@
 import Observation
 
-package struct ReadAsked: Equatable, Sendable {
-    package let number: Int
-
-    fileprivate init(number: Int) {
-        self.number = number
-    }
-}
-
-@MainActor private var ticks = 0
-
-@MainActor private func stamp() -> ReadAsked {
-    ticks += 1
-    return ReadAsked(number: ticks)
-}
-
 @MainActor
 @Observable
 package final class ReadQueue {
@@ -31,7 +16,7 @@ package final class ReadQueue {
     package func run<Result: SkippedRead>(_ read: (ReadAsked) async -> Result) async -> Result {
         guard await turn() else { return .skipped }
         defer { pass() }
-        return await read(stamp())
+        return await read(ReadClock.now())
     }
 
     private func turn() async -> Bool {
@@ -78,12 +63,8 @@ package struct AskedTicket {
 extension ReadTickets {
     @MainActor
     package mutating func issue(asking query: String) -> AskedTicket {
-        AskedTicket(ticket: issue(for: query), asked: stamp())
+        AskedTicket(ticket: issue(for: query), asked: ReadClock.now())
     }
-}
-
-public struct Writing: Sendable {
-    fileprivate init() {}
 }
 
 @MainActor
@@ -101,9 +82,9 @@ package final class WriteMarks<Key: Hashable & Sendable> {
     package func writeAll<Result>(
         _ keys: [Key], _ body: (Writing) async -> Result
     ) async -> Result {
-        for key in keys { order.begin(key) }
-        let result = await body(Writing())
-        let landing = stamp()
+        let writing = order.begin(keys)
+        let result = await body(writing)
+        let landing = ReadClock.now()
         for key in keys { order.land(key, at: landing) }
         return result
     }
