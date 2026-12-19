@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled, builds .failed(...), or catches one failure case. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled or .failed on any type (Load.failed(error) too), reads .isCancelled on anything but Task, or catches one failure case. Words from Strings and Task.isCancelled pass. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -10,7 +10,16 @@ git -C "$root" rev-parse --show-toplevel >/dev/null 2>&1 \
 . "$root/apps/ios/scripts/app.pin"
 
 shell_dir=$swift_app_dir/AltuneKit/Sources/AltuneSearch/Shell
-pattern='(^|[^A-Za-z0-9_])\.(cancelled|failed)([^A-Za-z0-9_]|$)|catch[[:space:]]+\.'
+program=$(cat <<'AWK'
+{
+  line = $0
+  gsub(/Strings([.][A-Za-z0-9_]+)+/, "", line)
+  gsub(/Task[.]isCancelled/, "", line)
+  if (line ~ /[.](cancelled|failed)([^A-Za-z0-9_]|$)/ || line ~ /[.]isCancelled([^A-Za-z0-9_]|$)/ || line ~ /catch[ \t]+[.]/)
+    printf "%d:%s\n", FNR, $0
+}
+AWK
+)
 
 mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
 [ ${#files[@]} -gt 0 ] \
@@ -19,7 +28,8 @@ mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
 found=0
 for file in "${files[@]}"; do
   [ -f "$root/$file" ] || continue
-  if hits=$(grep -nE -- "$pattern" "$root/$file"); then
+  hits=$(awk "$program" "$root/$file")
+  if [ -n "$hits" ]; then
     while IFS= read -r line; do
       echo "search-cancelled-reads: $file:${line}"
       found=$((found + 1))
