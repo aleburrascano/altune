@@ -55,6 +55,8 @@ func sessionCookiesWithout(dropped string) []string {
 	return slices.DeleteFunc(slices.Clone(sessionCookieNames), func(name string) bool { return name == dropped })
 }
 
+func jarNow() time.Time { return time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC) }
+
 func liveJarAt(t *testing.T, contents string, installed time.Time) string {
 	t.Helper()
 	jar := filepath.Join(t.TempDir(), "cookies.txt")
@@ -77,7 +79,7 @@ func setMode(t *testing.T, jar string, mode fs.FileMode) {
 
 func liveJar(t *testing.T, contents string) string {
 	t.Helper()
-	return liveJarAt(t, contents, clock.Now().Add(-time.Hour))
+	return liveJarAt(t, contents, jarNow().Add(-time.Hour))
 }
 
 func jarContents(t *testing.T, jar string) string {
@@ -121,7 +123,7 @@ func canaryWith(t *testing.T, jar string) error {
 
 func canaryIn(t *testing.T, environment, jar string) error {
 	t.Helper()
-	return errtest.Surface(ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t), Environment: environment}, clock.Now, clock.Sleep).Canary(t.Context(), ytdlp.YouTubeCanary))
+	return errtest.Surface(ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t), Environment: environment}, jarNow, clock.Sleep).Canary(t.Context(), ytdlp.YouTubeCanary))
 }
 
 type runKind struct {
@@ -154,7 +156,7 @@ func TestCookieJar_EveryKindOfRunKeepsTheCookiesYtDlpRenewed(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpRenewing(t, signedInJar("new"), "exit 0")
 
-			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
 
 			if got := jarContents(t, jar); got != signedInJar("new") {
 				t.Errorf("live jar after a successful %s = %q, want the renewed cookies", kind.name, got)
@@ -170,7 +172,7 @@ func TestCookieJar_EveryKindOfRunRecordsItsFirstSignInFailure(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpFailing(t, botCheck)
 
-			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
 
 			records := firstSignInErrors(t, logs)
 			if len(records) != 1 || records[0]["run"] != kind.name {
@@ -312,7 +314,7 @@ func TestCookieJar_AJarReplacedWhileYtDlpRanIsNotOverwritten(t *testing.T) {
 
 func TestCookieJar_TheKeptJarKeepsTheLiveJarsPermissions(t *testing.T) {
 	t.Parallel()
-	jar := liveJarAt(t, signedInJar("old"), clock.Now())
+	jar := liveJarAt(t, signedInJar("old"), jarNow())
 	setMode(t, jar, 0o666)
 	ytDlpRenewing(t, signedInJar("new"), "exit 0")
 
@@ -329,7 +331,7 @@ func TestCookieJar_TheKeptJarKeepsTheLiveJarsPermissions(t *testing.T) {
 
 func TestCookieJar_AHalfWrittenReplacementLeftByACrashDoesNotBlockTheNextWriteBack(t *testing.T) {
 	t.Parallel()
-	jar := liveJarAt(t, signedInJar("old"), clock.Now())
+	jar := liveJarAt(t, signedInJar("old"), jarNow())
 	setMode(t, jar, 0o444)
 	if err := os.WriteFile(jar+".next", []byte("# half"), 0o444); err != nil {
 		t.Fatal(err)
@@ -345,7 +347,7 @@ func TestCookieJar_AHalfWrittenReplacementLeftByACrashDoesNotBlockTheNextWriteBa
 
 func TestCookieJar_CookiesYtDlpLeftAsTheyWereDoNotRewriteTheLiveJar(t *testing.T) {
 	t.Parallel()
-	installed := clock.Now().Add(-50 * time.Hour).Truncate(time.Second)
+	installed := jarNow().Add(-50 * time.Hour).Truncate(time.Second)
 	jar := liveJarAt(t, signedInJar("old"), installed)
 	installYtDlp(t, "echo 212")
 
@@ -460,14 +462,12 @@ func firstErrorOnRecord(t *testing.T, jar string) *recordedError {
 
 func TestCookieJar_TheFirstSignInFailureIsLoggedAndKeptInTheSessionFileWithItsEnvironment(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	installed := clock.Now().Add(-50 * time.Hour)
+	installed := jarNow().Add(-50 * time.Hour)
 	jar := liveJarAt(t, signedInJar("old"), installed)
 	ytDlpFailing(t, botCheck)
-	before := clock.Now()
 
 	_ = canaryIn(t, "production", jar)
 
-	after := clock.Now()
 	records := firstSignInErrors(t, logs)
 	assertOneFirstError(t, records, firstSignInError{50, installed, 0})
 	if records[0]["environment"] != "production" || records[0]["run"] != "canary" {
@@ -475,14 +475,14 @@ func TestCookieJar_TheFirstSignInFailureIsLoggedAndKeptInTheSessionFileWithItsEn
 	}
 	got := firstErrorOnRecord(t, jar)
 	if got == nil || got.SessionAgeHours != 50 || got.Run != "canary" || got.WriteBacks != 0 || got.Environment != "production" ||
-		got.At.Before(before) || got.At.After(after) {
-		t.Errorf("first failure on record = %+v, want 50h, canary, 0 write-backs, production, between %v and %v", got, before, after)
+		!got.At.Equal(jarNow()) {
+		t.Errorf("first failure on record = %+v, want 50h, canary, 0 write-backs, production, at %v", got, jarNow())
 	}
 }
 
 func TestCookieJar_AFailureStagingCaughtFirstStaysOnRecordWhenProductionHitsItToo(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	jar := liveJarAt(t, signedInJar("old"), clock.Now().Add(-50*time.Hour))
+	jar := liveJarAt(t, signedInJar("old"), jarNow().Add(-50*time.Hour))
 	ytDlpFailing(t, botCheck)
 
 	_ = canaryIn(t, "staging", jar)
@@ -517,7 +517,7 @@ func TestCookieJar_AFirstFailureIsLoggedOnlyOnceItIsOnRecord(t *testing.T) {
 
 func TestCookieJar_TheFirstSignInFailureLogsTheSessionAgeSinceTheJarWasDroppedIn(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	installed := clock.Now().Add(-50 * time.Hour)
+	installed := jarNow().Add(-50 * time.Hour)
 	jar := liveJarAt(t, signedInJar("old"), installed)
 	ytDlpFailing(t, botCheck)
 
@@ -528,7 +528,7 @@ func TestCookieJar_TheFirstSignInFailureLogsTheSessionAgeSinceTheJarWasDroppedIn
 
 func TestCookieJar_OnlyTheFirstSignInFailureOfAJarIsLoggedEvenAcrossRestarts(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	installed := clock.Now().Add(-50 * time.Hour)
+	installed := jarNow().Add(-50 * time.Hour)
 	jar := liveJarAt(t, signedInJar("old"), installed)
 	ytDlpFailing(t, botCheck)
 
@@ -540,7 +540,7 @@ func TestCookieJar_OnlyTheFirstSignInFailureOfAJarIsLoggedEvenAcrossRestarts(t *
 
 func TestCookieJar_TheSessionAgeCountsFromTheDropInNotFromTheLastRenewal(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	installed := clock.Now().Add(-50 * time.Hour)
+	installed := jarNow().Add(-50 * time.Hour)
 	jar := liveJarAt(t, signedInJar("old"), installed)
 
 	ytDlpRenewing(t, signedInJar("new"), "exit 0")
@@ -554,14 +554,14 @@ func TestCookieJar_TheSessionAgeCountsFromTheDropInNotFromTheLastRenewal(t *test
 }
 
 func TestCookieJar_AJarDroppedInAfterAFailureStartsANewSession(t *testing.T) {
-	jar := liveJarAt(t, signedInJar("old"), clock.Now().Add(-50*time.Hour))
+	jar := liveJarAt(t, signedInJar("old"), jarNow().Add(-50*time.Hour))
 	ytDlpRenewing(t, signedInJar("new"), "exit 0")
 	_ = canaryWith(t, jar)
 	ytDlpFailing(t, botCheck)
 	_ = canaryWith(t, jar)
 
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	dropped := clock.Now().Add(-150 * time.Minute)
+	dropped := jarNow().Add(-150 * time.Minute)
 	if err := os.WriteFile(jar, []byte(signedInJar("human")), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -594,14 +594,14 @@ func TestCookieJar_OnlyTheBotCheckCountsAsASignInFailure(t *testing.T) {
 
 func TestCookieJar_ABotCheckOnAJarReplacedMidRunIsNotChargedToTheNewJar(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	jar := liveJarAt(t, signedInJar("old"), clock.Now().Add(-50*time.Hour))
+	jar := liveJarAt(t, signedInJar("old"), jarNow().Add(-50*time.Hour))
 	installYtDlp(t, overwriting(t, jar, signedInJar("hum"))+"echo \""+botCheck+"\" >&2\nexit 1")
 	_ = canaryWith(t, jar)
 	if records := firstSignInErrors(t, logs); len(records) != 0 {
 		t.Fatalf("first sign-in failure records = %v, want none: the run used the jar that was replaced", records)
 	}
 
-	dropped := clock.Now().Add(-3 * time.Hour)
+	dropped := jarNow().Add(-3 * time.Hour)
 	if err := os.Chtimes(jar, dropped, dropped); err != nil {
 		t.Fatal(err)
 	}
@@ -670,7 +670,7 @@ func TestCookieJar_TheCopyYtDlpGetsLivesWhereTheTempSweeperReapsIt(t *testing.T)
 
 func signedOutSince(t *testing.T, jar string) (time.Time, bool) {
 	t.Helper()
-	return ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).SignedOutSince(t.Context())
+	return ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep).SignedOutSince(t.Context())
 }
 
 func signedOutJar(t *testing.T) (jar string, since time.Time) {
@@ -691,13 +691,12 @@ func TestCookieJar_EveryKindOfRunThatHitsTheBotCheckMarksTheJarSignedOutFromThat
 		t.Run(kind.name, func(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpFailing(t, botCheck)
-			before := clock.Now()
 
-			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
 
 			since, signedOut := signedOutSince(t, jar)
-			if !signedOut || since.Before(before) || since.After(clock.Now()) {
-				t.Errorf("signed out since %v (%v) after a bot-checked %s, want signed out from a moment after %v", since, signedOut, kind.name, before)
+			if !signedOut || !since.Equal(jarNow()) {
+				t.Errorf("signed out since %v (%v) after a bot-checked %s, want signed out from %v", since, signedOut, kind.name, jarNow())
 			}
 		})
 	}
@@ -758,7 +757,7 @@ func TestCookieJar_AYouTubeRunThatSucceedsSignsTheJarBackIn(t *testing.T) {
 				jar, _ := signedOutJar(t)
 				succeed(t)
 
-				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
 
 				if since, signedOut := signedOutSince(t, jar); signedOut {
 					t.Errorf("still signed out since %v after a %s that succeeded", since, kind.name)
@@ -792,7 +791,7 @@ func TestCookieJar_ARunThatSucceedsOffYouTubeLeavesTheJarSignedOut(t *testing.T)
 				jar, first := signedOutJar(t)
 				succeed(t)
 
-				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
 
 				if since, signedOut := signedOutSince(t, jar); !signedOut || !since.Equal(first) {
 					t.Errorf("signed out since %v (%v) after a %s, want still signed out since %v", since, signedOut, kind.name, first)
@@ -861,7 +860,7 @@ func TestCookieJar_ASuccessOnAJarThatWasReplacedLeavesTheNewJarSignedOut(t *test
 
 func TestCookieJar_ABotCheckWhileAnotherRunKeptRenewedCookiesStillSignsTheJarOut(t *testing.T) {
 	t.Parallel()
-	installed := clock.Now().Add(-50 * time.Hour).Truncate(time.Second).UTC()
+	installed := jarNow().Add(-50 * time.Hour).Truncate(time.Second).UTC()
 	jar := liveJarAt(t, signedInJar("old"), installed)
 	installYtDlp(t, overwriting(t, jar, signedInJar("renewed"))+overwriting(t, jar+".session.json", sessionFile(t, map[string]any{
 		"jar_sha256":   jarDigest(signedInJar("renewed")),

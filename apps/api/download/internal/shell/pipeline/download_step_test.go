@@ -112,11 +112,11 @@ func TestDownloadStep_Execute_FailsWithNoRankedCandidate(t *testing.T) {
 func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 	builders := map[string]func() error{
 		"NewDownloadStep": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(&fileWritingSearcher{}), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(&fileWritingSearcher{}), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"NewStoreStep": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, pipeline.StoreSettings{})
+			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep, Unit: random.Real}, pipeline.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"NewAcquireTrackAudioService": func() error {
@@ -150,7 +150,7 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 			return errtest.Surface(err)
 		},
 		"fetcher": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"sleeper": func() error {
@@ -158,7 +158,7 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 			return errtest.Surface(err)
 		},
 		"jitter source": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep}, pipeline.StoreSettings{})
+			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep}, pipeline.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"clock": func() error {
@@ -166,15 +166,15 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 			return errtest.Surface(err)
 		},
 		"timeout clock download step": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"timeout clock store step": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, pipeline.StoreSettings{})
+			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep, Unit: random.Real}, pipeline.StoreSettings{})
 			return errtest.Surface(err)
 		},
 		"audio store step audio store": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, pipeline.StoreSettings{})
+			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep, Unit: random.Real}, pipeline.StoreSettings{})
 			return errtest.Surface(err)
 		},
 	}
@@ -248,7 +248,7 @@ func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
 }
 
 func TestCoreSteps_RefuseAMissingCollaborator(t *testing.T) {
-	_, err := pipeline.CoreSteps(pipeline.CoreStepDeps{Timeout: clock.NewTimeout, Sources: pipeline.NewSourceRegistry(), Now: clock.Now, Workspace: osWorkspace{}}, pipeline.DefaultDownloadSettings(), pipeline.StoreSettings{})
+	_, err := pipeline.CoreSteps(pipeline.CoreStepDeps{Timeout: clock.NewTimeout, Sources: pipeline.NewSourceRegistry(), Now: downloadtest.FixedNow, Workspace: osWorkspace{}}, pipeline.DefaultDownloadSettings(), pipeline.StoreSettings{})
 
 	for _, name := range []string{"identifier", "tagger", "prober", "download limit", "orphan recorder"} {
 		if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {
@@ -260,23 +260,23 @@ func TestCoreSteps_RefuseAMissingCollaborator(t *testing.T) {
 func TestNewDownloadStep_RefusesAMissingCollaborator(t *testing.T) {
 	builders := map[string]func() error{
 		"identifier": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"recording lookup": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"prober": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"skip recorder": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 		"download limit": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
 	}
@@ -404,7 +404,7 @@ func TestDownloadStep_CancelledOnLastCandidate_ReportsCancellation(t *testing.T)
 }
 
 func TestDownloadStep_DeadlineExpiredBeforeStart_ReportsCancellation(t *testing.T) {
-	ctx, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), downloadtest.FixedNow().Add(-time.Second))
 	defer cancel()
 	fetcher := &cancellingFetcher{err: errors.New("unused")}
 	step := newTestDownloadStep(fetcher)

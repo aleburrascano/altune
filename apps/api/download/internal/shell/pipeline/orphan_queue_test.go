@@ -6,7 +6,6 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -46,7 +45,6 @@ func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 	grace := 24 * time.Hour
 	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
 
-	before := clock.Now()
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -56,14 +54,9 @@ func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 		t.Fatalf("recorded = %+v, want exactly one orphan", recorded)
 	}
 	got := recorded[0]
-	notBefore := got.NotBefore
-	got.NotBefore = time.Time{}
-	want := core.OrphanedAudio{AudioRef: track.originalRef, UserId: track.userID, TrackId: track.trackID}
+	want := core.OrphanedAudio{AudioRef: track.originalRef, UserId: track.userID, TrackId: track.trackID, NotBefore: pipelineNow.Add(grace)}
 	if got != want {
 		t.Errorf("recorded = %+v, want %+v", got, want)
-	}
-	if notBefore.Before(before.Add(grace)) || notBefore.After(clock.Now().Add(grace)) {
-		t.Errorf("not before = %s, want now plus %s", notBefore, grace)
 	}
 }
 
@@ -73,7 +66,6 @@ func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T
 	grace := 168 * time.Hour
 	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
 
-	before := clock.Now()
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -82,12 +74,9 @@ func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T
 	if len(recorded) != 1 {
 		t.Fatalf("recorded = %+v, want exactly one orphan", recorded)
 	}
-	got := recorded[0]
-	if got.AudioRef != track.originalRef || got.UserId != track.userID || got.TrackId != track.trackID {
-		t.Errorf("recorded = %+v, want the superseded ref %s for user %s track %s", got, track.originalRef, track.userID, track.trackID)
-	}
-	if got.NotBefore.Before(before.Add(grace)) || got.NotBefore.After(clock.Now().Add(grace)) {
-		t.Errorf("not before = %s, want now plus %s", got.NotBefore, grace)
+	want := core.OrphanedAudio{AudioRef: track.originalRef, UserId: track.userID, TrackId: track.trackID, NotBefore: pipelineNow.Add(grace)}
+	if recorded[0] != want {
+		t.Errorf("recorded = %+v, want the superseded audio %+v", recorded[0], want)
 	}
 	if !track.store.holds(track.originalRef) {
 		t.Error("the superseded object was deleted inside the grace window")
@@ -167,7 +156,7 @@ func TestDirectDeleteOrphans_DeleteTheRefAtOnceWhateverTheGrace(t *testing.T) {
 	store := &objectStore{objects: map[core.AudioRef]string{"u/old.mp3": "old bytes"}}
 	recorder := pipeline.MustDirectDeleteOrphans(store)
 
-	err := recorder.RecordOrphanedAudio(t.Context(), core.OrphanedAudio{AudioRef: "u/old.mp3", NotBefore: clock.Now().Add(time.Hour)})
+	err := recorder.RecordOrphanedAudio(t.Context(), core.OrphanedAudio{AudioRef: "u/old.mp3", NotBefore: downloadtest.FixedNow().Add(time.Hour)})
 
 	if err != nil || store.holds("u/old.mp3") {
 		t.Errorf("RecordOrphanedAudio = %v, holds = %v, want the ref deleted now and no error", err, store.holds("u/old.mp3"))

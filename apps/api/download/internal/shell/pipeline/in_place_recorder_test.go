@@ -1,11 +1,11 @@
 package pipeline_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -34,7 +34,7 @@ func newInPlaceRecorder(t *testing.T, verdicts ports.InPlaceVerdicts, state port
 
 func TestInPlaceRecorder_AStateFailureAfterTheVerdictIsReturnedAndRetryRewritesTheSameVerdict(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: true}
-	state := memory.NewUpgradeState(clock.Now)
+	state := memory.NewUpgradeState(downloadtest.FixedNow)
 	state.FailWith(errors.New("state unavailable"))
 	recorder := newInPlaceRecorder(t, verdicts, state)
 	id := ids.NewTrackId()
@@ -57,7 +57,7 @@ func TestInPlaceRecorder_AStateFailureAfterTheVerdictIsReturnedAndRetryRewritesT
 
 func TestInPlaceRecorder_AVerdictOnAFileThatChangedWritesNoState(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: false}
-	state := memory.NewUpgradeState(clock.Now)
+	state := memory.NewUpgradeState(downloadtest.FixedNow)
 
 	recorded, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(t.Context(), ids.NewTrackId(), core.InPlaceRecord{AudioRef: "old"})
 
@@ -68,7 +68,7 @@ func TestInPlaceRecorder_AVerdictOnAFileThatChangedWritesNoState(t *testing.T) {
 
 func TestInPlaceRecorder_AVerdictErrorWritesNoState(t *testing.T) {
 	verdicts := &fakeVerdicts{err: errors.New("library down")}
-	state := memory.NewUpgradeState(clock.Now)
+	state := memory.NewUpgradeState(downloadtest.FixedNow)
 
 	_, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(t.Context(), ids.NewTrackId(), core.InPlaceRecord{})
 
@@ -80,7 +80,7 @@ func TestInPlaceRecorder_AVerdictErrorWritesNoState(t *testing.T) {
 func TestNewInPlaceRecorderRefusesAMissingVerdictsOrState(t *testing.T) {
 	cases := map[string]func() (*pipeline.InPlaceRecorder, error){
 		"no verdicts": func() (*pipeline.InPlaceRecorder, error) {
-			return pipeline.NewInPlaceRecorder(nil, memory.NewUpgradeState(clock.Now))
+			return pipeline.NewInPlaceRecorder(nil, memory.NewUpgradeState(downloadtest.FixedNow))
 		},
 		"no state": func() (*pipeline.InPlaceRecorder, error) { return pipeline.NewInPlaceRecorder(&fakeVerdicts{}, nil) },
 	}

@@ -118,7 +118,7 @@ func seed(t *testing.T, stored core.Grade) *world {
 		tracks:   memory.NewLedger(track),
 		audio:    &audioStore{objects: map[core.AudioRef]string{originalRef: "original bytes"}},
 		source:   &source{},
-		upgrades: memory.NewUpgradeState(clock.Now, track.ID),
+		upgrades: memory.NewUpgradeState(downloadtest.FixedNow, track.ID),
 		userId:   track.UserId,
 		trackId:  track.ID,
 	}
@@ -233,9 +233,9 @@ func replaceNoStages(store replaceAudioDeleter) pipeline.StagePorts {
 		Events:        events.NoopPublisher(),
 		DownloadLimit: pipeline.Unlimited(),
 		Observer:      pipeline.NoObserver(),
-		Sleep:         clock.Sleep,
+		Sleep:         downloadtest.InstantSleep,
 		Timeout:       clock.NewTimeout,
-		Now:           clock.Now,
+		Now:           downloadtest.FixedNow,
 		Unit:          random.Real,
 	}
 }
@@ -453,7 +453,7 @@ func (f *failingGiveUpStore) GiveUp(context.Context, ids.TrackId, int, string) e
 
 func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 	w := seed(t, core.GradeD)
-	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(clock.Now, w.trackId)}
+	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(downloadtest.FixedNow, w.trackId)}
 	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: replaceNoStages(w.audio)}, pipeline.DefaultAcquireSettings())
 	runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: store}, pipeline.RunnerConfig{MaxTries: 1})
 

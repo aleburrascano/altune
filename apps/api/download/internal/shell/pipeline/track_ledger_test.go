@@ -6,7 +6,6 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"encoding/json"
 	"errors"
@@ -37,7 +36,7 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 		seed(&snapshot)
 	}
 	library := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: snapshot})
-	state := memory.NewUpgradeState(clock.Now, snapshot.ID)
+	state := memory.NewUpgradeState(downloadtest.FixedNow, snapshot.ID)
 	ledger, err := pipeline.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state, evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
@@ -199,7 +198,7 @@ func TestNewTrackLedgerRefusesAMissingLibraryHalfOrUpgradeState(t *testing.T) {
 	library := libraryHalf{Ledger: memory.NewLedger()}
 	cases := map[string]func() (*pipeline.TrackLedger, error){
 		"no library half": func() (*pipeline.TrackLedger, error) {
-			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(clock.Now), evidence.NewCodec())
+			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(downloadtest.FixedNow), evidence.NewCodec())
 		},
 		"no upgrade state": func() (*pipeline.TrackLedger, error) {
 			return pipeline.NewTrackLedger(library, nil, evidence.NewCodec())
@@ -218,7 +217,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 	user := ids.NewUserId(ids.Real())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: id, UserId: user, Status: core.TrackPending}}), accepts: true}
-	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(clock.Now, id), evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(downloadtest.FixedNow, id), evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
 	}

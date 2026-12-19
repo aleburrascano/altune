@@ -28,7 +28,7 @@ import (
 )
 
 func coreStepsOver(sources *pipeline.SourceRegistry, store *objectStore, workspace ports.ScratchFolder) pipeline.Pipeline {
-	steps, err := pipeline.CoreSteps(pipeline.CoreStepDeps{Timeout: clock.NewTimeout, Sources: sources, Tagger: memory.NoopAudioTagger(), Store: store, Prober: downloadtest.SilentAudioProber(), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Orphans: pipeline.MustDirectDeleteOrphans(store), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real, Now: clock.Now, Workspace: workspace, Limit: pipeline.Unlimited()}, pipeline.DefaultDownloadSettings(), pipeline.StoreSettings{})
+	steps, err := pipeline.CoreSteps(pipeline.CoreStepDeps{Timeout: clock.NewTimeout, Sources: sources, Tagger: memory.NoopAudioTagger(), Store: store, Prober: downloadtest.SilentAudioProber(), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Skips: memory.NoopVerifySkipRecorder(), Orphans: pipeline.MustDirectDeleteOrphans(store), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep, Unit: random.Real, Now: downloadtest.FixedNow, Workspace: workspace, Limit: pipeline.Unlimited()}, pipeline.DefaultDownloadSettings(), pipeline.StoreSettings{})
 	if err != nil {
 		panic(err)
 	}

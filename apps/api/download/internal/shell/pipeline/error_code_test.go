@@ -8,7 +8,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -58,7 +57,7 @@ func TestStepName_IsTheOneItsFailureCodeIsKeyedOn(t *testing.T) {
 		{mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: scratchfiles.New()}), "download", music.FailureDownloadFailed},
 		{mustNewTagStep(memory.NoopAudioTagger()), "tag", music.FailureAcquisitionFailed},
 		{mustNewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(&objectStore{objects: map[core.AudioRef]string{}})}), "store", music.FailureStorageFailed},
-		{pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Evidence: evidence.NewCodec(), Now: clock.Now}, ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
+		{pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Evidence: evidence.NewCodec(), Now: downloadtest.FixedNow}, ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
 	}
 
 	for _, tt := range tests {

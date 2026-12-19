@@ -53,7 +53,7 @@ func TestNewDownloadStep_RefusesSettingsThatCannotWork(t *testing.T) {
 			settings := pipeline.DefaultDownloadSettings()
 			spoil(&settings)
 
-			step, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, settings)
+			step, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, settings)
 
 			if !errors.Is(err, pipeline.ErrInvalidSetting) || step != nil {
 				t.Fatalf("NewDownloadStep = %v, %v, want ErrInvalidSetting and no step", step, err)

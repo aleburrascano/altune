@@ -18,7 +18,7 @@ import (
 
 const pipelineFloorKbps = 112
 
-var pipelineNow = time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+var pipelineNow = downloadtest.FixedNow()
 
 type formattedSource struct {
 	downloadtest.FreshAudioSource
@@ -45,7 +45,7 @@ func (s upgradeSource) Fetch(ctx context.Context, c core.AudioCandidate, outDir 
 
 func pipelineServiceOptions() []any {
 	return []any{
-		withServiceNow(func() time.Time { return pipelineNow }),
+		withServiceNow(downloadtest.FixedNow),
 		withTestLowBitrateFloor(pipelineFloorKbps),
 		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
