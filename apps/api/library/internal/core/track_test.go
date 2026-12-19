@@ -834,6 +834,13 @@ func TestAcquisitionFailureCodes_KeepTheirStoredValues(t *testing.T) {
 		code core.FailureCode
 		want string
 	}{
+		{core.FailureNoMatchFound, "no_match_found"},
+		{core.FailureNoConfidentMatch, "no_confident_match"},
+		{core.FailureSourceUnavailable, "source_unavailable"},
+		{core.FailureDownloadFailed, "download_failed"},
+		{core.FailureStorageFailed, "storage_failed"},
+		{core.FailureAcquisitionCancelled, "acquisition_cancelled"},
+		{core.FailureAcquisitionFailed, "acquisition_failed"},
 		{core.FailureAcquisitionRefused, "acquisition_refused"},
 	}
 	for _, s := range stored {
