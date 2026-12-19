@@ -161,7 +161,7 @@ func (r *inPlaceRechecker) failedCheck(ctx context.Context, track *core.TrackSna
 	switch {
 	case errors.Is(err, core.ErrTrackMissing):
 		slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, track.ID.String())
-		return inPlaceOutcome{grade: stored.Grade, settled: true}, nil
+		return inPlaceOutcome{}, fmt.Errorf("the track was deleted during its in-place check: %w", core.ErrLeaseLost)
 	case err != nil:
 		slog.ErrorContext(ctx, "acquisition.upgrade_in_place_failure_unrecorded",
 			logging.KeyTrackID, track.ID.String(), logging.KeyError, redact.LogError(err))
