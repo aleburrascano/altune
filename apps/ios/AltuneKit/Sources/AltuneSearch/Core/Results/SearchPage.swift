@@ -42,6 +42,15 @@ extension SearchPage {
         isPartial ? Strings.Search.Results.Partial.failed : nil
     }
 
+    package func isTop(_ hit: Hit) -> Bool {
+        let top = topResult?.resultSignature
+        return top != nil && top == hit.resultSignature
+    }
+
+    package var trackedID: SearchID? {
+        searchID.flatMap { $0.value.isEmpty ? nil : $0 }
+    }
+
     package var shownHits: [Hit] {
         results + (topResult.map { [$0] } ?? []) + sections.flatMap(\.items)
     }

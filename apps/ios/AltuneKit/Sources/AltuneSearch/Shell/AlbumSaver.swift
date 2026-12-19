@@ -56,7 +56,7 @@ public final class AlbumSaver {
     private static func saveOne(
         _ track: NewTrack, to library: any LibraryServer
     ) async -> (String?, RequestFailure?) {
-        let about = track.sources.first?.reference
+        let about = track.about
         do throws(RequestFailure) {
             _ = try await library.addTrack(track)
             return (about, nil)

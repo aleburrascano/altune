@@ -20,4 +20,12 @@ struct MorePagesTests {
         #expect(MorePages.idle.canLoad)
         #expect(!MorePages.loading.canLoad)
     }
+
+    @Test("the load more button shows while a next page exists or a page is loading or failed")
+    func showsButton() {
+        #expect(MorePages.idle.showsButton(hasMorePages: true))
+        #expect(!MorePages.idle.showsButton(hasMorePages: false))
+        #expect(MorePages.loading.showsButton(hasMorePages: false))
+        #expect(MorePages.failed("x").showsButton(hasMorePages: false))
+    }
 }

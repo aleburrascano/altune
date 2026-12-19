@@ -82,7 +82,7 @@ public final class ResultsModel {
     }
 
     public var showsLoadMore: Bool {
-        hasMorePages || morePages != .idle
+        morePages.showsButton(hasMorePages: hasMorePages)
     }
 
     public var loadMoreTitle: String {
@@ -100,8 +100,7 @@ public final class ResultsModel {
     }
 
     private func isTop(_ hit: Hit) -> Bool {
-        let top = firstPage?.topResult?.resultSignature
-        return top != nil && top == hit.resultSignature
+        firstPage?.isTop(hit) == true
     }
 
     public func select(_ filter: ResultsFilter) {
@@ -166,8 +165,7 @@ public final class ResultsModel {
             guard let next = NextPage.after(fresh) else { break }
             request = next.request(query: query)
         }
-        let loadedMeanwhile = loadedPages.dropFirst(current.count)
-        show(.loaded(fresh.count == current.count ? fresh + loadedMeanwhile : fresh))
+        show(.loaded(loadedPages.refreshed(with: fresh, asked: current.count)))
         refreshFailure = nil
         onRowsRead?(fresh.flatMap(\.shownHits))
         listLoaded()
@@ -226,24 +224,19 @@ public final class ResultsModel {
     }
 
     public func rowAppeared() {
-        guard let searchID = firstPage?.searchID, !searchID.value.isEmpty, !hits.isEmpty,
-            shownFor != searchID
+        guard let searchID = firstPage?.trackedID, !hits.isEmpty, shownFor != searchID
         else { return }
         shownFor = searchID
         signals.resultsShown(searchID, hits.map { shown($0) })
     }
 
     private func listLoaded() {
-        guard let searchID = firstPage?.searchID, !searchID.value.isEmpty else { return }
+        guard let searchID = firstPage?.trackedID else { return }
         signals.resultsListed(searchID, hits.map { shown($0) })
     }
 
     private func shown(_ hit: Hit) -> ShownResult {
-        ShownResult(
-            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
-            confidence: hit.confidence.map(EventSpelling.confidence),
-            externalID: hit.sources.first?.externalID,
-            isTop: isTop(hit))
+        ShownResult(hit: hit, isTop: isTop(hit))
     }
 
     private func followAcquisitions() {
@@ -293,7 +286,7 @@ extension ResultsModel {
                 return error
             }
         }
-        show(.loaded(updated + loadedPages.dropFirst(current.count)))
+        show(.loaded(loadedPages.refreshed(with: updated, asked: current.count)))
         onRowsRead?(read)
         listLoaded()
         return nil

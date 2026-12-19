@@ -49,7 +49,7 @@ public final class ArtistDetailModel {
     }
 
     public var unreleasedRail: [UnreleasedRowValue] {
-        (unreleased?.value?.items ?? []).prefix(UnreleasedQuery.railLimit).map(rows.unreleasedRow)
+        UnreleasedQuery.rail(unreleased?.value?.items ?? []).map(rows.unreleasedRow)
     }
 
     public var unreleasedRailState: UnreleasedRail {

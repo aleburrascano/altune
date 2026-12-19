@@ -1,0 +1,46 @@
+import AltuneShared
+import AltuneStrings
+
+public enum TopMatchOutcome: Equatable, Sendable {
+    case found(DetailTarget)
+    case noMatch(String)
+    case failed(String)
+    case cancelled
+    case busy
+
+    package init(page: SearchPage, name: String) {
+        guard let hit = page.results.first,
+            let target = DetailTarget(hit: hit, searchID: page.searchID)
+        else {
+            self = .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: name))
+            return
+        }
+        self = .found(target)
+    }
+
+    package init(failure: RequestFailure, name: String) {
+        self =
+            failure == .cancelled
+            ? .cancelled
+            : .failed(Strings.Search.TopMatch.failed(name: name, reason: failure.reason))
+    }
+
+    package static func notSearchable(_ name: String) -> TopMatchOutcome {
+        .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: name))
+    }
+
+    public var match: DetailTarget? {
+        guard case .found(let target) = self else { return nil }
+        return target
+    }
+
+    public var failure: String? {
+        guard case .failed(let message) = self else { return nil }
+        return message
+    }
+
+    public var missing: String? {
+        guard case .noMatch(let message) = self else { return nil }
+        return message
+    }
+}

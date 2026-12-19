@@ -60,8 +60,9 @@ public final class RowActions {
     }
 
     public func isSaving(_ hit: Hit) -> Bool {
-        busySaves.contains(hit.saveKey)
-            || (unreadSaves.contains(hit.saveKey) && hit.saveState == .add)
+        SaveGuard.isSaving(
+            hit, isBusy: busySaves.contains(hit.saveKey),
+            isUnread: unreadSaves.contains(hit.saveKey))
     }
 
     package func saveState(of hit: Hit) -> SaveState {
@@ -170,7 +171,7 @@ public final class RowActions {
     }
 
     package func canSave(_ hit: Hit) -> Bool {
-        hit.saveState.isActionable && !isSaving(hit)
+        SaveGuard.canSave(hit, isSaving: isSaving(hit))
     }
 
     package func rowsRead(_ hits: [Hit]) {
@@ -184,7 +185,7 @@ public final class RowActions {
     }
 
     public func isRetry(_ hit: Hit) -> Bool {
-        hit.saveState == .failed && hit.ownership != nil
+        hit.isRetry
     }
 
     public var originSearchID: SearchID? {

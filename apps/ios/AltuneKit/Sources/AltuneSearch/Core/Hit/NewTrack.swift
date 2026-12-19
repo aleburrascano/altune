@@ -3,6 +3,10 @@ import Foundation
 public struct NewTrack: Equatable, Sendable {
     package static let maximumSources = 16
 
+    package var about: String? {
+        sources.first?.reference
+    }
+
     public let title: String
     public let artist: String
     public let album: String?

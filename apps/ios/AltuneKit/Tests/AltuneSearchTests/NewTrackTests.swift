@@ -55,4 +55,11 @@ struct NewTrackTests {
         #expect(kept.count == min(withID.count, NewTrack.maximumSources))
         #expect(kept == Array(withID.prefix(kept.count)))
     }
+
+    @Test("a new track is reported about by its first source")
+    func about() {
+        let track = NewTrack(hit: Fixture.track("t1"))
+
+        #expect(track.about == Fixture.source("t1").reference)
+    }
 }

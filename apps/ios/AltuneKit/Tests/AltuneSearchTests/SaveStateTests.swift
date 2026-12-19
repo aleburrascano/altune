@@ -80,4 +80,24 @@ struct SaveStateTests {
         #expect(same.libraryCountText == nil)
         #expect(same.ownership == nil)
     }
+
+    @Test("only a failed track in the library is a retry")
+    func isRetry() {
+        #expect(Fixture.track("t1", owned: Fixture.owned(.failed)).isRetry)
+        #expect(!Fixture.track("t1").isRetry)
+        #expect(!Fixture.track("t1", owned: Fixture.owned(.pending)).isRetry)
+    }
+
+    @Test("a row is saving while its save runs, or after it until a read shows it saved")
+    func saveGuard() {
+        let plain = Fixture.track("t1")
+        let owned = Fixture.track("t1", owned: Fixture.owned(.pending))
+
+        #expect(SaveGuard.isSaving(plain, isBusy: true, isUnread: false))
+        #expect(SaveGuard.isSaving(plain, isBusy: false, isUnread: true))
+        #expect(!SaveGuard.isSaving(owned, isBusy: false, isUnread: true))
+        #expect(!SaveGuard.isSaving(plain, isBusy: false, isUnread: false))
+        #expect(SaveGuard.canSave(plain, isSaving: false))
+        #expect(!SaveGuard.canSave(plain, isSaving: true))
+    }
 }

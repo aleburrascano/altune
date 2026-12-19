@@ -31,4 +31,30 @@ struct UnreleasedQueryTests {
     func emptyText(query: String, text: String) {
         #expect(UnreleasedQuery.emptyText(for: query) == text)
     }
+
+    @Test("the artist rail holds the first 20 songs")
+    func rail() {
+        let songs = (1...25).map {
+            UnreleasedHit(identityKey: IdentityKey("u\($0)"), title: "U\($0)")
+        }
+
+        #expect(UnreleasedQuery.rail(songs) == Array(songs.prefix(20)))
+        #expect(UnreleasedQuery.rail(Array(songs.prefix(3))).count == 3)
+    }
+
+    @Test("the list says loading only for a new query or a person's ask")
+    func showsLoading() {
+        #expect(
+            UnreleasedQuery.showsLoading(
+                isAsking: true, shownQuery: "", query: "b", askedByPerson: false))
+        #expect(
+            UnreleasedQuery.showsLoading(
+                isAsking: true, shownQuery: "", query: "", askedByPerson: true))
+        #expect(
+            !UnreleasedQuery.showsLoading(
+                isAsking: true, shownQuery: "", query: "", askedByPerson: false))
+        #expect(
+            !UnreleasedQuery.showsLoading(
+                isAsking: false, shownQuery: nil, query: "", askedByPerson: true))
+    }
 }

@@ -14,6 +14,16 @@ package enum UnreleasedQuery {
         return String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maximumCodePoints)))
     }
 
+    package static func rail(_ items: [UnreleasedHit]) -> [UnreleasedHit] {
+        Array(items.prefix(railLimit))
+    }
+
+    package static func showsLoading(
+        isAsking: Bool, shownQuery: String?, query: String, askedByPerson: Bool
+    ) -> Bool {
+        isAsking && (shownQuery != query || askedByPerson)
+    }
+
     public static func emptyText(for query: String) -> String {
         query.isEmpty
             ? Strings.Search.Unreleased.List.empty

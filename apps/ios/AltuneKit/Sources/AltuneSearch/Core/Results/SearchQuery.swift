@@ -11,6 +11,18 @@ public enum SearchQuery {
         text.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumLength
     }
 
+    package static func hint(for typed: String) -> String? {
+        typed.isEmpty || isSearchable(typed) ? nil : tooShortHint
+    }
+
+    package static func showsSuggestions(typed: String, committed: String) -> Bool {
+        isSearchable(typed) && typed != committed
+    }
+
+    package static func commits(typed: String, after committed: String) -> Bool {
+        typed != committed && (typed.isEmpty || isSearchable(typed))
+    }
+
     public static func committable(_ raw: String) -> String {
         let scalars = firstWords(of: raw).unicodeScalars.prefix(maximumCodePoints)
         return String(String.UnicodeScalarView(scalars))

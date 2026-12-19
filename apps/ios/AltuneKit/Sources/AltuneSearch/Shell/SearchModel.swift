@@ -43,11 +43,11 @@ public final class SearchModel {
     }
 
     public var hint: String? {
-        typed.isEmpty || SearchQuery.isSearchable(typed) ? nil : SearchQuery.tooShortHint
+        SearchQuery.hint(for: typed)
     }
 
     public var suggestions: [Suggestion] {
-        SearchQuery.isSearchable(typed) && typed != committed ? fetchedSuggestions : []
+        SearchQuery.showsSuggestions(typed: typed, committed: committed) ? fetchedSuggestions : []
     }
 
     public var pane: DiscoverPane {
@@ -145,9 +145,7 @@ public final class SearchModel {
 
     private func commitTypedText() {
         let wanted = typed
-        guard wanted != committed, wanted.isEmpty || SearchQuery.isSearchable(wanted) else {
-            return
-        }
+        guard SearchQuery.commits(typed: wanted, after: committed) else { return }
         let keepText = text
         if !wanted.isEmpty { signals.typedSearch() }
         commit(wanted)

@@ -95,4 +95,26 @@ struct SearchQueryTests {
         #expect(SearchQuery.committable(committed) == committed)
         #expect(collapsed.hasPrefix(committed))
     }
+
+    @Test("a short typed text gets a hint, an empty or searchable one none")
+    func hint() {
+        #expect(SearchQuery.hint(for: "d") == "Type at least 2 characters to search.")
+        #expect(SearchQuery.hint(for: "") == nil)
+        #expect(SearchQuery.hint(for: "da") == nil)
+    }
+
+    @Test("suggestions show for searchable text not yet committed")
+    func showsSuggestions() {
+        #expect(SearchQuery.showsSuggestions(typed: "daft", committed: ""))
+        #expect(!SearchQuery.showsSuggestions(typed: "daft", committed: "daft"))
+        #expect(!SearchQuery.showsSuggestions(typed: "d", committed: ""))
+    }
+
+    @Test("typed text is committed when it changed and is empty or searchable")
+    func commits() {
+        #expect(SearchQuery.commits(typed: "daft", after: ""))
+        #expect(SearchQuery.commits(typed: "", after: "daft"))
+        #expect(!SearchQuery.commits(typed: "daft", after: "daft"))
+        #expect(!SearchQuery.commits(typed: "d", after: ""))
+    }
 }

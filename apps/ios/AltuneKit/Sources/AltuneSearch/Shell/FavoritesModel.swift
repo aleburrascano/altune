@@ -37,9 +37,7 @@ public final class FavoritesModel {
         do throws(RequestFailure) {
             try await marks.favorites.remove(entry.ref)
         } catch {
-            if error != .cancelled {
-                removeFailure = Strings.Favorites.Remove.failed(reason: error.reason)
-            }
+            removeFailure = FailureMessage.text(error, Strings.Favorites.Remove.failed(reason:))
             return
         }
         marks.showRemoved(entry.key)

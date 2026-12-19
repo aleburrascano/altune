@@ -111,3 +111,19 @@ extension Sequence where Element == Hit {
         compactMap(\.playableTrack)
     }
 }
+
+extension Hit {
+    public var isRetry: Bool {
+        saveState == .failed && ownership != nil
+    }
+}
+
+package enum SaveGuard {
+    package static func isSaving(_ hit: Hit, isBusy: Bool, isUnread: Bool) -> Bool {
+        isBusy || (isUnread && hit.saveState == .add)
+    }
+
+    package static func canSave(_ hit: Hit, isSaving: Bool) -> Bool {
+        hit.saveState.isActionable && !isSaving
+    }
+}

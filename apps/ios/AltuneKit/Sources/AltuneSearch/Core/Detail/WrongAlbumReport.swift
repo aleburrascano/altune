@@ -8,6 +8,10 @@ public struct WrongAlbumReport: Equatable, Sendable {
     package let externalID: ExternalID?
     public let resultSignature: ResultSignature?
 
+    package static func isOffered(for hit: Hit) -> Bool {
+        hit.album != nil
+    }
+
     package init(eventID: EventID, occurredAt: Date, hit: Hit) {
         self.eventID = eventID
         self.occurredAt = occurredAt

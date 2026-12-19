@@ -23,3 +23,9 @@ package struct NextPage: Equatable, Sendable {
         SearchRequest(query: query, offset: offset, limit: Self.pageSize, searchID: searchID)
     }
 }
+
+extension Array where Element == SearchPage {
+    package func refreshed(with fresh: [SearchPage], asked: Int) -> [SearchPage] {
+        fresh.count == asked ? fresh + dropFirst(asked) : fresh
+    }
+}

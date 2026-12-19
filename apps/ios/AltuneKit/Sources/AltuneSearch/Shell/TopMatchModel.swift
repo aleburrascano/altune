@@ -2,14 +2,6 @@ import AltuneShared
 import AltuneStrings
 import Observation
 
-public enum TopMatchOutcome: Equatable, Sendable {
-    case found(DetailTarget)
-    case noMatch(String)
-    case failed(String)
-    case cancelled
-    case busy
-}
-
 @MainActor
 @Observable
 public final class TopMatchModel {
@@ -26,18 +18,15 @@ public final class TopMatchModel {
     }
 
     public var match: DetailTarget? {
-        guard case .found(let target) = outcome else { return nil }
-        return target
+        outcome?.match
     }
 
     public var failure: String? {
-        guard case .failed(let message) = outcome else { return nil }
-        return message
+        outcome?.failure
     }
 
     public var missing: String? {
-        guard case .noMatch(let message) = outcome else { return nil }
-        return message
+        outcome?.missing
     }
 
     public func explore(_ name: String) {
@@ -66,23 +55,14 @@ public final class TopMatchModel {
 
     private func lookUp(_ name: String) async -> TopMatchOutcome {
         let query = SearchQuery.committable(name)
-        guard SearchQuery.isSearchable(query) else {
-            return .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: query))
-        }
+        guard SearchQuery.isSearchable(query) else { return .notSearchable(query) }
         do throws(RequestFailure) {
             let page = try await search.search(
                 SearchRequest(query: query, limit: 1, kinds: Self.kinds))
             if Task.isCancelled { return .cancelled }
-            guard let hit = page.results.first,
-                let target = DetailTarget(hit: hit, searchID: page.searchID)
-            else {
-                return .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: query))
-            }
-            return .found(target)
-        } catch .cancelled {
-            return .cancelled
+            return TopMatchOutcome(page: page, name: query)
         } catch {
-            return .failed(Strings.Search.TopMatch.failed(name: query, reason: error.reason))
+            return TopMatchOutcome(failure: error, name: query)
         }
     }
 }

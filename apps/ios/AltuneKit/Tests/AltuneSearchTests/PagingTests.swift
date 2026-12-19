@@ -74,4 +74,20 @@ struct PagingTests {
         #expect((offsets.last ?? 0) <= NextPage.maximumOffset)
         #expect(pages.allResults.count == min(total, NextPage.maximumOffset + NextPage.pageSize))
     }
+
+    @Test(
+        "pages read again replace the old ones and keep those loaded meanwhile, unless fewer came back"
+    )
+    func refreshed() {
+        let old = [
+            Fixture.page([Fixture.track("t1")]), Fixture.page([Fixture.track("t2")], offset: 1),
+        ]
+        let meanwhile = old + [Fixture.page([Fixture.track("t3")], offset: 2)]
+        let fresh = [
+            Fixture.page([Fixture.track("n1")]), Fixture.page([Fixture.track("n2")], offset: 1),
+        ]
+
+        #expect(meanwhile.refreshed(with: fresh, asked: 2) == fresh + [meanwhile[2]])
+        #expect(meanwhile.refreshed(with: [fresh[0]], asked: 2) == [fresh[0]])
+    }
 }

@@ -54,7 +54,8 @@ public final class UnreleasedListModel {
     }
 
     private var isLoading: Bool {
-        asking && (listQuery != query || askedByPerson)
+        UnreleasedQuery.showsLoading(
+            isAsking: asking, shownQuery: listQuery, query: query, askedByPerson: askedByPerson)
     }
 
     private var isPending: Bool {
@@ -191,8 +192,11 @@ public final class UnreleasedListModel {
             followPending()
         case .failure(let error):
             newestFailure = error
-            guard error != .cancelled else { return }
-            failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
+            guard
+                let text = FailureMessage.text(
+                    error, Strings.Search.Unreleased.List.failed(reason:))
+            else { return }
+            failure = text
         }
     }
 

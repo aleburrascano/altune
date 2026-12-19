@@ -30,7 +30,6 @@ struct SearchFailureReportTests {
 
         #expect(seen.reports == [.recordSearch])
         #expect(seen.reportedAbout == [nil])
-        #expect(SearchWork.recordSearch.isWrite)
         #expect(try #require(model.results).hits.map(\.title) == ["Song t1"])
     }
 
@@ -46,7 +45,6 @@ struct SearchFailureReportTests {
 
         #expect(seen.reports == [.refreshResults])
         #expect(seen.reportedAbout == ["search-1"])
-        #expect(!SearchWork.refreshResults.isWrite)
         #expect(results.hits.map(\.title) == ["Song t1"])
     }
 

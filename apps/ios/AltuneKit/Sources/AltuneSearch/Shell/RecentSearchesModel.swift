@@ -63,9 +63,7 @@ public final class RecentSearchesModel {
             cleared = true
         } catch {
             entries = .loaded(before)
-            if error != .cancelled {
-                clearFailure = Strings.Search.Recent.Clear.failed(reason: error.reason)
-            }
+            clearFailure = FailureMessage.text(error, Strings.Search.Recent.Clear.failed(reason:))
         }
         isClearing = false
         await load()

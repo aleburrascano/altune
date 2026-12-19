@@ -1,0 +1,28 @@
+import AltuneSearch
+import AltuneShared
+import Testing
+
+@Suite("A top match is the first hit, or says why there is none")
+struct TopMatchOutcomeTests {
+    @Test("the first hit is the match, and an empty page is no match for the name")
+    func fromPage() {
+        let artist = Fixture.artist("r1")
+        let found = TopMatchOutcome(page: Fixture.page([artist]), name: "daft")
+        let none = TopMatchOutcome(page: Fixture.page([]), name: "daft")
+
+        #expect(found.match == DetailTarget(hit: artist, searchID: "search-1"))
+        #expect(found.missing == nil)
+        #expect(none.match == nil)
+        #expect(none.missing != nil)
+        #expect(TopMatchOutcome.notSearchable("d").missing != nil)
+    }
+
+    @Test("a failure names the person and the reason, and a cancelled one is only cancelled")
+    func fromFailure() {
+        let failed = TopMatchOutcome(failure: .offline, name: "daft")
+
+        #expect(failed.failure?.contains("daft") == true)
+        #expect(failed.missing == nil)
+        #expect(TopMatchOutcome(failure: .cancelled, name: "daft") == .cancelled)
+    }
+}

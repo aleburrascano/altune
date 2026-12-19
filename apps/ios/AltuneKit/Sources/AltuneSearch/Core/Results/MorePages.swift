@@ -10,6 +10,10 @@ public enum MorePages: Equatable, Sendable {
         return message
     }
 
+    package func showsButton(hasMorePages: Bool) -> Bool {
+        hasMorePages || self != .idle
+    }
+
     public var canLoad: Bool {
         self != .loading
     }

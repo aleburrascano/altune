@@ -5,11 +5,7 @@ import Observation
 @MainActor
 @Observable
 public final class WrongAlbumModel {
-    public enum State: Equatable, Sendable {
-        case idle
-        case sending
-        case reported
-    }
+    public typealias State = WrongAlbumState
 
     public private(set) var state = State.idle
     public private(set) var failure: String?
@@ -25,20 +21,19 @@ public final class WrongAlbumModel {
     }
 
     public func isOffered(for hit: Hit) -> Bool {
-        hit.album != nil
+        WrongAlbumReport.isOffered(for: hit)
     }
 
     public var isSending: Bool {
-        state == .sending
+        state.isSending
     }
 
     public var canReport: Bool {
-        state == .idle
+        state.canReport
     }
 
     public var actionText: String {
-        state == .reported
-            ? Strings.Search.WrongAlbum.Thanks.status : Strings.Search.WrongAlbum.action
+        state.actionText
     }
 
     public func report(_ hit: Hit) async {
@@ -51,9 +46,7 @@ public final class WrongAlbumModel {
             state = .reported
         } catch {
             state = .idle
-            if error != .cancelled {
-                failure = Strings.Search.WrongAlbum.failed(reason: error.reason)
-            }
+            failure = FailureMessage.text(error, Strings.Search.WrongAlbum.failed(reason:))
         }
     }
 }
