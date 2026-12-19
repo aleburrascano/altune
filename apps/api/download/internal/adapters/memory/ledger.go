@@ -85,6 +85,12 @@ func (l *Ledger) Track(id ids.TrackId) (LedgerTrack, bool) {
 	return copyTrack(track), true
 }
 
+func (l *Ledger) DeleteTrack(id ids.TrackId) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.tracks, id)
+}
+
 func (l *Ledger) FailWrites(err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
