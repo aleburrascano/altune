@@ -175,7 +175,7 @@ func (f *jobFinisher) releasePanickedJob(ctx context.Context, job core.Job) {
 
 func (f *jobFinisher) refuseQueuedRecovering(ctx context.Context, job core.Job) {
 	defer background.RecoverContext(ctx, "acquisition_panic_fail_track", logging.KeyTrackID, job.TrackID.String())
-	f.refuser.RefuseQueued(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID, Claim: job.ClaimNumber})
+	f.refuser.RefuseQueued(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID, Claim: job.ClaimNumber, SchedulerOwned: true})
 }
 
 func (f *jobFinisher) logQueueOutcome(ctx context.Context, op string, trackID ids.TrackId, err error) {

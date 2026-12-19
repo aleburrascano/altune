@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -41,7 +42,7 @@ func (u upgradeTrack) state(t *testing.T) core.UpgradeStateSnapshot {
 
 func (u upgradeTrack) settle(t *testing.T, settlement core.UpgradeSettlement) {
 	t.Helper()
-	if err := u.repo.SettleAcquisition(context.Background(), u.id, 0, settlement); err != nil {
+	if err := u.repo.SettleAcquisition(context.Background(), u.id, core.NoClaim, settlement); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
 	}
 }
@@ -98,6 +99,7 @@ var upgradeStateRepoContractCases = []struct {
 	{"an in-place state keeps the generation, the basis and the bit error rate, and clears the failures", contractAnInPlaceStateKeepsItsFactsAndClearsErrors},
 	{"an in-place state with no basis and no bit error rate leaves them out", contractAnInPlaceStateWithoutBasisLeavesItOut},
 	{"in-place failures are counted and stamp when the track was tried", contractInPlaceErrorsAreCountedAndStamped},
+	{"settling with no claim number is refused and keeps nothing", contractSettlingWithNoClaimNumberIsRefused},
 	{"state belongs to its own track", contractUpgradeStateBelongsToItsOwnTrack},
 }
 
@@ -248,6 +250,20 @@ func contractInPlaceErrorsAreCountedAndStamped(t *testing.T, repo UpgradeStateRe
 	}
 	if keys := upgradeEvidenceKeys(t, track.state(t)); string(keys["in_place_failures"]) != "2" || len(keys["upgrade_tried_at"]) == 0 {
 		t.Errorf("evidence = %v, want in_place_failures 2 and an upgrade_tried_at", keys)
+	}
+}
+
+func contractSettlingWithNoClaimNumberIsRefused(t *testing.T, repo UpgradeStateRepoUnderTest) {
+	track := newUpgradeTrack(t, repo)
+	var forgotten core.ClaimNumber
+
+	err := repo.SettleAcquisition(context.Background(), track.id, forgotten, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a"}, Evidence: core.KeepEvidence})
+
+	if !errors.Is(err, core.ErrClaimNumberMissing) {
+		t.Errorf("SettleAcquisition with the claim number forgotten = %v, want ErrClaimNumberMissing", err)
+	}
+	if keys := track.state(t).RejectedSourceKeys; len(keys) != 0 {
+		t.Errorf("rejected keys = %v, want none kept", keys)
 	}
 }
 

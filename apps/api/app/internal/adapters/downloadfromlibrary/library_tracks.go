@@ -268,18 +268,18 @@ func (l *LibraryTracks) attempt(ctx context.Context, claim download.TrackClaim, 
 	if err != nil {
 		return fmt.Errorf("get track: %w", err)
 	}
-	if leaseSuperseded(claim.Number, track.AcquisitionFence()) {
-		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", claim.TrackID, track.AcquisitionFence(), claim.Number, download.ErrLeaseLost)
+	if err := claim.Number.CheckAgainst(download.ClaimNumber(track.AcquisitionFence())); err != nil {
+		return fmt.Errorf("write track %s: %w", claim.TrackID, err)
 	}
 	expectedVersion := track.Version()
 	if err := mutate(track); err != nil {
 		return err
 	}
-	return l.writeFenced(ctx, track, expectedVersion, claim.Number, alongside)
+	return l.writeFenced(ctx, track, expectedVersion, libraryFence(claim.Number), alongside)
 }
 
-func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, expectedVersion int, fence download.ClaimNumber, alongside database.TxWork) error {
-	err := l.store.UpdateFenced(ctx, track, expectedVersion, int(fence), alongside)
+func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error {
+	err := l.store.UpdateFenced(ctx, track, expectedVersion, fence, alongside)
 	switch {
 	case err == nil:
 		return nil
@@ -292,6 +292,10 @@ func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, e
 	}
 }
 
-func leaseSuperseded(held download.ClaimNumber, current int) bool {
-	return held > 0 && current > 0 && current != int(held)
+func libraryFence(number download.ClaimNumber) int {
+	const unfenced = 0
+	if number == download.NoClaim {
+		return unfenced
+	}
+	return int(number)
 }

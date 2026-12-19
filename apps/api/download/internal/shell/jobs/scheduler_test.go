@@ -3370,14 +3370,14 @@ func TestBackgroundScheduler_APanickedJobBelowTheRunCapLeavesTheTrackPendingForI
 	}
 }
 
-func TestBackgroundScheduler_AnUnfencedPanickedJobAtTheRunCapStillFailsTheTrack(t *testing.T) {
+func TestBackgroundScheduler_APanickedJobWithNoClaimNumberNeverFailsTheTrack(t *testing.T) {
 	ledger, track := claimedPendingTrack(t, 1000)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 0, Run: pipeline.MaxAcquisitionAttempts}
 
 	panicThroughTheLedger(t, ledger, job)
 
-	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != core.TrackFailed {
-		t.Errorf("status = %v, want failed: an unfenced job is not checked against the lease", got)
+	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != core.TrackPending {
+		t.Errorf("status = %v, want pending: a claimed job without its number must not write past a newer claim", got)
 	}
 }
 

@@ -210,8 +210,8 @@ func (l *Ledger) update(claim core.TrackClaim, mutate func(*LedgerTrack) error) 
 	if !ok || stored.UserId != claim.UserID {
 		return core.ErrTrackNotFound
 	}
-	if claim.Number > 0 && stored.ClaimNumber > 0 && claim.Number != stored.ClaimNumber {
-		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", claim.TrackID, stored.ClaimNumber, claim.Number, core.ErrLeaseLost)
+	if err := claim.Number.CheckAgainst(stored.ClaimNumber); err != nil {
+		return fmt.Errorf("write track %s: %w", claim.TrackID, err)
 	}
 	track := copyTrack(stored)
 	if err := mutate(&track); err != nil {

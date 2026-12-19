@@ -1053,7 +1053,7 @@ func executeOnAttempt(t *testing.T, searcher *downloadtest.FakeAudioSearcher, at
 	pub := downloadtest.NewRecordingPublisher()
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(), withServiceEvents(pub))
 
-	execErr := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
+	execErr := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, Claim: 1, SchedulerOwned: true})
 
 	return storedTrack(t, ledger, track), pub, execErr
 }
@@ -2088,7 +2088,7 @@ func executeAfterOwnTimeBudget(t *testing.T, attempt int) (ledgerTrack, *downloa
 	done := make(chan error, 1)
 
 	go func() {
-		done <- svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
+		done <- svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, Claim: 1, SchedulerOwned: true})
 	}()
 	manual.BlockUntil(t, 1)
 	manual.Advance(pipeline.AcquireTimeout)
@@ -2198,7 +2198,7 @@ func newReplaceFixture(t *testing.T, searcher *downloadtest.FakeAudioSearcher, a
 	store.stored["u/a/b/c.mp3"] = true
 	pub := downloadtest.NewRecordingPublisher()
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store, withServiceEvents(pub))
-	run := core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true}
+	run := core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, Claim: 1, SchedulerOwned: true}
 	return replaceFixture{svc: svc, ledger: ledger, track: track, store: store, pub: pub, userId: userId, run: run}
 }
 

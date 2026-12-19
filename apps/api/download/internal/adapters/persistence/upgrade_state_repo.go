@@ -228,13 +228,13 @@ const lockTrackSQL = `SELECT 1 FROM library_track_acquisition WHERE id = $1 FOR 
 const readClaimNumberSQL = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
 
 func checkClaimNumber(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
-	var current int
+	var current core.ClaimNumber
 	err := tx.QueryRow(ctx, readClaimNumberSQL, trackID.UUID()).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return storeError("read job fence", err)
 	}
-	if claimNumber > 0 && current > 0 && current != int(claimNumber) {
-		return fmt.Errorf("track %s claimed by attempt %d, caller holds %d: %w", trackID, current, claimNumber, core.ErrLeaseLost)
+	if err := claimNumber.CheckAgainst(current); err != nil {
+		return fmt.Errorf("settle track %s: %w", trackID, err)
 	}
 	return nil
 }

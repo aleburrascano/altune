@@ -234,7 +234,7 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 				cancel()
 			}()
 		}
-		if err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID, Attempt: 1, SchedulerOwned: true}); err == nil {
+		if err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID, Attempt: 1, Claim: 1, SchedulerOwned: true}); err == nil {
 			t.Fatal("Execute = nil, want the error of a commit that never landed")
 		}
 		got = storedAndOrphaned{store: store, queued: orphans.entries(), track: track}

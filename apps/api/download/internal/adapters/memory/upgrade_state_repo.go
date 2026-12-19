@@ -14,6 +14,8 @@ import (
 	"time"
 )
 
+const neverClaimed core.ClaimNumber = 0
+
 type SettleCall struct {
 	ClaimNumber core.ClaimNumber
 	Keys        []string
@@ -242,6 +244,9 @@ func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId,
 	s.settled = append(s.settled, SettleCall{ClaimNumber: claimNumber, Keys: slices.Clone(settlement.RejectedSourceKeys), Reset: settlement.Evidence == core.ResetEvidence})
 	if s.err != nil {
 		return s.err
+	}
+	if err := claimNumber.CheckAgainst(neverClaimed); err != nil {
+		return fmt.Errorf("settle track %s: %w", trackID, err)
 	}
 	r := s.row(trackID)
 	r.rejected = core.AppendRejectedSourceKeys(r.rejected, settlement.RejectedSourceKeys)

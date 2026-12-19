@@ -107,6 +107,14 @@ func (j AcquisitionJob) VerifyCommit(ctx context.Context) error {
 	return j.CommitCheck(ctx)
 }
 
+func (j AcquisitionJob) TrackClaim() TrackClaim {
+	claim := TrackClaim{TrackID: j.TrackID, UserID: j.UserID, Number: j.Claim}
+	if claim.Number == 0 && !j.SchedulerOwned {
+		claim.Number = NoClaim
+	}
+	return claim
+}
+
 func (j AcquisitionJob) CancelledByScheduler(ctx context.Context) bool {
 	return j.SchedulerOwned && ctx.Err() != nil
 }

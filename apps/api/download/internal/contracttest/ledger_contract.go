@@ -76,7 +76,7 @@ func wantUntouched(t *testing.T, l LedgerUnderTest, before core.TrackSnapshot) {
 	t.Helper()
 	after := ownersView(t, l, before)
 	if after.Status != before.Status || after.Version != before.Version || after.AudioRef != nil {
-		t.Errorf("track after another user's write = %+v, want it untouched: status %v, version %d, no audio", after, before.Status, before.Version)
+		t.Errorf("track after the refused write = %+v, want it untouched: status %v, version %d, no audio", after, before.Status, before.Version)
 	}
 }
 
@@ -84,7 +84,7 @@ func contractCompleteOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T
 	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
-	err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse()}, core.Completion{AudioRef: contractAudioRef})
+	err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse(), Number: core.NoClaim}, core.Completion{AudioRef: contractAudioRef})
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Complete as another user = %v, want ErrTrackNotFound", err)
@@ -96,10 +96,24 @@ func contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T, l 
 	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
-	err := l.Fail(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse()}, "no_match_found")
+	err := l.Fail(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse(), Number: core.NoClaim}, "no_match_found")
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Fail as another user = %v, want ErrTrackNotFound", err)
+	}
+	wantUntouched(t, l, before)
+}
+
+func contractAWriteWithNoClaimNumberIsRefusedAndWritesNothing(t *testing.T, l LedgerUnderTest) {
+	track := added(t, l, core.TrackPending)
+	before := ownersView(t, l, track)
+	forgotten := core.TrackClaim{TrackID: track.ID, UserID: track.UserId}
+
+	completeErr := l.Complete(context.Background(), forgotten, core.Completion{AudioRef: contractAudioRef})
+	failErr := l.Fail(context.Background(), forgotten, "no_match_found")
+
+	if !errors.Is(completeErr, core.ErrClaimNumberMissing) || !errors.Is(failErr, core.ErrClaimNumberMissing) {
+		t.Errorf("Complete and Fail with the claim number forgotten = %v, %v, want ErrClaimNumberMissing from both", completeErr, failErr)
 	}
 	wantUntouched(t, l, before)
 }
@@ -137,7 +151,7 @@ func completeWithLength(t *testing.T, l LedgerUnderTest, lengths lengthUpdate) c
 	track := contractTrack(core.TrackPending)
 	track.StoredDuration = lengths.stored
 	l.AddTrack(t, track)
-	if err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef, Duration: lengths.measured}); err != nil {
+	if err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId, Number: core.NoClaim}, core.Completion{AudioRef: contractAudioRef, Duration: lengths.measured}); err != nil {
 		t.Fatalf("Complete with length %v = %v, want the track marked ready", lengths.measured.Seconds(), err)
 	}
 	got := ownersView(t, l, track)
@@ -171,6 +185,7 @@ var ledgerContractCases = []struct {
 	{"get finds a track only for its owner", contractGetFindsATrackOnlyForItsOwner},
 	{"complete on another owner's track is not found and writes nothing", contractCompleteOnAnotherOwnersTrackIsNotFoundAndWritesNothing},
 	{"fail on another owner's track is not found and writes nothing", contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing},
+	{"a write with no claim number is refused and writes nothing", contractAWriteWithNoClaimNumberIsRefusedAndWritesNothing},
 	{"get reports each status and whether the track is streamable", contractGetReportsEachStatusAndWhetherTheTrackIsStreamable},
 	{"the status rules answer the same table for every status and event", contractTheStatusRulesAnswerTheSameTableForEveryStatusAndEvent},
 	{"every write is legal exactly when the rules allow the event", contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent},
@@ -244,14 +259,14 @@ func contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent(t *testing.T, l L
 	ctx := context.Background()
 	writes := []ledgerWrite{
 		{"fail", core.EventFailPending, func(track core.TrackSnapshot) error {
-			return l.Fail(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, "no_match_found")
+			return l.Fail(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId, Number: core.NoClaim}, "no_match_found")
 		}},
 		{"revert", core.EventRevertToPending, func(track core.TrackSnapshot) error { return l.RevertAt(ctx, track) }},
 		{"complete", core.EventMarkReady, func(track core.TrackSnapshot) error {
-			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef})
+			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId, Number: core.NoClaim}, core.Completion{AudioRef: contractAudioRef})
 		}},
 		{"replace", core.EventReplaceAudio, func(track core.TrackSnapshot) error {
-			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
+			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId, Number: core.NoClaim}, core.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
 		}},
 	}
 	for _, write := range writes {

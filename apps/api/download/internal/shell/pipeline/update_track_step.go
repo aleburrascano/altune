@@ -51,7 +51,7 @@ func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, s
 	if err := ac.Job.VerifyCommit(ctx); err != nil {
 		return afterUpdate{}, fmt.Errorf("verify the lease before completing the track: %w", err)
 	}
-	err = s.ledger.Complete(ctx, core.TrackClaim{TrackID: s.trackId, UserID: s.userId, Number: ac.Job.Claim}, completion)
+	err = s.ledger.Complete(ctx, ac.Job.TrackClaim(), completion)
 	if errors.Is(err, core.ErrTrackNotFound) {
 		return afterUpdate{}, errors.New("track not found for update")
 	}
