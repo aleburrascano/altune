@@ -23,14 +23,13 @@ public final class AlbumDetailModel {
         resolution = HitResolution(target: target, feature: feature)
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
-        saver = AlbumSaver(library: feature.servers.library, signals: feature.signals)
+        saver = AlbumSaver(library: feature.servers.library, rows: rows, signals: feature.signals)
         resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()
         }
         saver.onFinished = { [weak self] in await self?.refresh() }
-        saver.onAdded = { [rows] hits in rows.guardAdded(hits) }
     }
 
     public var unsavedTracks: [Hit] {

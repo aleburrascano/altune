@@ -8,12 +8,13 @@ public final class AlbumSaver {
     public private(set) var message: String?
 
     @ObservationIgnored public var onFinished: (@MainActor @Sendable () async -> Void)?
-    @ObservationIgnored package var onAdded: (@MainActor ([Hit]) -> Void)?
     @ObservationIgnored private let library: any LibraryServer
+    @ObservationIgnored private let rows: RowActions
     @ObservationIgnored private let signals: SearchSignals
 
-    init(library: any LibraryServer, signals: SearchSignals) {
+    init(library: any LibraryServer, rows: RowActions, signals: SearchSignals) {
         self.library = library
+        self.rows = rows
         self.signals = signals
     }
 
@@ -23,10 +24,11 @@ public final class AlbumSaver {
         guard SaveAll.starts(isSaving: isSaving, batch: batch) else { return }
         isSaving = true
         message = nil
-        let added = SaveAll.added(
-            await Self.save(batch, to: library, signals: signals), of: unsaved)
+        let added = await rows.saveAll(unsaved) { [library, signals] writing in
+            SaveAll.added(
+                await Self.save(batch, to: library, signals: signals, writing), of: unsaved)
+        }
         message = SaveAllOutcome(asked: batch.count, added: added.count).text
-        onAdded?(added)
         await onFinished?()
         isSaving = false
     }
@@ -34,7 +36,8 @@ public final class AlbumSaver {
     private static func save(
         _ tracks: [NewTrack],
         to library: any LibraryServer,
-        signals: SearchSignals
+        signals: SearchSignals,
+        _ writing: Writing
     ) async -> [Int] {
         let numbered = Array(tracks.enumerated())
         return await withTaskGroup(of: TrackSaved.self) { group in

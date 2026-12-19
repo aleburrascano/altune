@@ -28,6 +28,11 @@ private func isFavoriteAdd(_ call: FakeFavoritesServer.Call) -> Bool {
     return false
 }
 
+private func isAlbumTracks(_ call: FakeDetailServer.Call) -> Bool {
+    if case .albumTracks = call { return true }
+    return false
+}
+
 private func isRemove(_ call: FakeFavoritesServer.Call) -> Bool {
     if case .remove = call { return true }
     return false
@@ -219,5 +224,36 @@ struct ReaderStampTests {
         await ended(adding)
 
         #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Song t2", "A"])
+    }
+
+    @Test("a read asked while Save all is in flight answers late and leaves the saved rows guarded")
+    func saveAllStamp() async throws {
+        let album = Fixture.album("a1")
+        let tracks = [Fixture.track("t1"), Fixture.track("t2")]
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        await model.load()
+        let sending = Gate()
+        let answering = Gate()
+        let later = Gate()
+        await rig.library.hold(behind: sending)
+
+        let saving = Task { await model.saveAll() }
+        try await rig.library.log.waitForCalls(2, matching: isAdd)
+        await rig.detail.holdAlbumTracks(behind: answering)
+        let pulling = Task { await model.refresh() }
+        try await rig.detail.log.waitForCalls(2, matching: isAlbumTracks)
+        await rig.detail.holdAlbumTracks(behind: later)
+        await sending.open()
+        try await eventually { model.tracks?.waitingReads == 1 }
+        await answering.open()
+        try await rig.detail.log.waitForCalls(3, matching: isAlbumTracks)
+
+        #expect(!model.rows.canSave(tracks[0]))
+        #expect(!model.rows.canSave(tracks[1]))
+        await later.open()
+        await ended(pulling)
+        await ended(saving)
     }
 }

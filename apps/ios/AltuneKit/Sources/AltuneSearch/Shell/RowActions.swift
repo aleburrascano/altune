@@ -155,10 +155,10 @@ public final class RowActions {
         SaveGuard.canSave(hit, isSaving: isSaving(hit))
     }
 
-    package func guardAdded(_ hits: [Hit]) {
-        let keys = SaveGuard.guarded(hits, showsList: showsList())
-        for key in keys { unreadSaves.insert(key) }
-        saves.landed(keys)
+    package func saveAll(_ hits: [Hit], _ send: (Writing) async -> [Hit]) async -> [Hit] {
+        let added = await saves.writeAll(hits.map(\.saveKey), send)
+        for key in SaveGuard.guarded(added, showsList: showsList()) { unreadSaves.insert(key) }
+        return added
     }
 
     package func rowsRead(_ hits: [Hit], asked: ReadAsked) {

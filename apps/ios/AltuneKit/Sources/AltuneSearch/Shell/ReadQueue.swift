@@ -87,14 +87,17 @@ package final class WriteMarks<Key: Hashable & Sendable> {
     }
 
     package func write<Result>(_ key: Key, _ body: (Writing) async -> Result) async -> Result {
-        order.begin(key)
-        let result = await body(Writing())
-        order.land(key, at: tick())
-        return result
+        await writeAll([key], body)
     }
 
-    package func landed(_ keys: [Key]) {
-        for key in keys { order.land(key, at: tick()) }
+    package func writeAll<Result>(
+        _ keys: [Key], _ body: (Writing) async -> Result
+    ) async -> Result {
+        for key in keys { order.begin(key) }
+        let result = await body(Writing())
+        let landing = tick()
+        for key in keys { order.land(key, at: landing) }
+        return result
     }
 
     package func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {
