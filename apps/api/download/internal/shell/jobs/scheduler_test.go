@@ -2854,7 +2854,8 @@ func TestBackgroundScheduler_AJobWhoseLeaseWasReclaimedLeavesTheTrackPending(t *
 	})
 }
 
-func TestBackgroundScheduler_ALedgerRefusalForAStaleClaimRecordsCancelledNotFailed(t *testing.T) {
+func TestBackgroundScheduler_ALedgerRefusalForAStaleClaimRecordsCancelledNotFailedAndWarns(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelDebug)
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		userId := ids.NewUserId(ids.Real())
@@ -2874,6 +2875,9 @@ func TestBackgroundScheduler_ALedgerRefusalForAStaleClaimRecordsCancelledNotFail
 		awaitIdle(t, scheduler, time.Sleep)
 		if outcome.Outcome != core.JobCancelled || outcome.Reason != jobs.LeaseLostReason {
 			t.Errorf("outcome = %q/%q, want %q/%q", outcome.Outcome, outcome.Reason, core.JobCancelled, jobs.LeaseLostReason)
+		}
+		if want := `level=WARN msg="background acquisition cancelled after lease loss" track_id=` + track.ID.String(); !strings.Contains(logs.String(), want) {
+			t.Errorf("logged %s\nwant %q", logs.String(), want)
 		}
 	})
 }
