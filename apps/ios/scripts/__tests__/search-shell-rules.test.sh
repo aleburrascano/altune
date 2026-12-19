@@ -23,7 +23,7 @@ final class Clean {
     var text = ""
     func load() async {
         guard list != nil else { return }
-        if let found, !found.isEmpty { show(found) }
+        if let found, found.isFresh { show(found) }
         if case .success(let list) = answer { show(list) }
         guard case let .loaded(current) = pages else { return }
         guard
@@ -34,10 +34,24 @@ final class Clean {
         poll.start(
             while: { [weak self] in self?.isAcquiring == true },
             refresh: { await self.load() })
+        let pages = loaded ?? []
+        let state = tracks?.state ?? .loading
+        let count = items?.count ?? 0
+        looks += 1
+        waiting -= 1
+        let keys = list.entries.map(\.key)
+        let failure = owned.flatMap(\.self)
+        self.filter = filter
+        if let found { show(found) }
+        for hit in hits { mark(hit) }
         await reads.run { await read() }
     }
 }
 extension Task where Failure == Never {}
+extension Loader where Value == HitList {}
+func refreshPages(where wanted: (SearchPage) -> Bool) async {
+    await readPages(where: wanted)
+}
 func start(
     while isAcquiring: @escaping () -> Bool,
     refresh: @escaping () async -> Void
@@ -65,6 +79,20 @@ block "$(printf '%s\n' '        guard' '            !isSaving,' '            !ba
 block '        if case .refused(.notFound) = error { state = .loaded(value) }' "a case pattern matching a nested value fails" "case pattern that decides"
 block '        guard case .loaded = pages else { return }' "a case pattern that binds nothing fails" "case pattern that decides"
 block '        } else if case .failed = state { retry() }' "an else if case fails" "else if"
+block '        failure = FailureMessage.text(error, words) ?? failure' "?? that falls back to state fails" "?? that falls back"
+block '            ?? hit.favoriteKey.flatMap { key in errors.message(for: .favorite(key)) }' "?? with an expression fails" "?? that falls back"
+block "$(printf '%s\n' '        guard !batch.isEmpty else { return }' '        guard !isSaving else { return }')" "a rule split into a collection guard fails" "collection test in a condition"
+block '        if found.count > 0 { announce() }' "a count in a condition fails" "comparison"
+block '        for hit in hits where !hit.isRetry { mark(hit) }' "a where clause fails" "where clause"
+block '        } catch where error.isCancelled {' "a catch where fails" "where clause"
+block '        hits.filter { hit in !hit.isRetry }' "a filter closure fails" "a selection over a collection"
+block '        let next = hits.first(where: { hit in hit.isOwned })' "a first-where search fails" "a selection over a collection"
+block '        let order = added.sorted()' "a sort fails" "a selection over a collection"
+block '        onAdded?(added.map { index in unsaved[index] })' "a closure passed to map fails" "a closure over a collection"
+block '        if let text = FailureMessage.text(error, words) { failure = text }' "precedence by if let fails" "precedence by if let"
+block '        let failed = asked - added' "arithmetic fails" "arithmetic"
+block '        show(.loaded(loadedPages + [page]))' "joining arrays with + fails" "arithmetic"
+block '        read += page.shownHits' "a compound add of a value fails" "arithmetic"
 
 rm -rf "$DIR"
 run

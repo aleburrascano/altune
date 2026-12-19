@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, a comparison other than against nil, true or false, or a string literal other than \"\". Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty or count in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a comparison other than against nil, true or false, or a string literal other than \"\". Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -13,6 +13,43 @@ shell_dir=$swift_app_dir/AltuneKit/Sources/AltuneSearch/Shell
 mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
 [ ${#files[@]} -gt 0 ] \
   || { echo "search-shell-rules: git tracks no .swift file under $shell_dir, so there is nothing to check" >&2; exit 2; }
+
+line_program=$(cat <<'AWK'
+{
+  line = $0
+  kind = ""
+  plain = line
+  gsub(/""/, "", plain)
+  cmp = line
+  gsub(/[A-Z][A-Za-z0-9_]*[ ]*==[ ]*[A-Z][A-Za-z0-9_.]*/, "", cmp)
+  gsub(/(==|!=)[ ]*(nil|true|false)([^A-Za-z0-9_]|$)/, " ", cmp)
+  gsub(/->/, "", cmp)
+  math = line
+  gsub(/->/, "", math)
+  gsub(/[-+]= 1([^0-9]|$)/, " ", math)
+  coalesce = line
+  gsub(/[?][?][ ]*(\[\]|""|0|false|true|nil|\(\)|[.][a-z][A-Za-z0-9_]*)[ ]*([]),}]|$)/, " ", coalesce)
+  bound = ""
+  if (match(line, /if let [A-Za-z_][A-Za-z0-9_]* = /)) {
+    bound = substr(line, RSTART + 7, RLENGTH - 10)
+    if (line !~ ("[{][ ]*[A-Za-z_.]+[ ]*=[ ]*" bound "[ ]*[}]")) bound = ""
+  }
+  if (line ~ /(^|[^A-Za-z0-9_])switch([^A-Za-z0-9_]|$)/) kind = "switch"
+  else if (line ~ / [?] /) kind = "ternary"
+  else if (line ~ /else[ ]+if([^A-Za-z0-9_]|$)/) kind = "else if"
+  else if (line ~ /&&|[|][|]/) kind = "&& or ||"
+  else if (plain ~ /"/) kind = "string literal"
+  else if (cmp ~ /==|!=|<=|>=| < | > /) kind = "comparison"
+  else if (coalesce ~ /[?][?]/) kind = "?? that falls back to a value, not a literal"
+  else if (math ~ /[A-Za-z0-9_)\]] [-+*\/%] [A-Za-z0-9_(\[.]|[-+*\/%]= /) kind = "arithmetic"
+  else if (line ~ /^[ \t]*(\}[ \t]*)?(for|catch|case|while)([ \t]|$)/ && line ~ /[ \t]where[ \t]/) kind = "where clause"
+  else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.](drop|prefix)[(]while|[.](min|max)[(]by/) kind = "a selection over a collection"
+  else if (line ~ /[.](map|compactMap|flatMap|forEach)[ ]*[{]/) kind = "a closure over a collection"
+  else if (bound != "") kind = "precedence by if let"
+  if (kind != "") printf "%d: %s: %s\n", FNR, kind, line
+}
+AWK
+)
 
 condition_program=$(cat <<'AWK'
 function trim(text) {
@@ -32,6 +69,7 @@ function judge(part,    pattern, binds, members) {
     return
   }
   if (part ~ /^(let|var)[ \t]/) return
+  if (part ~ /isEmpty|[.]count([^A-Za-z0-9_]|$)/) collection = 1
   checks++
 }
 function finish(    i, c, depth, part) {
@@ -39,6 +77,7 @@ function finish(    i, c, depth, part) {
   sub(/[ \t]else$/, "", text)
   checks = 0
   caseRule = 0
+  collection = 0
   depth = 0
   part = ""
   for (i = 1; i <= length(text); i++) {
@@ -55,6 +94,7 @@ function finish(    i, c, depth, part) {
   judge(part)
   if (caseRule) printf "%d: case pattern that decides: %s\n", start, first
   else if (checks > 1) printf "%d: comma-joined condition: %s\n", start, first
+  else if (collection) printf "%d: collection test in a condition: %s\n", start, first
   collecting = 0
 }
 {
@@ -87,24 +127,7 @@ AWK
 found=0
 for file in "${files[@]}"; do
   [ -f "$root/$file" ] || continue
-  hits=$(awk '
-    {
-      line = $0
-      kind = ""
-      plain = line
-      gsub(/""/, "", plain)
-      cmp = line
-      gsub(/[A-Z][A-Za-z0-9_]*[ ]*==[ ]*[A-Z][A-Za-z0-9_.]*/, "", cmp)
-      gsub(/(==|!=)[ ]*(nil|true|false)([^A-Za-z0-9_]|$)/, " ", cmp)
-      gsub(/->/, "", cmp)
-      if (line ~ /(^|[^A-Za-z0-9_])switch([^A-Za-z0-9_]|$)/) kind = "switch"
-      else if (line ~ / [?] /) kind = "ternary"
-      else if (line ~ /else[ ]+if([^A-Za-z0-9_]|$)/) kind = "else if"
-      else if (line ~ /&&|[|][|]/) kind = "&& or ||"
-      else if (plain ~ /"/) kind = "string literal"
-      else if (cmp ~ /==|!=|<=|>=| < | > /) kind = "comparison"
-      if (kind != "") printf "%d: %s: %s\n", FNR, kind, line
-    }' "$root/$file")
+  hits=$(awk "$line_program" "$root/$file")
   conditions=$(awk "$condition_program" "$root/$file")
   hits=$(printf '%s\n%s\n' "$hits" "$conditions" | sed '/^$/d')
   if [ -n "$hits" ]; then
