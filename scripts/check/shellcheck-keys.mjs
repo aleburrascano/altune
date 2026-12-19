@@ -12,11 +12,11 @@ if (!sourceRoot || extra.length > 0) {
   process.exit(2);
 }
 
-const FORMAT = 'shellcheck-keys 1';
+const FORMAT = 'shellcheck-keys 2';
 const QUOTING = String.raw`(?:["'\\]|\\\n)*`;
 const SOURCE_NAME = ['\\.', [...'source'].join(QUOTING)].join('|');
 const SOURCE_COMMAND = new RegExp(
-  String.raw`(?<![A-Za-z0-9_])(?:${SOURCE_NAME})${QUOTING}(?=[ \t\\\x80-\xff])`,
+  String.raw`(?<![A-Za-z0-9_])(?:${SOURCE_NAME})${QUOTING}(?=[ \t\\<>&\x80-\xff])`,
   'g',
 );
 const ENCODED_COMMAND = /\$'[^'\n]*\\[0-7xuUc][^'\n]*'[ \t]/;
@@ -169,6 +169,7 @@ function readArgument(text, start) {
 function commandNames(text) {
   return [...text.matchAll(SOURCE_COMMAND)].map(({ 0: command, index }) => {
     const first = readArgument(text, index + command.length);
+    if (first.name.startsWith('-p')) throw new Unclear('a search path');
     return first.name === '--' ? readArgument(text, first.end).name : first.name;
   });
 }

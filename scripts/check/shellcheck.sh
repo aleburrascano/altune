@@ -104,7 +104,7 @@ for ((part = 0; part < parts; part++)); do
   cat "$out/$part"
   part_rc=$(cat "$out/$part.rc")
   [ "$part_rc" = 0 ] || rc=1
-  [ "$part_rc" -le 1 ] || continue
+  if [ "$part_rc" -gt 1 ] || grep -qiF 'uncaught exception' "$out/$part"; then continue; fi
   unnamed=()
   named=0
   for ((i = part; i < ${#to_check[@]}; i += parts)); do

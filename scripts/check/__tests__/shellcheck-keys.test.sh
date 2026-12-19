@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -uo pipefail
-keys=$(cd "$(dirname "$0")/.." && pwd)/shellcheck-keys.mjs
+check_folder=$(cd "$(dirname "$0")/.." && pwd)
+keys=$check_folder/shellcheck-keys.mjs
+. "$(dirname "$0")/../shellcheck.pin"
+shellcheck=${SHELLCHECK_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/altune/shellcheck}/$shellcheck_version/shellcheck
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 fail=0
 export HOME=$work/home
@@ -147,10 +150,94 @@ $'\x2e' d/lib.sh
 . $(case $x in a) echo d ;; esac)/lib.sh
 . d/pipe
 . d/steers.sh
+. -p d lib.sh
+source "-p" "$PATH" d/lib.sh
+. >/dev/null -p d lib.sh
+.<<E d/lib.sh@@E
 UNCLEAR
 for n in "${!unclear[@]}"; do printf '%s\n' '#!/usr/bin/env bash' "${unclear[$n]//@@/$'\n'}" >"d/unclear$n.sh"; done
 mapfile -t unclear_keys < <(printf 'd/unclear%s.sh\0' "${!unclear[@]}" | node "$keys" apps/api)
 for n in "${!unclear[@]}"; do [ "${unclear_keys[$n]}" = - ] || failed "a script that cannot be told has a key: ${unclear[$n]}"; done
+
+if [ ! -x "$shellcheck" ]; then
+  SHELLCHECK_CACHE=$work/bin bash "$check_folder/shellcheck-install.sh" >/dev/null || failed "the pinned shellcheck could not be installed"
+  shellcheck=$work/bin/$shellcheck_version/shellcheck
+fi
+mapfile -t more_forms <<'MORE'
+.</dev/null d/LIB
+source>/dev/null d/LIB
+source&>/dev/null d/LIB
+.<d/LIB d/LIB
+.<<E d/LIB@@E
+. -p d LIB
+. -p d d/LIB
+. -pd LIB
+source "-p" "$PATH" d/LIB
+source -- -p d/LIB
+.>/dev/null -p d LIB
+. >&2 d/LIB
+. {fd}>/dev/null d/LIB
+. 3>&1 d/LIB
+. <<E d/LIB@@E
+builtin source d/LIB
+builtin . d/LIB
+exec . d/LIB
+time . d/LIB
+! . d/LIB
+{ . d/LIB; }
+$'source' d/LIB
+s\ource d/LIB
+sou\@@rce d/LIB
+. $"d/LIB"
+. d//LIB
+. ./d/../d/LIB
+. "$a"d/LIB
+. "$a/$b"/d/LIB
+. "`pwd`/d/LIB"
+. "$((1 + 1))/d/LIB"
+. ~/d/LIB
+. {d,e}/LIB
+. d/LI?
+cat < <(. d/LIB)
+eval '. d/LIB'
+trap '. d/LIB' EXIT
+coproc . d/LIB
+f() { . d/LIB; }; f
+if . d/LIB; then :; fi
+case x in x) . d/LIB ;; esac
+[[ -f x ]]&&. d/LIB
+for f in 1; do . "d/LIB"; done
+. "d/LIB" argument
+# shellcheck source=/dev/null@@. d/LIB
+# shellcheck source=./d/LIB disable=SC2034@@. "$x"
+# shellcheck disable=all@@. "$x"
+MORE
+probes=("${forms[@]}" "${more_forms[@]}")
+for form in "${unclear[@]}"; do [[ $form == 'x=`'* ]] || probes+=("$form"); done
+probe_files=()
+for n in "${!probes[@]}"; do
+  form=${probes[$n]//LIB/lib.sh}
+  form=${form//CHECKOUT/$PWD}
+  printf '%s\n' '#!/usr/bin/env bash' "${form//@@/$'\n'}" "echo \"\$seen\"" >"d/probe$n.sh"
+  probe_files+=("d/probe$n.sh")
+done
+fill_probe_libs() { for lib in d/lib.sh d/m.sh apps/api/deploy/lib.sh; do echo "$1=1" >"$lib"; done; }
+probe_keys() { printf '%s\0' "${probe_files[@]}" | node "$keys" apps/api; }
+probe_findings() { "$shellcheck" -x -P SCRIPTDIR -P apps/api -f gcc "${probe_files[@]}" | grep -F 'seen is referenced'; }
+fill_probe_libs seen
+mapfile -t keys_with < <(probe_keys)
+findings_with=$(probe_findings)
+fill_probe_libs other
+mapfile -t keys_without < <(probe_keys)
+findings_without=$(probe_findings)
+followed=0
+for n in "${!probes[@]}"; do
+  at="d/probe$n.sh:"
+  if [[ $findings_with == *"$at"* || $findings_without != *"$at"* ]]; then continue; fi
+  followed=$((followed + 1))
+  [ "${keys_with[$n]}" = - ] || [ "${keys_with[$n]}" != "${keys_without[$n]}" ] || failed "shellcheck follows this and the key leaves it out: ${probes[$n]}"
+done
+[ "$followed" -ge "${#forms[@]}" ] || failed "shellcheck followed only $followed of ${#probes[@]} planted forms, so the comparison proves nothing"
 
 script 'echo hi'
 two=$(printf '%s\0' d/main.sh d/missing.sh | node "$keys" apps/api)
@@ -158,5 +245,5 @@ two=$(printf '%s\0' d/main.sh d/missing.sh | node "$keys" apps/api)
 node "$keys" >/dev/null 2>&1 </dev/null && rc=0 || rc=$?
 [ "$rc" = 2 ] || failed "no source root: exit $rc"
 
-[ "$fail" = 0 ] && echo "shellcheck-keys.test.sh: all cases pass (${#forms[@]} ways to source a file)"
+[ "$fail" = 0 ] && echo "shellcheck-keys.test.sh: all cases pass (shellcheck follows $followed of ${#probes[@]} planted forms)"
 exit "$fail"

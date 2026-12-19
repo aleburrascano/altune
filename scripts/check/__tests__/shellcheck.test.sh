@@ -123,7 +123,7 @@ for f in "$@"; do
   rc=1
   [ -n "${STUB_QUIET:-}" ] || echo "In $f line 1:"
 done
-exit $rc
+exit ${STUB_EXIT:-$rc}
 CSTUB
 chmod +x "$cstubs/0.11.0/shellcheck"
 mkdir -p "$cstubs/0.11.1"
@@ -190,6 +190,14 @@ rm -rf "$ccache"
 STUB_QUIET=1 cached_run && failed "cache: a failure that names no script passed"
 cached_run && failed "cache: a failing file passed after a failure that named no script"
 checked scripts/a.sh || failed "cache: a failure that names no script still saved passes"
+rm -rf "$ccache"
+STUB_EXIT=2 cached_run && failed "cache: an exit 2 of shellcheck passed"
+cached_run && failed "cache: a failing file passed after an exit 2"
+checked scripts/a.sh || failed "cache: an exit 2 of shellcheck still saved passes"
+rm -rf "$ccache"
+STUB_HOOK='echo "shellcheck: Uncaught exception"' cached_run && failed "cache: a crash of shellcheck passed"
+cached_run && failed "cache: a failing file passed after a crash"
+checked scripts/a.sh || failed "cache: a crash of shellcheck still saved passes"
 git -C "$crepo" rm -qf -- scripts/bad.sh
 cached_run || failed "cache: the tree without the failing file: $(cat "$work/cache.out")"
 
