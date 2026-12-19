@@ -61,6 +61,20 @@ plant 'if !Task.isCancelled {} else { state = .loading }' "restoring state in th
 plant 'do { try await a() } catch is CancellationError { b() }' "catching CancellationError fails"
 plant 'if String(describing: failure).contains(word) { return }' "judging a failure by its description fails"
 plant 'let text = failure.localizedDescription' "judging a failure by its localized description fails"
+plant 'if Task.isCancelled == false {} else { state = .loading }' "restoring state in the else of Task.isCancelled == false fails"
+plant 'if Task.isCancelled == true { state = .loading }' "restoring state when Task.isCancelled == true fails"
+plant 'await withTaskCancellationHandler { await run() } onCancel: { state = .loading }' "setting state in onCancel fails"
+
+printf '%s\n' 'final class Bad {' '    func f() async {' '        await withTaskCancellationHandler {' '            await run()' '        } onCancel: {' '            Task { @MainActor in self.state = .loading }' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "setting state in an onCancel over several lines fails"
+expect_out "Bad.swift:6"
+rm "$DIR/Bad.swift"
+
+printf '%s\n' 'final class Clean2 {' '    func f() async {' '        await withTaskCancellationHandler {' '            await run()' '        } onCancel: {' '            Task { @MainActor [weak self] in self?.leave(place) }' '        }' '    }' '}' >"$DIR/Clean2.swift"
+run
+expect 0 "an onCancel that only lets a waiter go passes"
+rm "$DIR/Clean2.swift"
 
 printf '%s\n' 'final class Bad {' '    func f() {' '        if Task.isCancelled {' '            state = before' '        }' '    }' '}' >"$DIR/Bad.swift"
 run
