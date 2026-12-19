@@ -73,8 +73,9 @@ public final class AlbumDetailModel {
         let found = await resolution.load()
         async let list = tracks?.refresh()
         async let owned = library?.refresh()
-        let failures = await [found] + [list, owned].map { $0.flatMap { $0 } }
-        let failure = FailureMessage.chosen(failures)
+        let listed = await list
+        let owns = await owned
+        let failure = FailureMessage.chosen([found, listed.flatMap(\.self), owns.flatMap(\.self)])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         followAcquisitions()
         return failure
@@ -96,22 +97,19 @@ public final class AlbumDetailModel {
         let detail = detail
         let source = resolution.target.source
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
-        let loader =
-            tracks
-            ?? Loader(signals: signals, work: .refreshAlbumTracks, about: source.reference) {
-                () async throws(RequestFailure) -> HitList in
-                try await detail.albumTracks(of: source, hint: hint)
+        if tracks == nil {
+            let loader = Loader.tracks(of: source, hint: hint, from: detail, signals: signals)
+            loader.onAsk = { [rows] in
+                let shown = rows.rowsAsked()
+                return { list in shown(list.items) }
             }
-        loader.onAsk = { [rows] in
-            let shown = rows.rowsAsked()
-            return { list in shown(list.items) }
+            tracks = loader
         }
-        tracks = loader
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(
                 .album(identityKey: identityKey), from: detail, signals: signals)
         }
-        async let list: Void = loader.loadIfNeeded()
+        async let list: Void = tracks?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()
         async let extras: Void = enrichment.load(for: hit)
         _ = await (list, owned, extras)

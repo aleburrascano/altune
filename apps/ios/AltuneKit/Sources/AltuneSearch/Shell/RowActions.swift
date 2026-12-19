@@ -80,9 +80,7 @@ public final class RowActions {
 
     public func loadFavorites() async {
         let failure = await marks.fetch()
-        errors.set(
-            .favoriteList,
-            failure.flatMap { FailureMessage.text($0, Strings.Favorites.Load.failed(reason:)) })
+        errors.set(.favoriteList, FailureMessage.favoritesLoad(failure))
     }
 
     public func toggleFavorite(_ hit: Hit) async {

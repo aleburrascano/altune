@@ -82,8 +82,11 @@ public final class ArtistDetailModel {
         async let artist = content.refresh()
         async let released = unreleased?.refresh()
         async let owned = library?.refresh()
-        let failures = await [found, artist] + [released, owned].map { $0.flatMap { $0 } }
-        let failure = FailureMessage.chosen(failures)
+        let unreleasedFailure = await released
+        let owns = await owned
+        let failure = FailureMessage.chosen([
+            found, await artist, unreleasedFailure.flatMap(\.self), owns.flatMap(\.self),
+        ])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         return failure
     }

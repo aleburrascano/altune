@@ -245,12 +245,12 @@ public final class ResultsModel {
                 on: firstPage, hasHits: !hits.isEmpty, reported: shownFor)
         else { return }
         shownFor = searchID
-        signals.resultsShown(searchID, hits.map { shown($0) })
+        signals.resultsShown(searchID, hits.map(shown))
     }
 
     private func listLoaded() {
         guard let searchID = firstPage?.trackedID else { return }
-        signals.resultsListed(searchID, hits.map { shown($0) })
+        signals.resultsListed(searchID, hits.map(shown))
     }
 
     private func shown(_ hit: Hit) -> ShownResult {
@@ -276,12 +276,12 @@ extension ResultsModel {
         var updated = current
         var read: [Hit] = []
         let shown = rowsAsked()
-        for index in current.indices where wanted(current[index]) {
+        for index in current.positions(where: wanted) {
             guard let request = NextPage.request(forPageAt: index, of: current, query: query)
             else { continue }
             do throws(RequestFailure) {
                 updated[index] = try await search.search(request)
-                read += updated[index].shownHits
+                read.append(contentsOf: updated[index].shownHits)
             } catch {
                 signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
                 return error

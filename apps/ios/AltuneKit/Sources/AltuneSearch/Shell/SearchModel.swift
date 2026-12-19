@@ -174,6 +174,6 @@ public final class SearchModel {
             return
         }
         fetchedSuggestions = found
-        if !found.isEmpty { signals.suggestionsShown() }
+        if SearchQuery.announces(found) { signals.suggestionsShown() }
     }
 }

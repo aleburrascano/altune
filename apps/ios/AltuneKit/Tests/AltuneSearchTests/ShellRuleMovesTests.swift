@@ -183,4 +183,31 @@ struct ShellRuleMovesTests {
         #expect(SaveAll.added([2, 0], of: unsaved) == [unsaved[0], unsaved[2]])
         #expect(SaveAll.batch(unsaved, from: album).count == 3)
     }
+
+    @Test("a look reads again only the pages it wants, in page order")
+    func pagePositions() {
+        let pages = [
+            Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1"),
+            Fixture.page(
+                [Fixture.track("t2", owned: Fixture.owned(.pending))], offset: 1, searchID: "s-1"),
+        ]
+
+        #expect(pages.positions(where: \.isAcquiring) == [1])
+        #expect(pages.positions(where: { _ in true }) == [0, 1])
+    }
+
+    @Test("a favourites list that failed says why, and a cancelled one says nothing")
+    func favouritesLoadMessage() {
+        #expect(
+            FailureMessage.favoritesLoad(.offline)
+                == Strings.Favorites.Load.failed(reason: RequestFailure.offline.reason))
+        #expect(FailureMessage.favoritesLoad(.cancelled) == nil)
+        #expect(FailureMessage.favoritesLoad(nil) == nil)
+    }
+
+    @Test("found suggestions are announced, and none are not")
+    func suggestionsAnnounced() {
+        #expect(SearchQuery.announces([Suggestion(text: "daft punk", kind: .artist)]))
+        #expect(!SearchQuery.announces([]))
+    }
 }

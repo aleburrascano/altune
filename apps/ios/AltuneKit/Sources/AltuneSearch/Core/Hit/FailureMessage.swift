@@ -14,6 +14,10 @@ package enum FailureMessage {
         text(failure, failed) ?? shown
     }
 
+    package static func favoritesLoad(_ failure: RequestFailure?) -> String? {
+        failure.flatMap { text($0, Strings.Favorites.Load.failed(reason:)) }
+    }
+
     package static func refresh(_ failure: RequestFailure?) -> String? {
         failure.flatMap { text($0, Strings.Search.Refresh.failed(reason:)) }
     }

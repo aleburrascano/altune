@@ -67,6 +67,17 @@ public final class Loader<Value: Sendable> {
     }
 }
 
+extension Loader where Value == HitList {
+    static func tracks(
+        of source: HitSource, hint: AlbumHint, from detail: any DetailServer, signals: SearchSignals
+    ) -> Loader<HitList> {
+        Loader(signals: signals, work: .refreshAlbumTracks, about: source.reference) {
+            () async throws(RequestFailure) -> HitList in
+            try await detail.albumTracks(of: source, hint: hint)
+        }
+    }
+}
+
 extension Loader where Value == LibraryTrackPage {
     static func libraryTracks(
         _ filter: LibraryFilter, from detail: any DetailServer, signals: SearchSignals
