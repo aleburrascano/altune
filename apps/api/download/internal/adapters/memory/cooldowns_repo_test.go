@@ -17,6 +17,8 @@ type trackedCooldowns struct {
 
 func (trackedCooldowns) AddTrack(*testing.T) ids.TrackId { return ids.NewTrackId() }
 
+func (c trackedCooldowns) DeleteTrack(_ *testing.T, id ids.TrackId) { c.CooldownStore.DeleteTrack(id) }
+
 func (c trackedCooldowns) PassCooldown(_ *testing.T, d time.Duration) { c.clock.Advance(d) }
 
 func TestCooldownStore_KeepsTheCooldownContract(t *testing.T) {

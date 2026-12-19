@@ -9,15 +9,36 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+const (
+	sqlStateForeignKeyViolation = "23503"
+	sqlStateCheckViolation      = "23514"
+)
+
+func brokenConstraint(err error) (broken error, ok bool) {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return nil, false
+	}
+	switch pgErr.Code {
+	case sqlStateForeignKeyViolation:
+		return core.ErrTrackMissing, true
+	case sqlStateCheckViolation:
+		return core.ErrRowRefused, true
+	}
+	return nil, false
+}
 
 func storeError(op string, err error) error {
 	if _, kinded := core.KindOf(err); kinded {
 		return fmt.Errorf("%s: %w", op, err)
 	}
-	var cause error
+	cause, broken := brokenConstraint(err)
 	switch {
+	case broken:
 	case errors.Is(err, context.Canceled):
 		cause = context.Canceled
 	case errors.Is(err, context.DeadlineExceeded):

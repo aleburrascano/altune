@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -12,6 +13,7 @@ import (
 type CooldownUnderTest interface {
 	ports.CooldownStore
 	AddTrack(t *testing.T) ids.TrackId
+	DeleteTrack(t *testing.T, id ids.TrackId)
 	PassCooldown(t *testing.T, d time.Duration)
 }
 
@@ -99,6 +101,14 @@ func contractReleasingWhatWasNeverReservedIsNotAnError(t *testing.T, s CooldownU
 	release(t, s, s.AddTrack(t), core.CooldownRetry, neverReservedAt)
 }
 
+func contractReservingForADeletedTrackSaysTheTrackIsMissing(t *testing.T, s CooldownUnderTest) {
+	id := s.AddTrack(t)
+	s.DeleteTrack(t, id)
+	if _, ok, _, err := s.Reserve(context.Background(), id, core.CooldownRetry, contractCooldown); ok || !errors.Is(err, core.ErrTrackMissing) {
+		t.Errorf("Reserve for a deleted track = %v, %v, want ErrTrackMissing", ok, err)
+	}
+}
+
 var cooldownCases = []struct {
 	name string
 	run  func(t *testing.T, s CooldownUnderTest)
@@ -108,6 +118,7 @@ var cooldownCases = []struct {
 	{"the cooldown ends and admits again with a later time", contractTheCooldownEndsAndAdmitsAgainWithALaterTime},
 	{"releasing the current reservation frees the slot", contractReleasingTheCurrentReservationFreesTheSlot},
 	{"releasing a stale reservation leaves the newer one", contractReleasingAStaleReservationLeavesTheNewerOne},
+	{"reserving for a deleted track says the track is missing", contractReservingForADeletedTrackSaysTheTrackIsMissing},
 	{"releasing what was never reserved is not an error", contractReleasingWhatWasNeverReservedIsNotAnError},
 }
 
