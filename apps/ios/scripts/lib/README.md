@@ -1,0 +1,3 @@
+`apps/ios/scripts/lib` holds the shell helpers that the iOS check scripts source, never run on their own.
+
+- `swift-statements.sh`: `swift_statements <file>` prints a Swift file with each statement joined onto its first line while a `(` or `[` is open. Brackets inside a string are not counted, and each joined line is left blank, so line numbers and brace depth stay where they were. A brace alone joins nothing, so an `if` or function body keeps its lines. `search-shell-rules.sh` and `search-cancelled-reads.sh` read every file through it. Its self-test is `../__tests__/swift-statements.test.sh`.

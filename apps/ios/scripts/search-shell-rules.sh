@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty, count or a first or last nil test in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce, drop, prefix, split, partition or removeAll with a closure, or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a list of cases written out, an if whose body only returns, a property set in a one-line if (other than when !Task.isCancelled), a mutating call in a one-line if on a negation or a nil test, a property set, or mutated by set, insert, remove, removeAll, append, formUnion, subtract, removeValue or updateValue, in a multi-line if on a negation, == false, != true or != nil, a closure literal handed to any member call, trailing, in brackets or by a label such as by: or where:, but the wiring calls run, read, write, saveAll and addTask (so any selection or test over a collection), Dictionary(grouping:) or count(where:), firstIndex, lastIndex, min() or max(), a comparison other than against nil, true or false, or a string literal other than \"\"; a guard is judged as one statement however its condition and else are laid out. It cannot see a restore in the else of a positive if or in a guard's else, a restore by any other mutating method under == false, a restore under an if on a Bool named for failure, a search written by hand as a loop with if and break, or a closure handed to a free function; review catches those. Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty, count or a first or last nil test in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce, drop, prefix, split, partition or removeAll with a closure, or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a list of cases written out, an if whose body only returns, a property set in a one-line if (other than when !Task.isCancelled), a mutating call in a one-line if on a negation or a nil test, a property set, or mutated by set, insert, remove, removeAll, append, formUnion, subtract, removeValue or updateValue, in a multi-line if on a negation, == false, != true or != nil, a closure literal handed to any member call, trailing, in brackets or by a label such as by: or where:, but the wiring calls run, read, write, saveAll, addTask and start (a poll) (so any selection or test over a collection), Dictionary(grouping:) or count(where:), firstIndex, lastIndex, min() or max(), a comparison other than against nil, true or false, or a string literal other than \"\"; a guard is judged as one statement however its condition and else are laid out. Each statement is read whole, joined onto its first line while a ( or [ is open, however swift-format wraps it. It cannot see a restore in the else of a positive if or in a guard's else, a restore by any other mutating method under == false, a restore under an if on a Bool named for failure, a search written by hand as a loop with if and break, or a closure handed to a free function; review catches those. Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
 git -C "$root" rev-parse --show-toplevel >/dev/null 2>&1 \
   || { echo "search-shell-rules: $root is not a git checkout, so nothing was checked" >&2; exit 2; }
 . "$root/apps/ios/scripts/app.pin"
+. "$(dirname "$0")/lib/swift-statements.sh"
 
 shell_dir=$swift_app_dir/AltuneKit/Sources/AltuneSearch/Shell
 mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
@@ -50,7 +51,7 @@ function judge(line, here,    kind, plain, cmp, math, coalesce, exits, bound, at
   else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.]contains[(]|[.](firstIndex|lastIndex)[(]|[.](min|max)[(][)]|[.](first|last|firstIndex|lastIndex|min|max)[ ]*[{][ ]*([$][0-9]|[A-Za-z_][A-Za-z0-9_, ]*[ ]in([ ]|$))|[.](drop|prefix)[(]while|[.](drop|prefix|split|partition|removeAll|trimmingPrefix)[ ]*[{]|[.](removeAll|split|trimmingPrefix)[(]where|[.](min|max)[(]by/) kind = "a selection over a collection"
   else if (line ~ /[.](map|compactMap|flatMap|forEach)[ ]*[{]/) kind = "a closure over a collection"
   else if (line ~ /(^|[^A-Za-z0-9_])Dictionary[ ]*[(][ ]*grouping:|(^|[^A-Za-z0-9_])count[ ]*[(][ ]*where:/) kind = "a grouping or count rule"
-  else if (trailing(line) != "") kind = "a closure handed to " trailing(line) ", not one of the wiring calls run, read, write, saveAll or addTask"
+  else if (trailing(line) != "") kind = "a closure handed to " trailing(line) ", not one of the wiring calls run, read, write, saveAll, addTask or start"
   else if (bound != "") kind = "precedence by if let"
   else if (checkGuard && (exits || (line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+let[ \t]+self[ \t]/))) kind = "a start decision split across guards"
   else if (line ~ /^[ \t]*(guard|if)[ \t]/ && line ~ /[{][ \t]*return[ \t]+(true|false)[ \t]*[}]/) kind = "a Bool decided by an early return"
@@ -84,12 +85,12 @@ function trailing(line,    text, name, rest, depth, i, c, control, handed) {
         if (c == "{") handed = 1
         if (depth == 0) break
       }
-      if (handed && name !~ /^(run|read|write|saveAll|addTask)$/) return name
+      if (handed && name !~ /^(run|read|write|saveAll|addTask|start)$/) return name
       if (depth != 0) return ""
       rest = substr(rest, i + 1)
       sub(/^[ \t]+/, "", rest)
     }
-    if (!control && substr(rest, 1, 1) == "{" && name !~ /^(run|read|write|saveAll|addTask)$/) return name
+    if (!control && substr(rest, 1, 1) == "{" && name !~ /^(run|read|write|saveAll|addTask|start)$/) return name
   }
   return ""
 }
@@ -207,8 +208,8 @@ AWK
 found=0
 for file in "${files[@]}"; do
   [ -f "$root/$file" ] || continue
-  hits=$(awk "$line_program" "$root/$file")
-  conditions=$(awk "$condition_program" "$root/$file")
+  hits=$(swift_statements "$root/$file" | awk "$line_program")
+  conditions=$(swift_statements "$root/$file" | awk "$condition_program")
   hits=$(printf '%s\n%s\n' "$hits" "$conditions" | sed '/^$/d')
   if [ -n "$hits" ]; then
     while IFS= read -r line; do

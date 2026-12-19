@@ -152,6 +152,10 @@ expect 1 "a selection on a continuation line fails"
 expect_out "Bad.swift:4"
 rm "$DIR/Bad.swift"
 block "        let saved = hits.lazy.compactMap { \$0.favoriteKey }.first" "a compactMap with a trailing closure fails" "a closure over a collection"
+block "$(printf '%s\n' '        let shownKinds: [HitKind] = [' '            .artist,' '            .track,' '        ]')" "a list of cases over several lines fails" "a rule as a list of cases"
+block "$(printf '%s\n' '        let grouped = Dictionary(' "            grouping: hits, by: { \$0.kind })")" "Dictionary(grouping:by:) wrapped onto the next line fails" "a grouping or count rule"
+block "$(printf '%s\n' '        let saved = hits.count(' "            where: { \$0.isSaved })")" "count(where:) wrapped onto the next line fails" "a grouping or count rule"
+block "$(printf '%s\n' '        _ = parted.partition(' "            by: { \$0.isSaved })")" "partition(by:) wrapped onto the next line fails" "a closure handed to partition"
 
 cat >"$DIR/Wiring.swift" <<'SWIFT'
 final class Wiring {
@@ -169,6 +173,10 @@ final class Wiring {
         let sent = await writes.write(key) { writing in await send(writing) }
         let added = await rows.saveAll(unsaved) { [library] writing in await add(writing) }
         group.addTask { await Self.saveOne(track) }
+        poll.start(
+            while: { [weak self] in self?.isAcquiring == true },
+            refresh: { [weak self] in await self?.refresh() }
+        )
     }
 }
 SWIFT
