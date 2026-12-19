@@ -2,13 +2,18 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/shell/pipeline"
+	"altune/api/shared/errtest"
 	"altune/api/shared/events"
+	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 )
 
@@ -74,5 +79,33 @@ func TestALeaseLostInTheSecondPassIsNotReportedAsTheOriginalsFailure(t *testing.
 
 	if !errors.Is(err, core.ErrLeaseLost) || published.Count(events.TypeTrackReplaceFailed) != 0 {
 		t.Errorf("ExecuteReplace = %v with %d failure events, want ErrLeaseLost and none: another worker has the job", err, published.Count(events.TypeTrackReplaceFailed))
+	}
+}
+
+type ledgerGoingDown struct {
+	*memory.Ledger
+	down atomic.Bool
+}
+
+func (l *ledgerGoingDown) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	if l.down.Load() {
+		return nil, errors.New("database unavailable")
+	}
+	return errtest.SurfaceValue(l.Ledger.Get(ctx, id, userId))
+}
+
+func TestExecuteReplace_AFailureIsStillPublishedWhenTheTrackCannotBeLookedUp(t *testing.T) {
+	track, published := seedReadyTrack(t), downloadtest.NewRecordingPublisher()
+	ledger := &ledgerGoingDown{Ledger: track.ledger}
+	nothingFound := &searchSource{name: "quiet", onFind: func() { ledger.down.Store(true) }}
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(nothingFound), AudioStore: track.store}, withServiceEvents(published))
+
+	err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID})
+
+	if err == nil || errors.Is(err, core.ErrLeaseLost) {
+		t.Errorf("ExecuteReplace = %v, want the search failure: a failed lookup does not say the track is gone", err)
+	}
+	if got := published.Count(events.TypeTrackReplaceFailed); got != 1 {
+		t.Errorf("published %d failure events, want 1", got)
 	}
 }
