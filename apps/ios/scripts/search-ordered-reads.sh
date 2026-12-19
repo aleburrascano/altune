@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a tracked .swift file in AltuneKit/Sources outside AltuneSearch/Shell/ReadQueue.swift builds a ReadAsked, so only the queue stamps a read. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -98,8 +98,19 @@ for file in "${files[@]}"; do
   fi
 done
 
+stamper=$shell_dir/ReadQueue.swift
+mapfile -d '' -t sources < <(git -C "$root" ls-files -z -- "$swift_app_dir/AltuneKit/Sources/*.swift")
+for file in "${sources[@]}"; do
+  [ "$file" != "$stamper" ] && [ -f "$root/$file" ] || continue
+  while IFS=: read -r number text; do
+    [ -n "$number" ] || continue
+    echo "search-ordered-reads: $file:$number: a read stamp built outside the read queue: $text"
+    found=$((found + 1))
+  done < <(grep -n 'ReadAsked[ ]*(' "$root/$file" || true)
+done
+
 if [ "$found" -gt 0 ]; then
-  echo "search-ordered-reads: $found server read(s) outside a Loader, a ReadQueue turn or a read ticket; run each through one so the lists land in the order asked" >&2
+  echo "search-ordered-reads: $found server read(s) or read stamp(s) outside a Loader, a ReadQueue turn or a read ticket; run each through one so the lists land in the order asked" >&2
   exit 1
 fi
 echo "search-ordered-reads: every server read in ${#files[@]} Shell files runs in its turn"

@@ -155,6 +155,42 @@ expect 1 "a read on a queue the file does not declare fails"
 expect_out "a read queue this file does not own"
 rm "$DIR/Bad.swift"
 
+cat >"$DIR/ReadQueue.swift" <<'SWIFT'
+final class ReadQueue {
+    func run(_ read: (ReadAsked) async -> Void) async {
+        await read(ReadAsked(number: tick()))
+    }
+}
+SWIFT
+run
+expect 0 "the read queue may build a read stamp"
+expect_out "runs in its turn"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func pull() async {
+        let asked = ReadAsked(number: 1)
+        use(asked)
+    }
+}
+SWIFT
+run
+expect 1 "a read stamp built in another Shell file fails"
+expect_out "Bad.swift:3: a read stamp built outside the read queue"
+rm "$DIR/Bad.swift"
+
+CORE="$app/AltuneKit/Sources/AltuneSearch/Core"
+mkdir -p "$CORE"
+cat >"$CORE/Stamp.swift" <<'SWIFT'
+func stamp() -> ReadAsked {
+    ReadAsked (number: 9)
+}
+SWIFT
+run
+expect 1 "a read stamp built in Core fails"
+expect_out "Stamp.swift:2: a read stamp built outside the read queue"
+rm -rf "$CORE"
+
 rm -rf "$DIR"
 run
 expect 2 "a tree with no file to check is an error, not a pass"
