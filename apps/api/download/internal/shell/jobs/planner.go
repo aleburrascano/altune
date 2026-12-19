@@ -76,6 +76,9 @@ func (p *ReplacementPlanner) schedule(ctx context.Context, candidate core.Upgrad
 	case core.ScheduleJobInFlight:
 		slog.InfoContext(ctx, "acquisition.upgrade_skipped_job_in_flight", logging.KeyTrackID, candidate.TrackID.String())
 		return nil
+	case core.ScheduleTrackMissing:
+		slog.InfoContext(ctx, "acquisition.upgrade_skipped_track_missing", logging.KeyTrackID, candidate.TrackID.String())
+		return nil
 	case core.ScheduleShuttingDown:
 	}
 	return fmt.Errorf("schedule upgrade of track %s: %s", candidate.TrackID, outcome)

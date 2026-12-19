@@ -16,7 +16,6 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
-	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -26,7 +25,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -929,39 +927,26 @@ func (q orphanQueue) RecordOrphanedAudio(_ context.Context, orphan core.Orphaned
 
 type databaseLosingTracks struct {
 	*memory.Database
-	deletedBeforeTheirJob map[ids.TrackId]bool
+	queue *memory.Queue
 }
 
-func (db databaseLosingTracks) DeleteBeforeTheCooldown(id ids.TrackId) {
+func (db *databaseLosingTracks) DeleteBeforeTheCooldown(id ids.TrackId) {
 	db.Cooldowns().(*memory.CooldownStore).DeleteTrack(id)
 }
 
-func (db databaseLosingTracks) DeleteBeforeTheJob(id ids.TrackId) {
-	db.deletedBeforeTheirJob[id] = true
-}
+func (db *databaseLosingTracks) DeleteBeforeTheJob(id ids.TrackId) { db.queue.DeleteTrack(id) }
 
-func (db databaseLosingTracks) JobQueue(rules ports.RequeueRules) ports.QueueFactory {
+func (db *databaseLosingTracks) JobQueue(rules ports.RequeueRules) ports.QueueFactory {
 	queueOf := db.Database.JobQueue(rules)
 	return func(wake chan<- struct{}, now clock.Func) ports.DownloadQueue {
-		return queueLosingTracks{Queue: queueOf(wake, now).(*memory.Queue), deleted: db.deletedBeforeTheirJob}
+		db.queue = queueOf(wake, now).(*memory.Queue)
+		return db.queue
 	}
-}
-
-type queueLosingTracks struct {
-	*memory.Queue
-	deleted map[ids.TrackId]bool
-}
-
-func (q queueLosingTracks) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error {
-	if q.deleted[trackID] {
-		return fmt.Errorf("ensure the job rows: %w", core.ErrTrackMissing)
-	}
-	return errtest.Surface(q.Queue.Enqueue(ctx, trackID, kind, delay))
 }
 
 type heldJourney struct {
 	*journey
-	db      databaseLosingTracks
+	db      *databaseLosingTracks
 	commits chan string
 	sweep   orphanQueue
 	clock   *clocktest.Manual
@@ -975,7 +960,7 @@ func newHeldJourney(t *testing.T) *heldJourney {
 		sweep:   orphanQueue{recorded: make(chan core.OrphanedAudio, 2)},
 		clock:   clocktest.NewManual(clock.Now()),
 	}
-	h.db = databaseLosingTracks{Database: memory.NewDatabase(h.clock.Func()), deletedBeforeTheirJob: map[ids.TrackId]bool{}}
+	h.db = &databaseLosingTracks{Database: memory.NewDatabase(h.clock.Func())}
 	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionDrainBudgetSeconds: 1}, fixtureTiers())
 	deps.Library, deps.AudioStore, deps.Orphans = libraryHoldingItsCommit{Library: h.library, reached: h.commits}, h.audio, h.sweep
 	deps.Database, deps.Now, deps.NewTimer, deps.NewTicker = h.db, h.clock.Func(), h.clock.Timer(), h.clock.Ticker()

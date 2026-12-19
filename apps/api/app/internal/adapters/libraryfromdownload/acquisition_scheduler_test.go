@@ -59,3 +59,11 @@ func TestAcquisitionScheduler_AnOutageKeepsItsCause(t *testing.T) {
 		t.Errorf("Schedule = %v, want the outage", err)
 	}
 }
+
+func TestAcquisitionScheduler_ADeletedTrackLeavesLibraryNothingToReport(t *testing.T) {
+	downloads := &answeringDownloads{outcome: download.ScheduleTrackMissing}
+
+	if err := libraryfromdownload.NewAcquisitionScheduler(downloads).Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
+		t.Errorf("Schedule of a deleted track = %v, want nil: library would otherwise try to mark the gone track failed", err)
+	}
+}

@@ -26,7 +26,7 @@ func (s acquisitionScheduler) Schedule(ctx context.Context, userId ids.UserId, t
 		return fmt.Errorf("ask download: %w", err)
 	}
 	switch outcome {
-	case download.ScheduleAccepted:
+	case download.ScheduleAccepted, download.ScheduleTrackMissing:
 		return nil
 	case download.ScheduleJobInFlight, download.ScheduleShuttingDown, download.SchedulePaused:
 	}

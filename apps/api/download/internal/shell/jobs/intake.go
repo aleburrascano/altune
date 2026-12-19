@@ -142,5 +142,10 @@ func (s *intake) concludeEnqueue(ctx context.Context, trackId ids.TrackId, kind 
 			logging.KeyTrackID, trackId.String(), "requested_kind", string(kind))
 		return core.ScheduleJobInFlight, nil
 	}
+	if errors.Is(err, core.ErrTrackMissing) {
+		slog.InfoContext(ctx, "acquisition.track_missing",
+			logging.KeyTrackID, trackId.String(), "requested_kind", string(kind))
+		return core.ScheduleTrackMissing, nil
+	}
 	return 0, err
 }

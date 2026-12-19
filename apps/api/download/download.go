@@ -63,6 +63,7 @@ const (
 	ScheduleJobInFlight  = core.ScheduleJobInFlight
 	ScheduleShuttingDown = core.ScheduleShuttingDown
 	SchedulePaused       = core.SchedulePaused
+	ScheduleTrackMissing = core.ScheduleTrackMissing
 )
 
 var (

@@ -47,9 +47,6 @@ func (g cooldownGate) run(ctx context.Context, trackID ids.TrackId, schedule sch
 	if err != nil || outcome != core.ScheduleAccepted {
 		g.release(ctx, trackID, at)
 	}
-	if errors.Is(err, core.ErrTrackMissing) {
-		return core.Admission{Outcome: core.AdmissionTrackMissing}, nil
-	}
 	if err != nil {
 		return core.Admission{}, err
 	}
@@ -66,6 +63,8 @@ func admissionOf(outcome core.ScheduleOutcome) (core.Admission, error) {
 		return core.Admission{Outcome: core.AdmissionShuttingDown}, nil
 	case core.SchedulePaused:
 		return core.Admission{Outcome: core.AdmissionPaused}, nil
+	case core.ScheduleTrackMissing:
+		return core.Admission{Outcome: core.AdmissionTrackMissing}, nil
 	}
 	return core.Admission{}, fmt.Errorf("admit a track: %s %d", outcome, int(outcome))
 }

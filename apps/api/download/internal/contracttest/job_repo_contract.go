@@ -16,6 +16,7 @@ import (
 type JobQueueUnderTest interface {
 	ports.DownloadQueue
 	AddTrack(t *testing.T, userID ids.UserId) ids.TrackId
+	DeleteTrack(t *testing.T, trackID ids.TrackId)
 	ExpireLease(t *testing.T, trackID ids.TrackId)
 }
 
@@ -295,6 +296,38 @@ func contractABatchQueuesEveryTrackAndNamesTheOnesItRefuses(t *testing.T, q JobQ
 	wantNothingToClaim(t, q, "after the batch is claimed")
 }
 
+func contractEnqueuingADeletedTrackSaysTheTrackIsMissing(t *testing.T, q JobQueueUnderTest) {
+	gone := q.AddTrack(t, contractIDs.NewUserId())
+	q.DeleteTrack(t, gone)
+
+	for _, kind := range []core.JobKind{core.JobKindAcquire, core.JobKindReplace, core.JobKindUpgrade} {
+		if err := q.Enqueue(context.Background(), gone, kind, 0); !errors.Is(err, core.ErrTrackMissing) {
+			t.Errorf("Enqueue %s of a deleted track = %v, want ErrTrackMissing", kind, err)
+		}
+	}
+	wantNothingToClaim(t, q, "after enqueuing a deleted track")
+}
+
+func contractABatchNamesTheDeletedTrackAndQueuesTheRest(t *testing.T, q JobQueueUnderTest) {
+	gone, kept := q.AddTrack(t, contractIDs.NewUserId()), q.AddTrack(t, contractIDs.NewUserId())
+	q.DeleteTrack(t, gone)
+
+	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{gone, kept}, core.JobKindAcquire)
+
+	if err != nil || len(refused) != 1 || !errors.Is(refused[gone], core.ErrTrackMissing) {
+		t.Errorf("EnqueueAll = %v, %v, want only the deleted track %s refused with ErrTrackMissing", refused, err, gone)
+	}
+	if job := claim(t, q); job.TrackID != kept {
+		t.Errorf("Claim = track %s, want the kept one %s", job.TrackID, kept)
+	}
+}
+
+func contractDeletingATrackTakesItsQueuedJobAway(t *testing.T, q JobQueueUnderTest) {
+	q.DeleteTrack(t, enqueued(t, q, contractIDs.NewUserId()))
+
+	wantNothingToClaim(t, q, "after the queued track was deleted")
+}
+
 func contractABatchOfNothingQueuesNothing(t *testing.T, q JobQueueUnderTest) {
 	if refused, err := q.EnqueueAll(context.Background(), nil, core.JobKindAcquire); err != nil || len(refused) != 0 {
 		t.Errorf("EnqueueAll of no tracks = %v, %v, want nothing refused", refused, err)
@@ -400,6 +433,9 @@ var contractCases = []struct {
 	{"a job enqueued without a correlation id claims with a minted one", contractAJobEnqueuedWithoutACorrelationIDClaimsWithAMintedOne},
 	{"an accepted second enqueue of the same kind takes the latest request's correlation id", contractAnAcceptedSecondEnqueueOfTheSameKindTakesTheLatestRequestsCorrelationID},
 	{"a batch queues every track and names the ones it refuses", contractABatchQueuesEveryTrackAndNamesTheOnesItRefuses},
+	{"enqueuing a deleted track says the track is missing", contractEnqueuingADeletedTrackSaysTheTrackIsMissing},
+	{"a batch names the deleted track and queues the rest", contractABatchNamesTheDeletedTrackAndQueuesTheRest},
+	{"deleting a track takes its queued job away", contractDeletingATrackTakesItsQueuedJobAway},
 	{"a batch of nothing queues nothing", contractABatchOfNothingQueuesNothing},
 	{"a refused enqueue leaves the running job's correlation id alone", contractARefusedEnqueueLeavesTheRunningJobsCorrelationIDAlone},
 }

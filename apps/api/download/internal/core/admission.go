@@ -12,6 +12,7 @@ const (
 	ScheduleJobInFlight
 	ScheduleShuttingDown
 	SchedulePaused
+	ScheduleTrackMissing
 )
 
 func (o ScheduleOutcome) String() string {
@@ -24,6 +25,8 @@ func (o ScheduleOutcome) String() string {
 		return "acquisition is shutting down, try again later"
 	case SchedulePaused:
 		return "acquisition is paused, try again later"
+	case ScheduleTrackMissing:
+		return "the track was deleted, so there is nothing to acquire"
 	}
 	return "unknown schedule outcome"
 }

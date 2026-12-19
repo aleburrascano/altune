@@ -164,8 +164,14 @@ func assertShuttingDown(t *testing.T, status int, body []byte) {
 type admitAlways struct{}
 
 func (admitAlways) Admit(_ context.Context, _ *core.TrackSnapshot, schedule func() (core.ScheduleOutcome, error)) (core.Admission, error) {
-	_, err := schedule()
-	return core.Admission{Outcome: core.AdmissionGranted}, err
+	outcome, err := schedule()
+	if err != nil {
+		return core.Admission{}, err
+	}
+	if outcome != core.ScheduleAccepted {
+		return core.Admission{}, errors.New("the scheduler refused: " + outcome.String())
+	}
+	return core.Admission{Outcome: core.AdmissionGranted}, nil
 }
 
 func TestHandleRetryAcquisition_UsesTheInjectedAdmission(t *testing.T) {

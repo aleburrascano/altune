@@ -155,3 +155,21 @@ func TestRequeueUnqueuedTracks_AFindFailureIsReportedAndSchedulesNothing(t *test
 		t.Errorf("run = %v, scheduled = %v, want the find error and nothing scheduled", err, scheduler.scheduled)
 	}
 }
+
+func TestRequeueUnqueuedTracks_ADeletedTrackIsSkippedAndCountedAndTheRestAreScheduled(t *testing.T) {
+	gone, accepted := unqueuedTrack(), unqueuedTrack()
+	finder := &scriptedFinder{found: []core.UnqueuedTrack{gone, accepted}}
+	scheduler := &requeueScheduler{refused: map[ids.TrackId]core.ScheduleOutcome{gone.TrackID: core.ScheduleTrackMissing}}
+
+	var err error
+	logged := pruneLogs(t, func() { err = jobs.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context()) })
+
+	if err != nil || len(scheduler.scheduled) != 1 || scheduler.scheduled[0] != accepted.TrackID {
+		t.Errorf("run = %v, scheduled = %v, want no error and track %s scheduled", err, scheduler.scheduled, accepted.TrackID)
+	}
+	for _, want := range []string{"level=INFO msg=acquisition.unqueued_tracks_requeued count=1\n", "level=INFO msg=acquisition.unqueued_tracks_missing count=1\n"} {
+		if !strings.Contains(logged, want) {
+			t.Errorf("logged %q, want %q", logged, want)
+		}
+	}
+}

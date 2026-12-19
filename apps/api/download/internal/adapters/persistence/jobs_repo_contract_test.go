@@ -20,6 +20,11 @@ func (q contractPgxJobQueue) AddTrack(t *testing.T, userID ids.UserId) ids.Track
 	return insertFailedTrackForUser(t, q.pool, userID)
 }
 
+func (q contractPgxJobQueue) DeleteTrack(t *testing.T, trackID ids.TrackId) {
+	t.Helper()
+	deleteTrack(t, q.pool, trackID)
+}
+
 func (q contractPgxJobQueue) ExpireLease(t *testing.T, trackID ids.TrackId) {
 	expireLease(t, q.pool, trackID)
 }

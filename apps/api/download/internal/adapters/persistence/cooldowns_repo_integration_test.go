@@ -47,7 +47,12 @@ func (c contractPgxCooldowns) AddTrack(t *testing.T) ids.TrackId {
 
 func (c contractPgxCooldowns) DeleteTrack(t *testing.T, id ids.TrackId) {
 	t.Helper()
-	if _, err := c.pool.Exec(t.Context(), `DELETE FROM tracks WHERE id = $1`, id.UUID()); err != nil {
+	deleteTrack(t, c.pool, id)
+}
+
+func deleteTrack(t *testing.T, pool *pgxpool.Pool, id ids.TrackId) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), `DELETE FROM tracks WHERE id = $1`, id.UUID()); err != nil {
 		t.Fatalf("delete track %s: %v", id, err)
 	}
 }

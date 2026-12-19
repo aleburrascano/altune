@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,7 +35,7 @@ func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler batchSche
 		case core.SchedulePaused:
 			slog.InfoContext(ctx, "acquisition.requeue_paused", "waiting", len(unqueued))
 			return nil
-		case core.ScheduleShuttingDown, core.ScheduleJobInFlight:
+		case core.ScheduleShuttingDown, core.ScheduleJobInFlight, core.ScheduleTrackMissing:
 		}
 		return fmt.Errorf("requeue %d tracks: %s", len(unqueued), batch.Outcome)
 	}
@@ -42,21 +43,27 @@ func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler batchSche
 
 func reportRequeued(ctx context.Context, unqueued []core.UnqueuedTrack, batch core.BatchSchedule) error {
 	var errs []error
-	requeued := 0
+	requeued, missing := 0, 0
 	for _, track := range unqueued {
 		if err := batch.Failed[track.TrackID]; err != nil {
 			errs = append(errs, fmt.Errorf("requeue track %s: %w", track.TrackID, err))
 			continue
 		}
-		if outcome, refused := batch.Refused[track.TrackID]; refused {
+		switch outcome := cmp.Or(batch.Refused[track.TrackID], core.ScheduleAccepted); outcome {
+		case core.ScheduleAccepted:
+			requeued++
+			slog.WarnContext(ctx, "acquisition.unqueued_track_requeued", logging.KeyTrackID, track.TrackID.String())
+		case core.ScheduleTrackMissing:
+			missing++
+		case core.ScheduleJobInFlight, core.ScheduleShuttingDown, core.SchedulePaused:
 			errs = append(errs, fmt.Errorf("requeue track %s: %s", track.TrackID, outcome))
-			continue
 		}
-		requeued++
-		slog.WarnContext(ctx, "acquisition.unqueued_track_requeued", logging.KeyTrackID, track.TrackID.String())
 	}
 	if requeued > 0 {
 		slog.InfoContext(ctx, "acquisition.unqueued_tracks_requeued", "count", requeued)
+	}
+	if missing > 0 {
+		slog.InfoContext(ctx, "acquisition.unqueued_tracks_missing", "count", missing)
 	}
 	return errors.Join(errs...)
 }

@@ -25,11 +25,15 @@ func picking(picks ...core.UpgradeCandidate) *memory.UpgradeState {
 type recordingScheduler struct {
 	scheduled []ids.TrackId
 	refuse    core.ScheduleOutcome
+	missing   ids.TrackId
 	err       error
 }
 
 func (r *recordingScheduler) ScheduleUpgrade(_ context.Context, _ ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 	r.scheduled = append(r.scheduled, trackId)
+	if !r.missing.IsZero() && trackId == r.missing {
+		return core.ScheduleTrackMissing, nil
+	}
 	return cmp.Or(r.refuse, core.ScheduleAccepted), r.err
 }
 
@@ -158,5 +162,23 @@ func TestPlanner_ASchedulerThatIsShuttingDownIsReportedWithItsTrack(t *testing.T
 
 	if err == nil || !strings.Contains(err.Error(), track.String()) || !strings.Contains(err.Error(), "shutting down") {
 		t.Errorf("PlanNext while shutting down = %v, want an error naming track %s and the shutdown", err, track)
+	}
+}
+
+func TestPlanner_ADeletedTrackIsSkippedAndTheRestAreScheduled(t *testing.T) {
+	gone, kept := ids.NewTrackId(), ids.NewTrackId()
+	picks := picking(core.UpgradeCandidate{TrackID: gone}, core.UpgradeCandidate{TrackID: kept})
+	scheduler := &recordingScheduler{missing: gone}
+
+	var err error
+	logged := pruneLogs(t, func() {
+		err = jobs.NewReplacementPlanner(picks, scheduler, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour}).PlanNext(t.Context())
+	})
+
+	if err != nil || len(scheduler.scheduled) != 2 || scheduler.scheduled[1] != kept {
+		t.Errorf("PlanNext = %v after asking for %v, want nil and the kept track %s asked for too", err, scheduler.scheduled, kept)
+	}
+	if !strings.Contains(logged, "level=INFO msg=acquisition.upgrade_skipped_track_missing track_id="+gone.String()) {
+		t.Errorf("logged %q, want the skipped track %s at info", logged, gone)
 	}
 }

@@ -2547,6 +2547,46 @@ func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFli
 	})
 }
 
+func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesNothingPending(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := memory.NewQueue(make(chan struct{}, 1), clock.Now)
+		scheduler := startedBatchScheduler(t, withTestQueue(queue))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+		for kind, schedule := range map[core.JobKind]func(context.Context, ids.UserId, ids.TrackId) (core.ScheduleOutcome, error){
+			core.JobKindAcquire: scheduler.Schedule,
+			core.JobKindReplace: scheduler.ScheduleReplace,
+			core.JobKindUpgrade: scheduler.ScheduleUpgrade,
+		} {
+			gone := unqueuedTrack()
+			queue.DeleteTrack(gone.TrackID)
+
+			if outcome, err := schedule(t.Context(), gone.UserID, gone.TrackID); err != nil || outcome != core.ScheduleTrackMissing {
+				t.Errorf("%s of a deleted track = %v, %v, want ScheduleTrackMissing", kind, outcome, err)
+			}
+		}
+		if got := scheduler.Status(t.Context()); got.Pending != 0 || got.Rejected != 0 {
+			t.Errorf("status = %d pending, %d rejected, want 0 and 0: nobody was refused", got.Pending, got.Rejected)
+		}
+	})
+}
+
+func TestBackgroundScheduler_ScheduleAll_NamesTheDeletedTrackAndSchedulesTheRest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gone, kept := unqueuedTrack(), unqueuedTrack()
+		queue := memory.NewQueue(make(chan struct{}, 1), clock.Now)
+		queue.DeleteTrack(gone.TrackID)
+		scheduler := startedBatchScheduler(t, withTestQueue(queue))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+
+		batch, err := scheduler.ScheduleAll(t.Context(), []core.UnqueuedTrack{gone, kept})
+
+		if err != nil || len(batch.Failed) != 0 || len(batch.Refused) != 1 || batch.Refused[gone.TrackID] != core.ScheduleTrackMissing {
+			t.Errorf("ScheduleAll = %+v, %v, want only %s named, as missing", batch, err, gone.TrackID)
+		}
+		awaitIdle(t, scheduler, time.Sleep)
+	})
+}
+
 type queueLosingOneTrack struct {
 	*memJobQueue
 	lost ids.TrackId

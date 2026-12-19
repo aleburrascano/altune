@@ -278,13 +278,12 @@ func TestRetryAdmission_AWaitUnderASecondIsToldAsOneSecond(t *testing.T) {
 }
 
 func TestRetryAdmission_ATrackDeletedBeforeEitherWriteIsAnsweredAsMissing(t *testing.T) {
-	missing := fmt.Errorf("write: %w", core.ErrTrackMissing)
 	cases := map[string]struct {
 		deleteFirst bool
 		schedule    func() (core.ScheduleOutcome, error)
 	}{
 		"before the cooldown": {true, scheduleQueued},
-		"before the job":      {false, func() (core.ScheduleOutcome, error) { return 0, missing }},
+		"before the job":      {false, func() (core.ScheduleOutcome, error) { return core.ScheduleTrackMissing, nil }},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
