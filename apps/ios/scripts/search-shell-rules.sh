@@ -29,6 +29,7 @@ line_program=$(cat <<'AWK'
   gsub(/[-+]= 1([^0-9]|$)/, " ", math)
   coalesce = line
   gsub(/[?][?][ ]*(\[\]|""|0|false|true|nil|\(\)|[.][a-z][A-Za-z0-9_]*)[ ]*([]),}]|$)/, " ", coalesce)
+  exits = (line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+(let|var|case)[ \t]/) || (line ~ /^[ \t]*if[ \t]/ && line !~ /^[ \t]*if[ \t]+(let|var|case)[ \t]/ && line ~ /[{][ \t]*return([ \t]|[}]|$)/)
   bound = ""
   if (match(line, /if let [A-Za-z_][A-Za-z0-9_]* = /)) {
     bound = substr(line, RSTART + 7, RLENGTH - 10)
@@ -42,16 +43,20 @@ line_program=$(cat <<'AWK'
   else if (cmp ~ /==|!=|<=|>=| < | > /) kind = "comparison"
   else if (coalesce ~ /[?][?]/) kind = "?? that falls back to a value, not a literal"
   else if (math ~ /[A-Za-z0-9_)\]] [-+*\/%] [A-Za-z0-9_(\[.]|[-+*\/%]= /) kind = "arithmetic"
+  else if (line ~ /(^|[^A-Za-z0-9_.])(min|max)[(]/) kind = "arithmetic"
+  else if (line ~ /[.](union|subtracting|intersection|symmetricDifference|formUnion|subtract|formIntersection|formSymmetricDifference|isSubset|isStrictSubset|isSuperset|isStrictSuperset|isDisjoint)[(]/) kind = "set algebra"
+  else if (line ~ /[.]isEmpty([^A-Za-z0-9_]|$)/) kind = "a collection test"
   else if (line ~ /^[ \t]*(\}[ \t]*)?(for|catch|case|while)([ \t]|$)/ && line ~ /[ \t]where[ \t]/) kind = "where clause"
   else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.](drop|prefix)[(]while|[.](min|max)[(]by/) kind = "a selection over a collection"
   else if (line ~ /[.](map|compactMap|flatMap|forEach)[ ]*[{]/) kind = "a closure over a collection"
   else if (bound != "") kind = "precedence by if let"
-  else if (checkGuard && line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+(let|var|case)[ \t]/) kind = "a start decision split across guards"
+  else if (checkGuard && (exits || (line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+let[ \t]+self[ \t]/))) kind = "a start decision split across guards"
+  else if (line ~ /^[ \t]*(guard|if)[ \t]/ && line ~ /[{][ \t]*return[ \t]+(true|false)[ \t]*[}]/) kind = "a Bool decided by an early return"
   at = FNR
   if (kind == "a start decision split across guards") at = guardLine
   if (kind != "") printf "%d: %s: %s\n", at, kind, line
   if (line ~ /^[ \t]*$/) next
-  checkGuard = line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+(let|var|case)[ \t]/ && line ~ /[}][ \t]*$/
+  checkGuard = exits && line ~ /[}][ \t]*$/
   if (checkGuard) guardLine = FNR
 }
 AWK

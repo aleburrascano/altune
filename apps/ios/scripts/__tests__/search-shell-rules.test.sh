@@ -28,7 +28,7 @@ final class Clean {
         guard case let .loaded(current) = pages else { return }
         guard
             let searchID = ShownReport.due(
-                on: firstPage, hasHits: !hits.isEmpty, reported: shownFor)
+                on: firstPage, hits: hits, reported: shownFor)
         else { return }
         if value == nil, let found = lookUp() { show(found) }
         poll.start(
@@ -44,8 +44,13 @@ final class Clean {
         self.filter = filter
         if let found { show(found) }
         for hit in hits { mark(hit) }
+        guard await clock.pause(seconds: 1) else { return }
         guard let self else { return }
         guard !isClearing else { return }
+        if let found { show(found) }
+        guard step.readsFirst else { return }
+        await fetch()
+        if isOpen { close() }
         await fetch()
         guard SaveAll.starts(isSaving: isSaving, batch: batch) else { return }
         await fetch()
@@ -98,6 +103,15 @@ block '        onAdded?(added.map { index in unsaved[index] })' "a closure passe
 block '        if let text = FailureMessage.text(error, words) { failure = text }' "precedence by if let fails" "precedence by if let"
 block "$(printf '%s\n' '        guard !isSaving else { return }' '        guard !isBusy else { return }')" "two guards on stored Bools fail" "a start decision split across guards"
 block "$(printf '%s\n' '        guard hit != nil else { return }' '' '        guard list != nil else {' '            return' '        }')" "a guard after a guard fails across a blank line" "a start decision split across guards"
+block "$(printf '%s\n' '        guard hit.saveState.isActionable else { return }' '        if isSaving(hit) { return }')" "a guard then an early if fails" "a start decision split across guards"
+block "$(printf '%s\n' '        if isSaving(hit) { return }' '        guard hit.saveState.isActionable else { return }')" "an early if then a guard fails" "a start decision split across guards"
+block "$(printf '%s\n' '        if isClearing { return }' '        guard let before = entries.value else { return }')" "an early if then a binding guard fails" "a start decision split across guards"
+block "$(printf '%s\n' '        guard hit.saveState.isActionable else { return false }' '        return !isSaving(hit)')" "a guard that returns a Bool fails" "a Bool decided by an early return"
+block '        if isBusy { return true }' "an if that returns a Bool fails" "a Bool decided by an early return"
+block '        let added = min(added.count, batch.count)' "min fails" "arithmetic"
+block '        return !hits.isEmpty' "an isEmpty test outside a condition fails" "a collection test"
+block '        keys = shown.union(busy)' "a set union fails" "set algebra"
+block '        keys = shown.subtracting(removed)' "a set subtraction fails" "set algebra"
 block '        let failed = asked - added' "arithmetic fails" "arithmetic"
 block '        show(.loaded(loadedPages + [page]))' "joining arrays with + fails" "arithmetic"
 block '        read += page.shownHits' "a compound add of a value fails" "arithmetic"
