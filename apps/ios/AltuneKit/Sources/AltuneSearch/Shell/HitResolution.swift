@@ -36,8 +36,13 @@ public final class HitResolution {
     }
 
     public func retry() async {
+        let before = phase
         phase = .loading
-        await load()
+        let ended = await reads.run { asked in
+            await lookUp(asked)
+            return ReadEnded.read
+        }
+        phase = ended.shown(phase, before: before)
     }
 
     @discardableResult
@@ -45,6 +50,7 @@ public final class HitResolution {
         await reads.run { asked in await lookUp(asked) }
     }
 
+    @discardableResult
     private func lookUp(_ asked: ReadAsked) async -> RequestFailure? {
         guard let request = target.lookupRequest else {
             phase = .missing

@@ -18,8 +18,10 @@ public final class FavoritesModel {
     }
 
     public func load() async {
+        let before = state
         state = .loading
-        await fetch()
+        let ended = await fetch()
+        state = ended.shown(state, before: before)
     }
 
     public func refresh() async {
@@ -47,7 +49,8 @@ public final class FavoritesModel {
         await onRemoved?()
     }
 
-    private func fetch() async {
+    @discardableResult
+    private func fetch() async -> ReadEnded {
         await marks.read { answer in
             show(answer)
             return ReadEnded.read

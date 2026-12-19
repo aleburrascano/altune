@@ -114,8 +114,13 @@ public final class ResultsModel {
     }
 
     public func reload() async {
+        let before = pages
         show(.loading)
-        await loadFirstPage()
+        let ended = await reads.run { asked in
+            await readFirstPage(asked)
+            return ReadEnded.read
+        }
+        show(ended.shown(pages, before: before))
     }
 
     public func loadMore() async {
@@ -126,7 +131,7 @@ public final class ResultsModel {
             await readNextPage(asked)
             return ReadEnded.read
         }
-        morePages = morePages.after(ended, before: before)
+        morePages = ended.shown(morePages, before: before)
     }
 
     private func readNextPage(_ asked: ReadAsked) async {

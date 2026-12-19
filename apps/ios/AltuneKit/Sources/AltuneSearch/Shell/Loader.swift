@@ -39,8 +39,13 @@ public final class Loader<Value: Sendable> {
     }
 
     public func load() async {
+        let before = state
         state = .loading
-        _ = await read()
+        let ended = await reads.run { asked in
+            await readOnce(asked)
+            return ReadEnded.read
+        }
+        state = ended.shown(state, before: before)
     }
 
     @discardableResult
@@ -52,6 +57,7 @@ public final class Loader<Value: Sendable> {
         await reads.run { asked in await readOnce(asked) }
     }
 
+    @discardableResult
     private func readOnce(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
             let value = try await fetch()

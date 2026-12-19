@@ -28,6 +28,11 @@ public final class RecentSearchesModel {
     }
 
     public func load() async {
+        await readInTurn()
+    }
+
+    @discardableResult
+    private func readInTurn() async -> ReadEnded {
         await reads.run { _ in
             await read()
             return ReadEnded.read
@@ -48,8 +53,10 @@ public final class RecentSearchesModel {
     }
 
     public func reload() async {
+        let before = entries
         entries = .loading
-        await load()
+        let ended = await readInTurn()
+        entries = ended.shown(entries, before: before)
     }
 
     func record(_ query: String) async {

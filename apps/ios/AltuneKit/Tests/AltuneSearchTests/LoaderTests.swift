@@ -62,6 +62,25 @@ struct LoaderTests {
         #expect(failure == nil)
     }
 
+    @Test("a load cancelled while it waits for its turn leaves the shown value as it was")
+    func cancelledLoadKeepsTheValue() async throws {
+        let held = Gate()
+        let reads = Reads(gates: [nil, held], answers: [.success("old")])
+        let loader = loader(reads)
+        await loader.load()
+
+        let pulling = Task { await loader.refresh() }
+        try await reads.calls.waitForCalls(2)
+        let loading = Task { await loader.load() }
+        try await eventually { loader.waitingReads == 1 }
+        loading.cancel()
+        await ended(loading)
+
+        #expect(loader.state.value == "old")
+        await held.open()
+        await ended(pulling)
+    }
+
     @Test("a second read again while the first runs waits, so an older answer never lands last")
     func overlappingReadsEndOnTheNewest() async throws {
         let first = Gate()
