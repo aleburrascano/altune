@@ -265,29 +265,31 @@ func (h panicOnMessage) Handle(ctx context.Context, r slog.Record) error {
 }
 
 func TestScheduler_AJobWhoseCompletionPanicsAfterItIsRecordedIsRecordedOnce(t *testing.T) {
-	logging.UseHandler(t, panicOnMessage{Handler: slog.NewTextHandler(io.Discard, nil), message: "background acquisition failed"})
-	queue := &firstOutcomeQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
-	scheduler := newTestScheduler(t, failingAcquirer{}, withTestQueue(queue))
-	defer scheduler.Shutdown(t.Context())
-	trackID := ids.NewTrackId()
+	synctest.Test(t, func(t *testing.T) {
+		logging.UseHandler(t, panicOnMessage{Handler: slog.NewTextHandler(io.Discard, nil), message: "background acquisition failed"})
+		queue := &firstOutcomeQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
+		scheduler := newTestScheduler(t, failingAcquirer{}, withTestQueue(queue))
+		defer scheduler.Shutdown(t.Context())
+		trackID := ids.NewTrackId()
 
-	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackID); err != nil || outcome != core.ScheduleAccepted {
-		t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
-	}
-	<-queue.outcome
-
-	var records []core.JobRecord
-	for _, r := range scheduler.Status(t.Context()).Recent {
-		if r.TrackID == trackID {
-			records = append(records, r)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
-	}
-	if len(records) != 1 {
-		t.Fatalf("recent records for the job = %+v, want exactly one", records)
-	}
-	if records[0].State != core.JobFailed || records[0].Reason == "panic" {
-		t.Errorf("record = %s %q, want the job's own failure, not the log handler's panic", records[0].State, records[0].Reason)
-	}
+		<-queue.outcome
+
+		var records []core.JobRecord
+		for _, r := range scheduler.Status(t.Context()).Recent {
+			if r.TrackID == trackID {
+				records = append(records, r)
+			}
+		}
+		if len(records) != 1 {
+			t.Fatalf("recent records for the job = %+v, want exactly one", records)
+		}
+		if records[0].State != core.JobFailed || records[0].Reason == "panic" {
+			t.Errorf("record = %s %q, want the job's own failure, not the log handler's panic", records[0].State, records[0].Reason)
+		}
+	})
 }
 
 type succeedingAcquirer struct{ failingAcquirer }
@@ -332,34 +334,38 @@ func logsOfOneJob(t *testing.T, acquirer interface {
 }
 
 func TestScheduler_AFailedJobIsLoggedAsAnErrorWithItsReason(t *testing.T) {
-	var failed []slog.Record
-	for _, r := range logsOfOneJob(t, failingAcquirer{}) {
-		if r.Message == "background acquisition failed" {
-			failed = append(failed, r)
+	synctest.Test(t, func(t *testing.T) {
+		var failed []slog.Record
+		for _, r := range logsOfOneJob(t, failingAcquirer{}) {
+			if r.Message == "background acquisition failed" {
+				failed = append(failed, r)
+			}
 		}
-	}
 
-	if len(failed) != 1 || failed[0].Level != slog.LevelError {
-		t.Fatalf("failure records = %+v, want exactly one at error level", failed)
-	}
-	reason := ""
-	failed[0].Attrs(func(a slog.Attr) bool {
-		if a.Key == "error" {
-			reason = a.Value.String()
+		if len(failed) != 1 || failed[0].Level != slog.LevelError {
+			t.Fatalf("failure records = %+v, want exactly one at error level", failed)
 		}
-		return true
+		reason := ""
+		failed[0].Attrs(func(a slog.Attr) bool {
+			if a.Key == "error" {
+				reason = a.Value.String()
+			}
+			return true
+		})
+		if reason != "every source refused the track" {
+			t.Errorf("logged error = %q, want the job's failure reason", reason)
+		}
 	})
-	if reason != "every source refused the track" {
-		t.Errorf("logged error = %q, want the job's failure reason", reason)
-	}
 }
 
 func TestScheduler_ASucceededJobLogsNoCompletionRecord(t *testing.T) {
-	for _, r := range logsOfOneJob(t, succeedingAcquirer{}) {
-		if r.Message == "" || r.Message == "background acquisition failed" || r.Message == "background acquisition will retry" {
-			t.Errorf("record %q at %v, want no completion record for a job that succeeded", r.Message, r.Level)
+	synctest.Test(t, func(t *testing.T) {
+		for _, r := range logsOfOneJob(t, succeedingAcquirer{}) {
+			if r.Message == "" || r.Message == "background acquisition failed" || r.Message == "background acquisition will retry" {
+				t.Errorf("record %q at %v, want no completion record for a job that succeeded", r.Message, r.Level)
+			}
 		}
-	}
+	})
 }
 
 func TestScheduler_ShutdownWaitsForAnInFlightJobToFinishAndDoesNotCancelIt(t *testing.T) {
