@@ -17,7 +17,7 @@ func everyRefusal() map[core.AdmissionOutcome]core.Admission {
 	refusals := map[core.AdmissionOutcome]core.Admission{}
 	for _, outcome := range []core.AdmissionOutcome{
 		core.AdmissionTrackNotFailed, core.AdmissionTrackHasNoAudio, core.AdmissionCoolingDown,
-		core.AdmissionJobInFlight, core.AdmissionShuttingDown, core.AdmissionPaused,
+		core.AdmissionJobInFlight, core.AdmissionShuttingDown, core.AdmissionPaused, core.AdmissionTrackMissing,
 	} {
 		refusals[outcome] = core.Admission{Outcome: outcome}
 	}
@@ -64,6 +64,7 @@ func TestRefusalOf_EachRefusalHasItsStatusCodeTextAndRetryAfter(t *testing.T) {
 		core.AdmissionJobInFlight:     {409, "acquisition.job_in_flight", "another acquisition for this track is already running, try again later", ""},
 		core.AdmissionShuttingDown:    {503, "acquisition.shutting_down", "acquisition is shutting down, try again later", ""},
 		core.AdmissionPaused:          {503, "acquisition.paused", "acquisition is paused, try again later", ""},
+		core.AdmissionTrackMissing:    {404, "catalog.track_not_found", "track not found", ""},
 	}
 	for outcome, refusal := range everyRefusal() {
 		want := cases[outcome]

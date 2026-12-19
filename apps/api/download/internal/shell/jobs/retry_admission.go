@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -33,6 +34,9 @@ type cooldownGate struct {
 
 func (g cooldownGate) run(ctx context.Context, trackID ids.TrackId, schedule scheduleFunc) (core.Admission, error) {
 	at, ok, wait, err := g.store.Reserve(ctx, trackID, g.kind, g.cooldown)
+	if errors.Is(err, core.ErrTrackMissing) {
+		return core.Admission{Outcome: core.AdmissionTrackMissing}, nil
+	}
 	if err != nil {
 		return core.Admission{}, fmt.Errorf("%s admission: %w", g.kind, err)
 	}
@@ -42,6 +46,9 @@ func (g cooldownGate) run(ctx context.Context, trackID ids.TrackId, schedule sch
 	outcome, err := schedule()
 	if err != nil || outcome != core.ScheduleAccepted {
 		g.release(ctx, trackID, at)
+	}
+	if errors.Is(err, core.ErrTrackMissing) {
+		return core.Admission{Outcome: core.AdmissionTrackMissing}, nil
 	}
 	if err != nil {
 		return core.Admission{}, err

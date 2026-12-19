@@ -44,6 +44,7 @@ const (
 	AdmissionJobInFlight
 	AdmissionShuttingDown
 	AdmissionPaused
+	AdmissionTrackMissing
 )
 
 type Admission struct {

@@ -39,6 +39,8 @@ func RefusalOf(admission core.Admission) error {
 		return errShuttingDown
 	case core.AdmissionPaused:
 		return errPaused
+	case core.AdmissionTrackMissing:
+		return errTrackNotFound
 	}
 	return fmt.Errorf("unknown admission outcome %d", admission.Outcome)
 }

@@ -276,3 +276,28 @@ func TestRetryAdmission_AWaitUnderASecondIsToldAsOneSecond(t *testing.T) {
 		t.Errorf("Admit with 200ms left = %+v, %v, want %+v", got, err, want)
 	}
 }
+
+func TestRetryAdmission_ATrackDeletedBeforeEitherWriteIsAnsweredAsMissing(t *testing.T) {
+	missing := fmt.Errorf("write: %w", core.ErrTrackMissing)
+	cases := map[string]struct {
+		deleteFirst bool
+		schedule    func() (core.ScheduleOutcome, error)
+	}{
+		"before the cooldown": {true, scheduleQueued},
+		"before the job":      {false, func() (core.ScheduleOutcome, error) { return 0, missing }},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, track := memory.MustNewCooldownStore(clock.Now), failedTrack()
+			if tc.deleteFirst {
+				store.DeleteTrack(track.ID)
+			}
+
+			got, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), track, tc.schedule)
+
+			if want := (core.Admission{Outcome: core.AdmissionTrackMissing}); err != nil || got != want {
+				t.Errorf("Admit = %+v, %v, want %+v and no error", got, err, want)
+			}
+		})
+	}
+}
