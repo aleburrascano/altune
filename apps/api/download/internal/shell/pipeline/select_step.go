@@ -67,8 +67,7 @@ func rankAndCollect(ctx context.Context, track TrackRef, expectedLength music.Tr
 	}
 	var rejected []RejectionEntry
 	for _, r := range refused {
-		c := r.Candidate
-		rejected = append(rejected, RejectionEntry{URL: c.URL, Title: c.Title, Source: c.Source, Stage: RejectionStage(r.Stage), Reason: r.Reason})
+		rejected = append(rejected, rejectionOf(r.Candidate, RejectionStage(r.Stage), r.Reason))
 	}
 	return ranked, rejected
 }

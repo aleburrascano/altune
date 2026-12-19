@@ -2,7 +2,6 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/ports"
 	"altune/api/shared/background"
 	"altune/api/shared/logging"
 	"altune/api/shared/parallel"
@@ -12,13 +11,19 @@ import (
 )
 
 type attemptWindows struct {
-	step *DownloadStep
+	step  *DownloadStep
+	ac    *AcquisitionContext
+	holds *holdBook
+	errs  downloadErrors
 }
 
-func (s *attemptWindows) executeWindowed(ctx context.Context, ac *AcquisitionContext) (afterDownload, error) {
-	errs := newDownloadErrors(ac.SearchUnavailable)
-	holds := holdBook{ws: s.step.workspace}
-	defer holds.discard(ctx)
+func newAttemptWindows(step *DownloadStep, ac *AcquisitionContext) *attemptWindows {
+	return &attemptWindows{step: step, ac: ac, holds: &holdBook{ws: step.workspace}, errs: newDownloadErrors(ac.SearchUnavailable)}
+}
+
+func (s *attemptWindows) run(ctx context.Context) (afterDownload, error) {
+	ac := s.ac
+	defer s.holds.discard(ctx)
 	pending := ac.Ranked
 	used, windowIndex := 0, nextWindowIndex(ac.Attempted)
 
@@ -26,39 +31,38 @@ func (s *attemptWindows) executeWindowed(ctx context.Context, ac *AcquisitionCon
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return afterDownload{}, fmt.Errorf("download cancelled: %w", ctxErr)
 		}
-		if holds.muxedRetrySpent() {
+		if s.holds.muxedRetrySpent() {
 			recordNotAttempted(ac, pending)
 			break
 		}
 		var window []core.AudioCandidate
-		window, pending = s.nextWindow(ctx, ac, pending, used, &errs)
+		window, pending = s.nextWindow(ctx, pending, used)
 		if len(window) == 0 {
 			break
 		}
 		used += len(window)
 		recordWindow(ac, window, windowIndex)
 		windowIndex++
-		results := s.runWindow(ctx, ac, window)
-		if downloaded, won := mergeWindow(ctx, s.step.workspace, ac, results, &holds, &errs); won {
+		results := s.runWindow(ctx, window)
+		if downloaded, won := s.mergeWindow(ctx, results); won {
 			return downloaded, nil
 		}
 	}
-	return s.step.settle(ctx, ac, &holds, &errs)
+	return s.step.settle(ctx, ac, s.holds, &s.errs)
 }
 
 func (s *attemptWindows) nextWindow(
 	ctx context.Context,
-	ac *AcquisitionContext,
 	pending []core.AudioCandidate,
 	used int,
-	errs *downloadErrors,
 ) (window, rest []core.AudioCandidate) {
+	ac := s.ac
 	limit := min(s.step.width, MaxDownloadAttempts-used)
 	for i, candidate := range pending {
 		if len(window) == limit {
 			return window, remainingAfter(ac, pending[i:], used+len(window))
 		}
-		if errs.sourceDead(candidate) {
+		if s.errs.sourceDead(candidate) {
 			recordSourceDead(ac, candidate)
 			continue
 		}
@@ -93,7 +97,7 @@ func remainingAfter(ac *AcquisitionContext, rest []core.AudioCandidate, started 
 	return nil
 }
 
-func (s *attemptWindows) runWindow(ctx context.Context, ac *AcquisitionContext, window []core.AudioCandidate) []attempt {
+func (s *attemptWindows) runWindow(ctx context.Context, window []core.AudioCandidate) []attempt {
 	results := make([]attempt, len(window))
 	cutoff := newSlotCutoff(len(window))
 	g := parallel.New("acquisition.download_attempt_panic", len(window))
@@ -102,7 +106,7 @@ func (s *attemptWindows) runWindow(ctx context.Context, ac *AcquisitionContext, 
 			slotCtx, cancel := context.WithCancel(ctx)
 			defer cancel()
 			cutoff.enter(rank, cancel)
-			results[rank] = s.guardedWindowAttempt(slotCtx, ac, window[rank])
+			results[rank] = s.guardedWindowAttempt(slotCtx, window[rank])
 			if results[rank].status == attemptAccepted && !results[rank].muxed() {
 				cutoff.cancelAfter(rank)
 			}
@@ -142,9 +146,9 @@ func (c *slotCutoff) cancelAfter(rank int) {
 	}
 }
 
-func (s *attemptWindows) guardedWindowAttempt(ctx context.Context, ac *AcquisitionContext, candidate core.AudioCandidate) attempt {
+func (s *attemptWindows) guardedWindowAttempt(ctx context.Context, candidate core.AudioCandidate) attempt {
 	var result attempt
-	panicked := background.SafeRun(ctx, "acquisition.download_attempt_panic", func() { result = s.runWindowAttempt(ctx, ac, candidate) }, logging.KeyTrackID, ac.Track.ID.String())
+	panicked := background.SafeRun(ctx, "acquisition.download_attempt_panic", func() { result = s.runWindowAttempt(ctx, candidate) }, logging.KeyTrackID, s.ac.Track.ID.String())
 	if panicked != nil {
 		return attempt{candidate: candidate, rejection: &downloadRejection{
 			stage: RejectDownload, reason: "download failed", err: panicked,
@@ -153,31 +157,31 @@ func (s *attemptWindows) guardedWindowAttempt(ctx context.Context, ac *Acquisiti
 	return result
 }
 
-func (s *attemptWindows) runWindowAttempt(ctx context.Context, ac *AcquisitionContext, candidate core.AudioCandidate) attempt {
+func (s *attemptWindows) runWindowAttempt(ctx context.Context, candidate core.AudioCandidate) attempt {
 	tmpDir, err := s.step.workspace.Create("*")
 	if err != nil {
 		return attempt{candidate: candidate, rejection: &downloadRejection{
 			stage: RejectDownload, reason: "download failed", err: fmt.Errorf("create temp dir: %w", err),
 		}}
 	}
-	return s.step.runAttempt(ctx, ac, candidate, tmpDir)
+	return s.step.runAttempt(ctx, trial{ac: s.ac, candidate: candidate}, tmpDir)
 }
 
-func mergeWindow(ctx context.Context, ws ports.ScratchFolder, ac *AcquisitionContext, results []attempt, holds *holdBook, errs *downloadErrors) (afterDownload, bool) {
+func (s *attemptWindows) mergeWindow(ctx context.Context, results []attempt) (afterDownload, bool) {
 	var downloaded afterDownload
 	won := false
 	for _, result := range results {
 		if won && result.status != attemptRejected {
-			removeScratch(ctx, ws, result.tmpDir)
+			removeScratch(ctx, s.step.workspace, result.tmpDir)
 			continue
 		}
 		if result.status == attemptAccepted {
-			downloaded, won = holds.resolveAccepted(ctx, ac, result)
+			downloaded, won = s.holds.resolveAccepted(ctx, s.ac, result)
 			continue
 		}
-		result.applyTo(ctx, ac)
-		errs.noteAttempt(result)
-		holds.offer(ctx, result)
+		result.applyTo(ctx, s.ac)
+		s.errs.noteAttempt(result)
+		s.holds.offer(ctx, result)
 	}
 	return downloaded, won
 }

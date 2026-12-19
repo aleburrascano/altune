@@ -165,7 +165,7 @@ func (f *downloadErrors) sourceDead(candidate core.AudioCandidate) bool {
 }
 
 func recordSourceDead(ac *AcquisitionContext, candidate core.AudioCandidate) {
-	ac.recordRejection(candidate.URL, candidate.Title, candidate.Source, RejectNotAttempted,
+	ac.recordRejection(candidate, RejectNotAttempted,
 		"source reported itself unavailable earlier in this job")
 }
 
@@ -211,13 +211,13 @@ func (f *downloadErrors) earlierErrors() string {
 
 func recordNotAttempted(ac *AcquisitionContext, untried []core.AudioCandidate) {
 	for _, c := range untried {
-		ac.recordRejection(c.URL, c.Title, c.Source, RejectNotAttempted,
+		ac.recordRejection(c, RejectNotAttempted,
 			fmt.Sprintf("skipped after %d download attempts", MaxDownloadAttempts))
 	}
 }
 
 func recordImplausibleDuration(ctx context.Context, ac *AcquisitionContext, candidate core.AudioCandidate) {
-	ac.recordUnmeasuredRejection(candidate.URL, candidate.Title, candidate.Source, RejectDuration,
+	ac.recordUnmeasuredRejection(candidate, RejectDuration,
 		fmt.Sprintf("search duration %.0fs vs expected %.0fs", candidate.Duration.Seconds(), ac.ExpectedLength().Seconds()))
 	slog.InfoContext(ctx, "acquisition.candidate_skipped_duration",
 		logging.KeyTrackID, ac.Track.ID.String(),
@@ -264,16 +264,16 @@ func otherVersionLengthReason(evidence core.AcquisitionEvidence) string {
 	return fmt.Sprintf(RejectOtherVersionOffLengthFmt, *evidence.DurationDeltaSeconds)
 }
 
-func judgeAttempt(ac *AcquisitionContext, candidate core.AudioCandidate, filePath string, verified verificationResult) attempt {
-	evidence := ac.buildEvidence(candidate, verified)
+func judgeAttempt(t trial, filePath string, verified verificationResult) attempt {
+	evidence := t.ac.buildEvidence(t.candidate, verified)
 	result := attempt{
 		filePath:     filePath,
 		verified:     verified,
 		evidence:     evidence,
-		confidence:   matching.ScoreConfidence(evidence, ac.ExpectedLength().Seconds()),
+		confidence:   matching.ScoreConfidence(evidence, t.ac.ExpectedLength().Seconds()),
 		otherVersion: len(evidence.Qualifiers) > 0,
 	}
-	if result.otherVersion && !ac.ExpectedLength().SameRecording(verified.probed) {
+	if result.otherVersion && !t.ac.ExpectedLength().SameRecording(verified.probed) {
 		result.rejection = &downloadRejection{stage: RejectDuration, reason: otherVersionLengthReason(evidence)}
 		return result
 	}
@@ -324,51 +324,49 @@ func (r *downloadRejection) record(ac *AcquisitionContext, candidate core.AudioC
 	if r == nil {
 		return
 	}
-	ac.recordRejection(candidate.URL, candidate.Title, candidate.Source, r.stage, r.reason)
+	ac.recordRejection(candidate, r.stage, r.reason)
 }
 
 func durationRejection(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	actual music.TrackLength,
 	held music.TrackLength,
 ) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_rejected_duration",
-		logging.KeyTrackID, ac.Track.ID.String(),
-		logging.KeyURL, candidate.URL,
-		logging.KeySource, candidate.Source,
+		logging.KeyTrackID, t.ac.Track.ID.String(),
+		logging.KeyURL, t.candidate.URL,
+		logging.KeySource, t.candidate.Source,
 		"actual_duration", actual.Seconds(),
 		"expected_duration", held.Seconds(),
-		"authoritative", ac.lengths().Resolved().Known(),
+		"authoritative", t.ac.lengths().Resolved().Known(),
 	)
 	return &downloadRejection{
 		stage:  RejectDuration,
 		reason: fmt.Sprintf("duration %.0fs vs expected %.0fs", actual.Seconds(), held.Seconds()),
 		err: fmt.Errorf("candidate %q duration %.0fs != expected %.0fs",
-			candidate.URL, actual.Seconds(), held.Seconds()),
+			t.candidate.URL, actual.Seconds(), held.Seconds()),
 	}
 }
 
 func decodeRejection(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	err error,
 ) *downloadRejection {
 	if ctx.Err() != nil {
 		return &downloadRejection{
 			stage:  RejectDownload,
 			reason: "decode cancelled",
-			err:    withCancellation(ctx, fmt.Errorf("candidate %q decode cancelled: %w", candidate.URL, err)),
+			err:    withCancellation(ctx, fmt.Errorf("candidate %q decode cancelled: %w", t.candidate.URL, err)),
 		}
 	}
 	slog.WarnContext(ctx, "acquisition.candidate_rejected_undecodable",
-		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
+		logging.KeyTrackID, t.ac.Track.ID.String(), logging.KeyURL, t.candidate.URL, logging.KeySource, t.candidate.Source,
 		logging.KeyError, redact.LogError(err))
 	return &downloadRejection{
 		stage:  RejectUndecodable,
 		reason: "audio failed to decode",
-		err:    fmt.Errorf("candidate %q undecodable: %w", candidate.URL, err),
+		err:    fmt.Errorf("candidate %q undecodable: %w", t.candidate.URL, err),
 	}
 }
