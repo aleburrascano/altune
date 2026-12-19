@@ -3,7 +3,6 @@ package contracttest
 import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
-	"altune/api/shared/clock"
 	"altune/api/shared/correlation"
 	"altune/api/shared/database"
 	"context"
@@ -24,13 +23,15 @@ const (
 	contractDeferral = 10 * time.Minute
 )
 
+func outboxNow() time.Time { return time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC) }
+
 func probeEvent(subject string) core.PipelineEvent {
 	fields := core.PipelineFields{}
 	fields.Int("elapsed_ms", 7)
 	fields.Word("grade", "A")
 	return core.PipelineEvent{
 		UserID: contractIDs.NewUserId(), TrackID: contractIDs.NewTrackId(), Name: core.PipelineGradeWritten,
-		Subject: subject, Correlation: "contract-correlation", Fields: fields, OccurredAt: clock.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond),
+		Subject: subject, Correlation: "contract-correlation", Fields: fields, OccurredAt: outboxNow().Add(-time.Minute),
 	}
 }
 
@@ -64,7 +65,7 @@ func contractAStagedEventIsDueWithEverythingItWasStagedWith(t *testing.T, o Even
 	event := probeEvent("ref-a")
 	staged(t, o, event)
 
-	got, ok := dueAt(t, o, clock.Now().UTC()).entry(event)
+	got, ok := dueAt(t, o, outboxNow()).entry(event)
 	if !ok {
 		t.Fatal("a committed event is not due")
 	}
@@ -83,7 +84,7 @@ func contractStagingAnEventTwiceKeepsOneRow(t *testing.T, o EventOutboxUnderTest
 	staged(t, o, event)
 
 	copies := 0
-	for _, have := range dueAt(t, o, clock.Now().UTC()) {
+	for _, have := range dueAt(t, o, outboxNow()) {
 		if have.EventID() == event.EventID() {
 			copies++
 		}
@@ -95,10 +96,10 @@ func contractStagingAnEventTwiceKeepsOneRow(t *testing.T, o EventOutboxUnderTest
 
 func contractAnEventNotYetDueIsHeldBack(t *testing.T, o EventOutboxUnderTest) {
 	event := probeEvent("ref-later")
-	event.OccurredAt = clock.Now().UTC().Add(time.Hour).Truncate(time.Microsecond)
+	event.OccurredAt = outboxNow().Add(time.Hour)
 	staged(t, o, event)
 
-	if _, ok := dueAt(t, o, clock.Now().UTC()).entry(event); ok {
+	if _, ok := dueAt(t, o, outboxNow()).entry(event); ok {
 		t.Error("an event whose time has not come is due")
 	}
 	if _, ok := dueAt(t, o, event.OccurredAt).entry(event); !ok {
@@ -111,12 +112,12 @@ func contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless(t *testing.T, o 
 	staged(t, o, event)
 
 	for range 2 {
-		if err := o.MarkSent(context.Background(), []core.PipelineEventID{event.EventID(), "00000000-0000-0000-0000-000000000000"}, clock.Now().UTC()); err != nil {
+		if err := o.MarkSent(context.Background(), []core.PipelineEventID{event.EventID(), "00000000-0000-0000-0000-000000000000"}, outboxNow()); err != nil {
 			t.Fatalf("MarkSent: %v", err)
 		}
 	}
 
-	if _, ok := dueAt(t, o, clock.Now().UTC().Add(time.Hour)).entry(event); ok {
+	if _, ok := dueAt(t, o, outboxNow().Add(time.Hour)).entry(event); ok {
 		t.Error("a sent event is still due")
 	}
 }
@@ -124,13 +125,13 @@ func contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless(t *testing.T, o 
 func contractDeferringAnEventCountsTheAttemptAndHoldsItBack(t *testing.T, o EventOutboxUnderTest) {
 	event := probeEvent("ref-defer")
 	staged(t, o, event)
-	until := clock.Now().UTC().Add(contractDeferral)
+	until := outboxNow().Add(contractDeferral)
 
 	if err := o.Defer(context.Background(), event.EventID(), until); err != nil {
 		t.Fatalf("Defer: %v", err)
 	}
 
-	if _, ok := dueAt(t, o, clock.Now().UTC()).entry(event); ok {
+	if _, ok := dueAt(t, o, outboxNow()).entry(event); ok {
 		t.Error("a deferred event is due before its retry time")
 	}
 	got, ok := dueAt(t, o, until.Add(time.Second)).entry(event)
@@ -140,7 +141,7 @@ func contractDeferringAnEventCountsTheAttemptAndHoldsItBack(t *testing.T, o Even
 }
 
 func contractPruneRemovesOnlySentEventsOlderThanTheRetention(t *testing.T, o EventOutboxUnderTest) {
-	now := clock.Now().UTC()
+	now := outboxNow()
 	old, recent, unsent := probeEvent("ref-old"), probeEvent("ref-recent"), probeEvent("ref-unsent")
 	staged(t, o, old, recent, unsent)
 	mark := func(event core.PipelineEvent, at time.Time) {
@@ -201,7 +202,7 @@ func contractABatchHoldingAnEventThatBreaksARuleIsRefusedWhole(t *testing.T, o E
 		if err := o.Commit(t, o.Stage([]core.PipelineEvent{sound, broken})); !errors.Is(err, core.ErrRowRefused) {
 			t.Errorf("commit of an event with %s = %v, want ErrRowRefused", name, err)
 		}
-		if _, ok := dueAt(t, o, clock.Now().UTC()).entry(sound); ok {
+		if _, ok := dueAt(t, o, outboxNow()).entry(sound); ok {
 			t.Errorf("the sound event staged beside one with %s is due, want the batch refused whole", name)
 		}
 	}

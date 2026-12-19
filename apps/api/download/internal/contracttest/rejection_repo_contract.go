@@ -3,7 +3,6 @@ package contracttest
 import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -15,11 +14,10 @@ import (
 type RejectionRepoUnderTest interface {
 	ports.RejectionStore
 	AddTrack(t *testing.T) ids.TrackId
+	Now() time.Time
 }
 
 var rejectionBasis = core.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: "11111111-2222-3333-4444-555555555555"}
-
-func anHourAgo() time.Time { return clock.Now().Add(-time.Hour) }
 
 func rejectionRecord(trackID ids.TrackId, key core.SourceKey, b core.RejectionBasis) core.CandidateRejectionRecord {
 	return core.CandidateRejectionRecord{TrackID: trackID, SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
@@ -27,7 +25,7 @@ func rejectionRecord(trackID ids.TrackId, key core.SourceKey, b core.RejectionBa
 
 func activeRejections(t *testing.T, repo RejectionRepoUnderTest, trackID ids.TrackId) []core.PriorRejection {
 	t.Helper()
-	got, err := repo.Active(context.Background(), trackID, anHourAgo())
+	got, err := repo.Active(context.Background(), trackID, repo.Now().Add(-time.Hour))
 	if err != nil {
 		t.Fatalf("Active: %v", err)
 	}
@@ -90,7 +88,7 @@ func contractARejectionOlderThanTheWindowIsNotActive(t *testing.T, repo Rejectio
 	trackID := repo.AddTrack(t)
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:aaa", rejectionBasis))
 
-	if got, err := repo.Active(context.Background(), trackID, clock.Now().Add(time.Hour)); err != nil || len(got) != 0 {
+	if got, err := repo.Active(context.Background(), trackID, repo.Now().Add(time.Hour)); err != nil || len(got) != 0 {
 		t.Errorf("Active since an hour from now = %+v, %v, want none", got, err)
 	}
 }
@@ -165,7 +163,7 @@ func contractARejectionRepoRefusesADoneContext(t *testing.T, repo RejectionRepoU
 	if err := repo.Record(done, []core.CandidateRejectionRecord{rejectionRecord(trackID, "yt:aaa", rejectionBasis)}); err == nil {
 		t.Error("Record on a done context = nil, want an error")
 	}
-	if _, err := repo.Active(done, trackID, anHourAgo()); err == nil {
+	if _, err := repo.Active(done, trackID, repo.Now().Add(-time.Hour)); err == nil {
 		t.Error("Active on a done context = nil, want an error")
 	}
 }

@@ -123,7 +123,7 @@ func canaryWith(t *testing.T, jar string) error {
 
 func canaryIn(t *testing.T, environment, jar string) error {
 	t.Helper()
-	return errtest.Surface(ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t), Environment: environment}, jarNow, clock.Sleep).Canary(t.Context(), ytdlp.YouTubeCanary))
+	return errtest.Surface(ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t), Environment: environment}, jarNow, downloadtest.InstantSleep).Canary(t.Context(), ytdlp.YouTubeCanary))
 }
 
 type runKind struct {
@@ -156,7 +156,7 @@ func TestCookieJar_EveryKindOfRunKeepsTheCookiesYtDlpRenewed(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpRenewing(t, signedInJar("new"), "exit 0")
 
-			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, downloadtest.InstantSleep))
 
 			if got := jarContents(t, jar); got != signedInJar("new") {
 				t.Errorf("live jar after a successful %s = %q, want the renewed cookies", kind.name, got)
@@ -172,7 +172,7 @@ func TestCookieJar_EveryKindOfRunRecordsItsFirstSignInFailure(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpFailing(t, botCheck)
 
-			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, downloadtest.InstantSleep))
 
 			records := firstSignInErrors(t, logs)
 			if len(records) != 1 || records[0]["run"] != kind.name {
@@ -670,7 +670,7 @@ func TestCookieJar_TheCopyYtDlpGetsLivesWhereTheTempSweeperReapsIt(t *testing.T)
 
 func signedOutSince(t *testing.T, jar string) (time.Time, bool) {
 	t.Helper()
-	return ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep).SignedOutSince(t.Context())
+	return ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, downloadtest.InstantSleep).SignedOutSince(t.Context())
 }
 
 func signedOutJar(t *testing.T) (jar string, since time.Time) {
@@ -692,7 +692,7 @@ func TestCookieJar_EveryKindOfRunThatHitsTheBotCheckMarksTheJarSignedOutFromThat
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpFailing(t, botCheck)
 
-			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, downloadtest.InstantSleep))
 
 			since, signedOut := signedOutSince(t, jar)
 			if !signedOut || !since.Equal(jarNow()) {
@@ -757,7 +757,7 @@ func TestCookieJar_AYouTubeRunThatSucceedsSignsTheJarBackIn(t *testing.T) {
 				jar, _ := signedOutJar(t)
 				succeed(t)
 
-				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
+				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, downloadtest.InstantSleep))
 
 				if since, signedOut := signedOutSince(t, jar); signedOut {
 					t.Errorf("still signed out since %v after a %s that succeeded", since, kind.name)
@@ -791,7 +791,7 @@ func TestCookieJar_ARunThatSucceedsOffYouTubeLeavesTheJarSignedOut(t *testing.T)
 				jar, first := signedOutJar(t)
 				succeed(t)
 
-				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep))
+				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, downloadtest.InstantSleep))
 
 				if since, signedOut := signedOutSince(t, jar); !signedOut || !since.Equal(first) {
 					t.Errorf("signed out since %v (%v) after a %s, want still signed out since %v", since, signedOut, kind.name, first)

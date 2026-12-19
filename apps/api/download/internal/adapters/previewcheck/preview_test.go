@@ -1,6 +1,7 @@
 package previewcheck_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/previewcheck"
 	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
@@ -51,6 +52,7 @@ type deezerStub struct {
 	trackBody func(request int) string
 	preview   string
 	previews  int
+	clock     clock.Func
 }
 
 func (s *deezerStub) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -64,7 +66,7 @@ func (s *deezerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 			body = s.preview
 		}
 	default:
-		s.tracks = append(s.tracks, trackRequest{path: r.URL.Path, at: clock.Now()})
+		s.tracks = append(s.tracks, trackRequest{path: r.URL.Path, at: s.now()})
 		body = s.trackBody(len(s.tracks))
 	}
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
@@ -94,8 +96,20 @@ type previewSource interface {
 	Clip(ctx context.Context, identity previewcheck.Target) (previewcheck.Clip, error)
 }
 
-func (s *deezerStub) serve() previewSource {
+func (s *deezerStub) now() time.Time {
+	if s.clock == nil {
+		return downloadtest.FixedNow()
+	}
+	return s.clock()
+}
+
+func (s *deezerStub) serveOnTheBubblesClock() previewSource {
+	s.clock = clock.Now
 	return previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: s}, BaseURL: deezer, Printer: fixedPrinter{print: []uint32{7, 8, 9}}, Sleep: clock.Sleep, Now: clock.Now})
+}
+
+func (s *deezerStub) serve() previewSource {
+	return previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: s}, BaseURL: deezer, Printer: fixedPrinter{print: []uint32{7, 8, 9}}, Sleep: downloadtest.InstantSleep, Now: s.now})
 }
 
 func deezerTrack(isrc, previewURL string) string {
@@ -103,7 +117,7 @@ func deezerTrack(isrc, previewURL string) string {
 }
 
 func TestNew_RefusesAMissingClock(t *testing.T) {
-	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Sleep: clock.Sleep})
+	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Sleep: downloadtest.InstantSleep})
 
 	if previews != nil || !errors.Is(err, previewcheck.ErrClockRequired) || !strings.Contains(err.Error(), "previewcheck.New") {
 		t.Fatalf("got (%v, %v), want a nil client and an error naming previewcheck.New wrapping ErrClockRequired", previews, err)
@@ -113,7 +127,7 @@ func TestNew_RefusesAMissingClock(t *testing.T) {
 func previewedTrack(int) string { return deezerTrack("USSM11607554", deezer+"/preview.mp3") }
 
 func TestNew_RefusesAMissingSleeper(t *testing.T) {
-	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Now: clock.Now})
+	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Now: downloadtest.FixedNow})
 
 	if previews != nil || !errors.Is(err, previewcheck.ErrSleeperRequired) || !strings.Contains(err.Error(), "previewcheck.New") {
 		t.Fatalf("got (%v, %v), want a nil client and an error naming previewcheck.New wrapping ErrSleeperRequired", previews, err)
@@ -156,7 +170,7 @@ func TestDeezerPreviews_FingerprintsTheStartOfAPreviewLongerThanTheAudioCap(t *t
 	start := "ID3 start of the preview"
 	stub := &deezerStub{trackBody: previewedTrack, preview: start + strings.Repeat("x", audioCap)}
 	printer := &audioPrinter{}
-	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: printer, Sleep: clock.Sleep, Now: clock.Now})
+	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: printer, Sleep: downloadtest.InstantSleep, Now: downloadtest.FixedNow})
 
 	if _, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"}); err != nil {
 		t.Fatalf("Clip: %v, want the first %d bytes fingerprinted", err, audioCap)
@@ -212,7 +226,7 @@ func TestDeezerPreviews_BacksOffTenSecondsThenTwentyOnQuotaErrorsAndThenSucceeds
 		}}
 		started := clock.Now()
 
-		clip, err := stub.serve().Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
+		clip, err := stub.serveOnTheBubblesClock().Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
 
 		if err != nil || clip.DeezerTrackID != "132201194" {
 			t.Fatalf("clip = %+v, err = %v, want the track after two quota errors", clip, err)
@@ -234,7 +248,7 @@ func TestDeezerPreviews_GivesUpAfterFiveAttemptsWhenQuotaNeverLifts(t *testing.T
 	synctest.Test(t, func(t *testing.T) {
 		stub := &deezerStub{trackBody: func(int) string { return `{"error":{"code":4}}` }}
 
-		_, err := stub.serve().Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
+		_, err := stub.serveOnTheBubblesClock().Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
 
 		if !errors.Is(err, previewcheck.ErrDeezerThrottled) {
 			t.Errorf("err = %v, want ErrDeezerThrottled", err)
@@ -247,7 +261,7 @@ func TestDeezerPreviews_GivesUpAfterFiveAttemptsWhenQuotaNeverLifts(t *testing.T
 
 func TestDeezerPreviews_AnHTTP429EndsTheCallAtOnceAndHoldsTheNextCallerToTheCooldown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		stub := &throttlingOnce{deezerStub: deezerStub{trackBody: func(int) string { return deezerTrack("", "") }}}
+		stub := &throttlingOnce{deezerStub: deezerStub{clock: clock.Now, trackBody: func(int) string { return deezerTrack("", "") }}}
 		previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: fixedPrinter{}, Sleep: clock.Sleep, Now: clock.Now})
 		started := clock.Now()
 
@@ -292,7 +306,7 @@ func TestDeezerPreviews_HoldsEveryRequestWhileAnotherCallerIsBackingOff(t *testi
 			}
 			return deezerTrack("", "")
 		}}
-		previews := stub.serve()
+		previews := stub.serveOnTheBubblesClock()
 		started := clock.Now()
 		backingOff := make(chan struct{})
 		go func() {
@@ -347,7 +361,7 @@ func (f folderPrinter) Print(_ context.Context, audioPath string) ([]uint32, err
 func TestDeezerPreviews_WritesThePreviewInAFolderTheStartupSweepOwns(t *testing.T) {
 	folders := make(chan string, 1)
 	stub := &deezerStub{trackBody: previewedTrack}
-	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: folderPrinter{folders: folders}, Sleep: clock.Sleep, Now: clock.Now})
+	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: folderPrinter{folders: folders}, Sleep: downloadtest.InstantSleep, Now: downloadtest.FixedNow})
 
 	if _, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"}); err != nil {
 		t.Fatalf("Clip: %v", err)

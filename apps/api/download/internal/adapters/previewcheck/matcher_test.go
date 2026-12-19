@@ -1,10 +1,10 @@
 package previewcheck_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/previewcheck"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
-	"altune/api/shared/clock"
 	"context"
 	"errors"
 	"fmt"
@@ -60,7 +60,7 @@ func deezerServing(t *testing.T, trackBody func(server string) string) *httptest
 }
 
 func matcherFor(server *httptest.Server, prints previewcheck.RawFingerprint) ports.PreviewMatcher {
-	return previewcheck.NewMatcher(previewcheck.MustNew(previewcheck.Deps{Client: server.Client(), BaseURL: server.URL, Printer: prints, Sleep: clock.Sleep, Now: clock.Now}), prints, previewcheck.DefaultMatchMaxBitErrorRate)
+	return previewcheck.NewMatcher(previewcheck.MustNew(previewcheck.Deps{Client: server.Client(), BaseURL: server.URL, Printer: prints, Sleep: downloadtest.InstantSleep, Now: downloadtest.FixedNow}), prints, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 
 func previewTrackBody(server string) string {

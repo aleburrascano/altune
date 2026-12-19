@@ -9,7 +9,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/childprocess"
-	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/music"
 	"bytes"
@@ -154,7 +153,7 @@ func fakeYtDlpPrinting(t *testing.T, entry map[string]any) {
 func prodUpload(t *testing.T, req core.FindRequest, entry map[string]any) core.AudioCandidate {
 	t.Helper()
 	fakeYtDlpPrinting(t, entry)
-	source := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{}, clock.Now, clock.Sleep))
+	source := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{}, downloadtest.FixedNow, downloadtest.InstantSleep))
 	found, err := source.Find(t.Context(), req)
 	if err != nil || len(found) == 0 {
 		t.Fatalf("yt-dlp source found %v err %v, want a candidate", found, err)

@@ -1,9 +1,9 @@
 package jobs_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/jobs"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -80,7 +80,7 @@ func TestRequeueUnqueuedTracks_AFailedTrackDoesNotStopTheRestAndIsReported(t *te
 	finder := &scriptedFinder{found: []core.UnqueuedTrack{failed, accepted}}
 	scheduler := &requeueScheduler{failed: map[ids.TrackId]error{failed.TrackID: boom}}
 
-	err := jobs.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context())
+	err := jobs.RequeueUnqueuedTracks(finder, scheduler, downloadtest.FixedNow)(t.Context())
 
 	if !errors.Is(err, boom) {
 		t.Errorf("run = %v, want the schedule error", err)
@@ -95,7 +95,7 @@ func TestRequeueUnqueuedTracks_ATrackWithAJobInFlightIsReportedAndTheRestAreSche
 	finder := &scriptedFinder{found: []core.UnqueuedTrack{inFlight, accepted}}
 	scheduler := &requeueScheduler{refused: map[ids.TrackId]core.ScheduleOutcome{inFlight.TrackID: core.ScheduleJobInFlight}}
 
-	err := jobs.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context())
+	err := jobs.RequeueUnqueuedTracks(finder, scheduler, downloadtest.FixedNow)(t.Context())
 
 	if err == nil || !strings.Contains(err.Error(), inFlight.TrackID.String()) || strings.Contains(err.Error(), accepted.TrackID.String()) {
 		t.Errorf("run = %v, want an error naming only track %s", err, inFlight.TrackID)
@@ -105,7 +105,7 @@ func TestRequeueUnqueuedTracks_ATrackWithAJobInFlightIsReportedAndTheRestAreSche
 func TestRequeueUnqueuedTracks_ASchedulerThatIsShuttingDownIsReported(t *testing.T) {
 	finder := &scriptedFinder{found: []core.UnqueuedTrack{unqueuedTrack()}}
 
-	err := jobs.RequeueUnqueuedTracks(finder, &requeueScheduler{closed: core.ScheduleShuttingDown}, clock.Now)(t.Context())
+	err := jobs.RequeueUnqueuedTracks(finder, &requeueScheduler{closed: core.ScheduleShuttingDown}, downloadtest.FixedNow)(t.Context())
 
 	if err == nil || !strings.Contains(err.Error(), "shutting down") {
 		t.Errorf("run = %v, want an error that says the scheduler is shutting down", err)
@@ -117,7 +117,7 @@ func TestRequeueUnqueuedTracks_APausedSchedulerEndsTheTickWithoutAnError(t *test
 	finder := &scriptedFinder{found: []core.UnqueuedTrack{first, second}}
 	scheduler := &requeueScheduler{closed: core.SchedulePaused}
 
-	err := jobs.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context())
+	err := jobs.RequeueUnqueuedTracks(finder, scheduler, downloadtest.FixedNow)(t.Context())
 
 	if err != nil || len(scheduler.scheduled) != 0 {
 		t.Errorf("run = %v, scheduled = %v, want no error and nothing scheduled while paused", err, scheduler.scheduled)
@@ -128,7 +128,7 @@ func TestRequeueUnqueuedTracks_AFailedBatchIsReported(t *testing.T) {
 	boom := errors.New("queue unavailable")
 	finder := &scriptedFinder{found: []core.UnqueuedTrack{unqueuedTrack()}}
 
-	err := jobs.RequeueUnqueuedTracks(finder, &requeueScheduler{err: boom}, clock.Now)(t.Context())
+	err := jobs.RequeueUnqueuedTracks(finder, &requeueScheduler{err: boom}, downloadtest.FixedNow)(t.Context())
 
 	if !errors.Is(err, boom) {
 		t.Errorf("run = %v, want the batch error so the next tick is seen to retry", err)
@@ -138,7 +138,7 @@ func TestRequeueUnqueuedTracks_AFailedBatchIsReported(t *testing.T) {
 func TestRequeueUnqueuedTracks_AnEmptyFindSchedulesNothing(t *testing.T) {
 	scheduler := &requeueScheduler{}
 
-	err := jobs.RequeueUnqueuedTracks(&scriptedFinder{}, scheduler, clock.Now)(t.Context())
+	err := jobs.RequeueUnqueuedTracks(&scriptedFinder{}, scheduler, downloadtest.FixedNow)(t.Context())
 
 	if err != nil || scheduler.calls != 0 {
 		t.Errorf("run = %v with %d ScheduleAll calls, want neither an error nor a call", err, scheduler.calls)
@@ -149,7 +149,7 @@ func TestRequeueUnqueuedTracks_AFindFailureIsReportedAndSchedulesNothing(t *test
 	boom := errors.New("database down")
 	scheduler := &requeueScheduler{}
 
-	err := jobs.RequeueUnqueuedTracks(&scriptedFinder{err: boom}, scheduler, clock.Now)(t.Context())
+	err := jobs.RequeueUnqueuedTracks(&scriptedFinder{err: boom}, scheduler, downloadtest.FixedNow)(t.Context())
 
 	if !errors.Is(err, boom) || len(scheduler.scheduled) != 0 {
 		t.Errorf("run = %v, scheduled = %v, want the find error and nothing scheduled", err, scheduler.scheduled)
@@ -162,7 +162,7 @@ func TestRequeueUnqueuedTracks_ADeletedTrackIsSkippedAndCountedAndTheRestAreSche
 	scheduler := &requeueScheduler{refused: map[ids.TrackId]core.ScheduleOutcome{gone.TrackID: core.ScheduleTrackMissing}}
 
 	var err error
-	logged := pruneLogs(t, func() { err = jobs.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context()) })
+	logged := pruneLogs(t, func() { err = jobs.RequeueUnqueuedTracks(finder, scheduler, downloadtest.FixedNow)(t.Context()) })
 
 	if err != nil || len(scheduler.scheduled) != 1 || scheduler.scheduled[0] != accepted.TrackID {
 		t.Errorf("run = %v, scheduled = %v, want no error and track %s scheduled", err, scheduler.scheduled, accepted.TrackID)

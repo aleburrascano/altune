@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
@@ -33,11 +34,11 @@ func mountedRoutes(rt handler.Routes) []string {
 
 func TestRoutes_BoundedMountsReacquireAndRetry(t *testing.T) {
 	repo := memory.NewLedger()
-	store := memory.MustNewCooldownStore(clock.Now)
+	store := memory.MustNewCooldownStore(downloadtest.FixedNow)
 	rt := handler.NewRoutes(
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store, clock.NewTimeout)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store, clock.NewTimeout)),
-		clock.Now,
+		downloadtest.FixedNow,
 	)
 
 	got := mountedRoutes(rt)
@@ -90,11 +91,11 @@ func wireCode(t *testing.T, err error) string {
 
 func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	repo := memory.NewLedger()
-	store := memory.MustNewCooldownStore(clock.Now)
+	store := memory.MustNewCooldownStore(downloadtest.FixedNow)
 	rt := handler.NewRoutes(
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store, clock.NewTimeout)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store, clock.NewTimeout)),
-		clock.Now,
+		downloadtest.FixedNow,
 	)
 	r := chi.NewRouter()
 	r.Route("/v1", rt.Bounded)
@@ -125,7 +126,7 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 
 func TestRoutes_TheThirtyFirstQuickRetryOrReacquireOfOneUserIsRefused(t *testing.T) {
 	repo := memory.NewLedger()
-	store := memory.MustNewCooldownStore(clock.Now)
+	store := memory.MustNewCooldownStore(downloadtest.FixedNow)
 	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	rt := handler.NewRoutes(
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store, clock.NewTimeout)),

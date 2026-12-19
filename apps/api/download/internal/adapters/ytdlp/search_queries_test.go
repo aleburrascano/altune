@@ -1,9 +1,9 @@
 package ytdlp_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,7 +25,7 @@ func fakeYtDlpLoggingArgs(t *testing.T) string {
 func searchedQueries(t *testing.T, req core.FindRequest) []string {
 	t.Helper()
 	log := fakeYtDlpLoggingArgs(t)
-	source := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+	source := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep))
 	if _, err := source.Find(t.Context(), req); err != nil {
 		t.Fatalf("Find: %v", err)
 	}

@@ -1,9 +1,9 @@
 package ytdlp_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
@@ -202,7 +202,7 @@ func downloadWithScript(t *testing.T, body string) (core.FetchedAudio, error) {
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	fetched, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).Download(t.Context(), youTubeWatchURL, outDir)
+	fetched, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).Download(t.Context(), youTubeWatchURL, outDir)
 	return fetched, errtest.Surface(err)
 }
 

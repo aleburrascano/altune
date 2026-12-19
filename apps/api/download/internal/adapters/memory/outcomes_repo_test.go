@@ -1,10 +1,10 @@
 package memory_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"testing"
 )
@@ -23,6 +23,6 @@ func (r recordedOutcomes) AddTrack(*testing.T) ids.TrackId {
 
 func TestOutcomeRepo_KeepsTheOutcomeRepoContract(t *testing.T) {
 	contracttest.OutcomeRepoContract(t, func(*testing.T) contracttest.OutcomeRepoUnderTest {
-		return recordedOutcomes{memory.NewOutcomeRepo(clock.Now)}
+		return recordedOutcomes{memory.NewOutcomeRepo(downloadtest.FixedNow)}
 	})
 }

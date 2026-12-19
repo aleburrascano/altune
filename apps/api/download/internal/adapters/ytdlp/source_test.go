@@ -5,7 +5,6 @@ import (
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
 	"encoding/json"
@@ -48,7 +47,7 @@ func findWithYtDlp(t *testing.T, s *ytdlp.Client) ([]core.AudioCandidate, error)
 
 func find(t *testing.T) ([]core.AudioCandidate, error) {
 	t.Helper()
-	return findWithYtDlp(t, ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+	return findWithYtDlp(t, ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep))
 }
 
 type inspectedFormat struct {
@@ -101,7 +100,7 @@ func TestSource_Find_RunsEveryQueryEvenAfterEnoughCandidatesAreFound(t *testing.
 func TestSource_Find_QueryFailureLogRedactsTheCookiePath(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	if _, err := findWithYtDlp(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: secretCookiePath, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep)); err == nil {
+	if _, err := findWithYtDlp(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: secretCookiePath, Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep)); err == nil {
 		t.Fatal("every query failed, Find reported no error")
 	}
 
@@ -256,7 +255,7 @@ func soundCloudOnlySearch(flatDuration float64, inspect string) string {
 func findUnplayable(t *testing.T, flatDuration float64, inspect string) string {
 	t.Helper()
 	installYtDlp(t, soundCloudOnlySearch(flatDuration, inspect))
-	got, err := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep)).
+	got, err := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep)).
 		Find(t.Context(), core.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"})
 	if err != nil {
 		t.Fatalf("Find error: %v", err)
@@ -360,7 +359,7 @@ func TestSource_Find_InspectsOnlySoundCloudURLsAndOncePerURL(t *testing.T) {
 	t.Parallel()
 	bothSources := fmt.Sprintf(`printf '%%s\n%%s\n' '%s' '%s'`, flatEntry("yt", "https://www.youtube.com/watch?v=aaaaaaaaaaa", 240), flatEntry("sc", soundCloudTrackURL, 240))
 	calls := installYtDlp(t, ytDlpByMode(bothSources, inspected(inspectedInfo(240)), ""))
-	src := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
+	src := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep))
 
 	for range 2 {
 		if _, err := src.Find(t.Context(), core.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"}); err != nil {
@@ -384,7 +383,7 @@ func soundCloudTracks(from, to int) []core.AudioCandidate {
 func TestMarkUnplayable_RemembersTheLatest500InspectionsAndForgetsTheOldest(t *testing.T) {
 	t.Parallel()
 	calls := installYtDlp(t, inspectedAs(inspectedInfo(240)))
-	s := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep)
+	s := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep)
 	mark := func(tracks []core.AudioCandidate) { s.MarkUnplayable(t.Context(), tracks) }
 
 	mark(soundCloudTracks(0, 0))
@@ -405,7 +404,7 @@ func TestMarkUnplayable_ReinspectsAURLOnceItsDayIsUp(t *testing.T) {
 	calls := installYtDlp(t, inspectedAs(inspectedInfo(240)))
 	inspectedAt := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	now := inspectedAt
-	s := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, func() time.Time { return now }, clock.Sleep)
+	s := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, func() time.Time { return now }, downloadtest.InstantSleep)
 	inspectionsAt := func(at time.Time) int {
 		now = at
 		s.MarkUnplayable(t.Context(), soundCloudTracks(0, 0))
@@ -423,10 +422,10 @@ func TestMarkUnplayable_ReinspectsAURLOnceItsDayIsUp(t *testing.T) {
 
 func TestNewClient_RefusesAMissingClockOrSleeper(t *testing.T) {
 	t.Parallel()
-	if s, err := ytdlp.NewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, nil, clock.Sleep); s != nil || !errors.Is(err, ytdlp.ErrClockRequired) {
+	if s, err := ytdlp.NewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, nil, downloadtest.InstantSleep); s != nil || !errors.Is(err, ytdlp.ErrClockRequired) {
 		t.Errorf("nil clock: got (%v, %v), want ErrClockRequired", s, err)
 	}
-	if s, err := ytdlp.NewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, nil); s != nil || !errors.Is(err, ytdlp.ErrSleeperRequired) {
+	if s, err := ytdlp.NewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, nil); s != nil || !errors.Is(err, ytdlp.ErrSleeperRequired) {
 		t.Errorf("nil sleeper: got (%v, %v), want ErrSleeperRequired", s, err)
 	}
 }
@@ -434,6 +433,6 @@ func TestNewClient_RefusesAMissingClockOrSleeper(t *testing.T) {
 func TestSource_KeepsTheAudioSourceContract(t *testing.T) {
 	t.Parallel()
 	installSearch(t, `echo '{"title":"Song","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":200}'`)
-	client := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep)
+	client := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep)
 	contracttest.AudioSourceContract(t, ytdlp.NewSource(client), findRequest())
 }
