@@ -27,27 +27,33 @@ const (
 )
 
 type entry struct {
-	ident          float64
-	meta           float64
+	identityScore  float64
+	metadataRank   float64
 	durationDelta  float64
 	qualDistance   int
 	isOtherVersion bool
 	artistMatch    bool
-	uploader       string
+	channelClass   string
 	featMatch      bool
 	explicitFits   bool
 	candidate      core.AudioCandidate
 }
 
 func score(track RankTrack, c core.AudioCandidate, maxViews int64) entry {
-	uploader := UploaderOf(track.Artist, c)
+	channelClass := ChannelClassOf(track.Artist, c)
+	signals := metadataSignals{
+		channel:  channelScore(channelClass, c.Channel),
+		length:   durationScore(track.ExpectedSeconds, c.Duration.Seconds()),
+		category: categoryScore(c.Categories),
+		views:    viewScore(c.ViewCount, maxViews),
+	}
 	return entry{
-		ident:         identityScore(track.Title, track.Artist, c.Title),
-		meta:          metadataRank(c, uploader, track.ExpectedLength, maxViews),
-		durationDelta: durationDelta(track.ExpectedLength, c.Duration.Seconds()),
+		identityScore: identityScore(track.Title, track.Artist, c.Title),
+		metadataRank:  signals.rank(),
+		durationDelta: durationDelta(track.ExpectedSeconds, c.Duration.Seconds()),
 		qualDistance:  qualifierDistance(track.Title, c.Title),
 		artistMatch:   artistMatchesCandidate(track.Artist, c),
-		uploader:      uploader,
+		channelClass:  channelClass,
 		featMatch:     featureMatch(track.Title, c.Title),
 		explicitFits:  c.Explicit == core.PrefersExplicit(track.CatalogExplicit),
 		candidate:     c,
@@ -133,16 +139,19 @@ func bracketedName(inner string) string {
 	return strings.Join(music.StripVersionPhrases(tokens), " ")
 }
 
-func metadataRank(c core.AudioCandidate, uploader string, expectedLength float64, maxViews int64) float64 {
-	channel := channelScore(uploader, c.Channel)
-	category := categoryScore(c.Categories)
-	length := durationScore(expectedLength, c.Duration.Seconds())
-	views := viewScore(c.ViewCount, maxViews)
-	return channelWeight*channel + lengthWeight*length + categoryWeight*category + viewsWeight*views
+type metadataSignals struct {
+	channel  float64
+	length   float64
+	category float64
+	views    float64
 }
 
-func channelScore(uploader, channel string) float64 {
-	if uploader == ChannelTopic || uploader == ChannelArtist {
+func (s metadataSignals) rank() float64 {
+	return channelWeight*s.channel + lengthWeight*s.length + categoryWeight*s.category + viewsWeight*s.views
+}
+
+func channelScore(channelClass, channel string) float64 {
+	if channelClass == ChannelTopic || channelClass == ChannelArtist {
 		return 1.0
 	}
 	if strings.Contains(strings.ToLower(channel), "vevo") {

@@ -12,6 +12,21 @@ import (
 	"log/slog"
 )
 
+type replacement struct {
+	track *core.TrackSnapshot
+	gate  matching.ReplacementGate
+	retry retryPolicy
+	kind  core.JobKind
+}
+
+func replaceOnRequest(track *core.TrackSnapshot) replacement {
+	return replacement{track: track, retry: WillRetry, kind: core.JobKindReplace}
+}
+
+func replaceIfBetter(track *core.TrackSnapshot, gate matching.ReplacementGate) replacement {
+	return replacement{track: track, gate: gate, retry: neverRetry, kind: core.JobKindUpgrade}
+}
+
 type ReplaceService struct {
 	*pipeline
 }
@@ -27,14 +42,14 @@ func (s *ReplaceService) ExecuteReplace(ctx context.Context, job core.Acquisitio
 	if err != nil || !found {
 		return err
 	}
-	_, err = s.replaceLoaded(ctx, job, track, matching.ReplacementGate{}, WillRetry, core.JobKindReplace)
+	_, err = s.replaceLoaded(ctx, job, replaceOnRequest(track))
 	return err
 }
 
 func (s *ReplaceService) ReplaceGated(ctx context.Context, job core.AcquisitionJob, track *core.TrackSnapshot, gate matching.ReplacementGate) (ReplaceAttempt, error) {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
-	ac, err := s.forUpgradeSweep().replaceLoaded(ctx, job, track, gate, neverRetry, core.JobKindUpgrade)
+	ac, err := s.forUpgradeSweep().replaceLoaded(ctx, job, replaceIfBetter(track, gate))
 	return attemptOf(ac, err), err
 }
 
@@ -60,24 +75,25 @@ func attemptOf(ac *AcquisitionContext, err error) ReplaceAttempt {
 	return attempt
 }
 
-func (s *ReplaceService) replaceLoaded(ctx context.Context, job core.AcquisitionJob, track *core.TrackSnapshot, gate matching.ReplacementGate, retry retryPolicy, kind core.JobKind) (*AcquisitionContext, error) {
+func (s *ReplaceService) replaceLoaded(ctx context.Context, job core.AcquisitionJob, r replacement) (*AcquisitionContext, error) {
+	track := r.track
 	trackId := track.ID
 	job.TrackID = trackId
-	ac := s.startAcquisition(ctx, job, track, kind)
-	ac.Replace.Gate = gate
+	ac := s.startAcquisition(ctx, job, track, r.kind)
+	ac.Replace.Gate = r.gate
 	ac.Replace.StoredKnownWrong = storedFileKnownWrong(s.evidence, track)
 	defer s.observe(ac)
 	defer CleanupTemp(ctx, s.workspace, ac)
-	if err := s.noteUpgradeFacts(kind, track, ac); err != nil {
-		return ac, s.outcomes().settleReplace(ctx, err, retry, ac)
+	if err := s.noteUpgradeFacts(r.kind, track, ac); err != nil {
+		return ac, s.outcomes().settleReplace(ctx, err, r.retry, ac)
 	}
 	if err := configureReplaceExclusion(ctx, ac, track, trackId); err != nil {
-		return ac, s.outcomes().settleReplace(ctx, err, retry, ac)
+		return ac, s.outcomes().settleReplace(ctx, err, r.retry, ac)
 	}
 	s.storedFiles.fingerprint(ctx, ac, track)
 	s.rejections.loadPrior(ctx, trackId, ac)
 	if err := s.runAcquisition(ctx, ac); err != nil {
-		return ac, s.outcomes().settleReplace(ctx, err, retry, ac)
+		return ac, s.outcomes().settleReplace(ctx, err, r.retry, ac)
 	}
 	s.superseded.release(ctx, job.UserID, trackId, ac)
 	return ac, nil

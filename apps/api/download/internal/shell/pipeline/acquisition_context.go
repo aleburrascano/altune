@@ -105,7 +105,7 @@ func (ac *AcquisitionContext) buildEvidence(candidate core.AudioCandidate, verif
 		Verdict:              string(verified.verdict.Kind),
 		AcoustIDScore:        verified.verdict.Score,
 		DurationDeltaSeconds: delta,
-		Channel:              matching.UploaderOf(ac.Track.Artist, candidate),
+		Channel:              matching.ChannelClassOf(ac.Track.Artist, candidate),
 		Qualifiers:           qualifiers,
 		Resolved:             candidate.IsResolved(),
 		SourceTitle:          candidate.Title,
@@ -270,12 +270,14 @@ func (ac *AcquisitionContext) StoredLength() music.TrackLength {
 	return ac.Selected.Duration
 }
 
-func (ac *AcquisitionContext) recordRejection(url, title string, source core.SourceName, stage RejectionStage, reason string) {
-	ac.appendRejection(RejectionEntry{URL: url, Title: title, Source: source, Stage: stage, Reason: reason})
+func (ac *AcquisitionContext) recordRejection(c core.AudioCandidate, stage RejectionStage, reason string) {
+	ac.appendRejection(rejectionOf(c, stage, reason))
 }
 
-func (ac *AcquisitionContext) recordUnmeasuredRejection(url, title string, source core.SourceName, stage RejectionStage, reason string) {
-	ac.appendRejection(RejectionEntry{URL: url, Title: title, Source: source, Stage: stage, Reason: reason, Unmeasured: true})
+func (ac *AcquisitionContext) recordUnmeasuredRejection(c core.AudioCandidate, stage RejectionStage, reason string) {
+	rejection := rejectionOf(c, stage, reason)
+	rejection.Unmeasured = true
+	ac.appendRejection(rejection)
 }
 
 func (ac *AcquisitionContext) appendRejection(r RejectionEntry) {

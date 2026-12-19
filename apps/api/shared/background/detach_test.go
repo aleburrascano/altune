@@ -3,6 +3,7 @@ package background_test
 import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
@@ -50,6 +51,26 @@ func TestDetach_DeadlineIsTheBudgetNotTheRequests(t *testing.T) {
 	deadline, ok := detached.Deadline()
 	if !ok || deadline.Before(before.Add(59*time.Minute)) {
 		t.Errorf("deadline = %v (set %v), want about an hour from now", deadline, ok)
+	}
+}
+
+func TestDetachWith_EndsWhenTheClockItWasGivenReachesTheBudget(t *testing.T) {
+	manual := clocktest.NewManual(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
+	request, cancelRequest := context.WithCancel(logging.ContextWithCorrelationID(t.Context(), "corr-detach-3"))
+	detached, cancel := background.DetachWith(request, manual.Timeout(), time.Minute)
+	defer cancel()
+
+	cancelRequest()
+	if err := detached.Err(); err != nil {
+		t.Fatalf("detached ctx err = %v after the request ended, want nil", err)
+	}
+	manual.Advance(time.Minute)
+
+	if !errors.Is(detached.Err(), context.DeadlineExceeded) {
+		t.Errorf("err = %v at the budget, want DeadlineExceeded", detached.Err())
+	}
+	if got := logging.CorrelationIDFromContext(detached); got != "corr-detach-3" {
+		t.Errorf("corr id = %q, want the request's", got)
 	}
 }
 

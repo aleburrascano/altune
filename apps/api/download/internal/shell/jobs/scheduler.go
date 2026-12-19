@@ -97,6 +97,7 @@ type SchedulerPorts struct {
 	FingerprintVerified func() bool
 	Timer               clock.TimerFunc
 	Ticker              clock.TickerFunc
+	Timeout             clock.TimeoutFunc
 	Unit                random.Unit
 	Verification        core.Verification
 }
@@ -112,6 +113,7 @@ func (p SchedulerPorts) validate(owner string) error {
 		pipeline.MissingPort(owner, "FingerprintVerified", p.FingerprintVerified),
 		pipeline.MissingPort(owner, "Timer", p.Timer),
 		pipeline.MissingPort(owner, "Ticker", p.Ticker),
+		pipeline.MissingPort(owner, "Timeout", p.Timeout),
 		pipeline.MissingPort(owner, "Unit", p.Unit),
 	)
 }
@@ -165,7 +167,7 @@ func newSchedulerParts(svc acquirer, now clock.Func, wiring SchedulerPorts, timi
 	}
 	p.gate.paused.Store(paused)
 	p.queue = wiring.Queue(p.wake, now)
-	p.finisher = newJobFinisher(p.queue, p.pending, p.log, svc, wiring.Outcomes, wiring.Unit)
+	p.finisher = newJobFinisher(p.queue, p.pending, p.log, svc, wiring.Outcomes, wiring.Unit, wiring.Timeout)
 	p.runner = &jobRunner{
 		svc:               svc,
 		events:            wiring.Events,
@@ -174,6 +176,7 @@ func newSchedulerParts(svc acquirer, now clock.Func, wiring SchedulerPorts, timi
 		finisher:          p.finisher,
 		upgrades:          wiring.Upgrades,
 		ticker:            wiring.Ticker,
+		timeout:           wiring.Timeout,
 		now:               now,
 		heartbeatInterval: timings.heartbeatInterval,
 		leaseDuration:     timings.leaseDuration,
@@ -214,6 +217,7 @@ func (p schedulerParts) scheduler(wiring SchedulerPorts, workers int, cancel con
 			Finisher:    p.finisher,
 			Runners:     p.runners,
 			DrainBudget: drainBudget,
+			Timeout:     wiring.Timeout,
 		}),
 		queue:    p.queue,
 		gate:     p.gate,

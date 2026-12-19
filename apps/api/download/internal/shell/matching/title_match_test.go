@@ -8,7 +8,7 @@ import (
 func artTrack(id, title, album string, length float64, explicit bool, artists ...string) matching.TitleCandidate {
 	return matching.TitleCandidate{
 		URL: "https://music.youtube.com/watch?v=" + id, Kind: matching.TitleArtTrack,
-		Title: title, Artists: artists, Album: album, Length: length, Explicit: explicit,
+		Title: title, Artists: artists, Album: album, LengthSeconds: length, Explicit: explicit,
 	}
 }
 
@@ -58,7 +58,7 @@ func realLibraryCases() map[string]realCase {
 			results: []matching.TitleCandidate{artTrack("a", "More Than a Feeling", "Boston", 286, false, "Boston")},
 		},
 		"JACKIE BROWN: the catalog's 169 s rules out the 3:11 art track": {
-			target:  matching.TitleTarget{Title: "JACKIE BROWN", Artist: "Brent Faiyaz", Album: "WASTELAND", Length: 169},
+			target:  matching.TitleTarget{Title: "JACKIE BROWN", Artist: "Brent Faiyaz", Album: "WASTELAND", LengthSeconds: 169},
 			results: []matching.TitleCandidate{artTrack("a", "JACKIE BROWN", "WASTELAND", 191, true, "Brent Faiyaz")},
 		},
 		"Nonstop: explicit over clean when both match, same cut as the current file": {
@@ -126,7 +126,7 @@ func TestEvaluate_AnUnknownAlbumIsNotAnotherAlbum(t *testing.T) {
 
 func TestEvaluate_UploadsNeedAFingerprintMatch(t *testing.T) {
 	d := matching.EvaluateTitle(matching.TitleTarget{Title: "Nonstop", Artist: "Drake"},
-		matching.TitleCandidate{Kind: matching.TitleUpload, Title: "Nonstop", Artists: []string{"Drake"}, Length: 273})
+		matching.TitleCandidate{Kind: matching.TitleUpload, Title: "Nonstop", Artists: []string{"Drake"}, LengthSeconds: 273})
 	if d.Outcome != matching.TitleVerify {
 		t.Errorf("decision = %+v, want verify", d)
 	}
@@ -152,20 +152,20 @@ func TestEvaluate_RejectsWithTheReason(t *testing.T) {
 		},
 		{
 			"another version",
-			matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", Length: 191},
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "Finesse (Remix)", Artists: []string{"Bruno Mars", "Cardi B"}, Length: 218},
+			matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", LengthSeconds: 191},
+			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "Finesse (Remix)", Artists: []string{"Bruno Mars", "Cardi B"}, LengthSeconds: 218},
 			"different version: want none, got remix",
 		},
 		{
 			"catalog length disagrees",
-			matching.TitleTarget{Title: "I Ran (So Far Away)", Artist: "A Flock of Seagulls", Length: 238},
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "I Ran (So Far Away)", Artists: []string{"A Flock of Seagulls"}, Length: 305},
+			matching.TitleTarget{Title: "I Ran (So Far Away)", Artist: "A Flock of Seagulls", LengthSeconds: 238},
+			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "I Ran (So Far Away)", Artists: []string{"A Flock of Seagulls"}, LengthSeconds: 305},
 			"length disagrees with the catalog length",
 		},
 		{
 			"no catalog length and another album",
 			matching.TitleTarget{Title: "More Than a Feeling", Artist: "Boston", Album: "Greatest Hits"},
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "More Than a Feeling", Artists: []string{"Boston"}, Album: "Boston", Length: 286},
+			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "More Than a Feeling", Artists: []string{"Boston"}, Album: "Boston", LengthSeconds: 286},
 			"no catalog length and another album: cannot confirm the cut",
 		},
 	}
@@ -179,7 +179,7 @@ func TestEvaluate_RejectsWithTheReason(t *testing.T) {
 }
 
 func TestEvaluate_LengthAgreesOnTheAuthoritativeWindow(t *testing.T) {
-	target := matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", Length: 200}
+	target := matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", LengthSeconds: 200}
 	tests := []struct {
 		name   string
 		length float64

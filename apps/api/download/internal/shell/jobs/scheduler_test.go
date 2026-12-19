@@ -122,13 +122,22 @@ func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t 
 	ledger.Seed(track)
 	source := downloadtest.NewBlockingSource()
 	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(10*time.Millisecond))
+	const drainBudget = time.Minute
+	manual := clocktest.NewManual(clock.Now())
+	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(drainBudget), withTestTimeout(manual.Timeout()))
 	if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
 	<-source.Searching
 
-	scheduler.Shutdown(timingtest.CleanupContext(t))
+	down := make(chan struct{})
+	go func() {
+		defer close(down)
+		scheduler.Shutdown(timingtest.CleanupContext(t))
+	}()
+	manual.BlockUntil(t, 1)
+	manual.Advance(drainBudget)
+	<-down
 
 	settled := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if settled.Status != core.TrackPending {
@@ -3411,6 +3420,7 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingPort(t *testing.T) {
 		"FingerprintVerified": func(p *jobs.SchedulerPorts) { p.FingerprintVerified = nil },
 		"Timer":               func(p *jobs.SchedulerPorts) { p.Timer = nil },
 		"Ticker":              func(p *jobs.SchedulerPorts) { p.Ticker = nil },
+		"Timeout":             func(p *jobs.SchedulerPorts) { p.Timeout = nil },
 		"Unit":                func(p *jobs.SchedulerPorts) { p.Unit = nil },
 	}
 	for field, drop := range cases {

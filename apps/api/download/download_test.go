@@ -82,6 +82,7 @@ func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) downlo
 		Now:               clock.Now,
 		Sleep:             clock.Sleep,
 		NewTimer:          clock.NewTimer,
+		NewTimeout:        clock.NewTimeout,
 		NewTicker:         clock.NewTicker,
 		Random:            random.Real,
 	}
@@ -113,19 +114,20 @@ func TestNew_RefusesAMissingTransport(t *testing.T) {
 
 func TestNew_RefusesAMissingCollaboratorInsteadOfPanickingLater(t *testing.T) {
 	cases := map[string]func(*download.Deps){
-		"events":      func(d *download.Deps) { d.Events = nil },
-		"client":      func(d *download.Deps) { d.NewClient = nil },
-		"library":     func(d *download.Deps) { d.Library = nil },
-		"orphans":     func(d *download.Deps) { d.Orphans = nil },
-		"stored":      func(d *download.Deps) { d.StoredAudio = nil },
-		"resolver":    func(d *download.Deps) { d.RecordingResolver = nil },
-		"lookup":      func(d *download.Deps) { d.RecordingLookup = nil },
-		"rerecording": func(d *download.Deps) { d.Rerecordings = nil },
-		"clock":       func(d *download.Deps) { d.Now = nil },
-		"sleeper":     func(d *download.Deps) { d.Sleep = nil },
-		"timer":       func(d *download.Deps) { d.NewTimer = nil },
-		"ticker":      func(d *download.Deps) { d.NewTicker = nil },
-		"random":      func(d *download.Deps) { d.Random = nil },
+		"events":        func(d *download.Deps) { d.Events = nil },
+		"client":        func(d *download.Deps) { d.NewClient = nil },
+		"library":       func(d *download.Deps) { d.Library = nil },
+		"orphans":       func(d *download.Deps) { d.Orphans = nil },
+		"stored":        func(d *download.Deps) { d.StoredAudio = nil },
+		"resolver":      func(d *download.Deps) { d.RecordingResolver = nil },
+		"lookup":        func(d *download.Deps) { d.RecordingLookup = nil },
+		"rerecording":   func(d *download.Deps) { d.Rerecordings = nil },
+		"clock":         func(d *download.Deps) { d.Now = nil },
+		"sleeper":       func(d *download.Deps) { d.Sleep = nil },
+		"timeout clock": func(d *download.Deps) { d.NewTimeout = nil },
+		"timer":         func(d *download.Deps) { d.NewTimer = nil },
+		"ticker":        func(d *download.Deps) { d.NewTicker = nil },
+		"random":        func(d *download.Deps) { d.Random = nil },
 	}
 	for name, drop := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -57,7 +57,7 @@ func TestHandleRetryAcquisition_CooldownRetryAfterIsTimeLeft(t *testing.T) {
 	repo.Seed(track)
 	manual := clocktest.NewManual(clock.Now())
 	store := memory.MustNewCooldownStore(manual.Func())
-	h := handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store))
+	h := handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store, clock.NewTimeout))
 	router := chi.NewRouter()
 	router.Use(signedInAs(retryTestUserId))
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
@@ -222,7 +222,7 @@ func (s *reacquireFakeScheduler) ScheduleReplace(_ context.Context, _ ids.UserId
 }
 
 func buildReacquireRouter(trackRepo *memory.Ledger, scheduler *reacquireFakeScheduler) chi.Router {
-	h := handler.NewReacquireHandler(trackRepo, scheduler, jobs.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now)))
+	h := handler.NewReacquireHandler(trackRepo, scheduler, jobs.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout))
 	r := chi.NewRouter()
 	r.Use(signedInAs(reacquireTestUserId))
 	r.Post("/tracks/{trackId}/reacquire", h.HandleReacquire)
@@ -403,7 +403,7 @@ func TestHandleRetryAcquisition_TheSchedulerSeesTheRequestsCorrelationID(t *test
 	repo := memory.NewLedger()
 	repo.Seed(track)
 	scheduler := &retryFakeScheduler{}
-	h := handler.NewRetryHandler(repo, scheduler, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now)))
+	h := handler.NewRetryHandler(repo, scheduler, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout))
 	router := chi.NewRouter()
 	router.Use(httpserver.CorrelationID, signedInAs(retryTestUserId))
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
@@ -440,7 +440,7 @@ func retryAssertStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
 }
 
 func buildRetryRouter(trackRepo *memory.Ledger, scheduler *retryFakeScheduler) chi.Router {
-	h := handler.NewRetryHandler(trackRepo, scheduler, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now)))
+	h := handler.NewRetryHandler(trackRepo, scheduler, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout))
 	r := chi.NewRouter()
 	r.Use(signedInAs(retryTestUserId))
 	r.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
@@ -456,7 +456,7 @@ func (unreachableLedger) Get(context.Context, ids.TrackId, ids.UserId) (*core.Tr
 func TestHandleRetryAcquisition_ALedgerFailureIsA500AndSchedulesNothing(t *testing.T) {
 	track := failedTrack(retryTestUserId)
 	scheduler := &retryFakeScheduler{}
-	h := handler.NewRetryHandler(unreachableLedger{memory.NewLedger(track)}, scheduler, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now)))
+	h := handler.NewRetryHandler(unreachableLedger{memory.NewLedger(track)}, scheduler, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout))
 	router := chi.NewRouter()
 	router.Use(signedInAs(retryTestUserId))
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
@@ -558,7 +558,7 @@ func ownedRoutes() []ownedRoute {
 				scheduler := &retryFakeScheduler{}
 				r := chi.NewRouter()
 				r.Use(signedInAs(as))
-				r.Post("/tracks/{trackId}/retry", handler.NewRetryHandler(ledger, scheduler, jobs.NewRetryAdmission(cooldowns)).HandleRetryAcquisition)
+				r.Post("/tracks/{trackId}/retry", handler.NewRetryHandler(ledger, scheduler, jobs.NewRetryAdmission(cooldowns, clock.NewTimeout)).HandleRetryAcquisition)
 				return r, func() int { return len(scheduler.scheduled) }
 			},
 		},
@@ -570,7 +570,7 @@ func ownedRoutes() []ownedRoute {
 				scheduler := &reacquireFakeScheduler{}
 				r := chi.NewRouter()
 				r.Use(signedInAs(as))
-				r.Post("/tracks/{trackId}/reacquire", handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(cooldowns)).HandleReacquire)
+				r.Post("/tracks/{trackId}/reacquire", handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(cooldowns, clock.NewTimeout)).HandleReacquire)
 				return r, func() int { return len(scheduler.replaced) }
 			},
 		},
@@ -668,7 +668,7 @@ func logRecords(t *testing.T, out *logging.Capture) []map[string]any {
 func TestHandleRetryAcquisition_ALedgerFailureIsLoggedOnceByTheBoundaryWithTheTrack(t *testing.T) {
 	out := captureDefaultLog(t)
 	track := failedTrack(retryTestUserId)
-	h := handler.NewRetryHandler(unreachableLedger{memory.NewLedger(track)}, &retryFakeScheduler{}, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now)))
+	h := handler.NewRetryHandler(unreachableLedger{memory.NewLedger(track)}, &retryFakeScheduler{}, jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout))
 	router := chi.NewRouter()
 	router.Use(signedInAs(retryTestUserId))
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)

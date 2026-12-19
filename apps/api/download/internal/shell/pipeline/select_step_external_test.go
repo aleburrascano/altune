@@ -52,9 +52,7 @@ func TestSelect_RanksArtTracksByTheResolvedLengthWhenTheTrackHasNone(t *testing.
 		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Phone (Interlude)", Artist: "SLAYR", Album: "Phone", Status: core.TrackPending,
 	}
-	svc := pipeline.MustNewAcquireTrackAudioService(&pendingLedger{track: track}, pipeline.NewSourceRegistry(source), storedAudio{},
-		scratchfiles.New(),
-		resolving(&resolver{identity: core.ResolvedRecording{Duration: music.KnownTrackLength(128)}}, downloadtest.VerificationPorts()), noStages(), pipeline.DefaultAcquireSettings())
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: &pendingLedger{track: track}, Sources: pipeline.NewSourceRegistry(source), AudioStore: storedAudio{}, Workspace: scratchfiles.New(), Verification: resolving(&resolver{identity: core.ResolvedRecording{Duration: music.KnownTrackLength(128)}}, downloadtest.VerificationPorts()), Stages: noStages()}, pipeline.DefaultAcquireSettings())
 
 	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

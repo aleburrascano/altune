@@ -45,6 +45,7 @@ type DownloadStepDeps struct {
 	Skips      ports.VerifySkipRecorder
 	Limit      *ConcurrencyLimit
 	Now        clock.Func
+	Timeout    clock.TimeoutFunc
 }
 
 func NewDownloadStep(d DownloadStepDeps, settings DownloadSettings) (*DownloadStep, error) {
@@ -58,6 +59,7 @@ func NewDownloadStep(d DownloadStepDeps, settings DownloadSettings) (*DownloadSt
 		MissingPort(owner, "skip recorder", d.Skips),
 		MissingPort(owner, "download limit", d.Limit),
 		MissingPort(owner, "clock", d.Now),
+		MissingPort(owner, "timeout clock", d.Timeout),
 		requireWorkspace(owner, d.Workspace),
 	); err != nil {
 		return nil, err
@@ -68,8 +70,8 @@ func NewDownloadStep(d DownloadStepDeps, settings DownloadSettings) (*DownloadSt
 func buildDownloadStep(d DownloadStepDeps, settings DownloadSettings) *DownloadStep {
 	return &DownloadStep{
 		identityCheck: identityCheck{
-			fetcher: d.Fetcher, workspace: d.Workspace, identifier: d.Identifier, recordingLookup: d.Lookup, now: d.Now,
-			factsCache: newRecordingFactsCache(d.Now), limiter: d.Limit, skips: d.Skips,
+			fetcher: d.Fetcher, workspace: d.Workspace, identifier: d.Identifier, recordingLookup: d.Lookup, now: d.Now, timeout: d.Timeout,
+			factsCache: newRecordingFactsCache(d.Now, d.Timeout), limiter: d.Limit, skips: d.Skips,
 			candidateTimeout: settings.CandidateTimeout, cuts: settings.Cuts,
 		},
 		prober: d.Prober, width: settings.VerifyWidth, floor: settings.ConfidenceFloor,
@@ -79,10 +81,10 @@ func buildDownloadStep(d DownloadStepDeps, settings DownloadSettings) *DownloadS
 func (s *DownloadStep) Name() StepName { return StepNameDownload }
 
 func (s *DownloadStep) Execute(ctx context.Context, ac *AcquisitionContext, _ AfterSelect) (afterDownload, error) {
-	return (&attemptWindows{step: s}).executeWindowed(ctx, ac)
+	return newAttemptWindows(s, ac).run(ctx)
 }
 
-func (s *DownloadStep) settle(ctx context.Context, ac *AcquisitionContext, holds *holdBook, errs *downloadErrors) (afterDownload, error) {
+func (s *DownloadStep) acceptHeld(ctx context.Context, ac *AcquisitionContext, holds *heldAttempts, errs *downloadErrors) (afterDownload, error) {
 	if muxed, ok := holds.takeMuxed(); ok {
 		return muxed.keep(ctx, ac), nil
 	}
@@ -103,8 +105,7 @@ func (s *DownloadStep) settle(ctx context.Context, ac *AcquisitionContext, holds
 
 func (s *DownloadStep) runAttempt(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	tmpDir string,
 ) (result attempt) {
 	defer func() {
@@ -112,44 +113,42 @@ func (s *DownloadStep) runAttempt(
 			removeScratch(ctx, s.workspace, tmpDir)
 		}
 	}()
-	result = s.attemptAudio(ctx, ac, candidate, tmpDir)
-	result.candidate = candidate
+	result = s.attemptAudio(ctx, t, tmpDir)
+	result.candidate = t.candidate
 	result.tmpDir = tmpDir
 	return result
 }
 
 func (s *DownloadStep) attemptAudio(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	tmpDir string,
 ) attempt {
-	prior, rejection := s.previewIdentification(ctx, ac, candidate)
+	prior, rejection := s.previewIdentification(ctx, t)
 	if rejection != nil {
 		return attempt{rejection: rejection}
 	}
 
-	fetched, rejection := s.fetchFull(ctx, ac, candidate, tmpDir)
+	fetched, rejection := s.fetchFull(ctx, t, tmpDir)
 	if rejection != nil {
 		return attempt{rejection: rejection}
 	}
 
-	verified, rejection := s.verify(ctx, ac, candidate, fetched.Path, prior)
+	verified, rejection := s.verify(ctx, t, fetched.Path, prior)
 	if rejection != nil {
 		return attempt{filePath: fetched.Path, verified: verified, rejection: rejection}
 	}
-	result := judgeAttempt(ac, candidate, fetched.Path, verified)
+	result := judgeAttempt(t, fetched.Path, verified)
 	result.format = fetched.Format
 	return result
 }
 
 func (s *DownloadStep) fetchFull(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	tmpDir string,
 ) (core.FetchedAudio, *downloadRejection) {
-	_, queued := startStage(ctx, ac, s.now, "download.queue")
+	_, queued := startStage(ctx, t.ac, s.now, "download.queue")
 	if err := s.limiter.Acquire(ctx); err != nil {
 		queued(err)
 		return core.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: err}
@@ -157,51 +156,50 @@ func (s *DownloadStep) fetchFull(
 	defer s.limiter.Release()
 	queued(nil)
 
-	fetchCtx, cancel := context.WithTimeout(ctx, s.candidateTimeout)
+	fetchCtx, cancel := s.timeout(ctx, s.candidateTimeout, nil)
 	defer cancel()
-	fetchCtx, fetchDone := startStage(fetchCtx, ac, s.now, "download.full")
-	fetched, err := s.fetcher.Fetch(fetchCtx, candidate, tmpDir)
+	fetchCtx, fetchDone := startStage(fetchCtx, t.ac, s.now, "download.full")
+	fetched, err := s.fetcher.Fetch(fetchCtx, t.candidate, tmpDir)
 	fetchDone(err)
 	if err != nil {
-		err = candidateTimedOut(ctx, fetchCtx, candidate, err)
-		return core.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateError(candidate, err)}
+		err = candidateTimedOut(ctx, fetchCtx, t.candidate, err)
+		return core.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateError(t.candidate, err)}
 	}
 	if fetched.Path == "" {
-		return core.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateError(candidate, errFetchedNoFile)}
+		return core.FetchedAudio{}, &downloadRejection{stage: RejectDownload, reason: "download failed", err: candidateError(t.candidate, errFetchedNoFile)}
 	}
 	return fetched, nil
 }
 
 func (s *DownloadStep) verify(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	filePath string,
 	prior *identification,
 ) (verificationResult, *downloadRejection) {
 	var result verificationResult
 
-	duration, probed, rejection := s.verifyDuration(ctx, ac, candidate, filePath)
+	durationVerified, probed, rejection := s.verifyDuration(ctx, t, filePath)
 	if rejection != nil {
 		return result, rejection
 	}
-	result.duration = duration
+	result.durationVerified = durationVerified
 	result.probed = probed
 
-	if rejection := s.verifyDecodable(ctx, ac, candidate, filePath); rejection != nil {
+	if rejection := s.verifyDecodable(ctx, t, filePath); rejection != nil {
 		return result, rejection
 	}
 
 	if prior != nil {
 		result.verdict = prior.verdict
-		result.identity = prior.identity
+		result.identityVerified = prior.identityVerified
 		return result, nil
 	}
-	if rejection := s.identify(ctx, ac, candidate, filePath, &result); rejection != nil {
+	if rejection := s.identify(ctx, t, filePath, &result); rejection != nil {
 		return result, rejection
 	}
 	if result.verdict.Judged.Kind == "" {
-		result.verdict.Judged = s.judgeUnfingerprinted(ac, result.probed.Seconds(), sourceOf(ac, candidate))
+		result.verdict.Judged = s.judgeUnfingerprinted(t, result.probed.Seconds())
 	}
 
 	return result, nil
@@ -209,22 +207,20 @@ func (s *DownloadStep) verify(
 
 func (s *DownloadStep) verifyDuration(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	filePath string,
 ) (bool, music.TrackLength, *downloadRejection) {
-	judge, known := ac.lengths().FileJudge(candidate)
+	judge, known := t.ac.lengths().FileJudge(t.candidate)
 	if !known {
 		s.recordSkip(core.SkipNoDuration)
 		return false, music.TrackLength{}, nil
 	}
-	return s.probeDuration(ctx, ac, candidate, filePath, judge)
+	return s.probeDuration(ctx, t, filePath, judge)
 }
 
 func (s *DownloadStep) probeDuration(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	filePath string,
 	judge matching.FileJudge,
 ) (bool, music.TrackLength, *downloadRejection) {
@@ -234,28 +230,27 @@ func (s *DownloadStep) probeDuration(
 		return false, music.TrackLength{}, nil
 	case err != nil:
 		slog.WarnContext(ctx, "acquisition.probe_failed_accepting",
-			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyURL, candidate.URL, logging.KeySource, candidate.Source,
+			logging.KeyTrackID, t.ac.Track.ID.String(), logging.KeyURL, t.candidate.URL, logging.KeySource, t.candidate.Source,
 			"probed_seconds", probed.Seconds(), logging.KeyError, redact.LogError(err))
 		s.recordSkip(core.SkipProbeFailed)
 		return false, music.TrackLength{}, nil
 	}
 	if acceptable, held := judge.Judge(probed); !acceptable {
-		return false, music.TrackLength{}, durationRejection(ctx, ac, candidate, probed, held)
+		return false, music.TrackLength{}, durationRejection(ctx, t, probed, held)
 	}
 	return true, probed, nil
 }
 
 func (s *DownloadStep) verifyDecodable(
 	ctx context.Context,
-	ac *AcquisitionContext,
-	candidate core.AudioCandidate,
+	t trial,
 	filePath string,
 ) *downloadRejection {
 	err := s.prober.ValidateDecodable(ctx, filePath)
 	if err == nil {
 		return nil
 	}
-	return decodeRejection(ctx, ac, candidate, err)
+	return decodeRejection(ctx, t, err)
 }
 
 func (s *DownloadStep) Rollback(ctx context.Context, ac *AcquisitionContext) error {

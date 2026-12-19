@@ -96,8 +96,7 @@ func inPlaceChecker(w inPlaceWiring) *pipeline.InPlaceChecker {
 	if w.lookup != nil {
 		wiring.RecordingLookup = w.lookup
 	}
-	return pipeline.NewInPlaceChecker(pipeline.MustNewAcquireTrackAudioService(memory.NewLedger(), pipeline.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), wiring, noStages(readingStoredFrom(storedAudio{})),
-		tweakedAcquireSettings([]acquireTweak{withTestProvenMax(w.provenCut)})))
+	return pipeline.NewInPlaceChecker(pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), AudioStore: storedAudio{}, Workspace: scratchfiles.New(), Verification: wiring, Stages: noStages(readingStoredFrom(storedAudio{}))}, tweakedAcquireSettings([]acquireTweak{withTestProvenMax(w.provenCut)})))
 }
 
 func inPlaceTrack() *core.TrackSnapshot {
@@ -368,7 +367,7 @@ func TestCheckInPlace_AFailedFingerprintIsAnErrorNotAnAnswer(t *testing.T) {
 }
 
 func TestCheckInPlace_WithoutAnIdentifierOrStoredAudioReaderItSaysSo(t *testing.T) {
-	svc := pipeline.MustNewAcquireTrackAudioService(memory.NewLedger(), pipeline.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), downloadtest.VerificationPorts(), noStages(), pipeline.DefaultAcquireSettings())
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), AudioStore: storedAudio{}, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()}, pipeline.DefaultAcquireSettings())
 
 	finding, err := pipeline.NewInPlaceChecker(svc).CheckInPlace(t.Context(), inPlaceTrack())
 

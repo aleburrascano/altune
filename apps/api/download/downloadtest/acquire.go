@@ -68,7 +68,7 @@ func NewAcquisitionServices(
 	stages pipeline.StagePorts,
 	settings pipeline.AcquireSettings,
 ) *AcquisitionServices {
-	acquire := pipeline.MustNewAcquireTrackAudioService(ledger, sources, audioStore, workspace, verification, stages, settings)
+	acquire := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: audioStore, Workspace: workspace, Verification: verification, Stages: stages}, settings)
 	return &AcquisitionServices{AcquireTrackAudioService: acquire, ReplaceService: pipeline.NewReplaceService(acquire)}
 }
 
@@ -86,6 +86,7 @@ func StagePorts() pipeline.StagePorts {
 		Observer:      pipeline.NoObserver(),
 		Sleep:         clock.Sleep,
 		Now:           clock.Now,
+		Timeout:       clock.NewTimeout,
 		Unit:          random.Real,
 	}
 }

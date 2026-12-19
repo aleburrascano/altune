@@ -30,7 +30,7 @@ func TestCompare_TheCatalogPinIsJudgedAsThePinnedVideo(t *testing.T) {
 	art := finesseCandidate("art", core.KindArtTrack, 0)
 	pin := finesseCandidate("pin", core.KindCatalogPin, 0)
 
-	got := matching.CompareCandidates(finesse, &pin, 0, []core.AudioCandidate{art, pin})
+	got := matching.CompareCandidates(finesse, matching.KeptCandidate{Candidate: &pin}, []core.AudioCandidate{art, pin})
 
 	wantComparison(t, got, "pin", "pin", matching.VerdictAgree)
 	if got.Reason == "" || got.Reason == "no candidate accepted" {
@@ -41,7 +41,7 @@ func TestCompare_TheCatalogPinIsJudgedAsThePinnedVideo(t *testing.T) {
 func TestCompare_AnAbstainingJudgeIsNotADisagreement(t *testing.T) {
 	upload := finesseCandidate("https://music.youtube.com/watch?v=up", core.KindUpload, 0)
 
-	got := matching.CompareCandidates(finesse, &upload, 191, []core.AudioCandidate{upload})
+	got := matching.CompareCandidates(finesse, matching.KeptCandidate{Candidate: &upload, ProbedSeconds: 191}, []core.AudioCandidate{upload})
 
 	wantComparison(t, got, upload.URL, "", matching.VerdictJudgeAbstained)
 	if got.Reason == "" {
@@ -50,11 +50,11 @@ func TestCompare_AnAbstainingJudgeIsNotADisagreement(t *testing.T) {
 }
 
 func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
-	target := matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", Length: 300}
+	target := matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", LengthSeconds: 300}
 	kept := finesseCandidate("kept", core.KindArtTrack, 0)
 	other := finesseCandidate("other", core.KindArtTrack, 0)
 
-	got := matching.CompareCandidates(target, &kept, 191, []core.AudioCandidate{kept, other})
+	got := matching.CompareCandidates(target, matching.KeptCandidate{Candidate: &kept, ProbedSeconds: 191}, []core.AudioCandidate{kept, other})
 
 	wantComparison(t, got, "kept", "other", matching.VerdictDisagree)
 }
@@ -62,7 +62,7 @@ func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
 func TestCompare_APipelineThatKeptNothingFailed(t *testing.T) {
 	art := finesseCandidate("art", core.KindArtTrack, 0)
 
-	got := matching.CompareCandidates(finesse, nil, 0, []core.AudioCandidate{art})
+	got := matching.CompareCandidates(finesse, matching.KeptCandidate{}, []core.AudioCandidate{art})
 
 	wantComparison(t, got, "", "art", matching.VerdictPipelineFailed)
 }

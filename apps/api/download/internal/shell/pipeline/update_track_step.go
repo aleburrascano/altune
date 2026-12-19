@@ -43,7 +43,7 @@ func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, s
 	if err := ac.admitFetched(evidence.Grade); err != nil {
 		return afterUpdate{}, err
 	}
-	completion, err := completionOf(s.evidence, ac, stored.Kept, evidence)
+	completion, err := s.completionOf(ac, stored.Kept, evidence)
 	if err != nil {
 		return afterUpdate{}, err
 	}
@@ -58,8 +58,8 @@ func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, s
 	return afterUpdate{}, err
 }
 
-func completionOf(codec ports.EvidenceCodec, ac *AcquisitionContext, kept core.AudioCandidate, evidence core.AcquisitionEvidence) (core.Completion, error) {
-	raw, err := codec.Encode(evidence)
+func (s *UpdateTrackStep) completionOf(ac *AcquisitionContext, kept core.AudioCandidate, evidence core.AcquisitionEvidence) (core.Completion, error) {
+	raw, err := s.evidence.Encode(evidence)
 	if err != nil {
 		return core.Completion{}, fmt.Errorf("encode acquisition evidence: %w", err)
 	}

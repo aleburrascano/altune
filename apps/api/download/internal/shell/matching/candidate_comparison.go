@@ -20,20 +20,25 @@ type CandidateComparison struct {
 	Verdict     ComparisonVerdict
 }
 
-func CompareCandidates(target TitleTarget, kept *core.AudioCandidate, keptProbedSeconds float64, candidates []core.AudioCandidate) CandidateComparison {
+type KeptCandidate struct {
+	Candidate     *core.AudioCandidate
+	ProbedSeconds float64
+}
+
+func CompareCandidates(target TitleTarget, kept KeptCandidate, candidates []core.AudioCandidate) CandidateComparison {
 	keptURL := ""
-	if kept != nil {
-		keptURL = kept.URL
+	if kept.Candidate != nil {
+		keptURL = kept.Candidate.URL
 	}
 	judgeURL, reason := "", "no candidate accepted"
-	if best, decision, found := ChooseTitle(target, observed(candidates, keptURL, keptProbedSeconds)); found {
+	if best, decision, found := ChooseTitle(target, observed(candidates, keptURL, kept.ProbedSeconds)); found {
 		judgeURL, reason = best.URL, decision.Reason
 	}
 	return CandidateComparison{
 		PipelineURL: keptURL,
 		JudgeURL:    judgeURL,
 		Reason:      reason,
-		Verdict:     verdictOf(kept != nil, keptURL, judgeURL),
+		Verdict:     verdictOf(kept.Candidate != nil, keptURL, judgeURL),
 	}
 }
 
@@ -58,13 +63,13 @@ func observed(candidates []core.AudioCandidate, keptURL string, keptProbedSecond
 			length = keptProbedSeconds
 		}
 		out = append(out, TitleCandidate{
-			URL:      c.URL,
-			Kind:     kindOf(c.Kind),
-			Title:    c.Title,
-			Artists:  c.Artists,
-			Album:    c.Album,
-			Length:   length,
-			Explicit: c.Explicit,
+			URL:           c.URL,
+			Kind:          kindOf(c.Kind),
+			Title:         c.Title,
+			Artists:       c.Artists,
+			Album:         c.Album,
+			LengthSeconds: length,
+			Explicit:      c.Explicit,
 		})
 	}
 	return out

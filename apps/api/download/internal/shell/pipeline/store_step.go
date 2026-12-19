@@ -35,7 +35,7 @@ type StoreStep struct {
 	trackRefs   ports.AudioRefLookup
 	ownTrackID  ids.TrackId
 	attemptID   func() string
-	orphans     ports.OrphanedAudioRecorder
+	orphans     orphanQueue
 	userID      ids.UserId
 	keyPrefix   string
 	deleteTries int
@@ -51,6 +51,7 @@ type StoreStepDeps struct {
 	Orphans   ports.OrphanedAudioRecorder
 	Refs      ports.AudioRefLookup
 	Sleep     clock.Sleeper
+	Timeout   clock.TimeoutFunc
 	Unit      random.Unit
 }
 
@@ -62,6 +63,7 @@ func NewStoreStep(d StoreStepDeps, settings StoreSettings) (*StoreStep, error) {
 		MissingPort(owner, "orphan recorder", d.Orphans),
 		MissingPort(owner, "audio ref lookup", d.Refs),
 		MissingPort(owner, "sleeper", d.Sleep),
+		MissingPort(owner, "timeout clock", d.Timeout),
 		MissingPort(owner, "jitter source", d.Unit),
 		requireWorkspace(owner, d.Workspace),
 	); err != nil {
@@ -75,7 +77,7 @@ func buildStoreStep(d StoreStepDeps, settings StoreSettings) *StoreStep {
 		audioStore:  d.Store,
 		workspace:   d.Workspace,
 		prober:      d.Prober,
-		orphans:     d.Orphans,
+		orphans:     orphanQueue{recorder: d.Orphans, timeout: d.Timeout},
 		trackRefs:   d.Refs,
 		attemptID:   ids.RandomID,
 		deleteTries: rollbackDeleteTries,
@@ -127,7 +129,7 @@ func (s *StoreStep) storedFileAt(path string) core.StoredFile {
 
 func (s *StoreStep) Rollback(ctx context.Context, ac *AcquisitionContext) error {
 	if ac.rollbackHandedOver {
-		recordOrphanedAudio(ctx, s.orphans, s.userID, s.ownTrackID, ac.AudioRef)
+		s.queueOrphan(ctx, ac.AudioRef)
 		return nil
 	}
 	if s.stillServesATrack(ctx, ac) {
@@ -135,9 +137,13 @@ func (s *StoreStep) Rollback(ctx context.Context, ac *AcquisitionContext) error 
 	}
 	err := s.deleteWithRetry(ctx, ac.AudioRef)
 	if err != nil {
-		recordOrphanedAudio(ctx, s.orphans, s.userID, s.ownTrackID, ac.AudioRef)
+		s.queueOrphan(ctx, ac.AudioRef)
 	}
 	return err
+}
+
+func (s *StoreStep) queueOrphan(ctx context.Context, audioRef string) {
+	s.orphans.add(ctx, core.OrphanedAudio{AudioRef: audioRef, UserId: s.userID, TrackId: s.ownTrackID})
 }
 
 func (s *StoreStep) stillServesATrack(ctx context.Context, ac *AcquisitionContext) bool {

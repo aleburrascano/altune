@@ -84,8 +84,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 			ledger := memory.NewLedger(track)
 			ledger.FailWrites(tt.writeErr)
 			source := &reacquireSource{}
-			svc := pipeline.MustNewAcquireTrackAudioService(ledger, pipeline.NewSourceRegistry(source), tt.store,
-				scratchfiles.New(), downloadtest.VerificationPorts(), noStages(), pipeline.DefaultAcquireSettings())
+			svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: tt.store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()}, pipeline.DefaultAcquireSettings())
 
 			err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

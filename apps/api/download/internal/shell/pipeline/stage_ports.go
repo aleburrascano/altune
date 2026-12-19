@@ -21,6 +21,7 @@ type StagePorts struct {
 	Observer      func(*AcquisitionContext)
 	Sleep         clock.Sleeper
 	Now           clock.Func
+	Timeout       clock.TimeoutFunc
 	Unit          random.Unit
 }
 
@@ -40,6 +41,7 @@ func (p StagePorts) validate(owner string) error {
 		MissingPort(owner, "Observer", p.Observer),
 		MissingPort(owner, "Sleep", p.Sleep),
 		MissingPort(owner, "Now", p.Now),
+		MissingPort(owner, "Timeout", p.Timeout),
 		MissingPort(owner, "Unit", p.Unit),
 	)
 }

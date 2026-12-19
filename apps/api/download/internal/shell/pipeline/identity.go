@@ -42,7 +42,13 @@ const (
 	verdictPreview = "preview"
 )
 
-func findingOf(verdict matching.Verdict, basis string, score, bitErrorRate float64) Finding {
+type comparison struct {
+	basis        string
+	score        float64
+	bitErrorRate float64
+}
+
+func findingOf(verdict matching.Verdict, against comparison) Finding {
 	if verdict.Kind == matching.JudgedUnknown {
 		return Finding{}
 	}
@@ -50,12 +56,12 @@ func findingOf(verdict matching.Verdict, basis string, score, bitErrorRate float
 	finding := Finding{
 		Verdict:      string(kind),
 		Fingerprint:  matching.FingerprintOf(kind),
-		Basis:        basis,
-		Score:        score,
+		Basis:        against.basis,
+		Score:        against.score,
 		Lowers:       verdict.LowersStoredGrade,
-		BitErrorRate: bitErrorRate,
+		BitErrorRate: against.bitErrorRate,
 	}
-	if basis == basisPreview {
+	if against.basis == basisPreview {
 		finding.Verdict = verdictPreview
 	}
 	return finding

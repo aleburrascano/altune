@@ -14,17 +14,19 @@ import (
 const priorRejectionWindow = 30 * 24 * time.Hour
 
 type rejectionMemoryDeps struct {
-	Store ports.RejectionStore
-	Now   clock.Func
+	Store   ports.RejectionStore
+	Now     clock.Func
+	Timeout clock.TimeoutFunc
 }
 
 type rejectionMemory struct {
-	store ports.RejectionStore
-	now   clock.Func
+	store   ports.RejectionStore
+	now     clock.Func
+	timeout clock.TimeoutFunc
 }
 
 func newRejectionMemory(deps rejectionMemoryDeps) rejectionMemory {
-	return rejectionMemory{store: deps.Store, now: deps.Now}
+	return rejectionMemory{store: deps.Store, now: deps.Now, timeout: deps.Timeout}
 }
 
 func (m rejectionMemory) record(ctx context.Context, ac *AcquisitionContext) {
@@ -32,7 +34,7 @@ func (m rejectionMemory) record(ctx context.Context, ac *AcquisitionContext) {
 	if len(recs) == 0 {
 		return
 	}
-	settleCtx, cancel := settleContext(ctx)
+	settleCtx, cancel := settleContext(ctx, m.timeout)
 	defer cancel()
 	if err := m.store.Record(settleCtx, recs); err != nil {
 		slog.WarnContext(ctx, "acquisition.rejection_record_failed",

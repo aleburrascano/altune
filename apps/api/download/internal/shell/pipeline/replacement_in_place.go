@@ -93,21 +93,30 @@ func (c *inPlaceCheck) record(ctx context.Context, trackID ids.TrackId, record c
 	return c.recorder.RecordInPlace(ctx, trackID, record)
 }
 
-var ErrMissingInPlacePort = errors.New("replacement: an in-place check needs a checker, a recorder, a clock and a sleeper")
+var ErrMissingInPlacePort = errors.New("download: an in-place check needs a checker, a recorder, a clock and a sleeper")
 
 type InPlace struct {
-	check   *inPlaceCheck
-	enabled bool
+	check  *inPlaceCheck
+	chosen bool
 }
 
-func NoInPlaceCheck() InPlace { return InPlace{} }
+func NoInPlaceCheck() InPlace { return InPlace{chosen: true} }
 
-func InPlaceCheckOf(checker InPlaceProbe, recorder ports.InPlaceStore, perHour int, now clock.Func, sleep clock.Sleeper) (InPlace, error) {
-	if checker == nil || recorder == nil || now == nil || sleep == nil {
+func (i InPlace) enabled() bool { return i.check != nil }
+
+type InPlacePorts struct {
+	Checker  InPlaceProbe
+	Recorder ports.InPlaceStore
+	Now      clock.Func
+	Sleep    clock.Sleeper
+}
+
+func InPlaceCheckOf(p InPlacePorts, perHour int) (InPlace, error) {
+	if p.Checker == nil || p.Recorder == nil || p.Now == nil || p.Sleep == nil {
 		return InPlace{}, ErrMissingInPlacePort
 	}
 	every := time.Hour / time.Duration(max(perHour, 1))
-	return InPlace{check: &inPlaceCheck{checker: checker, recorder: recorder, pacer: &pacer{every: every, now: now, sleep: sleep}}, enabled: true}, nil
+	return InPlace{check: &inPlaceCheck{checker: p.Checker, recorder: p.Recorder, pacer: &pacer{every: every, now: p.Now, sleep: p.Sleep}}, chosen: true}, nil
 }
 
 func isUserUpload(track *core.TrackSnapshot) bool {
@@ -115,7 +124,7 @@ func isUserUpload(track *core.TrackSnapshot) bool {
 }
 
 func (r *inPlaceRechecker) isUnchecked(track *core.TrackSnapshot) bool {
-	return r.inPlace.enabled && r.inPlaceEvidenceOf(track.Evidence).InPlaceGeneration < core.PipelineGeneration
+	return r.inPlace.enabled() && r.inPlaceEvidenceOf(track.Evidence).InPlaceGeneration < core.PipelineGeneration
 }
 
 type inPlaceOutcome struct {

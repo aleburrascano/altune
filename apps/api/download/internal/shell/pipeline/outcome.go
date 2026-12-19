@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/background"
+	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -19,8 +20,9 @@ import (
 const settleBudget = 10 * time.Second
 
 type outcomeReporter struct {
-	ledger ports.LibraryTracks
-	events events.Publisher
+	ledger  ports.LibraryTracks
+	events  events.Publisher
+	timeout clock.TimeoutFunc
 }
 
 type retryPolicy func(job core.AcquisitionJob, err error) bool
@@ -31,39 +33,42 @@ func WillRetry(job core.AcquisitionJob, err error) bool {
 	return job.Attempt > 0 && job.Attempt < MaxAcquisitionAttempts && isTransientError(err)
 }
 
-func settleContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return background.Detach(ctx, settleBudget)
+func settleContext(ctx context.Context, timeout clock.TimeoutFunc) (context.Context, context.CancelFunc) {
+	return background.DetachWith(ctx, timeout, settleBudget)
 }
 
 func (o outcomeReporter) settleExecute(ctx context.Context, err error, ac *AcquisitionContext) error {
-	job := ac.Job
-	return o.settle(ctx, job, err, WillRetry, func(err error) error {
-		return o.reportAcquireError(ctx, job, err, ac)
-	})
+	terminal, err := settledError(ctx, ac.Job, err, WillRetry)
+	if !terminal {
+		return err
+	}
+	return o.reportAcquireError(ctx, err, ac)
 }
 
 func (o outcomeReporter) settleReplace(ctx context.Context, err error, retry retryPolicy, ac *AcquisitionContext) error {
-	job := ac.Job
-	return o.settle(ctx, job, err, retry, func(err error) error {
-		return o.reportReplaceError(ctx, job.UserID, job.TrackID, err, ac)
-	})
+	terminal, err := settledError(ctx, ac.Job, err, retry)
+	if !terminal {
+		return err
+	}
+	return o.reportReplaceError(ctx, err, ac)
 }
 
-func (o outcomeReporter) settle(ctx context.Context, job core.AcquisitionJob, err error, retry retryPolicy, reportTerminal func(error) error) error {
+func settledError(ctx context.Context, job core.AcquisitionJob, err error, retry retryPolicy) (terminal bool, settled error) {
 	timedOut := ownBudgetSpent(ctx)
 	if errors.Is(err, core.ErrLeaseLost) || (!timedOut && job.CancelledByScheduler(ctx)) {
-		return err
+		return false, err
 	}
 	err = ownTimeout(ctx, err)
 	if retry(job, err) {
-		return fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
+		return false, fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
 	}
-	return reportTerminal(err)
+	return true, err
 }
 
-func (o outcomeReporter) reportReplaceError(ctx context.Context, userId ids.UserId, trackId ids.TrackId, err error, ac *AcquisitionContext) error {
+func (o outcomeReporter) reportReplaceError(ctx context.Context, err error, ac *AcquisitionContext) error {
+	userId, trackId := ac.Job.UserID, ac.Job.TrackID
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
-	settleCtx, cancel := settleContext(ctx)
+	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
 	o.events.Publish(settleCtx, userId, events.TrackReplaceFailed{
 		TrackID: trackId.String(),
@@ -72,12 +77,12 @@ func (o outcomeReporter) reportReplaceError(ctx context.Context, userId ids.User
 	return err
 }
 
-func (o outcomeReporter) reportAcquireError(ctx context.Context, job core.AcquisitionJob, err error, ac *AcquisitionContext) error {
-	userId, trackId := job.UserID, job.TrackID
+func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *AcquisitionContext) error {
+	userId, trackId := ac.Job.UserID, ac.Job.TrackID
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
-	settleCtx, cancel := settleContext(ctx)
+	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if o.failTrack(settleCtx, job.Claim, trackId, userId, reason) == failLeaseLost {
+	if o.failTrack(settleCtx, ac.Job, reason) == failLeaseLost {
 		return errors.Join(err, core.ErrLeaseLost)
 	}
 	o.events.Publish(settleCtx, userId, events.TrackAcquisitionFailed{
@@ -107,8 +112,8 @@ func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, track
 	})
 }
 
-func (o outcomeReporter) markFailed(ctx context.Context, claim core.ClaimNumber, trackId ids.TrackId, userId ids.UserId, reason string) bool {
-	return o.failTrack(ctx, claim, trackId, userId, reason) == failPersisted
+func (o outcomeReporter) markFailed(ctx context.Context, job core.AcquisitionJob, reason string) bool {
+	return o.failTrack(ctx, job, reason) == failPersisted
 }
 
 type failResult int
@@ -120,8 +125,9 @@ const (
 	failNotPersisted
 )
 
-func (o outcomeReporter) failTrack(ctx context.Context, claim core.ClaimNumber, trackId ids.TrackId, userId ids.UserId, reason string) failResult {
-	err := o.ledger.Fail(ctx, trackId, userId, claim, reason)
+func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob, reason string) failResult {
+	trackId := job.TrackID
+	err := o.ledger.Fail(ctx, trackId, job.UserID, job.Claim, reason)
 	switch {
 	case err == nil:
 		return failPersisted
@@ -140,9 +146,9 @@ func (o outcomeReporter) failTrack(ctx context.Context, claim core.ClaimNumber, 
 }
 
 func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJob) {
-	settleCtx, cancel := settleContext(ctx)
+	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if !o.markFailed(settleCtx, job.Claim, job.TrackID, job.UserID, string(music.FailureAcquisitionRefused)) {
+	if !o.markFailed(settleCtx, job, string(music.FailureAcquisitionRefused)) {
 		return
 	}
 	o.events.Publish(settleCtx, job.UserID, events.TrackAcquisitionFailed{

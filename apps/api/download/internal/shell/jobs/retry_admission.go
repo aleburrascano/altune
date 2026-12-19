@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/background"
+	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
@@ -33,6 +34,7 @@ type cooldownGate struct {
 	store    ports.CooldownStore
 	kind     core.CooldownKind
 	cooldown time.Duration
+	timeout  clock.TimeoutFunc
 }
 
 func (g cooldownGate) run(ctx context.Context, trackID ids.TrackId, schedule func() error) error {
@@ -51,7 +53,7 @@ func (g cooldownGate) run(ctx context.Context, trackID ids.TrackId, schedule fun
 }
 
 func (g cooldownGate) release(ctx context.Context, trackID ids.TrackId, at time.Time) {
-	relCtx, cancel := background.Detach(ctx, releaseTimeout)
+	relCtx, cancel := background.DetachWith(ctx, g.timeout, releaseTimeout)
 	defer cancel()
 	if err := g.store.Release(relCtx, trackID, g.kind, at); err != nil {
 		slog.WarnContext(ctx, "acquisition: cooldown release failed", "kind", string(g.kind), logging.KeyTrackID, trackID.String(), logging.KeyError, err)
@@ -62,8 +64,8 @@ type RetryAdmission struct {
 	gate cooldownGate
 }
 
-func NewRetryAdmission(store ports.CooldownStore) *RetryAdmission {
-	return &RetryAdmission{gate: cooldownGate{store: store, kind: core.CooldownRetry, cooldown: RetryCooldown}}
+func NewRetryAdmission(store ports.CooldownStore, timeout clock.TimeoutFunc) *RetryAdmission {
+	return &RetryAdmission{gate: cooldownGate{store: store, kind: core.CooldownRetry, cooldown: RetryCooldown, timeout: timeout}}
 }
 
 func (a *RetryAdmission) Admit(ctx context.Context, track *core.TrackSnapshot, schedule func() error) error {
@@ -77,8 +79,8 @@ type ReacquireAdmission struct {
 	gate cooldownGate
 }
 
-func NewReacquireAdmission(store ports.CooldownStore) *ReacquireAdmission {
-	return &ReacquireAdmission{gate: cooldownGate{store: store, kind: core.CooldownReacquire, cooldown: ReacquireCooldown}}
+func NewReacquireAdmission(store ports.CooldownStore, timeout clock.TimeoutFunc) *ReacquireAdmission {
+	return &ReacquireAdmission{gate: cooldownGate{store: store, kind: core.CooldownReacquire, cooldown: ReacquireCooldown, timeout: timeout}}
 }
 
 func (a *ReacquireAdmission) Admit(ctx context.Context, track *core.TrackSnapshot, schedule func() error) error {

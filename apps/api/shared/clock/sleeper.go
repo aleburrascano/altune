@@ -28,6 +28,12 @@ func NewTimer(d time.Duration) (<-chan time.Time, func() bool) {
 	return timer.C, timer.Stop
 }
 
+type TimeoutFunc func(ctx context.Context, budget time.Duration, cause error) (context.Context, context.CancelFunc)
+
+func NewTimeout(ctx context.Context, budget time.Duration, cause error) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, budget, cause)
+}
+
 type TickerFunc func(d time.Duration) (ticks <-chan time.Time, stop func())
 
 func NewTicker(d time.Duration) (<-chan time.Time, func()) {

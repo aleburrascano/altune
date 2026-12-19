@@ -10,6 +10,7 @@ import (
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -2082,11 +2083,60 @@ func executeAfterOwnTimeBudget(t *testing.T, attempt int) (ledgerTrack, *downloa
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	pub := downloadtest.NewRecordingPublisher()
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(stalledSource{}), newFakeAudioStore(), withServiceEvents(pub), withTestAcquireTimeout(time.Millisecond))
+	manual := clocktest.NewManual(clock.Now())
+	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(stalledSource{}), newFakeAudioStore(), withServiceEvents(pub), withServiceTimeout(manual.Timeout()))
+	done := make(chan error, 1)
 
-	execErr := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
+	go func() {
+		done <- svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
+	}()
+	manual.BlockUntil(t, 1)
+	manual.Advance(pipeline.AcquireTimeout)
 
+	execErr := <-done
 	return storedTrack(t, ledger, track), pub, execErr
+}
+
+type stuckFailLedger struct {
+	*memory.Ledger
+	stuck chan struct{}
+}
+
+func (l stuckFailLedger) Fail(ctx context.Context, _ ids.TrackId, _ ids.UserId, _ core.ClaimNumber, _ string) error {
+	close(l.stuck)
+	<-ctx.Done()
+	return fmt.Errorf("fail track: %w", ctx.Err())
+}
+
+func TestExecute_AFailureWriteOutlivesTheJobAndEndsAtItsOwnBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const settleBudget = 10 * time.Second
+		manual := clocktest.NewManual(clock.Now())
+		ledger := stuckFailLedger{Ledger: memory.NewLedger(), stuck: make(chan struct{})}
+		track := seedTrackInRepo(t, ledger.Ledger, ids.NewUserId(ids.Real()), nil)
+		svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(stalledSource{}), newFakeAudioStore(), withServiceTimeout(manual.Timeout()))
+		jobCtx, cancelJob := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() {
+			done <- svc.Execute(jobCtx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+		}()
+		synctest.Wait()
+
+		cancelJob()
+		<-ledger.stuck
+		manual.Advance(settleBudget - time.Nanosecond)
+		synctest.Wait()
+		select {
+		case err := <-done:
+			t.Fatalf("Execute = %v before the settle budget was spent, want the write still trying", err)
+		default:
+		}
+		manual.Advance(time.Nanosecond)
+
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute = %v, want the job's own cancellation", err)
+		}
+	})
 }
 
 func TestExecute_AnExpiredOwnTimeBudgetIsRetried(t *testing.T) {
@@ -3099,10 +3149,6 @@ func withTestConfidenceFloor(floor float64) acquireTweak {
 	return func(s *pipeline.AcquireSettings) { s.ConfidenceFloor = floor }
 }
 
-func withTestAcquireTimeout(d time.Duration) acquireTweak {
-	return func(s *pipeline.AcquireSettings) { s.Timeout = d }
-}
-
 func withTestSupersededGrace(d time.Duration) acquireTweak {
 	return func(s *pipeline.AcquireSettings) { s.SupersededAudioGrace = d }
 }
@@ -3121,6 +3167,10 @@ func (discardingDeleter) Delete(context.Context, string) error { return nil }
 
 func withServiceNow(now clock.Func) portsOption {
 	return func(stages *pipeline.StagePorts, wiring *pipeline.VerificationPorts) { stages.Now = now }
+}
+
+func withServiceTimeout(timeout clock.TimeoutFunc) portsOption {
+	return func(stages *pipeline.StagePorts, wiring *pipeline.VerificationPorts) { stages.Timeout = timeout }
 }
 
 func withTestLowBitrateFloor(kbps int) acquireTweak {
@@ -3289,7 +3339,7 @@ func outageSource() findOnlySource {
 }
 
 func mustNewDownloadStep(fetcher fetcherPort, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *pipeline.ConcurrencyLimit, tweaks ...downloadTweak) *pipeline.DownloadStep {
-	step, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: workspace, Identifier: identifier, Lookup: lookup, Prober: prober, Skips: skips, Limit: limit, Now: clock.Now}, tweakedDownloadSettings(tweaks))
+	step, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(fetcher), Workspace: workspace, Identifier: identifier, Lookup: lookup, Prober: prober, Skips: skips, Limit: limit, Now: clock.Now}, tweakedDownloadSettings(tweaks))
 	if err != nil {
 		panic(err)
 	}
@@ -3311,7 +3361,7 @@ func mustNewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolde
 	for _, tweak := range tweaks {
 		tweak(&settings)
 	}
-	step, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Store: audioStore, Workspace: workspace, Prober: prober, Orphans: orphans, Refs: refs, Sleep: clock.Sleep, Unit: random.Real}, settings)
+	step, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Store: audioStore, Workspace: workspace, Prober: prober, Orphans: orphans, Refs: refs, Sleep: clock.Sleep, Unit: random.Real}, settings)
 	if err != nil {
 		panic(err)
 	}

@@ -23,6 +23,7 @@ type pipeline struct {
 	workspace       ports.ScratchFolder
 	contextObserver func(*AcquisitionContext)
 	now             clock.Func
+	timeout         clock.TimeoutFunc
 
 	acquireTimeout time.Duration
 	floorKbps      int
@@ -34,7 +35,7 @@ type pipeline struct {
 }
 
 func (s *pipeline) outcomes() outcomeReporter {
-	return outcomeReporter{ledger: s.ledger, events: s.events}
+	return outcomeReporter{ledger: s.ledger, events: s.events, timeout: s.timeout}
 }
 
 func (s *pipeline) observe(ac *AcquisitionContext) {
@@ -43,7 +44,7 @@ func (s *pipeline) observe(ac *AcquisitionContext) {
 
 func (s *pipeline) acquireBudget(ctx context.Context, job core.AcquisitionJob) (context.Context, context.CancelFunc) {
 	ctx = logging.ContextWithSubjectUser(ctx, job.UserID.String())
-	return context.WithTimeoutCause(ctx, s.acquireTimeout, errAcquireBudgetSpent)
+	return s.timeout(ctx, s.acquireTimeout, errAcquireBudgetSpent)
 }
 
 func (s *pipeline) loadTrack(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (*core.TrackSnapshot, bool, error) {

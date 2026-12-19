@@ -33,6 +33,10 @@ type RejectionEntry struct {
 	Unmeasured bool
 }
 
+func rejectionOf(c core.AudioCandidate, stage RejectionStage, reason string) RejectionEntry {
+	return RejectionEntry{URL: c.URL, Title: c.Title, Source: c.Source, Stage: stage, Reason: reason}
+}
+
 func SummarizeRejections(entries []RejectionEntry) string {
 	if len(entries) == 0 {
 		return ""

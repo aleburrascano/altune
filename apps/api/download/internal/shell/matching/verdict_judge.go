@@ -39,13 +39,13 @@ type IdentityEvidence struct {
 	MBID           core.MBID
 	MergedMBIDs    []core.MBID
 	Doubted        bool
-	CatalogLengths map[string]float64
+	CatalogSeconds map[string]float64
 	Title          string
 	Artist         string
 }
 
 func (i IdentityEvidence) hasCatalogIdentity() bool {
-	return i.MBID != "" || i.ISRC != "" || slices.ContainsFunc(slices.Collect(maps.Values(i.CatalogLengths)), func(length float64) bool { return length > 0 })
+	return i.MBID != "" || i.ISRC != "" || slices.ContainsFunc(slices.Collect(maps.Values(i.CatalogSeconds)), func(length float64) bool { return length > 0 })
 }
 
 type PreviewEvidence struct {
@@ -56,7 +56,7 @@ type PreviewEvidence struct {
 type AudioEvidence struct {
 	AcoustID            []core.AcoustIDResult
 	Preview             *PreviewEvidence
-	Length              float64
+	LengthSeconds       float64
 	RecordingFacts      map[core.MBID]core.RecordingFacts
 	RequireVersionFacts bool
 }
@@ -91,15 +91,15 @@ const (
 )
 
 type evidence struct {
-	linked      []core.LinkedRecording
-	doubted     bool
-	acoustID    acoustIDStance
-	preview     previewStance
-	tagsDiffer  bool
-	lengthFits  bool
-	lengthOuter bool
-	official    bool
-	reasons     []string
+	linked        []core.LinkedRecording
+	doubted       bool
+	acoustID      acoustIDStance
+	preview       previewStance
+	tagsDiffer    bool
+	lengthFits    bool
+	lengthOutside bool
+	official      bool
+	reasons       []string
 }
 
 func Judge(in VerdictInput, cuts Cuts) Verdict {
@@ -144,7 +144,7 @@ func (ev evidence) isFor() bool {
 
 func (ev evidence) againstCount() int {
 	count := 0
-	for _, against := range []bool{ev.acoustID == acoustIDOther, ev.preview == previewAbsent, ev.tagsDiffer, ev.lengthOuter} {
+	for _, against := range []bool{ev.acoustID == acoustIDOther, ev.preview == previewAbsent, ev.tagsDiffer, ev.lengthOutside} {
 		if against {
 			count++
 		}
@@ -153,18 +153,18 @@ func (ev evidence) againstCount() int {
 }
 
 func (ev evidence) isProven() bool {
-	if ev.lengthOuter || ev.doubted {
+	if ev.lengthOutside || ev.doubted {
 		return false
 	}
 	return ev.acoustID == acoustIDBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer)
 }
 
 func (ev evidence) demotedByLength() bool {
-	return ev.lengthOuter && !ev.doubted && (ev.acoustID == acoustIDBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer))
+	return ev.lengthOutside && !ev.doubted && (ev.acoustID == acoustIDBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer))
 }
 
 func (ev evidence) isLikely() bool {
-	isUncontradictedDuplicate := ev.acoustID == acoustIDDuplicate && ev.preview != previewAbsent && !ev.lengthOuter
+	isUncontradictedDuplicate := ev.acoustID == acoustIDDuplicate && ev.preview != previewAbsent && !ev.lengthOutside
 	return ev.acoustID == acoustIDBound || ev.preview == previewProven || ev.preview == previewLikely || isUncontradictedDuplicate
 }
 
@@ -202,7 +202,7 @@ func (ev evidence) provenance() music.DownloadProvenance {
 }
 
 func (ev *evidence) judgeAcoustID(in VerdictInput) {
-	survivors := recordingsMatchingLength(in.Audio.Length, in.Audio.AcoustID)
+	survivors := recordingsMatchingLength(in.Audio.LengthSeconds, in.Audio.AcoustID)
 	ev.linked = survivors
 	if len(survivors) == 0 {
 		ev.note("acoustid: no linked recording of the file's length")
@@ -244,7 +244,7 @@ func (a AudioEvidence) isBound(identity IdentityEvidence, recording core.LinkedR
 
 func VersionLookupCandidates(in VerdictInput) []core.MBID {
 	var candidates []core.MBID
-	survivors := recordingsMatchingLength(in.Audio.Length, in.Audio.AcoustID)
+	survivors := recordingsMatchingLength(in.Audio.LengthSeconds, in.Audio.AcoustID)
 	for _, recording := range slices.Concat(sameTitleLinks(in.Identity, survivors), survivors) {
 		if !isBoundByID(in.Identity, recording) && !slices.Contains(candidates, recording.MBID) {
 			candidates = append(candidates, recording.MBID)
@@ -361,9 +361,9 @@ func (ev *evidence) judgeTags(in VerdictInput) {
 }
 
 func (ev *evidence) judgeLength(in VerdictInput) {
-	measured := in.Audio.Length
+	measured := in.Audio.LengthSeconds
 	var known []float64
-	for _, catalog := range in.Identity.CatalogLengths {
+	for _, catalog := range in.Identity.CatalogSeconds {
 		if catalog > 0 {
 			known = append(known, catalog)
 		}
@@ -372,8 +372,8 @@ func (ev *evidence) judgeLength(in VerdictInput) {
 		return
 	}
 	ev.lengthFits = slices.ContainsFunc(known, func(catalog float64) bool { return sameRecordingSeconds(catalog, measured) })
-	ev.lengthOuter = !ev.lengthFits
-	if ev.lengthOuter {
+	ev.lengthOutside = !ev.lengthFits
+	if ev.lengthOutside {
 		ev.note("length %.0fs is outside every catalog length %v", measured, known)
 	}
 }
