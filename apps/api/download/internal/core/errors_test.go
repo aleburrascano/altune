@@ -53,6 +53,7 @@ func everyDomainError() map[string]kindedCase {
 		"ErrTrackNotFound":       {core.ErrTrackNotFound, core.KindNotFound},
 		"ErrTrackMissing":        {core.ErrTrackMissing, core.KindNotFound},
 		"ErrClaimNumberMissing":  {core.ErrClaimNumberMissing, core.KindInvalid},
+		"ErrLibraryRowRefused":   {core.ErrLibraryRowRefused, core.KindInvalid},
 		"ErrRowRefused":          {core.ErrRowRefused, core.KindInvalid},
 		"ErrNoAudioIdentifier":   {core.ErrNoAudioIdentifier, core.KindUnavailable},
 		"ErrNoAudioProber":       {core.ErrNoAudioProber, core.KindUnavailable},

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,13 +24,16 @@ func brokenConstraint(err error) (broken error, ok bool) {
 	if !errors.As(err, &pgErr) {
 		return nil, false
 	}
-	switch pgErr.Code {
-	case sqlStateForeignKeyViolation:
+	ownRow := strings.HasPrefix(pgErr.TableName, "download_")
+	switch {
+	case pgErr.Code != sqlStateForeignKeyViolation && pgErr.Code != sqlStateCheckViolation:
+		return nil, false
+	case !ownRow:
+		return core.ErrLibraryRowRefused, true
+	case pgErr.Code == sqlStateForeignKeyViolation:
 		return core.ErrTrackMissing, true
-	case sqlStateCheckViolation:
-		return core.ErrRowRefused, true
 	}
-	return nil, false
+	return core.ErrRowRefused, true
 }
 
 func storeError(op string, err error) error {
