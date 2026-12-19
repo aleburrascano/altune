@@ -75,6 +75,8 @@ struct UnreleasedListModelTests {
         await model.load()
 
         #expect(model.failure == Strings.Search.Unreleased.Unavailable.failed)
+        #expect(model.view.count == nil)
+        #expect(model.view.emptyText == nil)
     }
 
     @Test("typing sends the text as q once the person pauses, and the old list stays meanwhile")

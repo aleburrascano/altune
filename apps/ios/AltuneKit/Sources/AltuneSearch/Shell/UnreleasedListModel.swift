@@ -37,6 +37,12 @@ public final class UnreleasedListModel {
         }
     }
 
+    public var view: UnreleasedListView {
+        UnreleasedListView(
+            list: list, rows: rows, failure: failure, isAsking: isLoading, emptyText: emptyText,
+            isBudgetSpent: pendingPolls >= UnreleasedQuery.maximumPendingPolls)
+    }
+
     public var rows: [UnreleasedRowValue] {
         (list?.items ?? []).map(actions.unreleasedRow)
     }

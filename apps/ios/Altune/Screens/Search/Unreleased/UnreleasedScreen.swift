@@ -58,41 +58,33 @@ private struct UnreleasedBody: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let failure = model.failure {
+        let view = model.view
+        if let failure = view.failure {
             ErrorNotice(
                 message: failure, onRetry: { Task { await model.retry() } },
                 retryAction: .artistUnreleasedListRetry)
         }
-        if model.list == nil {
-            if model.failure == nil {
-                LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
-            }
-        } else {
-            if model.isLoading {
-                LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
-            }
-            loaded
+        if view.isLoading {
+            LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
         }
-    }
-
-    @ViewBuilder private var loaded: some View {
-        let rows = model.rows
-        Text(Strings.Library.Tracks.count(count: rows.count))
-            .textStyle(.label)
-            .foregroundStyle(palette.textSecondary)
-            .accessibilityAddTraits(.updatesFrequently)
-        if rows.isEmpty && !model.isPending {
-            MutedText(model.emptyText)
+        if let count = view.count {
+            Text(count)
+                .textStyle(.label)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityAddTraits(.updatesFrequently)
+        }
+        if let emptyText = view.emptyText {
+            MutedText(emptyText)
         }
         LazyVStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
-            ForEach(rows) { row in
+            ForEach(view.rows) { row in
                 UnreleasedRowView(row: row, actions: model.actions)
             }
         }
-        if model.isStillFinding {
+        if view.isStillFinding {
             MutedText(Strings.Search.Unreleased.List.Finding.status)
         }
-        if model.isBudgetSpent {
+        if view.isBudgetSpent {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 MutedText(Strings.Search.Unreleased.List.Slow.status)
                 ActionButton(
