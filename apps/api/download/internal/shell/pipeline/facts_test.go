@@ -282,7 +282,7 @@ func TestPipelineEvents_ARepeatedCompletionStagesEachEventOnce(t *testing.T) {
 	ledger, userId, trackId := acquireWithFormat(t, core.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
 	staged := ledger.StagedEvents()
 
-	if err := ledger.Complete(t.Context(), trackId, userId, 0, core.Completion{AudioRef: *downloadtest.CommittedTrack(t, ledger, trackId).AudioRef, Events: staged}); err != nil {
+	if err := ledger.Complete(t.Context(), core.TrackClaim{TrackID: trackId, UserID: userId}, core.Completion{AudioRef: *downloadtest.CommittedTrack(t, ledger, trackId).AudioRef, Events: staged}); err != nil {
 		t.Logf("second completion: %v", err)
 	}
 

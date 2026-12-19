@@ -234,7 +234,7 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 	store := newFakeStore(track)
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	err := ledger.Complete(t.Context(), track.ID(), userId, 0, download.Completion{
+	err := ledger.Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{
 		AudioRef:   "ref-1",
 		Duration:   trackLength(t, 215.5),
 		Provenance: music.ProvenanceVerified,
@@ -274,7 +274,7 @@ func TestCompleteWithReplaceAudioReplacesReadyTrack(t *testing.T) {
 	store := newFakeStore(track)
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	if err := ledger.Complete(t.Context(), track.ID(), userId, 0, download.Completion{AudioRef: "new-ref", ReplaceAudio: true}); err != nil {
+	if err := ledger.Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "new-ref", ReplaceAudio: true}); err != nil {
 		t.Fatal(err)
 	}
 	got := storedTrack(t, store, track.ID())
@@ -291,7 +291,7 @@ func TestCompleteOnFailedTrackIsIllegalTransition(t *testing.T) {
 	store := newFakeStore(track)
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	err := ledger.Complete(t.Context(), track.ID(), userId, 0, download.Completion{AudioRef: "ref", ReplaceAudio: true})
+	err := ledger.Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", ReplaceAudio: true})
 	if !errors.Is(err, music.ErrIllegalAcquisitionTransition) {
 		t.Fatalf("want ErrIllegalTransition, got %v", err)
 	}
@@ -328,7 +328,7 @@ func TestMissingTrackReturnsNotFound(t *testing.T) {
 	_, userId := newTrack(t, 1)
 	ledger := downloadfromlibrary.NewLibraryTracks(newFakeStore(), clock.Now, ids.Real, discardEvents())
 
-	err := ledger.Fail(t.Context(), librarytest.NewTrackId(), userId, 0, "boom")
+	err := ledger.Fail(t.Context(), download.TrackClaim{TrackID: librarytest.NewTrackId(), UserID: userId}, "boom")
 	if !errors.Is(err, download.ErrTrackNotFound) {
 		t.Fatalf("want ErrTrackNotFound, got %v", err)
 	}
@@ -344,7 +344,7 @@ func TestTrackDeletedBetweenLoadAndFencedWriteReturnsNotFound(t *testing.T) {
 	track, userId := newTrack(t, 1)
 	ledger := downloadfromlibrary.NewLibraryTracks(deletedBeforeWriteStore{newFakeStore(track)}, clock.Now, ids.Real, discardEvents())
 
-	err := ledger.Fail(t.Context(), track.ID(), userId, 0, "boom")
+	err := ledger.Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, "boom")
 	if !errors.Is(err, download.ErrTrackNotFound) {
 		t.Fatalf("want download.ErrTrackNotFound for a track deleted before the fenced write, got %v", err)
 	}
@@ -365,7 +365,7 @@ func TestFailTransition(t *testing.T) {
 	store := newFakeStore(track)
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	if err := ledger.Fail(t.Context(), track.ID(), userId, 0, "boom"); err != nil {
+	if err := ledger.Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, "boom"); err != nil {
 		t.Fatal(err)
 	}
 	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionFailed {
@@ -379,7 +379,7 @@ func TestVersionConflictIsRetried(t *testing.T) {
 	store.conflicts = 1
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	if err := ledger.Fail(t.Context(), track.ID(), userId, 0, "boom"); err != nil {
+	if err := ledger.Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, "boom"); err != nil {
 		t.Fatal(err)
 	}
 	if len(store.updates) != 2 {
@@ -396,7 +396,7 @@ func TestVersionConflictExhaustsAttempts(t *testing.T) {
 	store.conflicts = 100
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	err := ledger.Fail(t.Context(), track.ID(), userId, 0, "boom")
+	err := ledger.Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, "boom")
 	if !errors.Is(err, librarydoor.ErrTrackVersionConflict) {
 		t.Fatalf("want conflict, got %v", err)
 	}
@@ -446,7 +446,7 @@ func completeWithAudioLength(t *testing.T, catalogSeconds, audioSeconds float64)
 	track, userId := newTrack(t, 1)
 	track.SetCatalogDuration(trackLength(t, catalogSeconds))
 	store := newFakeStore(track)
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0, download.Completion{AudioRef: "ref", Duration: trackLength(t, audioSeconds)})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, audioSeconds)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -557,7 +557,7 @@ func TestCompleteDoesNotFlagATrackWithoutACatalogLength(t *testing.T) {
 	track, userId := newTrack(t, 1)
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0, download.Completion{AudioRef: "ref", Duration: trackLength(t, 137)})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 137)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,7 +576,7 @@ func TestCompleteClearsTheFlagWhenReplacementAudioMatches(t *testing.T) {
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AudioLengthMismatch = true })
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0, download.Completion{AudioRef: "new", ReplaceAudio: true, Duration: trackLength(t, 236)})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "new", ReplaceAudio: true, Duration: trackLength(t, 236)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -604,7 +604,7 @@ func TestCompletePersistsTheResolvedISRCOnlyWhenTheTrackHasNone(t *testing.T) {
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.ISRC = tt.have })
 			store := newFakeStore(track)
 
-			err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0, download.Completion{AudioRef: "ref", ISRC: tt.got})
+			err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", ISRC: tt.got})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -695,7 +695,7 @@ func TestTrackLedger_CompleteWithAStaleFenceIsLeaseLost(t *testing.T) {
 	store := newFakeStore(track)
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	err := ledger.Complete(t.Context(), track.ID(), userId, 2, download.Completion{AudioRef: "ref-1"})
+	err := ledger.Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 2}, download.Completion{AudioRef: "ref-1"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost", err)
@@ -711,7 +711,7 @@ func TestTrackLedger_FailWithAStaleFenceIsLeaseLost(t *testing.T) {
 	store := newFakeStore(track)
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents())
 
-	failErr := ledger.Fail(t.Context(), track.ID(), userId, 2, "boom")
+	failErr := ledger.Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 2}, "boom")
 
 	if !errors.Is(failErr, download.ErrLeaseLost) {
 		t.Fatalf("Fail = %v, want ErrLeaseLost", failErr)
@@ -737,7 +737,7 @@ func TestTrackLedger_WritesThatOwnTheLeaseOrCarryNoFenceGoThrough(t *testing.T) 
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = tc.trackedFence })
 			store := newFakeStore(track)
 
-			err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Fail(t.Context(), track.ID(), userId, tc.heldFence, "boom")
+			err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: tc.heldFence}, "boom")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -753,7 +753,7 @@ func TestTrackLedger_AClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) 
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 2 })
 	store := &reclaimingStore{fakeStore: newFakeStore(track)}
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 2, download.Completion{AudioRef: "ref-1"})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 2}, download.Completion{AudioRef: "ref-1"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
@@ -788,7 +788,7 @@ func TestTrackLedger_AFenceAheadOfTheTracksIsAlsoLeaseLost(t *testing.T) {
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 3 })
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 4, download.Completion{AudioRef: "ref-1"})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 4}, download.Completion{AudioRef: "ref-1"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost: a fence that differs either way is not the owner", err)
@@ -806,7 +806,7 @@ func TestTrackLedger_AStaleReplaceKeepsTheTrackOnItsServingAudio(t *testing.T) {
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 3 })
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 2, download.Completion{AudioRef: "new-ref", ReplaceAudio: true})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 2}, download.Completion{AudioRef: "new-ref", ReplaceAudio: true})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost", err)
@@ -835,7 +835,7 @@ func TestTrackLedger_CompleteWithoutAFenceOnEitherSideGoesThrough(t *testing.T) 
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = tc.trackedFence })
 			store := newFakeStore(track)
 
-			if err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, tc.heldFence, download.Completion{AudioRef: "ref-1"}); err != nil {
+			if err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: tc.heldFence}, download.Completion{AudioRef: "ref-1"}); err != nil {
 				t.Fatal(err)
 			}
 			got := storedTrack(t, store, track.ID())
@@ -851,7 +851,7 @@ func TestTrackLedger_AClaimBetweenReadAndUpdateStopsTheOldOwnerFailingTheTrack(t
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 2 })
 	store := &reclaimingStore{fakeStore: newFakeStore(track)}
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Fail(t.Context(), track.ID(), userId, 2, "boom")
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 2}, "boom")
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost", err)
@@ -938,8 +938,7 @@ func TestTrackLedger_CompleteWithARelabelStoresTheRecordingActuallyStored(t *tes
 	track, userId := studioLabelledTrack(t)
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "IETLH2500023", Relabel: goldenRelabel()})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "IETLH2500023", Relabel: goldenRelabel()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -974,8 +973,7 @@ func TestTrackLedger_CompleteWithAnImplausibleRelabelYearStillRelabelsWithoutThe
 	label := goldenRelabel()
 	label.Year = 9999
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "IETLH2500023", Relabel: label})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "IETLH2500023", Relabel: label})
 	if err != nil {
 		t.Fatalf("a bad year lost the download: %v", err)
 	}
@@ -993,8 +991,7 @@ func TestTrackLedger_CompleteWithoutARelabelKeepsTheTracksLabels(t *testing.T) {
 	track, userId := studioLabelledTrack(t)
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 195), ISRC: "IETLH2500023"})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 195), ISRC: "IETLH2500023"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1015,8 +1012,7 @@ func TestTrackLedger_ARefusedRelabelFailsTheCompletionAndWritesNothing(t *testin
 	label := goldenRelabel()
 	label.MBID = ""
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), Relabel: label})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), Relabel: label})
 
 	if err == nil {
 		t.Fatal("expected the completion to fail")
@@ -1031,8 +1027,7 @@ func TestTrackLedger_ARelabelSurvivesAVersionConflictRetry(t *testing.T) {
 	store := newFakeStore(track)
 	store.conflicts = 1
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), Relabel: goldenRelabel()})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), Relabel: goldenRelabel()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1058,8 +1053,7 @@ func TestTrackLedger_ARelabelChecksTheMeasuredLengthAgainstTheNewCatalogLength(t
 	label := goldenRelabel()
 	label.Duration = music.KnownTrackLength(400)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 195), Relabel: label})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 195), Relabel: label})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1075,8 +1069,7 @@ func TestTrackLedger_ARelabelWithNoKnownLengthLeavesNothingToMismatch(t *testing
 	label := goldenRelabel()
 	label.Duration = music.TrackLength{}
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 60), Relabel: label})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 60), Relabel: label})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1094,8 +1087,7 @@ func TestTrackLedger_TheRelabelsISRCWinsOverTheCompletionsISRC(t *testing.T) {
 	track, userId := studioLabelledTrack(t)
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "USAM18490008", Relabel: goldenRelabel()})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "USAM18490008", Relabel: goldenRelabel()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1111,8 +1103,7 @@ func TestTrackLedger_ARelabelWithNoISRCTakesTheCompletionsResolvedISRC(t *testin
 	label := goldenRelabel()
 	label.ISRC = ""
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "IETLH2500023", Relabel: label})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", Duration: trackLength(t, 194), ISRC: "IETLH2500023", Relabel: label})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1129,8 +1120,7 @@ func TestTrackLedger_AReplaceOfAReadyTrackCanRelabelIt(t *testing.T) {
 	}
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "rerecording-ref", ReplaceAudio: true, Duration: trackLength(t, 194), Relabel: goldenRelabel()})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "rerecording-ref", ReplaceAudio: true, Duration: trackLength(t, 194), Relabel: goldenRelabel()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1151,8 +1141,7 @@ func TestTrackLedger_AnIllegalReplaceWithARelabelWritesNoLabels(t *testing.T) {
 	}
 	store := newFakeStore(track)
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), track.ID(), userId, 0,
-		download.Completion{AudioRef: "ref", ReplaceAudio: true, Duration: trackLength(t, 194), Relabel: goldenRelabel()})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId}, download.Completion{AudioRef: "ref", ReplaceAudio: true, Duration: trackLength(t, 194), Relabel: goldenRelabel()})
 	if !errors.Is(err, music.ErrIllegalAcquisitionTransition) {
 		t.Fatalf("want ErrIllegalTransition, got %v", err)
 	}
@@ -1208,7 +1197,7 @@ func TestComplete_HandsItsPipelineEventsToTheTrackWriteAndFailDoesNot(t *testing
 	ledger := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, stager)
 	events := []download.PipelineEvent{{UserID: userId, TrackID: track.ID(), Name: "grade_written", Subject: "ref-1"}}
 
-	if err := ledger.Complete(t.Context(), track.ID(), userId, 1, download.Completion{AudioRef: "ref-1", Events: events}); err != nil {
+	if err := ledger.Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 1}, download.Completion{AudioRef: "ref-1", Events: events}); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
 
@@ -1220,7 +1209,7 @@ func TestComplete_HandsItsPipelineEventsToTheTrackWriteAndFailDoesNot(t *testing
 	}
 
 	other, otherUser := newTrack(t, 1)
-	if err := downloadfromlibrary.NewLibraryTracks(newFakeStore(other), clock.Now, ids.Real, stager).Fail(t.Context(), other.ID(), otherUser, 1, "boom"); err != nil {
+	if err := downloadfromlibrary.NewLibraryTracks(newFakeStore(other), clock.Now, ids.Real, stager).Fail(t.Context(), download.TrackClaim{TrackID: other.ID(), UserID: otherUser, Number: 1}, "boom"); err != nil {
 		t.Fatalf("Fail: %v", err)
 	}
 	if len(stager.staged) != 1 {
@@ -1238,7 +1227,7 @@ func TestCompleteByAnotherOwnerIsNotFound(t *testing.T) {
 	track, _ := newTrack(t, 1)
 
 	err := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), clock.Now, ids.Real, discardEvents()).
-		Complete(t.Context(), track.ID(), ids.NewUserId(ids.Real()), 1, download.Completion{AudioRef: "ref-1"})
+		Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: ids.NewUserId(ids.Real()), Number: 1}, download.Completion{AudioRef: "ref-1"})
 
 	if !errors.Is(err, download.ErrTrackNotFound) {
 		t.Fatalf("Complete = %v, want ErrTrackNotFound", err)

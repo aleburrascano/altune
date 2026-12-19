@@ -15,9 +15,9 @@ import (
 )
 
 type SettleCall struct {
-	Fence core.ClaimNumber
-	Keys  []string
-	Reset bool
+	ClaimNumber core.ClaimNumber
+	Keys        []string
+	Reset       bool
 }
 
 type upgradeRow struct {
@@ -181,7 +181,7 @@ func (s *UpgradeState) GiveUp(_ context.Context, trackID ids.TrackId, generation
 	return nil
 }
 
-func (s *UpgradeState) RecordInPlaceState(_ context.Context, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) error {
+func (s *UpgradeState) RecordInPlaceState(_ context.Context, trackID ids.TrackId, record core.InPlaceRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.inPlaceWrites++
@@ -190,13 +190,13 @@ func (s *UpgradeState) RecordInPlaceState(_ context.Context, trackID ids.TrackId
 	}
 	r := s.row(trackID)
 	delete(r.evidence, "in_place_failures")
-	r.set("in_place_generation", generation)
+	r.set("in_place_generation", record.Generation)
 	r.set("in_place_at", s.stamp())
-	if basis != "" {
-		r.set("in_place_basis", basis)
+	if record.Basis != "" {
+		r.set("in_place_basis", record.Basis)
 	}
-	if bitErrorRate != 0 {
-		r.set("in_place_bit_error_rate", bitErrorRate)
+	if record.BitErrorRate != 0 {
+		r.set("in_place_bit_error_rate", record.BitErrorRate)
 	}
 	return nil
 }
@@ -236,16 +236,16 @@ func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (core.Upgra
 	return snapshot, nil
 }
 
-func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber, rejectedSourceKeys []string, evidence core.EvidenceFate) error {
+func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, settlement core.UpgradeSettlement) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.settled = append(s.settled, SettleCall{Fence: fence, Keys: slices.Clone(rejectedSourceKeys), Reset: evidence == core.ResetEvidence})
+	s.settled = append(s.settled, SettleCall{ClaimNumber: claimNumber, Keys: slices.Clone(settlement.RejectedSourceKeys), Reset: settlement.Evidence == core.ResetEvidence})
 	if s.err != nil {
 		return s.err
 	}
 	r := s.row(trackID)
-	r.rejected = core.AppendRejectedSourceKeys(r.rejected, rejectedSourceKeys)
-	if evidence == core.ResetEvidence {
+	r.rejected = core.AppendRejectedSourceKeys(r.rejected, settlement.RejectedSourceKeys)
+	if settlement.Evidence == core.ResetEvidence {
 		r.evidence = map[string]json.RawMessage{}
 	}
 	return nil

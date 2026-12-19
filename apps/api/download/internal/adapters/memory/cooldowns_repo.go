@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 )
@@ -23,6 +24,7 @@ type CooldownStore struct {
 	mu         sync.Mutex
 	now        clock.Func
 	admittedAt map[cooldownKey]time.Time
+	deleted    map[ids.TrackId]bool
 	reserveErr error
 	releaseErr error
 	releases   int
@@ -34,7 +36,7 @@ func NewCooldownStore(now clock.Func) (*CooldownStore, error) {
 	if now == nil {
 		return nil, fmt.Errorf("NewCooldownStore: %w", ErrCooldownClockRequired)
 	}
-	return &CooldownStore{now: now, admittedAt: map[cooldownKey]time.Time{}}, nil
+	return &CooldownStore{now: now, admittedAt: map[cooldownKey]time.Time{}, deleted: map[ids.TrackId]bool{}}, nil
 }
 
 func MustNewCooldownStore(now clock.Func) *CooldownStore {
@@ -57,6 +59,13 @@ func (s *CooldownStore) FailRelease(err error) {
 	s.releaseErr = err
 }
 
+func (s *CooldownStore) DeleteTrack(trackID ids.TrackId) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.deleted[trackID] = true
+	maps.DeleteFunc(s.admittedAt, func(key cooldownKey, _ time.Time) bool { return key.track == trackID })
+}
+
 func (s *CooldownStore) Releases() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -68,6 +77,9 @@ func (s *CooldownStore) Reserve(_ context.Context, trackID ids.TrackId, kind cor
 	defer s.mu.Unlock()
 	if err := s.reserveErr; err != nil {
 		return time.Time{}, false, 0, err
+	}
+	if s.deleted[trackID] {
+		return time.Time{}, false, 0, fmt.Errorf("reserve cooldown: %w", core.ErrTrackMissing)
 	}
 	now, key := s.now(), cooldownKey{track: trackID, kind: kind}
 	if last, held := s.admittedAt[key]; held && now.Sub(last) < cooldown {

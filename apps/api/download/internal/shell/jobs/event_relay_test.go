@@ -53,7 +53,7 @@ func (f failingFor) Record(context.Context, ...core.PipelineEvent) error { retur
 
 type poisonedRecorder struct {
 	*memory.PipelineEvents
-	poison string
+	poison core.PipelineEventID
 	err    error
 	calls  int
 }
@@ -179,14 +179,14 @@ type brokenOutbox struct {
 	deferErr error
 }
 
-func (o brokenOutbox) MarkSent(ctx context.Context, eventIDs []string, now time.Time) error {
+func (o brokenOutbox) MarkSent(ctx context.Context, eventIDs []core.PipelineEventID, now time.Time) error {
 	if o.markErr != nil {
 		return o.markErr
 	}
 	return errtest.Surface(o.EventOutbox.MarkSent(ctx, eventIDs, now))
 }
 
-func (o brokenOutbox) Defer(ctx context.Context, eventID string, until time.Time) error {
+func (o brokenOutbox) Defer(ctx context.Context, eventID core.PipelineEventID, until time.Time) error {
 	if o.deferErr != nil {
 		return o.deferErr
 	}

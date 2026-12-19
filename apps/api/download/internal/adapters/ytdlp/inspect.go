@@ -36,12 +36,12 @@ type inspection struct {
 }
 
 type inspectedFormat struct {
-	FormatID string `json:"format_id"`
-	URL      string `json:"url"`
-	Protocol string `json:"protocol"`
-	ACodec   string `json:"acodec"`
-	VCodec   string `json:"vcodec"`
-	HasDRM   any    `json:"has_drm"`
+	FormatID core.SourceFormatID `json:"format_id"`
+	URL      string              `json:"url"`
+	Protocol string              `json:"protocol"`
+	ACodec   string              `json:"acodec"`
+	VCodec   string              `json:"vcodec"`
+	HasDRM   any                 `json:"has_drm"`
 }
 
 type inspectedInfo struct {
@@ -58,11 +58,11 @@ func (f inspectedFormat) isEncrypted() bool {
 		return true
 	}
 	return strings.Contains(strings.ToLower(f.Protocol), "encrypted") ||
-		strings.Contains(strings.ToLower(f.FormatID), "encrypted")
+		strings.Contains(strings.ToLower(string(f.FormatID)), "encrypted")
 }
 
 func (f inspectedFormat) isPreview() bool {
-	for _, field := range []string{f.URL, f.FormatID} {
+	for _, field := range []string{f.URL, string(f.FormatID)} {
 		lower := strings.ToLower(field)
 		if strings.Contains(lower, "preview") || strings.Contains(lower, "snipped") {
 			return true

@@ -9,3 +9,7 @@ type ExternalID string
 type DeezerTrackID string
 
 type AcoustID string
+
+type PipelineEventID string
+
+type YouTubeVideoID string

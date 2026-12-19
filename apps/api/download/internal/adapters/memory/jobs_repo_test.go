@@ -16,7 +16,7 @@ const lease = time.Minute
 
 func newQueue() (*memory.Queue, *clocktest.Manual) {
 	c := clocktest.NewManual(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	return memory.New(nil, c.Now), c
+	return memory.NewQueue(nil, c.Now), c
 }
 
 func enqueue(t *testing.T, q *memory.Queue, trackID ids.TrackId, kind core.JobKind, delay time.Duration) {
@@ -265,7 +265,7 @@ func TestQueue_RememberUserNamesTheOwnerOfAJobAlreadyQueued(t *testing.T) {
 
 func TestQueue_EnqueueWakesTheWorkersWithoutBlockingOnAFullWakeChannel(t *testing.T) {
 	wake := make(chan struct{}, 1)
-	q := memory.New(wake, clock.Now)
+	q := memory.NewQueue(wake, clock.Now)
 	ctx := t.Context()
 	trackID := ids.NewTrackId()
 
@@ -570,7 +570,7 @@ func (u contractUnqueued) AddFailedWithoutJob(_ *testing.T, userID ids.UserId, a
 func TestUnqueuedTracks_Contract(t *testing.T) {
 	contracttest.UnqueuedTracksContract(t, func(*testing.T) contracttest.UnqueuedTracksUnderTest {
 		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-		queue := memory.New(nil, c.Now)
+		queue := memory.NewQueue(nil, c.Now)
 		return contractUnqueued{Queue: queue, UnqueuedTracks: memory.NewUnqueuedTracks(queue), clock: c}
 	})
 }
@@ -578,6 +578,6 @@ func TestUnqueuedTracks_Contract(t *testing.T) {
 func TestQueue_Contract(t *testing.T) {
 	contracttest.JobQueueContract(t, func(*testing.T) contracttest.JobQueueUnderTest {
 		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-		return contractQueue{Queue: memory.New(nil, c.Now), clock: c}
+		return contractQueue{Queue: memory.NewQueue(nil, c.Now), clock: c}
 	})
 }

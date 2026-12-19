@@ -116,6 +116,11 @@ const (
 	ResetEvidence
 )
 
+type UpgradeSettlement struct {
+	RejectedSourceKeys []string
+	Evidence           EvidenceFate
+}
+
 func AppendRejectedSourceKeys(existing, added []string) []string {
 	out := append([]string(nil), existing...)
 	for _, key := range added {

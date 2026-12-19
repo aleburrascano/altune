@@ -49,7 +49,7 @@ func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCa
 		return nil, nil
 	}
 	slog.InfoContext(ctx, "acquisition.ytmsearch_strong_hit",
-		"video_id", hit.VideoID, "title", req.Title, "explicit", hit.Explicit)
+		"video_id", string(hit.VideoID), "title", req.Title, "explicit", hit.Explicit)
 	return []core.AudioCandidate{CandidateFor(hit)}, nil
 }
 

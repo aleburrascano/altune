@@ -260,7 +260,7 @@ type YouTubeDownloader interface {
 }
 
 func NewYouTubeDownloader(cfg Settings, now clock.Func, sleep clock.Sleeper) YouTubeDownloader {
-	return ytDlpSearcher(cfg, now, sleep)
+	return ytDlpClient(cfg, now, sleep)
 }
 
 type RecordingResolverPorts struct {
@@ -284,9 +284,8 @@ func NewRecordingResolver(p RecordingResolverPorts) (RecordingResolution, error)
 	return resolver, nil
 }
 
-func ytDlpSearcher(cfg Settings, now clock.Func, sleep clock.Sleeper) *ytdlp.YouTubeAudioSearcher {
-	return ytdlp.MustNewYtDlpAudioSearcher(cfg.FFmpegLocation, cfg.YtDLPCookieFile, cfg.YtDLPJSRuntime, now, sleep,
-		ytdlp.SearcherSettings{RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env})
+func ytDlpClient(cfg Settings, now clock.Func, sleep clock.Sleeper) *ytdlp.Client {
+	return ytdlp.MustNewClient(ytdlp.ClientSettings{FFmpegLocation: cfg.FFmpegLocation, CookieFile: cfg.YtDLPCookieFile, JSRuntime: cfg.YtDLPJSRuntime, RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env}, now, sleep)
 }
 
 func innerTubeClient(ctx context.Context, d SourceDeps) (*http.Client, error) {
@@ -306,7 +305,7 @@ func innerTubeClient(ctx context.Context, d SourceDeps) (*http.Client, error) {
 
 func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 	cfg, transport := d.Settings, d.Transport
-	searcher := ytDlpSearcher(cfg, d.Now, d.Sleep)
+	searcher := ytDlpClient(cfg, d.Now, d.Sleep)
 	tiers := ports.SourceOrder{YtDlpInstalled: searcher.Available(), SignIn: searcher}
 	probes := sourceProbes{ytDlp: searcher, ytDlpAvailable: tiers.YtDlpInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
 	switch {
@@ -340,7 +339,7 @@ func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 }
 
 type sourceProbes struct {
-	ytDlp          *ytdlp.YouTubeAudioSearcher
+	ytDlp          *ytdlp.Client
 	ytDlpAvailable bool
 	innerTube      *ytmsearch.Client
 	ytMusicEnabled bool
@@ -466,7 +465,7 @@ func fingerprinting(ctx context.Context, d Deps, tools *core.Verification) (*mat
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
 		return matching.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
 	}
-	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient("acoustid", outbound.Policy{Timeout: acoustIDTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerByClient}, d.Transport), chromaprint.Settings{})
+	identifier := chromaprint.MustNewIdentifier(ctx, d.NewClient("acoustid", outbound.Policy{Timeout: acoustIDTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerByClient}, d.Transport), chromaprint.Settings{BinDir: cfg.FFmpegLocation, APIKey: cfg.AcoustIDAPIKey})
 	tools.Fpcalc = identifier.Available()
 	health := matching.NewFingerprintHealth(identifier)
 	slog.InfoContext(ctx, "acquisition: fingerprint verification wired", "fpcalc", tools.Fpcalc)
@@ -476,7 +475,7 @@ func fingerprinting(ctx context.Context, d Deps, tools *core.Verification) (*mat
 func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
 	cfg := d.Settings
 	printer := previewcheck.NewFpcalcPrinter(childprocess.ResolveBinary("fpcalc", cfg.FFmpegLocation))
-	previews := previewcheck.MustNew(d.NewClient("deezer-preview", outbound.Policy{Timeout: cfg.AcquisitionDeezerPreviewTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport), previewcheck.BaseURL, printer, d.Sleep, d.Now)
+	previews := previewcheck.MustNew(previewcheck.Deps{Client: d.NewClient("deezer-preview", outbound.Policy{Timeout: cfg.AcquisitionDeezerPreviewTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport), BaseURL: previewcheck.BaseURL, Printer: printer, Sleep: d.Sleep, Now: d.Now})
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 
@@ -522,7 +521,7 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	return jobs.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
 }
 
-func schedulerPorts(d Deps, ledger ports.QueueTracks, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools core.Verification) jobs.SchedulerPorts {
+func schedulerPorts(d Deps, ledger ports.RequeueRules, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools core.Verification) jobs.SchedulerPorts {
 	return jobs.SchedulerPorts{
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,

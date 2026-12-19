@@ -31,7 +31,7 @@ func (d *recordingDownloader) Download(_ context.Context, url, outDir string) (c
 	return core.FetchedAudio{Path: outDir + "/a.m4a"}, nil
 }
 
-func atv(id, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
+func atv(id core.YouTubeVideoID, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
 	return ytmsearch.Song{VideoID: id, Title: title, Artists: artists, Duration: music.KnownTrackLength(float64(seconds)), Type: ytmsearch.VideoTypeAudioOnly, Explicit: explicit}
 }
 

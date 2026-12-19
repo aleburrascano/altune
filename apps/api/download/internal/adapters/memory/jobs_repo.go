@@ -15,7 +15,7 @@ import (
 )
 
 func NewQueueFactory() ports.QueueFactory {
-	return func(wake chan<- struct{}, now clock.Func) ports.DownloadQueue { return New(wake, now) }
+	return func(wake chan<- struct{}, now clock.Func) ports.DownloadQueue { return NewQueue(wake, now) }
 }
 
 type Queue struct {
@@ -45,7 +45,7 @@ var (
 	_ ports.UpgradeJobQueue  = (*Queue)(nil)
 )
 
-func New(wake chan<- struct{}, now clock.Func) *Queue {
+func NewQueue(wake chan<- struct{}, now clock.Func) *Queue {
 	return &Queue{
 		jobs:         make(map[ids.TrackId]*job),
 		pendingUsers: make(map[ids.TrackId]ids.UserId),
@@ -71,13 +71,11 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobK
 		return core.ErrJobKindConflict
 	}
 	j := q.jobOrNew(trackID)
-	availableAt := q.now().Add(delay)
-	correlationID := logging.CorrelationIDOrNew(ctx)
-	if held, err := q.enqueueLive(j, kind, availableAt, correlationID); held {
+	request := jobRequest{kind: kind, availableAt: q.now().Add(delay), correlationID: logging.CorrelationIDOrNew(ctx)}
+	if held, err := q.enqueueLive(j, request); held {
 		return err
 	}
-	j.correlationID = correlationID
-	j.requeue(kind, availableAt)
+	j.requeue(request)
 	q.mu.Unlock()
 	notifyWake(q.wake)
 	return nil
@@ -93,11 +91,17 @@ func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind cor
 	return refused, nil
 }
 
-func (j *job) requeue(kind core.JobKind, availableAt time.Time) {
+type jobRequest struct {
+	kind          core.JobKind
+	availableAt   time.Time
+	correlationID correlation.ID
+}
+
+func (j *job) requeue(request jobRequest) {
 	if j.leased {
 		j.fence++
 	}
-	j.kind, j.availableAt = kind, availableAt
+	j.kind, j.availableAt, j.correlationID = request.kind, request.availableAt, request.correlationID
 	j.leased, j.reenqueued, j.run = false, false, 0
 }
 
@@ -115,22 +119,22 @@ func (q *Queue) jobOrNew(trackID ids.TrackId) *job {
 	return j
 }
 
-func (q *Queue) enqueueLive(j *job, kind core.JobKind, availableAt time.Time, correlationID correlation.ID) (held bool, err error) {
+func (q *Queue) enqueueLive(j *job, request jobRequest) (held bool, err error) {
 	if !j.leased || !q.now().Before(j.leaseUntil) {
 		return false, nil
 	}
 	running := j.kind
-	if running == core.JobKindUpgrade && kind != core.JobKindUpgrade {
+	if running == core.JobKindUpgrade && request.kind != core.JobKindUpgrade {
 		return false, nil
 	}
-	if running != kind {
+	if running != request.kind {
 		q.mu.Unlock()
 		return true, core.ErrJobKindConflict
 	}
 	j.reenqueued = true
 	j.run = 0
-	j.correlationID = correlationID
-	j.availableAt = availableAt
+	j.correlationID = request.correlationID
+	j.availableAt = request.availableAt
 	q.mu.Unlock()
 	notifyWake(q.wake)
 	return true, nil
@@ -228,7 +232,7 @@ func (q *Queue) liveLeases(now time.Time, userID ids.UserId) int {
 	return live
 }
 
-func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber, lease time.Duration) error {
+func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
@@ -236,31 +240,31 @@ func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, fence core.Cla
 		return core.ErrLeaseLost
 	}
 	now := q.now()
-	if !j.leased || core.ClaimNumber(j.fence) != fence || !now.Before(j.leaseUntil) {
+	if !j.leased || core.ClaimNumber(j.fence) != claimNumber || !now.Before(j.leaseUntil) {
 		return core.ErrLeaseLost
 	}
 	j.leaseUntil = now.Add(lease)
 	return nil
 }
 
-func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
+func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
-	if !ok || !j.leased || core.ClaimNumber(j.fence) != fence || !q.now().Before(j.leaseUntil) {
+	if !ok || !j.leased || core.ClaimNumber(j.fence) != claimNumber || !q.now().Before(j.leaseUntil) {
 		return core.ErrLeaseLost
 	}
 	return nil
 }
 
-func (q *Queue) Release(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
+func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
 	if !ok {
 		return fmt.Errorf("release acquisition job: track %s not found", trackID)
 	}
-	if core.ClaimNumber(j.fence) != fence {
+	if core.ClaimNumber(j.fence) != claimNumber {
 		return core.ErrLeaseLost
 	}
 	j.leased = false
@@ -269,14 +273,14 @@ func (q *Queue) Release(_ context.Context, trackID ids.TrackId, fence core.Claim
 	return nil
 }
 
-func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
+func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
 	if !ok {
 		return nil
 	}
-	if core.ClaimNumber(j.fence) != fence {
+	if core.ClaimNumber(j.fence) != claimNumber {
 		return core.ErrLeaseLost
 	}
 	if j.reenqueued {

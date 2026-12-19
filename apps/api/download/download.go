@@ -27,6 +27,7 @@ type (
 	CatalogSource   = core.CatalogSource
 	Completion      = core.Completion
 	ClaimNumber     = core.ClaimNumber
+	TrackClaim      = core.TrackClaim
 	OrphanedAudio   = core.OrphanedAudio
 
 	PipelineEvent         = core.PipelineEvent

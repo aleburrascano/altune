@@ -23,7 +23,7 @@ func (p *PipelineEvents) Record(_ context.Context, events ...core.PipelineEvent)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, event := range events {
-		id := event.UserID.String() + "|" + event.EventID()
+		id := event.UserID.String() + "|" + string(event.EventID())
 		if _, seen := p.stored[id]; seen {
 			continue
 		}

@@ -142,7 +142,7 @@ func TestScoreConfidence_RanksHardOverSoftOverEveryUnknown(t *testing.T) {
 
 type tornerWatch struct{}
 
-func (tornerWatch) Watch(context.Context, string) (ytmsearch.Watch, error) {
+func (tornerWatch) Watch(context.Context, core.YouTubeVideoID) (ytmsearch.Watch, error) {
 	return ytmsearch.Watch{
 		VideoID: "UeGkPDoLKjI",
 		Title:   "Tornerò",

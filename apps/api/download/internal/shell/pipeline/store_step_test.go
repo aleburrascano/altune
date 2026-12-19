@@ -105,7 +105,7 @@ type cancellingCompleteLedger struct {
 	cancel context.CancelFunc
 }
 
-func (l cancellingCompleteLedger) Complete(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, core.Completion) error {
+func (l cancellingCompleteLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
 	l.cancel()
 	return errors.New("scheduler shutting down")
 }

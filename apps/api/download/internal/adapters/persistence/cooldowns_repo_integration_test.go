@@ -46,6 +46,13 @@ func (c contractPgxCooldowns) AddTrack(t *testing.T) ids.TrackId {
 	return insertFailedTrack(t, c.pool).ID
 }
 
+func (c contractPgxCooldowns) DeleteTrack(t *testing.T, id ids.TrackId) {
+	t.Helper()
+	if _, err := c.pool.Exec(t.Context(), `DELETE FROM tracks WHERE id = $1`, id.UUID()); err != nil {
+		t.Fatalf("delete track %s: %v", id, err)
+	}
+}
+
 func (c contractPgxCooldowns) PassCooldown(t *testing.T, d time.Duration) {
 	t.Helper()
 	passCooldown(t, c.pool, d)

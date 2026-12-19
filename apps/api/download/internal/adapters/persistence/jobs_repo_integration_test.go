@@ -617,8 +617,8 @@ func TestPostgresJobQueue_ABatchQueuesTheRestWhenATrackIsGone(t *testing.T) {
 
 	refused, err := queue.EnqueueAll(t.Context(), []ids.TrackId{gone, ready, waiting}, core.JobKindAcquire)
 
-	if err != nil || len(refused) != 1 || refused[gone] == nil {
-		t.Fatalf("EnqueueAll = %v, %v, want only the deleted track %s refused", refused, err, gone)
+	if err != nil || len(refused) != 1 || !errors.Is(refused[gone], core.ErrTrackMissing) {
+		t.Fatalf("EnqueueAll = %v, %v, want only the deleted track %s refused with ErrTrackMissing", refused, err, gone)
 	}
 	if job, err := queue.Claim(t.Context(), time.Minute); err != nil || job.TrackID != waiting {
 		t.Errorf("Claim = %+v, %v, want the waiting track %s", job, err, waiting)

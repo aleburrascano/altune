@@ -202,7 +202,7 @@ func downloadWithScript(t *testing.T, body string) (core.FetchedAudio, error) {
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	fetched, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).Download(t.Context(), youTubeWatchURL, outDir)
+	fetched, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).Download(t.Context(), youTubeWatchURL, outDir)
 	return fetched, errtest.Surface(err)
 }
 

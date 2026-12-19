@@ -72,9 +72,9 @@ func contractGetFindsATrackOnlyForItsOwner(t *testing.T, l LedgerUnderTest) {
 	}
 }
 
-func wantUntouched(t *testing.T, l LedgerUnderTest, track, before core.TrackSnapshot) {
+func wantUntouched(t *testing.T, l LedgerUnderTest, before core.TrackSnapshot) {
 	t.Helper()
-	after := ownersView(t, l, track)
+	after := ownersView(t, l, before)
 	if after.Status != before.Status || after.Version != before.Version || after.AudioRef != nil {
 		t.Errorf("track after another user's write = %+v, want it untouched: status %v, version %d, no audio", after, before.Status, before.Version)
 	}
@@ -84,24 +84,24 @@ func contractCompleteOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T
 	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
-	err := l.Complete(context.Background(), track.ID, someoneElse(), 0, core.Completion{AudioRef: contractAudioRef})
+	err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse()}, core.Completion{AudioRef: contractAudioRef})
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Complete as another user = %v, want ErrTrackNotFound", err)
 	}
-	wantUntouched(t, l, track, before)
+	wantUntouched(t, l, before)
 }
 
 func contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T, l LedgerUnderTest) {
 	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
-	err := l.Fail(context.Background(), track.ID, someoneElse(), 0, "no_match_found")
+	err := l.Fail(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse()}, "no_match_found")
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Fail as another user = %v, want ErrTrackNotFound", err)
 	}
-	wantUntouched(t, l, track, before)
+	wantUntouched(t, l, before)
 }
 
 func contractGetReportsEachStatusAndWhetherTheTrackIsStreamable(t *testing.T, l LedgerUnderTest) {
@@ -130,17 +130,19 @@ func contractGetReportsEachStatusAndWhetherTheTrackIsStreamable(t *testing.T, l 
 	}
 }
 
-func completeWithLength(t *testing.T, l LedgerUnderTest, prior, length music.TrackLength) core.TrackSnapshot {
+type lengthUpdate struct{ stored, measured music.TrackLength }
+
+func completeWithLength(t *testing.T, l LedgerUnderTest, lengths lengthUpdate) core.TrackSnapshot {
 	t.Helper()
 	track := contractTrack(core.TrackPending)
-	track.StoredDuration = prior
+	track.StoredDuration = lengths.stored
 	l.AddTrack(t, track)
-	if err := l.Complete(context.Background(), track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef, Duration: length}); err != nil {
-		t.Fatalf("Complete with length %v = %v, want the track marked ready", length.Seconds(), err)
+	if err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef, Duration: lengths.measured}); err != nil {
+		t.Fatalf("Complete with length %v = %v, want the track marked ready", lengths.measured.Seconds(), err)
 	}
 	got := ownersView(t, l, track)
 	if got.Status != core.TrackReady {
-		t.Errorf("after completing with length %v the track is %v, want ready", length.Seconds(), got.Status)
+		t.Errorf("after completing with length %v the track is %v, want ready", lengths.measured.Seconds(), got.Status)
 	}
 	return got
 }
@@ -150,14 +152,14 @@ func contractACompletionStoresAKnownLengthAndKeepsTheOldOneOverAnUnknownOne(t *t
 	if err != nil {
 		t.Fatalf("TrackLengthOf(201.5) = %v", err)
 	}
-	if got := completeWithLength(t, l, music.TrackLength{}, known); got.StoredDuration != known {
+	if got := completeWithLength(t, l, lengthUpdate{measured: known}); got.StoredDuration != known {
 		t.Errorf("after completing with 201.5 s the stored length is %v, want 201.5", got.StoredDuration.Seconds())
 	}
-	if got := completeWithLength(t, l, music.TrackLength{}, music.TrackLength{}); got.StoredDuration.Known() {
+	if got := completeWithLength(t, l, lengthUpdate{}); got.StoredDuration.Known() {
 		t.Errorf("after completing with an unknown length the stored length is %v, want it left unknown", got.StoredDuration.Seconds())
 	}
 	prior := music.KnownTrackLength(180)
-	if got := completeWithLength(t, l, prior, music.TrackLength{}); got.StoredDuration != prior {
+	if got := completeWithLength(t, l, lengthUpdate{stored: prior}); got.StoredDuration != prior {
 		t.Errorf("after completing with an unknown length the stored length is %v, want the old %v kept", got.StoredDuration.Seconds(), prior.Seconds())
 	}
 }
@@ -216,7 +218,8 @@ type ledgerWrite struct {
 	do    func(track core.TrackSnapshot) error
 }
 
-func checkWriteFollowsTheRules(t *testing.T, l LedgerUnderTest, write ledgerWrite, from core.TrackStatus) {
+func (write ledgerWrite) checkFollowsTheRules(t *testing.T, l LedgerUnderTest, from core.TrackStatus) {
+	t.Helper()
 	track := added(t, l, from)
 	snapshot := ownersView(t, l, track)
 
@@ -241,19 +244,19 @@ func contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent(t *testing.T, l L
 	ctx := context.Background()
 	writes := []ledgerWrite{
 		{"fail", core.EventFailPending, func(track core.TrackSnapshot) error {
-			return l.Fail(ctx, track.ID, track.UserId, 0, "no_match_found")
+			return l.Fail(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, "no_match_found")
 		}},
 		{"revert", core.EventRevertToPending, func(track core.TrackSnapshot) error { return l.RevertAt(ctx, track) }},
 		{"complete", core.EventMarkReady, func(track core.TrackSnapshot) error {
-			return l.Complete(ctx, track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef})
+			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef})
 		}},
 		{"replace", core.EventReplaceAudio, func(track core.TrackSnapshot) error {
-			return l.Complete(ctx, track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
+			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
 		}},
 	}
 	for _, write := range writes {
 		for _, from := range core.TrackStatuses() {
-			checkWriteFollowsTheRules(t, l, write, from)
+			write.checkFollowsTheRules(t, l, from)
 		}
 	}
 }

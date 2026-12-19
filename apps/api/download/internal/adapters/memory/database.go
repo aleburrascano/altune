@@ -36,7 +36,7 @@ func (db *Database) Upgrades() ports.UpgradeRecords { return db.upgrades }
 
 func (db *Database) Cooldowns() ports.CooldownStore { return db.cooldowns }
 
-func (db *Database) JobQueue(ports.QueueTracks) ports.QueueFactory { return NewQueueFactory() }
+func (db *Database) JobQueue(ports.RequeueRules) ports.QueueFactory { return NewQueueFactory() }
 
 func (db *Database) JobNotifier(clock.Sleeper) ports.JobNotifier { return neverWakes{} }
 

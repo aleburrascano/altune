@@ -51,7 +51,7 @@ func (r readableOutcomes) Recorded(t *testing.T, trackID ids.TrackId) []core.Acq
 	return got
 }
 
-func (r readableOutcomes) Track(t *testing.T) ids.TrackId {
+func (r readableOutcomes) AddTrack(t *testing.T) ids.TrackId {
 	return insertFailedTrack(t, r.pool).ID
 }
 

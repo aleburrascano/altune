@@ -29,11 +29,11 @@ func (l *pendingLedger) Get(context.Context, ids.TrackId, ids.UserId) (*core.Tra
 	return &track, nil
 }
 
-func (l *pendingLedger) Complete(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, core.Completion) error {
+func (l *pendingLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
 	return nil
 }
 
-func (l *pendingLedger) Fail(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, string) error {
+func (l *pendingLedger) Fail(context.Context, core.TrackClaim, string) error {
 	return nil
 }
 

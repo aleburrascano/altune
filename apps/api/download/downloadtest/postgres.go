@@ -8,7 +8,7 @@ import (
 
 type DownloadQueue = ports.DownloadQueue
 
-func NewPostgresJobQueue(db ports.Database, requeuer ports.QueueTracks) DownloadQueue {
+func NewPostgresJobQueue(db ports.Database, requeuer ports.RequeueRules) DownloadQueue {
 	return db.JobQueue(requeuer)(nil, clock.Now)
 }
 

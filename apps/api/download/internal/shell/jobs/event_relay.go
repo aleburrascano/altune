@@ -60,7 +60,7 @@ func (r *EventRelay) relayBatch(ctx context.Context) (moreDue bool, err error) {
 		return false, nil
 	}
 	events := make([]core.PipelineEvent, len(due))
-	stored := make([]string, len(due))
+	stored := make([]core.PipelineEventID, len(due))
 	for i, event := range due {
 		events[i], stored[i] = event.PipelineEvent, event.EventID()
 	}
@@ -75,7 +75,7 @@ func (r *EventRelay) relayBatch(ctx context.Context) (moreDue bool, err error) {
 	return everyEventSettled && len(stored) > 0 && len(due) == relayBatchSize, recordErr
 }
 
-func (r *EventRelay) relayOneByOne(ctx context.Context, due []core.OutboxEvent, batchErr error) (stored []string, everyEventSettled bool, err error) {
+func (r *EventRelay) relayOneByOne(ctx context.Context, due []core.OutboxEvent, batchErr error) (stored []core.PipelineEventID, everyEventSettled bool, err error) {
 	if ctx.Err() != nil {
 		return nil, false, fmt.Errorf("record %d pipeline events: %w", len(due), batchErr)
 	}
@@ -96,7 +96,7 @@ func (r *EventRelay) relayOneByOne(ctx context.Context, due []core.OutboxEvent, 
 	return stored, true, errors.Join(failures...)
 }
 
-func (r *EventRelay) markStored(ctx context.Context, stored []string) error {
+func (r *EventRelay) markStored(ctx context.Context, stored []core.PipelineEventID) error {
 	if len(stored) == 0 {
 		return nil
 	}
@@ -106,7 +106,7 @@ func (r *EventRelay) markStored(ctx context.Context, stored []string) error {
 	return nil
 }
 
-func (r *EventRelay) deferFailed(ctx context.Context, eventID string, attempts int, cause error) (deferred bool, err error) {
+func (r *EventRelay) deferFailed(ctx context.Context, eventID core.PipelineEventID, attempts int, cause error) (deferred bool, err error) {
 	if ctx.Err() != nil {
 		return false, fmt.Errorf("record pipeline event: %w", cause)
 	}

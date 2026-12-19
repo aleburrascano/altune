@@ -64,6 +64,8 @@ var (
 
 	ErrIllegalTransition = music.ErrIllegalAcquisitionTransition
 	ErrTrackNotFound     = newKindedError(KindNotFound, "track not found")
+	ErrTrackMissing      = newKindedError(KindNotFound, "the track was deleted before the write")
+	ErrRowRefused        = newKindedError(KindInvalid, "a value breaks a rule of the download store")
 
 	ErrNoAudioIdentifier   = newKindedError(KindUnavailable, "no audio identifier is wired")
 	ErrNoAudioProber       = newKindedError(KindUnavailable, "no audio prober is wired")

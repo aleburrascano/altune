@@ -8,7 +8,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
 	"encoding/json"
@@ -55,7 +54,7 @@ func TestExecuteReplace_SwapsTheServingFileForTheOneItStored(t *testing.T) {
 
 type vanishingLedger struct{ *memory.Ledger }
 
-func (vanishingLedger) Complete(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, core.Completion) error {
+func (vanishingLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
 	return core.ErrTrackNotFound
 }
 

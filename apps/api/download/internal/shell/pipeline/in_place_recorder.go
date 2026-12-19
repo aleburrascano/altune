@@ -33,7 +33,7 @@ func (r *InPlaceRecorder) RecordInPlace(ctx context.Context, trackID ids.TrackId
 	if !recorded {
 		return false, nil
 	}
-	if err := r.state.RecordInPlaceState(ctx, trackID, record.Generation, record.Basis, record.BitErrorRate); err != nil {
+	if err := r.state.RecordInPlaceState(ctx, trackID, record); err != nil {
 		return false, fmt.Errorf("record in-place state: %w", err)
 	}
 	return true, nil

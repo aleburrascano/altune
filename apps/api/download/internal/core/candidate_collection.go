@@ -7,13 +7,13 @@ func DedupeCandidatesBySourceKey(merged, results []AudioCandidate, positionByKey
 		if !c.HasSourceKey() {
 			continue
 		}
-		key := SourceKey(c.URL)
-		merged = mergeCandidate(merged, c, key, positionByKey)
+		merged = mergeCandidate(merged, c, positionByKey)
 	}
 	return merged
 }
 
-func mergeCandidate(merged []AudioCandidate, c AudioCandidate, key string, positionByKey map[string]int) []AudioCandidate {
+func mergeCandidate(merged []AudioCandidate, c AudioCandidate, positionByKey map[string]int) []AudioCandidate {
+	key := SourceKey(c.URL)
 	position, isDuplicate := positionByKey[key]
 	if !isDuplicate {
 		positionByKey[key] = len(merged)
@@ -25,40 +25,36 @@ func mergeCandidate(merged []AudioCandidate, c AudioCandidate, key string, posit
 	return merged
 }
 
-func CollectCandidates(
-	n int,
-	run func(i int) ([]AudioCandidate, error),
-	onSuccess func(i int, candidates []AudioCandidate),
-	onError func(i int, err error),
-	allFailed func(firstErr error) error,
-) ([]AudioCandidate, error) {
-	merged, _, err := CollectCandidatesReportingOutage(n, run, onSuccess, onError, allFailed)
+type CandidateSearches struct {
+	Count     int
+	Run       func(i int) ([]AudioCandidate, error)
+	OnSuccess func(i int, candidates []AudioCandidate)
+	OnError   func(i int, err error)
+	AllFailed func(firstErr error) error
+}
+
+func CollectCandidates(searches CandidateSearches) ([]AudioCandidate, error) {
+	merged, _, err := CollectCandidatesReportingOutage(searches)
 	return merged, err
 }
 
-func CollectCandidatesReportingOutage(
-	n int,
-	run func(i int) ([]AudioCandidate, error),
-	onSuccess func(i int, candidates []AudioCandidate),
-	onError func(i int, err error),
-	allFailed func(firstErr error) error,
-) (merged []AudioCandidate, outage, err error) {
+func CollectCandidatesReportingOutage(searches CandidateSearches) (merged []AudioCandidate, outage, err error) {
 	positionByKey := make(map[string]int)
 	var failed searchErrors
 
-	for i := 0; i < n; i++ {
-		candidates, err := run(i)
+	for i := 0; i < searches.Count; i++ {
+		candidates, err := searches.Run(i)
 		if err != nil {
 			failed.note(err)
-			onError(i, err)
+			searches.OnError(i, err)
 			continue
 		}
-		onSuccess(i, candidates)
+		searches.OnSuccess(i, candidates)
 		merged = DedupeCandidatesBySourceKey(merged, candidates, positionByKey)
 	}
 
-	if failed.count == n && failed.first != nil {
-		return nil, failed.firstUnavailable, allFailed(failed.first)
+	if failed.count == searches.Count && failed.first != nil {
+		return nil, failed.firstUnavailable, searches.AllFailed(failed.first)
 	}
 	if len(merged) == 0 && failed.firstUnavailable != nil {
 		return nil, failed.firstUnavailable, fmt.Errorf("no candidates and a source was unavailable: %w", failed.firstUnavailable)

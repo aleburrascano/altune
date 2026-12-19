@@ -36,7 +36,7 @@ type TrackRequeueStep interface {
 	RequeueStep(trackIDs []ids.TrackId) database.Step
 }
 
-type QueueTracks interface {
+type RequeueRules interface {
 	TrackRequeueStep
 	StatusRules
 }
@@ -46,8 +46,8 @@ type LibraryTracks interface {
 	TrackRequeuer
 	StatusRules
 	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error)
-	Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error
-	Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error
+	Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error
+	Fail(ctx context.Context, claim core.TrackClaim, reason string) error
 	RevertAt(ctx context.Context, track core.TrackSnapshot) error
 }
 
@@ -84,9 +84,9 @@ type DownloadQueue interface {
 	Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error
 	EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (refused map[ids.TrackId]error, err error)
 	Claim(ctx context.Context, lease time.Duration) (core.Job, error)
-	Heartbeat(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, lease time.Duration) error
-	Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error
-	Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error
+	Heartbeat(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error
+	Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error
+	Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error
 }
 
 type QueueFactory func(wake chan<- struct{}, now clock.Func) DownloadQueue
@@ -111,7 +111,7 @@ type Database interface {
 	Outcomes() OutcomeRecorder
 	Upgrades() UpgradeRecords
 	Cooldowns() CooldownStore
-	JobQueue(requeuer QueueTracks) QueueFactory
+	JobQueue(requeuer RequeueRules) QueueFactory
 	JobNotifier(sleep clock.Sleeper) JobNotifier
 	Retention() (outcomes, rejections RetentionPruner)
 	EventOutbox() EventOutbox
@@ -119,7 +119,7 @@ type Database interface {
 
 type UpgradeJobQueue interface {
 	ClaimUpgrade(ctx context.Context, lease time.Duration) (core.Job, error)
-	VerifyLease(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error
+	VerifyLease(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error
 }
 
 type QueueDepthReader interface {
@@ -196,8 +196,8 @@ type SourceOrder struct {
 	SignIn         SignInReader
 }
 
-func (t SourceOrder) All() []AudioSource {
-	return append(append([]AudioSource{}, t.First...), t.Fallback...)
+func (o SourceOrder) All() []AudioSource {
+	return append(append([]AudioSource{}, o.First...), o.Fallback...)
 }
 
 type VerifySkipRecorder interface {
@@ -216,8 +216,8 @@ type EventOutbox interface {
 	RetentionPruner
 	Stage(events []core.PipelineEvent) database.Step
 	Due(ctx context.Context, now time.Time, limit int) ([]core.OutboxEvent, error)
-	MarkSent(ctx context.Context, eventIDs []string, now time.Time) error
-	Defer(ctx context.Context, eventID string, until time.Time) error
+	MarkSent(ctx context.Context, eventIDs []core.PipelineEventID, now time.Time) error
+	Defer(ctx context.Context, eventID core.PipelineEventID, until time.Time) error
 }
 
 type StoredAudioReader interface {
@@ -245,7 +245,7 @@ type InPlaceVerdicts interface {
 }
 
 type InPlaceState interface {
-	RecordInPlaceState(ctx context.Context, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) error
+	RecordInPlaceState(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) error
 	NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (int, error)
 }
 
@@ -257,7 +257,7 @@ type UpgradeStore interface {
 
 type UpgradeState interface {
 	State(ctx context.Context, trackID ids.TrackId) (core.UpgradeStateSnapshot, error)
-	SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, rejectedSourceKeys []string, evidence core.EvidenceFate) error
+	SettleAcquisition(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, settlement core.UpgradeSettlement) error
 }
 
 type AudioWriter interface {

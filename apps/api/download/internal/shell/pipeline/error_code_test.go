@@ -91,7 +91,7 @@ func pendingSong() memory.LedgerTrack {
 }
 
 func acquireService(ledger *memory.Ledger, registry *pipeline.SourceRegistry, store ports.AudioWriter) *downloadtest.AcquisitionServices {
-	return downloadtest.NewAcquisitionServices(ledger, registry, store, scratchfiles.New(), downloadtest.VerificationPorts(), noStages(deletingFrom(store)), pipeline.DefaultAcquireSettings())
+	return downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: registry, AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages(deletingFrom(store))}, pipeline.DefaultAcquireSettings())
 }
 
 func persistedCode(t *testing.T, ledger *memory.Ledger, id ids.TrackId) music.FailureCode {

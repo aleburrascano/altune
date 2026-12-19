@@ -65,7 +65,7 @@ func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistr
 	for _, mod := range mods {
 		mod(&stages)
 	}
-	return downloadtest.NewAcquisitionServices(ledger, sources, store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, pipeline.DefaultAcquireSettings())
+	return downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, pipeline.DefaultAcquireSettings())
 }
 
 func publishingTo(pub events.Publisher) func(*pipeline.StagePorts) {
@@ -84,7 +84,7 @@ func runOneJobAs(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run
 
 func scheduleOnce(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run *int, opts ...any) jobOutcome {
 	t.Helper()
-	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
+	queue := &firstOutcomeQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
 	opts = append([]any{withTestQueue(queue)}, opts...)
 	scheduler := newTestScheduler(t, acquirer, 1, clock.Now, opts...)
 	defer scheduler.Shutdown(t.Context())
