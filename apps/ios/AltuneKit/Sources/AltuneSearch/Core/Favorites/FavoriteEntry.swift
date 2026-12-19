@@ -23,6 +23,12 @@ public struct FavoriteList: Equatable, Sendable {
         self.entries = entries
         self.total = total
     }
+
+    package func keeping(_ keys: Set<FavoriteKey>?) -> FavoriteList {
+        guard let keys else { return self }
+        let kept = entries.filter { keys.contains($0.key) }
+        return FavoriteList(entries: kept, total: total - (entries.count - kept.count))
+    }
 }
 
 public struct FavoriteRef: Equatable, Sendable {

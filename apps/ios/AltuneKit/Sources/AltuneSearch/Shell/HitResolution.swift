@@ -12,7 +12,7 @@ public final class HitResolution {
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored package var onAsk: (@MainActor () -> RowsShown)?
+    @ObservationIgnored package var onFound: (@MainActor (Hit, ReadAsked) -> Void)?
 
     init(target: DetailTarget, feature: SearchFeature) {
         self.target = target
@@ -42,20 +42,19 @@ public final class HitResolution {
 
     @discardableResult
     public func load() async -> RequestFailure? {
-        await reads.run { await lookUp() }
+        await reads.run { asked in await lookUp(asked) }
     }
 
-    private func lookUp() async -> RequestFailure? {
+    private func lookUp(_ asked: ReadAsked) async -> RequestFailure? {
         guard let request = target.lookupRequest else {
             phase = .missing
             return nil
         }
-        let shown = onAsk?()
         do throws(RequestFailure) {
             let page = try await search.search(request)
             let found = target.found(in: page)
             phase = phase.after(found)
-            if let found { shown?([found]) }
+            if let found { onFound?(found, asked) }
             return nil
         } catch {
             if phase.reports(error) {

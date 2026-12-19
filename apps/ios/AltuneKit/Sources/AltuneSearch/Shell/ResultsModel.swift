@@ -10,7 +10,7 @@ public final class ResultsModel {
     public let query: String
     package private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
-    @ObservationIgnored package var onRowsAsked: (@MainActor () -> RowsShown)?
+    @ObservationIgnored package var onRowsRead: (@MainActor ([Hit], ReadAsked) -> Void)?
     public private(set) var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
@@ -122,24 +122,23 @@ public final class ResultsModel {
         guard morePages.canLoad(after: loadedPages) else { return }
         let before = morePages
         morePages = .loading
-        let ended = await reads.run {
-            await readNextPage()
+        let ended = await reads.run { asked in
+            await readNextPage(asked)
             return ReadEnded.read
         }
         morePages = morePages.after(ended, before: before)
     }
 
-    private func readNextPage() async {
+    private func readNextPage(_ asked: ReadAsked) async {
         guard let next = NextPage.after(loadedPages) else {
             morePages = .idle
             return
         }
         let finish = signals.pageRequested(firstPage?.searchID)
-        let shown = rowsAsked()
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
             show(.loaded(loadedPages + [page]))
-            shown(page.shownHits)
+            onRowsRead?(page.shownHits, asked)
             listLoaded()
             morePages = .idle
             finish()
@@ -153,18 +152,17 @@ public final class ResultsModel {
         isLookingAgain = true
         defer { isLookingAgain = false }
         async let released = unreleased.refresh()
-        let pagesFailure = await reads.run { await lookAgain() }
+        let pagesFailure = await reads.run { asked in await lookAgain(asked) }
         let failure = FailureMessage.chosen([pagesFailure, await released])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
-    private func lookAgain() async -> RequestFailure? {
+    private func lookAgain(_ asked: ReadAsked) async -> RequestFailure? {
         guard case .loaded(let current) = pages else {
             show(.loading)
-            return await readFirstPage()
+            return await readFirstPage(asked)
         }
         var fresh: [SearchPage] = []
-        let shown = rowsAsked()
         for index in current.indices {
             guard let request = NextPage.request(forPageAt: index, of: fresh, query: query)
             else { break }
@@ -176,7 +174,7 @@ public final class ResultsModel {
             }
         }
         show(.loaded(loadedPages.refreshed(with: fresh, asked: current.count)))
-        shown(fresh.flatMap(\.shownHits))
+        onRowsRead?(fresh.flatMap(\.shownHits), asked)
         listLoaded()
         followAcquisitions()
         return nil
@@ -208,27 +206,21 @@ public final class ResultsModel {
         await poll.finished()
     }
 
-    private func rowsAsked() -> RowsShown {
-        guard let onRowsAsked else { return { _ in } }
-        return onRowsAsked()
-    }
-
     private func show(_ shown: Load<[SearchPage]>) {
         pages = shown
         hits = loadedPages.allResults
     }
 
     private func loadFirstPage() async {
-        _ = await reads.run { await readFirstPage() }
+        _ = await reads.run { asked in await readFirstPage(asked) }
     }
 
     @discardableResult
-    private func readFirstPage() async -> RequestFailure? {
-        let shown = rowsAsked()
+    private func readFirstPage(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
             let page = try await search.search(NextPage.firstRequest(query: query))
             show(.loaded([page]))
-            shown(page.shownHits)
+            onRowsRead?(page.shownHits, asked)
             listLoaded()
             followAcquisitions()
             return nil
@@ -270,14 +262,15 @@ public final class ResultsModel {
 extension ResultsModel {
     @discardableResult
     private func refreshPages(where wanted: (SearchPage) -> Bool) async -> RequestFailure? {
-        await reads.run { await readPages(where: wanted) }
+        await reads.run { asked in await readPages(where: wanted, asked: asked) }
     }
 
-    private func readPages(where wanted: (SearchPage) -> Bool) async -> RequestFailure? {
+    private func readPages(
+        where wanted: (SearchPage) -> Bool, asked: ReadAsked
+    ) async -> RequestFailure? {
         guard case .loaded(let current) = pages else { return nil }
         var updated = current
         var read: [Hit] = []
-        let shown = rowsAsked()
         for index in current.positions(where: wanted) {
             guard let request = NextPage.request(forPageAt: index, of: current, query: query)
             else { continue }
@@ -290,7 +283,7 @@ extension ResultsModel {
             }
         }
         show(.loaded(loadedPages.refreshed(with: updated, asked: current.count)))
-        shown(read)
+        onRowsRead?(read, asked)
         listLoaded()
         return nil
     }

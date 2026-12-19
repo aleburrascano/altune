@@ -1,5 +1,12 @@
 import Observation
 
+@MainActor private var ticks = 0
+
+@MainActor private func tick() -> Int {
+    ticks += 1
+    return ticks
+}
+
 @MainActor
 @Observable
 package final class ReadQueue {
@@ -13,10 +20,10 @@ package final class ReadQueue {
     package nonisolated init() {}
 
     @discardableResult
-    package func run<Result: SkippedRead>(_ read: () async -> Result) async -> Result {
+    package func run<Result: SkippedRead>(_ read: (ReadAsked) async -> Result) async -> Result {
         guard await turn() else { return .skipped }
         defer { pass() }
-        return await read()
+        return await read(ReadAsked(number: tick()))
     }
 
     private func turn() async -> Bool {
@@ -52,5 +59,40 @@ package final class ReadQueue {
             }
         }
         isReading = false
+    }
+}
+
+package enum ReadClock {
+    @MainActor
+    package static func asking<Result>(_ read: (ReadAsked) async -> Result) async -> Result {
+        await read(ReadAsked(number: tick()))
+    }
+}
+
+@MainActor
+package final class WriteMarks<Key: Hashable & Sendable> {
+    private var order: WriteOrder<Key>
+
+    package nonisolated init() {
+        order = WriteOrder()
+    }
+
+    package func write<Result>(_ key: Key, _ body: () async -> Result) async -> Result {
+        order.begin(key)
+        let result = await body()
+        order.land(key, at: tick())
+        return result
+    }
+
+    package func landed(_ keys: [Key]) {
+        for key in keys { order.land(key, at: tick()) }
+    }
+
+    package func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {
+        order.answered(by: read, among: keys)
+    }
+
+    package func shown(listed: Set<Key>, over shown: Set<Key>?, asked read: ReadAsked) -> Set<Key> {
+        order.shown(listed: listed, over: shown, asked: read)
     }
 }

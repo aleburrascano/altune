@@ -89,3 +89,9 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
             ? nil : Strings.Search.Versions.Show.label(count: versions.count, title: title)
     }
 }
+
+extension UnreleasedHit {
+    package var saveHit: Hit {
+        UnreleasedRowValue(self).saveHit
+    }
+}

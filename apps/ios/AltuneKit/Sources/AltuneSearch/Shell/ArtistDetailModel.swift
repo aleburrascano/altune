@@ -28,11 +28,8 @@ public final class ArtistDetailModel {
         ) { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
-        resolution.onAsk = { [rows] in rows.rowsAsked() }
-        content.onAsk = { [rows] in
-            let shown = rows.rowsAsked()
-            return { found in shown(found.hits) }
-        }
+        resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
+        content.onRead = { [rows] found, asked in rows.rowsRead(found.hits, asked: asked) }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()
@@ -101,9 +98,8 @@ public final class ArtistDetailModel {
             ) { () async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
-            loader.onAsk = { [rows] in
-                let shown = rows.unreleasedRowsAsked()
-                return { list in shown(list.items) }
+            loader.onRead = { [rows] list, asked in
+                rows.rowsRead(unreleased: list.items, asked: asked)
             }
             unreleased = loader
         }

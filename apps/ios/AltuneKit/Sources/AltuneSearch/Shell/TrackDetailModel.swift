@@ -26,11 +26,8 @@ public final class TrackDetailModel {
         wrongAlbum = WrongAlbumModel(
             detail: detail, clock: feature.clock, eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
-        resolution.onAsk = { [rows] in rows.rowsAsked() }
-        related.onAsk = { [rows] in
-            let shown = rows.rowsAsked()
-            return { list in shown(list.items) }
-        }
+        resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
+        related.onRead = { [rows] list, asked in rows.rowsRead(list.items, asked: asked) }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()

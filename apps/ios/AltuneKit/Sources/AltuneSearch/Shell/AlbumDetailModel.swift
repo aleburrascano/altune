@@ -24,7 +24,7 @@ public final class AlbumDetailModel {
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
         saver = AlbumSaver(library: feature.servers.library, signals: feature.signals)
-        resolution.onAsk = { [rows] in rows.rowsAsked() }
+        resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()
@@ -99,10 +99,7 @@ public final class AlbumDetailModel {
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
         if tracks == nil {
             let loader = Loader.tracks(of: source, hint: hint, from: detail, signals: signals)
-            loader.onAsk = { [rows] in
-                let shown = rows.rowsAsked()
-                return { list in shown(list.items) }
-            }
+            loader.onRead = { [rows] list, asked in rows.rowsRead(list.items, asked: asked) }
             tracks = loader
         }
         if library == nil, let identityKey = hit.identityKey {

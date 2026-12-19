@@ -3,8 +3,6 @@ import AltuneStrings
 import Foundation
 import Observation
 
-package typealias RowsShown = @MainActor ([Hit]) -> Void
-
 @MainActor
 @Observable
 public final class RowActions {
@@ -24,7 +22,7 @@ public final class RowActions {
     private var unreadSaves: Set<SaveKey> = []
     private var awaitingRead: Set<SaveKey> = []
     private var readFailed: Set<SaveKey> = []
-    private var saveOrder = WriteOrder<SaveKey>()
+    @ObservationIgnored private let saves = WriteMarks<SaveKey>()
 
     init(
         marks: FavoriteMarks,
@@ -92,25 +90,16 @@ public final class RowActions {
             return
         }
         errors.set(.favoriteList, nil)
-        let adding = !isFavorite(hit)
-        marks.writing(key)
-        marks.show(key, isOn: adding)
-        do throws(RequestFailure) {
-            let ref = FavoriteRef(
-                kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
-                source: hit.favoriteSource)
-            if adding {
-                let outcome = try await marks.favorites.add(ref)
-                marks.show(key, isOn: !outcome.isFull)
-                errors.set(.favorite(key), outcome.message)
-            } else {
-                try await marks.favorites.remove(ref)
-            }
-        } catch {
-            marks.show(key, isOn: !adding)
-            errors.set(.favorite(key), hit.favoriteFailure(error, adding: adding))
+        let ref = FavoriteRef(
+            kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
+            source: hit.favoriteSource)
+        if isFavorite(hit) {
+            let failure = await marks.remove(ref, key: key, showsFirst: true)
+            errors.set(.favorite(key), hit.favoriteMessage(removed: failure))
+        } else {
+            let answer = await marks.add(ref, key: key)
+            errors.set(.favorite(key), hit.favoriteMessage(added: answer))
         }
-        marks.landed(key)
         if let failure = await marks.fetch() { signals.report(.readFavorites, failure) }
     }
 
@@ -121,31 +110,11 @@ public final class RowActions {
         if !isRetry(hit) { signals.rowShowsBusy(key) }
         errors.set(.save(key), nil)
         readFailed.remove(key)
-        saveOrder.begin(key)
-        var added = false
-        var wrote = false
-        do throws(RequestFailure) {
-            if isRetry(hit), let ownership = hit.ownership {
-                signals.retryRequested(ownership.trackID)
-                errors.set(
-                    .save(key),
-                    try await library.retryDownload(trackID: ownership.trackID).message)
-                wrote = true
-            } else {
-                let saved = try await addTrack(hit, key: key)
-                signals.trackCreated(key, saved.id)
-                if let searchID = originID() { signals.resultAdded(hit, searchID) }
-                added = true
-                wrote = true
-            }
-        } catch {
-            errors.set(.save(key), hit.saveFailure(error))
-        }
-        saveOrder.land(key)
+        let sent = await saves.write(key) { await send(hit, key: key) }
         var unread: RequestFailure?
         if let onLibraryChange {
-            if SaveGuard.guardsAdded(added, showsList: showsList()) { unreadSaves.insert(key) }
-            if wrote { awaitingRead.insert(key) }
+            if SaveGuard.guardsAdded(sent.added, showsList: showsList()) { unreadSaves.insert(key) }
+            if sent.wrote { awaitingRead.insert(key) }
             unread = await onLibraryChange(hit)
         }
         busySaves.remove(key)
@@ -156,7 +125,26 @@ public final class RowActions {
             errors.set(.save(key), text)
             readFailed.insert(key)
         }
-        if added { signals.rowShowsAdded(key) }
+        if sent.added { signals.rowShowsAdded(key) }
+    }
+
+    private func send(_ hit: Hit, key: SaveKey) async -> SaveSent {
+        do throws(RequestFailure) {
+            if isRetry(hit), let ownership = hit.ownership {
+                signals.retryRequested(ownership.trackID)
+                errors.set(
+                    .save(key),
+                    try await library.retryDownload(trackID: ownership.trackID).message)
+                return SaveSent(added: false, wrote: true)
+            }
+            let saved = try await addTrack(hit, key: key)
+            signals.trackCreated(key, saved.id)
+            if let searchID = originID() { signals.resultAdded(hit, searchID) }
+            return SaveSent(added: true, wrote: true)
+        } catch {
+            errors.set(.save(key), hit.saveFailure(error))
+            return SaveSent(added: false, wrote: false)
+        }
     }
 
     private func addTrack(_ hit: Hit, key: SaveKey) async throws(RequestFailure) -> SavedTrack {
@@ -174,28 +162,20 @@ public final class RowActions {
 
     package func guardAdded(_ hits: [Hit]) {
         guard showsList() else { return }
-        for hit in hits {
-            unreadSaves.insert(hit.saveKey)
-            saveOrder.land(hit.saveKey)
-        }
+        for hit in hits { unreadSaves.insert(hit.saveKey) }
+        saves.landed(hits.map(\.saveKey))
     }
 
-    package func rowsAsked() -> RowsShown {
-        let asked = saveOrder.ask()
-        return { [weak self] hits in self?.rowsRead(hits, asked: asked) }
-    }
-
-    package func unreleasedRowsAsked() -> @MainActor ([UnreleasedHit]) -> Void {
-        let shown = rowsAsked()
-        return { hits in shown(hits.map { UnreleasedRowValue($0).saveHit }) }
-    }
-
-    private func rowsRead(_ hits: [Hit], asked: ReadAsked) {
-        for key in hits.map(\.saveKey) where saveOrder.answers(asked, for: key) {
+    package func rowsRead(_ hits: [Hit], asked: ReadAsked) {
+        for key in saves.answered(by: asked, among: hits.map(\.saveKey)) {
             unreadSaves.remove(key)
             awaitingRead.remove(key)
             if readFailed.remove(key) != nil { errors.set(.save(key), nil) }
         }
+    }
+
+    package func rowsRead(unreleased hits: [UnreleasedHit], asked: ReadAsked) {
+        rowsRead(hits.map(\.saveHit), asked: asked)
     }
 
     public func isRetry(_ hit: Hit) -> Bool {
@@ -218,4 +198,9 @@ public final class RowActions {
         guard let request else { return }
         notice = playback.play(request).notice
     }
+}
+
+private struct SaveSent {
+    let added: Bool
+    let wrote: Bool
 }

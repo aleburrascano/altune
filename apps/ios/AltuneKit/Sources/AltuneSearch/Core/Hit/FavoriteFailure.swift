@@ -11,6 +11,21 @@ extension Hit {
     }
 }
 
+package typealias FavoriteAdded = Result<FavoriteAddOutcome, RequestFailure>
+
+extension Hit {
+    package func favoriteMessage(removed failure: RequestFailure?) -> String? {
+        failure.flatMap { favoriteFailure($0, adding: false) }
+    }
+
+    package func favoriteMessage(added answer: FavoriteAdded) -> String? {
+        switch answer {
+        case .success(let outcome): outcome.message
+        case .failure(let failure): favoriteFailure(failure, adding: true)
+        }
+    }
+}
+
 extension FavoriteAddOutcome {
     package var isFull: Bool {
         self == .full

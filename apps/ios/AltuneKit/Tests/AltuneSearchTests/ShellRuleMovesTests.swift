@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneStrings
 import Foundation
@@ -216,5 +217,41 @@ struct ShellRuleMovesTests {
         #expect(MorePages.loading.after(.skipped, before: .idle) == .idle)
         #expect(MorePages.loading.after(.skipped, before: .failed("x")) == .failed("x"))
         #expect(MorePages.idle.after(.read, before: .failed("x")) == .idle)
+    }
+
+    @Test("a favourites list keeps only the shown keys, and counts what it dropped")
+    func favouritesKept() {
+        let first = FakeFavoritesServer.entry(
+            FavoriteRef(
+                kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil, section: .track
+            ))
+        let second = FakeFavoritesServer.entry(
+            FavoriteRef(
+                kind: .other, title: "B", subtitle: nil, imageURL: nil, source: nil, section: .track
+            ))
+        let list = FavoriteList(entries: [first, second], total: 5)
+
+        #expect(list.keeping([second.key]) == FavoriteList(entries: [second], total: 4))
+        #expect(list.keeping(nil) == list)
+    }
+
+    @Test("a favourite's message after an add or a remove")
+    func favouriteMessages() {
+        let hit = Fixture.track("t1")
+        let reason = RequestFailure.offline.reason
+
+        #expect(hit.favoriteMessage(added: .success(.added)) == nil)
+        #expect(hit.favoriteMessage(added: .success(.full)) == Strings.Search.Favorite.Full.failed)
+        #expect(
+            hit.favoriteMessage(added: .failure(.offline))
+                == Strings.Search.Favorite.Item.failed(title: hit.title, reason: reason))
+        #expect(hit.favoriteMessage(removed: nil) == nil)
+        #expect(
+            hit.favoriteMessage(removed: .offline)
+                == Strings.Search.Favorite.Remove.failed(title: hit.title, reason: reason))
+        #expect(FailureMessage.favoriteRemove(.cancelled) == nil)
+        #expect(
+            FailureMessage.favoriteRemove(.offline)
+                == Strings.Favorites.Remove.failed(reason: reason))
     }
 }

@@ -48,7 +48,7 @@ public final class TopMatchModel {
         guard !isSearching else { return .busy }
         isSearching = true
         outcome = nil
-        let found = await reads.run { await lookUp(name) }
+        let found = await reads.run { _ in await lookUp(name) }
         outcome = found
         isSearching = false
         return found

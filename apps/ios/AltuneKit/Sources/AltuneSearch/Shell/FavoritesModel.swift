@@ -11,6 +11,7 @@ public final class FavoritesModel {
     @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored private let marks: FavoriteMarks
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private var list: FavoriteList?
     init(marks: FavoriteMarks, signals: SearchSignals) {
         self.marks = marks
         self.signals = signals
@@ -38,13 +39,10 @@ public final class FavoritesModel {
         guard marks.begin(entry.key) else { return }
         removeFailure = nil
         defer { marks.end(entry.key) }
-        do throws(RequestFailure) {
-            try await marks.favorites.remove(entry.ref)
-        } catch {
-            removeFailure = FailureMessage.text(error, Strings.Favorites.Remove.failed(reason:))
-            return
-        }
-        marks.showRemoved(entry.key)
+        let failure = await marks.remove(entry.ref, key: entry.key, showsFirst: false)
+        removeFailure = FailureMessage.favoriteRemove(failure)
+        guard failure == nil else { return }
+        showKept()
         await fetch()
         await onRemoved?()
     }
@@ -56,9 +54,15 @@ public final class FavoritesModel {
         }
     }
 
+    private func showKept() {
+        guard let list else { return }
+        state = .loaded(FavoritesView(list: list.keeping(marks.keys)))
+    }
+
     private func show(_ answer: Result<FavoriteList, RequestFailure>) {
         do throws(RequestFailure) {
-            state = .loaded(FavoritesView(list: try answer.get()))
+            list = try answer.get()
+            showKept()
         } catch {
             if state.reports(error) { signals.report(.readFavorites, error) }
             state = state.after(error)

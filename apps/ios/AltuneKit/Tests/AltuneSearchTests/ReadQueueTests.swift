@@ -19,7 +19,7 @@ struct ReadQueueTests {
         let gate = Gate()
         let steps = Steps()
         let held = Task {
-            await queue.run { () -> RequestFailure? in
+            await queue.run { (_: ReadAsked) -> RequestFailure? in
                 steps.taken.append("started")
                 await gate.passEvenIfCancelled()
                 steps.taken.append("held")
@@ -28,14 +28,14 @@ struct ReadQueueTests {
         }
         try await eventually { steps.taken == ["started"] }
         let cancelled = Task {
-            await queue.run { () -> RequestFailure? in
+            await queue.run { (_: ReadAsked) -> RequestFailure? in
                 steps.taken.append("cancelled")
                 return nil
             }
         }
         try await eventually { queue.waiting == 1 }
         let after = Task {
-            await queue.run { () -> RequestFailure? in
+            await queue.run { (_: ReadAsked) -> RequestFailure? in
                 steps.taken.append("after")
                 return nil
             }
@@ -58,7 +58,7 @@ struct ReadQueueTests {
         let gate = Gate()
         let steps = Steps()
         let held = Task {
-            await queue.run { () -> RequestFailure? in
+            await queue.run { (_: ReadAsked) -> RequestFailure? in
                 steps.taken.append("started")
                 await gate.passEvenIfCancelled()
                 return nil
@@ -66,7 +66,7 @@ struct ReadQueueTests {
         }
         try await eventually { steps.taken == ["started"] }
         let waiting = Task { () -> RequestFailure? in
-            await queue.run { () -> RequestFailure? in nil }
+            await queue.run { (_: ReadAsked) -> RequestFailure? in nil }
         }
         try await eventually { queue.waiting == 1 }
 

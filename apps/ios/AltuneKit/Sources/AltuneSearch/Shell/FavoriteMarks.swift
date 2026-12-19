@@ -7,13 +7,14 @@ final class FavoriteMarks {
     private(set) var keys: Set<FavoriteKey>?
     private(set) var busy: Set<FavoriteKey> = []
 
-    @ObservationIgnored let favorites: any FavoritesServer
+    @ObservationIgnored private let favorites: any FavoritesServer
     @ObservationIgnored private let reads: ReadQueue
-    @ObservationIgnored private var order = WriteOrder<FavoriteKey>()
+    @ObservationIgnored private let writes: WriteMarks<FavoriteKey>
 
     nonisolated init(favorites: any FavoritesServer) {
         self.favorites = favorites
         reads = ReadQueue()
+        writes = WriteMarks()
     }
 
     func isOn(_ key: FavoriteKey?) -> Bool {
@@ -37,28 +38,40 @@ final class FavoriteMarks {
         busy.remove(key)
     }
 
-    func writing(_ key: FavoriteKey) {
-        order.begin(key)
-    }
-
-    func landed(_ key: FavoriteKey) {
-        order.land(key)
-    }
-
-    func show(_ key: FavoriteKey, isOn: Bool) {
-        if isOn {
-            showAdded(key)
-        } else {
-            showRemoved(key)
+    func add(_ ref: FavoriteRef, key: FavoriteKey) async -> FavoriteAdded {
+        await writes.write(key) {
+            show(key, isOn: true)
+            do throws(RequestFailure) {
+                let outcome = try await favorites.add(ref)
+                show(key, isOn: !outcome.isFull)
+                return .success(outcome)
+            } catch {
+                show(key, isOn: false)
+                return .failure(error)
+            }
         }
     }
 
-    func showAdded(_ key: FavoriteKey) {
-        keys = (keys ?? []).union([key])
+    func remove(_ ref: FavoriteRef, key: FavoriteKey, showsFirst: Bool) async -> RequestFailure? {
+        await writes.write(key) {
+            if showsFirst { show(key, isOn: false) }
+            do throws(RequestFailure) {
+                try await favorites.remove(ref)
+                show(key, isOn: false)
+                return nil
+            } catch {
+                if showsFirst { show(key, isOn: true) }
+                return error
+            }
+        }
     }
 
-    func showRemoved(_ key: FavoriteKey) {
-        keys = (keys ?? []).subtracting([key])
+    private func show(_ key: FavoriteKey, isOn: Bool) {
+        if isOn {
+            keys = (keys ?? []).union([key])
+        } else {
+            keys = (keys ?? []).subtracting([key])
+        }
     }
 
     var waitingReads: Int {
@@ -69,16 +82,15 @@ final class FavoriteMarks {
     func read<Outcome: SkippedRead>(
         _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
     ) async -> Outcome {
-        await reads.run { await readOnce(use) }
+        await reads.run { asked in await readOnce(asked, use) }
     }
 
     private func readOnce<Outcome>(
-        _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
+        _ asked: ReadAsked, _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
     ) async -> Outcome {
-        let asked = order.ask()
         let answer = await listOnce()
         if case .success(let list) = answer {
-            keys = order.shown(listed: Set(list.entries.map(\.key)), over: keys, asked: asked)
+            keys = writes.shown(listed: Set(list.entries.map(\.key)), over: keys, asked: asked)
         }
         return use(answer)
     }
