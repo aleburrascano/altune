@@ -454,8 +454,8 @@ func TestClient_DownloadPreview_RequestsOnlyTheLeadingSectionBeforeTheURL(t *tes
 	}
 }
 
-func inspectedAs(json string) string {
-	return ytDlpByMode("", "echo '"+json+"'", "")
+func inspectedAs(info string) string {
+	return ytDlpByMode("", "echo '"+info+"'", "")
 }
 
 func TestClient_MarkUnplayable_SetsTheExactPersistedReasonStrings(t *testing.T) {
