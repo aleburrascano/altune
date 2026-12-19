@@ -1823,6 +1823,22 @@ func TestNewBackgroundAcquisitionScheduler_LogsVerificationDegradedOrArmed(t *te
 	}
 }
 
+func TestNewBackgroundAcquisitionScheduler_TheDegradedLogNamesEachTool(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelDebug)
+
+	startVerifiedScheduler(t, core.Verification{YtDlp: true})
+
+	var record map[string]any
+	if err := json.Unmarshal([]byte(logs.String()), &record); err != nil {
+		t.Fatalf("expected exactly one JSON log line, got %q: %v", logs.String(), err)
+	}
+	for tool, want := range map[string]bool{"ffprobe": false, "ffmpeg": false, "fpcalc": false, "yt_dlp": true} {
+		if record[tool] != want {
+			t.Errorf("%s = %v, want %v", tool, record[tool], want)
+		}
+	}
+}
+
 func TestNewBackgroundAcquisitionScheduler_NamesFingerprintLookupsUnverified(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 

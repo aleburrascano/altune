@@ -705,6 +705,9 @@ func TestIdentify_AThrottledAnswerSurfacesErrIdentifyThrottledWithoutAnAdapterRe
 	if !errors.Is(err, core.ErrIdentifyThrottled) {
 		t.Fatalf("err = %v, want ErrIdentifyThrottled", err)
 	}
+	if want := "acoustid lookup: status 429: acoustid: throttled"; err.Error() != want {
+		t.Errorf("err = %q, want %q", err, want)
+	}
 	if *hits != 1 {
 		t.Errorf("hits = %d, want 1: retrying a throttled call belongs to the transport", *hits)
 	}
@@ -772,6 +775,9 @@ func TestIdentify_EmptyFingerprintIsAnError(t *testing.T) {
 
 	if !errors.Is(err, core.ErrEmptyFingerprint) {
 		t.Fatalf("err = %v, want ErrEmptyFingerprint", err)
+	}
+	if want := "/tmp/broken.mp3: fpcalc: empty fingerprint"; err.Error() != want {
+		t.Errorf("err = %q, want %q", err, want)
 	}
 	if hits != 0 {
 		t.Errorf("lookup hits = %d, want 0 when there is no fingerprint", hits)

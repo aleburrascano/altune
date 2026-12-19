@@ -14,6 +14,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -118,6 +120,36 @@ func TestExecute_StoresTheVerdictScoreSourceTitleAndTheirConfidence(t *testing.T
 	}
 	if want := matching.ScoreConfidence(stored.evidence, blindingLightsLength); stored.track.Confidence != want {
 		t.Errorf("stored confidence = %v, want %v, the score of the stored evidence", stored.track.Confidence, want)
+	}
+}
+
+func TestExecute_TheConfidenceLogKeepsItsEvidenceKeys(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelInfo)
+
+	acquireStoringVerified(t, blindingLightsBy("The Weeknd - Topic", core.KindUpload),
+		resolving(resolvedTo(blindingLightsRecording), verifiedBy(hardFingerprintOn(blindingLightsRecording))))
+
+	var logged struct {
+		Msg      string                     `json:"msg"`
+		Evidence map[string]json.RawMessage `json:"evidence"`
+	}
+	for line := range strings.Lines(logs.String()) {
+		if !strings.Contains(line, `"acquisition.confidence"`) {
+			continue
+		}
+		if err := json.Unmarshal([]byte(line), &logged); err != nil {
+			t.Fatalf("read the log line: %v", err)
+		}
+	}
+	want := []string{
+		"AcoustIDScore", "Channel", "CompletedAt", "DurationDeltaSeconds", "Grade", "ISRCSource", "PipelineGeneration",
+		"Qualifiers", "Resolved", "SourceFormatID", "SourceKbps", "SourceKind", "SourceTitle", "Verdict",
+	}
+	if got := slices.Sorted(maps.Keys(logged.Evidence)); !slices.Equal(got, want) {
+		t.Errorf("evidence keys = %v, want %v: log searches read them", got, want)
+	}
+	if string(logged.Evidence["AcoustIDScore"]) != "0.97" || string(logged.Evidence["Channel"]) != `"topic"` {
+		t.Errorf("evidence = %s, want the score 0.97 and the channel topic", logged.Evidence)
 	}
 }
 

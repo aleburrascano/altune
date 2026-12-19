@@ -263,6 +263,43 @@ func TestJudge_AUserUploadIsProvenByAPreviewAtTheCutWhateverItsSource(t *testing
 	}
 }
 
+func TestJudge_TheLinkNotesKeepTheTextStoredInRejectionDetails(t *testing.T) {
+	registered := matching.IdentityEvidence{Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", Title: "Song", Artist: "Artist"}
+	unregistered := registered
+	unregistered.ISRC = ""
+	duplicate := []core.AcoustIDResult{linked("mb-dup", "Song", 200, "Artist")}
+	cases := map[string]struct {
+		identity matching.IdentityEvidence
+		audio    matching.AudioEvidence
+	}{
+		"acoustid: no linked recording of the file's length": {registered, matching.AudioEvidence{LengthSeconds: 200}},
+		"acoustid: links the bound recording mb-bound": {
+			registered, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 200, "Artist")}, LengthSeconds: 200},
+		},
+		"acoustid: links mb-dup, a same-title duplicate of the bound recording": {
+			unregistered, matching.AudioEvidence{AcoustID: duplicate, LengthSeconds: 200},
+		},
+		"acoustid: links mb-dup, a same-title recording whose version could not be verified": {
+			unregistered, matching.AudioEvidence{AcoustID: duplicate, LengthSeconds: 200, RequireVersionFacts: true},
+		},
+		"acoustid: links only untitled recordings, which name nothing": {
+			registered, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bare", "", 200)}, LengthSeconds: 200},
+		},
+		`acoustid: names another recording "Other Song" (mb-other)`: {
+			registered, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-other", "Other Song", 200, "Someone")}, LengthSeconds: 200},
+		},
+	}
+	for want, tc := range cases {
+		t.Run(want, func(t *testing.T) {
+			got := matching.Judge(matching.VerdictInput{Identity: tc.identity, Audio: tc.audio, CandidateTitle: "Song"}, productionCuts)
+
+			if len(got.Reasons) == 0 || got.Reasons[0] != want {
+				t.Errorf("reasons = %q, want the first to be %q", got.Reasons, want)
+			}
+		})
+	}
+}
+
 func TestCutsWithProvenMax_TheProvenCutComesFromTheCallerAndNeverExceedsTheLikelyCut(t *testing.T) {
 	loose := matching.CutsWithProvenMax(0.25)
 	strict := matching.CutsWithProvenMax(0.05)

@@ -1899,6 +1899,36 @@ func TestRank_EvaluationCarriesScoresAndTheCandidate(t *testing.T) {
 	}
 }
 
+func TestRank_AnUnplayableRefusalKeepsTheReasonTextThatIsStored(t *testing.T) {
+	for _, unplayable := range []string{"drm", "preview"} {
+		candidate := downloadtest.Candidate("https://soundcloud.com/a/b", downloadtest.WithTitle("Song"), downloadtest.WithUnplayable(unplayable))
+
+		_, refused, _ := matching.Rank(song("Song", "Artist", 200), []core.AudioCandidate{candidate})
+
+		if len(refused) != 1 || refused[0].Reason != "soundcloud "+unplayable || string(refused[0].Stage) != unplayable {
+			t.Errorf("refused = %+v, want stage %q and reason %q", refused, unplayable, "soundcloud "+unplayable)
+		}
+	}
+}
+
+func TestStoredWords_KeepTheTextThatRowsHold(t *testing.T) {
+	stored := map[string]string{
+		"art_track": string(core.ArtTrack), "official_video": string(core.OfficialVideo), "label_upload": string(core.LabelUpload),
+		"fan_upload": string(core.FanUpload), "user_upload": string(core.UserUpload), "pinned_video": string(core.KindPinnedVideo),
+		"topic": matching.ChannelTopic, "artist": matching.ChannelArtist, "other": matching.ChannelOther,
+		"hard": string(matching.VerdictHard), "soft": string(matching.VerdictSoft), "other_version": string(matching.VerdictOtherVersion),
+		"different_song": string(matching.VerdictDifferentSong), "unknown": string(matching.VerdictUnknown), "contradicted": string(matching.VerdictContradicted),
+	}
+	for want, got := range stored {
+		if got != want {
+			t.Errorf("stored word = %q, want %q", got, want)
+		}
+	}
+	if core.KindArtTrack != "art_track" || matching.JudgedProven != "proven" || matching.JudgedLikely != "likely" {
+		t.Error("a candidate kind or a judge's word changed its text, want it as rows and logs hold it")
+	}
+}
+
 func TestRank_UnplayableCandidatesAreNotEvaluated(t *testing.T) {
 	track := song("Song", "Artist", 200)
 	drm := downloadtest.Candidate("", downloadtest.WithTitle("Song"), downloadtest.WithUnplayable("drm"))
