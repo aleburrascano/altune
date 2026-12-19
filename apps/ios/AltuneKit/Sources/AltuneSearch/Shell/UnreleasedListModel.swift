@@ -114,8 +114,12 @@ public final class UnreleasedListModel {
 
     @discardableResult
     private func lookAgain() async -> RequestFailure? {
-        while asking { await withCheckedContinuation { fetchWaiters.append($0) } }
+        await readsEnded()
         return await fetch()
+    }
+
+    package func readsEnded() async {
+        while asking { await withCheckedContinuation { fetchWaiters.append($0) } }
     }
 
     private func fetchForPerson() async {

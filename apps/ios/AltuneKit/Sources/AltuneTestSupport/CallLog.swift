@@ -85,6 +85,11 @@ public actor Gate {
         }
     }
 
+    public func passEvenIfCancelled() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiting[UUID()] = $0 }
+    }
+
     public func open() {
         isOpen = true
         let held = waiting.values

@@ -138,6 +138,7 @@ public actor FakeDetailServer: DetailServer {
     private var unreleasedByQuery: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
     private var wrongAlbumGate: Gate?
     private var unreleasedGate: (query: String, gate: Gate)?
+    private var unreleasedHoldsCancelled = false
 
     public init() {}
 
@@ -151,8 +152,11 @@ public actor FakeDetailServer: DetailServer {
 
     public func holdWrongAlbum(behind gate: Gate) { wrongAlbumGate = gate }
 
-    public func holdUnreleased(matching query: String, behind gate: Gate) {
+    public func holdUnreleased(
+        matching query: String, behind gate: Gate, evenIfCancelled: Bool = false
+    ) {
         unreleasedGate = (query, gate)
+        unreleasedHoldsCancelled = evenIfCancelled
     }
 
     public func onUnreleased(
@@ -201,7 +205,13 @@ public actor FakeDetailServer: DetailServer {
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
         await log.record(.artistUnreleased(source, artistName, matching: query))
-        if let held = unreleasedGate, held.query == query { await held.gate.pass() }
+        if let held = unreleasedGate, held.query == query {
+            if unreleasedHoldsCancelled {
+                await held.gate.passEvenIfCancelled()
+            } else {
+                await held.gate.pass()
+            }
+        }
         return try (unreleasedByQuery?(query) ?? unreleasedReply).get()
     }
 

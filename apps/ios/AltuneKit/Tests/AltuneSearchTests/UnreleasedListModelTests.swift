@@ -220,7 +220,7 @@ struct UnreleasedListModelTests {
             .success(found([leak(query.isEmpty ? "all" : "match")]))
         }
         await model.load()
-        await rig.detail.holdUnreleased(matching: "x", behind: gate)
+        await rig.detail.holdUnreleased(matching: "x", behind: gate, evenIfCancelled: true)
 
         model.edit("x")
         try await rig.clock.waitForSleepers(1)
@@ -231,7 +231,7 @@ struct UnreleasedListModelTests {
         rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
         await model.settled()
         await gate.open()
-        for _ in 0..<200 { await Task.yield() }
+        await model.readsEnded()
 
         #expect(model.query == "")
         #expect(model.rows.map(\.id) == ["all"])
