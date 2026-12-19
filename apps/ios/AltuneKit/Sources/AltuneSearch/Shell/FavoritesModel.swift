@@ -48,13 +48,11 @@ public final class FavoritesModel {
     private func fetch() async {
         do throws(RequestFailure) {
             state = .loaded(FavoritesView(list: try await marks.list()))
-        } catch .cancelled {
-            if state.value == nil { state = .loading }
         } catch {
-            if state.value == nil {
-                state = .failed(error)
-            } else {
-                signals.report(.readFavorites, error)
+            switch ReadFailure(error, isShowingValue: state.value != nil) {
+            case .cancelled: if state.value == nil { state = .loading }
+            case .reported: signals.report(.readFavorites, error)
+            case .shown: state = .failed(error)
             }
         }
     }

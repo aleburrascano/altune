@@ -59,14 +59,11 @@ public final class Loader<Value: Sendable> {
             state = .loaded(value)
             onRead?(value)
             return nil
-        } catch .cancelled {
-            if !shown { state = .loading }
-            return .cancelled
         } catch {
-            if shown {
-                signals.report(work, about: about, error)
-            } else {
-                state = .failed(error)
+            switch ReadFailure(error, isShowingValue: shown) {
+            case .cancelled: if !shown { state = .loading }
+            case .reported: signals.report(work, about: about, error)
+            case .shown: state = .failed(error)
             }
             return error
         }
@@ -77,12 +74,7 @@ extension Loader where Value == LibraryTrackPage {
     static func libraryTracks(
         _ filter: LibraryFilter, from detail: any DetailServer, signals: SearchSignals
     ) -> Loader<LibraryTrackPage> {
-        let (work, key): (SearchWork, String) =
-            switch filter {
-            case .album(let identityKey): (.refreshAlbumLibrary, identityKey.value)
-            case .artist(let identityKey): (.refreshArtistLibrary, identityKey.value)
-            }
-        return Loader(signals: signals, work: work, about: key) {
+        Loader(signals: signals, work: filter.refreshWork, about: filter.subject) {
             () async throws(RequestFailure) -> LibraryTrackPage in
             try await detail.libraryTracks(filter)
         }

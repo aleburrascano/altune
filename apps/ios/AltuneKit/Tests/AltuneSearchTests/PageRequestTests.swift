@@ -1,0 +1,27 @@
+import AltuneSearch
+import Testing
+
+@Suite("Each held page is read again with the request that first read it")
+struct PageRequestTests {
+    @Test("the first page is asked fresh, a later one continues from the pages before it")
+    func requestForPage() {
+        let first = Fixture.page(
+            [Fixture.track("t1"), Fixture.track("t2")], hasMore: true, searchID: "s")
+        let second = Fixture.page([Fixture.track("t3")], offset: 2, searchID: "s")
+        let pages = [first, second]
+
+        #expect(
+            NextPage.request(forPageAt: 0, of: pages, query: "daft")
+                == NextPage.firstRequest(query: "daft"))
+        #expect(
+            NextPage.request(forPageAt: 1, of: pages, query: "daft")
+                == NextPage.after([first])?.request(query: "daft"))
+    }
+
+    @Test("a page after the last one has no request")
+    func noRequestAfterTheLast() {
+        let only = Fixture.page([Fixture.track("t1")], hasMore: false)
+
+        #expect(NextPage.request(forPageAt: 1, of: [only, only], query: "daft") == nil)
+    }
+}

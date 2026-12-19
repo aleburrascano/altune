@@ -24,7 +24,7 @@ public final class UnreleasedListModel {
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
-    @ObservationIgnored private var latestRead = 0
+    @ObservationIgnored private var tickets = ReadTickets()
     @ObservationIgnored private var newestFailure: RequestFailure?
 
     init(target: DetailTarget, feature: SearchFeature) {
@@ -159,12 +159,11 @@ public final class UnreleasedListModel {
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
         let asked = query
-        latestRead += 1
-        let ticket = latestRead
+        let ticket = tickets.issue(for: asked)
         reading += 1
         let answer = await read(hit, matching: asked)
         reading -= 1
-        let isNewest = ticket == latestRead && asked == query
+        let isNewest = tickets.isNewest(ticket, query: query)
         if isNewest { show(answer, for: asked) }
         fetchEnded()
         guard isNewest else {
@@ -193,7 +192,7 @@ public final class UnreleasedListModel {
             newestFailure = nil
             list = found
             listQuery = asked
-            failure = found.isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
+            failure = found.unservedText
             actions.rowsRead(unreleased: found.items)
             followPending()
         case .failure(let error):

@@ -5,14 +5,7 @@ import Observation
 @MainActor
 @Observable
 public final class HitResolution {
-    public enum Phase: Equatable, Sendable {
-        case loading
-        case failed(String)
-        case missing
-        case ready(Hit)
-    }
-
-    package static let lookupLimit = 20
+    public typealias Phase = ResolutionPhase
 
     public let target: DetailTarget
     public private(set) var phase = Phase.loading
@@ -34,8 +27,7 @@ public final class HitResolution {
     }
 
     public var hit: Hit? {
-        guard case .ready(let hit) = phase else { return nil }
-        return hit
+        phase.hit
     }
 
     public func loadIfNeeded() async {
@@ -54,32 +46,21 @@ public final class HitResolution {
     }
 
     private func lookUp() async -> RequestFailure? {
-        guard target.isResolvable else {
+        guard let request = target.lookupRequest else {
             phase = .missing
             return nil
         }
-        let request = SearchRequest(
-            query: target.query,
-            limit: Self.lookupLimit,
-            kinds: [target.kind.hitKind]
-        )
         do throws(RequestFailure) {
             let page = try await search.search(request)
-            if let found = page.results.first(where: target.matches) {
-                phase = .ready(found)
-                onFound?(found)
-            } else if hit == nil {
-                phase = .missing
-            }
+            let found = target.found(in: page)
+            phase = phase.after(found)
+            if let found { onFound?(found) }
             return nil
-        } catch .cancelled {
-            return .cancelled
         } catch {
-            if hit == nil {
-                phase = .failed(Strings.Search.Load.failed(reason: error.reason))
-            } else {
+            if ReadFailure(error, isShowingValue: hit != nil) == .reported {
                 signals.report(.refreshHit, about: target.source.reference, error)
             }
+            phase = phase.after(error)
             return error
         }
     }

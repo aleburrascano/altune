@@ -184,11 +184,6 @@ public final class ResultsModel {
         await refreshPages { $0.isAcquiring }
     }
 
-    private func request(forPageAt index: Int, of pages: [SearchPage]) -> SearchRequest? {
-        guard index > 0 else { return NextPage.firstRequest(query: query) }
-        return NextPage.after(Array(pages.prefix(index)))?.request(query: query)
-    }
-
     package func resumePolling() {
         followAcquisitions()
     }
@@ -274,7 +269,8 @@ extension ResultsModel {
         var updated = current
         var read: [Hit] = []
         for index in current.indices where batch.contains(where: { $0.wanted(current[index]) }) {
-            guard let request = request(forPageAt: index, of: current) else { continue }
+            guard let request = NextPage.request(forPageAt: index, of: current, query: query)
+            else { continue }
             do throws(RequestFailure) {
                 updated[index] = try await search.search(request)
                 read += updated[index].shownHits

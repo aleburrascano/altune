@@ -1,3 +1,4 @@
+import AltuneShared
 import AltuneStrings
 
 public enum SaveState: Equatable, Sendable {
@@ -118,7 +119,20 @@ extension Hit {
     }
 }
 
+extension Hit {
+    package func saveFailure(_ failure: RequestFailure) -> String? {
+        FailureMessage.text(
+            failure,
+            isRetry
+                ? Strings.Search.Save.Retry.failed(reason:) : Strings.Search.Save.failed(reason:))
+    }
+}
+
 package enum SaveGuard {
+    package static func guardsAdded(_ added: Bool, showsList: Bool) -> Bool {
+        added && showsList
+    }
+
     package static func isSaving(_ hit: Hit, isBusy: Bool, isUnread: Bool) -> Bool {
         isBusy || (isUnread && hit.saveState == .add)
     }

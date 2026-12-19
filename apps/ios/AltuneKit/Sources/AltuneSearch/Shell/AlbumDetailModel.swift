@@ -34,13 +34,12 @@ public final class AlbumDetailModel {
     }
 
     public var unsavedTracks: [Hit] {
-        SaveAll.unsaved(tracks?.value?.items ?? []).filter { !rows.isSaving($0) }
+        SaveAll.offered(tracks?.value?.items ?? [], isSaving: rows.isSaving)
     }
 
     public func saveAll() async {
         guard let album = resolution.hit else { return }
-        let notInFlight = (tracks?.value?.items ?? []).filter { !rows.isSaving($0) }
-        await saver.saveAll(notInFlight, from: album)
+        await saver.saveAll(unsavedTracks, from: album)
     }
 
     public var buttons: AlbumButtons {
@@ -123,7 +122,6 @@ public final class AlbumDetailModel {
     }
 
     private var isAcquiring: Bool {
-        (resolution.hit.map { [$0] } ?? []).anyAcquiring
-            || (tracks?.value?.items ?? []).anyAcquiring
+        DetailPolling.keepsPolling(hit: resolution.hit, rows: tracks?.value?.items)
     }
 }

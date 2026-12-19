@@ -126,7 +126,6 @@ public final class RowActions {
         busySaves.insert(key)
         if !isRetry(hit) { signals.rowShowsBusy(key) }
         errors.set(.save(key), nil)
-        let retrying = hit.saveState == .failed
         var added = false
         do throws(RequestFailure) {
             if isRetry(hit), let ownership = hit.ownership {
@@ -141,15 +140,11 @@ public final class RowActions {
                 added = true
             }
         } catch {
-            errors.set(
-                .save(key),
-                retrying
-                    ? FailureMessage.text(error, Strings.Search.Save.Retry.failed(reason:))
-                    : FailureMessage.text(error, Strings.Search.Save.failed(reason:)))
+            errors.set(.save(key), hit.saveFailure(error))
         }
         var unread: RequestFailure?
         if let onLibraryChange {
-            if added, showsList() { unreadSaves.insert(key) }
+            if SaveGuard.guardsAdded(added, showsList: showsList()) { unreadSaves.insert(key) }
             unread = await onLibraryChange(hit)
         }
         busySaves.remove(key)

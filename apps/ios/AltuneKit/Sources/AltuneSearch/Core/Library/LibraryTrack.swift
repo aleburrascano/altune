@@ -47,3 +47,18 @@ public enum LibraryFilter: Equatable, Hashable, Sendable {
     case album(identityKey: IdentityKey)
     case artist(identityKey: IdentityKey)
 }
+
+extension LibraryFilter {
+    package var refreshWork: SearchWork {
+        switch self {
+        case .album: .refreshAlbumLibrary
+        case .artist: .refreshArtistLibrary
+        }
+    }
+
+    package var subject: String {
+        switch self {
+        case .album(let identityKey), .artist(let identityKey): identityKey.value
+        }
+    }
+}

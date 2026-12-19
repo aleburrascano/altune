@@ -22,6 +22,13 @@ package struct NextPage: Equatable, Sendable {
     public func request(query: String) -> SearchRequest {
         SearchRequest(query: query, offset: offset, limit: Self.pageSize, searchID: searchID)
     }
+
+    package static func request(
+        forPageAt index: Int, of pages: [SearchPage], query: String
+    ) -> SearchRequest? {
+        guard index > 0 else { return firstRequest(query: query) }
+        return after(Array(pages.prefix(index)))?.request(query: query)
+    }
 }
 
 extension Array where Element == SearchPage {

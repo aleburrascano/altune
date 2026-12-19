@@ -35,14 +35,13 @@ public final class RecentSearchesModel {
         do throws(RequestFailure) {
             entries = .loaded(try await search.history())
             refreshFailure = nil
-        } catch .cancelled {
-            return
         } catch {
-            if entries.value == nil {
-                entries = .failed(error)
-            } else {
+            switch ReadFailure(error, isShowingValue: entries.value != nil) {
+            case .cancelled: return
+            case .reported:
                 signals.report(.readHistory, error)
                 refreshFailure = FailureMessage.refresh(error)
+            case .shown: entries = .failed(error)
             }
         }
     }

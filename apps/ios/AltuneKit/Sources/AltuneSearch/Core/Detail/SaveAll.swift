@@ -21,4 +21,8 @@ public enum SaveAll {
     package static func unsaved(_ tracks: [Hit]) -> [Hit] {
         tracks.filter { $0.kind == .track && $0.ownership == nil }
     }
+
+    package static func offered(_ tracks: [Hit], isSaving: (Hit) -> Bool) -> [Hit] {
+        unsaved(tracks).filter { !isSaving($0) }
+    }
 }

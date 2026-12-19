@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public struct UnreleasedVersion: Equatable, Sendable {
@@ -78,6 +79,10 @@ public struct UnreleasedList: Equatable, Sendable {
 
     public var isPending: Bool {
         outcome == .pending
+    }
+
+    package var unservedText: String? {
+        isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
     }
 
     public var isServed: Bool {

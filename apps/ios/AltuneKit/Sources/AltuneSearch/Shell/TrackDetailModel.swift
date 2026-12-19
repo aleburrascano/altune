@@ -81,7 +81,6 @@ public final class TrackDetailModel {
     }
 
     private var isAcquiring: Bool {
-        (resolution.hit.map { [$0] } ?? []).anyAcquiring
-            || (related.value?.items ?? []).anyAcquiring
+        DetailPolling.keepsPolling(hit: resolution.hit, rows: related.value?.items)
     }
 }
