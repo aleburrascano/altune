@@ -155,28 +155,33 @@ expect 1 "a read on a queue the file does not declare fails"
 expect_out "a read queue this file does not own"
 rm "$DIR/Bad.swift"
 
-cat >"$DIR/ReadQueue.swift" <<'SWIFT'
-final class ReadQueue {
-    func run(_ read: (ReadAsked) async -> Void) async {
-        await read(ReadAsked(number: tick()))
+cat >"$DIR/Writes.swift" <<'SWIFT'
+final class Writes {
+    func save(_ track: NewTrack) async {
+        await saves.write(key) { writing in
+            _ = try? await library.addTrack(track, writing)
+        }
+    }
+
+    private func send(_ query: String, _ writing: Writing) async {
+        try? await search.record(query: query, writing)
     }
 }
 SWIFT
 run
-expect 0 "the read queue may build a read stamp"
+expect 0 "a write token passed as a parameter passes"
 expect_out "runs in its turn"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
-    func pull() async {
-        let asked = ReadAsked(number: 1)
-        use(asked)
-    }
+    private var token: Writing?
+    private var kept: [Writing] = []
 }
 SWIFT
 run
-expect 1 "a read stamp built in another Shell file fails"
-expect_out "Bad.swift:3: a read stamp built outside the read queue"
+expect 1 "a write token kept in a property fails"
+expect_out "Bad.swift:2: a write token kept in a let or var"
+expect_out "Bad.swift:3: a write token kept in a let or var"
 rm "$DIR/Bad.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
@@ -189,6 +194,22 @@ SWIFT
 run
 expect 1 "a favourite add fired in a Task fails"
 expect_out "Bad.swift:3: a server write fired in a Task"
+rm "$DIR/Bad.swift"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func clear(_ writing: Writing) async {
+        Task(priority: .high) { [search] in try? await search.record(query: query, writing) }
+        Task { try? await search.clearHistory(writing) }
+        Task { try? await detail.reportWrongAlbum(report, writing) }
+    }
+}
+SWIFT
+run
+expect 1 "a history or wrong-album write fired in a Task fails"
+expect_out "Bad.swift:3: a server write fired in a Task"
+expect_out "Bad.swift:4: a server write fired in a Task"
+expect_out "Bad.swift:5: a server write fired in a Task"
 rm "$DIR/Bad.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
@@ -223,16 +244,45 @@ expect 1 "a ticket stamped after its read fails"
 expect_out "Bad.swift:6: a read stamped after its answer"
 rm "$DIR/Bad.swift"
 
-CORE="$app/AltuneKit/Sources/AltuneSearch/Core"
-mkdir -p "$CORE"
-cat >"$CORE/Stamp.swift" <<'SWIFT'
-func stamp() -> ReadAsked {
-    ReadAsked (number: 9)
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    private var tickets = ReadTickets()
+
+    func fetch() async {
+        let issued = tickets.issue(asking: query)
+        await answer(issued.ticket)
+    }
+
+    private func answer(_ ticket: ReadTicket) async {
+        let answer = await read(ticket.query)
+        if isNewest { show(answer, asked: tickets.issue(asking: ticket.query).asked) }
+    }
+
+    private func read(_ query: String) async -> Answer {
+        await pull(query)
+    }
+
+    private func pull(_ query: String) async -> Answer {
+        try? await detail.artistUnreleased(of: source, artistName: name, matching: query)
+    }
 }
 SWIFT
 run
-expect 1 "a read stamp built in Core fails"
-expect_out "Stamp.swift:2: a read stamp built outside the read queue"
+expect 1 "a ticket stamped after a read made in a function it called first fails"
+expect_out "Bad.swift:11: a read stamped after its answer"
+grep -q "Bad.swift:5:" <<<"$OUT" && failed "a ticket stamped before the read should pass: $OUT"
+rm "$DIR/Bad.swift"
+
+CORE="$app/AltuneKit/Sources/AltuneSearch/Core"
+mkdir -p "$CORE"
+cat >"$CORE/Token.swift" <<'SWIFT'
+struct Held {
+    let writing: Writing
+}
+SWIFT
+run
+expect 1 "a write token kept in Core fails"
+expect_out "Token.swift:2: a write token kept in a let or var"
 rm -rf "$CORE"
 
 rm -rf "$DIR"
