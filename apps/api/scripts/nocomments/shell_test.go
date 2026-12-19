@@ -107,7 +107,10 @@ func TestShellCommentsRepoWideTrackedScripts(t *testing.T) {
 	for _, relPath := range strings.Split(strings.TrimSpace(string(lsOut)), "\n") {
 		relPath := relPath
 		full := root + "/" + relPath
-		head := shellFileHead(t, full)
+		var head []byte
+		if mightHaveShellShebang(relPath) {
+			head = shellFileHead(t, full)
+		}
 		if !shellKind.match(relPath, head) {
 			continue
 		}
