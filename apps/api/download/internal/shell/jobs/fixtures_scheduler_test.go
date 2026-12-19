@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/jobs"
@@ -12,13 +13,20 @@ import (
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
 	"altune/api/shared/random/randomtest"
+	"altune/api/shared/timingtest"
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -214,4 +222,514 @@ func pendingBlindingLightsOfKnownLength() memory.LedgerTrack {
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	track.CatalogDuration = music.KnownTrackLength(200)
 	return track
+}
+
+type ranTracks struct {
+	mu  sync.Mutex
+	ran []ids.TrackId
+}
+
+func (r *ranTracks) record(id ids.TrackId) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ran = append(r.ran, id)
+}
+
+func (r *ranTracks) has(id ids.TrackId) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Contains(r.ran, id)
+}
+
+type recordingAcquirer struct{ ranTracks }
+
+func (a *recordingAcquirer) Execute(_ context.Context, job core.AcquisitionJob) error {
+	a.record(job.TrackID)
+	return nil
+}
+
+func (a *recordingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) error {
+	return nil
+}
+
+func (a *recordingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+
+func (r *ranTracks) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.ran)
+}
+
+type holdingAcquirer struct {
+	ranTracks
+	release chan struct{}
+}
+
+func (a *holdingAcquirer) Execute(_ context.Context, job core.AcquisitionJob) error {
+	a.record(job.TrackID)
+	<-a.release
+	return nil
+}
+
+func (a *holdingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) error {
+	return nil
+}
+
+func (a *holdingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+
+type queueCall struct {
+	corrID      string
+	hasDeadline bool
+	live        bool
+}
+
+func callOf(ctx context.Context) queueCall {
+	_, hasDeadline := ctx.Deadline()
+	return queueCall{corrID: logging.CorrelationIDFromContext(ctx).String(), hasDeadline: hasDeadline, live: ctx.Err() == nil}
+}
+
+type callRecordingQueue struct {
+	*memory.Queue
+	mu         sync.Mutex
+	settles    []queueCall
+	heartbeats []queueCall
+	releases   []queueCall
+	releasedCh chan queueCall
+	settledCh  chan queueCall
+	beatCh     chan queueCall
+}
+
+func signal(ch chan queueCall, call queueCall) {
+	select {
+	case ch <- call:
+	default:
+	}
+}
+
+func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+	call := callOf(ctx)
+	q.mu.Lock()
+	q.releases = append(q.releases, call)
+	q.mu.Unlock()
+	signal(q.releasedCh, call)
+	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay))
+}
+
+func (q *callRecordingQueue) released() []queueCall {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return append([]queueCall(nil), q.releases...)
+}
+
+func (q *callRecordingQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
+	call := callOf(ctx)
+	q.mu.Lock()
+	q.settles = append(q.settles, call)
+	q.mu.Unlock()
+	signal(q.settledCh, call)
+	return errtest.Surface(q.Queue.Settle(ctx, trackID, claimNumber))
+}
+
+func (q *callRecordingQueue) Heartbeat(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error {
+	call := callOf(ctx)
+	q.mu.Lock()
+	q.heartbeats = append(q.heartbeats, call)
+	q.mu.Unlock()
+	signal(q.beatCh, call)
+	return errtest.Surface(q.Queue.Heartbeat(ctx, trackID, claimNumber, lease))
+}
+
+func (q *callRecordingQueue) calls() (settles, heartbeats []queueCall) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return append([]queueCall(nil), q.settles...), append([]queueCall(nil), q.heartbeats...)
+}
+
+type memJobQueue = memory.Queue
+
+func newMemJobQueue(wake chan<- struct{}) *memJobQueue {
+	return memory.NewQueueOfAnyTrack(wake, clock.Now)
+}
+
+type emptyLedger struct{ contracttest.Rules }
+
+func (emptyLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	return errtest.SurfaceValue(memory.NewLedger().Get(ctx, id, userId))
+}
+
+func (emptyLedger) Requeue(context.Context, ids.TrackId) error {
+	return nil
+}
+
+func (emptyLedger) AudioRefInUse(context.Context, core.AudioRef, ids.TrackId) (bool, error) {
+	return false, nil
+}
+
+func (emptyLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
+	return core.ErrTrackNotFound
+}
+
+func (emptyLedger) Fail(context.Context, core.TrackClaim, string) error {
+	return core.ErrTrackNotFound
+}
+
+func (emptyLedger) RevertAt(context.Context, core.TrackSnapshot) error {
+	return core.ErrTrackNotFound
+}
+
+const jobSettleTimeout = 2 * time.Second
+
+type startedAcquirer struct {
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+	calls   atomic.Int32
+}
+
+func (a *startedAcquirer) Execute(context.Context, core.AcquisitionJob) error {
+	a.calls.Add(1)
+	a.once.Do(func() { close(a.started) })
+	<-a.release
+	return nil
+}
+
+func (a *startedAcquirer) ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error {
+	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
+}
+
+func (a *startedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+
+func awaitSettledJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, trackID string) core.JobRecord {
+	t.Helper()
+	synctest.Wait()
+	job, settled := settledJob(t, s, trackID)
+	if !settled {
+		t.Fatalf("job %s is still waiting for a worker slot with every goroutine blocked, want settled", trackID)
+	}
+	return job
+}
+
+func settledJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, trackID string) (core.JobRecord, bool) {
+	t.Helper()
+	recent := s.Status(t.Context()).Recent
+	for _, job := range recent {
+		if job.TrackID.String() == trackID {
+			return job, true
+		}
+	}
+	return core.JobRecord{}, false
+}
+
+type stubAcquirer struct {
+	mu  sync.Mutex
+	ran []string
+}
+
+func (s *stubAcquirer) Execute(context.Context, core.AcquisitionJob) error {
+	s.record("Execute")
+	return nil
+}
+
+func (s *stubAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) error {
+	s.record("ExecuteReplace")
+	return nil
+}
+
+func (s *stubAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+
+func (s *stubAcquirer) record(entryPoint string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ran = append(s.ran, entryPoint)
+}
+
+func (s *stubAcquirer) entryPointsRun() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.ran...)
+}
+
+type burstLedger struct {
+	emptyLedger
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+	calls   atomic.Int32
+}
+
+func (r *burstLedger) enter() {
+	r.calls.Add(1)
+	r.once.Do(func() { close(r.started) })
+	<-r.release
+}
+
+func (r *burstLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	r.enter()
+	return r.emptyLedger.Get(ctx, id, userId)
+}
+
+func (r *burstLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
+	r.enter()
+	return r.emptyLedger.Complete(ctx, claim, c)
+}
+
+func (r *burstLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
+	r.enter()
+	return r.emptyLedger.Fail(ctx, claim, reason)
+}
+
+func (r *burstLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
+	r.enter()
+	return r.emptyLedger.RevertAt(ctx, track)
+}
+
+type corrCapturingLedger struct {
+	*memory.Ledger
+	mu     sync.Mutex
+	corrID string
+	seen   bool
+}
+
+func (r *corrCapturingLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	r.mu.Lock()
+	r.corrID = logging.CorrelationIDFromContext(ctx).String()
+	r.seen = true
+	r.mu.Unlock()
+	return errtest.SurfaceValue(r.Ledger.Get(ctx, id, userId))
+}
+
+type scriptedClaimQueue struct {
+	*memJobQueue
+	job      core.Job
+	claimed  atomic.Bool
+	released atomic.Int32
+	settled  atomic.Int32
+	mu       sync.Mutex
+	delays   []time.Duration
+	outcome  chan struct{}
+}
+
+func newScriptedClaimQueue(job core.Job) *scriptedClaimQueue {
+	return &scriptedClaimQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), job: job, outcome: make(chan struct{}, 4)}
+}
+
+func (q *scriptedClaimQueue) Claim(ctx context.Context, lease time.Duration) (core.Job, error) {
+	if q.job.Kind != core.JobKindUpgrade && q.claimed.CompareAndSwap(false, true) {
+		return q.job, nil
+	}
+	return errtest.SurfaceValue(q.memJobQueue.Claim(ctx, lease))
+}
+
+func (q *scriptedClaimQueue) ClaimUpgrade(ctx context.Context, lease time.Duration) (core.Job, error) {
+	if q.job.Kind == core.JobKindUpgrade && q.claimed.CompareAndSwap(false, true) {
+		return q.job, nil
+	}
+	return errtest.SurfaceValue(q.memJobQueue.ClaimUpgrade(ctx, lease))
+}
+
+func (q *scriptedClaimQueue) Heartbeat(context.Context, ids.TrackId, core.ClaimNumber, time.Duration) error {
+	return nil
+}
+
+func (q *scriptedClaimQueue) VerifyLease(context.Context, ids.TrackId, core.ClaimNumber) error {
+	return nil
+}
+
+func (q *scriptedClaimQueue) Release(_ context.Context, _ ids.TrackId, _ core.ClaimNumber, delay time.Duration) error {
+	q.mu.Lock()
+	q.delays = append(q.delays, delay)
+	q.mu.Unlock()
+	q.released.Add(1)
+	q.outcome <- struct{}{}
+	return nil
+}
+
+func (q *scriptedClaimQueue) Settle(context.Context, ids.TrackId, core.ClaimNumber) error {
+	q.settled.Add(1)
+	q.outcome <- struct{}{}
+	return nil
+}
+
+func (q *scriptedClaimQueue) releaseDelays() []time.Duration {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return append([]time.Duration(nil), q.delays...)
+}
+
+func (q *scriptedClaimQueue) awaitLeaving(t *testing.T) {
+	t.Helper()
+	select {
+	case <-q.outcome:
+	case <-timingtest.After(jobSettleTimeout):
+		t.Fatal("the claimed job neither left the queue nor was released")
+	}
+}
+
+func readyBlindingLights(userId ids.UserId, audioRef core.AudioRef) memory.LedgerTrack {
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
+	downloadtest.MakeReady(&track, audioRef)
+	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
+	track.AudioSourceURL = &sourceURL
+	return track
+}
+
+func storeHolding(t *testing.T, audioRef core.AudioRef) *memory.AudioStore {
+	t.Helper()
+	original := filepath.Join(t.TempDir(), "original.mp3")
+	if err := os.WriteFile(original, []byte("original bytes"), 0o600); err != nil {
+		t.Fatalf("write the original audio: %v", err)
+	}
+	store := memory.NewAudioStore()
+	if err := store.Store(t.Context(), original, audioRef); err != nil {
+		t.Fatalf("store the original audio: %v", err)
+	}
+	return store
+}
+
+type holdOneLibraryTracks struct {
+	*memory.Ledger
+	hold     ids.TrackId
+	holding  chan struct{}
+	release  chan struct{}
+	holdOnce sync.Once
+}
+
+func (r *holdOneLibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	if id == r.hold {
+		r.holdOnce.Do(func() { close(r.holding) })
+		<-r.release
+	}
+	return errtest.SurfaceValue(r.Ledger.Get(ctx, id, userId))
+}
+
+func newPendingTrack(t *testing.T, userId ids.UserId, ledger *memory.Ledger) memory.LedgerTrack {
+	t.Helper()
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
+	ledger.Seed(track)
+	return track
+}
+
+func claimableTracks(t *testing.T, q *memJobQueue) map[string]struct{} {
+	t.Helper()
+	tracks := make(map[string]struct{})
+	for {
+		job, err := q.Claim(t.Context(), time.Minute)
+		if err != nil {
+			return tracks
+		}
+		tracks[job.TrackID.String()] = struct{}{}
+	}
+}
+
+type outcomeAcquirer struct{ err error }
+
+func (a outcomeAcquirer) Execute(context.Context, core.AcquisitionJob) error { return a.err }
+
+func (a outcomeAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) error {
+	return a.err
+}
+
+func (outcomeAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+
+func finishOneJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, sleep func(time.Duration)) {
+	t.Helper()
+	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
+	}
+	awaitIdle(t, s, sleep)
+}
+
+func newOutcomeScheduler(t *testing.T, err error) *jobs.BackgroundAcquisitionScheduler {
+	t.Helper()
+	s := newTestScheduler(t, outcomeAcquirer{err: err})
+	t.Cleanup(func() { s.Shutdown(timingtest.CleanupContext(t)) })
+	return s
+}
+
+func awaitOutcome(t *testing.T, calls chan core.AcquisitionOutcome) core.AcquisitionOutcome {
+	t.Helper()
+	select {
+	case o := <-calls:
+		return o
+	case <-timingtest.After(jobSettleTimeout):
+		t.Fatal("outcome recorder never received a Record call")
+		return core.AcquisitionOutcome{}
+	}
+}
+
+func assertExactlyOneOutcome(t *testing.T, calls chan core.AcquisitionOutcome) core.AcquisitionOutcome {
+	t.Helper()
+	first := awaitOutcome(t, calls)
+	synctest.Wait()
+	select {
+	case extra := <-calls:
+		t.Fatalf("recorder received a second Record call %+v, want exactly one", extra)
+	default:
+	}
+	return first
+}
+
+type ctxCapturingAcquirer struct {
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+	ctx     atomic.Value
+}
+
+func (a *ctxCapturingAcquirer) Execute(ctx context.Context, job core.AcquisitionJob) error {
+	a.ctx.Store(ctx)
+	a.once.Do(func() { close(a.started) })
+	select {
+	case <-a.release:
+	case <-ctx.Done():
+	}
+	return ctx.Err()
+}
+
+func (a *ctxCapturingAcquirer) ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error {
+	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
+}
+
+func (a *ctxCapturingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+
+type flakyHeartbeatQueue struct {
+	*memJobQueue
+	heartbeatErr error
+}
+
+func (q *flakyHeartbeatQueue) Heartbeat(context.Context, ids.TrackId, core.ClaimNumber, time.Duration) error {
+	return q.heartbeatErr
+}
+
+func awaitRecent(t *testing.T, s *jobs.BackgroundAcquisitionScheduler) []core.JobRecord {
+	t.Helper()
+	synctest.Wait()
+	recent := s.Status(t.Context()).Recent
+	if len(recent) == 0 {
+		t.Fatal("the claimed job never finished")
+	}
+	return recent
+}
+
+func mustSchedule(t *testing.T) func(core.ScheduleOutcome, error) {
+	t.Helper()
+	return func(outcome core.ScheduleOutcome, err error) {
+		t.Helper()
+		if err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
+		}
+	}
+}
+
+func awaitIdle(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance func(time.Duration)) {
+	t.Helper()
+	const rounds = 120
+	for range rounds {
+		synctest.Wait()
+		if s.Status(t.Context()).Pending == 0 {
+			return
+		}
+		advance(time.Second)
+	}
+	t.Fatalf("scheduler still has %d pending jobs after %d simulated seconds, want idle", s.Status(t.Context()).Pending, rounds)
 }
