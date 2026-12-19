@@ -94,9 +94,7 @@ public final class ResultsModel {
     }
 
     public func pick(_ hit: Hit) -> ResultPick {
-        ResultPick(
-            hit: hit, position: hits.firstIndex(of: hit) ?? 0, wasTopResult: isTop(hit),
-            searchID: firstPage?.searchID, among: hits)
+        ResultPick(hit, among: hits, on: firstPage)
     }
 
     private func isTop(_ hit: Hit) -> Bool {
