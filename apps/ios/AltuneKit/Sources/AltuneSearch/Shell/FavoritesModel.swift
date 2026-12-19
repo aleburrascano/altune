@@ -6,7 +6,7 @@ import Observation
 @Observable
 public final class FavoritesModel {
     private var asked: Load<FavoriteList> = .loading
-    public private(set) var removeFailure: String?
+    private var removeFailures = RowErrors()
     public private(set) var refreshFailure: String?
 
     @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
@@ -15,6 +15,10 @@ public final class FavoritesModel {
     init(marks: FavoriteMarks, signals: SearchSignals) {
         self.marks = marks
         self.signals = signals
+    }
+
+    public var removeFailure: String? {
+        removeFailures.latest
     }
 
     public var state: Load<FavoritesView> {
@@ -44,10 +48,10 @@ public final class FavoritesModel {
 
     public func remove(_ entry: FavoriteEntry) async {
         guard marks.begin(entry.key) else { return }
-        removeFailure = nil
+        removeFailures.set(.favorite(entry.key), nil)
         defer { marks.end(entry.key) }
         let failure = await marks.remove(entry.ref, key: entry.key, showsFirst: false)
-        removeFailure = FailureMessage.favoriteRemove(failure)
+        removeFailures.set(.favorite(entry.key), FailureMessage.favoriteRemove(failure))
         guard failure == nil else { return }
         let unread = await pull()
         refreshFailure = FailureMessage.refresh(after: unread, shown: refreshFailure)

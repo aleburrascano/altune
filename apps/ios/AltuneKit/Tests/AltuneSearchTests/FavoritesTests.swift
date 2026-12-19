@@ -2,6 +2,7 @@ import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
 import AltuneStrings
+import AltuneTestSupport
 import Foundation
 import Testing
 
@@ -185,6 +186,37 @@ struct FavoritesTests {
             model.removeFailure
                 == "Couldn't remove the favourite. The server had a problem. Try again.")
         #expect(!model.isRemoving(entry))
+    }
+
+    @Test("a removal that ends well keeps another entry's removal failure on screen")
+    func overlappingRemovalsKeepEachFailure() async throws {
+        let first = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "First", subtitle: nil, imageURL: nil))
+        let second = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Second", subtitle: nil, imageURL: nil))
+        await rig.favorites.holding([first, second])
+        let model = rig.feature.makeFavoritesModel()
+        await model.load()
+        let firstGate = Gate()
+        let secondGate = Gate()
+        await rig.favorites.holdChanges(behind: firstGate)
+
+        let removingFirst = Task { await model.remove(first) }
+        try await rig.favorites.log.waitForCalls(2)
+        await rig.favorites.holdChanges(behind: secondGate)
+        let removingSecond = Task { await model.remove(second) }
+        try await rig.favorites.log.waitForCalls(3)
+        await rig.favorites.failChanges(with: .refused(.server))
+        await firstGate.open()
+        await removingFirst.finished()
+        await rig.favorites.failChanges(with: nil)
+        await secondGate.open()
+        await removingSecond.finished()
+
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["First"])
+        #expect(
+            model.removeFailure
+                == "Couldn't remove the favourite. The server had a problem. Try again.")
     }
 
     @Test("a fallback search leaves Discover at its root, and a detail leaves it as it is")
