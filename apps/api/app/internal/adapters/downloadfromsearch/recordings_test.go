@@ -139,3 +139,39 @@ func TestRecordings_PassFailuresThrough(t *testing.T) {
 		t.Errorf("RecordingDetail = %+v, %v, %v; want only the failure", got, found, err)
 	}
 }
+
+func TestNoopRecordingLookups_AnswerARecordingNobodyKnowsLikeTheRealLookup(t *testing.T) {
+	unknowing := downloadfromsearch.NewRecordings(&stubMusicBrainz{})
+	for name, lookups := range map[string]struct {
+		isrc      download.ISRCLookup
+		recording download.RecordingLookup
+	}{
+		"no-op":                             {download.NoopISRCLookup(), download.NoopRecordingLookup()},
+		"musicbrainz without the recording": {unknowing, unknowing},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got, err := lookups.isrc.RecordingsByISRC(t.Context(), "USAT21234567"); err != nil || len(got) != 0 {
+				t.Errorf("RecordingsByISRC = %+v, %v, want none and no error", got, err)
+			}
+			if got, found, err := lookups.recording.RecordingByMBID(t.Context(), cureLiveMBID); err != nil || found || !reflect.DeepEqual(got, download.RecordingFacts{}) {
+				t.Errorf("RecordingByMBID = %+v, %v, %v, want not found and no error", got, found, err)
+			}
+		})
+	}
+}
+
+func TestNoopRerecordingLookup_AnswersARecordingNobodyKnowsLikeTheRealLookup(t *testing.T) {
+	for name, lookup := range map[string]download.RerecordingLookup{
+		"no-op":                             download.NoopRerecordingLookup(),
+		"musicbrainz without the recording": downloadfromsearch.NewRecordings(&stubMusicBrainz{}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got, err := lookup.WorkRecordings(t.Context(), cureLiveMBID); err != nil || len(got) != 0 {
+				t.Errorf("WorkRecordings = %+v, %v, want none and no error", got, err)
+			}
+			if got, found, err := lookup.RecordingDetail(t.Context(), cureLiveMBID); err != nil || found || !reflect.DeepEqual(got, download.RecordingDetail{}) {
+				t.Errorf("RecordingDetail = %+v, %v, %v, want not found and no error", got, found, err)
+			}
+		})
+	}
+}
