@@ -6,6 +6,7 @@ package struct RowErrors: Equatable, Sendable {
     }
 
     private var shown: [(key: Key, message: String)] = []
+    private var readFailures: Set<SaveKey> = []
 
     package init() {}
 
@@ -23,11 +24,24 @@ package struct RowErrors: Equatable, Sendable {
 
     package mutating func set(_ key: Key, _ message: String?) {
         shown.removeAll { $0.key == key }
+        if case .save(let save) = key { readFailures.remove(save) }
         if let message { shown.append((key, message)) }
+    }
+
+    package mutating func setReadFailure(_ save: SaveKey, _ message: String?) {
+        guard let message else { return }
+        set(.save(save), message)
+        readFailures.insert(save)
+    }
+
+    package mutating func clearReadFailure(_ save: SaveKey) {
+        guard readFailures.contains(save) else { return }
+        set(.save(save), nil)
     }
 
     package static func == (left: RowErrors, right: RowErrors) -> Bool {
         left.shown.map(\.key) == right.shown.map(\.key)
             && left.shown.map(\.message) == right.shown.map(\.message)
+            && left.readFailures == right.readFailures
     }
 }

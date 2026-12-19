@@ -15,6 +15,10 @@ package enum ReadFailure: Equatable, Sendable {
 }
 
 extension Load {
+    package var refreshable: Value? {
+        value
+    }
+
     package func reports(_ failure: RequestFailure) -> Bool {
         ReadFailure(failure, isShowingValue: value != nil) == .reported
     }

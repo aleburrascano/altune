@@ -21,7 +21,6 @@ public final class RowActions {
     private var busySaves: Set<SaveKey> = []
     private var unreadSaves: Set<SaveKey> = []
     private var awaitingRead: Set<SaveKey> = []
-    private var readFailed: Set<SaveKey> = []
     @ObservationIgnored private let saves = WriteMarks<SaveKey>()
 
     init(
@@ -107,9 +106,8 @@ public final class RowActions {
         let key = hit.saveKey
         guard canSave(hit) else { return }
         busySaves.insert(key)
-        if !isRetry(hit) { signals.rowShowsBusy(key) }
+        if SaveGuard.showsBusy(hit) { signals.rowShowsBusy(key) }
         errors.set(.save(key), nil)
-        readFailed.remove(key)
         let sent = await saves.write(key) { writing in await send(hit, key: key, writing) }
         var unread: RequestFailure?
         if let onLibraryChange {
@@ -121,10 +119,7 @@ public final class RowActions {
         let rowUnread = awaitingRead.remove(key) != nil
         let hasMessage = errors.message(for: .save(key)) != nil
         let text = SaveGuard.readFailureText(unread, isRowUnread: rowUnread, hasMessage: hasMessage)
-        if let text {
-            errors.set(.save(key), text)
-            readFailed.insert(key)
-        }
+        errors.setReadFailure(key, text)
         if sent.added { signals.rowShowsAdded(key) }
     }
 
@@ -161,16 +156,16 @@ public final class RowActions {
     }
 
     package func guardAdded(_ hits: [Hit]) {
-        guard showsList() else { return }
-        for hit in hits { unreadSaves.insert(hit.saveKey) }
-        saves.landed(hits.map(\.saveKey))
+        let keys = SaveGuard.guarded(hits, showsList: showsList())
+        for key in keys { unreadSaves.insert(key) }
+        saves.landed(keys)
     }
 
     package func rowsRead(_ hits: [Hit], asked: ReadAsked) {
         for key in saves.answered(by: asked, among: hits.map(\.saveKey)) {
             unreadSaves.remove(key)
             awaitingRead.remove(key)
-            if readFailed.remove(key) != nil { errors.set(.save(key), nil) }
+            errors.clearReadFailure(key)
         }
     }
 

@@ -71,11 +71,7 @@ final class FavoriteMarks {
     }
 
     private func show(_ key: FavoriteKey, isOn: Bool) {
-        if isOn {
-            keys = (keys ?? []).union([key])
-        } else {
-            keys = (keys ?? []).subtracting([key])
-        }
+        keys = FavoriteShown.keys(keys, showing: key, isOn: isOn)
     }
 
     func favorites(_ asked: Load<FavoriteList>) -> Load<FavoritesView> {

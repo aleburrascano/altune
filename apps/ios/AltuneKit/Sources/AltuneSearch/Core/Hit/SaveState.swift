@@ -144,6 +144,15 @@ package enum SaveGuard {
         added && showsList
     }
 
+    package static func guarded(_ added: [Hit], showsList: Bool) -> [SaveKey] {
+        guard guardsAdded(true, showsList: showsList) else { return [] }
+        return added.map(\.saveKey)
+    }
+
+    package static func showsBusy(_ hit: Hit) -> Bool {
+        !hit.isRetry
+    }
+
     package static func isSaving(_ hit: Hit, isBusy: Bool, isUnread: Bool) -> Bool {
         isBusy || (isUnread && hit.saveState == .add)
     }

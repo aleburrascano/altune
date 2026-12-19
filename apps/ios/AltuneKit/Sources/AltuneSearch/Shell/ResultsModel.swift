@@ -163,7 +163,7 @@ public final class ResultsModel {
     }
 
     private func lookAgain(_ asked: ReadAsked) async -> RequestFailure? {
-        guard case .loaded(let current) = pages else {
+        guard let current = pages.refreshable else {
             show(.loading)
             return await readFirstPage(asked)
         }
@@ -241,7 +241,7 @@ public final class ResultsModel {
     public func rowAppeared() {
         guard
             let searchID = ShownReport.due(
-                on: firstPage, hasHits: !hits.isEmpty, reported: shownFor)
+                on: firstPage, hits: hits, reported: shownFor)
         else { return }
         shownFor = searchID
         signals.resultsShown(searchID, hits.map(shown))
@@ -273,7 +273,7 @@ extension ResultsModel {
     private func readPages(
         where wanted: (SearchPage) -> Bool, asked: ReadAsked
     ) async -> RequestFailure? {
-        guard case .loaded(let current) = pages else { return nil }
+        guard let current = pages.refreshable else { return nil }
         var updated = current
         var read: [Hit] = []
         for index in current.positions(where: wanted) {

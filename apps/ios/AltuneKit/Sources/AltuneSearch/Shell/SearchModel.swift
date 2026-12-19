@@ -52,7 +52,7 @@ public final class SearchModel {
     }
 
     public var pane: DiscoverPane {
-        DiscoverPane(hasSuggestions: !suggestions.isEmpty, hasResults: results != nil)
+        DiscoverPane(suggestions: suggestions, hasResults: results != nil)
     }
 
     public func refresh() async {

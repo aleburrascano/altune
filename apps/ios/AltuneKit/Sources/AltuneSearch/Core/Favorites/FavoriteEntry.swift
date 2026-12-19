@@ -93,3 +93,11 @@ public struct FavoriteRef: Equatable, Sendable {
         self.section = section ?? FavoriteSection(kind)
     }
 }
+
+package enum FavoriteShown {
+    package static func keys(
+        _ keys: Set<FavoriteKey>?, showing key: FavoriteKey, isOn: Bool
+    ) -> Set<FavoriteKey> {
+        isOn ? (keys ?? []).union([key]) : (keys ?? []).subtracting([key])
+    }
+}

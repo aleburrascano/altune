@@ -29,7 +29,7 @@ public final class FavoritesModel {
     }
 
     public func refresh() async {
-        guard asked.value != nil else { return await load() }
+        guard asked.refreshable != nil else { return await load() }
         let failure = await pull()
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }

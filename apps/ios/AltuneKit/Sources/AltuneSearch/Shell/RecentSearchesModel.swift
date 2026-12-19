@@ -69,17 +69,16 @@ public final class RecentSearchesModel {
     }
 
     public func clear() async {
-        guard !isClearing else { return }
+        guard let before = entries.clearable(isClearing: isClearing) else { return }
         isClearing = true
         await reads.run { _ in
-            await clearThenRead()
+            await clearThenRead(before)
             return ReadEnded.read
         }
         isClearing = false
     }
 
-    private func clearThenRead() async {
-        guard let before = entries.value else { return }
+    private func clearThenRead(_ before: [HistoryEntry]) async {
         clearFailure = nil
         entries = .loaded([])
         var cleared = false
