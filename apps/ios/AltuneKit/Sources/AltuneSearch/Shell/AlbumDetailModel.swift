@@ -69,6 +69,11 @@ public final class AlbumDetailModel {
         followAcquisitions()
     }
 
+    public func retryLoad() async {
+        await resolution.retry()
+        await load()
+    }
+
     @discardableResult
     public func refresh() async -> RequestFailure? {
         await resolution.load()

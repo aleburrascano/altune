@@ -128,6 +128,14 @@ public final class SearchEvents {
         details.shown(subject: Self.subject(of: hit), kind: kind)
     }
 
+    public func listShown(
+        _ list: ListView, settles kind: EventDetailSettledContentKind?, on hit: Hit?
+    ) {
+        guard let kind, let hit, let settlement = DetailSettlement(kind: kind, list: list)
+        else { return }
+        detailSettled(hit: hit, settlement)
+    }
+
     public func detailSettled(hit: Hit, _ settlement: DetailSettlement) {
         details.settled(subject: Self.subject(of: hit), settlement)
     }

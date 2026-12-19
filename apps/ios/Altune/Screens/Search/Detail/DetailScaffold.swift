@@ -107,13 +107,6 @@ struct HitListSection: View {
     @Environment(\.detailHit) private var detailHit
     @Environment(\.searchEvents) private var searchEvents
 
-    private func settle(_ current: ListView) {
-        guard let kind = settles, let hit = detailHit,
-            let settlement = DetailSettlement(kind: kind, list: current)
-        else { return }
-        searchEvents?.detailSettled(hit: hit, settlement)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             SectionTitle(title)
@@ -142,7 +135,9 @@ struct HitListSection: View {
                 HitRows(hits: hits, actions: actions, savesDisabled: savesDisabled)
             }
         }
-        .onChange(of: view, initial: true) { _, current in settle(current) }
+        .onChange(of: view, initial: true) { _, current in
+            searchEvents?.listShown(current, settles: settles, on: detailHit)
+        }
     }
 }
 

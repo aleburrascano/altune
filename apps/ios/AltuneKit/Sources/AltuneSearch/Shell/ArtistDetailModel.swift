@@ -65,6 +65,11 @@ public final class ArtistDetailModel {
         _ = await (favorites, artist)
     }
 
+    public func retryLoad() async {
+        await resolution.retry()
+        await load()
+    }
+
     @discardableResult
     public func refresh() async -> RequestFailure? {
         await resolution.load()

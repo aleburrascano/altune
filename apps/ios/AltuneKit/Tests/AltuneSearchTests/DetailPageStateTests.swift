@@ -17,6 +17,29 @@ struct DetailPageStateTests {
         await rig.search.onSearch { _ in Fixture.page(hits) }
     }
 
+    @Test("an album or artist page that could not be found is found and loaded on retry")
+    func albumAndArtistRetryLoad() async throws {
+        let album = Fixture.album("a1")
+        let artist = Fixture.artist("r1")
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+        let albumPage = rig.feature.makeAlbumDetail(try target(album))
+        let artistPage = rig.feature.makeArtistDetail(try target(artist))
+        await albumPage.load()
+        await artistPage.load()
+
+        await rig.search.onSearch { request in
+            Fixture.page([request.query.contains("Artist") ? artist : album])
+        }
+        await albumPage.retryLoad()
+        await artistPage.retryLoad()
+        albumPage.stopPolling()
+
+        #expect(albumPage.resolution.phase == .ready(album))
+        #expect(albumPage.tracks != nil)
+        #expect(artistPage.resolution.phase == .ready(artist))
+        #expect(artistPage.unreleased != nil)
+    }
+
     @Test("a track page shows loading for its hit and its related tracks until the hit is found")
     func trackPageLoading() async throws {
         let wanted = Fixture.track("t1")
