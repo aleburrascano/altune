@@ -64,9 +64,9 @@ func admissionOf(outcome core.ScheduleOutcome) (core.Admission, error) {
 }
 
 func (g cooldownGate) release(ctx context.Context, trackID ids.TrackId, at time.Time) {
-	relCtx, cancel := background.DetachWith(ctx, g.timeout, releaseTimeout)
+	releaseCtx, cancel := background.DetachWith(ctx, g.timeout, releaseTimeout)
 	defer cancel()
-	if err := g.store.Release(relCtx, trackID, g.kind, at); err != nil {
+	if err := g.store.Release(releaseCtx, trackID, g.kind, at); err != nil {
 		slog.WarnContext(ctx, "acquisition: cooldown release failed", "kind", string(g.kind), logging.KeyTrackID, trackID.String(), logging.KeyError, err)
 	}
 }

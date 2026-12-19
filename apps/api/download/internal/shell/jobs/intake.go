@@ -14,13 +14,13 @@ import (
 
 type intakeDeps struct {
 	Queue   ports.DownloadQueue
-	Gate    *admission
+	Gate    *intakeGate
 	Pending *pendingTracker
 }
 
 type intake struct {
 	queue    ports.DownloadQueue
-	gate     *admission
+	gate     *intakeGate
 	pending  *pendingTracker
 	rejected atomic.Uint64
 }
@@ -54,7 +54,7 @@ func (s *intake) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (
 		if !s.pending.track(track.TrackID.String()) {
 			fresh = append(fresh, track.TrackID)
 		}
-		s.primeEnqueue(track.TrackID, track.UserID)
+		s.rememberUser(track.TrackID, track.UserID)
 	}
 	refused, err := s.queue.EnqueueAll(ctx, trackIDs, core.JobKindAcquire)
 	s.untrackUnqueued(fresh, refused, err)
@@ -105,7 +105,7 @@ func (s *intake) enqueue(ctx context.Context, userId ids.UserId, trackId ids.Tra
 
 	key := trackId.String()
 	alreadyTracked := s.pending.track(key)
-	s.primeEnqueue(trackId, userId)
+	s.rememberUser(trackId, userId)
 
 	err := s.queue.Enqueue(ctx, trackId, kind, 0)
 	if err != nil && !alreadyTracked {
@@ -118,7 +118,7 @@ type userRememberer interface {
 	RememberUser(trackId ids.TrackId, userId ids.UserId)
 }
 
-func (s *intake) primeEnqueue(trackId ids.TrackId, userId ids.UserId) {
+func (s *intake) rememberUser(trackId ids.TrackId, userId ids.UserId) {
 	if r, ok := s.queue.(userRememberer); ok {
 		r.RememberUser(trackId, userId)
 	}

@@ -32,7 +32,7 @@ type jobRunner struct {
 
 func (r *jobRunner) inFlight() int { return int(r.inflightCount.Load()) }
 
-func (r *jobRunner) leaseFence(job core.Job) func(context.Context) error {
+func (r *jobRunner) commitCheckFor(job core.Job) func(context.Context) error {
 	if job.Kind != core.JobKindUpgrade {
 		return nil
 	}
@@ -58,7 +58,7 @@ func (r *jobRunner) runClaimedJob(ctx context.Context, job core.Job) {
 	background.Go(jobCtx, "acquisition.heartbeat_panic", func() { r.heartbeatLoop(jobCtx, job, cancelJob, heartbeatDone) })
 
 	work := r.startClaimedJob(job)
-	jobErr := r.execClaimedJob(jobCtx, run, work)
+	jobErr := r.executeClaimedJob(jobCtx, run, work)
 	if jobErr != nil && !errors.Is(jobErr, errJobPanicked) {
 		slog.WarnContext(jobCtx, "acquisition.job_ended_with_error", logging.KeyTrackID, job.TrackID.String(), "kind", string(job.Kind), logging.KeyError, redact.LogError(jobErr))
 	}
@@ -89,7 +89,7 @@ func (r *jobRunner) startClaimedJob(job core.Job) core.AcquisitionJob {
 		Claim:          job.ClaimNumber,
 		SchedulerOwned: true,
 		Reporter:       reporter,
-		CommitCheck:    r.leaseFence(job),
+		CommitCheck:    r.commitCheckFor(job),
 	}
 }
 
@@ -119,7 +119,7 @@ func (r *jobRunner) jobContextFor(ctx context.Context, job core.Job) (context.Co
 	return jobCtx, cancelJob
 }
 
-func (r *jobRunner) execClaimedJob(ctx context.Context, run acquisitionRun, job core.AcquisitionJob) error {
+func (r *jobRunner) executeClaimedJob(ctx context.Context, run acquisitionRun, job core.AcquisitionJob) error {
 	trackId := job.TrackID
 	var err error
 	if panicked := background.SafeRun(ctx, "acquisition_panic", func() { err = run(ctx, job) }, logging.KeyTrackID, trackId.String()); panicked != nil {

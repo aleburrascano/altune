@@ -119,9 +119,9 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record core.JobRecord) 
 		sourceHost = hostOf(record.ResolvedSource)
 	}
 	f.outcomeRecords.Track(func() {
-		recCtx, cancel := background.DetachWith(ctx, f.timeout, OutcomeRecordTimeout)
+		recordCtx, cancel := background.DetachWith(ctx, f.timeout, OutcomeRecordTimeout)
 		defer cancel()
-		err := f.outcomes.Record(recCtx, core.AcquisitionOutcome{
+		err := f.outcomes.Record(recordCtx, core.AcquisitionOutcome{
 			TrackID:    record.TrackID,
 			Outcome:    record.State,
 			Reason:     record.Reason,

@@ -83,7 +83,7 @@ func TestRequeueUnqueuedTracks_AFailedTrackDoesNotStopTheRestAndIsReported(t *te
 	err := jobs.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context())
 
 	if !errors.Is(err, boom) {
-		t.Errorf("run = %v, want the schedule failure", err)
+		t.Errorf("run = %v, want the schedule error", err)
 	}
 	if len(scheduler.scheduled) != 1 || scheduler.scheduled[0] != accepted.TrackID {
 		t.Errorf("scheduled = %v, want the second track still scheduled", scheduler.scheduled)
@@ -131,7 +131,7 @@ func TestRequeueUnqueuedTracks_AFailedBatchIsReported(t *testing.T) {
 	err := jobs.RequeueUnqueuedTracks(finder, &requeueScheduler{err: boom}, clock.Now)(t.Context())
 
 	if !errors.Is(err, boom) {
-		t.Errorf("run = %v, want the batch failure so the next tick is seen to retry", err)
+		t.Errorf("run = %v, want the batch error so the next tick is seen to retry", err)
 	}
 }
 
@@ -152,6 +152,6 @@ func TestRequeueUnqueuedTracks_AFindFailureIsReportedAndSchedulesNothing(t *test
 	err := jobs.RequeueUnqueuedTracks(&scriptedFinder{err: boom}, scheduler, clock.Now)(t.Context())
 
 	if !errors.Is(err, boom) || len(scheduler.scheduled) != 0 {
-		t.Errorf("run = %v, scheduled = %v, want the find failure and nothing scheduled", err, scheduler.scheduled)
+		t.Errorf("run = %v, scheduled = %v, want the find error and nothing scheduled", err, scheduler.scheduled)
 	}
 }

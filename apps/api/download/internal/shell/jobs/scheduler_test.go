@@ -2093,7 +2093,7 @@ func logsOneWarnWithoutTheCookiePath(t *testing.T, sleep func(time.Duration)) {
 		t.Fatalf("acquisition.outcome_record_failed lines = %d, want exactly 1:\n%s", len(warnLines), logs.String())
 	}
 	if !strings.Contains(warnLines[0], `"level":"WARN"`) {
-		t.Errorf("outcome write failure logged as %s, want level WARN", warnLines[0])
+		t.Errorf("outcome write error logged as %s, want level WARN", warnLines[0])
 	}
 	if strings.Contains(logs.String(), cookieJarPath) {
 		t.Errorf("log names the cookie file %q from the Record error:\n%s", cookieJarPath, logs.String())
@@ -2247,7 +2247,7 @@ func TestBackgroundScheduler_HeartbeatFailuresOutlastingTheLease_CancelsTheJob(t
 	select {
 	case <-jobCtx.Done():
 	case <-timingtest.After(2 * time.Second):
-		t.Fatal("job context was never cancelled once heartbeat failures outlasted the lease duration")
+		t.Fatal("job context was never cancelled once heartbeat errors outlasted the lease duration")
 	}
 }
 

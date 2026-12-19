@@ -15,9 +15,9 @@ type batchScheduler interface {
 	ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (core.BatchSchedule, error)
 }
 
-func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler batchScheduler, clk clock.Func) func(context.Context) error {
+func RequeueUnqueuedTracks(finder ports.UnqueuedTrackFinder, scheduler batchScheduler, now clock.Func) func(context.Context) error {
 	return func(ctx context.Context) error {
-		unqueued, err := finder.FindUnqueued(ctx, clk().Add(-core.UnqueuedGrace), core.UnqueuedBatch)
+		unqueued, err := finder.FindUnqueued(ctx, now().Add(-core.UnqueuedGrace), core.UnqueuedBatch)
 		if err != nil {
 			return fmt.Errorf("find pending tracks with no job: %w", err)
 		}

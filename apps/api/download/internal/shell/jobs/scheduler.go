@@ -38,7 +38,7 @@ type BackgroundAcquisitionScheduler struct {
 	*drainer
 
 	queue    ports.DownloadQueue
-	gate     *admission
+	gate     *intakeGate
 	wake     chan struct{}
 	runners  *background.Tracker
 	claimer  *claimer
@@ -139,7 +139,7 @@ func NewBackgroundAcquisitionScheduler(parent context.Context, svc acquirer, giv
 }
 
 type schedulerParts struct {
-	gate     *admission
+	gate     *intakeGate
 	wake     chan struct{}
 	log      *jobLog
 	pending  *pendingTracker
@@ -152,7 +152,7 @@ type schedulerParts struct {
 
 func newSchedulerParts(svc acquirer, given SchedulerPorts, settings SchedulerSettings) schedulerParts {
 	p := schedulerParts{
-		gate:    newAdmission(),
+		gate:    newIntakeGate(),
 		wake:    make(chan struct{}, 1),
 		log:     newJobLog(given.Now),
 		pending: newPendingTracker(),
@@ -199,7 +199,7 @@ func (p schedulerParts) scheduler(given SchedulerPorts, settings SchedulerSettin
 			Queue:               p.queue,
 			Intake:              in,
 			Verification:        given.Verification,
-			SkipCount:           given.VerifySkips,
+			VerifySkips:         given.VerifySkips,
 			FingerprintVerified: given.FingerprintVerified,
 			Workers:             settings.Workers,
 		}),

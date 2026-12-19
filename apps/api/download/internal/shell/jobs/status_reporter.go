@@ -10,14 +10,14 @@ import (
 )
 
 type statusReporterDeps struct {
-	Gate                *admission
+	Gate                *intakeGate
 	Log                 *jobLog
 	Pending             *pendingTracker
 	Runner              *jobRunner
 	Queue               ports.DownloadQueue
 	Intake              *intake
 	Verification        core.Verification
-	SkipCount           func() uint64
+	VerifySkips         func() uint64
 	FingerprintVerified func() bool
 	Workers             int
 }
@@ -43,7 +43,7 @@ func (r *statusReporter) Status(ctx context.Context) core.SchedulerStatus {
 		Succeeded:        succeeded,
 		Failed:           failed,
 		Rejected:         d.Intake.rejections(),
-		VerifySkipped:    d.SkipCount(),
+		VerifySkipped:    d.VerifySkips(),
 		Paused:           d.Gate.paused.Load(),
 		QueueDepth:       pending,
 		OldestPendingAge: oldestAge,

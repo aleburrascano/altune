@@ -34,7 +34,7 @@ func TestHandleRetryAcquisition_CooldownSendsRetryAfter(t *testing.T) {
 	router := buildRetryRouter(repo, &retryFakeScheduler{})
 	path := "/tracks/" + track.ID.UUID().String() + "/retry"
 
-	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
+	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
 	assertCooldownRefusal(t, postTo(t, router, path), cooldownWindow)
 }
@@ -46,7 +46,7 @@ func TestHandleReacquire_CooldownSendsRetryAfter(t *testing.T) {
 	router := buildReacquireRouter(repo, &reacquireFakeScheduler{})
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
-	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
+	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
 	assertCooldownRefusal(t, postTo(t, router, path), cooldownWindow)
 }
@@ -63,7 +63,7 @@ func TestHandleRetryAcquisition_CooldownRetryAfterIsTimeLeft(t *testing.T) {
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
 	path := "/tracks/" + track.ID.UUID().String() + "/retry"
 
-	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
+	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 	manual.Advance(45*time.Second + 500*time.Millisecond)
 
 	rec := postTo(t, router, path)
@@ -121,7 +121,7 @@ func TestHandleRetryAcquisition_ShuttingDownSurfaces503AndKeepsCooldown(t *testi
 	assertShuttingDown(t, rec.Code, rec.Body.Bytes())
 
 	scheduler.refuse = 0
-	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
+	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 	if len(scheduler.scheduled) != 1 {
 		t.Errorf("scheduled = %d, want 1 (only the post-drain retry queued)", len(scheduler.scheduled))
 	}
@@ -139,7 +139,7 @@ func TestHandleReacquire_ShuttingDownSurfaces503AndKeepsCooldown(t *testing.T) {
 	assertShuttingDown(t, rec.Code, rec.Body.Bytes())
 
 	scheduler.refuse = 0
-	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
+	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 	if len(scheduler.replaced) != 1 {
 		t.Errorf("replaced = %d, want 1 (only the post-drain reacquire queued)", len(scheduler.replaced))
 	}
@@ -180,7 +180,7 @@ func TestHandleRetryAcquisition_UsesTheInjectedAdmission(t *testing.T) {
 
 	rec := postTo(t, router, "/tracks/"+track.ID.UUID().String()+"/retry")
 
-	retryAssertStatus(t, rec, http.StatusAccepted)
+	assertStatus(t, rec, http.StatusAccepted)
 	if len(scheduler.scheduled) != 1 {
 		t.Errorf("scheduled = %d tracks, want 1", len(scheduler.scheduled))
 	}
@@ -198,7 +198,7 @@ func TestHandleReacquire_UsesTheInjectedAdmission(t *testing.T) {
 
 	rec := postTo(t, router, "/tracks/"+track.ID.UUID().String()+"/reacquire")
 
-	retryAssertStatus(t, rec, http.StatusAccepted)
+	assertStatus(t, rec, http.StatusAccepted)
 	if len(scheduler.replaced) != 1 {
 		t.Errorf("replaced = %d tracks, want 1", len(scheduler.replaced))
 	}
@@ -290,7 +290,7 @@ func TestHandleReacquire(t *testing.T) {
 
 			rec := postTo(t, router, "/tracks/"+trackId+"/reacquire")
 
-			retryAssertStatus(t, rec, tt.wantStatus)
+			assertStatus(t, rec, tt.wantStatus)
 
 			if tt.wantReplaced && len(scheduler.replaced) == 0 {
 				t.Error("expected scheduler to be called, but no track was scheduled for replace")
@@ -311,10 +311,10 @@ func TestHandleReacquire_Cooldown(t *testing.T) {
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
 	first := postTo(t, router, path)
-	retryAssertStatus(t, first, http.StatusAccepted)
+	assertStatus(t, first, http.StatusAccepted)
 
 	second := postTo(t, router, path)
-	retryAssertStatus(t, second, http.StatusTooManyRequests)
+	assertStatus(t, second, http.StatusTooManyRequests)
 
 	if len(scheduler.replaced) != 1 {
 		t.Errorf("expected exactly one scheduled replace, got %d", len(scheduler.replaced))
@@ -329,10 +329,10 @@ func TestHandleReacquire_CooldownUsesStandardErrorEnvelope(t *testing.T) {
 	router := buildReacquireRouter(repo, scheduler)
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
-	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
+	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
 	rec := postTo(t, router, path)
-	retryAssertStatus(t, rec, http.StatusTooManyRequests)
+	assertStatus(t, rec, http.StatusTooManyRequests)
 
 	var body map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -415,7 +415,7 @@ func TestHandleRetryAcquisition_TheSchedulerSeesTheRequestsCorrelationID(t *test
 
 	router.ServeHTTP(rec, req)
 
-	retryAssertStatus(t, rec, http.StatusAccepted)
+	assertStatus(t, rec, http.StatusAccepted)
 	if len(scheduler.corrIDs) != 1 || scheduler.corrIDs[0] != "3fa85f64" {
 		t.Errorf("correlation ids seen by the scheduler = %q, want the request's 3fa85f64", scheduler.corrIDs)
 	}
@@ -433,7 +433,7 @@ func postTo(t *testing.T, router chi.Router, path string) *httptest.ResponseReco
 	return rec
 }
 
-func retryAssertStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
+func assertStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
 	t.Helper()
 	if rec.Code != want {
 		t.Errorf("status = %d, want %d (body: %s)", rec.Code, want, rec.Body.String())
@@ -464,7 +464,7 @@ func TestHandleRetryAcquisition_ALedgerFailureIsA500AndSchedulesNothing(t *testi
 
 	rec := postTo(t, router, "/tracks/"+track.ID.UUID().String()+"/retry")
 
-	retryAssertStatus(t, rec, http.StatusInternalServerError)
+	assertStatus(t, rec, http.StatusInternalServerError)
 	if len(scheduler.scheduled) != 0 {
 		t.Errorf("scheduled = %d, want none when the track could not be read", len(scheduler.scheduled))
 	}
@@ -530,7 +530,7 @@ func TestHandleRetryAcquisition(t *testing.T) {
 
 			rec := postTo(t, router, "/tracks/"+trackId+"/retry")
 
-			retryAssertStatus(t, rec, tt.wantStatus)
+			assertStatus(t, rec, tt.wantStatus)
 
 			if tt.wantScheduled && len(scheduler.scheduled) == 0 {
 				t.Error("expected scheduler to be called, but no track was scheduled")
@@ -590,7 +590,7 @@ func TestHandlers_AnotherUsersTrackIsAnsweredExactlyLikeAMissingOne(t *testing.T
 			missing := postTo(t, asIntruder, "/tracks/"+ids.Real().String()+route.path)
 			theirs := postTo(t, asIntruder, "/tracks/"+track.ID.UUID().String()+route.path)
 
-			retryAssertStatus(t, theirs, http.StatusNotFound)
+			assertStatus(t, theirs, http.StatusNotFound)
 			if theirs.Body.String() != missing.Body.String() || !reflect.DeepEqual(theirs.Header(), missing.Header()) {
 				t.Errorf("another user's track answered %v %q, a missing track %v %q: the two must be indistinguishable",
 					theirs.Header(), theirs.Body.String(), missing.Header(), missing.Body.String())
@@ -600,7 +600,7 @@ func TestHandlers_AnotherUsersTrackIsAnsweredExactlyLikeAMissingOne(t *testing.T
 			}
 
 			asOwner, ownerScheduled := route.mount(ledger, cooldowns, owner)
-			retryAssertStatus(t, postTo(t, asOwner, "/tracks/"+track.ID.UUID().String()+route.path), http.StatusAccepted)
+			assertStatus(t, postTo(t, asOwner, "/tracks/"+track.ID.UUID().String()+route.path), http.StatusAccepted)
 			if n := ownerScheduled(); n != 1 {
 				t.Errorf("the owner's request scheduled %d jobs, want 1: another user's request must not use up the owner's cooldown", n)
 			}
@@ -630,7 +630,7 @@ func TestHandlers_RefusalsAreProblemDocumentsWithACode(t *testing.T) {
 			t.Run(routeName+"/"+refusalName, func(t *testing.T) {
 				router, suffix := build()
 				rec := postTo(t, router, "/tracks/"+want.id+"/"+suffix)
-				retryAssertStatus(t, rec, want.wantStatus)
+				assertStatus(t, rec, want.wantStatus)
 				if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
 					t.Errorf("Content-Type = %q, want application/problem+json", ct)
 				}
@@ -694,7 +694,7 @@ func TestHandleRetryAcquisition_AMissingTrackIsLoggedOnceByTheBoundaryAsARejecti
 
 	rec := postTo(t, router, "/tracks/"+ids.Real().String()+"/retry")
 
-	retryAssertStatus(t, rec, http.StatusNotFound)
+	assertStatus(t, rec, http.StatusNotFound)
 	records := logRecords(t, out)
 	if len(records) != 1 || records[0]["msg"] != "request.rejected" || records[0]["level"] != "INFO" {
 		t.Errorf("records = %v, want exactly one request.rejected at INFO", records)

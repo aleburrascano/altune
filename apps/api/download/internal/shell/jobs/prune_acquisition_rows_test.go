@@ -114,7 +114,7 @@ func TestPruneAcquisitionRows_EachFailingPruneIsReturnedNamedAndNotLogged(t *tes
 				t.Errorf("run error = %v, want %q so the job runner logs it once", err, tc.want)
 			}
 			if logged != "" {
-				t.Errorf("logged %q, want nothing: the job runner logs the failure", logged)
+				t.Errorf("logged %q, want nothing: the job runner logs the error", logged)
 			}
 		})
 	}

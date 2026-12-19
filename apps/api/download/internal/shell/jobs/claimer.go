@@ -13,7 +13,7 @@ import (
 )
 
 type claimer struct {
-	gate          *admission
+	gate          *intakeGate
 	queue         ports.DownloadQueue
 	runner        *jobRunner
 	jobs          background.Tracker
