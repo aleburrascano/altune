@@ -3,23 +3,23 @@ package requestmetrics
 import (
 	"altune/api/platform/requestmetrics/internal/adapters/observer"
 	"altune/api/platform/requestmetrics/internal/adapters/persistence"
-	"altune/api/platform/requestmetrics/internal/domain"
-	"altune/api/platform/requestmetrics/internal/service"
+	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/platform/requestmetrics/internal/shell"
 )
 
 type (
-	Registry      = service.Registry
-	Snapshot      = service.Snapshot
-	OutcomeQuery  = domain.OutcomeQuery
-	OutcomeCounts = domain.OutcomeCounts
+	Registry      = shell.Registry
+	Snapshot      = shell.Snapshot
+	OutcomeQuery  = core.OutcomeQuery
+	OutcomeCounts = core.OutcomeCounts
 )
 
 var (
 	Observer                = observer.New
-	NewFlusher              = service.NewFlusher
+	NewFlusher              = shell.NewFlusher
 	NewPostgresOutcomeStore = persistence.NewPostgresOutcomeStore
 )
 
 func New() *Registry {
-	return service.New()
+	return shell.New()
 }

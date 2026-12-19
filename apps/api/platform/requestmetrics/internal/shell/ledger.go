@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/platform/requestmetrics/internal/domain"
+	"altune/api/platform/requestmetrics/internal/core"
 	"slices"
 	"sort"
 	"strings"
@@ -56,11 +56,11 @@ func newCell() *cell {
 type ledger struct {
 	mu    sync.Mutex
 	cells map[cellKey]*cell
-	carry map[string]*domain.OutcomeDelta
+	carry map[string]*core.OutcomeDelta
 }
 
 func newLedger() *ledger {
-	return &ledger{cells: map[cellKey]*cell{}, carry: map[string]*domain.OutcomeDelta{}}
+	return &ledger{cells: map[cellKey]*cell{}, carry: map[string]*core.OutcomeDelta{}}
 }
 
 func bucketIndex(ms int64) int {
@@ -122,11 +122,11 @@ func (k reasonKey) name() string {
 	if k.reason != "" {
 		return k.reason
 	}
-	return domain.StatusReason(k.status)
+	return core.StatusReason(k.status)
 }
 
-func (c *cell) delta(route string) domain.OutcomeDelta {
-	d := domain.OutcomeDelta{
+func (c *cell) delta(route string) core.OutcomeDelta {
+	d := core.OutcomeDelta{
 		Route: route, Count2xx: c.count[class2xx], Count4xx: c.count[class4xx], Count5xx: c.count[class5xx],
 		SumMs: c.sumMs, Buckets: map[string]uint64{}, Reasons: map[string]uint64{},
 	}
@@ -141,7 +141,7 @@ func (c *cell) delta(route string) domain.OutcomeDelta {
 	return d
 }
 
-func mergeInto(c *domain.OutcomeDelta, from domain.OutcomeDelta) {
+func mergeInto(c *core.OutcomeDelta, from core.OutcomeDelta) {
 	c.Count2xx += from.Count2xx
 	c.Count4xx += from.Count4xx
 	c.Count5xx += from.Count5xx
@@ -154,10 +154,10 @@ func mergeInto(c *domain.OutcomeDelta, from domain.OutcomeDelta) {
 	}
 }
 
-func (l *ledger) drain() []domain.OutcomeDelta {
+func (l *ledger) drain() []core.OutcomeDelta {
 	l.mu.Lock()
 	cells, carry := l.cells, l.carry
-	l.cells, l.carry = map[cellKey]*cell{}, map[string]*domain.OutcomeDelta{}
+	l.cells, l.carry = map[cellKey]*cell{}, map[string]*core.OutcomeDelta{}
 	l.mu.Unlock()
 	merged := carry
 	for key, c := range cells {
@@ -169,21 +169,21 @@ func (l *ledger) drain() []domain.OutcomeDelta {
 		}
 		mergeInto(into, d)
 	}
-	out := make([]domain.OutcomeDelta, 0, len(merged))
+	out := make([]core.OutcomeDelta, 0, len(merged))
 	for _, d := range merged {
 		out = append(out, *d)
 	}
-	slices.SortFunc(out, func(a, b domain.OutcomeDelta) int { return strings.Compare(a.Route, b.Route) })
+	slices.SortFunc(out, func(a, b core.OutcomeDelta) int { return strings.Compare(a.Route, b.Route) })
 	return out
 }
 
-func (l *ledger) restore(deltas []domain.OutcomeDelta) {
+func (l *ledger) restore(deltas []core.OutcomeDelta) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, d := range deltas {
 		into, ok := l.carry[d.Route]
 		if !ok {
-			into = &domain.OutcomeDelta{Route: d.Route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
+			into = &core.OutcomeDelta{Route: d.Route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
 			l.carry[d.Route] = into
 		}
 		mergeInto(into, d)

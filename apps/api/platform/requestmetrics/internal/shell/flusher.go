@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/platform/requestmetrics/internal/domain"
+	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/shared/clock"
 	"context"
@@ -16,13 +16,13 @@ type Flusher struct {
 
 func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, now clock.Func) (*Flusher, error) {
 	if source == nil || store == nil || now == nil {
-		return nil, fmt.Errorf("%w: a source, a store and a clock are required", domain.ErrFlusherConfig)
+		return nil, fmt.Errorf("%w: a source, a store and a clock are required", core.ErrFlusherConfig)
 	}
 	return &Flusher{source: source, store: store, now: now}, nil
 }
 
 func (f *Flusher) Flush(ctx context.Context) error {
-	hour := domain.HourOf(f.now())
+	hour := core.HourOf(f.now())
 	deltas := f.source.Drain()
 	if len(deltas) == 0 {
 		return nil

@@ -1,9 +1,9 @@
-package service_test
+package shell_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/adapters/memory"
-	"altune/api/platform/requestmetrics/internal/domain"
-	"altune/api/platform/requestmetrics/internal/service"
+	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/platform/requestmetrics/internal/shell"
 	"errors"
 	"testing"
 	"time"
@@ -13,18 +13,18 @@ var flushAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 
 func fixedNow() time.Time { return flushAt }
 
-func newFlusher(t *testing.T, reg *service.Registry, store *memory.OutcomeStore) *service.Flusher {
+func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *shell.Flusher {
 	t.Helper()
-	f, err := service.NewFlusher(reg, store, fixedNow)
+	f, err := shell.NewFlusher(reg, store, fixedNow)
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
 	return f
 }
 
-func countsOf(t *testing.T, store *memory.OutcomeStore, route string) domain.OutcomeCounts {
+func countsOf(t *testing.T, store *memory.OutcomeStore, route string) core.OutcomeCounts {
 	t.Helper()
-	got, err := store.Counts(t.Context(), domain.OutcomeQuery{Route: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Add(time.Hour)})
+	got, err := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Add(time.Hour)})
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -32,10 +32,10 @@ func countsOf(t *testing.T, store *memory.OutcomeStore, route string) domain.Out
 }
 
 func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	store := memory.NewOutcomeStore()
-	reg.Record(service.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
-	reg.Record(service.Request{Method: "POST", Route: "/auth/v1/token", Status: 429})
+	reg.Record(shell.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
+	reg.Record(shell.Request{Method: "POST", Route: "/auth/v1/token", Status: 429})
 	f := newFlusher(t, reg, store)
 
 	for range 2 {
@@ -50,9 +50,9 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 }
 
 func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	store := memory.NewOutcomeStore()
-	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
 	f := newFlusher(t, reg, store)
 	boom := errors.New("database down")
 	store.FailWith(boom)
@@ -71,7 +71,7 @@ func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 }
 
 func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
-	if _, err := service.NewFlusher(nil, memory.NewOutcomeStore(), fixedNow); !errors.Is(err, domain.ErrFlusherConfig) {
+	if _, err := shell.NewFlusher(nil, memory.NewOutcomeStore(), fixedNow); !errors.Is(err, core.ErrFlusherConfig) {
 		t.Errorf("NewFlusher without a source = %v, want ErrFlusherConfig", err)
 	}
 }

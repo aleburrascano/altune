@@ -1,8 +1,8 @@
-package service_test
+package shell_test
 
 import (
-	"altune/api/platform/requestmetrics/internal/domain"
-	"altune/api/platform/requestmetrics/internal/service"
+	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/timingtest"
 	"strconv"
 	"testing"
@@ -11,9 +11,9 @@ import (
 
 var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
-func observedOnce(t *testing.T, d time.Duration, status int) service.RouteLatency {
+func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
 	t.Helper()
-	reg := service.New()
+	reg := shell.New()
 	reg.Observe("/r", d, status)
 	got, ok := reg.Snapshot().Routes["/r"]
 	if !ok {
@@ -22,7 +22,7 @@ func observedOnce(t *testing.T, d time.Duration, status int) service.RouteLatenc
 	return got
 }
 
-func filledBucket(t *testing.T, got service.RouteLatency) string {
+func filledBucket(t *testing.T, got shell.RouteLatency) string {
 	t.Helper()
 	filled := ""
 	for _, b := range got.Buckets {
@@ -86,7 +86,7 @@ func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
 }
 
 func TestRegistry_TalliesStatusClasses(t *testing.T) {
-	cases := map[int]service.StatusClasses{
+	cases := map[int]shell.StatusClasses{
 		200: {Count2xx: 1},
 		204: {Count2xx: 1},
 		299: {Count2xx: 1},
@@ -113,7 +113,7 @@ func TestRegistry_TalliesStatusClasses(t *testing.T) {
 }
 
 func TestRegistry_CountsSumAndBuckets(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	reg.Observe("/r", 3*time.Millisecond, 200)
 	reg.Observe("/r", 7*time.Millisecond, 200)
 
@@ -135,7 +135,7 @@ func TestRegistry_NegativeDurationCountsAsZero(t *testing.T) {
 }
 
 func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	reg.Observe("", time.Millisecond, 404)
 
 	snap := reg.Snapshot()
@@ -148,7 +148,7 @@ func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
 }
 
 func TestRegistry_FreshSnapshotHoldsOnlyTheEmptyReservedRoutes(t *testing.T) {
-	snap := service.New().Snapshot()
+	snap := shell.New().Snapshot()
 
 	if len(snap.Routes) != 2 || snap.Routes["unmatched"].Count != 0 || snap.Routes["overflow"].Count != 0 {
 		t.Fatalf("fresh snapshot = %+v, want only empty unmatched and overflow", snap.Routes)
@@ -160,7 +160,7 @@ func TestRegistry_FreshSnapshotHoldsOnlyTheEmptyReservedRoutes(t *testing.T) {
 
 func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	const maxRoutes, observed = 256, 1024
-	reg := service.New()
+	reg := shell.New()
 	for i := range observed {
 		reg.Observe("/r/"+strconv.Itoa(i), time.Millisecond, 200)
 	}
@@ -179,7 +179,7 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 }
 
 func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	const goroutines, perG = 32, 500
 	statuses := [...]int{200, 404, 500}
 	wg := timingtest.NewGroup(t)
@@ -203,7 +203,7 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 }
 
 func TestRegistry_ObserveOnAKnownRouteAllocatesNothing(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	reg.Observe("/v1/tracks/{trackId}", time.Millisecond, 200)
 
 	allocs := testing.AllocsPerRun(1000, func() {
@@ -215,7 +215,7 @@ func TestRegistry_ObserveOnAKnownRouteAllocatesNothing(t *testing.T) {
 	}
 }
 
-func deltaOf(t *testing.T, deltas []domain.OutcomeDelta, route string) domain.OutcomeDelta {
+func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route string) core.OutcomeDelta {
 	t.Helper()
 	for _, d := range deltas {
 		if d.Route == route {
@@ -223,13 +223,13 @@ func deltaOf(t *testing.T, deltas []domain.OutcomeDelta, route string) domain.Ou
 		}
 	}
 	t.Fatalf("route %q missing from %+v", route, deltas)
-	return domain.OutcomeDelta{}
+	return core.OutcomeDelta{}
 }
 
 func TestRegistry_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
-	reg := service.New()
-	reg.Record(service.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
-	reg.Record(service.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
+	reg := shell.New()
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
 
 	first := deltaOf(t, reg.Drain(), "GET /r")
 	second := reg.Drain()
@@ -243,9 +243,9 @@ func TestRegistry_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T
 }
 
 func TestRegistry_ARejectReasonWinsOverTheStatusAndASuccessHasNone(t *testing.T) {
-	reg := service.New()
-	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
-	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 200})
+	reg := shell.New()
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
 
 	got := deltaOf(t, reg.Drain(), "GET /r")
 
@@ -255,10 +255,10 @@ func TestRegistry_ARejectReasonWinsOverTheStatusAndASuccessHasNone(t *testing.T)
 }
 
 func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
-	reg := service.New()
-	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 200})
+	reg := shell.New()
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
 	failed := reg.Drain()
-	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
 
 	reg.Restore(failed)
 
@@ -268,12 +268,12 @@ func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 }
 
 func TestRegistry_OutcomesStayBoundedWhateverTheRoutesAndReasons(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	for i := range 40 {
-		reg.Record(service.Request{Method: "GET", Route: "/one", Status: 401, RejectReason: "reason" + strconv.Itoa(i)})
+		reg.Record(shell.Request{Method: "GET", Route: "/one", Status: 401, RejectReason: "reason" + strconv.Itoa(i)})
 	}
 	for i := range 400 {
-		reg.Record(service.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+		reg.Record(shell.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 	}
 
 	deltas := reg.Drain()
@@ -287,13 +287,13 @@ func TestRegistry_OutcomesStayBoundedWhateverTheRoutesAndReasons(t *testing.T) {
 }
 
 func TestRegistry_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
-	reg := service.New()
+	reg := shell.New()
 	for i := range 300 {
-		reg.Record(service.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
+		reg.Record(shell.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
 	}
-	reg.Record(service.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
+	reg.Record(shell.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
 
-	got := deltaOf(t, reg.Drain(), service.AuthenticatedRoute)
+	got := deltaOf(t, reg.Drain(), shell.AuthenticatedRoute)
 
 	if got.Reasons["expired"] != 1 {
 		t.Errorf("authenticated reasons = %v, want expired counted once, never folded into other", got.Reasons)
@@ -304,7 +304,7 @@ func TestRegistry_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *tes
 }
 
 func BenchmarkRegistryObserve(b *testing.B) {
-	reg := service.New()
+	reg := shell.New()
 	reg.Observe("/v1/tracks/{trackId}", time.Millisecond, 200)
 	b.ReportAllocs()
 	for b.Loop() {

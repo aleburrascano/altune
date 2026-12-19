@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/platform/requestmetrics/internal/domain"
+	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/telemetry"
 	"sync"
 	"sync/atomic"
@@ -88,11 +88,11 @@ func (reg *Registry) Record(req Request) {
 	reg.ledger.add(req, ms)
 }
 
-func (reg *Registry) Drain() []domain.OutcomeDelta {
+func (reg *Registry) Drain() []core.OutcomeDelta {
 	return reg.ledger.drain()
 }
 
-func (reg *Registry) Restore(deltas []domain.OutcomeDelta) {
+func (reg *Registry) Restore(deltas []core.OutcomeDelta) {
 	reg.ledger.restore(deltas)
 }
 

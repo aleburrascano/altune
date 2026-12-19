@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/platform/requestmetrics/internal/domain"
+	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
 	"encoding/json"
@@ -66,7 +66,7 @@ const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx,
 				) u GROUP BY k
 			) s)`
 
-func (s *PostgresOutcomeStore) Add(ctx context.Context, hour time.Time, deltas []domain.OutcomeDelta) error {
+func (s *PostgresOutcomeStore) Add(ctx context.Context, hour time.Time, deltas []core.OutcomeDelta) error {
 	n := len(deltas)
 	routes := make([]string, 0, n)
 	c2, c4, c5, sums := make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n)
@@ -84,7 +84,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, hour time.Time, deltas [
 		c2, c4, c5, sums = append(c2, signed(d.Count2xx)), append(c4, signed(d.Count4xx)), append(c5, signed(d.Count5xx)), append(sums, signed(d.SumMs))
 		buckets, reasons = append(buckets, string(b)), append(reasons, string(r))
 	}
-	if _, err := s.pool.Exec(ctx, addRouteOutcomesSQL, domain.HourOf(hour), routes, c2, c4, c5, sums, buckets, reasons); err != nil {
+	if _, err := s.pool.Exec(ctx, addRouteOutcomesSQL, core.HourOf(hour), routes, c2, c4, c5, sums, buckets, reasons); err != nil {
 		return fmt.Errorf("add route_outcomes: %w", err)
 	}
 	return nil
@@ -95,11 +95,11 @@ const countRouteOutcomesSQL = `SELECT
 		COALESCE(sum((reject_reasons ->> $4)::bigint), 0)::bigint
 	FROM route_outcomes WHERE route = $1 AND hour >= $2 AND hour < $3`
 
-func (s *PostgresOutcomeStore) Counts(ctx context.Context, q domain.OutcomeQuery) (domain.OutcomeCounts, error) {
+func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
 	var total, bad int64
-	err := s.pool.QueryRow(ctx, countRouteOutcomesSQL, q.Route, domain.HourOf(q.Since), q.Until.UTC(), q.BadReason()).Scan(&total, &bad)
+	err := s.pool.QueryRow(ctx, countRouteOutcomesSQL, q.Route, core.HourOf(q.Since), q.Until.UTC(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
-		return domain.OutcomeCounts{}, fmt.Errorf("count route_outcomes: %w", err)
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes: %w", err)
 	}
-	return domain.OutcomeCounts{Total: uint64(max(total, 0)), Bad: uint64(max(bad, 0))}, nil
+	return core.OutcomeCounts{Total: uint64(max(total, 0)), Bad: uint64(max(bad, 0))}, nil
 }

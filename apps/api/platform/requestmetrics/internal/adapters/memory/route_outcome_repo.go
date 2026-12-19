@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/platform/requestmetrics/internal/domain"
+	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
 	"sync"
@@ -36,14 +36,14 @@ func (s *OutcomeStore) FailWith(err error) {
 	s.fail = err
 }
 
-func (s *OutcomeStore) Add(_ context.Context, hour time.Time, deltas []domain.OutcomeDelta) error {
+func (s *OutcomeStore) Add(_ context.Context, hour time.Time, deltas []core.OutcomeDelta) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail != nil {
 		return s.fail
 	}
 	for _, d := range deltas {
-		key := outcomeKey{route: d.Route, hour: domain.HourOf(hour)}
+		key := outcomeKey{route: d.Route, hour: core.HourOf(hour)}
 		row, ok := s.rows[key]
 		if !ok {
 			row = &outcomeRow{reasons: map[string]uint64{}}
@@ -57,14 +57,14 @@ func (s *OutcomeStore) Add(_ context.Context, hour time.Time, deltas []domain.Ou
 	return nil
 }
 
-func (s *OutcomeStore) Counts(_ context.Context, q domain.OutcomeQuery) (domain.OutcomeCounts, error) {
+func (s *OutcomeStore) Counts(_ context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail != nil {
-		return domain.OutcomeCounts{}, s.fail
+		return core.OutcomeCounts{}, s.fail
 	}
-	var counts domain.OutcomeCounts
-	from := domain.HourOf(q.Since)
+	var counts core.OutcomeCounts
+	from := core.HourOf(q.Since)
 	for key, row := range s.rows {
 		if key.route != q.Route || key.hour.Before(from) || !key.hour.Before(q.Until) {
 			continue
