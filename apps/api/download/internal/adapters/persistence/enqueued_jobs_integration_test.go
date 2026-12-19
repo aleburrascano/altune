@@ -84,6 +84,28 @@ func TestPostgresJobQueue_ATrackDeletedBetweenTheHeldReadAndTheSecondEnqueueIsRe
 	}
 }
 
+func TestPostgresJobQueue_AnAcquireIsAcceptedWhenTheTrackTurnsReadyBeforeTheSecondEnqueue(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	track := insertFailedTrack(t, pool).ID
+	holdJob(t, pool, heldJob{track, core.JobKindReplace, time.Minute})
+	tracer := &secondEnqueueTracer{
+		onHeldRead: func() { holdJob(t, pool, heldJob{track, core.JobKindReplace, -time.Minute}) },
+		onSecondEnqueue: func() {
+			if _, err := pool.Exec(t.Context(), `UPDATE tracks SET acquisition_status = 'ready', audio_ref = 'audio/ready.opus', failure_reason = NULL WHERE id = $1`, track.UUID()); err != nil {
+				t.Errorf("turn the track ready: %v", err)
+			}
+			holdJob(t, pool, heldJob{track, core.JobKindReplace, time.Minute})
+		},
+	}
+	queue := persistence.MustNewPostgresJobQueue(dbtest.TracedPool(t, tracer), tracksRequeuer{pool: pool})
+
+	if err := queue.Enqueue(t.Context(), track, core.JobKindAcquire, 0); err != nil {
+		t.Errorf("Enqueue = %v, want nil: an acquire of a ready track is accepted, as on the first look", err)
+	}
+}
+
 func TestPostgresJobQueue_ALapsedJobThatStillCannotBeReplacedKeepsItsOwnRefusal(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)

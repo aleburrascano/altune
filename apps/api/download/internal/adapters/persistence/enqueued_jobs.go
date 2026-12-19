@@ -201,19 +201,14 @@ func (q *jobEnqueuer) resolveUnapplied(ctx context.Context, trackIDs []ids.Track
 		}
 		return refused, nil
 	}
-	upgradable := core.StatusWires(q.requeuer.Upgradable())
 	var lapsed []heldJob
 	for _, id := range trackIDs {
 		job, found := held[id]
-		switch {
-		case !found:
-			refused.add(id, missingTrack(id))
-		case request.kind == core.JobKindAcquire && slices.Contains(upgradable, job.status):
-		case job.leaseIsLive:
-			refused.add(id, conflictUnlessSameKind(job.kind, request.kind))
-		default:
+		if found && !job.leaseIsLive && !q.needsNoAcquire(job, request) {
 			lapsed = append(lapsed, job)
+			continue
 		}
+		refused.add(id, q.refusal(id, held, request))
 	}
 	return refused, q.retryLapsed(ctx, lapsed, request, refused)
 }
@@ -236,26 +231,26 @@ func (q *jobEnqueuer) retryLapsed(ctx context.Context, lapsed []heldJob, request
 		held, err = q.heldJobs(ctx, rest)
 	}
 	for _, id := range rest {
-		job, found := held[id]
-		switch {
-		case err != nil:
+		if err != nil {
 			refused.add(id, err)
-		case !found:
-			refused.add(id, missingTrack(id))
-		default:
-			refused.add(id, conflictUnlessSameKind(job.kind, request.kind))
+			continue
 		}
+		refused.add(id, q.refusal(id, held, request))
 	}
 	return applied
 }
 
-func missingTrack(id ids.TrackId) error {
-	return fmt.Errorf("enqueue acquisition job: track %s: %w", id, core.ErrTrackMissing)
+func (q *jobEnqueuer) needsNoAcquire(job heldJob, request jobRequest) bool {
+	return request.kind == core.JobKindAcquire && slices.Contains(core.StatusWires(q.requeuer.Upgradable()), job.status)
 }
 
-func conflictUnlessSameKind(held, requested core.JobKind) error {
-	if held != requested {
-		return core.ErrJobKindConflict
+func (q *jobEnqueuer) refusal(id ids.TrackId, held map[ids.TrackId]heldJob, request jobRequest) error {
+	job, found := held[id]
+	switch {
+	case !found:
+		return fmt.Errorf("enqueue acquisition job: track %s: %w", id, core.ErrTrackMissing)
+	case q.needsNoAcquire(job, request) || job.kind == request.kind:
+		return nil
 	}
-	return nil
+	return core.ErrJobKindConflict
 }
