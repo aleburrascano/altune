@@ -147,6 +147,13 @@ func (s *Client) showsSourceUnavailable(stderr string) bool {
 	return !s.Available() || outbound.YtdlpOutputShowsSourceUnavailable(stderr)
 }
 
+func (s *Client) markIfUnavailable(ctx, runCtx context.Context, err error, stderr string) error {
+	if core.RunTimedOut(ctx, runCtx) || s.showsSourceUnavailable(stderr) {
+		return sourceUnavailable(err)
+	}
+	return err
+}
+
 func sourceUnavailable(err error) error {
 	return &core.SourceUnavailableError{Source: SourceName, Err: err}
 }
@@ -258,10 +265,7 @@ func (s *Client) runYtDlpSearch(ctx context.Context, searchSpec string) ([]core.
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
 		searchErr := fmt.Errorf("yt-dlp search: %w (stderr: %s)", err, embeddedStderr(stderr))
-		if core.RunTimedOut(ctx, searchCtx) || s.showsSourceUnavailable(stderr) {
-			return nil, sourceUnavailable(searchErr)
-		}
-		return nil, searchErr
+		return nil, s.markIfUnavailable(ctx, searchCtx, searchErr, stderr)
 	}
 
 	candidates, skipped := candidatesFromEntryLines(lines)
@@ -362,10 +366,7 @@ func (s *Client) fetchAudio(ctx context.Context, run fetchRun, url, outDir strin
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
 		fetchErr := fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr))
-		if core.RunTimedOut(ctx, runCtx) || s.showsSourceUnavailable(stderr) {
-			return core.FetchedAudio{}, sourceUnavailable(fetchErr)
-		}
-		return core.FetchedAudio{}, fetchErr
+		return core.FetchedAudio{}, s.markIfUnavailable(ctx, runCtx, fetchErr, stderr)
 	}
 
 	path, err := validatedOutputPath(outDir, parseOutputPath(stdout))

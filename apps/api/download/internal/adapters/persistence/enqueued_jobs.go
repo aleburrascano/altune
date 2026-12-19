@@ -207,7 +207,7 @@ func (q *jobEnqueuer) resolveUnapplied(ctx context.Context, trackIDs []ids.Track
 		job, found := held[id]
 		switch {
 		case !found:
-			refused.add(id, fmt.Errorf("enqueue acquisition job: track %s not found", id))
+			refused.add(id, fmt.Errorf("enqueue acquisition job: track %s: %w", id, core.ErrTrackMissing))
 		case request.kind == core.JobKindAcquire && slices.Contains(upgradable, job.status):
 		case job.leaseIsLive:
 			refused.add(id, conflictUnlessSameKind(job.kind, request.kind))
