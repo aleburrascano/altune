@@ -167,7 +167,7 @@ FNR == NR {
   if (stored($0)) { kept[named($0)] = 1; count++; if (count > 1) printf "%d: a second WriteMarks in one type, so its writes skip the list's own marks: %s\n", FNR, $0 }
   next
 }
-/(^|[^A-Za-z0-9_])WriteMarks(<[^>]*>)?[(]/ {
+/(^|[^A-Za-z0-9_])WriteMarks(<[^>]*>)?([.]init)?[(]/ || /:[ \t]*WriteMarks(<[^>]*>)?[ \t]*=[ \t]*[.]init[(]/ {
   if (stored($0)) next
   if (match($0, /^[ \t]*(self[.])?[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*WriteMarks(<[^>]*>)?[(][^()]*[)][ \t]*$/)) {
     target = $0
@@ -188,6 +188,20 @@ for file in "${search_sources[@]}"; do
       echo "search-ordered-reads: $file:$number: a read stamp or write token made outside the read queue: $text"
       found=$((found + 1))
     done < <(grep -nE '(^|[^A-Za-z0-9_])(ReadClock[.]|WriteOrder(<[^>]*>)?[(]|readClock[.](now|begin)[(])|[.]begin[(][^)]*in:[ ]*&' "$root/$file" || true)
+  fi
+  if [ "$file" != "$stamps_file" ]; then
+    while IFS=: read -r number text; do
+      [ -n "$number" ] || continue
+      echo "search-ordered-reads: $file:$number: a read clock built by .init, so its stamps cannot be compared with the feature's: $text"
+      found=$((found + 1))
+    done < <(grep -nE '([Cc]lock[ ]*:[ ]*[.]init[ ]*[(]|ReadClock[ ]*=[ ]*[.]init[ ]*[(])' "$root/$file" || true)
+  fi
+  if [ "$file" = "$feature_file" ]; then
+    while IFS=: read -r number text; do
+      [ -n "$number" ] || continue
+      echo "search-ordered-reads: $file:$number: a second read clock, so its stamps cannot be compared with the feature's: $text"
+      found=$((found + 1))
+    done < <(grep -nE '(^|[^A-Za-z0-9_])ReadClock[ ]*[(]' "$root/$file" | tail -n +2 || true)
   fi
   if [ "$file" != "$feature_file" ] && [ "$file" != "$stamps_file" ]; then
     while IFS=: read -r number text; do

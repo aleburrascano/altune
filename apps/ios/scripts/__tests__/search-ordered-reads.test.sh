@@ -252,6 +252,40 @@ expect_out "Bad.swift:12: a read stamp or write token made outside the read queu
 grep -q "Bad.swift:2:" <<<"$OUT" && failed "the first stored WriteMarks should pass: $OUT"
 rm "$DIR/Bad.swift"
 
+cat >"$DIR/SearchFeature.swift" <<'SWIFT'
+struct SearchFeature {
+    init() {
+        let readClock = ReadClock()
+        let rows = RowActions(readClock: ReadClock())
+    }
+}
+SWIFT
+run
+expect 1 "a second clock built in the feature fails"
+expect_out "SearchFeature.swift:4: a second read clock"
+grep -q "SearchFeature.swift:3:" <<<"$OUT" && failed "the feature's first clock should pass: $OUT"
+rm "$DIR/SearchFeature.swift"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    @ObservationIgnored private let writes = WriteMarks<SaveKey>()
+
+    func add() async {
+        let results = ResultsModel(poll: poll, readClock: .init(), signals: signals)
+        let other: ReadClock = .init()
+        let fresh: WriteMarks<SaveKey> = .init(readClock: readClock)
+        let built = WriteMarks<SaveKey>.init(readClock: readClock)
+    }
+}
+SWIFT
+run
+expect 1 "a clock or WriteMarks built by .init fails"
+expect_out "Bad.swift:5: a read clock built by .init"
+expect_out "Bad.swift:6: a read clock built by .init"
+expect_out "Bad.swift:7: a WriteMarks built in place"
+expect_out "Bad.swift:8: a WriteMarks built in place"
+rm "$DIR/Bad.swift"
+
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
     private var kept: Optional<Writing> = nil
