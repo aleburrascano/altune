@@ -4,7 +4,7 @@ import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/jobs"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -68,7 +68,7 @@ func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableO
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
-	requeue := service.RequeueUnqueuedTracks(persistence.NewPostgresUnqueuedTracks(pool), enqueueingScheduler{queue: queue}, clock.Now)
+	requeue := jobs.RequeueUnqueuedTracks(persistence.NewPostgresUnqueuedTracks(pool), enqueueingScheduler{queue: queue}, clock.Now)
 	ctx := t.Context()
 	userID := ids.NewUserId(ids.Real())
 	killed := insertTrackWithNoJobRow(t, pool, userID, "pending", time.Hour)
