@@ -3,6 +3,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 script=$PWD/shellcheck.sh
 install=$PWD/shellcheck-install.sh
+keys=$PWD/shellcheck-keys.mjs
 pin=$PWD/shellcheck.pin
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
@@ -16,6 +17,7 @@ new_repo() {
   mkdir -p "$dir/scripts/check" "$dir/apps/api/deploy" "$dir/apps/web/deploy" "$dir/.husky" "$dir/docs"
   cp "$script" "$dir/scripts/check/shellcheck.sh"
   cp "$install" "$dir/scripts/check/shellcheck-install.sh"
+  cp "$keys" "$dir/scripts/check/shellcheck-keys.mjs"
   cp "$pin" "$dir/scripts/check/shellcheck.pin"
   git -C "$dir" init -q
 }
@@ -114,7 +116,14 @@ if [ "$1" = --version ]; then
   exit 0
 fi
 printf '%s\n' "$*" >>"$STUB_LOG"
-for f in "$@"; do [ ! -f "$f" ] || ! grep -q FAILME "$f" || exit 1; done
+[ -z "${STUB_HOOK:-}" ] || eval "$STUB_HOOK"
+rc=0
+for f in "$@"; do
+  if [ ! -f "$f" ] || ! grep -q FAILME "$f"; then continue; fi
+  rc=1
+  [ -n "${STUB_QUIET:-}" ] || echo "In $f line 1:"
+done
+exit ${STUB_EXIT:-$rc}
 CSTUB
 chmod +x "$cstubs/0.11.0/shellcheck"
 mkdir -p "$cstubs/0.11.1"
@@ -173,6 +182,68 @@ cached_run && failed "cache: a failing file passed"
 cached_run && failed "cache: a failing file passed on the second run"
 checked scripts/bad.sh || failed "cache: a file that failed was served from the cache"
 
+rm -rf "$ccache"
+cached_run && failed "cache: a failing file passed with a cold cache"
+cached_run && failed "cache: a failing file passed after a run that saved the others"
+{ checked scripts/bad.sh && ! checked scripts/a.sh && ! checked checks/c.sh; } || failed "cache: one finding threw away the passes of the scripts with none: $(cat "$clog")"
+rm -rf "$ccache"
+STUB_QUIET=1 cached_run && failed "cache: a failure that names no script passed"
+cached_run && failed "cache: a failing file passed after a failure that named no script"
+checked scripts/a.sh || failed "cache: a failure that names no script still saved passes"
+rm -rf "$ccache"
+STUB_EXIT=2 cached_run && failed "cache: an exit 2 of shellcheck passed"
+cached_run && failed "cache: a failing file passed after an exit 2"
+checked scripts/a.sh || failed "cache: an exit 2 of shellcheck still saved passes"
+rm -rf "$ccache"
+STUB_HOOK='echo "shellcheck: Uncaught exception"' cached_run && failed "cache: a crash of shellcheck passed"
+cached_run && failed "cache: a failing file passed after a crash"
+checked scripts/a.sh || failed "cache: a crash of shellcheck still saved passes"
+git -C "$crepo" rm -qf -- scripts/bad.sh
+cached_run || failed "cache: the tree without the failing file: $(cat "$work/cache.out")"
+
+mkdir -p "$crepo/deep"
+cat >"$crepo/deep/main.sh" <<'MAIN'
+#!/usr/bin/env bash
+. "$(dirname "$0")/one.sh"
+MAIN
+cat >"$crepo/deep/one.sh" <<'ONE'
+#!/usr/bin/env bash
+. "$(dirname "$0")/two.sh"
+ONE
+printf '%s\n' 'two=2' >"$crepo/deep/two.sh"
+git -C "$crepo" add -- deep
+rechecks() {
+  cached_run || failed "cache: $1: $(cat "$work/cache.out")"
+  { checked deep/main.sh && ! checked scripts/a.sh; } || failed "cache: $1 did not recheck the script that sources it, and no other: $(cat "$clog")"
+  cached_run || failed "cache: the run after $1: $(cat "$work/cache.out")"
+  ! checked deep/main.sh || failed "cache: the run after $1 was not cached"
+}
+rechecks "a new script"
+echo 'one=1' >>"$crepo/deep/one.sh"
+rechecks "a changed sourced file"
+echo 'two=3' >>"$crepo/deep/two.sh"
+rechecks "a changed file two levels deep"
+rm "$crepo/deep/two.sh"
+rechecks "a deleted file two levels deep"
+echo 'two=4' >"$crepo/deep/two.sh"
+rechecks "a file two levels deep that came back changed"
+echo 'one=5' >"$crepo/one.sh"
+rechecks "a new untracked file that takes the place of a sourced one"
+
+echo 'two=8' >"$crepo/deep/two.sh"
+STUB_HOOK='echo two=9 >deep/two.sh' cached_run || failed "cache: an edit while shellcheck ran: $(cat "$work/cache.out")"
+echo 'two=8' >"$crepo/deep/two.sh"
+cached_run || failed "cache: the run after that edit: $(cat "$work/cache.out")"
+checked deep/main.sh || failed "cache: an edit while shellcheck ran saved a pass for the content from before it"
+
+no_node=$work/no-node
+mkdir -p "$no_node"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$no_node/node"
+chmod +x "$no_node/node"
+PATH="$no_node:$PATH" cached_run || failed "cache: no working node: $(cat "$work/cache.out")"
+{ checked scripts/a.sh && checked deep/main.sh; } || failed "cache: without keys a script was skipped: $(cat "$clog")"
+grep -qF "every script is checked" "$work/cache.out" || failed "cache: a run without keys did not say so: $(cat "$work/cache.out")"
+
 curl_stub=$work/curl-stub
 mkdir -p "$curl_stub"
 cat >"$curl_stub/curl" <<'CURL'
@@ -221,6 +292,27 @@ BAD
   { [ "$rc" != 0 ] && grep -qF "SC2086" <<<"$out" && grep -qF "bad.sh" <<<"$out"; } || failed "a bad script split across three processes must still fail with its finding: exit $rc, output: $out"
 
   rm "$real_repo/apps/api/deploy/bad.sh"
+  cat >"$real_repo/apps/api/deploy/top.sh" <<'TOP'
+#!/usr/bin/env bash
+. "$(dirname "$0")/mid.sh"
+echo "$deep_name"
+TOP
+  cat >"$real_repo/apps/api/deploy/mid.sh" <<'MID'
+#!/usr/bin/env bash
+. "$(dirname "$0")/low.sh"
+MID
+  printf '%s\n' '#!/usr/bin/env bash' 'export deep_name=x' >"$real_repo/apps/api/deploy/low.sh"
+  git -C "$real_repo" add -A
+  real_run() { (cd "$real_repo" && CHECK_CACHE_DIR="$1" SHELLCHECK_CACHE="$real_cache" bash scripts/check/shellcheck.sh 2>&1); }
+  out=$(real_run "$work/real-pass") || failed "a tree whose scripts source each other: $out"
+  out=$(real_run "$work/real-pass") || failed "the same tree again: $out"
+  grep -qF "all cached" <<<"$out" || failed "an unchanged tree was checked again: $out"
+  printf '%s\n' '#!/usr/bin/env bash' 'export other_name=x' >"$real_repo/apps/api/deploy/low.sh"
+  warm=$(real_run "$work/real-pass") && failed "a variable lost two files deep was not found with a warm cache"
+  cold=$(real_run "$work/real-cold") && failed "a variable lost two files deep was not found with a cold cache"
+  { grep -qF "SC2154" <<<"$warm" && [ "$warm" = "$cold" ]; } || failed "the findings with a warm cache differ from a cold one: $warm, against: $cold"
+  git -C "$real_repo" rm -qf -- apps/api/deploy/top.sh apps/api/deploy/mid.sh apps/api/deploy/low.sh
+
   cat >"$real_repo/scripts/note-only" <<'BAD'
 #!/usr/bin/env bash
 echo $1
