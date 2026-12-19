@@ -8,6 +8,7 @@ final class FavoriteMarks {
     private(set) var busy: Set<FavoriteKey> = []
     private var list: FavoriteList?
     private var adds = FavoriteAdds()
+    private(set) var removeFailures = RowErrors()
 
     @ObservationIgnored private let favorites: any FavoritesServer
     @ObservationIgnored private let reads: ReadQueue
@@ -71,6 +72,10 @@ final class FavoriteMarks {
         }
     }
 
+    func setRemoveFailure(_ key: FavoriteKey, _ message: String?) {
+        removeFailures.set(.favorite(key), message)
+    }
+
     private func show(_ key: FavoriteKey, isOn: Bool?) {
         keys = FavoriteShown.keys(keys, showing: key, isOn: isOn)
     }
@@ -95,7 +100,9 @@ final class FavoriteMarks {
     ) async -> Outcome {
         let answer = await listOnce()
         if case .success(let found) = answer {
-            keys = writes.shown(listed: Set(found.entries.map(\.key)), over: keys, asked: asked)
+            let listed = Set(found.entries.map(\.key))
+            keys = writes.shown(listed: listed, over: keys, asked: asked)
+            removeFailures.keepFavorites(listed: listed)
             adds = adds.dropping(writes.answered(by: asked, among: adds.keys))
             list = found
         }

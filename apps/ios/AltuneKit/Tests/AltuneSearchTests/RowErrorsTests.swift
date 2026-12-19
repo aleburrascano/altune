@@ -73,4 +73,18 @@ struct RowErrorsTests {
         #expect(errors.latest(listed: none) == nil)
         #expect(errors.latest(listed: nil) == nil)
     }
+
+    @Test("a read that no longer lists a favourite drops its failure, and keeps the others")
+    func unlistedFavoriteFailureDropped() {
+        var errors = RowErrors()
+        errors.set(.favorite("kept"), "Couldn't remove Kept.")
+        errors.set(.favorite("gone"), "Couldn't remove Gone.")
+        errors.set(.save("s1"), "Couldn't save.")
+
+        errors.keepFavorites(listed: ["kept"])
+
+        #expect(errors.message(for: .favorite("kept")) == "Couldn't remove Kept.")
+        #expect(errors.message(for: .favorite("gone")) == nil)
+        #expect(errors.message(for: .save("s1")) == "Couldn't save.")
+    }
 }

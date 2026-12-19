@@ -36,6 +36,13 @@ package struct RowErrors: Equatable, Sendable {
         if let message { shown.append((key, message)) }
     }
 
+    package mutating func keepFavorites(listed keys: Set<FavoriteKey>) {
+        shown.removeAll { shown in
+            guard case .favorite(let key) = shown.key else { return false }
+            return !keys.contains(key)
+        }
+    }
+
     package mutating func setReadFailure(_ save: SaveKey, _ message: String?) {
         guard let message else { return }
         set(.save(save), message)
