@@ -164,6 +164,14 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited()}, pipeline.DefaultDownloadSettings())
 			return errtest.Surface(err)
 		},
+		"timeout clock download step": func() error {
+			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: clock.Now}, pipeline.DefaultDownloadSettings())
+			return errtest.Surface(err)
+		},
+		"timeout clock store step": func() error {
+			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, pipeline.StoreSettings{})
+			return errtest.Surface(err)
+		},
 		"audio store step audio store": func() error {
 			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: clock.Sleep, Unit: random.Real}, pipeline.StoreSettings{})
 			return errtest.Surface(err)
@@ -171,9 +179,14 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 	}
 	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {
+			missing := name
+			for _, step := range []string{" step audio store", " download step", " store step"} {
+				missing = strings.TrimSuffix(missing, step)
+			}
+
 			err := build()
 
-			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), strings.TrimSuffix(name, " step audio store")) {
+			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), missing) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %q", err, name)
 			}
 		})

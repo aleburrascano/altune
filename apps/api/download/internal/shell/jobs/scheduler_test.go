@@ -3420,6 +3420,7 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingPort(t *testing.T) {
 		"FingerprintVerified": func(p *jobs.SchedulerPorts) { p.FingerprintVerified = nil },
 		"Timer":               func(p *jobs.SchedulerPorts) { p.Timer = nil },
 		"Ticker":              func(p *jobs.SchedulerPorts) { p.Ticker = nil },
+		"Timeout":             func(p *jobs.SchedulerPorts) { p.Timeout = nil },
 		"Unit":                func(p *jobs.SchedulerPorts) { p.Unit = nil },
 	}
 	for field, drop := range cases {

@@ -403,28 +403,35 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	tools.Ffprobe, tools.Ffmpeg = prober.Available()
 	health, identifier, storedAudio := fingerprinting(ctx, d, &tools)
 
-	acquireSvc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...), AudioStore: d.AudioStore, Workspace: scratchfiles.New(), Verification: pipeline.VerificationPorts{
-		Identifier:      identifier,
-		RecordingLookup: d.RecordingLookup,
-		Rerecordings:    d.Rerecordings,
-		Previews:        upgradePreviewMatcher(d),
-		Recordings:      d.RecordingResolver,
-	}, Stages: pipeline.StagePorts{
-		Prober:        prober,
-		Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
-		Rejections:    d.Database.Rejections(),
-		StoredAudio:   storedAudio,
-		Orphans:       d.Orphans,
-		Skips:         skips,
-		Evidence:      evidence.NewCodec(),
-		Events:        d.Events,
-		DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
-		Observer:      pipeline.NoObserver(),
-		Sleep:         d.Sleep,
-		Now:           d.Now,
-		Timeout:       d.NewTimeout,
-		Unit:          d.Random,
-	}}, acquireSettings(cfg))
+	acquireSvc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{
+		Ledger:     ledger,
+		Sources:    pipeline.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...),
+		AudioStore: d.AudioStore,
+		Workspace:  scratchfiles.New(),
+		Verification: pipeline.VerificationPorts{
+			Identifier:      identifier,
+			RecordingLookup: d.RecordingLookup,
+			Rerecordings:    d.Rerecordings,
+			Previews:        upgradePreviewMatcher(d),
+			Recordings:      d.RecordingResolver,
+		},
+		Stages: pipeline.StagePorts{
+			Prober:        prober,
+			Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
+			Rejections:    d.Database.Rejections(),
+			StoredAudio:   storedAudio,
+			Orphans:       d.Orphans,
+			Skips:         skips,
+			Evidence:      evidence.NewCodec(),
+			Events:        d.Events,
+			DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
+			Observer:      pipeline.NoObserver(),
+			Sleep:         d.Sleep,
+			Now:           d.Now,
+			Timeout:       d.NewTimeout,
+			Unit:          d.Random,
+		},
+	}, acquireSettings(cfg))
 	replaceSvc := pipeline.NewReplaceService(acquireSvc)
 	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, pipeline.NewInPlaceChecker(acquireSvc))
 	if err != nil {
@@ -500,7 +507,14 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 		return jobs.UpgradeLane{}, err
 	}
 	runner := pipeline.MustNewRunner(
-		pipeline.RunnerPorts{Ledger: ledger, Replacer: replace, Store: store, Evidence: evidence.NewCodec(), InPlace: inPlace, Timeout: d.NewTimeout},
+		pipeline.RunnerPorts{
+			Ledger:   ledger,
+			Replacer: replace,
+			Store:    store,
+			Evidence: evidence.NewCodec(),
+			InPlace:  inPlace,
+			Timeout:  d.NewTimeout,
+		},
 		pipeline.RunnerConfig{
 			MaxTries:            cfg.AcquisitionUpgradeMaxTries,
 			LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,

@@ -993,7 +993,7 @@ func TestRank_TheCatalogExplicitFlagPicksTheTwin(t *testing.T) {
 	}
 }
 
-func TestUploaderOf_ArtTrackIsTrustedOnlyWhenItsArtistsCreditTheTrackArtist(t *testing.T) {
+func TestChannelClassOf_ArtTrackIsTrustedOnlyWhenItsArtistsCreditTheTrackArtist(t *testing.T) {
 	artTrack := func(artists ...string) core.AudioCandidate {
 		return downloadtest.Candidate("", downloadtest.WithKind(core.KindArtTrack), downloadtest.WithArtists(artists))
 	}
@@ -1073,7 +1073,7 @@ func TestRank_RejectsPlainlyTitledAcousticAndDemoUploads(t *testing.T) {
 	}
 }
 
-func TestUploaderOf_TheCatalogPinIsTrusted(t *testing.T) {
+func TestChannelClassOf_TheCatalogPinIsTrusted(t *testing.T) {
 	pin := downloadtest.Candidate(
 		"",
 		downloadtest.WithKind(core.KindCatalogPin),
@@ -1088,7 +1088,7 @@ func TestUploaderOf_TheCatalogPinIsTrusted(t *testing.T) {
 	}
 }
 
-func TestUploaderOf_APinnedVideoIsTrustedByItsCredits(t *testing.T) {
+func TestChannelClassOf_APinnedVideoIsTrustedByItsCredits(t *testing.T) {
 	pinned := func(artists ...string) core.AudioCandidate {
 		return downloadtest.Candidate("", downloadtest.WithKind(core.KindPinnedVideo), downloadtest.WithArtists(artists))
 	}
@@ -1159,7 +1159,7 @@ func TestRankCandidates_TheUsersPickGoesBeforeTheArtTrack(t *testing.T) {
 	}
 }
 
-func TestUploaderOf_ATopicChannelMustBeTheTracksArtist(t *testing.T) {
+func TestChannelClassOf_ATopicChannelMustBeTheTracksArtist(t *testing.T) {
 	upload := func(channel string) core.AudioCandidate {
 		return downloadtest.Candidate("", downloadtest.WithChannel(channel), downloadtest.WithKind(core.KindUpload))
 	}
@@ -1194,7 +1194,7 @@ func TestUploaderOf_ATopicChannelMustBeTheTracksArtist(t *testing.T) {
 	}
 }
 
-func TestUploaderOf_AnyCreditedArtistOwnsTheTopicChannel(t *testing.T) {
+func TestChannelClassOf_AnyCreditedArtistOwnsTheTopicChannel(t *testing.T) {
 	upload := func(channel string) core.AudioCandidate {
 		return downloadtest.Candidate("", downloadtest.WithChannel(channel), downloadtest.WithKind(core.KindUpload))
 	}
