@@ -33,6 +33,35 @@ struct LoaderTests {
         }
     }
 
+    private func cancellable(_ reads: Reads) -> Loader<String> {
+        Loader<String>(signals: SearchSignals(), work: .refreshArtistUnreleased, about: nil) {
+            () async throws(RequestFailure) -> String in
+            let answer = await reads.next()
+            if Task.isCancelled { throw .cancelled }
+            return try answer.get()
+        }
+    }
+
+    @Test(
+        "a read asked for while the first caller's read runs is made, even when that caller is cancelled"
+    )
+    func firstCallerCancelled() async throws {
+        let first = Gate()
+        let reads = Reads(gates: [first], answers: [.success("old"), .success("new")])
+        let loader = cancellable(reads)
+
+        let loading = Task { await loader.load() }
+        try await reads.calls.waitForCalls(1)
+        let again = Task { await loader.refresh() }
+        try await eventually { loader.waitingReads == 1 }
+        loading.cancel()
+        await loading.value
+        let failure = await again.value
+
+        #expect(loader.state == .loaded("new"))
+        #expect(failure == nil)
+    }
+
     @Test("a second read again while the first runs waits, so an older answer never lands last")
     func overlappingReadsEndOnTheNewest() async throws {
         let first = Gate()

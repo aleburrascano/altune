@@ -35,43 +35,86 @@ struct UnreleasedReadOrderTests {
         })
     }
 
-    @Test(
-        "a look while pending that answers first wins over an older read that answers or fails last",
-        arguments: [
-            Result<UnreleasedList, RequestFailure>.success(
-                UnreleasedList(items: [leak("a")], isPending: true)),
-            .failure(.timedOut),
-        ])
-    func newestReadWins(older: Result<UnreleasedList, RequestFailure>) async throws {
+    private func model(first: UnreleasedList) async throws -> UnreleasedListModel {
         let artist = Fixture.artist("r1")
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
-        await rig.detail.set(
-            unreleased: .success(UnreleasedList(items: [leak("a")], isPending: true)))
-        await model.load()
-        try await rig.clock.waitForSleepers(1)
+        await rig.detail.set(unreleased: .success(first))
+        return model
+    }
+
+    @Test(
+        "an older read of the same text that answers or fails last does not replace the newest",
+        arguments: [
+            Result<UnreleasedList, RequestFailure>.success(
+                UnreleasedList(items: [leak("a")], isPending: false)),
+            .failure(.timedOut),
+        ])
+    func newestReadWins(older: Result<UnreleasedList, RequestFailure>) async throws {
+        let model = try await model(first: UnreleasedList(items: [], isPending: false))
         let newest = UnreleasedList(items: [leak("a"), leak("b")], isPending: false)
-        let answers = Answers([.success(newest), older])
-        await rig.detail.onUnreleased { _ in answers.next() }
+        let answers = Answers([older, .success(UnreleasedList(items: [])), .success(newest)])
+        await rig.detail.onUnreleasedAsked { _ in answers.next() }
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "", behind: gate)
 
-        let checking = Task { await model.checkAgain() }
-        try await rig.detail.log.waitForCalls(
-            2,
-            matching: {
-                if case .artistUnreleased = $0 { return true }
-                return false
-            })
+        let loading = Task { await model.load() }
+        try await rig.detail.log.waitForCalls(1, matching: isUnreleased)
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
-        try await eventually { model.list == newest }
+        model.edit("x")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        try await rig.detail.log.waitForCalls(2, matching: isUnreleased)
+        model.edit("")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        await model.settled()
         await gate.open()
-        await checking.value
+        await loading.value
+        await model.readsEnded()
         model.stop()
 
         #expect(await unreleasedCalls() == 3)
         #expect(model.list == newest)
         #expect(model.failure == nil)
     }
+
+    @Test(
+        "the pending poll waits for a save's read again, so the saved song shows even if the poll fails"
+    )
+    func pollWaitsForTheSavesRead() async throws {
+        let plain = UnreleasedHit(
+            identityKey: "leak", title: "Leak", artistName: "Artist r1",
+            audioLinks: [Fixture.source("leak")])
+        let owned = UnreleasedHit(
+            identityKey: "leak", title: "Leak", artistName: "Artist r1",
+            audioLinks: [Fixture.source("leak")], ownership: Fixture.owned(.pending))
+        let model = try await model(first: UnreleasedList(items: [plain], isPending: true))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        let answers = Answers([
+            .success(UnreleasedList(items: [owned], isPending: false)), .failure(.timedOut),
+        ])
+        await rig.detail.onUnreleasedAsked { _ in answers.next() }
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+
+        let saving = Task { await model.actions.save(model.actions.unreleasedRow(plain).saveHit) }
+        try await rig.detail.log.waitForCalls(2, matching: isUnreleased)
+        await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
+        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+        try await eventually { model.pendingPolls == 1 }
+        await gate.open()
+        await saving.value
+        await model.readsEnded()
+        model.stop()
+
+        #expect(model.list?.items == [owned])
+        #expect(model.failure == nil)
+    }
+}
+
+@Sendable private func isUnreleased(_ call: FakeDetailServer.Call) -> Bool {
+    if case .artistUnreleased = call { return true }
+    return false
 }

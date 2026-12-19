@@ -5,14 +5,14 @@ import Observation
 @Observable
 public final class Loader<Value: Sendable> {
     public private(set) var state: Load<Value> = .loading
+    package private(set) var waitingReads = 0
 
     @ObservationIgnored private let fetch: @Sendable () async throws(RequestFailure) -> Value
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let work: SearchWork
     @ObservationIgnored private let about: String?
-    @ObservationIgnored private var isRefreshing = false
-    @ObservationIgnored private var readAgain = false
-    @ObservationIgnored private var waiting: [CheckedContinuation<RequestFailure?, Never>] = []
+    @ObservationIgnored private var isReading = false
+    @ObservationIgnored private var turns: [CheckedContinuation<Void, Never>] = []
 
     package init(
         signals: SearchSignals,
@@ -46,20 +46,18 @@ public final class Loader<Value: Sendable> {
     }
 
     private func read() async -> RequestFailure? {
-        guard !isRefreshing else {
-            readAgain = true
-            return await withCheckedContinuation { waiting.append($0) }
+        if isReading {
+            waitingReads += 1
+            await withCheckedContinuation { turns.append($0) }
+            waitingReads -= 1
         }
-        isRefreshing = true
-        var failure: RequestFailure?
-        repeat {
-            readAgain = false
-            failure = await readOnce()
-        } while readAgain
-        isRefreshing = false
-        let done = waiting
-        waiting = []
-        for waiter in done { waiter.resume(returning: failure) }
+        isReading = true
+        let failure = await readOnce()
+        if turns.isEmpty {
+            isReading = false
+        } else {
+            turns.removeFirst().resume()
+        }
         return failure
     }
 
@@ -70,7 +68,7 @@ public final class Loader<Value: Sendable> {
             return nil
         } catch .cancelled {
             if !shown { state = .loading }
-            return nil
+            return .cancelled
         } catch {
             if shown {
                 signals.report(work, about: about, error)

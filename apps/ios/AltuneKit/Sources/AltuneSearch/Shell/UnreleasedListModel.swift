@@ -13,18 +13,19 @@ public final class UnreleasedListModel {
     public private(set) var list: UnreleasedList?
     public private(set) var failure: String?
     private var reading = 0
+    package private(set) var pendingPolls = 0
     private var askedByPerson = false
     private var listQuery: String?
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let source: HitSource
-    @ObservationIgnored private var pendingPolls = 0
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var latestRead = 0
+    @ObservationIgnored private var newestFailure: RequestFailure?
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
@@ -158,24 +159,44 @@ public final class UnreleasedListModel {
         latestRead += 1
         let ticket = latestRead
         reading += 1
-        defer {
-            reading -= 1
-            fetchEnded()
+        let answer = await read(hit, matching: asked)
+        reading -= 1
+        let isNewest = ticket == latestRead && asked == query
+        if isNewest { show(answer, for: asked) }
+        fetchEnded()
+        guard isNewest else {
+            guard asked == query else { return .cancelled }
+            await readsEnded()
+            return newestFailure
         }
+        return newestFailure
+    }
+
+    private func read(
+        _ hit: Hit, matching asked: String
+    ) async -> Result<UnreleasedList, RequestFailure> {
         do throws(RequestFailure) {
-            let found = try await detail.artistUnreleased(
-                of: source, artistName: hit.title, matching: asked)
-            guard ticket == latestRead, asked == query else { return nil }
+            return .success(
+                try await detail.artistUnreleased(
+                    of: source, artistName: hit.title, matching: asked))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func show(_ answer: Result<UnreleasedList, RequestFailure>, for asked: String) {
+        switch answer {
+        case .success(let found):
+            newestFailure = nil
             list = found
             listQuery = asked
             failure = found.isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
             actions.listReadAgain()
             followPending()
-            return nil
-        } catch {
-            guard ticket == latestRead, asked == query, error != .cancelled else { return nil }
+        case .failure(let error):
+            newestFailure = error
+            guard error != .cancelled else { return }
             failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
-            return error
         }
     }
 
@@ -193,6 +214,8 @@ public final class UnreleasedListModel {
             guard await clock.pause(seconds: UnreleasedQuery.pendingPollSeconds) else { return }
             guard let self else { return }
             pendingPolls += 1
+            await readsEnded()
+            guard !Task.isCancelled else { return }
             await fetch()
         }
     }

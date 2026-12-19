@@ -136,6 +136,7 @@ public actor FakeDetailServer: DetailServer {
     public var wrongAlbumReply: Result<Void, RequestFailure> = .success(())
 
     private var unreleasedByQuery: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
+    private var unreleasedWhenAsked: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
     private var wrongAlbumGate: Gate?
     private var unreleasedGate: (query: String, gate: Gate)?
     private var unreleasedHoldsCancelled = false
@@ -163,6 +164,12 @@ public actor FakeDetailServer: DetailServer {
         _ reply: @escaping @Sendable (String) -> Result<UnreleasedList, RequestFailure>
     ) {
         unreleasedByQuery = reply
+    }
+
+    public func onUnreleasedAsked(
+        _ reply: @escaping @Sendable (String) -> Result<UnreleasedList, RequestFailure>
+    ) {
+        unreleasedWhenAsked = reply
     }
 
     public func set(albumTracks reply: Result<HitList, RequestFailure>) {
@@ -205,6 +212,7 @@ public actor FakeDetailServer: DetailServer {
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
         await log.record(.artistUnreleased(source, artistName, matching: query))
+        let asked = unreleasedWhenAsked?(query)
         if let held = unreleasedGate, held.query == query {
             if unreleasedHoldsCancelled {
                 await held.gate.passEvenIfCancelled()
@@ -212,7 +220,7 @@ public actor FakeDetailServer: DetailServer {
                 await held.gate.pass()
             }
         }
-        return try (unreleasedByQuery?(query) ?? unreleasedReply).get()
+        return try (asked ?? unreleasedByQuery?(query) ?? unreleasedReply).get()
     }
 
     public func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
