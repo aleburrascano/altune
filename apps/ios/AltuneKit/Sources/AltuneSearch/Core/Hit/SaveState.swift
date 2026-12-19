@@ -133,6 +133,13 @@ package enum SaveGuard {
         isSaving ? .saving : hit.saveState
     }
 
+    package static func readFailureText(
+        _ failure: RequestFailure?, isRowUnread: Bool, hasMessage: Bool
+    ) -> String? {
+        guard let failure, isRowUnread, !hasMessage else { return nil }
+        return FailureMessage.text(failure, Strings.Search.Save.Refresh.failed(reason:))
+    }
+
     package static func guardsAdded(_ added: Bool, showsList: Bool) -> Bool {
         added && showsList
     }

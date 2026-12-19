@@ -20,6 +20,8 @@ public final class RowActions {
     @ObservationIgnored private let playback: any PlaybackPort
     private var busySaves: Set<SaveKey> = []
     private var unreadSaves: Set<SaveKey> = []
+    private var awaitingRead: Set<SaveKey> = []
+    private var readFailed: Set<SaveKey> = []
 
     init(
         marks: FavoriteMarks,
@@ -125,18 +127,22 @@ public final class RowActions {
         busySaves.insert(key)
         if !isRetry(hit) { signals.rowShowsBusy(key) }
         errors.set(.save(key), nil)
+        readFailed.remove(key)
         var added = false
+        var wrote = false
         do throws(RequestFailure) {
             if isRetry(hit), let ownership = hit.ownership {
                 signals.retryRequested(ownership.trackID)
                 errors.set(
                     .save(key),
                     try await library.retryDownload(trackID: ownership.trackID).message)
+                wrote = true
             } else {
                 let saved = try await addTrack(hit, key: key)
                 signals.trackCreated(key, saved.id)
                 if let searchID = originID() { signals.resultAdded(hit, searchID) }
                 added = true
+                wrote = true
             }
         } catch {
             errors.set(.save(key), hit.saveFailure(error))
@@ -144,13 +150,16 @@ public final class RowActions {
         var unread: RequestFailure?
         if let onLibraryChange {
             if SaveGuard.guardsAdded(added, showsList: showsList()) { unreadSaves.insert(key) }
+            if wrote { awaitingRead.insert(key) }
             unread = await onLibraryChange(hit)
         }
         busySaves.remove(key)
-        if let unread, errors.message(for: .save(key)) == nil {
-            errors.set(
-                .save(key), FailureMessage.text(unread, Strings.Search.Save.Refresh.failed(reason:))
-            )
+        let rowUnread = awaitingRead.remove(key) != nil
+        let hasMessage = errors.message(for: .save(key)) != nil
+        let text = SaveGuard.readFailureText(unread, isRowUnread: rowUnread, hasMessage: hasMessage)
+        if let text {
+            errors.set(.save(key), text)
+            readFailed.insert(key)
         }
         if added { signals.rowShowsAdded(key) }
     }
@@ -174,8 +183,10 @@ public final class RowActions {
     }
 
     package func rowsRead(_ hits: [Hit]) {
-        for hit in hits where unreadSaves.remove(hit.saveKey) != nil {
-            errors.set(.save(hit.saveKey), nil)
+        for key in hits.map(\.saveKey) {
+            unreadSaves.remove(key)
+            awaitingRead.remove(key)
+            if readFailed.remove(key) != nil { errors.set(.save(key), nil) }
         }
     }
 
