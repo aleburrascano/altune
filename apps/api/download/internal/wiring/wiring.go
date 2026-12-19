@@ -17,6 +17,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
 	"altune/api/download/internal/service/matching"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
@@ -217,7 +218,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err := d.validate(); err != nil {
 		return nil, err
 	}
-	service.SweepStaleTempDirs(ctx, scratchfiles.New(), d.Now)
+	pipeline.SweepStaleTempDirs(ctx, scratchfiles.New(), d.Now)
 
 	outcomes, rejections := d.Database.Retention()
 	outbox := d.Database.EventOutbox()
@@ -275,7 +276,7 @@ type RecordingResolution interface {
 }
 
 func NewRecordingResolver(p RecordingResolverPorts) (RecordingResolution, error) {
-	resolver, err := service.NewMusicBrainzResolver(service.ResolverPorts(p))
+	resolver, err := pipeline.NewMusicBrainzResolver(pipeline.ResolverPorts(p))
 	if err != nil {
 		return nil, fmt.Errorf("build the recording resolver: %w", err)
 	}
@@ -374,12 +375,12 @@ func ytDlpChecks(p sourceProbes) []ports.SourceCheck {
 }
 
 type acquisitionWorker struct {
-	*service.AcquireTrackAudioService
-	*service.ReplaceService
+	*pipeline.AcquireTrackAudioService
+	*pipeline.ReplaceService
 }
 
-func acquireSettings(cfg Settings) service.AcquireSettings {
-	settings := service.DefaultAcquireSettings()
+func acquireSettings(cfg Settings) pipeline.AcquireSettings {
+	settings := pipeline.DefaultAcquireSettings()
 	settings.SupersededAudioGrace = cfg.AcquisitionSupersededAudioGrace
 	settings.StoreKeyPrefix = cfg.AudioKeyPrefix
 	settings.ConfidenceFloor = cfg.AcquisitionConfidenceFloor
@@ -392,7 +393,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
-	ledger, err := service.NewTrackLedger(d.Library, upgrades, evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades, evidence.NewCodec())
 	if err != nil {
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}
@@ -401,19 +402,19 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	tools.Ffprobe, tools.Ffmpeg = prober.Available()
 	health, identifier, storedAudio := fingerprinting(ctx, d, &tools)
 
-	acquireSvc := service.MustNewAcquireTrackAudioService(
+	acquireSvc := pipeline.MustNewAcquireTrackAudioService(
 		ledger,
-		service.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...),
+		pipeline.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...),
 		d.AudioStore,
 		scratchfiles.New(),
-		service.VerificationPorts{
+		pipeline.VerificationPorts{
 			Identifier:      identifier,
 			RecordingLookup: d.RecordingLookup,
 			Rerecordings:    d.Rerecordings,
 			Previews:        upgradePreviewMatcher(d),
 			Recordings:      d.RecordingResolver,
 		},
-		service.StagePorts{
+		pipeline.StagePorts{
 			Prober:        prober,
 			Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
 			Rejections:    d.Database.Rejections(),
@@ -422,16 +423,16 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 			Skips:         skips,
 			Evidence:      evidence.NewCodec(),
 			Events:        d.Events,
-			DownloadLimit: service.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
-			Observer:      service.NoObserver(),
+			DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
+			Observer:      pipeline.NoObserver(),
 			Sleep:         d.Sleep,
 			Now:           d.Now,
 			Unit:          d.Random,
 		},
 		acquireSettings(cfg),
 	)
-	replaceSvc := service.NewReplaceService(acquireSvc)
-	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, service.NewInPlaceChecker(acquireSvc))
+	replaceSvc := pipeline.NewReplaceService(acquireSvc)
+	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, pipeline.NewInPlaceChecker(acquireSvc))
 	if err != nil {
 		return nil, err
 	}
@@ -480,23 +481,23 @@ func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
 
 func fingerprintingOn(cfg Settings) bool { return cfg.AcoustIDAPIKey != "" }
 
-func inPlaceCheck(d Deps, checker *service.InPlaceChecker, recorder ports.InPlaceStore) (service.InPlace, error) {
+func inPlaceCheck(d Deps, checker *pipeline.InPlaceChecker, recorder ports.InPlaceStore) (pipeline.InPlace, error) {
 	if !fingerprintingOn(d.Settings) {
-		return service.NoInPlaceCheck(), nil
+		return pipeline.NoInPlaceCheck(), nil
 	}
-	inPlace, err := service.InPlaceCheckOf(checker, recorder, d.Settings.AcquisitionUpgradeVerifyPerHour, d.Now, d.Sleep)
+	inPlace, err := pipeline.InPlaceCheckOf(checker, recorder, d.Settings.AcquisitionUpgradeVerifyPerHour, d.Now, d.Sleep)
 	if err != nil {
-		return service.InPlace{}, fmt.Errorf("build the in-place check: %w", err)
+		return pipeline.InPlace{}, fmt.Errorf("build the in-place check: %w", err)
 	}
 	return inPlace, nil
 }
 
-func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks, replace *service.ReplaceService, checker *service.InPlaceChecker) (service.UpgradeLane, error) {
+func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks, replace *pipeline.ReplaceService, checker *pipeline.InPlaceChecker) (service.UpgradeLane, error) {
 	cfg := d.Settings
 	if cfg.AcquisitionUpgradeConcurrency < 1 {
 		return service.NoUpgradeLane(), nil
 	}
-	recorder, err := service.NewInPlaceRecorder(d.InPlaceVerdicts, store)
+	recorder, err := pipeline.NewInPlaceRecorder(d.InPlaceVerdicts, store)
 	if err != nil {
 		return service.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
 	}
@@ -504,8 +505,8 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	if err != nil {
 		return service.UpgradeLane{}, err
 	}
-	runner := service.MustNewRunner(ledger, replace, store, evidence.NewCodec(),
-		service.RunnerConfig{
+	runner := pipeline.MustNewRunner(ledger, replace, store, evidence.NewCodec(),
+		pipeline.RunnerConfig{
 			MaxTries:            cfg.AcquisitionUpgradeMaxTries,
 			LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,
 		}, inPlace)

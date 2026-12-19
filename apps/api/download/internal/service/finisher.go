@@ -3,17 +3,31 @@ package service
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/background"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/random"
 	"altune/api/shared/redact"
+	"altune/api/shared/resilience"
 	"context"
 	"errors"
 	"log/slog"
 	"net/url"
 	"time"
 )
+
+const (
+	jobRetryBase   = 30 * time.Second
+	jobRetryFactor = 4
+	jobRetrySpread = 0.2
+)
+
+var jobRetryBackoff = resilience.MustUncappedBackoff(jobRetryBase, resilience.BackoffSettings{Factor: jobRetryFactor, Spread: jobRetrySpread})
+
+func retryBackoff(attempts int, unit random.Unit) time.Duration {
+	return jobRetryBackoff.DelayAt(min(attempts, pipeline.MaxAcquisitionAttempts), unit())
+}
 
 type queueRefuser interface {
 	RefuseQueued(ctx context.Context, job domain.AcquisitionJob)
@@ -81,11 +95,11 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 		return jobCompletion{state: domain.JobFailed, reason: "panic"}
 	case err != nil && end.shutdown:
 		return jobCompletion{state: domain.JobCancelled, reason: "shutdown", level: slog.LevelWarn, message: "background acquisition cancelled for shutdown"}
-	case errors.Is(err, ErrKept):
+	case errors.Is(err, pipeline.ErrKept):
 		return jobCompletion{state: domain.JobKept}
 	case errors.Is(err, domain.ErrLeaseLost):
 		return leaseLost
-	case errors.Is(err, ErrAcquisitionRetryable):
+	case errors.Is(err, pipeline.ErrAcquisitionRetryable):
 		reason := redact.LogError(err)
 		return jobCompletion{state: domain.JobRetrying, reason: reason, level: slog.LevelInfo, message: "background acquisition will retry", attrs: []any{"reason", reason}}
 	case err != nil && ctx.Err() != nil:
@@ -145,7 +159,7 @@ func (f *jobFinisher) finishJob(ctx context.Context, job domain.Job, end jobEnd)
 		f.releasePanickedJob(ctx, job)
 		return
 	}
-	if errors.Is(end.err, ErrAcquisitionRetryable) {
+	if errors.Is(end.err, pipeline.ErrAcquisitionRetryable) {
 		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit)))
 		return
 	}
@@ -153,7 +167,7 @@ func (f *jobFinisher) finishJob(ctx context.Context, job domain.Job, end jobEnd)
 }
 
 func (f *jobFinisher) releasePanickedJob(ctx context.Context, job domain.Job) {
-	if job.Run >= MaxAcquisitionAttempts {
+	if job.Run >= pipeline.MaxAcquisitionAttempts {
 		f.refuseQueuedRecovering(ctx, job)
 		f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
 		return

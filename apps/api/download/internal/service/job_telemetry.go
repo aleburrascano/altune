@@ -2,20 +2,11 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
-	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
-	"altune/api/shared/telemetry"
 	"context"
 	"time"
 )
-
-func startStage(ctx context.Context, ac *AcquisitionContext, now clock.Func, stage string) (context.Context, func(error)) {
-	stageCtx, span := telemetry.StartStage(ctx, now, stage)
-	return stageCtx, func(err error) {
-		ac.Job.Progress().Timing(stage, span.End(err))
-	}
-}
 
 type schedulerJobReporter struct {
 	log     *jobLog

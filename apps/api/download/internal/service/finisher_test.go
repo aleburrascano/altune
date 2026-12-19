@@ -3,7 +3,7 @@ package service_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/ids"
 	"context"
 	"testing"
@@ -14,11 +14,11 @@ import (
 type retryingAcquirer struct{}
 
 func (retryingAcquirer) Execute(context.Context, domain.AcquisitionJob) error {
-	return service.ErrAcquisitionRetryable
+	return pipeline.ErrAcquisitionRetryable
 }
 
 func (retryingAcquirer) ExecuteReplace(context.Context, domain.AcquisitionJob) error {
-	return service.ErrAcquisitionRetryable
+	return pipeline.ErrAcquisitionRetryable
 }
 
 func (retryingAcquirer) RefuseQueued(context.Context, domain.AcquisitionJob) {}

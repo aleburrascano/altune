@@ -4,7 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -225,7 +225,7 @@ func TestScheduler_ASelectOutageOnTheFinalRunIsNotRetried(t *testing.T) {
 			downloadtest.WithChannel("CookingChannel"),
 			downloadtest.WithDuration(20),
 		)}}
-		svc := newTestAcquirer(ledger, service.NewSourceRegistry(throttled, healthyButRejected), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(throttled, healthyButRejected), memory.NewAudioStore())
 
 		outcome := runOneJobAs(t, svc, track, 3)
 
@@ -594,7 +594,7 @@ func (a *correlationNotingAcquirer) Execute(ctx context.Context, job domain.Acqu
 	defer a.mu.Unlock()
 	a.corrIDs = append(a.corrIDs, logging.CorrelationIDFromContext(ctx).String())
 	if len(a.corrIDs) <= a.retries {
-		return service.ErrAcquisitionRetryable
+		return pipeline.ErrAcquisitionRetryable
 	}
 	close(a.finished)
 	return nil

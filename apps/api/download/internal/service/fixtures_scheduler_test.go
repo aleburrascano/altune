@@ -7,6 +7,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
@@ -58,17 +59,17 @@ type jobRunner interface {
 	RefuseQueued(ctx context.Context, job domain.AcquisitionJob)
 }
 
-func newTestAcquirer(ledger ports.LibraryTracks, sources *service.SourceRegistry, store ports.AudioWriter, mods ...func(*service.StagePorts)) *downloadtest.AcquisitionServices {
+func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistry, store ports.AudioWriter, mods ...func(*pipeline.StagePorts)) *downloadtest.AcquisitionServices {
 	stages := downloadtest.StagePorts()
-	stages.Orphans = service.MustDirectDeleteOrphans(store)
+	stages.Orphans = pipeline.MustDirectDeleteOrphans(store)
 	for _, mod := range mods {
 		mod(&stages)
 	}
-	return downloadtest.NewAcquisitionServices(ledger, sources, store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, service.DefaultAcquireSettings())
+	return downloadtest.NewAcquisitionServices(ledger, sources, store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, pipeline.DefaultAcquireSettings())
 }
 
-func publishingTo(pub events.Publisher) func(*service.StagePorts) {
-	return func(stages *service.StagePorts) { stages.Events = pub }
+func publishingTo(pub events.Publisher) func(*pipeline.StagePorts) {
+	return func(stages *pipeline.StagePorts) { stages.Events = pub }
 }
 
 func runOneJob(t *testing.T, acquirer jobRunner, track memory.LedgerTrack) jobOutcome {

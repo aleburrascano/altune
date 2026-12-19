@@ -3,7 +3,7 @@ package downloadtest
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"context"
 	"fmt"
 )
@@ -13,7 +13,7 @@ type Finder interface {
 }
 
 type OutageFinder interface {
-	FindReportingOutage(ctx context.Context, req domain.FindRequest) (service.FindResult, error)
+	FindReportingOutage(ctx context.Context, req domain.FindRequest) (pipeline.FindResult, error)
 }
 
 type Fetcher interface {
@@ -29,12 +29,12 @@ type plainFinder struct{ finder Finder }
 
 func PlainFinder(finder Finder) OutageFinder { return plainFinder{finder: finder} }
 
-func (p plainFinder) FindReportingOutage(ctx context.Context, req domain.FindRequest) (service.FindResult, error) {
+func (p plainFinder) FindReportingOutage(ctx context.Context, req domain.FindRequest) (pipeline.FindResult, error) {
 	candidates, err := p.finder.Find(ctx, req)
 	if err != nil {
-		return service.FindResult{Candidates: candidates}, fmt.Errorf("find candidates: %w", err)
+		return pipeline.FindResult{Candidates: candidates}, fmt.Errorf("find candidates: %w", err)
 	}
-	return service.FindResult{Candidates: candidates}, nil
+	return pipeline.FindResult{Candidates: candidates}, nil
 }
 
 type plainFetcher struct{ fetcher Fetcher }

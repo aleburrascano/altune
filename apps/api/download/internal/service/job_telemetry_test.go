@@ -6,7 +6,7 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/errtest"
@@ -52,13 +52,13 @@ func scheduleAndFinish(t *testing.T, source ports.AudioSource) finishedJob {
 	return scheduleAndFinishWith(t, source, downloadtest.VerificationPorts(), downloadtest.StagePorts())
 }
 
-func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, verification service.VerificationPorts, stages service.StagePorts) finishedJob {
+func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, verification pipeline.VerificationPorts, stages pipeline.StagePorts) finishedJob {
 	t.Helper()
 	var job finishedJob
 	synctest.Test(t, func(t *testing.T) {
 		track := pendingBlindingLightsOfKnownLength()
 		ledger := memory.NewLedger(track)
-		svc := downloadtest.NewAcquisitionServices(ledger, service.NewSourceRegistry(source), memory.NewAudioStore(), scratchfiles.New(), verification, stages, service.DefaultAcquireSettings())
+		svc := downloadtest.NewAcquisitionServices(ledger, pipeline.NewSourceRegistry(source), memory.NewAudioStore(), scratchfiles.New(), verification, stages, pipeline.DefaultAcquireSettings())
 		progress := &progressStages{}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(t.Context())
@@ -142,7 +142,7 @@ func TestStatus_AJobSumsTheTimeOfEveryFetchAndReportsTheFormatAndFileItStored(t 
 
 	stages := downloadtest.StagePorts()
 	stages.Now = manual.Now
-	stages.DownloadLimit = service.MustLimitedTo(1)
+	stages.DownloadLimit = pipeline.MustLimitedTo(1)
 
 	job := scheduleAndFinishWith(t, source, downloadtest.VerificationPorts(), stages)
 

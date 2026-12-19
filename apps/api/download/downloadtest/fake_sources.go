@@ -3,7 +3,7 @@ package downloadtest
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"context"
 	"errors"
 	"fmt"
@@ -137,7 +137,7 @@ func writeAudio(path string, content []byte) error {
 	return nil
 }
 
-func FirstTierOutage() *service.SourceRegistry {
+func FirstTierOutage() *pipeline.SourceRegistry {
 	blocked := &AnsweringSource{
 		Source: "ytmsearch",
 		Found: []domain.AudioCandidate{Candidate(
@@ -150,10 +150,10 @@ func FirstTierOutage() *service.SourceRegistry {
 			Err:    errors.New("yt-dlp download: HTTP Error 429: Too Many Requests"),
 		},
 	}
-	return service.NewSourceRegistryWithFallback([]ports.AudioSource{blocked}, []ports.AudioSource{&AnsweringSource{Source: "ytdlp"}})
+	return pipeline.NewSourceRegistryWithFallback([]ports.AudioSource{blocked}, []ports.AudioSource{&AnsweringSource{Source: "ytdlp"}})
 }
 
-func BrokenSearchBesideEmptyResults() *service.SourceRegistry {
+func BrokenSearchBesideEmptyResults() *pipeline.SourceRegistry {
 	broken := &AnsweringSource{Source: "ytdlp", FindErr: errors.New("yt-dlp search: output parsed to nothing")}
-	return service.NewSourceRegistry(broken, &AnsweringSource{Source: "ytmsearch"})
+	return pipeline.NewSourceRegistry(broken, &AnsweringSource{Source: "ytmsearch"})
 }
