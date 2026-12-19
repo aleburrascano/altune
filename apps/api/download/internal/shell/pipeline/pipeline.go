@@ -65,6 +65,7 @@ type Pipeline struct {
 	store      stage[afterTag, AfterStore]
 	finish     func(ctx context.Context, run *pipelineRun, stored AfterStore) error
 	now        clock.Func
+	timeout    clock.TimeoutFunc
 }
 
 func endsAtStore(context.Context, *pipelineRun, AfterStore) error { return nil }
@@ -94,17 +95,18 @@ type pipelineRun struct {
 	completed []undoable
 	current   named
 	now       clock.Func
+	timeout   clock.TimeoutFunc
 }
 
 func RunPipeline(ctx context.Context, p Pipeline, ac *AcquisitionContext) error {
-	run := &pipelineRun{ac: ac, current: pendingStep{}, now: p.now}
+	run := &pipelineRun{ac: ac, current: pendingStep{}, now: p.now, timeout: p.timeout}
 	var err error
 	panicked := background.SafeRun(ctx, "acquisition.pipeline_panic", func() { err = runStages(ctx, run, p) },
 		"step", run, logging.KeyTrackID, ac.Track.ID.String())
 	if panicked == nil {
 		return err
 	}
-	rollback(ctx, run.completed, ac)
+	run.rollback(ctx)
 	return &StepError{Step: run.currentStep(), Err: panicked}
 }
 
@@ -210,7 +212,7 @@ func execStage[In, Out any](ctx context.Context, run *pipelineRun, s finalStage[
 	var none Out
 
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		rollback(ctx, run.completed, run.ac)
+		run.rollback(ctx)
 		return none, fmt.Errorf("pipeline cancelled: %w", ctxErr)
 	}
 
@@ -222,7 +224,7 @@ func execStage[In, Out any](ctx context.Context, run *pipelineRun, s finalStage[
 	if execErr != nil {
 		slog.ErrorContext(ctx, "pipeline step failed",
 			"step", s.Name(), logging.KeyTrackID, run.ac.Track.ID.String(), logging.KeyError, redact.LogError(execErr))
-		rollback(ctx, run.completed, run.ac)
+		run.rollback(ctx)
 		return none, &StepError{Step: s.Name(), Err: execErr}
 	}
 
@@ -231,8 +233,9 @@ func execStage[In, Out any](ctx context.Context, run *pipelineRun, s finalStage[
 
 const rollbackBudget = 30 * time.Second
 
-func rollback(ctx context.Context, completed []undoable, ac *AcquisitionContext) {
-	rbCtx, cancel := background.Detach(ctx, rollbackBudget)
+func (run *pipelineRun) rollback(ctx context.Context) {
+	ac, completed := run.ac, run.completed
+	rbCtx, cancel := background.DetachWith(ctx, run.timeout, rollbackBudget)
 	defer cancel()
 	ac.rollbackHandedOver = ac.Job.HandedOverByScheduler(ctx)
 
@@ -258,16 +261,17 @@ type CoreStepDeps struct {
 	Sleep      clock.Sleeper
 	Unit       random.Unit
 	Now        clock.Func
+	Timeout    clock.TimeoutFunc
 	Workspace  ports.ScratchFolder
 	Limit      *ConcurrencyLimit
 }
 
 func (d CoreStepDeps) downloadDeps() DownloadStepDeps {
-	return DownloadStepDeps{Fetcher: d.Sources, Workspace: d.Workspace, Identifier: d.Identifier, Lookup: d.Lookup, Prober: d.Prober, Skips: d.Skips, Limit: d.Limit, Now: d.Now}
+	return DownloadStepDeps{Fetcher: d.Sources, Workspace: d.Workspace, Identifier: d.Identifier, Lookup: d.Lookup, Prober: d.Prober, Skips: d.Skips, Limit: d.Limit, Now: d.Now, Timeout: d.Timeout}
 }
 
 func (d CoreStepDeps) storeDeps() StoreStepDeps {
-	return StoreStepDeps{Store: d.Store, Workspace: d.Workspace, Prober: d.Prober, Orphans: d.Orphans, Refs: d.Refs, Sleep: d.Sleep, Unit: d.Unit}
+	return StoreStepDeps{Store: d.Store, Workspace: d.Workspace, Prober: d.Prober, Orphans: d.Orphans, Refs: d.Refs, Sleep: d.Sleep, Timeout: d.Timeout, Unit: d.Unit}
 }
 
 func CoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSettings StoreSettings) (Pipeline, error) {
@@ -277,7 +281,7 @@ func CoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSettings 
 	if err := errors.Join(downloadErr, tagErr, storeErr); err != nil {
 		return Pipeline{}, err
 	}
-	return Pipeline{search: NewSearchStep(d.Sources), selectBest: NewSelectStep(), download: download, tag: tag, store: stored, finish: endsAtStore, now: d.Now}, nil
+	return Pipeline{search: NewSearchStep(d.Sources), selectBest: NewSelectStep(), download: download, tag: tag, store: stored, finish: endsAtStore, now: d.Now, timeout: d.Timeout}, nil
 }
 
 func buildCoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSettings StoreSettings) Pipeline {
@@ -289,5 +293,6 @@ func buildCoreSteps(d CoreStepDeps, downloadSettings DownloadSettings, storeSett
 		store:      buildStoreStep(d.storeDeps(), storeSettings),
 		finish:     endsAtStore,
 		now:        d.Now,
+		timeout:    d.Timeout,
 	}
 }

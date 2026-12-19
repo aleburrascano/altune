@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"altune/api/shared/background"
+	"altune/api/shared/clock"
 	"context"
 	"log/slog"
 	"time"
@@ -14,6 +15,7 @@ type drainerDeps struct {
 	Finisher    *jobFinisher
 	Runners     *background.Tracker
 	DrainBudget time.Duration
+	Timeout     clock.TimeoutFunc
 }
 
 type drainer struct {
@@ -23,10 +25,11 @@ type drainer struct {
 	finisher *jobFinisher
 	runners  *background.Tracker
 	budget   time.Duration
+	timeout  clock.TimeoutFunc
 }
 
 func newDrainer(deps drainerDeps) *drainer {
-	return &drainer{cancel: deps.Cancel, gate: deps.Gate, claimer: deps.Claimer, finisher: deps.Finisher, runners: deps.Runners, budget: deps.DrainBudget}
+	return &drainer{cancel: deps.Cancel, gate: deps.Gate, claimer: deps.Claimer, finisher: deps.Finisher, runners: deps.Runners, budget: deps.DrainBudget, timeout: deps.Timeout}
 }
 
 func (s *drainer) Shutdown(ctx context.Context) {
@@ -56,7 +59,7 @@ func (s *drainer) drainCancelledJobs(ctx context.Context) bool {
 }
 
 func (s *drainer) drainWithinBudget(ctx context.Context) bool {
-	budget, cancel := context.WithTimeout(ctx, s.budget)
+	budget, cancel := s.timeout(ctx, s.budget, nil)
 	defer cancel()
 	if s.claimer.jobs.Drain(budget) {
 		slog.InfoContext(ctx, "acquisition scheduler drained")

@@ -84,6 +84,7 @@ func downloadRelayingTo(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 		Now:               clock.Now,
 		Sleep:             clock.Sleep,
 		NewTimer:          clock.NewTimer,
+		NewTimeout:        clock.NewTimeout,
 		NewTicker:         clock.NewTicker,
 		Random:            random.Real,
 	})

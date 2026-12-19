@@ -4,7 +4,7 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/background"
-	"altune/api/shared/ids"
+	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
 	"context"
@@ -43,14 +43,15 @@ func (d directDeleteOrphans) RecordOrphanedAudio(ctx context.Context, orphan cor
 	return nil
 }
 
-func recordOrphanedAudio(ctx context.Context, q ports.OrphanedAudioRecorder, userId ids.UserId, trackId ids.TrackId, audioRef string) {
-	queueOrphanedAudio(ctx, q, core.OrphanedAudio{AudioRef: audioRef, UserId: userId, TrackId: trackId})
+type orphanQueue struct {
+	recorder ports.OrphanedAudioRecorder
+	timeout  clock.TimeoutFunc
 }
 
-func queueOrphanedAudio(ctx context.Context, q ports.OrphanedAudioRecorder, orphan core.OrphanedAudio) bool {
-	recordCtx, cancel := background.Detach(ctx, orphanRecordTimeout)
+func (q orphanQueue) add(ctx context.Context, orphan core.OrphanedAudio) bool {
+	recordCtx, cancel := background.DetachWith(ctx, q.timeout, orphanRecordTimeout)
 	defer cancel()
-	if err := q.RecordOrphanedAudio(recordCtx, orphan); err != nil {
+	if err := q.recorder.RecordOrphanedAudio(recordCtx, orphan); err != nil {
 		slog.ErrorContext(ctx, "acquisition.orphaned_audio_not_queued",
 			logging.KeyTrackID, orphan.TrackId.String(), "audio_ref", orphan.AudioRef, logging.KeyError, redact.LogError(err))
 		return false

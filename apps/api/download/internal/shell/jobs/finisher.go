@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/background"
+	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/random"
@@ -40,21 +41,22 @@ type jobFinisher struct {
 	refuser        queueRefuser
 	outcomes       ports.OutcomeRecorder
 	unit           random.Unit
+	timeout        clock.TimeoutFunc
 	outcomeRecords background.Tracker
 }
 
-func newJobFinisher(queue ports.DownloadQueue, pending *pendingTracker, log *jobLog, refuser queueRefuser, outcomes ports.OutcomeRecorder, unit random.Unit) *jobFinisher {
-	return &jobFinisher{queue: queue, pending: pending, log: log, refuser: refuser, outcomes: outcomes, unit: unit}
+func newJobFinisher(queue ports.DownloadQueue, pending *pendingTracker, log *jobLog, refuser queueRefuser, outcomes ports.OutcomeRecorder, unit random.Unit, timeout clock.TimeoutFunc) *jobFinisher {
+	return &jobFinisher{queue: queue, pending: pending, log: log, refuser: refuser, outcomes: outcomes, unit: unit, timeout: timeout}
 }
 
 func (f *jobFinisher) releaseWithin(ctx context.Context, job core.Job, delay time.Duration) error {
-	queueCtx, cancel := background.Detach(ctx, queueCallBudget)
+	queueCtx, cancel := background.DetachWith(ctx, f.timeout, queueCallBudget)
 	defer cancel()
 	return f.queue.Release(queueCtx, job.TrackID, job.ClaimNumber, delay)
 }
 
 func (f *jobFinisher) settleWithin(ctx context.Context, job core.Job) error {
-	queueCtx, cancel := background.Detach(ctx, queueCallBudget)
+	queueCtx, cancel := background.DetachWith(ctx, f.timeout, queueCallBudget)
 	defer cancel()
 	return f.queue.Settle(queueCtx, job.TrackID, job.ClaimNumber)
 }
@@ -121,7 +123,7 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record core.JobRecord) 
 		sourceHost = hostOf(record.ResolvedSource)
 	}
 	f.outcomeRecords.Track(func() {
-		recCtx, cancel := background.Detach(ctx, OutcomeRecordTimeout)
+		recCtx, cancel := background.DetachWith(ctx, f.timeout, OutcomeRecordTimeout)
 		defer cancel()
 		err := f.outcomes.Record(recCtx, core.AcquisitionOutcome{
 			TrackID:    record.TrackID,

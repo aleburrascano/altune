@@ -29,6 +29,7 @@ type identityCheck struct {
 	recordingLookup  ports.RecordingLookup
 	factsCache       *recordingFactsCache
 	now              clock.Func
+	timeout          clock.TimeoutFunc
 	skips            ports.VerifySkipRecorder
 	cuts             matching.Cuts
 	candidateTimeout time.Duration
@@ -157,7 +158,7 @@ func (s *identityCheck) fetchPreview(
 	}
 	defer s.limiter.Release()
 	queued(nil)
-	fetchCtx, cancel := context.WithTimeout(ctx, s.candidateTimeout)
+	fetchCtx, cancel := s.timeout(ctx, s.candidateTimeout, nil)
 	defer cancel()
 	fetchCtx, previewDone := startStage(fetchCtx, ac, s.now, "download.preview")
 	path, err := previewer.FetchPreview(fetchCtx, candidate, previewDir, previewSeconds)
@@ -370,12 +371,13 @@ type recordedFacts struct {
 }
 
 type recordingFactsCache struct {
-	memo   *expiringcache.Memo[core.MBID, recordedFacts]
-	flight singleflight.Group
+	memo    *expiringcache.Memo[core.MBID, recordedFacts]
+	flight  singleflight.Group
+	timeout clock.TimeoutFunc
 }
 
-func newRecordingFactsCache(now clock.Func) *recordingFactsCache {
-	return &recordingFactsCache{memo: expiringcache.New[core.MBID, recordedFacts]("recording-facts", recordingFactsTTL, recordingFactsCap, now)}
+func newRecordingFactsCache(now clock.Func, timeout clock.TimeoutFunc) *recordingFactsCache {
+	return &recordingFactsCache{memo: expiringcache.New[core.MBID, recordedFacts]("recording-facts", recordingFactsTTL, recordingFactsCap, now), timeout: timeout}
 }
 
 type recordingFetch func(ctx context.Context, mbid core.MBID) (core.RecordingFacts, bool, error)
@@ -388,7 +390,7 @@ func (c *recordingFactsCache) lookup(ctx context.Context, mbid core.MBID, fetch 
 		if known, ok := c.memo.Peek(mbid); ok {
 			return known, nil
 		}
-		flightCtx, cancel := background.Detach(ctx, recordingLookupBudget)
+		flightCtx, cancel := background.DetachWith(ctx, c.timeout, recordingLookupBudget)
 		defer cancel()
 		known, err := fetchRecorded(flightCtx, mbid, fetch)
 		if err != nil {

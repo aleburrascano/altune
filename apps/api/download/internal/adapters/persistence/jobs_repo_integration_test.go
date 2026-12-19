@@ -1308,6 +1308,7 @@ func integrationSchedulerPorts(queue ports.DownloadQueue) jobs.SchedulerPorts {
 		FingerprintVerified: func() bool { return false },
 		Timer:               clock.NewTimer,
 		Ticker:              clock.NewTicker,
+		Timeout:             clock.NewTimeout,
 		Unit:                randomtest.Fixed(0.5),
 		Verification:        core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true},
 	}

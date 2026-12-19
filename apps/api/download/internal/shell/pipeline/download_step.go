@@ -45,6 +45,7 @@ type DownloadStepDeps struct {
 	Skips      ports.VerifySkipRecorder
 	Limit      *ConcurrencyLimit
 	Now        clock.Func
+	Timeout    clock.TimeoutFunc
 }
 
 func NewDownloadStep(d DownloadStepDeps, settings DownloadSettings) (*DownloadStep, error) {
@@ -58,6 +59,7 @@ func NewDownloadStep(d DownloadStepDeps, settings DownloadSettings) (*DownloadSt
 		MissingPort(owner, "skip recorder", d.Skips),
 		MissingPort(owner, "download limit", d.Limit),
 		MissingPort(owner, "clock", d.Now),
+		MissingPort(owner, "timeout clock", d.Timeout),
 		requireWorkspace(owner, d.Workspace),
 	); err != nil {
 		return nil, err
@@ -68,8 +70,8 @@ func NewDownloadStep(d DownloadStepDeps, settings DownloadSettings) (*DownloadSt
 func buildDownloadStep(d DownloadStepDeps, settings DownloadSettings) *DownloadStep {
 	return &DownloadStep{
 		identityCheck: identityCheck{
-			fetcher: d.Fetcher, workspace: d.Workspace, identifier: d.Identifier, recordingLookup: d.Lookup, now: d.Now,
-			factsCache: newRecordingFactsCache(d.Now), limiter: d.Limit, skips: d.Skips,
+			fetcher: d.Fetcher, workspace: d.Workspace, identifier: d.Identifier, recordingLookup: d.Lookup, now: d.Now, timeout: d.Timeout,
+			factsCache: newRecordingFactsCache(d.Now, d.Timeout), limiter: d.Limit, skips: d.Skips,
 			candidateTimeout: settings.CandidateTimeout, cuts: settings.Cuts,
 		},
 		prober: d.Prober, width: settings.VerifyWidth, floor: settings.ConfidenceFloor,
@@ -157,7 +159,7 @@ func (s *DownloadStep) fetchFull(
 	defer s.limiter.Release()
 	queued(nil)
 
-	fetchCtx, cancel := context.WithTimeout(ctx, s.candidateTimeout)
+	fetchCtx, cancel := s.timeout(ctx, s.candidateTimeout, nil)
 	defer cancel()
 	fetchCtx, fetchDone := startStage(fetchCtx, ac, s.now, "download.full")
 	fetched, err := s.fetcher.Fetch(fetchCtx, candidate, tmpDir)

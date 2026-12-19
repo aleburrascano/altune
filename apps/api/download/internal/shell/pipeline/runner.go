@@ -4,7 +4,7 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
-	"altune/api/shared/background"
+	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
@@ -31,36 +31,47 @@ type Replacer interface {
 	ReplaceGated(ctx context.Context, job core.AcquisitionJob, track *core.TrackSnapshot, gate matching.ReplacementGate) (ReplaceAttempt, error)
 }
 
+type RunnerPorts struct {
+	Ledger   ports.LibraryTracks
+	Replacer Replacer
+	Store    ports.UpgradeStore
+	Evidence ports.EvidenceCodec
+	InPlace  InPlace
+	Timeout  clock.TimeoutFunc
+}
+
 type Runner struct {
 	ledger   ports.LibraryTracks
 	replacer Replacer
 	store    ports.UpgradeStore
+	timeout  clock.TimeoutFunc
 	cfg      RunnerConfig
 	recheck  inPlaceRechecker
 }
 
 var ErrMissingRunnerPort = errors.New("replacement: a required runner port is missing")
 
-func NewRunner(ledger ports.LibraryTracks, replacer Replacer, store ports.UpgradeStore, evidence ports.EvidenceCodec, cfg RunnerConfig, inPlace InPlace) (*Runner, error) {
+func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 	missing := []struct {
 		name string
 		gone bool
 	}{
-		{"ledger", ledger == nil},
-		{"replacer", replacer == nil},
-		{"store", store == nil},
-		{"evidence", evidence == nil},
+		{"ledger", p.Ledger == nil},
+		{"replacer", p.Replacer == nil},
+		{"store", p.Store == nil},
+		{"evidence", p.Evidence == nil},
+		{"timeout clock", p.Timeout == nil},
 	}
 	for _, port := range missing {
 		if port.gone {
 			return nil, fmt.Errorf("%w: %s", ErrMissingRunnerPort, port.name)
 		}
 	}
-	return &Runner{ledger: ledger, replacer: replacer, store: store, cfg: cfg, recheck: inPlaceRechecker{evidence: evidence, inPlace: inPlace}}, nil
+	return &Runner{ledger: p.Ledger, replacer: p.Replacer, store: p.Store, timeout: p.Timeout, cfg: cfg, recheck: inPlaceRechecker{evidence: p.Evidence, inPlace: p.InPlace}}, nil
 }
 
-func MustNewRunner(ledger ports.LibraryTracks, replacer Replacer, store ports.UpgradeStore, evidence ports.EvidenceCodec, cfg RunnerConfig, inPlace InPlace) *Runner {
-	r, err := NewRunner(ledger, replacer, store, evidence, cfg, inPlace)
+func MustNewRunner(p RunnerPorts, cfg RunnerConfig) *Runner {
+	r, err := NewRunner(p, cfg)
 	if err != nil {
 		panic(err)
 	}
@@ -137,7 +148,7 @@ func (r *Runner) settle(ctx context.Context, trackId ids.TrackId, gate matching.
 	if result == upgraded || ctx.Err() != nil {
 		return runErr
 	}
-	settleCtx, cancel := background.Detach(ctx, settleBudget)
+	settleCtx, cancel := settleContext(ctx, r.timeout)
 	defer cancel()
 	r.record(settleCtx, trackId, gate, attempt, result)
 	if result == failed {

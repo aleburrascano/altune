@@ -17,9 +17,10 @@ const supersededDeleteBudget = 30 * time.Second
 
 type supersededAudio struct {
 	ledger  ports.LibraryTracks
-	orphans ports.OrphanedAudioRecorder
+	orphans orphanQueue
 	grace   time.Duration
 	now     clock.Func
+	timeout clock.TimeoutFunc
 }
 
 func (a supersededAudio) release(ctx context.Context, userId ids.UserId, trackId ids.TrackId, ac *AcquisitionContext) {
@@ -27,7 +28,7 @@ func (a supersededAudio) release(ctx context.Context, userId ids.UserId, trackId
 	if old == "" || old == ac.AudioRef {
 		return
 	}
-	delCtx, cancel := background.Detach(ctx, supersededDeleteBudget)
+	delCtx, cancel := background.DetachWith(ctx, a.timeout, supersededDeleteBudget)
 	defer cancel()
 	if a.servedByAnotherTrack(delCtx, trackId, old) {
 		return
@@ -36,7 +37,7 @@ func (a supersededAudio) release(ctx context.Context, userId ids.UserId, trackId
 }
 
 func (a supersededAudio) handToRecorder(ctx context.Context, userId ids.UserId, trackId ids.TrackId, old string) {
-	queued := queueOrphanedAudio(ctx, a.orphans, core.OrphanedAudio{
+	queued := a.orphans.add(ctx, core.OrphanedAudio{
 		AudioRef:  old,
 		UserId:    userId,
 		TrackId:   trackId,

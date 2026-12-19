@@ -176,7 +176,7 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 	stages := replaceNoStages(w.audio)
 	stages.Events = pub
 	svc := pipeline.MustNewAcquireTrackAudioService(w.tracks, pipeline.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), stages, pipeline.DefaultAcquireSettings())
-	runner, err := pipeline.NewRunner(w.tracks, pipeline.NewReplaceService(svc), w.upgrades, evidence.NewCodec(), cfg, inPlace(svc))
+	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades, Evidence: evidence.NewCodec(), InPlace: inPlace(svc), Timeout: clock.NewTimeout}, cfg)
 	if err != nil {
 		w.t.Fatalf("NewUpgradeRunner: %v", err)
 	}
@@ -185,7 +185,7 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 
 func newRunner(t testing.TB, ledger ports.LibraryTracks, replacer pipeline.Replacer, store ports.UpgradeStore, cfg pipeline.RunnerConfig) *pipeline.Runner {
 	t.Helper()
-	runner, err := pipeline.NewRunner(ledger, replacer, store, evidence.NewCodec(), cfg, pipeline.NoInPlaceCheck())
+	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: ledger, Replacer: replacer, Store: store, Evidence: evidence.NewCodec(), Timeout: clock.NewTimeout}, cfg)
 	if err != nil {
 		t.Fatalf("NewUpgradeRunner: %v", err)
 	}
@@ -194,19 +194,17 @@ func newRunner(t testing.TB, ledger ports.LibraryTracks, replacer pipeline.Repla
 
 func TestNewUpgradeRunner_RefusesEachMissingPort(t *testing.T) {
 	w := seed(t, core.GradeB)
-	cases := map[string]func() (*pipeline.Runner, error){
-		"ledger": func() (*pipeline.Runner, error) {
-			return pipeline.NewRunner(nil, &replaceGateRecorder{}, w.upgrades, evidence.NewCodec(), pipeline.RunnerConfig{}, pipeline.NoInPlaceCheck())
-		},
-		"replacer": func() (*pipeline.Runner, error) {
-			return pipeline.NewRunner(w.tracks, nil, w.upgrades, evidence.NewCodec(), pipeline.RunnerConfig{}, pipeline.NoInPlaceCheck())
-		},
-		"store": func() (*pipeline.Runner, error) {
-			return pipeline.NewRunner(w.tracks, &replaceGateRecorder{}, nil, evidence.NewCodec(), pipeline.RunnerConfig{}, pipeline.NoInPlaceCheck())
-		},
+	cases := map[string]func(*pipeline.RunnerPorts){
+		"ledger":        func(p *pipeline.RunnerPorts) { p.Ledger = nil },
+		"replacer":      func(p *pipeline.RunnerPorts) { p.Replacer = nil },
+		"store":         func(p *pipeline.RunnerPorts) { p.Store = nil },
+		"evidence":      func(p *pipeline.RunnerPorts) { p.Evidence = nil },
+		"timeout clock": func(p *pipeline.RunnerPorts) { p.Timeout = nil },
 	}
-	for name, build := range cases {
-		runner, err := build()
+	for name, remove := range cases {
+		wired := pipeline.RunnerPorts{Ledger: w.tracks, Replacer: &replaceGateRecorder{}, Store: w.upgrades, Evidence: evidence.NewCodec(), Timeout: clock.NewTimeout}
+		remove(&wired)
+		runner, err := pipeline.NewRunner(wired, pipeline.RunnerConfig{})
 
 		if !errors.Is(err, pipeline.ErrMissingRunnerPort) || !strings.Contains(err.Error(), name) || runner != nil {
 			t.Errorf("%s: got (%v, %v), want a nil runner and ErrMissingRunnerPort naming it", name, runner, err)
@@ -231,6 +229,7 @@ func replaceNoStages(store replaceAudioDeleter) pipeline.StagePorts {
 		DownloadLimit: pipeline.Unlimited(),
 		Observer:      pipeline.NoObserver(),
 		Sleep:         clock.Sleep,
+		Timeout:       clock.NewTimeout,
 		Now:           clock.Now,
 		Unit:          random.Real,
 	}

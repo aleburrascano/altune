@@ -702,7 +702,7 @@ func TestStoreRollback_DeletesTheAudioAfterTheJobContextIsCancelled(t *testing.T
 }
 
 func TestNewStoreStep_RefusesAMissingCollaborator(t *testing.T) {
-	_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Workspace: osWorkspace{}}, pipeline.StoreSettings{})
+	_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}}, pipeline.StoreSettings{})
 
 	for _, name := range []string{"prober", "orphan recorder", "audio ref lookup", "sleeper", "jitter source"} {
 		if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) {

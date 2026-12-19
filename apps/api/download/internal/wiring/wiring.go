@@ -98,11 +98,12 @@ type Deps struct {
 
 	Sources ports.SourceOrder
 
-	Now       clock.Func
-	Sleep     clock.Sleeper
-	NewTimer  clock.TimerFunc
-	NewTicker clock.TickerFunc
-	Random    random.Unit
+	Now        clock.Func
+	Sleep      clock.Sleeper
+	NewTimer   clock.TimerFunc
+	NewTicker  clock.TickerFunc
+	NewTimeout clock.TimeoutFunc
+	Random     random.Unit
 }
 
 type SourceDeps struct {
@@ -120,7 +121,7 @@ func (d Deps) validate() error {
 	}
 	if d.Events == nil || d.PipelineEvents == nil || d.NewClient == nil || d.Library == nil || d.Orphans == nil || d.StoredAudio == nil ||
 		d.RecordingResolver == nil || d.RecordingLookup == nil || d.Rerecordings == nil ||
-		d.Now == nil || d.Sleep == nil || d.NewTimer == nil || d.NewTicker == nil || d.Random == nil {
+		d.Now == nil || d.Sleep == nil || d.NewTimer == nil || d.NewTicker == nil || d.NewTimeout == nil || d.Random == nil {
 		return errDepsIncomplete
 	}
 	if d.Database == nil {
@@ -427,6 +428,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 			Observer:      pipeline.NoObserver(),
 			Sleep:         d.Sleep,
 			Now:           d.Now,
+			Timeout:       d.NewTimeout,
 			Unit:          d.Random,
 		},
 		acquireSettings(cfg),
@@ -446,8 +448,8 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	m.downloads = scheduler
 	m.requeue = jobs.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
 	m.routes = handler.NewRoutes(
-		handler.NewRetryHandler(ledger, scheduler, jobs.NewRetryAdmission(d.Database.Cooldowns())),
-		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns())),
+		handler.NewRetryHandler(ledger, scheduler, jobs.NewRetryAdmission(d.Database.Cooldowns(), d.NewTimeout)),
+		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		d.Now,
 	)
 	planner := jobs.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
@@ -505,11 +507,12 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 	if err != nil {
 		return jobs.UpgradeLane{}, err
 	}
-	runner := pipeline.MustNewRunner(ledger, replace, store, evidence.NewCodec(),
+	runner := pipeline.MustNewRunner(
+		pipeline.RunnerPorts{Ledger: ledger, Replacer: replace, Store: store, Evidence: evidence.NewCodec(), InPlace: inPlace, Timeout: d.NewTimeout},
 		pipeline.RunnerConfig{
 			MaxTries:            cfg.AcquisitionUpgradeMaxTries,
 			LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,
-		}, inPlace)
+		})
 	return jobs.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
 }
 
@@ -524,6 +527,7 @@ func schedulerPorts(d Deps, ledger ports.QueueTracks, lane jobs.UpgradeLane, ski
 		FingerprintVerified: health.Verified,
 		Timer:               d.NewTimer,
 		Ticker:              d.NewTicker,
+		Timeout:             d.NewTimeout,
 		Unit:                d.Random,
 		Verification:        tools,
 	}

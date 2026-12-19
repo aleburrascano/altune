@@ -86,6 +86,7 @@ func StagePorts() pipeline.StagePorts {
 		Observer:      pipeline.NoObserver(),
 		Sleep:         clock.Sleep,
 		Now:           clock.Now,
+		Timeout:       clock.NewTimeout,
 		Unit:          random.Real,
 	}
 }

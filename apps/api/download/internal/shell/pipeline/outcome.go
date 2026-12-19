@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/background"
+	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -19,8 +20,9 @@ import (
 const settleBudget = 10 * time.Second
 
 type outcomeReporter struct {
-	ledger ports.LibraryTracks
-	events events.Publisher
+	ledger  ports.LibraryTracks
+	events  events.Publisher
+	timeout clock.TimeoutFunc
 }
 
 type retryPolicy func(job core.AcquisitionJob, err error) bool
@@ -31,8 +33,8 @@ func WillRetry(job core.AcquisitionJob, err error) bool {
 	return job.Attempt > 0 && job.Attempt < MaxAcquisitionAttempts && isTransientError(err)
 }
 
-func settleContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return background.Detach(ctx, settleBudget)
+func settleContext(ctx context.Context, timeout clock.TimeoutFunc) (context.Context, context.CancelFunc) {
+	return background.DetachWith(ctx, timeout, settleBudget)
 }
 
 func (o outcomeReporter) settleExecute(ctx context.Context, err error, ac *AcquisitionContext) error {
@@ -63,7 +65,7 @@ func (o outcomeReporter) settle(ctx context.Context, job core.AcquisitionJob, er
 
 func (o outcomeReporter) reportReplaceError(ctx context.Context, userId ids.UserId, trackId ids.TrackId, err error, ac *AcquisitionContext) error {
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
-	settleCtx, cancel := settleContext(ctx)
+	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
 	o.events.Publish(settleCtx, userId, events.TrackReplaceFailed{
 		TrackID: trackId.String(),
@@ -75,7 +77,7 @@ func (o outcomeReporter) reportReplaceError(ctx context.Context, userId ids.User
 func (o outcomeReporter) reportAcquireError(ctx context.Context, job core.AcquisitionJob, err error, ac *AcquisitionContext) error {
 	userId, trackId := job.UserID, job.TrackID
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
-	settleCtx, cancel := settleContext(ctx)
+	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
 	if o.failTrack(settleCtx, job.Claim, trackId, userId, reason) == failLeaseLost {
 		return errors.Join(err, core.ErrLeaseLost)
@@ -140,7 +142,7 @@ func (o outcomeReporter) failTrack(ctx context.Context, claim core.ClaimNumber, 
 }
 
 func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJob) {
-	settleCtx, cancel := settleContext(ctx)
+	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
 	if !o.markFailed(settleCtx, job.Claim, job.TrackID, job.UserID, string(music.FailureAcquisitionRefused)) {
 		return

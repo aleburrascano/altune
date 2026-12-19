@@ -24,6 +24,7 @@ type stepFactoryDeps struct {
 	Sleep           clock.Sleeper
 	Unit            random.Unit
 	Now             clock.Func
+	Timeout         clock.TimeoutFunc
 	Cuts            matching.Cuts
 	ConfidenceFloor float64
 	StoreKeyPrefix  string
@@ -42,7 +43,7 @@ func (f stepFactory) build(userId ids.UserId, trackId ids.TrackId) Pipeline {
 	d := f.deps
 	return buildCoreSteps(CoreStepDeps{
 		Sources: d.Sources, Tagger: d.Tagger, Store: d.Store, Prober: d.Prober, Identifier: d.Identifier, Lookup: d.Lookup, Skips: d.Skips,
-		Orphans: d.Orphans, Refs: d.Ledger, Sleep: d.Sleep, Unit: d.Unit, Now: d.Now, Workspace: d.Workspace, Limit: d.Limit,
+		Orphans: d.Orphans, Refs: d.Ledger, Sleep: d.Sleep, Unit: d.Unit, Now: d.Now, Timeout: d.Timeout, Workspace: d.Workspace, Limit: d.Limit,
 	},
 		DownloadSettings{Cuts: d.Cuts, VerifyWidth: ProdVerifyWidth, CandidateTimeout: DefaultCandidateTimeout, ConfidenceFloor: d.ConfidenceFloor},
 		StoreSettings{OwnerID: userId, OwnTrackID: trackId, KeyPrefix: d.StoreKeyPrefix}).

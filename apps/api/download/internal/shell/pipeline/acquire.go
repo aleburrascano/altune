@@ -46,6 +46,7 @@ func NewAcquireTrackAudioService(
 			workspace:       workspace,
 			contextObserver: stages.Observer,
 			now:             stages.Now,
+			timeout:         stages.Timeout,
 			acquireTimeout:  settings.Timeout,
 			floorKbps:       settings.LowBitrateFloorKbps,
 			steps: newStepFactory(stepFactoryDeps{
@@ -64,14 +65,15 @@ func NewAcquireTrackAudioService(
 				Sleep:           stages.Sleep,
 				Unit:            stages.Unit,
 				Now:             stages.Now,
+				Timeout:         stages.Timeout,
 				Cuts:            cuts,
 				ConfidenceFloor: settings.ConfidenceFloor,
 				StoreKeyPrefix:  settings.StoreKeyPrefix,
 				FloorKbps:       settings.LowBitrateFloorKbps,
 			}),
-			rejections:  newRejectionMemory(rejectionMemoryDeps{Store: stages.Rejections, Now: stages.Now}),
+			rejections:  newRejectionMemory(rejectionMemoryDeps{Store: stages.Rejections, Now: stages.Now, Timeout: stages.Timeout}),
 			storedFiles: storedFileFingerprinter{workspace: workspace, reader: stages.StoredAudio, identifier: wiring.Identifier},
-			superseded:  supersededAudio{ledger: ledger, orphans: stages.Orphans, grace: settings.SupersededAudioGrace, now: stages.Now},
+			superseded:  supersededAudio{ledger: ledger, orphans: orphanQueue{recorder: stages.Orphans, timeout: stages.Timeout}, grace: settings.SupersededAudioGrace, now: stages.Now, timeout: stages.Timeout},
 		},
 		reacquire: reacquirePolicy{ledger: ledger, audioStore: audioStore},
 		inPlace: &InPlaceChecker{
@@ -83,6 +85,7 @@ func NewAcquireTrackAudioService(
 			recordingLookup: wiring.RecordingLookup,
 			evidence:        stages.Evidence,
 			now:             stages.Now,
+			timeout:         stages.Timeout,
 			cuts:            cuts,
 		},
 	}

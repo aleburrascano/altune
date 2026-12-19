@@ -23,6 +23,7 @@ type jobRunner struct {
 	finisher          *jobFinisher
 	upgrades          UpgradeLane
 	ticker            clock.TickerFunc
+	timeout           clock.TimeoutFunc
 	now               clock.Func
 	heartbeatInterval time.Duration
 	leaseDuration     time.Duration
@@ -150,7 +151,7 @@ func (r *jobRunner) heartbeatLoop(ctx context.Context, job core.Job, cancelJob c
 }
 
 func (r *jobRunner) sendHeartbeat(jobCtx context.Context, job core.Job, lastSuccess *time.Time) bool {
-	ctx, cancel := background.Detach(jobCtx, queueCallBudget)
+	ctx, cancel := background.DetachWith(jobCtx, r.timeout, queueCallBudget)
 	defer cancel()
 	err := r.queue.Heartbeat(ctx, job.TrackID, job.ClaimNumber, r.leaseDuration)
 	if err == nil {

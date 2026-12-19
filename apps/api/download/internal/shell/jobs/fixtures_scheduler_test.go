@@ -107,6 +107,7 @@ func testSchedulerPorts() jobs.SchedulerPorts {
 		FingerprintVerified: func() bool { return false },
 		Timer:               clock.NewTimer,
 		Ticker:              clock.NewTicker,
+		Timeout:             clock.NewTimeout,
 		Unit:                randomtest.Fixed(0.5),
 		Verification:        core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true},
 	}
@@ -156,6 +157,10 @@ func withTestOutcomes(r ports.OutcomeRecorder) schedulerPortsOption {
 
 func withTestToolsPresent(v core.Verification) schedulerPortsOption {
 	return func(wiring *jobs.SchedulerPorts) { wiring.Verification = v }
+}
+
+func withTestTimeout(timeout clock.TimeoutFunc) schedulerPortsOption {
+	return func(wiring *jobs.SchedulerPorts) { wiring.Timeout = timeout }
 }
 
 func withTestUnit(unit random.Unit) schedulerPortsOption {

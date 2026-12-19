@@ -65,6 +65,7 @@ func (a *downloadWiring) wireDownload(
 		Now:               clock.Now,
 		Sleep:             clock.Sleep,
 		NewTimer:          clock.NewTimer,
+		NewTimeout:        clock.NewTimeout,
 		NewTicker:         clock.NewTicker,
 		Random:            random.Real,
 	})

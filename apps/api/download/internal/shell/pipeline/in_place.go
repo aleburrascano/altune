@@ -23,6 +23,7 @@ type InPlaceChecker struct {
 	recordingLookup ports.RecordingLookup
 	evidence        ports.EvidenceCodec
 	now             clock.Func
+	timeout         clock.TimeoutFunc
 	cuts            matching.Cuts
 }
 
@@ -88,7 +89,7 @@ func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionCon
 		return 0, fmt.Errorf("fingerprint the stored file: %w", err)
 	}
 	input.Audio.AcoustID = match.Results
-	input.Audio.RecordingFacts = versionFactsOf(ctx, newRecordingFactsCache(c.now), c.recordingLookup, *input)
+	input.Audio.RecordingFacts = versionFactsOf(ctx, newRecordingFactsCache(c.now, c.timeout), c.recordingLookup, *input)
 	return matching.TopScore(match.Results), nil
 }
 
