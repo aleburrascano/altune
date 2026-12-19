@@ -25,11 +25,10 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 		downloadtest.WithDuration(285),
 		downloadtest.WithCategories([]string{"Music"}),
 	)}}
-	svc := mustAcquisitionServices(served.ledger, pipeline.NewSourceRegistry(source), served.store,
-		scratchfiles.New(), resolving(&resolver{identity: core.ResolvedRecording{MBID: recording, MBIDs: []core.MBID{recording}}},
-			verifiedBy(&identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{
-				{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: recording}}},
-			}}})), noStages(deletingFrom(served.store)))
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: served.ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: served.store, Workspace: scratchfiles.New(), Verification: resolving(&resolver{identity: core.ResolvedRecording{MBID: recording, MBIDs: []core.MBID{recording}}},
+		verifiedBy(&identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{
+			{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: recording}}},
+		}}})), Stages: noStages(deletingFrom(served.store))})
 	snapshot, err := served.ledger.Get(t.Context(), served.trackID, served.userID)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
@@ -65,10 +64,7 @@ func TestReplaceGated_ATransientOutageBelowTheCapIsNotRetried(t *testing.T) {
 func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSource(t *testing.T) {
 	book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	ledger := &completionRecordingLedger{LibraryTracks: book}
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(audioOnlyOfTheStoredSource{}), store,
-		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}),
-		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
-	)
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(audioOnlyOfTheStoredSource{}), AudioStore: store}, withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}), withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}))
 	track, err := ledger.Get(t.Context(), trackId, userId)
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
@@ -108,11 +104,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameGrade(t *testing.T) {
 	book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	ledger := &completionRecordingLedger{LibraryTracks: book}
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(fullLengthAlbumCut{}), store,
-		withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
-		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}),
-		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
-	)
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(fullLengthAlbumCut{}), AudioStore: store}, withServiceProber(&queueProber{durations: []float64{285, 285, 285}}), withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}), withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}))
 	track, err := ledger.Get(t.Context(), trackId, userId)
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
@@ -144,11 +136,7 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 		t.Run(tc.name, func(t *testing.T) {
 			book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 			ledger := &completionRecordingLedger{LibraryTracks: book}
-			svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(fullLengthAlbumCut{}), store,
-				withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}),
-				withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
-				withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
-			)
+			svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(fullLengthAlbumCut{}), AudioStore: store}, withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}), withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}), withServiceProber(&queueProber{durations: []float64{285, 285, 285}}))
 			track, err := ledger.Get(t.Context(), trackId, userId)
 			if err != nil || track == nil {
 				t.Fatalf("load track: %v %v", track, err)

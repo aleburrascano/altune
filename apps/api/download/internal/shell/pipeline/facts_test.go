@@ -63,10 +63,12 @@ func field(event core.PipelineEvent, key string) string {
 	return strings.Trim(string(event.Fields[key]), `"`)
 }
 
-func requireField(t *testing.T, event core.PipelineEvent, key, want string) {
+func requireFields(t *testing.T, event core.PipelineEvent, want map[string]string) {
 	t.Helper()
-	if got := field(event, key); got != want {
-		t.Errorf("%s %s = %q, want %q (fields %v)", event.Name, key, got, want, event.Fields)
+	for key, value := range want {
+		if got := field(event, key); got != value {
+			t.Errorf("%s %s = %q, want %q (fields %v)", event.Name, key, got, value, event.Fields)
+		}
 	}
 }
 
@@ -76,7 +78,7 @@ func acquireWithFormat(t *testing.T, format core.SourceFormat) (*memory.Ledger, 
 	ledger := memory.NewLedger()
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger.Seed(track)
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: format}), &bytesAudioStore{objects: map[core.AudioRef]string{}}, pipelineServiceOptions()...)
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(formattedSource{format: format}), AudioStore: &bytesAudioStore{objects: map[core.AudioRef]string{}}}, pipelineServiceOptions()...)
 	if err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -88,21 +90,18 @@ func TestPipelineEvents_AcquireOfALowBitrateMuxedFallback(t *testing.T) {
 	events := byName(ledger.StagedEvents())
 
 	t.Run("[grade_written] carries the grade, the fingerprint and the verified flag", func(t *testing.T) {
-		checkGradeWritten(t, events, userId, trackId)
+		checkGradeWritten(t, events, core.AcquisitionJob{UserID: userId, TrackID: trackId})
 	})
 	t.Run("[source_format_written] marks the muxed fallback and names the codec and rate", func(t *testing.T) {
 		event := requireEvent(t, events, core.PipelineSourceFormatWritten)
-		requireField(t, event, "muxed_fallback", "true")
-		requireField(t, event, "source_kbps", "96")
-		requireField(t, event, "source_codec", "aac")
+		requireFields(t, event, map[string]string{"muxed_fallback": "true", "source_kbps": "96", "source_codec": "aac"})
 	})
 	t.Run("[length_measured] says whether the target length is known", func(t *testing.T) {
 		requireKeys(t, requireEvent(t, events, core.PipelineLengthMeasured), "target_known", "length_agrees")
 	})
 	t.Run("[version_checked] records the title label and the version verdict", func(t *testing.T) {
 		event := requireEvent(t, events, core.PipelineVersionChecked)
-		requireField(t, event, "title_label", "none")
-		requireField(t, event, "version_ok", "true")
+		requireFields(t, event, map[string]string{"title_label": "none", "version_ok": "true"})
 	})
 	t.Run("[track_below_floor] fires on the first acquire of a track below the floor", func(t *testing.T) {
 		event := requireEvent(t, events, core.PipelineTrackBelowFloor)
@@ -135,13 +134,13 @@ func requireKeys(t *testing.T, event core.PipelineEvent, keys ...string) {
 	}
 }
 
-func checkGradeWritten(t *testing.T, events map[core.PipelineEventName]core.PipelineEvent, userId ids.UserId, trackId ids.TrackId) {
+func checkGradeWritten(t *testing.T, events map[core.PipelineEventName]core.PipelineEvent, job core.AcquisitionJob) {
 	t.Helper()
 	event := requireEvent(t, events, core.PipelineGradeWritten)
-	if event.UserID != userId || event.TrackID != trackId {
-		t.Errorf("event belongs to %v/%v, want %v/%v", event.UserID, event.TrackID, userId, trackId)
+	if event.UserID != job.UserID || event.TrackID != job.TrackID {
+		t.Errorf("event belongs to %v/%v, want %v/%v", event.UserID, event.TrackID, job.UserID, job.TrackID)
 	}
-	requireField(t, event, "elapsed_ms", "0")
+	requireFields(t, event, map[string]string{"elapsed_ms": "0"})
 	requireKeys(t, event, "grade", "fingerprint_result", "source_kind", "verified", "contradicted")
 }
 
@@ -155,7 +154,7 @@ func TestPipelineEvents_AcquireAtOrAboveTheFloorIsNotBelowIt(t *testing.T) {
 		}
 	})
 	t.Run("[source_format_written] reports no muxed fallback", func(t *testing.T) {
-		requireField(t, events[core.PipelineSourceFormatWritten], "muxed_fallback", "false")
+		requireFields(t, events[core.PipelineSourceFormatWritten], map[string]string{"muxed_fallback": "false"})
 	})
 }
 
@@ -173,7 +172,7 @@ func seedStoredEvidence(t *testing.T, raw string) (*memory.Ledger, *bytesAudioSt
 func upgradeOnce(t *testing.T, evidenceJSON string, format core.SourceFormat) (*memory.Ledger, ids.TrackId) {
 	t.Helper()
 	ledger, store, userId, trackId := seedStoredEvidence(t, evidenceJSON)
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(upgradeSource{format: format}), store, pipelineServiceOptions()...)
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(upgradeSource{format: format}), AudioStore: store}, pipelineServiceOptions()...)
 	track, err := ledger.Get(t.Context(), trackId, userId)
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
@@ -197,9 +196,7 @@ func TestPipelineEvents_UpgradeOfALowBitrateFile(t *testing.T) {
 		if !ok {
 			t.Fatalf("no upgrade_stored in %v", ledger.StagedEvents())
 		}
-		requireField(t, event, "upgrade_attempts", "3")
-		requireField(t, event, "cooldown_reason", "no_better_source")
-		requireField(t, event, "better_ms", "90000")
+		requireFields(t, event, map[string]string{"upgrade_attempts": "3", "cooldown_reason": "no_better_source", "better_ms": "90000"})
 		if event.Correlation != core.UpgradeJourney(trackId) {
 			t.Errorf("correlation = %v, want the track's upgrade journey", event.Correlation)
 		}
@@ -219,8 +216,7 @@ func TestPipelineEvents_UpgradeWithNoHistoryHasNoCooldownAndNoBetterMsWithoutAWr
 		if !ok {
 			t.Fatal("no upgrade_stored")
 		}
-		requireField(t, event, "upgrade_attempts", "1")
-		requireField(t, event, "cooldown_reason", "none")
+		requireFields(t, event, map[string]string{"upgrade_attempts": "1", "cooldown_reason": "none"})
 		if _, ok := event.Fields["better_ms"]; ok {
 			t.Errorf("better_ms = %s without a stored write time", event.Fields["better_ms"])
 		}
@@ -239,7 +235,7 @@ func TestPipelineEvents_AnUpgradeThatStaysBelowTheFloorStoresNothingUpgraded(t *
 
 func TestPipelineEvents_AReplaceIsNeitherAnAcquireNorAnUpgrade(t *testing.T) {
 	ledger, store, userId, trackId := seedStoredEvidence(t, `{"source_format_id":"18","source_kbps":96}`)
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: core.MuxedFallbackFormatID, Kbps: 96}}), store, pipelineServiceOptions()...)
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: core.MuxedFallbackFormatID, Kbps: 96}}), AudioStore: store}, pipelineServiceOptions()...)
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -263,10 +259,7 @@ func TestPipelineEvents_ACompletionThatFailsStagesNoEvent(t *testing.T) {
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger.Seed(track)
 	ledger.FailWrites(errors.New("disk full"))
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: "140", Kbps: 130}}), &bytesAudioStore{objects: map[core.AudioRef]string{}},
-		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}),
-		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
-	)
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: "140", Kbps: 130}}), AudioStore: &bytesAudioStore{objects: map[core.AudioRef]string{}}}, withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}), withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}))
 
 	t.Run("[grade_written] is not staged for a completion that was not stored", func(t *testing.T) {
 		if err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {

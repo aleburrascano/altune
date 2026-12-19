@@ -5,11 +5,9 @@ import (
 	"testing"
 )
 
-func artTrack(id, title, album string, length float64, explicit bool, artists ...string) matching.TitleCandidate {
-	return matching.TitleCandidate{
-		URL: "https://music.youtube.com/watch?v=" + id, Kind: matching.TitleOfficialAudio,
-		Title: title, Artists: artists, Album: album, LengthSeconds: length, Explicit: explicit,
-	}
+func artTrack(id string, track matching.TitleCandidate) matching.TitleCandidate {
+	track.URL, track.Kind = "https://music.youtube.com/watch?v="+id, matching.TitleOfficialAudio
+	return track
 }
 
 type realCase struct {
@@ -23,73 +21,73 @@ func realLibraryCases() map[string]realCase {
 		"Human: the album cut, not the 2003 remaster or the extended version": {
 			target: matching.TitleTarget{Title: "Human", Artist: "The Human League", Album: "Crash"},
 			results: []matching.TitleCandidate{
-				artTrack("a", "Human", "Crash", 266, false, "The Human League"),
-				artTrack("b", "Human (Remastered 2003)", "The Very Best Of The Human League", 230, false, "The Human League"),
-				artTrack("c", "Human (Extended Version)", "Crash", 305, false, "The Human League"),
+				artTrack("a", matching.TitleCandidate{Title: "Human", Artists: []string{"The Human League"}, Album: "Crash", LengthSeconds: 266}),
+				artTrack("b", matching.TitleCandidate{Title: "Human (Remastered 2003)", Artists: []string{"The Human League"}, Album: "The Very Best Of The Human League", LengthSeconds: 230}),
+				artTrack("c", matching.TitleCandidate{Title: "Human (Extended Version)", Artists: []string{"The Human League"}, Album: "Crash", LengthSeconds: 305}),
 			},
 			wantURL: "https://music.youtube.com/watch?v=a",
 		},
 		"Finesse: never the remix": {
 			target: matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic"},
 			results: []matching.TitleCandidate{
-				artTrack("a", "Finesse", "24K Magic", 191, false, "Bruno Mars"),
-				artTrack("b", "Finesse (Remix)", "Finesse (Remix)", 218, false, "Bruno Mars", "Cardi B"),
-				artTrack("c", "FINESSE", "FINESSE", 159, true, "Orco", "Bartofso", "Rockywhereyoubeen"),
+				artTrack("a", matching.TitleCandidate{Title: "Finesse", Artists: []string{"Bruno Mars"}, Album: "24K Magic", LengthSeconds: 191}),
+				artTrack("b", matching.TitleCandidate{Title: "Finesse (Remix)", Artists: []string{"Bruno Mars", "Cardi B"}, Album: "Finesse (Remix)", LengthSeconds: 218}),
+				artTrack("c", matching.TitleCandidate{Title: "FINESSE", Artists: []string{"Orco", "Bartofso", "Rockywhereyoubeen"}, Album: "FINESSE", LengthSeconds: 159, Explicit: true}),
 			},
 			wantURL: "https://music.youtube.com/watch?v=a",
 		},
 		"Diamonds: the album track, but our own old download cannot justify a swap": {
 			target: matching.TitleTarget{Title: "Diamonds", Artist: "Rihanna", Album: "Unapologetic"},
 			results: []matching.TitleCandidate{
-				artTrack("a", "Diamonds", "Unapologetic", 226, false, "Rihanna"),
-				artTrack("b", "DIAMONDS (Sped Up)", "DIAMONDS (Sped Up)", 103, true, "Maktivity"),
+				artTrack("a", matching.TitleCandidate{Title: "Diamonds", Artists: []string{"Rihanna"}, Album: "Unapologetic", LengthSeconds: 226}),
+				artTrack("b", matching.TitleCandidate{Title: "DIAMONDS (Sped Up)", Artists: []string{"Maktivity"}, Album: "DIAMONDS (Sped Up)", LengthSeconds: 103, Explicit: true}),
 			},
 			wantURL: "https://music.youtube.com/watch?v=a",
 		},
 		"I Ran: a compilation cut has no match": {
 			target: matching.TitleTarget{Title: "I Ran (So Far Away)", Artist: "A Flock Of Seagulls", Album: "80s: 100 Remixes"},
 			results: []matching.TitleCandidate{
-				artTrack("a", "I Ran (So Far Away)", "A Flock of Seagulls", 305, false, "A Flock of Seagulls"),
-				artTrack("b", "I Ran (So Far Away) (Re-Recorded)", "100 '80s Classics (Re-Recorded / Remastered Versions)", 303, false, "A Flock Of Seagulls"),
+				artTrack("a", matching.TitleCandidate{Title: "I Ran (So Far Away)", Artists: []string{"A Flock of Seagulls"}, Album: "A Flock of Seagulls", LengthSeconds: 305}),
+				artTrack("b", matching.TitleCandidate{Title: "I Ran (So Far Away) (Re-Recorded)", Artists: []string{"A Flock Of Seagulls"}, Album: "100 '80s Classics (Re-Recorded / Remastered Versions)", LengthSeconds: 303}),
 			},
 		},
 		"More Than a Feeling: a greatest-hits edit has no match": {
 			target:  matching.TitleTarget{Title: "More Than a Feeling", Artist: "Boston", Album: "Greatest Hits"},
-			results: []matching.TitleCandidate{artTrack("a", "More Than a Feeling", "Boston", 286, false, "Boston")},
+			results: []matching.TitleCandidate{artTrack("a", matching.TitleCandidate{Title: "More Than a Feeling", Artists: []string{"Boston"}, Album: "Boston", LengthSeconds: 286})},
 		},
 		"JACKIE BROWN: the catalog's 169 s rules out the 3:11 art track": {
 			target:  matching.TitleTarget{Title: "JACKIE BROWN", Artist: "Brent Faiyaz", Album: "WASTELAND", LengthSeconds: 169},
-			results: []matching.TitleCandidate{artTrack("a", "JACKIE BROWN", "WASTELAND", 191, true, "Brent Faiyaz")},
+			results: []matching.TitleCandidate{artTrack("a", matching.TitleCandidate{Title: "JACKIE BROWN", Artists: []string{"Brent Faiyaz"}, Album: "WASTELAND", LengthSeconds: 191, Explicit: true})},
 		},
 		"Nonstop: explicit over clean when both match, same cut as the current file": {
 			target: matching.TitleTarget{Title: "Nonstop", Artist: "Drake", Album: "Scorpion"},
 			results: []matching.TitleCandidate{
-				artTrack("clean", "Nonstop", "Scorpion", 239, false, "Drake"),
-				artTrack("explicit", "Nonstop", "Scorpion", 239, true, "Drake"),
+				artTrack("clean", matching.TitleCandidate{Title: "Nonstop", Artists: []string{"Drake"}, Album: "Scorpion", LengthSeconds: 239}),
+				artTrack("explicit", matching.TitleCandidate{Title: "Nonstop", Artists: []string{"Drake"}, Album: "Scorpion", LengthSeconds: 239, Explicit: true}),
 			},
 			wantURL: "https://music.youtube.com/watch?v=explicit",
 		},
 		"Cold Heart (PNAU Remix): a single's album is its title, so it cannot disagree": {
 			target: matching.TitleTarget{Title: "Cold Heart (PNAU Remix)", Artist: "Elton John", Album: "Cold Heart (PNAU Remix)"},
 			results: []matching.TitleCandidate{
-				artTrack("a", "Cold Heart (PNAU Remix)", "The Lockdown Sessions", 203, false, "Elton John", "Dua Lipa"),
-				artTrack("b", "Hold Me Closer", "The Lockdown Sessions", 203, false, "Elton John", "Britney Spears"),
+				artTrack("a", matching.TitleCandidate{Title: "Cold Heart (PNAU Remix)", Artists: []string{"Elton John", "Dua Lipa"}, Album: "The Lockdown Sessions", LengthSeconds: 203}),
+				artTrack("b", matching.TitleCandidate{Title: "Hold Me Closer", Artists: []string{"Elton John", "Britney Spears"}, Album: "The Lockdown Sessions", LengthSeconds: 203}),
 			},
 			wantURL: "https://music.youtube.com/watch?v=a",
 		},
 		"Solo (Reprise): the reprise, not Solo": {
 			target: matching.TitleTarget{Title: "Solo (Reprise)", Artist: "Frank Ocean", Album: "Blonde"},
 			results: []matching.TitleCandidate{
-				artTrack("a", "Solo (Reprise)", "Blonde", 79, false, "Frank Ocean"),
-				artTrack("b", "Solo", "Blonde", 258, false, "Frank Ocean"),
+				artTrack("a", matching.TitleCandidate{Title: "Solo (Reprise)", Artists: []string{"Frank Ocean"}, Album: "Blonde", LengthSeconds: 79}),
+				artTrack("b", matching.TitleCandidate{Title: "Solo", Artists: []string{"Frank Ocean"}, Album: "Blonde", LengthSeconds: 258}),
 			},
 			wantURL: "https://music.youtube.com/watch?v=a",
 		},
 		"Valentina: the plain track over the bonus version with a feature": {
 			target: matching.TitleTarget{Title: "Valentina", Artist: "Daniel Caesar", Album: "NEVER ENOUGH (Bonus Version)"},
 			results: []matching.TitleCandidate{
-				artTrack("a", "Valentina", "NEVER ENOUGH", 155, false, "Daniel Caesar"),
-				artTrack("b", "Valentina (Bonus) (feat. Rick Ross)", "NEVER ENOUGH (Bonus Version)", 237, true, "Daniel Caesar", "Rick Ross"),
+				artTrack("a", matching.TitleCandidate{Title: "Valentina", Artists: []string{"Daniel Caesar"}, Album: "NEVER ENOUGH", LengthSeconds: 155}),
+				artTrack("b", matching.TitleCandidate{Title: "Valentina (Bonus) (feat. Rick Ross)", Artists: []string{"Daniel Caesar", "Rick Ross"}, Album: "NEVER ENOUGH (Bonus Version)", LengthSeconds: 237, Explicit: true}),
 			},
 			wantURL: "https://music.youtube.com/watch?v=a",
 		},
@@ -190,7 +188,7 @@ func TestEvaluate_LengthAgreesOnTheAuthoritativeWindow(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := artTrack("x", "Finesse", "24K Magic", tt.length, false, "Bruno Mars")
+			c := artTrack("x", matching.TitleCandidate{Title: "Finesse", Artists: []string{"Bruno Mars"}, Album: "24K Magic", LengthSeconds: tt.length})
 			if got := matching.EvaluateTitle(target, c).Outcome; got != tt.want {
 				t.Errorf("Evaluate = %v, want %v", got, tt.want)
 			}

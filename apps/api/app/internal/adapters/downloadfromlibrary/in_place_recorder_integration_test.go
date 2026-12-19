@@ -50,22 +50,18 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 		id.UUID(), sharedids.Real(), sharedids.Real().String(), "u/"+id.String()+".mp3", spec.sourceURL, evidence); err != nil {
 		t.Fatalf("insert ready track: %v", err)
 	}
-	if state != nil {
-		insertUpgradeState(t, pool, id, state)
-	}
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, id.UUID())
 	})
-	return id
-}
-
-func insertUpgradeState(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId, state any) {
-	t.Helper()
+	if state == nil {
+		return id
+	}
 	if _, err := pool.Exec(t.Context(),
 		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
 		 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
 		t.Fatalf("insert upgrade state: %v", err)
 	}
+	return id
 }
 
 func sourceURL(id string) *string {

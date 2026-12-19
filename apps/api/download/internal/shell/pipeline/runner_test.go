@@ -7,7 +7,6 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
@@ -140,7 +139,7 @@ func (l unstreamableLedger) Get(ctx context.Context, id ids.TrackId, userId ids.
 func TestRunner_TrustsTheLedgersStreamableAndSkipsAFileItCallsUnplayable(t *testing.T) {
 	w := seed(t, core.GradeB)
 	replacer := &replaceGateRecorder{}
-	runner := newRunner(t, unstreamableLedger{w.tracks}, replacer, w.upgrades, pipeline.RunnerConfig{MaxTries: 3})
+	runner := newRunner(t, pipeline.RunnerPorts{Ledger: unstreamableLedger{w.tracks}, Replacer: replacer, Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3})
 
 	if err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
@@ -186,9 +185,10 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 	return runner
 }
 
-func newRunner(t testing.TB, ledger ports.LibraryTracks, replacer pipeline.Replacer, store ports.UpgradeStore, cfg pipeline.RunnerConfig) *pipeline.Runner {
+func newRunner(t testing.TB, wired pipeline.RunnerPorts, cfg pipeline.RunnerConfig) *pipeline.Runner {
 	t.Helper()
-	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: ledger, Replacer: replacer, Store: store, Evidence: evidence.NewCodec(), InPlace: pipeline.NoInPlaceCheck(), Timeout: clock.NewTimeout}, cfg)
+	wired.Evidence, wired.InPlace, wired.Timeout = evidence.NewCodec(), pipeline.NoInPlaceCheck(), clock.NewTimeout
+	runner, err := pipeline.NewRunner(wired, cfg)
 	if err != nil {
 		t.Fatalf("NewUpgradeRunner: %v", err)
 	}
@@ -455,7 +455,7 @@ func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 	w := seed(t, core.GradeD)
 	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(clock.Now, w.trackId)}
 	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: replaceNoStages(w.audio)}, pipeline.DefaultAcquireSettings())
-	runner := newRunner(t, w.tracks, pipeline.NewReplaceService(svc), store, pipeline.RunnerConfig{MaxTries: 1})
+	runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: store}, pipeline.RunnerConfig{MaxTries: 1})
 
 	err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
 
@@ -500,7 +500,7 @@ func TestRunner_ALowBitrateFileAtAIsNotSettled(t *testing.T) {
 			w := seed(t, core.GradeA)
 			w.storedEvidence(fmt.Sprintf(tc.evidence, core.PipelineGeneration))
 			replacer := &replaceGateRecorder{}
-			runner := newRunner(t, w.tracks, replacer, w.upgrades, pipeline.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
+			runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: replacer, Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
 
 			if err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 				t.Fatalf("ExecuteUpgrade: %v", err)
@@ -521,7 +521,7 @@ func TestRunner_TheGateCarriesTheCatalogAndStoredLengths(t *testing.T) {
 	w := seed(t, core.GradeB)
 	w.storedLengths(285, 231)
 	replacer := &replaceGateRecorder{}
-	runner := newRunner(t, w.tracks, replacer, w.upgrades, pipeline.RunnerConfig{MaxTries: 3})
+	runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: replacer, Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3})
 
 	if err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
@@ -537,7 +537,7 @@ func TestRunner_ALowBitrateGateAlsoCarriesTheCatalogAndStoredLengths(t *testing.
 	w.storedEvidence(fmt.Sprintf(`{"grade":"A","source_format_id":"18","source_kbps":96,"in_place_generation":%d}`, core.PipelineGeneration))
 	w.storedLengths(195, 292)
 	replacer := &replaceGateRecorder{}
-	runner := newRunner(t, w.tracks, replacer, w.upgrades, pipeline.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
+	runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: replacer, Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
 
 	if err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
@@ -555,7 +555,7 @@ func TestRunner_ALowBitrateGateAlsoCarriesTheCatalogAndStoredLengths(t *testing.
 func TestRunner_ATrackWithNoKnownLengthsGetsAGateWithTheLengthRescueOff(t *testing.T) {
 	w := seed(t, core.GradeB)
 	replacer := &replaceGateRecorder{}
-	runner := newRunner(t, w.tracks, replacer, w.upgrades, pipeline.RunnerConfig{MaxTries: 3})
+	runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: replacer, Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3})
 
 	if err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
@@ -605,7 +605,7 @@ func TestRunner_AReplacedTrackDeletedAtTheCommitEndsAsALostLease(t *testing.T) {
 	ledger := deletedTrackLedger{w.tracks}
 	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: stages}, pipeline.DefaultAcquireSettings())
 
-	err := newRunner(t, ledger, pipeline.NewReplaceService(svc), w.upgrades, pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+	err := newRunner(t, pipeline.RunnerPorts{Ledger: ledger, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
 
 	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("ExecuteUpgrade = %v, want ErrLeaseLost: the claim went with the track", err)

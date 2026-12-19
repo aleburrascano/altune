@@ -20,7 +20,7 @@ const maxAttempts = 5
 type TrackStore interface {
 	GetByID(ctx context.Context, id library.TrackId, userId ids.UserId) (*library.Track, error)
 	Update(ctx context.Context, track *library.Track, expectedVersion int) error
-	UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error
+	UpdateFenced(ctx context.Context, track *library.Track, guard library.WriteGuard, alongside database.TxWork) error
 	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID library.TrackId) (bool, error)
 	Requeue(ctx context.Context, id library.TrackId) error
 	RequeueStep(trackIDs []library.TrackId) database.TxWork
@@ -282,7 +282,7 @@ func (l *LibraryTracks) attempt(ctx context.Context, claim download.TrackClaim, 
 	if err := mutate(track); err != nil {
 		return err
 	}
-	return writeOutcome(l.store.UpdateFenced(ctx, track, expectedVersion, libraryFence(claim.Number), alongside))
+	return writeOutcome(l.store.UpdateFenced(ctx, track, library.WriteGuard{Version: expectedVersion, Fence: libraryFence(claim.Number)}, alongside))
 }
 
 func writeOutcome(err error) error {

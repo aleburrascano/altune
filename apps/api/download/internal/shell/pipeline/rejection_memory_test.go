@@ -85,8 +85,7 @@ func TestExecuteReplace_SeedsExclusionsFromMemoryAndTheCurrentSource(t *testing.
 		"https://www.youtube.com/watch?v=previousAAA",
 		"https://www.youtube.com/watch?v=freshAAAAAA",
 	)}
-	svc := mustAcquisitionServices(track.ledger, pipeline.NewSourceRegistry(source), track.store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: track.ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: track.store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
 	_ = svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID})
 
@@ -180,8 +179,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	short, probed := offered[0].URL, offered[1].URL
 	source := &offeringSource{found: offered}
 	remembered := memory.NewRejectionRepo(clock.Now, song.ID)
-	svc := mustAcquisitionServices(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[core.AudioRef]string{}},
-		scratchfiles.New(), resolving(resolvedTo(mbid), downloadtest.VerificationPorts()), noStages(rejectingInto(remembered), probedBy(lengthProber(30))))
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: &objectStore{objects: map[core.AudioRef]string{}}, Workspace: scratchfiles.New(), Verification: resolving(resolvedTo(mbid), downloadtest.VerificationPorts()), Stages: noStages(rejectingInto(remembered), probedBy(lengthProber(30)))})
 
 	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 

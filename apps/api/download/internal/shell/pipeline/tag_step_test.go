@@ -5,7 +5,6 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -46,26 +45,16 @@ func pendingBlindingLights() core.TrackSnapshot {
 	}
 }
 
-func acquireWith(t *testing.T, track core.TrackSnapshot, source ports.AudioSource, opts ...acquireTweak) (*memory.Ledger, error) {
-	t.Helper()
-	return acquireVerified(t, track, source, downloadtest.VerificationPorts(), noStages(), opts...)
-}
-
-func acquireStaged(t *testing.T, track core.TrackSnapshot, source ports.AudioSource, stages pipeline.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
-	t.Helper()
-	return acquireVerified(t, track, source, downloadtest.VerificationPorts(), stages, opts...)
-}
-
-func acquireVerified(t *testing.T, track core.TrackSnapshot, source ports.AudioSource, wiring pipeline.VerificationPorts, stages pipeline.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
+func acquireTrack(t *testing.T, track core.TrackSnapshot, deps pipeline.AcquireDeps) (*memory.Ledger, error) {
 	t.Helper()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: &objectStore{objects: map[core.AudioRef]string{}}, Workspace: scratchfiles.New(), Verification: wiring, Stages: stages}, tweakedAcquireSettings(opts))
+	deps.Ledger, deps.AudioStore, deps.Workspace = ledger, &objectStore{objects: map[core.AudioRef]string{}}, scratchfiles.New()
+	svc := pipeline.MustNewAcquireTrackAudioService(deps, pipeline.DefaultAcquireSettings())
 	return ledger, errtest.Surface(svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}))
 }
 
-func requireReady(t *testing.T, ledger *memory.Ledger, id ids.TrackId, err error) {
+func requireReady(t *testing.T, got memory.LedgerTrack, err error) {
 	t.Helper()
-	got, _ := ledger.Track(id)
 	if err != nil || got.Status != core.TrackReady {
 		t.Fatalf("Execute = %v, status = %v, want the track acquired", err, got.Status)
 	}
@@ -83,7 +72,7 @@ func TestExecute_ADownloadWithoutAFileFailsTheAcquisitionAndIsNeverTagged(t *tes
 	tagger := &recordingTagger{}
 	track := pendingBlindingLights()
 
-	ledger, err := acquireStaged(t, track, pathlessSource{}, noStages(taggedBy(tagger)))
+	ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(pathlessSource{}), Verification: downloadtest.VerificationPorts(), Stages: noStages(taggedBy(tagger))})
 
 	if err == nil || !strings.Contains(err.Error(), "fetcher returned no file") {
 		t.Fatalf("Execute = %v, want the download to fail because the fetcher returned no file", err)
@@ -99,17 +88,17 @@ func TestExecute_ADownloadWithoutAFileFailsTheAcquisitionAndIsNeverTagged(t *tes
 func TestExecute_WithoutATaggerTheTrackIsStillAcquired(t *testing.T) {
 	track := pendingBlindingLights()
 
-	ledger, err := acquireWith(t, track, downloadtest.FreshAudioSource{})
+	ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
-	requireReady(t, ledger, track.ID, err)
+	requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 }
 
 func TestExecute_ATaggingFailureIsSwallowed(t *testing.T) {
 	track := pendingBlindingLights()
 
-	ledger, err := acquireStaged(t, track, downloadtest.FreshAudioSource{}, noStages(taggedBy(&recordingTagger{err: errors.New("boom")})))
+	ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), Verification: downloadtest.VerificationPorts(), Stages: noStages(taggedBy(&recordingTagger{err: errors.New("boom")}))})
 
-	requireReady(t, ledger, track.ID, err)
+	requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 }
 
 func TestExecute_TheTaggingFailureLogRedactsHostPaths(t *testing.T) {
@@ -117,9 +106,9 @@ func TestExecute_TheTaggingFailureLogRedactsHostPaths(t *testing.T) {
 	tagger := &recordingTagger{err: errors.New("open /run/secrets/altune/yt_cookies.txt: permission denied")}
 	track := pendingBlindingLights()
 
-	ledger, err := acquireStaged(t, track, downloadtest.FreshAudioSource{}, noStages(taggedBy(tagger)))
+	ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), Verification: downloadtest.VerificationPorts(), Stages: noStages(taggedBy(tagger))})
 
-	requireReady(t, ledger, track.ID, err)
+	requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 	logged := logs.String()
 	if !strings.Contains(logged, "tagging_failed") {
 		t.Fatalf("expected the tagging failure log, got:\n%s", logged)
@@ -138,9 +127,9 @@ func TestExecute_TagsTheDownloadedFileWithTheTracksMetadata(t *testing.T) {
 	track.AlbumArtist, track.Genre, track.Year, track.TrackNumber = &albumArtist, &genre, &year, &number
 	tagger := &recordingTagger{}
 
-	ledger, err := acquireStaged(t, track, downloadtest.FreshAudioSource{}, noStages(taggedBy(tagger)))
+	ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), Verification: downloadtest.VerificationPorts(), Stages: noStages(taggedBy(tagger))})
 
-	requireReady(t, ledger, track.ID, err)
+	requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 	paths, tags := tagger.calls()
 	if len(paths) != 1 || !strings.HasSuffix(paths[0], "audio.mp3") {
 		t.Fatalf("tagged %v, want the downloaded audio.mp3 once", paths)
@@ -169,9 +158,9 @@ func TestExecute_EmbedsOnlyTheProvenISRC(t *testing.T) {
 		track.CatalogMBID = tc.catalogMBID
 		tagger := &recordingTagger{}
 
-		ledger, err := acquireVerified(t, track, downloadtest.FreshAudioSource{}, resolving(resolved, downloadtest.VerificationPorts()), noStages(taggedBy(tagger)))
+		ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), Verification: resolving(resolved, downloadtest.VerificationPorts()), Stages: noStages(taggedBy(tagger))})
 
-		requireReady(t, ledger, track.ID, err)
+		requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 		if _, tags := tagger.calls(); len(tags) != 1 || string(tags[0].ISRC) != tc.want {
 			t.Errorf("%s: tags = %+v, want one call with ISRC %q", name, tags, tc.want)
 		}

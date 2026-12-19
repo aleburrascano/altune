@@ -95,7 +95,7 @@ func deletingFrom(store audioDeleter) stageMod {
 }
 
 func (r servedTrack) serviceStaged(stages pipeline.StagePorts, opts ...acquireTweak) *downloadtest.AcquisitionServices {
-	return mustAcquisitionServices(r.ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), r.store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, opts...)
+	return mustAcquisitionServices(pipeline.AcquireDeps{Ledger: r.ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: r.store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, opts...)
 }
 
 type stageMod func(*pipeline.StagePorts)

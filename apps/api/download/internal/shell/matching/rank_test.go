@@ -540,38 +540,38 @@ func TestRank_TopicChannelBeatsSoundCloud(t *testing.T) {
 
 func TestUnrequestedQualifiers_InstrumentalAndAccuracyClaimAreVetoed(t *testing.T) {
 	veto, qualifiers := matching.UnrequestedQualifiers("Rollacoasta", "prettifun", "prettifun - Rollacoasta (Instrumental) [100% Accurate]")
-	assertLabels(t, "veto", veto, []string{"instrumental", "100% accurate"})
-	assertLabels(t, "qualifiers", qualifiers, nil)
+	assertLabels(t, veto, []string{"instrumental", "100% accurate"})
+	assertLabels(t, qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_ZeroWidthSpaceInsideQualifierIsStillVetoed(t *testing.T) {
 	veto, qualifiers := matching.UnrequestedQualifiers("Rollacoasta", "prettifun", "prettifun - Rollacoasta (Instru\u200bmental)")
-	assertLabels(t, "veto", veto, []string{"instrumental"})
-	assertLabels(t, "qualifiers", qualifiers, nil)
+	assertLabels(t, veto, []string{"instrumental"})
+	assertLabels(t, qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_ReactionVideoIsVetoed(t *testing.T) {
 	veto, qualifiers := matching.UnrequestedQualifiers("8AM In Charlotte", "Drake", "ImDontai Reacts To Drake 8AM In Charlotte")
-	assertLabels(t, "veto", veto, []string{"reacts"})
-	assertLabels(t, "qualifiers", qualifiers, nil)
+	assertLabels(t, veto, []string{"reacts"})
+	assertLabels(t, qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_RadioEditIsQualifierNotEdit(t *testing.T) {
 	veto, qualifiers := matching.UnrequestedQualifiers("Song", "Someone", "Song (Radio Edit)")
-	assertLabels(t, "veto", veto, nil)
-	assertLabels(t, "qualifiers", qualifiers, []string{"radio edit"})
+	assertLabels(t, veto, nil)
+	assertLabels(t, qualifiers, []string{"radio edit"})
 }
 
 func TestUnrequestedQualifiers_RequestedWordInTrackTitleIsNotAQualifier(t *testing.T) {
 	veto, qualifiers := matching.UnrequestedQualifiers("Live Forever", "Oasis", "Live Forever (Remastered)")
-	assertLabels(t, "veto", veto, nil)
-	assertLabels(t, "qualifiers", qualifiers, nil)
+	assertLabels(t, veto, nil)
+	assertLabels(t, qualifiers, nil)
 }
 
 func TestUnrequestedQualifiers_RequestedWordAtEndOfTrackTitleIsNotAQualifier(t *testing.T) {
 	veto, qualifiers := matching.UnrequestedQualifiers("Forever Live", "Oasis", "Forever Live (Remastered)")
-	assertLabels(t, "veto", veto, nil)
-	assertLabels(t, "qualifiers", qualifiers, nil)
+	assertLabels(t, veto, nil)
+	assertLabels(t, qualifiers, nil)
 }
 
 func TestRankCandidates_AcousticLosesToTheMasterOnTheSameTopicChannel(t *testing.T) {
@@ -693,8 +693,8 @@ func TestUnrequestedQualifiers(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			veto, qualifiers := matching.UnrequestedQualifiers(tt.title, tt.artist, tt.candidate)
-			assertLabels(t, "veto of "+tt.candidate, veto, tt.wantVeto)
-			assertLabels(t, "qualifiers of "+tt.candidate, qualifiers, tt.wantQualifiers)
+			assertLabels(t, veto, tt.wantVeto)
+			assertLabels(t, qualifiers, tt.wantQualifiers)
 		})
 	}
 }
@@ -750,8 +750,8 @@ func TestUnrequestedQualifiers_TitlesFromTheOutsideWorld(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			veto, qualifiers := matching.UnrequestedQualifiers(tt.title, tt.artist, tt.candidate)
-			assertLabels(t, "veto", veto, tt.wantVeto)
-			assertLabels(t, "qualifiers", qualifiers, tt.wantQualifiers)
+			assertLabels(t, veto, tt.wantVeto)
+			assertLabels(t, qualifiers, tt.wantQualifiers)
 		})
 	}
 }
@@ -771,7 +771,7 @@ func TestUnrequestedQualifiers_DotCommaAndUnderscoreAreSeparators(t *testing.T) 
 	for _, tt := range tests {
 		t.Run(tt.candidate, func(t *testing.T) {
 			veto, _ := matching.UnrequestedQualifiers("Song", "Someone", tt.candidate)
-			assertLabels(t, "veto", veto, tt.wantVeto)
+			assertLabels(t, veto, tt.wantVeto)
 		})
 	}
 }
@@ -794,7 +794,7 @@ func TestUnrequestedQualifiers_UnicodeDashSeparatorsAfterFeatureCredit(t *testin
 		t.Run(tt.name, func(t *testing.T) {
 			candidate := "Someone " + string(tt.separator) + " Song ft. Other " + string(tt.separator) + " Instrumental"
 			veto, _ := matching.UnrequestedQualifiers("Song", "Someone", candidate)
-			assertLabels(t, "veto", veto, []string{"instrumental"})
+			assertLabels(t, veto, []string{"instrumental"})
 		})
 	}
 }
@@ -808,15 +808,15 @@ func TestUnrequestedQualifiers_RemasterStyleMixIsNotAQualifier(t *testing.T) {
 		"Come Together (Album Mix)",
 	} {
 		veto, qualifiers := matching.UnrequestedQualifiers("Come Together", "The Beatles", title)
-		assertLabels(t, title+" veto", veto, nil)
-		assertLabels(t, title+" qualifiers", qualifiers, nil)
+		assertLabels(t, veto, nil)
+		assertLabels(t, qualifiers, nil)
 	}
 }
 
 func TestUnrequestedQualifiers_OtherMixesStayVetoed(t *testing.T) {
 	for _, title := range []string{"Song (Who Mix?)", "Song (Club Mix)"} {
 		veto, _ := matching.UnrequestedQualifiers("Song", "A", title)
-		assertLabels(t, title+" veto", veto, []string{"mix"})
+		assertLabels(t, veto, []string{"mix"})
 	}
 }
 
@@ -904,8 +904,8 @@ func TestRank_MustHold8_UnplayableCandidatesAreRejectedBeforeRanking(t *testing.
 func TestUnrequestedQualifiers_FullwidthBracketsGetTheSameVetoAsAscii(t *testing.T) {
 	wantVeto, _ := matching.UnrequestedQualifiers("Song", "Artist", "Artist - Song [Slowed]")
 	veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", "Artist - Song ［Ｓｌｏｗｅｄ］")
-	assertLabels(t, "veto", veto, wantVeto)
-	assertLabels(t, "qualifiers", qualifiers, nil)
+	assertLabels(t, veto, wantVeto)
+	assertLabels(t, qualifiers, nil)
 	if len(veto) == 0 {
 		t.Fatal("veto is empty, want the slowed qualifier")
 	}
@@ -913,8 +913,8 @@ func TestUnrequestedQualifiers_FullwidthBracketsGetTheSameVetoAsAscii(t *testing
 
 func TestUnrequestedQualifiers_TitleWithoutBracketHasNoVeto(t *testing.T) {
 	veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", "Artist - Song")
-	assertLabels(t, "veto", veto, nil)
-	assertLabels(t, "qualifiers", qualifiers, nil)
+	assertLabels(t, veto, nil)
+	assertLabels(t, qualifiers, nil)
 }
 
 func TestRank_AnArtTrackIsResolvedByItsKind(t *testing.T) {
@@ -1025,16 +1025,16 @@ func TestUnrequestedQualifiers_ReleaseVariantsAreQualifiers(t *testing.T) {
 	}
 	for title, label := range vetoed {
 		veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", title)
-		assertLabels(t, title+" veto", veto, []string{label})
-		assertLabels(t, title+" qualifiers", qualifiers, nil)
+		assertLabels(t, veto, []string{label})
+		assertLabels(t, qualifiers, nil)
 	}
 	for _, title := range []string{"Song (Remastered)", "Song (2011 Remaster)"} {
 		veto, qualifiers := matching.UnrequestedQualifiers("Song", "Artist", title)
-		assertLabels(t, title+" veto", veto, nil)
-		assertLabels(t, title+" qualifiers", qualifiers, nil)
+		assertLabels(t, veto, nil)
+		assertLabels(t, qualifiers, nil)
 	}
 	veto, _ := matching.UnrequestedQualifiers("Song (Acoustic)", "Artist", "Song (Acoustic)")
-	assertLabels(t, "requested acoustic veto", veto, nil)
+	assertLabels(t, veto, nil)
 }
 
 func TestRank_RejectsPlainlyTitledAcousticAndDemoUploads(t *testing.T) {
@@ -1548,10 +1548,10 @@ func joinLabels(labels []string) string {
 	return strings.Join(labels, "|")
 }
 
-func assertLabels(t *testing.T, name string, got, want []string) {
+func assertLabels(t *testing.T, got, want []string) {
 	t.Helper()
 	if joinLabels(got) != joinLabels(want) {
-		t.Errorf("%s = %v, want %v", name, got, want)
+		t.Errorf("labels = %v, want %v", got, want)
 	}
 }
 

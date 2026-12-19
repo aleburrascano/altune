@@ -19,7 +19,7 @@ func (panickingTagger) Tag(context.Context, string, core.TrackTags) error {
 func TestExecute_APanickingStepIsLoggedAndReportedAsThatStep(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
 
-	_, err := acquireStaged(t, pendingBlindingLights(), downloadtest.FreshAudioSource{}, noStages(taggedBy(panickingTagger{})))
+	_, err := acquireTrack(t, pendingBlindingLights(), pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), Verification: downloadtest.VerificationPorts(), Stages: noStages(taggedBy(panickingTagger{}))})
 
 	var stepErr *pipeline.StepError
 	if !errors.As(err, &stepErr) || stepErr.Step != "tag" {

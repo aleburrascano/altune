@@ -22,23 +22,26 @@ import (
 )
 
 type trackRow struct {
-	ID     ids.TrackId
-	UserId ids.UserId
+	ID          ids.TrackId
+	UserId      ids.UserId
+	Status      string
+	AudioRef    download.AudioRef
+	AvailableAt *time.Time
 }
 
-func insertTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, status string, audioRef download.AudioRef, availableAt *time.Time) trackRow {
+func insertTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, track trackRow) trackRow {
 	t.Helper()
-	track := trackRow{ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real())}
+	track.ID, track.UserId = ids.NewTrackId(), ids.NewUserId(ids.Real())
 	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref)
 		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, $4, NULLIF($5, ''))`,
-		track.ID.UUID(), track.UserId.UUID(), ids.Real().String(), status, audioRef)
+		track.ID.UUID(), track.UserId.UUID(), ids.Real().String(), track.Status, track.AudioRef)
 	if err != nil {
-		t.Fatalf("insert %s track: %v", status, err)
+		t.Fatalf("insert %s track: %v", track.Status, err)
 	}
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO download_jobs (track_id, available_at) VALUES ($1, $2)
-		 ON CONFLICT (track_id) DO UPDATE SET available_at = EXCLUDED.available_at`, track.ID.UUID(), availableAt); err != nil {
+		 ON CONFLICT (track_id) DO UPDATE SET available_at = EXCLUDED.available_at`, track.ID.UUID(), track.AvailableAt); err != nil {
 		t.Fatalf("schedule job: %v", err)
 	}
 	t.Cleanup(func() {
@@ -49,17 +52,17 @@ func insertTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, status s
 
 func insertPendingTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, availableAt time.Time) trackRow {
 	t.Helper()
-	return insertTrack(ctx, t, pool, "pending", "", &availableAt)
+	return insertTrack(ctx, t, pool, trackRow{Status: "pending", AvailableAt: &availableAt})
 }
 
 func insertFailedTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool) trackRow {
 	t.Helper()
-	return insertTrack(ctx, t, pool, "failed", "", nil)
+	return insertTrack(ctx, t, pool, trackRow{Status: "failed"})
 }
 
 func insertReadyTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool) trackRow {
 	t.Helper()
-	return insertTrack(ctx, t, pool, "ready", "audio/old.mp3", nil)
+	return insertTrack(ctx, t, pool, trackRow{Status: "ready", AudioRef: "audio/old.mp3"})
 }
 
 func expireLease(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) {
@@ -400,20 +403,20 @@ func TestPostgresJobQueue_ClaimRacingACatalogWriteCannotTouchTheStartTime(t *tes
 		if updateErr != nil {
 			t.Fatalf("round %d: Update = %v, want nil (a claim writes only the job row)", i, updateErr)
 		}
-		requireStartTimeUntouched(ctx, t, repo, track, want, i)
+		if got := startTimeOf(ctx, t, repo, track); got == nil || !got.Equal(want) {
+			t.Fatalf("round %d: AcquisitionStartedAt = %v, want %v untouched by the claim", i, got, want)
+		}
 		_, _ = pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	}
 }
 
-func requireStartTimeUntouched(ctx context.Context, t *testing.T, repo *library.PostgresTrackRepository, track trackRow, want time.Time, round int) {
+func startTimeOf(ctx context.Context, t *testing.T, repo *library.PostgresTrackRepository, track trackRow) *time.Time {
 	t.Helper()
 	reread, err := repo.GetByID(ctx, track.ID, track.UserId)
 	if err != nil {
-		t.Fatalf("round %d: re-read = %v", round, err)
+		t.Fatalf("re-read = %v", err)
 	}
-	if reread.AcquisitionStartedAt() == nil || !reread.AcquisitionStartedAt().Equal(want) {
-		t.Fatalf("round %d: AcquisitionStartedAt = %v, want %v untouched by the claim", round, reread.AcquisitionStartedAt(), want)
-	}
+	return reread.AcquisitionStartedAt()
 }
 
 type flakyRequeuer struct {

@@ -225,8 +225,7 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 	synctest.Test(t, func(t *testing.T) {
 		track := pending("Song", "Artist", "Album")
 		store, orphans := newRecordingStore(), &recordingOrphanQueue{}
-		svc := mustAcquisitionServices(waitingCommitLedger{memory.NewLedger(track)}, sourceFor(track), store,
-			scratchfiles.New(), downloadtest.VerificationPorts(), noStages(orphaningInto(orphans)))
+		svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: waitingCommitLedger{memory.NewLedger(track)}, Sources: sourceFor(track), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages(orphaningInto(orphans))})
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		if lease == leaseLostMidCommit {
@@ -359,8 +358,7 @@ func TestRunPipeline_ACancelledJobStopsBeforeTheNextStage(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	store := newRecordingStore()
-	svc := mustAcquisitionServices(memory.NewLedger(track), sourceFor(track), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages(taggedBy(cancellingTagger{cancel})))
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: memory.NewLedger(track), Sources: sourceFor(track), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages(taggedBy(cancellingTagger{cancel}))})
 
 	err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

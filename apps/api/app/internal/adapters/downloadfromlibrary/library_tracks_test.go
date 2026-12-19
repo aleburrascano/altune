@@ -78,12 +78,12 @@ func (s *fakeStore) GetByID(_ context.Context, id librarydoor.TrackId, userId id
 	return &cp, nil
 }
 
-func (s *fakeStore) UpdateFenced(ctx context.Context, track *librarydoor.Track, expectedVersion, fence int, alongside database.TxWork) error {
+func (s *fakeStore) UpdateFenced(ctx context.Context, track *librarydoor.Track, guard librarydoor.WriteGuard, alongside database.TxWork) error {
 	s.alongside = alongside
-	if cur, ok := s.tracks[track.ID()]; ok && cur != nil && fence > 0 && cur.AcquisitionFence() > 0 && cur.AcquisitionFence() != fence {
+	if cur, ok := s.tracks[track.ID()]; ok && cur != nil && guard.Fence > 0 && cur.AcquisitionFence() > 0 && cur.AcquisitionFence() != guard.Fence {
 		return librarydoor.ErrTrackFenceSuperseded
 	}
-	return s.Update(ctx, track, expectedVersion)
+	return s.Update(ctx, track, guard.Version)
 }
 
 func (s *fakeStore) Update(_ context.Context, track *librarydoor.Track, expectedVersion int) error {
@@ -356,7 +356,7 @@ func TestMissingTrackReturnsNotFound(t *testing.T) {
 
 type deletedBeforeWriteStore struct{ *fakeStore }
 
-func (deletedBeforeWriteStore) UpdateFenced(context.Context, *librarydoor.Track, int, int, database.TxWork) error {
+func (deletedBeforeWriteStore) UpdateFenced(context.Context, *librarydoor.Track, librarydoor.WriteGuard, database.TxWork) error {
 	return fmt.Errorf("update track: %w", librarydoor.ErrTrackNotFound)
 }
 
@@ -788,9 +788,9 @@ type reclaimingStore struct {
 	reclaimed bool
 }
 
-func (s *reclaimingStore) UpdateFenced(ctx context.Context, track *librarydoor.Track, expectedVersion, fence int, alongside database.TxWork) error {
+func (s *reclaimingStore) UpdateFenced(ctx context.Context, track *librarydoor.Track, guard librarydoor.WriteGuard, alongside database.TxWork) error {
 	if s.reclaimed {
-		return s.fakeStore.UpdateFenced(ctx, track, expectedVersion, fence, alongside)
+		return s.fakeStore.UpdateFenced(ctx, track, guard, alongside)
 	}
 	s.reclaimed = true
 	stored, ok := s.tracks[track.ID()]
@@ -800,7 +800,7 @@ func (s *reclaimingStore) UpdateFenced(ctx context.Context, track *librarydoor.T
 	current := *stored
 	librarytest.AmendTrack(&current, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence++ })
 	s.tracks[track.ID()] = &current
-	return s.fakeStore.UpdateFenced(ctx, track, expectedVersion, fence, alongside)
+	return s.fakeStore.UpdateFenced(ctx, track, guard, alongside)
 }
 
 func TestTrackLedger_AClaimAheadOfTheTracksIsAlsoLeaseLost(t *testing.T) {

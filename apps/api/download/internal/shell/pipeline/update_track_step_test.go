@@ -26,12 +26,11 @@ func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 	track := pendingBlindingLights()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
 	store := &objectStore{objects: map[core.AudioRef]string{}}
-	svc := mustAcquisitionServices(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
 	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
-	requireReady(t, ledger, track.ID, err)
+	requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 	want := pipeline.BuildAudioRef(pipeline.TrackRef{
 		ID: track.ID, UserID: track.UserId, Title: track.Title, Artist: track.Artist, Album: track.Album,
 	}, "audio.mp3")
@@ -76,17 +75,17 @@ type storedAcquisition struct {
 	keys     map[string]json.RawMessage
 }
 
-func acquireStoring(t *testing.T, candidate core.AudioCandidate, opts ...acquireTweak) storedAcquisition {
+func acquireStoring(t *testing.T, candidate core.AudioCandidate) storedAcquisition {
 	t.Helper()
-	return acquireStoringVerified(t, candidate, downloadtest.VerificationPorts(), opts...)
+	return acquireStoringVerified(t, candidate, downloadtest.VerificationPorts())
 }
 
-func acquireStoringVerified(t *testing.T, candidate core.AudioCandidate, wiring pipeline.VerificationPorts, opts ...acquireTweak) storedAcquisition {
+func acquireStoringVerified(t *testing.T, candidate core.AudioCandidate, wiring pipeline.VerificationPorts) storedAcquisition {
 	t.Helper()
 	track := pendingBlindingLights()
 	track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
-	ledger, err := acquireVerified(t, track, &offeringSource{found: []core.AudioCandidate{candidate}}, wiring, noStages(), opts...)
-	requireReady(t, ledger, track.ID, err)
+	ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(&offeringSource{found: []core.AudioCandidate{candidate}}), Verification: wiring, Stages: noStages()})
+	requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 	got, _ := ledger.Track(track.ID)
 	stored := storedAcquisition{track: got}
 	decoded, err := evidence.NewCodec().Decode(got.Evidence)
@@ -283,9 +282,9 @@ func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 			track := pendingBlindingLights()
 			track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
 
-			ledger, err := acquireVerified(t, track, downloadtest.PerURLSource{Found: found, Formats: tc.formats, Broken: tc.broken}, resolving(resolvedTo(blindingLightsRecording), tc.wiring), noStages(tc.stages...))
+			ledger, err := acquireTrack(t, track, pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(downloadtest.PerURLSource{Found: found, Formats: tc.formats, Broken: tc.broken}), Verification: resolving(resolvedTo(blindingLightsRecording), tc.wiring), Stages: noStages(tc.stages...)})
 
-			requireReady(t, ledger, track.ID, err)
+			requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 			if got, _ := ledger.Track(track.ID); got.AudioSourceURL == nil || *got.AudioSourceURL != tc.want {
 				t.Errorf("stored source URL = %v, want %q, the file the run kept", got.AudioSourceURL, tc.want)
 			}
@@ -309,8 +308,7 @@ func TestExecute_ATrackDeletedAtTheCommitEndsTheRunAsALostLeaseWithNoErrorAndNoF
 	store := &objectStore{objects: map[core.AudioRef]string{}}
 	stages := noStages()
 	stages.Events = published
-	svc := mustAcquisitionServices(deletedTrackLedger{memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})}, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}),
-		store, scratchfiles.New(), downloadtest.VerificationPorts(), stages)
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: deletedTrackLedger{memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})}, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages})
 
 	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

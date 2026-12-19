@@ -114,30 +114,28 @@ func onlyRecording(rec core.WorkRecording, detail core.RecordingDetail) *stubRer
 	}
 }
 
-func laterClassic(mbid, title, disambiguation, artist string) (core.WorkRecording, core.RecordingDetail) {
-	rec := core.WorkRecording{MBID: core.MBID(mbid), Title: title, Disambiguation: disambiguation, ArtistIDs: []core.MBID{core.MBID(artist)}}
-	detail := core.RecordingDetail{
-		MBID: core.MBID(mbid), Title: title, ArtistIDs: []core.MBID{core.MBID(artist)}, ISRCs: []core.ISRC{"IETLH2500099"},
+func laterClassic(rec core.WorkRecording) (core.WorkRecording, core.RecordingDetail) {
+	return rec, core.RecordingDetail{
+		MBID: rec.MBID, Title: rec.Title, ArtistIDs: rec.ArtistIDs, ISRCs: []core.ISRC{"IETLH2500099"},
 		FirstReleaseDate: "2025-04-25", Releases: official("Classic", "2025-04-25"),
 	}
-	return rec, detail
 }
 
 func TestFindRerecording_NoneWhenNoOtherRecordingIsALabelledLaterStudioRerecordingByTheSameArtist(t *testing.T) {
-	liveByAttribute, liveByAttributeDetail := laterClassic("live-attr", "It’s Only Love (classic version)", "", bryanAdams)
+	liveByAttribute, liveByAttributeDetail := laterClassic(core.WorkRecording{MBID: "live-attr", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	liveByAttribute.Live = true
-	liveByTitle, liveByTitleDetail := laterClassic("live-title", "It’s Only Love (classic version) (live at The Royal Albert Hall 2024)", "", bryanAdams)
-	liveInDisambiguation, liveInDisambiguationDetail := laterClassic("live-disamb", "It’s Only Love", "classic version, live", bryanAdams)
-	unlabelled, unlabelledDetail := laterClassic("unlabelled", "It's Only Love", "", bryanAdams)
-	otherLead, otherLeadDetail := laterClassic("other-lead", "It’s Only Love (classic version)", "", otherArtist)
-	otherSong, otherSongDetail := laterClassic("other-song", "Heaven (classic version)", "", bryanAdams)
-	earlier, earlierDetail := laterClassic("earlier", "It’s Only Love (classic version)", "", bryanAdams)
+	liveByTitle, liveByTitleDetail := laterClassic(core.WorkRecording{MBID: "live-title", Title: "It’s Only Love (classic version) (live at The Royal Albert Hall 2024)", ArtistIDs: []core.MBID{bryanAdams}})
+	liveInDisambiguation, liveInDisambiguationDetail := laterClassic(core.WorkRecording{MBID: "live-disamb", Title: "It’s Only Love", Disambiguation: "classic version, live", ArtistIDs: []core.MBID{bryanAdams}})
+	unlabelled, unlabelledDetail := laterClassic(core.WorkRecording{MBID: "unlabelled", Title: "It's Only Love", ArtistIDs: []core.MBID{bryanAdams}})
+	otherLead, otherLeadDetail := laterClassic(core.WorkRecording{MBID: "other-lead", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{otherArtist}})
+	otherSong, otherSongDetail := laterClassic(core.WorkRecording{MBID: "other-song", Title: "Heaven (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
+	earlier, earlierDetail := laterClassic(core.WorkRecording{MBID: "earlier", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	earlierDetail.FirstReleaseDate = "1984-01-01"
-	undated, undatedDetail := laterClassic("undated", "It’s Only Love (classic version)", "", bryanAdams)
+	undated, undatedDetail := laterClassic(core.WorkRecording{MBID: "undated", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	undatedDetail.FirstReleaseDate = ""
-	promoOnly, promoOnlyDetail := laterClassic("promo", "It’s Only Love (classic version)", "", bryanAdams)
+	promoOnly, promoOnlyDetail := laterClassic(core.WorkRecording{MBID: "promo", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	promoOnlyDetail.Releases = []core.RecordingRelease{{Title: "Classic", Date: "2025-04-25"}}
-	noArtist, noArtistDetail := laterClassic("no-artist", "It’s Only Love (classic version)", "", bryanAdams)
+	noArtist, noArtistDetail := laterClassic(core.WorkRecording{MBID: "no-artist", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	noArtist.ArtistIDs = nil
 
 	for name, authority := range map[string]*stubRerecordingLookup{
@@ -191,13 +189,13 @@ func TestFindRerecording_LogsNoneWithTheCandidateCount(t *testing.T) {
 }
 
 func TestFindRerecording_PrefersAnISRCThenTheEarliestReleaseThenMusicBrainzOrder(t *testing.T) {
-	first, firstDetail := laterClassic("first", "It’s Only Love (Re-Recorded)", "", bryanAdams)
+	first, firstDetail := laterClassic(core.WorkRecording{MBID: "first", Title: "It’s Only Love (Re-Recorded)", ArtistIDs: []core.MBID{bryanAdams}})
 	firstDetail.ISRCs, firstDetail.FirstReleaseDate = nil, "2020-01-01"
-	second, secondDetail := laterClassic("second", "It’s Only Love", "re-recording", bryanAdams)
+	second, secondDetail := laterClassic(core.WorkRecording{MBID: "second", Title: "It’s Only Love", Disambiguation: "re-recording", ArtistIDs: []core.MBID{bryanAdams}})
 	secondDetail.FirstReleaseDate = "2024-06-01"
-	third, thirdDetail := laterClassic("third", "It’s Only Love (Rerecorded)", "", bryanAdams)
+	third, thirdDetail := laterClassic(core.WorkRecording{MBID: "third", Title: "It’s Only Love (Rerecorded)", ArtistIDs: []core.MBID{bryanAdams}})
 	thirdDetail.FirstReleaseDate = "2023-03-01"
-	fourth, fourthDetail := laterClassic("fourth", "It’s Only Love (Taylor’s Version)", "", bryanAdams)
+	fourth, fourthDetail := laterClassic(core.WorkRecording{MBID: "fourth", Title: "It’s Only Love (Taylor’s Version)", ArtistIDs: []core.MBID{bryanAdams}})
 	fourthDetail.FirstReleaseDate = "2023-03-01"
 	authority := &stubRerecordingLookup{
 		work: []core.WorkRecording{first, second, third, fourth},
@@ -214,7 +212,7 @@ func TestFindRerecording_PrefersAnISRCThenTheEarliestReleaseThenMusicBrainzOrder
 }
 
 func TestFindRerecording_LabelTakesTheEarliestOfficialRelease(t *testing.T) {
-	rec, detail := laterClassic("multi", "It’s Only Love (classic version)", "", bryanAdams)
+	rec, detail := laterClassic(core.WorkRecording{MBID: "multi", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	detail.Releases = []core.RecordingRelease{
 		{Title: "Bootleg", Date: "2024-01-01"},
 		{Title: "Undated", IsOfficial: true},
@@ -234,7 +232,7 @@ const rerecordingLookupCap = 5
 func TestFindRerecording_LooksUpAtMostFiveCandidatesBesideTheOriginal(t *testing.T) {
 	authority := &stubRerecordingLookup{details: map[string]core.RecordingDetail{itsOnlyLove: itsOnlyLoveOriginal()}}
 	for i := range 40 {
-		rec, detail := laterClassic(fmt.Sprintf("classic-%d", i), "It’s Only Love (classic version)", "", bryanAdams)
+		rec, detail := laterClassic(core.WorkRecording{MBID: core.MBID(fmt.Sprintf("classic-%d", i)), Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 		detail.Releases = nil
 		authority.work = append(authority.work, rec)
 		authority.details[string(rec.MBID)] = detail
@@ -270,7 +268,7 @@ func TestFindRerecording_MusicBrainzErrorsAreReturned(t *testing.T) {
 }
 
 func TestFindRerecording_NoneWhenTheLabelledRecordingCameOutTheSameDayAsTheOriginal(t *testing.T) {
-	rec, detail := laterClassic("same-day", "It’s Only Love (classic version)", "", bryanAdams)
+	rec, detail := laterClassic(core.WorkRecording{MBID: "same-day", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	detail.FirstReleaseDate = "1984-10-29"
 	detail.Releases = official("Reckless", "1984-10-29")
 
@@ -281,10 +279,10 @@ func TestFindRerecording_NoneWhenTheLabelledRecordingCameOutTheSameDayAsTheOrigi
 
 func TestFindRerecording_FollowsTheLeadArtistOfTheCreditNotItsOtherNames(t *testing.T) {
 	const tinaTurner = "00000000-0000-0000-0000-0000000000bb"
-	duet, duetDetail := laterClassic("duet", "It’s Only Love (classic version)", "", bryanAdams)
+	duet, duetDetail := laterClassic(core.WorkRecording{MBID: "duet", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	duet.ArtistIDs = []core.MBID{bryanAdams, tinaTurner}
 	duetDetail.ArtistIDs = duet.ArtistIDs
-	featuring, featuringDetail := laterClassic("featuring", "It’s Only Love (classic version)", "", tinaTurner)
+	featuring, featuringDetail := laterClassic(core.WorkRecording{MBID: "featuring", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{tinaTurner}})
 	featuring.ArtistIDs = []core.MBID{tinaTurner, bryanAdams}
 	featuringDetail.ArtistIDs = featuring.ArtistIDs
 
@@ -302,7 +300,7 @@ func TestFindRerecording_FollowsTheLeadArtistOfTheCreditNotItsOtherNames(t *test
 }
 
 func TestFindRerecording_TakesATaylorsVersionWrittenWithAStraightApostropheInCapitals(t *testing.T) {
-	rec, detail := laterClassic("tv", "IT'S ONLY LOVE (TAYLOR'S VERSION)", "", bryanAdams)
+	rec, detail := laterClassic(core.WorkRecording{MBID: "tv", Title: "IT'S ONLY LOVE (TAYLOR'S VERSION)", ArtistIDs: []core.MBID{bryanAdams}})
 	detail.Releases = official("Only Love (Taylor's Version)", "2025-04-25")
 
 	label, found := findRerecording(t, onlyRecording(rec, detail))
@@ -319,7 +317,7 @@ func TestFindRerecording_TakesATaylorsVersionWrittenWithAStraightApostropheInCap
 func TestFindRerecording_NoneForARemasterOfTheOriginal(t *testing.T) {
 	for _, title := range []string{"It’s Only Love (Remastered 2014)", "It’s Only Love - 2004 Remaster"} {
 		t.Run(title, func(t *testing.T) {
-			rec, detail := laterClassic("remaster", title, "", bryanAdams)
+			rec, detail := laterClassic(core.WorkRecording{MBID: "remaster", Title: title, ArtistIDs: []core.MBID{bryanAdams}})
 			if label, found := findRerecording(t, onlyRecording(rec, detail)); found {
 				t.Fatalf("FindRerecording = %+v, true; want none for a recording without a re-recording label", label)
 			}
@@ -328,8 +326,8 @@ func TestFindRerecording_NoneForARemasterOfTheOriginal(t *testing.T) {
 }
 
 func TestFindRerecording_SkipsACandidateMusicBrainzNoLongerKnowsAndTakesTheNext(t *testing.T) {
-	gone, _ := laterClassic("gone", "It’s Only Love (classic version)", "", bryanAdams)
-	kept, keptDetail := laterClassic("kept", "It’s Only Love (classic version)", "", bryanAdams)
+	gone, _ := laterClassic(core.WorkRecording{MBID: "gone", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
+	kept, keptDetail := laterClassic(core.WorkRecording{MBID: "kept", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	authority := &stubRerecordingLookup{
 		work:    []core.WorkRecording{gone, kept},
 		details: map[string]core.RecordingDetail{itsOnlyLove: itsOnlyLoveOriginal(), "kept": keptDetail},
@@ -343,7 +341,7 @@ func TestFindRerecording_SkipsACandidateMusicBrainzNoLongerKnowsAndTakesTheNext(
 }
 
 func TestFindRerecording_AYearOnlyReleaseDateAfterTheOriginalCounts(t *testing.T) {
-	rec, detail := laterClassic("year-only", "It’s Only Love (classic version)", "", bryanAdams)
+	rec, detail := laterClassic(core.WorkRecording{MBID: "year-only", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	detail.FirstReleaseDate = "2025"
 	detail.Releases = official("Classic", "2025")
 
@@ -355,7 +353,7 @@ func TestFindRerecording_AYearOnlyReleaseDateAfterTheOriginalCounts(t *testing.T
 }
 
 func TestFindRerecording_NoneAndNoPanicWhenTheOriginalHasNoArtistCredit(t *testing.T) {
-	rec, detail := laterClassic("classic", "It’s Only Love (classic version)", "", bryanAdams)
+	rec, detail := laterClassic(core.WorkRecording{MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams}})
 	authority := onlyRecording(rec, detail)
 	original := itsOnlyLoveOriginal()
 	original.ArtistIDs = nil

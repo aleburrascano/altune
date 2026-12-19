@@ -1,7 +1,6 @@
 package pipeline_test
 
 import (
-	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
@@ -168,8 +167,7 @@ func TestStoreRollback_ExhaustedDeleteQueuesTheOrphan(t *testing.T) {
 		userID, trackID := ids.NewUserId(ids.Real()), ids.NewTrackId()
 		store := &objectStore{objects: map[core.AudioRef]string{"u/new.mp3": "new bytes"}, deleteErr: errors.New("down")}
 		queue := &recordingOrphanQueue{}
-		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, memory.NewLedger(),
-			withTestStoreOwner(userID, trackID))
+		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: queue, Refs: memory.NewLedger()}, withTestStoreOwner(userID, trackID))
 
 		if err := step.Rollback(t.Context(), &pipeline.AcquisitionContext{AudioRef: "u/new.mp3"}); err == nil {
 			t.Fatal("want the delete failure surfaced")
@@ -191,7 +189,7 @@ func TestStoreRollback_SharedRefIsNeverQueued(t *testing.T) {
 		}})
 		queue := &recordingOrphanQueue{}
 		store := &objectStore{objects: map[core.AudioRef]string{}, deleteErr: errors.New("down")}
-		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, refs, withTestStoreOwner(userID, own))
+		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: queue, Refs: refs}, withTestStoreOwner(userID, own))
 
 		if err := step.Rollback(t.Context(), &pipeline.AcquisitionContext{AudioRef: sharedRef}); err != nil {
 			t.Fatalf("Rollback: %v", err)

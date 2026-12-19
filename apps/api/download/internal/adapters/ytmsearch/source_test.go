@@ -2,7 +2,6 @@ package ytmsearch_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
@@ -33,8 +32,9 @@ func (d *recordingDownloader) Download(_ context.Context, url, outDir string) (c
 	return core.FetchedAudio{Path: outDir + "/a.m4a"}, nil
 }
 
-func atv(id youtube.VideoID, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
-	return ytmsearch.Song{VideoID: id, Title: title, Artists: artists, Duration: music.KnownTrackLength(float64(seconds)), Type: ytmsearch.VideoTypeAudioOnly, Explicit: explicit}
+func atv(song ytmsearch.Song) ytmsearch.Song {
+	song.Type = ytmsearch.VideoTypeAudioOnly
+	return song
 }
 
 var vibesRequest = core.FindRequest{Title: "2021 Vibes", Artist: "LUCKI", Duration: music.KnownTrackLength(125)}
@@ -49,7 +49,7 @@ func find(t *testing.T, songs []ytmsearch.Song, req core.FindRequest) []core.Aud
 }
 
 func TestSource_AStrongArtTrackHitIsOneResolvedCandidate(t *testing.T) {
-	search := &fakeSongSearch{songs: []ytmsearch.Song{atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true)}}
+	search := &fakeSongSearch{songs: []ytmsearch.Song{atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true})}}
 	got, err := ytmsearch.NewSource(search, &recordingDownloader{}).Find(t.Context(), vibesRequest)
 	if err != nil {
 		t.Fatalf("Find: %v", err)
@@ -67,8 +67,8 @@ func TestSource_AStrongArtTrackHitIsOneResolvedCandidate(t *testing.T) {
 
 func TestSource_AHitWithoutAValidVideoIDIsNeverTheCandidate(t *testing.T) {
 	songs := []ytmsearch.Song{
-		atv("short", "2021 Vibes", []string{"LUCKI"}, 125, true),
-		atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true),
+		atv(ytmsearch.Song{VideoID: "short", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true}),
+		atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true}),
 	}
 
 	got := find(t, songs, vibesRequest)
@@ -82,9 +82,9 @@ func TestSource_NoCandidateUnlessEveryCheckPasses(t *testing.T) {
 	cases := map[string]ytmsearch.Song{
 		"music video":        {VideoID: "u4GAeAYGAqE", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Type: ytmsearch.VideoTypeOfficialVideo},
 		"user upload":        {VideoID: "abcdefghijk", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Type: ytmsearch.VideoTypeUserUpload},
-		"other title":        atv("aaaaaaaaaaa", "Karma A Bitch", []string{"LUCKI"}, 125, true),
-		"remix of the title": atv("bbbbbbbbbbb", "2021 Vibes (Remix)", []string{"LUCKI"}, 125, true),
-		"other artist":       atv("ccccccccccc", "2021 Vibes", []string{"Someone Else"}, 125, true),
+		"other title":        atv(ytmsearch.Song{VideoID: "aaaaaaaaaaa", Title: "Karma A Bitch", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true}),
+		"remix of the title": atv(ytmsearch.Song{VideoID: "bbbbbbbbbbb", Title: "2021 Vibes (Remix)", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true}),
+		"other artist":       atv(ytmsearch.Song{VideoID: "ccccccccccc", Title: "2021 Vibes", Artists: []string{"Someone Else"}, Duration: music.KnownTrackLength(125), Explicit: true}),
 	}
 	for name, song := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -97,8 +97,8 @@ func TestSource_NoCandidateUnlessEveryCheckPasses(t *testing.T) {
 
 func TestSource_ExplicitBeatsCleanWhenBothMatch(t *testing.T) {
 	got := find(t, []ytmsearch.Song{
-		atv("88oFlVnMEsc", "2021 Vibes", []string{"LUCKI"}, 125, false),
-		atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true),
+		atv(ytmsearch.Song{VideoID: "88oFlVnMEsc", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125)}),
+		atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true}),
 	}, vibesRequest)
 	if len(got) != 1 || got[0].URL != "https://music.youtube.com/watch?v=LMDLNLM6Ji8" {
 		t.Errorf("candidates = %+v, want only the explicit LMDLNLM6Ji8", got)
@@ -110,8 +110,8 @@ func TestSource_TheCatalogsCleanFlagPicksTheCleanTwin(t *testing.T) {
 	req := vibesRequest
 	req.CatalogExplicit = &clean
 	got := find(t, []ytmsearch.Song{
-		atv("88oFlVnMEsc", "2021 Vibes", []string{"LUCKI"}, 125, false),
-		atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true),
+		atv(ytmsearch.Song{VideoID: "88oFlVnMEsc", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125)}),
+		atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true}),
 	}, req)
 	if len(got) != 1 || got[0].URL != "https://music.youtube.com/watch?v=88oFlVnMEsc" {
 		t.Errorf("candidates = %+v, want only the clean 88oFlVnMEsc", got)
@@ -125,19 +125,19 @@ func TestSource_CreditAndTitleQuirksStillMatch(t *testing.T) {
 	}{
 		"dollar sign in the credit": {
 			req:  core.FindRequest{Title: "Teen Bean", Artist: "Ken Carson", Duration: music.KnownTrackLength(119)},
-			song: atv("eeeeeeeeeee", "Teen Bean", []string{"Ken Car$on"}, 120, true),
+			song: atv(ytmsearch.Song{VideoID: "eeeeeeeeeee", Title: "Teen Bean", Artists: []string{"Ken Car$on"}, Duration: music.KnownTrackLength(120), Explicit: true}),
 		},
 		"bonus tag on the title": {
 			req:  core.FindRequest{Title: "Y NOT?", Artist: "LUCKI", Duration: music.KnownTrackLength(148)},
-			song: atv("fffffffffff", "Y NOT? (Bonus)", []string{"LUCKI"}, 149, true),
+			song: atv(ytmsearch.Song{VideoID: "fffffffffff", Title: "Y NOT? (Bonus)", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(149), Explicit: true}),
 		},
 		"featured artist in the title": {
 			req:  core.FindRequest{Title: "Syrup Sandwiches", Artist: "Cordae", Duration: music.KnownTrackLength(173)},
-			song: atv("ggggggggggg", "Syrup Sandwiches (feat. Joey Bada$$)", []string{"Cordae"}, 173, true),
+			song: atv(ytmsearch.Song{VideoID: "ggggggggggg", Title: "Syrup Sandwiches (feat. Joey Bada$$)", Artists: []string{"Cordae"}, Duration: music.KnownTrackLength(173), Explicit: true}),
 		},
 		"second credited artist": {
 			req:  core.FindRequest{Title: "Our 25th Birthday", Artist: "Central Cee", Duration: music.KnownTrackLength(308)},
-			song: atv("hhhhhhhhhhh", "Our 25th Birthday", []string{"Dave", "Central Cee"}, 308, true),
+			song: atv(ytmsearch.Song{VideoID: "hhhhhhhhhhh", Title: "Our 25th Birthday", Artists: []string{"Dave", "Central Cee"}, Duration: music.KnownTrackLength(308), Explicit: true}),
 		},
 	}
 	for name, tc := range cases {
@@ -150,8 +150,8 @@ func TestSource_CreditAndTitleQuirksStillMatch(t *testing.T) {
 }
 
 func TestSource_OnlyTheTopFiveResultsAreConsidered(t *testing.T) {
-	filler := atv("iiiiiiiiiii", "Other", []string{"LUCKI"}, 100, true)
-	songs := []ytmsearch.Song{filler, filler, filler, filler, filler, atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true)}
+	filler := atv(ytmsearch.Song{VideoID: "iiiiiiiiiii", Title: "Other", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(100), Explicit: true})
+	songs := []ytmsearch.Song{filler, filler, filler, filler, filler, atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true})}
 	if got := find(t, songs, vibesRequest); len(got) != 0 {
 		t.Errorf("candidates = %+v, want none past the top five", got)
 	}
@@ -165,7 +165,7 @@ func TestSource_TheSavedLengthDoesNotGateTheMatch(t *testing.T) {
 	for name, saved := range cases {
 		t.Run(name, func(t *testing.T) {
 			req := core.FindRequest{Title: "Demigod", Artist: "SLAYR", Duration: music.KnownTrackLength(saved)}
-			if got := find(t, []ytmsearch.Song{atv("jjjjjjjjjjj", "Demigod", []string{"slayr"}, 168, true)}, req); len(got) != 1 {
+			if got := find(t, []ytmsearch.Song{atv(ytmsearch.Song{VideoID: "jjjjjjjjjjj", Title: "Demigod", Artists: []string{"slayr"}, Duration: music.KnownTrackLength(168), Explicit: true})}, req); len(got) != 1 {
 				t.Errorf("candidates = %+v, want the official track", got)
 			}
 		})
@@ -174,8 +174,8 @@ func TestSource_TheSavedLengthDoesNotGateTheMatch(t *testing.T) {
 
 func TestSource_TheClosestLengthBreaksATie(t *testing.T) {
 	got := find(t, []ytmsearch.Song{
-		atv("kkkkkkkkkkk", "Human", []string{"The Human League"}, 300, false),
-		atv("lllllllllll", "Human", []string{"The Human League"}, 266, false),
+		atv(ytmsearch.Song{VideoID: "kkkkkkkkkkk", Title: "Human", Artists: []string{"The Human League"}, Duration: music.KnownTrackLength(300)}),
+		atv(ytmsearch.Song{VideoID: "lllllllllll", Title: "Human", Artists: []string{"The Human League"}, Duration: music.KnownTrackLength(266)}),
 	}, core.FindRequest{Title: "Human", Artist: "The Human League", Duration: music.KnownTrackLength(264)})
 	if len(got) != 1 || got[0].URL != "https://music.youtube.com/watch?v=lllllllllll" {
 		t.Errorf("candidates = %+v, want the 266 s track closest to the saved length", got)
@@ -183,9 +183,9 @@ func TestSource_TheClosestLengthBreaksATie(t *testing.T) {
 }
 
 func TestSource_TheCatalogAlbumBreaksATie(t *testing.T) {
-	compilation := atv("mmmmmmmmmmm", "Human", []string{"The Human League"}, 264, false)
+	compilation := atv(ytmsearch.Song{VideoID: "mmmmmmmmmmm", Title: "Human", Artists: []string{"The Human League"}, Duration: music.KnownTrackLength(264)})
 	compilation.Album = "Greatest Hits"
-	original := atv("nnnnnnnnnnn", "Human", []string{"The Human League"}, 300, false)
+	original := atv(ytmsearch.Song{VideoID: "nnnnnnnnnnn", Title: "Human", Artists: []string{"The Human League"}, Duration: music.KnownTrackLength(300)})
 	original.Album = "Crash"
 	req := core.FindRequest{Title: "Human", Artist: "The Human League", Album: "crash", Duration: music.KnownTrackLength(264)}
 
@@ -214,7 +214,7 @@ func TestSource_FetchDownloadsTheCandidateURL(t *testing.T) {
 }
 
 func TestSource_TheArtTrackCarriesWhatTheSearchObserved(t *testing.T) {
-	song := atv("abc12345678", "Finesse", []string{"Bruno Mars"}, 191, false)
+	song := atv(ytmsearch.Song{VideoID: "abc12345678", Title: "Finesse", Artists: []string{"Bruno Mars"}, Duration: music.KnownTrackLength(191)})
 	song.Album = "24K Magic"
 	req := core.FindRequest{Title: "Finesse", Artist: "Bruno Mars", Duration: music.KnownTrackLength(191)}
 
@@ -294,7 +294,7 @@ func TestSource_AnOutageNamesYtmsearch(t *testing.T) {
 }
 
 func TestSource_TheArtTrackCarriesNoPlaceholderText(t *testing.T) {
-	got := find(t, []ytmsearch.Song{atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true)}, vibesRequest)
+	got := find(t, []ytmsearch.Song{atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true})}, vibesRequest)
 	if len(got) != 1 {
 		t.Fatalf("candidates = %v, want 1", got)
 	}
@@ -304,7 +304,7 @@ func TestSource_TheArtTrackCarriesNoPlaceholderText(t *testing.T) {
 }
 
 func TestSource_AFeaturingBracketIsACreditNotATitle(t *testing.T) {
-	song := atv("abc12345678", "Finesse (featuring Cardi B)", []string{"Bruno Mars"}, 191, false)
+	song := atv(ytmsearch.Song{VideoID: "abc12345678", Title: "Finesse (featuring Cardi B)", Artists: []string{"Bruno Mars"}, Duration: music.KnownTrackLength(191)})
 	req := core.FindRequest{Title: "Finesse", Artist: "Bruno Mars", Duration: music.KnownTrackLength(191)}
 
 	if got := find(t, []ytmsearch.Song{song}, req); len(got) != 1 {
@@ -313,6 +313,6 @@ func TestSource_AFeaturingBracketIsACreditNotATitle(t *testing.T) {
 }
 
 func TestSource_AudioSourceContract(t *testing.T) {
-	search := &fakeSongSearch{songs: []ytmsearch.Song{atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true)}}
+	search := &fakeSongSearch{songs: []ytmsearch.Song{atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true})}}
 	contracttest.AudioSourceContract(t, ytmsearch.NewSource(search, &recordingDownloader{}), vibesRequest)
 }

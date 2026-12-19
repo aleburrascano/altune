@@ -55,9 +55,9 @@ func TestStepName_IsTheOneItsFailureCodeIsKeyedOn(t *testing.T) {
 	}{
 		{pipeline.NewSearchStep(nil), "search", music.FailureNoMatchFound},
 		{pipeline.NewSelectStep(), "select", music.FailureNoMatchFound},
-		{mustNewDownloadStep(&fileWritingSearcher{}, scratchfiles.New(), memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), pipeline.Unlimited()), "download", music.FailureDownloadFailed},
+		{mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: scratchfiles.New()}), "download", music.FailureDownloadFailed},
 		{mustNewTagStep(memory.NoopAudioTagger()), "tag", music.FailureAcquisitionFailed},
-		{mustNewStoreStep(newFakeAudioStore(), scratchfiles.New(), downloadtest.SilentAudioProber(), pipeline.MustDirectDeleteOrphans(&objectStore{objects: map[core.AudioRef]string{}}), downloadtest.SilentAudioRefLookup()), "store", music.FailureStorageFailed},
+		{mustNewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(&objectStore{objects: map[core.AudioRef]string{}})}), "store", music.FailureStorageFailed},
 		{pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Evidence: evidence.NewCodec(), Now: clock.Now}, ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
 	}
 

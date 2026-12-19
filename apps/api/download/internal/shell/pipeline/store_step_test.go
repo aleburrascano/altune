@@ -171,7 +171,7 @@ func (s storing) execute(opts ...acquireTweak) error {
 
 func (s storing) executeStaged(stages pipeline.StagePorts, opts ...acquireTweak) error {
 	s.t.Helper()
-	svc := mustAcquisitionServices(s.ledger, sourceFor(s.track), s.store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, opts...)
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: s.ledger, Sources: sourceFor(s.track), AudioStore: s.store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, opts...)
 	return errtest.Surface(svc.Execute(s.t.Context(), core.AcquisitionJob{UserID: s.track.UserId, TrackID: s.track.ID}))
 }
 
@@ -242,8 +242,7 @@ func TestStore_AReplaceStagesItsOwnPrefixedRef(t *testing.T) {
 	served := seedReadyTrack(t)
 	ledger, store := served.ledger, newRecordingStore(served.originalRef)
 
-	svc := mustAcquisitionServices(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages(), withTestStoreKeyPrefix("staging/"))
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()}, withTestStoreKeyPrefix("staging/"))
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -290,8 +289,7 @@ func TestStore_ACancelledWriteSettlesTheTrackAsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	store := cancellingStore{objectStore: &objectStore{objects: map[core.AudioRef]string{}}, cancel: cancel}
-	svc := mustAcquisitionServices(ledger, sourceFor(track), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sourceFor(track), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
 	if err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err == nil {
 		t.Fatal("Execute succeeded, want the cancelled store to fail")
@@ -485,8 +483,7 @@ func TestStore_AReplaceStagesItsOwnRefEvenWhenAnotherTrackServesTheCanonicalRef(
 	}}, served.originalRef)
 	served.ledger.Seed(twin)
 	store := newRecordingStore(served.originalRef)
-	svc := mustAcquisitionServices(served.ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: served.ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
@@ -519,8 +516,7 @@ func TestStoreRollback_DeletesAFreshlyStagedReplaceAndKeepsTheServedAudio(t *tes
 	served := seedReadyTrack(t)
 	store := newRecordingStore(served.originalRef)
 	served.ledger.FailWrites(errors.New("database unavailable"))
-	svc := mustAcquisitionServices(served.ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: served.ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err == nil {
 		t.Fatal("ExecuteReplace succeeded, want the failed commit")
@@ -571,7 +567,7 @@ func TestStoreRollback_WaitsLongerBeforeEachRetryOfTheDelete(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		store := &timingStore{recordingStore: newRecordingStore()}
 		store.failDeletes = 1 << 30
-		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), pipeline.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup())
+		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(store)})
 
 		err := step.Rollback(t.Context(), &pipeline.AcquisitionContext{AudioRef: "u/song.mp3"})
 
@@ -595,7 +591,7 @@ func TestStoreRollback_StopsWaitingBetweenDeleteRetriesWhenTheContextIsCancelled
 	synctest.Test(t, func(t *testing.T) {
 		store := &timingStore{recordingStore: newRecordingStore()}
 		store.failDeletes = 1 << 30
-		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), pipeline.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup())
+		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(store)})
 		ctx := timingtest.CancelAfter(t.Context(), t, 10*time.Millisecond)
 		start := clock.Now()
 
@@ -690,8 +686,7 @@ func TestStoreRollback_DeletesTheAudioAfterTheJobContextIsCancelled(t *testing.T
 	defer cancel()
 	ledger := cancellingCompleteLedger{Ledger: memory.NewLedger(track), cancel: cancel}
 	store := newRecordingStore()
-	svc := mustAcquisitionServices(ledger, sourceFor(track), store,
-		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sourceFor(track), AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: noStages()})
 
 	if err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err == nil {
 		t.Fatal("Execute succeeded, want the cancelled commit to fail")

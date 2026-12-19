@@ -568,7 +568,7 @@ func trackRepoMethods(f repoFixture) []repoCall {
 			return errOf(repo(p).RecordInPlaceVerdict(ctx, tr.ID(), "ref", ports.InPlaceVerdict{}))
 		}},
 		{"PostgresTrackRepository.UpdateFenced", func(ctx context.Context, p *pgxpool.Pool) error {
-			return repo(p).UpdateFenced(ctx, tr, tr.Version(), 1, database.NoTxWork)
+			return repo(p).UpdateFenced(ctx, tr, core.WriteGuard{Version: tr.Version(), Fence: 1}, database.NoTxWork)
 		}},
 		{"PostgresTrackRepository.Requeue", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Requeue(ctx, tr.ID())
