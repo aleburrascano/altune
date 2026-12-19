@@ -147,23 +147,30 @@ func (m *Manual) cancel(key int) bool {
 }
 
 func (m *Manual) wakeDueLocked() {
-	for fired := true; fired; {
-		fired = false
-		for key, w := range m.waiters {
-			if w.wakeAt.After(m.now) {
-				continue
-			}
-			fired = true
-			switch {
-			case w.period > 0:
-				w.wakeAt = w.wakeAt.Add(w.period)
-				m.waiters[key] = w
-			default:
-				delete(m.waiters, key)
-			}
-			w.fire(m.now)
+	for {
+		key, w, due := m.nextDueLocked()
+		if !due {
+			return
+		}
+		delete(m.waiters, key)
+		if w.period > 0 {
+			m.waiters[key] = waiter{wakeAt: w.wakeAt.Add(w.period), period: w.period, fire: w.fire}
+		}
+		w.fire(m.now)
+	}
+}
+
+func (m *Manual) nextDueLocked() (key int, next waiter, due bool) {
+	for k, w := range m.waiters {
+		if w.wakeAt.After(m.now) {
+			continue
+		}
+		order := w.wakeAt.Compare(next.wakeAt)
+		if !due || order < 0 || (order == 0 && k < key) {
+			key, next, due = k, w, true
 		}
 	}
+	return key, next, due
 }
 
 func (m *Manual) Now() time.Time {
@@ -195,26 +202,39 @@ func (m *Manual) withTimeout(parent context.Context, budget time.Duration, cause
 		cause = context.DeadlineExceeded
 	}
 	carrier, setCause := context.WithCancelCause(parent)
-	c := &timeoutContext{deadline: m.Now().Add(budget), value: carrier.Value, parentErr: parent.Err, done: make(chan struct{}), setCause: setCause}
+	c := &timeoutContext{
+		deadline:     m.Now().Add(budget),
+		value:        carrier.Value,
+		parentEnding: func() ending { return endingOf(parent) },
+		afterDone:    func(f func()) func() bool { return context.AfterFunc(carrier, f) },
+		setCause:     setCause,
+		done:         make(chan struct{}),
+		onEnd:        map[int]func(){},
+	}
 	if earlier, ok := parent.Deadline(); ok && earlier.Before(c.deadline) {
 		c.deadline = earlier
 	}
-	if err := parent.Err(); err != nil {
-		c.end(err, context.Cause(parent))
-		return c, func() {}
-	}
 	if budget <= 0 {
-		c.end(context.DeadlineExceeded, cause)
+		c.end(ending{err: context.DeadlineExceeded, cause: cause})
+	}
+	if c.Err() != nil {
 		return c, func() {}
 	}
-	key := m.register(budget, func(time.Time) { c.end(context.DeadlineExceeded, cause) })
+	key := m.register(budget, func(time.Time) { c.end(ending{err: context.DeadlineExceeded, cause: cause}) })
 	stop := context.AfterFunc(parent, func() {
 		m.cancel(key)
-		c.end(parent.Err(), context.Cause(parent))
+		c.endWithParent()
 	})
 	return c, func() {
 		stop()
 		m.cancel(key)
-		c.end(context.Canceled, context.Canceled)
+		c.end(ending{err: context.Canceled, cause: context.Canceled})
 	}
+}
+
+func endingOf(ctx context.Context) ending {
+	if err := ctx.Err(); err != nil {
+		return ending{err: err, cause: context.Cause(ctx)}
+	}
+	return ending{}
 }
