@@ -18,6 +18,13 @@ struct PageRequestTests {
                 == NextPage.after([first])?.request(query: "daft"))
     }
 
+    @Test("a top match asks for one artist or song, never a page of results")
+    func topMatchRequest() {
+        #expect(
+            NextPage.topMatchRequest(query: "Daft Punk")
+                == SearchRequest(query: "Daft Punk", limit: 1, kinds: [.artist, .track]))
+    }
+
     @Test("a page after the last one has no request")
     func noRequestAfterTheLast() {
         let only = Fixture.page([Fixture.track("t1")], hasMore: false)

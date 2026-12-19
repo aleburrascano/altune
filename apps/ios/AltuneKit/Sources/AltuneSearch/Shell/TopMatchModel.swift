@@ -5,8 +5,6 @@ import Observation
 @MainActor
 @Observable
 public final class TopMatchModel {
-    package static let kinds: [HitKind] = [.artist, .track]
-
     public private(set) var isSearching = false
     public private(set) var outcome: TopMatchOutcome?
 
@@ -58,8 +56,7 @@ public final class TopMatchModel {
         let query = SearchQuery.committable(name)
         guard SearchQuery.isSearchable(query) else { return .notSearchable(query) }
         do throws(RequestFailure) {
-            let page = try await search.search(
-                SearchRequest(query: query, limit: 1, kinds: Self.kinds))
+            let page = try await search.search(NextPage.topMatchRequest(query: query))
             return TopMatchOutcome(page: page, name: query, isCancelled: Task.isCancelled)
         } catch {
             return TopMatchOutcome(failure: error, name: query)
