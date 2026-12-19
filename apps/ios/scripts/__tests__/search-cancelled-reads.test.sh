@@ -32,6 +32,8 @@ final class Clean {
         full = Strings.Search.Favorite.Full.failed
         guard failure.isReported else { return }
         let found = await lookUp(isCancelled: Task.isCancelled)
+        if Task.isCancelled { leave(place) }
+        if !Task.isCancelled { task = nil }
     }
 }
 SWIFT
@@ -47,6 +49,13 @@ plant 'state = Load.failed(error)' "building Load.failed( fails"
 plant 'return RequestFailure.cancelled' "naming RequestFailure.cancelled fails"
 plant 'if error.isCancelled { state = .loading } else { state = state.after(error) }' "an isCancelled branch on a failure fails"
 plant 'guard !failure.isCancelled else { return }' "reading isCancelled on a failure fails"
+plant 'if Task.isCancelled { state = before }' "restoring state on Task.isCancelled fails"
+
+printf '%s\n' 'final class Bad {' '    func f() {' '        if Task.isCancelled {' '            state = before' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "restoring state on Task.isCancelled over several lines fails"
+expect_out "Bad.swift:4"
+rm "$DIR/Bad.swift"
 
 rm -rf "$DIR"
 run
