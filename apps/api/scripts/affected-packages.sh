@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules, and with --tests any other file under apps/api). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package; for a folder of Go files a test listed, it also judges a file added there, and a package added there when the test listed the folders inside too. It also fails on a test that runs go list and whose package test-reads does not name, as a log cannot show what that reads. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
+usage="usage: affected-packages.sh [--tests] BASE_REF | --verify READS_DIR   prints the import paths of the apps/api packages that the files changed since the merge base with BASE_REF can affect, one per line, and on stderr how many and why. A changed .go or embedded file selects its package and every package that imports it, tests included. --tests also selects the packages whose tests read a changed file without importing it, from apps/api/scripts/test-reads, and the package that owns the testdata folder of a changed data file. Every package is printed on main (GITHUB_REF=refs/heads/main), for BASE_REF 'all', when the diff cannot be computed, and for a change that neither the imports nor test-reads can place (go.mod, go.sum, a removed package, the linter rules without --tests, and with --tests any other file under apps/api and any file test-reads marks all-unless-named). --verify reads the files each test binary opened, as log-test-reads.sh left them under READS_DIR, and fails on every one whose change would not select that package; for a folder of Go files a test listed, it also judges a file added there, a package added there when the test listed the folders inside too, and in any folder a file added there of a type the test opened in it. It also fails on a package that runs the go command (build, list, run, test or vet) and that test-reads does not name, as a log cannot show what that reads. Exit 1 on such a file, 2 on a bad call, 3 when go cannot list the packages"
 mode=changed
 case ${1:-} in
   --tests | --verify) mode=${1#--}; shift ;;
@@ -48,12 +48,14 @@ while read -r kind package file; do
   [ "$kind" != embed ] || embedded_by["apps/api${package#"$module"}/$file"]=$package
 done <<<"$graph"
 
+importers_of='importers-of '
 patterns=()
 readers=()
 while read -r pattern reader; do
   [ -n "$pattern" ] || continue
   case $reader in
-    all | none) ;;
+    all | none | all-unless-named) ;;
+    "$importers_of"*) [ -n "${is_package[$module${reader#"$importers_of".}]:-}" ] || { echo "affected-packages: test-reads names ${reader#"$importers_of"}, which is not a package" >&2; exit 3; } ;;
     *) [ -n "${is_package[$module${reader#.}]:-}" ] || { echo "affected-packages: test-reads names $reader, which is not a package" >&2; exit 3; } ;;
   esac
   patterns+=("$pattern")
@@ -62,16 +64,31 @@ done <"$test_reads"
 
 placed_in=()
 placed_readers=()
+placed_importers=()
 placed_everywhere=
 
+matches() {
+  local file=$1 pattern=$2 part regex wanted=1
+  while [ -n "$pattern" ]; do
+    part=${pattern%%!*}
+    regex=${part//./\\.}
+    regex="^${regex//\*/.*}$"
+    if [[ $file =~ $regex ]]; then [ "$wanted" = 1 ] || return 1; else [ "$wanted" = 0 ] || return 1; fi
+    wanted=0
+    [[ $pattern == *!* ]] || return 0
+    pattern=${pattern#*!}
+  done
+}
+
 place() {
-  local file=$1 package i regex placed=0
+  local file=$1 package i placed=0 fallback=0
   placed_in=()
   placed_readers=()
+  placed_importers=()
   placed_everywhere=
   case $file in
     apps/api/go.mod | apps/api/go.sum) placed_everywhere="$file changed" ;;
-    apps/api/_rules/* | apps/api/.golangci*) placed_everywhere="$file changed, and it decides what the linters report" ;;
+    apps/api/_rules/* | apps/api/.golangci*) [ "$mode" != changed ] || placed_everywhere="$file changed, and it decides what the linters report" ;;
   esac
   if [ -n "${embedded_by[$file]:-}" ]; then
     placed_in+=("${embedded_by[$file]}")
@@ -84,19 +101,24 @@ place() {
   fi
   [ "$mode" != changed ] || return 0
   for i in "${!patterns[@]}"; do
-    regex=${patterns[$i]//./\\.}
-    regex="^${regex//\*/.*}$"
-    [[ $file =~ $regex ]] || continue
+    matches "$file" "${patterns[$i]}" || continue
     case ${readers[$i]} in
       all) placed_everywhere="$file changed, and test-reads says any test may use it" ;;
+      all-unless-named) fallback=1; continue ;;
       none) ;;
+      "$importers_of"*) package=${readers[$i]#"$importers_of".}; placed_importers+=("$module$package") ;;
       *) placed_readers+=("$module${readers[$i]#.}") ;;
     esac
-    if [ "${patterns[$i]}" = '*' ]; then continue; fi
+    if [[ ${readers[$i]} != none && (${patterns[$i]} == \** || ${patterns[$i]} == 'apps/api/*') ]]; then continue; fi
     if [[ $file == */testdata/* && ${patterns[$i]} != */testdata/* ]]; then continue; fi
     placed=1
   done
-  if [ "$placed" = 0 ] && [ -z "$placed_everywhere" ] && [[ $file == apps/api/* ]]; then
+  if [[ $file == apps/api/*/testdata/* && $file != *.go ]]; then
+    package=$module/${file#apps/api/}
+    package=${package%%/testdata/*}
+    if [ -n "${is_package[$package]:-}" ]; then placed_readers+=("$package"); placed=1; fi
+  fi
+  if [ "$placed" = 0 ] && [ -z "$placed_everywhere" ] && { [ "$fallback" = 1 ] || [[ $file == apps/api/* ]]; }; then
     placed_everywhere="$file changed, and neither the imports nor test-reads say which tests use it"
   fi
 }
@@ -151,21 +173,22 @@ with_files_added_later() {
     END {
       for (row in path) {
         above = parent(path[row])
+        if (path[row] in tracked && (package[row], above) in listed && match(path[row], /\.[^.\/]+$/)) print package[row] "\t" above "/a_file_added_later" substr(path[row], RSTART)
         if (path[row] in go_folder && (package[row], above) in listed) print package[row] "\t" above "/" new "/new.go"
       }
     }' "$1" "$2" | sort -u
 }
 
-refuse_unnamed_go_list() {
+refuse_unnamed_go_commands() {
   local file package
   while IFS= read -r file; do
     [ -n "$file" ] || continue
     package=.${file#apps/api}
     package=${package%/*}
     ! printf '%s\n' "${readers[@]}" | grep -xF -- "$package" >/dev/null || continue
-    echo "affected-packages: $file runs go list, and the packages that reads are in no log. Name the files it depends on and $package in apps/api/scripts/test-reads" >&2
+    echo "affected-packages: $file runs the go command, and the files that reads are in no log. Name the files it depends on and $package in apps/api/scripts/test-reads" >&2
     exit 1
-  done < <(git -C "$repo" grep -lE '"go", "list"' -- 'apps/api/*_test.go' || true)
+  done < <(git -C "$repo" grep -lE '"go", "(build|list|run|test|vet)"' -- 'apps/api/*.go' || true)
 }
 
 verify() {
@@ -174,7 +197,7 @@ verify() {
   [ -n "$logs" ] || { echo "affected-packages: $target holds no log of a test, so nothing was verified" >&2; exit 2; }
   elsewhere=$(awk -v here=".$repo/apps/api/" 'index($0, here) != 1 { print; exit }' <<<"$logs")
   [ -z "$elsewhere" ] || { echo "affected-packages: $elsewhere is the log of a test in another checkout, so nothing was verified" >&2; exit 2; }
-  refuse_unnamed_go_list
+  refuse_unnamed_go_commands
   opened=$(with_files_added_later <(git -C "$repo" -c core.quotePath=false ls-files) <(opened_files))
   if [ -z "$opened" ]; then
     echo "affected-packages: these tests opened no tracked file, so there is nothing to select them by"
@@ -187,20 +210,21 @@ verify() {
         [ -n "$file" ] || continue
         place "$file"
         [ -z "$placed_everywhere" ] || [[ $file == */$new_package/* ]] || echo "everywhere $file"
-        for package in ${placed_in[@]+"${placed_in[@]}"}; do echo "in $package $file"; done
+        for package in ${placed_in[@]+"${placed_in[@]}"} ${placed_importers[@]+"${placed_importers[@]}"}; do echo "in $package $file"; done
         for package in ${placed_readers[@]+"${placed_readers[@]}"}; do echo "reader $package $file"; done
       done < <(cut -f2 <<<"$opened" | sort -u)
       sed 's/^/opened /; s/\t/ /' <<<"$opened"
     } | awk "$reaching"'
       $1 == "everywhere" { everywhere[substr($0, 12)] = 1 }
-      $1 == "in" { home[substr($0, length($1 $2) + 3)] = $2 }
+      $1 == "in" { file = substr($0, length($1 $2) + 3); homes[file] = homes[file] " " $2 }
       $1 == "reader" { reads[$2, substr($0, length($1 $2) + 3)] = 1 }
       $1 == "opened" {
         file = substr($0, length($1 $2) + 3)
         if (file in everywhere || ($2, file) in reads) next
-        if (file in home) {
-          reach(home[file], home[file])
-          if ((home[file], $2) in reached) next
+        count = split(homes[file], home, " ")
+        for (k = 1; k <= count; k++) {
+          reach(home[k], home[k])
+          if ((home[k], $2) in reached) next
         }
         print $2 " opened " file
       }'
@@ -219,19 +243,21 @@ if [ "$mode" = verify ]; then
 fi
 
 seeds=()
+importers=()
 read_by=()
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   place "$file"
   [ -z "$placed_everywhere" ] || every_package "$placed_everywhere"
   seeds+=(${placed_in[@]+"${placed_in[@]}"})
+  importers+=(${placed_importers[@]+"${placed_importers[@]}"})
   read_by+=(${placed_readers[@]+"${placed_readers[@]}"})
 done <<<"$changed"
 
 selected=$(
   {
     echo "$graph"
-    [ ${#seeds[@]} = 0 ] || printf 'seed %s\n' "${seeds[@]}"
+    [ $((${#seeds[@]} + ${#importers[@]})) = 0 ] || printf 'seed %s\n' ${seeds[@]+"${seeds[@]}"} ${importers[@]+"${importers[@]}"}
     [ ${#read_by[@]} = 0 ] || printf 'reader %s\n' "${read_by[@]}"
   } | awk "$reaching"'
     $1 == "seed" { reach($2, "selected") }
@@ -242,6 +268,7 @@ count=0
 [ -z "$selected" ] || count=$(wc -l <<<"$selected")
 short_names() { [ $# = 0 ] || printf '%s\n' "$@" | sort -u | sed "s|^$module|.|" | paste -sd' '; }
 changed_in=$(short_names ${seeds[@]+"${seeds[@]}"})
+through=$(short_names ${importers[@]+"${importers[@]}"})
 also=$(short_names ${read_by[@]+"${read_by[@]}"})
-echo "selected: $count of $total Go packages since $target. Changed: ${changed_in:-none}${changed_in:+, with every package that imports them}.${also:+ Their tests read a changed file: $also.}" >&2
+echo "selected: $count of $total Go packages since $target. Changed: ${changed_in:-none}${changed_in:+, with every package that imports them}.${through:+ Read by $through, so with every package that imports it.}${also:+ Their tests read a changed file: $also.}" >&2
 [ -z "$selected" ] || echo "$selected"
