@@ -188,24 +188,24 @@ func logDroppedCandidates(ctx context.Context, candidates []core.AudioCandidate)
 }
 
 func (s *Client) foldEngineOutcomes(ctx context.Context, query string, outcomes []pairOutcome) ([]core.AudioCandidate, error) {
-	candidates, err := core.CollectCandidates(
-		len(outcomes),
-		func(ei int) ([]core.AudioCandidate, error) {
+	candidates, err := core.CollectCandidates(core.CandidateSearches{
+		Count: len(outcomes),
+		Run: func(ei int) ([]core.AudioCandidate, error) {
 			return outcomes[ei].candidates, outcomes[ei].err
 		},
-		func(ei int, candidates []core.AudioCandidate) {
+		OnSuccess: func(ei int, candidates []core.AudioCandidate) {
 			slog.InfoContext(ctx, "acquisition.engine_search_results",
 				"spec", searchEngines[ei]+query, "candidates", len(candidates))
 			logDroppedCandidates(ctx, candidates)
 		},
-		func(ei int, err error) {
+		OnError: func(ei int, err error) {
 			slog.WarnContext(ctx, "acquisition.engine_search_failed",
 				"spec", searchEngines[ei]+query, logging.KeyError, redact.LogError(err))
 		},
-		func(firstErr error) error {
+		AllFailed: func(firstErr error) error {
 			return fmt.Errorf("all search engines failed: %w", firstErr)
 		},
-	)
+	})
 	if err != nil {
 		return candidates, fmt.Errorf("search the engines: %w", err)
 	}
@@ -215,21 +215,21 @@ func (s *Client) foldEngineOutcomes(ctx context.Context, query string, outcomes 
 func (s *Client) SearchQueries(ctx context.Context, queries []string) ([]core.AudioCandidate, error) {
 	outcomes := s.runSearchPairs(ctx, queries)
 
-	candidates, err := core.CollectCandidates(
-		len(queries),
-		func(qi int) ([]core.AudioCandidate, error) {
+	candidates, err := core.CollectCandidates(core.CandidateSearches{
+		Count: len(queries),
+		Run: func(qi int) ([]core.AudioCandidate, error) {
 			return s.foldEngineOutcomes(ctx, queries[qi], outcomes[qi])
 		},
-		func(qi int, candidates []core.AudioCandidate) {
+		OnSuccess: func(qi int, candidates []core.AudioCandidate) {
 			slog.InfoContext(ctx, "acquisition.search_query_results",
 				"query", queries[qi], "candidates", len(candidates))
 		},
-		func(qi int, err error) {
+		OnError: func(qi int, err error) {
 			slog.WarnContext(ctx, "acquisition.search_query_failed",
 				"query", queries[qi], logging.KeyError, redact.LogError(err))
 		},
-		func(firstErr error) error { return firstErr },
-	)
+		AllFailed: func(firstErr error) error { return firstErr },
+	})
 	if err != nil {
 		return candidates, fmt.Errorf("search the queries: %w", err)
 	}

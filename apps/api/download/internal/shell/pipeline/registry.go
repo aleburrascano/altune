@@ -127,10 +127,10 @@ func mergeSlotsReportingOutage(
 	slots [][]core.AudioCandidate,
 	errs []error,
 ) (FindResult, error) {
-	candidates, outage, err := core.CollectCandidatesReportingOutage(
-		len(sources),
-		func(i int) ([]core.AudioCandidate, error) { return slots[i], errs[i] },
-		func(i int, candidates []core.AudioCandidate) {
+	candidates, outage, err := core.CollectCandidatesReportingOutage(core.CandidateSearches{
+		Count: len(sources),
+		Run:   func(i int) ([]core.AudioCandidate, error) { return slots[i], errs[i] },
+		OnSuccess: func(i int, candidates []core.AudioCandidate) {
 			slog.InfoContext(ctx, "acquisition.source_find_results",
 				logging.KeySource, sources[i].Name(), "candidates", len(candidates))
 			for _, c := range candidates {
@@ -139,14 +139,14 @@ func mergeSlotsReportingOutage(
 				}
 			}
 		},
-		func(i int, err error) {
+		OnError: func(i int, err error) {
 			slog.WarnContext(ctx, "acquisition.source_find_failed",
 				logging.KeySource, sources[i].Name(), logging.KeyError, redact.LogError(err))
 		},
-		func(firstErr error) error {
+		AllFailed: func(firstErr error) error {
 			return fmt.Errorf("every audio source failed: %w", firstErr)
 		},
-	)
+	})
 	if err != nil {
 		return FindResult{Candidates: candidates, Outage: outage}, fmt.Errorf("find candidates across sources: %w", err)
 	}
