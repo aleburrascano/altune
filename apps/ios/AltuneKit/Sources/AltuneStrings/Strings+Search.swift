@@ -23,6 +23,7 @@ extension Strings.Search {
     public enum Ownership {}
     public enum Query {}
     public enum Recent {}
+    public enum Refresh {}
     public enum Results {}
     public enum Save {}
     public enum SeeAll {}

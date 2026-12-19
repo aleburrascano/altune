@@ -9,6 +9,7 @@ public final class TrackDetailModel {
     public let related: Loader<HitList>
     public let enrichment: EnrichmentModel
     public let wrongAlbum: WrongAlbumModel
+    public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let poll: AcquisitionPoll
 
@@ -25,6 +26,8 @@ public final class TrackDetailModel {
         wrongAlbum = WrongAlbumModel(
             detail: detail, clock: feature.clock, eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
+        resolution.onFound = { [rows] hit in rows.rowsRead([hit]) }
+        related.onRead = { [rows] list in rows.rowsRead(list.items) }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()
@@ -54,9 +57,10 @@ public final class TrackDetailModel {
 
     @discardableResult
     public func refresh() async -> RequestFailure? {
-        await resolution.load()
-        let failure = await related.refresh()
-        if failure == nil { rows.listReadAgain() }
+        let found = await resolution.load()
+        let read = await related.refresh()
+        let failure = found ?? read
+        refreshFailure = FailureMessage.refresh(failure)
         followAcquisitions()
         return failure
     }

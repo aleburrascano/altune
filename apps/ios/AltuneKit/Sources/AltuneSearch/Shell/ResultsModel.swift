@@ -10,7 +10,7 @@ public final class ResultsModel {
     public let query: String
     package private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
-    @ObservationIgnored package var onListRead: (@MainActor () -> Void)?
+    @ObservationIgnored package var onRowsRead: (@MainActor ([Hit]) -> Void)?
     public private(set) var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
@@ -126,6 +126,7 @@ public final class ResultsModel {
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
             show(.loaded(loadedPages + [page]))
+            onRowsRead?(page.shownHits)
             listLoaded()
             morePages = .idle
             finish()
@@ -159,9 +160,7 @@ public final class ResultsModel {
                 fresh.append(try await search.search(request))
             } catch {
                 signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
-                if error != .cancelled {
-                    refreshFailure = Strings.Search.Results.Refresh.failed(reason: error.reason)
-                }
+                refreshFailure = FailureMessage.refresh(error)
                 return
             }
             guard let next = NextPage.after(fresh) else { break }
@@ -170,7 +169,7 @@ public final class ResultsModel {
         let loadedMeanwhile = loadedPages.dropFirst(current.count)
         show(.loaded(fresh.count == current.count ? fresh + loadedMeanwhile : fresh))
         refreshFailure = nil
-        onListRead?()
+        onRowsRead?(fresh.flatMap(\.shownHits))
         listLoaded()
         followAcquisitions()
     }
@@ -214,7 +213,9 @@ public final class ResultsModel {
 
     private func loadFirstPage() async {
         do throws(RequestFailure) {
-            show(.loaded([try await search.search(NextPage.firstRequest(query: query))]))
+            let page = try await search.search(NextPage.firstRequest(query: query))
+            show(.loaded([page]))
+            onRowsRead?(page.shownHits)
             listLoaded()
             followAcquisitions()
         } catch .cancelled {
@@ -281,17 +282,19 @@ extension ResultsModel {
     private func read(_ batch: [QueuedRead]) async -> RequestFailure? {
         guard case .loaded(let current) = pages else { return nil }
         var updated = current
+        var read: [Hit] = []
         for index in current.indices where batch.contains(where: { $0.wanted(current[index]) }) {
             guard let request = request(forPageAt: index, of: current) else { continue }
             do throws(RequestFailure) {
                 updated[index] = try await search.search(request)
+                read += updated[index].shownHits
             } catch {
                 signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
                 return error
             }
         }
         show(.loaded(updated + loadedPages.dropFirst(current.count)))
-        onListRead?()
+        onRowsRead?(read)
         listLoaded()
         return nil
     }

@@ -83,6 +83,12 @@ extension Strings.Search.Recent.Start {
     public static let title = "Search for music"
 }
 
+extension Strings.Search.Refresh {
+    public static func failed(reason: String) -> String {
+        "Couldn't refresh. \(reason) Pull down to try again."
+    }
+}
+
 extension Strings.Search.Results {
     public enum Albums {}
     public enum Announcement {}
@@ -94,7 +100,6 @@ extension Strings.Search.Results {
     public enum None {}
     public enum Original {}
     public enum Partial {}
-    public enum Refresh {}
     public enum Search {}
     public enum Top {}
     public enum Tracks {}
@@ -165,12 +170,6 @@ extension Strings.Search.Results.Partial {
         Some results may be missing. A music source did not answer in time. Search again in a \
         moment.
         """
-}
-
-extension Strings.Search.Results.Refresh {
-    public static func failed(reason: String) -> String {
-        "Couldn't refresh. \(reason) Pull down to try again."
-    }
 }
 
 extension Strings.Search.Results.Search {

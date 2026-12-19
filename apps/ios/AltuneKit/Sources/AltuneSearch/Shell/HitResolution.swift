@@ -19,6 +19,7 @@ public final class HitResolution {
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored package var onFound: (@MainActor (Hit) -> Void)?
 
     init(target: DetailTarget, feature: SearchFeature) {
         self.target = target
@@ -36,10 +37,16 @@ public final class HitResolution {
         await load()
     }
 
-    public func load() async {
+    public func retry() async {
+        phase = .loading
+        await load()
+    }
+
+    @discardableResult
+    public func load() async -> RequestFailure? {
         guard target.isResolvable else {
             phase = .missing
-            return
+            return nil
         }
         let request = SearchRequest(
             query: target.query,
@@ -50,22 +57,21 @@ public final class HitResolution {
             let page = try await search.search(request)
             if let found = page.results.first(where: target.matches) {
                 phase = .ready(found)
+                onFound?(found)
             } else if hit == nil {
                 phase = .missing
             }
+            return nil
         } catch .cancelled {
-            return
+            return .cancelled
         } catch {
             if hit == nil {
                 phase = .failed(Strings.Search.Load.failed(reason: error.reason))
             } else {
                 signals.report(.refreshHit, about: target.source.reference, error)
             }
+            return error
         }
     }
 
-    public func retry() async {
-        phase = .loading
-        await load()
-    }
 }

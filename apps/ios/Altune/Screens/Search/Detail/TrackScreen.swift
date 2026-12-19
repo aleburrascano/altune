@@ -53,6 +53,9 @@ private struct TrackBody: View {
             ) {
                 HitControls(row: row, actions: model.rows)
                 ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
+                if let failure = model.refreshFailure {
+                    ErrorNotice(message: failure)
+                }
                 if let save = row.save {
                     Text(save.explanation)
                         .textStyle(.label)

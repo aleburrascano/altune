@@ -9,6 +9,7 @@ public final class RowActions {
     @ObservationIgnored var onLibraryChange:
         (@MainActor @Sendable (_ changed: Hit) async -> RequestFailure?)?
     @ObservationIgnored var originID: @MainActor () -> SearchID?
+    @ObservationIgnored var showsList: @MainActor () -> Bool = { true }
     @ObservationIgnored private let signals: SearchSignals
 
     private var errors = RowErrors()
@@ -146,10 +147,12 @@ public final class RowActions {
                     : FailureMessage.text(error, Strings.Search.Save.failed(reason:)))
         }
         var unread: RequestFailure?
-        if let onLibraryChange { unread = await onLibraryChange(hit) }
+        if let onLibraryChange {
+            if added, showsList() { unreadSaves.insert(key) }
+            unread = await onLibraryChange(hit)
+        }
         busySaves.remove(key)
         if let unread, errors.message(for: .save(key)) == nil {
-            unreadSaves.insert(key)
             errors.set(
                 .save(key), FailureMessage.text(unread, Strings.Search.Save.Refresh.failed(reason:))
             )
@@ -170,9 +173,14 @@ public final class RowActions {
         hit.saveState.isActionable && !isSaving(hit)
     }
 
-    package func listReadAgain() {
-        for key in unreadSaves { errors.set(.save(key), nil) }
-        unreadSaves = []
+    package func rowsRead(_ hits: [Hit]) {
+        for hit in hits where unreadSaves.remove(hit.saveKey) != nil {
+            errors.set(.save(hit.saveKey), nil)
+        }
+    }
+
+    package func rowsRead(unreleased hits: [UnreleasedHit]) {
+        rowsRead(hits.map { UnreleasedRowValue($0).saveHit })
     }
 
     public func isRetry(_ hit: Hit) -> Bool {

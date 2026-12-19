@@ -108,5 +108,8 @@ private struct AlbumBody: View {
                 .multilineTextAlignment(.center)
         }
         ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
+        if let failure = model.refreshFailure {
+            ErrorNotice(message: failure)
+        }
     }
 }

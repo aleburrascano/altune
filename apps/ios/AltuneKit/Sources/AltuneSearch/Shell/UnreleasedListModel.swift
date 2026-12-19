@@ -191,7 +191,7 @@ public final class UnreleasedListModel {
             list = found
             listQuery = asked
             failure = found.isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
-            actions.listReadAgain()
+            actions.rowsRead(unreleased: found.items)
             followPending()
         case .failure(let error):
             newestFailure = error

@@ -9,6 +9,7 @@ public final class ArtistDetailModel {
     public let content: Loader<ArtistContent>
     public private(set) var unreleased: Loader<UnreleasedList>?
     public private(set) var library: Loader<LibraryTrackPage>?
+    public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let source: HitSource
@@ -27,6 +28,8 @@ public final class ArtistDetailModel {
         ) { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
+        resolution.onFound = { [rows] hit in rows.rowsRead([hit]) }
+        content.onRead = { [rows] found in rows.rowsRead(found.hits) }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()
@@ -72,13 +75,13 @@ public final class ArtistDetailModel {
 
     @discardableResult
     public func refresh() async -> RequestFailure? {
-        await resolution.load()
+        let found = await resolution.load()
         async let artist = content.refresh()
         async let released = unreleased?.refresh()
         async let owned = library?.refresh()
-        let failures = await [artist] + [released, owned].map { $0.flatMap { $0 } }
+        let failures = await [found, artist] + [released, owned].map { $0.flatMap { $0 } }
         let failure = failures.compactMap { $0 }.first
-        if failure == nil { rows.listReadAgain() }
+        refreshFailure = FailureMessage.refresh(failure)
         return failure
     }
 
@@ -86,12 +89,15 @@ public final class ArtistDetailModel {
         let detail = detail
         let source = source
         let name = hit.title
-        unreleased =
-            unreleased
-            ?? Loader(signals: signals, work: .refreshArtistUnreleased, about: source.reference) {
-                () async throws(RequestFailure) -> UnreleasedList in
+        if unreleased == nil {
+            let loader = Loader(
+                signals: signals, work: .refreshArtistUnreleased, about: source.reference
+            ) { () async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
+            loader.onRead = { [rows] list in rows.rowsRead(unreleased: list.items) }
+            unreleased = loader
+        }
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(
                 .artist(identityKey: identityKey), from: detail, signals: signals)

@@ -12,6 +12,7 @@ public final class RecentSearchesModel {
     }
     public private(set) var isClearing = false
     public private(set) var clearFailure: String?
+    public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
@@ -24,6 +25,7 @@ public final class RecentSearchesModel {
     public func load() async {
         do throws(RequestFailure) {
             entries = .loaded(try await search.history())
+            refreshFailure = nil
         } catch .cancelled {
             return
         } catch {
@@ -31,6 +33,7 @@ public final class RecentSearchesModel {
                 entries = .failed(error)
             } else {
                 signals.report(.readHistory, error)
+                refreshFailure = FailureMessage.refresh(error)
             }
         }
     }

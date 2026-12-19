@@ -35,6 +35,7 @@ public final class SearchModel {
             return await results.refresh(after: hit)
         }
         rows.originID = { [weak self] in self?.results?.firstPage?.searchID }
+        rows.showsList = { [weak self] in self?.results != nil }
     }
 
     public var typed: String {
@@ -128,7 +129,8 @@ public final class SearchModel {
             return
         }
         let model = ResultsModel(query: query, search: search, poll: poll, signals: signals)
-        model.onListRead = { [weak self] in self?.rows.listReadAgain() }
+        model.onRowsRead = { [weak self] hits in self?.rows.rowsRead(hits) }
+        model.unreleased.onRead = { [weak self] hits in self?.rows.rowsRead(unreleased: hits) }
         results = model
         resultsTask = Task { await model.start() }
     }

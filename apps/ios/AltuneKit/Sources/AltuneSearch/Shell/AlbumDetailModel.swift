@@ -10,6 +10,7 @@ public final class AlbumDetailModel {
     public private(set) var library: Loader<LibraryTrackPage>?
     public let enrichment: EnrichmentModel
     public let saver: AlbumSaver
+    public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let signals: SearchSignals
@@ -23,6 +24,7 @@ public final class AlbumDetailModel {
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
         saver = AlbumSaver(library: feature.servers.library, signals: feature.signals)
+        resolution.onFound = { [rows] hit in rows.rowsRead([hit]) }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()
@@ -68,12 +70,12 @@ public final class AlbumDetailModel {
 
     @discardableResult
     public func refresh() async -> RequestFailure? {
-        await resolution.load()
+        let found = await resolution.load()
         async let list = tracks?.refresh()
         async let owned = library?.refresh()
-        let failures = await [list, owned].map { $0.flatMap { $0 } }
+        let failures = await [found] + [list, owned].map { $0.flatMap { $0 } }
         let failure = failures.compactMap { $0 }.first
-        if failure == nil { rows.listReadAgain() }
+        refreshFailure = FailureMessage.refresh(failure)
         followAcquisitions()
         return failure
     }
@@ -100,6 +102,7 @@ public final class AlbumDetailModel {
                 () async throws(RequestFailure) -> HitList in
                 try await detail.albumTracks(of: source, hint: hint)
             }
+        loader.onRead = { [rows] list in rows.rowsRead(list.items) }
         tracks = loader
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(

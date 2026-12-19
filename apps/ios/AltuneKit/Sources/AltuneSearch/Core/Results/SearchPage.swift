@@ -42,6 +42,10 @@ extension SearchPage {
         isPartial ? Strings.Search.Results.Partial.failed : nil
     }
 
+    package var shownHits: [Hit] {
+        results + (topResult.map { [$0] } ?? []) + sections.flatMap(\.items)
+    }
+
     package var plainResults: [Hit] {
         sections.isEmpty && topResult == nil ? results : []
     }

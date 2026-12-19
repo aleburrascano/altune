@@ -48,6 +48,9 @@ struct RecentSearchesView: View {
             if let failure = model.clearFailure {
                 ActionMessages(failure: failure, notice: nil)
             }
+            if let failure = model.refreshFailure {
+                ErrorNotice(message: failure)
+            }
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 row(entry)
             }

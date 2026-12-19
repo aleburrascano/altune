@@ -20,6 +20,10 @@ public struct ArtistContent: Equatable, Sendable {
     public let topTracks: HitList
     public let albums: HitList
 
+    package var hits: [Hit] {
+        topTracks.items + albums.items
+    }
+
     package init(topTracks: HitList, albums: HitList) {
         self.topTracks = topTracks
         self.albums = albums

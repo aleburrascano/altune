@@ -47,6 +47,9 @@ private struct ArtistBody: View {
                 }
                 FavoriteButton(row: model.rows.row(for: hit, at: 0), actions: model.rows)
                 ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
+                if let failure = model.refreshFailure {
+                    ErrorNotice(message: failure)
+                }
             }
             HitListSection(
                 title: Strings.Search.Artist.TopTracks.title,
