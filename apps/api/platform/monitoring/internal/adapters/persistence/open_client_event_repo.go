@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/database"
 	"context"
@@ -31,10 +31,10 @@ const appendOpenClientEventSQL = `INSERT INTO open_client_events
 	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 	ON CONFLICT (event_id) DO NOTHING`
 
-func (s *PostgresOpenClientEventStore) Append(ctx context.Context, event domain.OpenClientEvent) error {
+func (s *PostgresOpenClientEventStore) Append(ctx context.Context, event core.OpenClientEvent) error {
 	payload := event.Payload
 	if payload == nil {
-		payload = domain.Payload{}
+		payload = core.Payload{}
 	}
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
@@ -58,7 +58,7 @@ func (s *PostgresOpenClientEventStore) Append(ctx context.Context, event domain.
 		string(event.Type), eventID, correlationID, clientOccurredAt, string(payloadJSON),
 		event.OccurredAt.UTC(), event.Platform, event.AppVersion,
 	); err != nil {
-		return database.WrapUnreadable("append open client event", domain.ErrClientEventsUnavailable, err)
+		return database.WrapUnreadable("append open client event", core.ErrClientEventsUnavailable, err)
 	}
 	return nil
 }
@@ -66,9 +66,9 @@ func (s *PostgresOpenClientEventStore) Append(ctx context.Context, event domain.
 const pruneOpenClientEventsSQL = `DELETE FROM open_client_events WHERE occurred_at < $1`
 
 func (s *PostgresOpenClientEventStore) Prune(ctx context.Context, now time.Time) (int64, error) {
-	tag, err := s.pool.Exec(ctx, pruneOpenClientEventsSQL, now.UTC().Add(-domain.OpenEventRetention))
+	tag, err := s.pool.Exec(ctx, pruneOpenClientEventsSQL, now.UTC().Add(-core.OpenEventRetention))
 	if err != nil {
-		return 0, database.WrapUnreadable("prune open client events", domain.ErrClientEventsUnavailable, err)
+		return 0, database.WrapUnreadable("prune open client events", core.ErrClientEventsUnavailable, err)
 	}
 	return tag.RowsAffected(), nil
 }

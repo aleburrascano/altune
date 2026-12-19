@@ -1,0 +1,753 @@
+package shell_test
+
+import (
+	"altune/api/playback/internal/adapters/memory"
+	"altune/api/playback/internal/core"
+	"altune/api/playback/internal/ports"
+	"altune/api/playback/internal/shell"
+	"altune/api/playback/playbacktest"
+	"altune/api/shared/clock"
+	"altune/api/shared/errtest"
+	"altune/api/shared/ids"
+	"altune/api/shared/logging"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+const (
+	ownerScanWindow = 500
+	maxRetryOwners  = 1000
+
+	maxErasuresPerRun = 1000
+
+	stallingRunBudget = time.Second
+	sweepRunBudget    = 30 * time.Second
+)
+
+type silentCleaner struct{}
+
+func (silentCleaner) ReapErasedStates(context.Context) (int64, error) { return 0, nil }
+
+type silentSweepMetrics struct{}
+
+func (silentSweepMetrics) SweepIdle()           {}
+func (silentSweepMetrics) QueueStateErased(int) {}
+func (silentSweepMetrics) OwnerScanTimedOut()   {}
+func (silentSweepMetrics) RetryOwnerDropped()   {}
+
+type identityStore struct {
+	*memory.DeletedIdentityRepo
+	err   error
+	scans []ids.UserId
+
+	stallOnScan int
+}
+
+func newIdentityStore(queue *memory.QueueStateRepo) *identityStore {
+	identities := &identityStore{DeletedIdentityRepo: memory.NewDeletedIdentityRepo(queue)}
+	identities.Register(playbacktest.NewUser())
+	return identities
+}
+
+func (s *identityStore) ListOwnersWithoutIdentity(ctx context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error) {
+	s.scans = append(s.scans, after)
+	if s.stallOnScan > 0 && len(s.scans) == s.stallOnScan {
+		<-ctx.Done()
+		return ports.OwnerScanPage{}, fmt.Errorf("list owners without identity: %w", ctx.Err())
+	}
+	if s.err != nil {
+		return ports.OwnerScanPage{}, s.err
+	}
+	return errtest.SurfaceValue(s.DeletedIdentityRepo.ListOwnersWithoutIdentity(ctx, after, window))
+}
+
+func saveQueueOf(t *testing.T, svc *shell.QueueService, identities *identityStore, sourceId string) ids.UserId {
+	t.Helper()
+	user := playbacktest.NewUser()
+	if err := svc.Save(t.Context(), user, shell.SaveQueueStateInput{
+		TrackIds:   []core.TrackID{playbacktest.Track("a"), playbacktest.Track("b")},
+		CurrentIdx: 1,
+		RepeatMode: core.RepeatOff,
+		SourceId:   core.SourceID(sourceId),
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	identities.Register(user)
+	return user
+}
+
+func newSweeper(t *testing.T, deps shell.ErasureSweeperDeps) *shell.ErasureSweeper {
+	t.Helper()
+	sweeper, err := shell.NewErasureSweeper(deps)
+	if err != nil {
+		t.Fatalf("NewErasureSweeper: %v", err)
+	}
+	return sweeper
+}
+
+func newSweep(t *testing.T, repo *memory.QueueStateRepo, identities *identityStore) *shell.ErasureSweeper {
+	t.Helper()
+	return newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+}
+
+func TestErasureSweeper_ErasesTheQueueStateOfADeletedAccount(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	svc := playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now)
+	deleted := saveQueueOf(t, svc, identities, "search:mac demarco")
+	stillRegistered := saveQueueOf(t, svc, identities, "search:pino daniele")
+	identities.Delete(deleted)
+
+	forgotten, err := newSweep(t, repo, identities).Execute(t.Context())
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	if forgotten != 1 {
+		t.Errorf("forgot %d accounts, want 1", forgotten)
+	}
+	if stored, _ := repo.GetForUser(t.Context(), deleted); stored != nil {
+		t.Errorf("queue state of a deleted account survived the sweep: %+v", stored)
+	}
+	if stored, _ := repo.GetForUser(t.Context(), stillRegistered); stored == nil {
+		t.Error("the sweep erased a user whose account still exists")
+	}
+}
+
+func TestErasureSweeper_LeavesTheSelfServiceAuditRecord(t *testing.T) {
+	logs := playbacktest.CaptureLogs(t)
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	const privateSourceId = "search:mac demarco"
+	deleted := saveQueueOf(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, privateSourceId)
+	identities.Delete(deleted)
+
+	if _, err := newSweep(t, repo, identities).Execute(t.Context()); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	rec := auditRecord(t, logs, "playback.queue_state_forgotten")
+	if rec["action"] != "queue_state.forget" {
+		t.Errorf("action = %v, want queue_state.forget", rec["action"])
+	}
+	if rec["user_id"] != deleted.String() {
+		t.Errorf("user_id = %v, want the erased account %q", rec["user_id"], deleted.String())
+	}
+	if rec["object"] != "playback_queue_state" {
+		t.Errorf("object = %v, want playback_queue_state", rec["object"])
+	}
+	if out := logs.String(); strings.Contains(out, privateSourceId) {
+		t.Errorf("the audit trail leaks the PII it says was erased; logs=%s", out)
+	}
+}
+
+func TestErasureSweeper_UnreadableIdentityStoreErasesNothing(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	user := saveQueueOf(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, "search:pino daniele")
+	identities.err = fmt.Errorf("query: %w", core.ErrIdentityStoreUnavailable)
+
+	forgotten, err := newSweep(t, repo, identities).Execute(t.Context())
+	if !errors.Is(err, core.ErrIdentityStoreUnavailable) {
+		t.Fatalf("Execute = %v, want ErrIdentityStoreUnavailable", err)
+	}
+
+	if forgotten != 0 {
+		t.Errorf("forgot %d accounts against an unreadable identity store, want 0", forgotten)
+	}
+	if stored, _ := repo.GetForUser(t.Context(), user); stored == nil {
+		t.Error("the sweep erased a live user's queue state on an unreadable identity store")
+	}
+}
+
+func TestErasureSweeper_ListingFailureIsReported(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	dbDown := errors.New("connection refused")
+	identities.err = dbDown
+
+	forgotten, err := newSweep(t, repo, identities).Execute(t.Context())
+
+	if !errors.Is(err, dbDown) {
+		t.Fatalf("Execute = %v, want the listing failure propagated", err)
+	}
+	if forgotten != 0 {
+		t.Errorf("forgot %d accounts on a failed listing, want 0", forgotten)
+	}
+}
+
+func TestErasureSweeper_FailedErasureStopsTheRun(t *testing.T) {
+	logs := playbacktest.CaptureLogs(t)
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	deleted := saveQueueOf(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, "search:mac demarco")
+	identities.Delete(deleted)
+	dbDown := errors.New("connection refused")
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, &undeletableQueueRepo{Err: dbDown}, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+
+	forgotten, err := svc.Execute(t.Context())
+
+	if !errors.Is(err, dbDown) {
+		t.Fatalf("Execute = %v, want the refused erasure propagated", err)
+	}
+	if forgotten != 0 {
+		t.Errorf("counted %d erasures that did not happen, want 0", forgotten)
+	}
+	if out := logs.String(); strings.Contains(out, "playback.queue_state_forgotten") {
+		t.Errorf("an erasure that never happened was audited as done; logs=%s", out)
+	}
+}
+
+type failingOwnersQueueRepo struct {
+	*memory.QueueStateRepo
+	failing  map[ids.UserId]error
+	attempts map[ids.UserId]int
+}
+
+func (r *failingOwnersQueueRepo) EraseForUsers(ctx context.Context, userIds []ids.UserId) error {
+	for _, userId := range userIds {
+		if r.attempts != nil {
+			r.attempts[userId]++
+		}
+	}
+	for _, userId := range userIds {
+		if err := r.failing[userId]; err != nil {
+			return err
+		}
+	}
+	return errtest.Surface(r.QueueStateRepo.EraseForUsers(ctx, userIds))
+}
+
+type listingFunc func(ctx context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error)
+
+func (f listingFunc) ListOwnersWithoutIdentity(ctx context.Context, after ids.UserId, window int) (ports.OwnerScanPage, error) {
+	return f(ctx, after, window)
+}
+
+func TestErasureSweeper_AFailingPageIsKeptForTheNextRunAndTheScanGoesOn(t *testing.T) {
+	repo := newFailingOwnersRepo()
+	identities := newIdentityStore(repo.QueueStateRepo)
+	svc := playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now)
+	owners := deletedOwnersInKeyOrder(t, svc, identities, ownerScanWindow+1)
+	dbDown := errors.New("connection refused")
+	repo.failing[owners[0]] = dbDown
+	sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: svc, Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+
+	forgotten, err := sweep.Execute(t.Context())
+
+	if !errors.Is(err, dbDown) {
+		t.Fatalf("Execute = %v, want the failed page reported", err)
+	}
+	if !strings.Contains(err.Error(), owners[0].String()) {
+		t.Errorf("Execute = %v, want the error to name the first owner %s of the page it could not erase", err, owners[0])
+	}
+	if forgotten != 1 || repo.Len() != ownerScanWindow {
+		t.Fatalf("run forgot %d and left %d, want the page after the failed one erased and the failed page of %d kept", forgotten, repo.Len(), ownerScanWindow)
+	}
+
+	delete(repo.failing, owners[0])
+	forgotten, err = sweep.Execute(t.Context())
+	if err != nil || forgotten != ownerScanWindow || repo.Len() != 0 {
+		t.Fatalf("next run = (%d, %v) leaving %d, want the kept page of %d erased", forgotten, err, repo.Len(), ownerScanWindow)
+	}
+}
+
+type countingEraseRepo struct {
+	*memory.QueueStateRepo
+	batches int
+}
+
+func (r *countingEraseRepo) EraseForUsers(ctx context.Context, userIds []ids.UserId) error {
+	r.batches++
+	return errtest.Surface(r.QueueStateRepo.EraseForUsers(ctx, userIds))
+}
+
+func TestErasureSweeper_ErasesEachPageWithOneStatement(t *testing.T) {
+	repo := &countingEraseRepo{QueueStateRepo: memory.NewQueueStateRepo(clock.Now)}
+	identities := newIdentityStore(repo.QueueStateRepo)
+	svc := playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now)
+	deletedOwnersInKeyOrder(t, svc, identities, ownerScanWindow+3)
+	sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: svc, Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+
+	forgotten, err := sweep.Execute(t.Context())
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	if forgotten != ownerScanWindow+3 || repo.batches != 2 {
+		t.Errorf("run forgot %d accounts in %d erase statements, want %d in 2, one per page", forgotten, repo.batches, ownerScanWindow+3)
+	}
+}
+
+func TestErasureSweeper_EndlessScanStopsAtTheRunBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const runBudget, pageTime = 20 * time.Millisecond, time.Millisecond
+		owner := ids.NewUserId(ids.Real())
+		calls := 0
+		listing := listingFunc(func(context.Context, ids.UserId, int) (ports.OwnerScanPage, error) {
+			calls++
+			time.Sleep(pageTime)
+			return ports.OwnerScanPage{Orphaned: []ids.UserId{owner}, Next: owner}, nil
+		})
+		sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: listing, Queues: playbacktest.NewQueueService(t, memory.NewQueueStateRepo(clock.Now), &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: runBudget})
+
+		started := clock.Now()
+		_, err := sweep.Execute(t.Context())
+		if err != nil {
+			t.Fatalf("Execute = %v, want a spent budget to end the run quietly", err)
+		}
+		if elapsed := clock.Now().Sub(started); elapsed > runBudget+pageTime {
+			t.Errorf("run took %s, want it to end within one page of its %s budget", elapsed, runBudget)
+		}
+		if calls < 2 {
+			t.Errorf("listed %d pages, want the run to keep paging until its budget", calls)
+		}
+	})
+}
+
+func deletedOwnersInKeyOrder(t *testing.T, svc *shell.QueueService, identities *identityStore, n int) []ids.UserId {
+	t.Helper()
+	var owners []ids.UserId
+	for range n {
+		owner := saveQueueOf(t, svc, identities, "search:pino daniele")
+		identities.Delete(owner)
+		owners = append(owners, owner)
+	}
+	slices.SortFunc(owners, func(a, b ids.UserId) int {
+		ka, kb := a.UUID(), b.UUID()
+		return bytes.Compare(ka[:], kb[:])
+	})
+	return owners
+}
+
+func runScans(t *testing.T, sweep *shell.ErasureSweeper, identities *identityStore) (int, []ids.UserId, error) {
+	t.Helper()
+	identities.scans = nil
+	forgotten, err := sweep.Execute(t.Context())
+	return forgotten, identities.scans, errtest.Surface(err)
+}
+
+func TestErasureSweeper_OneRunFinishesAMultiPageTable(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	owners := deletedOwnersInKeyOrder(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, 2*ownerScanWindow-1)
+	sweep := newSweep(t, repo, identities)
+
+	forgotten, scans, err := runScans(t, sweep, identities)
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if forgotten != len(owners) || repo.Len() != 0 {
+		t.Fatalf("one run forgot %d accounts and left %d, want all %d erased in a single pass", forgotten, repo.Len(), len(owners))
+	}
+	if want := []ids.UserId{{}, owners[ownerScanWindow-1]}; !slices.Equal(scans, want) {
+		t.Errorf("run scanned after %v, want every page of the table %v", scans, want)
+	}
+	if _, scans, _ := runScans(t, sweep, identities); len(scans) == 0 || !scans[0].IsZero() {
+		t.Errorf("the run after a finished pass scanned after %v, want it to start over", scans)
+	}
+}
+
+func TestErasureSweeper_RunStopsAtItsDeadlineAndResumes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		repo := memory.NewQueueStateRepo(clock.Now)
+		identities := newIdentityStore(repo)
+		owners := deletedOwnersInKeyOrder(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, ownerScanWindow+1)
+		sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
+		identities.stallOnScan = 2
+
+		forgotten, _, err := runScans(t, sweep, identities)
+		if err != nil {
+			t.Fatalf("Execute(first run) = %v, want a spent budget to end the run quietly", err)
+		}
+		if forgotten != ownerScanWindow {
+			t.Fatalf("first run forgot %d accounts before its deadline, want the %d on the page it finished", forgotten, ownerScanWindow)
+		}
+
+		identities.stallOnScan = 0
+		forgotten, scans, err := runScans(t, sweep, identities)
+		if err != nil {
+			t.Fatalf("Execute(second run): %v", err)
+		}
+		if !slices.Equal(scans, []ids.UserId{owners[ownerScanWindow-1]}) || forgotten != 1 {
+			t.Fatalf("second run scanned after %v and forgot %d, want it to resume after the first page and erase the last owner", scans, forgotten)
+		}
+	})
+}
+
+func liveOwnerWithKey(t *testing.T, svc *shell.QueueService, identities *identityStore, key string) {
+	t.Helper()
+	owner := ids.NewUserId(uuid.MustParse(key))
+	if err := svc.Save(t.Context(), owner, shell.SaveQueueStateInput{TrackIds: []core.TrackID{playbacktest.Track("a")}, RepeatMode: core.RepeatOff}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	identities.Register(owner)
+}
+
+func TestErasureSweeper_RunStopsAtItsErasureCapAndResumes(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	svc := playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now)
+	const live = 3
+	for i := range live {
+		liveOwnerWithKey(t, svc, identities, fmt.Sprintf("00000000-0000-0000-0000-%012d", i+1))
+	}
+	const overflow = 100
+	owners := deletedOwnersInKeyOrder(t, svc, identities, maxErasuresPerRun+overflow)
+	sweep := newSweep(t, repo, identities)
+
+	forgotten, _, err := runScans(t, sweep, identities)
+	if err != nil {
+		t.Fatalf("Execute(first run) = %v, want the cap to end the run quietly", err)
+	}
+	if forgotten != maxErasuresPerRun || repo.Len() != live+overflow {
+		t.Fatalf("first run forgot %d and left %d, want exactly the cap of %d erased, part way through a page", forgotten, repo.Len(), maxErasuresPerRun)
+	}
+
+	forgotten, scans, err := runScans(t, sweep, identities)
+	if err != nil {
+		t.Fatalf("Execute(second run): %v", err)
+	}
+	if len(scans) == 0 || scans[0] != owners[maxErasuresPerRun-1] || forgotten != overflow || repo.Len() != live {
+		t.Fatalf("second run scanned after %v and forgot %d leaving %d, want it to resume after the last erased owner and erase the other %d",
+			scans, forgotten, repo.Len(), overflow)
+	}
+}
+
+type stallingEraseRepo struct {
+	*memory.QueueStateRepo
+}
+
+func (stallingEraseRepo) EraseForUsers(ctx context.Context, _ []ids.UserId) error {
+	<-ctx.Done()
+	return fmt.Errorf("delete queue state: %w", ctx.Err())
+}
+
+func TestErasureSweeper_AnEraseCutOffByTheRunBudgetIsNotAFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		repo := memory.NewQueueStateRepo(clock.Now)
+		identities := newIdentityStore(repo)
+		owners := deletedOwnersInKeyOrder(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, 1)
+		stalled := playbacktest.NewQueueService(t, stallingEraseRepo{repo}, &playbacktest.NowPlaying{}, clock.Now)
+		sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: stalled, Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
+
+		forgotten, _, err := runScans(t, sweep, identities)
+		if err != nil {
+			t.Fatalf("Execute = %v, want an erase cut off by the spent budget to end the run quietly", err)
+		}
+		if forgotten != 0 || repo.Len() != len(owners) {
+			t.Fatalf("run forgot %d and left %d queues, want nothing erased and the owner left for the next run", forgotten, repo.Len())
+		}
+	})
+}
+
+func newFailingOwnersRepo() *failingOwnersQueueRepo {
+	return &failingOwnersQueueRepo{QueueStateRepo: memory.NewQueueStateRepo(clock.Now), failing: map[ids.UserId]error{}, attempts: map[ids.UserId]int{}}
+}
+
+func TestErasureSweeper_PermanentlyFailingPageDoesNotBlockTheTable(t *testing.T) {
+	synctest.Test(t, runsPastAPermanentlyFailingPage)
+}
+
+func runsPastAPermanentlyFailingPage(t *testing.T) {
+	repo := newFailingOwnersRepo()
+	identities := newIdentityStore(repo.QueueStateRepo)
+	owners := deletedOwnersInKeyOrder(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, 2*ownerScanWindow+1)
+	sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: stallingRunBudget})
+	dbDown := errors.New("connection refused")
+	repo.failing[owners[0]] = dbDown
+	identities.stallOnScan = 2
+
+	forgotten, _, err := runScans(t, sweep, identities)
+	if !errors.Is(err, dbDown) || forgotten != 0 || repo.attempts[owners[0]] != 1 {
+		t.Fatalf("first run = (%d, %v) with %d attempts on the failing page, want nothing erased, the failure reported and 1 attempt",
+			forgotten, err, repo.attempts[owners[0]])
+	}
+
+	identities.stallOnScan = 0
+	forgotten, scans, err := runScans(t, sweep, identities)
+	if !errors.Is(err, dbDown) {
+		t.Fatalf("second run = %v, want the failing page reported again", err)
+	}
+	if repo.attempts[owners[0]] != 2 {
+		t.Errorf("failing page attempted %d times after two runs, want it retried every run", repo.attempts[owners[0]])
+	}
+	if len(scans) == 0 || scans[0] != owners[ownerScanWindow-1] {
+		t.Fatalf("second run scanned after %v, want the cursor past the failed first page", scans)
+	}
+	if forgotten != ownerScanWindow+1 || repo.Len() != ownerScanWindow {
+		t.Fatalf("second run forgot %d and left %d, want the %d owners after the first page erased", forgotten, repo.Len(), ownerScanWindow+1)
+	}
+
+	delete(repo.failing, owners[0])
+	if forgotten, _, err := runScans(t, sweep, identities); err != nil || forgotten != ownerScanWindow || repo.Len() != 0 {
+		t.Errorf("third run = (%d, %v) leaving %d, want only the kept page retried and erased", forgotten, err, repo.Len())
+	}
+}
+
+func TestErasureSweeper_RetriedOwnerLeavesTheRetrySetOnceErased(t *testing.T) {
+	repo := newFailingOwnersRepo()
+	identities := newIdentityStore(repo.QueueStateRepo)
+	owners := deletedOwnersInKeyOrder(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, 3)
+	sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+	dbDown := errors.New("connection refused")
+	repo.failing[owners[1]] = dbDown
+
+	if forgotten, _, err := runScans(t, sweep, identities); !errors.Is(err, dbDown) || forgotten != 0 {
+		t.Fatalf("first run = (%d, %v), want the page kept and the failure reported", forgotten, err)
+	}
+
+	delete(repo.failing, owners[1])
+	forgotten, _, err := runScans(t, sweep, identities)
+	if err != nil || forgotten != len(owners) || repo.Len() != 0 {
+		t.Fatalf("second run = (%d, %v) leaving %d, want the kept page erased on retry", forgotten, err, repo.Len())
+	}
+	if forgotten, _, err := runScans(t, sweep, identities); err != nil || forgotten != 0 || repo.attempts[owners[1]] != 2 {
+		t.Errorf("third run = (%d, %v) with %d attempts on the erased owner, want it out of the retry set: 0 erased, 2 attempts",
+			forgotten, err, repo.attempts[owners[1]])
+	}
+}
+
+func TestErasureSweeper_FullRetrySetDropsAndCountsTheOverflow(t *testing.T) {
+	repo := newFailingOwnersRepo()
+	identities := newIdentityStore(repo.QueueStateRepo)
+	owners := deletedOwnersInKeyOrder(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, maxRetryOwners+1)
+	spy := &sweepMetricsSpy{}
+	sweep := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+	for _, owner := range owners {
+		repo.failing[owner] = errors.New("connection refused")
+	}
+
+	if _, _, err := runScans(t, sweep, identities); err == nil {
+		t.Fatal("Execute must report the failed erases")
+	}
+	if spy.retryDropped != 1 {
+		t.Errorf("%d drops counted, want the 1 owner past the cap of %d", spy.retryDropped, maxRetryOwners)
+	}
+
+	clear(repo.failing)
+	identities.err = fmt.Errorf("query: %w", core.ErrIdentityStoreUnavailable)
+	if forgotten, _, _ := runScans(t, sweep, identities); forgotten != maxRetryOwners {
+		t.Errorf("the retry pass alone erased %d owners, want the retry set capped at %d", forgotten, maxRetryOwners)
+	}
+}
+
+type sweepMetricsSpy struct {
+	idle         int
+	erased       int
+	scanTimeouts int
+	retryDropped int
+}
+
+func (m *sweepMetricsSpy) SweepIdle()             { m.idle++ }
+func (m *sweepMetricsSpy) QueueStateErased(n int) { m.erased += n }
+func (m *sweepMetricsSpy) OwnerScanTimedOut()     { m.scanTimeouts++ }
+func (m *sweepMetricsSpy) RetryOwnerDropped()     { m.retryDropped++ }
+
+func TestErasureSweeper_IdleSweepIsCounted(t *testing.T) {
+	logs := playbacktest.CaptureLogs(t)
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	identities.err = fmt.Errorf("query auth_user_ids: %w", core.ErrIdentityStoreUnavailable)
+	spy := &sweepMetricsSpy{}
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+
+	_, err := svc.Execute(t.Context())
+
+	if !errors.Is(err, core.ErrIdentityStoreUnavailable) || !strings.Contains(err.Error(), "query auth_user_ids") {
+		t.Fatalf("Execute = %v, want ErrIdentityStoreUnavailable with the identity store's own error", err)
+	}
+
+	if spy.idle != 1 || spy.erased != 0 {
+		t.Errorf("idle=%d erased=%d, want 1 and 0", spy.idle, spy.erased)
+	}
+	assertNoWarningLogged(t, logs)
+}
+
+func assertNoWarningLogged(t *testing.T, logs *logging.Capture) {
+	t.Helper()
+	out := logs.String()
+	if strings.Contains(out, `"level":"WARN"`) || strings.Contains(out, `"level":"ERROR"`) {
+		t.Errorf("the sweep logged a failure it also returns; the job runner logs the returned error once.\nlogs=%s", out)
+	}
+}
+
+func TestErasureSweeper_ErasedAccountsAreCounted(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	user := saveQueueOf(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, "search:x")
+	identities.Delete(user)
+	spy := &sweepMetricsSpy{}
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+
+	if _, err := svc.Execute(t.Context()); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	if spy.erased != 1 || spy.idle != 0 {
+		t.Errorf("idle=%d erased=%d, want 0 and 1", spy.idle, spy.erased)
+	}
+}
+
+type reaperSpy struct {
+	calls int
+	err   error
+}
+
+func (r *reaperSpy) ReapErasedStates(_ context.Context) (int64, error) {
+	r.calls++
+	return 0, r.err
+}
+
+func TestErasureSweeper_ReapsWhenNoOwnerIsOrphaned(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	reaper := &reaperSpy{}
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: reaper, RunBudget: sweepRunBudget})
+
+	if _, err := svc.Execute(t.Context()); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	if reaper.calls != 1 {
+		t.Errorf("reaper ran %d times, want 1 even with no orphaned owners", reaper.calls)
+	}
+}
+
+func TestErasureSweeper_ReapsWhenIdentityStoreIsUnavailable(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	identities.err = fmt.Errorf("query: %w", core.ErrIdentityStoreUnavailable)
+	reaper := &reaperSpy{}
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: reaper, RunBudget: sweepRunBudget})
+
+	if _, err := svc.Execute(t.Context()); !errors.Is(err, core.ErrIdentityStoreUnavailable) {
+		t.Fatalf("Execute = %v, want ErrIdentityStoreUnavailable", err)
+	}
+
+	if reaper.calls != 1 {
+		t.Errorf("reaper ran %d times, want 1 while the identity store is down", reaper.calls)
+	}
+}
+
+func TestErasureSweeper_ReapFailureDoesNotStopTheErasure(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	deleted := saveQueueOf(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, "search:x")
+	identities.Delete(deleted)
+	dbDown := errors.New("connection refused")
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: silentSweepMetrics{}, Reaper: &reaperSpy{err: dbDown}, RunBudget: sweepRunBudget})
+
+	forgotten, err := svc.Execute(t.Context())
+
+	if forgotten != 1 {
+		t.Errorf("forgot %d accounts after a reap failure, want 1", forgotten)
+	}
+	if !errors.Is(err, dbDown) {
+		t.Errorf("Execute = %v, want the reap failure reported", err)
+	}
+}
+
+func TestErasureSweeper_OwnerScanDeadlineIsCounted(t *testing.T) {
+	logs := playbacktest.CaptureLogs(t)
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	identities.err = fmt.Errorf("list owners without identity: %w", context.DeadlineExceeded)
+	spy := &sweepMetricsSpy{}
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+
+	_, err := svc.Execute(t.Context())
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Execute = %v, want the scan deadline reported", err)
+	}
+	if spy.scanTimeouts != 1 || spy.idle != 0 {
+		t.Errorf("scanTimeouts=%d idle=%d, want 1 and 0", spy.scanTimeouts, spy.idle)
+	}
+	assertNoWarningLogged(t, logs)
+}
+
+func TestErasureSweeper_CancelledRunIsNotAScanTimeout(t *testing.T) {
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	identities.err = context.DeadlineExceeded
+	spy := &sweepMetricsSpy{}
+	svc := newSweeper(t, shell.ErasureSweeperDeps{Identities: identities, Queues: playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), Metrics: spy, Reaper: silentCleaner{}, RunBudget: sweepRunBudget})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, err := svc.Execute(ctx); err == nil {
+		t.Fatal("Execute on a cancelled run must report the failure")
+	}
+	if spy.scanTimeouts != 0 {
+		t.Errorf("scanTimeouts=%d, want 0 when the run itself was cancelled", spy.scanTimeouts)
+	}
+}
+
+func TestErasureSweeper_AuditRecordNamesTheSweepTrigger(t *testing.T) {
+	logs := playbacktest.CaptureLogs(t)
+	repo := memory.NewQueueStateRepo(clock.Now)
+	identities := newIdentityStore(repo)
+	const privateSourceId = "search:mac demarco"
+	deleted := saveQueueOf(t, playbacktest.NewQueueService(t, repo, &playbacktest.NowPlaying{}, clock.Now), identities, privateSourceId)
+	identities.Delete(deleted)
+
+	if _, err := newSweep(t, repo, identities).Execute(t.Context()); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	rec := auditRecord(t, logs, "playback.queue_state_forgotten")
+	if rec["trigger"] != "sweep" {
+		t.Errorf("trigger = %v, want sweep", rec["trigger"])
+	}
+	if rec["action"] != "queue_state.forget" || rec["user_id"] != deleted.String() || rec["object"] != "playback_queue_state" {
+		t.Errorf("record = %v, want action, user_id and object unchanged", rec)
+	}
+	if out := logs.String(); strings.Contains(out, privateSourceId) {
+		t.Errorf("the audit trail leaks the PII it says was erased; logs=%s", out)
+	}
+}
+
+func TestNewErasureSweeper_RefusesAMissingCollaboratorOrBudget(t *testing.T) {
+	complete := shell.ErasureSweeperDeps{
+		Identities: newIdentityStore(memory.NewQueueStateRepo(clock.Now)),
+		Queues:     playbacktest.NewQueueService(t, memory.NewQueueStateRepo(clock.Now), &playbacktest.NowPlaying{}, clock.Now),
+		Metrics:    silentSweepMetrics{},
+		Reaper:     silentCleaner{},
+		RunBudget:  time.Second,
+	}
+	cases := map[string]struct {
+		without func(*shell.ErasureSweeperDeps)
+		want    error
+	}{
+		"no identity lister": {func(d *shell.ErasureSweeperDeps) { d.Identities = nil }, core.ErrCollaboratorRequired},
+		"no queue service":   {func(d *shell.ErasureSweeperDeps) { d.Queues = nil }, core.ErrCollaboratorRequired},
+		"no metrics":         {func(d *shell.ErasureSweeperDeps) { d.Metrics = nil }, core.ErrCollaboratorRequired},
+		"no reaper":          {func(d *shell.ErasureSweeperDeps) { d.Reaper = nil }, core.ErrCollaboratorRequired},
+		"no run budget":      {func(d *shell.ErasureSweeperDeps) { d.RunBudget = 0 }, core.ErrInvalidSetting},
+	}
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			deps := complete
+			tt.without(&deps)
+
+			sweeper, err := shell.NewErasureSweeper(deps)
+
+			if !errors.Is(err, tt.want) || sweeper != nil {
+				t.Fatalf("NewErasureSweeper = (%v, %v), want %v and no sweeper", sweeper, err, tt.want)
+			}
+		})
+	}
+	if _, err := shell.NewErasureSweeper(complete); err != nil {
+		t.Fatalf("NewErasureSweeper(complete deps) = %v, want a sweeper", err)
+	}
+}

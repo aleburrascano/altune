@@ -1,15 +1,15 @@
 package librarytest
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"errors"
 	"testing"
 )
 
 func AssertValidationError(t testing.TB, err error) {
 	t.Helper()
-	var invalid *domain.ValidationError
+	var invalid *core.ValidationError
 	if !errors.As(err, &invalid) {
-		t.Fatalf("error = %T (%v), want a *domain.ValidationError", err, err)
+		t.Fatalf("error = %T (%v), want a *core.ValidationError", err, err)
 	}
 }

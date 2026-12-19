@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/database"
 	sharedids "altune/api/shared/ids"
@@ -50,7 +50,7 @@ type PostgresTrackRepository struct {
 }
 
 func NewPostgresTrackRepository(pool *pgxpool.Pool, metrics ports.DBCallMetrics) *PostgresTrackRepository {
-	return NewCappedPostgresTrackRepository(pool, metrics, domain.MaxTracksPerUser)
+	return NewCappedPostgresTrackRepository(pool, metrics, core.MaxTracksPerUser)
 }
 
 func NewCappedPostgresTrackRepository(pool *pgxpool.Pool, metrics ports.DBCallMetrics, libraryCap int) *PostgresTrackRepository {
@@ -61,7 +61,7 @@ func NewCappedPostgresTrackRepository(pool *pgxpool.Pool, metrics ports.DBCallMe
 	return &PostgresTrackRepository{pool: pool, metrics: metrics, libraryCap: libraryCap}
 }
 
-func (r *PostgresTrackRepository) Add(ctx context.Context, track *domain.Track) (*domain.Track, bool, error) {
+func (r *PostgresTrackRepository) Add(ctx context.Context, track *core.Track) (*core.Track, bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -71,7 +71,7 @@ func (r *PostgresTrackRepository) Add(ctx context.Context, track *domain.Track) 
 
 var errTrackAlreadyStored = errors.New("a track with the same identity is already stored")
 
-func (r *PostgresTrackRepository) addInTx(ctx context.Context, track *domain.Track) (*domain.Track, bool, error) {
+func (r *PostgresTrackRepository) addInTx(ctx context.Context, track *core.Track) (*core.Track, bool, error) {
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, lockLibraryOfUserSQL, track.UserId().UUID()); err != nil {
 			return fmt.Errorf("lock the library of user %s: %w", track.UserId().UUID(), err)
@@ -105,7 +105,7 @@ func requireWithinLibraryCap(ctx context.Context, tx pgx.Tx, userId sharedids.Us
 		return fmt.Errorf("count the library of user %s: %w", userId.UUID(), err)
 	}
 	if held > libraryCap {
-		return domain.ErrLibraryFull
+		return core.ErrLibraryFull
 	}
 	return nil
 }
@@ -120,7 +120,7 @@ const insertTrackSQL = `INSERT INTO tracks (
 	ON CONFLICT DO NOTHING
 	RETURNING id`
 
-func insertTrack(ctx context.Context, tx pgx.Tx, track *domain.Track) error {
+func insertTrack(ctx context.Context, tx pgx.Tx, track *core.Track) error {
 	s := track.Snapshot()
 	sources, err := catalogSourcesJSON(s.CatalogSources)
 	if err != nil {
@@ -146,7 +146,7 @@ func insertTrack(ctx context.Context, tx pgx.Tx, track *domain.Track) error {
 	return nil
 }
 
-func (r *PostgresTrackRepository) GetByID(ctx context.Context, id domain.TrackId, userId sharedids.UserId) (*domain.Track, error) {
+func (r *PostgresTrackRepository) GetByID(ctx context.Context, id core.TrackId, userId sharedids.UserId) (*core.Track, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -159,7 +159,7 @@ func (r *PostgresTrackRepository) GetByID(ctx context.Context, id domain.TrackId
 	return track, classifyDBError(err)
 }
 
-func (r *PostgresTrackRepository) AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID domain.TrackId) (bool, error) {
+func (r *PostgresTrackRepository) AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID core.TrackId) (bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -189,7 +189,7 @@ func (r *PostgresTrackRepository) CountForUser(ctx context.Context, userId share
 	return held, nil
 }
 
-func (r *PostgresTrackRepository) ListForUser(ctx context.Context, userId sharedids.UserId, limit, offset int) ([]*domain.Track, int, error) {
+func (r *PostgresTrackRepository) ListForUser(ctx context.Context, userId sharedids.UserId, limit, offset int) ([]*core.Track, int, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -202,7 +202,7 @@ var listTracksForUserSQL = `SELECT ` + trackColumns + `
 	ORDER BY added_at DESC, id DESC
 	LIMIT $2 OFFSET $3`
 
-func (r *PostgresTrackRepository) listForUser(ctx context.Context, userId sharedids.UserId, limit, offset int) ([]*domain.Track, int, error) {
+func (r *PostgresTrackRepository) listForUser(ctx context.Context, userId sharedids.UserId, limit, offset int) ([]*core.Track, int, error) {
 	rows, err := r.pool.Query(ctx, listTracksForUserSQL, userId.UUID(), limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list tracks of user %s: %w", userId.UUID(), err)
@@ -222,7 +222,7 @@ func (r *PostgresTrackRepository) listForUser(ctx context.Context, userId shared
 	return tracks, total, nil
 }
 
-func (r *PostgresTrackRepository) ListByIDs(ctx context.Context, userId sharedids.UserId, ids []domain.TrackId) ([]*domain.Track, error) {
+func (r *PostgresTrackRepository) ListByIDs(ctx context.Context, userId sharedids.UserId, ids []core.TrackId) ([]*core.Track, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -234,7 +234,7 @@ func (r *PostgresTrackRepository) ListByIDs(ctx context.Context, userId sharedid
 	return tracks, classifyDBError(err)
 }
 
-func (r *PostgresTrackRepository) listByIDs(ctx context.Context, userId sharedids.UserId, ids []uuid.UUID) ([]*domain.Track, error) {
+func (r *PostgresTrackRepository) listByIDs(ctx context.Context, userId sharedids.UserId, ids []uuid.UUID) ([]*core.Track, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT `+trackColumns+`
 		FROM tracks WHERE user_id = $1 AND id = ANY($2)`,
@@ -257,7 +257,7 @@ const updateRelabelColumns = `,
 			title=$17, album=$18, year=$19, dedup_key=$20,
 			catalog_mbid=$21, catalog_duration_seconds=$22`
 
-func updateStatement(track *domain.Track, expectedVersion int) (string, []any) {
+func updateStatement(track *core.Track, expectedVersion int) (string, []any) {
 	set := updateAcquisitionColumns
 	s := track.Snapshot()
 	args := []any{
@@ -278,13 +278,13 @@ func updateStatement(track *domain.Track, expectedVersion int) (string, []any) {
 	return set, args
 }
 
-func (r *PostgresTrackRepository) Update(ctx context.Context, track *domain.Track, expectedVersion int) error {
+func (r *PostgresTrackRepository) Update(ctx context.Context, track *core.Track, expectedVersion int) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 	return r.updateRow(ctx, r.pool, track, expectedVersion)
 }
 
-func (r *PostgresTrackRepository) UpdateFenced(ctx context.Context, track *domain.Track, expectedVersion, fence int, alongside database.TxWork) error {
+func (r *PostgresTrackRepository) UpdateFenced(ctx context.Context, track *core.Track, expectedVersion, fence int, alongside database.TxWork) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 	return classifyDBError(database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
@@ -302,7 +302,7 @@ type rowQuerier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func checkHeldFence(ctx context.Context, q rowQuerier, track *domain.Track, fence int) error {
+func checkHeldFence(ctx context.Context, q rowQuerier, track *core.Track, fence int) error {
 	if fence == 0 {
 		return nil
 	}
@@ -314,11 +314,11 @@ const (
 	readJobFenceSQL      = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
 )
 
-func checkFence(ctx context.Context, q rowQuerier, track *domain.Track, fence int) error {
+func checkFence(ctx context.Context, q rowQuerier, track *core.Track, fence int) error {
 	var locked int
 	err := q.QueryRow(ctx, lockTrackForFenceSQL, track.ID().UUID(), track.UserId().UUID()).Scan(&locked)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("%w: track %s was deleted", domain.ErrTrackNotFound, track.ID().String())
+		return fmt.Errorf("%w: track %s was deleted", core.ErrTrackNotFound, track.ID().String())
 	}
 	if err != nil {
 		return classifyDBError(err)
@@ -330,12 +330,12 @@ func checkFence(ctx context.Context, q rowQuerier, track *domain.Track, fence in
 	}
 	if current > 0 && current != fence {
 		return fmt.Errorf("%w: track %s held by attempt %d, caller holds %d",
-			domain.ErrTrackFenceSuperseded, track.ID().String(), current, fence)
+			core.ErrTrackFenceSuperseded, track.ID().String(), current, fence)
 	}
 	return nil
 }
 
-func (r *PostgresTrackRepository) updateRow(ctx context.Context, q rowQuerier, track *domain.Track, expectedVersion int) error {
+func (r *PostgresTrackRepository) updateRow(ctx context.Context, q rowQuerier, track *core.Track, expectedVersion int) error {
 	set, args := updateStatement(track, expectedVersion)
 	var newVersion int
 	err := q.QueryRow(ctx,
@@ -354,20 +354,20 @@ func (r *PostgresTrackRepository) updateRow(ctx context.Context, q rowQuerier, t
 	return nil
 }
 
-func classifyFailedCAS(ctx context.Context, q rowQuerier, track *domain.Track, expectedVersion int) error {
+func classifyFailedCAS(ctx context.Context, q rowQuerier, track *core.Track, expectedVersion int) error {
 	var currentVersion int
 	err := q.QueryRow(ctx,
 		`SELECT version FROM tracks WHERE id = $1 AND user_id = $2`,
 		track.ID().UUID(), track.UserId().UUID(),
 	).Scan(&currentVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("%w: track %s was deleted", domain.ErrTrackNotFound, track.ID().String())
+		return fmt.Errorf("%w: track %s was deleted", core.ErrTrackNotFound, track.ID().String())
 	}
 	if err != nil {
 		return classifyDBError(err)
 	}
 	return fmt.Errorf("%w: track %s expected version %d, found %d",
-		domain.ErrTrackVersionConflict, track.ID().String(), expectedVersion, currentVersion)
+		core.ErrTrackVersionConflict, track.ID().String(), expectedVersion, currentVersion)
 }
 
 const storedGradeForVerdictSQL = `
@@ -386,11 +386,11 @@ SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE W
 	version = version + 1
 WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $8`
 
-func (r *PostgresTrackRepository) RecordInPlaceVerdict(ctx context.Context, id domain.TrackId, audioRef string, v ports.InPlaceVerdict) (bool, error) {
+func (r *PostgresTrackRepository) RecordInPlaceVerdict(ctx context.Context, id core.TrackId, audioRef string, v ports.InPlaceVerdict) (bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
-	ready := domain.AcquisitionReady.String()
+	ready := core.AcquisitionReady.String()
 	recorded := false
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
 		var stored string
@@ -401,7 +401,7 @@ func (r *PostgresTrackRepository) RecordInPlaceVerdict(ctx context.Context, id d
 		if err != nil {
 			return fmt.Errorf("read the stored grade: %w", err)
 		}
-		grade := domain.ResolveEvidenceGrade(stored, v.Grade, v.MayLower)
+		grade := core.ResolveEvidenceGrade(stored, v.Grade, v.MayLower)
 		tag, err := tx.Exec(ctx, recordInPlaceVerdictSQL, id.UUID(), audioRef,
 			v.Verdict, v.Score, grade, v.DropScore, v.UserUploadMismatch, ready)
 		if err != nil {
@@ -427,21 +427,21 @@ type execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
-func (r *PostgresTrackRepository) Requeue(ctx context.Context, id domain.TrackId) error {
+func (r *PostgresTrackRepository) Requeue(ctx context.Context, id core.TrackId) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
-	return requeueOn(ctx, r.pool, []domain.TrackId{id})
+	return requeueOn(ctx, r.pool, []core.TrackId{id})
 }
 
-func (r *PostgresTrackRepository) RequeueStep(trackIDs []domain.TrackId) database.TxWork {
+func (r *PostgresTrackRepository) RequeueStep(trackIDs []core.TrackId) database.TxWork {
 	return func(ctx context.Context, tx pgx.Tx) error { return requeueOn(ctx, tx, trackIDs) }
 }
 
-func requeueOn(ctx context.Context, db execer, trackIDs []domain.TrackId) error {
-	retryable := make([]string, 0, len(domain.RetryableStatuses()))
-	requeued := domain.AcquisitionPending
-	for _, status := range domain.RetryableStatuses() {
-		next, err := domain.Transition(status, domain.EventRevertToPending)
+func requeueOn(ctx context.Context, db execer, trackIDs []core.TrackId) error {
+	retryable := make([]string, 0, len(core.RetryableStatuses()))
+	requeued := core.AcquisitionPending
+	for _, status := range core.RetryableStatuses() {
+		next, err := core.Transition(status, core.EventRevertToPending)
 		if err != nil {
 			return fmt.Errorf("requeue tracks %v: %w", trackIDs, err)
 		}
@@ -454,7 +454,7 @@ func requeueOn(ctx context.Context, db execer, trackIDs []domain.TrackId) error 
 	return nil
 }
 
-func (r *PostgresTrackRepository) Delete(ctx context.Context, id domain.TrackId, userId sharedids.UserId) (deleted bool, audioRef *string, err error) {
+func (r *PostgresTrackRepository) Delete(ctx context.Context, id core.TrackId, userId sharedids.UserId) (deleted bool, audioRef *string, err error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -462,7 +462,7 @@ func (r *PostgresTrackRepository) Delete(ctx context.Context, id domain.TrackId,
 	return deleted, audioRef, classifyDBError(err)
 }
 
-func (r *PostgresTrackRepository) deleteTrackRow(ctx context.Context, id domain.TrackId, userId sharedids.UserId) (bool, *string, error) {
+func (r *PostgresTrackRepository) deleteTrackRow(ctx context.Context, id core.TrackId, userId sharedids.UserId) (bool, *string, error) {
 	var ref *string
 	err := r.pool.QueryRow(ctx,
 		`DELETE FROM tracks WHERE id = $1 AND user_id = $2 RETURNING audio_ref`,
@@ -477,15 +477,15 @@ func (r *PostgresTrackRepository) deleteTrackRow(ctx context.Context, id domain.
 	return true, ref, nil
 }
 
-func (r *PostgresTrackRepository) storedConflict(ctx context.Context, track *domain.Track) (*domain.Track, bool, error) {
+func (r *PostgresTrackRepository) storedConflict(ctx context.Context, track *core.Track) (*core.Track, bool, error) {
 	existing, err := r.resolveConflictingTrack(ctx, track)
-	if errors.Is(err, domain.ErrTrackNotFound) {
+	if errors.Is(err, core.ErrTrackNotFound) {
 		return nil, false, nil
 	}
 	return existing, false, err
 }
 
-func (r *PostgresTrackRepository) resolveConflictingTrack(ctx context.Context, track *domain.Track) (*domain.Track, error) {
+func (r *PostgresTrackRepository) resolveConflictingTrack(ctx context.Context, track *core.Track) (*core.Track, error) {
 	if track.IdempotencyKey() == nil {
 		return r.GetByDedupKey(ctx, track.UserId(), track.DedupKey())
 	}
@@ -493,21 +493,21 @@ func (r *PostgresTrackRepository) resolveConflictingTrack(ctx context.Context, t
 	if err == nil {
 		return existing, nil
 	}
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		return nil, err
 	}
 	return r.GetByDedupKey(ctx, track.UserId(), track.DedupKey())
 }
 
-func (r *PostgresTrackRepository) GetByIdempotencyKey(ctx context.Context, userId sharedids.UserId, idempotencyKey string) (*domain.Track, error) {
+func (r *PostgresTrackRepository) GetByIdempotencyKey(ctx context.Context, userId sharedids.UserId, idempotencyKey string) (*core.Track, error) {
 	return r.getTrackByUniqueKey(ctx, userId, "idempotency_key", idempotencyKey)
 }
 
-func (r *PostgresTrackRepository) GetByDedupKey(ctx context.Context, userId sharedids.UserId, dedupKey string) (*domain.Track, error) {
+func (r *PostgresTrackRepository) GetByDedupKey(ctx context.Context, userId sharedids.UserId, dedupKey string) (*core.Track, error) {
 	return r.getTrackByUniqueKey(ctx, userId, "dedup_key", dedupKey)
 }
 
-func (r *PostgresTrackRepository) getTrackByUniqueKey(ctx context.Context, userId sharedids.UserId, column, value string) (*domain.Track, error) {
+func (r *PostgresTrackRepository) getTrackByUniqueKey(ctx context.Context, userId sharedids.UserId, column, value string) (*core.Track, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -515,7 +515,7 @@ func (r *PostgresTrackRepository) getTrackByUniqueKey(ctx context.Context, userI
 	return track, classifyDBError(err)
 }
 
-func (r *PostgresTrackRepository) findTrackByUniqueKey(ctx context.Context, userId sharedids.UserId, column, value string) (*domain.Track, error) {
+func (r *PostgresTrackRepository) findTrackByUniqueKey(ctx context.Context, userId sharedids.UserId, column, value string) (*core.Track, error) {
 	row := r.pool.QueryRow(ctx,
 		`SELECT `+trackColumns+`
 		FROM tracks WHERE user_id = $1 AND `+column+` = $2`,
@@ -525,7 +525,7 @@ func (r *PostgresTrackRepository) findTrackByUniqueKey(ctx context.Context, user
 	if err != nil {
 		return nil, err
 	}
-	if err := loadFeaturedForTracks(ctx, r.pool, []*domain.Track{track}); err != nil {
+	if err := loadFeaturedForTracks(ctx, r.pool, []*core.Track{track}); err != nil {
 		return nil, err
 	}
 	return track, nil
@@ -533,15 +533,15 @@ func (r *PostgresTrackRepository) findTrackByUniqueKey(ctx context.Context, user
 
 const maxOwnedTrackRefs = 50_000
 
-const ownedTrackRefsPageSize = domain.MaxLibraryPageSize
+const ownedTrackRefsPageSize = core.MaxLibraryPageSize
 
 var _ = [1]struct{}{}[maxOwnedTrackRefs%ownedTrackRefsPageSize]
 
 func (r *PostgresTrackRepository) ListOwnedTrackRefs(
 	ctx context.Context,
 	userId sharedids.UserId,
-) ([]domain.OwnedTrackRef, error) {
-	refs := []domain.OwnedTrackRef{}
+) ([]core.OwnedTrackRef, error) {
+	refs := []core.OwnedTrackRef{}
 	after := uuid.Nil
 	for len(refs) < maxOwnedTrackRefs {
 		page, err := r.listOwnedTrackRefsPage(ctx, userId, after)
@@ -562,7 +562,7 @@ func (r *PostgresTrackRepository) listOwnedTrackRefsPage(
 	ctx context.Context,
 	userId sharedids.UserId,
 	after uuid.UUID,
-) ([]domain.OwnedTrackRef, error) {
+) ([]core.OwnedTrackRef, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -587,7 +587,7 @@ const readyAudioTracksPageSQL = `SELECT id, user_id, title, artist, audio_ref
 
 const maxReadyAudioTracks = 50_000
 
-const readyAudioTracksPageSize = domain.MaxLibraryPageSize
+const readyAudioTracksPageSize = core.MaxLibraryPageSize
 
 var _ = [1]struct{}{}[maxReadyAudioTracks%readyAudioTracksPageSize]
 
@@ -616,7 +616,7 @@ func (r *PostgresTrackRepository) listReadyAudioTracksPage(
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
-	rows, err := r.pool.Query(ctx, readyAudioTracksPageSQL, after, readyAudioTracksPageSize, domain.AcquisitionReady.String())
+	rows, err := r.pool.Query(ctx, readyAudioTracksPageSQL, after, readyAudioTracksPageSize, core.AcquisitionReady.String())
 	if err != nil {
 		return nil, classifyDBError(fmt.Errorf("list ready audio tracks: %w", err))
 	}
@@ -637,7 +637,7 @@ func scanReadyAudioTrack(row pgx.CollectableRow) (ports.ReadyAudioTrack, error) 
 	if err := row.Scan(&id, &userId, &t.Title, &t.Artist, &t.AudioRef); err != nil {
 		return ports.ReadyAudioTrack{}, fmt.Errorf("scan ready audio track: %w", err)
 	}
-	t.Id = domain.TrackIdFromUUID(id)
+	t.Id = core.TrackIdFromUUID(id)
 	t.UserId = sharedids.NewUserId(userId)
 	return t, nil
 }
@@ -668,14 +668,14 @@ func scanAudioRefSet(rows pgx.Rows) (map[string]bool, error) {
 	return set, nil
 }
 
-func scanOwnedTrackRefs(rows pgx.Rows) ([]domain.OwnedTrackRef, error) {
-	refs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.OwnedTrackRef, error) {
-		var ref domain.OwnedTrackRef
+func scanOwnedTrackRefs(rows pgx.Rows) ([]core.OwnedTrackRef, error) {
+	refs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.OwnedTrackRef, error) {
+		var ref core.OwnedTrackRef
 		var id uuid.UUID
 		if err := row.Scan(&id, &ref.Title, &ref.Artist, &ref.DownloadStatus, &ref.TrackNumber, &ref.ISRC, &ref.Album, &ref.AlbumArtist); err != nil {
-			return domain.OwnedTrackRef{}, fmt.Errorf("scan owned track ref: %w", err)
+			return core.OwnedTrackRef{}, fmt.Errorf("scan owned track ref: %w", err)
 		}
-		ref.ID = domain.TrackIdFromUUID(id)
+		ref.ID = core.TrackIdFromUUID(id)
 		return ref, nil
 	})
 	if err != nil {
@@ -688,7 +688,7 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func trackScanDest() (dest []any, build func() (*domain.Track, error)) {
+func trackScanDest() (dest []any, build func() (*core.Track, error)) {
 	var (
 		id              uuid.UUID
 		userId          uuid.UUID
@@ -713,7 +713,7 @@ func trackScanDest() (dest []any, build func() (*domain.Track, error)) {
 		confidence      *float64
 		evidence        json.RawMessage
 		catalogDurSecs  *float64
-		catalogMBID     *domain.MBID
+		catalogMBID     *core.MBID
 		catalogExplicit *bool
 		catalogSources  []byte
 		lengthMismatch  bool
@@ -728,8 +728,8 @@ func trackScanDest() (dest []any, build func() (*domain.Track, error)) {
 		&audioVersion, &startedAt, &confidence, &evidence, &catalogDurSecs, &catalogMBID, &catalogExplicit, &catalogSources, &lengthMismatch, &version, &fence,
 	}
 
-	build = func() (*domain.Track, error) {
-		status, err := domain.ParseAcquisitionStatus(acqStatus)
+	build = func() (*core.Track, error) {
+		status, err := core.ParseAcquisitionStatus(acqStatus)
 		if err != nil {
 			return nil, fmt.Errorf("parse acquisition status: %w", err)
 		}
@@ -749,8 +749,8 @@ func trackScanDest() (dest []any, build func() (*domain.Track, error)) {
 			return nil, err
 		}
 
-		return domain.RestoreTrack(domain.TrackSnapshot{
-			ID:                   domain.TrackIdFromUUID(id),
+		return core.RestoreTrack(core.TrackSnapshot{
+			ID:                   core.TrackIdFromUUID(id),
 			UserId:               sharedids.NewUserId(userId),
 			Title:                title,
 			Artist:               artist,
@@ -785,7 +785,7 @@ func trackScanDest() (dest []any, build func() (*domain.Track, error)) {
 	return dest, build
 }
 
-func scanTrackColumns(s scanner) (*domain.Track, error) {
+func scanTrackColumns(s scanner) (*core.Track, error) {
 	dest, build := trackScanDest()
 	if err := s.Scan(dest...); err != nil {
 		return nil, fmt.Errorf("scan track: %w", err)
@@ -793,16 +793,16 @@ func scanTrackColumns(s scanner) (*domain.Track, error) {
 	return build()
 }
 
-func scanTrack(row pgx.Row) (*domain.Track, error) {
+func scanTrack(row pgx.Row) (*core.Track, error) {
 	track, err := scanTrackColumns(row)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, domain.ErrTrackNotFound
+		return nil, core.ErrTrackNotFound
 	}
 	return track, err
 }
 
-func collectTracks(rows pgx.Rows) ([]*domain.Track, error) {
-	tracks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*domain.Track, error) {
+func collectTracks(rows pgx.Rows) ([]*core.Track, error) {
+	tracks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*core.Track, error) {
 		return scanTrackColumns(row)
 	})
 	if err != nil {
@@ -825,7 +825,7 @@ func pageTotal(ctx context.Context, pool *pgxpool.Pool, limit, offset, got int, 
 	return total, nil
 }
 
-func catalogSourcesJSON(sources []domain.CatalogSource) ([]byte, error) {
+func catalogSourcesJSON(sources []core.CatalogSource) ([]byte, error) {
 	if len(sources) == 0 {
 		return []byte("[]"), nil
 	}
@@ -841,12 +841,12 @@ func catalogSourcesJSON(sources []domain.CatalogSource) ([]byte, error) {
 }
 
 type catalogSourceRecord struct {
-	Provider   string            `json:"provider"`
-	ExternalID domain.ExternalID `json:"external_id"`
-	URL        string            `json:"url,omitempty"`
+	Provider   string          `json:"provider"`
+	ExternalID core.ExternalID `json:"external_id"`
+	URL        string          `json:"url,omitempty"`
 }
 
-func decodeCatalogSources(raw []byte) ([]domain.CatalogSource, error) {
+func decodeCatalogSources(raw []byte) ([]core.CatalogSource, error) {
 	var records []catalogSourceRecord
 	if err := json.Unmarshal(raw, &records); err != nil {
 		return nil, fmt.Errorf("decode catalog_sources: %w", err)
@@ -854,9 +854,9 @@ func decodeCatalogSources(raw []byte) ([]domain.CatalogSource, error) {
 	if len(records) == 0 {
 		return nil, nil
 	}
-	sources := make([]domain.CatalogSource, len(records))
+	sources := make([]core.CatalogSource, len(records))
 	for i, rec := range records {
-		sources[i] = domain.CatalogSource{Provider: rec.Provider, ExternalID: rec.ExternalID, URL: rec.URL}
+		sources[i] = core.CatalogSource{Provider: rec.Provider, ExternalID: rec.ExternalID, URL: rec.URL}
 	}
 	return sources, nil
 }

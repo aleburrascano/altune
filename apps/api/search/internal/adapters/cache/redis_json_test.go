@@ -2,7 +2,7 @@ package cache_test
 
 import (
 	"altune/api/search/internal/adapters/cache"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"testing"
 )
@@ -18,7 +18,7 @@ func TestCaches_RefuseAMissingSignal(t *testing.T) {
 
 func TestCaches_UnreachableRedis_ArtworkGetIsACleanMiss(t *testing.T) {
 	c := built(cache.NewRedisArtworkCache(unreachableRedisClient(t), testSignal()))
-	if _, _, hit, err := c.Get(t.Context(), domain.ResultKindTrack, "t", "s", ""); hit || err != nil {
+	if _, _, hit, err := c.Get(t.Context(), core.ResultKindTrack, "t", "s", ""); hit || err != nil {
 		t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
 	}
 }
@@ -26,13 +26,13 @@ func TestCaches_UnreachableRedis_ArtworkGetIsACleanMiss(t *testing.T) {
 func TestCaches_UnreachableRedis_EnrichmentReadsAreCleanMisses(t *testing.T) {
 	c := built(cache.NewRedisEnrichmentCache(unreachableRedisClient(t), testSignal()))
 	ctx := t.Context()
-	if _, hit, err := c.Get(ctx, domain.ResultKindAlbum, "mbid"); hit || err != nil {
+	if _, hit, err := c.Get(ctx, core.ResultKindAlbum, "mbid"); hit || err != nil {
 		t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
 	}
-	if neg, err := c.GetNegative(ctx, domain.ResultKindAlbum, "name"); neg || err == nil {
+	if neg, err := c.GetNegative(ctx, core.ResultKindAlbum, "name"); neg || err == nil {
 		t.Errorf("GetNegative = (%v,%v), want (false, non-nil error)", neg, err)
 	}
-	if _, ok := c.LookupMBID(ctx, domain.ResultKindAlbum, "name"); ok {
+	if _, ok := c.LookupMBID(ctx, core.ResultKindAlbum, "name"); ok {
 		t.Error("LookupMBID hit on unreachable Redis, want miss")
 	}
 }

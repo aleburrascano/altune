@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,7 +13,7 @@ func overwriteEntryInPipeline(
 	pipe goredis.Pipeliner,
 	ctx context.Context,
 	norm string,
-	entry domain.SpellingHintsEntry,
+	entry core.SpellingHintsEntry,
 	metaphone MetaphoneFunc,
 ) error {
 	encoded, err := encodeEntryData(entry)
@@ -31,7 +31,7 @@ func keepHigherEntryInPipeline(
 	pipe goredis.Pipeliner,
 	ctx context.Context,
 	norm string,
-	entry domain.SpellingHintsEntry,
+	entry core.SpellingHintsEntry,
 	metaphone MetaphoneFunc,
 ) error {
 	encoded, err := encodeEntryData(entry)
@@ -45,7 +45,7 @@ func keepHigherEntryInPipeline(
 	return nil
 }
 
-func encodeEntryData(entry domain.SpellingHintsEntry) ([]byte, error) {
+func encodeEntryData(entry core.SpellingHintsEntry) ([]byte, error) {
 	encoded, err := json.Marshal(vocabEntryData{
 		Term:       entry.Term,
 		Kind:       string(entry.Kind),

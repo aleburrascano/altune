@@ -1,5 +1,5 @@
 package requestmetricstest
 
-import "altune/api/platform/requestmetrics/internal/service"
+import "altune/api/platform/requestmetrics/internal/shell"
 
-type RouteLatency = service.RouteLatency
+type RouteLatency = shell.RouteLatency

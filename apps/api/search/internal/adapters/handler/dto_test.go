@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/music"
 	"bytes"
 	"encoding/json"
@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-func servedItems(t *testing.T, results ...domain.SearchResult) []json.RawMessage {
+func servedItems(t *testing.T, results ...core.SearchResult) []json.RawMessage {
 	t.Helper()
 	router := buildRelatedRouter(t, &fakeRelatedTracksProvider{results: results})
 	rec := discServe(t, router, http.MethodGet, "/discovery/tracks/soundcloud/id-1/related", nil)
@@ -31,7 +31,7 @@ func servedItems(t *testing.T, results ...domain.SearchResult) []json.RawMessage
 	return body.Items
 }
 
-func servedItem(t *testing.T, result domain.SearchResult) handler.SearchResultDTO {
+func servedItem(t *testing.T, result core.SearchResult) handler.SearchResultDTO {
 	t.Helper()
 	var dto handler.SearchResultDTO
 	if err := json.Unmarshal(servedItems(t, result)[0], &dto); err != nil {
@@ -70,53 +70,53 @@ const searchDTOTypedExtrasGolden = `[{"kind":"album","title":"Blue","subtitle":"
 
 func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	dz := memory.NewResult(
-		domain.ResultKindAlbum,
+		core.ResultKindAlbum,
 		"Blue",
 		memory.WithSubtitle("Band"),
 		memory.WithUPC("123"),
 		memory.WithRecordType("ep"),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "1"}}),
-		memory.WithExtras(domain.Extras{GenreID: 1}),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: "1"}}),
+		memory.WithExtras(core.Extras{GenreID: 1}),
 	)
 	am := memory.NewResult(
-		domain.ResultKindAlbum,
+		core.ResultKindAlbum,
 		"Blue",
 		memory.WithSubtitle("Band"),
 		memory.WithUPC("123"),
 		memory.WithTrackCount(5),
 		memory.WithRecordType("album"),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderAppleMusic, ExternalID: "2"}}),
-		memory.WithExtras(domain.Extras{UPC: "123"}),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderAppleMusic, ExternalID: "2"}}),
+		memory.WithExtras(core.Extras{UPC: "123"}),
 	)
 	solo := memory.NewResult(
-		domain.ResultKindAlbum,
+		core.ResultKindAlbum,
 		"Red",
 		memory.WithSubtitle("Band"),
 		memory.WithRecordType("compile"),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "3"}}),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: "3"}}),
 	)
 	primary := memory.NewResult(
-		domain.ResultKindArtist,
+		core.ResultKindArtist,
 		"Band",
 		memory.WithPopularity(9),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "4"}}),
-		memory.WithExtras(domain.Extras{}),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: "4"}}),
+		memory.WithExtras(core.Extras{}),
 	)
 	dup := memory.NewResult(
-		domain.ResultKindArtist,
+		core.ResultKindArtist,
 		"Band",
 		memory.WithPopularity(1),
 		memory.WithArtistMBID("m1"),
-		memory.WithResolutionTier(domain.StampResolutionTier(domain.EntityResolutionISRC)),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderSpotify, ExternalID: "5"}}),
+		memory.WithResolutionTier(core.StampResolutionTier(core.EntityResolutionISRC)),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderSpotify, ExternalID: "5"}}),
 	)
 
-	results := make([]domain.SearchResult, 0, 3)
-	for _, e := range mergeWithModel([][]domain.SearchResult{{dz, solo}, {am}}) {
+	results := make([]core.SearchResult, 0, 3)
+	for _, e := range mergeWithModel([][]core.SearchResult{{dz, solo}, {am}}) {
 		results = append(results, e.Result)
 	}
 	dup.Extras = dup.Extras.WithResult(dup)
-	primary.Extras.CollapsedArtists = []domain.CollapsedArtistSummary{{
+	primary.Extras.CollapsedArtists = []core.CollapsedArtistSummary{{
 		Title:    dup.Title,
 		Subtitle: dup.Subtitle,
 		ImageURL: dup.ImageURL,
@@ -135,7 +135,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 }
 
 func TestProviderLink_SendsBothSpellingsWithEqualValues(t *testing.T) {
-	link := handler.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: "5", URL: "https://open.spotify.com/artist/5"}
+	link := handler.ProviderLink{Provider: core.ProviderSpotify, ExternalID: "5", URL: "https://open.spotify.com/artist/5"}
 	raw, err := json.Marshal(link)
 	if err != nil {
 		t.Fatal(err)
@@ -155,9 +155,9 @@ func TestProviderLink_SendsBothSpellingsWithEqualValues(t *testing.T) {
 }
 
 func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T) {
-	full := domain.FeaturedArtist{Name: "Guest", MBID: "6b1c1b3e-0000-4000-8000-000000000001", DeezerID: 42, Role: domain.RoleFeatured}
-	bare := domain.FeaturedArtist{Name: "X", Role: domain.RoleFeatured}
-	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "T", memory.WithExtras(domain.Extras{FeaturedArtists: []domain.FeaturedArtist{full, bare}})))
+	full := core.FeaturedArtist{Name: "Guest", MBID: "6b1c1b3e-0000-4000-8000-000000000001", DeezerID: 42, Role: core.RoleFeatured}
+	bare := core.FeaturedArtist{Name: "X", Role: core.RoleFeatured}
+	dto := servedItem(t, memory.NewResult(core.ResultKindTrack, "T", memory.WithExtras(core.Extras{FeaturedArtists: []core.FeaturedArtist{full, bare}})))
 
 	body, err := json.Marshal(wireExtras(t, dto)["featured_artists"])
 	if err != nil {
@@ -202,11 +202,11 @@ func fillEveryField(v reflect.Value) {
 }
 
 func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
-	var extras domain.Extras
+	var extras core.Extras
 	fillEveryField(reflect.ValueOf(&extras).Elem())
-	extras.ArtworkPath = domain.ArtworkPathIdentity
+	extras.ArtworkPath = core.ArtworkPathIdentity
 
-	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "T", memory.WithExtras(extras)))
+	dto := servedItem(t, memory.NewResult(core.ResultKindTrack, "T", memory.WithExtras(extras)))
 
 	retired := []string{
 		"apple_digital_master", "artwork_path", "genre_id", "likes_count", "playback_count",
@@ -219,35 +219,35 @@ func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
 		}
 	}
 	if got, want := len(wire), reflect.TypeOf(extras).NumField()-len(retired); got != want {
-		t.Errorf("wire extras carry %d keys, domain.Extras has %d fields and %d are retired", got, reflect.TypeOf(extras).NumField(), len(retired))
+		t.Errorf("wire extras carry %d keys, core.Extras has %d fields and %d are retired", got, reflect.TypeOf(extras).NumField(), len(retired))
 	}
 }
 
 func TestSearchResultToDTO_AlbumAndArtistCarryTheIdentityKeysTheLibraryFilterTakes(t *testing.T) {
-	album := servedItem(t, memory.NewResult(domain.ResultKindAlbum, "Rumours", memory.WithSubtitle("Fleetwood Mac")))
+	album := servedItem(t, memory.NewResult(core.ResultKindAlbum, "Rumours", memory.WithSubtitle("Fleetwood Mac")))
 	if want := music.AlbumIdentityKey("Rumours", "Fleetwood Mac"); album.IdentityKey != want || want != "rumours|fleetwood mac" {
 		t.Errorf("album identity_key = %q, want %q", album.IdentityKey, want)
 	}
-	respelled := servedItem(t, memory.NewResult(domain.ResultKindAlbum, "RUMOURS", memory.WithSubtitle("fleetwood  mac")))
+	respelled := servedItem(t, memory.NewResult(core.ResultKindAlbum, "RUMOURS", memory.WithSubtitle("fleetwood  mac")))
 	if respelled.IdentityKey != album.IdentityKey {
 		t.Errorf("respelled album identity_key = %q, want %q", respelled.IdentityKey, album.IdentityKey)
 	}
-	artist := servedItem(t, memory.NewResult(domain.ResultKindArtist, "Beyoncé"))
+	artist := servedItem(t, memory.NewResult(core.ResultKindArtist, "Beyoncé"))
 	if want := "beyonce"; artist.IdentityKey != want {
 		t.Errorf("artist identity_key = %q, want %q", artist.IdentityKey, want)
 	}
 }
 
 func TestSearchResultToDTO_TrackCarriesTheIdentityKeyAndAPlaylistDoesNot(t *testing.T) {
-	track := servedItem(t, memory.NewResult(domain.ResultKindTrack, "Don't Stop (Remastered 2011)", memory.WithSubtitle("Fleetwood Mac")))
+	track := servedItem(t, memory.NewResult(core.ResultKindTrack, "Don't Stop (Remastered 2011)", memory.WithSubtitle("Fleetwood Mac")))
 	if want := "dont stop|fleetwood mac"; track.IdentityKey != want {
 		t.Errorf("track identity_key = %q, want %q", track.IdentityKey, want)
 	}
-	respelled := servedItem(t, memory.NewResult(domain.ResultKindTrack, "Dont Stop", memory.WithSubtitle("FLEETWOOD MAC")))
+	respelled := servedItem(t, memory.NewResult(core.ResultKindTrack, "Dont Stop", memory.WithSubtitle("FLEETWOOD MAC")))
 	if respelled.IdentityKey != track.IdentityKey {
 		t.Errorf("respelled track identity_key = %q, want it equal to %q", respelled.IdentityKey, track.IdentityKey)
 	}
-	playlist := servedItem(t, memory.NewResult(domain.ResultKindPlaylist, "Mix"))
+	playlist := servedItem(t, memory.NewResult(core.ResultKindPlaylist, "Mix"))
 	if playlist.IdentityKey != "" {
 		t.Errorf("playlist identity_key = %q, want it absent", playlist.IdentityKey)
 	}
@@ -256,11 +256,11 @@ func TestSearchResultToDTO_TrackCarriesTheIdentityKeyAndAPlaylistDoesNot(t *test
 func TestSearchResultToDTO_FillsExtrasDurationFromTheResult(t *testing.T) {
 	tests := []struct {
 		name   string
-		result domain.SearchResult
+		result core.SearchResult
 		want   int
 	}{
-		{"result duration fills a missing extra", memory.NewResult(domain.ResultKindTrack, "T", memory.WithDuration(226)), 226},
-		{"no duration leaves the extra absent", memory.NewResult(domain.ResultKindTrack, "T"), 0},
+		{"result duration fills a missing extra", memory.NewResult(core.ResultKindTrack, "T", memory.WithDuration(226)), 226},
+		{"no duration leaves the extra absent", memory.NewResult(core.ResultKindTrack, "T"), 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -283,12 +283,12 @@ func TestSearchResultToDTO_mbidKeyIsProjectedFromTheKindsTypedField(t *testing.T
 		memory.WithArtistMBID("art"),
 	)
 	cases := []struct {
-		kind domain.ResultKind
+		kind core.ResultKind
 		want string
 	}{
-		{domain.ResultKindTrack, "rec"},
-		{domain.ResultKindAlbum, "rg"},
-		{domain.ResultKindArtist, "art"},
+		{core.ResultKindTrack, "rec"},
+		{core.ResultKindAlbum, "rg"},
+		{core.ResultKindArtist, "art"},
 	}
 	for _, c := range cases {
 		t.Run(c.kind.String(), func(t *testing.T) {
@@ -305,29 +305,29 @@ func TestSearchResultToDTO_mbidKeyIsProjectedFromTheKindsTypedField(t *testing.T
 	}
 }
 
-func mergeWithModel(groups [][]domain.SearchResult) []service.Entity {
-	return service.Merge(groups, memory.SyntheticMatcher())
+func mergeWithModel(groups [][]core.SearchResult) []shell.Entity {
+	return shell.Merge(groups, memory.SyntheticMatcher())
 }
 
 func TestSearchResultToDTO_AMergedCleanEditSendsExplicitFalseOnTheWire(t *testing.T) {
 	clean := memory.NewResult(
-		domain.ResultKindTrack,
+		core.ResultKindTrack,
 		"Been Waiting!",
 		memory.WithSubtitle("Autumn!"),
 		memory.WithISRCCode("QM42K1903228"),
 		memory.WithDuration(123),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "642332252"}}),
-		memory.WithExplicit(domain.BoolPtr(false)),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: "642332252"}}),
+		memory.WithExplicit(core.BoolPtr(false)),
 	)
 	unknown := memory.NewResult(
-		domain.ResultKindTrack,
+		core.ResultKindTrack,
 		"Been Waiting!",
 		memory.WithSubtitle("Autumn!"),
 		memory.WithISRCCode("QM42K1903228"),
 		memory.WithDuration(123),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderSpotify, ExternalID: "s1"}}),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderSpotify, ExternalID: "s1"}}),
 	)
-	for i, groups := range [][][]domain.SearchResult{{{clean}, {unknown}}, {{unknown}, {clean}}} {
+	for i, groups := range [][][]core.SearchResult{{{clean}, {unknown}}, {{unknown}, {clean}}} {
 		entities := mergeWithModel(groups)
 		if len(entities) != 1 {
 			t.Fatalf("order %d: got %d entities, want one merged track", i, len(entities))
@@ -346,7 +346,7 @@ func TestSearchResultToDTO_AMergedCleanEditSendsExplicitFalseOnTheWire(t *testin
 }
 
 func TestSearchResultToDTO_AnUnknownExplicitLeavesTheWireKeyAbsent(t *testing.T) {
-	raw := servedItems(t, memory.NewResult(domain.ResultKindTrack, "T"))[0]
+	raw := servedItems(t, memory.NewResult(core.ResultKindTrack, "T"))[0]
 	var wire struct {
 		Extras map[string]json.RawMessage `json:"extras"`
 	}

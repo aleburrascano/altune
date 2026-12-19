@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -16,7 +16,7 @@ var _ ports.CooldownStore = (*CooldownStore)(nil)
 
 type cooldownKey struct {
 	track ids.TrackId
-	kind  domain.CooldownKind
+	kind  core.CooldownKind
 }
 
 type CooldownStore struct {
@@ -63,7 +63,7 @@ func (s *CooldownStore) Releases() int {
 	return s.releases
 }
 
-func (s *CooldownStore) Reserve(_ context.Context, trackID ids.TrackId, kind domain.CooldownKind, cooldown time.Duration) (time.Time, bool, time.Duration, error) {
+func (s *CooldownStore) Reserve(_ context.Context, trackID ids.TrackId, kind core.CooldownKind, cooldown time.Duration) (time.Time, bool, time.Duration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.reserveErr; err != nil {
@@ -77,7 +77,7 @@ func (s *CooldownStore) Reserve(_ context.Context, trackID ids.TrackId, kind dom
 	return now, true, 0, nil
 }
 
-func (s *CooldownStore) Release(ctx context.Context, trackID ids.TrackId, kind domain.CooldownKind, at time.Time) error {
+func (s *CooldownStore) Release(ctx context.Context, trackID ids.TrackId, kind core.CooldownKind, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.releases++

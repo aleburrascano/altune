@@ -3,9 +3,9 @@ package handler_test
 import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	sharedclock "altune/api/shared/clock"
 	"altune/api/shared/errtest"
@@ -89,7 +89,7 @@ func TestHandlers_RefuseANilClock(t *testing.T) {
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {
 			err := construct()
-			if !errors.Is(err, domain.ErrHandlerClockRequired) || !strings.Contains(err.Error(), name) {
+			if !errors.Is(err, core.ErrHandlerClockRequired) || !strings.Contains(err.Error(), name) {
 				t.Fatalf("constructing with a nil clock = %v, want ErrHandlerClockRequired naming %s", err, name)
 			}
 		})
@@ -108,14 +108,14 @@ func newAudioRig(now func() time.Time) *audioRig {
 	store := &countingAudioStore{AudioStore: memory.NewAudioStore()}
 	r := chi.NewRouter()
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(r)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, now, &librarytest.Metrics{}), now, handler.AudioURLSettings{}).Routes(r)
+	handler.MustNewStreamHandler(shell.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, shell.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(r)
+	handler.MustNewAudioURLHandler(shell.MustNewAudioURLService(repo, store, now, &librarytest.Metrics{}), now, handler.AudioURLSettings{}).Routes(r)
 	return &audioRig{router: r, store: store, repo: repo}
 }
 
-func (rig *audioRig) seedTracks(t *testing.T, user sharedids.UserId, n int) []*domain.Track {
+func (rig *audioRig) seedTracks(t *testing.T, user sharedids.UserId, n int) []*core.Track {
 	t.Helper()
-	tracks := make([]*domain.Track, 0, n)
+	tracks := make([]*core.Track, 0, n)
 	for i := range n {
 		ref := fmt.Sprintf("audio/%s-%d.opus", user.String(), i)
 		tracks = append(tracks, librarytest.SeedReadyTrack(t, rig.repo, user, fmt.Sprintf("Track %d", i), "Artist", "Album", ref))
@@ -124,7 +124,7 @@ func (rig *audioRig) seedTracks(t *testing.T, user sharedids.UserId, n int) []*d
 	return tracks
 }
 
-func (rig *audioRig) stream(t *testing.T, user sharedids.UserId, track *domain.Track, rangeHdr string) *httptest.ResponseRecorder {
+func (rig *audioRig) stream(t *testing.T, user sharedids.UserId, track *core.Track, rangeHdr string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil)
 	if rangeHdr != "" {
 		req.Header.Set("Range", rangeHdr)
@@ -132,7 +132,7 @@ func (rig *audioRig) stream(t *testing.T, user sharedids.UserId, track *domain.T
 	return sendAs(rig.router, req, user)
 }
 
-func (rig *audioRig) resolve(t *testing.T, user sharedids.UserId, tracks ...*domain.Track) *httptest.ResponseRecorder {
+func (rig *audioRig) resolve(t *testing.T, user sharedids.UserId, tracks ...*core.Track) *httptest.ResponseRecorder {
 	ids := make([]string, 0, len(tracks))
 	for _, t := range tracks {
 		ids = append(ids, `"`+t.ID().UUID().String()+`"`)
@@ -173,14 +173,14 @@ type audioListener struct {
 	user sharedids.UserId
 }
 
-func (l audioListener) mustResolve(what string, batch ...*domain.Track) {
+func (l audioListener) mustResolve(what string, batch ...*core.Track) {
 	l.t.Helper()
 	if rec := l.rig.resolve(l.t, l.user, batch...); rec.Code != http.StatusOK {
 		l.t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
 	}
 }
 
-func (l audioListener) mustStream(what string, track *domain.Track, rangeHdr string) {
+func (l audioListener) mustStream(what string, track *core.Track, rangeHdr string) {
 	l.t.Helper()
 	rec := l.rig.stream(l.t, l.user, track, rangeHdr)
 	if rec.Code != http.StatusOK && rec.Code != http.StatusPartialContent {

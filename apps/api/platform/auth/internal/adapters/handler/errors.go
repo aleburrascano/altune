@@ -1,21 +1,21 @@
 package handler
 
 import (
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/shared/apierror"
 )
 
-var rejectionCodes = map[domain.TokenRejectReason]apierror.Code{
-	domain.ReasonMissing:          apierror.CodeAuthTokenMissing,
-	domain.ReasonMalformed:        apierror.CodeAuthTokenMalformed,
-	domain.ReasonSignatureInvalid: apierror.CodeAuthTokenSignatureInvalid,
-	domain.ReasonExpired:          apierror.CodeAuthTokenExpired,
-	domain.ReasonRevoked:          apierror.CodeAuthTokenRevoked,
-	domain.ReasonClaimMissingEXP:  apierror.CodeAuthTokenClaimMissingEXP,
-	domain.ReasonClaimInvalidISS:  apierror.CodeAuthTokenClaimInvalidISS,
-	domain.ReasonClaimInvalidAUD:  apierror.CodeAuthTokenClaimInvalidAUD,
-	domain.ReasonClaimInvalidSUB:  apierror.CodeAuthTokenClaimInvalidSUB,
-	domain.ReasonClaimInvalidIAT:  apierror.CodeAuthTokenClaimInvalidIAT,
+var rejectionCodes = map[core.TokenRejectReason]apierror.Code{
+	core.ReasonMissing:          apierror.CodeAuthTokenMissing,
+	core.ReasonMalformed:        apierror.CodeAuthTokenMalformed,
+	core.ReasonSignatureInvalid: apierror.CodeAuthTokenSignatureInvalid,
+	core.ReasonExpired:          apierror.CodeAuthTokenExpired,
+	core.ReasonRevoked:          apierror.CodeAuthTokenRevoked,
+	core.ReasonClaimMissingEXP:  apierror.CodeAuthTokenClaimMissingEXP,
+	core.ReasonClaimInvalidISS:  apierror.CodeAuthTokenClaimInvalidISS,
+	core.ReasonClaimInvalidAUD:  apierror.CodeAuthTokenClaimInvalidAUD,
+	core.ReasonClaimInvalidSUB:  apierror.CodeAuthTokenClaimInvalidSUB,
+	core.ReasonClaimInvalidIAT:  apierror.CodeAuthTokenClaimInvalidIAT,
 }
 
 func ErrorCodes() []apierror.Code {
@@ -36,7 +36,7 @@ func ErrorCodes() []apierror.Code {
 	}
 }
 
-func rejectionCode(reason domain.TokenRejectReason) apierror.Code {
+func rejectionCode(reason core.TokenRejectReason) apierror.Code {
 	if code, ok := rejectionCodes[reason]; ok {
 		return code
 	}

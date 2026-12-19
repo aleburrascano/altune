@@ -1,9 +1,9 @@
 package downloadtest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service/pipeline"
+	"altune/api/download/internal/shell/pipeline"
 	"context"
 	"errors"
 	"fmt"
@@ -13,16 +13,16 @@ import (
 )
 
 type AnsweringSource struct {
-	Source   domain.SourceName
-	Found    []domain.AudioCandidate
+	Source   core.SourceName
+	Found    []core.AudioCandidate
 	FindErr  error
 	FetchErr error
 	Stall    bool
 }
 
-func (s *AnsweringSource) Name() domain.SourceName { return s.Source }
+func (s *AnsweringSource) Name() core.SourceName { return s.Source }
 
-func (s *AnsweringSource) Find(ctx context.Context, _ domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s *AnsweringSource) Find(ctx context.Context, _ core.FindRequest) ([]core.AudioCandidate, error) {
 	if s.Stall {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -30,19 +30,19 @@ func (s *AnsweringSource) Find(ctx context.Context, _ domain.FindRequest) ([]dom
 	return s.Found, s.FindErr
 }
 
-func (s *AnsweringSource) Fetch(context.Context, domain.AudioCandidate, string) (domain.FetchedAudio, error) {
+func (s *AnsweringSource) Fetch(context.Context, core.AudioCandidate, string) (core.FetchedAudio, error) {
 	if s.FetchErr != nil {
-		return domain.FetchedAudio{}, s.FetchErr
+		return core.FetchedAudio{}, s.FetchErr
 	}
-	return domain.FetchedAudio{}, errors.New("nothing to fetch")
+	return core.FetchedAudio{}, errors.New("nothing to fetch")
 }
 
 type FreshAudioSource struct{}
 
-func (FreshAudioSource) Name() domain.SourceName { return "new-audio" }
+func (FreshAudioSource) Name() core.SourceName { return "new-audio" }
 
-func (FreshAudioSource) Find(context.Context, domain.FindRequest) ([]domain.AudioCandidate, error) {
-	return []domain.AudioCandidate{Candidate(
+func (FreshAudioSource) Find(context.Context, core.FindRequest) ([]core.AudioCandidate, error) {
+	return []core.AudioCandidate{Candidate(
 		"https://www.youtube.com/watch?v=freshAAAAAA",
 		WithTitle("Blinding Lights"),
 		WithChannel("The Weeknd - Topic"),
@@ -50,9 +50,9 @@ func (FreshAudioSource) Find(context.Context, domain.FindRequest) ([]domain.Audi
 	)}, nil
 }
 
-func (FreshAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
+func (FreshAudioSource) Fetch(_ context.Context, _ core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, writeAudio(path, []byte("new bytes"))
+	return core.FetchedAudio{Path: path}, writeAudio(path, []byte("new bytes"))
 }
 
 type BlockingSource struct {
@@ -65,24 +65,24 @@ func NewBlockingSource() *BlockingSource {
 	return &BlockingSource{FakeAudioSearcher: &FakeAudioSearcher{}, Searching: make(chan struct{})}
 }
 
-func (s *BlockingSource) Find(ctx context.Context, _ domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s *BlockingSource) Find(ctx context.Context, _ core.FindRequest) ([]core.AudioCandidate, error) {
 	s.announce.Do(func() { close(s.Searching) })
 	<-ctx.Done()
 	return nil, errors.New("upstream closed")
 }
 
 type FakeAudioSearcher struct {
-	Results      []domain.AudioCandidate
+	Results      []core.AudioCandidate
 	SearchErr    error
 	DownloadPath string
 	DownloadErr  error
 	Searched     bool
 	DownloadURLs []string
-	Requests     []domain.FindRequest
+	Requests     []core.FindRequest
 	mu           sync.Mutex
 }
 
-func (s *FakeAudioSearcher) Search(_ context.Context, _ string) ([]domain.AudioCandidate, error) {
+func (s *FakeAudioSearcher) Search(_ context.Context, _ string) ([]core.AudioCandidate, error) {
 	s.mu.Lock()
 	s.Searched = true
 	s.mu.Unlock()
@@ -96,38 +96,38 @@ func (s *FakeAudioSearcher) Download(_ context.Context, url, _ string) (string, 
 	return s.DownloadPath, s.DownloadErr
 }
 
-func (s *FakeAudioSearcher) Name() domain.SourceName { return "fake" }
+func (s *FakeAudioSearcher) Name() core.SourceName { return "fake" }
 
-func (s *FakeAudioSearcher) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s *FakeAudioSearcher) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error) {
 	s.mu.Lock()
 	s.Requests = append(s.Requests, req)
 	s.mu.Unlock()
 	return s.Search(ctx, "")
 }
 
-func (s *FakeAudioSearcher) Fetch(ctx context.Context, c domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
+func (s *FakeAudioSearcher) Fetch(ctx context.Context, c core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	path, err := s.Download(ctx, c.URL, outDir)
-	return domain.FetchedAudio{Path: path}, err
+	return core.FetchedAudio{Path: path}, err
 }
 
 type PerURLSource struct {
-	Found   []domain.AudioCandidate
-	Formats map[string]domain.SourceFormat
+	Found   []core.AudioCandidate
+	Formats map[string]core.SourceFormat
 	Broken  map[string]bool
 }
 
-func (PerURLSource) Name() domain.SourceName { return "per-url" }
+func (PerURLSource) Name() core.SourceName { return "per-url" }
 
-func (s PerURLSource) Find(context.Context, domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s PerURLSource) Find(context.Context, core.FindRequest) ([]core.AudioCandidate, error) {
 	return s.Found, nil
 }
 
-func (s PerURLSource) Fetch(_ context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
+func (s PerURLSource) Fetch(_ context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	if s.Broken[candidate.URL] {
-		return domain.FetchedAudio{}, errors.New("fetch failed")
+		return core.FetchedAudio{}, errors.New("fetch failed")
 	}
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path, Format: s.Formats[candidate.URL]}, writeAudio(path, []byte("audio bytes"))
+	return core.FetchedAudio{Path: path, Format: s.Formats[candidate.URL]}, writeAudio(path, []byte("audio bytes"))
 }
 
 func writeAudio(path string, content []byte) error {
@@ -140,12 +140,12 @@ func writeAudio(path string, content []byte) error {
 func FirstTierOutage() *pipeline.SourceRegistry {
 	blocked := &AnsweringSource{
 		Source: "ytmsearch",
-		Found: []domain.AudioCandidate{Candidate(
+		Found: []core.AudioCandidate{Candidate(
 			"https://music.youtube.com/watch?v=artTrackAAA",
 			WithTitle("Blinding Lights"),
-			WithKind(domain.KindArtTrack),
+			WithKind(core.KindArtTrack),
 		)},
-		FetchErr: &domain.SourceUnavailableError{
+		FetchErr: &core.SourceUnavailableError{
 			Source: "ytmsearch",
 			Err:    errors.New("yt-dlp download: HTTP Error 429: Too Many Requests"),
 		},

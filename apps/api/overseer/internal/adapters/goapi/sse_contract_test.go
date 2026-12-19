@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/errtest"
 	"altune/api/shared/timingtest"
 	"bufio"
@@ -23,21 +23,21 @@ func consumeStream(t *testing.T, stream string) (*goapi.Consumer, func()) {
 		_, _ = io.WriteString(w, stream)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := goapi.NewConsumer(srv.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
+	c, err := goapi.NewConsumer(srv.URL, core.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
 	return c, startConsumer(t, c)
 }
 
-func nextEvent(t *testing.T, c *goapi.Consumer) domain.Event {
+func nextEvent(t *testing.T, c *goapi.Consumer) core.Event {
 	t.Helper()
 	select {
 	case ev := <-c.Events():
 		return ev
 	case <-timingtest.After(5 * time.Second):
 		t.Fatal("no event decoded from the stream")
-		return domain.Event{}
+		return core.Event{}
 	}
 }
 

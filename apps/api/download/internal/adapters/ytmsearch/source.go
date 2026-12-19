@@ -1,7 +1,7 @@
 package ytmsearch
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/music"
 	"context"
@@ -10,7 +10,7 @@ import (
 	"math"
 )
 
-const SourceName domain.SourceName = "ytmsearch"
+const SourceName core.SourceName = "ytmsearch"
 
 const topResults = 5
 
@@ -19,7 +19,7 @@ type songSearch interface {
 }
 
 type audioDownloader interface {
-	Download(ctx context.Context, url string, outDir string) (domain.FetchedAudio, error)
+	Download(ctx context.Context, url string, outDir string) (core.FetchedAudio, error)
 }
 
 var _ ports.AudioSource = (*Source)(nil)
@@ -33,9 +33,9 @@ func NewSource(search songSearch, downloader audioDownloader) *Source {
 	return &Source{search: search, downloader: downloader}
 }
 
-func (s *Source) Name() domain.SourceName { return SourceName }
+func (s *Source) Name() core.SourceName { return SourceName }
 
-func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error) {
 	if req.Title == "" || req.Artist == "" {
 		return nil, nil
 	}
@@ -50,22 +50,22 @@ func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.Aud
 	}
 	slog.InfoContext(ctx, "acquisition.ytmsearch_strong_hit",
 		"video_id", hit.VideoID, "title", req.Title, "explicit", hit.Explicit)
-	return []domain.AudioCandidate{CandidateFor(hit)}, nil
+	return []core.AudioCandidate{CandidateFor(hit)}, nil
 }
 
-func CandidateFor(hit Song) domain.AudioCandidate {
-	return domain.AudioCandidate{
+func CandidateFor(hit Song) core.AudioCandidate {
+	return core.AudioCandidate{
 		Title:    hit.Title,
 		Duration: hit.Duration,
-		URL:      domain.YouTubeMusicWatchURL(hit.VideoID),
+		URL:      core.YouTubeMusicWatchURL(hit.VideoID),
 		Explicit: hit.Explicit,
 		Artists:  hit.Artists,
 		Album:    hit.Album,
-		Kind:     domain.KindArtTrack,
+		Kind:     core.KindArtTrack,
 	}
 }
 
-func (s *Source) Fetch(ctx context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
+func (s *Source) Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	r0, err := s.downloader.Download(ctx, candidate.URL, outDir)
 	if err != nil {
 		return r0, fmt.Errorf("download audio: %w", err)
@@ -73,11 +73,11 @@ func (s *Source) Fetch(ctx context.Context, candidate domain.AudioCandidate, out
 	return r0, nil
 }
 
-func strongHit(songs []Song, req domain.FindRequest) (Song, bool) {
+func strongHit(songs []Song, req core.FindRequest) (Song, bool) {
 	var best Song
 	found := false
 	for _, song := range songs[:min(len(songs), topResults)] {
-		if !domain.IsYouTubeVideoID(song.VideoID) || !matches(song, req) {
+		if !core.IsYouTubeVideoID(song.VideoID) || !matches(song, req) {
 			continue
 		}
 		if !found || better(song, best, req) {
@@ -87,9 +87,9 @@ func strongHit(songs []Song, req domain.FindRequest) (Song, bool) {
 	return best, found
 }
 
-func better(song, best Song, req domain.FindRequest) bool {
+func better(song, best Song, req core.FindRequest) bool {
 	if song.Explicit != best.Explicit {
-		return song.Explicit == domain.PrefersExplicit(req.CatalogExplicit)
+		return song.Explicit == core.PrefersExplicit(req.CatalogExplicit)
 	}
 	if onAlbum, bestOnAlbum := onCatalogAlbum(song, req), onCatalogAlbum(best, req); onAlbum != bestOnAlbum {
 		return onAlbum
@@ -97,7 +97,7 @@ func better(song, best Song, req domain.FindRequest) bool {
 	return req.Duration.Known() && lengthGap(song, req.Duration) < lengthGap(best, req.Duration)
 }
 
-func onCatalogAlbum(song Song, req domain.FindRequest) bool {
+func onCatalogAlbum(song Song, req core.FindRequest) bool {
 	return req.Album != "" && music.NormalizeForMatch(song.Album) == music.NormalizeForMatch(req.Album)
 }
 
@@ -105,14 +105,14 @@ func lengthGap(song Song, savedLength music.TrackLength) float64 {
 	return math.Abs(song.Duration.Seconds() - savedLength.Seconds())
 }
 
-func matches(song Song, req domain.FindRequest) bool {
+func matches(song Song, req core.FindRequest) bool {
 	return song.Type == VideoTypeAudioOnly &&
 		comparableTitle(song.Title) == comparableTitle(req.Title) &&
-		domain.Credits(song.Artists, req.Artist)
+		core.Credits(song.Artists, req.Artist)
 }
 
-func CreditsArtist(artists []string, artist string) bool { return domain.Credits(artists, artist) }
+func CreditsArtist(artists []string, artist string) bool { return core.Credits(artists, artist) }
 
 func comparableTitle(title string) string {
-	return music.ExactTitleIdentityKey(domain.CreditBrackets.ReplaceAllString(title, ""))
+	return music.ExactTitleIdentityKey(core.CreditBrackets.ReplaceAllString(title, ""))
 }

@@ -1,7 +1,7 @@
 package spotify_test
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"encoding/json"
 	"errors"
@@ -49,7 +49,7 @@ func TestSpotifyAdapter_GetArtistAlbums(t *testing.T) {
 	defer srv.Close()
 
 	a := newTestSpotifyAdapter(t, srv)
-	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
+	albums, err := a.GetArtistAlbums(t.Context(), core.ProviderSpotify, "artist-1")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums error = %v", err)
 	}
@@ -83,7 +83,7 @@ func TestSpotifyAdapter_GetArtistTopTracks(t *testing.T) {
 	defer srv.Close()
 
 	a := newTestSpotifyAdapter(t, srv)
-	tracks, err := a.GetArtistTopTracks(t.Context(), domain.ProviderSpotify, "artist-1")
+	tracks, err := a.GetArtistTopTracks(t.Context(), core.ProviderSpotify, "artist-1")
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks error = %v", err)
 	}
@@ -113,7 +113,7 @@ func TestSpotifyAdapter_GetAlbumTracks(t *testing.T) {
 	defer srv.Close()
 
 	a := newTestSpotifyAdapter(t, srv)
-	tracks, err := a.GetAlbumTracks(t.Context(), domain.ProviderSpotify, "album-1")
+	tracks, err := a.GetAlbumTracks(t.Context(), core.ProviderSpotify, "album-1")
 	if err != nil {
 		t.Fatalf("GetAlbumTracks error = %v", err)
 	}
@@ -141,7 +141,7 @@ func TestSpotifyAdapter_GetAlbumTracks_namesEveryOtherArtistAsFeatured(t *testin
 	}))
 	defer srv.Close()
 
-	tracks, err := newTestSpotifyAdapter(t, srv).GetAlbumTracks(t.Context(), domain.ProviderSpotify, "album-1")
+	tracks, err := newTestSpotifyAdapter(t, srv).GetAlbumTracks(t.Context(), core.ProviderSpotify, "album-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestSpotifyAdapter_GetAlbumTracks_namesEveryOtherArtistAsFeatured(t *testin
 	}
 
 	feats := tracks[0].Extras.FeaturedArtists
-	if len(feats) != 1 || feats[0].Name != "21 Savage" || feats[0].Role != domain.RoleFeatured {
+	if len(feats) != 1 || feats[0].Name != "21 Savage" || feats[0].Role != core.RoleFeatured {
 		t.Errorf("Rich Flex featured = %+v, want 21 Savage", feats)
 	}
 	if len(tracks[1].Extras.FeaturedArtists) > 0 {
@@ -165,7 +165,7 @@ func TestSpotifyAdapter_Content_surfacesGraphQLError(t *testing.T) {
 	defer srv.Close()
 
 	a := newTestSpotifyAdapter(t, srv)
-	_, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
+	_, err := a.GetArtistAlbums(t.Context(), core.ProviderSpotify, "artist-1")
 	if err == nil || !strings.Contains(err.Error(), "PersistedQueryNotFound") {
 		t.Fatalf("err = %v, want a surfaced GraphQL error", err)
 	}
@@ -179,7 +179,7 @@ func TestSpotifyAdapter_Content_non200ErrorTextPinnedAndNotAnAuthRetry(t *testin
 	defer srv.Close()
 	tokens := serveTokens(t, tokenEndpoints{})
 
-	_, err := newSpotifyAdapterWithTokens(tokens, srv, clock.Now).GetArtistTopTracks(t.Context(), domain.ProviderSpotify, "artist-1")
+	_, err := newSpotifyAdapterWithTokens(tokens, srv, clock.Now).GetArtistTopTracks(t.Context(), core.ProviderSpotify, "artist-1")
 	if err == nil || err.Error() != "http status 429 from api-partner.spotify.com" {
 		t.Fatalf("err = %v, want exactly %q (status gate runs before the GraphQL envelope)", err, "http status 429 from api-partner.spotify.com")
 	}
@@ -243,7 +243,7 @@ func TestSpotifyAdapter_GetArtistAlbums_paginates(t *testing.T) {
 	srv, offsets := twoPageServer(t, page1, page2)
 
 	a := newTestSpotifyAdapter(t, srv)
-	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
+	albums, err := a.GetArtistAlbums(t.Context(), core.ProviderSpotify, "artist-1")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums error = %v", err)
 	}
@@ -271,7 +271,7 @@ func TestSpotifyAdapter_GetAlbumTracks_paginates(t *testing.T) {
 	srv, offsets := twoPageServer(t, page1, page2)
 
 	a := newTestSpotifyAdapter(t, srv)
-	tracks, err := a.GetAlbumTracks(t.Context(), domain.ProviderSpotify, "album-1")
+	tracks, err := a.GetAlbumTracks(t.Context(), core.ProviderSpotify, "album-1")
 	if err != nil {
 		t.Fatalf("GetAlbumTracks error = %v", err)
 	}
@@ -296,8 +296,8 @@ func TestSpotifyAdapter_GetArtistAlbums_laterPageErrorKeepsEarlierPages(t *testi
 	srv := firstPageThenFailingServer(t, page1)
 
 	a := newTestSpotifyAdapter(t, srv)
-	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
-	var partial *domain.PartialResultError
+	albums, err := a.GetArtistAlbums(t.Context(), core.ProviderSpotify, "artist-1")
+	var partial *core.PartialResultError
 	if !errors.As(err, &partial) || partial.Page != 1 {
 		t.Fatalf("expected a PartialResultError for page 1 alongside the earlier pages, got: %v", err)
 	}
@@ -314,8 +314,8 @@ func TestSpotifyAdapter_GetAlbumTracks_laterPageErrorKeepsEarlierPages(t *testin
 	srv := firstPageThenFailingServer(t, page1)
 
 	a := newTestSpotifyAdapter(t, srv)
-	tracks, err := a.GetAlbumTracks(t.Context(), domain.ProviderSpotify, "album-1")
-	var partial *domain.PartialResultError
+	tracks, err := a.GetAlbumTracks(t.Context(), core.ProviderSpotify, "album-1")
+	var partial *core.PartialResultError
 	if !errors.As(err, &partial) || partial.Page != 1 {
 		t.Fatalf("expected a PartialResultError for page 1 alongside the earlier pages, got: %v", err)
 	}
@@ -349,7 +349,7 @@ func TestSpotifyAdapter_GetArtistAlbums_reResolvesSessionOnAuthFailure(t *testin
 	tokens := serveTokens(t, tokenEndpoints{accessToken: grantAccessInTurn(farFutureExpiry, "stale-token", "fresh-access-token")})
 	a := newSpotifyAdapterWithTokens(tokens, srv, clock.Now)
 
-	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
+	albums, err := a.GetArtistAlbums(t.Context(), core.ProviderSpotify, "artist-1")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
@@ -377,7 +377,7 @@ func servePayload(t *testing.T, fixture string) *httptest.Server {
 func TestGetAlbumTracks_PayloadFillsPositionExplicitAndContributors(t *testing.T) {
 	adapter := newTestSpotifyAdapter(t, servePayload(t, "payload_album_tracks_with_featured_artist.json"))
 
-	results, err := adapter.GetAlbumTracks(t.Context(), domain.ProviderSpotify, "41GuZcammIkupMPKH2OJ6I")
+	results, err := adapter.GetAlbumTracks(t.Context(), core.ProviderSpotify, "41GuZcammIkupMPKH2OJ6I")
 	if err != nil || len(results) != 2 {
 		t.Fatalf("GetAlbumTracks = %d results, err %v, want 2", len(results), err)
 	}
@@ -387,17 +387,17 @@ func TestGetAlbumTracks_PayloadFillsPositionExplicitAndContributors(t *testing.T
 		field     string
 		got, want any
 	}{
-		{"sicko position", sicko.TrackPosition, domain.TrackPosition{Disc: 1, Track: 3}},
+		{"sicko position", sicko.TrackPosition, core.TrackPosition{Disc: 1, Track: 3}},
 		{"sicko explicit", sicko.Explicit != nil && *sicko.Explicit, true},
 		{"sicko duration", sicko.Duration.WholeSeconds(), 312},
-		{"sicko contributors", sicko.Contributors, []domain.Contributor{
-			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: domain.ContributorMain},
-			{ProviderID: "3TVXtAsR1Inumwj472S9r4", Name: "Drake", Role: domain.ContributorFeatured},
+		{"sicko contributors", sicko.Contributors, []core.Contributor{
+			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: core.ContributorMain},
+			{ProviderID: "3TVXtAsR1Inumwj472S9r4", Name: "Drake", Role: core.ContributorFeatured},
 		}},
-		{"stargazing position", stargazing.TrackPosition, domain.TrackPosition{Disc: 2, Track: 1}},
+		{"stargazing position", stargazing.TrackPosition, core.TrackPosition{Disc: 2, Track: 1}},
 		{"stargazing explicit", stargazing.Explicit, (*bool)(nil)},
-		{"stargazing contributors", stargazing.Contributors, []domain.Contributor{
-			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: domain.ContributorMain},
+		{"stargazing contributors", stargazing.Contributors, []core.Contributor{
+			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: core.ContributorMain},
 		}},
 		{"sicko extras track_number is unset", reflect.ValueOf(sicko.Extras.TrackNumber).IsZero(), true},
 		{"sicko extras explicit is unset", reflect.ValueOf(sicko.Extras.Explicit).IsZero(), true},
@@ -412,14 +412,14 @@ func TestGetAlbumTracks_PayloadFillsPositionExplicitAndContributors(t *testing.T
 func TestSearch_PayloadFillsTrackAndAlbumContract(t *testing.T) {
 	adapter := newTestSpotifyAdapter(t, servePayload(t, "payload_search_track_and_album.json"))
 
-	results, err := adapter.Search(t.Context(), "sicko mode", map[domain.ResultKind]bool{domain.ResultKindTrack: true, domain.ResultKindAlbum: true})
+	results, err := adapter.Search(t.Context(), "sicko mode", map[core.ResultKind]bool{core.ResultKindTrack: true, core.ResultKindAlbum: true})
 	if err != nil || len(results) != 2 {
 		t.Fatalf("Search = %d results, err %v, want a track and an album", len(results), err)
 	}
 
-	var track, album domain.SearchResult
+	var track, album core.SearchResult
 	for _, r := range results {
-		if r.Kind == domain.ResultKindTrack {
+		if r.Kind == core.ResultKindTrack {
 			track = r
 			continue
 		}
@@ -431,12 +431,12 @@ func TestSearch_PayloadFillsTrackAndAlbumContract(t *testing.T) {
 	}{
 		{"track explicit", track.Explicit != nil && *track.Explicit, true},
 		{"track album", track.Album, "ASTROWORLD"},
-		{"track contributors", track.Contributors, []domain.Contributor{
-			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: domain.ContributorMain},
-			{ProviderID: "3TVXtAsR1Inumwj472S9r4", Name: "Drake", Role: domain.ContributorFeatured},
+		{"track contributors", track.Contributors, []core.Contributor{
+			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: core.ContributorMain},
+			{ProviderID: "3TVXtAsR1Inumwj472S9r4", Name: "Drake", Role: core.ContributorFeatured},
 		}},
 		{"track isrc", track.ISRC, ""},
-		{"album record type", album.RecordType, domain.RecordTypeAlbum},
+		{"album record type", album.RecordType, core.RecordTypeAlbum},
 		{"album year", album.Year, 2018},
 	}
 	for _, c := range checks {

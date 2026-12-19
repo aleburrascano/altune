@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/library/internal/adapters/persistence"
 	"altune/api/library/internal/contracttest"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/library/librarytest"
 	"altune/api/shared/dbtest"
@@ -27,8 +27,8 @@ func (q *cleaningOrphanQueue) RecordOrphanedAudio(ctx context.Context, orphan po
 
 func TestPostgresOrphanedAudioRepo_Contract(t *testing.T) {
 	pool := dbtest.Pool(t)
-	contracttest.OrphanedAudioQueueContract(t, func(t *testing.T) (ports.OrphanedAudioQueue, func(*domain.Track)) {
-		seed := func(track *domain.Track) {
+	contracttest.OrphanedAudioQueueContract(t, func(t *testing.T) (ports.OrphanedAudioQueue, func(*core.Track)) {
+		seed := func(track *core.Track) {
 			t.Helper()
 			cleanupTrack(t.Context(), t, pool, track.ID(), track.UserId())
 			if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(t.Context(), track); err != nil {

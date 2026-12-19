@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
@@ -22,12 +22,12 @@ func TestWire_TrackAddedToLibraryEventCarriesTheTrackResponseShape(t *testing.T)
 	repo := memory.NewTrackRepo()
 	published := &memory.RecordingPlaylistPublisher{}
 	tracks := handler.MustNewTrackHandler(
-		service.MustNewAddTrackService(repo, handler.NewWireEvents(published), &memory.Scheduler{}, clock.Now, ids.Real),
-		service.NewListTracksService(repo),
-		service.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
-		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
-		service.NewSetTrackNumberService(repo),
-		handler.NewFeaturedArtistHandler(service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{}), service.NewListFeaturingService(repo)), clock.Now)
+		shell.MustNewAddTrackService(repo, handler.NewWireEvents(published), &memory.Scheduler{}, clock.Now, ids.Real),
+		shell.NewListTracksService(repo),
+		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
+		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
+		shell.NewSetTrackNumberService(repo),
+		handler.NewFeaturedArtistHandler(shell.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, shell.BackfillSettings{}), shell.NewListFeaturingService(repo)), clock.Now)
 	router := newRouter()
 	router.Route("/tracks", func(r chi.Router) { r.Mount("/", tracks.Routes()) })
 

@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"context"
 	"time"
@@ -32,7 +32,7 @@ FROM library_track_acquisition t
 WHERE t.id = $19
 FOR KEY SHARE OF t`
 
-func (s *PostgresOutcomeStore) Record(ctx context.Context, o domain.AcquisitionOutcome) error {
+func (s *PostgresOutcomeStore) Record(ctx context.Context, o core.AcquisitionOutcome) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 

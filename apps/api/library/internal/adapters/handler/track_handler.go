@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -17,27 +17,27 @@ import (
 )
 
 type TrackHandler struct {
-	addTrack       *service.AddTrackService
-	listTracks     *service.ListTracksService
-	getTrackStatus *service.GetTrackStatusService
-	deleteTrack    *service.DeleteTrackService
-	setTrackNumber *service.SetTrackNumberService
+	addTrack       *shell.AddTrackService
+	listTracks     *shell.ListTracksService
+	getTrackStatus *shell.GetTrackStatusService
+	deleteTrack    *shell.DeleteTrackService
+	setTrackNumber *shell.SetTrackNumberService
 	featuredArtist *FeaturedArtistHandler
 	now            clock.Func
 	writeLimiter   rateLimitMiddleware
 }
 
 func NewTrackHandler(
-	addTrack *service.AddTrackService,
-	listTracks *service.ListTracksService,
-	getTrackStatus *service.GetTrackStatusService,
-	deleteTrack *service.DeleteTrackService,
-	setTrackNumber *service.SetTrackNumberService,
+	addTrack *shell.AddTrackService,
+	listTracks *shell.ListTracksService,
+	getTrackStatus *shell.GetTrackStatusService,
+	deleteTrack *shell.DeleteTrackService,
+	setTrackNumber *shell.SetTrackNumberService,
 	featuredArtist *FeaturedArtistHandler,
 	now clock.Func,
 ) (*TrackHandler, error) {
 	if now == nil {
-		return nil, fmt.Errorf("NewTrackHandler: %w", domain.ErrHandlerClockRequired)
+		return nil, fmt.Errorf("NewTrackHandler: %w", core.ErrHandlerClockRequired)
 	}
 	h := &TrackHandler{
 		addTrack:       addTrack,
@@ -53,11 +53,11 @@ func NewTrackHandler(
 }
 
 func MustNewTrackHandler(
-	addTrack *service.AddTrackService,
-	listTracks *service.ListTracksService,
-	getTrackStatus *service.GetTrackStatusService,
-	deleteTrack *service.DeleteTrackService,
-	setTrackNumber *service.SetTrackNumberService,
+	addTrack *shell.AddTrackService,
+	listTracks *shell.ListTracksService,
+	getTrackStatus *shell.GetTrackStatusService,
+	deleteTrack *shell.DeleteTrackService,
+	setTrackNumber *shell.SetTrackNumberService,
 	featuredArtist *FeaturedArtistHandler,
 	now clock.Func,
 ) *TrackHandler {
@@ -70,7 +70,7 @@ func MustNewTrackHandler(
 
 func (h *TrackHandler) handleSetTrackNumber(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	trackId, ok := httpserver.PathID(w, r, "trackId", domain.ParseTrackId, "invalid track ID")
+	trackId, ok := httpserver.PathID(w, r, "trackId", core.ParseTrackId, "invalid track ID")
 	if !ok {
 		return
 	}
@@ -94,10 +94,10 @@ func (h *TrackHandler) handleSetTrackNumber(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func catalogSourcesFromRequest(sources []CatalogSourceRequest) []domain.CatalogSource {
-	out := make([]domain.CatalogSource, len(sources))
+func catalogSourcesFromRequest(sources []CatalogSourceRequest) []core.CatalogSource {
+	out := make([]core.CatalogSource, len(sources))
 	for i, s := range sources {
-		out[i] = domain.CatalogSource{Provider: s.Provider, ExternalID: s.ExternalID}
+		out[i] = core.CatalogSource{Provider: s.Provider, ExternalID: s.ExternalID}
 	}
 	return out
 }
@@ -139,13 +139,13 @@ func (h *TrackHandler) handleCreateTrack(w http.ResponseWriter, r *http.Request)
 		album = *req.Album
 	}
 
-	duration, err := domain.OptionalTrackLength(req.DurationSeconds)
+	duration, err := core.OptionalTrackLength(req.DurationSeconds)
 	if err != nil {
 		HandleError(w, r, err)
 		return
 	}
 
-	input := service.AddTrackInput{
+	input := shell.AddTrackInput{
 		IdempotencyKey:  httpserver.IdempotencyKey(r),
 		Title:           req.Title,
 		Artist:          req.Artist,
@@ -194,7 +194,7 @@ func (h *TrackHandler) handleCreateTrack(w http.ResponseWriter, r *http.Request)
 func (h *TrackHandler) handleGetTrackStatus(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	trackId, ok := httpserver.PathID(w, r, "trackId", domain.ParseTrackId, "invalid track ID")
+	trackId, ok := httpserver.PathID(w, r, "trackId", core.ParseTrackId, "invalid track ID")
 	if !ok {
 		return
 	}
@@ -223,7 +223,7 @@ func (h *TrackHandler) handleGetTrackStatus(w http.ResponseWriter, r *http.Reque
 func (h *TrackHandler) handleDeleteTrack(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	trackId, ok := httpserver.PathID(w, r, "trackId", domain.ParseTrackId, "invalid track ID")
+	trackId, ok := httpserver.PathID(w, r, "trackId", core.ParseTrackId, "invalid track ID")
 	if !ok {
 		return
 	}

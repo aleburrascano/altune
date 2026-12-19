@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/background"
@@ -18,13 +18,13 @@ import (
 )
 
 type contentHandler struct {
-	albumSvc   *service.GetAlbumTracksService
-	artistSvc  *service.GetArtistContentService
-	relatedSvc *service.GetRelatedTracksService
+	albumSvc   *shell.GetAlbumTracksService
+	artistSvc  *shell.GetArtistContentService
+	relatedSvc *shell.GetRelatedTracksService
 	ownership  *ownershipStamp
 }
 
-func contentFetchToDTO(resp *service.ContentFetchResponse, spelling apierror.Spelling) ContentFetchResponseDTO {
+func contentFetchToDTO(resp *shell.ContentFetchResponse, spelling apierror.Spelling) ContentFetchResponseDTO {
 	items := make([]SearchResultDTO, len(resp.Items))
 	for i, r := range resp.Items {
 		items[i] = searchResultToDTO(r)
@@ -38,20 +38,20 @@ func contentFetchToDTO(resp *service.ContentFetchResponse, spelling apierror.Spe
 	}
 }
 
-func contentFetchFailure(resp *service.ContentFetchResponse) *apierror.CodedError {
+func contentFetchFailure(resp *shell.ContentFetchResponse) *apierror.CodedError {
 	if resp.Unserved {
 		return errContentUnserved
 	}
 	switch resp.Status {
-	case domain.ProviderStatusOK:
+	case core.ProviderStatusOK:
 		return nil
-	case domain.ProviderStatusTimeout:
+	case core.ProviderStatusTimeout:
 		return apierror.NewError(apierror.CodeDiscoveryProviderTimeout, "")
-	case domain.ProviderStatusRateLimited:
+	case core.ProviderStatusRateLimited:
 		return apierror.NewError(apierror.CodeDiscoveryProviderRateLimited, "")
-	case domain.ProviderStatusCircuitOpen:
+	case core.ProviderStatusCircuitOpen:
 		return apierror.NewError(apierror.CodeDiscoveryProviderCircuitOpen, "")
-	case domain.ProviderStatusError, domain.ProviderStatusPending:
+	case core.ProviderStatusError, core.ProviderStatusPending:
 		return apierror.NewError(apierror.CodeDiscoveryProviderError, "")
 	}
 	return apierror.NewError(apierror.CodeDiscoveryProviderError, "")
@@ -71,10 +71,10 @@ func failContentFetch(w http.ResponseWriter, r *http.Request, err error, operati
 func withProvider(
 	w http.ResponseWriter,
 	r *http.Request,
-	call func(ctx context.Context, pn domain.Provider, provider, externalID string),
+	call func(ctx context.Context, pn core.Provider, provider, externalID string),
 ) {
 	provider := httpserver.URLParam(r, "provider")
-	pn, parseErr := domain.ParseSearchProvider(provider)
+	pn, parseErr := core.ParseSearchProvider(provider)
 	if parseErr != nil {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidProvider, "unknown provider"))
 		return
@@ -99,7 +99,7 @@ const (
 
 func (h *contentHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
+		func(ctx context.Context, pn core.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", maxAlbumTracks, maxAlbumTracks)
 			if !ok {
 				return
@@ -117,7 +117,7 @@ func (h *contentHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Reques
 				return
 			}
 
-			resp, err := h.albumSvc.ExecuteRequest(ctx, service.AlbumTracksRequest{
+			resp, err := h.albumSvc.ExecuteRequest(ctx, shell.AlbumTracksRequest{
 				Provider:              pn,
 				ExternalID:            externalID,
 				Title:                 albumTitle,
@@ -143,7 +143,7 @@ func (h *contentHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Reques
 
 func (h *contentHandler) handleRelatedTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
+		func(ctx context.Context, pn core.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", relatedTracksDefaultLimit, relatedTracksMaxLimit)
 			if !ok {
 				return
@@ -159,7 +159,7 @@ func (h *contentHandler) handleRelatedTracks(w http.ResponseWriter, r *http.Requ
 		})
 }
 
-func artistContentFailure(tracks, albums *service.ContentFetchResponse) *apierror.CodedError {
+func artistContentFailure(tracks, albums *shell.ContentFetchResponse) *apierror.CodedError {
 	tracksFailure, albumsFailure := contentFetchFailure(tracks), contentFetchFailure(albums)
 	if tracksFailure == nil || albumsFailure == nil {
 		return nil
@@ -171,16 +171,16 @@ func artistContentFailure(tracks, albums *service.ContentFetchResponse) *apierro
 }
 
 func (h *contentHandler) fetchTopTracksAndAlbums(
-	ctx context.Context, pn domain.Provider, externalID string, known map[domain.Provider]string, tracksLimit, albumsLimit int,
-) (tracksResp, albumsResp *service.ContentFetchResponse, tracksErr, albumsErr error) {
+	ctx context.Context, pn core.Provider, externalID string, known map[core.Provider]string, tracksLimit, albumsLimit int,
+) (tracksResp, albumsResp *shell.ContentFetchResponse, tracksErr, albumsErr error) {
 	g := parallel.New("artist_content.fetch", 2)
 	g.Go(ctx, func() {
-		tracksResp, tracksErr = fetchContentPart(ctx, "artist_content.top_tracks_panic", func() (*service.ContentFetchResponse, error) {
+		tracksResp, tracksErr = fetchContentPart(ctx, "artist_content.top_tracks_panic", func() (*shell.ContentFetchResponse, error) {
 			return h.artistSvc.GetTopTracks(ctx, pn, externalID, known, tracksLimit)
 		})
 	})
 	g.Go(ctx, func() {
-		albumsResp, albumsErr = fetchContentPart(ctx, "artist_content.albums_panic", func() (*service.ContentFetchResponse, error) {
+		albumsResp, albumsErr = fetchContentPart(ctx, "artist_content.albums_panic", func() (*shell.ContentFetchResponse, error) {
 			return h.artistSvc.GetAlbums(ctx, pn, externalID, known, albumsLimit)
 		})
 	})
@@ -189,8 +189,8 @@ func (h *contentHandler) fetchTopTracksAndAlbums(
 }
 
 func fetchContentPart(
-	ctx context.Context, panicEvent string, fetch func() (*service.ContentFetchResponse, error),
-) (resp *service.ContentFetchResponse, err error) {
+	ctx context.Context, panicEvent string, fetch func() (*shell.ContentFetchResponse, error),
+) (resp *shell.ContentFetchResponse, err error) {
 	if panicked := background.SafeRun(ctx, panicEvent, func() { resp, err = fetch() }); panicked != nil {
 		return nil, fmt.Errorf("run background task: %w", panicked)
 	}
@@ -199,7 +199,7 @@ func fetchContentPart(
 
 func (h *contentHandler) handleArtistContent(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
+		func(ctx context.Context, pn core.Provider, provider, externalID string) {
 			known := knownIDsParam(r)
 			tracksLimit, ok := parseLimit(w, r, "tracks_limit", artistContentTracksDefault, artistContentTracksMax)
 			if !ok {
@@ -234,7 +234,7 @@ func (h *contentHandler) handleArtistContent(w http.ResponseWriter, r *http.Requ
 func (h *contentHandler) writeContentFetch(
 	w http.ResponseWriter,
 	r *http.Request,
-	resp *service.ContentFetchResponse,
+	resp *shell.ContentFetchResponse,
 ) {
 	if failure := contentFetchFailure(resp); failure != nil {
 		httpserver.HandleServiceError(w, r, fmt.Errorf("%s content: %w", resp.ProviderName, failure))

@@ -2,47 +2,47 @@ package librarytest
 
 import (
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 )
 
-type TrackSnapshot = domain.TrackSnapshot
+type TrackSnapshot = core.TrackSnapshot
 
-type TrackOption func(*domain.NewTrackInput)
+type TrackOption func(*core.NewTrackInput)
 
 func WithUser(userId ids.UserId) TrackOption {
-	return func(in *domain.NewTrackInput) { in.UserId = userId }
+	return func(in *core.NewTrackInput) { in.UserId = userId }
 }
 
 func WithTitle(title string) TrackOption {
-	return func(in *domain.NewTrackInput) { in.Title = title }
+	return func(in *core.NewTrackInput) { in.Title = title }
 }
 
 func WithArtist(artist string) TrackOption {
-	return func(in *domain.NewTrackInput) { in.Artist = artist }
+	return func(in *core.NewTrackInput) { in.Artist = artist }
 }
 
 func WithAlbum(album string) TrackOption {
-	return func(in *domain.NewTrackInput) { in.Album = album }
+	return func(in *core.NewTrackInput) { in.Album = album }
 }
 
 func WithAlbumArtist(albumArtist string) TrackOption {
-	return func(in *domain.NewTrackInput) { in.AlbumArtist = &albumArtist }
+	return func(in *core.NewTrackInput) { in.AlbumArtist = &albumArtist }
 }
 
 func WithFeatured(names ...string) TrackOption {
-	return func(in *domain.NewTrackInput) {
+	return func(in *core.NewTrackInput) {
 		for _, name := range names {
-			in.FeaturedArtists = append(in.FeaturedArtists, domain.FeaturedArtist{Name: name, Role: domain.RoleFeatured})
+			in.FeaturedArtists = append(in.FeaturedArtists, core.FeaturedArtist{Name: name, Role: core.RoleFeatured})
 		}
 	}
 }
 
-func Track(t memory.TB, opts ...TrackOption) *domain.Track {
+func Track(t memory.TB, opts ...TrackOption) *core.Track {
 	t.Helper()
 	suffix := randomIDs().String()[:8]
-	in := domain.NewTrackInput{
+	in := core.NewTrackInput{
 		UserId: ids.NewUserId(randomIDs()),
 		Title:  "Title-" + suffix,
 		Artist: "Artist-" + suffix,
@@ -51,18 +51,18 @@ func Track(t memory.TB, opts ...TrackOption) *domain.Track {
 	for _, opt := range opts {
 		opt(&in)
 	}
-	track, err := domain.NewTrack(in, clock.Now, randomIDs)
+	track, err := core.NewTrack(in, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("librarytest.Track: %v", err)
 	}
 	return track
 }
 
-func RestoreTrack(s TrackSnapshot) *domain.Track { return domain.RestoreTrack(s) }
+func RestoreTrack(s TrackSnapshot) *core.Track { return core.RestoreTrack(s) }
 
-func AmendTrack(track *domain.Track, change func(*TrackSnapshot)) *domain.Track {
+func AmendTrack(track *core.Track, change func(*TrackSnapshot)) *core.Track {
 	snapshot := track.Snapshot()
 	change(&snapshot)
-	*track = *domain.RestoreTrack(snapshot)
+	*track = *core.RestoreTrack(snapshot)
 	return track
 }

@@ -2,7 +2,7 @@ package telemetry
 
 import (
 	"altune/api/platform/outbound"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/telemetry"
 	"errors"
 	"net/http"
@@ -10,18 +10,18 @@ import (
 )
 
 const (
-	providerDeezer      = string(domain.ProviderDeezer)
-	providerSpotify     = string(domain.ProviderSpotify)
-	providerSoundCloud  = string(domain.ProviderSoundCloud)
-	providerAppleMusic  = string(domain.ProviderAppleMusic)
-	providerITunes      = string(domain.ProviderITunes)
+	providerDeezer      = string(core.ProviderDeezer)
+	providerSpotify     = string(core.ProviderSpotify)
+	providerSoundCloud  = string(core.ProviderSoundCloud)
+	providerAppleMusic  = string(core.ProviderAppleMusic)
+	providerITunes      = string(core.ProviderITunes)
 	providerAmazonMusic = "amazonmusic"
-	providerYouTube     = string(domain.ProviderYouTube)
-	providerMusicBrainz = string(domain.ProviderMusicBrainz)
-	providerDiscogs     = string(domain.ProviderDiscogs)
-	providerGenius      = string(domain.ProviderGenius)
-	providerTheAudioDB  = string(domain.ProviderTheAudioDB)
-	providerFanart      = string(domain.ProviderFanart)
+	providerYouTube     = string(core.ProviderYouTube)
+	providerMusicBrainz = string(core.ProviderMusicBrainz)
+	providerDiscogs     = string(core.ProviderDiscogs)
+	providerGenius      = string(core.ProviderGenius)
+	providerTheAudioDB  = string(core.ProviderTheAudioDB)
+	providerFanart      = string(core.ProviderFanart)
 	providerSheets      = "sheets"
 	providerOther       = "other"
 )
@@ -125,7 +125,7 @@ func (t *CountingTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		base = outbound.DefaultTransport()
 	}
 	resp, err := base.RoundTrip(req)
-	if errors.Is(err, domain.ErrProviderRateLimitQueueTimeout) {
+	if errors.Is(err, core.ErrProviderRateLimitQueueTimeout) {
 		return resp, err
 	}
 	t.counters[providerForHost(hostOf(req))][outcomeFor(resp, err)].Add(1)

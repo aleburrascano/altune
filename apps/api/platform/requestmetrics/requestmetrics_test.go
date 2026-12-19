@@ -2,7 +2,7 @@ package requestmetrics_test
 
 import (
 	"altune/api/platform/requestmetrics"
-	"altune/api/platform/requestmetrics/internal/service"
+	"altune/api/platform/requestmetrics/internal/shell"
 	"testing"
 	"time"
 )
@@ -45,7 +45,7 @@ func TestSnapshot_TalliesStatusClassesPerRoute(t *testing.T) {
 	latency.Observe(route, time.Millisecond, 502)
 
 	got := latency.Snapshot().Routes[route].Status
-	if got != (service.StatusClasses{Count2xx: 1, Count4xx: 1, Count5xx: 1}) {
+	if got != (shell.StatusClasses{Count2xx: 1, Count4xx: 1, Count5xx: 1}) {
 		t.Errorf("status classes = %+v, want one each of 2xx, 4xx and 5xx", got)
 	}
 }

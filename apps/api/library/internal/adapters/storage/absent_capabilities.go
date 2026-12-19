@@ -1,7 +1,7 @@
 package storage
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"context"
 	"time"
@@ -17,11 +17,11 @@ type NoAudioLinks struct{}
 func (NoAudioLinks) SignsLinks() bool { return false }
 
 func (NoAudioLinks) PresignGet(context.Context, string, time.Duration) (string, error) {
-	return "", domain.ErrAudioLinksUnsupported
+	return "", core.ErrAudioLinksUnsupported
 }
 
 type NoAgeListing struct{}
 
 func (NoAgeListing) ListWithAge(context.Context, string) ([]ports.ObjectAge, error) {
-	return nil, domain.ErrAgeListingUnsupported
+	return nil, core.ErrAgeListingUnsupported
 }

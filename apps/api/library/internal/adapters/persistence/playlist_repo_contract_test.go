@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/library/internal/adapters/persistence"
 	"altune/api/library/internal/contracttest"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -20,12 +20,12 @@ type cleaningPlaylistRepo struct {
 	pool *pgxpool.Pool
 }
 
-func (r *cleaningPlaylistRepo) Create(ctx context.Context, playlist *domain.Playlist) error {
+func (r *cleaningPlaylistRepo) Create(ctx context.Context, playlist *core.Playlist) error {
 	cleanupPlaylist(ctx, r.t, r.pool, playlist.ID, playlist.UserId)
 	return errtest.Surface(r.PostgresPlaylistRepository.Create(ctx, playlist))
 }
 
-func (r *cleaningPlaylistRepo) SeedTrack(t *testing.T, userId ids.UserId) domain.TrackId {
+func (r *cleaningPlaylistRepo) SeedTrack(t *testing.T, userId ids.UserId) core.TrackId {
 	return seedTrackForDB(t.Context(), t, r.pool, userId)
 }
 

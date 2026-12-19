@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -20,17 +20,17 @@ var _ ports.QueueStateRepository = (*QueueStateRepo)(nil)
 type QueueStateRepo struct {
 	mu     sync.Mutex
 	now    clock.Func
-	states map[uuid.UUID]*domain.QueueState
+	states map[uuid.UUID]*core.QueueState
 	erased map[uuid.UUID]time.Time
 }
 
 const erasureSaveGrace = 3 * time.Second
 
 func NewQueueStateRepo(now clock.Func) *QueueStateRepo {
-	return &QueueStateRepo{now: now, states: map[uuid.UUID]*domain.QueueState{}, erased: map[uuid.UUID]time.Time{}}
+	return &QueueStateRepo{now: now, states: map[uuid.UUID]*core.QueueState{}, erased: map[uuid.UUID]time.Time{}}
 }
 
-func (r *QueueStateRepo) Seed(state *domain.QueueState) {
+func (r *QueueStateRepo) Seed(state *core.QueueState) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	copied := *state
@@ -53,24 +53,24 @@ func (r *QueueStateRepo) UserIds() []ids.UserId {
 	return owners
 }
 
-func (r *QueueStateRepo) Upsert(_ context.Context, state *domain.QueueState) error {
+func (r *QueueStateRepo) Upsert(_ context.Context, state *core.QueueState) error {
 	if err := state.Validate(); err != nil {
 		return fmt.Errorf("refuse invalid queue state: %w", err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if stored, ok := r.states[state.UserId.UUID()]; ok && stored.UpdatedAt.After(state.UpdatedAt) {
-		return domain.ErrStaleQueueWrite
+		return core.ErrStaleQueueWrite
 	}
 	if erasedAt, ok := r.erased[state.UserId.UUID()]; ok && !erasedAt.Add(erasureSaveGrace).Before(state.UpdatedAt) {
-		return domain.ErrStaleQueueWrite
+		return core.ErrStaleQueueWrite
 	}
 	copied := *state
 	r.states[state.UserId.UUID()] = &copied
 	return nil
 }
 
-func (r *QueueStateRepo) UpdatePosition(_ context.Context, position *domain.QueuePosition) error {
+func (r *QueueStateRepo) UpdatePosition(_ context.Context, position *core.QueuePosition) error {
 	if err := position.Validate(); err != nil {
 		return fmt.Errorf("refuse invalid queue position: %w", err)
 	}
@@ -78,10 +78,10 @@ func (r *QueueStateRepo) UpdatePosition(_ context.Context, position *domain.Queu
 	defer r.mu.Unlock()
 	stored := r.states[position.UserId.UUID()]
 	if stored == nil || position.CurrentIdx >= len(stored.TrackIds) || stored.TrackIds[position.CurrentIdx] != position.CurrentTrackId {
-		return domain.ErrQueuePositionMismatch
+		return core.ErrQueuePositionMismatch
 	}
 	if stored.UpdatedAt.After(position.UpdatedAt) {
-		return domain.ErrStaleQueueWrite
+		return core.ErrStaleQueueWrite
 	}
 	next := *stored
 	next.CurrentIdx = position.CurrentIdx
@@ -91,12 +91,12 @@ func (r *QueueStateRepo) UpdatePosition(_ context.Context, position *domain.Queu
 	return nil
 }
 
-func (r *QueueStateRepo) GetForUser(_ context.Context, userId ids.UserId) (*domain.QueueState, error) {
+func (r *QueueStateRepo) GetForUser(_ context.Context, userId ids.UserId) (*core.QueueState, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	state, ok := r.states[userId.UUID()]
 	if !ok {
-		return nil, domain.ErrQueueStateNotFound
+		return nil, core.ErrQueueStateNotFound
 	}
 	copied := *state
 	return &copied, nil

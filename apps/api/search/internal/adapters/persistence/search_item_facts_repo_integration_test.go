@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
@@ -13,25 +13,25 @@ import (
 
 const overlapRounds = 25
 
-func factRef(round, item int) domain.SourceRef {
-	return domain.SourceRef{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(fmt.Sprintf("overlap-%d-%d", round, item)), Kind: domain.ResultKindTrack}
+func factRef(round, item int) core.SourceRef {
+	return core.SourceRef{Provider: core.ProviderDeezer, ExternalID: core.ProviderExternalID(fmt.Sprintf("overlap-%d-%d", round, item)), Kind: core.ResultKindTrack}
 }
 
-func factObservations(round, items, salt int) []domain.Observation {
-	out := make([]domain.Observation, 0, items)
+func factObservations(round, items, salt int) []core.Observation {
+	out := make([]core.Observation, 0, items)
 	for i := range items {
 		isrc := fmt.Sprintf("USRC1%07d", salt*1_000_000+round*1_000+i)
-		out = append(out, domain.Observation{Ref: factRef(round, i), Origin: domain.FactOriginListing, Facts: domain.ItemFacts{ISRCs: []string{isrc}}})
+		out = append(out, core.Observation{Ref: factRef(round, i), Origin: core.FactOriginListing, Facts: core.ItemFacts{ISRCs: []string{isrc}}})
 	}
 	return out
 }
 
-func observeTogether(t *testing.T, repo *persistence.PostgresFactsRepository, first, second []domain.Observation) {
+func observeTogether(t *testing.T, repo *persistence.PostgresFactsRepository, first, second []core.Observation) {
 	t.Helper()
 	start := make(chan struct{})
 	errs := make([]error, 2)
 	group := timingtest.NewGroup(t)
-	for i, batch := range [][]domain.Observation{first, second} {
+	for i, batch := range [][]core.Observation{first, second} {
 		group.Go(t.Context(), func() {
 			<-start
 			errs[i] = repo.Observe(t.Context(), batch)
@@ -68,7 +68,7 @@ func TestPostgresFactsRepository_TwoOverlappingObservesInOppositeOrdersNeitherDe
 		observeTogether(t, repo, forward, backward)
 	}
 
-	got, err := repo.FactsFor(t.Context(), []domain.SourceRef{factRef(0, 0), factRef(overlapRounds-1, 39)})
+	got, err := repo.FactsFor(t.Context(), []core.SourceRef{factRef(0, 0), factRef(overlapRounds-1, 39)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,16 +87,16 @@ func TestPostgresFactsRepository_RecordingsOfISRCs_ReadsOnlyMusicBrainzTrackReco
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	observe := func(provider domain.Provider, id, isrc string) domain.Observation {
-		return domain.Observation{
-			Ref:    domain.SourceRef{Provider: provider, ExternalID: domain.ProviderExternalID(id), Kind: domain.ResultKindTrack},
-			Origin: domain.FactOriginDetail, Facts: domain.ItemFacts{ISRCs: []string{isrc}},
+	observe := func(provider core.Provider, id, isrc string) core.Observation {
+		return core.Observation{
+			Ref:    core.SourceRef{Provider: provider, ExternalID: core.ProviderExternalID(id), Kind: core.ResultKindTrack},
+			Origin: core.FactOriginDetail, Facts: core.ItemFacts{ISRCs: []string{isrc}},
 		}
 	}
-	err := repo.Observe(ctx, []domain.Observation{
-		observe(domain.ProviderMusicBrainz, "recording-a", "USRC17000001"),
-		observe(domain.ProviderMusicBrainz, "recording-b", "USRC17000002"),
-		observe(domain.ProviderDeezer, "recording-deezer", "USRC17000001"),
+	err := repo.Observe(ctx, []core.Observation{
+		observe(core.ProviderMusicBrainz, "recording-a", "USRC17000001"),
+		observe(core.ProviderMusicBrainz, "recording-b", "USRC17000002"),
+		observe(core.ProviderDeezer, "recording-deezer", "USRC17000001"),
 	})
 	if err != nil {
 		t.Fatalf("Observe: %v", err)
@@ -121,7 +121,7 @@ func TestPostgresFactsRepository_TwoOverlappingObservesOfDifferentValuesLeaveOne
 	repo := persistence.NewPostgresFactsRepository(dbtest.Pool(t), clock.Now)
 	wipeFacts(t, repo)
 	const items = 20
-	refs := make([]domain.SourceRef, 0, overlapRounds*items)
+	refs := make([]core.SourceRef, 0, overlapRounds*items)
 	for round := range overlapRounds {
 		for i := range items {
 			refs = append(refs, factRef(round, i))

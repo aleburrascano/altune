@@ -2,8 +2,8 @@ package persistence_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/persistence"
-	"altune/api/platform/monitoring/internal/domain"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/core"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
 	"crypto/sha1"
@@ -25,16 +25,16 @@ const (
 
 var burstNow = time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
 
-func burstSpecs(t *testing.T) []domain.SLOSpec {
+func burstSpecs(t *testing.T) []core.SLOSpec {
 	t.Helper()
-	graces := map[domain.SLOQueryID]int{}
-	for _, q := range domain.SLOQueries() {
+	graces := map[core.SLOQueryID]int{}
+	for _, q := range core.SLOQueries() {
 		graces[q.ID] = q.GraceMillis
 	}
 	seen := map[string]bool{}
-	var specs []domain.SLOSpec
-	for _, spec := range domain.SLOSpecs() {
-		if !domain.IsHeadline(spec) || spec.Shape == domain.SLOShapeRoute || seen[spec.Feature] || time.Duration(graces[spec.Query])*time.Millisecond > maxBurstLag {
+	var specs []core.SLOSpec
+	for _, spec := range core.SLOSpecs() {
+		if !core.IsHeadline(spec) || spec.Shape == core.SLOShapeRoute || seen[spec.Feature] || time.Duration(graces[spec.Query])*time.Millisecond > maxBurstLag {
 			continue
 		}
 		seen[spec.Feature] = true
@@ -116,16 +116,16 @@ func readSLODays(t *testing.T, pool *pgxpool.Pool, slo string) map[string][2]int
 	return days
 }
 
-func burstRig(t *testing.T) (pool *pgxpool.Pool, specs []domain.SLOSpec, clk *clocktest.Manual, eval *service.SLOEvaluator) {
+func burstRig(t *testing.T) (pool *pgxpool.Pool, specs []core.SLOSpec, clk *clocktest.Manual, eval *shell.SLOEvaluator) {
 	t.Helper()
 	dbtest.RequireIntegration(t)
 	pool = dbtest.Pool(t)
 	specs = burstSpecs(t)
 	clearBurst(t, pool)
 	clk = clocktest.NewManual(burstNow)
-	eval, err := service.NewSLOEvaluator(service.SLOEvalDeps{
+	eval, err := shell.NewSLOEvaluator(shell.SLOEvalDeps{
 		Store: persistence.NewPostgresSLOStore(pool), Clock: clk.Func(), Specs: specs,
-		Queries: domain.SLOQueries(), Alerts: domain.SLOAlerts(),
+		Queries: core.SLOQueries(), Alerts: core.SLOAlerts(),
 	})
 	if err != nil {
 		t.Fatalf("NewSLOEvaluator: %v", err)

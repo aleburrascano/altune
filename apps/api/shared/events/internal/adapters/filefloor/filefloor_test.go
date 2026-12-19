@@ -2,7 +2,7 @@ package filefloor_test
 
 import (
 	"altune/api/shared/events/internal/adapters/filefloor"
-	"altune/api/shared/events/internal/service/idfloor"
+	"altune/api/shared/events/internal/shell/idfloor"
 	"errors"
 	"os"
 	"path/filepath"

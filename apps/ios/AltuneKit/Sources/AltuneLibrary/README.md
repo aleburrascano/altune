@@ -18,7 +18,7 @@ The order of every list is the `sort` the server was asked for (`recent`, `az`, 
 - A create always sends an `Idempotency-Key`. `PlaylistsModel` keeps the key of a create that has not succeeded, so the same name sent again after a lost answer makes no second playlist; a different name gets a new key, and a success retires the key. The OpenAPI spec declares the header on `POST /v1/playlists`, so the generated client sends it.
 - One playlist change runs at a time; a second one sends nothing and says `busy`.
 
-A playlist name is limited to 100 bytes of UTF-8, not 100 characters: the server counts bytes (`validatePlaylistName` in `apps/api/library/internal/domain/playlist.go`), so `PlaylistRules.checkName` does too, and says that accented, non-Latin and emoji characters count as 2 to 4 each.
+A playlist name is limited to 100 bytes of UTF-8, not 100 characters: the server counts bytes (`validatePlaylistName` in `apps/api/library/internal/core/playlist.go`), so `PlaylistRules.checkName` does too, and says that accented, non-Latin and emoji characters count as 2 to 4 each.
 
 ## Playing
 

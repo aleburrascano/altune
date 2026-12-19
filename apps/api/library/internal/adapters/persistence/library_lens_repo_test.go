@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func seedLibraryTrack(t *testing.T, repo *persistence.PostgresCatalogTrackRepository, userId ids.UserId, spec libraryTrackSpec) *domain.Track {
+func seedLibraryTrack(t *testing.T, repo *persistence.PostgresCatalogTrackRepository, userId ids.UserId, spec libraryTrackSpec) *core.Track {
 	t.Helper()
 	track := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle(spec.title), librarytest.WithArtist(spec.artist), librarytest.WithAlbum(spec.album))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
@@ -41,7 +41,7 @@ type libraryTrackSpec struct {
 	addedAt     time.Time
 }
 
-func titlesOf(ts []*domain.Track) []string {
+func titlesOf(ts []*core.Track) []string {
 	out := make([]string, len(ts))
 	for i, tr := range ts {
 		out[i] = tr.Title()
@@ -49,7 +49,7 @@ func titlesOf(ts []*domain.Track) []string {
 	return out
 }
 
-func assertOrder(t *testing.T, sort domain.LibrarySort, got, want []string) {
+func assertOrder(t *testing.T, sort core.LibrarySort, got, want []string) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("sort=%s len = %d %v, want %d %v", sort, len(got), got, len(want), want)
@@ -86,15 +86,15 @@ func TestPostgresTrackRepo_ListFilteredForUser_SortOrder(t *testing.T) {
 	})
 
 	cases := []struct {
-		sort domain.LibrarySort
+		sort core.LibrarySort
 		want []string
 	}{
-		{domain.SortAlphabetical, []string{"Alpha", "bravo", "Charlie"}},
-		{domain.SortRecent, []string{"Charlie", "bravo", "Alpha"}},
-		{domain.SortYear, []string{"bravo", "Alpha", "Charlie"}},
+		{core.SortAlphabetical, []string{"Alpha", "bravo", "Charlie"}},
+		{core.SortRecent, []string{"Charlie", "bravo", "Alpha"}},
+		{core.SortYear, []string{"bravo", "Alpha", "Charlie"}},
 	}
 	for _, c := range cases {
-		got, total, err := repo.ListFilteredForUser(ctx, userId, domain.LibraryQuery{Sort: c.sort, Limit: 100})
+		got, total, err := repo.ListFilteredForUser(ctx, userId, core.LibraryQuery{Sort: c.sort, Limit: 100})
 		if err != nil {
 			t.Fatalf("ListFilteredForUser(sort=%s): %v", c.sort, err)
 		}
@@ -141,8 +141,8 @@ func TestPostgresTrackRepo_ListFilteredForUser_IlikeMatching(t *testing.T) {
 		{"no match", "nonexistent", []string{}},
 	}
 	for _, c := range cases {
-		got, total, err := repo.ListFilteredForUser(ctx, userId, domain.LibraryQuery{
-			Search: c.search, Sort: domain.SortRecent, Limit: 100,
+		got, total, err := repo.ListFilteredForUser(ctx, userId, core.LibraryQuery{
+			Search: c.search, Sort: core.SortRecent, Limit: 100,
 		})
 		if err != nil {
 			t.Fatalf("%s: ListFilteredForUser: %v", c.name, err)
@@ -204,27 +204,27 @@ func TestPostgresTrackRepo_ListFilteredForUser_IdentityKeys(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		query domain.LibraryQuery
+		query core.LibraryQuery
 		want  []string
 	}{
 		{
 			name:  "album and its artist, spelled any way",
-			query: domain.LibraryQuery{AlbumKey: music.AlbumIdentityKey("rumours", "fleetwood mac")},
+			query: core.LibraryQuery{AlbumKey: music.AlbumIdentityKey("rumours", "fleetwood mac")},
 			want:  []string{"Gold Dust Woman", "Dreams"},
 		},
 		{
 			name:  "album with no artist wanted",
-			query: domain.LibraryQuery{AlbumKey: music.AlbumIdentityKey("Rumours", "")},
+			query: core.LibraryQuery{AlbumKey: music.AlbumIdentityKey("Rumours", "")},
 			want:  []string{"Rumours", "Gold Dust Woman", "Dreams"},
 		},
 		{
 			name:  "artist spelled without the accent",
-			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("BEYONCE")},
+			query: core.LibraryQuery{ArtistKey: music.ArtistIdentityKey("BEYONCE")},
 			want:  []string{"Halo"},
 		},
 		{
 			name: "artist and album together",
-			query: domain.LibraryQuery{
+			query: core.LibraryQuery{
 				ArtistKey: music.ArtistIdentityKey("Fleetwood Mac"),
 				AlbumKey:  music.AlbumIdentityKey("Rumours", ""),
 			},
@@ -232,27 +232,27 @@ func TestPostgresTrackRepo_ListFilteredForUser_IdentityKeys(t *testing.T) {
 		},
 		{
 			name:  "the key and the search term both apply",
-			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("Fleetwood Mac"), Search: "dreams"},
+			query: core.LibraryQuery{ArtistKey: music.ArtistIdentityKey("Fleetwood Mac"), Search: "dreams"},
 			want:  []string{"Dreams"},
 		},
 		{
 			name:  "an album whose title is only a symbol",
-			query: domain.LibraryQuery{AlbumKey: music.AlbumIdentityKey("÷", "Ed Sheeran")},
+			query: core.LibraryQuery{AlbumKey: music.AlbumIdentityKey("÷", "Ed Sheeran")},
 			want:  []string{"Perfect"},
 		},
 		{
 			name:  "an artist an unrelated symbol-only key does not match",
-			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("!!!")},
+			query: core.LibraryQuery{ArtistKey: music.ArtistIdentityKey("!!!")},
 			want:  []string{},
 		},
 		{
 			name:  "an artist the user has no tracks of",
-			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("Nobody")},
+			query: core.LibraryQuery{ArtistKey: music.ArtistIdentityKey("Nobody")},
 			want:  []string{},
 		},
 	}
 	for _, c := range cases {
-		c.query.Sort = domain.SortRecent
+		c.query.Sort = core.SortRecent
 		c.query.Limit = 100
 		got, total, err := repo.ListFilteredForUser(ctx, userId, c.query)
 		if err != nil {
@@ -261,7 +261,7 @@ func TestPostgresTrackRepo_ListFilteredForUser_IdentityKeys(t *testing.T) {
 		if total != len(c.want) {
 			t.Errorf("%s: total = %d, want %d", c.name, total, len(c.want))
 		}
-		assertOrder(t, domain.SortRecent, titlesOf(got), c.want)
+		assertOrder(t, core.SortRecent, titlesOf(got), c.want)
 	}
 }
 
@@ -281,16 +281,16 @@ func TestPostgresTrackRepo_ListAlbumsForUser_ArtistKey(t *testing.T) {
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{title: "b", artist: "Beyoncé", album: "Mix", albumArtist: &various, addedAt: base.Add(-2 * time.Hour)})
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{title: "c", artist: "Other", album: "Elsewhere", addedAt: base.Add(-1 * time.Hour)})
 
-	got, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{
-		ArtistKey: music.ArtistIdentityKey("BEYONCE"), Sort: domain.SortRecent, Limit: 100,
+	got, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{
+		ArtistKey: music.ArtistIdentityKey("BEYONCE"), Sort: core.SortRecent, Limit: 100,
 	})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser: %v", err)
 	}
-	assertOrder(t, domain.SortRecent, albumsOf(got), []string{"Lemonade"})
+	assertOrder(t, core.SortRecent, albumsOf(got), []string{"Lemonade"})
 
-	none, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{
-		ArtistKey: music.ArtistIdentityKey("Nobody"), Sort: domain.SortRecent, Limit: 100,
+	none, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{
+		ArtistKey: music.ArtistIdentityKey("Nobody"), Sort: core.SortRecent, Limit: 100,
 	})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser: %v", err)
@@ -300,7 +300,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_ArtistKey(t *testing.T) {
 	}
 }
 
-func albumsOf(gs []domain.AlbumGroup) []string {
+func albumsOf(gs []core.AlbumGroup) []string {
 	out := make([]string, len(gs))
 	for i, g := range gs {
 		out[i] = g.Album
@@ -333,15 +333,15 @@ func TestPostgresTrackRepo_ListAlbumsForUser_SortOrder(t *testing.T) {
 	})
 
 	cases := []struct {
-		sort domain.LibrarySort
+		sort core.LibrarySort
 		want []string
 	}{
-		{domain.SortAlphabetical, []string{"Avenue", "Melody", "Zephyr"}},
-		{domain.SortYear, []string{"Zephyr", "Avenue", "Melody"}},
-		{domain.SortRecent, []string{"Zephyr", "Melody", "Avenue"}},
+		{core.SortAlphabetical, []string{"Avenue", "Melody", "Zephyr"}},
+		{core.SortYear, []string{"Zephyr", "Avenue", "Melody"}},
+		{core.SortRecent, []string{"Zephyr", "Melody", "Avenue"}},
 	}
 	for _, c := range cases {
-		got, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Sort: c.sort})
+		got, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Sort: c.sort})
 		if err != nil {
 			t.Fatalf("ListAlbumsForUser(sort=%s): %v", c.sort, err)
 		}
@@ -370,7 +370,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_RespectsLimit(t *testing.T) {
 		title: "l3", artist: "Cal", album: "Album Three", addedAt: base.Add(-1 * time.Hour),
 	})
 
-	got, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Sort: domain.SortRecent, Limit: 1})
+	got, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Sort: core.SortRecent, Limit: 1})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser(Limit:1): %v", err)
 	}
@@ -381,7 +381,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_RespectsLimit(t *testing.T) {
 		t.Errorf("Limit:1 sort=recent = %q, want Album Three", got[0].Album)
 	}
 
-	page2, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Sort: domain.SortRecent, Limit: 1, Offset: 1})
+	page2, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Sort: core.SortRecent, Limit: 1, Offset: 1})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser(Limit:1,Offset:1): %v", err)
 	}
@@ -411,7 +411,7 @@ func TestPostgresTrackRepo_ListArtistsForUser_RespectsLimit(t *testing.T) {
 		title: "r3", artist: "Cal", album: "a3", addedAt: base.Add(-1 * time.Hour),
 	})
 
-	got, err := repo.ListArtistsForUser(ctx, userId, domain.LibraryQuery{Sort: domain.SortRecent, Limit: 1})
+	got, err := repo.ListArtistsForUser(ctx, userId, core.LibraryQuery{Sort: core.SortRecent, Limit: 1})
 	if err != nil {
 		t.Fatalf("ListArtistsForUser(Limit:1): %v", err)
 	}
@@ -440,7 +440,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_IlikeMatching(t *testing.T) {
 		albumArtist: new("Various Composers"), addedAt: base.Add(-1 * time.Hour),
 	})
 
-	byArtist, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Search: "solo"})
+	byArtist, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Search: "solo"})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser(artist search): %v", err)
 	}
@@ -448,7 +448,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_IlikeMatching(t *testing.T) {
 		t.Fatalf("artist search got %v, want [Blue Skies]", albumsOf(byArtist))
 	}
 
-	byAlbumArtist, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Search: "composers"})
+	byAlbumArtist, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Search: "composers"})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser(album_artist search): %v", err)
 	}
@@ -456,7 +456,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_IlikeMatching(t *testing.T) {
 		t.Fatalf("album_artist search got %v, want [Compiled]", albumsOf(byAlbumArtist))
 	}
 
-	byAlbum, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Search: "BLUE"})
+	byAlbum, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Search: "BLUE"})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser(album search): %v", err)
 	}
@@ -485,7 +485,7 @@ func TestPostgresTrackRepo_LibraryGrouping_CoalescesCanonicalVariants(t *testing
 		addedAt: base.Add(-1 * time.Hour),
 	})
 
-	albums, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Sort: domain.SortRecent})
+	albums, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Sort: core.SortRecent})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser: %v", err)
 	}
@@ -496,7 +496,7 @@ func TestPostgresTrackRepo_LibraryGrouping_CoalescesCanonicalVariants(t *testing
 		t.Errorf("album track_count = %d, want 2", albums[0].TrackCount)
 	}
 
-	artists, err := repo.ListArtistsForUser(ctx, userId, domain.LibraryQuery{Sort: domain.SortRecent})
+	artists, err := repo.ListArtistsForUser(ctx, userId, core.LibraryQuery{Sort: core.SortRecent})
 	if err != nil {
 		t.Fatalf("ListArtistsForUser: %v", err)
 	}
@@ -508,7 +508,7 @@ func TestPostgresTrackRepo_LibraryGrouping_CoalescesCanonicalVariants(t *testing
 	}
 }
 
-func artistsOf(gs []domain.ArtistGroup) []string {
+func artistsOf(gs []core.ArtistGroup) []string {
 	out := make([]string, len(gs))
 	for i, g := range gs {
 		out[i] = g.Artist
@@ -541,14 +541,14 @@ func TestPostgresTrackRepo_ListArtistsForUser_SortOrder(t *testing.T) {
 	})
 
 	cases := []struct {
-		sort domain.LibrarySort
+		sort core.LibrarySort
 		want []string
 	}{
-		{domain.SortAlphabetical, []string{"Alpha Artist", "Mid Artist", "Zeta Artist"}},
-		{domain.SortRecent, []string{"Zeta Artist", "Mid Artist", "Alpha Artist"}},
+		{core.SortAlphabetical, []string{"Alpha Artist", "Mid Artist", "Zeta Artist"}},
+		{core.SortRecent, []string{"Zeta Artist", "Mid Artist", "Alpha Artist"}},
 	}
 	for _, c := range cases {
-		got, err := repo.ListArtistsForUser(ctx, userId, domain.LibraryQuery{Sort: c.sort})
+		got, err := repo.ListArtistsForUser(ctx, userId, core.LibraryQuery{Sort: c.sort})
 		if err != nil {
 			t.Fatalf("ListArtistsForUser(sort=%s): %v", c.sort, err)
 		}
@@ -576,7 +576,7 @@ func TestPostgresTrackRepo_ListArtistsForUser_IlikeMatching(t *testing.T) {
 		addedAt: base.Add(-1 * time.Hour),
 	})
 
-	got, err := repo.ListArtistsForUser(ctx, userId, domain.LibraryQuery{Search: "beatles"})
+	got, err := repo.ListArtistsForUser(ctx, userId, core.LibraryQuery{Search: "beatles"})
 	if err != nil {
 		t.Fatalf("ListArtistsForUser(search): %v", err)
 	}
@@ -619,8 +619,8 @@ func TestPostgresTrackRepo_ListFilteredForUser_TotalIsExactOnEveryPage(t *testin
 		{"search no match", "nothing", 2, 0, 0, 0},
 	}
 	for _, c := range cases {
-		got, total, err := repo.ListFilteredForUser(ctx, userId, domain.LibraryQuery{
-			Search: c.search, Sort: domain.SortRecent, Limit: c.limit, Offset: c.offset,
+		got, total, err := repo.ListFilteredForUser(ctx, userId, core.LibraryQuery{
+			Search: c.search, Sort: core.SortRecent, Limit: c.limit, Offset: c.offset,
 		})
 		if err != nil {
 			t.Fatalf("%s: ListFilteredForUser: %v", c.name, err)
@@ -662,10 +662,10 @@ func TestPostgresTrackRepo_ListAlbumsForUser_PagesCoverEveryTiedGroupOnce(t *tes
 		})
 	}
 
-	for _, sort := range []domain.LibrarySort{domain.SortAlphabetical, domain.SortYear, domain.SortRecent} {
+	for _, sort := range []core.LibrarySort{core.SortAlphabetical, core.SortYear, core.SortRecent} {
 		seen := map[string]int{}
 		for offset := 0; offset < tiedGroupCount; offset += tiedPageSize {
-			page, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{Sort: sort, Limit: tiedPageSize, Offset: offset})
+			page, err := repo.ListAlbumsForUser(ctx, userId, core.LibraryQuery{Sort: sort, Limit: tiedPageSize, Offset: offset})
 			if err != nil {
 				t.Fatalf("ListAlbumsForUser(sort=%s, offset=%d): %v", sort, offset, err)
 			}
@@ -677,7 +677,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_PagesCoverEveryTiedGroupOnce(t *tes
 	}
 }
 
-func requireEveryTiedGroupOnce(t *testing.T, sort domain.LibrarySort, seen map[string]int) {
+func requireEveryTiedGroupOnce(t *testing.T, sort core.LibrarySort, seen map[string]int) {
 	t.Helper()
 	if len(seen) != tiedGroupCount {
 		t.Errorf("sort=%s: pages covered %d groups, want %d", sort, len(seen), tiedGroupCount)
@@ -708,7 +708,7 @@ func TestPostgresTrackRepo_ListArtistsForUser_PagesCoverEveryTiedGroupOnce(t *te
 
 	seen := map[string]int{}
 	for offset := 0; offset < tiedGroupCount; offset += tiedPageSize {
-		page, err := repo.ListArtistsForUser(ctx, userId, domain.LibraryQuery{Sort: domain.SortRecent, Limit: tiedPageSize, Offset: offset})
+		page, err := repo.ListArtistsForUser(ctx, userId, core.LibraryQuery{Sort: core.SortRecent, Limit: tiedPageSize, Offset: offset})
 		if err != nil {
 			t.Fatalf("ListArtistsForUser(offset=%d): %v", offset, err)
 		}
@@ -742,7 +742,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_GroupsACompilationByItsAlbumArtist(
 		})
 	}
 
-	albums, err := repo.ListAlbumsForUser(t.Context(), userId, domain.LibraryQuery{Sort: domain.SortRecent})
+	albums, err := repo.ListAlbumsForUser(t.Context(), userId, core.LibraryQuery{Sort: core.SortRecent})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser: %v", err)
 	}

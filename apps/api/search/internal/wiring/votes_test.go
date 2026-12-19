@@ -2,7 +2,7 @@ package wiring_test
 
 import (
 	"altune/api/search/internal/adapters/votesmodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/wiring"
 	"errors"
 	"os"
@@ -23,9 +23,9 @@ func TestEmbeddedVotes_IsTheCommittedFileAndIsReady(t *testing.T) {
 	}
 }
 
-func votesWithoutAWeightFor(t *testing.T, provider domain.Provider) domain.Votes {
+func votesWithoutAWeightFor(t *testing.T, provider core.Provider) core.Votes {
 	t.Helper()
-	names := domain.VoteFeatureNames()
+	names := core.VoteFeatureNames()
 	weights := make([]float64, len(names))
 	for i, name := range names {
 		weights[i] = 1
@@ -33,7 +33,7 @@ func votesWithoutAWeightFor(t *testing.T, provider domain.Provider) domain.Votes
 			weights[i] = 0
 		}
 	}
-	votes, err := domain.NewVotes(names, weights)
+	votes, err := core.NewVotes(names, weights)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,9 +41,9 @@ func votesWithoutAWeightFor(t *testing.T, provider domain.Provider) domain.Votes
 }
 
 func TestRequireVotesForLiveProviders_RefusesAProviderWithAZeroVoteNamingItAndTheRefitCommand(t *testing.T) {
-	votes := votesWithoutAWeightFor(t, domain.ProviderSpotify)
+	votes := votesWithoutAWeightFor(t, core.ProviderSpotify)
 
-	err := wiring.RequireVotesForLiveProviders(votes, []domain.Provider{domain.ProviderDeezer, domain.ProviderSpotify})
+	err := wiring.RequireVotesForLiveProviders(votes, []core.Provider{core.ProviderDeezer, core.ProviderSpotify})
 
 	if !errors.Is(err, wiring.ErrLiveProviderWithoutVote) || !strings.Contains(err.Error(), "spotify") || !strings.Contains(err.Error(), "search-fit-votes") {
 		t.Fatalf("err = %v, want it to wrap ErrLiveProviderWithoutVote, name spotify and name search-fit-votes", err)
@@ -54,8 +54,8 @@ func TestRequireVotesForLiveProviders_RefusesAProviderWithAZeroVoteNamingItAndTh
 }
 
 func TestRequireVotesToServe_FailsTheServeWiringButNotTheReplayWiringForAProviderWithoutAVote(t *testing.T) {
-	votes := votesWithoutAWeightFor(t, domain.ProviderSpotify)
-	live := []domain.Provider{domain.ProviderDeezer, domain.ProviderSpotify}
+	votes := votesWithoutAWeightFor(t, core.ProviderSpotify)
+	live := []core.Provider{core.ProviderDeezer, core.ProviderSpotify}
 
 	if err := wiring.RequireVotesToServe(wiring.Deps{}, votes, live); !errors.Is(err, wiring.ErrLiveProviderWithoutVote) {
 		t.Errorf("serve wiring: err = %v, want ErrLiveProviderWithoutVote", err)
@@ -66,17 +66,17 @@ func TestRequireVotesToServe_FailsTheServeWiringButNotTheReplayWiringForAProvide
 }
 
 func TestRequireVotesForLiveProviders_AcceptsProvidersThatAllHaveAVoteAndAProviderThatIsNotLive(t *testing.T) {
-	votes := votesWithoutAWeightFor(t, domain.ProviderDiscogs)
+	votes := votesWithoutAWeightFor(t, core.ProviderDiscogs)
 
-	if err := wiring.RequireVotesForLiveProviders(votes, []domain.Provider{domain.ProviderDeezer, domain.ProviderSpotify}); err != nil {
+	if err := wiring.RequireVotesForLiveProviders(votes, []core.Provider{core.ProviderDeezer, core.ProviderSpotify}); err != nil {
 		t.Fatalf("err = %v, want none while the only unweighted provider is not live", err)
 	}
 }
 
 func TestRequireVotesForLiveProviders_RefusesAProviderTheVotesDoNotKnowAtAll(t *testing.T) {
-	votes := votesWithoutAWeightFor(t, domain.ProviderSpotify)
+	votes := votesWithoutAWeightFor(t, core.ProviderSpotify)
 
-	err := wiring.RequireVotesForLiveProviders(votes, []domain.Provider{"newprovider"})
+	err := wiring.RequireVotesForLiveProviders(votes, []core.Provider{"newprovider"})
 
 	if !errors.Is(err, wiring.ErrLiveProviderWithoutVote) || !strings.Contains(err.Error(), "newprovider") {
 		t.Fatalf("err = %v, want the unknown provider named", err)
@@ -107,8 +107,8 @@ func TestCommittedVotes_ListExactlyTheFeaturesTheCodeComputesAndCarryNoText(t *t
 	if err != nil {
 		t.Fatalf("the committed votes do not parse: %v", err)
 	}
-	if !slices.Equal(doc.Features, domain.VoteFeatureNames()) {
-		t.Errorf("file features %v, code features %v", doc.Features, domain.VoteFeatureNames())
+	if !slices.Equal(doc.Features, core.VoteFeatureNames()) {
+		t.Errorf("file features %v, code features %v", doc.Features, core.VoteFeatureNames())
 	}
 	if len(doc.TrainingDataHash) != 64 {
 		t.Errorf("training data hash %q is not a sha256 hex", doc.TrainingDataHash)

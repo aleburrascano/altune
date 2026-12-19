@@ -2,8 +2,8 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/timingtest"
 	"context"
@@ -59,7 +59,7 @@ func (f *racedFeed) send(n int) {
 func pipedConsumer(t *testing.T) (*racedFeed, *goapi.Consumer) {
 	t.Helper()
 	body, writer := io.Pipe()
-	c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource(testToken), testClock(), &fastBackoff{wait: time.Hour}, goapi.StreamSettings{HTTPClient: &http.Client{Transport: &pipeOnce{body: body}}})
+	c, err := goapi.NewConsumer("https://api.altune.test", core.StaticTokenSource(testToken), testClock(), &fastBackoff{wait: time.Hour}, goapi.StreamSettings{HTTPClient: &http.Client{Transport: &pipeOnce{body: body}}})
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
@@ -69,7 +69,7 @@ func pipedConsumer(t *testing.T) (*racedFeed, *goapi.Consumer) {
 	return &racedFeed{t: t, w: writer}, c
 }
 
-func drainFromBucket(c *goapi.Consumer) []domain.Event { return c.Drain() }
+func drainFromBucket(c *goapi.Consumer) []core.Event { return c.Drain() }
 
 func TestConcurrentDrainAgainstASaturatedBufferLosesOnlyWhatItDropped(t *testing.T) {
 	feed, c := pipedConsumer(t)
@@ -110,7 +110,7 @@ const (
 func TestConsumerKeepsNewestEventsWhenNobodyDrains(t *testing.T) {
 	stub := &stubSSE{holdOpen: true}
 	for i := range undrainedBurst {
-		stub.events = append(stub.events, domain.Event{Type: "burst", Timestamp: clock.Now().UTC(), Subject: strconv.Itoa(i)})
+		stub.events = append(stub.events, core.Event{Type: "burst", Timestamp: clock.Now().UTC(), Subject: strconv.Itoa(i)})
 	}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
@@ -132,7 +132,7 @@ func TestConsumerKeepsNewestEventsWhenNobodyDrains(t *testing.T) {
 			t.Fatalf("retained[%d] = %q, want %q (the newest events, oldest first)", i, ev.Subject, want)
 		}
 	}
-	if c.Status() != domain.StatusUp {
+	if c.Status() != core.StatusUp {
 		t.Fatalf("status = %v after a lossy burst, want up", c.Status())
 	}
 }
@@ -140,7 +140,7 @@ func TestConsumerKeepsNewestEventsWhenNobodyDrains(t *testing.T) {
 func TestLogsConsumerKeepsNewestRecordsWhenNobodyDrains(t *testing.T) {
 	stub := &stubLogSSE{holdOpen: true}
 	for i := range undrainedBurst {
-		stub.records = append(stub.records, domain.LogRecord{Level: "INFO", Message: strconv.Itoa(i)})
+		stub.records = append(stub.records, core.LogRecord{Level: "INFO", Message: strconv.Itoa(i)})
 	}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
@@ -167,7 +167,7 @@ func TestLogsConsumerKeepsNewestRecordsWhenNobodyDrains(t *testing.T) {
 func TestConsumerDropsNothingWhileTheBufferHasRoom(t *testing.T) {
 	stub := &stubSSE{holdOpen: true}
 	for i := range streamBufferCap {
-		stub.events = append(stub.events, domain.Event{Type: "burst", Subject: strconv.Itoa(i)})
+		stub.events = append(stub.events, core.Event{Type: "burst", Subject: strconv.Itoa(i)})
 	}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
@@ -185,7 +185,7 @@ func TestConsumerDropsNothingWhileTheBufferHasRoom(t *testing.T) {
 func TestShutdownWithAFullUndrainedBufferReturnsPromptly(t *testing.T) {
 	stub := &stubSSE{holdOpen: true}
 	for i := range undrainedBurst {
-		stub.events = append(stub.events, domain.Event{Type: "burst", Subject: strconv.Itoa(i)})
+		stub.events = append(stub.events, core.Event{Type: "burst", Subject: strconv.Itoa(i)})
 	}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
@@ -215,7 +215,7 @@ func TestTotalDroppedAddsStreamDropsToEvictions(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := service.TotalDropped(tc.src, tc.evicted); got != tc.want {
+			if got := shell.TotalDropped(tc.src, tc.evicted); got != tc.want {
 				t.Fatalf("TotalDropped(%v, %d) = %d, want %d", tc.src, tc.evicted, got, tc.want)
 			}
 		})

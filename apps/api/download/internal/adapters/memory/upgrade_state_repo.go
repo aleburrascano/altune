@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -15,7 +15,7 @@ import (
 )
 
 type SettleCall struct {
-	Fence domain.ClaimNumber
+	Fence core.ClaimNumber
 	Keys  []string
 	Reset bool
 }
@@ -30,13 +30,13 @@ type UpgradeState struct {
 	now           clock.Func
 	rows          map[ids.TrackId]*upgradeRow
 	err           error
-	attempts      []domain.UpgradeAttempt
+	attempts      []core.UpgradeAttempt
 	gaveUp        []string
 	settled       []SettleCall
 	inPlaceWrites int
-	picks         []domain.UpgradeCandidate
+	picks         []core.UpgradeCandidate
 	pickErr       error
-	selection     domain.UpgradeSelection
+	selection     core.UpgradeSelection
 }
 
 var (
@@ -55,7 +55,7 @@ func (s *UpgradeState) FailWith(err error) {
 	s.err = err
 }
 
-func (s *UpgradeState) Seed(trackID ids.TrackId, snapshot domain.UpgradeStateSnapshot) {
+func (s *UpgradeState) Seed(trackID ids.TrackId, snapshot core.UpgradeStateSnapshot) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	row := &upgradeRow{rejected: slices.Clone(snapshot.RejectedSourceKeys)}
@@ -68,19 +68,19 @@ func (s *UpgradeState) Seed(trackID ids.TrackId, snapshot domain.UpgradeStateSna
 	}
 }
 
-func (s *UpgradeState) PickCandidates(picks []domain.UpgradeCandidate, err error) {
+func (s *UpgradeState) PickCandidates(picks []core.UpgradeCandidate, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.picks, s.pickErr = picks, err
 }
 
-func (s *UpgradeState) LastSelection() domain.UpgradeSelection {
+func (s *UpgradeState) LastSelection() core.UpgradeSelection {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.selection
 }
 
-func (s *UpgradeState) Attempts() []domain.UpgradeAttempt {
+func (s *UpgradeState) Attempts() []core.UpgradeAttempt {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.attempts)
@@ -138,14 +138,14 @@ func (r *upgradeRow) count(key string) int {
 
 func (s *UpgradeState) stamp() string { return s.now().UTC().Format(time.RFC3339Nano) }
 
-func (s *UpgradeState) Candidates(_ context.Context, selection domain.UpgradeSelection) ([]domain.UpgradeCandidate, error) {
+func (s *UpgradeState) Candidates(_ context.Context, selection core.UpgradeSelection) ([]core.UpgradeCandidate, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.selection = selection
 	return slices.Clone(s.picks), s.pickErr
 }
 
-func (s *UpgradeState) NoteAttempt(_ context.Context, trackID ids.TrackId, attempt domain.UpgradeAttempt) (int, error) {
+func (s *UpgradeState) NoteAttempt(_ context.Context, trackID ids.TrackId, attempt core.UpgradeAttempt) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.attempts = append(s.attempts, attempt)
@@ -161,7 +161,7 @@ func (s *UpgradeState) NoteAttempt(_ context.Context, trackID ids.TrackId, attem
 	r.set("upgrade_tries", tries)
 	r.set("upgrade_last_outcome", attempt.Outcome)
 	if attempt.RejectedSourceKey != "" {
-		r.rejected = domain.AppendRejectedSourceKeys(r.rejected, []string{attempt.RejectedSourceKey})
+		r.rejected = core.AppendRejectedSourceKeys(r.rejected, []string{attempt.RejectedSourceKey})
 	}
 	return tries, nil
 }
@@ -214,38 +214,38 @@ func (s *UpgradeState) NoteInPlaceError(_ context.Context, trackID ids.TrackId) 
 	return errCount, nil
 }
 
-func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (domain.UpgradeStateSnapshot, error) {
+func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (core.UpgradeStateSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
-		return domain.UpgradeStateSnapshot{}, s.err
+		return core.UpgradeStateSnapshot{}, s.err
 	}
 	r, ok := s.rows[trackID]
 	if !ok {
-		return domain.UpgradeStateSnapshot{}, nil
+		return core.UpgradeStateSnapshot{}, nil
 	}
-	snapshot := domain.UpgradeStateSnapshot{RejectedSourceKeys: slices.Clone(r.rejected)}
+	snapshot := core.UpgradeStateSnapshot{RejectedSourceKeys: slices.Clone(r.rejected)}
 	if r.evidence == nil {
 		return snapshot, nil
 	}
 	raw, err := json.Marshal(maps.Clone(r.evidence))
 	if err != nil {
-		return domain.UpgradeStateSnapshot{}, fmt.Errorf("marshal upgrade evidence: %w", err)
+		return core.UpgradeStateSnapshot{}, fmt.Errorf("marshal upgrade evidence: %w", err)
 	}
 	snapshot.Evidence = raw
 	return snapshot, nil
 }
 
-func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId, fence domain.ClaimNumber, rejectedSourceKeys []string, evidence domain.EvidenceFate) error {
+func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId, fence core.ClaimNumber, rejectedSourceKeys []string, evidence core.EvidenceFate) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.settled = append(s.settled, SettleCall{Fence: fence, Keys: slices.Clone(rejectedSourceKeys), Reset: evidence == domain.ResetEvidence})
+	s.settled = append(s.settled, SettleCall{Fence: fence, Keys: slices.Clone(rejectedSourceKeys), Reset: evidence == core.ResetEvidence})
 	if s.err != nil {
 		return s.err
 	}
 	r := s.row(trackID)
-	r.rejected = domain.AppendRejectedSourceKeys(r.rejected, rejectedSourceKeys)
-	if evidence == domain.ResetEvidence {
+	r.rejected = core.AppendRejectedSourceKeys(r.rejected, rejectedSourceKeys)
+	if evidence == core.ResetEvidence {
 		r.evidence = map[string]json.RawMessage{}
 	}
 	return nil

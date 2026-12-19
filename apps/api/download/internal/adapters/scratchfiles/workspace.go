@@ -1,7 +1,7 @@
 package scratchfiles
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
@@ -21,7 +21,7 @@ type Workspace struct{}
 func New() *Workspace { return &Workspace{} }
 
 func (*Workspace) Create(pattern string) (string, error) {
-	dir, err := os.MkdirTemp("", domain.TempDirPrefix+pattern)
+	dir, err := os.MkdirTemp("", core.TempDirPrefix+pattern)
 	if err != nil {
 		return "", fmt.Errorf("create a temp workspace: %w", err)
 	}
@@ -71,7 +71,7 @@ func removeStale(ctx context.Context, path string) bool {
 }
 
 func isAbandoned(entry os.DirEntry, abandonedBefore time.Time) bool {
-	if !entry.IsDir() || !strings.HasPrefix(entry.Name(), domain.TempDirPrefix) {
+	if !entry.IsDir() || !strings.HasPrefix(entry.Name(), core.TempDirPrefix) {
 		return false
 	}
 	info, err := entry.Info()

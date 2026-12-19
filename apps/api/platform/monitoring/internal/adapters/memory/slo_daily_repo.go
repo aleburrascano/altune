@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"context"
 	"slices"
@@ -13,7 +13,7 @@ import (
 var _ ports.SLOStore = (*SLOStore)(nil)
 
 type sloInstance struct {
-	query      domain.SLOQueryID
+	query      core.SLOQueryID
 	at         time.Time
 	platform   string
 	appVersion string
@@ -46,7 +46,7 @@ func NewSLOStore() *SLOStore {
 	return &SLOStore{daily: map[dailyKey]dailyCounts{}}
 }
 
-func (s *SLOStore) Add(id domain.SLOQueryID, at time.Time, platform, appVersion string, goodColumns ...string) {
+func (s *SLOStore) Add(id core.SLOQueryID, at time.Time, platform, appVersion string, goodColumns ...string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.instances = append(s.instances, sloInstance{query: id, at: at, platform: platform, appVersion: appVersion, good: goodColumns})
@@ -81,14 +81,14 @@ type rowKey struct {
 	appVersion string
 }
 
-func (s *SLOStore) RunQuery(_ context.Context, id domain.SLOQueryID, since, until time.Time) ([]domain.SLOQueryRow, error) {
+func (s *SLOStore) RunQuery(_ context.Context, id core.SLOQueryID, since, until time.Time) ([]core.SLOQueryRow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.runs++
 	if s.queryErr != nil {
 		return nil, s.queryErr
 	}
-	grouped := map[rowKey]*domain.SLOQueryRow{}
+	grouped := map[rowKey]*core.SLOQueryRow{}
 	for _, in := range s.instances {
 		if in.query != id || in.at.Before(since) || !in.at.Before(until) {
 			continue
@@ -96,7 +96,7 @@ func (s *SLOStore) RunQuery(_ context.Context, id domain.SLOQueryID, since, unti
 		key := rowKey{in.platform, in.appVersion}
 		row := grouped[key]
 		if row == nil {
-			row = &domain.SLOQueryRow{Platform: in.platform, AppVersion: in.appVersion, Good: map[string]uint64{}}
+			row = &core.SLOQueryRow{Platform: in.platform, AppVersion: in.appVersion, Good: map[string]uint64{}}
 			grouped[key] = row
 		}
 		row.Total++
@@ -104,11 +104,11 @@ func (s *SLOStore) RunQuery(_ context.Context, id domain.SLOQueryID, since, unti
 			row.Good[column]++
 		}
 	}
-	out := make([]domain.SLOQueryRow, 0, len(grouped))
+	out := make([]core.SLOQueryRow, 0, len(grouped))
 	for _, row := range grouped {
 		out = append(out, *row)
 	}
-	slices.SortFunc(out, func(a, b domain.SLOQueryRow) int {
+	slices.SortFunc(out, func(a, b core.SLOQueryRow) int {
 		if a.Platform != b.Platform {
 			return strings.Compare(a.Platform, b.Platform)
 		}
@@ -117,7 +117,7 @@ func (s *SLOStore) RunQuery(_ context.Context, id domain.SLOQueryID, since, unti
 	return out, nil
 }
 
-func (s *SLOStore) UpsertDaily(_ context.Context, day time.Time, rows []domain.SLODailyRow) error {
+func (s *SLOStore) UpsertDaily(_ context.Context, day time.Time, rows []core.SLODailyRow) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.upsertErr != nil {
@@ -130,30 +130,30 @@ func (s *SLOStore) UpsertDaily(_ context.Context, day time.Time, rows []domain.S
 	return nil
 }
 
-func (s *SLOStore) DailyTotals(_ context.Context, since, until time.Time) ([]domain.SLODailyTotal, error) {
+func (s *SLOStore) DailyTotals(_ context.Context, since, until time.Time) ([]core.SLODailyTotal, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.totalsErr != nil {
 		return nil, s.totalsErr
 	}
 	from, to := since.UTC().Format(time.DateOnly), until.UTC().Format(time.DateOnly)
-	sums := map[string]*domain.SLODailyTotal{}
+	sums := map[string]*core.SLODailyTotal{}
 	for key, c := range s.daily {
 		if key.day < from || key.day >= to {
 			continue
 		}
 		t := sums[key.slo]
 		if t == nil {
-			t = &domain.SLODailyTotal{SLO: key.slo}
+			t = &core.SLODailyTotal{SLO: key.slo}
 			sums[key.slo] = t
 		}
 		t.Good += c.good
 		t.Total += c.total
 	}
-	out := make([]domain.SLODailyTotal, 0, len(sums))
+	out := make([]core.SLODailyTotal, 0, len(sums))
 	for _, t := range sums {
 		out = append(out, *t)
 	}
-	slices.SortFunc(out, func(a, b domain.SLODailyTotal) int { return strings.Compare(a.SLO, b.SLO) })
+	slices.SortFunc(out, func(a, b core.SLODailyTotal) int { return strings.Compare(a.SLO, b.SLO) })
 	return out, nil
 }

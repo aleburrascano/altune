@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"errors"
@@ -23,14 +23,14 @@ func TestPostgresUpgradeStore_RandomRowsAreSelectedExactlyWhenTheGoSpecification
 	rapid.Check(t, func(rt *rapid.T) {
 		now := clock.Now()
 		tried := rapid.SampledFrom([]time.Duration{0, 10 * time.Minute, 5 * time.Hour}).Draw(rt, "triedAgo")
-		row := domain.UpgradeRow{
+		row := core.UpgradeRow{
 			Ready:                   rapid.Bool().Draw(rt, "ready"),
 			HasAudio:                rapid.Bool().Draw(rt, "hasAudio"),
-			Grade:                   rapid.SampledFrom([]domain.Grade{"", domain.GradeF, domain.GradeD, domain.GradeC, domain.GradeB, domain.GradeA, domain.GradeAUser, domain.BestAvailable}).Draw(rt, "grade"),
-			SourceFormatID:          rapid.SampledFrom([]domain.SourceFormatID{"", "18", "140"}).Draw(rt, "format"),
+			Grade:                   rapid.SampledFrom([]core.Grade{"", core.GradeF, core.GradeD, core.GradeC, core.GradeB, core.GradeA, core.GradeAUser, core.BestAvailable}).Draw(rt, "grade"),
+			SourceFormatID:          rapid.SampledFrom([]core.SourceFormatID{"", "18", "140"}).Draw(rt, "format"),
 			SourceKbps:              rapid.SampledFrom([]int{0, 64, 112, 130}).Draw(rt, "kbps"),
-			InPlaceGeneration:       rapid.IntRange(0, domain.PipelineGeneration).Draw(rt, "inPlaceGeneration"),
-			BestAvailableGeneration: rapid.IntRange(0, domain.PipelineGeneration).Draw(rt, "bestAvailableGeneration"),
+			InPlaceGeneration:       rapid.IntRange(0, core.PipelineGeneration).Draw(rt, "inPlaceGeneration"),
+			BestAvailableGeneration: rapid.IntRange(0, core.PipelineGeneration).Draw(rt, "bestAvailableGeneration"),
 			JobQueued:               rapid.Bool().Draw(rt, "jobQueued"),
 		}
 		if rapid.Bool().Draw(rt, "hasSourceURL") {
@@ -40,21 +40,21 @@ func TestPostgresUpgradeStore_RandomRowsAreSelectedExactlyWhenTheGoSpecification
 			at := now.Add(-tried)
 			row.UpgradeTriedAt = &at
 		}
-		limits := domain.UpgradeRules{
-			Generation: domain.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000, Now: now,
+		limits := core.UpgradeRules{
+			Generation: core.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000, Now: now,
 			CheckInPlace:        rapid.Bool().Draw(rt, "checkInPlace"),
 			LowBitrateFloorKbps: rapid.SampledFrom([]int{0, 112}).Draw(rt, "floor"),
 		}
 
 		id := insertRow(t, pool, row)
-		selection := domain.UpgradeSelection{
+		selection := core.UpgradeSelection{
 			Generation: limits.Generation, RetryAfter: limits.RetryAfter, MaxQueued: limits.MaxQueued,
 			CheckInPlace: limits.CheckInPlace, LowBitrateFloorKbps: limits.LowBitrateFloorKbps,
 			Upgradable: contracttest.Rules{}.Upgradable(),
 		}
 		inSQL := slices.Contains(candidatesAmong(t, store, selection, id), id)
 
-		if want := domain.UpgradeEligible(row, limits); inSQL != want {
+		if want := core.UpgradeEligible(row, limits); inSQL != want {
 			rt.Fatalf("row %+v with %+v: SQL selects = %v, Go specification = %v", row, limits, inSQL, want)
 		}
 	})
@@ -64,7 +64,7 @@ func TestPostgresUpgradeStore_ASelectionWithoutUpgradableStatusesIsRefusedNotEmp
 	dbtest.RequireIntegration(t)
 	store := persistence.NewPostgresUpgradeStore(dbtest.Pool(t))
 
-	_, err := store.Candidates(t.Context(), domain.UpgradeSelection{Limit: 1, Generation: domain.PipelineGeneration})
+	_, err := store.Candidates(t.Context(), core.UpgradeSelection{Limit: 1, Generation: core.PipelineGeneration})
 
 	if !errors.Is(err, persistence.ErrNoUpgradableStatuses) {
 		t.Errorf("Candidates = %v, want ErrNoUpgradableStatuses", err)

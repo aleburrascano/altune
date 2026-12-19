@@ -3,7 +3,7 @@ package events
 import (
 	"altune/api/shared/clock"
 	"altune/api/shared/events/internal/adapters/filefloor"
-	"altune/api/shared/events/internal/service/idfloor"
+	"altune/api/shared/events/internal/shell/idfloor"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"

@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"context"
 	"fmt"
@@ -27,11 +27,11 @@ const postgresHealthSQL = `SELECT
 		(SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready')::bigint,
 		COALESCE((SELECT last_failed_time > COALESCE(last_archived_time, '-infinity') FROM pg_stat_archiver), false)`
 
-func (s *PostgresHealthStore) PostgresHealth(ctx context.Context) (domain.PostgresHealth, error) {
+func (s *PostgresHealthStore) PostgresHealth(ctx context.Context) (core.PostgresHealth, error) {
 	var walBytes, ready int64
 	var failing bool
 	if err := s.pool.QueryRow(ctx, postgresHealthSQL).Scan(&walBytes, &ready, &failing); err != nil {
-		return domain.PostgresHealth{}, fmt.Errorf("read postgres health: %w: %w", domain.ErrPostgresHealthUnavailable, err)
+		return core.PostgresHealth{}, fmt.Errorf("read postgres health: %w: %w", core.ErrPostgresHealthUnavailable, err)
 	}
-	return domain.PostgresHealth{WALBytes: walBytes, ArchiveReady: int(ready), ArchiverFailing: failing}, nil
+	return core.PostgresHealth{WALBytes: walBytes, ArchiveReady: int(ready), ArchiverFailing: failing}, nil
 }

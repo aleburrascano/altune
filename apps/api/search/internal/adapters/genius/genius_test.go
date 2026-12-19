@@ -3,7 +3,7 @@ package genius_test
 import (
 	"altune/api/search/internal/adapters/genius"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"fmt"
@@ -39,7 +39,7 @@ func TestGeniusArtworkResolver_Resolve_Song(t *testing.T) {
 	defer server.Close()
 
 	resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(server.URL), "test-token-123")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindTrack, "Creep", "Radiohead", "")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindTrack, "Creep", "Radiohead", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestGeniusArtworkResolver_Resolve_Song_FallbackToHeader(t *testing.T) {
 	defer server.Close()
 
 	resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(server.URL), "token")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindTrack, "Creep", "Radiohead", "")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindTrack, "Creep", "Radiohead", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestGeniusArtworkResolver_Resolve_Artist(t *testing.T) {
 	defer server.Close()
 
 	resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(server.URL), "token")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestGeniusArtworkResolver_Resolve_SkipsDefaultImages(t *testing.T) {
 	defer server.Close()
 
 	resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(server.URL), "token")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindTrack, "Something", "Test", "")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindTrack, "Something", "Test", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestGeniusArtworkResolver_Resolve_SkipsDefaultImages(t *testing.T) {
 
 func TestGeniusArtworkResolver_Resolve_NoSubtitle(t *testing.T) {
 	resolver := genius.NewGeniusArtworkLookup((&http.Client{}), "token")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindTrack, "Song", "", "")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindTrack, "Song", "", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -154,8 +154,8 @@ func TestGeniusArtworkResolver_Resolve_HTTPErrorIsUnavailable(t *testing.T) {
 	defer server.Close()
 
 	resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(server.URL), "token")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindTrack, "Song", "Artist", "")
-	if !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := resolver.Resolve(t.Context(), core.ResultKindTrack, "Song", "Artist", "")
+	if !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Fatalf("expected ErrArtworkUnavailable on HTTP 500, got: %v", err)
 	}
 	if url != "" {
@@ -170,8 +170,8 @@ func TestGeniusArtworkResolver_Resolve_Artist_HTTPError(t *testing.T) {
 	defer server.Close()
 
 	resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(server.URL), "token")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "")
-	if !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "")
+	if !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Fatalf("expected ErrArtworkUnavailable on HTTP 500, got: %v", err)
 	}
 	if url != "" {
@@ -181,14 +181,14 @@ func TestGeniusArtworkResolver_Resolve_Artist_HTTPError(t *testing.T) {
 
 func TestGeniusArtworkResolver_Resolve_ProviderFailureIsUnavailable(t *testing.T) {
 	for name, handler := range contracttest.ArtworkFailureHandlers() {
-		for _, kind := range []domain.ResultKind{domain.ResultKindTrack, domain.ResultKindArtist} {
+		for _, kind := range []core.ResultKind{core.ResultKindTrack, core.ResultKindArtist} {
 			t.Run(name+" "+kind.String(), func(t *testing.T) {
 				srv := httptest.NewServer(handler)
 				defer srv.Close()
 
 				resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(srv.URL), "token")
 				url, err := resolver.Resolve(t.Context(), kind, "Creep", "Radiohead", "")
-				if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+				if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 					t.Fatalf("Resolve(%s) on %s = (%q, %v), want (\"\", ErrArtworkUnavailable)", kind, name, url, err)
 				}
 				if !strings.Contains(err.Error(), "genius") {
@@ -206,7 +206,7 @@ func TestGeniusArtworkResolver_Resolve_VerifiedMissIsEmptyWithoutError(t *testin
 		_, _ = w.Write([]byte(`{"response":{"hits":[]}}`))
 	}
 	for name, handler := range handlers {
-		for _, kind := range []domain.ResultKind{domain.ResultKindTrack, domain.ResultKindArtist} {
+		for _, kind := range []core.ResultKind{core.ResultKindTrack, core.ResultKindArtist} {
 			t.Run(name+" "+kind.String(), func(t *testing.T) {
 				srv := httptest.NewServer(handler)
 				defer srv.Close()
@@ -225,8 +225,8 @@ func TestGeniusArtworkResolver_Resolve_CancelledMidRequestIsUnavailable(t *testi
 	srv, ctx := contracttest.CancelMidRequestServer(t)
 
 	resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(srv.URL), "token")
-	url, err := resolver.Resolve(ctx, domain.ResultKindTrack, "Creep", "Radiohead", "")
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
+	url, err := resolver.Resolve(ctx, core.ResultKindTrack, "Creep", "Radiohead", "")
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
 		t.Errorf("Resolve cancelled mid-request = (%q, %v), want ErrArtworkUnavailable wrapping context.Canceled", url, err)
 	}
 }
@@ -250,7 +250,7 @@ func songCatalogServer(t *testing.T, routes map[string]string) *httptest.Server 
 }
 
 type songDetailer interface {
-	SongDetail(ctx context.Context, songID int) (domain.GeniusSongDetail, error)
+	SongDetail(ctx context.Context, songID int) (core.GeniusSongDetail, error)
 }
 
 func songCatalog(t *testing.T, routes map[string]string) songDetailer {
@@ -318,7 +318,7 @@ func TestSongCatalog_ArtistSongs_AFailedLaterPageIsAFailureWithNoSongs(t *testin
 
 	songs, err := catalog.ArtistSongs(t.Context(), 7, 3)
 
-	var partial *domain.PartialResultError
+	var partial *core.PartialResultError
 	if err == nil || errors.As(err, &partial) || songs != nil {
 		t.Errorf("got %v, %v; want a plain error and no songs, so the unreleased service treats the catalog as unread", songs, err)
 	}
@@ -352,7 +352,7 @@ func TestSongCatalog_FindArtistID_NoMatchIsNotFound(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.Provider
+		got  core.Provider
 		want string
 	}{
 		{(&genius.GeniusArtworkLookup{}).ArtworkSource(), "genius"},
@@ -376,7 +376,7 @@ func TestGeniusArtworkResolver_Resolve_MalformedHitFailsTheResponse(t *testing.T
 			defer server.Close()
 
 			resolver := genius.NewGeniusArtworkLookup(contracttest.NewClient(server.URL), "t")
-			got, err := resolver.Resolve(t.Context(), domain.ResultKindTrack, "Creep", "Radiohead", "")
+			got, err := resolver.Resolve(t.Context(), core.ResultKindTrack, "Creep", "Radiohead", "")
 			if err == nil {
 				t.Fatalf("Resolve: got %q and no error, want an error", got)
 			}
@@ -395,7 +395,7 @@ func TestSongCatalog_SongDetail_ReadsStreamingLinksAndAlbum(t *testing.T) {
 	})
 	catalog := genius.NewSongCatalog(contracttest.NewClient(server.URL), "tok")
 
-	want := map[int]domain.GeniusSongDetail{
+	want := map[int]core.GeniusSongDetail{
 		1: {HasMedia: true, OnStreamingSite: true, AlbumTitle: "Heaven or Hell"},
 		2: {OnStreamingSite: true},
 		3: {HasMedia: true},
@@ -416,7 +416,7 @@ func TestSongCatalog_SongDetail_KeepsNormalisedAudioLinks(t *testing.T) {
 
 	got, err := catalog.SongDetail(t.Context(), 1)
 
-	want := []domain.AudioLink{
+	want := []core.AudioLink{
 		{Provider: "soundcloud", ExternalID: "https://soundcloud.com/a/b", URL: "https://soundcloud.com/a/b"},
 		{Provider: "youtube", ExternalID: "dQw4w9WgXcQ", URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"},
 	}
@@ -433,7 +433,7 @@ func TestSongCatalog_SongDetail_KeepsARepeatedAudioLinkOnce(t *testing.T) {
 
 	got, err := catalog.SongDetail(t.Context(), 1)
 
-	want := []domain.AudioLink{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ", URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}}
+	want := []core.AudioLink{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ", URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}}
 	if err != nil || !reflect.DeepEqual(got.AudioLinks, want) {
 		t.Errorf("AudioLinks = (%+v, %v), want %+v", got.AudioLinks, err, want)
 	}

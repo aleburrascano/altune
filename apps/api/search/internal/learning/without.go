@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"slices"
 )
 
@@ -28,7 +28,7 @@ func GroupNames(rec capture.Record) []string {
 	return names
 }
 
-func groupName(group []domain.SearchResult) string {
+func groupName(group []core.SearchResult) string {
 	for _, r := range group {
 		if len(r.Sources) > 0 {
 			return string(r.Sources[0].Provider)
@@ -37,8 +37,8 @@ func groupName(group []domain.SearchResult) string {
 	return ""
 }
 
-func Without(groups [][]domain.SearchResult, name string) [][]domain.SearchResult {
-	kept := make([][]domain.SearchResult, 0, len(groups))
+func Without(groups [][]core.SearchResult, name string) [][]core.SearchResult {
+	kept := make([][]core.SearchResult, 0, len(groups))
 	for _, g := range groups {
 		if groupName(g) != name {
 			kept = append(kept, g)

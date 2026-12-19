@@ -23,12 +23,12 @@ import { WEB_EVENTS_TS, webEventsTs } from './webEvents.mjs';
 const usage =
   'usage: genspec.mjs [--check] [root] | genspec.mjs --uses <event> [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json, and the error catalog, spec/errors/codes.json); with --check it writes nothing and fails when a file differs from a fresh generation; with --uses it prints, one per line, each SLO in spec/slo that names the event as its start or end; exit 0 pass, 1 differs, a catalog is invalid or the event is unknown, 2 usage or a missing tool';
 
-const MONITORING_GO = 'apps/api/platform/monitoring/internal/domain/event_types.generated.go';
-const OPEN_EVENTS_GO = 'apps/api/platform/monitoring/internal/domain/open_events.generated.go';
-const SEARCH_GO = 'apps/api/search/internal/domain/event_types.generated.go';
+const MONITORING_GO = 'apps/api/platform/monitoring/internal/core/event_types.generated.go';
+const OPEN_EVENTS_GO = 'apps/api/platform/monitoring/internal/core/open_events.generated.go';
+const SEARCH_GO = 'apps/api/search/internal/core/event_types.generated.go';
 const CODES_GO = 'apps/api/shared/apierror/codes.generated.go';
 const KIND_STATUS_GO = 'apps/api/shared/httpserver/kind_status.generated.go';
-const AUTH_KINDS_GO = 'apps/api/auth/internal/domain/kinds.generated.go';
+const AUTH_KINDS_GO = 'apps/api/auth/internal/core/kinds.generated.go';
 const AUTH_STATUS_GO = 'apps/api/auth/internal/adapters/handler/kind_status.generated.go';
 
 const GO_STATUS_NAMES = new Map([
@@ -85,7 +85,7 @@ function operationalConsts(catalog) {
 
 function monitoringGo(catalog) {
   const consts = operationalConsts(catalog);
-  const lines = ['package domain', '', 'type ClientEventType string', '', 'const ('];
+  const lines = ['package core', '', 'type ClientEventType string', '', 'const ('];
   for (const c of consts) lines.push(`${c.identifier} ClientEventType = ${goString(c.wire)}`);
   lines.push(')', '', 'var clientEventTypes = map[string]ClientEventType{');
   for (const c of consts) {
@@ -112,7 +112,7 @@ function searchGo(catalog) {
   const sent = catalog.events.filter(isClientSent);
   const names = sent.map((event) => event.name).sort();
   const aliases = sent.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
-  const lines = ['package domain', '', 'var clientEventNames = map[string]bool{'];
+  const lines = ['package core', '', 'var clientEventNames = map[string]bool{'];
   for (const name of names) lines.push(`${goString(name)}: true,`);
   lines.push('}', '', 'var legacyEventNames = map[string]string{');
   for (const [alias, name] of aliases) lines.push(`${goString(alias)}: ${goString(name)},`);
@@ -128,7 +128,7 @@ function openEventsGo(catalog) {
   const conditional = accepted.filter((event) => typeof event.session === 'object');
   const signedOut = (catalog.screens ?? []).filter((screen) => screen.access === 'signed_out');
   const identifier = (event) => `OpenEvent${pascal(event.name)}`;
-  const lines = ['package domain', '', 'type OpenEventType string', '', 'const ('];
+  const lines = ['package core', '', 'type OpenEventType string', '', 'const ('];
   for (const event of accepted)
     lines.push(`${identifier(event)} OpenEventType = ${goString(event.name)}`);
   lines.push(')', '', 'var openEventTypes = map[string]OpenEventType{');
@@ -216,7 +216,7 @@ function authCodes(catalog) {
 function authKindsGo(catalog) {
   const kinds = authCodes(catalog);
   const lines = [
-    'package domain',
+    'package core',
     '',
     'type Kind struct{ name string }',
     '',
@@ -246,14 +246,14 @@ function authStatusGo(catalog) {
     'package handler',
     '',
     'import (',
-    '"altune/api/auth/internal/domain"',
+    '"altune/api/auth/internal/core"',
     '"net/http"',
     ')',
     '',
-    'var statusByKind = map[domain.Kind]int{',
+    'var statusByKind = map[core.Kind]int{',
   ];
   for (const kind of authCodes(catalog))
-    lines.push(`domain.${kind.go}: http.${statusName(catalog, kind.kind, kind.code)},`);
+    lines.push(`core.${kind.go}: http.${statusName(catalog, kind.kind, kind.code)},`);
   lines.push('}', '');
   return lines.join('\n');
 }

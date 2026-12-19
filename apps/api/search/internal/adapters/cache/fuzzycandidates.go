@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"encoding/json"
 	"sort"
 )
@@ -63,7 +63,7 @@ type scoredNorm struct {
 }
 
 type fuzzyCandidate struct {
-	entry domain.SpellingHintsEntry
+	entry core.SpellingHintsEntry
 	score float64
 }
 
@@ -103,30 +103,30 @@ func decodeFuzzyCandidates(survivors []scoredNorm, raw []any) []fuzzyCandidate {
 	return loaded
 }
 
-func decodeEntry(raw any) (domain.SpellingHintsEntry, bool) {
+func decodeEntry(raw any) (core.SpellingHintsEntry, bool) {
 	blob, isString := raw.(string)
 	if !isString {
-		return domain.SpellingHintsEntry{}, false
+		return core.SpellingHintsEntry{}, false
 	}
 	var stored vocabEntryData
 	if err := json.Unmarshal([]byte(blob), &stored); err != nil {
-		return domain.SpellingHintsEntry{}, false
+		return core.SpellingHintsEntry{}, false
 	}
-	return domain.SpellingHintsEntry{
+	return core.SpellingHintsEntry{
 		Term:       stored.Term,
-		Kind:       domain.SpellingHintsKind(stored.Kind),
+		Kind:       core.SpellingHintsKind(stored.Kind),
 		Popularity: stored.Popularity,
 	}, true
 }
 
-func topFuzzyCandidates(scored []fuzzyCandidate, limit int) []domain.SpellingHintsEntry {
+func topFuzzyCandidates(scored []fuzzyCandidate, limit int) []core.SpellingHintsEntry {
 	sort.Slice(scored, func(i, j int) bool {
 		return scored[i].score > scored[j].score
 	})
 	if limit > 0 && len(scored) > limit {
 		scored = scored[:limit]
 	}
-	results := make([]domain.SpellingHintsEntry, len(scored))
+	results := make([]core.SpellingHintsEntry, len(scored))
 	for i, c := range scored {
 		c.entry.MatchScore = c.score
 		results[i] = c.entry

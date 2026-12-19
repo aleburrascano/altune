@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/platform/monitoring/internal/adapters/persistence"
 	"altune/api/platform/monitoring/internal/contracttest"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/dbtest"
 	"testing"
 	"time"
@@ -43,8 +43,8 @@ func TestRefusalStore_ARowOutsideTheClosedSetsIsRefusedByTheTable(t *testing.T) 
 		t.Fatalf("clear: %v", err)
 	}
 	store := persistence.NewPostgresRefusalStore(pool)
-	key := domain.RefusalKey{Hour: refusalHour, Channel: domain.RefusalChannelClient, Platform: domain.RefusalPlatformWeb, Reason: domain.RefusalInvalid}
-	hostile := map[string]domain.RefusalKey{
+	key := core.RefusalKey{Hour: refusalHour, Channel: core.RefusalChannelClient, Platform: core.RefusalPlatformWeb, Reason: core.RefusalInvalid}
+	hostile := map[string]core.RefusalKey{
 		"an unknown platform": {Hour: key.Hour, Channel: key.Channel, Platform: "android", Reason: key.Reason},
 		"free text as reason": {Hour: key.Hour, Channel: key.Channel, Platform: key.Platform, Reason: "boom: connection string"},
 		"an unknown channel":  {Hour: key.Hour, Channel: "payments", Platform: key.Platform, Reason: key.Reason},
@@ -52,7 +52,7 @@ func TestRefusalStore_ARowOutsideTheClosedSetsIsRefusedByTheTable(t *testing.T) 
 	}
 
 	for name, bad := range hostile {
-		if err := store.Add(t.Context(), []domain.RefusalDelta{{Key: bad, Count: 1}}); err == nil {
+		if err := store.Add(t.Context(), []core.RefusalDelta{{Key: bad, Count: 1}}); err == nil {
 			t.Errorf("%s was stored, want the check constraint to refuse it", name)
 		}
 	}

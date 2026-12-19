@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -16,15 +16,15 @@ type RejectionRepoUnderTest interface {
 	Track(t *testing.T) ids.TrackId
 }
 
-var rejectionBasis = domain.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: "11111111-2222-3333-4444-555555555555"}
+var rejectionBasis = core.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: "11111111-2222-3333-4444-555555555555"}
 
 func anHourAgo() time.Time { return clock.Now().Add(-time.Hour) }
 
-func rejectionRecord(trackID ids.TrackId, key string, b domain.RejectionBasis) domain.CandidateRejectionRecord {
-	return domain.CandidateRejectionRecord{TrackID: trackID, SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
+func rejectionRecord(trackID ids.TrackId, key string, b core.RejectionBasis) core.CandidateRejectionRecord {
+	return core.CandidateRejectionRecord{TrackID: trackID, SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
 }
 
-func activeRejections(t *testing.T, repo RejectionRepoUnderTest, trackID ids.TrackId, since time.Time) []domain.PriorRejection {
+func activeRejections(t *testing.T, repo RejectionRepoUnderTest, trackID ids.TrackId, since time.Time) []core.PriorRejection {
 	t.Helper()
 	got, err := repo.Active(context.Background(), trackID, since)
 	if err != nil {
@@ -33,7 +33,7 @@ func activeRejections(t *testing.T, repo RejectionRepoUnderTest, trackID ids.Tra
 	return got
 }
 
-func recordRejections(t *testing.T, repo RejectionRepoUnderTest, records ...domain.CandidateRejectionRecord) {
+func recordRejections(t *testing.T, repo RejectionRepoUnderTest, records ...core.CandidateRejectionRecord) {
 	t.Helper()
 	if err := repo.Record(context.Background(), records); err != nil {
 		t.Fatalf("Record: %v", err)
@@ -67,7 +67,7 @@ func contractARecordedRejectionIsActiveWithItsBasis(t *testing.T, repo Rejection
 
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:aaa", basis))
 
-	want := []domain.PriorRejection{{SourceKey: "yt:aaa", Basis: &basis}}
+	want := []core.PriorRejection{{SourceKey: "yt:aaa", Basis: &basis}}
 	if got := activeRejections(t, repo, trackID, anHourAgo()); !reflect.DeepEqual(got, want) {
 		t.Errorf("Active = %+v, want %+v", got, want)
 	}
@@ -94,13 +94,13 @@ func contractARejectionOlderThanTheWindowIsNotActive(t *testing.T, repo Rejectio
 
 func contractRejectingASourceAgainReplacesIt(t *testing.T, repo RejectionRepoUnderTest) {
 	trackID := repo.Track(t)
-	later := domain.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: "another"}
+	later := core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: "another"}
 
-	for _, b := range []domain.RejectionBasis{rejectionBasis, later} {
+	for _, b := range []core.RejectionBasis{rejectionBasis, later} {
 		recordRejections(t, repo, rejectionRecord(trackID, "yt:aaa", b))
 	}
 
-	want := []domain.PriorRejection{{SourceKey: "yt:aaa", Basis: &later}}
+	want := []core.PriorRejection{{SourceKey: "yt:aaa", Basis: &later}}
 	if got := activeRejections(t, repo, trackID, anHourAgo()); !reflect.DeepEqual(got, want) {
 		t.Errorf("Active = %+v, want %+v", got, want)
 	}
@@ -108,11 +108,11 @@ func contractRejectingASourceAgainReplacesIt(t *testing.T, repo RejectionRepoUnd
 
 func contractABatchNamingOneSourceTwiceKeepsTheLast(t *testing.T, repo RejectionRepoUnderTest) {
 	trackID := repo.Track(t)
-	last := domain.RejectionBasis{ExpectedSeconds: 99, ReferenceMBID: "last"}
+	last := core.RejectionBasis{ExpectedSeconds: 99, ReferenceMBID: "last"}
 
 	recordRejections(t, repo, rejectionRecord(trackID, "yt:aaa", rejectionBasis), rejectionRecord(trackID, "yt:aaa", last))
 
-	want := []domain.PriorRejection{{SourceKey: "yt:aaa", Basis: &last}}
+	want := []core.PriorRejection{{SourceKey: "yt:aaa", Basis: &last}}
 	if got := activeRejections(t, repo, trackID, anHourAgo()); !reflect.DeepEqual(got, want) {
 		t.Errorf("Active = %+v, want %+v", got, want)
 	}
@@ -143,7 +143,7 @@ func contractARejectionRepoRefusesADoneContext(t *testing.T, repo RejectionRepoU
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if err := repo.Record(done, []domain.CandidateRejectionRecord{rejectionRecord(trackID, "yt:aaa", rejectionBasis)}); err == nil {
+	if err := repo.Record(done, []core.CandidateRejectionRecord{rejectionRecord(trackID, "yt:aaa", rejectionBasis)}); err == nil {
 		t.Error("Record on a done context = nil, want an error")
 	}
 	if _, err := repo.Active(done, trackID, anHourAgo()); err == nil {

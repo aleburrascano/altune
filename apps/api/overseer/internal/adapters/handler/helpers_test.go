@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/overseer/internal/adapters/handler"
 	"altune/api/overseer/internal/adapters/tokenverify"
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
@@ -46,28 +46,28 @@ func (v fakeVerifier) Verify(_ context.Context, token string) (tokenverify.Claim
 }
 
 type stubBucket struct {
-	domain.Inert
-	id    domain.BucketID
-	state domain.State
+	core.Inert
+	id    core.BucketID
+	state core.State
 }
 
-func (s stubBucket) Meta() domain.Meta                                { return domain.Meta{ID: s.id, Title: string(s.id)} }
-func (s stubBucket) Collect(context.Context) ([]domain.Signal, error) { return nil, nil }
-func (s stubBucket) Store(context.Context, []domain.Signal)           {}
-func (s stubBucket) Snapshot() domain.Snapshot {
-	return domain.Snapshot{ID: s.id, Title: string(s.id), State: s.state, Data: service.HeartbeatData{}}
+func (s stubBucket) Meta() core.Meta                                { return core.Meta{ID: s.id, Title: string(s.id)} }
+func (s stubBucket) Collect(context.Context) ([]core.Signal, error) { return nil, nil }
+func (s stubBucket) Store(context.Context, []core.Signal)           {}
+func (s stubBucket) Snapshot() core.Snapshot {
+	return core.Snapshot{ID: s.id, Title: string(s.id), State: s.state, Data: shell.HeartbeatData{}}
 }
 
-type panicBucket struct{ domain.Inert }
+type panicBucket struct{ core.Inert }
 
-func (panicBucket) Meta() domain.Meta                                { return domain.Meta{ID: "boom", Title: "Boom"} }
-func (panicBucket) Collect(context.Context) ([]domain.Signal, error) { return nil, nil }
-func (panicBucket) Store(context.Context, []domain.Signal)           {}
-func (panicBucket) Snapshot() domain.Snapshot                        { panic("snapshot blew up") }
+func (panicBucket) Meta() core.Meta                                { return core.Meta{ID: "boom", Title: "Boom"} }
+func (panicBucket) Collect(context.Context) ([]core.Signal, error) { return nil, nil }
+func (panicBucket) Store(context.Context, []core.Signal)           {}
+func (panicBucket) Snapshot() core.Snapshot                        { panic("snapshot blew up") }
 
-type fixedRegistry struct{ buckets []domain.Bucket }
+type fixedRegistry struct{ buckets []core.Bucket }
 
-func (f fixedRegistry) Buckets() []domain.Bucket { return f.buckets }
+func (f fixedRegistry) Buckets() []core.Bucket { return f.buckets }
 
 func testStaticFS() fstest.MapFS {
 	return fstest.MapFS{
@@ -86,8 +86,8 @@ func newServer(reg handler.Registry, opts ...option) http.Handler {
 		Static:           testStaticFS(),
 		ClientConfig:     handler.ClientConfig{AuthURL: "https://x.auth.test"},
 		StreamInterval:   10 * time.Millisecond,
-		CollectStatus:    func() domain.CollectStatus { return domain.CollectStatus{Healthy: true} },
-		CredentialHealth: func() (domain.CredentialHealth, bool) { return domain.CredentialHealth{}, false },
+		CollectStatus:    func() core.CollectStatus { return core.CollectStatus{Healthy: true} },
+		CredentialHealth: func() (core.CredentialHealth, bool) { return core.CredentialHealth{}, false },
 		History:          emptyHistory{},
 		Now:              clock.Now,
 		NewTicker:        clock.NewTicker,
@@ -106,13 +106,13 @@ func withOwnerUserID(id string) option {
 	return func(deps *handler.Deps) { deps.OwnerUserID = id }
 }
 
-func withCollectStatus(status func() domain.CollectStatus) option {
+func withCollectStatus(status func() core.CollectStatus) option {
 	return func(deps *handler.Deps) { deps.CollectStatus = status }
 }
 
-func withCredentialHealth(health func() domain.CredentialHealth) option {
+func withCredentialHealth(health func() core.CredentialHealth) option {
 	return func(deps *handler.Deps) {
-		deps.CredentialHealth = func() (domain.CredentialHealth, bool) { return health(), true }
+		deps.CredentialHealth = func() (core.CredentialHealth, bool) { return health(), true }
 	}
 }
 
@@ -120,37 +120,37 @@ func withHistory(h handler.History) option {
 	return func(deps *handler.Deps) { deps.History = h }
 }
 
-func fixedCollectStatus(status domain.CollectStatus) option {
-	return withCollectStatus(func() domain.CollectStatus { return status })
+func fixedCollectStatus(status core.CollectStatus) option {
+	return withCollectStatus(func() core.CollectStatus { return status })
 }
 
 type emptyHistory struct{}
 
 func (emptyHistory) Names(context.Context, string) ([]string, error) { return nil, nil }
 
-func (emptyHistory) Query(context.Context, string, string, time.Time, time.Time) ([]domain.Point, error) {
+func (emptyHistory) Query(context.Context, string, string, time.Time, time.Time) ([]core.Point, error) {
 	return nil, nil
 }
 
-func (emptyHistory) Minutes(context.Context, string, string, time.Time, time.Time) ([]domain.Minute, error) {
+func (emptyHistory) Minutes(context.Context, string, string, time.Time, time.Time) ([]core.Minute, error) {
 	return nil, nil
 }
 
-func (emptyHistory) Tail(context.Context, string, string, time.Time, time.Time, int) ([]domain.Point, error) {
+func (emptyHistory) Tail(context.Context, string, string, time.Time, time.Time, int) ([]core.Point, error) {
 	return nil, nil
 }
 
 type namesQuery interface {
 	Names(ctx context.Context, bucket string) ([]string, error)
-	Query(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Point, error)
+	Query(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Point, error)
 }
 
 type tailer interface {
-	Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]domain.Point, error)
+	Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]core.Point, error)
 }
 
 type minuter interface {
-	Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Minute, error)
+	Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Minute, error)
 }
 
 type adaptedHistory struct {
@@ -158,7 +158,7 @@ type adaptedHistory struct {
 	source any
 }
 
-func (h adaptedHistory) Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Minute, error) {
+func (h adaptedHistory) Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Minute, error) {
 	if m, ok := h.source.(minuter); ok {
 		minutes, err := m.Minutes(ctx, bucket, series, from, to)
 		return minutes, errtest.Surface(err)
@@ -166,7 +166,7 @@ func (h adaptedHistory) Minutes(ctx context.Context, bucket, series string, from
 	return nil, nil
 }
 
-func (h adaptedHistory) Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]domain.Point, error) {
+func (h adaptedHistory) Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]core.Point, error) {
 	if t, ok := h.source.(tailer); ok {
 		points, err := t.Tail(ctx, bucket, series, from, to, limit)
 		return points, errtest.Surface(err)

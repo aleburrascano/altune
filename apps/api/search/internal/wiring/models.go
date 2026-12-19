@@ -1,10 +1,10 @@
 package wiring
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"context"
@@ -18,25 +18,25 @@ const (
 	embeddedModel        = "embedded"
 )
 
-var modelKinds = []domain.ModelKind{domain.ModelKindSameItem, domain.ModelKindVotes}
+var modelKinds = []core.ModelKind{core.ModelKindSameItem, core.ModelKindVotes}
 
 type modelLoader struct {
 	registry ports.ModelRegistry
-	holder   *service.ModelHolder
-	live     []domain.Provider
+	holder   *shell.ModelHolder
+	live     []core.Provider
 	logger   *slog.Logger
-	serving  map[domain.ModelKind]domain.ModelID
-	lastNote map[domain.ModelKind]string
+	serving  map[core.ModelKind]core.ModelID
+	lastNote map[core.ModelKind]string
 }
 
-func newModelLoader(registry ports.ModelRegistry, holder *service.ModelHolder, live []domain.Provider, logger *slog.Logger) *modelLoader {
+func newModelLoader(registry ports.ModelRegistry, holder *shell.ModelHolder, live []core.Provider, logger *slog.Logger) *modelLoader {
 	return &modelLoader{
 		registry: registry,
 		holder:   holder,
 		live:     live,
 		logger:   logger,
-		serving:  make(map[domain.ModelKind]domain.ModelID),
-		lastNote: make(map[domain.ModelKind]string),
+		serving:  make(map[core.ModelKind]core.ModelID),
+		lastNote: make(map[core.ModelKind]string),
 	}
 }
 
@@ -46,7 +46,7 @@ func (l *modelLoader) sync(ctx context.Context) {
 	}
 }
 
-func (l *modelLoader) syncKind(ctx context.Context, kind domain.ModelKind) {
+func (l *modelLoader) syncKind(ctx context.Context, kind core.ModelKind) {
 	readCtx, cancel := context.WithTimeout(ctx, modelRegistryTimeout)
 	defer cancel()
 	served, err := learning.ServedModel(readCtx, l.registry, acceptance{live: l.live}, kind)
@@ -69,32 +69,32 @@ func (l *modelLoader) syncKind(ctx context.Context, kind domain.ModelKind) {
 	}
 }
 
-func (l *modelLoader) install(kind domain.ModelKind, document []byte) error {
+func (l *modelLoader) install(kind core.ModelKind, document []byte) error {
 	accept := acceptance{live: l.live}
 	switch kind {
-	case domain.ModelKindSameItem:
+	case core.ModelKindSameItem:
 		_, matcher, err := accept.Matcher(document)
 		if err != nil {
 			return fmt.Errorf("accept the registry same-item model: %w", err)
 		}
 		l.holder.SwapMatcher(matcher)
-	case domain.ModelKindVotes:
+	case core.ModelKindVotes:
 		_, votes, err := accept.Votes(document)
 		if err != nil {
 			return fmt.Errorf("accept the registry ranking votes: %w", err)
 		}
 		l.holder.SwapVotes(votes)
 	default:
-		return fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	return nil
 }
 
-func (l *modelLoader) keep(ctx context.Context, kind domain.ModelKind, reason string, err error) {
+func (l *modelLoader) keep(ctx context.Context, kind core.ModelKind, reason string, err error) {
 	l.note(ctx, kind, "kept:"+reason, slog.LevelWarn, "keeping the model in use", err)
 }
 
-func (l *modelLoader) note(ctx context.Context, kind domain.ModelKind, key string, level slog.Level, message string, err error) {
+func (l *modelLoader) note(ctx context.Context, kind core.ModelKind, key string, level slog.Level, message string, err error) {
 	if l.lastNote[kind] == key {
 		return
 	}

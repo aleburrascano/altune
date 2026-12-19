@@ -4,7 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -67,7 +67,7 @@ type factsUnderContract struct {
 	pool *pgxpool.Pool
 }
 
-func (f factsUnderContract) RowsOf(t *testing.T, ref domain.SourceRef) int {
+func (f factsUnderContract) RowsOf(t *testing.T, ref core.SourceRef) int {
 	t.Helper()
 	var rows int
 	err := f.pool.QueryRow(t.Context(),
@@ -96,12 +96,12 @@ type trainingUnderContract struct {
 	pool *pgxpool.Pool
 }
 
-func (s trainingUnderContract) NewSearch(t *testing.T) domain.SearchID {
+func (s trainingUnderContract) NewSearch(t *testing.T) core.SearchID {
 	t.Helper()
 	user := contractUser(t, s.pool, "search_events")
-	id := domain.SearchID(ids.Real().String())
-	event := domain.InteractionEvent{
-		OccurredAt: clock.Now().UTC(), UserId: user, Type: domain.InteractionTypeSearchPerformed,
+	id := core.SearchID(ids.Real().String())
+	event := core.InteractionEvent{
+		OccurredAt: clock.Now().UTC(), UserId: user, Type: core.InteractionTypeSearchPerformed,
 		SearchId: id, QueryNorm: "training contract " + string(id), Payload: memory.Payload(map[string]any{}),
 	}
 	if err := persistence.NewPostgresEventStore(s.pool, clock.Now).Append(t.Context(), event); err != nil {
@@ -110,7 +110,7 @@ func (s trainingUnderContract) NewSearch(t *testing.T) domain.SearchID {
 	return id
 }
 
-func (s trainingUnderContract) EraseSearch(t *testing.T, id domain.SearchID) {
+func (s trainingUnderContract) EraseSearch(t *testing.T, id core.SearchID) {
 	t.Helper()
 	if _, err := s.pool.Exec(t.Context(), `UPDATE search_events SET query_norm = NULL WHERE search_id = $1::uuid`, string(id)); err != nil {
 		t.Fatalf("erase a search: %v", err)

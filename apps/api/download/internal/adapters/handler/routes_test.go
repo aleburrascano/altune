@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service/jobs"
+	"altune/api/download/internal/core"
+	"altune/api/download/internal/shell/jobs"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -111,17 +111,17 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	retry := declaredErrorCodes(t, doc.Paths["/v1/tracks/{trackId}/retry"]["post"])
 	reacquire := declaredErrorCodes(t, doc.Paths["/v1/tracks/{trackId}/reacquire"]["post"])
 
-	shared := []error{domain.ErrCooldownActive, domain.ErrTrackJobInFlight, domain.ErrSchedulerShutdown, domain.ErrAcquisitionPaused, domain.ErrTrackNotFound}
+	shared := []error{core.ErrCooldownActive, core.ErrTrackJobInFlight, core.ErrSchedulerShutdown, core.ErrAcquisitionPaused, core.ErrTrackNotFound}
 	for _, err := range shared {
 		code := mappedCode(t, err)
 		if !retry[code] || !reacquire[code] {
 			t.Errorf("%v answers %s, and the spec lists it for retry=%v reacquire=%v", err, code, retry[code], reacquire[code])
 		}
 	}
-	if code := mappedCode(t, domain.ErrRetryNotFailed); !retry[code] {
+	if code := mappedCode(t, core.ErrRetryNotFailed); !retry[code] {
 		t.Errorf("retry answers %s for a track that has not failed, and the spec does not list it", code)
 	}
-	if code := mappedCode(t, domain.ErrReacquireNotReady); !reacquire[code] {
+	if code := mappedCode(t, core.ErrReacquireNotReady); !reacquire[code] {
 		t.Errorf("reacquire answers %s for a track with no audio, and the spec does not list it", code)
 	}
 }

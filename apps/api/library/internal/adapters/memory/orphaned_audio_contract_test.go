@@ -3,7 +3,7 @@ package memory_test
 import (
 	"altune/api/library/internal/adapters/memory"
 	"altune/api/library/internal/contracttest"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
@@ -13,7 +13,7 @@ import (
 )
 
 func TestOrphanedAudioFake_Contract(t *testing.T) {
-	contracttest.OrphanedAudioQueueContract(t, func(*testing.T) (ports.OrphanedAudioQueue, func(*domain.Track)) {
+	contracttest.OrphanedAudioQueueContract(t, func(*testing.T) (ports.OrphanedAudioQueue, func(*core.Track)) {
 		tracks := memory.NewTrackRepo()
 		return memory.NewOrphanedAudioQueue(tracks, clock.Now), tracks.Seed
 	})

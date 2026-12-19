@@ -1,0 +1,49 @@
+package shell
+
+import (
+	"altune/api/playback/internal/core"
+	"altune/api/playback/internal/ports"
+	"altune/api/shared/ids"
+	"altune/api/shared/logging"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+)
+
+var _ ports.NowPlayingReader = (*NowPlayingReader)(nil)
+
+type NowPlayingReader struct {
+	tracks ports.TrackSource
+}
+
+func NewNowPlayingReader(tracks ports.TrackSource) (*NowPlayingReader, error) {
+	if tracks == nil {
+		return nil, fmt.Errorf("NewNowPlayingReader: the track source: %w", core.ErrCollaboratorRequired)
+	}
+	return &NowPlayingReader{tracks: tracks}, nil
+}
+
+func (r *NowPlayingReader) Lookup(
+	ctx context.Context,
+	userId ids.UserId,
+	trackId core.TrackID,
+) (*ports.NowPlayingTrack, error) {
+	id, err := ids.ParseTrackId(string(trackId))
+	if err != nil {
+		slog.WarnContext(ctx, "now_playing.malformed_track_id",
+			"raw_len", len(trackId), logging.KeyError, err)
+		return nil, core.ErrNowPlayingTrackNotFound
+	}
+
+	track, err := r.tracks.NowPlayingTrack(ctx, userId, id)
+	switch {
+	case errors.Is(err, core.ErrNowPlayingTrackNotFound):
+		return nil, core.ErrNowPlayingTrackNotFound
+	case errors.Is(err, core.ErrEnrichmentUnavailable):
+		return nil, err
+	case err != nil:
+		return nil, fmt.Errorf("lookup now-playing track: %w", err)
+	}
+	return track, nil
+}

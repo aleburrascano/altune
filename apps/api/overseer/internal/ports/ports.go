@@ -1,23 +1,23 @@
 package ports
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"context"
 	"time"
 )
 
 type Store interface {
-	domain.Series
+	core.Series
 	Names(ctx context.Context, bucket string) ([]string, error)
-	Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Minute, error)
-	Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]domain.Point, error)
+	Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Minute, error)
+	Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]core.Point, error)
 	RunPruner(ctx context.Context)
 	Close() error
 }
 
 type Signals interface {
-	LoadSignals(ctx context.Context, bucket domain.BucketID, ring string, limit int) ([]domain.Signal, error)
-	AppendSignals(ctx context.Context, bucket domain.BucketID, ring string, capacity int, fresh []domain.Signal)
+	LoadSignals(ctx context.Context, bucket core.BucketID, ring string, limit int) ([]core.Signal, error)
+	AppendSignals(ctx context.Context, bucket core.BucketID, ring string, capacity int, fresh []core.Signal)
 }
 
 type Database interface {

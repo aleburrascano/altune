@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"time"
 )
 
@@ -13,7 +13,7 @@ type healthDTO struct {
 	BucketsFailed int    `json:"buckets_failed"`
 }
 
-func toHealthDTO(status domain.CollectStatus) healthDTO {
+func toHealthDTO(status core.CollectStatus) healthDTO {
 	return healthDTO{
 		Status:        "ok",
 		LastCycle:     rfc3339OrEmpty(status.LastCycle),
@@ -46,7 +46,7 @@ type credentialDTO struct {
 	LastError           string `json:"lastError,omitempty"`
 }
 
-func toOwnerHealthDTO(status domain.CollectStatus, credential func() (domain.CredentialHealth, bool)) ownerHealthDTO {
+func toOwnerHealthDTO(status core.CollectStatus, credential func() (core.CredentialHealth, bool)) ownerHealthDTO {
 	return ownerHealthDTO{
 		LastCycle:     rfc3339OrEmpty(status.LastCycle),
 		BucketsOK:     status.OK,
@@ -55,7 +55,7 @@ func toOwnerHealthDTO(status domain.CollectStatus, credential func() (domain.Cre
 	}
 }
 
-func toCredentialDTO(credential func() (domain.CredentialHealth, bool)) *credentialDTO {
+func toCredentialDTO(credential func() (core.CredentialHealth, bool)) *credentialDTO {
 	health, ok := credential()
 	if !ok {
 		return nil
@@ -82,10 +82,10 @@ type bucketsDTO struct {
 }
 
 type snapshotDTO struct {
-	ID        domain.BucketID `json:"id"`
+	ID        core.BucketID   `json:"id"`
 	Title     string          `json:"title"`
-	State     domain.State    `json:"state"`
-	Severity  domain.Severity `json:"severity"`
+	State     core.State      `json:"state"`
+	Severity  core.Severity   `json:"severity"`
 	Headline  string          `json:"headline"`
 	Reason    string          `json:"reason,omitempty"`
 	UpdatedAt time.Time       `json:"updatedAt"`
@@ -98,7 +98,7 @@ type sparkPointDTO struct {
 	V  float64   `json:"v"`
 }
 
-func toSnapshotDTOs(snaps []domain.Snapshot) []snapshotDTO {
+func toSnapshotDTOs(snaps []core.Snapshot) []snapshotDTO {
 	out := make([]snapshotDTO, 0, len(snaps))
 	for _, s := range snaps {
 		out = append(out, snapshotDTO{
@@ -116,7 +116,7 @@ func toSnapshotDTOs(snaps []domain.Snapshot) []snapshotDTO {
 	return out
 }
 
-func toSparkDTOs(points []domain.SparkPoint) []sparkPointDTO {
+func toSparkDTOs(points []core.SparkPoint) []sparkPointDTO {
 	if points == nil {
 		return nil
 	}
@@ -148,34 +148,34 @@ type unavailableDataDTO struct {
 
 func (unavailableDataDTO) isBucketDataDTO() {}
 
-func dataDTO(payload domain.BucketData) bucketDataDTO {
+func dataDTO(payload core.BucketData) bucketDataDTO {
 	switch v := payload.(type) {
-	case service.BackendPerfData:
+	case shell.BackendPerfData:
 		return toBackendPerfDataDTO(v)
-	case service.CostData:
+	case shell.CostData:
 		return toCostDataDTO(v)
-	case service.DomainQualityData:
+	case shell.DomainQualityData:
 		return toDomainQualityDataDTO(v)
-	case service.HeartbeatData:
+	case shell.HeartbeatData:
 		return toHeartbeatDataDTO(v)
-	case service.LiveActivityData:
+	case shell.LiveActivityData:
 		return toLiveActivityDataDTO(v)
-	case service.LogsData:
+	case shell.LogsData:
 		return toLogsDataDTO(v)
-	case service.PostgresData:
+	case shell.PostgresData:
 		return toPostgresDataDTO(v)
-	case service.ReliabilityData:
+	case shell.ReliabilityData:
 		return toReliabilityDataDTO(v)
-	case service.SecurityData:
+	case shell.SecurityData:
 		return toSecurityDataDTO(v)
-	case service.UsageData:
+	case shell.UsageData:
 		return toUsageDataDTO(v)
-	case service.VMStorageData:
+	case shell.VMStorageData:
 		return toVMStorageDataDTO(v)
-	case service.UnavailableData:
-		return unavailableDataDTO{Error: service.PanelUnavailable}
+	case shell.UnavailableData:
+		return unavailableDataDTO{Error: shell.PanelUnavailable}
 	}
-	return unavailableDataDTO{Error: service.PanelUnavailable}
+	return unavailableDataDTO{Error: shell.PanelUnavailable}
 }
 
 type backendPerfDataDTO struct {
@@ -185,7 +185,7 @@ type backendPerfDataDTO struct {
 
 func (backendPerfDataDTO) isBucketDataDTO() {}
 
-func toBackendPerfDataDTO(v service.BackendPerfData) backendPerfDataDTO {
+func toBackendPerfDataDTO(v shell.BackendPerfData) backendPerfDataDTO {
 	return backendPerfDataDTO{
 		Routes:     mapSlice(v.Routes, toRouteStatDTO),
 		Throughput: mapSlice(v.Throughput, toSignalDTO),
@@ -202,7 +202,7 @@ type routeStatDTO struct {
 	P99          percentileDTO `json:"p99"`
 }
 
-func toRouteStatDTO(v service.RouteStat) routeStatDTO {
+func toRouteStatDTO(v shell.RouteStat) routeStatDTO {
 	return routeStatDTO{
 		Route:        v.Route,
 		Count:        v.Count,
@@ -219,7 +219,7 @@ type percentileDTO struct {
 	Overflow bool    `json:"overflow"`
 }
 
-func toPercentileDTO(v service.Percentile) percentileDTO {
+func toPercentileDTO(v shell.Percentile) percentileDTO {
 	return percentileDTO{
 		Ms:       v.Ms,
 		Overflow: v.Overflow,
@@ -227,13 +227,13 @@ func toPercentileDTO(v service.Percentile) percentileDTO {
 }
 
 type signalDTO struct {
-	At     time.Time            `json:"at"`
-	Kind   string               `json:"kind"`
-	Text   string               `json:"text"`
-	CorrID domain.CorrelationID `json:"corrId,omitempty"`
+	At     time.Time          `json:"at"`
+	Kind   string             `json:"kind"`
+	Text   string             `json:"text"`
+	CorrID core.CorrelationID `json:"corrId,omitempty"`
 }
 
-func toSignalDTO(v domain.Signal) signalDTO {
+func toSignalDTO(v core.Signal) signalDTO {
 	return signalDTO{
 		At:     v.At,
 		Kind:   v.Kind,
@@ -243,19 +243,19 @@ func toSignalDTO(v domain.Signal) signalDTO {
 }
 
 type sloStatusDTO struct {
-	Name            domain.SLOName    `json:"name"`
-	Feature         domain.SLOFeature `json:"feature"`
-	Tier            domain.SLOTier    `json:"tier"`
-	Target          float64           `json:"target"`
-	WindowDays      int               `json:"windowDays"`
-	Good            uint64            `json:"good"`
-	Total           uint64            `json:"total"`
-	Attainment      *float64          `json:"attainment"`
-	BudgetRemaining *float64          `json:"budgetRemaining"`
-	Burn1h          float64           `json:"burn1h"`
-	Burn24h         float64           `json:"burn24h"`
-	Status          domain.SLOState   `json:"status"`
-	EvaluatedAt     *time.Time        `json:"evaluatedAt"`
+	Name            core.SLOName    `json:"name"`
+	Feature         core.SLOFeature `json:"feature"`
+	Tier            core.SLOTier    `json:"tier"`
+	Target          float64         `json:"target"`
+	WindowDays      int             `json:"windowDays"`
+	Good            uint64          `json:"good"`
+	Total           uint64          `json:"total"`
+	Attainment      *float64        `json:"attainment"`
+	BudgetRemaining *float64        `json:"budgetRemaining"`
+	Burn1h          float64         `json:"burn1h"`
+	Burn24h         float64         `json:"burn24h"`
+	Status          core.SLOState   `json:"status"`
+	EvaluatedAt     *time.Time      `json:"evaluatedAt"`
 }
 
 type sloCadenceDTO struct {
@@ -267,7 +267,7 @@ type sloCadenceDTO struct {
 	SlowestQueryMs  int64      `json:"slowestQueryMs"`
 }
 
-func toSloCadenceDTO(v domain.SLOCadence) sloCadenceDTO {
+func toSloCadenceDTO(v core.SLOCadence) sloCadenceDTO {
 	return sloCadenceDTO{
 		LastLive:        instantOrNil(v.LastLive),
 		LastRollup:      instantOrNil(v.LastRollup),
@@ -285,7 +285,7 @@ func instantOrNil(t time.Time) *time.Time {
 	return &t
 }
 
-func toSloStatusDTO(v domain.SLOStatus) sloStatusDTO {
+func toSloStatusDTO(v core.SLOStatus) sloStatusDTO {
 	return sloStatusDTO{
 		Name:            v.Name,
 		Feature:         v.Feature,
@@ -313,12 +313,12 @@ type costDataDTO struct {
 
 func (costDataDTO) isBucketDataDTO() {}
 
-func toCostDataDTO(v service.CostData) costDataDTO {
+func toCostDataDTO(v shell.CostData) costDataDTO {
 	return costDataDTO{
 		Spend:          mapPtr(v.Spend, toSpendDTO),
 		SpendStale:     v.SpendStale,
 		SpendUpdatedAt: v.SpendUpdatedAt,
-		Usage: mapPtr(v.Usage, func(e domain.ProviderUsage) providerUsageDTO {
+		Usage: mapPtr(v.Usage, func(e core.ProviderUsage) providerUsageDTO {
 			return mapMap(e, toProviderOutcomesDTO)
 		}),
 		UsageStale: v.UsageStale,
@@ -333,7 +333,7 @@ type spendDTO struct {
 	Lines       []spendLineDTO `json:"lines"`
 }
 
-func toSpendDTO(v domain.Spend) spendDTO {
+func toSpendDTO(v core.Spend) spendDTO {
 	return spendDTO{
 		Amount:      v.Amount,
 		Currency:    v.Currency,
@@ -348,7 +348,7 @@ type spendLineDTO struct {
 	Amount  float64 `json:"amount"`
 }
 
-func toSpendLineDTO(v domain.SpendLine) spendLineDTO {
+func toSpendLineDTO(v core.SpendLine) spendLineDTO {
 	return spendLineDTO{
 		Service: v.Service,
 		Amount:  v.Amount,
@@ -361,7 +361,7 @@ type providerOutcomesDTO struct {
 	Error int64 `json:"error"`
 }
 
-func toProviderOutcomesDTO(v domain.ProviderOutcomes) providerOutcomesDTO {
+func toProviderOutcomesDTO(v core.ProviderOutcomes) providerOutcomesDTO {
 	return providerOutcomesDTO{
 		OK:    v.OK,
 		Quota: v.Quota,
@@ -388,7 +388,7 @@ type domainQualityDataDTO struct {
 
 func (domainQualityDataDTO) isBucketDataDTO() {}
 
-func toDomainQualityDataDTO(v service.DomainQualityData) domainQualityDataDTO {
+func toDomainQualityDataDTO(v shell.DomainQualityData) domainQualityDataDTO {
 	return domainQualityDataDTO{
 		Eval:         mapPtr(v.Eval, toEvalStatusDTO),
 		EvalStale:    v.EvalStale,
@@ -419,7 +419,7 @@ type evalStatusDTO struct {
 	Queries  []evalQueryDTO `json:"queries,omitempty"`
 }
 
-func toEvalStatusDTO(v domain.EvalStatus) evalStatusDTO {
+func toEvalStatusDTO(v core.EvalStatus) evalStatusDTO {
 	return evalStatusDTO{
 		Enabled:  v.Enabled,
 		Paused:   v.Paused,
@@ -440,7 +440,7 @@ type evalQueryDTO struct {
 	Position int    `json:"position"`
 }
 
-func toEvalQueryDTO(v domain.EvalQuery) evalQueryDTO {
+func toEvalQueryDTO(v core.EvalQuery) evalQueryDTO {
 	return evalQueryDTO{
 		Query:    v.Query,
 		Expect:   v.Expect,
@@ -472,21 +472,21 @@ type acquisitionToolsDTO struct {
 }
 
 type acquisitionJobDTO struct {
-	TrackID     domain.TrackID `json:"track_id"`
-	Title       string         `json:"title,omitempty"`
-	Artist      string         `json:"artist,omitempty"`
-	Album       string         `json:"album,omitempty"`
-	Source      string         `json:"source,omitempty"`
-	SourceURL   string         `json:"source_url,omitempty"`
-	Provenance  string         `json:"provenance,omitempty"`
-	Reason      string         `json:"reason,omitempty"`
-	Stage       string         `json:"stage,omitempty"`
-	State       string         `json:"state"`
-	ScheduledAt time.Time      `json:"scheduled_at"`
-	ElapsedMs   int64          `json:"elapsed_ms"`
+	TrackID     core.TrackID `json:"track_id"`
+	Title       string       `json:"title,omitempty"`
+	Artist      string       `json:"artist,omitempty"`
+	Album       string       `json:"album,omitempty"`
+	Source      string       `json:"source,omitempty"`
+	SourceURL   string       `json:"source_url,omitempty"`
+	Provenance  string       `json:"provenance,omitempty"`
+	Reason      string       `json:"reason,omitempty"`
+	Stage       string       `json:"stage,omitempty"`
+	State       string       `json:"state"`
+	ScheduledAt time.Time    `json:"scheduled_at"`
+	ElapsedMs   int64        `json:"elapsed_ms"`
 }
 
-func toAcquisitionJobDTO(v domain.AcquisitionJob) acquisitionJobDTO {
+func toAcquisitionJobDTO(v core.AcquisitionJob) acquisitionJobDTO {
 	return acquisitionJobDTO{
 		TrackID:     v.Track,
 		Title:       v.Title,
@@ -503,7 +503,7 @@ func toAcquisitionJobDTO(v domain.AcquisitionJob) acquisitionJobDTO {
 	}
 }
 
-func toAcquisitionStatusDTO(v domain.AcquisitionStatus) acquisitionStatusDTO {
+func toAcquisitionStatusDTO(v core.AcquisitionStatus) acquisitionStatusDTO {
 	return acquisitionStatusDTO{
 		InFlight:      v.InFlight,
 		Succeeded:     v.Succeeded,
@@ -530,7 +530,7 @@ type acqWindowDTO struct {
 	Completed uint64  `json:"completed"`
 }
 
-func toAcqWindowDTO(v service.AcqWindow) acqWindowDTO {
+func toAcqWindowDTO(v shell.AcqWindow) acqWindowDTO {
 	return acqWindowDTO{
 		Rate:      v.Rate,
 		Completed: v.Completed,
@@ -545,7 +545,7 @@ type discographyQualityDTO struct {
 	LastSampleAt time.Time            `json:"last_sample_at"`
 }
 
-func toDiscographyQualityDTO(v domain.DiscographyQuality) discographyQualityDTO {
+func toDiscographyQualityDTO(v core.DiscographyQuality) discographyQualityDTO {
 	return discographyQualityDTO{
 		WindowDays:   v.WindowDays,
 		GroupBy:      v.GroupBy,
@@ -565,7 +565,7 @@ type discographyCaseDTO struct {
 	LastSeen                   time.Time      `json:"last_seen"`
 }
 
-func toDiscographyCaseDTO(v domain.DiscographyCase) discographyCaseDTO {
+func toDiscographyCaseDTO(v core.DiscographyCase) discographyCaseDTO {
 	return discographyCaseDTO{
 		Artist:                     v.Artist,
 		ArtistRef:                  v.ArtistRef,
@@ -583,7 +583,7 @@ type heartbeatDataDTO struct {
 
 func (heartbeatDataDTO) isBucketDataDTO() {}
 
-func toHeartbeatDataDTO(v service.HeartbeatData) heartbeatDataDTO {
+func toHeartbeatDataDTO(v shell.HeartbeatData) heartbeatDataDTO {
 	return heartbeatDataDTO{
 		Ticks: mapSlice(v.Ticks, toSignalDTO),
 	}
@@ -598,7 +598,7 @@ type liveActivityDataDTO struct {
 
 func (liveActivityDataDTO) isBucketDataDTO() {}
 
-func toLiveActivityDataDTO(v service.LiveActivityData) liveActivityDataDTO {
+func toLiveActivityDataDTO(v shell.LiveActivityData) liveActivityDataDTO {
 	return liveActivityDataDTO{
 		Events:            mapSlice(v.Events, toSignalDTO),
 		InFlight:          v.InFlight,
@@ -615,7 +615,7 @@ type logsDataDTO struct {
 
 func (logsDataDTO) isBucketDataDTO() {}
 
-func toLogsDataDTO(v service.LogsData) logsDataDTO {
+func toLogsDataDTO(v shell.LogsData) logsDataDTO {
 	return logsDataDTO{
 		Records:  mapSlice(v.Records, toLogRecordDTO),
 		MinLevel: v.MinLevel,
@@ -630,7 +630,7 @@ type logRecordDTO struct {
 	Fields  map[string]string `json:"attrs,omitempty"`
 }
 
-func toLogRecordDTO(v domain.LogRecord) logRecordDTO {
+func toLogRecordDTO(v core.LogRecord) logRecordDTO {
 	return logRecordDTO{
 		Time:    v.Time,
 		Level:   v.Level,
@@ -661,11 +661,11 @@ type postgresDataDTO struct {
 
 func (postgresDataDTO) isBucketDataDTO() {}
 
-func toPostgresDataDTO(v service.PostgresData) postgresDataDTO {
+func toPostgresDataDTO(v shell.PostgresData) postgresDataDTO {
 	return postgresDataDTO{Health: mapPtr(v.Health, toPostgresHealthDTO), Stale: v.Stale}
 }
 
-func toPostgresHealthDTO(v domain.PostgresHealth) postgresHealthDTO {
+func toPostgresHealthDTO(v core.PostgresHealth) postgresHealthDTO {
 	return postgresHealthDTO{
 		Enabled:         v.Enabled,
 		CheckedAt:       v.CheckedAt,
@@ -703,11 +703,11 @@ type vmStorageDataDTO struct {
 
 func (vmStorageDataDTO) isBucketDataDTO() {}
 
-func toVMStorageDataDTO(v service.VMStorageData) vmStorageDataDTO {
+func toVMStorageDataDTO(v shell.VMStorageData) vmStorageDataDTO {
 	return vmStorageDataDTO{Reading: mapPtr(v.Reading, toVMStorageReadingDTO), Stale: v.Stale, Off: v.Off}
 }
 
-func toVMStorageReadingDTO(v domain.VMStorageReading) vmStorageReadingDTO {
+func toVMStorageReadingDTO(v core.VMStorageReading) vmStorageReadingDTO {
 	return vmStorageReadingDTO{
 		CheckedAt:       v.CheckedAt,
 		DiskFreeBytes:   v.DiskFreeBytes,
@@ -735,7 +735,7 @@ type reliabilityDataDTO struct {
 
 func (reliabilityDataDTO) isBucketDataDTO() {}
 
-func toReliabilityDataDTO(v service.ReliabilityData) reliabilityDataDTO {
+func toReliabilityDataDTO(v shell.ReliabilityData) reliabilityDataDTO {
 	return reliabilityDataDTO{
 		Reachability: v.Reachability,
 		Health:       mapPtr(v.Health, toOperatorHealthDTO),
@@ -754,7 +754,7 @@ type operatorHealthDTO struct {
 	HeapMB     uint64          `json:"heap_mb"`
 }
 
-func toOperatorHealthDTO(v domain.OperatorHealth) operatorHealthDTO {
+func toOperatorHealthDTO(v core.OperatorHealth) operatorHealthDTO {
 	return operatorHealthDTO{
 		DB:         v.DB,
 		Redis:      v.Redis,
@@ -775,7 +775,7 @@ type healthDetailDTO struct {
 	CheckedAt      time.Time `json:"checked_at"`
 }
 
-func toHealthDetailDTO(v domain.HealthDetail) healthDetailDTO {
+func toHealthDetailDTO(v core.HealthDetail) healthDetailDTO {
 	return healthDetailDTO{
 		DBLatencyMs:    v.DBLatencyMs,
 		DBError:        v.DBError,
@@ -798,7 +798,7 @@ type securityDataDTO struct {
 
 func (securityDataDTO) isBucketDataDTO() {}
 
-func toSecurityDataDTO(v service.SecurityData) securityDataDTO {
+func toSecurityDataDTO(v shell.SecurityData) securityDataDTO {
 	return securityDataDTO{
 		HasRun:  v.HasRun,
 		Passed:  v.Passed,
@@ -818,7 +818,7 @@ type checkViewDTO struct {
 	Error   string `json:"error,omitempty"`
 }
 
-func toCheckViewDTO(v service.CheckView) checkViewDTO {
+func toCheckViewDTO(v shell.CheckView) checkViewDTO {
 	return checkViewDTO{
 		Name:    v.Name,
 		Desc:    v.Desc,
@@ -839,7 +839,7 @@ type usageDataDTO struct {
 
 func (usageDataDTO) isBucketDataDTO() {}
 
-func toUsageDataDTO(v service.UsageData) usageDataDTO {
+func toUsageDataDTO(v shell.UsageData) usageDataDTO {
 	return usageDataDTO{
 		Searches:    mapSlice(v.Searches, toCountDTO),
 		Plays:       mapSlice(v.Plays, toCountDTO),
@@ -854,7 +854,7 @@ type countDTO struct {
 	Count int    `json:"count"`
 }
 
-func toCountDTO(v service.Count) countDTO {
+func toCountDTO(v shell.Count) countDTO {
 	return countDTO{
 		Label: v.Label,
 		Count: v.Count,

@@ -52,7 +52,7 @@ var (
 	moduleAfterWord  = regexp.MustCompile("\\b(?:modules?|features?) `([a-z][a-z0-9]*)`")
 )
 
-var layerDirs = map[string]bool{"domain": true, "service": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true, "learning": true}
+var layerDirs = map[string]bool{"core": true, "shell": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true, "learning": true}
 
 var appLayerDirs = map[string]bool{"adapters": true, "wiring": true, "jobs": true, "server": true, "shutdown": true}
 
@@ -281,7 +281,7 @@ func takesDeps(params *ast.FieldList) bool {
 }
 
 func (s *shapeScan) checkLayers(internal, module string) error {
-	layers, section, layerText := layerDirs, sectionLayers, "domain, service, ports, contracttest, wiring, learning or adapters/<outside system>"
+	layers, section, layerText := layerDirs, sectionLayers, "core, shell, ports, contracttest, wiring, learning or adapters/<outside system>"
 	if module == appModule {
 		layers, section, layerText = appLayerDirs, sectionApp, "wiring, jobs, server, shutdown or adapters/<to>from<from>"
 	}
@@ -300,7 +300,7 @@ func (s *shapeScan) checkLayers(internal, module string) error {
 			if err := s.checkAdapterDirs(path, module); err != nil {
 				return err
 			}
-		case e.Name() == "service" && module != appModule:
+		case e.Name() == "shell" && module != appModule:
 			if err := s.checkSliceDirs(path); err != nil {
 				return err
 			}
@@ -334,8 +334,8 @@ func (s *shapeScan) checkAdapterDirs(adapters, module string) error {
 	return nil
 }
 
-func (s *shapeScan) checkSliceDirs(service string) error {
-	entries, err := listDir(service)
+func (s *shapeScan) checkSliceDirs(shell string) error {
+	entries, err := listDir(shell)
 	if err != nil {
 		return err
 	}
@@ -343,7 +343,7 @@ func (s *shapeScan) checkSliceDirs(service string) error {
 		if !e.IsDir() || e.Name() == "testdata" {
 			continue
 		}
-		if err := s.checkNoNesting(filepath.Join(service, e.Name())); err != nil {
+		if err := s.checkNoNesting(filepath.Join(shell, e.Name())); err != nil {
 			return err
 		}
 	}
@@ -364,9 +364,9 @@ func (s *shapeScan) checkNoNesting(pkg string) error {
 }
 
 func (s *shapeScan) checkFileMap(internal string) {
-	domain := filepath.Join(internal, "domain")
-	if isDir(domain) && !isFile(filepath.Join(domain, "errors.go")) {
-		s.add(domain, 0, sectionFileMap, "domain/ has no errors.go; every business error of the module is declared there")
+	core := filepath.Join(internal, "core")
+	if isDir(core) && !isFile(filepath.Join(core, "errors.go")) {
+		s.add(core, 0, sectionFileMap, "core/ has no errors.go; every business error of the module is declared there")
 	}
 	ports := filepath.Join(internal, "ports")
 	if isDir(ports) && !isFile(filepath.Join(ports, "ports.go")) {
@@ -648,6 +648,8 @@ func (s *shapeScan) checkFile(path string, segs []string, fset *token.FileSet, f
 	s.checkTagsAndSetters(path, segs, zone, fset, f)
 }
 
+var insideLayers = map[string]bool{"core": true, "shell": true, "ports": true}
+
 type fileZone struct {
 	inAdapter, inHandler, inCore bool
 }
@@ -657,7 +659,7 @@ func zoneOf(segs []string) fileZone {
 	return fileZone{
 		inAdapter: inAdapter,
 		inHandler: inAdapter && segs[2] == "handler",
-		inCore:    len(segs) >= 3 && segs[0] == "internal" && (segs[1] == "domain" || segs[1] == "service" || segs[1] == "ports"),
+		inCore:    len(segs) >= 3 && segs[0] == "internal" && insideLayers[segs[1]],
 	}
 }
 
@@ -683,7 +685,7 @@ func (s *shapeScan) checkTagsAndSetters(path string, segs []string, zone fileZon
 		switch x := n.(type) {
 		case *ast.Field:
 			if x.Tag != nil && strings.Contains(x.Tag.Value, `json:"`) && !jsonAllowed {
-				s.add(path, fset.Position(x.Tag.Pos()).Line, sectionFileMap, "json tag outside a wire or stored shape; wire shapes live in adapters/handler/dto.go and stored shapes in their own adapter, never in domain, service, ports or the door")
+				s.add(path, fset.Position(x.Tag.Pos()).Line, sectionFileMap, "json tag outside a wire or stored shape; wire shapes live in adapters/handler/dto.go and stored shapes in their own adapter, never in core, shell, ports or the door")
 			}
 		case *ast.FuncDecl:
 			if isWithSetter(x) {

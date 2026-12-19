@@ -2,7 +2,7 @@ package history_test
 
 import (
 	"altune/api/overseer/internal/adapters/history"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/overseer/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -26,7 +26,7 @@ func doorCaptureLog(t *testing.T) *bytes.Buffer {
 
 func keepsAPoint(t *testing.T, store ports.Database) bool {
 	t.Helper()
-	store.Record(t.Context(), "reliability", "up", domain.Point{At: doorBase, Value: 1})
+	store.Record(t.Context(), "reliability", "up", core.Point{At: doorBase, Value: 1})
 	points, err := store.Query(t.Context(), "reliability", "up", doorBase.Add(-time.Minute), doorBase.Add(time.Minute))
 	if err != nil {
 		t.Fatalf("Query: %v", err)
@@ -68,7 +68,7 @@ func TestANonPositiveSchemaTimeoutKeepsTheDefault(t *testing.T) {
 func TestPointsSurviveReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.db")
 	first := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{})
-	first.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: doorBase, Value: 42.5})
+	first.Record(t.Context(), "reliability", "latency_ms", core.Point{At: doorBase, Value: 42.5})
 	if err := first.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestCorruptFileStartsUnavailableAndSaysSo(t *testing.T) {
 	logs := doorCaptureLog(t)
 
 	store := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{})
-	store.Record(t.Context(), "reliability", "up", domain.Point{At: doorBase, Value: 1})
+	store.Record(t.Context(), "reliability", "up", core.Point{At: doorBase, Value: 1})
 
 	if !strings.Contains(logs.String(), "history: unavailable") {
 		t.Fatalf("log does not say history is unavailable: %s", logs.String())
@@ -136,7 +136,7 @@ func TestAnUnavailableHistoryRestoresNothingAndAcceptsWrites(t *testing.T) {
 	doorCaptureLog(t)
 	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "absent", "history.db"), clock.Now, clock.NewTicker, history.Settings{})
 
-	store.AppendSignals(t.Context(), "heartbeat", "ticks", 10, []domain.Signal{{At: doorBase, Kind: "tick", Text: "tick-0"}})
+	store.AppendSignals(t.Context(), "heartbeat", "ticks", 10, []core.Signal{{At: doorBase, Kind: "tick", Text: "tick-0"}})
 	loaded, err := store.LoadSignals(t.Context(), "heartbeat", "ticks", 10)
 
 	if err != nil || len(loaded) != 0 {

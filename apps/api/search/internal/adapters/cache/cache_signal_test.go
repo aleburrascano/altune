@@ -2,7 +2,7 @@ package cache_test
 
 import (
 	"altune/api/search/internal/adapters/cache"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/logging"
 	"altune/api/shared/telemetry"
 	"context"
@@ -155,11 +155,11 @@ func TestCacheSignal_SetFailureReturnsErrorAndIsLogged(t *testing.T) {
 func TestCacheSignal_GetNegativeSurfacesErrorButNotRedisNil(t *testing.T) {
 	probe := newSignalProbe(t)
 	failing := built(cache.NewRedisEnrichmentCache(scriptedClient(t, replyErr(errors.New("timeout"))), probe.signal()))
-	if _, err := failing.GetNegative(t.Context(), domain.ResultKindAlbum, "x"); err == nil {
+	if _, err := failing.GetNegative(t.Context(), core.ResultKindAlbum, "x"); err == nil {
 		t.Error("GetNegative swallowed the redis error")
 	}
 	missing := built(cache.NewRedisEnrichmentCache(scriptedClient(t, replyErr(goredis.Nil)), probe.signal()))
-	if got, err := missing.GetNegative(t.Context(), domain.ResultKindAlbum, "x"); got || err != nil {
+	if got, err := missing.GetNegative(t.Context(), core.ResultKindAlbum, "x"); got || err != nil {
 		t.Errorf("GetNegative on redis.Nil = %v, %v, want false, nil", got, err)
 	}
 }

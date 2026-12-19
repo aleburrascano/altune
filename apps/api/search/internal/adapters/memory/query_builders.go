@@ -1,18 +1,18 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/ids"
 )
 
 const fakeQueryLimit = 20
 
-func NewQuery(t TB, raw string) *domain.SearchQuery {
+func NewQuery(t TB, raw string) *core.SearchQuery {
 	t.Helper()
-	q, err := domain.NewSearchQuery(raw, map[domain.ResultKind]bool{
-		domain.ResultKindTrack:  true,
-		domain.ResultKindAlbum:  true,
-		domain.ResultKindArtist: true,
+	q, err := core.NewSearchQuery(raw, map[core.ResultKind]bool{
+		core.ResultKindTrack:  true,
+		core.ResultKindAlbum:  true,
+		core.ResultKindArtist: true,
 	}, fakeQueryLimit)
 	if err != nil {
 		t.Fatal(err)

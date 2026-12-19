@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/resilience"
@@ -207,31 +207,31 @@ func AssertNoQueryText(t *testing.T, logged string) {
 	}
 }
 
-func AllKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{
-		domain.ResultKindTrack:  true,
-		domain.ResultKindAlbum:  true,
-		domain.ResultKindArtist: true,
+func AllKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{
+		core.ResultKindTrack:  true,
+		core.ResultKindAlbum:  true,
+		core.ResultKindArtist: true,
 	}
 }
 
-func TrackKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{domain.ResultKindTrack: true}
+func TrackKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{core.ResultKindTrack: true}
 }
 
-func AlbumKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{domain.ResultKindAlbum: true}
+func AlbumKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{core.ResultKindAlbum: true}
 }
 
-func ArtistKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{domain.ResultKindArtist: true}
+func ArtistKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{core.ResultKindArtist: true}
 }
 
 type Contract struct {
 	Name     string
 	Golden   string
-	Search   func(t *testing.T, srv *httptest.Server) ([]domain.SearchResult, error)
-	Required func(t *testing.T, r domain.SearchResult)
+	Search   func(t *testing.T, srv *httptest.Server) ([]core.SearchResult, error)
+	Required func(t *testing.T, r core.SearchResult)
 }
 
 func RunContracts(t *testing.T, cases []Contract) {

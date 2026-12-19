@@ -3,28 +3,28 @@ package searchtest
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/telemetry"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 )
 
 type (
 	ArtistCatalogTitles     = memory.ArtistCatalogTitles
-	Collaborators           = service.Collaborators
+	Collaborators           = shell.Collaborators
 	DiscographyCase         = ports.DiscographyCase
 	DiscographyGroupBy      = ports.DiscographyGroupBy
 	DiscographySuspectRate  = ports.DiscographySuspectRate
 	FakeProvider            = memory.FakeProvider
-	InteractionEvent        = domain.InteractionEvent
-	NoMBFeatured            = service.NoMBFeatured
-	NoUnreleasedCache       = service.NoUnreleasedCache
-	NoUnreleasedGenius      = service.NoGenius
-	Provider                = domain.Provider
-	ProviderLink            = domain.ProviderLink
-	ProviderExternalID      = domain.ProviderExternalID
-	MusicBrainzID           = domain.MusicBrainzID
+	InteractionEvent        = core.InteractionEvent
+	NoMBFeatured            = shell.NoMBFeatured
+	NoUnreleasedCache       = shell.NoUnreleasedCache
+	NoUnreleasedGenius      = shell.NoGenius
+	Provider                = core.Provider
+	ProviderLink            = core.ProviderLink
+	ProviderExternalID      = core.ProviderExternalID
+	MusicBrainzID           = core.MusicBrainzID
 	ModelRegistry           = memory.ModelRegistry
-	DeezerArtistID          = domain.DeezerArtistID
+	DeezerArtistID          = core.DeezerArtistID
 	ProviderMetricsSnapshot = telemetry.Snapshot
 	SearchProvider          = ports.SearchProvider
 	UnreleasedDueArtist     = ports.UnreleasedDueArtist
@@ -32,21 +32,21 @@ type (
 )
 
 const (
-	ProviderDeezer     = domain.ProviderDeezer
-	ProviderSoundCloud = domain.ProviderSoundCloud
-	ProviderSpotify    = domain.ProviderSpotify
-	ProviderUnknown    = domain.ProviderUnknown
-	ProviderYouTube    = domain.ProviderYouTube
+	ProviderDeezer     = core.ProviderDeezer
+	ProviderSoundCloud = core.ProviderSoundCloud
+	ProviderSpotify    = core.ProviderSpotify
+	ProviderUnknown    = core.ProviderUnknown
+	ProviderYouTube    = core.ProviderYouTube
 )
 
 var (
-	AllKinds             = domain.AllKinds
-	NewCircuitBreaker    = service.NewCircuitBreaker
+	AllKinds             = core.AllKinds
+	NewCircuitBreaker    = shell.NewCircuitBreaker
 	NewResult            = memory.NewResult
 	NewTracker           = memory.NewTracker
-	NewUnreleasedService = service.NewUnreleasedService
-	ResultSignature      = domain.ResultSignature
-	SearchProviders      = domain.SearchProviders
+	NewUnreleasedService = shell.NewUnreleasedService
+	ResultSignature      = core.ResultSignature
+	SearchProviders      = core.SearchProviders
 	WithAlbum            = memory.WithAlbum
 	WithDuration         = memory.WithDuration
 	WithExplicit         = memory.WithExplicit

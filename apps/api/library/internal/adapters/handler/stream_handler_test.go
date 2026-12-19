@@ -3,9 +3,9 @@ package handler_test
 import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	sharedclock "altune/api/shared/clock"
 	"altune/api/shared/errtest"
@@ -29,7 +29,7 @@ import (
 )
 
 func streamOnlyRoute(repo *memory.TrackRepo, store ports.AudioStore, scheduler ports.AcquisitionScheduler) chi.Router {
-	h := handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, scheduler, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), sharedclock.Now, handler.StreamSettings{})
+	h := handler.MustNewStreamHandler(shell.NewStreamTrackService(repo, store, scheduler, &librarytest.Metrics{}, shell.AlwaysEnabled, sharedclock.Now), sharedclock.Now, handler.StreamSettings{})
 	router := chi.NewRouter()
 	router.Use(asBearer)
 	router.Get("/tracks/{trackId}/stream", h.HandleStreamAudio)
@@ -44,11 +44,11 @@ func streamRoutesAt(store ports.AudioStore, now func() time.Time) (*memory.Track
 	repo := memory.NewTrackRepo()
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(router)
+	handler.MustNewStreamHandler(shell.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, shell.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(router)
 	return repo, router
 }
 
-func seedReady(t *testing.T, repo *memory.TrackRepo, title, audioRef string) *domain.Track {
+func seedReady(t *testing.T, repo *memory.TrackRepo, title, audioRef string) *core.Track {
 	t.Helper()
 	return librarytest.SeedReadyTrack(t, repo, librarytest.UserId(), title, "Artist", "Album", audioRef)
 }
@@ -171,7 +171,7 @@ func TestHandleRecover(t *testing.T) {
 	gone := seedReady(t, repo, "Gone", "audio/gone.opus")
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	svc := service.NewStreamTrackService(repo, memory.NewAudioStore(), sched, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now)
+	svc := shell.NewStreamTrackService(repo, memory.NewAudioStore(), sched, &librarytest.Metrics{}, shell.AlwaysEnabled, sharedclock.Now)
 	handler.MustNewStreamHandler(svc, sharedclock.Now, handler.StreamSettings{}).Routes(router)
 
 	tests := []struct {
@@ -393,7 +393,7 @@ func serveAudioBehindRouteDeadline(t *testing.T, routeDeadline time.Duration, se
 	r.Use(httpserver.WriteDeadline(sharedclock.Now, routeDeadline))
 	r.Use(httpserver.RequestLogger(sharedclock.Now))
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), sharedclock.Now, settings).Routes(r)
+	handler.MustNewStreamHandler(shell.NewStreamTrackService(repo, store, &memory.Scheduler{}, &librarytest.Metrics{}, shell.AlwaysEnabled, sharedclock.Now), sharedclock.Now, settings).Routes(r)
 	srv := timingtest.NewSmallBufferServer(t, r)
 
 	path := "/tracks/" + track.ID().UUID().String() + "/audio"

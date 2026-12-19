@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -11,7 +11,7 @@ import (
 
 type OutcomeRepoUnderTest interface {
 	ports.OutcomeRecorder
-	Recorded(t *testing.T, trackID ids.TrackId) []domain.AcquisitionOutcome
+	Recorded(t *testing.T, trackID ids.TrackId) []core.AcquisitionOutcome
 	Track(t *testing.T) ids.TrackId
 }
 
@@ -33,16 +33,16 @@ func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnd
 }
 
 func contractAnOutcomeReadsBackWithEveryFact(t *testing.T, repo OutcomeRepoUnderTest) {
-	want := domain.AcquisitionOutcome{
+	want := core.AcquisitionOutcome{
 		TrackID:         repo.Track(t),
-		Outcome:         domain.JobSucceeded,
+		Outcome:         core.JobSucceeded,
 		Reason:          "stored",
 		ElapsedMs:       4200,
 		StageMs:         map[string]int64{"search": 800, "download": 3000},
 		SourceHost:      "www.youtube.com",
-		Source:          domain.SourceFormat{ID: "251", Codec: "opus", Kbps: 130},
-		Stored:          domain.StoredFile{Bytes: 5_000_000, Codec: "mp3"},
-		Kind:            domain.JobKindReplace,
+		Source:          core.SourceFormat{ID: "251", Codec: "opus", Kbps: 130},
+		Stored:          core.StoredFile{Bytes: 5_000_000, Codec: "mp3"},
+		Kind:            core.JobKindReplace,
 		Run:             2,
 		Provenance:      "catalog",
 		Confidence:      0.85,
@@ -62,9 +62,9 @@ func contractAnOutcomeReadsBackWithEveryFact(t *testing.T, repo OutcomeRepoUnder
 }
 
 func contractAnOutcomeWithNoOptionalFactsReadsBackEmpty(t *testing.T, repo OutcomeRepoUnderTest) {
-	want := domain.AcquisitionOutcome{
+	want := core.AcquisitionOutcome{
 		TrackID:   repo.Track(t),
-		Outcome:   domain.JobFailed,
+		Outcome:   core.JobFailed,
 		Reason:    "no_match_found",
 		ElapsedMs: 15,
 		StageMs:   map[string]int64{},
@@ -86,7 +86,7 @@ func contractOutcomesOfOneTrackAreKeptInOrder(t *testing.T, repo OutcomeRepoUnde
 	reasons := []string{"first", "second", "third"}
 
 	for _, reason := range reasons {
-		if err := repo.Record(context.Background(), domain.AcquisitionOutcome{TrackID: trackID, Outcome: domain.JobCancelled, Reason: reason}); err != nil {
+		if err := repo.Record(context.Background(), core.AcquisitionOutcome{TrackID: trackID, Outcome: core.JobCancelled, Reason: reason}); err != nil {
 			t.Fatalf("Record %s: %v", reason, err)
 		}
 	}
@@ -105,7 +105,7 @@ func contractAnOutcomeRepoRefusesADoneContext(t *testing.T, repo OutcomeRepoUnde
 	cancel()
 	trackID := repo.Track(t)
 
-	err := repo.Record(done, domain.AcquisitionOutcome{TrackID: trackID, Outcome: domain.JobSucceeded})
+	err := repo.Record(done, core.AcquisitionOutcome{TrackID: trackID, Outcome: core.JobSucceeded})
 
 	if err == nil {
 		t.Error("Record on a done context = nil, want an error")

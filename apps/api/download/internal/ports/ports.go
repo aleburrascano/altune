@@ -1,7 +1,7 @@
 package ports
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
@@ -12,20 +12,20 @@ import (
 )
 
 type EvidenceCodec interface {
-	Encode(evidence domain.AcquisitionEvidence) (json.RawMessage, error)
-	Decode(raw json.RawMessage) (domain.AcquisitionEvidence, error)
-	DecodeInPlace(raw json.RawMessage) (domain.InPlaceEvidence, error)
-	UpgradeHistory(raw json.RawMessage) (domain.UpgradeHistory, error)
+	Encode(evidence core.AcquisitionEvidence) (json.RawMessage, error)
+	Decode(raw json.RawMessage) (core.AcquisitionEvidence, error)
+	DecodeInPlace(raw json.RawMessage) (core.InPlaceEvidence, error)
+	UpgradeHistory(raw json.RawMessage) (core.UpgradeHistory, error)
 	MergeUpgradeState(trackEvidence, state json.RawMessage) (json.RawMessage, error)
 }
 
 type CooldownStore interface {
-	Reserve(ctx context.Context, trackID ids.TrackId, kind domain.CooldownKind, cooldown time.Duration) (at time.Time, ok bool, wait time.Duration, err error)
-	Release(ctx context.Context, trackID ids.TrackId, kind domain.CooldownKind, at time.Time) error
+	Reserve(ctx context.Context, trackID ids.TrackId, kind core.CooldownKind, cooldown time.Duration) (at time.Time, ok bool, wait time.Duration, err error)
+	Release(ctx context.Context, trackID ids.TrackId, kind core.CooldownKind, at time.Time) error
 }
 
 type AudioIdentifier interface {
-	Identify(ctx context.Context, filePath string, fullLengthForPreview music.TrackLength) (domain.RecordingMatch, error)
+	Identify(ctx context.Context, filePath string, fullLengthForPreview music.TrackLength) (core.RecordingMatch, error)
 }
 
 type TrackRequeuer interface {
@@ -45,31 +45,31 @@ type LibraryTracks interface {
 	AudioRefLookup
 	TrackRequeuer
 	StatusRules
-	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error)
-	Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error
-	Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error
-	RevertAt(ctx context.Context, track domain.TrackSnapshot) error
+	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error)
+	Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error
+	Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error
+	RevertAt(ctx context.Context, track core.TrackSnapshot) error
 }
 
 type TrackLibrary interface {
 	LibraryTracks
 	TrackRequeueStep
-	EvidenceAccepted(c domain.Completion) bool
+	EvidenceAccepted(c core.Completion) bool
 }
 
 type StatusRules interface {
-	Next(from domain.TrackStatus, event domain.TrackEvent) (domain.TrackStatus, error)
-	Claimable() []domain.TrackStatus
-	Retryable() []domain.TrackStatus
-	Upgradable() []domain.TrackStatus
+	Next(from core.TrackStatus, event core.TrackEvent) (core.TrackStatus, error)
+	Claimable() []core.TrackStatus
+	Retryable() []core.TrackStatus
+	Upgradable() []core.TrackStatus
 }
 
 type OrphanedAudioRecorder interface {
-	RecordOrphanedAudio(ctx context.Context, orphan domain.OrphanedAudio) error
+	RecordOrphanedAudio(ctx context.Context, orphan core.OrphanedAudio) error
 }
 
 type PreviewMatcher interface {
-	MatchesPreview(ctx context.Context, filePath string, target domain.PreviewTarget) (domain.PreviewComparison, error)
+	MatchesPreview(ctx context.Context, filePath string, target core.PreviewTarget) (core.PreviewComparison, error)
 }
 
 type AudioProber interface {
@@ -81,12 +81,12 @@ type AudioProber interface {
 type DownloadQueue interface {
 	UpgradeJobQueue
 	QueueDepthReader
-	Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) error
-	EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind domain.JobKind) (refused map[ids.TrackId]error, err error)
-	Claim(ctx context.Context, lease time.Duration) (domain.Job, error)
-	Heartbeat(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, lease time.Duration) error
-	Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error
-	Settle(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error
+	Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error
+	EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (refused map[ids.TrackId]error, err error)
+	Claim(ctx context.Context, lease time.Duration) (core.Job, error)
+	Heartbeat(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, lease time.Duration) error
+	Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error
+	Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error
 }
 
 type QueueFactory func(wake chan<- struct{}, now clock.Func) DownloadQueue
@@ -102,7 +102,7 @@ type UpgradeRecords interface {
 }
 
 type UnqueuedTrackFinder interface {
-	FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error)
+	FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]core.UnqueuedTrack, error)
 }
 
 type Database interface {
@@ -118,8 +118,8 @@ type Database interface {
 }
 
 type UpgradeJobQueue interface {
-	ClaimUpgrade(ctx context.Context, lease time.Duration) (domain.Job, error)
-	VerifyLease(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error
+	ClaimUpgrade(ctx context.Context, lease time.Duration) (core.Job, error)
+	VerifyLease(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error
 }
 
 type QueueDepthReader interface {
@@ -131,15 +131,15 @@ type JobNotifier interface {
 }
 
 type RecordingLookup interface {
-	RecordingByMBID(ctx context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error)
+	RecordingByMBID(ctx context.Context, mbid core.MBID) (core.RecordingFacts, bool, error)
 }
 
 type RecordingResolver interface {
-	Resolve(ctx context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error)
+	Resolve(ctx context.Context, q music.RecordingIdentity) (core.ResolvedRecording, error)
 }
 
 type RerecordingFinder interface {
-	FindRerecording(ctx context.Context, q domain.RerecordingQuery) (domain.TrackLabel, bool, error)
+	FindRerecording(ctx context.Context, q core.RerecordingQuery) (core.TrackLabel, bool, error)
 }
 
 type RecordingSearch interface {
@@ -147,29 +147,29 @@ type RecordingSearch interface {
 }
 
 type ISRCLookup interface {
-	RecordingsByISRC(ctx context.Context, isrc string) ([]domain.ISRCRecording, error)
+	RecordingsByISRC(ctx context.Context, isrc string) ([]core.ISRCRecording, error)
 }
 
 type RerecordingLookup interface {
-	WorkRecordings(ctx context.Context, recordingMBID domain.MBID) ([]domain.WorkRecording, error)
-	RecordingDetail(ctx context.Context, mbid domain.MBID) (domain.RecordingDetail, bool, error)
+	WorkRecordings(ctx context.Context, recordingMBID core.MBID) ([]core.WorkRecording, error)
+	RecordingDetail(ctx context.Context, mbid core.MBID) (core.RecordingDetail, bool, error)
 }
 
 type RejectionStore interface {
-	Record(ctx context.Context, recs []domain.CandidateRejectionRecord) error
-	Active(ctx context.Context, trackID ids.TrackId, since time.Time) ([]domain.PriorRejection, error)
+	Record(ctx context.Context, recs []core.CandidateRejectionRecord) error
+	Active(ctx context.Context, trackID ids.TrackId, since time.Time) ([]core.PriorRejection, error)
 }
 
 type AudioSource interface {
-	Name() domain.SourceName
+	Name() core.SourceName
 
-	Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error)
+	Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error)
 
-	Fetch(ctx context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error)
+	Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error)
 }
 
 type PreviewFetcher interface {
-	FetchPreview(ctx context.Context, candidate domain.AudioCandidate, outDir string, seconds int) (filePath string, err error)
+	FetchPreview(ctx context.Context, candidate core.AudioCandidate, outDir string, seconds int) (filePath string, err error)
 }
 
 type PreviewingSource interface {
@@ -205,17 +205,17 @@ type VerifySkipRecorder interface {
 }
 
 type OutcomeRecorder interface {
-	Record(ctx context.Context, o domain.AcquisitionOutcome) error
+	Record(ctx context.Context, o core.AcquisitionOutcome) error
 }
 
 type PipelineEventRecorder interface {
-	Record(ctx context.Context, events ...domain.PipelineEvent) error
+	Record(ctx context.Context, events ...core.PipelineEvent) error
 }
 
 type EventOutbox interface {
 	RetentionPruner
-	Stage(events []domain.PipelineEvent) database.Step
-	Due(ctx context.Context, now time.Time, limit int) ([]domain.OutboxEvent, error)
+	Stage(events []core.PipelineEvent) database.Step
+	Due(ctx context.Context, now time.Time, limit int) ([]core.OutboxEvent, error)
 	MarkSent(ctx context.Context, eventIDs []string, now time.Time) error
 	Defer(ctx context.Context, eventID string, until time.Time) error
 }
@@ -225,7 +225,7 @@ type StoredAudioReader interface {
 }
 
 type AudioTagger interface {
-	Tag(ctx context.Context, filePath string, tags domain.TrackTags) error
+	Tag(ctx context.Context, filePath string, tags core.TrackTags) error
 }
 
 type ScratchFolder interface {
@@ -236,12 +236,12 @@ type ScratchFolder interface {
 }
 
 type InPlaceStore interface {
-	RecordInPlace(ctx context.Context, trackID ids.TrackId, record domain.InPlaceRecord) (recorded bool, err error)
+	RecordInPlace(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) (recorded bool, err error)
 	NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (errCount int, err error)
 }
 
 type InPlaceVerdicts interface {
-	RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record domain.InPlaceRecord) (recorded bool, err error)
+	RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) (recorded bool, err error)
 }
 
 type InPlaceState interface {
@@ -250,14 +250,14 @@ type InPlaceState interface {
 }
 
 type UpgradeStore interface {
-	Candidates(ctx context.Context, selection domain.UpgradeSelection) ([]domain.UpgradeCandidate, error)
-	NoteAttempt(ctx context.Context, trackID ids.TrackId, attempt domain.UpgradeAttempt) (tries int, err error)
+	Candidates(ctx context.Context, selection core.UpgradeSelection) ([]core.UpgradeCandidate, error)
+	NoteAttempt(ctx context.Context, trackID ids.TrackId, attempt core.UpgradeAttempt) (tries int, err error)
 	GiveUp(ctx context.Context, trackID ids.TrackId, generation int, reason string) error
 }
 
 type UpgradeState interface {
-	State(ctx context.Context, trackID ids.TrackId) (domain.UpgradeStateSnapshot, error)
-	SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, rejectedSourceKeys []string, evidence domain.EvidenceFate) error
+	State(ctx context.Context, trackID ids.TrackId) (core.UpgradeStateSnapshot, error)
+	SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, rejectedSourceKeys []string, evidence core.EvidenceFate) error
 }
 
 type AudioWriter interface {

@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"bytes"
@@ -19,11 +19,11 @@ import (
 )
 
 type fakePostgresHealth struct {
-	health domain.PostgresHealth
+	health core.PostgresHealth
 	err    error
 }
 
-func (f fakePostgresHealth) PostgresHealth(context.Context) (domain.PostgresHealth, error) {
+func (f fakePostgresHealth) PostgresHealth(context.Context) (core.PostgresHealth, error) {
 	return f.health, f.err
 }
 
@@ -39,7 +39,7 @@ func servePostgres(t *testing.T, deps handler.Deps) *httptest.ResponseRecorder {
 }
 
 func TestContract_PostgresHealthMatchesFixture(t *testing.T) {
-	reader := fakePostgresHealth{health: domain.PostgresHealth{WALBytes: 637534208, ArchiveReady: 5, ArchiverFailing: true}}
+	reader := fakePostgresHealth{health: core.PostgresHealth{WALBytes: 637534208, ArchiveReady: 5, ArchiverFailing: true}}
 
 	rec := servePostgres(t, handler.Deps{Postgres: reader})
 
@@ -50,7 +50,7 @@ func TestContract_PostgresHealthMatchesFixture(t *testing.T) {
 }
 
 func TestPostgresHealth_ReportsAHealthyClusterWithNoBreaches(t *testing.T) {
-	reader := fakePostgresHealth{health: domain.PostgresHealth{WALBytes: 16 << 20}}
+	reader := fakePostgresHealth{health: core.PostgresHealth{WALBytes: 16 << 20}}
 
 	rec := servePostgres(t, handler.Deps{Postgres: reader})
 

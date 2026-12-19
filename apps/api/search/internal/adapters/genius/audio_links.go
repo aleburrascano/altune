@@ -1,13 +1,13 @@
 package genius
 
-import "altune/api/search/internal/domain"
+import "altune/api/search/internal/core"
 
-func normalizeAudioLink(provider, rawURL string) (domain.AudioLink, bool) {
-	switch domain.AudioProvider(provider) {
-	case domain.AudioProviderYouTube:
-		return domain.YouTubeLink(rawURL)
-	case domain.AudioProviderSoundCloud:
-		return domain.SoundCloudLink(rawURL)
+func normalizeAudioLink(provider, rawURL string) (core.AudioLink, bool) {
+	switch core.AudioProvider(provider) {
+	case core.AudioProviderYouTube:
+		return core.YouTubeLink(rawURL)
+	case core.AudioProviderSoundCloud:
+		return core.SoundCloudLink(rawURL)
 	}
-	return domain.AudioLink{}, false
+	return core.AudioLink{}, false
 }

@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/download/internal/adapters/persistence"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -28,9 +28,9 @@ func unreachableDatabase(t *testing.T) *persistence.Database {
 }
 
 func TestDatabase_AnUnreachableStoreIsUnavailableAndKeepsTheDriverErrorInside(t *testing.T) {
-	_, _, _, err := unreachableDatabase(t).Cooldowns().Reserve(t.Context(), ids.NewTrackId(), domain.CooldownRetry, time.Minute)
+	_, _, _, err := unreachableDatabase(t).Cooldowns().Reserve(t.Context(), ids.NewTrackId(), core.CooldownRetry, time.Minute)
 
-	if !errors.Is(err, domain.ErrStoreUnavailable) {
+	if !errors.Is(err, core.ErrStoreUnavailable) {
 		t.Errorf("Reserve on an unreachable store = %v, want ErrStoreUnavailable", err)
 	}
 	var connectErr *pgconn.ConnectError
@@ -43,9 +43,9 @@ func TestDatabase_ACanceledCallStaysCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	_, _, _, err := unreachableDatabase(t).Cooldowns().Reserve(ctx, ids.NewTrackId(), domain.CooldownRetry, time.Minute)
+	_, _, _, err := unreachableDatabase(t).Cooldowns().Reserve(ctx, ids.NewTrackId(), core.CooldownRetry, time.Minute)
 
-	if !errors.Is(err, context.Canceled) || errors.Is(err, domain.ErrStoreUnavailable) {
+	if !errors.Is(err, context.Canceled) || errors.Is(err, core.ErrStoreUnavailable) {
 		t.Errorf("Reserve with a canceled context = %v, want context.Canceled and not unavailable", err)
 	}
 }

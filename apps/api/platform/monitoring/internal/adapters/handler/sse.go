@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
@@ -99,7 +99,7 @@ func forwardValue[T any](w http.ResponseWriter, rc *http.ResponseController, v T
 
 func dataFrame[T any](v T) (string, bool) {
 	var out any = v
-	if ev, isTapEvent := out.(service.TapEvent); isTapEvent {
+	if ev, isTapEvent := out.(shell.TapEvent); isTapEvent {
 		out = projectTapEvent(ev)
 	}
 	payload, err := json.Marshal(out)

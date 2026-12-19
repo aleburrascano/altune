@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/music"
 	"time"
@@ -42,9 +42,9 @@ type tracksPageQuery struct {
 }
 
 type featuringQuery struct {
-	Name     string          `query:"name"`
-	MBID     domain.MBID     `query:"mbid"`
-	DeezerID domain.DeezerID `query:"deezer_id" minimum:"1" maximum:"9007199254740991"`
+	Name     string        `query:"name"`
+	MBID     core.MBID     `query:"mbid"`
+	DeezerID core.DeezerID `query:"deezer_id" minimum:"1" maximum:"9007199254740991"`
 }
 
 type backfillQuery struct {
@@ -153,7 +153,7 @@ type PlaylistDetailResponse struct {
 	Tracks               []TrackResponse `json:"tracks"`
 }
 
-func playlistToResponse(p *domain.Playlist, trackCount int, artworkURLs []string) PlaylistResponse {
+func playlistToResponse(p *core.Playlist, trackCount int, artworkURLs []string) PlaylistResponse {
 	if artworkURLs == nil {
 		artworkURLs = []string{}
 	}
@@ -184,14 +184,14 @@ type CreateTrackRequest struct {
 	TrackNumber     *int                    `json:"track_number,omitempty"`
 	FeaturedArtists []FeaturedArtistRequest `json:"featured_artists,omitempty"`
 	SourceURL       *string                 `json:"source_url,omitempty"`
-	MBID            *domain.MBID            `json:"mbid,omitempty"`
+	MBID            *core.MBID              `json:"mbid,omitempty"`
 	Explicit        *bool                   `json:"explicit,omitempty"`
 	Sources         []CatalogSourceRequest  `json:"sources,omitempty"`
 }
 
 type CatalogSourceRequest struct {
-	Provider   string            `json:"provider"`
-	ExternalID domain.ExternalID `json:"external_id"`
+	Provider   string          `json:"provider"`
+	ExternalID core.ExternalID `json:"external_id"`
 }
 
 type TrackResponse = TrackDTO
@@ -204,7 +204,7 @@ type ListTracksResponse struct {
 	HasMore bool            `json:"has_more"`
 }
 
-func tracksToDTO(tracks []*domain.Track) []TrackResponse {
+func tracksToDTO(tracks []*core.Track) []TrackResponse {
 	out := make([]TrackResponse, len(tracks))
 	for i, t := range tracks {
 		out[i] = TrackToDTO(t)
@@ -237,8 +237,8 @@ type AcquisitionFactsResponse struct {
 	StoredBytes     *int64    `json:"stored_bytes,omitempty"`
 }
 
-func acquisitionFactsToDTO(facts domain.AcquisitionFacts) *AcquisitionFactsResponse {
-	stage := func(name domain.StageName) *int64 {
+func acquisitionFactsToDTO(facts core.AcquisitionFacts) *AcquisitionFactsResponse {
+	stage := func(name core.StageName) *int64 {
 		ms, ok := facts.Stage(name)
 		if !ok {
 			return nil
@@ -254,14 +254,14 @@ func acquisitionFactsToDTO(facts domain.AcquisitionFacts) *AcquisitionFactsRespo
 	return &AcquisitionFactsResponse{
 		CompletedAt:     facts.CompletedAt,
 		ElapsedMs:       facts.ElapsedMs,
-		QueueWaitMs:     stage(domain.StageQueue),
-		SearchMs:        stage(domain.StageSearch),
-		SelectMs:        stage(domain.StageSelect),
-		DownloadMs:      stage(domain.StageDownload),
-		VerifyMs:        stage(domain.StageIdentity),
-		TagMs:           stage(domain.StageTag),
-		StoreMs:         stage(domain.StageStore),
-		UpdateTrackMs:   stage(domain.StageUpdateTrack),
+		QueueWaitMs:     stage(core.StageQueue),
+		SearchMs:        stage(core.StageSearch),
+		SelectMs:        stage(core.StageSelect),
+		DownloadMs:      stage(core.StageDownload),
+		VerifyMs:        stage(core.StageIdentity),
+		TagMs:           stage(core.StageTag),
+		StoreMs:         stage(core.StageStore),
+		UpdateTrackMs:   stage(core.StageUpdateTrack),
 		SourceCodec:     positive(facts.SourceCodec),
 		SourceKbps:      positiveInt(facts.SourceKbps),
 		TargetSeconds:   positiveFloat(facts.TargetSeconds),
@@ -292,26 +292,26 @@ func positiveFloat(n float64) *float64 {
 }
 
 type FeaturedArtistRequest struct {
-	Name     string           `json:"name"`
-	MBID     *domain.MBID     `json:"mbid,omitempty"`
-	DeezerID *domain.DeezerID `json:"deezer_id,omitempty"`
+	Name     string         `json:"name"`
+	MBID     *core.MBID     `json:"mbid,omitempty"`
+	DeezerID *core.DeezerID `json:"deezer_id,omitempty"`
 }
 
-func domainFeaturedFromDTOs(dtos []FeaturedArtistRequest) []domain.FeaturedArtist {
+func domainFeaturedFromDTOs(dtos []FeaturedArtistRequest) []core.FeaturedArtist {
 	if len(dtos) == 0 {
 		return nil
 	}
-	out := make([]domain.FeaturedArtist, 0, len(dtos))
+	out := make([]core.FeaturedArtist, 0, len(dtos))
 	for _, d := range dtos {
-		mbid := domain.MBID("")
+		mbid := core.MBID("")
 		if d.MBID != nil {
 			mbid = *d.MBID
 		}
-		deezerID := domain.DeezerID(0)
+		deezerID := core.DeezerID(0)
 		if d.DeezerID != nil {
 			deezerID = *d.DeezerID
 		}
-		if fa, ok := domain.NewFeaturedArtist(d.Name, mbid, deezerID); ok {
+		if fa, ok := core.NewFeaturedArtist(d.Name, mbid, deezerID); ok {
 			out = append(out, fa)
 		}
 	}
@@ -343,12 +343,12 @@ type TrackDTO struct {
 }
 
 type FeaturedArtistDTO struct {
-	Name     string           `json:"name"`
-	MBID     *domain.MBID     `json:"mbid,omitempty"`
-	DeezerID *domain.DeezerID `json:"deezer_id,omitempty"`
+	Name     string         `json:"name"`
+	MBID     *core.MBID     `json:"mbid,omitempty"`
+	DeezerID *core.DeezerID `json:"deezer_id,omitempty"`
 }
 
-func TrackToDTO(t *domain.Track) TrackDTO {
+func TrackToDTO(t *core.Track) TrackDTO {
 	var album, albumKey *string
 	if name := t.Album(); name != "" {
 		album = &name
@@ -356,8 +356,8 @@ func TrackToDTO(t *domain.Track) TrackDTO {
 		albumKey = &key
 	}
 	var failureMessage *string
-	if t.DownloadStatus() == domain.AcquisitionFailed {
-		msg := domain.FailureMessage(t.FailureReason())
+	if t.DownloadStatus() == core.AcquisitionFailed {
+		msg := core.FailureMessage(t.FailureReason())
 		failureMessage = &msg
 	}
 	return TrackDTO{
@@ -384,7 +384,7 @@ func TrackToDTO(t *domain.Track) TrackDTO {
 	}
 }
 
-func FeaturedToDTOs(feats []domain.FeaturedArtist) []FeaturedArtistDTO {
+func FeaturedToDTOs(feats []core.FeaturedArtist) []FeaturedArtistDTO {
 	if len(feats) == 0 {
 		return nil
 	}
@@ -412,6 +412,6 @@ type BackfillFeaturedResponse struct {
 	NextOffset int  `json:"next_offset"`
 }
 
-func backfillResponse(r *service.BackfillFeaturedResult) BackfillFeaturedResponse {
+func backfillResponse(r *shell.BackfillFeaturedResult) BackfillFeaturedResponse {
 	return BackfillFeaturedResponse{Scanned: r.Scanned, Updated: r.Updated, Failed: r.Failed, Truncated: r.Truncated, NextOffset: r.NextOffset}
 }

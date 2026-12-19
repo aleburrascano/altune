@@ -4,7 +4,7 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/itunes"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/music"
 	"context"
@@ -44,41 +44,41 @@ func NewAppleMusicAdapter(client *http.Client, now clock.Func) *AppleMusicAdapte
 	}
 }
 
-func (a *AppleMusicAdapter) Name() domain.Provider { return domain.ProviderAppleMusic }
+func (a *AppleMusicAdapter) Name() core.Provider { return core.ProviderAppleMusic }
 
-func (a *AppleMusicAdapter) SupportedKinds() map[domain.ResultKind]bool {
+func (a *AppleMusicAdapter) SupportedKinds() map[core.ResultKind]bool {
 	return providers.AllSearchKinds()
 }
 
 func (a *AppleMusicAdapter) SearchTimeout() time.Duration { return appleMusicSearchTimeout }
 
-func (a *AppleMusicAdapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	types := appleMusicTypesParam(kinds)
 	if types == "" {
 		return nil, nil
 	}
 
 	return providers.WithAuthRetry(ctx, a.resolver.CachedResolver,
-		func(ctx context.Context, token string) ([]domain.SearchResult, int, error) {
+		func(ctx context.Context, token string) ([]core.SearchResult, int, error) {
 			return a.doSearch(ctx, token, query, types)
 		})
 }
 
-func appleMusicTypesParam(kinds map[domain.ResultKind]bool) string {
+func appleMusicTypesParam(kinds map[core.ResultKind]bool) string {
 	var types []string
-	if kinds[domain.ResultKindTrack] {
+	if kinds[core.ResultKindTrack] {
 		types = append(types, "songs")
 	}
-	if kinds[domain.ResultKindAlbum] {
+	if kinds[core.ResultKindAlbum] {
 		types = append(types, "albums")
 	}
-	if kinds[domain.ResultKindArtist] {
+	if kinds[core.ResultKindArtist] {
 		types = append(types, "artists")
 	}
 	return strings.Join(types, ",")
 }
 
-func (a *AppleMusicAdapter) doSearch(ctx context.Context, token, query, types string) ([]domain.SearchResult, int, error) {
+func (a *AppleMusicAdapter) doSearch(ctx context.Context, token, query, types string) ([]core.SearchResult, int, error) {
 	u := fmt.Sprintf("%s?term=%s&types=%s&limit=25", a.searchURL, url.QueryEscape(query), types)
 
 	var body appleMusicSearchResponse
@@ -87,7 +87,7 @@ func (a *AppleMusicAdapter) doSearch(ctx context.Context, token, query, types st
 		return nil, status, err
 	}
 
-	results := make([]domain.SearchResult, 0, len(body.Results.Songs.Data)+len(body.Results.Albums.Data)+len(body.Results.Artists.Data))
+	results := make([]core.SearchResult, 0, len(body.Results.Songs.Data)+len(body.Results.Albums.Data)+len(body.Results.Artists.Data))
 	for _, s := range body.Results.Songs.Data {
 		results = append(results, mapAppleMusicSong(s))
 	}
@@ -100,7 +100,7 @@ func (a *AppleMusicAdapter) doSearch(ctx context.Context, token, query, types st
 	return results, status, nil
 }
 
-func (a *AppleMusicAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) GetAlbumTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	songs, err := providers.WithAuthRetry(ctx, a.resolver.CachedResolver,
 		func(ctx context.Context, token string) ([]appleMusicSong, int, error) {
 			return a.fetchAlbumTracks(ctx, token, externalID)
@@ -108,7 +108,7 @@ func (a *AppleMusicAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provide
 	if err != nil {
 		return nil, err
 	}
-	out := make([]domain.SearchResult, 0, len(songs))
+	out := make([]core.SearchResult, 0, len(songs))
 	for _, s := range songs {
 		out = append(out, mapAppleMusicSong(s))
 	}
@@ -215,9 +215,9 @@ func appleMusicArtworkURL(templateURL string, size int) string {
 	return strings.NewReplacer("{w}", dim, "{h}", dim).Replace(templateURL)
 }
 
-func mapAppleMusicSong(s appleMusicSong) domain.SearchResult {
+func mapAppleMusicSong(s appleMusicSong) core.SearchResult {
 	a := s.Attributes
-	extras := domain.Extras{
+	extras := core.Extras{
 		Composer:           a.ComposerName,
 		Genre:              firstGenre(a.GenreNames),
 		HasLyrics:          a.HasLyrics,
@@ -227,16 +227,16 @@ func mapAppleMusicSong(s appleMusicSong) domain.SearchResult {
 		extras.PreviewURL = a.Previews[0].URL
 	}
 
-	r := domain.NewProviderResult(domain.ResultKindTrack, a.Name, a.ArtistName,
+	r := core.NewProviderResult(core.ResultKindTrack, a.Name, a.ArtistName,
 		appleMusicArtworkURL(a.Artwork.URL, appleMusicArtworkSize),
-		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: domain.ProviderExternalID(s.ID), URL: a.URL},
+		core.ProviderLink{Provider: core.ProviderAppleMusic, ExternalID: core.ProviderExternalID(s.ID), URL: a.URL},
 		extras)
 	r.ISRC = a.ISRC
 	r.Album = a.AlbumName
 	r.ReleaseDate = a.ReleaseDate
-	r.TrackPosition = domain.TrackPosition{Disc: a.DiscNumber, Track: a.TrackNumber}
+	r.TrackPosition = core.TrackPosition{Disc: a.DiscNumber, Track: a.TrackNumber}
 	if a.ContentRating == "explicit" {
-		r.Explicit = domain.BoolPtr(true)
+		r.Explicit = core.BoolPtr(true)
 	}
 	if a.DurationInMillis > 0 {
 		r.Duration = music.TrackLengthFromMillis(a.DurationInMillis)
@@ -251,74 +251,74 @@ func firstGenre(names []string) string {
 	return names[0]
 }
 
-func mapAppleMusicAlbum(al appleMusicAlbum) domain.SearchResult {
+func mapAppleMusicAlbum(al appleMusicAlbum) core.SearchResult {
 	a := al.Attributes
-	extras := domain.Extras{Genre: firstGenre(a.GenreNames), Copyright: a.Copyright, RecordLabel: a.RecordLabel}
+	extras := core.Extras{Genre: firstGenre(a.GenreNames), Copyright: a.Copyright, RecordLabel: a.RecordLabel}
 
-	r := domain.NewProviderResult(domain.ResultKindAlbum, itunes.StripAlbumTypeSuffix(a.Name), a.ArtistName,
+	r := core.NewProviderResult(core.ResultKindAlbum, itunes.StripAlbumTypeSuffix(a.Name), a.ArtistName,
 		appleMusicArtworkURL(a.Artwork.URL, appleMusicArtworkSize),
-		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: domain.ProviderExternalID(al.ID), URL: a.URL},
+		core.ProviderLink{Provider: core.ProviderAppleMusic, ExternalID: core.ProviderExternalID(al.ID), URL: a.URL},
 		extras)
-	r.RecordType = domain.RecordTypeAlbum
+	r.RecordType = core.RecordTypeAlbum
 	if a.IsSingle {
-		r.RecordType = domain.RecordTypeSingle
+		r.RecordType = core.RecordTypeSingle
 	}
 	r.ReleaseDate = a.ReleaseDate
 	r.TrackCount = a.TrackCount
 	r.UPC = a.UPC
 	if a.ContentRating == "explicit" {
-		r.Explicit = domain.BoolPtr(true)
+		r.Explicit = core.BoolPtr(true)
 	}
 	return r
 }
 
-func mapAppleMusicArtist(ar appleMusicArtist) domain.SearchResult {
+func mapAppleMusicArtist(ar appleMusicArtist) core.SearchResult {
 	a := ar.Attributes
-	extras := domain.Extras{Genre: firstGenre(a.GenreNames), Bio: a.EditorialNotes.Short}
+	extras := core.Extras{Genre: firstGenre(a.GenreNames), Bio: a.EditorialNotes.Short}
 
-	return domain.NewProviderResult(domain.ResultKindArtist, a.Name, "",
+	return core.NewProviderResult(core.ResultKindArtist, a.Name, "",
 		appleMusicArtworkURL(a.Artwork.URL, appleMusicArtworkSize),
-		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: domain.ProviderExternalID(ar.ID), URL: a.URL},
+		core.ProviderLink{Provider: core.ProviderAppleMusic, ExternalID: core.ProviderExternalID(ar.ID), URL: a.URL},
 		extras)
 }
 
-func (*AppleMusicAdapter) ArtworkSource() domain.Provider { return domain.ProviderAppleMusic }
+func (*AppleMusicAdapter) ArtworkSource() core.Provider { return core.ProviderAppleMusic }
 
 const appleMusicContentLimit = 25
 
-func (a *AppleMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) GetArtistAlbums(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	u := fmt.Sprintf("%s/artists/%s/albums?limit=%d", a.catalogBase, url.PathEscape(externalID), appleMusicContentLimit)
 	var body appleMusicResultGroup[appleMusicAlbum]
 	if err := a.fetchCatalog(ctx, u, &body); err != nil {
 		return nil, err
 	}
-	out := make([]domain.SearchResult, 0, len(body.Data))
+	out := make([]core.SearchResult, 0, len(body.Data))
 	for _, al := range body.Data {
 		out = append(out, mapAppleMusicAlbum(al))
 	}
 	return out, nil
 }
 
-func (a *AppleMusicAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) GetArtistTopTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	u := fmt.Sprintf("%s/artists/%s/view/top-songs?limit=%d", a.catalogBase, url.PathEscape(externalID), appleMusicContentLimit)
 	var body appleMusicResultGroup[appleMusicSong]
 	if err := a.fetchCatalog(ctx, u, &body); err != nil {
 		return nil, err
 	}
-	out := make([]domain.SearchResult, 0, len(body.Data))
+	out := make([]core.SearchResult, 0, len(body.Data))
 	for _, s := range body.Data {
 		out = append(out, mapAppleMusicSong(s))
 	}
 	return out, nil
 }
 
-func (a *AppleMusicAdapter) SongsByISRC(ctx context.Context, isrc string) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) SongsByISRC(ctx context.Context, isrc string) ([]core.SearchResult, error) {
 	u := fmt.Sprintf("%s/songs?filter[isrc]=%s", a.catalogBase, url.QueryEscape(isrc))
 	var body appleMusicResultGroup[appleMusicSong]
 	if err := a.fetchCatalog(ctx, u, &body); err != nil {
 		return nil, err
 	}
-	out := make([]domain.SearchResult, 0, len(body.Data))
+	out := make([]core.SearchResult, 0, len(body.Data))
 	for _, s := range body.Data {
 		out = append(out, mapAppleMusicSong(s))
 	}

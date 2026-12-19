@@ -4,8 +4,8 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -53,29 +53,29 @@ func (c *memNameCache[T]) SetNegative(_ context.Context, k string) error {
 }
 
 type memMBCache struct {
-	pos map[string]domain.MusicBrainzEnrichment
+	pos map[string]core.MusicBrainzEnrichment
 	neg map[string]bool
 }
 
 func newMemMBCache() *memMBCache {
-	return &memMBCache{pos: map[string]domain.MusicBrainzEnrichment{}, neg: map[string]bool{}}
+	return &memMBCache{pos: map[string]core.MusicBrainzEnrichment{}, neg: map[string]bool{}}
 }
 
-func (c *memMBCache) Get(_ context.Context, kind domain.ResultKind, mbid string) (domain.MusicBrainzEnrichment, bool, error) {
+func (c *memMBCache) Get(_ context.Context, kind core.ResultKind, mbid string) (core.MusicBrainzEnrichment, bool, error) {
 	v, ok := c.pos[kind.String()+mbid]
 	return v, ok, nil
 }
 
-func (c *memMBCache) Set(_ context.Context, kind domain.ResultKind, mbid string, e domain.MusicBrainzEnrichment) error {
+func (c *memMBCache) Set(_ context.Context, kind core.ResultKind, mbid string, e core.MusicBrainzEnrichment) error {
 	c.pos[kind.String()+mbid] = e
 	return nil
 }
 
-func (c *memMBCache) GetNegative(_ context.Context, kind domain.ResultKind, nameKey string) (bool, error) {
+func (c *memMBCache) GetNegative(_ context.Context, kind core.ResultKind, nameKey string) (bool, error) {
 	return c.neg[kind.String()+nameKey], nil
 }
 
-func (c *memMBCache) SetNegative(_ context.Context, kind domain.ResultKind, nameKey string) error {
+func (c *memMBCache) SetNegative(_ context.Context, kind core.ResultKind, nameKey string) error {
 	c.neg[kind.String()+nameKey] = true
 	return nil
 }
@@ -87,43 +87,43 @@ type scriptedMBEnricher struct {
 	calls      int
 }
 
-func (f *scriptedMBEnricher) ResolveMBID(context.Context, domain.ResultKind, string, string) (string, error) {
+func (f *scriptedMBEnricher) ResolveMBID(context.Context, core.ResultKind, string, string) (string, error) {
 	f.calls++
 	return f.mbid, f.resolveErr
 }
 
-func (f *scriptedMBEnricher) Lookup(context.Context, domain.ResultKind, string) (domain.MusicBrainzEnrichment, error) {
+func (f *scriptedMBEnricher) Lookup(context.Context, core.ResultKind, string) (core.MusicBrainzEnrichment, error) {
 	f.calls++
 	if f.lookupErr != nil {
-		return domain.EmptyEnrichment(), f.lookupErr
+		return core.EmptyEnrichment(), f.lookupErr
 	}
 	return sampleAlbumEnrichment(), nil
 }
 
 type scriptedDeezerEnricher struct {
 	id         string
-	found      *domain.DeezerEnrichment
+	found      *core.DeezerEnrichment
 	resolveErr error
 	lookupErr  error
 	calls      int
 }
 
-func (f *scriptedDeezerEnricher) ResolveID(context.Context, domain.ResultKind, string, string) (string, error) {
+func (f *scriptedDeezerEnricher) ResolveID(context.Context, core.ResultKind, string, string) (string, error) {
 	f.calls++
 	return f.id, f.resolveErr
 }
 
-func (f *scriptedDeezerEnricher) Lookup(context.Context, domain.ResultKind, string) (domain.DeezerEnrichment, error) {
+func (f *scriptedDeezerEnricher) Lookup(context.Context, core.ResultKind, string) (core.DeezerEnrichment, error) {
 	f.calls++
 	if f.found != nil {
 		return *f.found, f.lookupErr
 	}
-	return domain.EmptyDeezerEnrichment(), f.lookupErr
+	return core.EmptyDeezerEnrichment(), f.lookupErr
 }
 
 type scriptedLyricsProvider struct {
 	id         string
-	found      *domain.DeezerLyrics
+	found      *core.DeezerLyrics
 	resolveErr error
 	lookupErr  error
 	calls      int
@@ -134,12 +134,12 @@ func (f *scriptedLyricsProvider) ResolveTrackID(context.Context, string, string)
 	return f.id, f.resolveErr
 }
 
-func (f *scriptedLyricsProvider) Lookup(context.Context, string) (domain.DeezerLyrics, error) {
+func (f *scriptedLyricsProvider) Lookup(context.Context, string) (core.DeezerLyrics, error) {
 	f.calls++
 	if f.found != nil {
 		return *f.found, f.lookupErr
 	}
-	return domain.EmptyDeezerLyrics(), f.lookupErr
+	return core.EmptyDeezerLyrics(), f.lookupErr
 }
 
 type degradedCase struct {
@@ -151,17 +151,17 @@ type degradedCase struct {
 }
 
 func mbRouter(t *testing.T, f *scriptedMBEnricher) (chi.Router, *int) {
-	svc := mustEnrichment(service.NewEnrichmentService(f, service.NoArtwork{}, newMemMBCache(), service.NoDetailsMBIDIndex{}))
+	svc := mustEnrichment(shell.NewEnrichmentService(f, shell.NoArtwork{}, newMemMBCache(), shell.NoDetailsMBIDIndex{}))
 	return buildEnrichmentRouter(t, svc), &f.calls
 }
 
 func deezerRouter(t *testing.T, f *scriptedDeezerEnricher) (chi.Router, *int) {
-	svc := memory.NewDeezerEnrichment(t, f, newMemNameCache[domain.DeezerEnrichment]())
+	svc := memory.NewDeezerEnrichment(t, f, newMemNameCache[core.DeezerEnrichment]())
 	return buildEnrichersRouter(t, handler.DetailEnrichers{Deezer: svc}), &f.calls
 }
 
 func lyricsRouter(t *testing.T, f *scriptedLyricsProvider) (chi.Router, *int) {
-	svc := memory.NewLyrics(t, f, newMemNameCache[domain.DeezerLyrics]())
+	svc := memory.NewLyrics(t, f, newMemNameCache[core.DeezerLyrics]())
 	return buildEnrichersRouter(t, handler.DetailEnrichers{Lyrics: svc}), &f.calls
 }
 
@@ -278,9 +278,9 @@ func TestHandleDeezerEnrichment(t *testing.T) {
 	})
 
 	t.Run("artist kind returns 200 empty (only track and album enrich)", func(t *testing.T) {
-		e := domain.EmptyDeezerEnrichment()
+		e := core.EmptyDeezerEnrichment()
 		e.BPM = 90
-		svc := memory.NewDeezerEnrichment(t, &scriptedDeezerEnricher{id: "dz-1", found: &e}, service.NoNameKeyedCache[domain.DeezerEnrichment]{})
+		svc := memory.NewDeezerEnrichment(t, &scriptedDeezerEnricher{id: "dz-1", found: &e}, shell.NoNameKeyedCache[core.DeezerEnrichment]{})
 		router := buildEnrichersRouter(t, handler.DetailEnrichers{Deezer: svc})
 
 		rec := discServe(t, router, http.MethodGet, "/discovery/enrichment/deezer?kind=artist&title=Nas", nil)
@@ -314,15 +314,15 @@ func TestHandleLyrics(t *testing.T) {
 	})
 
 	t.Run("wired service maps plain, synced lines, writers", func(t *testing.T) {
-		l := domain.EmptyDeezerLyrics()
+		l := core.EmptyDeezerLyrics()
 		l.Plain = "I never sleep, cause sleep is the cousin of death"
-		l.SyncedLines = []domain.SyncedLyricLine{
+		l.SyncedLines = []core.SyncedLyricLine{
 			{Timecode: "[00:12.30]", Line: "I never sleep", Milliseconds: 12300, Duration: 2100},
 		}
 		l.Writers = []string{"Nasir Jones"}
 		l.Copyright = "© 1994 Columbia"
 
-		svc := memory.NewLyrics(t, &scriptedLyricsProvider{id: "t-1", found: &l}, service.NoNameKeyedCache[domain.DeezerLyrics]{})
+		svc := memory.NewLyrics(t, &scriptedLyricsProvider{id: "t-1", found: &l}, shell.NoNameKeyedCache[core.DeezerLyrics]{})
 		router := buildEnrichersRouter(t, handler.DetailEnrichers{Lyrics: svc})
 
 		rec := discServe(t, router, http.MethodGet,
@@ -359,12 +359,12 @@ func TestHandleLyrics(t *testing.T) {
 
 type bareMBEnricher struct{}
 
-func (bareMBEnricher) ResolveMBID(context.Context, domain.ResultKind, string, string) (string, error) {
+func (bareMBEnricher) ResolveMBID(context.Context, core.ResultKind, string, string) (string, error) {
 	return "mbid-1", nil
 }
 
-func (bareMBEnricher) Lookup(context.Context, domain.ResultKind, string) (domain.MusicBrainzEnrichment, error) {
-	return domain.MusicBrainzEnrichment{MBID: "mbid-1"}, nil
+func (bareMBEnricher) Lookup(context.Context, core.ResultKind, string) (core.MusicBrainzEnrichment, error) {
+	return core.MusicBrainzEnrichment{MBID: "mbid-1"}, nil
 }
 
 func TestEnrichmentEndpoints_NilCollectionsServeAsEmpty(t *testing.T) {
@@ -376,7 +376,7 @@ func TestEnrichmentEndpoints_NilCollectionsServeAsEmpty(t *testing.T) {
 	}{
 		{
 			name:   "musicbrainz",
-			router: buildEnrichmentRouter(t, mustEnrichment(service.NewEnrichmentService(bareMBEnricher{}, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{}))),
+			router: buildEnrichmentRouter(t, mustEnrichment(shell.NewEnrichmentService(bareMBEnricher{}, shell.NoArtwork{}, shell.NoEnrichmentCache{}, shell.NoDetailsMBIDIndex{}))),
 			path:   "/discovery/enrichment?kind=album&title=Illmatic",
 			want:   map[string]string{"genres": "[]", "secondary_types": "[]", "external_ids": "{}"},
 		},
@@ -491,7 +491,7 @@ func answersWithAnEmptyOrDegradedDTO(t *testing.T, tc namedEnrichmentCase) {
 	})
 
 	t.Run(tc.name+" ErrDegraded is 200 with degraded true", func(t *testing.T) {
-		rec := discServe(t, tc.router(domain.ErrEnrichmentDegraded), http.MethodGet, tc.path+"?kind=album&title=Illmatic&subtitle=Nas", nil)
+		rec := discServe(t, tc.router(core.ErrEnrichmentDegraded), http.MethodGet, tc.path+"?kind=album&title=Illmatic&subtitle=Nas", nil)
 		discAssertStatus(t, rec, http.StatusOK)
 		var raw map[string]json.RawMessage
 		discDecodeJSON(t, rec, &raw)
@@ -502,7 +502,7 @@ func answersWithAnEmptyOrDegradedDTO(t *testing.T, tc namedEnrichmentCase) {
 
 	t.Run(tc.name+" a degraded answer logs the failure once at the edge", func(t *testing.T) {
 		ring := logging.CaptureRing(t, "info")
-		failure := fmt.Errorf("%w: %w", domain.ErrEnrichmentDegraded, errProviderDown)
+		failure := fmt.Errorf("%w: %w", core.ErrEnrichmentDegraded, errProviderDown)
 
 		rec := discServe(t, tc.router(failure), http.MethodGet, tc.path+"?kind=album&title=Illmatic&subtitle=Nas", nil)
 

@@ -2,7 +2,7 @@ package catalog_test
 
 import (
 	"altune/api/playback/internal/adapters/catalog"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/playbacktest"
 	sharedclock "altune/api/shared/clock"
@@ -70,7 +70,7 @@ func (trackScript) NowPlayingTrack(_ context.Context, _ ids.UserId, id ids.Track
 	case succeedingTrack:
 		return &ports.NowPlayingTrack{}, nil
 	case failingTrack:
-		return nil, domain.ErrTrackSourceUnavailable
+		return nil, core.ErrTrackSourceUnavailable
 	default:
 		return nil, errors.New("row error: leaves the breaker as it is")
 	}
@@ -241,7 +241,7 @@ func TestEnrichmentBreaker_AFailedProbeReopensAtOnce(t *testing.T) {
 	s.failEnoughToTrip()
 
 	clock.advance(enrichmentOpenDuration + time.Second)
-	if err := s.look(failingTrack); !errors.Is(err, domain.ErrTrackSourceUnavailable) {
+	if err := s.look(failingTrack); !errors.Is(err, core.ErrTrackSourceUnavailable) {
 		t.Fatalf("the probe after the open window must reach the source, got %v", err)
 	}
 
@@ -262,7 +262,7 @@ func TestEnrichmentBreaker_AFailureRecordedWhileOpenLogsNothing(t *testing.T) {
 			close(held)
 			<-release
 		}
-		return nil, domain.ErrTrackSourceUnavailable
+		return nil, core.ErrTrackSourceUnavailable
 	}), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
 	user := playbacktest.NewUser()
 	firstDone := make(chan struct{})

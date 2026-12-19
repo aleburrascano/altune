@@ -1,9 +1,9 @@
 package playbacktest
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
+	"altune/api/playback/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/ids/idstest"
@@ -20,11 +20,11 @@ func NewUser() ids.UserId {
 	return ids.NewUserId(ids.Real())
 }
 
-func Track(name string) domain.TrackID {
-	return domain.TrackID(idstest.Named(name).String())
+func Track(name string) core.TrackID {
+	return core.TrackID(idstest.Named(name).String())
 }
 
-func JoinTrackIds(trackIds []domain.TrackID) string {
+func JoinTrackIds(trackIds []core.TrackID) string {
 	parts := make([]string, len(trackIds))
 	for i, id := range trackIds {
 		parts[i] = string(id)
@@ -42,20 +42,20 @@ func AsUser(req *http.Request, user ids.UserId) *http.Request {
 }
 
 type NowPlaying struct {
-	Tracks map[domain.TrackID]*ports.NowPlayingTrack
+	Tracks map[core.TrackID]*ports.NowPlayingTrack
 }
 
-func (f *NowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
+func (f *NowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId core.TrackID) (*ports.NowPlayingTrack, error) {
 	track, ok := f.Tracks[trackId]
 	if !ok {
-		return nil, domain.ErrNowPlayingTrackNotFound
+		return nil, core.ErrNowPlayingTrackNotFound
 	}
 	return track, nil
 }
 
-func NewQueueService(t testing.TB, repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *service.QueueService {
+func NewQueueService(t testing.TB, repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) *shell.QueueService {
 	t.Helper()
-	svc, err := service.NewQueueService(repo, nowPlaying, now)
+	svc, err := shell.NewQueueService(repo, nowPlaying, now)
 	if err != nil {
 		t.Fatalf("NewQueueService: %v", err)
 	}

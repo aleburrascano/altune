@@ -1,7 +1,7 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"bufio"
@@ -30,7 +30,7 @@ func newSSEDecoder(r io.Reader) *sseDecoder {
 	return &sseDecoder{sc: sc}
 }
 
-func (d *sseDecoder) next() (domain.Event, error) {
+func (d *sseDecoder) next() (core.Event, error) {
 	for d.sc.Scan() {
 		line := d.sc.Text()
 		var accumulateErr error
@@ -38,7 +38,7 @@ func (d *sseDecoder) next() (domain.Event, error) {
 			accumulateErr = d.accumulate(line)
 		}
 		if accumulateErr != nil {
-			return domain.Event{}, accumulateErr
+			return core.Event{}, accumulateErr
 		}
 		if line != "" {
 			continue
@@ -48,9 +48,9 @@ func (d *sseDecoder) next() (domain.Event, error) {
 		}
 	}
 	if err := d.sc.Err(); err != nil {
-		return domain.Event{}, fmt.Errorf("goapi next: %w", err)
+		return core.Event{}, fmt.Errorf("goapi next: %w", err)
 	}
-	return domain.Event{}, io.EOF
+	return core.Event{}, io.EOF
 }
 
 func (d *sseDecoder) accumulate(line string) error {
@@ -72,15 +72,15 @@ func (d *sseDecoder) accumulate(line string) error {
 	return nil
 }
 
-func (d *sseDecoder) flush() (domain.Event, bool) {
+func (d *sseDecoder) flush() (core.Event, bool) {
 	raw := d.data.String()
 	d.data.Reset()
 	if raw == "" {
-		return domain.Event{}, false
+		return core.Event{}, false
 	}
 	var wire TapEventDTO
 	if err := json.Unmarshal([]byte(raw), &wire); err != nil {
-		return domain.Event{}, false
+		return core.Event{}, false
 	}
 	ev := fromTapEvent(wire)
 	ev.CorrID = sanitizeCorrID(ev.CorrID)
@@ -115,18 +115,18 @@ type outage struct {
 
 func (o *outage) connected() { o.connectedAt = o.clk.Now() }
 
-func (o *outage) dropped() domain.Status {
+func (o *outage) dropped() core.Status {
 	if o.since.IsZero() || o.clk.Now().Sub(o.connectedAt) > reconnectGrace {
 		o.since = o.clk.Now()
 	}
 	return o.status()
 }
 
-func (o *outage) status() domain.Status {
+func (o *outage) status() core.Status {
 	if o.since.IsZero() || o.clk.Now().Sub(o.since) >= reconnectGrace {
-		return domain.StatusDown
+		return core.StatusDown
 	}
-	return domain.StatusConnecting
+	return core.StatusConnecting
 }
 
 type idleWatchdog struct {
@@ -186,7 +186,7 @@ func (w *idleWatchdog) cause(readErr error) error {
 }
 
 type streamHealth struct {
-	status domain.Status
+	status core.Status
 	err    error
 }
 
@@ -198,10 +198,10 @@ func (h *healthCell) load() streamHealth {
 	if current := h.current.Load(); current != nil {
 		return *current
 	}
-	return streamHealth{status: domain.StatusConnecting}
+	return streamHealth{status: core.StatusConnecting}
 }
 
-func (h *healthCell) publish(status domain.Status, err error) {
+func (h *healthCell) publish(status core.Status, err error) {
 	h.current.Store(&streamHealth{status: status, err: err})
 }
 

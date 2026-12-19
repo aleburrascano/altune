@@ -3,7 +3,7 @@ package memory_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/ids"
 	"strconv"
 	"testing"
@@ -19,7 +19,7 @@ func (f favoritesUnderContract) SeedFavorites(t *testing.T, user ids.UserId, cou
 	t.Helper()
 	for i := range count {
 		key := "seed|" + strconv.Itoa(i)
-		if _, err := f.Add(t.Context(), user, domain.Favorite{Kind: domain.ResultKindAlbum, Key: key, Title: key}); err != nil {
+		if _, err := f.Add(t.Context(), user, core.Favorite{Kind: core.ResultKindAlbum, Key: key, Title: key}); err != nil {
 			t.Fatalf("seed favorite %d: %v", i, err)
 		}
 	}
@@ -43,7 +43,7 @@ func TestHistoryRepo_KeepsTheRepoContract(t *testing.T) {
 
 type factsUnderContract struct{ *memory.FactsRepo }
 
-func (f factsUnderContract) RowsOf(_ *testing.T, ref domain.SourceRef) int { return f.Rows(ref) }
+func (f factsUnderContract) RowsOf(_ *testing.T, ref core.SourceRef) int { return f.Rows(ref) }
 
 func TestFactsRepo_KeepsTheRepoContract(t *testing.T) {
 	contracttest.FactsRepoContract(t, func(*testing.T) contracttest.FactsRepoUnderTest {
@@ -59,11 +59,11 @@ func TestModelRegistry_KeepsTheRegistryContract(t *testing.T) {
 
 type trainingUnderContract struct{ *memory.TrainingStore }
 
-func (trainingUnderContract) NewSearch(*testing.T) domain.SearchID {
-	return domain.SearchID(ids.Real().String())
+func (trainingUnderContract) NewSearch(*testing.T) core.SearchID {
+	return core.SearchID(ids.Real().String())
 }
 
-func (s trainingUnderContract) EraseSearch(_ *testing.T, id domain.SearchID) { s.ForgetSearch(id) }
+func (s trainingUnderContract) EraseSearch(_ *testing.T, id core.SearchID) { s.ForgetSearch(id) }
 
 func TestTrainingStore_KeepsTheTrainingContract(t *testing.T) {
 	contracttest.TrainingStoreContract(t, func(*testing.T) contracttest.TrainingStoreUnderTest {

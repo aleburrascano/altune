@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/background"
@@ -27,7 +27,7 @@ type Deps struct {
 	NewTicker   clock.TickerFunc
 	Health      HealthProbe
 	Logs        *logging.RingBuffer
-	Events      *service.EventFeed
+	Events      *shell.EventFeed
 	Acquisition ports.AcquisitionReader
 	LiveMetrics LiveMetricsSource
 	Discography ports.DiscographyQualityReader
@@ -71,7 +71,7 @@ func positiveOr(d, fallback time.Duration) time.Duration {
 
 func (h *Handler) serveSLOs(w http.ResponseWriter, _ *http.Request) {
 	if h.deps.SLOs == nil {
-		httpserver.WriteJSON(w, http.StatusOK, projectSLOs(domain.NotEvaluatingReport(domain.SLOSpecs())))
+		httpserver.WriteJSON(w, http.StatusOK, projectSLOs(core.NotEvaluatingReport(core.SLOSpecs())))
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, projectSLOs(h.deps.SLOs.SLOReport()))
@@ -132,8 +132,8 @@ func (h *Handler) servePostgresHealth(w http.ResponseWriter, r *http.Request) {
 		ArchiveReady:    health.ArchiveReady,
 		ArchiverFailing: health.ArchiverFailing,
 		Limits: postgresLimitsDTO{
-			WALBytes:     domain.MaxPostgresWALBytes,
-			ArchiveReady: domain.MaxPostgresArchiveReady,
+			WALBytes:     core.MaxPostgresWALBytes,
+			ArchiveReady: core.MaxPostgresArchiveReady,
 		},
 		Breaches: breaches,
 	})
@@ -173,7 +173,7 @@ func (h *Handler) serveAcquisition(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveEval(w http.ResponseWriter, _ *http.Request) {
-	httpserver.WriteJSON(w, http.StatusOK, evalStatusDTO{Enabled: false, State: service.StateDisabled})
+	httpserver.WriteJSON(w, http.StatusOK, evalStatusDTO{Enabled: false, State: shell.StateDisabled})
 }
 
 func (h *Handler) serveMetricsLive(w http.ResponseWriter, _ *http.Request) {
@@ -239,7 +239,7 @@ func (h *Handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	ch, cancel, err := h.deps.Events.Subscribe()
 	if err != nil {
-		rejectSubscription(w, r, "events", err, service.ErrTooManySubscribers)
+		rejectSubscription(w, r, "events", err, shell.ErrTooManySubscribers)
 		return
 	}
 	defer cancel()

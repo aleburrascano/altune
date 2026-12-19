@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	sharedclock "altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -252,14 +252,14 @@ func TestHandleListPlaylistsPagesWithoutRepeatingARow(t *testing.T) {
 }
 
 func TestHandleListPlaylistsServesTheRowCapAndRefusesAnOversizedLimit(t *testing.T) {
-	plRepo := seededPlaylistRepo(t, domain.MaxLibraryPageSize+1)
+	plRepo := seededPlaylistRepo(t, core.MaxLibraryPageSize+1)
 	router := playlistRoutes(plRepo, memory.NewTrackRepo())
 
 	got := listedPlaylistIds(t, router, "?limit=2000")
 	over := request(t, router, http.MethodGet, "/playlists?limit=2001", nil)
 
-	if len(got) != domain.MaxLibraryPageSize {
-		t.Errorf("len(Items) = %d, want the %d row cap", len(got), domain.MaxLibraryPageSize)
+	if len(got) != core.MaxLibraryPageSize {
+		t.Errorf("len(Items) = %d, want the %d row cap", len(got), core.MaxLibraryPageSize)
 	}
 	assertStatus(t, over, http.StatusBadRequest)
 }
@@ -364,7 +364,7 @@ func TestHandleListPlaylistsSearchesByNameLikeTheLibrarySearches(t *testing.T) {
 
 func TestHandleListPlaylistsRejectsAMalformedSearchTerm(t *testing.T) {
 	router := playlistRoutes(seededPlaylistRepo(t, 1), memory.NewTrackRepo())
-	overCap := strings.Repeat("a", domain.MaxLibrarySearchLength+1)
+	overCap := strings.Repeat("a", core.MaxLibrarySearchLength+1)
 
 	for _, q := range []string{"%00", overCap} {
 		rec := request(t, router, http.MethodGet, "/playlists?q="+q, nil)
@@ -414,7 +414,7 @@ func TestHandleGetPlaylist(t *testing.T) {
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) string {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "Rock")
 				track := librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "Track", "Artist", "Album")
-				plRepo.SeedWithTracks(t, pl, []*domain.Track{track})
+				plRepo.SeedWithTracks(t, pl, []*core.Track{track})
 				return pl.ID.UUID().String()
 			},
 			wantStatus: http.StatusOK,
@@ -867,7 +867,7 @@ func TestHandleGetPlaylist_EncodesAfterHugeDurationsSubmitted(t *testing.T) {
 		body := `{"title":"` + title + `","artist":"Fleetwood Mac","duration_seconds":1.7976931348623157e308}`
 		request(t, trackRouter, http.MethodPost, "/tracks", strings.NewReader(body))
 	}
-	stored := make([]*domain.Track, 0, len(trRepo.Tracks))
+	stored := make([]*core.Track, 0, len(trRepo.Tracks))
 	for _, track := range trRepo.Tracks {
 		stored = append(stored, track)
 	}
@@ -952,7 +952,7 @@ func TestPlaylistWrites_LeaveReadsAndRemovalsUnthrottled(t *testing.T) {
 func TestHandleListPlaylists_ReportsEachPlaylistsTrackCount(t *testing.T) {
 	plRepo := memory.NewPlaylistRepo()
 	pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "Rock")
-	plRepo.SeedWithTracks(t, pl, []*domain.Track{
+	plRepo.SeedWithTracks(t, pl, []*core.Track{
 		librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "One", "Artist", "Album"),
 		librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "Two", "Artist", "Album"),
 	})
@@ -988,7 +988,7 @@ func TestHandleGetPlaylist_SumsTheTrackDurations(t *testing.T) {
 	two := librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "Two", "Artist", "Album")
 	librarytest.AmendTrack(two, func(s *librarytest.TrackSnapshot) { s.Duration = second })
 	untimed := librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "Untimed", "Artist", "Album")
-	plRepo.SeedWithTracks(t, pl, []*domain.Track{one, two, untimed})
+	plRepo.SeedWithTracks(t, pl, []*core.Track{one, two, untimed})
 	router := playlistRoutes(plRepo, memory.NewTrackRepo())
 
 	rec := request(t, router, http.MethodGet, "/playlists/"+pl.ID.UUID().String(), nil)

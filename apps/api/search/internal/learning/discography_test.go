@@ -3,7 +3,7 @@ package learning_test
 import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"bytes"
 	"encoding/json"
@@ -51,7 +51,7 @@ func TestScore_CountsMergedReleasesSingleProviderReleasesAndTheSplitPairsThatSta
 		}},
 	)
 
-	got, err := learning.ScoreDiscography(strings.NewReader(in), domain.Matcher{})
+	got, err := learning.ScoreDiscography(strings.NewReader(in), core.Matcher{})
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestScore_ScoresWithFactsNextToWithoutWhenAPageCarriesFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := learning.ScoreDiscography(strings.NewReader(string(line)+"\n"), domain.Matcher{})
+	got, err := learning.ScoreDiscography(strings.NewReader(string(line)+"\n"), core.Matcher{})
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestScore_RefusesAPageWhoseSeedListingIsEmptyAndNamesTheLine(t *testing.T) 
 	good := pageLine(t, capture.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})
 	empty := pageLine(t, capture.Listing{Provider: "deezer"}, capture.Listing{Provider: "spotify", Releases: []search.SearchResult{album(t, "Solo", "", "spotify", "s1")}})
 
-	_, err := learning.ScoreDiscography(strings.NewReader(good+empty), domain.Matcher{})
+	_, err := learning.ScoreDiscography(strings.NewReader(good+empty), core.Matcher{})
 
 	if err == nil || !strings.Contains(err.Error(), "line 2") || !strings.Contains(err.Error(), "deezer listing") {
 		t.Fatalf("err = %v, want a refusal naming line 2 and the empty seed listing", err)
@@ -112,7 +112,7 @@ func TestScore_RefusesAPageWhoseSeedListingIsEmptyAndNamesTheLine(t *testing.T) 
 }
 
 func TestScore_ReportLabelsTheTitleOracle(t *testing.T) {
-	got, err := learning.ScoreDiscography(strings.NewReader(pageLine(t, capture.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})), domain.Matcher{})
+	got, err := learning.ScoreDiscography(strings.NewReader(pageLine(t, capture.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})), core.Matcher{})
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}
@@ -130,7 +130,7 @@ const logLine = `{"time":"2026-01-01T00:00:00Z","level":"INFO","source":{"functi
 func TestScore_RefusesALogLineInTheStreamAndNamesIt(t *testing.T) {
 	page := pageLine(t, capture.Listing{Provider: "deezer", Releases: []search.SearchResult{album(t, "Solo", "", "deezer", "d1")}})
 
-	_, err := learning.ScoreDiscography(strings.NewReader(page+logLine+page), domain.Matcher{})
+	_, err := learning.ScoreDiscography(strings.NewReader(page+logLine+page), core.Matcher{})
 
 	if err == nil || !strings.Contains(err.Error(), "line 2") {
 		t.Errorf("err = %v, want a refusal that names line 2, not a page counted from the log line", err)
@@ -139,7 +139,7 @@ func TestScore_RefusesALogLineInTheStreamAndNamesIt(t *testing.T) {
 
 func TestScore_RefusesEmptyAndMalformedInput(t *testing.T) {
 	for name, in := range map[string]string{"empty": "", "malformed": "{not json\n"} {
-		if _, err := learning.ScoreDiscography(strings.NewReader(in), domain.Matcher{}); err == nil {
+		if _, err := learning.ScoreDiscography(strings.NewReader(in), core.Matcher{}); err == nil {
 			t.Errorf("%s input: err = nil, want an error", name)
 		}
 	}

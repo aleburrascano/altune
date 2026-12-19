@@ -1,7 +1,7 @@
 package vmfacts
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"context"
 	"encoding/json"
 	"errors"
@@ -43,28 +43,28 @@ type fileFacts struct {
 	Limits           fileLimits `json:"limits"`
 }
 
-func (r *Reader) ReadVMStorageFacts(ctx context.Context) (domain.VMStorageFacts, error) {
+func (r *Reader) ReadVMStorageFacts(ctx context.Context) (core.VMStorageFacts, error) {
 	if err := ctx.Err(); err != nil {
-		return domain.VMStorageFacts{}, fmt.Errorf("vmfacts: %w", err)
+		return core.VMStorageFacts{}, fmt.Errorf("vmfacts: %w", err)
 	}
 	raw, err := readCapped(r.path)
 	if err != nil {
-		return domain.VMStorageFacts{}, &domain.SourceDownError{Op: opRead, Err: err}
+		return core.VMStorageFacts{}, &core.SourceDownError{Op: opRead, Err: err}
 	}
 	var f fileFacts
 	if err := json.Unmarshal(raw, &f); err != nil {
-		return domain.VMStorageFacts{}, &domain.SourceDownError{Op: opRead, Err: fmt.Errorf("%w: %w", ErrMalformed, err)}
+		return core.VMStorageFacts{}, &core.SourceDownError{Op: opRead, Err: fmt.Errorf("%w: %w", ErrMalformed, err)}
 	}
 	if f.CheckedAt.IsZero() || f.Limits.DiskMinFreeBytes <= 0 || f.Limits.BaseBackupMaxAgeHours <= 0 || f.Limits.DumpMaxAgeHours <= 0 {
-		return domain.VMStorageFacts{}, &domain.SourceDownError{Op: opRead, Err: fmt.Errorf("%w: checked_at and every limit must be set", ErrMalformed)}
+		return core.VMStorageFacts{}, &core.SourceDownError{Op: opRead, Err: fmt.Errorf("%w: checked_at and every limit must be set", ErrMalformed)}
 	}
 	return toFacts(f), nil
 }
 
-func toFacts(f fileFacts) domain.VMStorageFacts {
-	out := domain.VMStorageFacts{
+func toFacts(f fileFacts) core.VMStorageFacts {
+	out := core.VMStorageFacts{
 		CheckedAt: f.CheckedAt,
-		Limits: domain.VMStorageLimits{
+		Limits: core.VMStorageLimits{
 			DiskMinFreeBytes: f.Limits.DiskMinFreeBytes,
 			BaseBackupMaxAge: time.Duration(f.Limits.BaseBackupMaxAgeHours) * time.Hour,
 			DumpMaxAge:       time.Duration(f.Limits.DumpMaxAgeHours) * time.Hour,

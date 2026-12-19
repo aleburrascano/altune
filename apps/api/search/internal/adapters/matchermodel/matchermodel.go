@@ -1,7 +1,7 @@
 package matchermodel
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -54,17 +54,17 @@ type Document struct {
 	Gate             Gate      `json:"gate"`
 }
 
-func Parse(raw []byte) (Document, domain.Matcher, error) {
+func Parse(raw []byte) (Document, core.Matcher, error) {
 	var doc Document
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&doc); err != nil {
-		return Document{}, domain.Matcher{}, fmt.Errorf("parse the same-item model: %w", err)
+		return Document{}, core.Matcher{}, fmt.Errorf("parse the same-item model: %w", err)
 	}
 	if doc.Version != FormatVersion {
-		return Document{}, domain.Matcher{}, fmt.Errorf("%w: got %d, want %d", errVersion, doc.Version, FormatVersion)
+		return Document{}, core.Matcher{}, fmt.Errorf("%w: got %d, want %d", errVersion, doc.Version, FormatVersion)
 	}
-	m, err := domain.NewMatcher(domain.MatcherParams{
+	m, err := core.NewMatcher(core.MatcherParams{
 		Features: doc.Features,
 		Weights:  doc.Weights,
 		Means:    doc.Means,
@@ -73,14 +73,14 @@ func Parse(raw []byte) (Document, domain.Matcher, error) {
 		Cutoff:   doc.Cutoff,
 	})
 	if err != nil {
-		return Document{}, domain.Matcher{}, fmt.Errorf("build the same-item model: %w", err)
+		return Document{}, core.Matcher{}, fmt.Errorf("build the same-item model: %w", err)
 	}
 	return doc, m, nil
 }
 
 func Encode(doc Document) ([]byte, error) {
 	doc.Version = FormatVersion
-	doc.Features = domain.PairFeatureNames()
+	doc.Features = core.PairFeatureNames()
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode the same-item model: %w", err)

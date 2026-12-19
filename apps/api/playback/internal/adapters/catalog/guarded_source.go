@@ -1,7 +1,7 @@
 package catalog
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -31,13 +31,13 @@ type GuardedSourceDeps struct {
 func NewGuardedSource(d GuardedSourceDeps) (*GuardedSource, error) {
 	switch {
 	case d.Tracks == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", core.ErrCollaboratorRequired)
 	case d.Metrics == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewGuardedSource: the enrichment metrics: %w", core.ErrCollaboratorRequired)
 	case d.Clock == nil:
-		return nil, fmt.Errorf("NewGuardedSource: the clock: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewGuardedSource: the clock: %w", core.ErrCollaboratorRequired)
 	case d.LookupTimeout <= 0:
-		return nil, fmt.Errorf("NewGuardedSource: the lookup timeout must be positive: %w", domain.ErrInvalidSetting)
+		return nil, fmt.Errorf("NewGuardedSource: the lookup timeout must be positive: %w", core.ErrInvalidSetting)
 	}
 	return &GuardedSource{next: d.Tracks, breaker: newEnrichmentBreaker(d.Metrics, d.Clock), metrics: d.Metrics, timeout: d.LookupTimeout}, nil
 }
@@ -46,7 +46,7 @@ func (g *GuardedSource) NowPlayingTrack(ctx context.Context, userId ids.UserId, 
 	admission, admitted := g.breaker.Allow(ctx)
 	if !admitted {
 		g.metrics.EnrichmentBreakerRejected()
-		return nil, domain.ErrEnrichmentUnavailable
+		return nil, core.ErrEnrichmentUnavailable
 	}
 	defer g.breaker.Release(admission)
 
@@ -54,9 +54,9 @@ func (g *GuardedSource) NowPlayingTrack(ctx context.Context, userId ids.UserId, 
 	defer cancel()
 
 	track, err := g.next.NowPlayingTrack(callCtx, userId, id)
-	if errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+	if errors.Is(err, core.ErrNowPlayingTrackNotFound) {
 		g.breaker.Success(ctx, admission)
-		return nil, domain.ErrNowPlayingTrackNotFound
+		return nil, core.ErrNowPlayingTrackNotFound
 	}
 	if err != nil {
 		g.recordLookupError(ctx, admission, err)
@@ -80,5 +80,5 @@ func (g *GuardedSource) recordLookupError(ctx context.Context, admission resilie
 }
 
 func isDependencyError(err error) bool {
-	return errors.Is(err, domain.ErrTrackSourceUnavailable) || errors.Is(err, context.DeadlineExceeded)
+	return errors.Is(err, core.ErrTrackSourceUnavailable) || errors.Is(err, context.DeadlineExceeded)
 }

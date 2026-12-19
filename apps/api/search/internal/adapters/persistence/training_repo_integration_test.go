@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
@@ -19,7 +19,7 @@ import (
 
 type trainedSearch struct {
 	user      ids.UserId
-	searchID  domain.SearchID
+	searchID  core.SearchID
 	signature string
 }
 
@@ -32,11 +32,11 @@ func trainOnASearch(t *testing.T, pool *pgxpool.Pool, user ids.UserId, tag strin
 	search := startSearch(ctx, t, events, user, tag, at, signature)
 	search.pick(signature, 0, "click", time.Second)
 	training := persistence.NewPostgresTrainingStore(pool)
-	record := domain.TrainingRecord{
-		SearchID: search.id, Label: domain.TrainingLabelTap, Kind: "track", Signature: signature, At: at.Add(time.Second),
-		Group: "group-" + tag, Providers: [][]domain.SearchResult{}, Relevance: domain.Relevance{},
+	record := core.TrainingRecord{
+		SearchID: search.id, Label: core.TrainingLabelTap, Kind: "track", Signature: signature, At: at.Add(time.Second),
+		Group: "group-" + tag, Providers: [][]core.SearchResult{}, Relevance: core.Relevance{},
 	}
-	if err := training.AddRecords(ctx, []domain.TrainingRecord{record}); err != nil {
+	if err := training.AddRecords(ctx, []core.TrainingRecord{record}); err != nil {
 		t.Fatalf("store a training record: %v", err)
 	}
 	t.Cleanup(func() {
@@ -45,9 +45,9 @@ func trainOnASearch(t *testing.T, pool *pgxpool.Pool, user ids.UserId, tag strin
 	return trainedSearch{user: user, searchID: search.id, signature: signature}
 }
 
-func trainingRecordsOf(t *testing.T, pool *pgxpool.Pool, searches ...trainedSearch) map[domain.SearchID]bool {
+func trainingRecordsOf(t *testing.T, pool *pgxpool.Pool, searches ...trainedSearch) map[core.SearchID]bool {
 	t.Helper()
-	have := map[domain.SearchID]bool{}
+	have := map[core.SearchID]bool{}
 	for _, s := range searches {
 		var n int
 		if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM search_training_records WHERE search_id = $1::uuid`, string(s.searchID)).Scan(&n); err != nil {
@@ -137,11 +137,11 @@ func TestPostgresEventStore_Signals_CountsTapsWhoseSearchWasPrunedBeforeCapture(
 	if _, err := pool.Exec(ctx, `DELETE FROM search_events WHERE search_id = $1::uuid AND event_type = 'search_performed'`, string(captured.id)); err != nil {
 		t.Fatalf("prune the search_performed row: %v", err)
 	}
-	record := domain.TrainingRecord{
-		SearchID: captured.id, Label: domain.TrainingLabelTap, Kind: "track", Signature: "track|c|x", At: base,
-		Group: "g-" + tag, Providers: [][]domain.SearchResult{}, Relevance: domain.Relevance{},
+	record := core.TrainingRecord{
+		SearchID: captured.id, Label: core.TrainingLabelTap, Kind: "track", Signature: "track|c|x", At: base,
+		Group: "g-" + tag, Providers: [][]core.SearchResult{}, Relevance: core.Relevance{},
 	}
-	if err := persistence.NewPostgresTrainingStore(pool).AddRecords(ctx, []domain.TrainingRecord{record}); err != nil {
+	if err := persistence.NewPostgresTrainingStore(pool).AddRecords(ctx, []core.TrainingRecord{record}); err != nil {
 		t.Fatalf("store a training record: %v", err)
 	}
 	t.Cleanup(func() {
@@ -166,11 +166,11 @@ func waitUntilBlocked(t *testing.T, pool *pgxpool.Pool, statement string) {
 	})
 }
 
-func plainTrainingRecord(search domain.SearchID, tag string) domain.TrainingRecord {
-	return domain.TrainingRecord{
-		SearchID: search, Label: domain.TrainingLabelTap, Kind: "track", Signature: "track|" + tag + "|x",
+func plainTrainingRecord(search core.SearchID, tag string) core.TrainingRecord {
+	return core.TrainingRecord{
+		SearchID: search, Label: core.TrainingLabelTap, Kind: "track", Signature: "track|" + tag + "|x",
 		At: time.Date(2099, 7, 1, 0, 0, 0, 0, time.UTC), Group: "g-" + tag,
-		Providers: [][]domain.SearchResult{}, Relevance: domain.Relevance{},
+		Providers: [][]core.SearchResult{}, Relevance: core.Relevance{},
 	}
 }
 
@@ -217,7 +217,7 @@ func (h *heldTx) commit(t *testing.T) {
 	}
 }
 
-func holdAnInFlightInsert(t *testing.T, pool *pgxpool.Pool, search domain.SearchID) *heldTx {
+func holdAnInFlightInsert(t *testing.T, pool *pgxpool.Pool, search core.SearchID) *heldTx {
 	t.Helper()
 	return holdATx(t, pool, func(ctx context.Context, tx pgx.Tx) error {
 		const lockTheSearch = `SELECT 1 FROM search_events WHERE search_id = $1::uuid AND query_norm IS NOT NULL LIMIT 1 FOR SHARE`
@@ -247,7 +247,7 @@ func TestPostgresTrainingStore_AnEraseThatCommitsBeforeTheInsertWins(t *testing.
 	})
 	stored := make(chan error, 1)
 	go func() {
-		stored <- persistence.NewPostgresTrainingStore(pool).AddRecords(ctx, []domain.TrainingRecord{plainTrainingRecord(search.id, "race")})
+		stored <- persistence.NewPostgresTrainingStore(pool).AddRecords(ctx, []core.TrainingRecord{plainTrainingRecord(search.id, "race")})
 	}()
 	waitUntilBlocked(t, pool, "INSERT INTO search_training_records")
 

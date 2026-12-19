@@ -2,8 +2,8 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"bytes"
 	"fmt"
 	"io"
@@ -13,11 +13,11 @@ import (
 
 type Ranker struct {
 	Name   string
-	Rank   func(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult
-	Stored func(perProvider [][]domain.SearchResult, relevance domain.Relevance) []domain.SearchResult
+	Rank   func(perProvider [][]core.SearchResult, queryNorm string) []core.SearchResult
+	Stored func(perProvider [][]core.SearchResult, relevance core.Relevance) []core.SearchResult
 }
 
-func (k Ranker) rankRecord(rec capture.Record, groups [][]domain.SearchResult) []domain.SearchResult {
+func (k Ranker) rankRecord(rec capture.Record, groups [][]core.SearchResult) []core.SearchResult {
 	if rec.Relevance != nil && k.Stored != nil {
 		return k.Stored(groups, rec.Relevance)
 	}
@@ -52,16 +52,16 @@ type Comparison struct {
 	FalseMergesWithFacts FalseMerges
 }
 
-func ScoreSearchReplay(in io.Reader, out io.Writer, recordingsPath string, opt service.RankOptions) error {
+func ScoreSearchReplay(in io.Reader, out io.Writer, recordingsPath string, opt shell.RankOptions) error {
 	recordings, err := readRecordingsFile(recordingsPath)
 	if err != nil {
 		return err
 	}
-	served := Ranker{Name: "as served", Rank: func(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
-		return service.RankAsServed(perProvider, queryNorm, opt)
+	served := Ranker{Name: "as served", Rank: func(perProvider [][]core.SearchResult, queryNorm string) []core.SearchResult {
+		return shell.RankAsServed(perProvider, queryNorm, opt)
 	}}
-	providerOrder := Ranker{Name: "provider order", Rank: func(perProvider [][]domain.SearchResult, _ string) []domain.SearchResult {
-		return service.RankByProviderOrder(perProvider, opt.Matcher)
+	providerOrder := Ranker{Name: "provider order", Rank: func(perProvider [][]core.SearchResult, _ string) []core.SearchResult {
+		return shell.RankByProviderOrder(perProvider, opt.Matcher)
 	}}
 	comparison, err := ScoreRecordsAgainst(in, served, []Ranker{providerOrder}, recordings)
 	if err != nil {
@@ -70,9 +70,9 @@ func ScoreSearchReplay(in io.Reader, out io.Writer, recordingsPath string, opt s
 	return Report(out, comparison)
 }
 
-func readRecordingsFile(path string) (domain.RecordingIndex, error) {
+func readRecordingsFile(path string) (core.RecordingIndex, error) {
 	if path == "" {
-		return domain.RecordingIndex{}, nil
+		return core.RecordingIndex{}, nil
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -89,7 +89,7 @@ func ScoreRecords(in io.Reader, served Ranker, others []Ranker) (Comparison, err
 	return ScoreRecordsAgainst(in, served, others, nil)
 }
 
-func ScoreRecordsAgainst(in io.Reader, served Ranker, others []Ranker, recordings domain.RecordingIndex) (Comparison, error) {
+func ScoreRecordsAgainst(in io.Reader, served Ranker, others []Ranker, recordings core.RecordingIndex) (Comparison, error) {
 	records, err := capture.ReadRecords(in)
 	if err != nil {
 		return Comparison{}, fmt.Errorf("read the capture: %w", err)
@@ -99,7 +99,7 @@ func ScoreRecordsAgainst(in io.Reader, served Ranker, others []Ranker, recording
 	return c, nil
 }
 
-func CompareAgainst(records []capture.Record, served Ranker, others []Ranker, recordings domain.RecordingIndex) Comparison {
+func CompareAgainst(records []capture.Record, served Ranker, others []Ranker, recordings core.RecordingIndex) Comparison {
 	rankers := append([]Ranker{served}, others...)
 	c := Comparison{Scores: make([]Score, len(rankers))}
 	for i, r := range rankers {

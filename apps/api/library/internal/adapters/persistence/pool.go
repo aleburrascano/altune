@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/database"
 	"context"
@@ -16,7 +16,7 @@ var errDBCallTimeout = errors.New("catalog db call exceeded dbCallTimeout")
 
 func requireDBCallMetrics(name string, m ports.DBCallMetrics) {
 	if m == nil {
-		panic(name + ": " + domain.ErrDBCallMetricsRequired.Error())
+		panic(name + ": " + core.ErrDBCallMetricsRequired.Error())
 	}
 }
 
@@ -29,10 +29,10 @@ func withDBTimeout(ctx context.Context, metrics ports.DBCallMetrics) (context.Co
 }
 
 func classifyDBError(err error) error {
-	if errors.Is(err, domain.ErrDBTransient) || !database.IsTransient(err) {
+	if errors.Is(err, core.ErrDBTransient) || !database.IsTransient(err) {
 		return err
 	}
-	return fmt.Errorf("%w: %w", domain.ErrDBTransient, err)
+	return fmt.Errorf("%w: %w", core.ErrDBTransient, err)
 }
 
 func recordIfDBCallTimedOut(dbCtx context.Context, metrics ports.DBCallMetrics) {

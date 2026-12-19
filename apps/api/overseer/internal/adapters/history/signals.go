@@ -1,7 +1,7 @@
 package history
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"context"
 	"database/sql"
 	"errors"
@@ -44,7 +44,7 @@ type Signals struct {
 	writeWatch *writeWatch
 }
 
-func (d *Signals) LoadSignals(ctx context.Context, bucket domain.BucketID, ring string, limit int) ([]domain.Signal, error) {
+func (d *Signals) LoadSignals(ctx context.Context, bucket core.BucketID, ring string, limit int) ([]core.Signal, error) {
 	rows, err := d.db.QueryContext(ctx, loadSignalsSQL, bucket, ring, max(limit, 0))
 	if err != nil {
 		return nil, fmt.Errorf("history load signals: %w", err)
@@ -52,28 +52,28 @@ func (d *Signals) LoadSignals(ctx context.Context, bucket domain.BucketID, ring 
 	return scanAll(rows, scanSignal)
 }
 
-func scanSignal(rows *sql.Rows) (domain.Signal, error) {
+func scanSignal(rows *sql.Rows) (core.Signal, error) {
 	var at string
-	var s domain.Signal
+	var s core.Signal
 	if err := rows.Scan(&at, &s.Kind, &s.Text, &s.CorrID); err != nil {
-		return domain.Signal{}, fmt.Errorf("history scan signal: %w", err)
+		return core.Signal{}, fmt.Errorf("history scan signal: %w", err)
 	}
 	parsed, err := time.Parse(time.RFC3339Nano, at)
 	if err != nil {
-		return domain.Signal{}, fmt.Errorf("signal at %q: %w", at, err)
+		return core.Signal{}, fmt.Errorf("signal at %q: %w", at, err)
 	}
 	s.At = parsed
 	return s, nil
 }
 
-func (d *Signals) AppendSignals(ctx context.Context, bucket domain.BucketID, ring string, capacity int, fresh []domain.Signal) {
+func (d *Signals) AppendSignals(ctx context.Context, bucket core.BucketID, ring string, capacity int, fresh []core.Signal) {
 	if len(fresh) == 0 {
 		return
 	}
 	d.writeWatch.noteWrite(ctx, string(bucket), ring, d.appendSignals(ctx, string(bucket), ring, capacity, fresh))
 }
 
-func (d *Signals) appendSignals(ctx context.Context, bucket, ring string, capacity int, fresh []domain.Signal) error {
+func (d *Signals) appendSignals(ctx context.Context, bucket, ring string, capacity int, fresh []core.Signal) error {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -95,6 +95,6 @@ func (d *Signals) appendSignals(ctx context.Context, bucket, ring string, capaci
 	return nil
 }
 
-func newest(fresh []domain.Signal, capacity int) []domain.Signal {
+func newest(fresh []core.Signal, capacity int) []core.Signal {
 	return fresh[len(fresh)-min(len(fresh), max(capacity, 0)):]
 }

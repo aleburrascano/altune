@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	sharedids "altune/api/shared/ids"
@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func cleanupTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domain.TrackId, userId sharedids.UserId) {
+func cleanupTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id core.TrackId, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t),
@@ -33,16 +33,16 @@ func unreachablePool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func newTestPlaylistForDB(t *testing.T, userId sharedids.UserId) *domain.Playlist {
+func newTestPlaylistForDB(t *testing.T, userId sharedids.UserId) *core.Playlist {
 	t.Helper()
-	pl, err := domain.NewPlaylist(userId, "Playlist-"+sharedids.Real().String()[:8], clock.Now(), sharedids.Real)
+	pl, err := core.NewPlaylist(userId, "Playlist-"+sharedids.Real().String()[:8], clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("newTestPlaylistForDB: %v", err)
 	}
 	return pl
 }
 
-func seedTrackForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) domain.TrackId {
+func seedTrackForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) core.TrackId {
 	t.Helper()
 	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(ctx, t, pool, track.ID(), userId)
@@ -52,16 +52,16 @@ func seedTrackForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userI
 	return track.ID()
 }
 
-func seedTracksForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) []domain.TrackId {
+func seedTracksForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) []core.TrackId {
 	t.Helper()
-	trackIds := make([]domain.TrackId, n)
+	trackIds := make([]core.TrackId, n)
 	for i := range trackIds {
 		trackIds[i] = seedTrackForDB(ctx, t, pool, userId)
 	}
 	return trackIds
 }
 
-func cleanupPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domain.PlaylistId, userId sharedids.UserId) {
+func cleanupPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id core.PlaylistId, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
 		cleanupCtx := timingtest.CleanupContextOf(ctx, t)
@@ -70,7 +70,7 @@ func cleanupPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id d
 	})
 }
 
-func seedPlaylistForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) domain.PlaylistId {
+func seedPlaylistForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) core.PlaylistId {
 	t.Helper()
 	pl := newTestPlaylistForDB(t, userId)
 	cleanupPlaylist(ctx, t, pool, pl.ID, userId)
@@ -80,7 +80,7 @@ func seedPlaylistForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, us
 	return pl.ID
 }
 
-func seedPlaylistWithTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) (*domain.Playlist, []domain.TrackId) {
+func seedPlaylistWithTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) (*core.Playlist, []core.TrackId) {
 	t.Helper()
 	playlistRepo := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics())
 	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
@@ -90,7 +90,7 @@ func seedPlaylistWithTracks(ctx context.Context, t *testing.T, pool *pgxpool.Poo
 	if err := playlistRepo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
-	ids := make([]domain.TrackId, n)
+	ids := make([]core.TrackId, n)
 	for i := range ids {
 		tr := librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(ctx, t, pool, tr.ID(), userId)
@@ -109,9 +109,9 @@ const bulkTracksSQL = `INSERT INTO tracks (id, user_id, title, artist, dedup_key
 	SELECT t.id, $2, 'Bulk ' || t.ord, 'Artist', 'bulk:' || t.id, 'ready', 'bulk/' || t.id || '.mp3'
 	FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, ord)`
 
-func seedBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) []domain.TrackId {
+func seedBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) []core.TrackId {
 	t.Helper()
-	ids := make([]domain.TrackId, n)
+	ids := make([]core.TrackId, n)
 	for i := range ids {
 		ids[i] = librarytest.NewTrackId()
 	}
@@ -119,7 +119,7 @@ func seedBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userI
 	return ids
 }
 
-func insertBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, ids []domain.TrackId) {
+func insertBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, ids []core.TrackId) {
 	t.Helper()
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
@@ -129,7 +129,7 @@ func insertBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, use
 	}
 }
 
-func trackUUIDs(ids []domain.TrackId) []uuid.UUID {
+func trackUUIDs(ids []core.TrackId) []uuid.UUID {
 	raw := make([]uuid.UUID, len(ids))
 	for i, id := range ids {
 		raw[i] = id.UUID()

@@ -2,7 +2,7 @@ package downloadtest
 
 import (
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service/pipeline"
+	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
 )
 

@@ -2,51 +2,51 @@ package musicbrainz
 
 import (
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"strings"
 )
 
-func mbStructuredQuery(artist, track string, kind domain.ResultKind) string {
+func mbStructuredQuery(artist, track string, kind core.ResultKind) string {
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return "artist:" + providers.DslQuote(providers.MbLuceneEscape(artist)) + " AND recording:" + providers.DslQuote(providers.MbLuceneEscape(track))
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return "artist:" + providers.DslQuote(providers.MbLuceneEscape(artist)) + " AND release:" + providers.DslQuote(providers.MbLuceneEscape(track))
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		return providers.MbLuceneEscape(artist)
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 		return providers.MbLuceneEscape(artist) + " " + providers.MbLuceneEscape(track)
 	}
 	return providers.MbLuceneEscape(artist) + " " + providers.MbLuceneEscape(track)
 }
 
-func mbEntity(kind domain.ResultKind) string {
+func mbEntity(kind core.ResultKind) string {
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return "recording"
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return "release-group"
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		return "artist"
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 		return "recording"
 	}
 	return "recording"
 }
 
-func mapMBRecording(rec mbRecording) domain.SearchResult {
+func mapMBRecording(rec mbRecording) core.SearchResult {
 	var subtitle string
 	if len(rec.ArtistCredit) > 0 {
 		subtitle = rec.ArtistCredit[0].Name
 	}
 
-	extras := domain.Extras{FeaturedArtists: extractMBFeatured(rec.ArtistCredit)}
+	extras := core.Extras{FeaturedArtists: extractMBFeatured(rec.ArtistCredit)}
 
-	r := domain.NewProviderResult(domain.ResultKindTrack, recordingTitle(rec), subtitle, "",
-		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(rec.ID), URL: "https://musicbrainz.org/recording/" + rec.ID},
+	r := core.NewProviderResult(core.ResultKindTrack, recordingTitle(rec), subtitle, "",
+		core.ProviderLink{Provider: core.ProviderMusicBrainz, ExternalID: core.ProviderExternalID(rec.ID), URL: "https://musicbrainz.org/recording/" + rec.ID},
 		extras)
-	r.RecordingMBID = domain.MusicBrainzID(rec.ID)
+	r.RecordingMBID = core.MusicBrainzID(rec.ID)
 	if len(rec.ISRCs) > 0 {
 		r.ISRC = rec.ISRCs[0]
 	}
@@ -63,8 +63,8 @@ func recordingTitle(rec mbRecording) string {
 	return rec.Title
 }
 
-func mapMBArtist(art mbArtistItem) domain.SearchResult {
-	extras := domain.Extras{Disambiguation: art.Disambiguation, ArtistType: art.Type}
+func mapMBArtist(art mbArtistItem) core.SearchResult {
+	extras := core.Extras{Disambiguation: art.Disambiguation, ArtistType: art.Type}
 	if art.Area != nil {
 		extras.Area = art.Area.Name
 	}
@@ -78,29 +78,29 @@ func mapMBArtist(art mbArtistItem) domain.SearchResult {
 		extras.MBTags = strings.Join(names, ", ")
 	}
 
-	r := domain.NewProviderResult(domain.ResultKindArtist, art.Name, "", "",
-		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(art.ID), URL: "https://musicbrainz.org/artist/" + art.ID},
+	r := core.NewProviderResult(core.ResultKindArtist, art.Name, "", "",
+		core.ProviderLink{Provider: core.ProviderMusicBrainz, ExternalID: core.ProviderExternalID(art.ID), URL: "https://musicbrainz.org/artist/" + art.ID},
 		extras)
-	r.ArtistMBID = domain.MusicBrainzID(art.ID)
+	r.ArtistMBID = core.MusicBrainzID(art.ID)
 	return r
 }
 
-func mapMBReleaseGroup(rg mbReleaseGroup) domain.SearchResult {
+func mapMBReleaseGroup(rg mbReleaseGroup) core.SearchResult {
 	var subtitle string
 	if len(rg.ArtistCredit) > 0 {
 		subtitle = rg.ArtistCredit[0].Name
 	}
 
-	var extras domain.Extras
+	var extras core.Extras
 	if len(rg.SecondaryTypes) > 0 {
 		extras.SecondaryTypes = strings.ToLower(strings.Join(rg.SecondaryTypes, ", "))
 	}
 
-	r := domain.NewProviderResult(domain.ResultKindAlbum, rg.Title, subtitle, "",
-		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(rg.ID), URL: "https://musicbrainz.org/release-group/" + rg.ID},
+	r := core.NewProviderResult(core.ResultKindAlbum, rg.Title, subtitle, "",
+		core.ProviderLink{Provider: core.ProviderMusicBrainz, ExternalID: core.ProviderExternalID(rg.ID), URL: "https://musicbrainz.org/release-group/" + rg.ID},
 		extras)
-	r.ReleaseGroupMBID = domain.MusicBrainzID(rg.ID)
-	r.RecordType = domain.RecordType(strings.ToLower(strings.TrimSpace(rg.PrimaryType)))
+	r.ReleaseGroupMBID = core.MusicBrainzID(rg.ID)
+	r.RecordType = core.RecordType(strings.ToLower(strings.TrimSpace(rg.PrimaryType)))
 	r.ReleaseDate = rg.FirstReleaseDate
 	return r
 }

@@ -1,7 +1,7 @@
 package history
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/overseer/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -21,9 +21,9 @@ func Open(ctx context.Context, path string, now clock.Func, newTicker clock.Tick
 
 type unavailable struct{}
 
-func (unavailable) Record(context.Context, string, string, domain.Point) {}
+func (unavailable) Record(context.Context, string, string, core.Point) {}
 
-func (unavailable) Query(context.Context, string, string, time.Time, time.Time) ([]domain.Point, error) {
+func (unavailable) Query(context.Context, string, string, time.Time, time.Time) ([]core.Point, error) {
 	return nil, nil
 }
 
@@ -33,16 +33,16 @@ func (unavailable) RunPruner(context.Context) {}
 
 func (unavailable) Close() error { return nil }
 
-func (unavailable) LoadSignals(context.Context, domain.BucketID, string, int) ([]domain.Signal, error) {
+func (unavailable) LoadSignals(context.Context, core.BucketID, string, int) ([]core.Signal, error) {
 	return nil, nil
 }
 
-func (unavailable) AppendSignals(context.Context, domain.BucketID, string, int, []domain.Signal) {}
+func (unavailable) AppendSignals(context.Context, core.BucketID, string, int, []core.Signal) {}
 
-func (unavailable) Minutes(context.Context, string, string, time.Time, time.Time) ([]domain.Minute, error) {
+func (unavailable) Minutes(context.Context, string, string, time.Time, time.Time) ([]core.Minute, error) {
 	return nil, nil
 }
 
-func (unavailable) Tail(context.Context, string, string, time.Time, time.Time, int) ([]domain.Point, error) {
+func (unavailable) Tail(context.Context, string, string, time.Time, time.Time, int) ([]core.Point, error) {
 	return nil, nil
 }

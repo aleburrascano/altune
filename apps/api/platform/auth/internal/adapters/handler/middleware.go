@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/platform/auth/internal/ports"
 	"altune/api/shared/apierror"
 	"altune/api/shared/clock"
@@ -67,37 +67,37 @@ type authenticator struct {
 func (a authenticator) bearer(w http.ResponseWriter, r *http.Request) (string, bool) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		a.rej.rejectToken(w, r, domain.ReasonMissing, "missing authorization header", nil)
+		a.rej.rejectToken(w, r, core.ReasonMissing, "missing authorization header", nil)
 		return "", false
 	}
 	token, ok := bearerToken(authHeader)
 	if !ok {
-		a.rej.rejectToken(w, r, domain.ReasonMalformed, "malformed authorization header", nil)
+		a.rej.rejectToken(w, r, core.ReasonMalformed, "malformed authorization header", nil)
 		return "", false
 	}
 	return token, true
 }
 
-func (a authenticator) verify(w http.ResponseWriter, r *http.Request, token string) (domain.VerifiedToken, bool) {
+func (a authenticator) verify(w http.ResponseWriter, r *http.Request, token string) (core.VerifiedToken, bool) {
 	attempt, retryAfter, admitted := a.throttle.admit(requestuser.ClientKey(r))
 	if !admitted {
 		a.rej.rejectThrottled(w, r, retryAfter)
-		return domain.VerifiedToken{}, false
+		return core.VerifiedToken{}, false
 	}
 	verified, err := a.verifier.Verify(r.Context(), token)
 	if err != nil {
 		a.rej.rejectFailedVerification(w, r, err)
-		return domain.VerifiedToken{}, false
+		return core.VerifiedToken{}, false
 	}
 	if verified.ExpiresAt.IsZero() {
-		a.rej.rejectToken(w, r, domain.ReasonClaimMissingEXP, "invalid token", nil)
-		return domain.VerifiedToken{}, false
+		a.rej.rejectToken(w, r, core.ReasonClaimMissingEXP, "invalid token", nil)
+		return core.VerifiedToken{}, false
 	}
 	attempt.succeeded()
 	return verified, true
 }
 
-func contextFor(ctx context.Context, t domain.VerifiedToken) context.Context {
+func contextFor(ctx context.Context, t core.VerifiedToken) context.Context {
 	return requestuser.ContextWithTokenExpiry(requestuser.ContextWithUserID(ctx, t.UserID), t.ExpiresAt)
 }
 
@@ -116,7 +116,7 @@ type rejecter struct {
 }
 
 func (rej rejecter) rejectFailedVerification(w http.ResponseWriter, r *http.Request, err error) {
-	var invalidToken *domain.InvalidTokenError
+	var invalidToken *core.InvalidTokenError
 	if errors.As(err, &invalidToken) {
 		rej.rejectToken(w, r, invalidToken.Reason, "invalid token", err)
 		return
@@ -141,7 +141,7 @@ func (rej rejecter) rejectThrottled(w http.ResponseWriter, r *http.Request, retr
 	httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeAuthThrottled, "too many failed authentication attempts").WithRetryAfter(retryAfter))
 }
 
-func (rej rejecter) rejectToken(w http.ResponseWriter, r *http.Request, reason domain.TokenRejectReason, detail string, err error) {
+func (rej rejecter) rejectToken(w http.ResponseWriter, r *http.Request, reason core.TokenRejectReason, detail string, err error) {
 	rej.metrics.TokenRejected(string(reason))
 	httpserver.RecordRejectReason(r.Context(), string(reason))
 	attrs := []any{

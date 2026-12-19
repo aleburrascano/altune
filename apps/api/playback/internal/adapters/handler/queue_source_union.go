@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/shared/apispec"
 	"encoding/json"
 	"errors"
@@ -12,16 +12,16 @@ var _ apispec.Union = queueSourceDTO{}
 
 var errEmptyQueueSource = errors.New("queue source holds no variant")
 
-func newQueueSourceDTO(source domain.QueueSource) *queueSourceDTO {
+func newQueueSourceDTO(source core.QueueSource) *queueSourceDTO {
 	switch source.Kind {
-	case domain.SourceKindLibrary:
-		return &queueSourceDTO{library: &queueSourceLibraryDTO{Kind: string(domain.SourceKindLibrary)}}
-	case domain.SourceKindPlaylist:
+	case core.SourceKindLibrary:
+		return &queueSourceDTO{library: &queueSourceLibraryDTO{Kind: string(core.SourceKindLibrary)}}
+	case core.SourceKindPlaylist:
 		return &queueSourceDTO{playlist: &queueSourcePlaylistDTO{
-			Kind: string(domain.SourceKindPlaylist), PlaylistId: source.PlaylistId, Name: source.Name,
+			Kind: string(core.SourceKindPlaylist), PlaylistId: source.PlaylistId, Name: source.Name,
 		}}
-	case domain.SourceKindSearch:
-		return &queueSourceDTO{search: &queueSourceSearchDTO{Kind: string(domain.SourceKindSearch), Query: source.Query}}
+	case core.SourceKindSearch:
+		return &queueSourceDTO{search: &queueSourceSearchDTO{Kind: string(core.SourceKindSearch), Query: source.Query}}
 	}
 	return nil
 }

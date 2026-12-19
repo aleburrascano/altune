@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
@@ -94,7 +94,7 @@ func TestPostgresTrackRepo_AddAndGetByID(t *testing.T) {
 	if got.Album() != track.Album() {
 		t.Errorf("Album = %q, want %q", got.Album(), track.Album())
 	}
-	if got.DownloadStatus() != domain.AcquisitionPending {
+	if got.DownloadStatus() != core.AcquisitionPending {
 		t.Errorf("AcquisitionStatus = %v, want pending", got.DownloadStatus())
 	}
 	if got.DedupKey() != track.DedupKey() {
@@ -138,7 +138,7 @@ func TestPostgresTrackRepo_ListForUser(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	tracks := make([]*domain.Track, 3)
+	tracks := make([]*core.Track, 3)
 	for i := 0; i < 3; i++ {
 		tracks[i] = librarytest.Track(t, librarytest.WithUser(userId))
 		librarytest.AmendTrack(tracks[i], func(s *librarytest.TrackSnapshot) { s.AddedAt = clock.Now().UTC().Add(time.Duration(i) * time.Second) })
@@ -204,7 +204,7 @@ func TestPostgresTrackRepo_Update(t *testing.T) {
 	if got == nil {
 		t.Fatal("GetByID after update returned nil")
 	}
-	if got.DownloadStatus() != domain.AcquisitionReady {
+	if got.DownloadStatus() != core.AcquisitionReady {
 		t.Errorf("AcquisitionStatus = %v, want ready", got.DownloadStatus())
 	}
 	if got.AudioRef() == nil || *got.AudioRef() != audioRef {
@@ -259,7 +259,7 @@ func TestPostgresTrackRepo_UpdateDoesNotClobberConcurrentMetadataEdit(t *testing
 	if got.Album() != editedAlbum {
 		t.Errorf("Album = %q, want %q: the acquisition write clobbered a concurrent metadata edit (lost update)", got.Album(), editedAlbum)
 	}
-	if got.DownloadStatus() != domain.AcquisitionReady {
+	if got.DownloadStatus() != core.AcquisitionReady {
 		t.Errorf("AcquisitionStatus = %v, want ready", got.DownloadStatus())
 	}
 	if got.AudioRef() == nil || *got.AudioRef() != audioRef {
@@ -267,7 +267,7 @@ func TestPostgresTrackRepo_UpdateDoesNotClobberConcurrentMetadataEdit(t *testing
 	}
 }
 
-func requireLoadedTrack(ctx context.Context, t *testing.T, repo *persistence.PostgresTrackRepository, id domain.TrackId, userId ids.UserId, who string) *domain.Track {
+func requireLoadedTrack(ctx context.Context, t *testing.T, repo *persistence.PostgresTrackRepository, id core.TrackId, userId ids.UserId, who string) *core.Track {
 	t.Helper()
 	got, err := repo.GetByID(ctx, id, userId)
 	if err != nil || got == nil {
@@ -299,12 +299,12 @@ func TestPostgresTrackRepo_Update_SameColumnCASMiss(t *testing.T) {
 
 	requireNoError(t, "writer B MarkFailed", writerB.MarkFailed("stale settle from a racing writer"))
 	err := repo.Update(ctx, writerB, writerB.Version())
-	if !errors.Is(err, domain.ErrTrackVersionConflict) {
+	if !errors.Is(err, core.ErrTrackVersionConflict) {
 		t.Fatalf("writer B Update() error = %v, want catalog.ErrTrackVersionConflict", err)
 	}
 
 	got := requireLoadedTrack(ctx, t, repo, trackId, userId, "after race")
-	if got.DownloadStatus() != domain.AcquisitionReady {
+	if got.DownloadStatus() != core.AcquisitionReady {
 		t.Errorf("AcquisitionStatus = %v, want ready: writer B's stale settle clobbered the winner", got.DownloadStatus())
 	}
 	if got.AudioRef() == nil || *got.AudioRef() != refA {
@@ -340,10 +340,10 @@ func TestPostgresTrackRepo_Update_DeletedRowIsNotAConflict(t *testing.T) {
 	if err == nil {
 		t.Fatal("Update() on a deleted row returned nil, want an error")
 	}
-	if errors.Is(err, domain.ErrTrackVersionConflict) {
+	if errors.Is(err, core.ErrTrackVersionConflict) {
 		t.Errorf("Update() on a deleted row = %v, want not-found (not a version conflict)", err)
 	}
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Update() on a deleted row = %v, want it to wrap ErrTrackNotFound", err)
 	}
 }
@@ -372,7 +372,7 @@ func TestPostgresTrackRepo_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
 
 	err = repo.UpdateFenced(ctx, loaded, loaded.Version(), 1, database.NoTxWork)
 
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("UpdateFenced() on a deleted row = %v, want it to wrap ErrTrackNotFound", err)
 	}
 }
@@ -399,7 +399,7 @@ func TestPostgresTrackRepo_Delete(t *testing.T) {
 	}
 
 	got, err := repo.GetByID(ctx, track.ID(), userId)
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Fatalf("GetByID after delete: err = %v, want ErrTrackNotFound", err)
 	}
 	if got != nil {
@@ -467,7 +467,7 @@ func TestPostgresTrackRepo_Delete_CrossTenantIDOR(t *testing.T) {
 	}
 }
 
-func rawPlaylistPositions(t *testing.T, pool *pgxpool.Pool, playlistId domain.PlaylistId) map[uuid.UUID]int {
+func rawPlaylistPositions(t *testing.T, pool *pgxpool.Pool, playlistId core.PlaylistId) map[uuid.UUID]int {
 	t.Helper()
 	rows, err := pool.Query(t.Context(),
 		`SELECT track_id, position FROM playlist_tracks WHERE playlist_id = $1`,
@@ -524,7 +524,7 @@ func TestPostgresTrackRepo_Delete_EvictsFromAllPlaylists(t *testing.T) {
 	}
 }
 
-func seedPlaylistHolding(ctx context.Context, t *testing.T, pool *pgxpool.Pool, repo *persistence.PostgresPlaylistRepository, userId ids.UserId, trackIds ...domain.TrackId) *domain.Playlist {
+func seedPlaylistHolding(ctx context.Context, t *testing.T, pool *pgxpool.Pool, repo *persistence.PostgresPlaylistRepository, userId ids.UserId, trackIds ...core.TrackId) *core.Playlist {
 	t.Helper()
 	pl := newTestPlaylistForDB(t, userId)
 	cleanupPlaylist(ctx, t, pool, pl.ID, userId)
@@ -546,7 +546,7 @@ func TestPostgresTrackRepo_GetByID_NotFound(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 
 	got, err := repo.GetByID(ctx, librarytest.NewTrackId(), userId)
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Fatalf("GetByID() error = %v, want ErrTrackNotFound", err)
 	}
 	if got != nil {
@@ -560,10 +560,10 @@ func TestPostgresTrackRepo_GetByDedupAndIdempotencyKey_UnknownKeyIsNotFound(t *t
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	if got, err := repo.GetByDedupKey(ctx, userId, "no-such-dedup-key"); !errors.Is(err, domain.ErrTrackNotFound) || got != nil {
+	if got, err := repo.GetByDedupKey(ctx, userId, "no-such-dedup-key"); !errors.Is(err, core.ErrTrackNotFound) || got != nil {
 		t.Errorf("GetByDedupKey = (%v, %v), want nil and ErrTrackNotFound", got, err)
 	}
-	if got, err := repo.GetByIdempotencyKey(ctx, userId, "no-such-idempotency-key"); !errors.Is(err, domain.ErrTrackNotFound) || got != nil {
+	if got, err := repo.GetByIdempotencyKey(ctx, userId, "no-such-idempotency-key"); !errors.Is(err, core.ErrTrackNotFound) || got != nil {
 		t.Errorf("GetByIdempotencyKey = (%v, %v), want nil and ErrTrackNotFound", got, err)
 	}
 }
@@ -592,7 +592,7 @@ func TestPostgresTrackRepo_ListForUser_TotalPastTheEnd(t *testing.T) {
 	}
 }
 
-func keyed(t *testing.T, userId ids.UserId, key string) *domain.Track {
+func keyed(t *testing.T, userId ids.UserId, key string) *core.Track {
 	t.Helper()
 	track := librarytest.Track(t, librarytest.WithUser(userId))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.IdempotencyKey = &key })
@@ -607,7 +607,7 @@ func TestPostgresTrackRepo_ConcurrentAddSameKey(t *testing.T) {
 	key := "idem-" + ids.Real().String()
 
 	const concurrent = 8
-	tracks := make([]*domain.Track, concurrent)
+	tracks := make([]*core.Track, concurrent)
 	for i := range tracks {
 		tr := keyed(t, userId, key)
 		cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
@@ -615,7 +615,7 @@ func TestPostgresTrackRepo_ConcurrentAddSameKey(t *testing.T) {
 	}
 
 	start := make(chan struct{})
-	stored := make([]*domain.Track, concurrent)
+	stored := make([]*core.Track, concurrent)
 	createdFlags := make([]bool, concurrent)
 	errs := make([]error, concurrent)
 	wg := timingtest.NewGroup(t)
@@ -629,7 +629,7 @@ func TestPostgresTrackRepo_ConcurrentAddSameKey(t *testing.T) {
 	wg.Wait()
 
 	createdCount := 0
-	var winnerID domain.TrackId
+	var winnerID core.TrackId
 	for i := range tracks {
 		if errs[i] != nil {
 			t.Fatalf("concurrent Add %d: %v", i, errs[i])
@@ -662,7 +662,7 @@ func TestPostgresTrackRepo_ConcurrentAddsNeverPassTheLibraryCap(t *testing.T) {
 	repo := persistence.NewCappedPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics(), libraryCap)
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
-	tracks := make([]*domain.Track, concurrent)
+	tracks := make([]*core.Track, concurrent)
 	for i := range tracks {
 		tracks[i] = librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(t.Context(), t, pool, tracks[i].ID(), userId)
@@ -686,7 +686,7 @@ func TestPostgresTrackRepo_ConcurrentAddsNeverPassTheLibraryCap(t *testing.T) {
 		switch {
 		case errs[i] == nil && created[i]:
 			createdCount++
-		case errors.Is(errs[i], domain.ErrLibraryFull):
+		case errors.Is(errs[i], core.ErrLibraryFull):
 			fullCount++
 		default:
 			t.Fatalf("Add %d: created=%v err=%v, want created or ErrLibraryFull", i, created[i], errs[i])
@@ -809,7 +809,7 @@ func TestPostgresTrackRepo_Add_LeavesTheJobRowToDownloadsEnqueue(t *testing.T) {
 	}
 }
 
-func seedTrackWithAudio(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId ids.UserId, status, audioRef string) domain.TrackId {
+func seedTrackWithAudio(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId ids.UserId, status, audioRef string) core.TrackId {
 	t.Helper()
 	id := seedTrackForDB(ctx, t, pool, userId)
 	var ref any
@@ -825,7 +825,7 @@ func seedTrackWithAudio(ctx context.Context, t *testing.T, pool *pgxpool.Pool, u
 	return id
 }
 
-func setAudioRef(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domain.TrackId, audioRef string) {
+func setAudioRef(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id core.TrackId, audioRef string) {
 	t.Helper()
 	if _, err := pool.Exec(ctx, `UPDATE tracks SET audio_ref = $1 WHERE id = $2`, audioRef, id.UUID()); err != nil {
 		t.Fatalf("setAudioRef: %v", err)
@@ -999,16 +999,16 @@ func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 
 	pinned := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, pinned.ID(), userId)
-	mbid := domain.MBID("5b11f4ce-a62d-471e-81fc-a69a8278c7da")
+	mbid := core.MBID("5b11f4ce-a62d-471e-81fc-a69a8278c7da")
 	explicit := true
-	sources := []domain.CatalogSource{{Provider: "deezer", ExternalID: "42"}, {Provider: "soundcloud", ExternalID: "abc", URL: "https://soundcloud.com/artist/track"}}
+	sources := []core.CatalogSource{{Provider: "deezer", ExternalID: "42"}, {Provider: "soundcloud", ExternalID: "abc", URL: "https://soundcloud.com/artist/track"}}
 	if err := pinned.SetCatalogIdentity(&mbid, &explicit, sources); err != nil {
 		t.Fatal(err)
 	}
 	bare := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, bare.ID(), userId)
 
-	for _, track := range []*domain.Track{pinned, bare} {
+	for _, track := range []*core.Track{pinned, bare} {
 		if _, created, err := repo.Add(ctx, track); err != nil || !created {
 			t.Fatalf("Add() created=%v err=%v", created, err)
 		}
@@ -1113,7 +1113,7 @@ func TestPostgresTrackRepo_UpdateOfARelabelledTrackPersistsTheSixLabelColumns(t 
 	}
 }
 
-func addAndLoadForRelabel(ctx context.Context, t *testing.T, repo *persistence.PostgresTrackRepository, pool *pgxpool.Pool, track *domain.Track) *domain.Track {
+func addAndLoadForRelabel(ctx context.Context, t *testing.T, repo *persistence.PostgresTrackRepository, pool *pgxpool.Pool, track *core.Track) *core.Track {
 	t.Helper()
 	cleanupTrack(ctx, t, pool, track.ID(), track.UserId())
 	if _, _, err := repo.Add(ctx, track); err != nil {
@@ -1154,7 +1154,7 @@ func TestPostgresTrackRepo_ARelabelOntoAnotherOfTheUsersTracksFailsAndLandsNothi
 	if got.Title() != "It's Only Love" || got.Album() != "Reckless" {
 		t.Errorf("title/album = %q / %q, want the studio labels kept", got.Title(), got.Album())
 	}
-	if got.DownloadStatus() == domain.AcquisitionReady || got.AudioRef() != nil {
+	if got.DownloadStatus() == core.AcquisitionReady || got.AudioRef() != nil {
 		t.Errorf("audio landed without its relabel: status=%v ref=%v", got.DownloadStatus(), got.AudioRef())
 	}
 }
@@ -1174,7 +1174,7 @@ func TestPostgresTrackRepo_AStaleRelabelWritesNoLabelColumns(t *testing.T) {
 	if err := loaded.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.Update(ctx, loaded, loaded.Version()+1); !errors.Is(err, domain.ErrTrackVersionConflict) {
+	if err := repo.Update(ctx, loaded, loaded.Version()+1); !errors.Is(err, core.ErrTrackVersionConflict) {
 		t.Fatalf("Update() at a stale version = %v, want ErrTrackVersionConflict", err)
 	}
 
@@ -1343,7 +1343,7 @@ func TestPostgresTrackRepo_TrackListsStopAtTheirCeilingInLibraryPages(t *testing
 		if err != nil {
 			t.Fatalf("ListOwnedTrackRefs: %v", err)
 		}
-		distinct := map[domain.TrackId]bool{}
+		distinct := map[core.TrackId]bool{}
 		for _, ref := range refs {
 			distinct[ref.ID] = true
 		}
@@ -1355,7 +1355,7 @@ func TestPostgresTrackRepo_TrackListsStopAtTheirCeilingInLibraryPages(t *testing
 		if err != nil {
 			t.Fatalf("ListReadyAudioTracks: %v", err)
 		}
-		distinct := map[domain.TrackId]bool{}
+		distinct := map[core.TrackId]bool{}
 		for _, track := range tracks {
 			distinct[track.Id] = true
 		}

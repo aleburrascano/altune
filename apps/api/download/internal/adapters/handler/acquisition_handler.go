@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
@@ -13,7 +13,7 @@ import (
 )
 
 type trackAdmission interface {
-	Admit(ctx context.Context, track *domain.TrackSnapshot, schedule func() error) error
+	Admit(ctx context.Context, track *core.TrackSnapshot, schedule func() error) error
 }
 
 type acquisitionCommand struct {
@@ -40,7 +40,7 @@ func (c acquisitionCommand) serve(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
-func (c acquisitionCommand) resolveTrack(w http.ResponseWriter, r *http.Request, userId ids.UserId) (ids.TrackId, *domain.TrackSnapshot, bool) {
+func (c acquisitionCommand) resolveTrack(w http.ResponseWriter, r *http.Request, userId ids.UserId) (ids.TrackId, *core.TrackSnapshot, bool) {
 	trackId, err := ids.ParseTrackId(httpserver.URLParam(r, "trackId"))
 	if err != nil {
 		httpserver.HandleServiceError(w, r, errInvalidTrackID)
@@ -50,9 +50,9 @@ func (c acquisitionCommand) resolveTrack(w http.ResponseWriter, r *http.Request,
 	return trackId, track, ok
 }
 
-func (c acquisitionCommand) loadTrack(w http.ResponseWriter, r *http.Request, userId ids.UserId, trackId ids.TrackId) (*domain.TrackSnapshot, bool) {
+func (c acquisitionCommand) loadTrack(w http.ResponseWriter, r *http.Request, userId ids.UserId, trackId ids.TrackId) (*core.TrackSnapshot, bool) {
 	track, err := c.trackRepo.Get(r.Context(), trackId, userId)
-	if errors.Is(err, domain.ErrTrackNotFound) {
+	if errors.Is(err, core.ErrTrackNotFound) {
 		httpserver.HandleServiceError(w, r, MapError(err))
 		return nil, false
 	}

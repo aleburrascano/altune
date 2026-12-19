@@ -3,7 +3,7 @@ package ytmusic_test
 import (
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/random"
 	"encoding/json"
@@ -93,7 +93,7 @@ func servePage(t *testing.T, body []byte) *httptest.Server {
 	return srv
 }
 
-func searchTrack(t *testing.T, item any) domain.SearchResult {
+func searchTrack(t *testing.T, item any) core.SearchResult {
 	t.Helper()
 	results := searchTracks(t, item)
 	if len(results) != 1 {
@@ -153,7 +153,7 @@ func TestYouTubeMusicAdapter_Search_MapsAMusicVideo(t *testing.T) {
 	got := searchTrack(t, ytmPlayable("MUSIC_VIDEO_TYPE_OMV", "Obscure Track", "abc123", byline,
 		jsonObj{"thumbnail": ytmThumbs("https://img/small", "https://img/large")}))
 
-	if got.Kind != domain.ResultKindTrack {
+	if got.Kind != core.ResultKindTrack {
 		t.Errorf("Kind = %v, want track", got.Kind)
 	}
 	if got.Title != "Obscure Track" {
@@ -169,7 +169,7 @@ func TestYouTubeMusicAdapter_Search_MapsAMusicVideo(t *testing.T) {
 		t.Fatalf("Sources = %d, want 1", len(got.Sources))
 	}
 	src := got.Sources[0]
-	if src.Provider != domain.ProviderYouTube || src.ExternalID != "abc123" {
+	if src.Provider != core.ProviderYouTube || src.ExternalID != "abc123" {
 		t.Errorf("source = %+v, want youtube/abc123", src)
 	}
 	if src.URL != "https://music.youtube.com/watch?v=abc123" {

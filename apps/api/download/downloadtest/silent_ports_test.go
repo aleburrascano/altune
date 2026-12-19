@@ -4,7 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/ytdlp"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"os"
@@ -44,7 +44,7 @@ func TestSilentAudioProber_AcceptsAFileWithNoLengthLikeTheRealProberWithNoTools(
 
 func TestSilentAudioRefLookup_SaysAnUnusedFileIsFreeLikeTheLedger(t *testing.T) {
 	track := ids.NewTrackId()
-	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: track, UserId: ids.NewUserId(ids.Real())}})
+	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: track, UserId: ids.NewUserId(ids.Real())}})
 	lookups := map[string]ports.AudioRefLookup{
 		"silent": downloadtest.SilentAudioRefLookup(),
 		"ledger": ledger,

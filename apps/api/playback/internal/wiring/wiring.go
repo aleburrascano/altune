@@ -5,7 +5,7 @@ import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/adapters/persistence"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
+	"altune/api/playback/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"context"
@@ -41,7 +41,7 @@ func (d Deps) validate() error {
 
 type Module struct {
 	routes  handler.Routes
-	sweeper *service.ErasureSweeper
+	sweeper *shell.ErasureSweeper
 }
 
 func New(d Deps) (*Module, error) {
@@ -63,11 +63,11 @@ func New(d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("guard the track source: %w", err)
 	}
-	nowPlaying, err := service.NewNowPlayingReader(guardedTracks)
+	nowPlaying, err := shell.NewNowPlayingReader(guardedTracks)
 	if err != nil {
 		return nil, fmt.Errorf("build the now-playing reader: %w", err)
 	}
-	queues, err := service.NewQueueService(queueStates, nowPlaying, clock.Now)
+	queues, err := shell.NewQueueService(queueStates, nowPlaying, clock.Now)
 	if err != nil {
 		return nil, fmt.Errorf("build the queue service: %w", err)
 	}
@@ -77,7 +77,7 @@ func New(d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the queue handler: %w", err)
 	}
-	sweeper, err := service.NewErasureSweeper(service.ErasureSweeperDeps{
+	sweeper, err := shell.NewErasureSweeper(shell.ErasureSweeperDeps{
 		Identities: identities, Queues: queues, Metrics: metrics, Reaper: queueStates, RunBudget: d.ErasureScanTimeout,
 	})
 	if err != nil {

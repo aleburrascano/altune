@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"cmp"
 	"strings"
 	"time"
@@ -18,15 +18,15 @@ func containsFold(text, loweredNeedle string) bool {
 	return strings.Contains(strings.ToLower(text), loweredNeedle)
 }
 
-func trackOrder(sort domain.LibrarySort) func(a, b *domain.Track) int {
-	return func(a, b *domain.Track) int {
+func trackOrder(sort core.LibrarySort) func(a, b *core.Track) int {
+	return func(a, b *core.Track) int {
 		primary := b.AddedAt().Compare(a.AddedAt())
 		switch sort {
-		case domain.SortAlphabetical:
+		case core.SortAlphabetical:
 			primary = cmp.Compare(strings.ToLower(a.Title()), strings.ToLower(b.Title()))
-		case domain.SortYear:
+		case core.SortYear:
 			primary = yearsDescendingUnknownLast(a.Year(), b.Year())
-		case domain.SortRecent:
+		case core.SortRecent:
 		}
 		return cmp.Or(primary, cmp.Compare(b.ID().String(), a.ID().String()))
 	}
@@ -56,7 +56,7 @@ type lensGroup struct {
 	yearAt    time.Time
 }
 
-func (g *lensGroup) add(t *domain.Track, album, artist string) {
+func (g *lensGroup) add(t *core.Track, album, artist string) {
 	g.album = min(g.album, album)
 	g.artist = min(g.artist, artist)
 	g.count++
@@ -71,7 +71,7 @@ func (g *lensGroup) add(t *domain.Track, album, artist string) {
 	}
 }
 
-func groupTracks(tracks []*domain.Track, identify func(*domain.Track) (key, album, artist string)) []*lensGroup {
+func groupTracks(tracks []*core.Track, identify func(*core.Track) (key, album, artist string)) []*lensGroup {
 	byKey := map[string]*lensGroup{}
 	var groups []*lensGroup
 	for _, t := range tracks {
@@ -87,7 +87,7 @@ func groupTracks(tracks []*domain.Track, identify func(*domain.Track) (key, albu
 	return groups
 }
 
-func pageGroups[G any](groups []G, query domain.LibraryQuery) []G {
+func pageGroups[G any](groups []G, query core.LibraryQuery) []G {
 	start := min(max(query.Offset, 0), len(groups))
 	groups = groups[start:]
 	if query.Limit > 0 && query.Limit < len(groups) {
@@ -96,38 +96,38 @@ func pageGroups[G any](groups []G, query domain.LibraryQuery) []G {
 	return groups
 }
 
-func albumGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {
+func albumGroupOrder(sort core.LibrarySort) func(a, b *lensGroup) int {
 	return func(a, b *lensGroup) int {
 		primary := b.latest.Compare(a.latest)
 		switch sort {
-		case domain.SortAlphabetical:
+		case core.SortAlphabetical:
 			primary = cmp.Compare(a.album, b.album)
-		case domain.SortYear:
+		case core.SortYear:
 			primary = yearsDescendingUnknownLast(a.year, b.year)
-		case domain.SortRecent:
+		case core.SortRecent:
 		}
 		return cmp.Or(primary, cmp.Compare(a.key, b.key))
 	}
 }
 
-func albumArtist(t *domain.Track) string {
+func albumArtist(t *core.Track) string {
 	if t.AlbumArtist() != nil {
 		return *t.AlbumArtist()
 	}
 	return t.Artist()
 }
 
-func albumArtistOrNil(t *domain.Track) string {
+func albumArtistOrNil(t *core.Track) string {
 	if t.AlbumArtist() != nil {
 		return *t.AlbumArtist()
 	}
 	return ""
 }
 
-func artistGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {
+func artistGroupOrder(sort core.LibrarySort) func(a, b *lensGroup) int {
 	return func(a, b *lensGroup) int {
 		primary := b.latest.Compare(a.latest)
-		if sort == domain.SortAlphabetical {
+		if sort == core.SortAlphabetical {
 			primary = cmp.Compare(a.artist, b.artist)
 		}
 		return cmp.Or(primary, cmp.Compare(a.key, b.key))

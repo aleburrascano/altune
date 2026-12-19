@@ -1,7 +1,7 @@
 package ports
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -14,21 +14,21 @@ func IsUnverifiedArtworkMiss(url string, err error) bool {
 }
 
 type ArtworkLookup interface {
-	Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle string, mbid string) (string, error)
-	ArtworkSource() domain.Provider
+	Resolve(ctx context.Context, kind core.ResultKind, title, subtitle string, mbid string) (string, error)
+	ArtworkSource() core.Provider
 }
 
 type TaggingArtworkLookup interface {
-	ResolveTagged(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (url string, source domain.Provider, err error)
-	ResolveWithIdentityTagged(ctx context.Context, kind domain.ResultKind, title, subtitle string, id ArtworkIdentity) (url string, source domain.Provider, err error)
+	ResolveTagged(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (url string, source core.Provider, err error)
+	ResolveWithIdentityTagged(ctx context.Context, kind core.ResultKind, title, subtitle string, id ArtworkIdentity) (url string, source core.Provider, err error)
 }
 
 type ArtworkIdentity struct {
 	MBID        string
-	ExternalIDs map[domain.Provider]string
+	ExternalIDs map[core.Provider]string
 }
 
-func (id ArtworkIdentity) ExternalID(key domain.Provider) string {
+func (id ArtworkIdentity) ExternalID(key core.Provider) string {
 	return id.ExternalIDs[key]
 }
 
@@ -37,8 +37,8 @@ func (id ArtworkIdentity) HasLinks() bool {
 }
 
 type IdentityArtworkLookup interface {
-	ResolveByIdentity(ctx context.Context, kind domain.ResultKind, id ArtworkIdentity) (string, error)
-	ArtworkSource() domain.Provider
+	ResolveByIdentity(ctx context.Context, kind core.ResultKind, id ArtworkIdentity) (string, error)
+	ArtworkSource() core.Provider
 }
 
 type ArtworkConfidence int
@@ -50,8 +50,8 @@ const (
 )
 
 type ArtworkCache interface {
-	Get(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (url string, source domain.Provider, found bool, err error)
-	Set(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid, url string, source domain.Provider, confidence ArtworkConfidence) error
+	Get(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (url string, source core.Provider, found bool, err error)
+	Set(ctx context.Context, kind core.ResultKind, title, subtitle, mbid, url string, source core.Provider, confidence ArtworkConfidence) error
 }
 
 type ArtistIdentityResolver interface {
@@ -113,7 +113,7 @@ func ParseDiscographyGroupBy(raw string) (DiscographyGroupBy, error) {
 	case GroupByArtist, GroupByProvider, GroupByContaminationBand:
 		return groupBy, nil
 	default:
-		return "", fmt.Errorf("%w: %q", domain.ErrUnknownDiscographyGroupBy, raw)
+		return "", fmt.Errorf("%w: %q", core.ErrUnknownDiscographyGroupBy, raw)
 	}
 }
 
@@ -128,15 +128,15 @@ type DiscographyQualityReader interface {
 }
 
 type DetailsProvider interface {
-	ResolveMBID(ctx context.Context, kind domain.ResultKind, title, subtitle string) (string, error)
-	Lookup(ctx context.Context, kind domain.ResultKind, mbid string) (domain.MusicBrainzEnrichment, error)
+	ResolveMBID(ctx context.Context, kind core.ResultKind, title, subtitle string) (string, error)
+	Lookup(ctx context.Context, kind core.ResultKind, mbid string) (core.MusicBrainzEnrichment, error)
 }
 
 type EnrichmentCache interface {
-	Get(ctx context.Context, kind domain.ResultKind, mbid string) (domain.MusicBrainzEnrichment, bool, error)
-	Set(ctx context.Context, kind domain.ResultKind, mbid string, e domain.MusicBrainzEnrichment) error
-	GetNegative(ctx context.Context, kind domain.ResultKind, nameKey string) (bool, error)
-	SetNegative(ctx context.Context, kind domain.ResultKind, nameKey string) error
+	Get(ctx context.Context, kind core.ResultKind, mbid string) (core.MusicBrainzEnrichment, bool, error)
+	Set(ctx context.Context, kind core.ResultKind, mbid string, e core.MusicBrainzEnrichment) error
+	GetNegative(ctx context.Context, kind core.ResultKind, nameKey string) (bool, error)
+	SetNegative(ctx context.Context, kind core.ResultKind, nameKey string) error
 }
 
 type NameKeyedCache[T any] interface {
@@ -147,18 +147,18 @@ type NameKeyedCache[T any] interface {
 }
 
 type DeezerEnricher interface {
-	ResolveID(ctx context.Context, kind domain.ResultKind, artist, title string) (string, error)
-	Lookup(ctx context.Context, kind domain.ResultKind, id string) (domain.DeezerEnrichment, error)
+	ResolveID(ctx context.Context, kind core.ResultKind, artist, title string) (string, error)
+	Lookup(ctx context.Context, kind core.ResultKind, id string) (core.DeezerEnrichment, error)
 }
 
-type DeezerEnrichmentCache = NameKeyedCache[domain.DeezerEnrichment]
+type DeezerEnrichmentCache = NameKeyedCache[core.DeezerEnrichment]
 
 type LyricsProvider interface {
 	ResolveTrackID(ctx context.Context, artist, title string) (string, error)
-	Lookup(ctx context.Context, trackID string) (domain.DeezerLyrics, error)
+	Lookup(ctx context.Context, trackID string) (core.DeezerLyrics, error)
 }
 
-type LyricsCache = NameKeyedCache[domain.DeezerLyrics]
+type LyricsCache = NameKeyedCache[core.DeezerLyrics]
 
 type ISRCRecording struct {
 	MBID     string
@@ -200,7 +200,7 @@ type MusicBrainzRecordingDetail struct {
 }
 
 type EventStore interface {
-	Append(ctx context.Context, event domain.InteractionEvent) error
+	Append(ctx context.Context, event core.InteractionEvent) error
 }
 
 type ActivityFeed interface {
@@ -219,21 +219,21 @@ type EventQuery interface {
 const MaxFavoritesPerUser = 1000
 
 type FavoritesRepository interface {
-	Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) (domain.Favorite, error)
-	Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, key string) error
-	ListForUser(ctx context.Context, userId ids.UserId) ([]domain.Favorite, error)
+	Add(ctx context.Context, userId ids.UserId, fav core.Favorite) (core.Favorite, error)
+	Remove(ctx context.Context, userId ids.UserId, kind core.ResultKind, key string) error
+	ListForUser(ctx context.Context, userId ids.UserId) ([]core.Favorite, error)
 }
 
 type FactsReader interface {
-	FactsFor(ctx context.Context, refs []domain.SourceRef) (map[domain.SourceRef]domain.ItemFacts, error)
+	FactsFor(ctx context.Context, refs []core.SourceRef) (map[core.SourceRef]core.ItemFacts, error)
 }
 
 type FactsWriter interface {
-	Observe(ctx context.Context, observations []domain.Observation) error
+	Observe(ctx context.Context, observations []core.Observation) error
 }
 
 type FactFetcher interface {
-	Fetch(ctx context.Context, ref domain.SourceRef) (domain.ItemFacts, error)
+	Fetch(ctx context.Context, ref core.SourceRef) (core.ItemFacts, error)
 }
 
 type FetchLane interface {
@@ -242,12 +242,12 @@ type FetchLane interface {
 }
 
 type HistoryWriter interface {
-	Insert(ctx context.Context, entry *domain.SearchHistoryEntry) error
+	Insert(ctx context.Context, entry *core.SearchHistoryEntry) error
 	TrimToN(ctx context.Context, userId ids.UserId, n int) error
 }
 
 type HistoryReader interface {
-	ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*domain.SearchHistoryEntry, error)
+	ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error)
 }
 
 type HistoryEraser interface {
@@ -264,8 +264,8 @@ type EventRetention interface {
 }
 
 type MBIDIndex interface {
-	LookupMBID(ctx context.Context, kind domain.ResultKind, nameKey string) (string, bool)
-	RememberMBID(ctx context.Context, kind domain.ResultKind, nameKey, mbid string) error
+	LookupMBID(ctx context.Context, kind core.ResultKind, nameKey string) (string, bool)
+	RememberMBID(ctx context.Context, kind core.ResultKind, nameKey, mbid string) error
 }
 
 type OwnedTrack struct {
@@ -285,7 +285,7 @@ type TrackNumberFiller interface {
 
 type OwnershipReader interface {
 	OwnedByTitleArtist(ctx context.Context, userId ids.UserId) (map[string]OwnedTrack, error)
-	OwnedCounts(ctx context.Context, userId ids.UserId) (domain.OwnedCounts, error)
+	OwnedCounts(ctx context.Context, userId ids.UserId) (core.OwnedCounts, error)
 }
 
 type OwnedTrackLister interface {
@@ -293,18 +293,18 @@ type OwnedTrackLister interface {
 }
 
 type SearchProvider interface {
-	Name() domain.Provider
-	Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error)
-	SupportedKinds() map[domain.ResultKind]bool
+	Name() core.Provider
+	Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error)
+	SupportedKinds() map[core.ResultKind]bool
 }
 
 type AlbumContentProvider interface {
-	GetAlbumTracks(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
+	GetAlbumTracks(ctx context.Context, provider core.Provider, externalID string) ([]core.SearchResult, error)
 }
 
 type ArtistContentProvider interface {
-	GetArtistTopTracks(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
-	GetArtistAlbums(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
+	GetArtistTopTracks(ctx context.Context, provider core.Provider, externalID string) ([]core.SearchResult, error)
+	GetArtistAlbums(ctx context.Context, provider core.Provider, externalID string) ([]core.SearchResult, error)
 }
 
 type MusicBrainzDiscographyAnchor interface {
@@ -312,66 +312,66 @@ type MusicBrainzDiscographyAnchor interface {
 }
 
 type RelatedTracksProvider interface {
-	GetRelatedTracks(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
+	GetRelatedTracks(ctx context.Context, provider core.Provider, externalID string) ([]core.SearchResult, error)
 }
 
 type ResultCache interface {
-	Get(ctx context.Context, key string) ([]domain.SearchResult, bool)
-	Set(ctx context.Context, key string, results []domain.SearchResult)
+	Get(ctx context.Context, key string) ([]core.SearchResult, bool)
+	Set(ctx context.Context, key string, results []core.SearchResult)
 }
 
 type ProviderResultCache interface {
-	Get(ctx context.Context, provider domain.Provider, key string) ([]domain.SearchResult, bool)
-	Set(ctx context.Context, provider domain.Provider, key string, results []domain.SearchResult)
+	Get(ctx context.Context, provider core.Provider, key string) ([]core.SearchResult, bool)
+	Set(ctx context.Context, provider core.Provider, key string, results []core.SearchResult)
 }
 
 type HeldResultsCache interface {
-	Get(ctx context.Context, key string) ([]domain.SearchResult, bool)
-	Set(ctx context.Context, key string, results []domain.SearchResult)
+	Get(ctx context.Context, key string) ([]core.SearchResult, bool)
+	Set(ctx context.Context, key string, results []core.SearchResult)
 }
 
 type GeniusSongCatalog interface {
 	FindArtistID(ctx context.Context, artistName string, knownTitles []string) (int, bool, error)
-	ArtistSongs(ctx context.Context, artistID, maxPages int) ([]domain.UnreleasedSong, error)
-	SongDetail(ctx context.Context, songID int) (domain.GeniusSongDetail, error)
+	ArtistSongs(ctx context.Context, artistID, maxPages int) ([]core.UnreleasedSong, error)
+	SongDetail(ctx context.Context, songID int) (core.GeniusSongDetail, error)
 }
 
 type ArtistCatalogTitles interface {
-	CatalogTitles(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]string, error)
+	CatalogTitles(ctx context.Context, provider core.Provider, externalID string, known map[core.Provider]string) ([]string, error)
 }
 
 type UnreleasedCache interface {
-	Get(ctx context.Context, provider domain.Provider, externalID, nameKey string) ([]domain.UnreleasedSong, bool)
-	Set(ctx context.Context, provider domain.Provider, externalID, nameKey string, songs []domain.UnreleasedSong, ttl time.Duration) error
+	Get(ctx context.Context, provider core.Provider, externalID, nameKey string) ([]core.UnreleasedSong, bool)
+	Set(ctx context.Context, provider core.Provider, externalID, nameKey string, songs []core.UnreleasedSong, ttl time.Duration) error
 }
 
 type UnreleasedArtistKey struct {
-	Provider   domain.Provider
+	Provider   core.Provider
 	ExternalID string
 }
 
 type UnreleasedDueArtist struct {
 	Key      UnreleasedArtistKey
 	Name     string
-	KnownIDs map[domain.Provider]string
+	KnownIDs map[core.Provider]string
 }
 
 type UnreleasedHit struct {
 	Artist     UnreleasedArtistKey
 	ArtistName string
-	Song       domain.UnreleasedSong
+	Song       core.UnreleasedSong
 }
 
 type UnreleasedStore interface {
-	Record(ctx context.Context, key UnreleasedArtistKey, name string, knownIDs map[domain.Provider]string) error
-	Read(ctx context.Context, key UnreleasedArtistKey) (songs []domain.UnreleasedSong, complete, built bool, buildVersion int, err error)
-	Write(ctx context.Context, key UnreleasedArtistKey, songs []domain.UnreleasedSong, complete bool, startedAt time.Time, buildVersion int) error
+	Record(ctx context.Context, key UnreleasedArtistKey, name string, knownIDs map[core.Provider]string) error
+	Read(ctx context.Context, key UnreleasedArtistKey) (songs []core.UnreleasedSong, complete, built bool, buildVersion int, err error)
+	Write(ctx context.Context, key UnreleasedArtistKey, songs []core.UnreleasedSong, complete bool, startedAt time.Time, buildVersion int) error
 	Due(ctx context.Context, now time.Time, limit int) ([]UnreleasedDueArtist, error)
 	Search(ctx context.Context, query string, limit int) ([]UnreleasedHit, error)
 }
 
 type TrackerSongs interface {
-	ArtistSongs(ctx context.Context, artistName string) ([]domain.UnreleasedSong, error)
+	ArtistSongs(ctx context.Context, artistName string) ([]core.UnreleasedSong, error)
 }
 
 type TrackerIndexCache interface {
@@ -380,13 +380,13 @@ type TrackerIndexCache interface {
 }
 
 type SpellingHintsReader interface {
-	SuggestByPrefix(ctx context.Context, prefix string, limit int) ([]domain.SpellingHintsEntry, error)
-	FindClosest(ctx context.Context, query string, limit int) ([]domain.SpellingHintsEntry, error)
+	SuggestByPrefix(ctx context.Context, prefix string, limit int) ([]core.SpellingHintsEntry, error)
+	FindClosest(ctx context.Context, query string, limit int) ([]core.SpellingHintsEntry, error)
 }
 
 type SpellingHintsWriter interface {
-	Add(ctx context.Context, entry domain.SpellingHintsEntry) error
-	BulkAdd(ctx context.Context, entries []domain.SpellingHintsEntry) error
+	Add(ctx context.Context, entry core.SpellingHintsEntry) error
+	BulkAdd(ctx context.Context, entries []core.SpellingHintsEntry) error
 	Trim(ctx context.Context, maxEntries int) error
 }
 
@@ -396,33 +396,33 @@ type SpellingHintsStore interface {
 }
 
 type ModelRegistry interface {
-	Live(ctx context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error)
-	Publish(ctx context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error)
-	Point(ctx context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error
-	Unpin(ctx context.Context, kind domain.ModelKind, reason string) error
-	Versions(ctx context.Context, kind domain.ModelKind) ([]domain.ModelVersion, error)
-	List(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error)
+	Live(ctx context.Context, kind core.ModelKind) (core.ModelVersion, bool, error)
+	Publish(ctx context.Context, kind core.ModelKind, document []byte, hash, createdBy, reason string) (core.ModelID, error)
+	Point(ctx context.Context, kind core.ModelKind, id core.ModelID, reason string) error
+	Unpin(ctx context.Context, kind core.ModelKind, reason string) error
+	Versions(ctx context.Context, kind core.ModelKind) ([]core.ModelVersion, error)
+	List(ctx context.Context, kind core.ModelKind, limit int) ([]core.ModelListing, error)
 }
 
 type TapReader interface {
-	Signals(ctx context.Context) (domain.Signals, error)
+	Signals(ctx context.Context) (core.Signals, error)
 }
 
 type TrainingStore interface {
-	CapturedKeys(ctx context.Context) (map[domain.TrainingKey]bool, error)
-	AddRecords(ctx context.Context, records []domain.TrainingRecord) error
-	Records(ctx context.Context) ([]domain.TrainingRecord, error)
+	CapturedKeys(ctx context.Context) (map[core.TrainingKey]bool, error)
+	AddRecords(ctx context.Context, records []core.TrainingRecord) error
+	Records(ctx context.Context) ([]core.TrainingRecord, error)
 	CapturedSeeds(ctx context.Context) (map[string]bool, error)
-	AddPages(ctx context.Context, pages []domain.TrainingPage) error
-	Pages(ctx context.Context) ([]domain.TrainingPage, error)
+	AddPages(ctx context.Context, pages []core.TrainingPage) error
+	Pages(ctx context.Context) ([]core.TrainingPage, error)
 }
 
 type ReleaseLister interface {
-	ReleaseListings(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]domain.ReleaseListing, bool, error)
+	ReleaseListings(ctx context.Context, provider core.Provider, externalID string, known map[core.Provider]string) ([]core.ReleaseListing, bool, error)
 }
 
 type RecordingsReader interface {
-	RecordingsOfISRCs(ctx context.Context, isrcs []string) (domain.RecordingIndex, error)
+	RecordingsOfISRCs(ctx context.Context, isrcs []string) (core.RecordingIndex, error)
 }
 
 type RefitLane interface {
@@ -431,6 +431,6 @@ type RefitLane interface {
 }
 
 type ChartProvider interface {
-	Name() domain.Provider
-	FetchCharts(ctx context.Context, limit int) ([]domain.SpellingHintsEntry, error)
+	Name() core.Provider
+	FetchCharts(ctx context.Context, limit int) ([]core.SpellingHintsEntry, error)
 }

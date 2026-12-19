@@ -3,7 +3,7 @@ package tokenverify_test
 import (
 	"altune/api/platform/auth/internal/adapters/handler"
 	"altune/api/platform/auth/internal/adapters/tokenverify"
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/platform/auth/internal/ports"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -137,7 +137,7 @@ func signingJWK(t *testing.T, raw any, kid string) jwk.Key {
 
 func assertInvalidTokenReason(t *testing.T, err error, want string) {
 	t.Helper()
-	var tokenErr *domain.InvalidTokenError
+	var tokenErr *core.InvalidTokenError
 	if !errors.As(err, &tokenErr) {
 		t.Fatalf("expected InvalidTokenError, got %T: %v", err, err)
 	}
@@ -151,7 +151,7 @@ func assertVerifierUnavailable(t *testing.T, err error) {
 	if err == nil {
 		t.Fatal("expected a verifier-unavailable error, got nil")
 	}
-	var tokenErr *domain.InvalidTokenError
+	var tokenErr *core.InvalidTokenError
 	if errors.As(err, &tokenErr) {
 		t.Fatalf("a failed key refresh was reported as a token rejection (%q): %v", tokenErr.Reason, err)
 	}
@@ -589,7 +589,7 @@ func TestJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testing.T) {
 	const sequential, concurrent = 50, 50
 	for range sequential {
 		_, err := verifier.Verify(t.Context(), unknownKid())
-		assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
+		assertInvalidTokenReason(t, err, string(core.ReasonSignatureInvalid))
 	}
 	tokens := make([]string, concurrent)
 	for i := range tokens {
@@ -599,7 +599,7 @@ func TestJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testing.T) {
 	for _, token := range tokens {
 		wg.Go(t.Context(), func() {
 			_, err := verifier.Verify(t.Context(), token)
-			assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
+			assertInvalidTokenReason(t, err, string(core.ReasonSignatureInvalid))
 		})
 	}
 	wg.Wait()
@@ -663,12 +663,12 @@ func TestJWTVerifier_UnknownKidInsideRecentRefreshWindowIsRejected(t *testing.T)
 	f.privateKey, f.keyID = secondaryTestRSAKey(t), "made-up"
 	token := f.validToken(t)
 	_, err := verifier.Verify(t.Context(), token)
-	assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
+	assertInvalidTokenReason(t, err, string(core.ReasonSignatureInvalid))
 
 	jwks.down.Store(true)
 	_, err = verifier.Verify(t.Context(), token)
 
-	assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
+	assertInvalidTokenReason(t, err, string(core.ReasonSignatureInvalid))
 }
 
 func TestJWTVerifier_RefreshPublishingNoKeysKeepsCachedKeys(t *testing.T) {
@@ -932,7 +932,7 @@ func TestJWTVerifier_InvalidSignature(t *testing.T) {
 
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 
-	assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
+	assertInvalidTokenReason(t, err, string(core.ReasonSignatureInvalid))
 }
 
 func TestJWTVerifier_RejectsAForeignIssuerOrAudience(t *testing.T) {

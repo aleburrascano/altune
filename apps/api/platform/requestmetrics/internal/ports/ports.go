@@ -1,17 +1,17 @@
 package ports
 
 import (
-	"altune/api/platform/requestmetrics/internal/domain"
+	"altune/api/platform/requestmetrics/internal/core"
 	"context"
 	"time"
 )
 
 type OutcomeStore interface {
-	Add(ctx context.Context, hour time.Time, deltas []domain.OutcomeDelta) error
-	Counts(ctx context.Context, q domain.OutcomeQuery) (domain.OutcomeCounts, error)
+	Add(ctx context.Context, hour time.Time, deltas []core.OutcomeDelta) error
+	Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error)
 }
 
 type OutcomeSource interface {
-	Drain() []domain.OutcomeDelta
-	Restore(deltas []domain.OutcomeDelta)
+	Drain() []core.OutcomeDelta
+	Restore(deltas []core.OutcomeDelta)
 }

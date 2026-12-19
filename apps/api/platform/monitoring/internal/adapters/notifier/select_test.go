@@ -2,7 +2,7 @@ package notifier_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/notifier"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/logging"
 	"context"
@@ -31,7 +31,7 @@ func TestNewNotifier_AWebhookURLSendsAlertsToThatWebhook(t *testing.T) {
 
 	n := notifier.Select(t.Context(), notifier.Settings{WebhookURL: hook.URL})
 
-	if err := n.Notify(t.Context(), domain.Alert{Title: "t"}); err != nil {
+	if err := n.Notify(t.Context(), core.Alert{Title: "t"}); err != nil {
 		t.Fatalf("Notify = %v, want nil", err)
 	}
 	if posts.Load() != 1 {
@@ -60,7 +60,7 @@ func TestNewNotifier_EmailWinsOverAWebhook(t *testing.T) {
 	n := notifier.Select(t.Context(), notifier.Settings{ResendAPIKey: "re_x", EmailTo: "ops@example.com", WebhookURL: hook.URL})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_ = n.Notify(ctx, domain.Alert{Title: "t"})
+	_ = n.Notify(ctx, core.Alert{Title: "t"})
 
 	if isLogOnly(n) || posts.Load() != 0 {
 		t.Fatalf("log-only %v, webhook posts %d: want the email notifier, not the webhook", isLogOnly(n), posts.Load())

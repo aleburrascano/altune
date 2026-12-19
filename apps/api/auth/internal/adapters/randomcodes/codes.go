@@ -1,7 +1,7 @@
 package randomcodes
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"crypto/rand"
 	"encoding/base32"
 	"fmt"
@@ -18,13 +18,13 @@ const (
 	decimalBase        = 10
 )
 
-func (Generator) RefreshToken() domain.Token {
+func (Generator) RefreshToken() core.Token {
 	raw := make([]byte, (refreshTokenLength*bitsPerBase32Char+bitsPerByte-1)/bitsPerByte)
 	if _, err := rand.Read(raw); err != nil {
 		panic("auth: the system random source failed: " + err.Error())
 	}
 	encoded := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw)
-	return domain.Token(strings.ToLower(encoded)[:refreshTokenLength])
+	return core.Token(strings.ToLower(encoded)[:refreshTokenLength])
 }
 
 func (Generator) OTP(digits int) string {

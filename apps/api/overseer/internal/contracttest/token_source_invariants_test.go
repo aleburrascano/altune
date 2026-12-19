@@ -13,13 +13,13 @@ import (
 
 func tokenUserDirs(t *testing.T) []string {
 	t.Helper()
-	out, _, err := childprocess.RunWithTimeout(t.Context(), 2*time.Minute, "go", "list", "-f", "{{.Dir}}", "altune/api/overseer/internal/service", "altune/api/overseer/internal/adapters/env")
+	out, _, err := childprocess.RunWithTimeout(t.Context(), 2*time.Minute, "go", "list", "-f", "{{.Dir}}", "altune/api/overseer/internal/shell", "altune/api/overseer/internal/adapters/env")
 	if err != nil {
-		t.Fatalf("go list service and env: %v", err)
+		t.Fatalf("go list shell and env: %v", err)
 	}
 	dirs := strings.Fields(out)
 	if len(dirs) == 0 {
-		t.Fatal("go list returned no service or env packages")
+		t.Fatal("go list returned no shell or env packages")
 	}
 	return dirs
 }
@@ -32,7 +32,7 @@ func staticTokenSites(fset *token.FileSet, f *ast.File) []string {
 			return true
 		}
 		pkg, ok := sel.X.(*ast.Ident)
-		if ok && pkg.Name == "domain" && sel.Sel.Name == "StaticTokenSource" {
+		if ok && pkg.Name == "core" && sel.Sel.Name == "StaticTokenSource" {
 			sites = append(sites, fset.Position(sel.Pos()).String())
 		}
 		return true
@@ -66,9 +66,9 @@ func TestBucketsDoNotConstructStaticTokenSource(t *testing.T) {
 	}
 
 	if scanned == 0 {
-		t.Fatal("scanned no service or env source files; guard would pass vacuously")
+		t.Fatal("scanned no shell or env source files; guard would pass vacuously")
 	}
 	for _, at := range usesStatic {
-		t.Errorf("domain.StaticTokenSource is constructed directly at %s; take the one token source the door builds so the whole fleet shares it", at)
+		t.Errorf("core.StaticTokenSource is constructed directly at %s; take the one token source the door builds so the whole fleet shares it", at)
 	}
 }

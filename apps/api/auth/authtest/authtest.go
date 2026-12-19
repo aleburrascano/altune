@@ -3,7 +3,7 @@ package authtest
 import (
 	"altune/api/auth/internal/adapters/handler"
 	"altune/api/auth/internal/adapters/memory"
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"context"
 	"fmt"
@@ -20,9 +20,9 @@ type (
 	Mailer      = ports.Mailer
 	MemoryStore = memory.Store
 	Store       = ports.Store
-	User        = domain.User
-	Identity    = domain.Identity
-	Email       = domain.Email
+	User        = core.User
+	Identity    = core.Identity
+	Email       = core.Email
 	Snapshot    = memory.Snapshot
 )
 

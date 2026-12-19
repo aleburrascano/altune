@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/playback/internal/adapters/persistence"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/clock"
@@ -69,15 +69,15 @@ const (
 	defaultOwnerScanPageTimeout = 5 * time.Second
 )
 
-func emptyQueueState(user ids.UserId) *domain.QueueState {
-	state, err := domain.NewQueueState(domain.QueueStateInput{UserId: user}, clock.Now())
+func emptyQueueState(user ids.UserId) *core.QueueState {
+	state, err := core.NewQueueState(core.QueueStateInput{UserId: user}, clock.Now())
 	if err != nil {
 		panic("an empty queue must always be valid: " + err.Error())
 	}
 	return state
 }
 
-func newQueuePosition(in domain.QueuePosition) (*domain.QueuePosition, error) {
+func newQueuePosition(in core.QueuePosition) (*core.QueuePosition, error) {
 	in.UpdatedAt = clock.Now()
 	if err := in.Validate(); err != nil {
 		return nil, errtest.Surface(err)
@@ -120,8 +120,8 @@ func assertServerFault(t *testing.T, err error) {
 	if err == nil {
 		t.Fatal("expected an error for a corrupt stored row, got nil")
 	}
-	if !errors.Is(err, domain.ErrCorruptStoredState) {
-		t.Fatalf("corrupt stored row must satisfy domain.ErrCorruptStoredState so the service can degrade, got %v", err)
+	if !errors.Is(err, core.ErrCorruptStoredState) {
+		t.Fatalf("corrupt stored row must satisfy core.ErrCorruptStoredState so the service can degrade, got %v", err)
 	}
 	if got := answeredStatus(t, err); got != http.StatusInternalServerError {
 		t.Fatalf("a corrupt stored row answered %d, want 500: a server-side data fault is not a client error", got)
@@ -217,22 +217,22 @@ func TestGetForUser_StoredQueueExceedsMax_MapsToServerFault(t *testing.T) {
 
 func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
 	repo := newQueueStateRepo(t, newFakeStore(), silentQueueStateMetrics{}, clock.Now)
-	invalid := &domain.QueueState{
+	invalid := &core.QueueState{
 		UserId:       playbacktest.NewUser(),
-		TrackIds:     []domain.TrackID{"only-track"},
-		NaturalOrder: []domain.TrackID{"only-track"},
+		TrackIds:     []core.TrackID{"only-track"},
+		NaturalOrder: []core.TrackID{"only-track"},
 		CurrentIdx:   7,
-		RepeatMode:   domain.RepeatOff,
+		RepeatMode:   core.RepeatOff,
 		UpdatedAt:    clock.Now().UTC(),
 	}
 
 	err := repo.Upsert(t.Context(), invalid)
 
-	var refused *domain.ValidationError
+	var refused *core.ValidationError
 	if !errors.As(err, &refused) {
 		t.Fatalf("Upsert(CurrentIdx out of range) = %v, want a domain validation error", err)
 	}
-	if stored, err := repo.GetForUser(t.Context(), invalid.UserId); !errors.Is(err, domain.ErrQueueStateNotFound) || stored != nil {
+	if stored, err := repo.GetForUser(t.Context(), invalid.UserId); !errors.Is(err, core.ErrQueueStateNotFound) || stored != nil {
 		t.Fatalf("a refused literal was stored: state=%+v err=%v", stored, err)
 	}
 }
@@ -395,9 +395,9 @@ func (r boolsRow) Scan(dest ...any) error {
 	return nil
 }
 
-func testPosition(t *testing.T) *domain.QueuePosition {
+func testPosition(t *testing.T) *core.QueuePosition {
 	t.Helper()
-	p, err := newQueuePosition(domain.QueuePosition{
+	p, err := newQueuePosition(core.QueuePosition{
 		UserId: playbacktest.NewUser(), CurrentIdx: 3, CurrentTrackId: playbacktest.Track("t4"), PositionMs: 61000,
 	})
 	if err != nil {
@@ -413,8 +413,8 @@ func TestUpdatePosition_ClassifiesUnappliedSaves(t *testing.T) {
 		want             error
 	}{
 		{name: "applied", applied: true, matched: true, want: nil},
-		{name: "guard rejected a stale save", matched: true, want: domain.ErrStaleQueueWrite},
-		{name: "no stored queue holds the track at the index", want: domain.ErrQueuePositionMismatch},
+		{name: "guard rejected a stale save", matched: true, want: core.ErrStaleQueueWrite},
+		{name: "no stored queue holds the track at the index", want: core.ErrQueuePositionMismatch},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -436,9 +436,9 @@ func TestUpdatePosition_RejectsInvariantViolatingLiteral(t *testing.T) {
 	q := &positionQuerier{applied: true, matched: true}
 	repo := newQueueStateRepo(t, q, silentQueueStateMetrics{}, clock.Now)
 
-	err := repo.UpdatePosition(t.Context(), &domain.QueuePosition{UserId: playbacktest.NewUser(), CurrentIdx: -1, CurrentTrackId: "t1"})
+	err := repo.UpdatePosition(t.Context(), &core.QueuePosition{UserId: playbacktest.NewUser(), CurrentIdx: -1, CurrentTrackId: "t1"})
 
-	var invalid *domain.ValidationError
+	var invalid *core.ValidationError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("UpdatePosition with a negative CurrentIdx literal returned %v, want a domain validation error, not the store's applied answer", err)
 	}
@@ -471,9 +471,9 @@ func (q faultingQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row
 	return errRow{err: q.cause}
 }
 
-func userPosition(t *testing.T, userId ids.UserId) *domain.QueuePosition {
+func userPosition(t *testing.T, userId ids.UserId) *core.QueuePosition {
 	t.Helper()
-	p, err := newQueuePosition(domain.QueuePosition{
+	p, err := newQueuePosition(core.QueuePosition{
 		UserId: userId, CurrentIdx: 3, CurrentTrackId: playbacktest.Track("t4"), PositionMs: 61000,
 	})
 	if err != nil {
@@ -528,7 +528,7 @@ func TestQueueStateOp_NonTransientDriverErrorHasTheStorageKind(t *testing.T) {
 
 			err := tt.call(t, repo, playbacktest.NewUser())
 
-			if !errors.Is(err, domain.ErrQueueStateStorage) || errors.Is(err, domain.ErrQueueStateUnavailable) {
+			if !errors.Is(err, core.ErrQueueStateStorage) || errors.Is(err, core.ErrQueueStateUnavailable) {
 				t.Fatalf("err = %v, want the storage kind and not unavailable", err)
 			}
 			if got := answeredStatus(t, err); got != http.StatusInternalServerError {
@@ -563,7 +563,7 @@ func TestQueueStateOp_ClassifiedOutcome_LogsNothing(t *testing.T) {
 		{outcome: "no stored queue", act: func(t *testing.T) {
 			repo := newQueueStateRepo(t, newFakeStore(), silentQueueStateMetrics{}, clock.Now)
 			state, err := repo.GetForUser(t.Context(), playbacktest.NewUser())
-			if state != nil || !errors.Is(err, domain.ErrQueueStateNotFound) {
+			if state != nil || !errors.Is(err, core.ErrQueueStateNotFound) {
 				t.Fatalf("precondition: an absent queue reads as ErrQueueStateNotFound, got (%v, %v)", state, err)
 			}
 		}},
@@ -586,11 +586,11 @@ func TestUpsert_FailureCarriesNoQueueContents(t *testing.T) {
 	repo := newQueueStateRepo(t, faultingQuerier{cause: errors.New("connection refused")}, silentQueueStateMetrics{}, clock.Now)
 	const privateSourceId = "search:mac demarco"
 	const privateTrackId = "3b9c77e4-5d1a-4f0e-9c2b-7a6e1f4d8c30"
-	state, err := domain.NewQueueState(domain.QueueStateInput{
+	state, err := core.NewQueueState(core.QueueStateInput{
 		UserId:     playbacktest.NewUser(),
-		TrackIds:   []domain.TrackID{playbacktest.Track("a"), privateTrackId},
+		TrackIds:   []core.TrackID{playbacktest.Track("a"), privateTrackId},
 		CurrentIdx: 1,
-		RepeatMode: domain.RepeatOff,
+		RepeatMode: core.RepeatOff,
 		SourceId:   privateSourceId,
 	}, clock.Now())
 	if err != nil {
@@ -629,7 +629,7 @@ func failingRepo(t *testing.T, err error) ports.QueueStateRepository {
 func TestEraseForUser_DeadlineExceeded_IsUnavailable(t *testing.T) {
 	err := failingRepo(t, context.DeadlineExceeded).EraseForUser(t.Context(), playbacktest.NewUser())
 
-	if !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if !errors.Is(err, core.ErrQueueStateUnavailable) {
 		t.Fatalf("err = %v, want ErrQueueStateUnavailable", err)
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -654,7 +654,7 @@ func TestQueueStateOp_TransientClassification(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := failingRepo(t, tc.err).EraseForUser(t.Context(), playbacktest.NewUser())
-			if got := errors.Is(err, domain.ErrQueueStateUnavailable); got != tc.want {
+			if got := errors.Is(err, core.ErrQueueStateUnavailable); got != tc.want {
 				t.Fatalf("unavailable = %v, want %v (err %v)", got, tc.want, err)
 			}
 		})
@@ -664,7 +664,7 @@ func TestQueueStateOp_TransientClassification(t *testing.T) {
 func TestGetForUser_TransientFailureIsNotCorruptState(t *testing.T) {
 	_, err := failingRepo(t, context.DeadlineExceeded).GetForUser(t.Context(), playbacktest.NewUser())
 
-	if errors.Is(err, domain.ErrCorruptStoredState) || !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if errors.Is(err, core.ErrCorruptStoredState) || !errors.Is(err, core.ErrQueueStateUnavailable) {
 		t.Fatalf("err = %v, want unavailable and not corrupt", err)
 	}
 }
@@ -681,10 +681,10 @@ func TestRunOp_TransientFault_CountsTransientNotTimeout(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := newQueueStateRepo(t, failingStore{err: &pgconn.PgError{Code: "57P01"}}, m, clock.Now)
 
-	if err := repo.Upsert(t.Context(), emptyQueueState(playbacktest.NewUser())); !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if err := repo.Upsert(t.Context(), emptyQueueState(playbacktest.NewUser())); !errors.Is(err, core.ErrQueueStateUnavailable) {
 		t.Fatalf("Upsert = %v, want ErrQueueStateUnavailable", err)
 	}
-	if _, err := repo.GetForUser(t.Context(), playbacktest.NewUser()); !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if _, err := repo.GetForUser(t.Context(), playbacktest.NewUser()); !errors.Is(err, core.ErrQueueStateUnavailable) {
 		t.Fatalf("GetForUser = %v, want ErrQueueStateUnavailable", err)
 	}
 	if m.transientFailures != 2 || m.queueStateOpTimedOut != 0 {
@@ -710,11 +710,11 @@ func TestRunOp_ClientCancelAndNoRows_MoveNoFailureCounter(t *testing.T) {
 func TestStaleAndMismatchedSaves_CountStaleWrites(t *testing.T) {
 	m := &recordingMetrics{}
 	stale := newQueueStateRepo(t, tagQuerier{tag: "INSERT 0 0"}, m, clock.Now)
-	if err := stale.Upsert(t.Context(), emptyQueueState(playbacktest.NewUser())); !errors.Is(err, domain.ErrStaleQueueWrite) {
+	if err := stale.Upsert(t.Context(), emptyQueueState(playbacktest.NewUser())); !errors.Is(err, core.ErrStaleQueueWrite) {
 		t.Fatalf("Upsert = %v, want ErrStaleQueueWrite", err)
 	}
 	mismatch := newQueueStateRepo(t, &positionQuerier{}, m, clock.Now)
-	if err := mismatch.UpdatePosition(t.Context(), testPosition(t)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
+	if err := mismatch.UpdatePosition(t.Context(), testPosition(t)); !errors.Is(err, core.ErrQueuePositionMismatch) {
 		t.Fatalf("UpdatePosition = %v, want ErrQueuePositionMismatch", err)
 	}
 	if m.staleWrites != 2 {
@@ -757,7 +757,7 @@ func TestNewPostgresQueueStateRepository_RefusesAMissingCollaborator(t *testing.
 	}
 	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {
-			if err := build(); !errors.Is(err, domain.ErrCollaboratorRequired) {
+			if err := build(); !errors.Is(err, core.ErrCollaboratorRequired) {
 				t.Fatalf("a missing %s = %v, want ErrCollaboratorRequired", name, err)
 			}
 		})
@@ -767,7 +767,7 @@ func TestNewPostgresQueueStateRepository_RefusesAMissingCollaborator(t *testing.
 func TestNewPostgresDeletedIdentityRepository_RefusesAMissingDatabase(t *testing.T) {
 	repo, err := persistence.NewPostgresDeletedIdentityRepository(nil)
 
-	if !errors.Is(err, domain.ErrCollaboratorRequired) || repo != nil {
+	if !errors.Is(err, core.ErrCollaboratorRequired) || repo != nil {
 		t.Fatalf("NewPostgresDeletedIdentityRepository(nil) = (%v, %v), want ErrCollaboratorRequired and no repo", repo, err)
 	}
 }
@@ -791,8 +791,8 @@ func TestListOwnersWithoutIdentity_UnreadableIdentityStoreIsNotDeletedAccounts(t
 
 			page, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
 
-			if !errors.Is(err, domain.ErrIdentityStoreUnavailable) {
-				t.Fatalf("SQLSTATE %s = %v, want domain.ErrIdentityStoreUnavailable so the sweep idles", sqlState, err)
+			if !errors.Is(err, core.ErrIdentityStoreUnavailable) {
+				t.Fatalf("SQLSTATE %s = %v, want core.ErrIdentityStoreUnavailable so the sweep idles", sqlState, err)
 			}
 			if page.Orphaned != nil {
 				t.Errorf("reported %d owners as deleted from an identity store it could not read", len(page.Orphaned))
@@ -810,7 +810,7 @@ func TestListOwnersWithoutIdentity_QueryFailureStaysAFailure(t *testing.T) {
 	if !errors.Is(err, connectionRefused) {
 		t.Fatalf("err = %v, want the underlying failure propagated", err)
 	}
-	if errors.Is(err, domain.ErrIdentityStoreUnavailable) {
+	if errors.Is(err, core.ErrIdentityStoreUnavailable) {
 		t.Error("a failed connection was classified as an absent identity store, so the sweep would idle through an outage")
 	}
 }

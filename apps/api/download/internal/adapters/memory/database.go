@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"context"
@@ -48,13 +48,13 @@ func (db *Database) Retention() (outcomes, rejections ports.RetentionPruner) {
 
 type holdsNoTracks struct{}
 
-func (holdsNoTracks) FindUnqueued(context.Context, time.Time, int) ([]domain.UnqueuedTrack, error) {
+func (holdsNoTracks) FindUnqueued(context.Context, time.Time, int) ([]core.UnqueuedTrack, error) {
 	return nil, nil
 }
 
 type forgetsOutcomes struct{}
 
-func (forgetsOutcomes) Record(context.Context, domain.AcquisitionOutcome) error { return nil }
+func (forgetsOutcomes) Record(context.Context, core.AcquisitionOutcome) error { return nil }
 
 type neverWakes struct{}
 

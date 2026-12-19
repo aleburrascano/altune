@@ -192,7 +192,7 @@ rm "$root/spec/cases/telemetry/events.json"
 expect 2 "a tree with no case files could not be checked" "$root" "holds no .json file"
 
 server_only='{"server": "pipeline"}'
-SERVER_DIR=apps/api/download/internal/service/pipeline
+SERVER_DIR=apps/api/download/internal/shell/pipeline
 
 root=$(new_tree server-ok "$(event_json grade_written live "$server_only" "" operational)" library_add)
 mkdir -p "$root/$SERVER_DIR"

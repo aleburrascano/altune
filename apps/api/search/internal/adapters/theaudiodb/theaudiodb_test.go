@@ -3,7 +3,7 @@ package theaudiodb_test
 import (
 	"altune/api/search/internal/adapters/theaudiodb"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"net/http"
@@ -30,8 +30,8 @@ func TestTheAudioDBAdapter_Search(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	results, err := adapter.Search(t.Context(), "coldplay", map[domain.ResultKind]bool{
-		domain.ResultKindArtist: true,
+	results, err := adapter.Search(t.Context(), "coldplay", map[core.ResultKind]bool{
+		core.ResultKindArtist: true,
 	})
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
@@ -41,8 +41,8 @@ func TestTheAudioDBAdapter_Search(t *testing.T) {
 	}
 
 	r := results[0]
-	if r.Kind != domain.ResultKindArtist {
-		t.Errorf("kind: got %v, want %v", r.Kind, domain.ResultKindArtist)
+	if r.Kind != core.ResultKindArtist {
+		t.Errorf("kind: got %v, want %v", r.Kind, core.ResultKindArtist)
 	}
 	if r.Title != "Coldplay" {
 		t.Errorf("title: got %q, want %q", r.Title, "Coldplay")
@@ -50,14 +50,14 @@ func TestTheAudioDBAdapter_Search(t *testing.T) {
 	if r.ImageURL != "https://www.theaudiodb.com/images/media/artist/thumb/coldplay.jpg" {
 		t.Errorf("imageURL: got %q, want theaudiodb artist thumb URL", r.ImageURL)
 	}
-	if r.Confidence != domain.ConfidenceLow {
-		t.Errorf("confidence: got %v, want %v", r.Confidence, domain.ConfidenceLow)
+	if r.Confidence != core.ConfidenceLow {
+		t.Errorf("confidence: got %v, want %v", r.Confidence, core.ConfidenceLow)
 	}
 	if len(r.Sources) != 1 {
 		t.Fatalf("expected 1 source, got %d", len(r.Sources))
 	}
-	if r.Sources[0].Provider != domain.ProviderTheAudioDB {
-		t.Errorf("source provider: got %v, want %v", r.Sources[0].Provider, domain.ProviderTheAudioDB)
+	if r.Sources[0].Provider != core.ProviderTheAudioDB {
+		t.Errorf("source provider: got %v, want %v", r.Sources[0].Provider, core.ProviderTheAudioDB)
 	}
 	if r.Sources[0].ExternalID != "111239" {
 		t.Errorf("source externalID: got %q, want %q", r.Sources[0].ExternalID, "111239")
@@ -72,8 +72,8 @@ func TestTheAudioDBAdapter_Search_Empty(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	results, err := adapter.Search(t.Context(), "nonexistent artist xyz", map[domain.ResultKind]bool{
-		domain.ResultKindArtist: true,
+	results, err := adapter.Search(t.Context(), "nonexistent artist xyz", map[core.ResultKind]bool{
+		core.ResultKindArtist: true,
 	})
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
@@ -90,8 +90,8 @@ func TestTheAudioDBAdapter_Search_UnsupportedKind(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	results, err := adapter.Search(t.Context(), "anything", map[domain.ResultKind]bool{
-		domain.ResultKindTrack: true,
+	results, err := adapter.Search(t.Context(), "anything", map[core.ResultKind]bool{
+		core.ResultKindTrack: true,
 	})
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
@@ -115,7 +115,7 @@ func TestTheAudioDBAdapter_Resolve_Artist(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Coldplay", "", "")
+	url, err := adapter.Resolve(t.Context(), core.ResultKindArtist, "Coldplay", "", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestTheAudioDBAdapter_Resolve_Album(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindAlbum, "OK Computer", "Radiohead", "")
+	url, err := adapter.Resolve(t.Context(), core.ResultKindAlbum, "OK Computer", "Radiohead", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -157,7 +157,7 @@ func TestTheAudioDBAdapter_Resolve_ArtistSearchNoResultsIsEmptyMiss(t *testing.T
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Nobody", "", "")
+	url, err := adapter.Resolve(t.Context(), core.ResultKindArtist, "Nobody", "", "")
 	if err != nil || url != "" {
 		t.Errorf("Resolve with zero results = (%q, %v), want (\"\", nil) — a verified miss", url, err)
 	}
@@ -170,8 +170,8 @@ func TestTheAudioDBAdapter_Resolve_AlbumSearchHTTPErrorIsUnavailable(t *testing.
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindAlbum, "OK Computer", "Radiohead", "")
-	if !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := adapter.Resolve(t.Context(), core.ResultKindAlbum, "OK Computer", "Radiohead", "")
+	if !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Fatalf("Resolve on 500 error = %v, want ports.ErrArtworkUnavailable", err)
 	}
 	if url != "" {
@@ -186,8 +186,8 @@ func TestTheAudioDBAdapter_Search_transportErrorSurfaces(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	results, err := adapter.Search(t.Context(), "anything", map[domain.ResultKind]bool{
-		domain.ResultKindArtist: true,
+	results, err := adapter.Search(t.Context(), "anything", map[core.ResultKind]bool{
+		core.ResultKindArtist: true,
 	})
 	if err == nil {
 		t.Fatal("expected an error on HTTP 500, got nil (dead provider indistinguishable from no-matches)")
@@ -211,7 +211,7 @@ func TestTheAudioDBAdapter_Resolve_ArtistByMBID(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Che", "", "mbid-che-1")
+	url, err := adapter.Resolve(t.Context(), core.ResultKindArtist, "Che", "", "mbid-che-1")
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -235,7 +235,7 @@ func TestTheAudioDBAdapter_Resolve_MBIDMissFallsBackToNameSearch(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Che", "", "mbid-unknown")
+	url, err := adapter.Resolve(t.Context(), core.ResultKindArtist, "Che", "", "mbid-unknown")
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -251,8 +251,8 @@ func TestTheAudioDBAdapter_Resolve_ArtistSearchErrorIsUnavailableNotEmpty(t *tes
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Che", "", "")
-	if !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := adapter.Resolve(t.Context(), core.ResultKindArtist, "Che", "", "")
+	if !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Fatalf("Resolve on 500 = (%q, %v), want ports.ErrArtworkUnavailable", url, err)
 	}
 	if url != "" {
@@ -268,7 +268,7 @@ func TestTheAudioDBAdapter_Resolve_AlbumWithoutSubtitleIsEmpty(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	url, err := adapter.Resolve(t.Context(), domain.ResultKindAlbum, "OK Computer", "", "")
+	url, err := adapter.Resolve(t.Context(), core.ResultKindAlbum, "OK Computer", "", "")
 	if err != nil || url != "" {
 		t.Errorf("Resolve = (%q, %v), want (\"\", nil)", url, err)
 	}
@@ -281,8 +281,8 @@ func TestTheAudioDBAdapter_Search_http500Propagates(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k")
-	_, err := adapter.Search(t.Context(), "che", map[domain.ResultKind]bool{
-		domain.ResultKindArtist: true,
+	_, err := adapter.Search(t.Context(), "che", map[core.ResultKind]bool{
+		core.ResultKindArtist: true,
 	})
 	if err == nil {
 		t.Fatal("expected the HTTP 500 to propagate from Search")
@@ -291,11 +291,11 @@ func TestTheAudioDBAdapter_Search_http500Propagates(t *testing.T) {
 
 func TestTheAudioDBAdapter_meta(t *testing.T) {
 	adapter := theaudiodb.New((&http.Client{}), "k")
-	if adapter.Name() != domain.ProviderTheAudioDB {
+	if adapter.Name() != core.ProviderTheAudioDB {
 		t.Errorf("Name = %v", adapter.Name())
 	}
 	kinds := adapter.SupportedKinds()
-	if !kinds[domain.ResultKindArtist] || kinds[domain.ResultKindTrack] || kinds[domain.ResultKindAlbum] {
+	if !kinds[core.ResultKindArtist] || kinds[core.ResultKindTrack] || kinds[core.ResultKindAlbum] {
 		t.Errorf("SupportedKinds = %v, want artist-only", kinds)
 	}
 	if adapter.ArtworkSource() != "theaudiodb" {
@@ -305,14 +305,14 @@ func TestTheAudioDBAdapter_meta(t *testing.T) {
 
 func TestTheAudioDBAdapter_Resolve_ProviderFailureIsUnavailable(t *testing.T) {
 	for name, handler := range contracttest.ArtworkFailureHandlers() {
-		for _, kind := range []domain.ResultKind{domain.ResultKindArtist, domain.ResultKindAlbum} {
+		for _, kind := range []core.ResultKind{core.ResultKindArtist, core.ResultKindAlbum} {
 			t.Run(name+" "+kind.String(), func(t *testing.T) {
 				srv := httptest.NewServer(handler)
 				defer srv.Close()
 
 				adapter := theaudiodb.New(contracttest.NewClient(srv.URL), "k")
 				url, err := adapter.Resolve(t.Context(), kind, "OK Computer", "Radiohead", "")
-				if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+				if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 					t.Fatalf("Resolve(%s) on %s = (%q, %v), want (\"\", ErrArtworkUnavailable)", kind, name, url, err)
 				}
 				if !strings.Contains(err.Error(), "theaudiodb") {
@@ -334,7 +334,7 @@ func TestTheAudioDBAdapter_Resolve_VerifiedMissIsEmptyWithoutError(t *testing.T)
 		_, _ = w.Write([]byte(`{"album":[]}`))
 	}
 	for name, handler := range handlers {
-		for _, kind := range []domain.ResultKind{domain.ResultKindArtist, domain.ResultKindAlbum} {
+		for _, kind := range []core.ResultKind{core.ResultKindArtist, core.ResultKindAlbum} {
 			t.Run(name+" "+kind.String(), func(t *testing.T) {
 				srv := httptest.NewServer(handler)
 				defer srv.Close()
@@ -350,13 +350,13 @@ func TestTheAudioDBAdapter_Resolve_VerifiedMissIsEmptyWithoutError(t *testing.T)
 }
 
 func TestTheAudioDBAdapter_Resolve_CancelledMidRequestIsUnavailable(t *testing.T) {
-	for _, kind := range []domain.ResultKind{domain.ResultKindArtist, domain.ResultKindAlbum} {
+	for _, kind := range []core.ResultKind{core.ResultKindArtist, core.ResultKindAlbum} {
 		t.Run(kind.String(), func(t *testing.T) {
 			srv, ctx := contracttest.CancelMidRequestServer(t)
 
 			adapter := theaudiodb.New(contracttest.NewClient(srv.URL), "k")
 			url, err := adapter.Resolve(ctx, kind, "OK Computer", "Radiohead", "")
-			if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
+			if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
 				t.Errorf("Resolve(%s) cancelled mid-request = (%q, %v), want ErrArtworkUnavailable wrapping context.Canceled", kind, url, err)
 			}
 		})
@@ -365,7 +365,7 @@ func TestTheAudioDBAdapter_Resolve_CancelledMidRequestIsUnavailable(t *testing.T
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.Provider
+		got  core.Provider
 		want string
 	}{
 		{(&theaudiodb.Adapter{}).ArtworkSource(), "theaudiodb"},
@@ -386,11 +386,11 @@ func TestTheAudioDBAdapter_DisabledWithoutAPIKey(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "")
-	results, err := adapter.Search(t.Context(), "coldplay", map[domain.ResultKind]bool{domain.ResultKindArtist: true})
+	results, err := adapter.Search(t.Context(), "coldplay", map[core.ResultKind]bool{core.ResultKindArtist: true})
 	if err != nil || len(results) != 0 {
 		t.Errorf("Search = %v, %v; want no results, no error", results, err)
 	}
-	art, err := adapter.Resolve(t.Context(), domain.ResultKindAlbum, "Parachutes", "Coldplay", "")
+	art, err := adapter.Resolve(t.Context(), core.ResultKindAlbum, "Parachutes", "Coldplay", "")
 	if err != nil || art != "" {
 		t.Errorf("Resolve = %q, %v; want empty, no error", art, err)
 	}
@@ -408,7 +408,7 @@ func TestTheAudioDBAdapter_KeyGoesInRequestPath(t *testing.T) {
 	defer server.Close()
 
 	adapter := theaudiodb.New(contracttest.NewClient(server.URL), "k123")
-	_, _ = adapter.Search(t.Context(), "coldplay", map[domain.ResultKind]bool{domain.ResultKindArtist: true})
+	_, _ = adapter.Search(t.Context(), "coldplay", map[core.ResultKind]bool{core.ResultKindArtist: true})
 	if !strings.Contains(path, "/json/k123/search.php") {
 		t.Errorf("path = %q, want the key in it", path)
 	}

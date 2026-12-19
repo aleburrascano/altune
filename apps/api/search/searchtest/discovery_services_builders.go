@@ -3,9 +3,9 @@ package searchtest
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/clock"
 )
 
@@ -20,7 +20,7 @@ func withFakeBackedServices(t memory.TB, given handler.DiscoveryServices) handle
 	t.Helper()
 	s := given
 	if s.Search == nil {
-		s.Search = NewSearchService(t, memory.NewTracker(t), nil, service.NewCircuitBreaker(clock.Now))
+		s.Search = NewSearchService(t, memory.NewTracker(t), nil, shell.NewCircuitBreaker(clock.Now))
 	}
 	if s.History == nil {
 		s.History = memory.NewListHistory(t, &memory.FakeHistoryReader{})
@@ -32,16 +32,16 @@ func withFakeBackedServices(t memory.TB, given handler.DiscoveryServices) handle
 		s.ClearHistory = memory.NewClearHistory(t, &memory.FakeHistoryEraser{})
 	}
 	if s.Album == nil {
-		s.Album = NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{})
+		s.Album = NewAlbumTracks(t, map[core.Provider]ports.AlbumContentProvider{})
 	}
 	if s.Artist == nil {
-		s.Artist = NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{})
+		s.Artist = NewArtistContent(t, map[core.Provider]ports.ArtistContentProvider{})
 	}
 	if s.Related == nil {
 		s.Related = memory.NewRelatedTracks(t, map[string]ports.RelatedTracksProvider{})
 	}
 	if s.Suggest == nil {
-		s.Suggest = service.NewSuggestService(&memory.FakeVocabularyStore{})
+		s.Suggest = shell.NewSuggestService(&memory.FakeVocabularyStore{})
 	}
 	if s.Event == nil {
 		s.Event = memory.NewRecordEvent(t, &memory.FakeEventStore{})
@@ -50,10 +50,10 @@ func withFakeBackedServices(t memory.TB, given handler.DiscoveryServices) handle
 		s.Favorites = memory.NewFavorites(t, &memory.FakeFavoritesRepo{})
 	}
 	if s.Enrichers.Deezer == nil {
-		s.Enrichers.Deezer = memory.NewDeezerEnrichment(t, &memory.DeezerEnricher{}, memory.NewNameKeyedCache[domain.DeezerEnrichment]())
+		s.Enrichers.Deezer = memory.NewDeezerEnrichment(t, &memory.DeezerEnricher{}, memory.NewNameKeyedCache[core.DeezerEnrichment]())
 	}
 	if s.Enrichers.Lyrics == nil {
-		s.Enrichers.Lyrics = memory.NewLyrics(t, &memory.LyricsProvider{}, memory.NewNameKeyedCache[domain.DeezerLyrics]())
+		s.Enrichers.Lyrics = memory.NewLyrics(t, &memory.LyricsProvider{}, memory.NewNameKeyedCache[core.DeezerLyrics]())
 	}
 	return s
 }

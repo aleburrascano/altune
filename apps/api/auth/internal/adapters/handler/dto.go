@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/auth/internal/domain"
-	"altune/api/auth/internal/service"
+	"altune/api/auth/internal/core"
+	"altune/api/auth/internal/shell"
 	"time"
 
 	"github.com/swaggest/jsonschema-go"
@@ -73,8 +73,8 @@ const (
 type IdentityProviderName string
 
 const (
-	IdentityProviderNameEmail  IdentityProviderName = IdentityProviderName(domain.ProviderEmail)
-	IdentityProviderNameGoogle IdentityProviderName = IdentityProviderName(domain.ProviderGoogle)
+	IdentityProviderNameEmail  IdentityProviderName = IdentityProviderName(core.ProviderEmail)
+	IdentityProviderNameGoogle IdentityProviderName = IdentityProviderName(core.ProviderGoogle)
 )
 
 type TokenTypeName string
@@ -187,19 +187,19 @@ type weakPassword struct {
 }
 
 type identityBody struct {
-	IdentityID   *domain.IdentityID     `json:"identity_id,omitempty"`
-	ID           domain.ProviderSubject `json:"id"`
-	UserID       *domain.UserID         `json:"user_id,omitempty"`
-	IdentityData *metadataBody          `json:"identity_data,omitempty"`
-	Provider     IdentityProviderName   `json:"provider"`
-	LastSignInAt *time.Time             `json:"last_sign_in_at"`
-	CreatedAt    *time.Time             `json:"created_at,omitempty"`
-	UpdatedAt    *time.Time             `json:"updated_at,omitempty"`
-	Email        string                 `json:"email,omitempty"`
+	IdentityID   *core.IdentityID     `json:"identity_id,omitempty"`
+	ID           core.ProviderSubject `json:"id"`
+	UserID       *core.UserID         `json:"user_id,omitempty"`
+	IdentityData *metadataBody        `json:"identity_data,omitempty"`
+	Provider     IdentityProviderName `json:"provider"`
+	LastSignInAt *time.Time           `json:"last_sign_in_at"`
+	CreatedAt    *time.Time           `json:"created_at,omitempty"`
+	UpdatedAt    *time.Time           `json:"updated_at,omitempty"`
+	Email        string               `json:"email,omitempty"`
 }
 
 type userBody struct {
-	ID                 domain.UserID  `json:"id"`
+	ID                 core.UserID    `json:"id"`
 	Aud                string         `json:"aud"`
 	Role               string         `json:"role" format:"text"`
 	Email              string         `json:"email"`
@@ -229,7 +229,7 @@ type tokenBody struct {
 	ProviderRefreshToken string        `json:"provider_refresh_token,omitempty"`
 }
 
-type metadataBody domain.Metadata
+type metadataBody core.Metadata
 
 func (metadataBody) JSONSchema() (jsonschema.Schema, error) {
 	var s jsonschema.Schema
@@ -239,14 +239,14 @@ func (metadataBody) JSONSchema() (jsonschema.Schema, error) {
 	return s, nil
 }
 
-func metadataOrEmpty(m domain.Metadata) metadataBody {
+func metadataOrEmpty(m core.Metadata) metadataBody {
 	if m == nil {
 		return metadataBody{}
 	}
 	return metadataBody(m)
 }
 
-func toUserBody(u domain.User) userBody {
+func toUserBody(u core.User) userBody {
 	identities := make([]identityBody, 0, len(u.Identities))
 	for _, i := range u.Identities {
 		identityData := metadataOrEmpty(i.Data)
@@ -263,7 +263,7 @@ func toUserBody(u domain.User) userBody {
 	}
 }
 
-func toTokenBody(g service.TokenGrant) tokenBody {
+func toTokenBody(g shell.TokenGrant) tokenBody {
 	body := tokenBody{
 		AccessToken: g.AccessToken, TokenType: TokenTypeNameBearer, ExpiresIn: g.ExpiresIn, ExpiresAt: g.ExpiresAt.Unix(),
 		RefreshToken: string(g.RefreshToken), User: toUserBody(g.User), ProviderToken: g.ProviderToken,

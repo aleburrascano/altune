@@ -3,7 +3,7 @@ package telemetry_test
 import (
 	"altune/api/platform/outbound"
 	searchtelemetry "altune/api/search/internal/adapters/telemetry"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/errtest"
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
@@ -94,7 +94,7 @@ func TestCountsPerProviderAndOutcome(t *testing.T) {
 		{"amazon 5xx error", "https://music.amazon.com/x", 503, nil, "amazonmusic", searchtelemetry.Outcomes{Error: 1}},
 		{"youtube transport error", "https://music.youtube.com/x", 0, errors.New("dial fail"), "youtube", searchtelemetry.Outcomes{Error: 1}},
 		{"musicbrainz 2xx ok", "https://musicbrainz.org/ws/2/x", 200, nil, "musicbrainz", searchtelemetry.Outcomes{OK: 1}},
-		{"a request shed by the pacing queue never reached the provider", "https://musicbrainz.org/ws/2/x", 0, domain.ErrProviderRateLimitQueueTimeout, "musicbrainz", searchtelemetry.Outcomes{}},
+		{"a request shed by the pacing queue never reached the provider", "https://musicbrainz.org/ws/2/x", 0, core.ErrProviderRateLimitQueueTimeout, "musicbrainz", searchtelemetry.Outcomes{}},
 		{"a shared cdn host is other", "https://deezer.freetls.fastly.net/x.jpg", 200, nil, "other", searchtelemetry.Outcomes{OK: 1}},
 		{"unknown host is other", "https://example.com/x", 200, nil, "other", searchtelemetry.Outcomes{OK: 1}},
 	}

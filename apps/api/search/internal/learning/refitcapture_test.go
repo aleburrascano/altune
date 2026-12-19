@@ -2,7 +2,7 @@ package learning_test
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
@@ -32,21 +32,21 @@ func (fakeLane) Refused(err error) bool { return errors.Is(err, errBusy) || erro
 func (fakeLane) Closed(err error) bool { return errors.Is(err, errClosed) }
 
 type fakeProvider struct {
-	name    domain.Provider
+	name    core.Provider
 	order   answerOrder
 	mu      sync.Mutex
 	calls   int
 	failure func(call int) error
-	artists []domain.SearchResult
+	artists []core.SearchResult
 }
 
-func (p *fakeProvider) Name() domain.Provider { return p.name }
+func (p *fakeProvider) Name() core.Provider { return p.name }
 
-func (p *fakeProvider) SupportedKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{domain.ResultKindTrack: true}
+func (p *fakeProvider) SupportedKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{core.ResultKindTrack: true}
 }
 
-func (p *fakeProvider) Search(_ context.Context, query string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (p *fakeProvider) Search(_ context.Context, query string, _ map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	if err := p.fail(); err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (p *fakeProvider) Search(_ context.Context, query string, _ map[domain.Resu
 	}
 	d, s := p.order(index)
 	answer := listOf(index, p.name, s)
-	if p.name == domain.ProviderDeezer {
+	if p.name == core.ProviderDeezer {
 		answer = listOf(index, p.name, d)
 	}
 	answer = append(answer, p.artists...)
@@ -80,14 +80,14 @@ func (p *fakeProvider) callCount() int {
 	return p.calls
 }
 
-type fakeTaps struct{ signals domain.Signals }
+type fakeTaps struct{ signals core.Signals }
 
-func (f fakeTaps) Signals(context.Context) (domain.Signals, error) { return f.signals, nil }
+func (f fakeTaps) Signals(context.Context) (core.Signals, error) { return f.signals, nil }
 
 type noFacts struct{}
 
-func (noFacts) FactsFor(context.Context, []domain.SourceRef) (map[domain.SourceRef]domain.ItemFacts, error) {
-	return map[domain.SourceRef]domain.ItemFacts{}, nil
+func (noFacts) FactsFor(context.Context, []core.SourceRef) (map[core.SourceRef]core.ItemFacts, error) {
+	return map[core.SourceRef]core.ItemFacts{}, nil
 }
 
 type fakeLister struct {
@@ -97,15 +97,15 @@ type fakeLister struct {
 	err     error
 }
 
-func (l *fakeLister) ReleaseListings(_ context.Context, provider domain.Provider, externalID string, _ map[domain.Provider]string) ([]domain.ReleaseListing, bool, error) {
+func (l *fakeLister) ReleaseListings(_ context.Context, provider core.Provider, externalID string, _ map[core.Provider]string) ([]core.ReleaseListing, bool, error) {
 	l.mu.Lock()
 	l.calls++
 	l.mu.Unlock()
 	if l.err != nil {
 		return nil, true, l.err
 	}
-	release := memory.NewResult(domain.ResultKindAlbum, "First Light", memory.WithSource(provider, externalID+"-album", ""))
-	return []domain.ReleaseListing{{Provider: provider, Releases: []domain.SearchResult{release}}}, l.partial, nil
+	release := memory.NewResult(core.ResultKindAlbum, "First Light", memory.WithSource(provider, externalID+"-album", ""))
+	return []core.ReleaseListing{{Provider: provider, Releases: []core.SearchResult{release}}}, l.partial, nil
 }
 
 type captureRig struct {
@@ -115,22 +115,22 @@ type captureRig struct {
 	spotify  *fakeProvider
 	lister   *fakeLister
 	logs     *bytes.Buffer
-	signals  domain.Signals
+	signals  core.Signals
 }
 
 func newCaptureRig(t *testing.T) *captureRig {
 	t.Helper()
 	return &captureRig{
 		t: t, training: &memory.TrainingStore{}, logs: &bytes.Buffer{}, lister: &fakeLister{},
-		deezer:  &fakeProvider{name: domain.ProviderDeezer, order: bothAgree},
-		spotify: &fakeProvider{name: domain.ProviderSpotify, order: bothAgree},
+		deezer:  &fakeProvider{name: core.ProviderDeezer, order: bothAgree},
+		spotify: &fakeProvider{name: core.ProviderSpotify, order: bothAgree},
 	}
 }
 
 func (r *captureRig) addTaps(from, to int) {
 	for i := from; i < to; i++ {
-		r.signals.Taps = append(r.signals.Taps, domain.Tap{
-			SearchID: domain.SearchID(ids.Real().String()), QueryNorm: queryOf(i), Kind: "track",
+		r.signals.Taps = append(r.signals.Taps, core.Tap{
+			SearchID: core.SearchID(ids.Real().String()), QueryNorm: queryOf(i), Kind: "track",
 			Signature: signatureOf(i), At: firstTap.Add(time.Duration(i) * time.Minute),
 		})
 	}
@@ -138,9 +138,9 @@ func (r *captureRig) addTaps(from, to int) {
 
 func (r *captureRig) addRefusals(from, to int) {
 	for i := from; i < to; i++ {
-		r.signals.Refusals = append(r.signals.Refusals, domain.Refusal{
-			SearchID: domain.SearchID(ids.Real().String()), QueryNorm: queryOf(i),
-			Signature: domain.ResultSignature(wrongResult(i, domain.ProviderDeezer)), At: firstTap.Add(time.Duration(i) * time.Minute),
+		r.signals.Refusals = append(r.signals.Refusals, core.Refusal{
+			SearchID: core.SearchID(ids.Real().String()), QueryNorm: queryOf(i),
+			Signature: core.ResultSignature(wrongResult(i, core.ProviderDeezer)), At: firstTap.Add(time.Duration(i) * time.Minute),
 		})
 	}
 }
@@ -160,7 +160,7 @@ func (r *captureRig) run() {
 	}
 }
 
-func (r *captureRig) stored() []domain.TrainingRecord {
+func (r *captureRig) stored() []core.TrainingRecord {
 	r.t.Helper()
 	records, err := r.training.Records(r.t.Context())
 	if err != nil {
@@ -185,11 +185,11 @@ func TestCollector_StoresEachNewTapAndRefusalWithItsRawAnswersAndPrecomputedRele
 		if err != nil {
 			t.Fatalf("a record holds no answers: %v", err)
 		}
-		want := domain.RelevanceOf(queryOf(index), rec.Providers)
+		want := core.RelevanceOf(queryOf(index), rec.Providers)
 		if len(rec.Relevance) == 0 || len(rec.Relevance) != len(want) {
 			t.Errorf("relevance of record %d = %v, want %v", index, rec.Relevance, want)
 		}
-		if rec.Group == "" || strings.Contains(rec.Group, privateWord) || rec.Group != domain.GroupOf(rec.Providers) {
+		if rec.Group == "" || strings.Contains(rec.Group, privateWord) || rec.Group != core.GroupOf(rec.Providers) {
 			t.Errorf("group %q of record %d, want the opaque fingerprint of its answers", rec.Group, index)
 		}
 	}
@@ -218,7 +218,7 @@ func TestCollector_ASearchIsAskedOncePerQueryNotOncePerTap(t *testing.T) {
 	r := newCaptureRig(t)
 	r.addTaps(0, 1)
 	again := r.signals.Taps[0]
-	again.SearchID = domain.SearchID(ids.Real().String())
+	again.SearchID = core.SearchID(ids.Real().String())
 	r.signals.Taps = append(r.signals.Taps, again)
 
 	r.run()
@@ -274,14 +274,14 @@ func TestCollector_AQueryTheLaneHasNoRoomForIsSkippedWholeAndCapturedByALaterRun
 
 func TestCollector_AClosedLaneDuringThePageLoopStopsItAtTheFirstRefusal(t *testing.T) {
 	r := newCaptureRig(t)
-	first := memory.NewResult(domain.ResultKindArtist, "Ada Artist", memory.WithSource(domain.ProviderDeezer, "ada-1", ""))
-	second := memory.NewResult(domain.ResultKindArtist, "Bo Artist", memory.WithSource(domain.ProviderDeezer, "bo-2", ""))
-	third := memory.NewResult(domain.ResultKindArtist, "Cy Artist", memory.WithSource(domain.ProviderDeezer, "cy-3", ""))
-	r.deezer.artists = []domain.SearchResult{first, second, third}
-	for i, artist := range []domain.SearchResult{first, second, third} {
-		r.signals.Taps = append(r.signals.Taps, domain.Tap{
-			SearchID: domain.SearchID(ids.Real().String()), QueryNorm: queryOf(i), Kind: "artist",
-			Signature: domain.ResultSignature(artist), At: firstTap.Add(time.Duration(i) * time.Minute),
+	first := memory.NewResult(core.ResultKindArtist, "Ada Artist", memory.WithSource(core.ProviderDeezer, "ada-1", ""))
+	second := memory.NewResult(core.ResultKindArtist, "Bo Artist", memory.WithSource(core.ProviderDeezer, "bo-2", ""))
+	third := memory.NewResult(core.ResultKindArtist, "Cy Artist", memory.WithSource(core.ProviderDeezer, "cy-3", ""))
+	r.deezer.artists = []core.SearchResult{first, second, third}
+	for i, artist := range []core.SearchResult{first, second, third} {
+		r.signals.Taps = append(r.signals.Taps, core.Tap{
+			SearchID: core.SearchID(ids.Real().String()), QueryNorm: queryOf(i), Kind: "artist",
+			Signature: core.ResultSignature(artist), At: firstTap.Add(time.Duration(i) * time.Minute),
 		})
 	}
 	r.lister.err = fmt.Errorf("deezer: %w", errClosed)
@@ -310,11 +310,11 @@ func TestCollector_TheSummaryCountsTapsThatCanNoLongerBeCaptured(t *testing.T) {
 
 func TestCollector_ATappedArtistGetsItsPageCapturedOnceAndAPartialPageIsRetried(t *testing.T) {
 	r := newCaptureRig(t)
-	artist := memory.NewResult(domain.ResultKindArtist, "Ada Artist", memory.WithSource(domain.ProviderDeezer, "ada-1", ""))
-	r.deezer.artists = []domain.SearchResult{artist}
-	r.signals.Taps = []domain.Tap{{
-		SearchID: domain.SearchID(ids.Real().String()), QueryNorm: queryOf(0), Kind: "artist",
-		Signature: domain.ResultSignature(artist), At: firstTap,
+	artist := memory.NewResult(core.ResultKindArtist, "Ada Artist", memory.WithSource(core.ProviderDeezer, "ada-1", ""))
+	r.deezer.artists = []core.SearchResult{artist}
+	r.signals.Taps = []core.Tap{{
+		SearchID: core.SearchID(ids.Real().String()), QueryNorm: queryOf(0), Kind: "artist",
+		Signature: core.ResultSignature(artist), At: firstTap,
 	}}
 	r.lister.partial = true
 

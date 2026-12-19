@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"slices"
 	"testing"
@@ -10,7 +10,7 @@ import (
 type FactsRepoUnderTest interface {
 	ports.FactsReader
 	ports.FactsWriter
-	RowsOf(t *testing.T, ref domain.SourceRef) int
+	RowsOf(t *testing.T, ref core.SourceRef) int
 }
 
 const (
@@ -40,36 +40,36 @@ func FactsRepoContract(t *testing.T, newRepo func(t *testing.T) FactsRepoUnderTe
 	}
 }
 
-func factTrack(provider domain.Provider, id string) domain.SourceRef {
-	return domain.SourceRef{Provider: provider, ExternalID: domain.ProviderExternalID(id), Kind: domain.ResultKindTrack}
+func factTrack(provider core.Provider, id string) core.SourceRef {
+	return core.SourceRef{Provider: provider, ExternalID: core.ProviderExternalID(id), Kind: core.ResultKindTrack}
 }
 
-func factAlbum(provider domain.Provider, id string) domain.SourceRef {
-	return domain.SourceRef{Provider: provider, ExternalID: domain.ProviderExternalID(id), Kind: domain.ResultKindAlbum}
+func factAlbum(provider core.Provider, id string) core.SourceRef {
+	return core.SourceRef{Provider: provider, ExternalID: core.ProviderExternalID(id), Kind: core.ResultKindAlbum}
 }
 
-func observeOrFail(t *testing.T, r FactsRepoUnderTest, observations ...domain.Observation) {
+func observeOrFail(t *testing.T, r FactsRepoUnderTest, observations ...core.Observation) {
 	t.Helper()
 	if err := r.Observe(t.Context(), observations); err != nil {
 		t.Fatalf("Observe: %v", err)
 	}
 }
 
-func factsOf(t *testing.T, r FactsRepoUnderTest, ref domain.SourceRef) domain.ItemFacts {
+func factsOf(t *testing.T, r FactsRepoUnderTest, ref core.SourceRef) core.ItemFacts {
 	t.Helper()
-	got, err := r.FactsFor(t.Context(), []domain.SourceRef{ref})
+	got, err := r.FactsFor(t.Context(), []core.SourceRef{ref})
 	if err != nil {
 		t.Fatalf("FactsFor: %v", err)
 	}
 	return got[ref]
 }
 
-func listed(ref domain.SourceRef, facts domain.ItemFacts) domain.Observation {
-	return domain.Observation{Ref: ref, Origin: domain.FactOriginListing, Facts: facts}
+func listed(ref core.SourceRef, facts core.ItemFacts) core.Observation {
+	return core.Observation{Ref: ref, Origin: core.FactOriginListing, Facts: facts}
 }
 
-func detailed(ref domain.SourceRef, facts domain.ItemFacts) domain.Observation {
-	return domain.Observation{Ref: ref, Origin: domain.FactOriginDetail, Facts: facts}
+func detailed(ref core.SourceRef, facts core.ItemFacts) core.Observation {
+	return core.Observation{Ref: ref, Origin: core.FactOriginDetail, Facts: facts}
 }
 
 func requireValues(t *testing.T, got, want []string) {
@@ -80,32 +80,32 @@ func requireValues(t *testing.T, got, want []string) {
 }
 
 func contractFactsReadBack(t *testing.T, r FactsRepoUnderTest) {
-	track, album := factTrack(domain.ProviderDeezer, "1"), factAlbum(domain.ProviderDeezer, "2")
+	track, album := factTrack(core.ProviderDeezer, "1"), factAlbum(core.ProviderDeezer, "2")
 	observeOrFail(t, r,
-		listed(track, domain.ItemFacts{ISRCs: []string{" us-rc1-76-07839 "}}),
-		listed(album, domain.ItemFacts{UPCs: []string{factUPC}}))
+		listed(track, core.ItemFacts{ISRCs: []string{" us-rc1-76-07839 "}}),
+		listed(album, core.ItemFacts{UPCs: []string{factUPC}}))
 
 	requireValues(t, factsOf(t, r, track).ISRCs, []string{factISRC})
 	requireValues(t, factsOf(t, r, album).UPCs, []string{factUPC})
 }
 
 func contractFactsUnknownItem(t *testing.T, r FactsRepoUnderTest) {
-	got, err := r.FactsFor(t.Context(), []domain.SourceRef{factTrack(domain.ProviderDeezer, "nobody")})
+	got, err := r.FactsFor(t.Context(), []core.SourceRef{factTrack(core.ProviderDeezer, "nobody")})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("FactsFor = (%v, %v), want an empty answer", got, err)
 	}
 }
 
 func contractFactsSeveralValues(t *testing.T, r FactsRepoUnderTest) {
-	recording := factTrack(domain.ProviderMusicBrainz, "mbid-1")
-	observeOrFail(t, r, detailed(recording, domain.ItemFacts{ISRCs: []string{factThirdISRC, factISRC, factOtherISRC}}))
+	recording := factTrack(core.ProviderMusicBrainz, "mbid-1")
+	observeOrFail(t, r, detailed(recording, core.ItemFacts{ISRCs: []string{factThirdISRC, factISRC, factOtherISRC}}))
 
 	requireValues(t, factsOf(t, r, recording).ISRCs, []string{factThirdISRC, factOtherISRC, factISRC})
 }
 
 func contractFactsProvidersApart(t *testing.T, r FactsRepoUnderTest) {
-	deezer, apple := factTrack(domain.ProviderDeezer, "1"), factTrack(domain.ProviderAppleMusic, "1")
-	observeOrFail(t, r, listed(deezer, domain.ItemFacts{ISRCs: []string{factISRC}}))
+	deezer, apple := factTrack(core.ProviderDeezer, "1"), factTrack(core.ProviderAppleMusic, "1")
+	observeOrFail(t, r, listed(deezer, core.ItemFacts{ISRCs: []string{factISRC}}))
 
 	if got := factsOf(t, r, apple); !got.Empty() {
 		t.Fatalf("apple item read %v from deezer's row", got)
@@ -113,10 +113,10 @@ func contractFactsProvidersApart(t *testing.T, r FactsRepoUnderTest) {
 }
 
 func contractFactsRefuseBadValues(t *testing.T, r FactsRepoUnderTest) {
-	track, album := factTrack(domain.ProviderDeezer, "1"), factAlbum(domain.ProviderDeezer, "2")
+	track, album := factTrack(core.ProviderDeezer, "1"), factAlbum(core.ProviderDeezer, "2")
 	observeOrFail(t, r,
-		listed(track, domain.ItemFacts{ISRCs: []string{"NOT-AN-ISRC", "", "USRC1760783"}}),
-		listed(album, domain.ItemFacts{UPCs: []string{"012345678906", "12345", "01234567890A"}}))
+		listed(track, core.ItemFacts{ISRCs: []string{"NOT-AN-ISRC", "", "USRC1760783"}}),
+		listed(album, core.ItemFacts{UPCs: []string{"012345678906", "12345", "01234567890A"}}))
 
 	if got := factsOf(t, r, track); !got.Empty() {
 		t.Errorf("bad isrcs stored: %v", got)
@@ -130,48 +130,48 @@ func contractFactsRefuseBadValues(t *testing.T, r FactsRepoUnderTest) {
 }
 
 func contractFactsListingCorrection(t *testing.T, r FactsRepoUnderTest) {
-	album := factAlbum(domain.ProviderDeezer, "2")
-	observeOrFail(t, r, listed(album, domain.ItemFacts{UPCs: []string{factUPC}}))
-	observeOrFail(t, r, listed(album, domain.ItemFacts{UPCs: []string{factOtherUPC}}))
+	album := factAlbum(core.ProviderDeezer, "2")
+	observeOrFail(t, r, listed(album, core.ItemFacts{UPCs: []string{factUPC}}))
+	observeOrFail(t, r, listed(album, core.ItemFacts{UPCs: []string{factOtherUPC}}))
 
 	requireValues(t, factsOf(t, r, album).UPCs, []string{factOtherUPC})
 }
 
 func contractFactsRetractedStays(t *testing.T, r FactsRepoUnderTest) {
-	album := factAlbum(domain.ProviderDeezer, "2")
-	observeOrFail(t, r, listed(album, domain.ItemFacts{UPCs: []string{factUPC}}))
-	observeOrFail(t, r, listed(album, domain.ItemFacts{UPCs: []string{factOtherUPC}}))
+	album := factAlbum(core.ProviderDeezer, "2")
+	observeOrFail(t, r, listed(album, core.ItemFacts{UPCs: []string{factUPC}}))
+	observeOrFail(t, r, listed(album, core.ItemFacts{UPCs: []string{factOtherUPC}}))
 
 	if rows := r.RowsOf(t, album); rows != 2 {
 		t.Fatalf("rows = %d after a correction, want the retracted one kept (2)", rows)
 	}
-	observeOrFail(t, r, listed(album, domain.ItemFacts{UPCs: []string{factUPC}}))
+	observeOrFail(t, r, listed(album, core.ItemFacts{UPCs: []string{factUPC}}))
 	requireValues(t, factsOf(t, r, album).UPCs, []string{factUPC})
 }
 
 func contractFactsOriginsApart(t *testing.T, r FactsRepoUnderTest) {
-	recording := factTrack(domain.ProviderMusicBrainz, "mbid-1")
-	observeOrFail(t, r, detailed(recording, domain.ItemFacts{ISRCs: []string{factISRC, factOtherISRC}}))
-	observeOrFail(t, r, listed(recording, domain.ItemFacts{ISRCs: []string{factISRC}}))
+	recording := factTrack(core.ProviderMusicBrainz, "mbid-1")
+	observeOrFail(t, r, detailed(recording, core.ItemFacts{ISRCs: []string{factISRC, factOtherISRC}}))
+	observeOrFail(t, r, listed(recording, core.ItemFacts{ISRCs: []string{factISRC}}))
 
 	requireValues(t, factsOf(t, r, recording).ISRCs, []string{factOtherISRC, factISRC})
 }
 
 func contractFactsEmptyKeepsValues(t *testing.T, r FactsRepoUnderTest) {
-	track := factTrack(domain.ProviderDeezer, "1")
-	observeOrFail(t, r, listed(track, domain.ItemFacts{ISRCs: []string{factISRC}}))
-	observeOrFail(t, r, listed(track, domain.ItemFacts{}))
+	track := factTrack(core.ProviderDeezer, "1")
+	observeOrFail(t, r, listed(track, core.ItemFacts{ISRCs: []string{factISRC}}))
+	observeOrFail(t, r, listed(track, core.ItemFacts{}))
 
 	requireValues(t, factsOf(t, r, track).ISRCs, []string{factISRC})
 }
 
 func contractFactsBatchRead(t *testing.T, r FactsRepoUnderTest) {
-	one, two, none := factTrack(domain.ProviderDeezer, "1"), factTrack(domain.ProviderAppleMusic, "9"), factTrack(domain.ProviderSpotify, "x")
+	one, two, none := factTrack(core.ProviderDeezer, "1"), factTrack(core.ProviderAppleMusic, "9"), factTrack(core.ProviderSpotify, "x")
 	observeOrFail(t, r,
-		listed(one, domain.ItemFacts{ISRCs: []string{factISRC}}),
-		listed(two, domain.ItemFacts{ISRCs: []string{factOtherISRC}}))
+		listed(one, core.ItemFacts{ISRCs: []string{factISRC}}),
+		listed(two, core.ItemFacts{ISRCs: []string{factOtherISRC}}))
 
-	got, err := r.FactsFor(t.Context(), []domain.SourceRef{one, two, none})
+	got, err := r.FactsFor(t.Context(), []core.SourceRef{one, two, none})
 	if err != nil {
 		t.Fatalf("FactsFor: %v", err)
 	}

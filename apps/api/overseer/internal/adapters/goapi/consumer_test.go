@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -51,7 +51,7 @@ func (f *doorFlappingTransport) RoundTrip(req *http.Request) (*http.Response, er
 func TestStreamStatusNeverPairsAStatusWithTheWrongReason(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		transport := doorNewFlappingTransport()
-		c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource(testToken), testClock(), transport.backoff, goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
+		c, err := goapi.NewConsumer("https://api.altune.test", core.StaticTokenSource(testToken), testClock(), transport.backoff, goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
 		if err != nil {
 			t.Fatalf("NewConsumer: %v", err)
 		}
@@ -67,7 +67,7 @@ func TestStreamStatusNeverPairsAStatusWithTheWrongReason(t *testing.T) {
 }
 
 type healthSource interface {
-	Health() (domain.Status, error)
+	Health() (core.Status, error)
 }
 
 func requireStatusReasonPairsHold(t *testing.T, src healthSource, watching func() bool) {
@@ -77,11 +77,11 @@ func requireStatusReasonPairsHold(t *testing.T, src healthSource, watching func(
 	for range 2 {
 		readers.Go(t.Context(), func() {
 			for watching() {
-				status, reason := domain.StreamStatus(src)
-				if status == domain.StatusDown {
+				status, reason := core.StreamStatus(src)
+				if status == core.StatusDown {
 					downs.Add(1)
 				}
-				if (status == domain.StatusUp) != (status.PanelReason(reason) == "") {
+				if (status == core.StatusUp) != (status.PanelReason(reason) == "") {
 					mismatches.Add(1)
 				}
 			}
@@ -105,27 +105,27 @@ func TestErrorMessagesNameTheCorrelationIDOnlyWhenThereIsOne(t *testing.T) {
 	}{
 		{
 			name: "source down with id",
-			err:  &domain.SourceDownError{Op: "GET /health", Err: cause, CorrID: "ab12"},
+			err:  &core.SourceDownError{Op: "GET /health", Err: cause, CorrID: "ab12"},
 			want: "goapi: source down during GET /health: connection refused (corr_id=ab12)",
 		},
 		{
 			name: "source down without id",
-			err:  &domain.SourceDownError{Op: "GET /health", Err: cause},
+			err:  &core.SourceDownError{Op: "GET /health", Err: cause},
 			want: "goapi: source down during GET /health: connection refused",
 		},
 		{
 			name: "api error with id",
-			err:  &domain.APIError{Op: "GET /observe/health", StatusCode: http.StatusBadGateway, Body: "bad gateway", CorrID: "srvecho01"},
+			err:  &core.APIError{Op: "GET /observe/health", StatusCode: http.StatusBadGateway, Body: "bad gateway", CorrID: "srvecho01"},
 			want: "goapi: GET /observe/health: unexpected status 502: bad gateway (corr_id=srvecho01)",
 		},
 		{
 			name: "api error without id",
-			err:  &domain.APIError{Op: "GET /observe/health", StatusCode: http.StatusBadGateway, Body: "bad gateway"},
+			err:  &core.APIError{Op: "GET /observe/health", StatusCode: http.StatusBadGateway, Body: "bad gateway"},
 			want: "goapi: GET /observe/health: unexpected status 502: bad gateway",
 		},
 		{
 			name: "token error",
-			err:  &domain.TokenError{Op: "acquire read-only token", Err: cause},
+			err:  &core.TokenError{Op: "acquire read-only token", Err: cause},
 			want: "goapi: acquire read-only token: connection refused",
 		},
 	}
@@ -145,19 +145,19 @@ func TestClassify(t *testing.T) {
 		want string
 	}{
 		{"nil", nil, ""},
-		{"token acquisition failed", &domain.TokenError{Op: "acquire read-only token", Err: errors.New("refresh token spent")}, "auth"},
-		{"401 after retry", &domain.APIError{Op: "GET /health", StatusCode: http.StatusUnauthorized}, "auth"},
-		{"403", &domain.APIError{Op: "GET /observe/health", StatusCode: http.StatusForbidden}, "auth"},
-		{"429", &domain.APIError{Op: "GET /health", StatusCode: http.StatusTooManyRequests}, "throttled"},
-		{"503", &domain.APIError{Op: "GET /health", StatusCode: http.StatusServiceUnavailable}, "degraded"},
-		{"500", &domain.APIError{Op: "GET /health", StatusCode: http.StatusInternalServerError}, "down"},
-		{"dial error", &domain.SourceDownError{Op: "GET /health", Err: errors.New("dial tcp: connection refused")}, "down"},
-		{"context deadline", &domain.SourceDownError{Op: "GET /health", Err: context.DeadlineExceeded}, "down"},
-		{"unrecognised 404", &domain.APIError{Op: "GET /health", StatusCode: http.StatusNotFound}, ""},
+		{"token acquisition failed", &core.TokenError{Op: "acquire read-only token", Err: errors.New("refresh token spent")}, "auth"},
+		{"401 after retry", &core.APIError{Op: "GET /health", StatusCode: http.StatusUnauthorized}, "auth"},
+		{"403", &core.APIError{Op: "GET /observe/health", StatusCode: http.StatusForbidden}, "auth"},
+		{"429", &core.APIError{Op: "GET /health", StatusCode: http.StatusTooManyRequests}, "throttled"},
+		{"503", &core.APIError{Op: "GET /health", StatusCode: http.StatusServiceUnavailable}, "degraded"},
+		{"500", &core.APIError{Op: "GET /health", StatusCode: http.StatusInternalServerError}, "down"},
+		{"dial error", &core.SourceDownError{Op: "GET /health", Err: errors.New("dial tcp: connection refused")}, "down"},
+		{"context deadline", &core.SourceDownError{Op: "GET /health", Err: context.DeadlineExceeded}, "down"},
+		{"unrecognised 404", &core.APIError{Op: "GET /health", StatusCode: http.StatusNotFound}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := domain.Classify(tc.err); got != tc.want {
+			if got := core.Classify(tc.err); got != tc.want {
 				t.Errorf("Classify(%v) = %q, want %q", tc.err, got, tc.want)
 			}
 		})

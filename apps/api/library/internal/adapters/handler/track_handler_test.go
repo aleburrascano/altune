@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -138,7 +138,7 @@ func TestHandleListTracks_FiltersByTheIdentityKeysOfAnAlbumAndAnArtist(t *testin
 
 func TestHandleListTracks_IdentityKeyLengthCapped(t *testing.T) {
 	router := trackRoutes(memory.NewTrackRepo())
-	overCap := strings.Repeat("a", domain.MaxLibrarySearchLength+1)
+	overCap := strings.Repeat("a", core.MaxLibrarySearchLength+1)
 
 	for _, param := range []string{"album_key", "artist_key"} {
 		rec := request(t, router, http.MethodGet, "/tracks?"+param+"="+overCap, nil)
@@ -513,7 +513,7 @@ func TestHandleSetTrackNumber_NotFound(t *testing.T) {
 func TestHandleSetTrackNumber_ALostVersionRaceEveryTimeAnswersTemporarilyUnavailable(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	track := librarytest.SeedTrack(t, repo, librarytest.UserId(), "Dreams", "Fleetwood Mac", "Rumours")
-	repo.ErrOnUpdate = domain.ErrTrackVersionConflict
+	repo.ErrOnUpdate = core.ErrTrackVersionConflict
 	router := trackRoutes(repo)
 
 	rec := request(t, router, http.MethodPatch, "/tracks/"+track.ID().UUID().String()+"/track-number",
@@ -535,7 +535,7 @@ func TestHandleCreateTrack_RejectsTooManyFeaturedArtists(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	sched := &memory.Scheduler{}
 	router := trackRoutesWith(repo, trackDeps{scheduler: sched})
-	body := handler.CreateTrackRequest{Title: "Posse Cut", Artist: "Everyone", FeaturedArtists: featuredDTOs(service.MaxFeaturedArtistsPerTrack + 1)}
+	body := handler.CreateTrackRequest{Title: "Posse Cut", Artist: "Everyone", FeaturedArtists: featuredDTOs(shell.MaxFeaturedArtistsPerTrack + 1)}
 
 	rec := request(t, router, http.MethodPost, "/tracks", jsonBody(t, body))
 
@@ -551,20 +551,20 @@ func TestHandleCreateTrack_RejectsTooManyFeaturedArtists(t *testing.T) {
 func TestHandleCreateTrack_AcceptsFeaturedArtistsAtCap(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	router := trackRoutesWith(repo, trackDeps{scheduler: &memory.Scheduler{}})
-	body := handler.CreateTrackRequest{Title: "Posse Cut", Artist: "Everyone", FeaturedArtists: featuredDTOs(service.MaxFeaturedArtistsPerTrack)}
+	body := handler.CreateTrackRequest{Title: "Posse Cut", Artist: "Everyone", FeaturedArtists: featuredDTOs(shell.MaxFeaturedArtistsPerTrack)}
 
 	rec := request(t, router, http.MethodPost, "/tracks", jsonBody(t, body))
 
 	assertStatus(t, rec, http.StatusCreated)
 	for _, tr := range repo.Tracks {
-		if got := len(tr.FeaturedArtists()); got != service.MaxFeaturedArtistsPerTrack {
-			t.Errorf("stored %d featured artists, want %d", got, service.MaxFeaturedArtistsPerTrack)
+		if got := len(tr.FeaturedArtists()); got != shell.MaxFeaturedArtistsPerTrack {
+			t.Errorf("stored %d featured artists, want %d", got, shell.MaxFeaturedArtistsPerTrack)
 		}
 	}
 }
 
 func TestHandleCreateTrack_RejectsOversizedFeaturedArtistFields(t *testing.T) {
-	longMBID := domain.MBID(strings.Repeat("a", 37))
+	longMBID := core.MBID(strings.Repeat("a", 37))
 	cases := map[string]handler.FeaturedArtistRequest{
 		"name": {Name: strings.Repeat("n", 301)},
 		"mbid": {Name: "Guest", MBID: &longMBID},
@@ -615,7 +615,7 @@ func TestHandleCreateTrack_AcceptsAlbumAtCap(t *testing.T) {
 func TestHandleCreateTrack_AcceptsFeaturedArtistFieldsAtCap(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	router := trackRoutesWith(repo, trackDeps{scheduler: &memory.Scheduler{}})
-	mbid := domain.MBID("f27ec8db-af05-4f36-916e-3d57f91ecf5e")
+	mbid := core.MBID("f27ec8db-af05-4f36-916e-3d57f91ecf5e")
 	name := strings.Repeat("n", 300)
 	body := handler.CreateTrackRequest{Title: "Song", Artist: "Artist", FeaturedArtists: []handler.FeaturedArtistRequest{{Name: name, MBID: &mbid}}}
 
@@ -676,7 +676,7 @@ func TestHandleCreateTrack_SchedulesTheTrackThatCarriesItsPublicSourceURL(t *tes
 	}
 }
 
-func soundCloudURLOf(repo *memory.TrackRepo, id domain.TrackId) string {
+func soundCloudURLOf(repo *memory.TrackRepo, id core.TrackId) string {
 	for _, track := range repo.Tracks {
 		if track.ID() != id {
 			continue
@@ -844,7 +844,7 @@ func TestCatalogRoutes_OnlyATransientRepositoryErrorAnswersTemporarilyUnavailabl
 		transient bool
 	}{
 		{"a plain repository error answers 500", errors.New("duplicate key value violates unique constraint"), http.StatusInternalServerError, "internal", false},
-		{"a transient repository error answers 503 and is logged", fmt.Errorf("query: %w", domain.ErrDBTransient), http.StatusServiceUnavailable, "catalog.temporarily_unavailable", true},
+		{"a transient repository error answers 503 and is logged", fmt.Errorf("query: %w", core.ErrDBTransient), http.StatusServiceUnavailable, "catalog.temporarily_unavailable", true},
 	}
 	for _, failure := range failures {
 		router := failingRepoRoutes(failure.err)
@@ -884,7 +884,7 @@ func requireTransientLogged(t *testing.T, logs *memory.AuditCapture, op string, 
 	}
 }
 
-func seededStatusRig(t *testing.T, facts *memory.TrackFacts) (*memory.TrackRepo, domain.TrackId, func() (map[string]any, int)) {
+func seededStatusRig(t *testing.T, facts *memory.TrackFacts) (*memory.TrackRepo, core.TrackId, func() (map[string]any, int)) {
 	t.Helper()
 	repo := memory.NewTrackRepo()
 	trackId := librarytest.SeedTrack(t, repo, librarytest.UserId(), "Title", "Artist", "Album").ID()
@@ -904,10 +904,10 @@ func seededStatusRig(t *testing.T, facts *memory.TrackFacts) (*memory.TrackRepo,
 func TestTrackStatus_CarriesTheStoredOutcome(t *testing.T) {
 	facts := memory.NewTrackFacts()
 	_, trackId, get := seededStatusRig(t, facts)
-	facts.Facts[trackId] = domain.AcquisitionFacts{
+	facts.Facts[trackId] = core.AcquisitionFacts{
 		CompletedAt:     time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		ElapsedMs:       9000,
-		StageMs:         map[domain.StageName]int64{domain.StageQueue: 120, domain.StageSearch: 800, domain.StageDownload: 3000},
+		StageMs:         map[core.StageName]int64{core.StageQueue: 120, core.StageSearch: 800, core.StageDownload: 3000},
 		SourceCodec:     "opus",
 		SourceKbps:      160,
 		TargetSeconds:   215,

@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -83,7 +83,7 @@ func (q *OrphanedAudioQueue) AudioUsage(_ context.Context, audioRef string, owne
 		if t.AudioRef() != nil && *t.AudioRef() == audioRef {
 			return ports.AudioReferenced, nil
 		}
-		if t.UserId() == owner && t.DownloadStatus() == domain.AcquisitionPending {
+		if t.UserId() == owner && t.DownloadStatus() == core.AcquisitionPending {
 			acquiring = true
 		}
 	}

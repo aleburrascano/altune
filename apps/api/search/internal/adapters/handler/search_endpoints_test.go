@@ -3,9 +3,9 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/search/searchtest"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/background"
@@ -222,9 +222,9 @@ func TestHandleRecordEvent_RefusesAnEventWithoutEventID(t *testing.T) {
 }
 
 func TestSearchResultToDTO_PrefersStampedSignature(t *testing.T) {
-	preFill := domain.ResultSignature(memory.NewResult(domain.ResultKindArtist, "Nas"))
+	preFill := core.ResultSignature(memory.NewResult(core.ResultKindArtist, "Nas"))
 	sr := memory.NewResult(
-		domain.ResultKindArtist,
+		core.ResultKindArtist,
 		"Nas",
 		memory.WithSubtitle("American rapper"),
 		memory.WithSignature(preFill),
@@ -235,22 +235,22 @@ func TestSearchResultToDTO_PrefersStampedSignature(t *testing.T) {
 	if dto.ResultSignature != preFill {
 		t.Errorf("ResultSignature = %q, want the stamped pre-fill %q", dto.ResultSignature, preFill)
 	}
-	if recomputed := domain.ResultSignature(sr); dto.ResultSignature == recomputed {
+	if recomputed := core.ResultSignature(sr); dto.ResultSignature == recomputed {
 		t.Errorf("wire signature drifted to the post-fill recompute %q", recomputed)
 	}
 }
 
 func TestSearchResultToDTO_ComputesSignatureFallback(t *testing.T) {
-	sr := memory.NewResult(domain.ResultKindTrack, "Hello", memory.WithSubtitle("Adele"))
+	sr := memory.NewResult(core.ResultKindTrack, "Hello", memory.WithSubtitle("Adele"))
 	dto := servedItem(t, sr)
-	if want := domain.ResultSignature(sr); dto.ResultSignature != want {
+	if want := core.ResultSignature(sr); dto.ResultSignature != want {
 		t.Errorf("ResultSignature = %q, want computed fallback %q", dto.ResultSignature, want)
 	}
 }
 
 func TestSearchResultToDTO_ProjectsMetadataIntoExtras(t *testing.T) {
 	sr := memory.NewResult(
-		domain.ResultKindAlbum,
+		core.ResultKindAlbum,
 		"Illmatic",
 		memory.WithSubtitle("Nas"),
 		memory.WithAlbum("Illmatic"),
@@ -262,9 +262,9 @@ func TestSearchResultToDTO_ProjectsMetadataIntoExtras(t *testing.T) {
 		memory.WithTrackCount(10),
 		memory.WithProviderRank(3),
 		memory.WithFanCount(42),
-		memory.WithExtras(domain.Extras{Source: "keep"}),
-		memory.WithSources([]domain.ProviderLink{
-			{Provider: domain.ProviderDeezer, ExternalID: "123", URL: "https://deezer.com/album/123"},
+		memory.WithExtras(core.Extras{Source: "keep"}),
+		memory.WithSources([]core.ProviderLink{
+			{Provider: core.ProviderDeezer, ExternalID: "123", URL: "https://deezer.com/album/123"},
 		}),
 	)
 
@@ -296,7 +296,7 @@ func TestSearchResultToDTO_ProjectsMetadataIntoExtras(t *testing.T) {
 }
 
 func TestSearchResultToDTO_ZeroValuedMetadataOmittedFromExtras(t *testing.T) {
-	sr := memory.NewResult(domain.ResultKindArtist, "Nas")
+	sr := memory.NewResult(core.ResultKindArtist, "Nas")
 
 	dto := servedItem(t, sr)
 
@@ -308,14 +308,14 @@ func TestSearchResultToDTO_ZeroValuedMetadataOmittedFromExtras(t *testing.T) {
 }
 
 type fakeVocabStore struct {
-	entries       []domain.SpellingHintsEntry
+	entries       []core.SpellingHintsEntry
 	err           error
 	capturedLimit int
 }
 
-func (s *fakeVocabStore) Add(context.Context, domain.SpellingHintsEntry) error       { return nil }
-func (s *fakeVocabStore) BulkAdd(context.Context, []domain.SpellingHintsEntry) error { return nil }
-func (s *fakeVocabStore) SuggestByPrefix(_ context.Context, _ string, limit int) ([]domain.SpellingHintsEntry, error) {
+func (s *fakeVocabStore) Add(context.Context, core.SpellingHintsEntry) error       { return nil }
+func (s *fakeVocabStore) BulkAdd(context.Context, []core.SpellingHintsEntry) error { return nil }
+func (s *fakeVocabStore) SuggestByPrefix(_ context.Context, _ string, limit int) ([]core.SpellingHintsEntry, error) {
 	s.capturedLimit = limit
 	if s.err != nil {
 		return nil, s.err
@@ -323,16 +323,16 @@ func (s *fakeVocabStore) SuggestByPrefix(_ context.Context, _ string, limit int)
 	return s.entries, nil
 }
 
-func (s *fakeVocabStore) FindClosest(context.Context, string, int) ([]domain.SpellingHintsEntry, error) {
+func (s *fakeVocabStore) FindClosest(context.Context, string, int) ([]core.SpellingHintsEntry, error) {
 	return nil, nil
 }
 
 type recordingEventStore struct {
-	events []domain.InteractionEvent
+	events []core.InteractionEvent
 	err    error
 }
 
-func (s *recordingEventStore) Append(_ context.Context, e domain.InteractionEvent) error {
+func (s *recordingEventStore) Append(_ context.Context, e core.InteractionEvent) error {
 	if s.err != nil {
 		return s.err
 	}
@@ -341,7 +341,7 @@ func (s *recordingEventStore) Append(_ context.Context, e domain.InteractionEven
 }
 
 func buildSuggestRouter(t *testing.T, vocab *fakeVocabStore) chi.Router {
-	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Suggest: service.NewSuggestService(vocab)}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Suggest: shell.NewSuggestService(vocab)}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -371,8 +371,8 @@ func TestHandleSuggest(t *testing.T) {
 	})
 
 	t.Run("valid query maps vocabulary entries", func(t *testing.T) {
-		vocab := &fakeVocabStore{entries: []domain.SpellingHintsEntry{
-			{Term: "Kendrick Lamar", TermNorm: "kendrick lamar", Kind: domain.VocabKindArtist, Popularity: 99},
+		vocab := &fakeVocabStore{entries: []core.SpellingHintsEntry{
+			{Term: "Kendrick Lamar", TermNorm: "kendrick lamar", Kind: core.VocabKindArtist, Popularity: 99},
 		}}
 		router := buildSuggestRouter(t, vocab)
 		rec := discServe(t, router, http.MethodGet, "/discovery/suggest?q=kend", nil)
@@ -504,7 +504,7 @@ func TestHandleSearch_LimitBoundaries(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			provider := &fakeSearchProvider{name: domain.ProviderDeezer}
+			provider := &fakeSearchProvider{name: core.ProviderDeezer}
 			router := buildDiscoveryRouter(t, provider, &fakeSearchHistoryRepo{}, nil, nil)
 			rec := discServe(t, router, http.MethodGet, c.query, nil)
 			discAssertStatus(t, rec, c.wantStatus)
@@ -527,7 +527,7 @@ func TestHandleSearch_KindsParsing(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			provider := &fakeSearchProvider{name: domain.ProviderDeezer}
+			provider := &fakeSearchProvider{name: core.ProviderDeezer}
 			router := buildDiscoveryRouter(t, provider, &fakeSearchHistoryRepo{}, nil, nil)
 			rec := discServe(t, router, http.MethodGet, c.query, nil)
 			discAssertStatus(t, rec, c.wantStatus)
@@ -536,7 +536,7 @@ func TestHandleSearch_KindsParsing(t *testing.T) {
 }
 
 func TestHandleSearch_UnicodeQueryEchoedDecoded(t *testing.T) {
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer}
+	provider := &fakeSearchProvider{name: core.ProviderDeezer}
 	router := buildDiscoveryRouter(t, provider, &fakeSearchHistoryRepo{}, nil, nil)
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/search?q=Beyonc%C3%A9%20%26%20Jay", nil)
@@ -553,7 +553,7 @@ func TestHandleSearch_UnicodeQueryEchoedDecoded(t *testing.T) {
 }
 
 func TestHandleSearch_SaveHistoryFalseSkipsHistory(t *testing.T) {
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer}
+	provider := &fakeSearchProvider{name: core.ProviderDeezer}
 	historyRepo := &fakeSearchHistoryRepo{}
 	router := buildDiscoveryRouter(t, provider, historyRepo, nil, nil)
 
@@ -566,7 +566,7 @@ func TestHandleSearch_SaveHistoryFalseSkipsHistory(t *testing.T) {
 
 func TestHandleSearch_AllProvidersFailedReturns503(t *testing.T) {
 	ring := captureLogs(t)
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer, err: context.DeadlineExceeded}
+	provider := &fakeSearchProvider{name: core.ProviderDeezer, err: context.DeadlineExceeded}
 	router := buildDiscoveryRouter(t, provider, &fakeSearchHistoryRepo{}, nil, nil)
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/search?q="+url.QueryEscape(secretSearchText), nil)
@@ -580,7 +580,7 @@ func TestHandleSearch_AllProvidersFailedReturns503(t *testing.T) {
 
 func TestHandleSearchHistory_UTCTimestampFormat(t *testing.T) {
 	cest := time.FixedZone("CEST", 2*3600)
-	historyRepo := &fakeSearchHistoryRepo{entries: []*domain.SearchHistoryEntry{{
+	historyRepo := &fakeSearchHistoryRepo{entries: []*core.SearchHistoryEntry{{
 		ID:         ids.NewEntityId(),
 		UserId:     discTestUserId,
 		Query:      "Radiohead",
@@ -699,7 +699,7 @@ func TestHandleRecordEvent_ResultsShownIsClientSubmittable(t *testing.T) {
 	if len(store.events) != 1 {
 		t.Fatalf("stored events = %d, want 1", len(store.events))
 	}
-	if store.events[0].Type != domain.InteractionTypeResultsShown {
+	if store.events[0].Type != core.InteractionTypeResultsShown {
 		t.Errorf("stored type = %v, want results_shown", store.events[0].Type)
 	}
 }
@@ -719,7 +719,7 @@ func TestHandleRecordEvent_SearchFailedIsClientSubmittable(t *testing.T) {
 	if len(store.events) != 1 {
 		t.Fatalf("stored events = %d, want 1", len(store.events))
 	}
-	if store.events[0].Type != domain.InteractionTypeSearchFailed {
+	if store.events[0].Type != core.InteractionTypeSearchFailed {
 		t.Errorf("stored type = %v, want search_failed", store.events[0].Type)
 	}
 	if string(store.events[0].Payload["source"]) != `"suggest"` {
@@ -747,7 +747,7 @@ func TestHandleRecordEvent_SearchDegradedIsClientSubmittable(t *testing.T) {
 	if len(store.events) != 1 {
 		t.Fatalf("stored events = %d, want 1", len(store.events))
 	}
-	if store.events[0].Type != domain.InteractionTypeSearchDegraded {
+	if store.events[0].Type != core.InteractionTypeSearchDegraded {
 		t.Errorf("stored type = %v, want search_degraded", store.events[0].Type)
 	}
 }
@@ -773,7 +773,7 @@ func TestHandleRecordEvent_PlaybackHealthIsClientSubmittable(t *testing.T) {
 	if len(store.events) != 1 {
 		t.Fatalf("stored events = %d, want 1", len(store.events))
 	}
-	if store.events[0].Type != domain.InteractionTypePlaybackHealth {
+	if store.events[0].Type != core.InteractionTypePlaybackHealth {
 		t.Errorf("stored type = %v, want playback_health", store.events[0].Type)
 	}
 }
@@ -799,7 +799,7 @@ func TestHandleRecordEvent_DetailHealthIsClientSubmittable(t *testing.T) {
 	if len(store.events) != 1 {
 		t.Fatalf("stored events = %d, want 1", len(store.events))
 	}
-	if store.events[0].Type != domain.InteractionTypeDetailHealth {
+	if store.events[0].Type != core.InteractionTypeDetailHealth {
 		t.Errorf("stored type = %v, want detail_health", store.events[0].Type)
 	}
 }
@@ -833,12 +833,12 @@ func TestHandleRecordEvent_IgnoresClientQueryNorm(t *testing.T) {
 
 func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 	sr := memory.NewResult(
-		domain.ResultKindAlbum,
+		core.ResultKindAlbum,
 		"DAMN.",
 		memory.WithSubtitle("Kendrick Lamar"),
 		memory.WithImageURL("https://img.example.com/damn.jpg"),
 		memory.WithArtworkSource("deezer"),
-		memory.WithConfidence(domain.ConfidenceHigh),
+		memory.WithConfidence(core.ConfidenceHigh),
 		memory.WithISRCCode("USUM71703085"),
 		memory.WithUPC("00602557618280"),
 		memory.WithReleaseGroupMBID("mbid-1"),
@@ -847,9 +847,9 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 		memory.WithTrackCount(14),
 		memory.WithProviderRank(3),
 		memory.WithFanCount(1_000_000),
-		memory.WithExtras(domain.Extras{Duration: music.KnownTrackLength(180)}),
-		memory.WithSources([]domain.ProviderLink{
-			{Provider: domain.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
+		memory.WithExtras(core.Extras{Duration: music.KnownTrackLength(180)}),
+		memory.WithSources([]core.ProviderLink{
+			{Provider: core.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
 		}),
 	)
 
@@ -884,7 +884,7 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 }
 
 func TestSearchResultToDTO_ZeroTypedFieldsOmitted(t *testing.T) {
-	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "Bare"))
+	dto := servedItem(t, memory.NewResult(core.ResultKindTrack, "Bare"))
 	for _, key := range []string{"isrc", "upc", "mbid", "year", "release_date", "track_count", "rank", "nb_fan"} {
 		if _, ok := wireExtras(t, dto)[key]; ok {
 			t.Errorf("extras[%q] present for a zero-valued field", key)
@@ -893,7 +893,7 @@ func TestSearchResultToDTO_ZeroTypedFieldsOmitted(t *testing.T) {
 }
 
 func TestSearchResultDTO_JSONNeverNullCollections(t *testing.T) {
-	s := string(servedItems(t, memory.NewResult(domain.ResultKindTrack, "Bare"))[0])
+	s := string(servedItems(t, memory.NewResult(core.ResultKindTrack, "Bare"))[0])
 	if !strings.Contains(s, `"sources":[]`) {
 		t.Errorf("sources must serialize as [], got %s", s)
 	}
@@ -902,7 +902,7 @@ func TestSearchResultDTO_JSONNeverNullCollections(t *testing.T) {
 	}
 }
 
-func searchOnlyRouter(t *testing.T, svc *service.SearchService) chi.Router {
+func searchOnlyRouter(t *testing.T, svc *shell.SearchService) chi.Router {
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -913,14 +913,14 @@ func searchOnlyRouter(t *testing.T, svc *service.SearchService) chi.Router {
 func TestSearch_RelatedGroupsReachTheWire(t *testing.T) {
 	bg := memory.NewTracker(t)
 	artist := memory.NewResult(
-		domain.ResultKindArtist,
+		core.ResultKindArtist,
 		"Nas",
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "27"}}),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: "27"}}),
 	)
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: []domain.SearchResult{artist}}
+	provider := &fakeSearchProvider{name: core.ProviderDeezer, results: []core.SearchResult{artist}}
 
 	t.Run("no related groups leaves the key absent", func(t *testing.T) {
-		router := searchOnlyRouter(t, searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now)))
+		router := searchOnlyRouter(t, searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, shell.NewCircuitBreaker(clock.Now)))
 
 		rec := discServe(t, router, http.MethodGet, "/discovery/search?q=nas&save_history=false", nil)
 
@@ -933,8 +933,8 @@ func TestSearch_RelatedGroupsReachTheWire(t *testing.T) {
 	})
 
 	t.Run("an artist's albums come back as a group with its items", func(t *testing.T) {
-		findRelated := searchtest.NewFindRelated(t, searchtest.RelatedArtistAlbums(stubContentProvider{provider: domain.ProviderDeezer}))
-		router := searchOnlyRouter(t, searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Related = findRelated }))
+		findRelated := searchtest.NewFindRelated(t, searchtest.RelatedArtistAlbums(stubContentProvider{provider: core.ProviderDeezer}))
+		router := searchOnlyRouter(t, searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, shell.NewCircuitBreaker(clock.Now), func(c *shell.Collaborators) { c.Related = findRelated }))
 
 		rec := discServe(t, router, http.MethodGet, "/discovery/search?q=nas&save_history=false", nil)
 
@@ -956,12 +956,12 @@ func TestSearch_RelatedGroupsReachTheWire(t *testing.T) {
 
 func TestSearch_OutcomeFollowsTheProviders(t *testing.T) {
 	bg := memory.NewTracker(t)
-	served := &fakeSearchProvider{name: domain.ProviderDeezer, results: []domain.SearchResult{memory.NewResult(
-		domain.ResultKindTrack,
+	served := &fakeSearchProvider{name: core.ProviderDeezer, results: []core.SearchResult{memory.NewResult(
+		core.ResultKindTrack,
 		"Hello",
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "1"}}),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: "1"}}),
 	)}}
-	failing := &fakeSearchProvider{name: domain.ProviderITunes, err: errors.New("upstream down")}
+	failing := &fakeSearchProvider{name: core.ProviderITunes, err: errors.New("upstream down")}
 	cases := []struct {
 		name       string
 		providers  []ports.SearchProvider
@@ -975,7 +975,7 @@ func TestSearch_OutcomeFollowsTheProviders(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			router := searchOnlyRouter(t, searchtest.NewSearchService(t, bg, c.providers, service.NewCircuitBreaker(clock.Now)))
+			router := searchOnlyRouter(t, searchtest.NewSearchService(t, bg, c.providers, shell.NewCircuitBreaker(clock.Now)))
 
 			rec := discServe(t, router, http.MethodGet, "/discovery/search?q=hello&save_history=false", nil)
 
@@ -1032,7 +1032,7 @@ type countingSearchProvider struct {
 	calls atomic.Int32
 }
 
-func (p *countingSearchProvider) Search(ctx context.Context, q string, k map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (p *countingSearchProvider) Search(ctx context.Context, q string, k map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	p.calls.Add(1)
 	return p.fakeSearchProvider.Search(ctx, q, k)
 }
@@ -1043,7 +1043,7 @@ type recordingVocabStore struct {
 	terms []string
 }
 
-func (s *recordingVocabStore) Add(_ context.Context, e domain.SpellingHintsEntry) error {
+func (s *recordingVocabStore) Add(_ context.Context, e core.SpellingHintsEntry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.terms = append(s.terms, e.Term)
@@ -1060,7 +1060,7 @@ func (s *recordingVocabStore) written() []string {
 
 func buildQueryCapRouter(t *testing.T, p ports.SearchProvider, vocab ports.SpellingHintsStore) (chi.Router, *background.Tracker) {
 	bg := memory.NewTracker(t)
-	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = vocab })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, shell.NewCircuitBreaker(clock.Now), func(c *shell.Collaborators) { c.Vocabulary = vocab })
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -1070,14 +1070,14 @@ func buildQueryCapRouter(t *testing.T, p ports.SearchProvider, vocab ports.Spell
 
 func newQueryCapFixture(t *testing.T) (*countingSearchProvider, *recordingVocabStore, chi.Router, *background.Tracker) {
 	p := &countingSearchProvider{fakeSearchProvider: fakeSearchProvider{
-		name: domain.ProviderDeezer,
-		results: []domain.SearchResult{memory.NewResult(
-			domain.ResultKindTrack,
+		name: core.ProviderDeezer,
+		results: []core.SearchResult{memory.NewResult(
+			core.ResultKindTrack,
 			"Song",
 			memory.WithSubtitle("Artist"),
-			memory.WithConfidence(domain.ConfidenceLow),
-			memory.WithSources([]domain.ProviderLink{
-				{Provider: domain.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
+			memory.WithConfidence(core.ConfidenceLow),
+			memory.WithSources([]core.ProviderLink{
+				{Provider: core.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
 			}),
 		)},
 	}}
@@ -1092,8 +1092,8 @@ func wordQuery(n int) string {
 
 func TestHandleSearch_HighTokenQuery_RejectedBeforeFanOutAndVocab(t *testing.T) {
 	p, vocab, router, bg := newQueryCapFixture(t)
-	raw := wordQuery(domain.MaxSearchQueryTokens + 1)
-	if len([]rune(raw)) > domain.MaxSearchQueryRunes {
+	raw := wordQuery(core.MaxSearchQueryTokens + 1)
+	if len([]rune(raw)) > core.MaxSearchQueryRunes {
 		t.Fatalf("fixture must stay under the rune cap to isolate the token cap")
 	}
 
@@ -1111,7 +1111,7 @@ func TestHandleSearch_HighTokenQuery_RejectedBeforeFanOutAndVocab(t *testing.T) 
 
 func TestHandleSearch_QueryAtTokenCap_StillSearchesAndIngests(t *testing.T) {
 	p, vocab, router, bg := newQueryCapFixture(t)
-	raw := wordQuery(domain.MaxSearchQueryTokens)
+	raw := wordQuery(core.MaxSearchQueryTokens)
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/search?q="+url.QueryEscape(raw), nil)
 
@@ -1141,18 +1141,18 @@ func TestHandleSearch_QueryAtTokenCap_StillSearchesAndIngests(t *testing.T) {
 func buildQueryNormRouter(t *testing.T, history *fakeSearchHistoryRepo) chi.Router {
 	bg := memory.NewTracker(t)
 	p := &fakeSearchProvider{
-		name: domain.ProviderDeezer,
-		results: []domain.SearchResult{memory.NewResult(
-			domain.ResultKindTrack,
+		name: core.ProviderDeezer,
+		results: []core.SearchResult{memory.NewResult(
+			core.ResultKindTrack,
 			"Song",
 			memory.WithSubtitle("Artist"),
-			memory.WithConfidence(domain.ConfidenceLow),
-			memory.WithSources([]domain.ProviderLink{
-				{Provider: domain.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
+			memory.WithConfidence(core.ConfidenceLow),
+			memory.WithSources([]core.ProviderLink{
+				{Provider: core.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
 			}),
 		)},
 	}
-	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = history })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, shell.NewCircuitBreaker(clock.Now), func(c *shell.Collaborators) { c.History = history })
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -1195,11 +1195,11 @@ func TestHandleSearch_QueryNorm_MatchesServiceCanonicalValue(t *testing.T) {
 
 func validationRouter(t *testing.T) chi.Router {
 	t.Helper()
-	albumProviders := map[domain.Provider]ports.AlbumContentProvider{
-		domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
+	albumProviders := map[core.Provider]ports.AlbumContentProvider{
+		core.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
 	}
 	return buildDiscoveryRouter(t,
-		&fakeSearchProvider{name: domain.ProviderDeezer}, &fakeSearchHistoryRepo{}, albumProviders, nil)
+		&fakeSearchProvider{name: core.ProviderDeezer}, &fakeSearchHistoryRepo{}, albumProviders, nil)
 }
 
 func TestSearchRejection_MissingQIsDistinctFromUnknownKind(t *testing.T) {
@@ -1260,7 +1260,7 @@ func TestSearchPaging_MalformedValueIsRejectedRatherThanDefaulted(t *testing.T) 
 }
 
 func TestSearch_AllProvidersFailedCarriesCode(t *testing.T) {
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer, err: context.DeadlineExceeded}
+	provider := &fakeSearchProvider{name: core.ProviderDeezer, err: context.DeadlineExceeded}
 	router := buildDiscoveryRouter(t, provider, &fakeSearchHistoryRepo{}, nil, nil)
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/search?q=x", nil)
@@ -1402,7 +1402,7 @@ func TestHandleSuggest_OverlongQ(t *testing.T) {
 const secretSearchText = "very private query 7f3a"
 
 func seededHistoryRepo() *fakeSearchHistoryRepo {
-	return &fakeSearchHistoryRepo{entries: []*domain.SearchHistoryEntry{{
+	return &fakeSearchHistoryRepo{entries: []*core.SearchHistoryEntry{{
 		ID:         ids.NewEntityId(),
 		UserId:     discTestUserId,
 		Query:      secretSearchText,
@@ -1505,50 +1505,50 @@ func TestHandleClearSearchHistory_AuditsFailure(t *testing.T) {
 }
 
 type driftingSearchProvider struct {
-	slates [][]domain.SearchResult
+	slates [][]core.SearchResult
 	calls  int
 }
 
-func (p *driftingSearchProvider) Name() domain.Provider { return domain.ProviderDeezer }
+func (p *driftingSearchProvider) Name() core.Provider { return core.ProviderDeezer }
 
-func (p *driftingSearchProvider) Search(_ context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (p *driftingSearchProvider) Search(_ context.Context, _ string, _ map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	slate := p.slates[min(p.calls, len(p.slates)-1)]
 	p.calls++
 	return slate, nil
 }
 
-func (p *driftingSearchProvider) SupportedKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{domain.ResultKindTrack: true}
+func (p *driftingSearchProvider) SupportedKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{core.ResultKindTrack: true}
 }
 
 type mapResultCache struct {
-	entries map[string][]domain.SearchResult
+	entries map[string][]core.SearchResult
 }
 
-func (c *mapResultCache) Get(_ context.Context, key string) ([]domain.SearchResult, bool) {
+func (c *mapResultCache) Get(_ context.Context, key string) ([]core.SearchResult, bool) {
 	results, hit := c.entries[key]
 	return results, hit
 }
 
-func (c *mapResultCache) Set(_ context.Context, key string, results []domain.SearchResult) {
+func (c *mapResultCache) Set(_ context.Context, key string, results []core.SearchResult) {
 	c.entries[key] = results
 }
 
-func searchSlate(prefix string, n int) []domain.SearchResult {
-	out := make([]domain.SearchResult, n)
+func searchSlate(prefix string, n int) []core.SearchResult {
+	out := make([]core.SearchResult, n)
 	for i := range out {
-		out[i] = domain.NewProviderResult(
-			domain.ResultKindTrack, "Humble", prefix+string(rune('a'+i)), "",
-			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(prefix + string(rune('a'+i)))}, domain.Extras{})
+		out[i] = core.NewProviderResult(
+			core.ResultKindTrack, "Humble", prefix+string(rune('a'+i)), "",
+			core.ProviderLink{Provider: core.ProviderDeezer, ExternalID: core.ProviderExternalID(prefix + string(rune('a'+i)))}, core.Extras{})
 	}
 	return out
 }
 
 func pagingRouter(t *testing.T, provider ports.SearchProvider) chi.Router {
 	bg := memory.NewTracker(t)
-	down := &fakeSearchProvider{name: domain.ProviderITunes, err: context.DeadlineExceeded}
-	searchSvc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider, down}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		cache := &mapResultCache{entries: map[string][]domain.SearchResult{}}
+	down := &fakeSearchProvider{name: core.ProviderITunes, err: context.DeadlineExceeded}
+	searchSvc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider, down}, shell.NewCircuitBreaker(clock.Now), func(c *shell.Collaborators) {
+		cache := &mapResultCache{entries: map[string][]core.SearchResult{}}
 		c.ResultCache, c.HeldSlates = cache, cache
 	})
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc}), clock.Now)
@@ -1569,7 +1569,7 @@ func searchPageOverHTTP(t *testing.T, router chi.Router, path string) handler.Di
 
 func TestHandleSearch_SearchIdKeepsTheNextPageInTheSameRanking(t *testing.T) {
 	router := pagingRouter(t, &driftingSearchProvider{
-		slates: [][]domain.SearchResult{searchSlate("first-", 12), searchSlate("second-", 12)},
+		slates: [][]core.SearchResult{searchSlate("first-", 12), searchSlate("second-", 12)},
 	})
 
 	first := searchPageOverHTTP(t, router, "/discovery/search?q=humble&kinds=track&limit=5")
@@ -1603,7 +1603,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 	cases := []struct {
 		name    string
 		body    map[string]any
-		want    domain.InteractionType
+		want    core.InteractionType
 		payload map[string]any
 	}{
 		{
@@ -1611,7 +1611,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 			body: map[string]any{"type": "user_action", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "library.retry", "outcome": "tapped", "session_id": "s-1",
 			}},
-			want:    domain.InteractionTypeUserAction,
+			want:    core.InteractionTypeUserAction,
 			payload: map[string]any{"action": "library.retry", "outcome": "tapped"},
 		},
 		{
@@ -1621,7 +1621,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 				"status": 503, "correlation_id": "corr-1",
 				"error": strings.Repeat("x", 300), "session_id": "s-1",
 			}},
-			want: domain.InteractionTypeUserAction,
+			want: core.InteractionTypeUserAction,
 			payload: map[string]any{
 				"action": "search.detail.save", "outcome": "failed", "track_id": "t-1",
 				"correlation_id": "corr-1", "error": strings.Repeat("x", 300),
@@ -1632,7 +1632,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 			body: map[string]any{"type": "user_action", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "search.detail.save", "outcome": "tapped", "session_id": "s-1",
 			}},
-			want:    domain.InteractionTypeUserAction,
+			want:    core.InteractionTypeUserAction,
 			payload: map[string]any{"action": "search.detail.save", "outcome": "tapped"},
 		},
 		{
@@ -1640,7 +1640,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 			body: map[string]any{"type": "download_ui", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "retry_tapped", "session_id": "s-1",
 			}},
-			want:    domain.InteractionTypeAcquisitionUi,
+			want:    core.InteractionTypeAcquisitionUi,
 			payload: map[string]any{"action": "retry_tapped"},
 		},
 		{
@@ -1649,7 +1649,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 				"surface": "alert.delete_track", "message": "could not delete",
 				"track_id": "t-2", "session_id": "s-1",
 			}},
-			want:    domain.InteractionTypeFailureShown,
+			want:    core.InteractionTypeFailureShown,
 			payload: map[string]any{"surface": "alert.delete_track", "message": "could not delete", "track_id": "t-2"},
 		},
 		{
@@ -1661,7 +1661,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 					"surface": "banner.track_status", "message": "ünicode 山 🎵", "session_id": "s-1",
 				},
 			},
-			want:    domain.InteractionTypeFailureShown,
+			want:    core.InteractionTypeFailureShown,
 			payload: map[string]any{"surface": "banner.track_status", "message": "ünicode 山 🎵"},
 		},
 	}
@@ -1716,9 +1716,9 @@ func TestHandleRecordEvent_NearMissUserTelemetryTypesAreRejected(t *testing.T) {
 
 func TestHandleSearch_CacheHitReflectsTheResultCache(t *testing.T) {
 	bg := memory.NewTracker(t)
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: searchSlate("c-", 3)}
-	searchSvc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.ResultCache = &mapResultCache{entries: map[string][]domain.SearchResult{}}
+	provider := &fakeSearchProvider{name: core.ProviderDeezer, results: searchSlate("c-", 3)}
+	searchSvc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, shell.NewCircuitBreaker(clock.Now), func(c *shell.Collaborators) {
+		c.ResultCache = &mapResultCache{entries: map[string][]core.SearchResult{}}
 	})
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc}), clock.Now)
 	router := chi.NewRouter()
@@ -1807,7 +1807,7 @@ func TestHandleRecordEvent_ClientEventSkippedWhenStoreFails(t *testing.T) {
 type recordedArtist struct {
 	key   ports.UnreleasedArtistKey
 	name  string
-	known map[domain.Provider]string
+	known map[core.Provider]string
 }
 
 type recordingUnreleasedStore struct {
@@ -1816,20 +1816,20 @@ type recordingUnreleasedStore struct {
 	artists []recordedArtist
 }
 
-func (s *recordingUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, known map[domain.Provider]string) error {
+func (s *recordingUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, known map[core.Provider]string) error {
 	s.mu.Lock()
 	s.artists = append(s.artists, recordedArtist{key: key, name: name, known: known})
 	s.mu.Unlock()
 	return errtest.Surface(s.UnreleasedStore.Record(ctx, key, name, known))
 }
 
-func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []domain.SearchResult) *httptest.ResponseRecorder {
+func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []core.SearchResult) *httptest.ResponseRecorder {
 	t.Helper()
 	bg := memory.NewTracker(t)
 	var jobs background.Tracker
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{}, searchtest.UnreleasedStored(store), searchtest.UnreleasedLifecycle(t.Context(), &jobs))))
-	p := &fakeSearchProvider{name: domain.ProviderDeezer, results: results}
-	searchSvc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(shell.NoGenius{}, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{}, searchtest.UnreleasedStored(store), searchtest.UnreleasedLifecycle(t.Context(), &jobs))))
+	p := &fakeSearchProvider{name: core.ProviderDeezer, results: results}
+	searchSvc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, shell.NewCircuitBreaker(clock.Now))
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc, Unreleased: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -1841,8 +1841,8 @@ func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []domain.
 
 func TestSearchWarmsUnreleased_TopThreeArtistsAreRecorded(t *testing.T) {
 	store := &recordingUnreleasedStore{UnreleasedStore: &memory.UnreleasedStore{}}
-	results := []domain.SearchResult{
-		lowConfidenceDeezer(domain.ResultKindArtist, "One", "1"), lowConfidenceDeezer(domain.ResultKindArtist, "Two", "2"), lowConfidenceDeezer(domain.ResultKindArtist, "Three", "3"), lowConfidenceDeezer(domain.ResultKindArtist, "Four", "4"),
+	results := []core.SearchResult{
+		lowConfidenceDeezer(core.ResultKindArtist, "One", "1"), lowConfidenceDeezer(core.ResultKindArtist, "Two", "2"), lowConfidenceDeezer(core.ResultKindArtist, "Three", "3"), lowConfidenceDeezer(core.ResultKindArtist, "Four", "4"),
 	}
 
 	rec := searchAsWarmUp(t, store, results)
@@ -1852,14 +1852,14 @@ func TestSearchWarmsUnreleased_TopThreeArtistsAreRecorded(t *testing.T) {
 		t.Fatalf("recorded %d artists, want 3: %+v", len(store.artists), store.artists)
 	}
 	got := store.artists[0]
-	want := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "1"}
-	if got.key != want || got.name != "One" || got.known[domain.ProviderDeezer] != "1" {
+	want := ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "1"}
+	if got.key != want || got.name != "One" || got.known[core.ProviderDeezer] != "1" {
 		t.Errorf("first record = %+v, want deezer:1 One with its known id", got)
 	}
 }
 
 func TestSearchWarmsUnreleased_FailingStoreLeavesTheResponseUnchanged(t *testing.T) {
-	results := []domain.SearchResult{lowConfidenceDeezer(domain.ResultKindArtist, "One", "1")}
+	results := []core.SearchResult{lowConfidenceDeezer(core.ResultKindArtist, "One", "1")}
 	healthy := searchAsWarmUp(t, &memory.UnreleasedStore{}, results)
 	failing := searchAsWarmUp(t, &memory.UnreleasedStore{RecordErr: errors.New("db down")}, results)
 
@@ -1877,35 +1877,35 @@ func TestSearchWarmsUnreleased_FailingStoreLeavesTheResponseUnchanged(t *testing
 }
 
 type stubContentProvider struct {
-	provider domain.Provider
+	provider core.Provider
 	down     bool
 }
 
-func (p stubContentProvider) answer(kind domain.ResultKind, id string) ([]domain.SearchResult, error) {
+func (p stubContentProvider) answer(kind core.ResultKind, id string) ([]core.SearchResult, error) {
 	if p.down {
 		return nil, errors.New("upstream unavailable")
 	}
-	return []domain.SearchResult{memory.NewResult(
+	return []core.SearchResult{memory.NewResult(
 		kind,
 		"Real Song",
 		memory.WithSubtitle("Artist"),
-		memory.WithSources([]domain.ProviderLink{{Provider: p.provider, ExternalID: domain.ProviderExternalID(id)}}),
-		memory.WithExtras(domain.Extras{}),
+		memory.WithSources([]core.ProviderLink{{Provider: p.provider, ExternalID: core.ProviderExternalID(id)}}),
+		memory.WithExtras(core.Extras{}),
 	)}, nil
 }
 
-func (p stubContentProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
-	return p.answer(domain.ResultKindTrack, id)
+func (p stubContentProvider) GetAlbumTracks(_ context.Context, _ core.Provider, id string) ([]core.SearchResult, error) {
+	return p.answer(core.ResultKindTrack, id)
 }
 
-func (p stubContentProvider) GetArtistTopTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
-	return p.answer(domain.ResultKindTrack, id)
+func (p stubContentProvider) GetArtistTopTracks(_ context.Context, _ core.Provider, id string) ([]core.SearchResult, error) {
+	return p.answer(core.ResultKindTrack, id)
 }
 
-func (p stubContentProvider) GetArtistAlbums(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
-	return p.answer(domain.ResultKindAlbum, id)
+func (p stubContentProvider) GetArtistAlbums(_ context.Context, _ core.Provider, id string) ([]core.SearchResult, error) {
+	return p.answer(core.ResultKindAlbum, id)
 }
 
-func (p stubContentProvider) GetRelatedTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
-	return p.answer(domain.ResultKindTrack, id)
+func (p stubContentProvider) GetRelatedTracks(_ context.Context, _ core.Provider, id string) ([]core.SearchResult, error) {
+	return p.answer(core.ResultKindTrack, id)
 }

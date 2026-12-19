@@ -2,7 +2,7 @@ package memory_test
 
 import (
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"errors"
 	"reflect"
 	"testing"
@@ -16,8 +16,8 @@ func TestFeaturedResolver_ZeroValueResolvesNothing(t *testing.T) {
 }
 
 func TestFeaturedResolver_ReturnsArtistsForExactTitle(t *testing.T) {
-	want := []domain.FeaturedArtist{{Name: "Guest"}}
-	resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{"Song": want}}
+	want := []core.FeaturedArtist{{Name: "Guest"}}
+	resolver := memory.FeaturedResolver{ByTitle: map[string][]core.FeaturedArtist{"Song": want}}
 
 	got, err := resolver.Resolve(t.Context(), "Artist", "Song")
 	if err != nil || !reflect.DeepEqual(got, want) {
@@ -32,7 +32,7 @@ func TestFeaturedResolver_ReturnsArtistsForExactTitle(t *testing.T) {
 func TestFeaturedResolver_ReturnsSetError(t *testing.T) {
 	wantErr := errors.New("provider down")
 	resolver := memory.FeaturedResolver{
-		ByTitle: map[string][]domain.FeaturedArtist{"Song": {{Name: "Guest"}}},
+		ByTitle: map[string][]core.FeaturedArtist{"Song": {{Name: "Guest"}}},
 		Err:     wantErr,
 	}
 
@@ -43,10 +43,10 @@ func TestFeaturedResolver_ReturnsSetError(t *testing.T) {
 }
 
 func TestFeaturedResolver_ChangingByTitleChangesNextResult(t *testing.T) {
-	resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{"Song": {{Name: "First"}}}}
+	resolver := memory.FeaturedResolver{ByTitle: map[string][]core.FeaturedArtist{"Song": {{Name: "First"}}}}
 	first, _ := resolver.Resolve(t.Context(), "Artist", "Song")
 
-	resolver.ByTitle["Song"] = []domain.FeaturedArtist{{Name: "Second"}}
+	resolver.ByTitle["Song"] = []core.FeaturedArtist{{Name: "Second"}}
 	second, _ := resolver.Resolve(t.Context(), "Artist", "Song")
 
 	if len(first) == 0 || len(second) == 0 || first[0].Name != "First" || second[0].Name != "Second" {

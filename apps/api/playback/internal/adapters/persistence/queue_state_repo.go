@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -34,7 +34,7 @@ func (e *corruptStoredStateError) Error() string {
 }
 
 func (e *corruptStoredStateError) Is(target error) bool {
-	return target == domain.ErrCorruptStoredState
+	return target == core.ErrCorruptStoredState
 }
 
 type QueueStateDB interface {
@@ -51,11 +51,11 @@ type PostgresQueueStateRepository struct {
 func NewPostgresQueueStateRepository(pool QueueStateDB, metrics ports.QueueStateMetrics, now clock.Func) (*PostgresQueueStateRepository, error) {
 	switch {
 	case pool == nil:
-		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the database: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the database: %w", core.ErrCollaboratorRequired)
 	case metrics == nil:
-		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the metrics: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the metrics: %w", core.ErrCollaboratorRequired)
 	case now == nil:
-		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the clock: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresQueueStateRepository: the clock: %w", core.ErrCollaboratorRequired)
 	}
 	return &PostgresQueueStateRepository{pool: pool, metrics: metrics, now: now}, nil
 }
@@ -79,12 +79,12 @@ func (r *PostgresQueueStateRepository) runOp(ctx context.Context, run func(opCtx
 		if !errors.Is(err, context.DeadlineExceeded) {
 			r.metrics.QueueStateOpFailedTransient()
 		}
-		return fmt.Errorf("%w: %w", domain.ErrQueueStateUnavailable, err)
+		return fmt.Errorf("%w: %w", core.ErrQueueStateUnavailable, err)
 	}
-	return fmt.Errorf("%w: %w", domain.ErrQueueStateStorage, err)
+	return fmt.Errorf("%w: %w", core.ErrQueueStateStorage, err)
 }
 
-func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain.QueueState) error {
+func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *core.QueueState) error {
 	if err := state.Validate(); err != nil {
 		return fmt.Errorf("refuse invalid queue state: %w", err)
 	}
@@ -131,14 +131,14 @@ func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain
 	}
 	if tag.RowsAffected() == 0 {
 		r.metrics.QueueStateStaleWrite()
-		return domain.ErrStaleQueueWrite
+		return core.ErrStaleQueueWrite
 	}
 	return nil
 }
 
 const storedTrackIdMatches = `regexp_replace(lower(q.track_ids[$2::int + 1]), '^urn:uuid:|[{}-]', '', 'g') = replace($5::text, '-', '')`
 
-func (r *PostgresQueueStateRepository) UpdatePosition(ctx context.Context, position *domain.QueuePosition) error {
+func (r *PostgresQueueStateRepository) UpdatePosition(ctx context.Context, position *core.QueuePosition) error {
 	if err := position.Validate(); err != nil {
 		return fmt.Errorf("refuse invalid queue position: %w", err)
 	}
@@ -183,10 +183,10 @@ func (r *PostgresQueueStateRepository) UpdatePosition(ctx context.Context, posit
 		return nil
 	case matched:
 		r.metrics.QueueStateStaleWrite()
-		return domain.ErrStaleQueueWrite
+		return core.ErrStaleQueueWrite
 	default:
 		r.metrics.QueueStateStaleWrite()
-		return domain.ErrQueuePositionMismatch
+		return core.ErrQueuePositionMismatch
 	}
 }
 
@@ -206,7 +206,7 @@ func (a handlingAge) Value() (driver.Value, error) {
 func (r *PostgresQueueStateRepository) GetForUser(
 	ctx context.Context,
 	userId ids.UserId,
-) (*domain.QueueState, error) {
+) (*core.QueueState, error) {
 	var row scannedRow
 	err := r.runOp(ctx, func(opCtx context.Context) error {
 		err := r.pool.QueryRow(opCtx,
@@ -222,14 +222,14 @@ func (r *PostgresQueueStateRepository) GetForUser(
 	})
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, domain.ErrQueueStateNotFound
+		return nil, core.ErrQueueStateNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
 
 	state, err := hydrate(userId, row)
-	if errors.Is(err, domain.ErrCorruptStoredState) {
+	if errors.Is(err, core.ErrCorruptStoredState) {
 		r.metrics.CorruptStoredState()
 	}
 	return state, err
@@ -269,7 +269,7 @@ func (r *PostgresQueueStateRepository) EraseForUsers(ctx context.Context, userId
 		   erased_at = EXCLUDED.erased_at`,
 			owners,
 			int64(tombstoneReapAge.Seconds()),
-			domain.RepeatOff.String(),
+			core.RepeatOff.String(),
 		)
 		if err != nil {
 			return fmt.Errorf("erase queue state: %w", err)
@@ -308,7 +308,7 @@ type PostgresDeletedIdentityRepository struct {
 
 func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB) (*PostgresDeletedIdentityRepository, error) {
 	if pool == nil {
-		return nil, fmt.Errorf("NewPostgresDeletedIdentityRepository: the database: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewPostgresDeletedIdentityRepository: the database: %w", core.ErrCollaboratorRequired)
 	}
 	return &PostgresDeletedIdentityRepository{pool: pool}, nil
 }
@@ -336,11 +336,11 @@ func (r *PostgresDeletedIdentityRepository) ListOwnersWithoutIdentity(ctx contex
 
 	rows, err := r.pool.Query(ctx, ownersWithoutIdentitySQL, after.UUID(), window)
 	if err != nil {
-		return ports.OwnerScanPage{}, database.WrapUnreadable(listOwnersWithoutIdentityOp, domain.ErrIdentityStoreUnavailable, err)
+		return ports.OwnerScanPage{}, database.WrapUnreadable(listOwnersWithoutIdentityOp, core.ErrIdentityStoreUnavailable, err)
 	}
 	owners, err := pgx.CollectRows(rows, pgx.RowToStructByName[queueStateOwner])
 	if err != nil {
-		return ports.OwnerScanPage{}, database.WrapUnreadable(listOwnersWithoutIdentityOp, domain.ErrIdentityStoreUnavailable, err)
+		return ports.OwnerScanPage{}, database.WrapUnreadable(listOwnersWithoutIdentityOp, core.ErrIdentityStoreUnavailable, err)
 	}
 	return ownerPage(owners, after, window), nil
 }
@@ -361,7 +361,7 @@ func ownerPage(owners []queueStateOwner, after ids.UserId, window int) ports.Own
 	return page
 }
 
-func storedSourceId(id domain.SourceID) *string {
+func storedSourceId(id core.SourceID) *string {
 	if id == "" {
 		return nil
 	}
@@ -387,20 +387,20 @@ type scannedRow struct {
 	updatedAt    time.Time
 }
 
-func hydrate(userId ids.UserId, row scannedRow) (*domain.QueueState, error) {
-	rm, err := domain.ParseRepeatMode(row.repeatMode)
+func hydrate(userId ids.UserId, row scannedRow) (*core.QueueState, error) {
+	rm, err := core.ParseRepeatMode(row.repeatMode)
 	if err != nil {
 		return nil, &corruptStoredStateError{cause: err}
 	}
 
-	state, err := domain.RehydrateQueueState(domain.QueueStateInput{
+	state, err := core.RehydrateQueueState(core.QueueStateInput{
 		UserId:       userId,
 		TrackIds:     trackIDsOf(row.trackIds),
 		CurrentIdx:   row.currentIdx,
 		PositionMs:   row.positionMs,
 		Shuffled:     row.shuffled,
 		RepeatMode:   rm,
-		SourceId:     domain.SourceID(sourceIdFromStored(row.sourceId)),
+		SourceId:     core.SourceID(sourceIdFromStored(row.sourceId)),
 		NaturalOrder: trackIDsOf(row.naturalOrder),
 	}, row.updatedAt)
 	if err != nil {
@@ -409,7 +409,7 @@ func hydrate(userId ids.UserId, row scannedRow) (*domain.QueueState, error) {
 	return state, nil
 }
 
-func trackIDStrings(in []domain.TrackID) []string {
+func trackIDStrings(in []core.TrackID) []string {
 	out := make([]string, len(in))
 	for i, id := range in {
 		out[i] = string(id)
@@ -417,13 +417,13 @@ func trackIDStrings(in []domain.TrackID) []string {
 	return out
 }
 
-func trackIDsOf(in []string) []domain.TrackID {
+func trackIDsOf(in []string) []core.TrackID {
 	if in == nil {
 		return nil
 	}
-	out := make([]domain.TrackID, len(in))
+	out := make([]core.TrackID, len(in))
 	for i, id := range in {
-		out[i] = domain.TrackID(id)
+		out[i] = core.TrackID(id)
 	}
 	return out
 }

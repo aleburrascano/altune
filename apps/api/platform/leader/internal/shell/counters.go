@@ -1,0 +1,26 @@
+package shell
+
+import (
+	"altune/api/platform/leader/internal/core"
+	"sync/atomic"
+)
+
+type electionCounters struct {
+	attempts  atomic.Int64
+	wins      atomic.Int64
+	contended atomic.Int64
+	failures  atomic.Int64
+	termEnds  atomic.Int64
+	holdsLost atomic.Int64
+}
+
+func (c *electionCounters) read() core.Counters {
+	return core.Counters{
+		Attempts:  c.attempts.Load(),
+		Wins:      c.wins.Load(),
+		Contended: c.contended.Load(),
+		Failures:  c.failures.Load(),
+		TermEnds:  c.termEnds.Load(),
+		HoldsLost: c.holdsLost.Load(),
+	}
+}

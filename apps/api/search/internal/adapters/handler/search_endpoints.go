@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
@@ -18,11 +18,11 @@ import (
 )
 
 type searchHandler struct {
-	searchSvc       *service.SearchService
-	suggestSvc      *service.SuggestService
-	historySvc      *service.ListSearchHistoryService
-	recordHistory   *service.RecordSearchHistoryService
-	clearHistorySvc *service.ClearSearchHistoryService
+	searchSvc       *shell.SearchService
+	suggestSvc      *shell.SuggestService
+	historySvc      *shell.ListSearchHistoryService
+	recordHistory   *shell.RecordSearchHistoryService
+	clearHistorySvc *shell.ClearSearchHistoryService
 	unreleasedSvc   UnreleasedReader
 	ownership       *ownershipStamp
 	searchLimiter   func(http.Handler) http.Handler
@@ -76,7 +76,7 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	offset, ok := httpserver.QueryInt(w, r, "offset", 0, 0, domain.MaxSearchOffset, apierror.CodeDiscoveryInvalidParam)
+	offset, ok := httpserver.QueryInt(w, r, "offset", 0, 0, core.MaxSearchOffset, apierror.CodeDiscoveryInvalidParam)
 	if !ok {
 		return
 	}
@@ -97,7 +97,7 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query, err := domain.NewPagedSearchQuery(q, kinds, limit, offset)
+	query, err := core.NewPagedSearchQuery(q, kinds, limit, offset)
 	if err != nil {
 		httpserver.HandleServiceError(w, r, invalidParam(err.Error()))
 		return
@@ -120,7 +120,7 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, DiscoverySearchResponse{
 		Query:     q,
 		QueryNorm: result.QueryNorm,
-		SearchID:  domain.SearchID(result.SearchId),
+		SearchID:  core.SearchID(result.SearchId),
 		Results:   results,
 		TopResult: topResult,
 		Sections:  sections,
@@ -145,18 +145,18 @@ const (
 	historyMaxLimit     = 100
 )
 
-func (h *searchHandler) warmUnreleased(ctx context.Context, results []domain.SearchResult) {
-	var artists []service.ArtistToRefresh
+func (h *searchHandler) warmUnreleased(ctx context.Context, results []core.SearchResult) {
+	var artists []shell.ArtistToRefresh
 	for _, res := range results {
-		if res.Kind != domain.ResultKindArtist || len(res.Sources) == 0 {
+		if res.Kind != core.ResultKindArtist || len(res.Sources) == 0 {
 			continue
 		}
-		known := make(map[domain.Provider]string, len(res.Sources))
+		known := make(map[core.Provider]string, len(res.Sources))
 		for _, src := range res.Sources {
 			known[src.Provider] = string(src.ExternalID)
 		}
 		first := res.Sources[0]
-		artists = append(artists, service.ArtistToRefresh{Provider: first.Provider, ExternalID: string(first.ExternalID), Name: res.Title, Known: known})
+		artists = append(artists, shell.ArtistToRefresh{Provider: first.Provider, ExternalID: string(first.ExternalID), Name: res.Title, Known: known})
 		if len(artists) == warmArtistLimit {
 			break
 		}
@@ -178,7 +178,7 @@ func (h *searchHandler) handleSearchHistory(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	items := httpserver.MapSlice(entries, func(e *domain.SearchHistoryEntry) SearchHistoryItemDTO {
+	items := httpserver.MapSlice(entries, func(e *core.SearchHistoryEntry) SearchHistoryItemDTO {
 		return SearchHistoryItemDTO{
 			Query:      e.Query,
 			QueryNorm:  e.QueryNorm,
@@ -209,20 +209,20 @@ func (h *searchHandler) handleClearSearchHistory(w http.ResponseWriter, r *http.
 
 	if err := h.clearHistorySvc.Execute(r.Context(), userId); err != nil {
 		slog.WarnContext(r.Context(), "clear search history failed",
-			"action", service.ClearSearchHistoryAction)
-		httpserver.HandleServiceError(w, r, fmt.Errorf("%s: %w", service.ClearSearchHistoryAction, err))
+			"action", shell.ClearSearchHistoryAction)
+		httpserver.HandleServiceError(w, r, fmt.Errorf("%s: %w", shell.ClearSearchHistoryAction, err))
 		return
 	}
 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func anyProviderAnswered(statuses []domain.ProviderSearchResponse) bool {
+func anyProviderAnswered(statuses []core.ProviderSearchResponse) bool {
 	if len(statuses) == 0 {
 		return true
 	}
 	for _, ps := range statuses {
-		if ps.Status == domain.ProviderStatusOK {
+		if ps.Status == core.ProviderStatusOK {
 			return true
 		}
 	}
@@ -242,29 +242,29 @@ func parseContinuedSearchId(w http.ResponseWriter, r *http.Request) (ids.EntityI
 	return id, true
 }
 
-func parseKinds(csv string) (domain.ResultKindSet, error) {
+func parseKinds(csv string) (core.ResultKindSet, error) {
 	if csv == "" {
-		return domain.AllKinds(), nil
+		return core.AllKinds(), nil
 	}
 	kinds, invalid := parseKindTokens(csv)
 	if len(invalid) > 0 {
 		return nil, fmt.Errorf("invalid kinds: %s", strings.Join(invalid, ", "))
 	}
 	if len(kinds) == 0 {
-		return domain.AllKinds(), nil
+		return core.AllKinds(), nil
 	}
 	return kinds, nil
 }
 
-func parseKindTokens(csv string) (domain.ResultKindSet, []string) {
-	kinds := make(domain.ResultKindSet)
+func parseKindTokens(csv string) (core.ResultKindSet, []string) {
+	kinds := make(core.ResultKindSet)
 	var invalid []string
 	for _, s := range strings.Split(csv, ",") {
 		s = strings.TrimSpace(s)
 		if s == "" {
 			continue
 		}
-		k, err := domain.ParseResultKind(s)
+		k, err := core.ParseResultKind(s)
 		if err != nil {
 			invalid = append(invalid, s)
 			continue

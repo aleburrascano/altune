@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/download/internal/adapters/persistence"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
@@ -17,7 +17,7 @@ func TestPostgresJobNotifier_AJobQueuedBeforeItListensStillWakesIt(t *testing.T)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
 	track := insertFailedTrack(t, pool)
-	if err := queue.Enqueue(t.Context(), track.ID, domain.JobKindReplace, 0); err != nil {
+	if err := queue.Enqueue(t.Context(), track.ID, core.JobKindReplace, 0); err != nil {
 		t.Fatalf("Enqueue = %v", err)
 	}
 

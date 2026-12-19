@@ -2,8 +2,8 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"math"
 )
 
@@ -18,11 +18,11 @@ type queryOutcome struct {
 	withoutRR    []float64
 }
 
-func servedRanker(matcher domain.Matcher, votes domain.Votes) Ranker {
-	return Ranker{Name: "served", Rank: func(perProvider [][]domain.SearchResult, queryNorm string) []domain.SearchResult {
-		return service.RankAsServed(perProvider, queryNorm, service.RankOptions{Matcher: matcher, Votes: votes})
-	}, Stored: func(perProvider [][]domain.SearchResult, relevance domain.Relevance) []domain.SearchResult {
-		return service.RankAsServed(perProvider, "", service.RankOptions{Matcher: matcher, Votes: votes, Relevance: relevance})
+func servedRanker(matcher core.Matcher, votes core.Votes) Ranker {
+	return Ranker{Name: "served", Rank: func(perProvider [][]core.SearchResult, queryNorm string) []core.SearchResult {
+		return shell.RankAsServed(perProvider, queryNorm, shell.RankOptions{Matcher: matcher, Votes: votes})
+	}, Stored: func(perProvider [][]core.SearchResult, relevance core.Relevance) []core.SearchResult {
+		return shell.RankAsServed(perProvider, "", shell.RankOptions{Matcher: matcher, Votes: votes, Relevance: relevance})
 	}}
 }
 
@@ -32,7 +32,7 @@ type pageOutcome struct {
 	falsePages    float64
 }
 
-func queryOutcomes(records []capture.Record, served Ranker, names []string, recordings domain.RecordingIndex) []queryOutcome {
+func queryOutcomes(records []capture.Record, served Ranker, names []string, recordings core.RecordingIndex) []queryOutcome {
 	out := make([]queryOutcome, 0, len(records))
 	counted := map[string]bool{}
 	for _, rec := range records {
@@ -56,7 +56,7 @@ func queryOutcomes(records []capture.Record, served Ranker, names []string, reco
 	return out
 }
 
-func pageOutcomes(pages []capture.Page, model domain.Matcher) []pageOutcome {
+func pageOutcomes(pages []capture.Page, model core.Matcher) []pageOutcome {
 	out := make([]pageOutcome, 0, len(pages))
 	for _, page := range pages {
 		r := evaluateDiscography([]capture.Page{page}, model)

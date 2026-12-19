@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"encoding/json"
 )
@@ -16,6 +16,6 @@ func NewLibrary(tracks ...LedgerTrack) *Library {
 	return &Library{Ledger: NewLedger(tracks...)}
 }
 
-func (*Library) EvidenceAccepted(c domain.Completion) bool {
+func (*Library) EvidenceAccepted(c core.Completion) bool {
 	return c.Evidence != nil && json.Valid(c.Evidence) && c.Confidence >= 0 && c.Confidence <= 1
 }

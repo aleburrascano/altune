@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/database"
 	"altune/api/shared/events"
@@ -22,9 +22,9 @@ type LiveSources struct {
 	PoolStats    func() database.PoolStats
 	Redis        *goredis.Client
 	EventBus     *events.InProcessBus
-	EventTap     *service.EventTap
-	EventFeed    *service.EventFeed
-	AlertMonitor *service.AlertMonitor
+	EventTap     *shell.EventTap
+	EventFeed    *shell.EventFeed
+	AlertMonitor *shell.AlertMonitor
 	Background   *background.Tracker
 }
 
@@ -55,14 +55,14 @@ func poolStats(source func() database.PoolStats) database.PoolStats {
 	return source()
 }
 
-func leaderWire(c domain.LeaderCounters) leaderStats {
+func leaderWire(c core.LeaderCounters) leaderStats {
 	return leaderStats{
 		Attempts: c.Attempts, Wins: c.Wins, Contended: c.Contended,
 		Failures: c.Failures, TermEnds: c.TermEnds, HoldsLost: c.HoldsLost,
 	}
 }
 
-func alertMonitorWire(st service.AlertStatus) alertMonitorStats {
+func alertMonitorWire(st shell.AlertStatus) alertMonitorStats {
 	return alertMonitorStats{
 		LastPass: st.LastPass, LastNotifyOK: st.LastNotifyOK,
 		ConsecutiveFailures: st.ConsecutiveFailures, ContainedPanics: st.ContainedPanics,
@@ -70,7 +70,7 @@ func alertMonitorWire(st service.AlertStatus) alertMonitorStats {
 	}
 }
 
-func latencyWire(snap domain.RequestLatency) latencyStats {
+func latencyWire(snap core.RequestLatency) latencyStats {
 	routes := make(map[string]routeLatencyStats, len(snap.Routes))
 	for route, rl := range snap.Routes {
 		buckets := make([]bucketCountStats, len(rl.Buckets))

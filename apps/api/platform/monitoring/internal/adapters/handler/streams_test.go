@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/correlation"
 	"altune/api/shared/errtest"
@@ -42,7 +42,7 @@ const (
 var observeStreamPaths = []string{"/events/stream", "/logs/stream"}
 
 type streamFixture struct {
-	tap  *service.EventTap
+	tap  *shell.EventTap
 	ring *logging.RingBuffer
 	deps handler.Deps
 }
@@ -50,8 +50,8 @@ type streamFixture struct {
 func newStreamFixture(t *testing.T) streamFixture {
 	t.Helper()
 	ring := logging.CaptureRing(t, "error")
-	tap := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
-	feed := service.NewEventFeed()
+	tap := shell.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	feed := shell.NewEventFeed()
 	ctx, stopFeed := context.WithCancel(t.Context())
 	feed.Start(ctx, tap)
 	t.Cleanup(func() {
@@ -281,10 +281,10 @@ func TestStreamLogs_FrameIsTheRedactedRecordWithItsCorrID(t *testing.T) {
 func TestStreamEvents_AbsentOrIdleFeedIsUnavailable(t *testing.T) {
 	cases := []struct {
 		name string
-		feed *service.EventFeed
+		feed *shell.EventFeed
 	}{
 		{"no feed wired", nil},
-		{"feed never started", service.NewEventFeed()},
+		{"feed never started", shell.NewEventFeed()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -549,8 +549,8 @@ func TestStreams_SubscriberPastTheCeilingGets429(t *testing.T) {
 }
 
 func TestStreams_SubscribeFailureOtherThanTheCeilingIs503(t *testing.T) {
-	tap := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
-	feed := service.NewEventFeed()
+	tap := shell.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	feed := shell.NewEventFeed()
 	feed.Start(t.Context(), tap)
 	feed.Shutdown(timingtest.CleanupContext(t))
 	feed.Start(t.Context(), tap)
@@ -745,7 +745,7 @@ func openStalledStream(t *testing.T, srv *httptest.Server) {
 	}
 }
 
-func stallClients(t *testing.T, tap *service.EventTap) {
+func stallClients(t *testing.T, tap *shell.EventTap) {
 	t.Helper()
 	user := ids.NewUserId(ids.Real())
 	payload := map[string]any{"track_id": strings.Repeat("x", 16<<10)}
@@ -786,10 +786,10 @@ func TestStreams_StalledClientReleasesItsSlotAtTheWriteDeadline(t *testing.T) {
 	}
 }
 
-func stoppableEventsDeps(t *testing.T) (handler.Deps, *service.EventTap, func()) {
+func stoppableEventsDeps(t *testing.T) (handler.Deps, *shell.EventTap, func()) {
 	t.Helper()
-	tap := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
-	feed := service.NewEventFeed()
+	tap := shell.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	feed := shell.NewEventFeed()
 	ctx, cancel := context.WithCancel(t.Context())
 	feed.Start(ctx, tap)
 	stop := func() {

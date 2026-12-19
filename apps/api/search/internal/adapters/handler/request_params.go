@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"fmt"
@@ -33,18 +33,18 @@ func textParam(w http.ResponseWriter, r *http.Request, param string) (string, bo
 
 const maxKnownIDs = 16
 
-func knownIDsParam(r *http.Request) map[domain.Provider]string {
+func knownIDsParam(r *http.Request) map[core.Provider]string {
 	raw := strings.TrimSpace(httpserver.QueryString(r, "ids"))
 	if raw == "" {
 		return nil
 	}
-	known := make(map[domain.Provider]string)
+	known := make(map[core.Provider]string)
 	for i, entry := range strings.Split(raw, ",") {
 		if i == maxKnownIDs {
 			break
 		}
 		provider, id, found := strings.Cut(strings.TrimSpace(entry), ":")
-		pn, err := domain.ParseSearchProvider(provider)
+		pn, err := core.ParseSearchProvider(provider)
 		if found && err == nil && isValidExternalID(id) {
 			known[pn] = id
 		}

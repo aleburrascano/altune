@@ -1,5 +1,5 @@
 package leadertest
 
-import "altune/api/platform/leader/internal/domain"
+import "altune/api/platform/leader/internal/core"
 
-var ErrLeadershipLost = domain.ErrLeadershipLost
+var ErrLeadershipLost = core.ErrLeadershipLost

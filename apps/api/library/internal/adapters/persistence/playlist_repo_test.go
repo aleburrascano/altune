@@ -2,8 +2,8 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -173,7 +173,7 @@ func TestPostgresPlaylistRepo_ListForUser(t *testing.T) {
 		}
 	}
 
-	got, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 10, 0)
+	got, err := repo.ListForUser(ctx, userId, core.PlaylistSortRecent, "", 10, 0)
 	if err != nil {
 		t.Fatalf("ListForUser() error = %v", err)
 	}
@@ -206,11 +206,11 @@ func TestPostgresPlaylistRepo_ListForUserPagesWithoutRepeatingARow(t *testing.T)
 		}
 	}
 
-	first, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 2, 0)
+	first, err := repo.ListForUser(ctx, userId, core.PlaylistSortRecent, "", 2, 0)
 	if err != nil {
 		t.Fatalf("ListForUser(limit=2, offset=0): %v", err)
 	}
-	second, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 2, 2)
+	second, err := repo.ListForUser(ctx, userId, core.PlaylistSortRecent, "", 2, 2)
 	if err != nil {
 		t.Fatalf("ListForUser(limit=2, offset=2): %v", err)
 	}
@@ -311,7 +311,7 @@ func TestPostgresPlaylistRepo_AddAndRemoveTrack(t *testing.T) {
 		t.Errorf("track position = %d, want 0", gotPl.Tracks[0].Position)
 	}
 
-	removed, err := playlistRepo.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID()})
+	removed, err := playlistRepo.RemoveTracks(ctx, userId, pl.ID, []core.TrackId{track.ID()})
 	if err != nil {
 		t.Fatalf("RemoveTracks() error = %v", err)
 	}
@@ -344,7 +344,7 @@ func TestPostgresPlaylistRepo_ReorderTracks(t *testing.T) {
 		t.Fatalf("Create playlist: %v", err)
 	}
 
-	trackIDs := make([]domain.TrackId, 3)
+	trackIDs := make([]core.TrackId, 3)
 	for i := 0; i < 3; i++ {
 		track := librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -357,7 +357,7 @@ func TestPostgresPlaylistRepo_ReorderTracks(t *testing.T) {
 		trackIDs[i] = track.ID()
 	}
 
-	reordered := []domain.PlaylistTrack{
+	reordered := []core.PlaylistTrack{
 		{TrackId: trackIDs[2], Position: 0},
 		{TrackId: trackIDs[1], Position: 1},
 		{TrackId: trackIDs[0], Position: 2},
@@ -391,7 +391,7 @@ func TestPostgresPlaylistRepo_GetByID_NotFound(t *testing.T) {
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 
-	got, _, err := repo.GetByID(ctx, domain.PlaylistIdFromUUID(sharedids.Real()), userId)
+	got, _, err := repo.GetByID(ctx, core.PlaylistIdFromUUID(sharedids.Real()), userId)
 	if err != nil {
 		t.Fatalf("GetByID() error = %v", err)
 	}
@@ -406,7 +406,7 @@ const bulkMembershipSQL = `INSERT INTO playlist_tracks (playlist_id, track_id, p
 	SELECT $2, t.id, t.ord - 1
 	FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, ord)`
 
-func seedFilledPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) (*domain.Playlist, []domain.TrackId) {
+func seedFilledPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) (*core.Playlist, []core.TrackId) {
 	t.Helper()
 	pl := newTestPlaylistForDB(t, userId)
 	cleanupPlaylist(ctx, t, pool, pl.ID, userId)
@@ -454,7 +454,7 @@ func TestPostgresPlaylistRepo_AddTrack_TakesTheLastSlotThenRefuses(t *testing.T)
 
 	err := playlistRepo.AddTrack(ctx, userId, pl.ID, over)
 
-	if !errors.Is(err, domain.ErrPlaylistFull) {
+	if !errors.Is(err, core.ErrPlaylistFull) {
 		t.Fatalf("AddTrack past the cap: err = %v, want catalog.ErrPlaylistFull", err)
 	}
 	assertContiguousOrder(ctx, t, pool, pl.ID, append(ids, last))
@@ -467,11 +467,11 @@ func TestPostgresPlaylistRepo_AddTracks_RefusesTheWholeBatchPastTheCap(t *testin
 	userId := sharedids.NewUserId(sharedids.Real())
 
 	pl, ids := seedFilledPlaylist(ctx, t, pool, userId, playlistTrackCap-1)
-	batch := []domain.TrackId{seedTrackForDB(ctx, t, pool, userId), seedTrackForDB(ctx, t, pool, userId)}
+	batch := []core.TrackId{seedTrackForDB(ctx, t, pool, userId), seedTrackForDB(ctx, t, pool, userId)}
 
 	added, err := playlistRepo.AddTracks(ctx, userId, pl.ID, batch)
 
-	if !errors.Is(err, domain.ErrPlaylistFull) {
+	if !errors.Is(err, core.ErrPlaylistFull) {
 		t.Fatalf("AddTracks past the cap: err = %v, want catalog.ErrPlaylistFull", err)
 	}
 	if len(added) != 0 {
@@ -500,13 +500,13 @@ func TestPostgresPlaylistRepo_OverCapPlaylist_StaysReadableAndStopsGrowing(t *te
 
 	t.Run("refuses a further add", func(t *testing.T) {
 		err := playlistRepo.AddTrack(ctx, userId, pl.ID, seedTrackForDB(ctx, t, pool, userId))
-		if !errors.Is(err, domain.ErrPlaylistFull) {
+		if !errors.Is(err, core.ErrPlaylistFull) {
 			t.Fatalf("AddTrack on an over-cap playlist: err = %v, want catalog.ErrPlaylistFull", err)
 		}
 	})
 
 	t.Run("re-adding tracks it already holds is not refused", func(t *testing.T) {
-		if err := playlistRepo.AddTrack(ctx, userId, pl.ID, ids[1]); !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+		if err := playlistRepo.AddTrack(ctx, userId, pl.ID, ids[1]); !errors.Is(err, core.ErrTrackAlreadyInPlaylist) {
 			t.Errorf("AddTrack(member): err = %v, want catalog.ErrTrackAlreadyInPlaylist", err)
 		}
 		added, err := playlistRepo.AddTracks(ctx, userId, pl.ID, ids[:2])
@@ -543,7 +543,7 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 	}
 	outsider := tracks[2]
 
-	snapshot := func(t *testing.T) []domain.PlaylistTrack {
+	snapshot := func(t *testing.T) []core.PlaylistTrack {
 		t.Helper()
 		got, _, err := playlistRepo.GetWithTracks(ctx, pl.ID, victim)
 		if err != nil || got == nil {
@@ -561,15 +561,15 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 			return playlistRepo.AddTrack(ctx, attacker, pl.ID, outsider)
 		}},
 		{"AddTracks", func() error {
-			_, err := playlistRepo.AddTracks(ctx, attacker, pl.ID, []domain.TrackId{outsider})
+			_, err := playlistRepo.AddTracks(ctx, attacker, pl.ID, []core.TrackId{outsider})
 			return errtest.Surface(err)
 		}},
 		{"RemoveTracks", func() error {
-			_, err := playlistRepo.RemoveTracks(ctx, attacker, pl.ID, []domain.TrackId{tracks[0], tracks[1]})
+			_, err := playlistRepo.RemoveTracks(ctx, attacker, pl.ID, []core.TrackId{tracks[0], tracks[1]})
 			return errtest.Surface(err)
 		}},
 		{"ReorderTracks", func() error {
-			return playlistRepo.ReorderTracks(ctx, attacker, pl.ID, []domain.PlaylistTrack{
+			return playlistRepo.ReorderTracks(ctx, attacker, pl.ID, []core.PlaylistTrack{
 				{TrackId: tracks[1], Position: 0},
 				{TrackId: tracks[0], Position: 1},
 			})
@@ -592,7 +592,7 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 
 func requireNotOwned(t *testing.T, what string, err error) {
 	t.Helper()
-	if !errors.Is(err, domain.ErrPlaylistNotOwned) {
+	if !errors.Is(err, core.ErrPlaylistNotOwned) {
 		t.Fatalf("%s: err = %v, want catalog.ErrPlaylistNotOwned", what, err)
 	}
 }
@@ -654,7 +654,7 @@ func TestPostgresPlaylistRepo_ConcurrentAddsRaceTheLastSlot_OneWins(t *testing.T
 	pl, ids := seedFilledPlaylist(ctx, t, pool, userId, playlistTrackCap-1)
 
 	const callers = 8
-	contenders := make([]domain.TrackId, callers)
+	contenders := make([]core.TrackId, callers)
 	for i := range contenders {
 		contenders[i] = seedTrackForDB(ctx, t, pool, userId)
 	}
@@ -675,7 +675,7 @@ func TestPostgresPlaylistRepo_ConcurrentAddsRaceTheLastSlot_OneWins(t *testing.T
 		switch {
 		case err == nil:
 			wins++
-		case !errors.Is(err, domain.ErrPlaylistFull):
+		case !errors.Is(err, core.ErrPlaylistFull):
 			t.Fatalf("caller %d: err = %v, want nil or catalog.ErrPlaylistFull", i, err)
 		}
 	}
@@ -693,7 +693,7 @@ type rendezvousRepo struct {
 	release chan struct{}
 }
 
-func (r *rendezvousRepo) Holding(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error) {
+func (r *rendezvousRepo) Holding(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId, candidates []core.TrackId) (core.PlaylistHolding, bool, error) {
 	holding, found, err := r.PostgresPlaylistRepository.Holding(ctx, playlistId, userId, candidates)
 	if err != nil {
 		return holding, found, fmt.Errorf("holding: %w", err)
@@ -719,12 +719,12 @@ func TestPlaylistMembershipService_TwoAddsFromTheSameSnapshotAtCapMinusOne_Leave
 		loaded:                     make(chan struct{}, 2),
 		release:                    make(chan struct{}),
 	}
-	svc := service.MustNewPlaylistMembershipService(repo, persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), clock.Now)
+	svc := shell.MustNewPlaylistMembershipService(repo, persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), clock.Now)
 	errs := make([]error, 2)
 	raceCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	wg := timingtest.NewGroup(t)
-	for i, id := range []domain.TrackId{first, second} {
+	for i, id := range []core.TrackId{first, second} {
 		wg.Go(raceCtx, func() {
 			errs[i] = svc.AddTrack(raceCtx, userId, pl.ID, id)
 		})
@@ -744,7 +744,7 @@ func TestPlaylistMembershipService_TwoAddsFromTheSameSnapshotAtCapMinusOne_Leave
 		switch {
 		case err == nil:
 			wins++
-		case !errors.Is(err, domain.ErrPlaylistFull):
+		case !errors.Is(err, core.ErrPlaylistFull):
 			t.Fatalf("add %d: err = %v, want nil or ErrPlaylistFull", i, err)
 		}
 	}
@@ -756,7 +756,7 @@ func TestPlaylistMembershipService_TwoAddsFromTheSameSnapshotAtCapMinusOne_Leave
 	}
 }
 
-func fetchOrder(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId domain.PlaylistId) []uuid.UUID {
+func fetchOrder(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId core.PlaylistId) []uuid.UUID {
 	t.Helper()
 	rows, err := pool.Query(ctx, `SELECT track_id FROM playlist_tracks WHERE playlist_id = $1 ORDER BY position`, playlistId.UUID())
 	if err != nil {
@@ -777,7 +777,7 @@ func fetchOrder(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistI
 	return order
 }
 
-func sameOrder(a []uuid.UUID, b []domain.TrackId) bool {
+func sameOrder(a []uuid.UUID, b []core.TrackId) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -802,7 +802,7 @@ func TestPostgresPlaylistRepo_ReorderTracks_WaitsForPlaylistLock(t *testing.T) {
 		t.Fatalf("take playlist lock: %v", err)
 	}
 
-	reversed := []domain.PlaylistTrack{
+	reversed := []core.PlaylistTrack{
 		{TrackId: ids[2], Position: 0},
 		{TrackId: ids[1], Position: 1},
 		{TrackId: ids[0], Position: 2},
@@ -832,7 +832,7 @@ func TestPostgresPlaylistRepo_ReorderTracks_WaitsForPlaylistLock(t *testing.T) {
 		t.Fatal("ReorderTracks did not finish after the playlist lock was released")
 	}
 
-	want := []domain.TrackId{ids[2], ids[1], ids[0]}
+	want := []core.TrackId{ids[2], ids[1], ids[0]}
 	if got := fetchOrder(ctx, t, pool, pl.ID); !sameOrder(got, want) {
 		t.Fatalf("order after reorder = %v, want %v", got, want)
 	}
@@ -847,13 +847,13 @@ func TestPostgresPlaylistRepo_ConcurrentReorderTracks_Serialize(t *testing.T) {
 	const n = 20
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, n)
 
-	forward := make([]domain.PlaylistTrack, n)
-	reverse := make([]domain.PlaylistTrack, n)
-	forwardOrder := make([]domain.TrackId, n)
-	reverseOrder := make([]domain.TrackId, n)
+	forward := make([]core.PlaylistTrack, n)
+	reverse := make([]core.PlaylistTrack, n)
+	forwardOrder := make([]core.TrackId, n)
+	reverseOrder := make([]core.TrackId, n)
 	for i := 0; i < n; i++ {
-		forward[i] = domain.PlaylistTrack{TrackId: ids[i], Position: i}
-		reverse[i] = domain.PlaylistTrack{TrackId: ids[n-1-i], Position: i}
+		forward[i] = core.PlaylistTrack{TrackId: ids[i], Position: i}
+		reverse[i] = core.PlaylistTrack{TrackId: ids[n-1-i], Position: i}
 		forwardOrder[i] = ids[i]
 		reverseOrder[i] = ids[n-1-i]
 	}
@@ -863,7 +863,7 @@ func TestPostgresPlaylistRepo_ConcurrentReorderTracks_Serialize(t *testing.T) {
 		start := make(chan struct{})
 		wg := timingtest.NewGroup(t)
 		errs := make([]error, 2)
-		for k, tracks := range [][]domain.PlaylistTrack{forward, reverse} {
+		for k, tracks := range [][]core.PlaylistTrack{forward, reverse} {
 			wg.Go(t.Context(), func() {
 				<-start
 				errs[k] = playlistRepo.ReorderTracks(ctx, userId, pl.ID, tracks)
@@ -884,7 +884,7 @@ func TestPostgresPlaylistRepo_ConcurrentReorderTracks_Serialize(t *testing.T) {
 	}
 }
 
-func fetchPositions(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId domain.PlaylistId) []int {
+func fetchPositions(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId core.PlaylistId) []int {
 	t.Helper()
 	rows, err := pool.Query(ctx, `SELECT position FROM playlist_tracks WHERE playlist_id = $1`, playlistId.UUID())
 	if err != nil {
@@ -906,15 +906,15 @@ func fetchPositions(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playl
 	return positions
 }
 
-func positionPlan(ids []domain.TrackId) []domain.PlaylistTrack {
-	plan := make([]domain.PlaylistTrack, len(ids))
+func positionPlan(ids []core.TrackId) []core.PlaylistTrack {
+	plan := make([]core.PlaylistTrack, len(ids))
 	for i, id := range ids {
-		plan[i] = domain.PlaylistTrack{TrackId: id, Position: i}
+		plan[i] = core.PlaylistTrack{TrackId: id, Position: i}
 	}
 	return plan
 }
 
-func assertPositionsAreContiguous(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId domain.PlaylistId, want int) {
+func assertPositionsAreContiguous(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId core.PlaylistId, want int) {
 	t.Helper()
 	positions := fetchPositions(ctx, t, pool, playlistId)
 	if len(positions) != want {
@@ -942,8 +942,8 @@ func TestPostgresPlaylistRepo_ReorderTracks_RefusesAPlanStaleFromARemoveAndAdd(t
 
 	err := repo.ReorderTracks(ctx, userId, pl.ID, plan)
 
-	if !errors.Is(err, domain.ErrPlaylistChangedDuringReorder) {
-		t.Fatalf("ReorderTracks error = %v, want %v", err, domain.ErrPlaylistChangedDuringReorder)
+	if !errors.Is(err, core.ErrPlaylistChangedDuringReorder) {
+		t.Fatalf("ReorderTracks error = %v, want %v", err, core.ErrPlaylistChangedDuringReorder)
 	}
 	assertPositionsAreContiguous(ctx, t, pool, pl.ID, 3)
 }
@@ -962,8 +962,8 @@ func TestPostgresPlaylistRepo_ReorderTracks_RefusesAPlanStaleFromARemove(t *test
 
 	err := repo.ReorderTracks(ctx, userId, pl.ID, plan)
 
-	if !errors.Is(err, domain.ErrPlaylistChangedDuringReorder) {
-		t.Fatalf("ReorderTracks error = %v, want %v", err, domain.ErrPlaylistChangedDuringReorder)
+	if !errors.Is(err, core.ErrPlaylistChangedDuringReorder) {
+		t.Fatalf("ReorderTracks error = %v, want %v", err, core.ErrPlaylistChangedDuringReorder)
 	}
 	assertPositionsAreContiguous(ctx, t, pool, pl.ID, 2)
 }
@@ -994,7 +994,7 @@ func TestPostgresPlaylistRepo_ReorderTracks_AcceptsAPlanForAnOverCapPlaylist(t *
 	}
 }
 
-func addTrackToPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, playlistId domain.PlaylistId) {
+func addTrackToPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, playlistId core.PlaylistId) {
 	t.Helper()
 	tr := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(ctx, t, pool, tr.ID(), userId)
@@ -1025,7 +1025,7 @@ func TestPostgresPlaylistRepo_AddsRefuseAVanishedTrack(t *testing.T) {
 	}{
 		{"AddTrack", func() error { return repo.AddTrack(ctx, userId, pl.ID, vanished) }},
 		{"AddTracks", func() error {
-			_, err := repo.AddTracks(ctx, userId, pl.ID, []domain.TrackId{vanished})
+			_, err := repo.AddTracks(ctx, userId, pl.ID, []core.TrackId{vanished})
 			return errtest.Surface(err)
 		}},
 	}
@@ -1033,14 +1033,14 @@ func TestPostgresPlaylistRepo_AddsRefuseAVanishedTrack(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.add()
 
-			if !errors.Is(err, domain.ErrTrackMissing) {
-				t.Fatalf("error = %v, want %v", err, domain.ErrTrackMissing)
+			if !errors.Is(err, core.ErrTrackMissing) {
+				t.Fatalf("error = %v, want %v", err, core.ErrTrackMissing)
 			}
 		})
 	}
 }
 
-func vanishedTrackId(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) domain.TrackId {
+func vanishedTrackId(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) core.TrackId {
 	t.Helper()
 	tr := librarytest.Track(t, librarytest.WithUser(userId))
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, tr); err != nil {
@@ -1071,8 +1071,8 @@ func TestPostgresPlaylistRepo_Update_RefusesAVanishedPlaylist(t *testing.T) {
 	renamed.Name = "Renamed"
 	err := repo.Update(ctx, &renamed)
 
-	if !errors.Is(err, domain.ErrPlaylistNotOwned) {
-		t.Fatalf("Update error = %v, want %v", err, domain.ErrPlaylistNotOwned)
+	if !errors.Is(err, core.ErrPlaylistNotOwned) {
+		t.Fatalf("Update error = %v, want %v", err, core.ErrPlaylistNotOwned)
 	}
 	got, _, err := repo.GetByID(ctx, pl.ID, userId)
 	if err != nil {
@@ -1101,8 +1101,8 @@ func TestPostgresPlaylistRepo_Update_RefusesAnotherUsersPlaylist(t *testing.T) {
 	stolen.Name = "Renamed"
 	err := repo.Update(ctx, &stolen)
 
-	if !errors.Is(err, domain.ErrPlaylistNotOwned) {
-		t.Fatalf("Update error = %v, want %v", err, domain.ErrPlaylistNotOwned)
+	if !errors.Is(err, core.ErrPlaylistNotOwned) {
+		t.Fatalf("Update error = %v, want %v", err, core.ErrPlaylistNotOwned)
 	}
 	got, _, err := repo.GetByID(ctx, pl.ID, owner)
 	if err != nil {
@@ -1188,7 +1188,7 @@ func rowCountingPool(t *testing.T) (*pgxpool.Pool, *rowCounter) {
 	return dbtest.TracedPool(t, counter), counter
 }
 
-func assertContiguousOrder(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId domain.PlaylistId, want []domain.TrackId) {
+func assertContiguousOrder(ctx context.Context, t *testing.T, pool *pgxpool.Pool, playlistId core.PlaylistId, want []core.TrackId) {
 	t.Helper()
 	if got := fetchOrder(ctx, t, pool, playlistId); !sameOrder(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
@@ -1201,12 +1201,12 @@ func assertContiguousOrder(ctx context.Context, t *testing.T, pool *pgxpool.Pool
 	}
 }
 
-func without(ids []domain.TrackId, drop ...domain.TrackId) []domain.TrackId {
-	skip := make(map[domain.TrackId]bool, len(drop))
+func without(ids []core.TrackId, drop ...core.TrackId) []core.TrackId {
+	skip := make(map[core.TrackId]bool, len(drop))
 	for _, id := range drop {
 		skip[id] = true
 	}
-	out := make([]domain.TrackId, 0, len(ids))
+	out := make([]core.TrackId, 0, len(ids))
 	for _, id := range ids {
 		if !skip[id] {
 			out = append(out, id)
@@ -1223,11 +1223,11 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 
 	const n = 40
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, n)
-	svc := service.MustNewPlaylistMembershipService(persistence.NewPostgresPlaylistRepository(countedPool, librarytest.DiscardDBCallMetrics()), persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), clock.Now)
+	svc := shell.MustNewPlaylistMembershipService(persistence.NewPostgresPlaylistRepository(countedPool, librarytest.DiscardDBCallMetrics()), persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), clock.Now)
 	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 
 	parent := t
-	newTrack := func(t *testing.T) domain.TrackId {
+	newTrack := func(t *testing.T) core.TrackId {
 		t.Helper()
 		tr := librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(ctx, parent, pool, tr.ID(), userId)
@@ -1236,7 +1236,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		}
 		return tr.ID()
 	}
-	order := append([]domain.TrackId(nil), ids...)
+	order := append([]core.TrackId(nil), ids...)
 
 	t.Run("AddTrack reads no track list and writes one row", func(t *testing.T) {
 		fresh := newTrack(t)
@@ -1250,7 +1250,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 	t.Run("AddTrack of a member reads no track list and writes nothing", func(t *testing.T) {
 		counter.reset()
 		err := svc.AddTrack(ctx, userId, pl.ID, order[3])
-		if !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+		if !errors.Is(err, core.ErrTrackAlreadyInPlaylist) {
 			t.Fatalf("AddTrack(duplicate) err = %v, want ErrTrackAlreadyInPlaylist", err)
 		}
 		counter.requireCost(t, "duplicate AddTrack", len(order), 1, 0)
@@ -1261,7 +1261,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		last := len(order) - 1
 		first, second := order[last-6], order[last-2]
 		counter.reset()
-		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{second, first, librarytest.NewTrackId(), second})
+		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []core.TrackId{second, first, librarytest.NewTrackId(), second})
 		requireNoError(t, "RemoveTracks", err)
 		if removed != 2 {
 			t.Fatalf("removed = %d, want 2", removed)
@@ -1272,7 +1272,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 	})
 
 	t.Run("Reorder rewrites only the moved rows", func(t *testing.T) {
-		reordered := append([]domain.TrackId(nil), order...)
+		reordered := append([]core.TrackId(nil), order...)
 		reordered[5], reordered[6] = reordered[6], reordered[5]
 		counter.reset()
 		requireNoError(t, "Reorder", svc.Reorder(ctx, userId, pl.ID, reordered))
@@ -1287,7 +1287,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 	t.Run("AddTracks reads no track list and appends only new tracks", func(t *testing.T) {
 		a, b := newTrack(t), newTrack(t)
 		counter.reset()
-		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{a, order[0], a, b})
+		added, err := svc.AddTracks(ctx, userId, pl.ID, []core.TrackId{a, order[0], a, b})
 		requireNoError(t, "AddTracks", err)
 		if added != 2 {
 			t.Fatalf("added = %d, want 2", added)
@@ -1329,14 +1329,14 @@ func TestPostgresPlaylistRepo_ConcurrentDuplicateAddTrack_OneWins(t *testing.T) 
 		switch {
 		case err == nil:
 			wins++
-		case !errors.Is(err, domain.ErrTrackAlreadyInPlaylist):
+		case !errors.Is(err, core.ErrTrackAlreadyInPlaylist):
 			t.Fatalf("caller %d: err = %v, want nil or ErrTrackAlreadyInPlaylist", i, err)
 		}
 	}
 	if wins != 1 {
 		t.Fatalf("%d callers added the track, want exactly 1", wins)
 	}
-	assertContiguousOrder(ctx, t, pool, pl.ID, []domain.TrackId{ids[0], tr.ID()})
+	assertContiguousOrder(ctx, t, pool, pl.ID, []core.TrackId{ids[0], tr.ID()})
 }
 
 func TestPostgresPlaylistRepo_RemoveTracks_KeepsOrderAcrossGaps(t *testing.T) {
@@ -1353,14 +1353,14 @@ func TestPostgresPlaylistRepo_RemoveTracks_KeepsOrderAcrossGaps(t *testing.T) {
 		t.Fatalf("punch gaps: %v", err)
 	}
 
-	removed, err := playlistRepo.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{ids[5], ids[2], ids[1], ids[5]})
+	removed, err := playlistRepo.RemoveTracks(ctx, userId, pl.ID, []core.TrackId{ids[5], ids[2], ids[1], ids[5]})
 	if err != nil {
 		t.Fatalf("RemoveTracks: %v", err)
 	}
-	if want := []domain.TrackId{ids[5], ids[2]}; !reflect.DeepEqual(removed, want) {
+	if want := []core.TrackId{ids[5], ids[2]}; !reflect.DeepEqual(removed, want) {
 		t.Fatalf("removed = %v, want %v", removed, want)
 	}
-	want := []domain.TrackId{ids[0], ids[3], ids[6], ids[7]}
+	want := []core.TrackId{ids[0], ids[3], ids[6], ids[7]}
 	if got := fetchOrder(ctx, t, pool, pl.ID); !sameOrder(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
@@ -1369,7 +1369,7 @@ func TestPostgresPlaylistRepo_RemoveTracks_KeepsOrderAcrossGaps(t *testing.T) {
 	if err != nil || len(gone) != 1 {
 		t.Fatalf("RemoveTracks(one member) = %v, %v; want one removed, nil", gone, err)
 	}
-	want = []domain.TrackId{ids[0], ids[6], ids[7]}
+	want = []core.TrackId{ids[0], ids[6], ids[7]}
 	if got := fetchOrder(ctx, t, pool, pl.ID); !sameOrder(got, want) {
 		t.Fatalf("order after the single removal = %v, want %v", got, want)
 	}
@@ -1391,13 +1391,13 @@ func TestPostgresPlaylistRepo_MembershipReads_AreOwnerScoped(t *testing.T) {
 
 	cases := []struct {
 		name      string
-		id        domain.PlaylistId
+		id        core.PlaylistId
 		user      sharedids.UserId
 		wantFound bool
-		wantOrder []domain.TrackId
+		wantOrder []core.TrackId
 	}{
 		{"owned", pl.ID, owner, true, ids},
-		{"owned and empty", empty.ID, owner, true, []domain.TrackId{}},
+		{"owned and empty", empty.ID, owner, true, []core.TrackId{}},
 		{"foreign", pl.ID, stranger, false, nil},
 		{"missing", librarytest.NewPlaylistId(), owner, false, nil},
 	}
@@ -1430,7 +1430,7 @@ func TestPostgresPlaylistRepo_TransientFailuresAreClassified(t *testing.T) {
 		call func() error
 	}{
 		{"list", func() error {
-			_, err := repo.ListForUser(ctx, userId, domain.PlaylistSortRecent, "", 10, 0)
+			_, err := repo.ListForUser(ctx, userId, core.PlaylistSortRecent, "", 10, 0)
 			return errtest.Surface(err)
 		}},
 		{"get with tracks", func() error { _, _, err := repo.GetWithTracks(ctx, playlistId, userId); return errtest.Surface(err) }},
@@ -1442,7 +1442,7 @@ func TestPostgresPlaylistRepo_TransientFailuresAreClassified(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.call(); !errors.Is(err, domain.ErrDBTransient) {
+			if err := tc.call(); !errors.Is(err, core.ErrDBTransient) {
 				t.Fatalf("err = %v, want catalog.ErrDBTransient", err)
 			}
 		})

@@ -1,7 +1,7 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/platform/outbound"
 	"altune/api/shared/correlation"
 	"altune/api/shared/httpserver"
@@ -23,13 +23,13 @@ func newCorrelationID() string {
 	return correlation.New().String()
 }
 
-func sanitizeCorrID(id domain.CorrelationID) domain.CorrelationID {
-	return domain.CorrelationID(correlation.Lenient(string(id)))
+func sanitizeCorrID(id core.CorrelationID) core.CorrelationID {
+	return core.CorrelationID(correlation.Lenient(string(id)))
 }
 
 type Client struct {
 	base   *url.URL
-	tokens domain.TokenSource
+	tokens core.TokenSource
 	http   *http.Client
 }
 
@@ -37,7 +37,7 @@ type ClientSettings struct {
 	Timeout time.Duration
 }
 
-func New(baseURL string, tokens domain.TokenSource, settings ClientSettings) (*Client, error) {
+func New(baseURL string, tokens core.TokenSource, settings ClientSettings) (*Client, error) {
 	if tokens == nil {
 		return nil, errors.New("goapi: nil TokenSource")
 	}
@@ -74,10 +74,10 @@ func parseBaseURL(baseURL string) (*url.URL, error) {
 	return u, nil
 }
 
-func (c *Client) Health(ctx context.Context) (domain.Health, error) {
-	var out domain.Health
+func (c *Client) Health(ctx context.Context) (core.Health, error) {
+	var out core.Health
 	if err := c.getPublicOnce(ctx, "/health", &out, http.StatusServiceUnavailable); err != nil {
-		return domain.Health{}, err
+		return core.Health{}, err
 	}
 	return out, nil
 }
@@ -97,7 +97,7 @@ func (c *Client) get(ctx context.Context, path string, out any, readableStatus .
 }
 
 func (c *Client) shouldRefreshRetry(err error) bool {
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnauthorized {
 		return false
 	}
@@ -122,13 +122,13 @@ func (c *Client) getPublicOnce(ctx context.Context, path string, out any, readab
 }
 
 func (c *Client) doRead(op string, req *http.Request, out any, readableStatus []int) error {
-	sent := domain.CorrelationID(req.Header.Get(httpserver.CorrelationIDHeader))
+	sent := core.CorrelationID(req.Header.Get(httpserver.CorrelationIDHeader))
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return &domain.SourceDownError{Op: op, Err: err, CorrID: sent}
+		return &core.SourceDownError{Op: op, Err: err, CorrID: sent}
 	}
 	if resp == nil {
-		return &domain.SourceDownError{Op: op, Err: errors.New("nil response"), CorrID: sent}
+		return &core.SourceDownError{Op: op, Err: errors.New("nil response"), CorrID: sent}
 	}
 	defer func() { _, _ = io.CopyN(io.Discard, resp.Body, maxBodyBytes); _ = resp.Body.Close() }()
 
@@ -173,10 +173,10 @@ func (c *Client) newPublicRequest(ctx context.Context, path string) (*http.Reque
 	return req, nil
 }
 
-func bearerRequest(ctx context.Context, tokens domain.TokenSource, reqURL, accept string) (*http.Request, error) {
+func bearerRequest(ctx context.Context, tokens core.TokenSource, reqURL, accept string) (*http.Request, error) {
 	token, err := tokens.Token(ctx)
 	if err != nil {
-		return nil, &domain.TokenError{Op: "acquire read-only token", Err: err}
+		return nil, &core.TokenError{Op: "acquire read-only token", Err: err}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, http.NoBody)
 	if err != nil {
@@ -206,78 +206,78 @@ func refuseRedirect(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
-func echoedCorrID(sent domain.CorrelationID, resp *http.Response) domain.CorrelationID {
-	if echoed := sanitizeCorrID(domain.CorrelationID(resp.Header.Get(httpserver.CorrelationIDHeader))); echoed != "" {
+func echoedCorrID(sent core.CorrelationID, resp *http.Response) core.CorrelationID {
+	if echoed := sanitizeCorrID(core.CorrelationID(resp.Header.Get(httpserver.CorrelationIDHeader))); echoed != "" {
 		return echoed
 	}
 	return sent
 }
 
-func apiError(op string, status int, corrID domain.CorrelationID, body io.Reader) error {
+func apiError(op string, status int, corrID core.CorrelationID, body io.Reader) error {
 	snippet, _ := io.ReadAll(body)
-	return &domain.APIError{Op: op, StatusCode: status, CorrID: corrID, Body: strings.TrimSpace(string(snippet))}
+	return &core.APIError{Op: op, StatusCode: status, CorrID: corrID, Body: strings.TrimSpace(string(snippet))}
 }
 
-func (c *Client) AdminPgHealth(ctx context.Context) (domain.PostgresHealth, error) {
+func (c *Client) AdminPgHealth(ctx context.Context) (core.PostgresHealth, error) {
 	var out PostgresHealthResponse
 	if err := c.get(ctx, observePostgresPath, &out); err != nil {
-		return domain.PostgresHealth{}, err
+		return core.PostgresHealth{}, err
 	}
 	return fromPostgresHealth(out), nil
 }
 
-func (c *Client) AdminHealth(ctx context.Context) (domain.OperatorHealth, error) {
+func (c *Client) AdminHealth(ctx context.Context) (core.OperatorHealth, error) {
 	var out HealthResponse
 	if err := c.get(ctx, observeHealthPath, &out, http.StatusServiceUnavailable); err != nil {
-		return domain.OperatorHealth{}, err
+		return core.OperatorHealth{}, err
 	}
 	return fromHealthResponse(out), nil
 }
 
-func (c *Client) AdminMetricsLive(ctx context.Context) (domain.LiveMetrics, error) {
+func (c *Client) AdminMetricsLive(ctx context.Context) (core.LiveMetrics, error) {
 	var out LiveMetricsResponse
 	if err := c.get(ctx, observeMetricsLivePath, &out); err != nil {
-		return domain.LiveMetrics{}, err
+		return core.LiveMetrics{}, err
 	}
 	return fromLiveMetrics(out), nil
 }
 
-func (c *Client) AdminProviderUsage(ctx context.Context) (domain.ProviderUsage, error) {
+func (c *Client) AdminProviderUsage(ctx context.Context) (core.ProviderUsage, error) {
 	var out LiveMetricsResponse
 	if err := c.get(ctx, observeMetricsLivePath, &out); err != nil {
 		return nil, err
 	}
-	return domain.ProviderUsage(mapMap(out.Providers, fromProviderOutcomes)), nil
+	return core.ProviderUsage(mapMap(out.Providers, fromProviderOutcomes)), nil
 }
 
-func (c *Client) AdminEval(ctx context.Context) (domain.EvalStatus, error) {
+func (c *Client) AdminEval(ctx context.Context) (core.EvalStatus, error) {
 	var out EvalStatusDTO
 	if err := c.get(ctx, observeEvalPath, &out); err != nil {
-		return domain.EvalStatus{}, err
+		return core.EvalStatus{}, err
 	}
 	return fromEvalStatus(out), nil
 }
 
-func (c *Client) AdminAcquisition(ctx context.Context) (domain.AcquisitionStatus, error) {
+func (c *Client) AdminAcquisition(ctx context.Context) (core.AcquisitionStatus, error) {
 	var out AcquisitionStatusDTO
 	if err := c.get(ctx, observeAcquisitionPath, &out); err != nil {
-		return domain.AcquisitionStatus{}, err
+		return core.AcquisitionStatus{}, err
 	}
 	return fromAcquisitionStatus(out), nil
 }
 
-func (c *Client) AdminSLOs(ctx context.Context) (domain.SLOReport, error) {
+func (c *Client) AdminSLOs(ctx context.Context) (core.SLOReport, error) {
 	var out SlosResponse
 	if err := c.get(ctx, observeSLOsPath, &out); err != nil {
-		return domain.SLOReport{}, err
+		return core.SLOReport{}, err
 	}
 	return fromSLOs(out), nil
 }
 
-func (c *Client) AdminDiscographyQuality(ctx context.Context) (domain.DiscographyQuality, error) {
+func (c *Client) AdminDiscographyQuality(ctx context.Context) (core.DiscographyQuality, error) {
 	var out DiscographyQualityResponse
 	if err := c.get(ctx, observeDiscographyQualityPath, &out); err != nil {
-		return domain.DiscographyQuality{}, err
+		return core.DiscographyQuality{}, err
 	}
 	return fromDiscographyQuality(out), nil
 }

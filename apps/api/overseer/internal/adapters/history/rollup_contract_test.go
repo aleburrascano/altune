@@ -2,7 +2,7 @@ package history_test
 
 import (
 	"altune/api/overseer/internal/adapters/history"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"database/sql"
 	"path/filepath"
@@ -33,7 +33,7 @@ func countWhere(t *testing.T, d *store, query string, args ...any) int {
 	return n
 }
 
-func mustMinutes(t *testing.T, d *store, series string, from, to time.Time) []domain.Minute {
+func mustMinutes(t *testing.T, d *store, series string, from, to time.Time) []core.Minute {
 	t.Helper()
 	minutes, err := d.Minutes(t.Context(), "reliability", series, from, to)
 	if err != nil {
@@ -42,7 +42,7 @@ func mustMinutes(t *testing.T, d *store, series string, from, to time.Time) []do
 	return minutes
 }
 
-func seedPoints(t testing.TB, d *store, series string, points []domain.Point) {
+func seedPoints(t testing.TB, d *store, series string, points []core.Point) {
 	t.Helper()
 	tx, err := d.raw.BeginTx(t.Context(), nil)
 	if err != nil {
@@ -67,16 +67,16 @@ func seedPoints(t testing.TB, d *store, series string, points []domain.Point) {
 	}
 }
 
-func threeSamplesPerMinute(from time.Time, minutes int) []domain.Point {
+func threeSamplesPerMinute(from time.Time, minutes int) []core.Point {
 	return threeSamplesEveryNthMinute(from, minutes, 1)
 }
 
-func threeSamplesEveryNthMinute(from time.Time, minutes, stride int) []domain.Point {
-	points := make([]domain.Point, 0, 3*minutes/stride)
+func threeSamplesEveryNthMinute(from time.Time, minutes, stride int) []core.Point {
+	points := make([]core.Point, 0, 3*minutes/stride)
 	for minute := 0; minute < minutes; minute += stride {
 		start := from.Add(time.Duration(minute) * time.Minute)
 		for sample := range 3 {
-			points = append(points, domain.Point{At: start.Add(time.Duration(sample) * 20 * time.Second), Value: float64(minute + sample)})
+			points = append(points, core.Point{At: start.Add(time.Duration(sample) * 20 * time.Second), Value: float64(minute + sample)})
 		}
 	}
 	return points
@@ -103,7 +103,7 @@ func TestPruneKeepsRawForTheLastDayAndFoldsOlderPointsIntoMinuteRollups(t *testi
 	}
 	for i, m := range folded {
 		minute := i * stride
-		want := domain.Minute{At: start.Add(time.Duration(minute) * time.Minute), Min: float64(minute), Max: float64(minute + 2), Avg: float64(minute + 1)}
+		want := core.Minute{At: start.Add(time.Duration(minute) * time.Minute), Min: float64(minute), Max: float64(minute + 2), Avg: float64(minute + 1)}
 		if m != want {
 			t.Fatalf("minute %d = %+v, want %+v", i, m, want)
 		}
@@ -141,8 +141,8 @@ func TestRollupRowsPerSeriesNeverExceedTheCap(t *testing.T) {
 func TestPruneDropsRollupsThatAgePastRetention(t *testing.T) {
 	now := rollupNow.Add(-5 * 24 * time.Hour)
 	d, _ := openTempAt(t, func() time.Time { return now })
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-history.DefaultRetention - time.Minute), Value: 1})
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-history.DefaultRetention + time.Minute), Value: 2})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: rollupNow.Add(-history.DefaultRetention - time.Minute), Value: 1})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: rollupNow.Add(-history.DefaultRetention + time.Minute), Value: 2})
 	mustPrune(t, d)
 	now = rollupNow
 
@@ -174,15 +174,15 @@ func TestPruningTwiceLeavesTheSameRollups(t *testing.T) {
 func TestALatePointMergesIntoItsAlreadyFoldedMinute(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(rollupNow))
 	minute := rollupNow.Add(-2 * 24 * time.Hour)
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: minute, Value: 4})
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: minute.Add(10 * time.Second), Value: 6})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: minute, Value: 4})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: minute.Add(10 * time.Second), Value: 6})
 	mustPrune(t, d)
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: minute.Add(50 * time.Second), Value: 20})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: minute.Add(50 * time.Second), Value: 20})
 
 	mustPrune(t, d)
 
 	got := mustMinutes(t, d, "up", minute, minute.Add(time.Minute))
-	want := []domain.Minute{{At: minute, Min: 4, Max: 20, Avg: 10}}
+	want := []core.Minute{{At: minute, Min: 4, Max: 20, Avg: 10}}
 	if len(got) != 1 || got[0] != want[0] {
 		t.Fatalf("merged minute = %+v, want %+v", got, want)
 	}
@@ -193,7 +193,7 @@ func TestAMinuteSplitByThePruneCutoffReadsAsOneMinute(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(now))
 	minute := rollupNow.Add(-history.RawRetention)
 	for i, value := range []float64{1, 2, 3, 4, 5} {
-		d.Record(t.Context(), "reliability", "up", domain.Point{At: minute.Add(time.Duration(i) * 12 * time.Second), Value: value})
+		d.Record(t.Context(), "reliability", "up", core.Point{At: minute.Add(time.Duration(i) * 12 * time.Second), Value: value})
 	}
 
 	mustPrune(t, d)
@@ -202,7 +202,7 @@ func TestAMinuteSplitByThePruneCutoffReadsAsOneMinute(t *testing.T) {
 		t.Fatalf("raw points after a mid-minute cutoff = %d, want the 2 after it", raw)
 	}
 	got := mustMinutes(t, d, "up", minute, now)
-	if want := (domain.Minute{At: minute, Min: 1, Max: 5, Avg: 3}); len(got) != 1 || got[0] != want {
+	if want := (core.Minute{At: minute, Min: 1, Max: 5, Avg: 3}); len(got) != 1 || got[0] != want {
 		t.Fatalf("split minute = %+v, want one %+v", got, want)
 	}
 }
@@ -210,9 +210,9 @@ func TestAMinuteSplitByThePruneCutoffReadsAsOneMinute(t *testing.T) {
 func TestQueryReturnsRolledUpAveragesBeforeRawPoints(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(rollupNow))
 	old := rollupNow.Add(-2 * 24 * time.Hour)
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: old, Value: 2})
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: old.Add(30 * time.Second), Value: 4})
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-time.Hour), Value: 9})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: old, Value: 2})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: old.Add(30 * time.Second), Value: 4})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: rollupNow.Add(-time.Hour), Value: 9})
 	mustPrune(t, d)
 
 	points, err := d.Query(t.Context(), "reliability", "up", old, rollupNow)
@@ -227,8 +227,8 @@ func TestQueryReturnsRolledUpAveragesBeforeRawPoints(t *testing.T) {
 
 func TestNamesListsASeriesHeldOnlyInRollups(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(rollupNow))
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-2 * 24 * time.Hour), Value: 1})
-	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: rollupNow, Value: 1})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: rollupNow.Add(-2 * 24 * time.Hour), Value: 1})
+	d.Record(t.Context(), "reliability", "latency_ms", core.Point{At: rollupNow, Value: 1})
 	mustPrune(t, d)
 
 	names, err := d.Names(t.Context(), "reliability")
@@ -263,7 +263,7 @@ INSERT INTO points VALUES ('reliability', 'up', ?1, 1), ('reliability', 'up', ?2
 	mustPrune(t, d)
 
 	got := mustMinutes(t, d, "up", old, rollupNow)
-	if len(got) != 2 || got[0] != (domain.Minute{At: old, Min: 0, Max: 1, Avg: 0.5}) || got[1].Avg != 1 {
+	if len(got) != 2 || got[0] != (core.Minute{At: old, Min: 0, Max: 1, Avg: 0.5}) || got[1].Avg != 1 {
 		t.Fatalf("minutes from a pre-rollup store = %+v, want the folded old minute then the raw one", got)
 	}
 }
@@ -276,7 +276,7 @@ func TestPruningWhileRecordingNeitherLosesNorDoubleCountsAPoint(t *testing.T) {
 	go func() {
 		defer close(done)
 		for i := range writes {
-			d.Record(t.Context(), "reliability", "up", domain.Point{At: old.Add(time.Duration(i) * time.Second), Value: 1})
+			d.Record(t.Context(), "reliability", "up", core.Point{At: old.Add(time.Duration(i) * time.Second), Value: 1})
 		}
 	}()
 	for pruning := true; pruning; {

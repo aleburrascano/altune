@@ -4,7 +4,7 @@ import (
 	evidencecodec "altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -100,11 +100,11 @@ func sourceURL(id string) *string {
 
 func evidenceOf(g string) string { return fmt.Sprintf(`{"grade":%q}`, g) }
 
-func selectionOf(limit int) domain.UpgradeSelection {
-	return domain.UpgradeSelection{Limit: limit, Generation: domain.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 10, Upgradable: contracttest.Rules{}.Upgradable()}
+func selectionOf(limit int) core.UpgradeSelection {
+	return core.UpgradeSelection{Limit: limit, Generation: core.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 10, Upgradable: contracttest.Rules{}.Upgradable()}
 }
 
-func candidatesAmong(t *testing.T, store *persistence.PostgresUpgradeStore, selection domain.UpgradeSelection, mine ...sharedids.TrackId) []sharedids.TrackId {
+func candidatesAmong(t *testing.T, store *persistence.PostgresUpgradeStore, selection core.UpgradeSelection, mine ...sharedids.TrackId) []sharedids.TrackId {
 	t.Helper()
 	selection.Limit = 1000
 	candidates, err := store.Candidates(t.Context(), selection)
@@ -173,7 +173,7 @@ func TestPostgresUpgradeStore_AUserUploadIsNeverACandidate(t *testing.T) {
 	}
 }
 
-func uploadsIncluded() domain.UpgradeSelection {
+func uploadsIncluded() core.UpgradeSelection {
 	selection := selectionOf(10)
 	selection.CheckInPlace = true
 	return selection
@@ -186,7 +186,7 @@ func TestPostgresUpgradeStore_UnverifiedUserUploadsAreCandidatesOnlyWhenAsked(t 
 	store := persistence.NewPostgresUpgradeStore(pool)
 
 	unverified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D")})
-	verified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: fmt.Sprintf(`{"grade":"D","in_place_generation":%d}`, domain.PipelineGeneration)})
+	verified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: fmt.Sprintf(`{"grade":"D","in_place_generation":%d}`, core.PipelineGeneration)})
 	graded := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A_user")})
 
 	if got := candidatesAmong(t, store, selectionOf(10), unverified, verified, graded); len(got) != 0 {
@@ -258,7 +258,7 @@ func TestPostgresUpgradeStore_ATrackGivenUpOnWaitsForTheNextGeneration(t *testin
 	store := persistence.NewPostgresUpgradeStore(pool)
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("stuck")})
 
-	if err := store.GiveUp(t.Context(), id, domain.PipelineGeneration, "the extended mix exists only on a promo channel"); err != nil {
+	if err := store.GiveUp(t.Context(), id, core.PipelineGeneration, "the extended mix exists only on a promo channel"); err != nil {
 		t.Fatalf("GiveUp: %v", err)
 	}
 
@@ -266,7 +266,7 @@ func TestPostgresUpgradeStore_ATrackGivenUpOnWaitsForTheNextGeneration(t *testin
 		t.Errorf("candidates in the same generation = %v, want none", got)
 	}
 	next := selectionOf(10)
-	next.Generation = domain.PipelineGeneration + 1
+	next.Generation = core.PipelineGeneration + 1
 	if got := candidatesAmong(t, store, next, id); !slices.Equal(got, []sharedids.TrackId{id}) {
 		t.Errorf("candidates after the generation bump = %v, want the track again", got)
 	}
@@ -288,7 +288,7 @@ func TestPostgresUpgradeStore_ATrackTriedRecentlyWaitsBeforeItsNextTry(t *testin
 	tried := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("tried")})
 	fresh := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("fresh")})
 
-	if _, err := store.NoteAttempt(t.Context(), tried, domain.UpgradeAttempt{}); err != nil {
+	if _, err := store.NoteAttempt(t.Context(), tried, core.UpgradeAttempt{}); err != nil {
 		t.Fatalf("NoteAttempt: %v", err)
 	}
 
@@ -304,7 +304,7 @@ func TestPostgresUpgradeStore_NoCandidatesWhileTheUpgradeQueueIsFull(t *testing.
 	store := persistence.NewPostgresUpgradeStore(pool)
 	queued := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("queued")})
 	waiting := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("waiting")})
-	if err := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool}).Enqueue(t.Context(), queued, domain.JobKindUpgrade, 0); err != nil {
+	if err := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool}).Enqueue(t.Context(), queued, core.JobKindUpgrade, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
 	full := selectionOf(10)
@@ -323,15 +323,15 @@ func TestPostgresUpgradeStore_NoteAttemptCountsTriesAndRemembersTheRejectedSourc
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("current")})
 	ctx := t.Context()
 
-	first, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "youtube:aaa", CountsAsTry: true})
+	first, err := store.NoteAttempt(ctx, id, core.UpgradeAttempt{RejectedSourceKey: "youtube:aaa", CountsAsTry: true})
 	if err != nil {
 		t.Fatalf("NoteAttempt: %v", err)
 	}
-	second, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "youtube:aaa", CountsAsTry: true})
+	second, err := store.NoteAttempt(ctx, id, core.UpgradeAttempt{RejectedSourceKey: "youtube:aaa", CountsAsTry: true})
 	if err != nil {
 		t.Fatalf("NoteAttempt: %v", err)
 	}
-	uncounted, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "youtube:bbb"})
+	uncounted, err := store.NoteAttempt(ctx, id, core.UpgradeAttempt{RejectedSourceKey: "youtube:bbb"})
 	if err != nil {
 		t.Fatalf("NoteAttempt: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("current")})
 
 	for i := range 27 {
-		attempt := domain.UpgradeAttempt{RejectedSourceKey: fmt.Sprintf("youtube:%02d", i)}
+		attempt := core.UpgradeAttempt{RejectedSourceKey: fmt.Sprintf("youtube:%02d", i)}
 		if _, err := store.NoteAttempt(t.Context(), id, attempt); err != nil {
 			t.Fatalf("NoteAttempt: %v", err)
 		}
@@ -389,7 +389,7 @@ func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *test
 	unchecked := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("best_available", 0), sourceURL: sourceURL("leak2")})
 	worst := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("ffff")})
 
-	for name, selection := range map[string]domain.UpgradeSelection{"plain": selectionOf(10), "with unverified": uploadsIncluded()} {
+	for name, selection := range map[string]core.UpgradeSelection{"plain": selectionOf(10), "with unverified": uploadsIncluded()} {
 		got := candidatesAmong(t, store, selection, bestAvailable, unchecked, worst)
 		if !slices.Equal(got, []sharedids.TrackId{worst}) {
 			t.Errorf("%s: candidates = %v, want only the F track: best_available is not on the ladder and sorts above F as text", name, got)
@@ -404,8 +404,8 @@ func TestPostgresUpgradeStore_AGradeATrackIsACandidateOnlyWhenNotYetJudgedThisGe
 	store := persistence.NewPostgresUpgradeStore(pool)
 
 	unjudged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", 0), sourceURL: sourceURL("old")})
-	staleJudgement := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", domain.PipelineGeneration-1), sourceURL: sourceURL("stale")})
-	judged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", domain.PipelineGeneration), sourceURL: sourceURL("fresh")})
+	staleJudgement := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", core.PipelineGeneration-1), sourceURL: sourceURL("stale")})
+	judged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", core.PipelineGeneration), sourceURL: sourceURL("fresh")})
 
 	if got := candidatesAmong(t, store, selectionOf(10), unjudged, staleJudgement, judged); len(got) != 0 {
 		t.Errorf("candidates = %v, want no grade A unless the in-place check is asked for", got)
@@ -462,7 +462,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	ctx := t.Context()
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","upgrade_tries":3}`, sourceURL: sourceURL("settle")})
 
-	if err := store.SettleAcquisition(ctx, id, 0, []string{"yt:a", "yt:a", "", "yt:b"}, domain.KeepEvidence); err != nil {
+	if err := store.SettleAcquisition(ctx, id, 0, []string{"yt:a", "yt:a", "", "yt:b"}, core.KeepEvidence); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
 	}
 	state, err := store.State(ctx, id)
@@ -473,7 +473,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 		t.Errorf("state = %s %v, want each key once and the evidence kept", state.Evidence, state.RejectedSourceKeys)
 	}
 
-	if err := store.SettleAcquisition(ctx, id, 0, []string{"yt:b", "yt:c"}, domain.ResetEvidence); err != nil {
+	if err := store.SettleAcquisition(ctx, id, 0, []string{"yt:b", "yt:c"}, core.ResetEvidence); err != nil {
 		t.Fatalf("SettleAcquisition reset: %v", err)
 	}
 	state, err = store.State(ctx, id)
@@ -493,7 +493,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionWithNoRejectedKeysStillResetsTheE
 	ctx := t.Context()
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","upgrade_tries":3}`, sourceURL: sourceURL("nokeys")})
 
-	if err := store.SettleAcquisition(ctx, id, 0, nil, domain.ResetEvidence); err != nil {
+	if err := store.SettleAcquisition(ctx, id, 0, nil, core.ResetEvidence); err != nil {
 		t.Fatalf("SettleAcquisition with no keys: %v", err)
 	}
 
@@ -514,7 +514,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionKeepsTheNewestTwentyFive(t *testi
 	for i := range 30 {
 		keys = append(keys, fmt.Sprintf("youtube:%02d", i))
 	}
-	if err := store.SettleAcquisition(t.Context(), id, 0, keys, domain.KeepEvidence); err != nil {
+	if err := store.SettleAcquisition(t.Context(), id, 0, keys, core.KeepEvidence); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
 	}
 
@@ -552,7 +552,7 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 		run  func(id sharedids.TrackId) error
 	}{
 		{"note attempt", func(id sharedids.TrackId) error {
-			_, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "yt:a", CountsAsTry: true})
+			_, err := store.NoteAttempt(ctx, id, core.UpgradeAttempt{RejectedSourceKey: "yt:a", CountsAsTry: true})
 			return errtest.Surface(err)
 		}},
 		{"give up", func(id sharedids.TrackId) error { return store.GiveUp(ctx, id, 1, "nothing better") }},
@@ -562,7 +562,7 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 			return errtest.Surface(err)
 		}},
 		{"settle acquisition", func(id sharedids.TrackId) error {
-			return store.SettleAcquisition(ctx, id, 0, []string{"yt:b"}, domain.ResetEvidence)
+			return store.SettleAcquisition(ctx, id, 0, []string{"yt:b"}, core.ResetEvidence)
 		}},
 	}
 	for _, op := range ops {
@@ -616,15 +616,15 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleFenceAndWritesNothin
 		t.Fatalf("hold the job at attempt 5: %v", err)
 	}
 
-	err := store.SettleAcquisition(ctx, id, 4, []string{"yt:stale"}, domain.ResetEvidence)
-	if !errors.Is(err, domain.ErrLeaseLost) {
+	err := store.SettleAcquisition(ctx, id, 4, []string{"yt:stale"}, core.ResetEvidence)
+	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Fatalf("SettleAcquisition with fence 4 = %v, want ErrLeaseLost", err)
 	}
 	if _, keys := upgradeStateOf(t, pool, id); len(keys) != 0 {
 		t.Errorf("rejected keys after a refused settle = %v, want none", keys)
 	}
 
-	if err := store.SettleAcquisition(ctx, id, 5, []string{"yt:fresh"}, domain.KeepEvidence); err != nil {
+	if err := store.SettleAcquisition(ctx, id, 5, []string{"yt:fresh"}, core.KeepEvidence); err != nil {
 		t.Fatalf("SettleAcquisition with the held fence = %v", err)
 	}
 	if _, keys := upgradeStateOf(t, pool, id); !slices.Equal(keys, []string{"yt:fresh"}) {
@@ -632,7 +632,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleFenceAndWritesNothin
 	}
 }
 
-func insertRow(t *testing.T, pool *pgxpool.Pool, row domain.UpgradeRow) sharedids.TrackId {
+func insertRow(t *testing.T, pool *pgxpool.Pool, row core.UpgradeRow) sharedids.TrackId {
 	t.Helper()
 	ctx := t.Context()
 	id := sharedids.TrackIdFromUUID(sharedids.Real())
@@ -676,7 +676,7 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row domain.UpgradeRow) sharedid
 	return id
 }
 
-func trackEvidenceOf(row domain.UpgradeRow) map[string]any {
+func trackEvidenceOf(row core.UpgradeRow) map[string]any {
 	evidence := map[string]any{}
 	if row.Grade != "" {
 		evidence["grade"] = string(row.Grade)
@@ -690,7 +690,7 @@ func trackEvidenceOf(row domain.UpgradeRow) map[string]any {
 	return evidence
 }
 
-func stateEvidenceOf(row domain.UpgradeRow) map[string]any {
+func stateEvidenceOf(row core.UpgradeRow) map[string]any {
 	evidence := map[string]any{}
 	if row.InPlaceGeneration != 0 {
 		evidence["in_place_generation"] = row.InPlaceGeneration
@@ -704,44 +704,44 @@ func stateEvidenceOf(row domain.UpgradeRow) map[string]any {
 	return evidence
 }
 
-func eligibleBaseline() domain.UpgradeRow {
-	return domain.UpgradeRow{Ready: true, HasAudio: true, SourceURL: "https://www.youtube.com/watch?v=base", Grade: domain.GradeC}
+func eligibleBaseline() core.UpgradeRow {
+	return core.UpgradeRow{Ready: true, HasAudio: true, SourceURL: "https://www.youtube.com/watch?v=base", Grade: core.GradeC}
 }
 
-func rowsAroundTheBaseline() map[string]domain.UpgradeRow {
+func rowsAroundTheBaseline() map[string]core.UpgradeRow {
 	long := clock.Now().Add(-48 * time.Hour)
 	recent := clock.Now().Add(-time.Minute)
-	variants := map[string]func(*domain.UpgradeRow){
-		"baseline":               func(*domain.UpgradeRow) {},
-		"not ready":              func(r *domain.UpgradeRow) { r.Ready = false },
-		"no audio":               func(r *domain.UpgradeRow) { r.HasAudio = false },
-		"no source url":          func(r *domain.UpgradeRow) { r.SourceURL = "" },
-		"no source url in place": func(r *domain.UpgradeRow) { r.SourceURL = ""; r.InPlaceGeneration = 1 },
-		"job queued":             func(r *domain.UpgradeRow) { r.JobQueued = true },
-		"ungraded":               func(r *domain.UpgradeRow) { r.Grade = "" },
-		"grade F":                func(r *domain.UpgradeRow) { r.Grade = domain.GradeF },
-		"grade B":                func(r *domain.UpgradeRow) { r.Grade = domain.GradeB },
-		"grade A":                func(r *domain.UpgradeRow) { r.Grade = domain.GradeA },
-		"grade A judged": func(r *domain.UpgradeRow) {
-			r.Grade = domain.GradeA
-			r.InPlaceGeneration = domain.PipelineGeneration
+	variants := map[string]func(*core.UpgradeRow){
+		"baseline":               func(*core.UpgradeRow) {},
+		"not ready":              func(r *core.UpgradeRow) { r.Ready = false },
+		"no audio":               func(r *core.UpgradeRow) { r.HasAudio = false },
+		"no source url":          func(r *core.UpgradeRow) { r.SourceURL = "" },
+		"no source url in place": func(r *core.UpgradeRow) { r.SourceURL = ""; r.InPlaceGeneration = 1 },
+		"job queued":             func(r *core.UpgradeRow) { r.JobQueued = true },
+		"ungraded":               func(r *core.UpgradeRow) { r.Grade = "" },
+		"grade F":                func(r *core.UpgradeRow) { r.Grade = core.GradeF },
+		"grade B":                func(r *core.UpgradeRow) { r.Grade = core.GradeB },
+		"grade A":                func(r *core.UpgradeRow) { r.Grade = core.GradeA },
+		"grade A judged": func(r *core.UpgradeRow) {
+			r.Grade = core.GradeA
+			r.InPlaceGeneration = core.PipelineGeneration
 		},
-		"grade A muxed":            func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "18"; r.SourceKbps = 96 },
-		"grade A muxed high kbps":  func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "18"; r.SourceKbps = 130 },
-		"no source url judged now": func(r *domain.UpgradeRow) { r.SourceURL = ""; r.InPlaceGeneration = domain.PipelineGeneration },
-		"grade A low kbps":         func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "140"; r.SourceKbps = 64 },
-		"grade A at the floor":     func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "140"; r.SourceKbps = 112 },
-		"grade A high kbps":        func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "140"; r.SourceKbps = 130 },
-		"grade A unknown kbps":     func(r *domain.UpgradeRow) { r.Grade = domain.GradeA; r.SourceFormatID = "140" },
-		"grade A user":             func(r *domain.UpgradeRow) { r.Grade = domain.GradeAUser },
-		"grade A user in place":    func(r *domain.UpgradeRow) { r.Grade = domain.GradeAUser; r.SourceURL = ""; r.InPlaceGeneration = 1 },
-		"best available grade":     func(r *domain.UpgradeRow) { r.Grade = domain.BestAvailable },
-		"given up this generation": func(r *domain.UpgradeRow) { r.BestAvailableGeneration = domain.PipelineGeneration },
-		"given up last generation": func(r *domain.UpgradeRow) { r.BestAvailableGeneration = domain.PipelineGeneration - 1 },
-		"tried a day ago":          func(r *domain.UpgradeRow) { tried := long; r.UpgradeTriedAt = &tried },
-		"tried a minute ago":       func(r *domain.UpgradeRow) { tried := recent; r.UpgradeTriedAt = &tried },
+		"grade A muxed":            func(r *core.UpgradeRow) { r.Grade = core.GradeA; r.SourceFormatID = "18"; r.SourceKbps = 96 },
+		"grade A muxed high kbps":  func(r *core.UpgradeRow) { r.Grade = core.GradeA; r.SourceFormatID = "18"; r.SourceKbps = 130 },
+		"no source url judged now": func(r *core.UpgradeRow) { r.SourceURL = ""; r.InPlaceGeneration = core.PipelineGeneration },
+		"grade A low kbps":         func(r *core.UpgradeRow) { r.Grade = core.GradeA; r.SourceFormatID = "140"; r.SourceKbps = 64 },
+		"grade A at the floor":     func(r *core.UpgradeRow) { r.Grade = core.GradeA; r.SourceFormatID = "140"; r.SourceKbps = 112 },
+		"grade A high kbps":        func(r *core.UpgradeRow) { r.Grade = core.GradeA; r.SourceFormatID = "140"; r.SourceKbps = 130 },
+		"grade A unknown kbps":     func(r *core.UpgradeRow) { r.Grade = core.GradeA; r.SourceFormatID = "140" },
+		"grade A user":             func(r *core.UpgradeRow) { r.Grade = core.GradeAUser },
+		"grade A user in place":    func(r *core.UpgradeRow) { r.Grade = core.GradeAUser; r.SourceURL = ""; r.InPlaceGeneration = 1 },
+		"best available grade":     func(r *core.UpgradeRow) { r.Grade = core.BestAvailable },
+		"given up this generation": func(r *core.UpgradeRow) { r.BestAvailableGeneration = core.PipelineGeneration },
+		"given up last generation": func(r *core.UpgradeRow) { r.BestAvailableGeneration = core.PipelineGeneration - 1 },
+		"tried a day ago":          func(r *core.UpgradeRow) { tried := long; r.UpgradeTriedAt = &tried },
+		"tried a minute ago":       func(r *core.UpgradeRow) { tried := recent; r.UpgradeTriedAt = &tried },
 	}
-	rows := make(map[string]domain.UpgradeRow, len(variants))
+	rows := make(map[string]core.UpgradeRow, len(variants))
 	for name, mutate := range variants {
 		row := eligibleBaseline()
 		mutate(&row)
@@ -766,16 +766,16 @@ func TestPostgresUpgradeStore_CandidatesAgreeWithTheGoSpecification(t *testing.T
 		mine = append(mine, id)
 	}
 
-	selections := map[string]domain.UpgradeSelection{
-		"defaults":           {Upgradable: contracttest.Rules{}.Upgradable(), Generation: domain.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000},
-		"in place and floor": {Upgradable: contracttest.Rules{}.Upgradable(), Generation: domain.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000, CheckInPlace: true, LowBitrateFloorKbps: 112},
-		"floor only":         {Upgradable: contracttest.Rules{}.Upgradable(), Generation: domain.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000, LowBitrateFloorKbps: 112},
-		"long retry wait":    {Upgradable: contracttest.Rules{}.Upgradable(), Generation: domain.PipelineGeneration, RetryAfter: 72 * time.Hour, MaxQueued: 1_000_000, CheckInPlace: true},
-		"no queue room":      {Upgradable: contracttest.Rules{}.Upgradable(), Generation: domain.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 0, CheckInPlace: true},
+	selections := map[string]core.UpgradeSelection{
+		"defaults":           {Upgradable: contracttest.Rules{}.Upgradable(), Generation: core.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000},
+		"in place and floor": {Upgradable: contracttest.Rules{}.Upgradable(), Generation: core.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000, CheckInPlace: true, LowBitrateFloorKbps: 112},
+		"floor only":         {Upgradable: contracttest.Rules{}.Upgradable(), Generation: core.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 1_000_000, LowBitrateFloorKbps: 112},
+		"long retry wait":    {Upgradable: contracttest.Rules{}.Upgradable(), Generation: core.PipelineGeneration, RetryAfter: 72 * time.Hour, MaxQueued: 1_000_000, CheckInPlace: true},
+		"no queue room":      {Upgradable: contracttest.Rules{}.Upgradable(), Generation: core.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 0, CheckInPlace: true},
 	}
 	for selectionName, selection := range selections {
 		t.Run(selectionName, func(t *testing.T) {
-			rules := domain.UpgradeRules{
+			rules := core.UpgradeRules{
 				Generation: selection.Generation, RetryAfter: selection.RetryAfter, MaxQueued: selection.MaxQueued,
 				CheckInPlace: selection.CheckInPlace, LowBitrateFloorKbps: selection.LowBitrateFloorKbps, Now: clock.Now(),
 			}
@@ -784,7 +784,7 @@ func TestPostgresUpgradeStore_CandidatesAgreeWithTheGoSpecification(t *testing.T
 				inSQL[id] = true
 			}
 			for name, row := range rows {
-				if want := domain.UpgradeEligible(row, rules); inSQL[idOf[name]] != want {
+				if want := core.UpgradeEligible(row, rules); inSQL[idOf[name]] != want {
 					t.Errorf("%s: SQL selects = %v, Go specification = %v", name, inSQL[idOf[name]], want)
 				}
 			}
@@ -799,12 +799,12 @@ func TestPostgresUpgradeStore_CandidatesFollowTheGradeOrderOfTheGradeList(t *tes
 	store := persistence.NewPostgresUpgradeStore(pool)
 
 	var want, mine []sharedids.TrackId
-	for _, grade := range domain.WorstFirst() {
+	for _, grade := range core.WorstFirst() {
 		row := eligibleBaseline()
 		row.Grade = grade
 		id := insertRow(t, pool, row)
 		mine = append(mine, id)
-		if domain.UpgradeEligible(row, domain.UpgradeRules{Generation: domain.PipelineGeneration, MaxQueued: 1, Now: clock.Now()}) {
+		if core.UpgradeEligible(row, core.UpgradeRules{Generation: core.PipelineGeneration, MaxQueued: 1, Now: clock.Now()}) {
 			want = append(want, id)
 		}
 	}

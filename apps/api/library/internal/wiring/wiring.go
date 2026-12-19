@@ -4,7 +4,7 @@ import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/persistence"
 	"altune/api/library/internal/ports"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -35,7 +35,7 @@ func (d Deps) validate() error {
 }
 
 type Module struct {
-	SetTrackNumber *service.SetTrackNumberService
+	SetTrackNumber *shell.SetTrackNumberService
 	OrphanedAudio  *persistence.PostgresOrphanedAudioRepository
 	routes         handler.Routes
 }
@@ -50,27 +50,27 @@ func New(d Deps) (*Module, error) {
 	playlists := persistence.NewPostgresPlaylistRepository(d.DB, d.DBMetrics)
 	orphanedAudio := persistence.NewPostgresOrphanedAudioRepository(d.DB, d.DBMetrics)
 
-	addTrack, err := service.NewAddTrackService(catalogTracks, handler.NewWireEvents(d.Events), d.Scheduler, clock.Now, ids.Real)
+	addTrack, err := shell.NewAddTrackService(catalogTracks, handler.NewWireEvents(d.Events), d.Scheduler, clock.Now, ids.Real)
 	if err != nil {
 		return nil, fmt.Errorf("build the add-track service: %w", err)
 	}
-	playlistLifecycle, err := service.NewPlaylistLifecycleService(playlists, d.Events, clock.Now, ids.Real)
+	playlistLifecycle, err := shell.NewPlaylistLifecycleService(playlists, d.Events, clock.Now, ids.Real)
 	if err != nil {
 		return nil, fmt.Errorf("build the playlist lifecycle service: %w", err)
 	}
-	playlistMembership, err := service.NewPlaylistMembershipService(playlists, catalogTracks, d.Events, clock.Now)
+	playlistMembership, err := shell.NewPlaylistMembershipService(playlists, catalogTracks, d.Events, clock.Now)
 	if err != nil {
 		return nil, fmt.Errorf("build the playlist membership service: %w", err)
 	}
 
-	setTrackNumber := service.NewSetTrackNumberService(catalogTracks)
-	listTracks := service.NewListTracksService(catalogTracks)
-	trackStatus := service.NewGetTrackStatusService(catalogTracks, persistence.NewPostgresTrackFactsRepository(d.DB, d.DBMetrics))
-	deleteTrack := service.NewDeleteTrackService(catalogTracks, d.AudioStore, d.Events, d.AudioMetrics, orphanedAudio)
-	backfillFeatured := service.MustNewBackfillFeaturedService(catalogTracks, catalogTracks, d.Featured, clock.Now, service.BackfillSettings{})
-	listFeaturing := service.NewListFeaturingService(catalogTracks)
-	streamTrack := service.NewStreamTrackService(catalogTracks, d.AudioStore, d.Scheduler, d.AudioMetrics, d.StreamRecovery, clock.Now)
-	audioLink := service.MustNewAudioURLService(catalogTracks, d.AudioLinks, clock.Now, d.AudioMetrics)
+	setTrackNumber := shell.NewSetTrackNumberService(catalogTracks)
+	listTracks := shell.NewListTracksService(catalogTracks)
+	trackStatus := shell.NewGetTrackStatusService(catalogTracks, persistence.NewPostgresTrackFactsRepository(d.DB, d.DBMetrics))
+	deleteTrack := shell.NewDeleteTrackService(catalogTracks, d.AudioStore, d.Events, d.AudioMetrics, orphanedAudio)
+	backfillFeatured := shell.MustNewBackfillFeaturedService(catalogTracks, catalogTracks, d.Featured, clock.Now, shell.BackfillSettings{})
+	listFeaturing := shell.NewListFeaturingService(catalogTracks)
+	streamTrack := shell.NewStreamTrackService(catalogTracks, d.AudioStore, d.Scheduler, d.AudioMetrics, d.StreamRecovery, clock.Now)
+	audioLink := shell.MustNewAudioURLService(catalogTracks, d.AudioLinks, clock.Now, d.AudioMetrics)
 
 	featuredHandler := handler.NewFeaturedArtistHandler(backfillFeatured, listFeaturing)
 	return &Module{
@@ -78,7 +78,7 @@ func New(d Deps) (*Module, error) {
 		OrphanedAudio:  orphanedAudio,
 		routes: handler.NewRoutes(
 			handler.MustNewTrackHandler(addTrack, listTracks, trackStatus, deleteTrack, setTrackNumber, featuredHandler, clock.Now),
-			handler.NewLibraryHandler(service.NewLibraryLensService(catalogTracks)),
+			handler.NewLibraryHandler(shell.NewLibraryLensService(catalogTracks)),
 			handler.MustNewPlaylistHandler(playlistLifecycle, playlistMembership, clock.Now),
 			handler.MustNewStreamHandler(streamTrack, clock.Now, handler.StreamSettings{}),
 			handler.MustNewAudioURLHandler(audioLink, clock.Now, handler.AudioURLSettings{PrefetchDisabled: !d.PrefetchEnabled}),

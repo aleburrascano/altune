@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
@@ -24,8 +24,8 @@ const (
 )
 
 type LedgerTrack struct {
-	domain.TrackSnapshot
-	ClaimNumber   domain.ClaimNumber
+	core.TrackSnapshot
+	ClaimNumber   core.ClaimNumber
 	FailureReason string
 	Provenance    music.DownloadProvenance
 	Confidence    float64
@@ -35,7 +35,7 @@ type Ledger struct {
 	mu       sync.Mutex
 	tracks   map[ids.TrackId]LedgerTrack
 	writeErr error
-	staged   []domain.PipelineEvent
+	staged   []core.PipelineEvent
 }
 
 var _ ports.LibraryTracks = (*Ledger)(nil)
@@ -48,7 +48,7 @@ func NewLedger(tracks ...LedgerTrack) *Ledger {
 	return l
 }
 
-func (l *Ledger) Next(from domain.TrackStatus, event domain.TrackEvent) (domain.TrackStatus, error) {
+func (l *Ledger) Next(from core.TrackStatus, event core.TrackEvent) (core.TrackStatus, error) {
 	next, err := music.Transition(from, event)
 	if err != nil {
 		return from, fmt.Errorf("next status: %w", err)
@@ -56,11 +56,11 @@ func (l *Ledger) Next(from domain.TrackStatus, event domain.TrackEvent) (domain.
 	return next, nil
 }
 
-func (l *Ledger) Claimable() []domain.TrackStatus { return music.ClaimableStatuses() }
+func (l *Ledger) Claimable() []core.TrackStatus { return music.ClaimableStatuses() }
 
-func (l *Ledger) Retryable() []domain.TrackStatus { return music.RetryableStatuses() }
+func (l *Ledger) Retryable() []core.TrackStatus { return music.RetryableStatuses() }
 
-func (l *Ledger) Upgradable() []domain.TrackStatus { return music.UpgradableStatuses() }
+func (l *Ledger) Upgradable() []core.TrackStatus { return music.UpgradableStatuses() }
 
 func (l *Ledger) Seed(track LedgerTrack) {
 	l.mu.Lock()
@@ -84,12 +84,12 @@ func (l *Ledger) FailWrites(err error) {
 	l.writeErr = err
 }
 
-func (l *Ledger) Get(_ context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error) {
+func (l *Ledger) Get(_ context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	track, ok := l.tracks[id]
 	if !ok || track.UserId != userId {
-		return nil, domain.ErrTrackNotFound
+		return nil, core.ErrTrackNotFound
 	}
 	snapshot := copyTrack(track).TrackSnapshot
 	return &snapshot, nil
@@ -106,7 +106,7 @@ func (l *Ledger) AudioRefInUse(_ context.Context, audioRef string, excludeTrackI
 	return false, nil
 }
 
-func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error {
+func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
 	err := l.update(id, userId, fence, func(track *LedgerTrack) error {
 		if err := settleAudio(track, c); err != nil {
 			return err
@@ -124,25 +124,25 @@ func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, 
 	return err
 }
 
-func (l *Ledger) stage(events []domain.PipelineEvent) {
+func (l *Ledger) stage(events []core.PipelineEvent) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, event := range events {
-		if !slices.ContainsFunc(l.staged, func(have domain.PipelineEvent) bool { return have.EventID() == event.EventID() }) {
+		if !slices.ContainsFunc(l.staged, func(have core.PipelineEvent) bool { return have.EventID() == event.EventID() }) {
 			l.staged = append(l.staged, event)
 		}
 	}
 }
 
-func (l *Ledger) StagedEvents() []domain.PipelineEvent {
+func (l *Ledger) StagedEvents() []core.PipelineEvent {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Clone(l.staged)
 }
 
-func (l *Ledger) Fail(_ context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error {
+func (l *Ledger) Fail(_ context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
 	return l.update(id, userId, fence, func(track *LedgerTrack) error {
-		next, err := music.Transition(track.Status, domain.EventFailPending)
+		next, err := music.Transition(track.Status, core.EventFailPending)
 		if err != nil {
 			return illegalTransition("fail acquisition", track.Status)
 		}
@@ -154,17 +154,17 @@ func (l *Ledger) Fail(_ context.Context, id ids.TrackId, userId ids.UserId, fenc
 	})
 }
 
-func (l *Ledger) RevertAt(_ context.Context, snapshot domain.TrackSnapshot) error {
+func (l *Ledger) RevertAt(_ context.Context, snapshot core.TrackSnapshot) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	track, ok := l.tracks[snapshot.ID]
 	if !ok || track.UserId != snapshot.UserId {
-		return domain.ErrTrackNotFound
+		return core.ErrTrackNotFound
 	}
 	if track.Version != snapshot.Version {
 		return fmt.Errorf("revert to pending at version %d, track is at %d: %w", snapshot.Version, track.Version, ErrVersionConflict)
 	}
-	next, err := music.Transition(track.Status, domain.EventRevertToPending)
+	next, err := music.Transition(track.Status, core.EventRevertToPending)
 	if err != nil {
 		return illegalTransition("revert to pending", track.Status)
 	}
@@ -195,7 +195,7 @@ func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {
 	if !retryable {
 		return l.write(track)
 	}
-	next, err := music.Transition(track.Status, domain.EventRevertToPending)
+	next, err := music.Transition(track.Status, core.EventRevertToPending)
 	if err != nil {
 		return illegalTransition("revert to pending", track.Status)
 	}
@@ -203,15 +203,15 @@ func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {
 	return l.write(track)
 }
 
-func (l *Ledger) update(id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, mutate func(*LedgerTrack) error) error {
+func (l *Ledger) update(id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, mutate func(*LedgerTrack) error) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	stored, ok := l.tracks[id]
 	if !ok || stored.UserId != userId {
-		return domain.ErrTrackNotFound
+		return core.ErrTrackNotFound
 	}
 	if fence > 0 && stored.ClaimNumber > 0 && fence != stored.ClaimNumber {
-		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", id, stored.ClaimNumber, fence, domain.ErrLeaseLost)
+		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", id, stored.ClaimNumber, fence, core.ErrLeaseLost)
 	}
 	track := copyTrack(stored)
 	if err := mutate(&track); err != nil {
@@ -229,13 +229,13 @@ func (l *Ledger) write(track LedgerTrack) error {
 	return nil
 }
 
-func settleAudio(track *LedgerTrack, c domain.Completion) error {
+func settleAudio(track *LedgerTrack, c core.Completion) error {
 	if c.AudioRef == "" {
 		return errors.New("audio_ref required for ready status")
 	}
-	event, op := domain.EventMarkReady, "mark ready"
+	event, op := core.EventMarkReady, "mark ready"
 	if c.ReplaceAudio {
-		event, op = domain.EventReplaceAudio, "replace audio"
+		event, op = core.EventReplaceAudio, "replace audio"
 	}
 	next, err := music.Transition(track.Status, event)
 	if err != nil || (c.ReplaceAudio && !track.Streamable) || (!c.ReplaceAudio && track.Streamable && *track.AudioRef != c.AudioRef) {
@@ -246,7 +246,7 @@ func settleAudio(track *LedgerTrack, c domain.Completion) error {
 	return nil
 }
 
-func recordCompletion(track *LedgerTrack, c domain.Completion) {
+func recordCompletion(track *LedgerTrack, c core.Completion) {
 	if c.Duration.Known() {
 		track.StoredDuration = c.Duration
 	}
@@ -284,7 +284,7 @@ func adoptISRC(track *LedgerTrack, isrc string) {
 	}
 }
 
-func relabel(track *LedgerTrack, given *domain.TrackLabel) error {
+func relabel(track *LedgerTrack, given *core.TrackLabel) error {
 	if given == nil {
 		return nil
 	}
@@ -303,7 +303,7 @@ func relabel(track *LedgerTrack, given *domain.TrackLabel) error {
 	return nil
 }
 
-func labelOptionals(label domain.TrackLabel) (year *int, isrc *string, duration music.TrackLength) {
+func labelOptionals(label core.TrackLabel) (year *int, isrc *string, duration music.TrackLength) {
 	if label.Year != 0 {
 		year = &label.Year
 	}
@@ -315,18 +315,18 @@ func labelOptionals(label domain.TrackLabel) (year *int, isrc *string, duration 
 
 type illegalTransitionError struct {
 	op     string
-	status domain.TrackStatus
+	status core.TrackStatus
 }
 
-func illegalTransition(op string, status domain.TrackStatus) error {
+func illegalTransition(op string, status core.TrackStatus) error {
 	return illegalTransitionError{op: op, status: status}
 }
 
 func (e illegalTransitionError) Error() string {
-	return fmt.Sprintf("%s from status %d: %v", e.op, e.status, domain.ErrIllegalTransition)
+	return fmt.Sprintf("%s from status %d: %v", e.op, e.status, core.ErrIllegalTransition)
 }
 
-func (e illegalTransitionError) Unwrap() error { return domain.ErrIllegalTransition }
+func (e illegalTransitionError) Unwrap() error { return core.ErrIllegalTransition }
 
 func copyTrack(track LedgerTrack) LedgerTrack {
 	track.CatalogSources = slices.Clone(track.CatalogSources)

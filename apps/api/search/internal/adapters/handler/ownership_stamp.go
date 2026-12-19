@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/ids"
 	"context"
 )
@@ -11,27 +11,27 @@ type ownershipStamp struct {
 }
 
 type OwnershipStamper interface {
-	StampOwnership(ctx context.Context, userId ids.UserId, items []service.OwnableItem)
-	EnrichAlbumTracks(ctx context.Context, userId ids.UserId, items []service.OwnableItem) <-chan struct{}
+	StampOwnership(ctx context.Context, userId ids.UserId, items []shell.OwnableItem)
+	EnrichAlbumTracks(ctx context.Context, userId ids.UserId, items []shell.OwnableItem) <-chan struct{}
 }
 
 type NoOwnership struct{}
 
-func (NoOwnership) StampOwnership(context.Context, ids.UserId, []service.OwnableItem) {}
+func (NoOwnership) StampOwnership(context.Context, ids.UserId, []shell.OwnableItem) {}
 
-func (NoOwnership) EnrichAlbumTracks(context.Context, ids.UserId, []service.OwnableItem) <-chan struct{} {
+func (NoOwnership) EnrichAlbumTracks(context.Context, ids.UserId, []shell.OwnableItem) <-chan struct{} {
 	done := make(chan struct{})
 	close(done)
 	return done
 }
 
 type ownable struct {
-	item service.OwnableItem
+	item shell.OwnableItem
 	seal func()
 }
 
-func serviceItems(targets []ownable) []service.OwnableItem {
-	items := make([]service.OwnableItem, len(targets))
+func serviceItems(targets []ownable) []shell.OwnableItem {
+	items := make([]shell.OwnableItem, len(targets))
 	for i, t := range targets {
 		items[i] = t.item
 	}
@@ -74,7 +74,7 @@ func albumTrackItems(albumTitle string, items []SearchResultDTO) []ownable {
 
 func ownableItem(dto *SearchResultDTO) ownable {
 	return ownable{
-		item: service.OwnableItem{Kind: string(dto.Kind), Title: dto.Title, Artist: dto.Subtitle, ISRC: dto.isrc, TrackPosition: dto.position, Extras: &dto.extras},
+		item: shell.OwnableItem{Kind: string(dto.Kind), Title: dto.Title, Artist: dto.Subtitle, ISRC: dto.isrc, TrackPosition: dto.position, Extras: &dto.extras},
 		seal: func() { dto.Extras = extrasToDTO(dto.extras) },
 	}
 }
@@ -94,7 +94,7 @@ func ownershipTargets(
 	return targets
 }
 
-func blendedSlateToDTOs(slate service.BlendedSlate) (*SearchResultDTO, []ResultSectionDTO) {
+func blendedSlateToDTOs(slate shell.BlendedSlate) (*SearchResultDTO, []ResultSectionDTO) {
 	sections := make([]ResultSectionDTO, 0, len(slate.Sections))
 	for _, s := range slate.Sections {
 		sections = append(sections, ResultSectionDTO{

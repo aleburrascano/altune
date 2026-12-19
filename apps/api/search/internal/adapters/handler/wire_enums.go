@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 )
 
 type ResultKindName string
@@ -14,7 +14,7 @@ const (
 	ResultKindNamePlaylist ResultKindName = "playlist"
 )
 
-func resultKindToWire(kind domain.ResultKind) ResultKindName {
+func resultKindToWire(kind core.ResultKind) ResultKindName {
 	return ResultKindName(kind.String())
 }
 
@@ -26,7 +26,7 @@ const (
 	ConfidenceNameHigh   ConfidenceName = "high"
 )
 
-func confidenceToWire(confidence domain.Confidence) ConfidenceName {
+func confidenceToWire(confidence core.Confidence) ConfidenceName {
 	return ConfidenceName(confidence.String())
 }
 
@@ -41,7 +41,7 @@ const (
 	ProviderStatusNamePending     ProviderStatusName = "pending"
 )
 
-func providerStatusToWire(status domain.ProviderStatus) ProviderStatusName {
+func providerStatusToWire(status core.ProviderStatus) ProviderStatusName {
 	return ProviderStatusName(status.String())
 }
 

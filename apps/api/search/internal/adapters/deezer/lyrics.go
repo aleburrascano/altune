@@ -3,7 +3,7 @@ package deezer
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/resilience"
@@ -56,20 +56,20 @@ func NewDeezerLyricsAdapter(client *http.Client, now clock.Func) *DeezerLyricsAd
 }
 
 func (a *DeezerLyricsAdapter) ResolveTrackID(ctx context.Context, artist, title string) (string, error) {
-	return a.resolver.ResolveID(ctx, domain.ResultKindTrack, artist, title)
+	return a.resolver.ResolveID(ctx, core.ResultKindTrack, artist, title)
 }
 
-func (a *DeezerLyricsAdapter) Lookup(ctx context.Context, trackID string) (domain.DeezerLyrics, error) {
+func (a *DeezerLyricsAdapter) Lookup(ctx context.Context, trackID string) (core.DeezerLyrics, error) {
 	if strings.TrimSpace(trackID) == "" {
-		return domain.EmptyDeezerLyrics(), nil
+		return core.EmptyDeezerLyrics(), nil
 	}
 
 	body, status, err := a.postLyricsRefreshingJWT(ctx, trackID)
 	if err != nil {
-		return domain.EmptyDeezerLyrics(), err
+		return core.EmptyDeezerLyrics(), err
 	}
 	if status != http.StatusOK {
-		return domain.EmptyDeezerLyrics(), fmt.Errorf("deezer pipe lyrics returned %d", status)
+		return core.EmptyDeezerLyrics(), fmt.Errorf("deezer pipe lyrics returned %d", status)
 	}
 
 	return parseSynchronizedLyrics(body)
@@ -108,7 +108,7 @@ func (a *DeezerLyricsAdapter) postLyrics(ctx context.Context, jwt, trackID strin
 	return body, status, err
 }
 
-func parseSynchronizedLyrics(body []byte) (domain.DeezerLyrics, error) {
+func parseSynchronizedLyrics(body []byte) (core.DeezerLyrics, error) {
 	var env struct {
 		Data struct {
 			Track struct {
@@ -130,27 +130,27 @@ func parseSynchronizedLyrics(body []byte) (domain.DeezerLyrics, error) {
 		} `json:"errors"`
 	}
 	if err := json.Unmarshal(body, &env); err != nil {
-		return domain.EmptyDeezerLyrics(), fmt.Errorf("decode deezer lyrics: %w", err)
+		return core.EmptyDeezerLyrics(), fmt.Errorf("decode deezer lyrics: %w", err)
 	}
 
 	if env.Data.Track.Lyrics == nil {
-		return domain.EmptyDeezerLyrics(), nil
+		return core.EmptyDeezerLyrics(), nil
 	}
 
 	src := env.Data.Track.Lyrics
-	out := domain.EmptyDeezerLyrics()
+	out := core.EmptyDeezerLyrics()
 	out.Plain = strings.TrimSpace(src.Text)
 	out.Copyright = strings.TrimSpace(src.Copyright)
 	out.Writers = splitDeezerWriters(src.Writers)
 
-	lines := make([]domain.SyncedLyricLine, 0, len(src.SynchronizedLines))
+	lines := make([]core.SyncedLyricLine, 0, len(src.SynchronizedLines))
 	for _, l := range src.SynchronizedLines {
 		line := strings.TrimSpace(l.Line)
 		ts := strings.TrimSpace(l.LRCTimestamp)
 		if line == "" && ts == "" {
 			continue
 		}
-		lines = append(lines, domain.SyncedLyricLine{
+		lines = append(lines, core.SyncedLyricLine{
 			Timecode:     ts,
 			Line:         line,
 			Milliseconds: l.Milliseconds,

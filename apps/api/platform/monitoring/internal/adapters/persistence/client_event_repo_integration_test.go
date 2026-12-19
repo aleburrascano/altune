@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/persistence"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -84,14 +84,14 @@ func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresClientEventStore(pool)
 	owner := newOwner()
-	event := domain.ClientEvent{
+	event := core.ClientEvent{
 		UserId:           owner,
-		Type:             domain.ClientEventClientError,
-		EventId:          domain.ClientEventID(ids.Real().String()),
+		Type:             core.ClientEventClientError,
+		EventId:          core.ClientEventID(ids.Real().String()),
 		CorrelationId:    "corr-1",
 		ClientOccurredAt: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC),
 		OccurredAt:       time.Date(2026, 11, 27, 10, 0, 1, 0, time.UTC),
-		Payload:          domain.Payload{"message": json.RawMessage(`"boom"`)},
+		Payload:          core.Payload{"message": json.RawMessage(`"boom"`)},
 	}
 
 	for range 2 {
@@ -117,9 +117,9 @@ func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId
 func TestPostgresClientEventStore_ABatchTheDatabaseRefusesStoresNoneOfIt(t *testing.T) {
 	store := persistence.NewPostgresClientEventStore(dbtest.Pool(t))
 	owner := newOwner()
-	good := domain.ClientEvent{UserId: owner, Type: domain.ClientEventClientError, OccurredAt: clock.Now()}
+	good := core.ClientEvent{UserId: owner, Type: core.ClientEventClientError, OccurredAt: clock.Now()}
 	bad := good
-	bad.Payload = domain.Payload{"message": json.RawMessage(`"\u0000"`)}
+	bad.Payload = core.Payload{"message": json.RawMessage(`"\u0000"`)}
 
 	err := store.Append(t.Context(), good, bad)
 
@@ -137,7 +137,7 @@ func TestPostgresClientEventStore_AppendStoresPlatformAndAppVersionOrNull(t *tes
 	store := persistence.NewPostgresClientEventStore(pool)
 	withClient, bare := newOwner(), newOwner()
 	for owner, client := range map[ids.UserId][2]string{withClient: {"web", "abc/1.4.0"}, bare: {"", ""}} {
-		event := domain.ClientEvent{UserId: owner, Type: domain.ClientEventPlayStart, OccurredAt: clock.Now(), Platform: client[0], AppVersion: client[1]}
+		event := core.ClientEvent{UserId: owner, Type: core.ClientEventPlayStart, OccurredAt: clock.Now(), Platform: client[0], AppVersion: client[1]}
 		if err := store.Append(ctx, event); err != nil {
 			t.Fatalf("Append: %v", err)
 		}
@@ -164,7 +164,7 @@ func TestPostgresClientEventStore_EventsWithoutAnIdAreAllKept(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresClientEventStore(pool)
 	owner := newOwner()
-	event := domain.ClientEvent{UserId: owner, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()}
+	event := core.ClientEvent{UserId: owner, Type: core.ClientEventScreenView, OccurredAt: clock.Now()}
 
 	for range 3 {
 		if err := store.Append(ctx, event); err != nil {
@@ -184,10 +184,10 @@ func TestPostgresClientEventStore_PruneRemovesOnlyRowsOlderThanTheRetention(t *t
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	stale, fresh := newOwner(), newOwner()
 	for owner, at := range map[ids.UserId]time.Time{
-		stale: now.Add(-domain.ClientEventRetention - time.Minute),
-		fresh: now.Add(-domain.ClientEventRetention + time.Minute),
+		stale: now.Add(-core.ClientEventRetention - time.Minute),
+		fresh: now.Add(-core.ClientEventRetention + time.Minute),
 	} {
-		if err := store.Append(ctx, domain.ClientEvent{UserId: owner, Type: domain.ClientEventScreenView, OccurredAt: at}); err != nil {
+		if err := store.Append(ctx, core.ClientEvent{UserId: owner, Type: core.ClientEventScreenView, OccurredAt: at}); err != nil {
 			t.Fatalf("Append: %v", err)
 		}
 	}
@@ -212,7 +212,7 @@ func TestPostgresClientEventStore_ErasesOnlyTheRowsOfDeletedIdentities(t *testin
 	store := persistence.NewPostgresClientEventStore(pool)
 	kept, gone := newOwner(), newOwner()
 	for _, owner := range []ids.UserId{kept, gone} {
-		if err := store.Append(ctx, domain.ClientEvent{UserId: owner, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()}); err != nil {
+		if err := store.Append(ctx, core.ClientEvent{UserId: owner, Type: core.ClientEventScreenView, OccurredAt: clock.Now()}); err != nil {
 			t.Fatalf("Append: %v", err)
 		}
 	}

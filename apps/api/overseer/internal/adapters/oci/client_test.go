@@ -1,7 +1,7 @@
 package oci_test
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"errors"
 	"fmt"
 	"testing"
@@ -9,19 +9,19 @@ import (
 
 func TestSourceDownErrorNamesTheUsageAPIAndKeepsItsCause(t *testing.T) {
 	cause := errors.New("dial refused")
-	err := fmt.Errorf("read spend: %w", &domain.SpendSourceDownError{Err: cause})
+	err := fmt.Errorf("read spend: %w", &core.SpendSourceDownError{Err: cause})
 
-	var down *domain.SpendSourceDownError
+	var down *core.SpendSourceDownError
 	if !errors.As(err, &down) || down.Error() != "oci: usage-api unavailable: dial refused" {
 		t.Fatalf("source-down error = %v, want the usage-api prefix and its cause", err)
 	}
 	if !errors.Is(err, cause) {
 		t.Error("source-down error does not unwrap to its cause")
 	}
-	if !domain.IsSpendSourceDown(err) {
+	if !core.IsSpendSourceDown(err) {
 		t.Error("IsSourceDown = false for a wrapped SourceDownError, want true")
 	}
-	if domain.IsSpendSourceDown(cause) {
+	if core.IsSpendSourceDown(cause) {
 		t.Error("IsSourceDown = true for a plain error, want false")
 	}
 }

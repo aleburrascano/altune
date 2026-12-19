@@ -3,7 +3,7 @@ package learning
 import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/votesmodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"fmt"
 )
 
@@ -12,7 +12,7 @@ type VotesRefit struct {
 	Document votesmodel.Document
 }
 
-func RefitVotes(records, refusals []capture.Record, live VotesLive, recordings domain.RecordingIndex, opt VotesOptions, hash string) (VotesRefit, error) {
+func RefitVotes(records, refusals []capture.Record, live VotesLive, recordings core.RecordingIndex, opt VotesOptions, hash string) (VotesRefit, error) {
 	if err := opt.validate(); err != nil {
 		return VotesRefit{}, err
 	}

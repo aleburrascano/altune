@@ -3,7 +3,7 @@ package learning_test
 import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"bytes"
 	"encoding/json"
@@ -26,7 +26,7 @@ func fromProvider(t *testing.T, kind search.ResultKind, title, provider, isrc, u
 func recordLine(t *testing.T, query string, tapped search.SearchResult, groups ...[]search.SearchResult) string {
 	t.Helper()
 	line, err := json.Marshal(search.ReplayRecord{
-		Tap:       capture.Tap{QueryNorm: query, Title: tapped.Title, Subtitle: tapped.Subtitle, Signature: domain.ResultSignature(tapped)},
+		Tap:       capture.Tap{QueryNorm: query, Title: tapped.Title, Subtitle: tapped.Subtitle, Signature: core.ResultSignature(tapped)},
 		Providers: groups,
 	})
 	if err != nil {

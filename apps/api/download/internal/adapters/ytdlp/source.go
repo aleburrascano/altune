@@ -1,12 +1,12 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"context"
 )
 
-const SourceName domain.SourceName = "ytdlp"
+const SourceName core.SourceName = "ytdlp"
 
 var (
 	_ ports.AudioSource    = (*Source)(nil)
@@ -21,9 +21,9 @@ func NewSource(searcher *YouTubeAudioSearcher) *Source {
 	return &Source{searcher: searcher}
 }
 
-func (s *Source) Name() domain.SourceName { return SourceName }
+func (s *Source) Name() core.SourceName { return SourceName }
 
-func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
+func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error) {
 	candidates, err := s.searcher.SearchQueries(ctx, searchQueries(req))
 	if err != nil {
 		return nil, err
@@ -32,10 +32,10 @@ func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.Aud
 	return candidates, nil
 }
 
-func (s *Source) Fetch(ctx context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
+func (s *Source) Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	return s.searcher.Download(ctx, candidate.URL, outDir)
 }
 
-func (s *Source) FetchPreview(ctx context.Context, candidate domain.AudioCandidate, outDir string, seconds int) (string, error) {
+func (s *Source) FetchPreview(ctx context.Context, candidate core.AudioCandidate, outDir string, seconds int) (string, error) {
 	return s.searcher.DownloadPreview(ctx, candidate.URL, outDir, seconds)
 }

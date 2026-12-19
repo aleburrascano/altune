@@ -3,7 +3,7 @@ package musicbrainz
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
@@ -53,10 +53,10 @@ const (
 	mbMemoCapacity = 2048
 )
 
-func (a *MusicBrainzAdapter) Name() domain.Provider { return domain.ProviderMusicBrainz }
+func (a *MusicBrainzAdapter) Name() core.Provider { return core.ProviderMusicBrainz }
 
-func (a *MusicBrainzAdapter) SearchStructured(ctx context.Context, artist, track string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
-	var results []domain.SearchResult
+func (a *MusicBrainzAdapter) SearchStructured(ctx context.Context, artist, track string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
+	var results []core.SearchResult
 	for kind := range kinds {
 		q := mbStructuredQuery(artist, track, kind)
 		items, err := a.searchKind(ctx, q, kind)
@@ -68,11 +68,11 @@ func (a *MusicBrainzAdapter) SearchStructured(ctx context.Context, artist, track
 	return results, nil
 }
 
-func (a *MusicBrainzAdapter) searchKind(ctx context.Context, query string, kind domain.ResultKind) ([]domain.SearchResult, error) {
+func (a *MusicBrainzAdapter) searchKind(ctx context.Context, query string, kind core.ResultKind) ([]core.SearchResult, error) {
 	entity := mbEntity(kind)
 	u := fmt.Sprintf(musicbrainzAPIBaseURL+"/%s/?query=%s&fmt=json&limit=15",
 		entity, url.QueryEscape(query))
-	if kind == domain.ResultKindTrack {
+	if kind == core.ResultKindTrack {
 		u += "&inc=isrcs"
 	}
 
@@ -83,9 +83,9 @@ func (a *MusicBrainzAdapter) searchKind(ctx context.Context, query string, kind 
 		return nil, fmt.Errorf("musicbrainz status %d: %w", status, err)
 	}
 
-	var results []domain.SearchResult
+	var results []core.SearchResult
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		var body mbRecordingResponse
 		if err := json.Unmarshal(rawBody, &body); err != nil {
 			return nil, fmt.Errorf("decode musicbrainz recording search: %w", err)
@@ -93,7 +93,7 @@ func (a *MusicBrainzAdapter) searchKind(ctx context.Context, query string, kind 
 		for _, rec := range body.Recordings {
 			results = append(results, mapMBRecording(rec))
 		}
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		var body mbArtistResponse
 		if err := json.Unmarshal(rawBody, &body); err != nil {
 			return nil, fmt.Errorf("decode musicbrainz artist search: %w", err)
@@ -101,7 +101,7 @@ func (a *MusicBrainzAdapter) searchKind(ctx context.Context, query string, kind 
 		for _, art := range body.Artists {
 			results = append(results, mapMBArtist(art))
 		}
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		var body mbReleaseGroupResponse
 		if err := json.Unmarshal(rawBody, &body); err != nil {
 			return nil, fmt.Errorf("decode musicbrainz release group search: %w", err)
@@ -109,7 +109,7 @@ func (a *MusicBrainzAdapter) searchKind(ctx context.Context, query string, kind 
 		for _, rg := range body.ReleaseGroups {
 			results = append(results, mapMBReleaseGroup(rg))
 		}
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 	}
 	return results, nil
 }
@@ -130,40 +130,40 @@ func (a *MusicBrainzAdapter) fetchRecordingMatches(ctx context.Context, query st
 	return body.Recordings, nil
 }
 
-func (a *MusicBrainzAdapter) Lookup(ctx context.Context, kind domain.ResultKind, mbid string) (domain.MusicBrainzEnrichment, error) {
+func (a *MusicBrainzAdapter) Lookup(ctx context.Context, kind core.ResultKind, mbid string) (core.MusicBrainzEnrichment, error) {
 	if mbid == "" {
-		return domain.EmptyEnrichment(), nil
+		return core.EmptyEnrichment(), nil
 	}
 
 	switch kind {
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		u := fmt.Sprintf(
 			musicbrainzAPIBaseURL+"/artist/%s?inc=genres+ratings+url-rels&fmt=json",
 			url.PathEscape(mbid),
 		)
 		var body mbLookupArtist
 		if err := a.getJSON(ctx, u, &body); err != nil {
-			return domain.EmptyEnrichment(), err
+			return core.EmptyEnrichment(), err
 		}
-		e := domain.EmptyEnrichment()
-		e.MBID = domain.MusicBrainzID(mbid)
+		e := core.EmptyEnrichment()
+		e.MBID = core.MusicBrainzID(mbid)
 		e.Genres = sortedGenres(body.Genres)
 		e.Rating = body.Rating.Value
 		e.RatingVotes = body.Rating.VotesCount
 		e.ExternalIDs = externalIDsFromRelations(body.Relations)
 		return e, nil
 
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		u := fmt.Sprintf(
 			musicbrainzAPIBaseURL+"/release-group/%s?inc=genres+ratings&fmt=json",
 			url.PathEscape(mbid),
 		)
 		var body mbLookupReleaseGroup
 		if err := a.getJSON(ctx, u, &body); err != nil {
-			return domain.EmptyEnrichment(), err
+			return core.EmptyEnrichment(), err
 		}
-		e := domain.EmptyEnrichment()
-		e.MBID = domain.MusicBrainzID(mbid)
+		e := core.EmptyEnrichment()
+		e.MBID = core.MusicBrainzID(mbid)
 		e.Genres = sortedGenres(body.Genres)
 		e.Rating = body.Rating.Value
 		e.RatingVotes = body.Rating.VotesCount
@@ -174,13 +174,13 @@ func (a *MusicBrainzAdapter) Lookup(ctx context.Context, kind domain.ResultKind,
 		}
 		return e, nil
 
-	case domain.ResultKindUnknown, domain.ResultKindTrack, domain.ResultKindPlaylist:
-		return domain.EmptyEnrichment(), nil
+	case core.ResultKindUnknown, core.ResultKindTrack, core.ResultKindPlaylist:
+		return core.EmptyEnrichment(), nil
 	}
-	return domain.EmptyEnrichment(), nil
+	return core.EmptyEnrichment(), nil
 }
 
-func (a *MusicBrainzAdapter) ResolveMBID(ctx context.Context, kind domain.ResultKind, title, subtitle string) (string, error) {
+func (a *MusicBrainzAdapter) ResolveMBID(ctx context.Context, kind core.ResultKind, title, subtitle string) (string, error) {
 	titleNorm := music.NormalizeForMatch(title)
 	if titleNorm == "" {
 		return "", nil
@@ -188,13 +188,13 @@ func (a *MusicBrainzAdapter) ResolveMBID(ctx context.Context, kind domain.Result
 	subtitleNorm := music.NormalizeForMatch(subtitle)
 
 	switch kind {
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		return a.findArtistMBID(ctx, title, titleNorm)
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return a.findAlbumMBID(ctx, title, titleNorm, subtitleNorm)
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return a.findTrackMBID(ctx, title, titleNorm, subtitleNorm)
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 		return "", nil
 	}
 	return "", nil
@@ -270,7 +270,7 @@ func (a *MusicBrainzAdapter) ResolveArtistIdentity(ctx context.Context, name str
 		}
 	}
 	if first == nil {
-		return nil, domain.ErrArtistIdentityNotFound
+		return nil, core.ErrArtistIdentityNotFound
 	}
 	if candidateCount > 1 {
 		slog.InfoContext(ctx, "mb.multiple_name_matches",
@@ -297,7 +297,7 @@ func (a *MusicBrainzAdapter) ResolveArtistIdentity(ctx context.Context, name str
 
 func (a *MusicBrainzAdapter) resolveArtistMBID(ctx context.Context, name string) (string, error) {
 	id, err := a.ResolveArtistIdentity(ctx, name)
-	if errors.Is(err, domain.ErrArtistIdentityNotFound) {
+	if errors.Is(err, core.ErrArtistIdentityNotFound) {
 		return "", nil
 	}
 	if err != nil {
@@ -354,7 +354,7 @@ func (a *MusicBrainzAdapter) RecordingByMBID(ctx context.Context, mbid string) (
 	return parseRecordingFacts(rawBody)
 }
 
-func (a *MusicBrainzAdapter) ListArtistDiscography(ctx context.Context, artistName string) ([]domain.SearchResult, error) {
+func (a *MusicBrainzAdapter) ListArtistDiscography(ctx context.Context, artistName string) ([]core.SearchResult, error) {
 	mbid, err := a.resolveArtistMBID(ctx, artistName)
 	if err != nil {
 		return nil, err
@@ -363,11 +363,11 @@ func (a *MusicBrainzAdapter) ListArtistDiscography(ctx context.Context, artistNa
 		return nil, nil
 	}
 	rgs, err := a.fetchReleaseGroups(ctx, mbid)
-	var partial *domain.PartialResultError
+	var partial *core.PartialResultError
 	if err != nil && !errors.As(err, &partial) {
 		return nil, err
 	}
-	results := make([]domain.SearchResult, 0, len(rgs))
+	results := make([]core.SearchResult, 0, len(rgs))
 	for _, rg := range rgs {
 		results = append(results, mapMBReleaseGroup(rg))
 	}
@@ -438,7 +438,7 @@ func (a *MusicBrainzAdapter) fetchReleaseGroupPages(ctx context.Context, mbid st
 		},
 		func(page int, err error) {
 			slog.WarnContext(ctx, "mb.release_groups_page_failed",
-				"provider", domain.ProviderMusicBrainz.String(), "mbid", mbid, "page", page, logging.KeyError, redact.Secrets(err.Error()))
+				"provider", core.ProviderMusicBrainz.String(), "mbid", mbid, "page", page, logging.KeyError, redact.Secrets(err.Error()))
 		})
 	if err != nil {
 		return all, err

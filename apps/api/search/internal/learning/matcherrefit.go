@@ -3,7 +3,7 @@ package learning
 import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"fmt"
 )
 
@@ -12,7 +12,7 @@ type MatcherRefit struct {
 	Document matchermodel.Document
 }
 
-func RefitMatcher(records []capture.Record, pages []capture.Page, live MatcherLive, recordings domain.RecordingIndex, opt MatcherOptions, hash string) (MatcherRefit, error) {
+func RefitMatcher(records []capture.Record, pages []capture.Page, live MatcherLive, recordings core.RecordingIndex, opt MatcherOptions, hash string) (MatcherRefit, error) {
 	opt, err := opt.withServedVotes()
 	if err != nil {
 		return MatcherRefit{}, err
@@ -33,8 +33,8 @@ func RefitMatcher(records []capture.Record, pages []capture.Page, live MatcherLi
 	}
 	index := recordingsOf(MatcherInputs{Records: records, Recordings: recordings})
 	replays := newReplayData(fresh, nil, folding{of: map[string]int{}, k: 1}, opt, index)
-	liveRun := replays.run(func(int) domain.Matcher { return live.Matcher })
-	candidateRun := replays.run(func(int) domain.Matcher { return candidate })
+	liveRun := replays.run(func(int) core.Matcher { return live.Matcher })
+	candidateRun := replays.run(func(int) core.Matcher { return candidate })
 	measures := append(searchMeasures(liveRun.queries, candidateRun.queries), foundMeasure(liveRun.queries, candidateRun.queries))
 	measures = append(measures, pageMeasuresOf(pages, live.Matcher, candidate)...)
 	gate, err := DecideWindow(measures, hash, len(fresh))
@@ -48,21 +48,21 @@ func RefitMatcher(records []capture.Record, pages []capture.Page, live MatcherLi
 	return MatcherRefit{Gate: gate, Document: all.Document}, nil
 }
 
-func pageMeasuresOf(pages []capture.Page, live, candidate domain.Matcher) []Measure {
+func pageMeasuresOf(pages []capture.Page, live, candidate core.Matcher) []Measure {
 	if len(pages) == 0 {
 		return nil
 	}
 	return pageMeasures(pageOutcomes(pages, live), pageOutcomes(pages, candidate))
 }
 
-func matcherOfDocument(doc matchermodel.Document) (domain.Matcher, error) {
+func matcherOfDocument(doc matchermodel.Document) (core.Matcher, error) {
 	encoded, err := matchermodel.Encode(doc)
 	if err != nil {
-		return domain.Matcher{}, fmt.Errorf("encode the comparison model: %w", err)
+		return core.Matcher{}, fmt.Errorf("encode the comparison model: %w", err)
 	}
 	_, matcher, err := matchermodel.Parse(encoded)
 	if err != nil {
-		return domain.Matcher{}, fmt.Errorf("read the comparison model: %w", err)
+		return core.Matcher{}, fmt.Errorf("read the comparison model: %w", err)
 	}
 	return matcher, nil
 }

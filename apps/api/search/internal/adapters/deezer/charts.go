@@ -1,14 +1,14 @@
 package deezer
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 )
 
 func mapDeezerChartItems(
 	items []deezerItem,
 	kind string,
-) []domain.SpellingHintsEntry {
-	entries := make([]domain.SpellingHintsEntry, 0, len(items))
+) []core.SpellingHintsEntry {
+	entries := make([]core.SpellingHintsEntry, 0, len(items))
 	for i, item := range items {
 		e := deezerChartEntry(item, kind, i)
 		if e.Term == "" {
@@ -23,24 +23,24 @@ func deezerChartEntry(
 	item deezerItem,
 	kind string,
 	position int,
-) domain.SpellingHintsEntry {
+) core.SpellingHintsEntry {
 	switch kind {
 	case "artists":
-		return domain.SpellingHintsEntry{
+		return core.SpellingHintsEntry{
 			Term:       item.Name,
-			Kind:       domain.VocabKindArtist,
+			Kind:       core.VocabKindArtist,
 			Popularity: popularityOrPosition(item.NbFan, position),
 		}
 	case "albums":
-		return domain.SpellingHintsEntry{
+		return core.SpellingHintsEntry{
 			Term:       item.Title,
-			Kind:       domain.VocabKindAlbum,
+			Kind:       core.VocabKindAlbum,
 			Popularity: popularityOrPosition(item.NbFan, position),
 		}
 	default:
-		return domain.SpellingHintsEntry{
+		return core.SpellingHintsEntry{
 			Term:       item.Title,
-			Kind:       domain.VocabKindTrack,
+			Kind:       core.VocabKindTrack,
 			Popularity: popularityOrPosition(item.Rank, position),
 		}
 	}

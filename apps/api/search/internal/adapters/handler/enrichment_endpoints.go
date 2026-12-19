@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
@@ -22,22 +22,22 @@ type enrichmentHandler struct {
 }
 
 type Enricher interface {
-	Execute(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (domain.MusicBrainzEnrichment, error)
+	Execute(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (core.MusicBrainzEnrichment, error)
 }
 
 type UnconfiguredEnrichment struct{}
 
-func (UnconfiguredEnrichment) Execute(context.Context, domain.ResultKind, string, string, string) (domain.MusicBrainzEnrichment, error) {
-	return domain.MusicBrainzEnrichment{}, apierror.NewError(apierror.CodeEnrichmentUnavailable, "enrichment is not configured")
+func (UnconfiguredEnrichment) Execute(context.Context, core.ResultKind, string, string, string) (core.MusicBrainzEnrichment, error) {
+	return core.MusicBrainzEnrichment{}, apierror.NewError(apierror.CodeEnrichmentUnavailable, "enrichment is not configured")
 }
 
-func parseKindParam(w http.ResponseWriter, r *http.Request) (domain.ResultKind, bool) {
+func parseKindParam(w http.ResponseWriter, r *http.Request) (core.ResultKind, bool) {
 	kindStr := strings.TrimSpace(httpserver.QueryString(r, "kind"))
 	if kindStr == "" {
 		httpserver.HandleServiceError(w, r, invalidParam("kind is required"))
 		return 0, false
 	}
-	kind, err := domain.ParseResultKind(kindStr)
+	kind, err := core.ParseResultKind(kindStr)
 	if err != nil {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidKind, "invalid kind"))
 		return 0, false
@@ -72,7 +72,7 @@ func titleAndSubtitle(w http.ResponseWriter, r *http.Request) (string, string, b
 }
 
 func splitDegraded(ctx context.Context, err error) (bool, error) {
-	if errors.Is(err, domain.ErrEnrichmentDegraded) {
+	if errors.Is(err, core.ErrEnrichmentDegraded) {
 		slog.WarnContext(ctx, "enrichment.degraded", logging.KeyError, err)
 		return true, nil
 	}
@@ -120,7 +120,7 @@ func (h *enrichmentHandler) handleEnrichment(w http.ResponseWriter, r *http.Requ
 
 	withEnricher(w, r,
 		degradedCall(
-			func(ctx context.Context) (domain.MusicBrainzEnrichment, error) {
+			func(ctx context.Context) (core.MusicBrainzEnrichment, error) {
 				return h.enrichSvc.Execute(ctx, kind, title, subtitle, mbid)
 			},
 			enrichmentToDTO,
@@ -128,7 +128,7 @@ func (h *enrichmentHandler) handleEnrichment(w http.ResponseWriter, r *http.Requ
 		fmt.Sprintf("enrich %s %q", kind, title))
 }
 
-func enrichmentToDTO(e domain.MusicBrainzEnrichment) EnrichmentResponseDTO {
+func enrichmentToDTO(e core.MusicBrainzEnrichment) EnrichmentResponseDTO {
 	genres := e.Genres
 	if genres == nil {
 		genres = []string{}
@@ -139,7 +139,7 @@ func enrichmentToDTO(e domain.MusicBrainzEnrichment) EnrichmentResponseDTO {
 	}
 	ids := e.ExternalIDs
 	if ids == nil {
-		ids = map[domain.Provider]string{}
+		ids = map[core.Provider]string{}
 	}
 	return EnrichmentResponseDTO{
 		MBID:           e.MBID,
@@ -162,7 +162,7 @@ func nonNilStrings(s []string) []string {
 	return s
 }
 
-func namedEnrichmentParams(w http.ResponseWriter, r *http.Request) (domain.ResultKind, string, string, bool) {
+func namedEnrichmentParams(w http.ResponseWriter, r *http.Request) (core.ResultKind, string, string, bool) {
 	kind, ok := parseKindParam(w, r)
 	if !ok {
 		return 0, "", "", false
@@ -177,7 +177,7 @@ func namedEnrichmentParams(w http.ResponseWriter, r *http.Request) (domain.Resul
 func serveNamedEnrichment[E, D any](
 	w http.ResponseWriter,
 	r *http.Request,
-	exec func(ctx context.Context, kind domain.ResultKind, title, subtitle string) (E, error),
+	exec func(ctx context.Context, kind core.ResultKind, title, subtitle string) (E, error),
 	toDTO func(E) D,
 	stamp func(*D, bool),
 	source string,
@@ -197,10 +197,10 @@ func serveNamedEnrichment[E, D any](
 func (h *enrichmentHandler) handleDeezerEnrichment(w http.ResponseWriter, r *http.Request) {
 	serveNamedEnrichment(w, r, h.enrichers.Deezer.Execute, deezerEnrichmentToDTO,
 		func(d *DeezerEnrichmentResponseDTO, v bool) { d.Degraded = v },
-		domain.ProviderDeezer.String())
+		core.ProviderDeezer.String())
 }
 
-func deezerEnrichmentToDTO(e domain.DeezerEnrichment) DeezerEnrichmentResponseDTO {
+func deezerEnrichmentToDTO(e core.DeezerEnrichment) DeezerEnrichmentResponseDTO {
 	return DeezerEnrichmentResponseDTO{
 		BPM:             e.BPM,
 		Gain:            e.Gain,
@@ -225,7 +225,7 @@ func (h *enrichmentHandler) handleLyrics(w http.ResponseWriter, r *http.Request)
 
 	withEnricher(w, r,
 		degradedCall(
-			func(ctx context.Context) (domain.DeezerLyrics, error) {
+			func(ctx context.Context) (core.DeezerLyrics, error) {
 				return h.enrichers.Lyrics.Execute(ctx, title, subtitle)
 			},
 			lyricsToDTO,
@@ -233,7 +233,7 @@ func (h *enrichmentHandler) handleLyrics(w http.ResponseWriter, r *http.Request)
 		fmt.Sprintf("fetch lyrics for %q", title))
 }
 
-func lyricsToDTO(l domain.DeezerLyrics) LyricsResponseDTO {
+func lyricsToDTO(l core.DeezerLyrics) LyricsResponseDTO {
 	lines := make([]SyncedLineDTO, len(l.SyncedLines))
 	for i, ln := range l.SyncedLines {
 		lines[i] = SyncedLineDTO{

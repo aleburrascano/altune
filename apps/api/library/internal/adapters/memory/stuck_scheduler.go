@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
@@ -14,7 +14,7 @@ type StuckScheduler struct {
 	HasDeadline bool
 }
 
-func (s *StuckScheduler) Schedule(ctx context.Context, _ ids.UserId, _ domain.TrackId) error {
+func (s *StuckScheduler) Schedule(ctx context.Context, _ ids.UserId, _ core.TrackId) error {
 	s.Deadline, s.HasDeadline = ctx.Deadline()
 	<-ctx.Done()
 	return fmt.Errorf("stuck scheduler released: %w", ctx.Err())

@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"encoding/json"
@@ -31,13 +31,13 @@ const (
 	artworkNegativeTTLArtist = 24 * time.Hour
 )
 
-func negativeTTL(kind domain.ResultKind) time.Duration {
+func negativeTTL(kind core.ResultKind) time.Duration {
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return artworkNegativeTTLTrack
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return artworkNegativeTTLAlbum
-	case domain.ResultKindUnknown, domain.ResultKindArtist, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindArtist, core.ResultKindPlaylist:
 		return artworkNegativeTTLArtist
 	}
 	return artworkNegativeTTLArtist
@@ -55,7 +55,7 @@ func NewRedisArtworkCache(client *goredis.Client, signal *Signal) (*RedisArtwork
 	return &RedisArtworkCache{base}, nil
 }
 
-func (c *RedisArtworkCache) Get(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, domain.Provider, bool, error) {
+func (c *RedisArtworkCache) Get(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, core.Provider, bool, error) {
 	if c.disabled() {
 		return "", "", false, nil
 	}
@@ -64,10 +64,10 @@ func (c *RedisArtworkCache) Get(ctx context.Context, kind domain.ResultKind, tit
 	if !ok {
 		return "", "", false, nil
 	}
-	return entry.URL, domain.Provider(entry.Source), true, nil
+	return entry.URL, core.Provider(entry.Source), true, nil
 }
 
-func (c *RedisArtworkCache) Set(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid, url string, source domain.Provider, confidence ports.ArtworkConfidence) error {
+func (c *RedisArtworkCache) Set(ctx context.Context, kind core.ResultKind, title, subtitle, mbid, url string, source core.Provider, confidence ports.ArtworkConfidence) error {
 	if c.disabled() {
 		return nil
 	}
@@ -121,7 +121,7 @@ func (c *RedisArtworkCache) read(ctx context.Context, key string) (artworkEntry,
 	return getJSON[artworkEntry](ctx, c.redisJSON, key)
 }
 
-func artworkTTL(kind domain.ResultKind, url string, confidence ports.ArtworkConfidence) time.Duration {
+func artworkTTL(kind core.ResultKind, url string, confidence ports.ArtworkConfidence) time.Duration {
 	if url == "" {
 		return negativeTTL(kind)
 	}
@@ -131,7 +131,7 @@ func artworkTTL(kind domain.ResultKind, url string, confidence ports.ArtworkConf
 	return artworkProvisionalTTL
 }
 
-func artworkCacheKey(kind domain.ResultKind, title, subtitle, mbid string) string {
+func artworkCacheKey(kind core.ResultKind, title, subtitle, mbid string) string {
 	input := fmt.Sprintf("%s|%s|%s", title, subtitle, mbid)
 	return hashKey("discovery:artwork:v3:"+kind.String()+":", input)
 }

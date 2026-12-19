@@ -1,14 +1,14 @@
 package contracttest
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"context"
 	"errors"
 	"testing"
 )
 
-type newFeaturedResolver = func(t *testing.T, feats []domain.FeaturedArtist, err error) ports.FeaturedArtistResolver
+type newFeaturedResolver = func(t *testing.T, feats []core.FeaturedArtist, err error) ports.FeaturedArtistResolver
 
 func FeaturedResolverContract(t *testing.T, newResolver newFeaturedResolver) {
 	t.Run("no upstream artists resolves to an empty list", func(t *testing.T) {
@@ -19,7 +19,7 @@ func FeaturedResolverContract(t *testing.T, newResolver newFeaturedResolver) {
 	})
 
 	t.Run("returns the upstream artists", func(t *testing.T) {
-		got, err := newResolver(t, []domain.FeaturedArtist{{Name: "Guest"}}, nil).Resolve(context.Background(), "Artist", "Song")
+		got, err := newResolver(t, []core.FeaturedArtist{{Name: "Guest"}}, nil).Resolve(context.Background(), "Artist", "Song")
 		if err != nil || len(got) != 1 || got[0].Name != "Guest" {
 			t.Fatalf("Resolve = %v, %v; want one artist named Guest, nil", got, err)
 		}
@@ -30,7 +30,7 @@ func FeaturedResolverContract(t *testing.T, newResolver newFeaturedResolver) {
 
 func upstreamErrorReturned(t *testing.T, newResolver newFeaturedResolver) {
 	wantErr := errors.New("provider down")
-	resolver := newResolver(t, []domain.FeaturedArtist{{Name: "Guest"}}, wantErr)
+	resolver := newResolver(t, []core.FeaturedArtist{{Name: "Guest"}}, wantErr)
 
 	got, err := resolver.Resolve(context.Background(), "Artist", "Song")
 	if !errors.Is(err, wantErr) || len(got) != 0 {

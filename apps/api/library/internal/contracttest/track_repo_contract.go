@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/clock"
 	sharedids "altune/api/shared/ids"
@@ -22,22 +22,22 @@ type TrackRepositoryUnderTest interface {
 	ports.TrackAudioRefLookup
 }
 
-func contractTrack(t *testing.T, userId sharedids.UserId) *domain.Track {
+func contractTrack(t *testing.T, userId sharedids.UserId) *core.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, clock.Now, randomIDs)
+	track, err := core.NewTrack(core.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
 	return track
 }
 
-func amendTrack(track *domain.Track, change func(*domain.TrackSnapshot)) {
+func amendTrack(track *core.Track, change func(*core.TrackSnapshot)) {
 	snapshot := track.Snapshot()
 	change(&snapshot)
-	*track = *domain.RestoreTrack(snapshot)
+	*track = *core.RestoreTrack(snapshot)
 }
 
-func contractAdd(t *testing.T, repo TrackRepositoryUnderTest, track *domain.Track) {
+func contractAdd(t *testing.T, repo TrackRepositoryUnderTest, track *core.Track) {
 	t.Helper()
 	_, created, err := repo.Add(context.Background(), track)
 	if err != nil {
@@ -48,7 +48,7 @@ func contractAdd(t *testing.T, repo TrackRepositoryUnderTest, track *domain.Trac
 	}
 }
 
-func contractLoad(t *testing.T, repo TrackRepositoryUnderTest, id domain.TrackId, userId sharedids.UserId) *domain.Track {
+func contractLoad(t *testing.T, repo TrackRepositoryUnderTest, id core.TrackId, userId sharedids.UserId) *core.Track {
 	t.Helper()
 	got, err := repo.GetByID(context.Background(), id, userId)
 	if err != nil {
@@ -95,7 +95,7 @@ func (s *trackRepositorySuite) addThenGetReturnsSameFields(t *testing.T) {
 	if got.Title() != track.Title() || got.Artist() != track.Artist() || got.Album() != track.Album() {
 		t.Errorf("text = %q/%q/%q, want %q/%q/%q", got.Title(), got.Artist(), got.Album(), track.Title(), track.Artist(), track.Album())
 	}
-	if got.DownloadStatus() != domain.AcquisitionPending {
+	if got.DownloadStatus() != core.AcquisitionPending {
 		t.Errorf("AcquisitionStatus = %v, want pending", got.DownloadStatus())
 	}
 	if got.DedupKey() != track.DedupKey() {
@@ -106,7 +106,7 @@ func (s *trackRepositorySuite) addThenGetReturnsSameFields(t *testing.T) {
 func (s *trackRepositorySuite) getUnknownIdIsNotFound(t *testing.T) {
 	repo := s.newRepo(t)
 	got, err := repo.GetByID(t.Context(), randomIDs.NewTrackId(), randomIDs.NewUserId())
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Fatalf("GetByID error = %v, want ErrTrackNotFound", err)
 	}
 	if got != nil {
@@ -120,7 +120,7 @@ func (s *trackRepositorySuite) secondAddWithSameDedupKeyReturnsStoredTrack(t *te
 	first := contractTrack(t, userId)
 	contractAdd(t, repo, first)
 
-	second, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, clock.Now, randomIDs)
+	second, err := core.NewTrack(core.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -149,9 +149,9 @@ func (s *trackRepositorySuite) anotherUsersTrackIsInvisible(t *testing.T) {
 	contractLoad(t, repo, track.ID(), owner)
 }
 
-func (s *trackRepositorySuite) expectGetHiddenFromIntruder(t *testing.T, repo TrackRepositoryUnderTest, id domain.TrackId, intruder sharedids.UserId) {
+func (s *trackRepositorySuite) expectGetHiddenFromIntruder(t *testing.T, repo TrackRepositoryUnderTest, id core.TrackId, intruder sharedids.UserId) {
 	got, err := repo.GetByID(t.Context(), id, intruder)
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Fatalf("GetByID error = %v, want ErrTrackNotFound", err)
 	}
 	if got != nil {
@@ -159,8 +159,8 @@ func (s *trackRepositorySuite) expectGetHiddenFromIntruder(t *testing.T, repo Tr
 	}
 }
 
-func (s *trackRepositorySuite) expectListByIDsHiddenFromIntruder(t *testing.T, repo TrackRepositoryUnderTest, id domain.TrackId, intruder sharedids.UserId) {
-	listed, err := repo.ListByIDs(t.Context(), intruder, []domain.TrackId{id})
+func (s *trackRepositorySuite) expectListByIDsHiddenFromIntruder(t *testing.T, repo TrackRepositoryUnderTest, id core.TrackId, intruder sharedids.UserId) {
+	listed, err := repo.ListByIDs(t.Context(), intruder, []core.TrackId{id})
 	if err != nil {
 		t.Fatalf("ListByIDs: %v", err)
 	}
@@ -169,7 +169,7 @@ func (s *trackRepositorySuite) expectListByIDsHiddenFromIntruder(t *testing.T, r
 	}
 }
 
-func (s *trackRepositorySuite) expectDeleteRefusedForIntruder(t *testing.T, repo TrackRepositoryUnderTest, id domain.TrackId, intruder sharedids.UserId) {
+func (s *trackRepositorySuite) expectDeleteRefusedForIntruder(t *testing.T, repo TrackRepositoryUnderTest, id core.TrackId, intruder sharedids.UserId) {
 	deleted, ref, err := repo.Delete(t.Context(), id, intruder)
 	if err != nil {
 		t.Fatalf("Delete: %v", err)
@@ -183,15 +183,15 @@ func (s *trackRepositorySuite) listByIDsReturnsOwnersRequestedTracks(t *testing.
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	a, b, c := contractTrack(t, userId), contractTrack(t, userId), contractTrack(t, userId)
-	for _, track := range []*domain.Track{a, b, c} {
+	for _, track := range []*core.Track{a, b, c} {
 		contractAdd(t, repo, track)
 	}
 
-	listed, err := repo.ListByIDs(t.Context(), userId, []domain.TrackId{a.ID(), c.ID()})
+	listed, err := repo.ListByIDs(t.Context(), userId, []core.TrackId{a.ID(), c.ID()})
 	if err != nil {
 		t.Fatalf("ListByIDs: %v", err)
 	}
-	got := map[domain.TrackId]bool{}
+	got := map[core.TrackId]bool{}
 	for _, track := range listed {
 		got[track.ID()] = true
 	}
@@ -204,10 +204,10 @@ func (s *trackRepositorySuite) listPagesWithLimitOffsetAndTotal(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	base := clock.Now().UTC()
-	ids := make([]domain.TrackId, 3)
+	ids := make([]core.TrackId, 3)
 	for i := range ids {
 		track := contractTrack(t, userId)
-		amendTrack(track, func(s *domain.TrackSnapshot) { s.AddedAt = base.Add(time.Duration(i) * time.Second) })
+		amendTrack(track, func(s *core.TrackSnapshot) { s.AddedAt = base.Add(time.Duration(i) * time.Second) })
 		contractAdd(t, repo, track)
 		ids[i] = track.ID()
 	}
@@ -277,7 +277,7 @@ func (s *trackRepositorySuite) updateWithCurrentVersionBumpsIt(t *testing.T) {
 	if got.Version() != before+1 {
 		t.Errorf("Version = %d, want %d", got.Version(), before+1)
 	}
-	if got.DownloadStatus() != domain.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != ref {
+	if got.DownloadStatus() != core.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != ref {
 		t.Errorf("update not persisted: status %v ref %v", got.DownloadStatus(), got.AudioRef())
 	}
 }
@@ -289,7 +289,7 @@ func (s *trackRepositorySuite) updatePersistsAFilledTrackNumber(t *testing.T) {
 	contractAdd(t, repo, track)
 
 	loaded := contractLoad(t, repo, track.ID(), userId)
-	number, err := domain.NewTrackNumber(7)
+	number, err := core.NewTrackNumber(7)
 	if err != nil {
 		t.Fatalf("NewTrackNumber: %v", err)
 	}
@@ -327,7 +327,7 @@ func (s *trackRepositorySuite) updateWithStaleVersionIsConflict(t *testing.T) {
 		t.Fatalf("MarkReady: %v", err)
 	}
 	err := repo.Update(t.Context(), &stale, before)
-	if !errors.Is(err, domain.ErrTrackVersionConflict) {
+	if !errors.Is(err, core.ErrTrackVersionConflict) {
 		t.Errorf("Update with stale version = %v, want ErrTrackVersionConflict", err)
 	}
 }
@@ -349,10 +349,10 @@ func (s *trackRepositorySuite) updateOfDeletedRowIsNotConflict(t *testing.T) {
 	if err == nil {
 		t.Fatal("Update of a deleted row returned nil, want an error")
 	}
-	if errors.Is(err, domain.ErrTrackVersionConflict) {
+	if errors.Is(err, core.ErrTrackVersionConflict) {
 		t.Errorf("Update of a deleted row = %v, want not-found rather than a version conflict", err)
 	}
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Update of a deleted row = %v, want it to wrap ErrTrackNotFound", err)
 	}
 }
@@ -374,7 +374,7 @@ func (s *trackRepositorySuite) deleteReturnsAudioRefAndRemovesTrack(t *testing.T
 	if !deleted || got == nil || *got != ref {
 		t.Errorf("Delete = %v/%v, want true/%q", deleted, got, ref)
 	}
-	if _, err := repo.GetByID(t.Context(), track.ID(), userId); !errors.Is(err, domain.ErrTrackNotFound) {
+	if _, err := repo.GetByID(t.Context(), track.ID(), userId); !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("GetByID after delete: err = %v, want ErrTrackNotFound", err)
 	}
 	again, _, err := repo.Delete(t.Context(), track.ID(), userId)
@@ -429,7 +429,7 @@ func (s *trackRepositoryLibraryCapSuite) addPastCapIsLibraryFullAndStoresNothing
 
 	stored, created, err := repo.Add(t.Context(), contractTrack(t, userId))
 
-	if !errors.Is(err, domain.ErrLibraryFull) || created || stored != nil {
+	if !errors.Is(err, core.ErrLibraryFull) || created || stored != nil {
 		t.Fatalf("Add past the cap = %v/%v/%v, want nil/false/ErrLibraryFull", stored, created, err)
 	}
 	held, err := repo.CountForUser(t.Context(), userId, contractLibraryCap+1)
@@ -453,13 +453,13 @@ func (s *trackRepositoryLibraryCapSuite) keyedReplayAtCapReturnsStoredTrack(t *t
 	userId := randomIDs.NewUserId()
 	key := "idem-" + randomIDs.NewString()
 	first := contractTrack(t, userId)
-	amendTrack(first, func(s *domain.TrackSnapshot) { s.IdempotencyKey = &key })
+	amendTrack(first, func(s *core.TrackSnapshot) { s.IdempotencyKey = &key })
 	contractAdd(t, repo, first)
 	for range contractLibraryCap - 1 {
 		contractAdd(t, repo, contractTrack(t, userId))
 	}
 	replay := contractTrack(t, userId)
-	amendTrack(replay, func(s *domain.TrackSnapshot) { s.IdempotencyKey = &key })
+	amendTrack(replay, func(s *core.TrackSnapshot) { s.IdempotencyKey = &key })
 
 	stored, created, err := repo.Add(t.Context(), replay)
 
@@ -476,7 +476,7 @@ func (s *trackRepositoryLibraryCapSuite) dedupReplayAtCapReturnsStoredTrack(t *t
 	for range contractLibraryCap - 1 {
 		contractAdd(t, repo, contractTrack(t, userId))
 	}
-	replay, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, clock.Now, randomIDs)
+	replay, err := core.NewTrack(core.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}

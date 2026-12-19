@@ -1,13 +1,13 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	apierror "altune/api/shared/apierror"
 	"errors"
 )
 
 func mapClientEventError(err error) error {
-	var invalid *domain.InvalidClientEventError
+	var invalid *core.InvalidClientEventError
 	if errors.As(err, &invalid) {
 		return apierror.NewError(apierror.CodeDiscoveryInvalidEvent, invalid.Reason)
 	}
@@ -15,11 +15,11 @@ func mapClientEventError(err error) error {
 }
 
 func mapOpenEventError(err error) error {
-	var full *domain.OpenEventsFullError
+	var full *core.OpenEventsFullError
 	if errors.As(err, &full) {
 		return apierror.NewError(apierror.CodeDiscoveryRateLimited, "too many requests, try again later").WithRetryAfter(full.RetryAfter)
 	}
-	if errors.Is(err, domain.ErrOpenEventNotAccepted) {
+	if errors.Is(err, core.ErrOpenEventNotAccepted) {
 		return apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type")
 	}
 	return mapClientEventError(err)

@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -18,7 +18,7 @@ type rejectionKey struct {
 }
 
 type rejectionRow struct {
-	basis      *domain.RejectionBasis
+	basis      *core.RejectionBasis
 	rejectedAt time.Time
 }
 
@@ -26,7 +26,7 @@ type RejectionRepo struct {
 	mu        sync.Mutex
 	now       clock.Func
 	rows      map[rejectionKey]rejectionRow
-	recorded  []domain.CandidateRejectionRecord
+	recorded  []core.CandidateRejectionRecord
 	since     time.Time
 	activeErr error
 	recordErr error
@@ -50,7 +50,7 @@ func (r *RejectionRepo) FailRecord(err error) {
 	r.recordErr = err
 }
 
-func (r *RejectionRepo) Seed(trackID ids.TrackId, prior ...domain.PriorRejection) {
+func (r *RejectionRepo) Seed(trackID ids.TrackId, prior ...core.PriorRejection) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	at := r.now()
@@ -59,7 +59,7 @@ func (r *RejectionRepo) Seed(trackID ids.TrackId, prior ...domain.PriorRejection
 	}
 }
 
-func (r *RejectionRepo) Recorded() []domain.CandidateRejectionRecord {
+func (r *RejectionRepo) Recorded() []core.CandidateRejectionRecord {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.recorded)
@@ -71,7 +71,7 @@ func (r *RejectionRepo) LastSince() time.Time {
 	return r.since
 }
 
-func (r *RejectionRepo) Record(ctx context.Context, recs []domain.CandidateRejectionRecord) error {
+func (r *RejectionRepo) Record(ctx context.Context, recs []core.CandidateRejectionRecord) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.recordErr; err != nil {
@@ -93,7 +93,7 @@ func (r *RejectionRepo) Record(ctx context.Context, recs []domain.CandidateRejec
 	return nil
 }
 
-func (r *RejectionRepo) Active(ctx context.Context, trackID ids.TrackId, since time.Time) ([]domain.PriorRejection, error) {
+func (r *RejectionRepo) Active(ctx context.Context, trackID ids.TrackId, since time.Time) ([]core.PriorRejection, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.since = since
@@ -103,12 +103,12 @@ func (r *RejectionRepo) Active(ctx context.Context, trackID ids.TrackId, since t
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	var active []domain.PriorRejection
+	var active []core.PriorRejection
 	for key, row := range r.rows {
 		if key.track == trackID.String() && !row.rejectedAt.Before(since) {
-			active = append(active, domain.PriorRejection{SourceKey: key.source, Basis: row.basis})
+			active = append(active, core.PriorRejection{SourceKey: key.source, Basis: row.basis})
 		}
 	}
-	slices.SortFunc(active, func(a, b domain.PriorRejection) int { return strings.Compare(a.SourceKey, b.SourceKey) })
+	slices.SortFunc(active, func(a, b core.PriorRejection) int { return strings.Compare(a.SourceKey, b.SourceKey) })
 	return active, nil
 }

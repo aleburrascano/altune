@@ -3,7 +3,7 @@ package deezer
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
 	"context"
@@ -26,21 +26,21 @@ func NewDeezerAdapter(client *http.Client) *DeezerAdapter {
 	return &DeezerAdapter{client: client}
 }
 
-func (a *DeezerAdapter) Name() domain.Provider { return domain.ProviderDeezer }
+func (a *DeezerAdapter) Name() core.Provider { return core.ProviderDeezer }
 
-func (a *DeezerAdapter) SupportedKinds() map[domain.ResultKind]bool {
+func (a *DeezerAdapter) SupportedKinds() map[core.ResultKind]bool {
 	return providers.AllSearchKinds()
 }
 
-func (a *DeezerAdapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (a *DeezerAdapter) Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	return providers.SearchAcrossKinds(ctx, a.Name().String(), query, kinds, a.SupportedKinds(),
-		func(ctx context.Context, kind domain.ResultKind) ([]domain.SearchResult, error) {
+		func(ctx context.Context, kind core.ResultKind) ([]core.SearchResult, error) {
 			return a.searchKind(ctx, query, kind)
 		})
 }
 
-func (a *DeezerAdapter) SearchStructured(ctx context.Context, artist, track string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
-	var results []domain.SearchResult
+func (a *DeezerAdapter) SearchStructured(ctx context.Context, artist, track string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
+	var results []core.SearchResult
 	for kind := range kinds {
 		if !a.SupportedKinds()[kind] {
 			continue
@@ -59,21 +59,21 @@ func deezerStripQuotes(s string) string {
 	return strings.ReplaceAll(s, `"`, "")
 }
 
-func deezerStructuredQuery(artist, track string, kind domain.ResultKind) string {
+func deezerStructuredQuery(artist, track string, kind core.ResultKind) string {
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return "artist:" + providers.DslQuote(deezerStripQuotes(artist)) + " track:" + providers.DslQuote(deezerStripQuotes(track))
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return "artist:" + providers.DslQuote(deezerStripQuotes(artist)) + " album:" + providers.DslQuote(deezerStripQuotes(track))
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		return artist
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 		return artist + " " + track
 	}
 	return artist + " " + track
 }
 
-func (a *DeezerAdapter) searchKind(ctx context.Context, query string, kind domain.ResultKind) ([]domain.SearchResult, error) {
+func (a *DeezerAdapter) searchKind(ctx context.Context, query string, kind core.ResultKind) ([]core.SearchResult, error) {
 	endpoint := deezerSearchEndpoint(kind)
 	if endpoint == "" {
 		return nil, fmt.Errorf("unsupported kind")
@@ -86,22 +86,22 @@ func (a *DeezerAdapter) searchKind(ctx context.Context, query string, kind domai
 		return nil, err
 	}
 
-	var results []domain.SearchResult
+	var results []core.SearchResult
 	for _, item := range body.Data {
 		results = append(results, mapDeezerResult(item, kind))
 	}
 	return results, nil
 }
 
-func deezerSearchEndpoint(kind domain.ResultKind) string {
+func deezerSearchEndpoint(kind core.ResultKind) string {
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return "track"
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return "album"
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		return "artist"
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 		return ""
 	}
 	return ""
@@ -128,7 +128,7 @@ func (e *deezerAPIError) UpstreamStatus() int {
 	return 0
 }
 
-func (a *DeezerAdapter) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
+func (a *DeezerAdapter) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
 	query := title
 	if subtitle != "" {
 		query = subtitle + " " + title
@@ -141,7 +141,7 @@ func (a *DeezerAdapter) Resolve(ctx context.Context, kind domain.ResultKind, tit
 	u := fmt.Sprintf(deezerAPIBaseURL+"/search/%s?q=%s&limit=1", endpoint, url.QueryEscape(query))
 	var body deezerSearchResponse
 	if err := a.getJSON(ctx, u, &body); err != nil {
-		return providers.ArtworkFailure(domain.ProviderDeezer, err)
+		return providers.ArtworkFailure(core.ProviderDeezer, err)
 	}
 	for _, item := range body.Data {
 		var img string
@@ -166,10 +166,10 @@ func (a *DeezerAdapter) Resolve(ctx context.Context, kind domain.ResultKind, tit
 	return "", nil
 }
 
-func (*DeezerAdapter) ArtworkSource() domain.Provider { return domain.ProviderDeezer }
+func (*DeezerAdapter) ArtworkSource() core.Provider { return core.ProviderDeezer }
 
-func (a *DeezerAdapter) FetchCharts(ctx context.Context, limit int) ([]domain.SpellingHintsEntry, error) {
-	var entries []domain.SpellingHintsEntry
+func (a *DeezerAdapter) FetchCharts(ctx context.Context, limit int) ([]core.SpellingHintsEntry, error) {
+	var entries []core.SpellingHintsEntry
 	for _, kind := range []string{"tracks", "artists", "albums"} {
 		items, err := a.fetchChartKind(ctx, kind, limit)
 		if err != nil {
@@ -184,7 +184,7 @@ func (a *DeezerAdapter) fetchChartKind(
 	ctx context.Context,
 	kind string,
 	limit int,
-) ([]domain.SpellingHintsEntry, error) {
+) ([]core.SpellingHintsEntry, error) {
 	u := fmt.Sprintf(
 		deezerAPIBaseURL+"/chart/0/%s?limit=%d",
 		kind, limit,
@@ -196,7 +196,7 @@ func (a *DeezerAdapter) fetchChartEntries(
 	ctx context.Context,
 	u string,
 	kind string,
-) ([]domain.SpellingHintsEntry, error) {
+) ([]core.SpellingHintsEntry, error) {
 	var body deezerSearchResponse
 	if err := a.getJSON(ctx, u, &body); err != nil {
 		return nil, err
@@ -204,31 +204,31 @@ func (a *DeezerAdapter) fetchChartEntries(
 	return mapDeezerChartItems(body.Data, kind), nil
 }
 
-func (a *DeezerAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
-	return a.fetchAllPages(ctx, "/album/%s/tracks", externalID, domain.ResultKindTrack, deezerMaxAlbumTrackPages, "deezer.album_tracks_page_failed")
+func (a *DeezerAdapter) GetAlbumTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
+	return a.fetchAllPages(ctx, "/album/%s/tracks", externalID, core.ResultKindTrack, deezerMaxAlbumTrackPages, "deezer.album_tracks_page_failed")
 }
 
-func (a *DeezerAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *DeezerAdapter) GetArtistTopTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	u := fmt.Sprintf(deezerAPIBaseURL+"/artist/%s/top?limit=10", url.PathEscape(externalID))
-	return a.fetchList(ctx, u, func(item deezerItem) domain.SearchResult {
-		return mapDeezerResult(item, domain.ResultKindTrack)
+	return a.fetchList(ctx, u, func(item deezerItem) core.SearchResult {
+		return mapDeezerResult(item, core.ResultKindTrack)
 	})
 }
 
-func (a *DeezerAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
-	return a.fetchAllPages(ctx, "/artist/%s/albums", externalID, domain.ResultKindAlbum, deezerMaxDiscographyPages, "deezer.artist_albums_page_failed")
+func (a *DeezerAdapter) GetArtistAlbums(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
+	return a.fetchAllPages(ctx, "/artist/%s/albums", externalID, core.ResultKindAlbum, deezerMaxDiscographyPages, "deezer.artist_albums_page_failed")
 }
 
-func (a *DeezerAdapter) fetchAllPages(ctx context.Context, pathFormat, externalID string, kind domain.ResultKind, maxPages int, failedEvent string) ([]domain.SearchResult, error) {
+func (a *DeezerAdapter) fetchAllPages(ctx context.Context, pathFormat, externalID string, kind core.ResultKind, maxPages int, failedEvent string) ([]core.SearchResult, error) {
 	return providers.FetchPaged(maxPages,
-		func(page int) ([]domain.SearchResult, bool, error) {
+		func(page int) ([]core.SearchResult, bool, error) {
 			u := fmt.Sprintf(deezerAPIBaseURL+pathFormat+"?limit=%d&index=%d",
 				url.PathEscape(externalID), deezerPageSize, page*deezerPageSize)
 			var body deezerSearchResponse
 			if err := a.getJSON(ctx, u, &body); err != nil {
 				return nil, false, err
 			}
-			items := make([]domain.SearchResult, 0, len(body.Data))
+			items := make([]core.SearchResult, 0, len(body.Data))
 			for _, item := range body.Data {
 				items = append(items, mapDeezerResult(item, kind))
 			}
@@ -236,17 +236,17 @@ func (a *DeezerAdapter) fetchAllPages(ctx context.Context, pathFormat, externalI
 		},
 		func(page int, err error) {
 			slog.WarnContext(ctx, failedEvent,
-				"provider", domain.ProviderDeezer.String(), "id", externalID, "page", page, logging.KeyError, redact.Secrets(err.Error()))
+				"provider", core.ProviderDeezer.String(), "id", externalID, "page", page, logging.KeyError, redact.Secrets(err.Error()))
 		})
 }
 
-func (a *DeezerAdapter) fetchList(ctx context.Context, u string, mapper func(deezerItem) domain.SearchResult) ([]domain.SearchResult, error) {
+func (a *DeezerAdapter) fetchList(ctx context.Context, u string, mapper func(deezerItem) core.SearchResult) ([]core.SearchResult, error) {
 	var body deezerSearchResponse
 	if err := a.getJSON(ctx, u, &body); err != nil {
 		return nil, err
 	}
 
-	var results []domain.SearchResult
+	var results []core.SearchResult
 	for _, item := range body.Data {
 		results = append(results, mapper(item))
 	}
@@ -255,10 +255,10 @@ func (a *DeezerAdapter) fetchList(ctx context.Context, u string, mapper func(dee
 
 func (a *DeezerAdapter) ResolveID(
 	ctx context.Context,
-	kind domain.ResultKind,
+	kind core.ResultKind,
 	artist, title string,
 ) (string, error) {
-	if kind != domain.ResultKindTrack && kind != domain.ResultKindAlbum {
+	if kind != core.ResultKindTrack && kind != core.ResultKindAlbum {
 		return "", nil
 	}
 	if strings.TrimSpace(title) == "" {
@@ -278,21 +278,21 @@ func (a *DeezerAdapter) ResolveID(
 
 func (a *DeezerAdapter) Lookup(
 	ctx context.Context,
-	kind domain.ResultKind,
+	kind core.ResultKind,
 	id string,
-) (domain.DeezerEnrichment, error) {
+) (core.DeezerEnrichment, error) {
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return a.lookupTrackDetail(ctx, id)
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return a.lookupAlbumDetail(ctx, id)
-	case domain.ResultKindUnknown, domain.ResultKindArtist, domain.ResultKindPlaylist:
-		return domain.EmptyDeezerEnrichment(), nil
+	case core.ResultKindUnknown, core.ResultKindArtist, core.ResultKindPlaylist:
+		return core.EmptyDeezerEnrichment(), nil
 	}
-	return domain.EmptyDeezerEnrichment(), nil
+	return core.EmptyDeezerEnrichment(), nil
 }
 
-func (a *DeezerAdapter) lookupTrackDetail(ctx context.Context, id string) (domain.DeezerEnrichment, error) {
+func (a *DeezerAdapter) lookupTrackDetail(ctx context.Context, id string) (core.DeezerEnrichment, error) {
 	var detail struct {
 		BPM          float64             `json:"bpm"`
 		Gain         float64             `json:"gain"`
@@ -301,9 +301,9 @@ func (a *DeezerAdapter) lookupTrackDetail(ctx context.Context, id string) (domai
 	}
 	u := fmt.Sprintf(deezerAPIBaseURL+"/track/%s", url.PathEscape(id))
 	if err := a.getJSON(ctx, u, &detail); err != nil {
-		return domain.EmptyDeezerEnrichment(), err
+		return core.EmptyDeezerEnrichment(), err
 	}
-	e := domain.EmptyDeezerEnrichment()
+	e := core.EmptyDeezerEnrichment()
 	e.BPM = int(math.Round(detail.BPM))
 	e.Gain = detail.Gain
 	e.Explicit = detail.Explicit
@@ -311,7 +311,7 @@ func (a *DeezerAdapter) lookupTrackDetail(ctx context.Context, id string) (domai
 	return e, nil
 }
 
-func (a *DeezerAdapter) lookupAlbumDetail(ctx context.Context, id string) (domain.DeezerEnrichment, error) {
+func (a *DeezerAdapter) lookupAlbumDetail(ctx context.Context, id string) (core.DeezerEnrichment, error) {
 	var detail struct {
 		UPC        string `json:"upc"`
 		Label      string `json:"label"`
@@ -325,12 +325,12 @@ func (a *DeezerAdapter) lookupAlbumDetail(ctx context.Context, id string) (domai
 	}
 	u := fmt.Sprintf(deezerAPIBaseURL+"/album/%s", url.PathEscape(id))
 	if err := a.getJSON(ctx, u, &detail); err != nil {
-		return domain.EmptyDeezerEnrichment(), err
+		return core.EmptyDeezerEnrichment(), err
 	}
-	e := domain.EmptyDeezerEnrichment()
+	e := core.EmptyDeezerEnrichment()
 	e.UPC = strings.TrimSpace(detail.UPC)
 	e.Label = strings.TrimSpace(detail.Label)
-	e.RecordType = domain.RecordType(strings.TrimSpace(detail.RecordType))
+	e.RecordType = core.RecordType(strings.TrimSpace(detail.RecordType))
 	e.Genres = dedupeDeezerGenres(detail.Genres.Data)
 	e.Featured = extractDeezerFeatured(detail.Contributors)
 	return e, nil
@@ -365,7 +365,7 @@ func deezerEnvelopeError(raw json.RawMessage) *deezerAPIError {
 	return envelope.Error
 }
 
-func (a *DeezerAdapter) LookupTrackFeatured(ctx context.Context, trackID string) ([]domain.FeaturedArtist, error) {
+func (a *DeezerAdapter) LookupTrackFeatured(ctx context.Context, trackID string) ([]core.FeaturedArtist, error) {
 	var detail struct {
 		Contributors []deezerContributor `json:"contributors"`
 	}

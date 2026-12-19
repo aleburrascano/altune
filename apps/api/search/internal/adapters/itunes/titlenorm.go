@@ -1,7 +1,7 @@
 package itunes
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"strings"
 )
 
@@ -14,14 +14,14 @@ func StripAlbumTypeSuffix(title string) string {
 	return title
 }
 
-func iTunesRecordType(collectionName string) domain.RecordType {
+func iTunesRecordType(collectionName string) core.RecordType {
 	lower := strings.ToLower(collectionName)
 	switch {
 	case strings.Contains(lower, " - single"):
-		return domain.RecordTypeSingle
+		return core.RecordTypeSingle
 	case strings.Contains(lower, " - ep"):
-		return domain.RecordTypeEP
+		return core.RecordTypeEP
 	default:
-		return domain.RecordTypeAlbum
+		return core.RecordTypeAlbum
 	}
 }

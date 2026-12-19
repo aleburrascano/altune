@@ -2,7 +2,7 @@ package soundcloud_test
 
 import (
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"net/http"
@@ -13,7 +13,7 @@ import (
 
 type failingFallback struct{ called bool }
 
-func (f *failingFallback) Search(context.Context, string, map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (f *failingFallback) Search(context.Context, string, map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	f.called = true
 	return nil, errors.New("fallback down")
 }
@@ -52,7 +52,7 @@ func TestSoundCloudAPIAdapter_authRetryReResolveFailureSurfaces(t *testing.T) {
 		site(w, r)
 	}, nil)
 
-	_, err := a.Search(t.Context(), "che", map[domain.ResultKind]bool{domain.ResultKindArtist: true})
+	_, err := a.Search(t.Context(), "che", map[core.ResultKind]bool{core.ResultKindArtist: true})
 	if err == nil || !strings.Contains(err.Error(), "soundcloud home") {
 		t.Fatalf("err = %v, want the re-resolve failure surfaced", err)
 	}
@@ -73,11 +73,11 @@ func TestSoundCloudSearch_FailedAlbumsMakeThePartialVisible(t *testing.T) {
 	a := newTestSoundCloudAPI(t, api, nil)
 	_, err := a.Search(t.Context(), "humble", contracttest.AllKinds())
 
-	var partial *domain.PartialKindsError
+	var partial *core.PartialKindsError
 	if !errors.As(err, &partial) {
 		t.Fatalf("err = %v, want a PartialKindsError for the failed album search", err)
 	}
-	if len(partial.Failed) != 1 || partial.Failed[0] != domain.ResultKindAlbum {
+	if len(partial.Failed) != 1 || partial.Failed[0] != core.ResultKindAlbum {
 		t.Errorf("failed kinds = %v, want [album]", partial.Failed)
 	}
 }

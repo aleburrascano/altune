@@ -1,11 +1,11 @@
 package memory
 
-import "altune/api/search/internal/domain"
+import "altune/api/search/internal/core"
 
 const syntheticCutoff = 0.5
 
-func SyntheticMatcher() domain.Matcher {
-	names := domain.PairFeatureNames()
+func SyntheticMatcher() core.Matcher {
+	names := core.PairFeatureNames()
 	weights := map[string]float64{
 		"title_token_jaccard":  4,
 		"title_trigram_cosine": 4,
@@ -15,7 +15,7 @@ func SyntheticMatcher() domain.Matcher {
 		"length_delta_log":     -1,
 		"own_ids_differ":       -3,
 	}
-	params := domain.MatcherParams{
+	params := core.MatcherParams{
 		Features: names,
 		Weights:  make([]float64, len(names)),
 		Means:    make([]float64, len(names)),
@@ -27,9 +27,9 @@ func SyntheticMatcher() domain.Matcher {
 		params.Weights[i] = weights[name]
 		params.Scales[i] = 1
 	}
-	m, err := domain.NewMatcher(params)
+	m, err := core.NewMatcher(params)
 	if err != nil {
-		return domain.Matcher{}
+		return core.Matcher{}
 	}
 	return m
 }

@@ -1,25 +1,25 @@
 package tokenverify
 
 import (
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"errors"
 	"strings"
 
 	"github.com/lestrrat-go/jwx/v2/jwt"
 )
 
-func classifyJWTError(err error) domain.TokenRejectReason {
+func classifyJWTError(err error) core.TokenRejectReason {
 	switch {
 	case errors.Is(err, jwt.ErrTokenExpired()):
-		return domain.ReasonExpired
+		return core.ReasonExpired
 	case errors.Is(err, jwt.ErrInvalidIssuer()):
-		return domain.ReasonClaimInvalidISS
+		return core.ReasonClaimInvalidISS
 	case errors.Is(err, jwt.ErrInvalidAudience()):
-		return domain.ReasonClaimInvalidAUD
+		return core.ReasonClaimInvalidAUD
 	case hasUntypedSignatureFailure(err):
-		return domain.ReasonSignatureInvalid
+		return core.ReasonSignatureInvalid
 	default:
-		return domain.ReasonMalformed
+		return core.ReasonMalformed
 	}
 }
 

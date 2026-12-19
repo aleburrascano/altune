@@ -1,19 +1,19 @@
 package spotify
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"strings"
 )
 
-func markSpotifyTopPick(results []domain.SearchResult, uri string) bool {
+func markSpotifyTopPick(results []core.SearchResult, uri string) bool {
 	kind, ok := spotifyKindFromURI(uri)
 	if !ok {
 		return false
 	}
 	id := spotifyIDFromURI(uri)
 	for i := range results {
-		if results[i].Kind == kind && results[i].Sources[0].ExternalID == domain.ProviderExternalID(id) {
+		if results[i].Kind == kind && results[i].Sources[0].ExternalID == core.ProviderExternalID(id) {
 			results[i].Extras.TopPick = true
 			return true
 		}
@@ -21,16 +21,16 @@ func markSpotifyTopPick(results []domain.SearchResult, uri string) bool {
 	return false
 }
 
-func spotifyKindFromURI(uri string) (domain.ResultKind, bool) {
+func spotifyKindFromURI(uri string) (core.ResultKind, bool) {
 	switch {
 	case strings.HasPrefix(uri, "spotify:artist:"):
-		return domain.ResultKindArtist, true
+		return core.ResultKindArtist, true
 	case strings.HasPrefix(uri, "spotify:album:"):
-		return domain.ResultKindAlbum, true
+		return core.ResultKindAlbum, true
 	case strings.HasPrefix(uri, "spotify:track:"):
-		return domain.ResultKindTrack, true
+		return core.ResultKindTrack, true
 	}
-	return domain.ResultKindUnknown, false
+	return core.ResultKindUnknown, false
 }
 
 type spotifySearchRequest struct {
@@ -163,11 +163,11 @@ type spotifyArtistRef struct {
 	URI string `json:"uri"`
 }
 
-var spotifyRecordTypes = domain.RecordTypeVocabulary{
-	"album":       domain.RecordTypeAlbum,
-	"single":      domain.RecordTypeSingle,
-	"ep":          domain.RecordTypeEP,
-	"compilation": domain.RecordTypeCompilation,
+var spotifyRecordTypes = core.RecordTypeVocabulary{
+	"album":       core.RecordTypeAlbum,
+	"single":      core.RecordTypeSingle,
+	"ep":          core.RecordTypeEP,
+	"compilation": core.RecordTypeCompilation,
 }
 
 const (
@@ -177,13 +177,13 @@ const (
 
 func spotifyExplicit(label string) *bool {
 	if label == spotifyExplicitLabel {
-		return domain.BoolPtr(true)
+		return core.BoolPtr(true)
 	}
 	return nil
 }
 
-func spotifyContributors(artists []spotifyArtistRef) []domain.Contributor {
-	var out []domain.Contributor
+func spotifyContributors(artists []spotifyArtistRef) []core.Contributor {
+	var out []core.Contributor
 	for _, a := range artists {
 		name := strings.TrimSpace(a.Profile.Name)
 		if name == "" {
@@ -193,11 +193,11 @@ func spotifyContributors(artists []spotifyArtistRef) []domain.Contributor {
 		if a.URI == "" {
 			id = ""
 		}
-		role := domain.ContributorFeatured
+		role := core.ContributorFeatured
 		if len(out) == 0 {
-			role = domain.ContributorMain
+			role = core.ContributorMain
 		}
-		out = append(out, domain.Contributor{ProviderID: domain.ProviderExternalID(id), Name: name, Role: role})
+		out = append(out, core.Contributor{ProviderID: core.ProviderExternalID(id), Name: name, Role: role})
 	}
 	return out
 }
@@ -220,9 +220,9 @@ func spotifyIDFromURI(uri string) string {
 	return uri[i+1:]
 }
 
-func mapSpotifyTrack(t spotifyTrackData) (domain.SearchResult, bool) {
+func mapSpotifyTrack(t spotifyTrackData) (core.SearchResult, bool) {
 	if strings.TrimSpace(t.Name) == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 	id := t.ID
 	if id == "" {
@@ -233,10 +233,10 @@ func mapSpotifyTrack(t spotifyTrackData) (domain.SearchResult, bool) {
 		artist = t.Artists.Items[0].Profile.Name
 	}
 
-	r := domain.NewProviderResult(domain.ResultKindTrack, t.Name, artist,
+	r := core.NewProviderResult(core.ResultKindTrack, t.Name, artist,
 		spotifyBestImage(t.AlbumOfTrack.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/track/" + id},
-		domain.Extras{})
+		core.ProviderLink{Provider: core.ProviderSpotify, ExternalID: core.ProviderExternalID(id), URL: "https://open.spotify.com/track/" + id},
+		core.Extras{})
 	r.Album = t.AlbumOfTrack.Name
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)
 	r.Contributors = spotifyContributors(t.Artists.Items)
@@ -246,9 +246,9 @@ func mapSpotifyTrack(t spotifyTrackData) (domain.SearchResult, bool) {
 	return r, true
 }
 
-func mapSpotifyAlbum(al spotifyAlbumData) (domain.SearchResult, bool) {
+func mapSpotifyAlbum(al spotifyAlbumData) (core.SearchResult, bool) {
 	if strings.TrimSpace(al.Name) == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 	id := al.ID
 	if id == "" {
@@ -258,10 +258,10 @@ func mapSpotifyAlbum(al spotifyAlbumData) (domain.SearchResult, bool) {
 	if len(al.Artists.Items) > 0 {
 		artist = al.Artists.Items[0].Profile.Name
 	}
-	r := domain.NewProviderResult(domain.ResultKindAlbum, al.Name, artist,
+	r := core.NewProviderResult(core.ResultKindAlbum, al.Name, artist,
 		spotifyBestImage(al.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/album/" + id},
-		domain.Extras{})
+		core.ProviderLink{Provider: core.ProviderSpotify, ExternalID: core.ProviderExternalID(id), URL: "https://open.spotify.com/album/" + id},
+		core.Extras{})
 	r.RecordType = spotifyRecordTypes.Parse(al.Type)
 	if al.Date.Year > 0 {
 		r.Year = al.Date.Year
@@ -269,16 +269,16 @@ func mapSpotifyAlbum(al spotifyAlbumData) (domain.SearchResult, bool) {
 	return r, true
 }
 
-func mapSpotifyArtist(ar spotifyArtistData) (domain.SearchResult, bool) {
+func mapSpotifyArtist(ar spotifyArtistData) (core.SearchResult, bool) {
 	if strings.TrimSpace(ar.Profile.Name) == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 	id := ar.ID
 	if id == "" {
 		id = spotifyIDFromURI(ar.URI)
 	}
-	return domain.NewProviderResult(domain.ResultKindArtist, ar.Profile.Name, "",
+	return core.NewProviderResult(core.ResultKindArtist, ar.Profile.Name, "",
 		spotifyBestImage(ar.Visuals.AvatarImage.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/artist/" + id},
-		domain.Extras{}), true
+		core.ProviderLink{Provider: core.ProviderSpotify, ExternalID: core.ProviderExternalID(id), URL: "https://open.spotify.com/artist/" + id},
+		core.Extras{}), true
 }

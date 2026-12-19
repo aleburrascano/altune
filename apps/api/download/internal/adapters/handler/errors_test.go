@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/download/internal/adapters/handler"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"encoding/json"
@@ -15,17 +15,17 @@ import (
 )
 
 func TestMapError_EachSentinelsWireCodeHasTheSentinelsKind(t *testing.T) {
-	wireKind := map[domain.ErrorKind]apierror.Kind{
-		domain.KindNotFound:    apierror.KindNotFound,
-		domain.KindConflict:    apierror.KindConflict,
-		domain.KindUnavailable: apierror.KindUnavailable,
-		domain.KindRateLimited: apierror.KindRateLimited,
+	wireKind := map[core.ErrorKind]apierror.Kind{
+		core.KindNotFound:    apierror.KindNotFound,
+		core.KindConflict:    apierror.KindConflict,
+		core.KindUnavailable: apierror.KindUnavailable,
+		core.KindRateLimited: apierror.KindRateLimited,
 	}
 	for _, sentinel := range []error{
-		domain.ErrRetryNotFailed, domain.ErrCooldownActive, domain.ErrReacquireNotReady, domain.ErrTrackJobInFlight,
-		domain.ErrSchedulerShutdown, domain.ErrAcquisitionPaused, domain.ErrTrackNotFound, domain.ErrStoreUnavailable,
+		core.ErrRetryNotFailed, core.ErrCooldownActive, core.ErrReacquireNotReady, core.ErrTrackJobInFlight,
+		core.ErrSchedulerShutdown, core.ErrAcquisitionPaused, core.ErrTrackNotFound, core.ErrStoreUnavailable,
 	} {
-		kind, _ := domain.KindOf(sentinel)
+		kind, _ := core.KindOf(sentinel)
 		var coded *apierror.CodedError
 		if !errors.As(handler.MapError(sentinel), &coded) {
 			t.Errorf("MapError(%q) has no wire code", sentinel)
@@ -38,7 +38,7 @@ func TestMapError_EachSentinelsWireCodeHasTheSentinelsKind(t *testing.T) {
 }
 
 func TestMapError_AnUnmappedUnavailableErrorAnswersServiceUnavailable(t *testing.T) {
-	rec := answer(t, fmt.Errorf("reserve cooldown: %w", domain.ErrStoreUnavailable))
+	rec := answer(t, fmt.Errorf("reserve cooldown: %w", core.ErrStoreUnavailable))
 
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "service.unavailable") {
 		t.Errorf("answer = %d %s, want 503 service.unavailable", rec.Code, rec.Body.String())
@@ -60,12 +60,12 @@ func TestAdmissionSentinels(t *testing.T) {
 		code   string
 		msg    string
 	}{
-		{"ErrRetryNotFailed", domain.ErrRetryNotFailed, 409, "acquisition.retry_not_failed", "track is not in failed state"},
-		{"ErrCooldownActive", domain.ErrCooldownActive, 429, "acquisition.cooldown_active", "cooldown active, try again later"},
-		{"ErrReacquireNotReady", domain.ErrReacquireNotReady, 409, "acquisition.reacquire_not_ready", "track has no audio to replace"},
-		{"ErrTrackJobInFlight", domain.ErrTrackJobInFlight, 409, "acquisition.job_in_flight", "another acquisition for this track is already running, try again later"},
-		{"ErrSchedulerShutdown", domain.ErrSchedulerShutdown, 503, "acquisition.shutting_down", "acquisition is shutting down, try again later"},
-		{"ErrAcquisitionPaused", domain.ErrAcquisitionPaused, 503, "acquisition.paused", "acquisition is paused, try again later"},
+		{"ErrRetryNotFailed", core.ErrRetryNotFailed, 409, "acquisition.retry_not_failed", "track is not in failed state"},
+		{"ErrCooldownActive", core.ErrCooldownActive, 429, "acquisition.cooldown_active", "cooldown active, try again later"},
+		{"ErrReacquireNotReady", core.ErrReacquireNotReady, 409, "acquisition.reacquire_not_ready", "track has no audio to replace"},
+		{"ErrTrackJobInFlight", core.ErrTrackJobInFlight, 409, "acquisition.job_in_flight", "another acquisition for this track is already running, try again later"},
+		{"ErrSchedulerShutdown", core.ErrSchedulerShutdown, 503, "acquisition.shutting_down", "acquisition is shutting down, try again later"},
+		{"ErrAcquisitionPaused", core.ErrAcquisitionPaused, 503, "acquisition.paused", "acquisition is paused, try again later"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -85,10 +85,10 @@ func TestAdmissionSentinels(t *testing.T) {
 }
 
 func TestAdmissionSentinelIdentity(t *testing.T) {
-	if errors.Is(errors.New("track is not in failed state"), domain.ErrRetryNotFailed) {
+	if errors.Is(errors.New("track is not in failed state"), core.ErrRetryNotFailed) {
 		t.Error("look-alike error with the same text must not match ErrRetryNotFailed")
 	}
-	if !errors.Is(fmt.Errorf("x: %w", domain.ErrCooldownActive), domain.ErrCooldownActive) {
+	if !errors.Is(fmt.Errorf("x: %w", core.ErrCooldownActive), core.ErrCooldownActive) {
 		t.Error("wrapped ErrCooldownActive must match ErrCooldownActive")
 	}
 }

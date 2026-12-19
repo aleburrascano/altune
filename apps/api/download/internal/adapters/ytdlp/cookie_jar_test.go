@@ -4,7 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/ytdlp"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
@@ -135,7 +135,7 @@ var everyRunKind = []runKind{
 		_, _ = s.DownloadPreview(t.Context(), youTubeWatchURL, t.TempDir(), 30)
 	}},
 	{"inspect", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		s.MarkUnplayable(t.Context(), []domain.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
+		s.MarkUnplayable(t.Context(), []core.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
 	}},
 	{"canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
 		_ = s.Canary(t.Context(), ytdlp.YouTubeCanary)
@@ -759,7 +759,7 @@ func TestCookieJar_ARunThatSucceedsOffYouTubeLeavesTheJarSignedOut(t *testing.T)
 			_, _ = s.Download(t.Context(), "https://soundcloud.com/artist/track", t.TempDir())
 		}},
 		{"soundcloud inspect", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-			s.MarkUnplayable(t.Context(), []domain.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
+			s.MarkUnplayable(t.Context(), []core.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
 		}},
 		{"lookalike host", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
 			_, _ = s.Download(t.Context(), "https://notyoutube.com/watch?v=jNQXAC9IVRw", t.TempDir())

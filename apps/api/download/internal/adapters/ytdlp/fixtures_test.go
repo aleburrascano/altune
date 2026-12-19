@@ -2,7 +2,7 @@ package ytdlp_test
 
 import (
 	"altune/api/download/internal/adapters/ytdlp"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
@@ -194,11 +194,11 @@ func loggedErrors(t *testing.T, logs *logging.Capture, msg string) []string {
 }
 
 func isSourceUnavailable(err error) bool {
-	var unavailable *domain.SourceUnavailableError
+	var unavailable *core.SourceUnavailableError
 	return errors.As(err, &unavailable)
 }
 
-func downloadWithScript(t *testing.T, body string) (domain.FetchedAudio, error) {
+func downloadWithScript(t *testing.T, body string) (core.FetchedAudio, error) {
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))

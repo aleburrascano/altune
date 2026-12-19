@@ -1,7 +1,7 @@
 package ffmpegtag
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/logging"
@@ -22,7 +22,7 @@ func NewTagger(ffmpegBinary string, fallback ports.AudioTagger) *Tagger {
 	return &Tagger{ffmpeg: ffmpegBinary, fallback: fallback}
 }
 
-func (t *Tagger) Tag(ctx context.Context, filePath string, tags domain.TrackTags) error {
+func (t *Tagger) Tag(ctx context.Context, filePath string, tags core.TrackTags) error {
 	if !strings.HasSuffix(strings.ToLower(filePath), ".m4a") {
 		return t.fallback.Tag(ctx, filePath, tags)
 	}
@@ -49,7 +49,7 @@ func (t *Tagger) Tag(ctx context.Context, filePath string, tags domain.TrackTags
 	return nil
 }
 
-func metadataArgs(tags domain.TrackTags) []string {
+func metadataArgs(tags core.TrackTags) []string {
 	fields := [][2]string{{"title", tags.Title}, {"artist", tags.Artist}, {"album", tags.Album}, {"album_artist", tags.AlbumArtist}, {"genre", tags.Genre}}
 	if tags.Year > 0 {
 		fields = append(fields, [2]string{"date", strconv.Itoa(tags.Year)})

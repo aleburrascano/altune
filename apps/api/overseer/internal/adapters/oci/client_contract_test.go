@@ -2,7 +2,7 @@ package oci_test
 
 import (
 	"altune/api/overseer/internal/adapters/oci"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"context"
 	"errors"
 	"fmt"
@@ -142,7 +142,7 @@ func (fakeServiceError) Error() string           { return "Service error: " + fa
 func TestServiceErrorSanitisedBeforeLog(t *testing.T) {
 	f := &fakeUsageAPI{err: fakeServiceError{}}
 	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
-	if !domain.IsSpendSourceDown(err) {
+	if !core.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
 	msg := err.Error()
@@ -157,7 +157,7 @@ func TestServiceErrorSanitisedBeforeLog(t *testing.T) {
 func TestNotAuthorizedIsNamedAsPolicyGap(t *testing.T) {
 	f := &fakeUsageAPI{err: fakeServiceError{}}
 	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
-	if !domain.IsSpendSourceDown(err) {
+	if !core.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
 	msg := err.Error()
@@ -180,7 +180,7 @@ func TestNotAuthorizedIsNamedAsPolicyGap(t *testing.T) {
 func TestServiceErrorRetainsStatusForNonAuthFailure(t *testing.T) {
 	f := &fakeUsageAPI{err: serviceErrorAt(503, "InternalServerError")}
 	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
-	if !domain.IsSpendSourceDown(err) {
+	if !core.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
 	msg := err.Error()
@@ -220,7 +220,7 @@ func circuitBreakerOpenErr() error {
 func TestCircuitBreakerErrorSanitisedBeforeLog(t *testing.T) {
 	f := &fakeUsageAPI{err: circuitBreakerOpenErr()}
 	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
-	if !domain.IsSpendSourceDown(err) {
+	if !core.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
 	msg := err.Error()
@@ -237,7 +237,7 @@ func TestCircuitBreakerErrorSanitisedBeforeLog(t *testing.T) {
 func TestTransportErrorKeptVerbatim(t *testing.T) {
 	f := &fakeUsageAPI{err: errors.New("dial tcp 169.254.169.254:443: connect: connection refused")}
 	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
-	if !domain.IsSpendSourceDown(err) {
+	if !core.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
 	if !strings.Contains(err.Error(), "connection refused") {
@@ -251,7 +251,7 @@ func TestCurrentPeriodSpendDegradesOnError(t *testing.T) {
 	if err == nil {
 		t.Fatal("CurrentPeriodSpend with usage-api down returned nil error")
 	}
-	if !domain.IsSpendSourceDown(err) {
+	if !core.IsSpendSourceDown(err) {
 		t.Errorf("error is not source-down: %v", err)
 	}
 }

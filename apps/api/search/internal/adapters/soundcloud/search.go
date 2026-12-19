@@ -1,7 +1,7 @@
 package soundcloud
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"context"
 	"net/url"
@@ -14,9 +14,9 @@ func scFetchList[T any](
 	ctx context.Context,
 	a *SoundCloudAPIAdapter,
 	urlFn func(clientID string) string,
-	mapFn func(T) (domain.SearchResult, bool),
-) ([]domain.SearchResult, error) {
-	var out []domain.SearchResult
+	mapFn func(T) (core.SearchResult, bool),
+) ([]core.SearchResult, error) {
+	var out []core.SearchResult
 	err := a.resolveAndFetch(ctx, func(clientID string) (int, error) {
 		var body struct {
 			Collection []T `json:"collection"`
@@ -25,7 +25,7 @@ func scFetchList[T any](
 		if err != nil {
 			return status, err
 		}
-		out = make([]domain.SearchResult, 0, len(body.Collection))
+		out = make([]core.SearchResult, 0, len(body.Collection))
 		for _, item := range body.Collection {
 			if r, ok := mapFn(item); ok {
 				out = append(out, r)
@@ -39,8 +39,8 @@ func scFetchList[T any](
 	return out, nil
 }
 
-func scArtworkMatches(kind domain.ResultKind, title, subtitle string, r domain.SearchResult) bool {
-	if kind == domain.ResultKindArtist {
+func scArtworkMatches(kind core.ResultKind, title, subtitle string, r core.SearchResult) bool {
+	if kind == core.ResultKindArtist {
 		return coversTokensOf(r.Title, title)
 	}
 	if !coversTokensOf(r.Title, title) {

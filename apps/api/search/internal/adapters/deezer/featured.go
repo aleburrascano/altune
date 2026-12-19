@@ -1,7 +1,7 @@
 package deezer
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"strings"
 )
 
@@ -11,8 +11,8 @@ type deezerContributor struct {
 	Role string `json:"role"`
 }
 
-func extractDeezerFeatured(cs []deezerContributor) []domain.FeaturedArtist {
-	out := make([]domain.FeaturedArtist, 0, len(cs))
+func extractDeezerFeatured(cs []deezerContributor) []core.FeaturedArtist {
+	out := make([]core.FeaturedArtist, 0, len(cs))
 	seen := make(map[string]bool, len(cs))
 	primarySkipped := false
 	for _, c := range cs {
@@ -29,7 +29,7 @@ func extractDeezerFeatured(cs []deezerContributor) []domain.FeaturedArtist {
 			continue
 		}
 		seen[key] = true
-		out = append(out, domain.FeaturedArtist{Name: name, DeezerID: domain.DeezerArtistID(c.ID), Role: domain.RoleFeatured})
+		out = append(out, core.FeaturedArtist{Name: name, DeezerID: core.DeezerArtistID(c.ID), Role: core.RoleFeatured})
 	}
 	return out
 }

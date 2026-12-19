@@ -3,7 +3,7 @@ package learning
 import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -84,9 +84,9 @@ func loadMatcherInputs(req MatcherRequest) (MatcherInputs, error) {
 	return MatcherInputs{Records: records, Pages: pages, Hash: hex.EncodeToString(sum.Sum(nil)), Recordings: recordings}, nil
 }
 
-func loadMatcherRecordings(path string, sum io.Writer) (domain.RecordingIndex, error) {
+func loadMatcherRecordings(path string, sum io.Writer) (core.RecordingIndex, error) {
 	if path == "" {
-		return domain.RecordingIndex{}, nil
+		return core.RecordingIndex{}, nil
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {

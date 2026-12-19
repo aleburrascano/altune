@@ -4,7 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"context"
 	"errors"
@@ -35,11 +35,11 @@ func observedFixture(t *testing.T, videoID string) stubLookup {
 	return stubLookup{watch: watch}
 }
 
-func pinnedTo(title, videoID string) domain.FindRequest {
-	return domain.FindRequest{
+func pinnedTo(title, videoID string) core.FindRequest {
+	return core.FindRequest{
 		Title:    title,
 		Artist:   "slayr",
-		Identity: domain.ResolvedRecording{Duration: music.KnownTrackLength(151), Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}},
+		Identity: core.ResolvedRecording{Duration: music.KnownTrackLength(151), Sources: []core.ProviderRef{{Provider: "youtube", ExternalID: core.ExternalID(videoID)}}},
 	}
 }
 
@@ -60,7 +60,7 @@ func TestFind_AFailedLookupIsAnUnresolvedUpload(t *testing.T) {
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
-	if got[0].Kind != domain.KindUpload || got[0].IsResolved() {
+	if got[0].Kind != core.KindUpload || got[0].IsResolved() {
 		t.Errorf("candidate = %+v, want an unresolved upload", got[0])
 	}
 }
@@ -93,19 +93,19 @@ type recordingFetcher struct {
 	gotDir string
 }
 
-func (f *recordingFetcher) Download(_ context.Context, url, outDir string) (domain.FetchedAudio, error) {
+func (f *recordingFetcher) Download(_ context.Context, url, outDir string) (core.FetchedAudio, error) {
 	f.gotURL, f.gotDir = url, outDir
-	return domain.FetchedAudio{Path: outDir + "/track.mp3"}, nil
+	return core.FetchedAudio{Path: outDir + "/track.mp3"}, nil
 }
 
 func TestFind_ResolvesFromTheIdentityVideoID(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{})
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:  "Blinding Lights",
 		Artist: "The Weeknd",
-		Identity: domain.ResolvedRecording{
+		Identity: core.ResolvedRecording{
 			Duration: music.KnownTrackLength(200),
-			Sources:  []domain.ProviderRef{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ"}},
+			Sources:  []core.ProviderRef{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ"}},
 		},
 	}
 
@@ -141,10 +141,10 @@ func TestFind_RejectsAVideoIDThatIsNotAWatchID(t *testing.T) {
 	for _, videoID := range hostile {
 		t.Run(videoID, func(t *testing.T) {
 			src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{})
-			got, err := src.Find(t.Context(), domain.FindRequest{
+			got, err := src.Find(t.Context(), core.FindRequest{
 				Title: "Song",
-				Identity: domain.ResolvedRecording{
-					Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}},
+				Identity: core.ResolvedRecording{
+					Sources: []core.ProviderRef{{Provider: "youtube", ExternalID: core.ExternalID(videoID)}},
 				},
 			})
 			if err != nil {
@@ -160,7 +160,7 @@ func TestFind_RejectsAVideoIDThatIsNotAWatchID(t *testing.T) {
 func TestFind_NoIdentityMeansNoCandidates(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{})
 
-	got, err := src.Find(t.Context(), domain.FindRequest{Title: "T", Artist: "A"})
+	got, err := src.Find(t.Context(), core.FindRequest{Title: "T", Artist: "A"})
 	if err != nil {
 		t.Fatalf("an unresolvable track is not an error, got %v", err)
 	}
@@ -171,11 +171,11 @@ func TestFind_NoIdentityMeansNoCandidates(t *testing.T) {
 
 func TestFind_IgnoresNonYouTubeSources(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{})
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:  "T",
 		Artist: "A",
-		Identity: domain.ResolvedRecording{
-			Sources: []domain.ProviderRef{{Provider: "deezer", ExternalID: "999"}},
+		Identity: core.ResolvedRecording{
+			Sources: []core.ProviderRef{{Provider: "deezer", ExternalID: "999"}},
 		},
 	}
 
@@ -209,25 +209,25 @@ func TestName(t *testing.T) {
 }
 
 func TestFind_TheCatalogLinkIsThePinnedVideo(t *testing.T) {
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:          "Finesse",
-		CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ"}},
+		CatalogSources: []core.CatalogSource{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ"}},
 	}
 
 	got, err := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{}).Find(t.Context(), req)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %v, %v", got, err)
 	}
-	if got[0].Kind != domain.KindPinnedVideo {
+	if got[0].Kind != core.KindPinnedVideo {
 		t.Errorf("Kind = %q, want the pinned video", got[0].Kind)
 	}
 }
 
-func resolverVideoOnly(videoID string) domain.ResolvedRecording {
-	return domain.ResolvedRecording{Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}}
+func resolverVideoOnly(videoID string) core.ResolvedRecording {
+	return core.ResolvedRecording{Sources: []core.ProviderRef{{Provider: "youtube", ExternalID: core.ExternalID(videoID)}}}
 }
 
-func findURLs(t *testing.T, req domain.FindRequest) []string {
+func findURLs(t *testing.T, req core.FindRequest) []string {
 	t.Helper()
 	got, err := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{}).Find(t.Context(), req)
 	if err != nil {
@@ -241,10 +241,10 @@ func findURLs(t *testing.T, req domain.FindRequest) []string {
 }
 
 func TestFind_TheCatalogPinBeatsTheResolverVideo(t *testing.T) {
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:          "Mubu",
 		Identity:       resolverVideoOnly("dQw4w9WgXcQ"),
-		CatalogSources: []domain.CatalogSource{{Provider: "deezer", ExternalID: "12345"}, {Provider: "youtube", ExternalID: "OkjmSTJOAL4"}},
+		CatalogSources: []core.CatalogSource{{Provider: "deezer", ExternalID: "12345"}, {Provider: "youtube", ExternalID: "OkjmSTJOAL4"}},
 	}
 
 	got := findURLs(t, req)
@@ -255,9 +255,9 @@ func TestFind_TheCatalogPinBeatsTheResolverVideo(t *testing.T) {
 }
 
 func TestFind_TheCatalogPinStandsWhenTheResolverFoundNothing(t *testing.T) {
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:          "Mubu",
-		CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: "OkjmSTJOAL4"}},
+		CatalogSources: []core.CatalogSource{{Provider: "youtube", ExternalID: "OkjmSTJOAL4"}},
 	}
 
 	got := findURLs(t, req)
@@ -268,10 +268,10 @@ func TestFind_TheCatalogPinStandsWhenTheResolverFoundNothing(t *testing.T) {
 }
 
 func TestFind_WithoutAYouTubePinTheResolverVideoIsUsed(t *testing.T) {
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:          "Mubu",
 		Identity:       resolverVideoOnly("dQw4w9WgXcQ"),
-		CatalogSources: []domain.CatalogSource{{Provider: "deezer", ExternalID: "12345"}},
+		CatalogSources: []core.CatalogSource{{Provider: "deezer", ExternalID: "12345"}},
 	}
 
 	got := findURLs(t, req)
@@ -282,10 +282,10 @@ func TestFind_WithoutAYouTubePinTheResolverVideoIsUsed(t *testing.T) {
 }
 
 func TestFind_AMalformedCatalogPinIsNotReplacedByTheResolverVideo(t *testing.T) {
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:          "Mubu",
 		Identity:       resolverVideoOnly("dQw4w9WgXcQ"),
-		CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: "abc&list=1"}},
+		CatalogSources: []core.CatalogSource{{Provider: "youtube", ExternalID: "abc&list=1"}},
 	}
 
 	if got := findURLs(t, req); len(got) != 0 {
@@ -295,42 +295,42 @@ func TestFind_AMalformedCatalogPinIsNotReplacedByTheResolverVideo(t *testing.T) 
 
 func TestFind_TheCatalogPinCarriesWhatThatVideoIs(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, observedFixture(t, "88oFlVnMEsc"))
-	req := domain.FindRequest{
+	req := core.FindRequest{
 		Title:          "remember them days",
 		Identity:       resolverVideoOnly("dQw4w9WgXcQ"),
-		CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: "88oFlVnMEsc"}},
+		CatalogSources: []core.CatalogSource{{Provider: "youtube", ExternalID: "88oFlVnMEsc"}},
 	}
 
 	got, err := src.Find(t.Context(), req)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
-	if got[0].Kind != domain.KindArtTrack || !got[0].IsResolved() || got[0].Title != "2021 Vibes" {
+	if got[0].Kind != core.KindArtTrack || !got[0].IsResolved() || got[0].Title != "2021 Vibes" {
 		t.Errorf("candidate = %+v, want the art track, resolved video with its own title", got[0])
 	}
 }
 
 func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
-	resolverOnly := func(videoID string) domain.FindRequest {
-		return domain.FindRequest{Title: "t", Identity: resolverVideoOnly(videoID)}
+	resolverOnly := func(videoID string) core.FindRequest {
+		return core.FindRequest{Title: "t", Identity: resolverVideoOnly(videoID)}
 	}
-	catalogPinned := func(videoID string) domain.FindRequest {
-		return domain.FindRequest{Title: "t", CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}}
+	catalogPinned := func(videoID string) core.FindRequest {
+		return core.FindRequest{Title: "t", CatalogSources: []core.CatalogSource{{Provider: "youtube", ExternalID: core.ExternalID(videoID)}}}
 	}
 	tests := []struct {
 		name         string
 		lookup       stubLookup
-		req          domain.FindRequest
-		wantKind     domain.CandidateKind
+		req          core.FindRequest
+		wantKind     core.CandidateKind
 		wantResolved bool
 		wantArtist   string
 	}{
-		{"art track is the art track", observedFixture(t, "88oFlVnMEsc"), resolverOnly("88oFlVnMEsc"), domain.KindArtTrack, true, "LUCKI"},
-		{"official video is the pinned video", observedFixture(t, "u4GAeAYGAqE"), resolverOnly("u4GAeAYGAqE"), domain.KindPinnedVideo, true, "slayr"},
-		{"user upload is an unresolved upload", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, resolverOnly("dQw4w9WgXcQ"), domain.KindUpload, false, ""},
-		{"user upload the catalog pinned stays resolved", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, catalogPinned("dQw4w9WgXcQ"), domain.KindPinnedVideo, true, ""},
-		{"failed lookup of a resolver video is unresolved", stubLookup{err: errors.New("ytm down")}, resolverOnly("dQw4w9WgXcQ"), domain.KindUpload, false, ""},
-		{"failed lookup of a catalog pin stays resolved", stubLookup{err: errors.New("ytm down")}, catalogPinned("dQw4w9WgXcQ"), domain.KindPinnedVideo, true, ""},
+		{"art track is the art track", observedFixture(t, "88oFlVnMEsc"), resolverOnly("88oFlVnMEsc"), core.KindArtTrack, true, "LUCKI"},
+		{"official video is the pinned video", observedFixture(t, "u4GAeAYGAqE"), resolverOnly("u4GAeAYGAqE"), core.KindPinnedVideo, true, "slayr"},
+		{"user upload is an unresolved upload", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, resolverOnly("dQw4w9WgXcQ"), core.KindUpload, false, ""},
+		{"user upload the catalog pinned stays resolved", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, catalogPinned("dQw4w9WgXcQ"), core.KindPinnedVideo, true, ""},
+		{"failed lookup of a resolver video is unresolved", stubLookup{err: errors.New("ytm down")}, resolverOnly("dQw4w9WgXcQ"), core.KindUpload, false, ""},
+		{"failed lookup of a catalog pin stays resolved", stubLookup{err: errors.New("ytm down")}, catalogPinned("dQw4w9WgXcQ"), core.KindPinnedVideo, true, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/timingtest"
 	"runtime"
 	"strconv"
@@ -16,9 +16,9 @@ const (
 	racedStagger  = 64
 )
 
-func sequenced(n int) domain.Event { return domain.Event{Type: "raced", Subject: strconv.Itoa(n)} }
+func sequenced(n int) core.Event { return core.Event{Type: "raced", Subject: strconv.Itoa(n)} }
 
-func requireNoPhantomDrop(t *testing.T, round, dropped int, drained []domain.Event, head domain.Event) {
+func requireNoPhantomDrop(t *testing.T, round, dropped int, drained []core.Event, head core.Event) {
 	t.Helper()
 	if dropped > 1 {
 		t.Fatalf("round %d: one push into a full buffer counted %d drops", round, dropped)
@@ -29,7 +29,7 @@ func requireNoPhantomDrop(t *testing.T, round, dropped int, drained []domain.Eve
 }
 
 func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
-	q := goapi.NewDropOldestQueue[domain.Event](racedQueueCap)
+	q := goapi.NewDropOldestQueue[core.Event](racedQueueCap)
 	sent := 0
 	for sent < racedQueueCap {
 		q.Push(sequenced(sent))
@@ -40,7 +40,7 @@ func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
 		head := sequenced(sent - racedQueueCap)
 		dropsBefore := q.Dropped()
 		var ready atomic.Int32
-		var drained []domain.Event
+		var drained []core.Event
 		wg := timingtest.NewGroup(t)
 		wg.Go(t.Context(), func() {
 			ready.Add(1)

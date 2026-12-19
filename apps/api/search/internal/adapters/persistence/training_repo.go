@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/database"
 	"context"
@@ -54,7 +54,7 @@ const trainingPagesSQL = `
 	ORDER BY seed`
 
 type answersDoc struct {
-	Groups [][]domain.SearchResult `json:"groups"`
+	Groups [][]core.SearchResult `json:"groups"`
 }
 
 type relevanceDoc map[string]float64
@@ -65,8 +65,8 @@ type factsDoc struct {
 }
 
 type listingDoc struct {
-	Provider string                `json:"provider"`
-	Releases []domain.SearchResult `json:"releases"`
+	Provider string              `json:"provider"`
+	Releases []core.SearchResult `json:"releases"`
 }
 
 func encodeDoc[T any](v T) ([]byte, error) {
@@ -85,7 +85,7 @@ func decodeDoc[T any](text string) (T, error) {
 	return v, nil
 }
 
-func factsDocsOf(facts map[string]domain.ItemFacts) map[string]factsDoc {
+func factsDocsOf(facts map[string]core.ItemFacts) map[string]factsDoc {
 	out := make(map[string]factsDoc, len(facts))
 	for key, f := range facts {
 		out[key] = factsDoc{ISRCs: f.ISRCs, UPCs: f.UPCs}
@@ -93,18 +93,18 @@ func factsDocsOf(facts map[string]domain.ItemFacts) map[string]factsDoc {
 	return out
 }
 
-func factsOfDocs(docs map[string]factsDoc) map[string]domain.ItemFacts {
+func factsOfDocs(docs map[string]factsDoc) map[string]core.ItemFacts {
 	if len(docs) == 0 {
 		return nil
 	}
-	out := make(map[string]domain.ItemFacts, len(docs))
+	out := make(map[string]core.ItemFacts, len(docs))
 	for key, d := range docs {
-		out[key] = domain.ItemFacts{ISRCs: d.ISRCs, UPCs: d.UPCs}
+		out[key] = core.ItemFacts{ISRCs: d.ISRCs, UPCs: d.UPCs}
 	}
 	return out
 }
 
-func (s *PostgresTrainingStore) AddRecords(ctx context.Context, records []domain.TrainingRecord) error {
+func (s *PostgresTrainingStore) AddRecords(ctx context.Context, records []core.TrainingRecord) error {
 	if len(records) == 0 {
 		return nil
 	}
@@ -122,13 +122,13 @@ func (s *PostgresTrainingStore) AddRecords(ctx context.Context, records []domain
 	return nil
 }
 
-func insertRecord(ctx context.Context, tx pgx.Tx, rec domain.TrainingRecord) error {
+func insertRecord(ctx context.Context, tx pgx.Tx, rec core.TrainingRecord) error {
 	searchID, err := uuid.Parse(string(rec.SearchID))
 	if err != nil {
 		return fmt.Errorf("training record search id: %w", err)
 	}
 	if !rec.Label.Valid() || rec.Signature == "" || rec.Group == "" {
-		return fmt.Errorf("training record needs a label, a signature and a group: %w", domain.ErrModelInvalid)
+		return fmt.Errorf("training record needs a label, a signature and a group: %w", core.ErrModelInvalid)
 	}
 	providers, err := encodeDoc(answersDoc{Groups: rec.Providers})
 	if err != nil {
@@ -149,34 +149,34 @@ func insertRecord(ctx context.Context, tx pgx.Tx, rec domain.TrainingRecord) err
 	return nil
 }
 
-func (s *PostgresTrainingStore) CapturedKeys(ctx context.Context) (map[domain.TrainingKey]bool, error) {
+func (s *PostgresTrainingStore) CapturedKeys(ctx context.Context) (map[core.TrainingKey]bool, error) {
 	rows, err := s.pool.Query(ctx, trainingKeysSQL)
 	if err != nil {
 		return nil, fmt.Errorf("read the captured training keys: %w", err)
 	}
-	keys, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.TrainingKey, error) {
+	keys, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.TrainingKey, error) {
 		var (
-			k        domain.TrainingKey
+			k        core.TrainingKey
 			searchID uuid.UUID
 			label    string
 		)
 		if err := row.Scan(&searchID, &k.Signature, &label); err != nil {
 			return k, fmt.Errorf("scan a training key: %w", err)
 		}
-		k.SearchID, k.Label = domain.SearchID(searchID.String()), domain.TrainingLabel(label)
+		k.SearchID, k.Label = core.SearchID(searchID.String()), core.TrainingLabel(label)
 		return k, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("collect the training keys: %w", err)
 	}
-	set := make(map[domain.TrainingKey]bool, len(keys))
+	set := make(map[core.TrainingKey]bool, len(keys))
 	for _, k := range keys {
 		set[k] = true
 	}
 	return set, nil
 }
 
-func (s *PostgresTrainingStore) Records(ctx context.Context) ([]domain.TrainingRecord, error) {
+func (s *PostgresTrainingStore) Records(ctx context.Context) ([]core.TrainingRecord, error) {
 	rows, err := s.pool.Query(ctx, trainingRecordsSQL)
 	if err != nil {
 		return nil, fmt.Errorf("read the training records: %w", err)
@@ -188,16 +188,16 @@ func (s *PostgresTrainingStore) Records(ctx context.Context) ([]domain.TrainingR
 	return records, nil
 }
 
-func scanTrainingRecord(row pgx.CollectableRow) (domain.TrainingRecord, error) {
+func scanTrainingRecord(row pgx.CollectableRow) (core.TrainingRecord, error) {
 	var (
-		rec                           domain.TrainingRecord
+		rec                           core.TrainingRecord
 		searchID                      uuid.UUID
 		label, providers, rel, factTx string
 	)
 	if err := row.Scan(&searchID, &label, &rec.Signature, &rec.Kind, &rec.Position, &rec.At, &rec.Group, &providers, &rel, &factTx); err != nil {
 		return rec, fmt.Errorf("scan a training record: %w", err)
 	}
-	rec.SearchID, rec.Label, rec.At = domain.SearchID(searchID.String()), domain.TrainingLabel(label), rec.At.UTC()
+	rec.SearchID, rec.Label, rec.At = core.SearchID(searchID.String()), core.TrainingLabel(label), rec.At.UTC()
 	answers, err := decodeDoc[answersDoc](providers)
 	if err != nil {
 		return rec, err
@@ -210,11 +210,11 @@ func scanTrainingRecord(row pgx.CollectableRow) (domain.TrainingRecord, error) {
 	if err != nil {
 		return rec, err
 	}
-	rec.Providers, rec.Relevance, rec.Facts = answers.Groups, domain.Relevance(relevance), factsOfDocs(facts)
+	rec.Providers, rec.Relevance, rec.Facts = answers.Groups, core.Relevance(relevance), factsOfDocs(facts)
 	return rec, nil
 }
 
-func (s *PostgresTrainingStore) AddPages(ctx context.Context, pages []domain.TrainingPage) error {
+func (s *PostgresTrainingStore) AddPages(ctx context.Context, pages []core.TrainingPage) error {
 	if len(pages) == 0 {
 		return nil
 	}
@@ -232,9 +232,9 @@ func (s *PostgresTrainingStore) AddPages(ctx context.Context, pages []domain.Tra
 	return nil
 }
 
-func insertPage(ctx context.Context, tx pgx.Tx, page domain.TrainingPage) error {
+func insertPage(ctx context.Context, tx pgx.Tx, page core.TrainingPage) error {
 	if page.Seed == "" {
-		return fmt.Errorf("training page needs a seed: %w", domain.ErrModelInvalid)
+		return fmt.Errorf("training page needs a seed: %w", core.ErrModelInvalid)
 	}
 	listings := make([]listingDoc, len(page.Listings))
 	for i, l := range page.Listings {
@@ -270,7 +270,7 @@ func (s *PostgresTrainingStore) CapturedSeeds(ctx context.Context) (map[string]b
 	return set, nil
 }
 
-func (s *PostgresTrainingStore) Pages(ctx context.Context) ([]domain.TrainingPage, error) {
+func (s *PostgresTrainingStore) Pages(ctx context.Context) ([]core.TrainingPage, error) {
 	rows, err := s.pool.Query(ctx, trainingPagesSQL)
 	if err != nil {
 		return nil, fmt.Errorf("read the training pages: %w", err)
@@ -282,9 +282,9 @@ func (s *PostgresTrainingStore) Pages(ctx context.Context) ([]domain.TrainingPag
 	return pages, nil
 }
 
-func scanTrainingPage(row pgx.CollectableRow) (domain.TrainingPage, error) {
+func scanTrainingPage(row pgx.CollectableRow) (core.TrainingPage, error) {
 	var (
-		page             domain.TrainingPage
+		page             core.TrainingPage
 		listingTx, facTx string
 	)
 	if err := row.Scan(&page.Seed, &page.At, &page.Partial, &listingTx, &facTx); err != nil {
@@ -296,7 +296,7 @@ func scanTrainingPage(row pgx.CollectableRow) (domain.TrainingPage, error) {
 		return page, err
 	}
 	for _, l := range listings {
-		page.Listings = append(page.Listings, domain.ReleaseListing{Provider: domain.Provider(l.Provider), Releases: l.Releases})
+		page.Listings = append(page.Listings, core.ReleaseListing{Provider: core.Provider(l.Provider), Releases: l.Releases})
 	}
 	facts, err := decodeDoc[map[string]factsDoc](facTx)
 	if err != nil {

@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	sharedids "altune/api/shared/ids"
 	"context"
@@ -13,7 +13,7 @@ import (
 )
 
 type PlaylistRepo struct {
-	Playlists map[string]*domain.Playlist
+	Playlists map[string]*core.Playlist
 	Tracks    *TrackRepo
 	Keys      map[string]string
 
@@ -32,8 +32,8 @@ type PlaylistRepo struct {
 	ErrOnRemoveTracks  error
 	ErrOnReorder       error
 
-	Added   []domain.PlaylistTrack
-	Removed []domain.TrackId
+	Added   []core.PlaylistTrack
+	Removed []core.TrackId
 }
 
 var (
@@ -43,12 +43,12 @@ var (
 
 func NewPlaylistRepo() *PlaylistRepo {
 	return &PlaylistRepo{
-		Playlists: make(map[string]*domain.Playlist),
+		Playlists: make(map[string]*core.Playlist),
 		Tracks:    NewTrackRepo(),
 	}
 }
 
-func (r *PlaylistRepo) Create(_ context.Context, playlist *domain.Playlist) error {
+func (r *PlaylistRepo) Create(_ context.Context, playlist *core.Playlist) error {
 	if r.ErrOnCreate != nil {
 		return r.ErrOnCreate
 	}
@@ -56,7 +56,7 @@ func (r *PlaylistRepo) Create(_ context.Context, playlist *domain.Playlist) erro
 	return nil
 }
 
-func (r *PlaylistRepo) CreateKeyed(ctx context.Context, playlist *domain.Playlist, idempotencyKey string) (*domain.Playlist, bool, error) {
+func (r *PlaylistRepo) CreateKeyed(ctx context.Context, playlist *core.Playlist, idempotencyKey string) (*core.Playlist, bool, error) {
 	if existing, found, err := r.GetByIdempotencyKey(ctx, playlist.UserId, idempotencyKey); err != nil || found {
 		return existing, false, err
 	}
@@ -70,7 +70,7 @@ func (r *PlaylistRepo) CreateKeyed(ctx context.Context, playlist *domain.Playlis
 	return playlist, true, nil
 }
 
-func (r *PlaylistRepo) GetByIdempotencyKey(_ context.Context, userId sharedids.UserId, idempotencyKey string) (*domain.Playlist, bool, error) {
+func (r *PlaylistRepo) GetByIdempotencyKey(_ context.Context, userId sharedids.UserId, idempotencyKey string) (*core.Playlist, bool, error) {
 	if r.ErrOnGetByID != nil {
 		return nil, false, r.ErrOnGetByID
 	}
@@ -78,13 +78,13 @@ func (r *PlaylistRepo) GetByIdempotencyKey(_ context.Context, userId sharedids.U
 	return existing, ok, nil
 }
 
-func (r *PlaylistRepo) ListForUser(_ context.Context, userId sharedids.UserId, order domain.PlaylistSort, search string, limit, offset int) ([]domain.PlaylistWithSummary, error) {
+func (r *PlaylistRepo) ListForUser(_ context.Context, userId sharedids.UserId, order core.PlaylistSort, search string, limit, offset int) ([]core.PlaylistWithSummary, error) {
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
 	owned := r.summariesOwnedBy(userId)
 	if needle := strings.ToLower(search); needle != "" {
-		owned = slices.DeleteFunc(owned, func(ps domain.PlaylistWithSummary) bool {
+		owned = slices.DeleteFunc(owned, func(ps core.PlaylistWithSummary) bool {
 			return !containsFold(ps.Playlist.Name, needle)
 		})
 	}
@@ -92,14 +92,14 @@ func (r *PlaylistRepo) ListForUser(_ context.Context, userId sharedids.UserId, o
 	return playlistWindow(owned, limit, offset), nil
 }
 
-func playlistBefore(order domain.PlaylistSort, a, b *domain.Playlist) bool {
-	if order != domain.PlaylistSortAlphabetical {
+func playlistBefore(order core.PlaylistSort, a, b *core.Playlist) bool {
+	if order != core.PlaylistSortAlphabetical {
 		return newerFirst(a, b)
 	}
 	return nameFirst(a, b)
 }
 
-func nameFirst(a, b *domain.Playlist) bool {
+func nameFirst(a, b *core.Playlist) bool {
 	an, bn := strings.ToLower(a.Name), strings.ToLower(b.Name)
 	if an != bn {
 		return an < bn
@@ -124,51 +124,51 @@ func (r *PlaylistRepo) CountForUser(_ context.Context, userId sharedids.UserId, 
 	return held, nil
 }
 
-func (r *PlaylistRepo) summariesOwnedBy(userId sharedids.UserId) []domain.PlaylistWithSummary {
-	var owned []domain.PlaylistWithSummary
+func (r *PlaylistRepo) summariesOwnedBy(userId sharedids.UserId) []core.PlaylistWithSummary {
+	var owned []core.PlaylistWithSummary
 	for _, p := range r.Playlists {
 		if p.UserId != userId {
 			continue
 		}
 		tracks := r.membersOf(p)
-		owned = append(owned, domain.PlaylistWithSummary{
+		owned = append(owned, core.PlaylistWithSummary{
 			Playlist: p,
-			Summary: domain.PlaylistSummary{
+			Summary: core.PlaylistSummary{
 				TrackCount:         len(tracks),
-				PreviewArtworkURLs: domain.PreviewArtworkURLs(tracks),
+				PreviewArtworkURLs: core.PreviewArtworkURLs(tracks),
 			},
 		})
 	}
 	return owned
 }
 
-func newerFirst(a, b *domain.Playlist) bool {
+func newerFirst(a, b *core.Playlist) bool {
 	if !a.CreatedAt.Equal(b.CreatedAt) {
 		return a.CreatedAt.After(b.CreatedAt)
 	}
 	return a.ID.String() > b.ID.String()
 }
 
-func playlistWindow(rows []domain.PlaylistWithSummary, limit, offset int) []domain.PlaylistWithSummary {
+func playlistWindow(rows []core.PlaylistWithSummary, limit, offset int) []core.PlaylistWithSummary {
 	if offset < 0 || offset >= len(rows) {
 		return nil
 	}
 	return rows[offset:min(offset+limit, len(rows))]
 }
 
-func (r *PlaylistRepo) GetByID(_ context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, domain.PlaylistSummary, error) {
+func (r *PlaylistRepo) GetByID(_ context.Context, id core.PlaylistId, userId sharedids.UserId) (*core.Playlist, core.PlaylistSummary, error) {
 	if r.ErrOnGetByID != nil {
-		return nil, domain.PlaylistSummary{}, r.ErrOnGetByID
+		return nil, core.PlaylistSummary{}, r.ErrOnGetByID
 	}
 	p, ok := r.Playlists[id.String()]
 	if !ok || p.UserId != userId {
-		return nil, domain.PlaylistSummary{}, nil
+		return nil, core.PlaylistSummary{}, nil
 	}
-	return p, domain.PlaylistSummary{TrackCount: len(r.membersOf(p))}, nil
+	return p, core.PlaylistSummary{TrackCount: len(r.membersOf(p))}, nil
 }
 
-func (r *PlaylistRepo) membersOf(p *domain.Playlist) []*domain.Track {
-	var members []*domain.Track
+func (r *PlaylistRepo) membersOf(p *core.Playlist) []*core.Track {
+	var members []*core.Track
 	for _, pt := range p.Tracks {
 		if t, ok := r.Tracks.Tracks[pt.TrackId.String()]; ok {
 			members = append(members, t)
@@ -177,7 +177,7 @@ func (r *PlaylistRepo) membersOf(p *domain.Playlist) []*domain.Track {
 	return members
 }
 
-func (r *PlaylistRepo) GetWithTracks(_ context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, []*domain.Track, error) {
+func (r *PlaylistRepo) GetWithTracks(_ context.Context, id core.PlaylistId, userId sharedids.UserId) (*core.Playlist, []*core.Track, error) {
 	if r.ErrOnGetWithTracks != nil {
 		return nil, nil, r.ErrOnGetWithTracks
 	}
@@ -188,7 +188,7 @@ func (r *PlaylistRepo) GetWithTracks(_ context.Context, id domain.PlaylistId, us
 	return p, r.membersOf(p), nil
 }
 
-func (r *PlaylistRepo) Exists(_ context.Context, id domain.PlaylistId, userId sharedids.UserId) (bool, error) {
+func (r *PlaylistRepo) Exists(_ context.Context, id core.PlaylistId, userId sharedids.UserId) (bool, error) {
 	if r.ErrOnExists != nil {
 		return false, r.ErrOnExists
 	}
@@ -196,28 +196,28 @@ func (r *PlaylistRepo) Exists(_ context.Context, id domain.PlaylistId, userId sh
 	return err == nil, nil
 }
 
-func (r *PlaylistRepo) Holding(_ context.Context, id domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error) {
+func (r *PlaylistRepo) Holding(_ context.Context, id core.PlaylistId, userId sharedids.UserId, candidates []core.TrackId) (core.PlaylistHolding, bool, error) {
 	if r.ErrOnHolding != nil {
-		return domain.PlaylistHolding{}, false, r.ErrOnHolding
+		return core.PlaylistHolding{}, false, r.ErrOnHolding
 	}
 	p, ok := r.Playlists[id.String()]
 	if !ok || p == nil || p.UserId != userId {
-		return domain.PlaylistHolding{}, false, nil
+		return core.PlaylistHolding{}, false, nil
 	}
-	held := make(map[domain.TrackId]bool, len(p.Tracks))
+	held := make(map[core.TrackId]bool, len(p.Tracks))
 	for _, t := range p.Tracks {
 		held[t.TrackId] = true
 	}
-	var members []domain.TrackId
+	var members []core.TrackId
 	for _, c := range candidates {
 		if held[c] {
 			members = append(members, c)
 		}
 	}
-	return domain.NewPlaylistHolding(len(p.Tracks), members), true, nil
+	return core.NewPlaylistHolding(len(p.Tracks), members), true, nil
 }
 
-func (r *PlaylistRepo) GetTrackOrder(_ context.Context, id domain.PlaylistId, userId sharedids.UserId) ([]domain.TrackId, bool, error) {
+func (r *PlaylistRepo) GetTrackOrder(_ context.Context, id core.PlaylistId, userId sharedids.UserId) ([]core.TrackId, bool, error) {
 	if r.ErrOnGetTrackOrder != nil {
 		return nil, false, r.ErrOnGetTrackOrder
 	}
@@ -226,14 +226,14 @@ func (r *PlaylistRepo) GetTrackOrder(_ context.Context, id domain.PlaylistId, us
 		return nil, false, nil
 	}
 	tracks := p.Tracks
-	ids := make([]domain.TrackId, len(tracks))
+	ids := make([]core.TrackId, len(tracks))
 	for i, t := range tracks {
 		ids[i] = t.TrackId
 	}
 	return ids, true, nil
 }
 
-func (r *PlaylistRepo) Delete(_ context.Context, id domain.PlaylistId, userId sharedids.UserId) (bool, error) {
+func (r *PlaylistRepo) Delete(_ context.Context, id core.PlaylistId, userId sharedids.UserId) (bool, error) {
 	if r.ErrOnDelete != nil {
 		return false, r.ErrOnDelete
 	}
@@ -246,7 +246,7 @@ func (r *PlaylistRepo) Delete(_ context.Context, id domain.PlaylistId, userId sh
 	return true, nil
 }
 
-func (r *PlaylistRepo) Update(_ context.Context, playlist *domain.Playlist) error {
+func (r *PlaylistRepo) Update(_ context.Context, playlist *core.Playlist) error {
 	if r.ErrOnUpdate != nil {
 		return r.ErrOnUpdate
 	}
@@ -257,15 +257,15 @@ func (r *PlaylistRepo) Update(_ context.Context, playlist *domain.Playlist) erro
 	return nil
 }
 
-func (r *PlaylistRepo) ownedBy(playlistId domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, error) {
+func (r *PlaylistRepo) ownedBy(playlistId core.PlaylistId, userId sharedids.UserId) (*core.Playlist, error) {
 	p, ok := r.Playlists[playlistId.String()]
 	if !ok || p == nil || p.UserId != userId {
-		return nil, domain.ErrPlaylistNotOwned
+		return nil, core.ErrPlaylistNotOwned
 	}
 	return p, nil
 }
 
-func (r *PlaylistRepo) AddTrack(_ context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error {
+func (r *PlaylistRepo) AddTrack(_ context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackId core.TrackId) error {
 	if r.ErrOnAddTrack != nil {
 		return r.ErrOnAddTrack
 	}
@@ -276,7 +276,7 @@ func (r *PlaylistRepo) AddTrack(_ context.Context, userId sharedids.UserId, play
 	return r.appendTrack(p, trackId)
 }
 
-func (r *PlaylistRepo) AddTracks(_ context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error) {
+func (r *PlaylistRepo) AddTracks(_ context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) ([]core.TrackId, error) {
 	if r.ErrOnAddTracks != nil {
 		return nil, r.ErrOnAddTracks
 	}
@@ -284,14 +284,14 @@ func (r *PlaylistRepo) AddTracks(_ context.Context, userId sharedids.UserId, pla
 	if err != nil {
 		return nil, err
 	}
-	var added []domain.TrackId
+	var added []core.TrackId
 	keptTracks, keptAdded := len(p.Tracks), len(r.Added)
 	for _, id := range trackIds {
 		err := r.appendTrack(p, id)
-		if errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+		if errors.Is(err, core.ErrTrackAlreadyInPlaylist) {
 			continue
 		}
-		if errors.Is(err, domain.ErrPlaylistFull) {
+		if errors.Is(err, core.ErrPlaylistFull) {
 			p.Tracks, r.Added = p.Tracks[:keptTracks], r.Added[:keptAdded]
 			return nil, err
 		}
@@ -303,13 +303,13 @@ func (r *PlaylistRepo) AddTracks(_ context.Context, userId sharedids.UserId, pla
 	return added, nil
 }
 
-func (r *PlaylistRepo) appendTrack(p *domain.Playlist, trackId domain.TrackId) error {
+func (r *PlaylistRepo) appendTrack(p *core.Playlist, trackId core.TrackId) error {
 	err := p.AddTrack(trackId, p.UpdatedAt)
 	switch {
-	case errors.Is(err, domain.ErrTrackAlreadyInPlaylist):
-		return domain.ErrTrackAlreadyInPlaylist
-	case errors.Is(err, domain.ErrPlaylistFull):
-		return domain.ErrPlaylistFull
+	case errors.Is(err, core.ErrTrackAlreadyInPlaylist):
+		return core.ErrTrackAlreadyInPlaylist
+	case errors.Is(err, core.ErrPlaylistFull):
+		return core.ErrPlaylistFull
 	case err != nil:
 		return fmt.Errorf("add track: %w", err)
 	}
@@ -317,7 +317,7 @@ func (r *PlaylistRepo) appendTrack(p *domain.Playlist, trackId domain.TrackId) e
 	return nil
 }
 
-func (r *PlaylistRepo) RemoveTracks(_ context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error) {
+func (r *PlaylistRepo) RemoveTracks(_ context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) ([]core.TrackId, error) {
 	if r.ErrOnRemoveTracks != nil {
 		return nil, r.ErrOnRemoveTracks
 	}
@@ -325,7 +325,7 @@ func (r *PlaylistRepo) RemoveTracks(_ context.Context, userId sharedids.UserId, 
 	if err != nil {
 		return nil, err
 	}
-	var removed []domain.TrackId
+	var removed []core.TrackId
 	for _, id := range trackIds {
 		if r.removeTrack(p, id) {
 			removed = append(removed, id)
@@ -334,7 +334,7 @@ func (r *PlaylistRepo) RemoveTracks(_ context.Context, userId sharedids.UserId, 
 	return removed, nil
 }
 
-func (r *PlaylistRepo) removeTrack(p *domain.Playlist, trackId domain.TrackId) bool {
+func (r *PlaylistRepo) removeTrack(p *core.Playlist, trackId core.TrackId) bool {
 	if !p.RemoveTrack(trackId, p.UpdatedAt) {
 		return false
 	}
@@ -342,7 +342,7 @@ func (r *PlaylistRepo) removeTrack(p *domain.Playlist, trackId domain.TrackId) b
 	return true
 }
 
-func (r *PlaylistRepo) ReorderTracks(_ context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, tracks []domain.PlaylistTrack) error {
+func (r *PlaylistRepo) ReorderTracks(_ context.Context, userId sharedids.UserId, playlistId core.PlaylistId, tracks []core.PlaylistTrack) error {
 	if r.ErrOnReorder != nil {
 		return r.ErrOnReorder
 	}
@@ -351,13 +351,13 @@ func (r *PlaylistRepo) ReorderTracks(_ context.Context, userId sharedids.UserId,
 		return err
 	}
 	if !coversExactly(tracks, p.Tracks) {
-		return domain.ErrPlaylistChangedDuringReorder
+		return core.ErrPlaylistChangedDuringReorder
 	}
-	p.Tracks = append([]domain.PlaylistTrack(nil), tracks...)
+	p.Tracks = append([]core.PlaylistTrack(nil), tracks...)
 	return nil
 }
 
-func coversExactly(planned, members []domain.PlaylistTrack) bool {
+func coversExactly(planned, members []core.PlaylistTrack) bool {
 	if len(planned) != len(members) {
 		return false
 	}
@@ -369,15 +369,15 @@ func coversExactly(planned, members []domain.PlaylistTrack) bool {
 	return true
 }
 
-func holdsTrack(tracks []domain.PlaylistTrack, id domain.TrackId) bool {
-	return slices.ContainsFunc(tracks, func(t domain.PlaylistTrack) bool { return t.TrackId == id })
+func holdsTrack(tracks []core.PlaylistTrack, id core.TrackId) bool {
+	return slices.ContainsFunc(tracks, func(t core.PlaylistTrack) bool { return t.TrackId == id })
 }
 
-func (r *PlaylistRepo) Seed(playlist *domain.Playlist) {
+func (r *PlaylistRepo) Seed(playlist *core.Playlist) {
 	r.Playlists[playlist.ID.String()] = playlist
 }
 
-func (r *PlaylistRepo) SeedWithTracks(t TB, playlist *domain.Playlist, tracks []*domain.Track) {
+func (r *PlaylistRepo) SeedWithTracks(t TB, playlist *core.Playlist, tracks []*core.Track) {
 	t.Helper()
 	r.Playlists[playlist.ID.String()] = playlist
 	for _, track := range tracks {

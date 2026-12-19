@@ -1,15 +1,15 @@
 package librarytest
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/ids"
 )
 
 func NewTrackId() ids.TrackId { return ids.Source(ids.Real).NewTrackId() }
 
-func NewPlaylistId() domain.PlaylistId {
-	return domain.PlaylistId{EntityId: ids.Source(ids.Real).NewEntityId()}
+func NewPlaylistId() core.PlaylistId {
+	return core.PlaylistId{EntityId: ids.Source(ids.Real).NewEntityId()}
 }
 
 type discardedMetrics struct{}

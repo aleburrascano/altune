@@ -3,7 +3,7 @@ package memory_test
 import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"testing"
@@ -11,7 +11,7 @@ import (
 
 type recordedOutcomes struct{ *memory.OutcomeRepo }
 
-func (r recordedOutcomes) Recorded(_ *testing.T, trackID ids.TrackId) []domain.AcquisitionOutcome {
+func (r recordedOutcomes) Recorded(_ *testing.T, trackID ids.TrackId) []core.AcquisitionOutcome {
 	return r.OutcomeRepo.Recorded(trackID)
 }
 

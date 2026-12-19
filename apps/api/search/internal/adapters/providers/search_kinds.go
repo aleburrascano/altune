@@ -1,7 +1,7 @@
 package providers
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
 	"context"
@@ -10,18 +10,18 @@ import (
 	"log/slog"
 )
 
-var defaultKindOrder = []domain.ResultKind{
-	domain.ResultKindArtist,
-	domain.ResultKindTrack,
-	domain.ResultKindAlbum,
+var defaultKindOrder = []core.ResultKind{
+	core.ResultKindArtist,
+	core.ResultKindTrack,
+	core.ResultKindAlbum,
 }
 
 func SearchAcrossKinds(
 	ctx context.Context,
 	provider, query string,
-	requested, supported map[domain.ResultKind]bool,
-	searchOne func(ctx context.Context, kind domain.ResultKind) ([]domain.SearchResult, error),
-) ([]domain.SearchResult, error) {
+	requested, supported map[core.ResultKind]bool,
+	searchOne func(ctx context.Context, kind core.ResultKind) ([]core.SearchResult, error),
+) ([]core.SearchResult, error) {
 	var run kindsRun
 	for _, kind := range defaultKindOrder {
 		if requested[kind] && supported[kind] {
@@ -33,17 +33,17 @@ func SearchAcrossKinds(
 }
 
 type kindsRun struct {
-	results   []domain.SearchResult
+	results   []core.SearchResult
 	attempted int
-	failed    []domain.ResultKind
+	failed    []core.ResultKind
 	errs      []error
 }
 
 func (k *kindsRun) record(
 	ctx context.Context,
 	provider, query string,
-	kind domain.ResultKind,
-	items []domain.SearchResult,
+	kind core.ResultKind,
+	items []core.SearchResult,
 	err error,
 ) {
 	k.attempted++
@@ -58,17 +58,17 @@ func (k *kindsRun) record(
 	k.results = append(k.results, items...)
 }
 
-func KindsOutcome(provider string, attempted int, failed []domain.ResultKind, errs []error) error {
+func KindsOutcome(provider string, attempted int, failed []core.ResultKind, errs []error) error {
 	switch {
 	case len(failed) == 0:
 		return nil
 	case len(failed) == attempted:
 		return fmt.Errorf("%s: all %d kind searches failed: %w", provider, attempted, errs[len(errs)-1])
 	default:
-		return &domain.PartialKindsError{Failed: failed, Err: errors.Join(errs...)}
+		return &core.PartialKindsError{Failed: failed, Err: errors.Join(errs...)}
 	}
 }
 
-func AllSearchKinds() domain.ResultKindSet {
-	return domain.AllKinds()
+func AllSearchKinds() core.ResultKindSet {
+	return core.AllKinds()
 }

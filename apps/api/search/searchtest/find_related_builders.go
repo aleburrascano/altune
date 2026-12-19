@@ -3,22 +3,22 @@ package searchtest
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/clock"
 )
 
 type FindRelatedPart func(*findRelatedParts)
 
 type findRelatedParts struct {
-	sources []func(memory.TB, *service.CircuitBreaker) service.LookupSource
-	breaker *service.CircuitBreaker
+	sources []func(memory.TB, *shell.CircuitBreaker) shell.LookupSource
+	breaker *shell.CircuitBreaker
 }
 
 func RelatedLibrary(querier ports.RelationshipQuerier) FindRelatedPart {
 	return func(p *findRelatedParts) {
-		p.sources = append(p.sources, func(t memory.TB, _ *service.CircuitBreaker) service.LookupSource {
+		p.sources = append(p.sources, func(t memory.TB, _ *shell.CircuitBreaker) shell.LookupSource {
 			t.Helper()
-			source, err := service.LibraryMatches(querier)
+			source, err := shell.LibraryMatches(querier)
 			if err != nil {
 				t.Fatalf("related.LibraryMatches: %v", err)
 			}
@@ -29,9 +29,9 @@ func RelatedLibrary(querier ports.RelationshipQuerier) FindRelatedPart {
 
 func RelatedAlbumTracks(provider ports.AlbumContentProvider) FindRelatedPart {
 	return func(p *findRelatedParts) {
-		p.sources = append(p.sources, func(t memory.TB, breaker *service.CircuitBreaker) service.LookupSource {
+		p.sources = append(p.sources, func(t memory.TB, breaker *shell.CircuitBreaker) shell.LookupSource {
 			t.Helper()
-			source, err := service.AlbumTracksSource(provider, breaker)
+			source, err := shell.AlbumTracksSource(provider, breaker)
 			if err != nil {
 				t.Fatalf("related.AlbumTracksSource: %v", err)
 			}
@@ -42,9 +42,9 @@ func RelatedAlbumTracks(provider ports.AlbumContentProvider) FindRelatedPart {
 
 func RelatedArtistAlbums(provider ports.ArtistContentProvider) FindRelatedPart {
 	return func(p *findRelatedParts) {
-		p.sources = append(p.sources, func(t memory.TB, breaker *service.CircuitBreaker) service.LookupSource {
+		p.sources = append(p.sources, func(t memory.TB, breaker *shell.CircuitBreaker) shell.LookupSource {
 			t.Helper()
-			source, err := service.ArtistAlbumsSource(provider, breaker)
+			source, err := shell.ArtistAlbumsSource(provider, breaker)
 			if err != nil {
 				t.Fatalf("related.ArtistAlbumsSource: %v", err)
 			}
@@ -53,21 +53,21 @@ func RelatedArtistAlbums(provider ports.ArtistContentProvider) FindRelatedPart {
 	}
 }
 
-func RelatedBreaker(breaker *service.CircuitBreaker) FindRelatedPart {
+func RelatedBreaker(breaker *shell.CircuitBreaker) FindRelatedPart {
 	return func(p *findRelatedParts) { p.breaker = breaker }
 }
 
-func NewFindRelated(t memory.TB, parts ...FindRelatedPart) *service.FindRelatedService {
+func NewFindRelated(t memory.TB, parts ...FindRelatedPart) *shell.FindRelatedService {
 	t.Helper()
-	p := findRelatedParts{breaker: service.NewCircuitBreaker(clock.Now)}
+	p := findRelatedParts{breaker: shell.NewCircuitBreaker(clock.Now)}
 	for _, part := range parts {
 		part(&p)
 	}
-	sources := make([]service.LookupSource, 0, len(p.sources))
+	sources := make([]shell.LookupSource, 0, len(p.sources))
 	for _, build := range p.sources {
 		sources = append(sources, build(t, p.breaker))
 	}
-	svc, err := service.NewFindRelatedService(clock.Now, sources...)
+	svc, err := shell.NewFindRelatedService(clock.Now, sources...)
 	if err != nil {
 		t.Fatalf("related.NewFindRelatedService: %v", err)
 	}

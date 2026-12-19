@@ -1,7 +1,7 @@
 package deezer
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"fmt"
 	"strconv"
@@ -15,12 +15,12 @@ func preferURL(hi, lo string) string {
 	return lo
 }
 
-func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResult {
+func mapDeezerResult(item deezerItem, kind core.ResultKind) core.SearchResult {
 	var title, subtitle, imageURL string
-	var extras domain.Extras
+	var extras core.Extras
 
 	switch kind {
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		title = item.Title
 		if item.Artist != nil {
 			subtitle = item.Artist.Name
@@ -30,40 +30,40 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 			extras.Album = item.Album.Title
 		}
 		extras.PreviewURL = item.Preview
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		title = item.Title
 		if item.Artist != nil {
 			subtitle = item.Artist.Name
 		}
 		imageURL = preferURL(item.CoverXL, item.CoverBig)
-		extras.GenreID = domain.DeezerGenreID(max(item.GenreID, 0))
-	case domain.ResultKindArtist:
+		extras.GenreID = core.DeezerGenreID(max(item.GenreID, 0))
+	case core.ResultKindArtist:
 		title = item.Name
 		imageURL = preferURL(item.PictureXL, item.PictureBig)
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 	}
 
-	r := domain.NewProviderResult(kind, title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(fmt.Sprintf("%d", item.ID)), URL: item.Link},
+	r := core.NewProviderResult(kind, title, subtitle, imageURL,
+		core.ProviderLink{Provider: core.ProviderDeezer, ExternalID: core.ProviderExternalID(fmt.Sprintf("%d", item.ID)), URL: item.Link},
 		extras)
 	switch kind {
-	case domain.ResultKindTrack:
-		r.ISRC = domain.ValidISRC(item.ISRC)
-		r.TrackPosition = domain.TrackPosition{Disc: item.DiskNumber, Track: item.TrackPosition}
+	case core.ResultKindTrack:
+		r.ISRC = core.ValidISRC(item.ISRC)
+		r.TrackPosition = core.TrackPosition{Disc: item.DiskNumber, Track: item.TrackPosition}
 		r.ProviderRank = item.Rank
 		if item.Album != nil {
 			r.Album = item.Album.Title
-			r.DeezerAlbumID = domain.DeezerAlbumID(fmt.Sprintf("%d", item.Album.ID))
+			r.DeezerAlbumID = core.DeezerAlbumID(fmt.Sprintf("%d", item.Album.ID))
 		}
 		r.Duration = music.KnownTrackLength(float64(item.Duration))
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		r.RecordType = deezerRecordTypes.Parse(item.RecordType)
 		r.UPC = strings.TrimSpace(item.UPC)
 		r.ReleaseDate = item.ReleaseDate
 		r.TrackCount = item.NbTracks
-	case domain.ResultKindUnknown, domain.ResultKindArtist, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindArtist, core.ResultKindPlaylist:
 	}
-	if kind != domain.ResultKindArtist {
+	if kind != core.ResultKindArtist {
 		r.Explicit = item.ExplicitLyrics
 		r.Contributors = deezerContributors(item)
 	}
@@ -71,45 +71,45 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 	return r
 }
 
-var deezerRecordTypes = domain.RecordTypeVocabulary{
-	"album":       domain.RecordTypeAlbum,
-	"single":      domain.RecordTypeSingle,
-	"ep":          domain.RecordTypeEP,
-	"compilation": domain.RecordTypeCompilation,
+var deezerRecordTypes = core.RecordTypeVocabulary{
+	"album":       core.RecordTypeAlbum,
+	"single":      core.RecordTypeSingle,
+	"ep":          core.RecordTypeEP,
+	"compilation": core.RecordTypeCompilation,
 }
 
-var deezerContributorRoles = map[string]domain.ContributorRole{
-	"main":     domain.ContributorMain,
-	"featured": domain.ContributorFeatured,
+var deezerContributorRoles = map[string]core.ContributorRole{
+	"main":     core.ContributorMain,
+	"featured": core.ContributorFeatured,
 }
 
 type contributorList struct {
-	entries []domain.Contributor
-	byID    map[domain.ProviderExternalID]int
+	entries []core.Contributor
+	byID    map[core.ProviderExternalID]int
 }
 
-func (l *contributorList) add(c domain.Contributor) {
+func (l *contributorList) add(c core.Contributor) {
 	i, seen := l.byID[c.ProviderID]
 	switch {
 	case !seen:
 		l.byID[c.ProviderID] = len(l.entries)
 		l.entries = append(l.entries, c)
-	case c.Role == domain.ContributorFeatured:
-		l.entries[i].Role = domain.ContributorFeatured
+	case c.Role == core.ContributorFeatured:
+		l.entries[i].Role = core.ContributorFeatured
 	}
 }
 
-func deezerContributors(item deezerItem) []domain.Contributor {
-	list := contributorList{byID: map[domain.ProviderExternalID]int{}}
+func deezerContributors(item deezerItem) []core.Contributor {
+	list := contributorList{byID: map[core.ProviderExternalID]int{}}
 	for _, c := range item.Contributors {
 		role, known := deezerContributorRoles[strings.ToLower(strings.TrimSpace(c.Role))]
 		name := strings.TrimSpace(c.Name)
 		if known && c.ID != 0 && name != "" {
-			list.add(domain.Contributor{ProviderID: domain.ProviderExternalID(strconv.FormatInt(c.ID, 10)), Name: name, Role: role})
+			list.add(core.Contributor{ProviderID: core.ProviderExternalID(strconv.FormatInt(c.ID, 10)), Name: name, Role: role})
 		}
 	}
 	if len(list.entries) == 0 && item.Artist != nil && item.Artist.ID != 0 && strings.TrimSpace(item.Artist.Name) != "" {
-		list.add(domain.Contributor{ProviderID: domain.ProviderExternalID(strconv.FormatInt(item.Artist.ID, 10)), Name: strings.TrimSpace(item.Artist.Name), Role: domain.ContributorMain})
+		list.add(core.Contributor{ProviderID: core.ProviderExternalID(strconv.FormatInt(item.Artist.ID, 10)), Name: strings.TrimSpace(item.Artist.Name), Role: core.ContributorMain})
 	}
 	return list.entries
 }

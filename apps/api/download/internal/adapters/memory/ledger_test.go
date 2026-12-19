@@ -2,7 +2,7 @@ package memory_test
 
 import (
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"encoding/json"
@@ -19,7 +19,7 @@ const (
 )
 
 func pendingTrack() memory.LedgerTrack {
-	return memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
+	return memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",
 	}}
@@ -28,13 +28,13 @@ func pendingTrack() memory.LedgerTrack {
 func readyTrack() memory.LedgerTrack {
 	track := pendingTrack()
 	ref := servingRef
-	track.Status, track.AudioRef, track.Streamable = domain.TrackReady, &ref, true
+	track.Status, track.AudioRef, track.Streamable = core.TrackReady, &ref, true
 	return track
 }
 
 func failedTrack() memory.LedgerTrack {
 	track := pendingTrack()
-	track.Status, track.FailureReason = domain.TrackFailed, string(music.FailureNoMatchFound)
+	track.Status, track.FailureReason = core.TrackFailed, string(music.FailureNoMatchFound)
 	return track
 }
 
@@ -47,7 +47,7 @@ func committed(t *testing.T, l *memory.Ledger, id ids.TrackId) memory.LedgerTrac
 	return track
 }
 
-func complete(t *testing.T, l *memory.Ledger, track memory.LedgerTrack, c domain.Completion) {
+func complete(t *testing.T, l *memory.Ledger, track memory.LedgerTrack, c core.Completion) {
 	t.Helper()
 	if err := l.Complete(t.Context(), track.ID, track.UserId, 0, c); err != nil {
 		t.Fatalf("Complete: %v", err)
@@ -62,10 +62,10 @@ func TestLedger_GetReturnsTheSeededTrackToItsOwnerOnly(t *testing.T) {
 	if err != nil || got == nil || got.Title != "Blinding Lights" || !got.Streamable || got.Version != 0 {
 		t.Fatalf("Get = %+v, %v, want the seeded ready track, streamable at version 0", got, err)
 	}
-	if other, err := ledger.Get(t.Context(), track.ID, ids.NewUserId(ids.Real())); other != nil || !errors.Is(err, domain.ErrTrackNotFound) {
+	if other, err := ledger.Get(t.Context(), track.ID, ids.NewUserId(ids.Real())); other != nil || !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Get as another user = %+v, %v, want ErrTrackNotFound", other, err)
 	}
-	if missing, err := ledger.Get(t.Context(), ids.NewTrackId(), track.UserId); missing != nil || !errors.Is(err, domain.ErrTrackNotFound) {
+	if missing, err := ledger.Get(t.Context(), ids.NewTrackId(), track.UserId); missing != nil || !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Get of an unknown track = %+v, %v, want ErrTrackNotFound", missing, err)
 	}
 }
@@ -73,7 +73,7 @@ func TestLedger_GetReturnsTheSeededTrackToItsOwnerOnly(t *testing.T) {
 func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing.T) {
 	track := pendingTrack()
 	track.RejectedSourceKeys = []string{"youtube:a"}
-	track.CatalogSources = []domain.CatalogSource{{Provider: "deezer", ExternalID: "1"}}
+	track.CatalogSources = []core.CatalogSource{{Provider: "deezer", ExternalID: "1"}}
 	track.Evidence = json.RawMessage(`{"grade":"a"}`)
 	ledger := memory.NewLedger(track)
 	track.RejectedSourceKeys[0], track.CatalogSources[0].Provider, track.Evidence[2] = "changed", "changed", 'X'
@@ -90,7 +90,7 @@ func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing
 }
 
 func everyOptional(track *memory.LedgerTrack) []any {
-	mbid, explicit := domain.MBID("mbid"), true
+	mbid, explicit := core.MBID("mbid"), true
 	isrc, year, number, albumArtist, genre, ref, url := "ISRC", 2020, 3, "The Weeknd", "pop", servingRef, "https://youtu.be/a"
 	track.CatalogMBID, track.CatalogExplicit = &mbid, &explicit
 	track.ISRC, track.Year, track.TrackNumber, track.AlbumArtist = &isrc, &year, &number, &albumArtist
@@ -137,14 +137,14 @@ func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarrie
 	track.RejectedSourceKeys = []string{"youtube:old"}
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{
+	complete(t, ledger, track, core.Completion{
 		AudioRef: servingRef, Duration: trackLength(t, 201.5), ISRC: "USUG11904206", Provenance: music.ProvenanceVerified,
 		RejectedSourceKeys: []string{"youtube:old", "youtube:new", ""}, SourceURL: "https://music.youtube.com/watch?v=a",
 		Confidence: 0.9, Evidence: json.RawMessage(`{"grade":"a"}`),
 	})
 
 	got := committed(t, ledger, track.ID)
-	if got.Status != domain.TrackReady || got.AudioRef == nil || *got.AudioRef != servingRef || !got.Streamable || got.Version != 1 {
+	if got.Status != core.TrackReady || got.AudioRef == nil || *got.AudioRef != servingRef || !got.Streamable || got.Version != 1 {
 		t.Errorf("track = %+v, want ready on %q at version 1", got, servingRef)
 	}
 	if got.StoredDuration.Seconds() != 201.5 || got.ISRC == nil || *got.ISRC != "USUG11904206" {
@@ -168,7 +168,7 @@ func TestLedger_CompleteLeavesWhatTheCompletionDoesNotCarry(t *testing.T) {
 	track.Provenance, track.Confidence, track.Evidence = music.ProvenanceCorroborated, 0.4, json.RawMessage(`{"grade":"b"}`)
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, ISRC: "USUG11904206", Provenance: "unknown"})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, ISRC: "USUG11904206", Provenance: "unknown"})
 
 	got := committed(t, ledger, track.ID)
 	if *got.ISRC != isrc || *got.AudioSourceURL != url || got.StoredDuration != stored {
@@ -188,7 +188,7 @@ func TestLedger_ACompletionLengthAtTheCatalogsCapIsStored(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TrackLengthOf(%v) = %v, want the cap itself accepted", week, err)
 	}
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, Duration: atTheCap})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, Duration: atTheCap})
 
 	if got := committed(t, ledger, track.ID); got.StoredDuration.Seconds() != week {
 		t.Errorf("stored length = %v, want %v: the catalog's cap is inclusive", got.StoredDuration.Seconds(), week)
@@ -201,7 +201,7 @@ func TestLedger_CompleteAdoptsTheISRCWhenTheTrackHasAnEmptyOne(t *testing.T) {
 	track.ISRC = &empty
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, ISRC: "USUG11904206"})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, ISRC: "USUG11904206"})
 
 	if got := committed(t, ledger, track.ID); *got.ISRC != "USUG11904206" {
 		t.Errorf("isrc = %q, want the resolved one", *got.ISRC)
@@ -212,7 +212,7 @@ func TestLedger_CompleteCanMarkAReadyTrackReadyAgainOnItsOwnFile(t *testing.T) {
 	track := readyTrack()
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef})
 
 	if got := committed(t, ledger, track.ID); got.Version != 1 {
 		t.Errorf("version = %d, want the repeat to commit", got.Version)
@@ -223,9 +223,9 @@ func TestLedger_CompleteOnAFailedTrackMarksItReadyAndClearsTheReason(t *testing.
 	track := failedTrack()
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef})
 
-	if got := committed(t, ledger, track.ID); got.Status != domain.TrackReady || got.FailureReason != "" {
+	if got := committed(t, ledger, track.ID); got.Status != core.TrackReady || got.FailureReason != "" {
 		t.Errorf("track = %+v, want ready with no failure reason", got)
 	}
 }
@@ -234,15 +234,15 @@ func TestLedger_CompleteRefusesAnotherFileOverAServingOneUnlessItReplaces(t *tes
 	track := readyTrack()
 	ledger := memory.NewLedger(track)
 
-	err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, domain.Completion{AudioRef: freshRef})
-	if !errors.Is(err, domain.ErrIllegalTransition) {
+	err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{AudioRef: freshRef})
+	if !errors.Is(err, core.ErrIllegalTransition) {
 		t.Fatalf("Complete with another file = %v, want ErrIllegalTransition", err)
 	}
 	if got := committed(t, ledger, track.ID); *got.AudioRef != servingRef || got.Version != 0 {
 		t.Fatalf("track = %+v, want the serving file kept and nothing written", got)
 	}
 
-	complete(t, ledger, track, domain.Completion{AudioRef: freshRef, ReplaceAudio: true})
+	complete(t, ledger, track, core.Completion{AudioRef: freshRef, ReplaceAudio: true})
 	if got := committed(t, ledger, track.ID); *got.AudioRef != freshRef {
 		t.Errorf("audio ref = %q, want the replacement", *got.AudioRef)
 	}
@@ -250,13 +250,13 @@ func TestLedger_CompleteRefusesAnotherFileOverAServingOneUnlessItReplaces(t *tes
 
 func TestLedger_AReplaceNeedsAServingFile(t *testing.T) {
 	noFile := pendingTrack()
-	noFile.Status = domain.TrackReady
+	noFile.Status = core.TrackReady
 	for _, track := range []memory.LedgerTrack{pendingTrack(), failedTrack(), noFile} {
 		ledger := memory.NewLedger(track)
 
-		err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, domain.Completion{AudioRef: freshRef, ReplaceAudio: true})
+		err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{AudioRef: freshRef, ReplaceAudio: true})
 
-		if !errors.Is(err, domain.ErrIllegalTransition) || err.Error() == domain.ErrIllegalTransition.Error() {
+		if !errors.Is(err, core.ErrIllegalTransition) || err.Error() == core.ErrIllegalTransition.Error() {
 			t.Errorf("replace on %+v = %v, want an ErrIllegalTransition that names the operation", track, err)
 		}
 	}
@@ -266,10 +266,10 @@ func TestLedger_CompleteNeedsAnAudioRef(t *testing.T) {
 	track := pendingTrack()
 	ledger := memory.NewLedger(track)
 
-	if err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, domain.Completion{}); err == nil {
+	if err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{}); err == nil {
 		t.Error("Complete without an audio ref succeeded")
 	}
-	if got := committed(t, ledger, track.ID); got.Status != domain.TrackPending || got.Version != 0 {
+	if got := committed(t, ledger, track.ID); got.Status != core.TrackPending || got.Version != 0 {
 		t.Errorf("track = %+v, want it untouched", got)
 	}
 }
@@ -280,7 +280,7 @@ func TestLedger_ARelabelStoresTheRecordingActuallyStored(t *testing.T) {
 	track.ISRC, track.Year, track.CatalogDuration = &isrc, &year, trackLength(t, 200)
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, ISRC: "RESOLVED0001", Relabel: &domain.TrackLabel{
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, ISRC: "RESOLVED0001", Relabel: &core.TrackLabel{
 		MBID: "remix-mbid", Title: "Blinding Lights (Remix)", Album: "Remixes", Year: 2020, ISRC: "REMIX0000001", Duration: trackLength(t, 222),
 	}})
 
@@ -299,7 +299,7 @@ func TestLedger_ARelabelWithoutOptionalsClearsThemAndTakesTheResolvedISRC(t *tes
 	track.ISRC, track.Year, track.CatalogDuration = &isrc, &year, trackLength(t, 200)
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, ISRC: "RESOLVED0001", Relabel: &domain.TrackLabel{MBID: "m", Title: "T"}})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, ISRC: "RESOLVED0001", Relabel: &core.TrackLabel{MBID: "m", Title: "T"}})
 
 	got := committed(t, ledger, track.ID)
 	if got.Year != nil || got.CatalogDuration.Known() || got.ISRC == nil || *got.ISRC != "RESOLVED0001" {
@@ -314,14 +314,14 @@ func TestLedger_FailFailsOnlyAPendingTrack(t *testing.T) {
 	if err := ledger.Fail(t.Context(), track.ID, track.UserId, 0, "no_match_found"); err != nil {
 		t.Fatalf("Fail: %v", err)
 	}
-	if got := committed(t, ledger, track.ID); got.Status != domain.TrackFailed || got.FailureReason != "no_match_found" || got.Version != 1 {
+	if got := committed(t, ledger, track.ID); got.Status != core.TrackFailed || got.FailureReason != "no_match_found" || got.Version != 1 {
 		t.Errorf("track = %+v, want failed with the reason at version 1", got)
 	}
 
 	for _, settled := range []memory.LedgerTrack{readyTrack(), failedTrack()} {
 		ledger.Seed(settled)
 		err := ledger.Fail(t.Context(), settled.ID, settled.UserId, 0, "download_failed")
-		if !errors.Is(err, domain.ErrIllegalTransition) {
+		if !errors.Is(err, core.ErrIllegalTransition) {
 			t.Errorf("Fail on %v = %v, want ErrIllegalTransition", settled.Status, err)
 		}
 		if got := committed(t, ledger, settled.ID); got.Version != 0 {
@@ -337,13 +337,13 @@ func TestLedger_WritesToAnUnknownTrackOrAnotherUsersTrackAreNotFound(t *testing.
 	ctx := t.Context()
 
 	for name, err := range map[string]error{
-		"complete unknown":   ledger.Complete(ctx, ids.NewTrackId(), track.UserId, 0, domain.Completion{AudioRef: servingRef}),
-		"complete stranger":  ledger.Complete(ctx, track.ID, stranger, 0, domain.Completion{AudioRef: servingRef}),
+		"complete unknown":   ledger.Complete(ctx, ids.NewTrackId(), track.UserId, 0, core.Completion{AudioRef: servingRef}),
+		"complete stranger":  ledger.Complete(ctx, track.ID, stranger, 0, core.Completion{AudioRef: servingRef}),
 		"fail stranger":      ledger.Fail(ctx, track.ID, stranger, 0, "x"),
-		"revert unknown":     ledger.RevertAt(ctx, domain.TrackSnapshot{ID: ids.NewTrackId(), UserId: track.UserId}),
-		"revert as stranger": ledger.RevertAt(ctx, domain.TrackSnapshot{ID: track.ID, UserId: stranger}),
+		"revert unknown":     ledger.RevertAt(ctx, core.TrackSnapshot{ID: ids.NewTrackId(), UserId: track.UserId}),
+		"revert as stranger": ledger.RevertAt(ctx, core.TrackSnapshot{ID: track.ID, UserId: stranger}),
 	} {
-		if !errors.Is(err, domain.ErrTrackNotFound) {
+		if !errors.Is(err, core.ErrTrackNotFound) {
 			t.Errorf("%s = %v, want ErrTrackNotFound", name, err)
 		}
 	}
@@ -355,10 +355,10 @@ func TestLedger_AWriterHoldingAnotherFenceHasLostTheLease(t *testing.T) {
 	ledger := memory.NewLedger(track)
 	ctx := t.Context()
 
-	completeErr := ledger.Complete(ctx, track.ID, track.UserId, 1, domain.Completion{AudioRef: servingRef})
+	completeErr := ledger.Complete(ctx, track.ID, track.UserId, 1, core.Completion{AudioRef: servingRef})
 	failErr := ledger.Fail(ctx, track.ID, track.UserId, 3, "x")
 
-	if !errors.Is(completeErr, domain.ErrLeaseLost) || !errors.Is(failErr, domain.ErrLeaseLost) {
+	if !errors.Is(completeErr, core.ErrLeaseLost) || !errors.Is(failErr, core.ErrLeaseLost) {
 		t.Errorf("stale writes = %v, %v, want ErrLeaseLost", completeErr, failErr)
 	}
 	if got := committed(t, ledger, track.ID); got.Version != 0 {
@@ -367,7 +367,7 @@ func TestLedger_AWriterHoldingAnotherFenceHasLostTheLease(t *testing.T) {
 }
 
 func TestLedger_TheLeaseHolderOrAWriterWithoutAFenceGoesThrough(t *testing.T) {
-	cases := map[string]struct{ held, current domain.ClaimNumber }{
+	cases := map[string]struct{ held, current core.ClaimNumber }{
 		"lease holder":    {held: 2, current: 2},
 		"no caller fence": {held: 0, current: 2},
 		"no track fence":  {held: 2, current: 0},
@@ -396,7 +396,7 @@ func TestLedger_RevertAtRevertsAReadyOrFailedTrackAtItsSnapshotVersion(t *testin
 		}
 
 		got := committed(t, ledger, track.ID)
-		if got.Status != domain.TrackPending || got.AudioRef != nil || got.FailureReason != "" || got.Version != 1 {
+		if got.Status != core.TrackPending || got.AudioRef != nil || got.FailureReason != "" || got.Version != 1 {
 			t.Errorf("track = %+v, want pending with no file or reason at version 1", got)
 		}
 	}
@@ -405,14 +405,14 @@ func TestLedger_RevertAtRevertsAReadyOrFailedTrackAtItsSnapshotVersion(t *testin
 func TestLedger_RevertAtAStaleVersionConflictsAndWritesNothing(t *testing.T) {
 	track := readyTrack()
 	ledger := memory.NewLedger(track)
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef})
 
 	err := ledger.RevertAt(t.Context(), track.TrackSnapshot)
 
 	if !errors.Is(err, memory.ErrVersionConflict) {
 		t.Errorf("RevertAt stale = %v, want ErrVersionConflict", err)
 	}
-	if got := committed(t, ledger, track.ID); got.Status != domain.TrackReady || got.Version != 1 {
+	if got := committed(t, ledger, track.ID); got.Status != core.TrackReady || got.Version != 1 {
 		t.Errorf("track = %+v, want it left ready at version 1", got)
 	}
 }
@@ -421,7 +421,7 @@ func TestLedger_RevertAtAPendingTrackIsIllegal(t *testing.T) {
 	track := pendingTrack()
 	ledger := memory.NewLedger(track)
 
-	if err := ledger.RevertAt(t.Context(), track.TrackSnapshot); !errors.Is(err, domain.ErrIllegalTransition) {
+	if err := ledger.RevertAt(t.Context(), track.TrackSnapshot); !errors.Is(err, core.ErrIllegalTransition) {
 		t.Errorf("RevertAt pending = %v, want ErrIllegalTransition", err)
 	}
 }
@@ -434,7 +434,7 @@ func TestLedger_AFailedWriteChangesNothing(t *testing.T) {
 	ctx := t.Context()
 
 	for name, err := range map[string]error{
-		"complete": ledger.Complete(ctx, pending.ID, pending.UserId, 0, domain.Completion{AudioRef: servingRef}),
+		"complete": ledger.Complete(ctx, pending.ID, pending.UserId, 0, core.Completion{AudioRef: servingRef}),
 		"fail":     ledger.Fail(ctx, pending.ID, pending.UserId, 0, "x"),
 		"revert":   ledger.RevertAt(ctx, ready.TrackSnapshot),
 	} {
@@ -442,10 +442,10 @@ func TestLedger_AFailedWriteChangesNothing(t *testing.T) {
 			t.Errorf("%s = %v, want the write error", name, err)
 		}
 	}
-	if got := committed(t, ledger, pending.ID); got.Status != domain.TrackPending || got.Version != 0 {
+	if got := committed(t, ledger, pending.ID); got.Status != core.TrackPending || got.Version != 0 {
 		t.Errorf("pending track = %+v, want it untouched", got)
 	}
-	if got := committed(t, ledger, ready.ID); got.Status != domain.TrackReady || got.Version != 0 {
+	if got := committed(t, ledger, ready.ID); got.Status != core.TrackReady || got.Version != 0 {
 		t.Errorf("ready track = %+v, want it untouched", got)
 	}
 
@@ -480,7 +480,7 @@ func TestLedger_FailDropsAFileThePendingTrackStillPointedAtAndNeedsAReason(t *te
 	if err := ledger.Fail(t.Context(), track.ID, track.UserId, 0, ""); err == nil {
 		t.Fatal("Fail without a reason succeeded")
 	}
-	if got := committed(t, ledger, track.ID); got.Status != domain.TrackPending || got.Version != 0 {
+	if got := committed(t, ledger, track.ID); got.Status != core.TrackPending || got.Version != 0 {
 		t.Fatalf("track = %+v, want it untouched by a reasonless fail", got)
 	}
 	if err := ledger.Fail(t.Context(), track.ID, track.UserId, 0, "download_failed"); err != nil {
@@ -499,7 +499,7 @@ func TestLedger_TheRejectedSourceKeysKeepTheNewestTwentyFive(t *testing.T) {
 		keys = append(keys, fmt.Sprintf("youtube:%02d", i))
 	}
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, RejectedSourceKeys: keys})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, RejectedSourceKeys: keys})
 
 	if got := committed(t, ledger, track.ID).RejectedSourceKeys; !slices.Equal(got, keys[1:]) {
 		t.Errorf("rejected keys = %v, want the newest 25", got)
@@ -513,7 +513,7 @@ func TestLedger_AKeyPushedOutOfTheRejectedSourceKeysCanBeRejectedAgainInTheSameC
 	}
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, RejectedSourceKeys: []string{"youtube:new", "youtube:00"}})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, RejectedSourceKeys: []string{"youtube:new", "youtube:00"}})
 
 	want := append(slices.Clone(track.RejectedSourceKeys[2:]), "youtube:new", "youtube:00")
 	if got := committed(t, ledger, track.ID).RejectedSourceKeys; !slices.Equal(got, want) {
@@ -522,7 +522,7 @@ func TestLedger_AKeyPushedOutOfTheRejectedSourceKeysCanBeRejectedAgainInTheSameC
 }
 
 func TestLedger_ACompletionWithAConfidenceOutOfRangeOrBrokenEvidenceKeepsTheStoredOnes(t *testing.T) {
-	cases := map[string]domain.Completion{
+	cases := map[string]core.Completion{
 		"above one":       {Confidence: 1.01, Evidence: json.RawMessage(`{"grade":"a"}`)},
 		"below zero":      {Confidence: -0.01, Evidence: json.RawMessage(`{"grade":"a"}`)},
 		"broken evidence": {Confidence: 0.9, Evidence: json.RawMessage(`{"grade":`)},
@@ -545,7 +545,7 @@ func TestLedger_ACompletionWithAConfidenceOutOfRangeOrBrokenEvidenceKeepsTheStor
 }
 
 func TestLedger_ACompletionAtTheConfidenceBoundsOrWithEmptyEvidenceIsStored(t *testing.T) {
-	for _, c := range []domain.Completion{
+	for _, c := range []core.Completion{
 		{Confidence: 0, Evidence: json.RawMessage(`{"grade":"f"}`)},
 		{Confidence: 1, Evidence: json.RawMessage(`{"grade":"a"}`)},
 		{Confidence: 0.5, Evidence: json.RawMessage{}},
@@ -567,7 +567,7 @@ func TestLedger_ARelabelTrimsItsTitleAndFallsBackToItForTheAlbum(t *testing.T) {
 	track := pendingTrack()
 	ledger := memory.NewLedger(track)
 
-	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, Relabel: &domain.TrackLabel{MBID: "m", Title: "  Blinding Lights  ", Album: "  "}})
+	complete(t, ledger, track, core.Completion{AudioRef: servingRef, Relabel: &core.TrackLabel{MBID: "m", Title: "  Blinding Lights  ", Album: "  "}})
 
 	if got := committed(t, ledger, track.ID); got.Title != "Blinding Lights" || got.Album != "Blinding Lights" {
 		t.Errorf("title, album = %q, %q, want the trimmed title for both", got.Title, got.Album)
@@ -575,16 +575,16 @@ func TestLedger_ARelabelTrimsItsTitleAndFallsBackToItForTheAlbum(t *testing.T) {
 }
 
 func TestLedger_ARelabelWithoutATitleOrAnMBIDFailsTheCompletionAndWritesNothing(t *testing.T) {
-	for _, label := range []domain.TrackLabel{{MBID: "m", Title: "  "}, {Title: "Blinding Lights"}} {
+	for _, label := range []core.TrackLabel{{MBID: "m", Title: "  "}, {Title: "Blinding Lights"}} {
 		track := pendingTrack()
 		ledger := memory.NewLedger(track)
 
-		err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, domain.Completion{AudioRef: servingRef, Relabel: &label})
+		err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{AudioRef: servingRef, Relabel: &label})
 
 		if err == nil {
 			t.Errorf("Complete with relabel %+v succeeded", label)
 		}
-		if got := committed(t, ledger, track.ID); got.Status != domain.TrackPending || got.Title != "Blinding Lights" || got.Version != 0 {
+		if got := committed(t, ledger, track.ID); got.Status != core.TrackPending || got.Title != "Blinding Lights" || got.Version != 0 {
 			t.Errorf("track = %+v, want nothing written", got)
 		}
 	}

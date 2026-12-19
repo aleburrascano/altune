@@ -1,7 +1,7 @@
 package catalog_test
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/errtest"
@@ -45,13 +45,13 @@ func blockingSource(entered chan struct{}) sourceFunc {
 
 func failingSource() sourceFunc {
 	return func(context.Context) (*ports.NowPlayingTrack, error) {
-		return nil, fmt.Errorf("catalog unavailable: %w", domain.ErrTrackSourceUnavailable)
+		return nil, fmt.Errorf("catalog unavailable: %w", core.ErrTrackSourceUnavailable)
 	}
 }
 
 func absentSource() sourceFunc {
 	return func(context.Context) (*ports.NowPlayingTrack, error) {
-		return nil, domain.ErrNowPlayingTrackNotFound
+		return nil, core.ErrNowPlayingTrackNotFound
 	}
 }
 
@@ -161,19 +161,19 @@ func TestNewGuardedSource_RequiresItsSourceMetricsClockAndTimeout(t *testing.T) 
 		"track source": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Metrics: noopEnrichmentMetrics{}, Clock: sharedclock.Now, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
-		}, domain.ErrCollaboratorRequired},
+		}, core.ErrCollaboratorRequired},
 		"metrics": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Clock: sharedclock.Now, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
-		}, domain.ErrCollaboratorRequired},
+		}, core.ErrCollaboratorRequired},
 		"clock": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Metrics: noopEnrichmentMetrics{}, LookupTimeout: defaultLookupTimeout})
 			return errtest.Surface(err)
-		}, domain.ErrCollaboratorRequired},
+		}, core.ErrCollaboratorRequired},
 		"timeout": {func() error {
 			_, err := guardedcatalog.NewGuardedSource(guardedcatalog.GuardedSourceDeps{Tracks: absentSource(), Metrics: noopEnrichmentMetrics{}, Clock: sharedclock.Now})
 			return errtest.Surface(err)
-		}, domain.ErrInvalidSetting},
+		}, core.ErrInvalidSetting},
 	}
 	for name, tt := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -194,7 +194,7 @@ func TestGuardedSource_AbsentTrackIsNotAnEnrichmentFailureAndNeverTripsTheBreake
 	guard := newGuard(t, absentSource(), m, sharedclock.Now, defaultLookupTimeout)
 
 	for range 20 {
-		if _, err := lookup(t.Context(), guard, playbacktest.NewUser()); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+		if _, err := lookup(t.Context(), guard, playbacktest.NewUser()); !errors.Is(err, core.ErrNowPlayingTrackNotFound) {
 			t.Fatalf("NowPlayingTrack error = %v, want ErrNowPlayingTrackNotFound every time", err)
 		}
 	}
@@ -217,7 +217,7 @@ func TestGuardedSource_EnrichmentFailure_IncrementsMetric(t *testing.T) {
 	m := &recordingMetrics{}
 	guard := newGuard(t, failingSource(), m, sharedclock.Now, defaultLookupTimeout)
 
-	if _, err := lookup(t.Context(), guard, playbacktest.NewUser()); !errors.Is(err, domain.ErrTrackSourceUnavailable) {
+	if _, err := lookup(t.Context(), guard, playbacktest.NewUser()); !errors.Is(err, core.ErrTrackSourceUnavailable) {
 		t.Fatalf("precondition: a failing catalog lookup must surface its error, got %v", err)
 	}
 	if m.enrichmentFailed != 1 {
@@ -352,7 +352,7 @@ func TestGuardedSource_AnAbsentTrackAsTheRecoveryProbeClosesTheBreaker(t *testin
 		catalog.use(absentSource())
 		clock.advance(enrichmentOpenDuration + time.Second)
 
-		if _, err := lookup(t.Context(), guard, user); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+		if _, err := lookup(t.Context(), guard, user); !errors.Is(err, core.ErrNowPlayingTrackNotFound) {
 			t.Fatalf("probe err = %v, want ErrNowPlayingTrackNotFound", err)
 		}
 		if m.breakerClosed != 1 {
@@ -412,7 +412,7 @@ func TestGuardedSource_BreakerRejection_CountsApartFromFailures(t *testing.T) {
 	tripBreakerOpen(t, guard, user)
 
 	for i := 0; i < 2; i++ {
-		if _, err := lookup(t.Context(), guard, user); err == nil || errors.Is(err, domain.ErrTrackSourceUnavailable) {
+		if _, err := lookup(t.Context(), guard, user); err == nil || errors.Is(err, core.ErrTrackSourceUnavailable) {
 			t.Fatalf("rejected call %d: err = %v, want the breaker's own fast-fail", i, err)
 		}
 	}
@@ -590,7 +590,7 @@ func (s *staleSuccessSource) NowPlayingTrack(context.Context, ids.UserId, ids.Tr
 		<-s.releaseFirstCall
 		return &ports.NowPlayingTrack{}, nil
 	}
-	return nil, domain.ErrTrackSourceUnavailable
+	return nil, core.ErrTrackSourceUnavailable
 }
 
 func TestGuardedSource_StaleSuccessDoesNotCloseAnOpenBreaker(t *testing.T) {

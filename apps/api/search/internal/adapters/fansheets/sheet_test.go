@@ -1,7 +1,7 @@
 package fansheets_test
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/errtest"
 	"encoding/json"
 	"fmt"
@@ -57,11 +57,11 @@ func pillowsLink(n int) string {
 	return fmt.Sprintf("https://pillowcase.su/f/%032d", n)
 }
 
-func pixeldrain(id string) []domain.AudioLink {
-	return []domain.AudioLink{{Provider: "pixeldrain", ExternalID: domain.ProviderExternalID(id), URL: "https://pixeldrain.com/u/" + id}}
+func pixeldrain(id string) []core.AudioLink {
+	return []core.AudioLink{{Provider: "pixeldrain", ExternalID: core.ProviderExternalID(id), URL: "https://pixeldrain.com/u/" + id}}
 }
 
-func trackerSongs(t *testing.T, tabs string, unreleased, released []byte) []domain.UnreleasedSong {
+func trackerSongs(t *testing.T, tabs string, unreleased, released []byte) []core.UnreleasedSong {
 	t.Helper()
 	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), unreleased)
 	srv.tabs = tabs
@@ -75,17 +75,17 @@ func trackerSongs(t *testing.T, tabs string, unreleased, released []byte) []doma
 	return songs
 }
 
-func unreleasedSongs(t *testing.T, body []byte) []domain.UnreleasedSong {
+func unreleasedSongs(t *testing.T, body []byte) []core.UnreleasedSong {
 	t.Helper()
 	return trackerSongs(t, tabsBody("Unreleased"), body, nil)
 }
 
-func releasedSongs(t *testing.T, body []byte) []domain.UnreleasedSong {
+func releasedSongs(t *testing.T, body []byte) []core.UnreleasedSong {
 	t.Helper()
 	return trackerSongs(t, tabsBody("Released"), nil, body)
 }
 
-func versionTitles(songs []domain.UnreleasedSong) []string {
+func versionTitles(songs []core.UnreleasedSong) []string {
 	var out []string
 	for _, s := range songs {
 		for _, v := range s.Versions {
@@ -95,7 +95,7 @@ func versionTitles(songs []domain.UnreleasedSong) []string {
 	return out
 }
 
-func songTitled(t *testing.T, songs []domain.UnreleasedSong, title string) domain.UnreleasedSong {
+func songTitled(t *testing.T, songs []core.UnreleasedSong, title string) core.UnreleasedSong {
 	t.Helper()
 	for _, s := range songs {
 		if s.Title == title {
@@ -103,7 +103,7 @@ func songTitled(t *testing.T, songs []domain.UnreleasedSong, title string) domai
 		}
 	}
 	t.Fatalf("no song %q in %+v", title, songs)
-	return domain.UnreleasedSong{}
+	return core.UnreleasedSong{}
 }
 
 func TestSheet_KeepsOnlyWholeSongsWithAPixeldrainLink(t *testing.T) {
@@ -170,14 +170,14 @@ func oneLinkSheet(t *testing.T, raw string) []byte {
 }
 
 func TestSheet_ReadsEveryKnownFileHostAndSoundCloud(t *testing.T) {
-	cases := map[string]domain.AudioLink{
+	cases := map[string]core.AudioLink{
 		"https://pixeldrain.com/u/ozSpSjn7":                        {Provider: "pixeldrain", ExternalID: "ozSpSjn7", URL: "https://pixeldrain.com/u/ozSpSjn7"},
 		"https://pillowcase.su/f/84310b5d2c21df85e4570aec299d1ead": {Provider: "pillows", ExternalID: "84310b5d2c21df85e4570aec299d1ead", URL: "https://pillows.su/f/84310b5d2c21df85e4570aec299d1ead"},
 		"https://soundcloud.com/ken/dream?in=x":                    {Provider: "soundcloud", ExternalID: "https://soundcloud.com/ken/dream", URL: "https://soundcloud.com/ken/dream"},
 	}
 	for raw, want := range cases {
 		songs := unreleasedSongs(t, oneLinkSheet(t, raw))
-		if len(songs) != 1 || !slices.Equal(songs[0].AudioLinks, []domain.AudioLink{want}) {
+		if len(songs) != 1 || !slices.Equal(songs[0].AudioLinks, []core.AudioLink{want}) {
 			t.Errorf("link %q gave songs %+v, want the one link %+v", raw, songs, want)
 		}
 	}
@@ -267,7 +267,7 @@ func TestSheet_OpenURLKeepsAWholeSongWithOnlyAnUnsupportedHttpsLink(t *testing.T
 		songRow("Era", "Bad Scheme", "Full", "intent://x"),
 		songRow("Era", "Snip", "Snippet", "https://mega.nz/file/def"),
 	))
-	var got []domain.UnreleasedSong
+	var got []core.UnreleasedSong
 	for _, s := range songs {
 		if s.Title == "Song X" || s.Title == "Bad Scheme" || s.Title == "Snip" {
 			got = append(got, s)

@@ -7,8 +7,8 @@ import (
 	"altune/api/overseer/internal/adapters/history"
 	"altune/api/overseer/internal/adapters/tokenverify"
 	"altune/api/overseer/internal/adapters/webui"
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"context"
@@ -46,7 +46,7 @@ type Deps struct {
 }
 
 type Overseer struct {
-	collector *service.Collector
+	collector *shell.Collector
 	server    *httpServer
 }
 
@@ -54,7 +54,7 @@ func New(ctx context.Context, deps Deps) *Overseer {
 	cfg := deps.Config
 	credentials := goapi.SelectTokenSource(ctx, deps.Getenv, goapi.Clock{Now: deps.Now, NewTimer: deps.NewTimer})
 
-	registry := domain.NewRegistry()
+	registry := core.NewRegistry()
 	for _, b := range env.Buckets(ctx, cfg, deps.Getenv, credentials.Source, env.Clock{Now: deps.Now, NewTicker: deps.NewTicker, NewTimer: deps.NewTimer}) {
 		registry.Register(b)
 	}
@@ -67,7 +67,7 @@ func New(ctx context.Context, deps Deps) *Overseer {
 	store := history.Open(ctx, cfg.HistoryPath, deps.Now, deps.NewTicker, history.Settings{SchemaTimeout: cfg.HistorySchemaTimeout})
 
 	server := &httpServer{cfg: cfg, serve: serveOn(deps.Listener)}
-	collector := service.NewCollector(service.CollectorDeps{
+	collector := shell.NewCollector(shell.CollectorDeps{
 		Registry:       registry,
 		History:        store,
 		Server:         server,

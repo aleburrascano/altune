@@ -10,7 +10,7 @@ import (
 	"altune/api/search/internal/adapters/theaudiodb"
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/random"
@@ -28,9 +28,9 @@ type slowArtworkLookup struct {
 	perCallDelay time.Duration
 }
 
-func (s *slowArtworkLookup) ArtworkSource() domain.Provider { return "" }
+func (s *slowArtworkLookup) ArtworkSource() core.Provider { return "" }
 
-func (s *slowArtworkLookup) Resolve(ctx context.Context, _ domain.ResultKind, _, _, _ string) (string, error) {
+func (s *slowArtworkLookup) Resolve(ctx context.Context, _ core.ResultKind, _, _, _ string) (string, error) {
 	select {
 	case <-timingtest.After(s.perCallDelay):
 		return "", nil
@@ -51,10 +51,10 @@ func TestChainedArtworkResolver_AggregateTimeoutCapsFullMiss(t *testing.T) {
 	chain := artworkfallback.NewChainedArtworkResolverWithin(aggregate, resolvers...)
 
 	start := clock.Now()
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindTrack, "Song", "Artist", "mbid")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindTrack, "Song", "Artist", "mbid")
 	elapsed := clock.Now().Sub(start)
 
-	if !errors.Is(err, domain.ErrArtworkDegraded) {
+	if !errors.Is(err, core.ErrArtworkDegraded) {
 		t.Fatalf("a miss cut short by the deadline must report ErrArtworkDegraded, got %v", err)
 	}
 	if url != "" {
@@ -81,7 +81,7 @@ func TestChainedArtworkResolver_ShorterCallerDeadlineWins(t *testing.T) {
 	defer cancel()
 
 	start := clock.Now()
-	_, _, _ = chain.ResolveTagged(ctx, domain.ResultKindTrack, "Song", "Artist", "mbid")
+	_, _, _ = chain.ResolveTagged(ctx, core.ResultKindTrack, "Song", "Artist", "mbid")
 	elapsed := clock.Now().Sub(start)
 
 	if elapsed > time.Second {
@@ -96,7 +96,7 @@ func TestChainedArtworkResolver_ReturnsFirstNonEmpty(t *testing.T) {
 		&memory.ArtworkLookup{URL: "https://images.example.com/other.jpg", Err: nil},
 	)
 
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindTrack, "Song", "Artist", "mbid")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindTrack, "Song", "Artist", "mbid")
 	if err != nil {
 		t.Fatalf("ResolveTagged returned error: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestChainedArtworkResolver_SkipsErrors(t *testing.T) {
 		&memory.ArtworkLookup{URL: "https://images.example.com/fallback.jpg", Err: nil},
 	)
 
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindArtist, "Artist", "", "mbid")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindArtist, "Artist", "", "mbid")
 	if err != nil {
 		t.Fatalf("ResolveTagged returned error: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestChainedArtworkResolver_AllEmpty(t *testing.T) {
 		&memory.ArtworkLookup{URL: "", Err: nil},
 	)
 
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindTrack, "Song", "Artist", "mbid")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindTrack, "Song", "Artist", "mbid")
 	if err != nil {
 		t.Fatalf("ResolveTagged returned error: %v", err)
 	}
@@ -141,9 +141,9 @@ func TestChainedArtworkResolver_MissAfterAFailureIsDegraded(t *testing.T) {
 		&memory.ArtworkLookup{URL: ""},
 	)
 
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindTrack, "Song", "Artist", "mbid")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindTrack, "Song", "Artist", "mbid")
 
-	if !errors.Is(err, domain.ErrArtworkDegraded) {
+	if !errors.Is(err, core.ErrArtworkDegraded) {
 		t.Fatalf("a miss with one provider down must report ErrArtworkDegraded, got %v", err)
 	}
 	if url != "" {
@@ -158,9 +158,9 @@ func TestChainedArtworkResolver_IdentityMissAfterAFailureIsDegraded(t *testing.T
 	})
 
 	url, _, err := chain.ResolveWithIdentityTagged(
-		t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", ports.ArtworkIdentity{MBID: "mbid"})
+		t.Context(), core.ResultKindAlbum, "DAMN.", "Kendrick Lamar", ports.ArtworkIdentity{MBID: "mbid"})
 
-	if !errors.Is(err, domain.ErrArtworkDegraded) {
+	if !errors.Is(err, core.ErrArtworkDegraded) {
 		t.Fatalf("an identity miss with one provider down must report ErrArtworkDegraded, got %v", err)
 	}
 	if url != "" {
@@ -171,7 +171,7 @@ func TestChainedArtworkResolver_IdentityMissAfterAFailureIsDegraded(t *testing.T
 func TestChainedArtworkResolver_NoResolvers(t *testing.T) {
 	chain := artworkfallback.NewChainedArtworkLookup()
 
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindTrack, "Song", "Artist", "mbid")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindTrack, "Song", "Artist", "mbid")
 	if err != nil {
 		t.Fatalf("ResolveTagged returned error: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestChainedArtworkResolver_ResolveTagged_MovesOnFromAResolverThatFindsNothi
 		&memory.ArtworkLookup{URL: "https://images.example.com/real.jpg"},
 	)
 
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindArtist, "Artist", "", "mbid")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindArtist, "Artist", "", "mbid")
 	if err != nil || url != "https://images.example.com/real.jpg" {
 		t.Errorf("(%q, %v), want the second resolver's image", url, err)
 	}
@@ -200,18 +200,18 @@ type fakeIdentityResolver struct {
 	idCalled   bool
 }
 
-func (f *fakeIdentityResolver) Resolve(context.Context, domain.ResultKind, string, string, string) (string, error) {
+func (f *fakeIdentityResolver) Resolve(context.Context, core.ResultKind, string, string, string) (string, error) {
 	f.nameCalled = true
 	return f.url, f.err
 }
 
-func (f *fakeIdentityResolver) ResolveByIdentity(context.Context, domain.ResultKind, ports.ArtworkIdentity) (string, error) {
+func (f *fakeIdentityResolver) ResolveByIdentity(context.Context, core.ResultKind, ports.ArtworkIdentity) (string, error) {
 	f.idCalled = true
 	return f.url, f.err
 }
 
-func (f *fakeIdentityResolver) ArtworkSource() domain.Provider {
-	return domain.Provider(f.source)
+func (f *fakeIdentityResolver) ArtworkSource() core.Provider {
+	return core.Provider(f.source)
 }
 
 func TestChainedArtworkResolver_ResolveWithIdentityTagged(t *testing.T) {
@@ -221,8 +221,8 @@ func TestChainedArtworkResolver_ResolveWithIdentityTagged(t *testing.T) {
 
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{failing, identity}, nameOnly)
 	url, source, err := chain.ResolveWithIdentityTagged(
-		t.Context(), domain.ResultKindArtist, "Che", "",
-		ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"discogs": "38"}},
+		t.Context(), core.ResultKindArtist, "Che", "",
+		ports.ArtworkIdentity{ExternalIDs: map[core.Provider]string{"discogs": "38"}},
 	)
 	if err != nil {
 		t.Fatalf("ResolveWithIdentityTagged: %v", err)
@@ -247,7 +247,7 @@ func TestChainedArtworkResolver_ResolveWithIdentityTagged_MovesOnFromAResolverTh
 
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{empty, realResolver})
 	url, source, err := chain.ResolveWithIdentityTagged(
-		t.Context(), domain.ResultKindArtist, "Che", "", ports.ArtworkIdentity{})
+		t.Context(), core.ResultKindArtist, "Che", "", ports.ArtworkIdentity{})
 	if err != nil || url != "https://img/real.jpg" || source != "discogs" {
 		t.Errorf("(%q, %q, %v), want the second resolver's image", url, source, err)
 	}
@@ -256,7 +256,7 @@ func TestChainedArtworkResolver_ResolveWithIdentityTagged_MovesOnFromAResolverTh
 func TestChainedArtworkResolver_ResolveWithIdentityTagged_noIdentitySourceIsEmpty(t *testing.T) {
 	chain := artworkfallback.NewChainedArtworkLookup(&memory.ArtworkLookup{URL: "https://img/name.jpg"})
 	url, source, err := chain.ResolveWithIdentityTagged(
-		t.Context(), domain.ResultKindArtist, "Che", "", ports.ArtworkIdentity{})
+		t.Context(), core.ResultKindArtist, "Che", "", ports.ArtworkIdentity{})
 	if err != nil || url != "" || source != "" {
 		t.Errorf("(%q, %q, %v), want empty — no identity-capable resolver in the chain", url, source, err)
 	}
@@ -267,7 +267,7 @@ func TestChainedArtworkResolver_ResolveTagged_skipsIdentityResolvers(t *testing.
 	name := &memory.ArtworkLookup{URL: "https://img/name.jpg"}
 
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{identity}, name)
-	url, source, err := chain.ResolveTagged(t.Context(), domain.ResultKindArtist, "Che", "", "")
+	url, source, err := chain.ResolveTagged(t.Context(), core.ResultKindArtist, "Che", "", "")
 	if err != nil {
 		t.Fatalf("ResolveTagged: %v", err)
 	}
@@ -291,15 +291,15 @@ func TestChainedArtworkResolver_MissFromAFailingResolverIsDegradedAndUnavailable
 	coverArtArchiveOn500 := coverartarchive.NewCoverArtArchiveResolver(contracttest.NewClient(srv.URL))
 
 	chain := artworkfallback.NewChainedArtworkLookup(coverArtArchiveOn500)
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindAlbum, "Album", "Artist", "mbid-1")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindAlbum, "Album", "Artist", "mbid-1")
 
 	if url != "" {
 		t.Errorf("url = %q, want empty on a failing resolver", url)
 	}
-	if !errors.Is(err, domain.ErrArtworkDegraded) {
+	if !errors.Is(err, core.ErrArtworkDegraded) {
 		t.Errorf("err = %v, want errors.Is(err, ports.ErrArtworkDegraded)", err)
 	}
-	if !errors.Is(err, domain.ErrArtworkUnavailable) {
+	if !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("err = %v, want errors.Is(err, ports.ErrArtworkUnavailable)", err)
 	}
 }
@@ -311,7 +311,7 @@ func TestChainedArtworkResolver_CoverArtArchive404IsAVerifiedMiss(t *testing.T) 
 	defer srv.Close()
 
 	chain := artworkfallback.NewChainedArtworkLookup(coverartarchive.NewCoverArtArchiveResolver(contracttest.NewClient(srv.URL)))
-	url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindAlbum, "Album", "Artist", "mbid-1")
+	url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindAlbum, "Album", "Artist", "mbid-1")
 
 	if url != "" || err != nil {
 		t.Errorf("ResolveTagged on a CAA 404 = (%q, %v), want (\"\", nil)", url, err)
@@ -329,7 +329,7 @@ func TestChainedArtworkResolver_CoverArtArchiveAnswersIdentityWalkOnMBIDAlone(t 
 
 	caa := coverartarchive.NewCoverArtArchiveResolver(contracttest.NewNoFollowClient(srv.URL))
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{coverartarchive.NewCoverArtArchiveIdentityResolver(caa)}, caa)
-	url, source, err := chain.ResolveWithIdentityTagged(t.Context(), domain.ResultKindAlbum,
+	url, source, err := chain.ResolveWithIdentityTagged(t.Context(), core.ResultKindAlbum,
 		"An unrelated title", "An unrelated subtitle", ports.ArtworkIdentity{MBID: "rg-1"})
 	if err != nil {
 		t.Fatalf("ResolveWithIdentityTagged: %v", err)
@@ -337,8 +337,8 @@ func TestChainedArtworkResolver_CoverArtArchiveAnswersIdentityWalkOnMBIDAlone(t 
 	if url != "https://coverartarchive.org/release-group/rg-1/front-1200" {
 		t.Errorf("url = %q, want CoverArtArchive's mbid-native answer reached from the identity walk", url)
 	}
-	if source != domain.ProviderCoverArtArchive {
-		t.Errorf("source = %q, want %q", source, domain.ProviderCoverArtArchive)
+	if source != core.ProviderCoverArtArchive {
+		t.Errorf("source = %q, want %q", source, core.ProviderCoverArtArchive)
 	}
 }
 
@@ -350,15 +350,15 @@ func TestChainedArtworkResolver_CoverArtArchiveStillAnswersResolveTaggedAlongsid
 
 	caa := coverartarchive.NewCoverArtArchiveResolver(contracttest.NewNoFollowClient(srv.URL))
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{coverartarchive.NewCoverArtArchiveIdentityResolver(caa)}, caa)
-	url, source, err := chain.ResolveTagged(t.Context(), domain.ResultKindAlbum, "Album", "Artist", "rg-1")
+	url, source, err := chain.ResolveTagged(t.Context(), core.ResultKindAlbum, "Album", "Artist", "rg-1")
 	if err != nil {
 		t.Fatalf("ResolveTagged: %v", err)
 	}
 	if url != "https://coverartarchive.org/release-group/rg-1/front-1200" {
 		t.Errorf("url = %q, want CoverArtArchive still reachable from the name walk", url)
 	}
-	if source != domain.ProviderCoverArtArchive {
-		t.Errorf("source = %q, want %q", source, domain.ProviderCoverArtArchive)
+	if source != core.ProviderCoverArtArchive {
+		t.Errorf("source = %q, want %q", source, core.ProviderCoverArtArchive)
 	}
 }
 
@@ -385,7 +385,7 @@ func TestChainedArtworkResolver_NextProviderStillReturnsArtworkAfterAProviderFai
 	for name, broken := range failingArtworkProviders(failing) {
 		t.Run(name, func(t *testing.T) {
 			chain := artworkfallback.NewChainedArtworkLookup(broken, theaudiodb.New(contracttest.NewClient(healthy.URL), "k"))
-			url, source, err := chain.ResolveTagged(t.Context(), domain.ResultKindArtist, "sombr", "", "")
+			url, source, err := chain.ResolveTagged(t.Context(), core.ResultKindArtist, "sombr", "", "")
 			if err != nil {
 				t.Fatalf("ResolveTagged after %s fails = (%q, %q, %v), want no error", name, url, source, err)
 			}
@@ -405,8 +405,8 @@ func TestChainedArtworkResolver_MissAfterAProviderFailsIsDegradedAndUnavailable(
 	for name, broken := range failingArtworkProviders(failing) {
 		t.Run(name, func(t *testing.T) {
 			chain := artworkfallback.NewChainedArtworkLookup(broken, &memory.ArtworkLookup{})
-			url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindArtist, "sombr", "", "")
-			if url != "" || !errors.Is(err, domain.ErrArtworkDegraded) || !errors.Is(err, domain.ErrArtworkUnavailable) {
+			url, _, err := chain.ResolveTagged(t.Context(), core.ResultKindArtist, "sombr", "", "")
+			if url != "" || !errors.Is(err, core.ErrArtworkDegraded) || !errors.Is(err, core.ErrArtworkUnavailable) {
 				t.Errorf("ResolveTagged after %s fails then a miss = (%q, %v), want ErrArtworkDegraded and ErrArtworkUnavailable", name, url, err)
 			}
 			if !ports.IsUnverifiedArtworkMiss(url, err) {
@@ -431,8 +431,8 @@ func TestChainedArtworkResolver_DeezerOutageThenITunesMissIsDegraded(t *testing.
 		deezer.NewDeezerAdapter(contracttest.NewClient(deezerSrv.URL)),
 		itunes.NewITunesAdapter(contracttest.NewClient(itunesSrv.URL)),
 	)
-	art, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
-	if art != "" || !errors.Is(err, domain.ErrArtworkDegraded) {
+	art, _, err := chain.ResolveTagged(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	if art != "" || !errors.Is(err, core.ErrArtworkDegraded) {
 		t.Errorf("ResolveTagged with Deezer down and no iTunes match = (%q, %v), want (\"\", ErrArtworkDegraded)", art, err)
 	}
 }

@@ -1,16 +1,16 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 )
 
 type FakeVocabularyStore struct {
-	BulkAdded         []domain.SpellingHintsEntry
+	BulkAdded         []core.SpellingHintsEntry
 	Err               error
-	SuggestByPrefixFn func(prefix string, limit int) ([]domain.SpellingHintsEntry, error)
-	FindClosestFn     func(query string, limit int) ([]domain.SpellingHintsEntry, error)
-	AddFn             func(entry domain.SpellingHintsEntry) error
+	SuggestByPrefixFn func(prefix string, limit int) ([]core.SpellingHintsEntry, error)
+	FindClosestFn     func(query string, limit int) ([]core.SpellingHintsEntry, error)
+	AddFn             func(entry core.SpellingHintsEntry) error
 	SuggestCalls      int
 	FindClosestCalls  int
 	TrimCalls         int
@@ -23,19 +23,19 @@ func (f *FakeVocabularyStore) Trim(_ context.Context, maxEntries int) error {
 	return nil
 }
 
-func (f *FakeVocabularyStore) Add(_ context.Context, entry domain.SpellingHintsEntry) error {
+func (f *FakeVocabularyStore) Add(_ context.Context, entry core.SpellingHintsEntry) error {
 	if f.AddFn != nil {
 		return f.AddFn(entry)
 	}
 	return nil
 }
 
-func (f *FakeVocabularyStore) BulkAdd(_ context.Context, entries []domain.SpellingHintsEntry) error {
+func (f *FakeVocabularyStore) BulkAdd(_ context.Context, entries []core.SpellingHintsEntry) error {
 	f.BulkAdded = append(f.BulkAdded, entries...)
 	return f.Err
 }
 
-func (f *FakeVocabularyStore) SuggestByPrefix(_ context.Context, prefix string, limit int) ([]domain.SpellingHintsEntry, error) {
+func (f *FakeVocabularyStore) SuggestByPrefix(_ context.Context, prefix string, limit int) ([]core.SpellingHintsEntry, error) {
 	f.SuggestCalls++
 	if f.SuggestByPrefixFn != nil {
 		return f.SuggestByPrefixFn(prefix, limit)
@@ -43,7 +43,7 @@ func (f *FakeVocabularyStore) SuggestByPrefix(_ context.Context, prefix string, 
 	return nil, nil
 }
 
-func (f *FakeVocabularyStore) FindClosest(_ context.Context, query string, limit int) ([]domain.SpellingHintsEntry, error) {
+func (f *FakeVocabularyStore) FindClosest(_ context.Context, query string, limit int) ([]core.SpellingHintsEntry, error) {
 	f.FindClosestCalls++
 	if f.FindClosestFn != nil {
 		return f.FindClosestFn(query, limit)

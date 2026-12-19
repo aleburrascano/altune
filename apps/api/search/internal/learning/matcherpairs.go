@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"slices"
 )
@@ -23,18 +23,18 @@ type SourceStats struct {
 }
 
 type labeled struct {
-	profile domain.ItemProfile
+	profile core.ItemProfile
 	id      string
 }
 
 type builder struct {
-	recordings           domain.RecordingIndex
+	recordings           core.RecordingIndex
 	unconfirmedNegatives bool
 	samples              []sample
 	stats                map[string]*SourceStats
 }
 
-func newBuilder(recordings domain.RecordingIndex, unconfirmedNegatives bool) *builder {
+func newBuilder(recordings core.RecordingIndex, unconfirmedNegatives bool) *builder {
 	return &builder{
 		recordings:           recordings,
 		unconfirmedNegatives: unconfirmedNegatives,
@@ -45,18 +45,18 @@ func newBuilder(recordings domain.RecordingIndex, unconfirmedNegatives bool) *bu
 	}
 }
 
-func pairID(r domain.SearchResult) string {
-	if r.Kind == domain.ResultKindTrack {
+func pairID(r core.SearchResult) string {
+	if r.Kind == core.ResultKindTrack {
 		return music.CanonicalISRC(r.ISRC)
 	}
-	if r.Kind == domain.ResultKindAlbum {
+	if r.Kind == core.ResultKindAlbum {
 		return r.UPC
 	}
 	return ""
 }
 
 func (b *builder) addSearch(rec capture.Record) {
-	var items []domain.SearchResult
+	var items []core.SearchResult
 	for _, group := range WithFacts(rec.Providers, rec.Facts) {
 		items = append(items, group...)
 	}
@@ -64,24 +64,24 @@ func (b *builder) addSearch(rec capture.Record) {
 }
 
 func (b *builder) addPage(page capture.Page) {
-	listings := make([][]domain.SearchResult, len(page.Listings))
+	listings := make([][]core.SearchResult, len(page.Listings))
 	for i, l := range page.Listings {
 		listings[i] = l.Releases
 	}
-	var items []domain.SearchResult
+	var items []core.SearchResult
 	for _, group := range WithFacts(listings, page.Facts) {
 		items = append(items, group...)
 	}
 	b.addGroup(sourceDiscography, sourceDiscography+"\x00"+page.Seed, items)
 }
 
-func (b *builder) addGroup(source, group string, results []domain.SearchResult) {
+func (b *builder) addGroup(source, group string, results []core.SearchResult) {
 	st := b.stats[source]
 	st.Groups++
 	var items []labeled
 	for _, r := range results {
 		if id := pairID(r); id != "" {
-			items = append(items, labeled{profile: domain.ProfileOf(r), id: id})
+			items = append(items, labeled{profile: core.ProfileOf(r), id: id})
 		}
 	}
 	st.Items += len(items)
@@ -110,14 +110,14 @@ func (b *builder) addPair(st *SourceStats, group string, x, y labeled) {
 	switch {
 	case known && same:
 		st.countPositive(x.id != y.id)
-		b.samples = append(b.samples, sample{x: domain.FeaturesOf(x.profile, y.profile), y: 1, group: group})
+		b.samples = append(b.samples, sample{x: core.FeaturesOf(x.profile, y.profile), y: 1, group: group})
 	case known:
 		st.ConfirmedNegatives++
-		b.samples = append(b.samples, sample{x: domain.FeaturesOf(x.profile, y.profile), y: 0, group: group})
+		b.samples = append(b.samples, sample{x: core.FeaturesOf(x.profile, y.profile), y: 0, group: group})
 	default:
 		st.UnconfirmedNegatives++
 		if b.unconfirmedNegatives {
-			b.samples = append(b.samples, sample{x: domain.FeaturesOf(x.profile, y.profile), y: 0, group: group})
+			b.samples = append(b.samples, sample{x: core.FeaturesOf(x.profile, y.profile), y: 0, group: group})
 		}
 	}
 }
@@ -130,7 +130,7 @@ func (b *builder) verdict(x, y labeled) (same, known bool) {
 	if mx, my := rx.IdentityMBID(), ry.IdentityMBID(); mx != "" && my != "" {
 		return mx == my, true
 	}
-	if rx.Kind != domain.ResultKindTrack {
+	if rx.Kind != core.ResultKindTrack {
 		return false, false
 	}
 	return b.recordings.Between(x.id, y.id)

@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -77,7 +77,7 @@ func scanOrphanedAudio(row pgx.CollectableRow) (ports.OrphanedAudio, error) {
 		return ports.OrphanedAudio{}, fmt.Errorf("scan orphaned audio: %w", err)
 	}
 	o.UserId = ids.NewUserId(userID)
-	o.TrackId = domain.TrackIdFromUUID(trackID)
+	o.TrackId = core.TrackIdFromUUID(trackID)
 	return o, nil
 }
 
@@ -89,7 +89,7 @@ func (r *PostgresOrphanedAudioRepository) AudioUsage(ctx context.Context, audioR
 	err := r.pool.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM tracks WHERE audio_ref = $1),
 		        EXISTS (SELECT 1 FROM tracks WHERE user_id = $2 AND acquisition_status = $3)`,
-		audioRef, owner.UUID(), domain.AcquisitionPending.String(),
+		audioRef, owner.UUID(), core.AcquisitionPending.String(),
 	).Scan(&referenced, &acquiring)
 	if err != nil {
 		return ports.AudioReferenced, fmt.Errorf("check audio usage: %w", classifyDBError(err))
@@ -137,7 +137,7 @@ func orphanQueueErr(op string, err error) error {
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == undefinedTableCode {
-		return fmt.Errorf("%s: %w: %w", op, domain.ErrOrphanedAudioQueueUnavailable, err)
+		return fmt.Errorf("%s: %w: %w", op, core.ErrOrphanedAudioQueueUnavailable, err)
 	}
 	return fmt.Errorf("%s: %w", op, classifyDBError(err))
 }

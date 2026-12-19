@@ -1,7 +1,7 @@
 package learning
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"fmt"
@@ -16,17 +16,17 @@ type pageCapturer struct {
 
 type artistSeed struct {
 	text     string
-	provider domain.Provider
+	provider core.Provider
 	id       string
-	known    map[domain.Provider]string
+	known    map[core.Provider]string
 	at       time.Time
 }
 
-func tappedLinks(rec domain.TrainingRecord) map[domain.Provider]string {
-	links := map[domain.Provider]string{}
+func tappedLinks(rec core.TrainingRecord) map[core.Provider]string {
+	links := map[core.Provider]string{}
 	for _, group := range rec.Providers {
 		for _, r := range group {
-			if r.Kind == domain.ResultKindArtist && domain.ResultSignature(r) == rec.Signature {
+			if r.Kind == core.ResultKindArtist && core.ResultSignature(r) == rec.Signature {
 				addLinks(links, r.Sources)
 			}
 		}
@@ -34,7 +34,7 @@ func tappedLinks(rec domain.TrainingRecord) map[domain.Provider]string {
 	return links
 }
 
-func addLinks(into map[domain.Provider]string, sources []domain.ProviderLink) {
+func addLinks(into map[core.Provider]string, sources []core.ProviderLink) {
 	for _, link := range sources {
 		if link.ExternalID != "" {
 			into[link.Provider] = string(link.ExternalID)
@@ -42,18 +42,18 @@ func addLinks(into map[domain.Provider]string, sources []domain.ProviderLink) {
 	}
 }
 
-func artistSeedOf(rec domain.TrainingRecord) (artistSeed, bool) {
+func artistSeedOf(rec core.TrainingRecord) (artistSeed, bool) {
 	links := tappedLinks(rec)
 	if len(links) == 0 {
 		return artistSeed{}, false
 	}
-	providers := make([]domain.Provider, 0, len(links))
+	providers := make([]core.Provider, 0, len(links))
 	for p := range links {
 		providers = append(providers, p)
 	}
-	slices.SortFunc(providers, func(a, b domain.Provider) int { return strings.Compare(string(a), string(b)) })
+	slices.SortFunc(providers, func(a, b core.Provider) int { return strings.Compare(string(a), string(b)) })
 	first := providers[0]
-	known := map[domain.Provider]string{}
+	known := map[core.Provider]string{}
 	for _, p := range providers[1:] {
 		known[p] = links[p]
 	}
@@ -71,7 +71,7 @@ func (p pageCapturer) seeds(ctx context.Context) ([]artistSeed, error) {
 	}
 	var wanted []artistSeed
 	for _, rec := range stored {
-		if rec.Label != domain.TrainingLabelTap || rec.Kind != domain.ResultKindArtist.String() {
+		if rec.Label != core.TrainingLabelTap || rec.Kind != core.ResultKindArtist.String() {
 			continue
 		}
 		seed, ok := artistSeedOf(rec)
@@ -105,7 +105,7 @@ func (p pageCapturer) run(ctx context.Context, sum *captureSummary) error {
 			sum.pagesSkipped++
 			continue
 		}
-		if err := p.d.Training.AddPages(ctx, []domain.TrainingPage{page}); err != nil {
+		if err := p.d.Training.AddPages(ctx, []core.TrainingPage{page}); err != nil {
 			return fmt.Errorf("store the training page: %w", err)
 		}
 		sum.pages++
@@ -113,31 +113,31 @@ func (p pageCapturer) run(ctx context.Context, sum *captureSummary) error {
 	return nil
 }
 
-func (p pageCapturer) page(ctx context.Context, seed artistSeed) (domain.TrainingPage, bool, error) {
+func (p pageCapturer) page(ctx context.Context, seed artistSeed) (core.TrainingPage, bool, error) {
 	callCtx, cancel := context.WithTimeout(p.d.Lane.Enter(ctx), p.d.CallTimeout)
 	defer cancel()
 	listings, partial, askErr := p.d.Lister.ReleaseListings(callCtx, seed.provider, seed.id, seed.known)
 	if askErr != nil && ctx.Err() == nil && p.d.Lane.Closed(askErr) {
-		return domain.TrainingPage{}, false, errLaneClosed
+		return core.TrainingPage{}, false, errLaneClosed
 	}
 	if partial || len(listings) == 0 || !listsSeed(listings, seed.provider) {
-		return domain.TrainingPage{}, false, nil
+		return core.TrainingPage{}, false, nil
 	}
-	groups := make([][]domain.SearchResult, 0, len(listings))
+	groups := make([][]core.SearchResult, 0, len(listings))
 	for _, l := range listings {
 		groups = append(groups, l.Releases)
 	}
-	refs := map[domain.SourceRef]bool{}
-	for _, ref := range domain.MissingFacts(groups) {
+	refs := map[core.SourceRef]bool{}
+	for _, ref := range core.MissingFacts(groups) {
 		refs[ref] = true
 	}
 	found, err := readFacts(ctx, p.d.Facts, refs)
 	if err != nil {
-		return domain.TrainingPage{}, false, err
+		return core.TrainingPage{}, false, err
 	}
-	return domain.TrainingPage{Seed: seed.text, Listings: listings, Facts: factsAmong(groups, found), At: seed.at}, true, nil
+	return core.TrainingPage{Seed: seed.text, Listings: listings, Facts: factsAmong(groups, found), At: seed.at}, true, nil
 }
 
-func listsSeed(listings []domain.ReleaseListing, provider domain.Provider) bool {
-	return slices.ContainsFunc(listings, func(l domain.ReleaseListing) bool { return l.Provider == provider && len(l.Releases) > 0 })
+func listsSeed(listings []core.ReleaseListing, provider core.Provider) bool {
+	return slices.ContainsFunc(listings, func(l core.ReleaseListing) bool { return l.Provider == provider && len(l.Releases) > 0 })
 }

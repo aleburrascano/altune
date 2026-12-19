@@ -1,8 +1,8 @@
 package ytdlp
 
-import "altune/api/download/internal/domain"
+import "altune/api/download/internal/core"
 
-func searchQueries(req domain.FindRequest) []string {
+func searchQueries(req core.FindRequest) []string {
 	var queries []string
 	if req.ISRC != "" {
 		queries = append(queries, req.ISRC)

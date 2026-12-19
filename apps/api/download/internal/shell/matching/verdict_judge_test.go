@@ -1,0 +1,276 @@
+package matching_test
+
+import (
+	"altune/api/download/internal/core"
+	"altune/api/download/internal/shell/matching"
+	"altune/api/shared/music"
+	"testing"
+)
+
+var productionCuts = matching.CutsWithProvenMax(0.10)
+
+func linked(mbid, title string, length float64, artists ...string) core.AcoustIDResult {
+	return core.AcoustIDResult{ID: core.AcoustID("aid-" + mbid), Score: 0.97, Recordings: []core.LinkedRecording{{MBID: core.MBID(mbid), Title: title, Artists: artists, Duration: music.KnownTrackLength(length)}}}
+}
+
+func preview(rate float64) *matching.PreviewEvidence {
+	return &matching.PreviewEvidence{BitErrorRate: rate, OverlapSeconds: 29}
+}
+
+func TestJudge_Table(t *testing.T) {
+	identity := matching.IdentityEvidence{
+		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", Title: "Song", Artist: "Artist",
+		CatalogLengths: map[string]float64{"deezer": 200, "musicbrainz": 201},
+	}
+	noISRC := identity
+	noISRC.ISRC = ""
+	art := matching.SourceEvidence{Kind: core.ArtTrack}
+	fan := matching.SourceEvidence{Kind: core.FanUpload}
+
+	cases := []struct {
+		name      string
+		identity  matching.IdentityEvidence
+		audio     matching.AudioEvidence
+		source    matching.SourceEvidence
+		candidate string
+		kind      matching.JudgedKind
+		grade     core.Grade
+	}{
+		{"acoustid links the bound recording with matching length", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 200, "Artist")}, Length: 200}, art, "Song", matching.JudgedProven, core.GradeA},
+		{"acoustid links the bound recording when the audio's length is unknown", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 200, "Artist")}, Length: 0}, art, "Song", matching.JudgedProven, core.GradeA},
+		{"acoustid proof on a fan upload grades B", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 200, "Artist")}, Length: 200}, fan, "Song", matching.JudgedProven, core.GradeB},
+		{"acoustid links the bound recording at a length 100s off is no answer", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 300, "Artist")}, Length: 200}, art, "Song", matching.JudgedUnknown, core.GradeC},
+		{"preview at the A cut on an official source with matching tags", identity, matching.AudioEvidence{Preview: preview(0.10), Length: 200}, art, "Song", matching.JudgedProven, core.GradeA},
+		{"preview at the A cut on a fan upload is only likely", identity, matching.AudioEvidence{Preview: preview(0.10), Length: 200}, fan, "Song", matching.JudgedLikely, core.GradeB},
+		{"preview at the A cut but the version tags differ is only likely", identity, matching.AudioEvidence{Preview: preview(0.05), Length: 200}, art, "Song (Live)", matching.JudgedLikely, core.GradeB},
+		{"preview at 0.18 is likely", identity, matching.AudioEvidence{Preview: preview(0.18), Length: 200}, art, "Song", matching.JudgedLikely, core.GradeB},
+		{"preview at 0.19 proves nothing", identity, matching.AudioEvidence{Preview: preview(0.19), Length: 200}, art, "Song", matching.JudgedUnknown, core.GradeC},
+		{"preview overlap too short is no preview", identity, matching.AudioEvidence{Preview: &matching.PreviewEvidence{BitErrorRate: 0.02, OverlapSeconds: 5}, Length: 200}, art, "Song", matching.JudgedUnknown, core.GradeC},
+		{"same-title acoustid duplicate with no ISRC is likely", noISRC, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-dup", "Song", 200, "Artist")}, Length: 200}, art, "Song", matching.JudgedLikely, core.GradeB},
+		{"same-title acoustid duplicate with an ISRC is another recording, one source, unknown", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-dup", "Song", 200, "Artist")}, Length: 200}, art, "Song", matching.JudgedUnknown, core.GradeD},
+		{"same-title duplicate but the preview is absent is not likely", noISRC, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-dup", "Song", 200, "Artist")}, Preview: preview(0.40), Length: 200}, art, "Song", matching.JudgedUnknown, core.GradeC},
+		{"no catalog identity is unknown and best available, whatever the audio says", matching.IdentityEvidence{Version: "v1", Title: "Song", Artist: "Artist"}, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-other", "Other Song", 200, "Someone")}, Preview: preview(0.45), Length: 200}, fan, "Song (Live)", matching.JudgedUnknown, core.BestAvailable},
+		{"nothing to go on is unknown", identity, matching.AudioEvidence{}, art, "Song", matching.JudgedUnknown, core.GradeD},
+		{"a part number alone never contradicts", identity, matching.AudioEvidence{Length: 200}, art, "Song pt 2", matching.JudgedUnknown, core.GradeC},
+		{"a preview that is absent alone never contradicts", identity, matching.AudioEvidence{Preview: preview(0.45), Length: 200}, art, "Song", matching.JudgedUnknown, core.GradeC},
+		{"another acoustid recording alone never contradicts", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-other", "Other Song", 200, "Someone")}, Length: 200}, art, "Song", matching.JudgedUnknown, core.GradeD},
+		{"another acoustid recording and an absent preview contradict", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-other", "Other Song", 200, "Someone")}, Preview: preview(0.40), Length: 200}, art, "Song", matching.JudgedContradicted, core.GradeF},
+		{"a different version tag and a length outside the window contradict", identity, matching.AudioEvidence{Length: 260}, art, "Song (Live)", matching.JudgedContradicted, core.GradeF},
+		{"a length outside the window alone never contradicts", identity, matching.AudioEvidence{Length: 260}, art, "Song", matching.JudgedUnknown, core.GradeD},
+		{"a matching preview vetoes two sources against", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-other", "Other Song", 200, "Someone")}, Preview: preview(0.12), Length: 200}, fan, "Song", matching.JudgedLikely, core.GradeB},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := matching.Judge(matching.VerdictInput{Identity: tc.identity, Audio: tc.audio, Source: tc.source, CandidateTitle: tc.candidate}, productionCuts)
+			if got.Kind != tc.kind || got.Grade != tc.grade {
+				t.Errorf("verdict = %s/%s, want %s/%s; reasons: %v", got.Kind, got.Grade, tc.kind, tc.grade, got.Reasons)
+			}
+			if len(got.Reasons) == 0 {
+				t.Error("a verdict must say why")
+			}
+			if got.JudgedAgainst != tc.identity.Version {
+				t.Errorf("JudgedAgainst = %q, want %q", got.JudgedAgainst, tc.identity.Version)
+			}
+		})
+	}
+}
+
+var (
+	goldenArtTrack  = matching.SourceEvidence{Kind: core.ArtTrack}
+	goldenFanUpload = matching.SourceEvidence{Kind: core.FanUpload}
+)
+
+var judgeGoldens = []struct {
+	name string
+	run  func(t *testing.T)
+}{
+	{"KANKAN Nun To Me 2: no MB part 2, acoustid names part 1, the preview matches part 2", goldenKankanNunToMe2},
+	{"Autumn: a stale rejection expires when the identity is re-pinned", goldenAutumnRePin},
+	{"Platinum Blonde Live: catalog lengths disagree and the preview matches", goldenPlatinumBlondeLive},
+	{"Pavarotti: acoustid names another performance and the preview is absent", goldenPavarotti},
+	{"Travis Scott outside: another song with the same title, AcoustID and length alone", goldenTravisScottOutside},
+	{"unreleased track: no catalog identity is never contradicted, whatever the audio says", goldenUnreleasedTrack},
+}
+
+func TestJudge_Goldens(t *testing.T) {
+	for _, g := range judgeGoldens {
+		t.Run(g.name, g.run)
+	}
+}
+
+func goldenKankanNunToMe2(t *testing.T) {
+	identity := matching.IdentityEvidence{Version: "v1", ISRC: "JPPO02000002", Title: "Nun To Me 2", Artist: "KANKAN", CatalogLengths: map[string]float64{"deezer": 188}}
+	audio := matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-part1", "Nun To Me", 188, "KANKAN")}, Preview: preview(0.08), Length: 188}
+
+	official := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Nun To Me 2"}, productionCuts)
+	if official.Kind != matching.JudgedProven || official.Grade != core.GradeA {
+		t.Errorf("official upload = %s/%s, want proven/A; reasons: %v", official.Kind, official.Grade, official.Reasons)
+	}
+	reupload := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Nun To Me 2"}, productionCuts)
+	if reupload.Kind != matching.JudgedLikely {
+		t.Errorf("fan re-upload = %s, want likely; reasons: %v", reupload.Kind, reupload.Reasons)
+	}
+}
+
+func goldenAutumnRePin(t *testing.T) {
+	wrongPin := matching.IdentityEvidence{Version: "pin-1", ISRC: "USAT20000001", Title: "Still The Same!", Artist: "Autumn!", CatalogLengths: map[string]float64{"deezer": 201}}
+	audio := matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-part1", "Still The Same!", 201, "Autumn!")}, Preview: preview(0.40), Length: 201}
+	rejected := matching.Judge(matching.VerdictInput{Identity: wrongPin, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Still The Same! 2"}, productionCuts)
+	if rejected.Kind != matching.JudgedContradicted {
+		t.Fatalf("against the wrong pin = %s, want contradicted; reasons: %v", rejected.Kind, rejected.Reasons)
+	}
+	if !rejected.HoldsFor("pin-1") || rejected.HoldsFor("pin-2") {
+		t.Error("a verdict holds only for the identity version it was judged against")
+	}
+
+	repinned := wrongPin
+	repinned.Version, repinned.Title = "pin-2", "Still The Same! 2"
+	audio.Preview = preview(0.06)
+	rejudged := matching.Judge(matching.VerdictInput{Identity: repinned, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Still The Same! 2"}, productionCuts)
+	if rejudged.Kind != matching.JudgedProven || rejudged.JudgedAgainst != "pin-2" {
+		t.Errorf("after the re-pin = %s against %q, want proven against pin-2; reasons: %v", rejudged.Kind, rejudged.JudgedAgainst, rejudged.Reasons)
+	}
+}
+
+func goldenPlatinumBlondeLive(t *testing.T) {
+	identity := matching.IdentityEvidence{
+		Version: "v1", ISRC: "ITA000000001", Title: "Live at City Hall", Artist: "Platinum Blonde",
+		CatalogLengths: map[string]float64{"deezer": 251, "musicbrainz": 297},
+	}
+	audio := matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-studio", "City Hall", 297, "Platinum Blonde")}, Preview: preview(0.06), Length: 297}
+	for source, want := range map[matching.SourceEvidence]matching.JudgedKind{goldenArtTrack: matching.JudgedProven, goldenFanUpload: matching.JudgedLikely} {
+		got := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: source, CandidateTitle: "Live at City Hall"}, productionCuts)
+		if got.Kind != want {
+			t.Errorf("%s source = %s, want %s; reasons: %v", source.Kind, got.Kind, want, got.Reasons)
+		}
+	}
+	withoutPreview := matching.Judge(matching.VerdictInput{Identity: identity, Audio: matching.AudioEvidence{Length: 297}, Source: goldenArtTrack, CandidateTitle: "Live at City Hall"}, productionCuts)
+	if withoutPreview.Kind != matching.JudgedUnknown || withoutPreview.Grade != core.GradeC {
+		t.Errorf("no preview = %s/%s, want unknown/C", withoutPreview.Kind, withoutPreview.Grade)
+	}
+}
+
+func goldenPavarotti(t *testing.T) {
+	identity := matching.IdentityEvidence{Version: "v1", ISRC: "ITB000000001", MBID: "mb-studio", Title: "Nessun Dorma", Artist: "Luciano Pavarotti", CatalogLengths: map[string]float64{"deezer": 195}}
+	audio := matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-live", "Nessun Dorma (Live)", 195, "Luciano Pavarotti")}, Preview: preview(0.45), Length: 195}
+	got := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Nessun Dorma"}, productionCuts)
+	if got.Kind != matching.JudgedContradicted || got.Grade != core.GradeF {
+		t.Errorf("verdict = %s/%s, want contradicted/F; reasons: %v", got.Kind, got.Grade, got.Reasons)
+	}
+}
+
+func goldenTravisScottOutside(t *testing.T) {
+	identity := matching.IdentityEvidence{Version: "v1", ISRC: "USSM10000001", MBID: "mb-ts", Title: "outside", Artist: "Travis Scott", CatalogLengths: map[string]float64{"deezer": 241}}
+	audio := matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-other", "Outside", 215, "Another Artist")}, Length: 215}
+	got := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "outside"}, productionCuts)
+	if got.Kind != matching.JudgedContradicted {
+		t.Errorf("verdict = %s, want contradicted; reasons: %v", got.Kind, got.Reasons)
+	}
+}
+
+func goldenUnreleasedTrack(t *testing.T) {
+	unreleased := matching.IdentityEvidence{Version: "v1", Title: "Leaked Song", Artist: "Artist"}
+	other := []core.AcoustIDResult{linked("mb-other", "Another Song", 200, "Someone")}
+	answers := map[string]matching.AudioEvidence{
+		"an acoustid answer and a differing tag": {AcoustID: other, Length: 200},
+		"a preview that is absent":               {Preview: preview(0.45), Length: 200},
+		"both together":                          {AcoustID: other, Preview: preview(0.45), Length: 200},
+		"nothing":                                {},
+	}
+	for name, audio := range answers {
+		got := matching.Judge(matching.VerdictInput{Identity: unreleased, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Leaked Song (Live)"}, productionCuts)
+		if got.Kind != matching.JudgedUnknown || got.Grade != core.BestAvailable || len(got.Reasons) == 0 || got.JudgedAgainst != "v1" {
+			t.Errorf("%s = %s/%s %v, want unknown/best_available with a reason", name, got.Kind, got.Grade, got.Reasons)
+		}
+	}
+}
+
+func TestJudge_CallerFacts(t *testing.T) {
+	art := matching.SourceEvidence{Kind: core.ArtTrack}
+	identity := matching.IdentityEvidence{
+		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", MergedMBIDs: []core.MBID{"mb-merged"}, Title: "Song", Artist: "Artist",
+		CatalogLengths: map[string]float64{"deezer": 200},
+	}
+	noISRC := identity
+	noISRC.ISRC = ""
+	dup := []core.AcoustIDResult{linked("mb-dup", "Song", 200, "Artist")}
+
+	cases := []struct {
+		name      string
+		identity  matching.IdentityEvidence
+		audio     matching.AudioEvidence
+		wantKind  matching.JudgedKind
+		wantLower bool
+	}{
+		{"a merged MBID is the bound recording", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-merged", "Song", 200, "Artist")}, Length: 200}, matching.JudgedProven, false},
+		{"a link with no MBID names nothing, so it neither proves nor contradicts", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("", "Other Song", 200, "Someone")}, Preview: preview(0.40), Length: 200}, matching.JudgedUnknown, false},
+		{"links that carry no title name nothing", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-untitled", "", 200, "Someone")}, Preview: preview(0.40), Length: 200}, matching.JudgedUnknown, false},
+		{"a recording whose looked-up ISRCs include the bound one is the bound recording", identity, matching.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[core.MBID]core.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", ISRCs: []string{"usrc10000001"}}}}, matching.JudgedProven, false},
+		{"a looked-up recording with another ISRC is another recording", identity, matching.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[core.MBID]core.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", ISRCs: []string{"USRC19999999"}}}}, matching.JudgedUnknown, false},
+		{"a looked-up duplicate with no ISRC and the same version is likely", identity, matching.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[core.MBID]core.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song"}}}, matching.JudgedLikely, false},
+		{"a looked-up duplicate whose disambiguation says live is another version", noISRC, matching.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[core.MBID]core.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", Disambiguation: "live"}}}, matching.JudgedUnknown, false},
+		{"a same-title link whose version cannot be looked up is not a duplicate when lookups are required", noISRC, matching.AudioEvidence{AcoustID: dup, Length: 200, RequireVersionFacts: true}, matching.JudgedUnknown, false},
+		{"a same-title link is a duplicate by its own title when lookups are not required", noISRC, matching.AudioEvidence{AcoustID: dup, Length: 200}, matching.JudgedLikely, false},
+		{"most surviving links naming other songs outvote one same-title duplicate", noISRC, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{
+			linked("mb-dup", "Song", 200, "Artist"), linked("mb-a", "Other A", 200, "Someone"), linked("mb-b", "Other B", 200, "Someone"),
+		}, Preview: preview(0.40), Length: 200}, matching.JudgedContradicted, true},
+		{"a bound link with a length outside every catalog length is only likely and lowers a stored grade", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 0, "Artist")}, Length: 262}, matching.JudgedLikely, true},
+		{"a bound link inside the catalog length is proven and lowers nothing", identity, matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 0, "Artist")}, Length: 201}, matching.JudgedProven, false},
+		{"a length outside every catalog length with no fingerprint answer lowers nothing", identity, matching.AudioEvidence{Length: 262}, matching.JudgedUnknown, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := matching.Judge(matching.VerdictInput{Identity: tc.identity, Audio: tc.audio, Source: art, CandidateTitle: "Song"}, productionCuts)
+			if got.Kind != tc.wantKind || got.LowersStoredGrade != tc.wantLower {
+				t.Errorf("verdict = %s lowers=%v, want %s lowers=%v; reasons: %v", got.Kind, got.LowersStoredGrade, tc.wantKind, tc.wantLower, got.Reasons)
+			}
+		})
+	}
+}
+
+func TestJudge_ALengthContradictionLowersTheGradeBelowA(t *testing.T) {
+	identity := matching.IdentityEvidence{Version: "v1", MBID: "mb-bound", Title: "Song", Artist: "Artist", CatalogLengths: map[string]float64{"deezer": 200}}
+	audio := func(length float64) matching.AudioEvidence {
+		return matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 0, "Artist")}, Length: length}
+	}
+
+	fits := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio(200), Source: matching.SourceEvidence{Kind: core.ArtTrack}, CandidateTitle: "Song"}, productionCuts)
+	wrongLength := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio(262), Source: matching.SourceEvidence{Kind: core.ArtTrack}, CandidateTitle: "Song"}, productionCuts)
+
+	if fits.Grade != core.GradeA || wrongLength.Grade != core.GradeB || !wrongLength.Grade.IsKnown() {
+		t.Errorf("grades = %s and %s, want A for the fitting file and B for the wrong-length one", fits.Grade, wrongLength.Grade)
+	}
+}
+
+func TestJudge_ADoubtedReferenceCapsAFingerprintProofAtLikely(t *testing.T) {
+	identity := matching.IdentityEvidence{Version: "v1", MBID: "mb-bound", Doubted: true, Title: "Song", Artist: "Artist", CatalogLengths: map[string]float64{"deezer": 200}}
+
+	byAcoustID := matching.Judge(matching.VerdictInput{Identity: identity, Audio: matching.AudioEvidence{AcoustID: []core.AcoustIDResult{linked("mb-bound", "Song", 200, "Artist")}, Length: 200}, Source: matching.SourceEvidence{Kind: core.ArtTrack}, CandidateTitle: "Song"}, productionCuts)
+	byPreview := matching.Judge(matching.VerdictInput{Identity: identity, Audio: matching.AudioEvidence{Preview: preview(0.05), Length: 200}, Source: matching.SourceEvidence{Kind: core.ArtTrack}, CandidateTitle: "Song"}, productionCuts)
+
+	if byAcoustID.Kind != matching.JudgedLikely || byPreview.Kind != matching.JudgedLikely || byAcoustID.LowersStoredGrade {
+		t.Errorf("verdicts = %s and %s (lowers %v), want likely for both and no lowering", byAcoustID.Kind, byPreview.Kind, byAcoustID.LowersStoredGrade)
+	}
+}
+
+func TestJudge_AUserUploadIsProvenByAPreviewAtTheCutWhateverItsSource(t *testing.T) {
+	identity := matching.IdentityEvidence{Version: "v1", ISRC: "USRC10000001", Title: "Song", Artist: "Artist", CatalogLengths: map[string]float64{"deezer": 200}}
+
+	got := matching.Judge(matching.VerdictInput{Identity: identity, Audio: matching.AudioEvidence{Preview: preview(0.08), Length: 200}, Source: matching.SourceEvidence{Kind: core.UserUpload}}, productionCuts)
+
+	if got.Kind != matching.JudgedProven {
+		t.Errorf("verdict = %s, want proven: a user's own file needs no official source", got.Kind)
+	}
+}
+
+func TestCutsWithProvenMax_TheProvenCutComesFromTheCallerAndNeverExceedsTheLikelyCut(t *testing.T) {
+	loose := matching.CutsWithProvenMax(0.25)
+	strict := matching.CutsWithProvenMax(0.05)
+
+	if loose.ProvenMax != 0.25 || loose.LikelyMax < loose.ProvenMax {
+		t.Errorf("loose cuts = %+v, want a proven cut of 0.25 under the likely cut", loose)
+	}
+	if strict.ProvenMax != 0.05 || strict.LikelyMax != productionCuts.LikelyMax || strict.AbsentMin != productionCuts.AbsentMin {
+		t.Errorf("strict cuts = %+v, want only the proven cut changed", strict)
+	}
+}

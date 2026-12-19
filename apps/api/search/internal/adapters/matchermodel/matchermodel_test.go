@@ -2,14 +2,14 @@ package matchermodel_test
 
 import (
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"strings"
 	"testing"
 )
 
 func document() matchermodel.Document {
-	n := len(domain.PairFeatureNames())
+	n := len(core.PairFeatureNames())
 	doc := matchermodel.Document{
 		Weights: make([]float64, n), Means: make([]float64, n), Scales: make([]float64, n),
 		Bias: -1, Cutoff: 0.4, TrainingDataHash: "abc",
@@ -83,7 +83,7 @@ func TestParse_ARenamedFeatureIsAFeatureMismatchNotAShapeError(t *testing.T) {
 
 	_, _, err = matchermodel.Parse([]byte(strings.Replace(string(raw), "title_token_jaccard", "title_jaccard", 1)))
 
-	if !errors.Is(err, domain.ErrMatcherFeatures) {
+	if !errors.Is(err, core.ErrMatcherFeatures) {
 		t.Fatalf("err = %v, want ErrMatcherFeatures", err)
 	}
 }

@@ -2,7 +2,7 @@ package memory_test
 
 import (
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"encoding/json"
 	"testing"
 )
@@ -10,13 +10,13 @@ import (
 func TestLibrary_EvidenceAcceptedNeedsValidJSONAndAConfidenceInRange(t *testing.T) {
 	cases := []struct {
 		name string
-		c    domain.Completion
+		c    core.Completion
 		want bool
 	}{
-		{"valid evidence", domain.Completion{Confidence: 0.5, Evidence: json.RawMessage(`{"k":1}`)}, true},
-		{"no evidence", domain.Completion{Confidence: 0.5}, false},
-		{"confidence out of range", domain.Completion{Confidence: 1.5, Evidence: json.RawMessage(`{"k":1}`)}, false},
-		{"evidence that is not JSON", domain.Completion{Confidence: 0.5, Evidence: json.RawMessage(`{`)}, false},
+		{"valid evidence", core.Completion{Confidence: 0.5, Evidence: json.RawMessage(`{"k":1}`)}, true},
+		{"no evidence", core.Completion{Confidence: 0.5}, false},
+		{"confidence out of range", core.Completion{Confidence: 1.5, Evidence: json.RawMessage(`{"k":1}`)}, false},
+		{"evidence that is not JSON", core.Completion{Confidence: 0.5, Evidence: json.RawMessage(`{`)}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -3,14 +3,14 @@ package monitoringtest
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/adapters/notifier"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/platform/monitoring/internal/service"
+	"altune/api/platform/monitoring/internal/shell"
 )
 
 type (
-	Alert            = domain.Alert
-	AlertStatus      = service.AlertStatus
+	Alert            = core.Alert
+	AlertStatus      = shell.AlertStatus
 	DepStatus        = handler.DepStatus
 	DependencyDetail = handler.DependencyDetail
 	LiveMetrics      = handler.LiveMetrics
@@ -24,7 +24,7 @@ const (
 	GroupByArtist            = ports.GroupByArtist
 	GroupByContaminationBand = ports.GroupByContaminationBand
 	GroupByProvider          = ports.GroupByProvider
-	SeverityWatch            = domain.SeverityWatch
+	SeverityWatch            = core.SeverityWatch
 )
 
-var MustNewEventTap = service.MustNewEventTap
+var MustNewEventTap = shell.MustNewEventTap

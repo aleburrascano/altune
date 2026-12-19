@@ -1,8 +1,8 @@
 package learning
 
-import "altune/api/search/internal/domain"
+import "altune/api/search/internal/core"
 
-func holdsTwoUPCsOfOneProvider(release domain.SearchResult, upcOf map[string]string) bool {
+func holdsTwoUPCsOfOneProvider(release core.SearchResult, upcOf map[string]string) bool {
 	seen := map[string]string{}
 	for _, link := range release.Sources {
 		upc := upcOf[string(link.Provider)+":"+string(link.ExternalID)]

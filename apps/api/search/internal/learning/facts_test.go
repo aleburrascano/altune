@@ -3,7 +3,7 @@ package learning_test
 import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"bytes"
 	"encoding/json"
@@ -31,7 +31,7 @@ func factsRecord(t *testing.T, facts map[string]capture.Fact) string {
 	a := sourced(t, track, "Halo", "Beyoncé", "deezer:1")
 	b := sourced(t, track, "Single Ladies", "Beyoncé", "deezer:2")
 	line, err := json.Marshal(search.ReplayRecord{
-		Tap:       capture.Tap{QueryNorm: "halo", Title: b.Title, Subtitle: b.Subtitle, Signature: domain.ResultSignature(b)},
+		Tap:       capture.Tap{QueryNorm: "halo", Title: b.Title, Subtitle: b.Subtitle, Signature: core.ResultSignature(b)},
 		Providers: [][]search.SearchResult{{a, b}},
 		Facts:     facts,
 	})

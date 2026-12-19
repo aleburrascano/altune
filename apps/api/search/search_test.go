@@ -5,8 +5,8 @@ import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -38,7 +38,7 @@ import (
 
 func searchOrder(t *testing.T, h *harness, disc *search.Module) []string {
 	t.Helper()
-	query := &domain.SearchQuery{Raw: "probe song", Kinds: map[domain.ResultKind]bool{domain.ResultKindAlbum: true}}
+	query := &core.SearchQuery{Raw: "probe song", Kinds: map[core.ResultKind]bool{core.ResultKindAlbum: true}}
 	_, statuses := disc.Search.InspectSearchWithStatuses(t.Context(), query)
 	h.deps.Tracker.Wait()
 	var names []string
@@ -78,7 +78,7 @@ func TestSearch_SoundCloudFallsBackToYtDlpWhenItsAPIFails(t *testing.T) {
 	h := newHarness(t, providers)
 	disc := h.start()
 
-	query := &domain.SearchQuery{Raw: "probe song", Kinds: map[domain.ResultKind]bool{domain.ResultKindTrack: true}}
+	query := &core.SearchQuery{Raw: "probe song", Kinds: map[core.ResultKind]bool{core.ResultKindTrack: true}}
 	disc.Search.InspectSearchWithStatuses(t.Context(), query)
 	h.deps.Tracker.Wait()
 
@@ -111,7 +111,7 @@ func TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout(t *testing.
 func TestCharts_AreDeezerAloneEvenWithEveryKeyMissing(t *testing.T) {
 	disc := newHarness(t, everyProviderOff()).start()
 
-	if len(disc.Charts) != 1 || disc.Charts[0].Name() != domain.ProviderDeezer {
+	if len(disc.Charts) != 1 || disc.Charts[0].Name() != core.ProviderDeezer {
 		t.Errorf("charts = %v, want Deezer alone", disc.Charts)
 	}
 }
@@ -531,12 +531,12 @@ func TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL(t *testing.T
 func TestSearch_NeverAsksMusicBrainzEvenWithItsUserAgentSet(t *testing.T) {
 	h := newHarness(t, everyProviderOn())
 	disc := h.start()
-	query := &domain.SearchQuery{Raw: "probe song", Kinds: domain.AllKinds()}
+	query := &core.SearchQuery{Raw: "probe song", Kinds: core.AllKinds()}
 
 	_, statuses := disc.Search.InspectSearchWithStatuses(t.Context(), query)
 	h.deps.Tracker.Wait()
 	for _, status := range statuses {
-		if status.Provider == domain.ProviderMusicBrainz {
+		if status.Provider == core.ProviderMusicBrainz {
 			t.Errorf("search reported MusicBrainz as a searcher: %+v", status)
 		}
 	}
@@ -826,7 +826,7 @@ func newHarness(t *testing.T, providers search.ProviderSettings) *harness {
 		Tracker:         memory.NewTracker(t),
 		Logger:          slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{ReplaceAttr: dropTime})),
 		Transport:       transport,
-		Activity:        service.NoopActivityFeed{},
+		Activity:        shell.NoopActivityFeed{},
 		ClientEvents:    handler.NoClientEvents{},
 		ProviderTimeout: 10 * time.Second,
 		ChartTimeout:    15 * time.Second,
@@ -834,7 +834,7 @@ func newHarness(t *testing.T, providers search.ProviderSettings) *harness {
 		Providers:       providers,
 		Search:          search.SearchSettings{Deadline: 1500 * time.Millisecond, FactsTimeout: 50 * time.Millisecond, FactsWriteTimeout: 250 * time.Millisecond, FactsQueueSize: 8},
 		RateLimits:      search.DefaultDiscoveryRateLimits,
-		Unreleased:      search.UnreleasedSettings{Tuning: service.UnreleasedConfig{MaxPages: 1, MaxDetails: 1, DetailConcurrency: 1, Wait: time.Second, JobTimeout: 5 * time.Second}},
+		Unreleased:      search.UnreleasedSettings{Tuning: shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 1, DetailConcurrency: 1, Wait: time.Second, JobTimeout: 5 * time.Second}},
 	}}
 }
 
@@ -910,7 +910,7 @@ func TestRankingOnlySearch_WithoutRedisKeepsOnlyTheHistory(t *testing.T) {
 func TestRankingOnlySearch_AsksTheSameSearchersAsTheServingSearch(t *testing.T) {
 	h := newHarness(t, everyProviderOn())
 	disc := h.start()
-	query := &domain.SearchQuery{Raw: "probe song", Kinds: map[domain.ResultKind]bool{domain.ResultKindAlbum: true}}
+	query := &core.SearchQuery{Raw: "probe song", Kinds: map[core.ResultKind]bool{core.ResultKindAlbum: true}}
 
 	_, statuses := disc.RankingOnlySearch().InspectSearchWithStatuses(t.Context(), query)
 	var asked []string
@@ -931,12 +931,12 @@ func TestNew_RefusesRateLimitsThatAreNotComplete(t *testing.T) {
 	}
 }
 
-func mergeWithModel(groups [][]domain.SearchResult) []service.Entity {
-	return service.Merge(groups, memory.SyntheticMatcher())
+func mergeWithModel(groups [][]core.SearchResult) []shell.Entity {
+	return shell.Merge(groups, memory.SyntheticMatcher())
 }
 
-func merged(groups ...[]domain.SearchResult) []domain.SearchResult {
-	var out []domain.SearchResult
+func merged(groups ...[]core.SearchResult) []core.SearchResult {
+	var out []core.SearchResult
 	for _, entity := range mergeWithModel(groups) {
 		out = append(out, entity.Result)
 	}
@@ -944,22 +944,22 @@ func merged(groups ...[]domain.SearchResult) []domain.SearchResult {
 }
 
 func TestMerge_AlbumsWithoutAUPCNeverMergeAtTheUPCTier(t *testing.T) {
-	queen := memory.AlbumResult(domain.ProviderDeezer, "1", "Greatest Hits", "Queen")
-	abba := memory.AlbumResult(domain.ProviderSpotify, "2", "Greatest Hits", "ABBA")
+	queen := memory.AlbumResult(core.ProviderDeezer, "1", "Greatest Hits", "Queen")
+	abba := memory.AlbumResult(core.ProviderSpotify, "2", "Greatest Hits", "ABBA")
 
-	if got := merged([]domain.SearchResult{queen}, []domain.SearchResult{abba}); len(got) != 2 {
+	if got := merged([]core.SearchResult{queen}, []core.SearchResult{abba}); len(got) != 2 {
 		t.Fatalf("got %d albums, want Queen's and ABBA's kept apart when neither has a UPC", len(got))
 	}
 }
 
 func TestMerge_ASecondSameNameArtistFromOneProviderJoinsNoOtherCard(t *testing.T) {
-	famous := memory.ArtistResult(domain.ProviderDeezer, "1", "Che")
+	famous := memory.ArtistResult(core.ProviderDeezer, "1", "Che")
 	famous.FanCount = 100
-	lesser := memory.ArtistResult(domain.ProviderDeezer, "2", "Che")
+	lesser := memory.ArtistResult(core.ProviderDeezer, "2", "Che")
 	lesser.FanCount = 50
-	spotify := memory.ArtistResult(domain.ProviderSpotify, "s1", "Che")
+	spotify := memory.ArtistResult(core.ProviderSpotify, "s1", "Che")
 
-	got := merged([]domain.SearchResult{famous, lesser}, []domain.SearchResult{spotify})
+	got := merged([]core.SearchResult{famous, lesser}, []core.SearchResult{spotify})
 
 	if len(got) != 2 || len(got[0].Sources) != 2 || len(got[1].Sources) != 1 {
 		t.Fatalf("got %+v, want the famous Che joined by Spotify and the lesser Che alone", got)
@@ -970,12 +970,12 @@ func TestMerge_ASecondSameNameArtistFromOneProviderJoinsNoOtherCard(t *testing.T
 }
 
 func TestMerge_OfTwoSameNameArtistsWithEqualFansTheFirstListedWins(t *testing.T) {
-	first := memory.ArtistResult(domain.ProviderDeezer, "1", "Che")
-	second := memory.ArtistResult(domain.ProviderDeezer, "2", "Che")
+	first := memory.ArtistResult(core.ProviderDeezer, "1", "Che")
+	second := memory.ArtistResult(core.ProviderDeezer, "2", "Che")
 	first.FanCount, second.FanCount = 50, 50
-	spotify := memory.ArtistResult(domain.ProviderSpotify, "s1", "Che")
+	spotify := memory.ArtistResult(core.ProviderSpotify, "s1", "Che")
 
-	got := merged([]domain.SearchResult{first, second}, []domain.SearchResult{spotify})
+	got := merged([]core.SearchResult{first, second}, []core.SearchResult{spotify})
 
 	if len(got) != 2 || len(got[0].Sources) != 2 || len(got[1].Sources) != 1 {
 		t.Fatalf("got %+v, want the first Che joined by Spotify and the second Che alone", got)
@@ -986,14 +986,14 @@ func TestMerge_OfTwoSameNameArtistsWithEqualFansTheFirstListedWins(t *testing.T)
 }
 
 func TestMerge_ATitleWithNoLettersFoldsByTheModelAndCarriesTheOtherSidesISRC(t *testing.T) {
-	complete := memory.TrackResult(domain.ProviderDeezer, "1", "÷", "Ed Sheeran")
+	complete := memory.TrackResult(core.ProviderDeezer, "1", "÷", "Ed Sheeran")
 	complete.Album, complete.ImageURL = "÷", "https://x/art.jpg"
 	memory.WithDuration(200)(&complete)
-	coded := memory.TrackResult(domain.ProviderSpotify, "2", "÷", "Ed Sheeran")
+	coded := memory.TrackResult(core.ProviderSpotify, "2", "÷", "Ed Sheeran")
 	coded.ISRC = "GBAHS1700001"
 	memory.WithDuration(200)(&coded)
 
-	got := merged([]domain.SearchResult{complete}, []domain.SearchResult{coded})
+	got := merged([]core.SearchResult{complete}, []core.SearchResult{coded})
 
 	if len(got) != 1 {
 		t.Fatalf("got %d results, want the two takes merged into one track", len(got))

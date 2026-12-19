@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/platform/auth/internal/adapters/handler"
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"errors"
@@ -11,10 +11,10 @@ import (
 	"testing"
 )
 
-var everyRejectReason = []domain.TokenRejectReason{
-	domain.ReasonMissing, domain.ReasonMalformed, domain.ReasonSignatureInvalid, domain.ReasonExpired,
-	domain.ReasonClaimMissingEXP, domain.ReasonClaimInvalidISS, domain.ReasonClaimInvalidAUD,
-	domain.ReasonClaimInvalidSUB, domain.ReasonClaimInvalidIAT, domain.ReasonRevoked, "a reason added later",
+var everyRejectReason = []core.TokenRejectReason{
+	core.ReasonMissing, core.ReasonMalformed, core.ReasonSignatureInvalid, core.ReasonExpired,
+	core.ReasonClaimMissingEXP, core.ReasonClaimInvalidISS, core.ReasonClaimInvalidAUD,
+	core.ReasonClaimInvalidSUB, core.ReasonClaimInvalidIAT, core.ReasonRevoked, "a reason added later",
 }
 
 func TestErrorCodes_NameEveryCodeTheMiddlewareCanAnswer(t *testing.T) {
@@ -24,7 +24,7 @@ func TestErrorCodes_NameEveryCodeTheMiddlewareCanAnswer(t *testing.T) {
 	}
 	next, _ := noopHandler()
 	for i, reason := range everyRejectReason {
-		mw := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reason}), clock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+		mw := handler.MustMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reason}), clock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 		rec := serveBearer(t, mw, fmt.Sprintf("203.0.113.%d:1", i+10), "token")
 

@@ -4,9 +4,9 @@ import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
@@ -47,7 +47,7 @@ func asBearer(next http.Handler) http.Handler {
 
 type trackDeps struct {
 	scheduler *memory.Scheduler
-	backfill  *service.FillFeaturedArtistsService
+	backfill  *shell.FillFeaturedArtistsService
 	facts     *memory.TrackFacts
 }
 
@@ -65,11 +65,11 @@ func (d trackDeps) addScheduler() ports.AcquisitionScheduler {
 	return d.scheduler
 }
 
-func (d trackDeps) backfillFor(repo *memory.TrackRepo) *service.FillFeaturedArtistsService {
+func (d trackDeps) backfillFor(repo *memory.TrackRepo) *shell.FillFeaturedArtistsService {
 	if d.backfill != nil {
 		return d.backfill
 	}
-	return service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})
+	return shell.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, shell.BackfillSettings{})
 }
 
 func newRouter() chi.Router {
@@ -90,12 +90,12 @@ func trackRoutesWith(repo *memory.TrackRepo, deps trackDeps) chi.Router {
 
 func mountTracks(router chi.Router, repo *memory.TrackRepo, deps trackDeps, now func() time.Time) {
 	tracks := handler.MustNewTrackHandler(
-		service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), deps.addScheduler(), clock.Now, ids.Real),
-		service.NewListTracksService(repo),
-		service.NewGetTrackStatusService(repo, deps.factsReader()),
-		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
-		service.NewSetTrackNumberService(repo),
-		handler.NewFeaturedArtistHandler(deps.backfillFor(repo), service.NewListFeaturingService(repo)), now)
+		shell.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), deps.addScheduler(), clock.Now, ids.Real),
+		shell.NewListTracksService(repo),
+		shell.NewGetTrackStatusService(repo, deps.factsReader()),
+		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
+		shell.NewSetTrackNumberService(repo),
+		handler.NewFeaturedArtistHandler(deps.backfillFor(repo), shell.NewListFeaturingService(repo)), now)
 	router.Route("/tracks", func(r chi.Router) { r.Mount("/", tracks.Routes()) })
 }
 
@@ -107,8 +107,8 @@ func playlistRoutes(playlists *memory.PlaylistRepo, tracks *memory.TrackRepo) ch
 
 func mountPlaylists(router chi.Router, playlists *memory.PlaylistRepo, tracks *memory.TrackRepo, now func() time.Time) {
 	h := handler.MustNewPlaylistHandler(
-		service.MustNewPlaylistLifecycleService(playlists, events.NoopPublisher(), clock.Now, ids.Real),
-		service.MustNewPlaylistMembershipService(playlists, tracks, events.NoopPublisher(), clock.Now), now)
+		shell.MustNewPlaylistLifecycleService(playlists, events.NoopPublisher(), clock.Now, ids.Real),
+		shell.MustNewPlaylistMembershipService(playlists, tracks, events.NoopPublisher(), clock.Now), now)
 	router.Mount("/playlists", h.Routes())
 }
 
@@ -269,17 +269,17 @@ func (rig *writeRig) createPlaylist(t *testing.T, user ids.UserId, name string) 
 	return rig.post(t, user, "/playlists/", map[string]string{"name": name})
 }
 
-func (rig *writeRig) addTrackToPlaylist(t *testing.T, user ids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) *httptest.ResponseRecorder {
+func (rig *writeRig) addTrackToPlaylist(t *testing.T, user ids.UserId, playlistId core.PlaylistId, trackId core.TrackId) *httptest.ResponseRecorder {
 	t.Helper()
 	return rig.post(t, user, "/playlists/"+playlistId.String()+"/tracks", map[string]string{"track_id": trackId.String()})
 }
 
-func (rig *writeRig) addTracksToPlaylist(t *testing.T, user ids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) *httptest.ResponseRecorder {
+func (rig *writeRig) addTracksToPlaylist(t *testing.T, user ids.UserId, playlistId core.PlaylistId, trackId core.TrackId) *httptest.ResponseRecorder {
 	t.Helper()
 	return rig.post(t, user, "/playlists/"+playlistId.String()+"/tracks/batch", map[string][]string{"track_ids": {trackId.String()}})
 }
 
-func (rig *writeRig) seedPlaylistAndTrack(t *testing.T, user ids.UserId) (domain.PlaylistId, domain.TrackId) {
+func (rig *writeRig) seedPlaylistAndTrack(t *testing.T, user ids.UserId) (core.PlaylistId, core.TrackId) {
 	t.Helper()
 	playlist := librarytest.SeedPlaylist(t, rig.playlists, user, "Seeded")
 	track := librarytest.SeedTrack(t, rig.tracks, user, "Seeded Track", "Artist", "Album")
@@ -289,14 +289,14 @@ func (rig *writeRig) seedPlaylistAndTrack(t *testing.T, user ids.UserId) (domain
 func postgresTrackRoutes(pool *pgxpool.Pool) chi.Router {
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	tracks := handler.MustNewTrackHandler(
-		service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
-		service.NewListTracksService(repo),
-		service.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
-		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
-		service.NewSetTrackNumberService(repo),
+		shell.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
+		shell.NewListTracksService(repo),
+		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
+		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
+		shell.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(
-			service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{}),
-			service.NewListFeaturingService(repo),
+			shell.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, shell.BackfillSettings{}),
+			shell.NewListFeaturingService(repo),
 		), clock.Now)
 	router := newRouter()
 	router.Route("/tracks", func(r chi.Router) { r.Mount("/", tracks.Routes()) })
@@ -332,41 +332,41 @@ type failingTrackRepo struct {
 	err error
 }
 
-func (r *failingTrackRepo) Add(context.Context, *domain.Track) (*domain.Track, bool, error) {
+func (r *failingTrackRepo) Add(context.Context, *core.Track) (*core.Track, bool, error) {
 	return nil, false, r.err
 }
 
-func (r *failingTrackRepo) ListFilteredForUser(context.Context, ids.UserId, domain.LibraryQuery) ([]*domain.Track, int, error) {
+func (r *failingTrackRepo) ListFilteredForUser(context.Context, ids.UserId, core.LibraryQuery) ([]*core.Track, int, error) {
 	return nil, 0, r.err
 }
 
-func (r *failingTrackRepo) ListByIDs(context.Context, ids.UserId, []domain.TrackId) ([]*domain.Track, error) {
+func (r *failingTrackRepo) ListByIDs(context.Context, ids.UserId, []core.TrackId) ([]*core.Track, error) {
 	return nil, r.err
 }
 
-func (r *failingTrackRepo) GetByID(context.Context, domain.TrackId, ids.UserId) (*domain.Track, error) {
+func (r *failingTrackRepo) GetByID(context.Context, core.TrackId, ids.UserId) (*core.Track, error) {
 	return nil, r.err
 }
 
-func (r *failingTrackRepo) Delete(context.Context, domain.TrackId, ids.UserId) (bool, *string, error) {
+func (r *failingTrackRepo) Delete(context.Context, core.TrackId, ids.UserId) (bool, *string, error) {
 	return false, nil, r.err
 }
 
 func failingRepoRoutes(err error) chi.Router {
 	repo := &failingTrackRepo{TrackRepo: memory.NewTrackRepo(), err: err}
 	tracks := handler.MustNewTrackHandler(
-		service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
-		service.NewListTracksService(repo),
-		service.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
-		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
-		service.NewSetTrackNumberService(repo),
+		shell.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
+		shell.NewListTracksService(repo),
+		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
+		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
+		shell.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(
-			service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{}),
-			service.NewListFeaturingService(repo),
+			shell.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, shell.BackfillSettings{}),
+			shell.NewListFeaturingService(repo),
 		), clock.Now)
 	router := newRouter()
 	router.Route("/tracks", func(r chi.Router) { r.Mount("/", tracks.Routes()) })
 	signer := &countingAudioStore{AudioStore: memory.NewAudioStore()}
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
+	handler.MustNewAudioURLHandler(shell.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 	return router
 }

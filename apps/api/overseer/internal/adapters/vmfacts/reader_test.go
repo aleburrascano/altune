@@ -2,7 +2,7 @@ package vmfacts_test
 
 import (
 	"altune/api/overseer/internal/adapters/vmfacts"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"context"
 	"errors"
 	"os"
@@ -36,7 +36,7 @@ func TestReader_ReadsEveryFactAndLimit(t *testing.T) {
 		t.Fatalf("ReadVMStorageFacts: %v", err)
 	}
 
-	want := domain.VMStorageFacts{
+	want := core.VMStorageFacts{
 		CheckedAt:       time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC),
 		DiskFreeBytes:   21474836480,
 		DiskKnown:       true,
@@ -44,7 +44,7 @@ func TestReader_ReadsEveryFactAndLimit(t *testing.T) {
 		BaseBackupKnown: true,
 		DumpAt:          time.Date(2026, 12, 3, 2, 30, 0, 0, time.UTC),
 		DumpKnown:       true,
-		Limits: domain.VMStorageLimits{
+		Limits: core.VMStorageLimits{
 			DiskMinFreeBytes: 3221225472,
 			BaseBackupMaxAge: 192 * time.Hour,
 			DumpMaxAge:       26 * time.Hour,
@@ -97,7 +97,7 @@ func TestReader_RefusesAFileItCannotTrust(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(t.Context())
 
-			if !domain.IsSourceDown(err) {
+			if !core.IsSourceDown(err) {
 				t.Errorf("err = %v, want a source-down error", err)
 			}
 		})
@@ -107,7 +107,7 @@ func TestReader_RefusesAFileItCannotTrust(t *testing.T) {
 func TestReader_AMissingFileIsSourceDown(t *testing.T) {
 	_, err := vmfacts.NewReader(filepath.Join(t.TempDir(), "absent.json")).ReadVMStorageFacts(t.Context())
 
-	if !domain.IsSourceDown(err) || !errors.Is(err, os.ErrNotExist) {
+	if !core.IsSourceDown(err) || !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("err = %v, want source-down wrapping not-exist", err)
 	}
 }
@@ -115,7 +115,7 @@ func TestReader_AMissingFileIsSourceDown(t *testing.T) {
 func TestReader_ADirectoryInPlaceOfTheFileIsSourceDown(t *testing.T) {
 	_, err := vmfacts.NewReader(t.TempDir()).ReadVMStorageFacts(t.Context())
 
-	if !domain.IsSourceDown(err) {
+	if !core.IsSourceDown(err) {
 		t.Errorf("err = %v, want a source-down error", err)
 	}
 }
@@ -125,7 +125,7 @@ func TestReader_AnOversizedFileIsRefused(t *testing.T) {
 
 	_, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(t.Context())
 
-	if !domain.IsSourceDown(err) {
+	if !core.IsSourceDown(err) {
 		t.Errorf("err = %v, want a source-down error", err)
 	}
 }
@@ -136,7 +136,7 @@ func TestReader_ACancelledContextIsNotSourceDown(t *testing.T) {
 
 	_, err := vmfacts.NewReader(writeFacts(t, fullFacts)).ReadVMStorageFacts(ctx)
 
-	if !errors.Is(err, context.Canceled) || domain.IsSourceDown(err) {
+	if !errors.Is(err, context.Canceled) || core.IsSourceDown(err) {
 		t.Errorf("err = %v, want context.Canceled and not source-down", err)
 	}
 }

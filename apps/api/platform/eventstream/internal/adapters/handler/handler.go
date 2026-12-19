@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/eventstream/internal/domain"
+	"altune/api/platform/eventstream/internal/core"
 	"altune/api/platform/eventstream/internal/ports"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/clock"
@@ -29,7 +29,7 @@ type EventStreamHandler struct {
 	bus          ports.EventSubscriber
 	heartbeat    time.Duration
 	writeTimeout time.Duration
-	limiter      *domain.Limiter
+	limiter      *core.Limiter
 	shutdown     <-chan struct{}
 }
 
@@ -65,7 +65,7 @@ func NewEventStreamHandler(cfg Config) *EventStreamHandler {
 		bus:          cfg.Bus,
 		heartbeat:    cfg.Heartbeat,
 		writeTimeout: cfg.WriteTimeout,
-		limiter:      domain.NewLimiter(defaultMaxConnsPerUser, cfg.MaxConnsTotal),
+		limiter:      core.NewLimiter(defaultMaxConnsPerUser, cfg.MaxConnsTotal),
 		shutdown:     cfg.Shutdown,
 	}
 }

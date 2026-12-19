@@ -3,7 +3,7 @@ package memory_test
 import (
 	"altune/api/playback/internal/adapters/memory"
 	"altune/api/playback/internal/contracttest"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"testing"
@@ -29,7 +29,7 @@ func TestDeletedIdentityRepo_KeepsTheListerContract(t *testing.T) {
 		identities := memory.NewDeletedIdentityRepo(queues)
 		return contracttest.DeletedUserDataSubject{
 			Lister:     identities,
-			StoreQueue: func(_ *testing.T, owner ids.UserId) { queues.Seed(domain.EmptyQueueState(owner, clock.Now())) },
+			StoreQueue: func(_ *testing.T, owner ids.UserId) { queues.Seed(core.EmptyQueueState(owner, clock.Now())) },
 			Register:   func(_ *testing.T, owner ids.UserId) { identities.Register(owner) },
 		}
 	})

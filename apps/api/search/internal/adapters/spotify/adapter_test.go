@@ -3,7 +3,7 @@ package spotify_test
 import (
 	"altune/api/search/internal/adapters/spotify"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"net/http"
@@ -75,7 +75,7 @@ func TestSpotifyAdapter_MarksEveryReadOnlyPostRetrySafe(t *testing.T) {
 	if _, err := a.Search(t.Context(), "Blinding Lights", contracttest.AllKinds()); err != nil {
 		t.Fatalf("Search: %v", err)
 	}
-	_, _ = a.GetArtistTopTracks(t.Context(), domain.ProviderSpotify, "artist-1")
+	_, _ = a.GetArtistTopTracks(t.Context(), core.ProviderSpotify, "artist-1")
 
 	marks.RequireEveryPostMarkedRetrySafe(t, 3)
 }
@@ -102,12 +102,12 @@ func TestSpotifyAdapter_Search_mapsAllKinds(t *testing.T) {
 		t.Fatalf("results = %d, want 3 (track+album+artist)", len(results))
 	}
 
-	byKind := map[domain.ResultKind]domain.SearchResult{}
+	byKind := map[core.ResultKind]core.SearchResult{}
 	for _, r := range results {
 		byKind[r.Kind] = r
 	}
 
-	track := byKind[domain.ResultKindTrack]
+	track := byKind[core.ResultKindTrack]
 	if track.Title != "Blinding Lights" || track.Subtitle != "The Weeknd" {
 		t.Errorf("track = %+v", track)
 	}
@@ -127,9 +127,9 @@ func TestSpotifyAdapter_Search_mapsAllKinds(t *testing.T) {
 	assertSpotifyAlbumAndArtist(t, byKind)
 }
 
-func assertSpotifyAlbumAndArtist(t *testing.T, byKind map[domain.ResultKind]domain.SearchResult) {
+func assertSpotifyAlbumAndArtist(t *testing.T, byKind map[core.ResultKind]core.SearchResult) {
 	t.Helper()
-	album := byKind[domain.ResultKindAlbum]
+	album := byKind[core.ResultKindAlbum]
 	if len(album.Sources) != 1 || album.Sources[0].ExternalID != "4yP0hdKOZPNshxUOjY0cZj" {
 		t.Errorf("album source = %+v", album.Sources)
 	}
@@ -143,7 +143,7 @@ func assertSpotifyAlbumAndArtist(t *testing.T, byKind map[domain.ResultKind]doma
 		t.Errorf("album RecordType = %v, want %q (type lowercased)", album.RecordType, "album")
 	}
 
-	artist := byKind[domain.ResultKindArtist]
+	artist := byKind[core.ResultKindArtist]
 	if artist.Title != "The Weeknd" {
 		t.Errorf("artist.Title = %q", artist.Title)
 	}
@@ -233,19 +233,19 @@ func TestSpotifyAdapter_Search_filtersByRequestedKinds(t *testing.T) {
 	defer srv.Close()
 
 	a := newTestSpotifyAdapter(t, srv)
-	results, err := a.Search(t.Context(), "x", map[domain.ResultKind]bool{domain.ResultKindArtist: true})
+	results, err := a.Search(t.Context(), "x", map[core.ResultKind]bool{core.ResultKindArtist: true})
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
-	if len(results) != 1 || results[0].Kind != domain.ResultKindArtist {
+	if len(results) != 1 || results[0].Kind != core.ResultKindArtist {
 		t.Errorf("results = %+v, want exactly one artist", results)
 	}
 }
 
 func TestSpotifyAdapter_Name(t *testing.T) {
 	a := spotify.NewSpotifyAdapter((&http.Client{}), clock.Now)
-	if got := a.Name(); got != domain.ProviderSpotify {
-		t.Errorf("Name() = %v, want %v", got, domain.ProviderSpotify)
+	if got := a.Name(); got != core.ProviderSpotify {
+		t.Errorf("Name() = %v, want %v", got, core.ProviderSpotify)
 	}
 }
 
@@ -307,7 +307,7 @@ func TestSpotifyContentLive_E2E(t *testing.T) {
 	ctx := t.Context()
 	const weeknd = "1Xyo4u8uXC1ZmMpatF05PJ"
 
-	albums, err := a.GetArtistAlbums(ctx, domain.ProviderSpotify, weeknd)
+	albums, err := a.GetArtistAlbums(ctx, core.ProviderSpotify, weeknd)
 	if err != nil {
 		t.Fatalf("GetArtistAlbums error = %v", err)
 	}
@@ -318,7 +318,7 @@ func TestSpotifyContentLive_E2E(t *testing.T) {
 		len(albums), albums[0].Title, albums[0].ReleaseDate, albums[0].TrackCount,
 		albums[0].RecordType, albums[0].ImageURL != "", albums[0].Sources[0].URL)
 
-	tracks, err := a.GetArtistTopTracks(ctx, domain.ProviderSpotify, weeknd)
+	tracks, err := a.GetArtistTopTracks(ctx, core.ProviderSpotify, weeknd)
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks error = %v", err)
 	}
@@ -347,7 +347,7 @@ func TestSpotifyAdapter_Search_marksSpotifysTopResult(t *testing.T) {
 
 	for _, r := range results {
 		picked := r.Extras.TopPick
-		if want := r.Kind == domain.ResultKindArtist; picked != want {
+		if want := r.Kind == core.ResultKindArtist; picked != want {
 			t.Errorf("%s %q top pick = %v, want %v (only Spotify's first top result)", r.Kind, r.Title, picked, want)
 		}
 	}
@@ -387,7 +387,7 @@ func TestSpotifyAdapter_Search_skipsTopResultsWeDoNotSearch(t *testing.T) {
 	}
 
 	for _, r := range results {
-		if picked := r.Extras.TopPick; picked != (r.Kind == domain.ResultKindArtist) {
+		if picked := r.Extras.TopPick; picked != (r.Kind == core.ResultKindArtist) {
 			t.Errorf("%s %q top pick = %v, want only the artist after the podcast", r.Kind, r.Title, picked)
 		}
 	}
@@ -410,7 +410,7 @@ func TestSpotifyAdapter_Search_skipsTopResultsMissingFromTheResults(t *testing.T
 	}
 
 	for _, r := range results {
-		if picked := r.Extras.TopPick; picked != (r.Kind == domain.ResultKindArtist) {
+		if picked := r.Extras.TopPick; picked != (r.Kind == core.ResultKindArtist) {
 			t.Errorf("%s %q top pick = %v, want only the artist after the missing track", r.Kind, r.Title, picked)
 		}
 	}
@@ -424,7 +424,7 @@ func TestAlbumTracksLive_E2E(t *testing.T) {
 	client := &http.Client{Timeout: 15 * time.Second}
 
 	sp := spotify.NewSpotifyAdapter(client, clock.Now)
-	spTracks, err := sp.GetAlbumTracks(ctx, domain.ProviderSpotify, "6HBXwJApSdQ7qjr4Komyst")
+	spTracks, err := sp.GetAlbumTracks(ctx, core.ProviderSpotify, "6HBXwJApSdQ7qjr4Komyst")
 	if err != nil {
 		t.Fatalf("spotify GetAlbumTracks: %v", err)
 	}

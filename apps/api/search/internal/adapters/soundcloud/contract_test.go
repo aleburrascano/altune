@@ -3,7 +3,7 @@ package soundcloud_test
 import (
 	"altune/api/search/internal/adapters/soundcloud"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -25,11 +25,11 @@ func TestProviderContracts(t *testing.T) {
 		{
 			Name:   "soundcloud track",
 			Golden: "contract_soundcloud_track.json",
-			Search: func(t *testing.T, srv *httptest.Server) ([]domain.SearchResult, error) {
+			Search: func(t *testing.T, srv *httptest.Server) ([]core.SearchResult, error) {
 				a := newTestSoundCloudAPI(t, proxyTo(t, srv), nil)
 				return a.Search(t.Context(), "goosebumps", contracttest.TrackKinds())
 			},
-			Required: func(t *testing.T, r domain.SearchResult) {
+			Required: func(t *testing.T, r core.SearchResult) {
 				if r.ISRC == "" {
 					t.Error("ISRC empty (publisher_metadata) — merge's identifier tier consumes it")
 				}
@@ -43,7 +43,7 @@ func TestProviderContracts(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.Provider
+		got  core.Provider
 		want string
 	}{
 		{(&soundcloud.SoundCloudAPIAdapter{}).ArtworkSource(), "soundcloud"},

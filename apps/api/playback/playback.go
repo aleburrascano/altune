@@ -3,7 +3,7 @@ package playback
 import (
 	"altune/api/playback/internal/adapters/handler"
 	playbacktelemetry "altune/api/playback/internal/adapters/telemetry"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/wiring"
 	"fmt"
@@ -19,8 +19,8 @@ type (
 )
 
 var (
-	ErrTrackSourceUnavailable  = domain.ErrTrackSourceUnavailable
-	ErrNowPlayingTrackNotFound = domain.ErrNowPlayingTrackNotFound
+	ErrTrackSourceUnavailable  = core.ErrTrackSourceUnavailable
+	ErrNowPlayingTrackNotFound = core.ErrNowPlayingTrackNotFound
 	ReadSnapshot               = playbacktelemetry.ReadSnapshot
 )
 

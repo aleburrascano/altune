@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -43,9 +43,9 @@ type rejectionBatchKey struct {
 	sourceKey string
 }
 
-func dedupeLastWins(recs []domain.CandidateRejectionRecord) []domain.CandidateRejectionRecord {
+func dedupeLastWins(recs []core.CandidateRejectionRecord) []core.CandidateRejectionRecord {
 	order := make([]rejectionBatchKey, 0, len(recs))
-	byKey := make(map[rejectionBatchKey]domain.CandidateRejectionRecord, len(recs))
+	byKey := make(map[rejectionBatchKey]core.CandidateRejectionRecord, len(recs))
 	for _, r := range recs {
 		key := rejectionBatchKey{trackID: r.TrackID, sourceKey: r.SourceKey}
 		if _, seen := byKey[key]; !seen {
@@ -53,7 +53,7 @@ func dedupeLastWins(recs []domain.CandidateRejectionRecord) []domain.CandidateRe
 		}
 		byKey[key] = r
 	}
-	deduped := make([]domain.CandidateRejectionRecord, len(order))
+	deduped := make([]core.CandidateRejectionRecord, len(order))
 	for i, key := range order {
 		deduped[i] = byKey[key]
 	}
@@ -70,7 +70,7 @@ type rejectionColumns struct {
 	trackUUIDs      []uuid.UUID
 }
 
-func columnsOf(recs []domain.CandidateRejectionRecord) rejectionColumns {
+func columnsOf(recs []core.CandidateRejectionRecord) rejectionColumns {
 	cols := rejectionColumns{
 		trackIDs:        make([]string, len(recs)),
 		sourceKeys:      make([]string, len(recs)),
@@ -92,7 +92,7 @@ func columnsOf(recs []domain.CandidateRejectionRecord) rejectionColumns {
 	return cols
 }
 
-func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.CandidateRejectionRecord) error {
+func (s *PostgresRejectionStore) Record(ctx context.Context, recs []core.CandidateRejectionRecord) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -114,24 +114,24 @@ SELECT source_key, expected_seconds, reference_mbid FROM download_rejections
 WHERE (track_uuid = $1 OR (track_uuid IS NULL AND track_id = $1::uuid::text)) AND rejected_at >= $2
 ORDER BY source_key`
 
-func scanActiveRejection(row pgx.CollectableRow) (domain.PriorRejection, error) {
+func scanActiveRejection(row pgx.CollectableRow) (core.PriorRejection, error) {
 	var key string
 	var expectedSeconds *float64
 	var referenceMBID *string
 	if err := row.Scan(&key, &expectedSeconds, &referenceMBID); err != nil {
-		return domain.PriorRejection{}, fmt.Errorf("scan prior rejection: %w", err)
+		return core.PriorRejection{}, fmt.Errorf("scan prior rejection: %w", err)
 	}
-	return domain.PriorRejection{SourceKey: key, Basis: recordedBasis(expectedSeconds, referenceMBID)}, nil
+	return core.PriorRejection{SourceKey: key, Basis: recordedBasis(expectedSeconds, referenceMBID)}, nil
 }
 
-func recordedBasis(expectedSeconds *float64, referenceMBID *string) *domain.RejectionBasis {
+func recordedBasis(expectedSeconds *float64, referenceMBID *string) *core.RejectionBasis {
 	if expectedSeconds == nil || referenceMBID == nil {
 		return nil
 	}
-	return &domain.RejectionBasis{ExpectedSeconds: *expectedSeconds, ReferenceMBID: domain.MBID(*referenceMBID)}
+	return &core.RejectionBasis{ExpectedSeconds: *expectedSeconds, ReferenceMBID: core.MBID(*referenceMBID)}
 }
 
-func (s *PostgresRejectionStore) Active(ctx context.Context, trackID ids.TrackId, since time.Time) ([]domain.PriorRejection, error) {
+func (s *PostgresRejectionStore) Active(ctx context.Context, trackID ids.TrackId, since time.Time) ([]core.PriorRejection, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 

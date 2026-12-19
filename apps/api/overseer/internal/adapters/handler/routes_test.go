@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/api/overseer/internal/adapters/goapi"
 	"altune/api/overseer/internal/adapters/history"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/timingtest"
 	"bufio"
@@ -23,9 +23,9 @@ import (
 )
 
 func TestBucketsAPIReturnsSortedSnapshots(t *testing.T) {
-	reg := domain.NewRegistry()
-	reg.Register(stubBucket{id: "usage", state: domain.StateLive})
-	reg.Register(stubBucket{id: "liveactivity", state: domain.StateLive})
+	reg := core.NewRegistry()
+	reg.Register(stubBucket{id: "usage", state: core.StateLive})
+	reg.Register(stubBucket{id: "liveactivity", state: core.StateLive})
 	srv := newServer(reg)
 
 	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
@@ -48,13 +48,13 @@ func TestBucketsAPIReturnsSortedSnapshots(t *testing.T) {
 }
 
 func TestSourceDownBucketStillServedAndShellUp(t *testing.T) {
-	reg := fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "reliability", state: domain.StateSourceDown}}}
+	reg := fixedRegistry{buckets: []core.Bucket{stubBucket{id: "reliability", state: core.StateSourceDown}}}
 	srv := newServer(reg)
 
 	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
 	var resp stateBucketsBody
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if len(resp.Buckets) != 1 || domain.State(resp.Buckets[0].State) != domain.StateSourceDown {
+	if len(resp.Buckets) != 1 || core.State(resp.Buckets[0].State) != core.StateSourceDown {
 		t.Fatalf("want a single source_down snapshot, got %+v", resp.Buckets)
 	}
 	if h := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)); h.Code != http.StatusOK {
@@ -66,7 +66,7 @@ func TestSourceDownBucketStillServedAndShellUp(t *testing.T) {
 }
 
 func TestPanickingBucketContained(t *testing.T) {
-	reg := fixedRegistry{buckets: []domain.Bucket{panicBucket{}, stubBucket{id: "ok", state: domain.StateLive}}}
+	reg := fixedRegistry{buckets: []core.Bucket{panicBucket{}, stubBucket{id: "ok", state: core.StateLive}}}
 	srv := newServer(reg)
 
 	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
@@ -81,16 +81,16 @@ func TestPanickingBucketContained(t *testing.T) {
 	for _, s := range resp.Buckets {
 		byID[s.ID] = s
 	}
-	if domain.State(byID["boom"].State) != domain.StateSourceDown {
+	if core.State(byID["boom"].State) != core.StateSourceDown {
 		t.Errorf("panicking bucket state = %q, want source_down (contained)", byID["boom"].State)
 	}
-	if domain.State(byID["ok"].State) != domain.StateLive {
+	if core.State(byID["ok"].State) != core.StateLive {
 		t.Errorf("healthy sibling state = %q, want live", byID["ok"].State)
 	}
 }
 
 func TestStreamIsGuarded(t *testing.T) {
-	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
+	srv := newServer(fixedRegistry{buckets: []core.Bucket{stubBucket{id: "a", state: core.StateLive}}})
 
 	if rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)); rec.Code != http.StatusUnauthorized {
 		t.Errorf("unauth /api/stream = %d, want 401", rec.Code)
@@ -114,7 +114,7 @@ func (f *flushSignal) Flush() {
 }
 
 func TestStreamEmitsFrames(t *testing.T) {
-	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "liveactivity", state: domain.StateLive}}})
+	srv := newServer(fixedRegistry{buckets: []core.Bucket{stubBucket{id: "liveactivity", state: core.StateLive}}})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)).WithContext(ctx)
@@ -201,7 +201,7 @@ func TestOnlyGetRoutes(t *testing.T) {
 
 func TestHealthIsNon200WhenTheCollectLoopStalled(t *testing.T) {
 	lastCycle := time.Date(2026, 9, 18, 10, 0, 0, 0, time.UTC)
-	srv := newServer(fixedRegistry{}, fixedCollectStatus(domain.CollectStatus{
+	srv := newServer(fixedRegistry{}, fixedCollectStatus(core.CollectStatus{
 		Healthy:   false,
 		LastCycle: lastCycle,
 		OK:        2,
@@ -231,7 +231,7 @@ func TestHealthIsNon200WhenTheCollectLoopStalled(t *testing.T) {
 }
 
 func TestHealthStaysOKWhenEveryBucketFailedButTheLoopRan(t *testing.T) {
-	srv := newServer(fixedRegistry{}, fixedCollectStatus(domain.CollectStatus{
+	srv := newServer(fixedRegistry{}, fixedCollectStatus(core.CollectStatus{
 		Healthy:   true,
 		LastCycle: clock.Now(),
 		OK:        0,
@@ -293,7 +293,7 @@ func TestMissingOrInvalidTokenUnauthorized(t *testing.T) {
 }
 
 func TestNoRouteSetsCookie(t *testing.T) {
-	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
+	srv := newServer(fixedRegistry{buckets: []core.Bucket{stubBucket{id: "a", state: core.StateLive}}})
 	requests := []*http.Request{
 		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil),
 		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/config.json", nil),
@@ -319,7 +319,7 @@ func TestFailsClosedWithoutOwnerID(t *testing.T) {
 }
 
 func TestOwnerTokenPasses(t *testing.T) {
-	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
+	srv := newServer(fixedRegistry{buckets: []core.Bucket{stubBucket{id: "a", state: core.StateLive}}})
 	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil))
 	if rec := do(srv, req); rec.Code != http.StatusOK {
 		t.Fatalf("owner GET /api/buckets = %d, want 200", rec.Code)
@@ -327,7 +327,7 @@ func TestOwnerTokenPasses(t *testing.T) {
 }
 
 func TestOwnerAccessIsAudited(t *testing.T) {
-	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
+	srv := newServer(fixedRegistry{buckets: []core.Bucket{stubBucket{id: "a", state: core.StateLive}}})
 	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil))
 	buf := captureSlog(t)
 
@@ -354,7 +354,7 @@ func TestOwnerAccessIsAudited(t *testing.T) {
 }
 
 func TestAccessAuditCarriesNoTokenMaterial(t *testing.T) {
-	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
+	srv := newServer(fixedRegistry{buckets: []core.Bucket{stubBucket{id: "a", state: core.StateLive}}})
 	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets?token="+ownerToken, nil))
 	buf := captureSlog(t)
 
@@ -474,7 +474,7 @@ func TestOwnerHealthShowsAFailingCredentialWithoutItsSecrets(t *testing.T) {
 
 func TestOwnerHealthReportsTheLastCollectCycle(t *testing.T) {
 	lastCycle := time.Date(2026, 9, 18, 10, 0, 0, 0, time.FixedZone("CEST", 2*60*60))
-	srv := newServer(fixedRegistry{}, fixedCollectStatus(domain.CollectStatus{
+	srv := newServer(fixedRegistry{}, fixedCollectStatus(core.CollectStatus{
 		Healthy: true, LastCycle: lastCycle, OK: 6, Failed: 4,
 	}))
 
@@ -500,7 +500,7 @@ func TestPublicHealthStaysMinimalWithACredentialWired(t *testing.T) {
 	_, _ = tokens.Token(t.Context())
 	srv := newServer(fixedRegistry{},
 		withCredentialHealth(tokens.Health),
-		fixedCollectStatus(domain.CollectStatus{Healthy: true, LastCycle: clock.Now(), OK: 1, Failed: 2}))
+		fixedCollectStatus(core.CollectStatus{Healthy: true, LastCycle: clock.Now(), OK: 1, Failed: 2}))
 
 	rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 
@@ -524,7 +524,7 @@ func TestPublicHealthStaysMinimalWithACredentialWired(t *testing.T) {
 var dataRoutes = []string{"/api/buckets", "/api/buckets/reliability/series", "/api/stream"}
 
 type fakeSeries struct {
-	points  map[string][]domain.Point
+	points  map[string][]core.Point
 	names   []string
 	failure error
 	from    time.Time
@@ -533,13 +533,13 @@ type fakeSeries struct {
 
 func (f *fakeSeries) Names(context.Context, string) ([]string, error) { return f.names, f.failure }
 
-func (f *fakeSeries) Query(_ context.Context, _, series string, from, to time.Time) ([]domain.Point, error) {
+func (f *fakeSeries) Query(_ context.Context, _, series string, from, to time.Time) ([]core.Point, error) {
 	f.from, f.to = from, to
 	return f.points[series], nil
 }
 
 func reliabilityRegistry() fixedRegistry {
-	return fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "reliability", state: domain.StateLive}}}
+	return fixedRegistry{buckets: []core.Bucket{stubBucket{id: "reliability", state: core.StateLive}}}
 }
 
 type seriesBody struct {
@@ -592,7 +592,7 @@ func TestSeriesReturnsEveryNamedSeriesForTheWindow(t *testing.T) {
 	at := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	source := &fakeSeries{
 		names: []string{"latency_ms", "up"},
-		points: map[string][]domain.Point{
+		points: map[string][]core.Point{
 			"up":         {{At: at, Value: 1}},
 			"latency_ms": {{At: at, Value: 38.5}},
 		},
@@ -680,10 +680,10 @@ func TestSeriesReadFailureIsUnavailableAndLogged(t *testing.T) {
 
 type minuteSeries struct {
 	fakeSeries
-	minutes map[string][]domain.Minute
+	minutes map[string][]core.Minute
 }
 
-func (m *minuteSeries) Minutes(_ context.Context, _, series string, from, to time.Time) ([]domain.Minute, error) {
+func (m *minuteSeries) Minutes(_ context.Context, _, series string, from, to time.Time) ([]core.Minute, error) {
 	m.from, m.to = from, to
 	return m.minutes[series], nil
 }
@@ -715,9 +715,9 @@ func minuteFixture() *minuteSeries {
 	return &minuteSeries{
 		fakeSeries: fakeSeries{
 			names:  []string{"latency_ms"},
-			points: map[string][]domain.Point{"latency_ms": {{At: at, Value: 38.5}}},
+			points: map[string][]core.Point{"latency_ms": {{At: at, Value: 38.5}}},
 		},
-		minutes: map[string][]domain.Minute{"latency_ms": {{At: at, Min: 10, Max: 90, Avg: 40}}},
+		minutes: map[string][]core.Minute{"latency_ms": {{At: at, Min: 10, Max: 90, Avg: 40}}},
 	}
 }
 
@@ -752,7 +752,7 @@ func TestSevenDaySeriesFromTheHistoryStoreCarriesMinAndMax(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	minute := clock.Now().UTC().Add(-time.Hour).Truncate(time.Minute)
 	for i, value := range []float64{20, 60, 40} {
-		store.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: minute.Add(time.Duration(i) * 10 * time.Second), Value: value})
+		store.Record(t.Context(), "reliability", "latency_ms", core.Point{At: minute.Add(time.Duration(i) * 10 * time.Second), Value: value})
 	}
 	srv := newServer(reliabilityRegistry(), withSeries(store))
 
@@ -765,7 +765,7 @@ func TestSevenDaySeriesFromTheHistoryStoreCarriesMinAndMax(t *testing.T) {
 }
 
 type keyedStubBucket struct {
-	domain.Inert
+	core.Inert
 	stubBucket
 	key string
 }
@@ -776,7 +776,7 @@ type erroringSeries struct{}
 
 func (erroringSeries) Names(context.Context, string) ([]string, error) { return nil, nil }
 
-func (erroringSeries) Query(context.Context, string, string, time.Time, time.Time) ([]domain.Point, error) {
+func (erroringSeries) Query(context.Context, string, string, time.Time, time.Time) ([]core.Point, error) {
 	return nil, context.DeadlineExceeded
 }
 
@@ -805,13 +805,13 @@ func getBuckets(t *testing.T, srv http.Handler) (*httptest.ResponseRecorder, buc
 
 func TestBucketsSparkHoldsAtMostThirtyPointsFromTheTail(t *testing.T) {
 	at := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
-	points := make([]domain.Point, 0, 40)
+	points := make([]core.Point, 0, 40)
 	for i := 0; i < 40; i++ {
-		points = append(points, domain.Point{At: at.Add(time.Duration(i) * time.Second), Value: float64(i)})
+		points = append(points, core.Point{At: at.Add(time.Duration(i) * time.Second), Value: float64(i)})
 	}
-	source := &fakeSeries{points: map[string][]domain.Point{"latency_ms": points}}
-	reg := fixedRegistry{buckets: []domain.Bucket{
-		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: domain.StateLive}, key: "latency_ms"},
+	source := &fakeSeries{points: map[string][]core.Point{"latency_ms": points}}
+	reg := fixedRegistry{buckets: []core.Bucket{
+		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: core.StateLive}, key: "latency_ms"},
 	}}
 	srv := newServer(reg, withSeries(source))
 
@@ -836,8 +836,8 @@ func TestBucketsSparkHoldsAtMostThirtyPointsFromTheTail(t *testing.T) {
 }
 
 func TestBucketsOmitSparkWhenTheBucketHasNoKeySeries(t *testing.T) {
-	reg := fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "cost", state: domain.StateLive}}}
-	source := &fakeSeries{points: map[string][]domain.Point{"anything": {{At: clock.Now(), Value: 1}}}}
+	reg := fixedRegistry{buckets: []core.Bucket{stubBucket{id: "cost", state: core.StateLive}}}
+	source := &fakeSeries{points: map[string][]core.Point{"anything": {{At: clock.Now(), Value: 1}}}}
 	srv := newServer(reg, withSeries(source))
 
 	rec, _ := getBuckets(t, srv)
@@ -866,8 +866,8 @@ func jsonHasKey(body, key string) bool {
 }
 
 func TestBucketsOmitSparkWhenTheHistoryReadFails(t *testing.T) {
-	reg := fixedRegistry{buckets: []domain.Bucket{
-		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: domain.StateLive}, key: "latency_ms"},
+	reg := fixedRegistry{buckets: []core.Bucket{
+		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: core.StateLive}, key: "latency_ms"},
 	}}
 	srv := newServer(reg, withSeries(erroringSeries{}))
 
@@ -889,14 +889,14 @@ type panicSeries struct{}
 
 func (panicSeries) Names(context.Context, string) ([]string, error) { return nil, nil }
 
-func (panicSeries) Query(context.Context, string, string, time.Time, time.Time) ([]domain.Point, error) {
+func (panicSeries) Query(context.Context, string, string, time.Time, time.Time) ([]core.Point, error) {
 	panic("query blew up")
 }
 
 func TestBucketsSurviveAPanickingKeySeries(t *testing.T) {
-	reg := fixedRegistry{buckets: []domain.Bucket{
-		panicKeySeriesBucket{stubBucket: stubBucket{id: "boom", state: domain.StateLive}},
-		stubBucket{id: "ok", state: domain.StateLive},
+	reg := fixedRegistry{buckets: []core.Bucket{
+		panicKeySeriesBucket{stubBucket: stubBucket{id: "boom", state: core.StateLive}},
+		stubBucket{id: "ok", state: core.StateLive},
 	}}
 	srv := newServer(reg)
 
@@ -911,8 +911,8 @@ func TestBucketsSurviveAPanickingKeySeries(t *testing.T) {
 }
 
 func TestBucketsSurviveAPanickingHistoryRead(t *testing.T) {
-	reg := fixedRegistry{buckets: []domain.Bucket{
-		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: domain.StateLive}, key: "latency_ms"},
+	reg := fixedRegistry{buckets: []core.Bucket{
+		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: core.StateLive}, key: "latency_ms"},
 	}}
 	srv := newServer(reg, withSeries(panicSeries{}))
 
@@ -927,9 +927,9 @@ func TestBucketsSurviveAPanickingHistoryRead(t *testing.T) {
 }
 
 func TestStreamSurvivesAPanickingKeySeries(t *testing.T) {
-	reg := fixedRegistry{buckets: []domain.Bucket{
-		panicKeySeriesBucket{stubBucket: stubBucket{id: "boom", state: domain.StateLive}},
-		stubBucket{id: "ok", state: domain.StateLive},
+	reg := fixedRegistry{buckets: []core.Bucket{
+		panicKeySeriesBucket{stubBucket: stubBucket{id: "boom", state: core.StateLive}},
+		stubBucket{id: "ok", state: core.StateLive},
 	}}
 	srv := newServer(reg, withStreamInterval(5*time.Millisecond))
 
@@ -954,20 +954,20 @@ type recordingTailReader struct {
 
 func (r *recordingTailReader) Names(context.Context, string) ([]string, error) { return nil, nil }
 
-func (r *recordingTailReader) Query(context.Context, string, string, time.Time, time.Time) ([]domain.Point, error) {
+func (r *recordingTailReader) Query(context.Context, string, string, time.Time, time.Time) ([]core.Point, error) {
 	r.calls++
-	return []domain.Point{{At: clock.Now(), Value: -1}}, nil
+	return []core.Point{{At: clock.Now(), Value: -1}}, nil
 }
 
-func (r *recordingTailReader) Tail(_ context.Context, _, _ string, _, _ time.Time, limit int) ([]domain.Point, error) {
+func (r *recordingTailReader) Tail(_ context.Context, _, _ string, _, _ time.Time, limit int) ([]core.Point, error) {
 	r.limit = limit
-	return []domain.Point{{At: clock.Now(), Value: 1}}, nil
+	return []core.Point{{At: clock.Now(), Value: 1}}, nil
 }
 
 func TestBucketsSparkPrefersTheTailReaderPushDown(t *testing.T) {
 	reader := &recordingTailReader{}
-	reg := fixedRegistry{buckets: []domain.Bucket{
-		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: domain.StateLive}, key: "latency_ms"},
+	reg := fixedRegistry{buckets: []core.Bucket{
+		keyedStubBucket{stubBucket: stubBucket{id: "reliability", state: core.StateLive}, key: "latency_ms"},
 	}}
 	srv := newServer(reg, withSeries(reader))
 

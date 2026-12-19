@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"context"
 
 	"github.com/jackc/pgx/v5"
@@ -9,7 +9,7 @@ import (
 
 type oneTimeRepo struct{ tx pgx.Tx }
 
-func (r oneTimeRepo) Replace(ctx context.Context, t domain.OneTimeToken) error {
+func (r oneTimeRepo) Replace(ctx context.Context, t core.OneTimeToken) error {
 	if _, err := r.tx.Exec(ctx, `DELETE FROM auth.one_time_tokens WHERE user_id = $1::uuid AND token_type = $2::auth.one_time_token_type`,
 		string(t.UserID), string(t.Kind)); err != nil {
 		return mapErr("clear one-time token", err)
@@ -20,19 +20,19 @@ func (r oneTimeRepo) Replace(ctx context.Context, t domain.OneTimeToken) error {
 	return mapErr("create one-time token", err)
 }
 
-func (r oneTimeRepo) ByHash(ctx context.Context, kind domain.OneTimeKind, hash domain.TokenHash) (domain.OneTimeToken, error) {
-	var t domain.OneTimeToken
+func (r oneTimeRepo) ByHash(ctx context.Context, kind core.OneTimeKind, hash core.TokenHash) (core.OneTimeToken, error) {
+	var t core.OneTimeToken
 	var user, tokenKind, tokenHash, relates string
 	err := r.tx.QueryRow(ctx, `SELECT user_id::text, token_type::text, token_hash, relates_to FROM auth.one_time_tokens
 		WHERE token_type = $1::auth.one_time_token_type AND token_hash = $2`, string(kind), string(hash)).Scan(&user, &tokenKind, &tokenHash, &relates)
 	if err != nil {
-		return domain.OneTimeToken{}, mapErr("find one-time token", err)
+		return core.OneTimeToken{}, mapErr("find one-time token", err)
 	}
-	t.UserID, t.Kind, t.Hash, t.RelatesTo = domain.UserID(user), domain.OneTimeKind(tokenKind), domain.TokenHash(tokenHash), domain.Email(relates)
+	t.UserID, t.Kind, t.Hash, t.RelatesTo = core.UserID(user), core.OneTimeKind(tokenKind), core.TokenHash(tokenHash), core.Email(relates)
 	return t, nil
 }
 
-func (r oneTimeRepo) ClearForUser(ctx context.Context, user domain.UserID) error {
+func (r oneTimeRepo) ClearForUser(ctx context.Context, user core.UserID) error {
 	_, err := r.tx.Exec(ctx, `DELETE FROM auth.one_time_tokens WHERE user_id = $1::uuid`, string(user))
 	return mapErr("clear one-time tokens", err)
 }

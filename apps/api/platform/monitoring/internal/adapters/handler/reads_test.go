@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/clock"
 	"context"
@@ -93,23 +93,23 @@ func serveRead(t *testing.T, deps handler.Deps, path string) *httptest.ResponseR
 	return rec
 }
 
-type fakeSLOReport struct{ report domain.SLOReport }
+type fakeSLOReport struct{ report core.SLOReport }
 
-func (f fakeSLOReport) SLOReport() domain.SLOReport { return f.report }
+func (f fakeSLOReport) SLOReport() core.SLOReport { return f.report }
 
-func sloReportFixture() domain.SLOReport {
+func sloReportFixture() core.SLOReport {
 	evaluated := time.UnixMilli(1796205600000).UTC()
-	return domain.SLOReport{
+	return core.SLOReport{
 		Evaluating: true, LiveInterval: time.Minute, SlowestQuery: "q084", SlowestQueryTook: 12 * time.Millisecond,
 		LastLiveAt: evaluated, LastRollupAt: evaluated.Add(-30 * time.Minute),
-		Statuses: []domain.SLOStatus{
+		Statuses: []core.SLOStatus{
 			{
-				Spec:   domain.SLOSpec{Name: "account-signin-1s", Feature: "account", Tier: "headline", Target: 0.95, WindowDays: 28},
-				Counts: domain.WindowCounts{Good: 90, Total: 100}, Burn1h: 3, Burn24h: 1.5, State: domain.SLOStateBurning, EvaluatedAt: evaluated,
+				Spec:   core.SLOSpec{Name: "account-signin-1s", Feature: "account", Tier: "headline", Target: 0.95, WindowDays: 28},
+				Counts: core.WindowCounts{Good: 90, Total: 100}, Burn1h: 3, Burn24h: 1.5, State: core.SLOStateBurning, EvaluatedAt: evaluated,
 			},
 			{
-				Spec:  domain.SLOSpec{Name: "offline-save-eventually-ready", Feature: "offline", Tier: "headline", Target: 0.99, WindowDays: 28},
-				State: domain.SLOStatePendingEvents,
+				Spec:  core.SLOSpec{Name: "offline-save-eventually-ready", Feature: "offline", Tier: "headline", Target: 0.99, WindowDays: 28},
+				State: core.SLOStatePendingEvents,
 			},
 		},
 	}
@@ -157,8 +157,8 @@ func TestSLOs_WithNoEvaluatorEverySLOIsListedAsNotEvaluatingOrPendingAndNothingR
 	if rec.Code != http.StatusOK || evaluating {
 		t.Fatalf("status = %d evaluating = %v, want 200 and not evaluating", rec.Code, evaluating)
 	}
-	if len(byName) != len(domain.SLOSpecs()) {
-		t.Errorf("%d SLOs listed, want all %d generated ones", len(byName), len(domain.SLOSpecs()))
+	if len(byName) != len(core.SLOSpecs()) {
+		t.Errorf("%d SLOs listed, want all %d generated ones", len(byName), len(core.SLOSpecs()))
 	}
 	for name, s := range byName {
 		if status := s["status"]; status != "not-evaluating" && status != "pending-events" {
@@ -172,7 +172,7 @@ func TestSLOs_WithNoEvaluatorEverySLOIsListedAsNotEvaluatingOrPendingAndNothingR
 
 func TestSLOs_AStaleSLOIsReportedStaleWithItsLastCounts(t *testing.T) {
 	report := sloReportFixture()
-	report.Statuses[0].State = domain.SLOStateStale
+	report.Statuses[0].State = core.SLOStateStale
 
 	rec := serveRead(t, handler.Deps{SLOs: fakeSLOReport{report: report}}, "/slos")
 

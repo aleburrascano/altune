@@ -3,8 +3,8 @@ package persistence_test
 import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
-	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service/jobs"
+	"altune/api/download/internal/core"
+	"altune/api/download/internal/shell/jobs"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -55,12 +55,12 @@ func (u contractPgxUnqueued) AddFailedWithoutJob(t *testing.T, userID ids.UserId
 
 type enqueueingScheduler struct{ queue *persistence.PostgresJobQueue }
 
-func (s enqueueingScheduler) ScheduleAll(ctx context.Context, tracks []domain.UnqueuedTrack) (map[ids.TrackId]error, error) {
+func (s enqueueingScheduler) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (map[ids.TrackId]error, error) {
 	trackIDs := make([]ids.TrackId, len(tracks))
 	for i, track := range tracks {
 		trackIDs[i] = track.TrackID
 	}
-	return errtest.SurfaceValue(s.queue.EnqueueAll(ctx, trackIDs, domain.JobKindAcquire))
+	return errtest.SurfaceValue(s.queue.EnqueueAll(ctx, trackIDs, core.JobKindAcquire))
 }
 
 func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableOnceTheGraceHasPassed(t *testing.T) {
@@ -74,7 +74,7 @@ func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableO
 	killed := insertTrackWithNoJobRow(t, pool, userID, "pending", time.Hour)
 	justAdded := insertTrackWithNoJobRow(t, pool, userID, "pending", 0)
 
-	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, domain.ErrNoJobAvailable) {
+	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
 		t.Fatalf("Claim before the sweep = %v, want ErrNoJobAvailable: nothing queued the track", err)
 	}
 	if err := requeue(ctx); err != nil {
@@ -85,7 +85,7 @@ func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableO
 	if err != nil || job.TrackID != killed {
 		t.Fatalf("Claim after the sweep = %+v, %v, want the killed track %s", job, err, killed)
 	}
-	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, domain.ErrNoJobAvailable) {
+	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
 		t.Errorf("second Claim = %v, want ErrNoJobAvailable: the track %s added just now is left to its own Schedule", err, justAdded)
 	}
 }

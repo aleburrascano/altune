@@ -1,7 +1,7 @@
 package downloadtest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -13,7 +13,7 @@ type silentAudioProber struct{}
 func SilentAudioProber() ports.AudioProber { return silentAudioProber{} }
 
 func (silentAudioProber) ProbeDuration(context.Context, string) (music.TrackLength, error) {
-	return music.TrackLength{}, domain.ErrNoAudioProber
+	return music.TrackLength{}, core.ErrNoAudioProber
 }
 
 func (silentAudioProber) ValidateDecodable(context.Context, string) error { return nil }

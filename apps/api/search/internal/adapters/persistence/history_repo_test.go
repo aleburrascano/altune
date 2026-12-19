@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	sharedids "altune/api/shared/ids"
@@ -17,7 +17,7 @@ func TestPostgresSearchHistoryRepo_InsertAndListDistinctRecent(t *testing.T) {
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 
-	entries := []*domain.SearchHistoryEntry{
+	entries := []*core.SearchHistoryEntry{
 		{
 			ID:         sharedids.NewEntityId(),
 			UserId:     userId,
@@ -88,7 +88,7 @@ func TestPostgresSearchHistoryRepo_TrimToN(t *testing.T) {
 	ids := make([]sharedids.EntityId, 5)
 	for i := 0; i < 5; i++ {
 		ids[i] = sharedids.NewEntityId()
-		entry := &domain.SearchHistoryEntry{
+		entry := &core.SearchHistoryEntry{
 			ID:         ids[i],
 			UserId:     userId,
 			Query:      "query-" + ids[i].String()[:8],

@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -46,7 +46,7 @@ func historyBase() time.Time { return clock.Now().Truncate(time.Second).Add(-tim
 
 func insertHistoryOrFail(t *testing.T, r HistoryRepoUnderTest, user ids.UserId, query string, at time.Time) {
 	t.Helper()
-	entry := &domain.SearchHistoryEntry{ID: ids.NewEntityId(), UserId: user, Query: query, QueryNorm: query, ExecutedAt: at}
+	entry := &core.SearchHistoryEntry{ID: ids.NewEntityId(), UserId: user, Query: query, QueryNorm: query, ExecutedAt: at}
 	if err := r.Insert(t.Context(), entry); err != nil {
 		t.Fatalf("Insert(%q): %v", query, err)
 	}

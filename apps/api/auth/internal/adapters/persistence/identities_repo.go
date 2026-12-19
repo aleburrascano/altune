@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"context"
 	"fmt"
 
@@ -13,29 +13,29 @@ const identityColumns = `id::text, user_id::text, provider, provider_id, identit
 
 type identityRepo struct{ tx pgx.Tx }
 
-func scanIdentity(row pgx.Row) (domain.Identity, error) {
-	var i domain.Identity
+func scanIdentity(row pgx.Row) (core.Identity, error) {
+	var i core.Identity
 	var id, user, provider, subject, email string
 	var identityJSON []byte
 	err := row.Scan(&id, &user, &provider, &subject, &identityJSON, &email, &i.LastSignInAt, &i.CreatedAt, &i.UpdatedAt)
 	if err != nil {
-		return domain.Identity{}, mapErr("scan identity", err)
+		return core.Identity{}, mapErr("scan identity", err)
 	}
-	i.ProviderID = domain.ProviderSubject(subject)
-	i.ID, i.UserID, i.Provider, i.Email = domain.IdentityID(id), domain.UserID(user), domain.Provider(provider), domain.Email(email)
+	i.ProviderID = core.ProviderSubject(subject)
+	i.ID, i.UserID, i.Provider, i.Email = core.IdentityID(id), core.UserID(user), core.Provider(provider), core.Email(email)
 	if i.Data, err = decodeMetadata(identityJSON); err != nil {
-		return domain.Identity{}, err
+		return core.Identity{}, err
 	}
 	return i, nil
 }
 
-func (r identityRepo) ByUser(ctx context.Context, id domain.UserID) ([]domain.Identity, error) {
+func (r identityRepo) ByUser(ctx context.Context, id core.UserID) ([]core.Identity, error) {
 	rows, err := r.tx.Query(ctx, `SELECT `+identityColumns+` FROM auth.identities WHERE user_id = $1::uuid ORDER BY created_at`, string(id))
 	if err != nil {
 		return nil, mapErr("list identities", err)
 	}
 	defer rows.Close()
-	var out []domain.Identity
+	var out []core.Identity
 	for rows.Next() {
 		identity, err := scanIdentity(rows)
 		if err != nil {
@@ -49,11 +49,11 @@ func (r identityRepo) ByUser(ctx context.Context, id domain.UserID) ([]domain.Id
 	return out, nil
 }
 
-func (r identityRepo) ByProvider(ctx context.Context, provider domain.Provider, providerID domain.ProviderSubject) (domain.Identity, error) {
+func (r identityRepo) ByProvider(ctx context.Context, provider core.Provider, providerID core.ProviderSubject) (core.Identity, error) {
 	return scanIdentity(r.tx.QueryRow(ctx, `SELECT `+identityColumns+` FROM auth.identities WHERE provider = $1 AND provider_id = $2`, string(provider), string(providerID)))
 }
 
-func (r identityRepo) Create(ctx context.Context, i domain.Identity) error {
+func (r identityRepo) Create(ctx context.Context, i core.Identity) error {
 	identityJSON, err := encodeMetadata(i.Data)
 	if err != nil {
 		return err
@@ -64,7 +64,7 @@ func (r identityRepo) Create(ctx context.Context, i domain.Identity) error {
 	return mapErr("create identity", err)
 }
 
-func (r identityRepo) Save(ctx context.Context, i domain.Identity) error {
+func (r identityRepo) Save(ctx context.Context, i core.Identity) error {
 	identityJSON, err := encodeMetadata(i.Data)
 	if err != nil {
 		return err
@@ -75,7 +75,7 @@ func (r identityRepo) Save(ctx context.Context, i domain.Identity) error {
 		return mapErr("save identity", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
+		return core.ErrNotFound
 	}
 	return nil
 }

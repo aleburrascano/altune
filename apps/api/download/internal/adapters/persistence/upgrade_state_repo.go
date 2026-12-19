@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
@@ -56,7 +56,7 @@ ORDER BY array_position($7::text[], COALESCE(t.grade, $9::text)) ASC NULLS FIRST
 LIMIT $1`
 
 func worstFirstGrades() []string {
-	grades := domain.WorstFirst()
+	grades := core.WorstFirst()
 	names := make([]string, len(grades))
 	for i, g := range grades {
 		names[i] = string(g)
@@ -65,7 +65,7 @@ func worstFirstGrades() []string {
 }
 
 func settledGrades() []string {
-	grades := domain.SettledGrades()
+	grades := core.SettledGrades()
 	names := make([]string, len(grades))
 	for i, g := range grades {
 		names[i] = string(g)
@@ -75,7 +75,7 @@ func settledGrades() []string {
 
 var ErrNoUpgradableStatuses = errors.New("upgrade selection names no upgradable status")
 
-func (s *PostgresUpgradeStore) Candidates(ctx context.Context, selection domain.UpgradeSelection) ([]domain.UpgradeCandidate, error) {
+func (s *PostgresUpgradeStore) Candidates(ctx context.Context, selection core.UpgradeSelection) ([]core.UpgradeCandidate, error) {
 	if len(selection.Upgradable) == 0 {
 		return nil, ErrNoUpgradableStatuses
 	}
@@ -85,7 +85,7 @@ func (s *PostgresUpgradeStore) Candidates(ctx context.Context, selection domain.
 	rows, err := s.pool.Query(ctx, upgradeCandidatesSQL,
 		selection.Limit, selection.Generation, selection.RetryAfter.Seconds(), selection.MaxQueued, selection.CheckInPlace,
 		selection.LowBitrateFloorKbps, worstFirstGrades(),
-		domain.StatusWires(selection.Upgradable), string(domain.Ungraded), settledGrades(), string(domain.GradeA), domain.LowBitrateSourceFormatID)
+		core.StatusWires(selection.Upgradable), string(core.Ungraded), settledGrades(), string(core.GradeA), core.LowBitrateSourceFormatID)
 	if err != nil {
 		return nil, storeError("select upgrade candidates", err)
 	}
@@ -97,13 +97,13 @@ func (s *PostgresUpgradeStore) Candidates(ctx context.Context, selection domain.
 	return candidates, nil
 }
 
-func scanUpgradeCandidate(row pgx.CollectableRow) (domain.UpgradeCandidate, error) {
+func scanUpgradeCandidate(row pgx.CollectableRow) (core.UpgradeCandidate, error) {
 	var trackID, userID uuid.UUID
 	var grade string
 	if err := row.Scan(&trackID, &userID, &grade); err != nil {
-		return domain.UpgradeCandidate{}, fmt.Errorf("scan upgrade candidate: %w", err)
+		return core.UpgradeCandidate{}, fmt.Errorf("scan upgrade candidate: %w", err)
 	}
-	return domain.UpgradeCandidate{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID), Grade: grade}, nil
+	return core.UpgradeCandidate{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID), Grade: grade}, nil
 }
 
 const noteUpgradeAttemptSQL = `
@@ -124,7 +124,7 @@ ON CONFLICT (track_id) DO UPDATE SET
 	END
 RETURNING (evidence->>'upgrade_tries')::int`
 
-func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.TrackId, attempt domain.UpgradeAttempt) (int, error) {
+func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.TrackId, attempt core.UpgradeAttempt) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -134,7 +134,7 @@ func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.Trac
 	}
 	var tries int
 	err := s.pool.QueryRow(ctx, noteUpgradeAttemptSQL,
-		trackID.UUID(), attempt.RejectedSourceKey, counted, domain.MaxRejectedSourceKeys, attempt.Outcome).Scan(&tries)
+		trackID.UUID(), attempt.RejectedSourceKey, counted, core.MaxRejectedSourceKeys, attempt.Outcome).Scan(&tries)
 	if err != nil {
 		return 0, storeError("note upgrade attempt", err)
 	}
@@ -204,20 +204,20 @@ func (s *PostgresUpgradeStore) NoteInPlaceError(ctx context.Context, trackID ids
 	return errCount, nil
 }
 
-func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (domain.UpgradeStateSnapshot, error) {
+func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (core.UpgradeStateSnapshot, error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	var snapshot domain.UpgradeStateSnapshot
+	var snapshot core.UpgradeStateSnapshot
 	var evidence []byte
 	err := s.pool.QueryRow(ctx,
 		`SELECT evidence, rejected_source_keys FROM download_upgrade_state WHERE track_id = $1`,
 		trackID.UUID()).Scan(&evidence, &snapshot.RejectedSourceKeys)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.UpgradeStateSnapshot{}, nil
+		return core.UpgradeStateSnapshot{}, nil
 	}
 	if err != nil {
-		return domain.UpgradeStateSnapshot{}, storeError("read upgrade state", err)
+		return core.UpgradeStateSnapshot{}, storeError("read upgrade state", err)
 	}
 	snapshot.Evidence = evidence
 	return snapshot, nil
@@ -227,14 +227,14 @@ const lockTrackSQL = `SELECT 1 FROM library_track_acquisition WHERE id = $1 FOR 
 
 const readJobFenceSQL = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
 
-func checkJobFence(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, fence domain.ClaimNumber) error {
+func checkJobFence(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, fence core.ClaimNumber) error {
 	var current int
 	err := tx.QueryRow(ctx, readJobFenceSQL, trackID.UUID()).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return storeError("read job fence", err)
 	}
 	if fence > 0 && current > 0 && current != int(fence) {
-		return fmt.Errorf("track %s claimed by attempt %d, caller holds %d: %w", trackID, current, fence, domain.ErrLeaseLost)
+		return fmt.Errorf("track %s claimed by attempt %d, caller holds %d: %w", trackID, current, fence, core.ErrLeaseLost)
 	}
 	return nil
 }
@@ -250,7 +250,7 @@ SET rejected_source_keys = $2,
 	evidence = CASE WHEN $3::boolean THEN '{}'::jsonb ELSE evidence END
 WHERE track_id = $1`
 
-func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, rejectedSourceKeys []string, evidence domain.EvidenceFate) error {
+func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, rejectedSourceKeys []string, evidence core.EvidenceFate) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -268,11 +268,11 @@ func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID id
 		if err := tx.QueryRow(ctx, lockUpgradeStateSQL, trackID.UUID()).Scan(&existing); err != nil {
 			return storeError("lock upgrade state", err)
 		}
-		merged := domain.AppendRejectedSourceKeys(existing, rejectedSourceKeys)
+		merged := core.AppendRejectedSourceKeys(existing, rejectedSourceKeys)
 		if merged == nil {
 			merged = []string{}
 		}
-		if _, err := tx.Exec(ctx, settleUpgradeStateSQL, trackID.UUID(), merged, evidence == domain.ResetEvidence); err != nil {
+		if _, err := tx.Exec(ctx, settleUpgradeStateSQL, trackID.UUID(), merged, evidence == core.ResetEvidence); err != nil {
 			return storeError("settle upgrade state", err)
 		}
 		return nil

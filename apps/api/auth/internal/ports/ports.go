@@ -1,7 +1,7 @@
 package ports
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"context"
 	"time"
 )
@@ -20,57 +20,57 @@ type Tx interface {
 }
 
 type UserRepo interface {
-	ByEmail(ctx context.Context, aud domain.Audience, email domain.Email) (domain.User, error)
-	ByID(ctx context.Context, id domain.UserID) (domain.User, error)
-	ByEmailIdentity(ctx context.Context, aud domain.Audience, email domain.Email) (domain.User, error)
-	Create(ctx context.Context, user domain.User) error
-	Save(ctx context.Context, user domain.User) error
-	HasVerifiedFactor(ctx context.Context, id domain.UserID) (bool, error)
+	ByEmail(ctx context.Context, aud core.Audience, email core.Email) (core.User, error)
+	ByID(ctx context.Context, id core.UserID) (core.User, error)
+	ByEmailIdentity(ctx context.Context, aud core.Audience, email core.Email) (core.User, error)
+	Create(ctx context.Context, user core.User) error
+	Save(ctx context.Context, user core.User) error
+	HasVerifiedFactor(ctx context.Context, id core.UserID) (bool, error)
 }
 
 type IdentityRepo interface {
-	ByUser(ctx context.Context, id domain.UserID) ([]domain.Identity, error)
-	ByProvider(ctx context.Context, provider domain.Provider, providerID domain.ProviderSubject) (domain.Identity, error)
-	Create(ctx context.Context, identity domain.Identity) error
-	Save(ctx context.Context, identity domain.Identity) error
+	ByUser(ctx context.Context, id core.UserID) ([]core.Identity, error)
+	ByProvider(ctx context.Context, provider core.Provider, providerID core.ProviderSubject) (core.Identity, error)
+	Create(ctx context.Context, identity core.Identity) error
+	Save(ctx context.Context, identity core.Identity) error
 }
 
 type SessionRepo interface {
-	Create(ctx context.Context, session domain.Session) error
-	ByID(ctx context.Context, id domain.SessionID) (domain.Session, error)
-	Touch(ctx context.Context, id domain.SessionID, at time.Time, userAgent, ip string) error
-	Delete(ctx context.Context, id domain.SessionID) error
-	DeleteForUser(ctx context.Context, user domain.UserID) error
-	DeleteOthers(ctx context.Context, user domain.UserID, keep domain.SessionID) error
-	AddClaim(ctx context.Context, id domain.SessionID, method domain.Method, at time.Time) error
-	Claims(ctx context.Context, id domain.SessionID) ([]domain.MethodClaim, error)
+	Create(ctx context.Context, session core.Session) error
+	ByID(ctx context.Context, id core.SessionID) (core.Session, error)
+	Touch(ctx context.Context, id core.SessionID, at time.Time, userAgent, ip string) error
+	Delete(ctx context.Context, id core.SessionID) error
+	DeleteForUser(ctx context.Context, user core.UserID) error
+	DeleteOthers(ctx context.Context, user core.UserID, keep core.SessionID) error
+	AddClaim(ctx context.Context, id core.SessionID, method core.Method, at time.Time) error
+	Claims(ctx context.Context, id core.SessionID) ([]core.MethodClaim, error)
 }
 
 type RefreshTokenRepo interface {
-	Create(ctx context.Context, token domain.RefreshToken) error
-	Lock(ctx context.Context, token domain.Token) (domain.RefreshToken, error)
-	Active(ctx context.Context, session domain.SessionID) (domain.RefreshToken, error)
-	Revoke(ctx context.Context, id domain.TokenSeq, at time.Time) error
-	RevokeSession(ctx context.Context, session domain.SessionID) error
+	Create(ctx context.Context, token core.RefreshToken) error
+	Lock(ctx context.Context, token core.Token) (core.RefreshToken, error)
+	Active(ctx context.Context, session core.SessionID) (core.RefreshToken, error)
+	Revoke(ctx context.Context, id core.TokenSeq, at time.Time) error
+	RevokeSession(ctx context.Context, session core.SessionID) error
 }
 
 type FlowRepo interface {
-	Create(ctx context.Context, flow domain.FlowState) error
-	ByID(ctx context.Context, id domain.FlowID) (domain.FlowState, error)
-	ByAuthCode(ctx context.Context, code domain.AuthCode) (domain.FlowState, error)
-	LatestForUser(ctx context.Context, user domain.UserID, kind domain.FlowKind) (domain.FlowState, error)
-	Save(ctx context.Context, flow domain.FlowState) error
-	Delete(ctx context.Context, id domain.FlowID) error
+	Create(ctx context.Context, flow core.FlowState) error
+	ByID(ctx context.Context, id core.FlowID) (core.FlowState, error)
+	ByAuthCode(ctx context.Context, code core.AuthCode) (core.FlowState, error)
+	LatestForUser(ctx context.Context, user core.UserID, kind core.FlowKind) (core.FlowState, error)
+	Save(ctx context.Context, flow core.FlowState) error
+	Delete(ctx context.Context, id core.FlowID) error
 }
 
 type OneTimeTokenRepo interface {
-	Replace(ctx context.Context, token domain.OneTimeToken) error
-	ByHash(ctx context.Context, kind domain.OneTimeKind, hash domain.TokenHash) (domain.OneTimeToken, error)
-	ClearForUser(ctx context.Context, user domain.UserID) error
+	Replace(ctx context.Context, token core.OneTimeToken) error
+	ByHash(ctx context.Context, kind core.OneTimeKind, hash core.TokenHash) (core.OneTimeToken, error)
+	ClearForUser(ctx context.Context, user core.UserID) error
 }
 
 type Mail struct {
-	To      domain.Email
+	To      core.Email
 	Subject string
 	Text    string
 	HTML    string
@@ -81,8 +81,8 @@ type Mailer interface {
 }
 
 type ProviderProfile struct {
-	Subject       domain.ProviderSubject
-	Email         domain.Email
+	Subject       core.ProviderSubject
+	Email         core.Email
 	EmailVerified bool
 	Name          string
 	Picture       string
@@ -96,13 +96,13 @@ type ProviderGrant struct {
 
 type IdentityProvider interface {
 	Enabled() bool
-	AuthorizeURL(state domain.FlowID) string
+	AuthorizeURL(state core.FlowID) string
 	Exchange(ctx context.Context, code string) (ProviderGrant, error)
 }
 
 type Signer interface {
-	Sign(claims domain.AccessClaims) (string, error)
-	Verify(token string, now time.Time) (domain.AccessClaims, error)
+	Sign(claims core.AccessClaims) (string, error)
+	Verify(token string, now time.Time) (core.AccessClaims, error)
 	PublicKeys() ([]byte, error)
 }
 

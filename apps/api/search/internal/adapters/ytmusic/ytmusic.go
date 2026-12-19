@@ -3,7 +3,7 @@ package ytmusic
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
@@ -39,9 +39,9 @@ type challengePause struct {
 func newChallengePause(constructor string, sleep clock.Sleeper, jitter random.Unit) (challengePause, error) {
 	switch {
 	case sleep == nil:
-		return challengePause{}, fmt.Errorf("%s: %w", constructor, domain.ErrSleeperRequired)
+		return challengePause{}, fmt.Errorf("%s: %w", constructor, core.ErrSleeperRequired)
 	case jitter == nil:
-		return challengePause{}, fmt.Errorf("%s: %w", constructor, domain.ErrJitterRequired)
+		return challengePause{}, fmt.Errorf("%s: %w", constructor, core.ErrJitterRequired)
 	}
 	return challengePause{sleep: sleep, jitter: jitter}, nil
 }
@@ -94,15 +94,15 @@ func MustNewYouTubeMusicAdapter(transport http.RoundTripper, sleep clock.Sleeper
 	return adapter
 }
 
-func (a *YouTubeMusicAdapter) Name() domain.Provider { return domain.ProviderYouTube }
+func (a *YouTubeMusicAdapter) Name() core.Provider { return core.ProviderYouTube }
 
 func (a *YouTubeMusicAdapter) SearchTimeout() time.Duration { return ytmusicSearchTimeout }
 
-func (a *YouTubeMusicAdapter) SupportedKinds() map[domain.ResultKind]bool {
+func (a *YouTubeMusicAdapter) SupportedKinds() map[core.ResultKind]bool {
 	return providers.AllSearchKinds()
 }
 
-func (a *YouTubeMusicAdapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (a *YouTubeMusicAdapter) Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	result, err := ytmSearchRetry(ctx, a.client, a.pause, query, ytmNoFilter)
 	if errors.Is(err, errYTMUnexpectedShape) {
 		return nil, nil
@@ -111,9 +111,9 @@ func (a *YouTubeMusicAdapter) Search(ctx context.Context, query string, kinds ma
 		return nil, fmt.Errorf("ytmusic search: %w", err)
 	}
 
-	var results []domain.SearchResult
+	var results []core.SearchResult
 
-	if kinds[domain.ResultKindTrack] {
+	if kinds[core.ResultKindTrack] {
 		for _, t := range result.Tracks {
 			results = append(results, mapYTMusicTrack(t))
 		}
@@ -121,12 +121,12 @@ func (a *YouTubeMusicAdapter) Search(ctx context.Context, query string, kinds ma
 			results = append(results, mapYTMusicVideo(v))
 		}
 	}
-	if kinds[domain.ResultKindAlbum] {
+	if kinds[core.ResultKindAlbum] {
 		for _, al := range result.Albums {
 			results = append(results, mapYTMusicAlbum(al))
 		}
 	}
-	if kinds[domain.ResultKindArtist] {
+	if kinds[core.ResultKindArtist] {
 		for _, ar := range result.Artists {
 			results = append(results, mapYTMusicArtist(ar))
 		}
@@ -135,7 +135,7 @@ func (a *YouTubeMusicAdapter) Search(ctx context.Context, query string, kinds ma
 	return results, nil
 }
 
-func (a *YouTubeMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, artistName string) ([]domain.SearchResult, error) {
+func (a *YouTubeMusicAdapter) GetArtistAlbums(ctx context.Context, _ core.Provider, artistName string) ([]core.SearchResult, error) {
 	result, err := ytmSearchRetry(ctx, a.client, a.pause, artistName, ytmAlbumFilter)
 	if errors.Is(err, errYTMUnexpectedShape) {
 		return nil, nil
@@ -144,7 +144,7 @@ func (a *YouTubeMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.Prov
 		return nil, fmt.Errorf("ytmusic album search: %w", err)
 	}
 
-	var results []domain.SearchResult
+	var results []core.SearchResult
 	for _, al := range result.Albums {
 		artistMatch := false
 		for _, artist := range al.Artists {
@@ -169,7 +169,7 @@ func (a *YouTubeMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.Prov
 	return results, nil
 }
 
-func mapYTMusicTrack(t *ytmTrack) domain.SearchResult {
+func mapYTMusicTrack(t *ytmTrack) core.SearchResult {
 	var subtitle string
 	if len(t.Artists) > 0 {
 		subtitle = t.Artists[0].Name
@@ -178,20 +178,20 @@ func mapYTMusicTrack(t *ytmTrack) domain.SearchResult {
 	if len(t.Thumbnails) > 0 {
 		imageURL = t.Thumbnails[len(t.Thumbnails)-1].URL
 	}
-	extras := domain.Extras{Album: t.Album.Name}
+	extras := core.Extras{Album: t.Album.Name}
 
-	r := domain.NewProviderResult(domain.ResultKindTrack, t.Title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(t.VideoID), URL: "https://music.youtube.com/watch?v=" + t.VideoID},
+	r := core.NewProviderResult(core.ResultKindTrack, t.Title, subtitle, imageURL,
+		core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: core.ProviderExternalID(t.VideoID), URL: "https://music.youtube.com/watch?v=" + t.VideoID},
 		extras)
 	r.Album = t.Album.Name
 	r.Duration = music.KnownTrackLength(float64(t.Duration))
 	if t.IsExplicit {
-		r.Explicit = domain.BoolPtr(true)
+		r.Explicit = core.BoolPtr(true)
 	}
 	return r
 }
 
-func mapYTMusicVideo(v *ytmVideo) domain.SearchResult {
+func mapYTMusicVideo(v *ytmVideo) core.SearchResult {
 	var subtitle string
 	if len(v.Artists) > 0 {
 		subtitle = v.Artists[0].Name
@@ -200,14 +200,14 @@ func mapYTMusicVideo(v *ytmVideo) domain.SearchResult {
 	if len(v.Thumbnails) > 0 {
 		imageURL = v.Thumbnails[len(v.Thumbnails)-1].URL
 	}
-	r := domain.NewProviderResult(domain.ResultKindTrack, v.Title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(v.VideoID), URL: "https://music.youtube.com/watch?v=" + v.VideoID},
-		domain.Extras{})
+	r := core.NewProviderResult(core.ResultKindTrack, v.Title, subtitle, imageURL,
+		core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: core.ProviderExternalID(v.VideoID), URL: "https://music.youtube.com/watch?v=" + v.VideoID},
+		core.Extras{})
 	r.Duration = music.KnownTrackLength(float64(v.Duration))
 	return r
 }
 
-func mapYTMusicAlbum(a *ytmAlbum) domain.SearchResult {
+func mapYTMusicAlbum(a *ytmAlbum) core.SearchResult {
 	var subtitle string
 	if len(a.Artists) > 0 {
 		subtitle = a.Artists[0].Name
@@ -216,12 +216,12 @@ func mapYTMusicAlbum(a *ytmAlbum) domain.SearchResult {
 	if len(a.Thumbnails) > 0 {
 		imageURL = a.Thumbnails[len(a.Thumbnails)-1].URL
 	}
-	r := domain.NewProviderResult(domain.ResultKindAlbum, a.Title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(a.BrowseID), URL: "https://music.youtube.com/browse/" + a.BrowseID},
-		domain.Extras{})
-	r.RecordType = domain.RecordType(a.Type)
+	r := core.NewProviderResult(core.ResultKindAlbum, a.Title, subtitle, imageURL,
+		core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: core.ProviderExternalID(a.BrowseID), URL: "https://music.youtube.com/browse/" + a.BrowseID},
+		core.Extras{})
+	r.RecordType = core.RecordType(a.Type)
 	if a.IsExplicit {
-		r.Explicit = domain.BoolPtr(true)
+		r.Explicit = core.BoolPtr(true)
 	}
 	if y, err := strconv.Atoi(strings.TrimSpace(a.Year)); err == nil && y > 0 {
 		r.Year = y
@@ -254,8 +254,8 @@ func MustNewYouTubeMusicArtworkLookup(transport http.RoundTripper, sleep clock.S
 	return lookup
 }
 
-func (a *YouTubeMusicArtworkLookup) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
-	if kind != domain.ResultKindArtist || title == "" {
+func (a *YouTubeMusicArtworkLookup) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
+	if kind != core.ResultKindArtist || title == "" {
 		return "", nil
 	}
 	result, err := ytmSearchRetry(ctx, a.client, a.pause, title, ytmArtistFilter)
@@ -303,17 +303,17 @@ func resizeYTThumbnail(url string, size int) string {
 	return ytThumbSizeRe.ReplaceAllString(url, fmt.Sprintf("w%d-h%d", size, size))
 }
 
-func mapYTMusicArtist(a *ytmArtistItem) domain.SearchResult {
+func mapYTMusicArtist(a *ytmArtistItem) core.SearchResult {
 	var imageURL string
 	if len(a.Thumbnails) > 0 {
 		imageURL = a.Thumbnails[len(a.Thumbnails)-1].URL
 	}
 
-	return domain.NewProviderResult(domain.ResultKindArtist, a.Artist, "", imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(a.BrowseID), URL: "https://music.youtube.com/channel/" + a.BrowseID},
-		domain.Extras{})
+	return core.NewProviderResult(core.ResultKindArtist, a.Artist, "", imageURL,
+		core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: core.ProviderExternalID(a.BrowseID), URL: "https://music.youtube.com/channel/" + a.BrowseID},
+		core.Extras{})
 }
 
-func (*YouTubeMusicArtworkLookup) ArtworkSource() domain.Provider {
-	return domain.ProviderYTMusic
+func (*YouTubeMusicArtworkLookup) ArtworkSource() core.Provider {
+	return core.ProviderYTMusic
 }

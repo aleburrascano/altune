@@ -2,7 +2,7 @@ package cache_test
 
 import (
 	"altune/api/search/internal/adapters/cache"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"net"
 	"strings"
@@ -53,27 +53,27 @@ func newRecordingVocabStore(t *testing.T) (*cache.RedisVocabularyStore, *pipelin
 
 func TestVocabularyStore_OversizedTerm_NotIndexed(t *testing.T) {
 	ctx := t.Context()
-	oversized := strings.Repeat("a", domain.MaxVocabularyTermRunes+1)
+	oversized := strings.Repeat("a", core.MaxVocabularyTermRunes+1)
 
 	store, rec := newRecordingVocabStore(t)
-	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: oversized, Kind: domain.VocabKindQuery}); err != nil {
+	if err := store.Add(ctx, core.SpellingHintsEntry{Term: oversized, Kind: core.VocabKindQuery}); err != nil {
 		t.Fatalf("Add(oversized): %v", err)
 	}
-	if err := store.BulkAdd(ctx, []domain.SpellingHintsEntry{{Term: oversized, Kind: domain.VocabKindTrack}}); err != nil {
+	if err := store.BulkAdd(ctx, []core.SpellingHintsEntry{{Term: oversized, Kind: core.VocabKindTrack}}); err != nil {
 		t.Fatalf("BulkAdd(oversized): %v", err)
 	}
 	if n := rec.count(); n != 0 {
 		t.Fatalf("oversized term produced %d index commands, want 0", n)
 	}
 
-	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: "Kendrick", Kind: domain.VocabKindArtist}); err != nil {
+	if err := store.Add(ctx, core.SpellingHintsEntry{Term: "Kendrick", Kind: core.VocabKindArtist}); err != nil {
 		t.Fatalf("Add(normal): %v", err)
 	}
 	afterAdd := rec.count()
 	if afterAdd == 0 {
 		t.Fatalf("normal term was not indexed")
 	}
-	mixed := []domain.SpellingHintsEntry{{Term: oversized}, {Term: "Kendrick", Kind: domain.VocabKindArtist}}
+	mixed := []core.SpellingHintsEntry{{Term: oversized}, {Term: "Kendrick", Kind: core.VocabKindArtist}}
 	if err := store.BulkAdd(ctx, mixed); err != nil {
 		t.Fatalf("BulkAdd(mixed): %v", err)
 	}

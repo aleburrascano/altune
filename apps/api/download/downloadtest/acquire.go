@@ -4,9 +4,9 @@ import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service/pipeline"
+	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -16,16 +16,16 @@ import (
 )
 
 type (
-	RecordingProvider = domain.RecordingProvider
+	RecordingProvider = core.RecordingProvider
 	RecordingLookup   = ports.RecordingLookup
 	RerecordingFinder = ports.RerecordingFinder
 	RecordingResolver = ports.RecordingResolver
 )
 
 const (
-	ProviderYouTube    = domain.ProviderYouTube
-	ProviderDeezer     = domain.ProviderDeezer
-	ProviderSoundCloud = domain.ProviderSoundCloud
+	ProviderYouTube    = core.ProviderYouTube
+	ProviderDeezer     = core.ProviderDeezer
+	ProviderSoundCloud = core.ProviderSoundCloud
 )
 
 type RecordingPorts struct {
@@ -38,7 +38,7 @@ func AcquireWithNoSource(ctx context.Context, ledger *memory.Ledger, recording R
 	verification := VerificationPorts()
 	verification.RecordingLookup, verification.Rerecordings, verification.Recordings = recording.Lookup, recording.Rerecordings, recording.Resolver
 	svc := NewAcquisitionServices(ledger, pipeline.NewSourceRegistry(), memory.NewAudioStore(), scratchfiles.New(), verification, StagePorts(), pipeline.DefaultAcquireSettings())
-	if err := svc.Execute(ctx, domain.AcquisitionJob{UserID: userID, TrackID: trackID}); err != nil {
+	if err := svc.Execute(ctx, core.AcquisitionJob{UserID: userID, TrackID: trackID}); err != nil {
 		return fmt.Errorf("execute the acquisition job: %w", err)
 	}
 	return nil

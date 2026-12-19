@@ -568,7 +568,7 @@ metadata:
     altune.app/pending: the server records this end event under the enqueuing request's correlation id, and the client's track_playable journey starts after that request returns, so the two never share a correlation id; the SLO waits for a shared key
     altune.app/valid: tracks whose expected length was known
     altune.app/judge: 'the machine: the stored file''s measured length against the known recording length (largest of 15 s
-      or 7%, from domain/length_tolerance.go). Wrong lengths mean a cut, an extended or a looped upload'
+      or 7%, from core/length_tolerance.go). Wrong lengths mean a cut, an extended or a looped upload'
   labels:
     feature: acquisition
     tier: diagnostic

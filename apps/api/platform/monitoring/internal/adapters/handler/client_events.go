@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -27,7 +27,7 @@ const (
 var errClientEventsRateLimited = apierror.NewError(apierror.CodeDiscoveryRateLimited, "too many requests, try again later")
 
 type ClientEventRecorder interface {
-	Record(ctx context.Context, event domain.ClientEvent) error
+	Record(ctx context.Context, event core.ClientEvent) error
 }
 
 type ClientEventSink interface {
@@ -71,7 +71,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		httpserver.HandleServiceError(w, r, err)
 		return
 	}
-	eventType, ok := domain.ParseClientEventType(string(req.Type))
+	eventType, ok := core.ParseClientEventType(string(req.Type))
 	if !ok {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
 		return
@@ -84,7 +84,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 	}
 
 	client := telemetry.ClientOf(r)
-	event := domain.ClientEvent{
+	event := core.ClientEvent{
 		Platform:         client.Platform,
 		AppVersion:       client.AppVersion,
 		UserId:           userId,
@@ -111,7 +111,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func optionalEventID(id *domain.ClientEventID) (domain.ClientEventID, error) {
+func optionalEventID(id *core.ClientEventID) (core.ClientEventID, error) {
 	if id == nil {
 		return "", nil
 	}
@@ -121,8 +121,8 @@ func optionalEventID(id *domain.ClientEventID) (domain.ClientEventID, error) {
 	return *id, nil
 }
 
-func cleanedPayload(p clientEventPayload) (domain.Payload, error) {
-	out := make(domain.Payload, len(p))
+func cleanedPayload(p clientEventPayload) (core.Payload, error) {
+	out := make(core.Payload, len(p))
 	for key, raw := range p {
 		var value any
 		if err := json.Unmarshal(raw, &value); err != nil {
@@ -137,7 +137,7 @@ func cleanedPayload(p clientEventPayload) (domain.Payload, error) {
 	return out, nil
 }
 
-func sinkPayload(p domain.Payload) map[string]any {
+func sinkPayload(p core.Payload) map[string]any {
 	out := make(map[string]any, len(p))
 	for key, raw := range p {
 		var value any

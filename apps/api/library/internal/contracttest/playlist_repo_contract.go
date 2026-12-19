@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/shared/clock"
 	sharedids "altune/api/shared/ids"
 	"context"
@@ -12,24 +12,24 @@ import (
 )
 
 type PlaylistRepositoryUnderTest interface {
-	Create(ctx context.Context, playlist *domain.Playlist) error
-	GetByID(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, domain.PlaylistSummary, error)
-	GetWithTracks(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, []*domain.Track, error)
-	Exists(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId) (bool, error)
-	ListForUser(ctx context.Context, userId sharedids.UserId, order domain.PlaylistSort, search string, limit, offset int) ([]domain.PlaylistWithSummary, error)
+	Create(ctx context.Context, playlist *core.Playlist) error
+	GetByID(ctx context.Context, id core.PlaylistId, userId sharedids.UserId) (*core.Playlist, core.PlaylistSummary, error)
+	GetWithTracks(ctx context.Context, id core.PlaylistId, userId sharedids.UserId) (*core.Playlist, []*core.Track, error)
+	Exists(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId) (bool, error)
+	ListForUser(ctx context.Context, userId sharedids.UserId, order core.PlaylistSort, search string, limit, offset int) ([]core.PlaylistWithSummary, error)
 	CountForUser(ctx context.Context, userId sharedids.UserId, atMost int) (int, error)
-	Update(ctx context.Context, playlist *domain.Playlist) error
-	Delete(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (bool, error)
-	Holding(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error)
-	AddTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error)
-	RemoveTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error)
-	ReorderTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, tracks []domain.PlaylistTrack) error
-	SeedTrack(t *testing.T, userId sharedids.UserId) domain.TrackId
+	Update(ctx context.Context, playlist *core.Playlist) error
+	Delete(ctx context.Context, id core.PlaylistId, userId sharedids.UserId) (bool, error)
+	Holding(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId, candidates []core.TrackId) (core.PlaylistHolding, bool, error)
+	AddTracks(ctx context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) ([]core.TrackId, error)
+	RemoveTracks(ctx context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) ([]core.TrackId, error)
+	ReorderTracks(ctx context.Context, userId sharedids.UserId, playlistId core.PlaylistId, tracks []core.PlaylistTrack) error
+	SeedTrack(t *testing.T, userId sharedids.UserId) core.TrackId
 }
 
-func contractPlaylist(t *testing.T, repo PlaylistRepositoryUnderTest, userId sharedids.UserId, createdAt time.Time) *domain.Playlist {
+func contractPlaylist(t *testing.T, repo PlaylistRepositoryUnderTest, userId sharedids.UserId, createdAt time.Time) *core.Playlist {
 	t.Helper()
-	pl, err := domain.NewPlaylist(userId, "Playlist-"+randomIDs.NewString()[:8], createdAt, randomIDs)
+	pl, err := core.NewPlaylist(userId, "Playlist-"+randomIDs.NewString()[:8], createdAt, randomIDs)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
@@ -39,16 +39,16 @@ func contractPlaylist(t *testing.T, repo PlaylistRepositoryUnderTest, userId sha
 	return pl
 }
 
-func contractSeedTracks(t *testing.T, repo PlaylistRepositoryUnderTest, userId sharedids.UserId, n int) []domain.TrackId {
+func contractSeedTracks(t *testing.T, repo PlaylistRepositoryUnderTest, userId sharedids.UserId, n int) []core.TrackId {
 	t.Helper()
-	ids := make([]domain.TrackId, n)
+	ids := make([]core.TrackId, n)
 	for i := range ids {
 		ids[i] = repo.SeedTrack(t, userId)
 	}
 	return ids
 }
 
-func contractMembers(t *testing.T, repo PlaylistRepositoryUnderTest, pl *domain.Playlist) []domain.TrackId {
+func contractMembers(t *testing.T, repo PlaylistRepositoryUnderTest, pl *core.Playlist) []core.TrackId {
 	t.Helper()
 	got, tracks, err := repo.GetWithTracks(context.Background(), pl.ID, pl.UserId)
 	if err != nil {
@@ -60,7 +60,7 @@ func contractMembers(t *testing.T, repo PlaylistRepositoryUnderTest, pl *domain.
 	if len(got.Tracks) != len(tracks) {
 		t.Fatalf("len(playlist.Tracks) = %d, len(tracks) = %d", len(got.Tracks), len(tracks))
 	}
-	ids := make([]domain.TrackId, len(tracks))
+	ids := make([]core.TrackId, len(tracks))
 	for i, tr := range tracks {
 		ids[i] = tr.ID()
 		if got.Tracks[i].TrackId != tr.ID() || got.Tracks[i].Position != i {
@@ -70,7 +70,7 @@ func contractMembers(t *testing.T, repo PlaylistRepositoryUnderTest, pl *domain.
 	return ids
 }
 
-func contractSameIds(t *testing.T, label string, got, want []domain.TrackId) {
+func contractSameIds(t *testing.T, label string, got, want []core.TrackId) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("%s = %v, want %v", label, got, want)
@@ -138,7 +138,7 @@ func (s *playlistContractSuite) createThenGetReturnsPlaylist(t *testing.T) {
 func (s *playlistContractSuite) unknownPlaylistIsAbsent(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
-	missing := domain.PlaylistId{EntityId: randomIDs.NewEntityId()}
+	missing := core.PlaylistId{EntityId: randomIDs.NewEntityId()}
 
 	got, _, err := repo.GetByID(t.Context(), missing, userId)
 	if err != nil || got != nil {
@@ -154,9 +154,9 @@ type foreignPlaylistFixture struct {
 	repo     PlaylistRepositoryUnderTest
 	owner    sharedids.UserId
 	intruder sharedids.UserId
-	pl       *domain.Playlist
-	tracks   []domain.TrackId
-	mine     []domain.TrackId
+	pl       *core.Playlist
+	tracks   []core.TrackId
+	mine     []core.TrackId
 }
 
 func (s *playlistContractSuite) foreignPlaylistIsInvisibleAndUntouchable(t *testing.T) {
@@ -199,17 +199,17 @@ func (s *playlistContractSuite) intruderCannotModify(t *testing.T, fx foreignPla
 	hijack := *fx.pl
 	hijack.UserId = fx.intruder
 	hijack.Name = "hijacked"
-	if err := fx.repo.Update(t.Context(), &hijack); !errors.Is(err, domain.ErrPlaylistNotOwned) {
+	if err := fx.repo.Update(t.Context(), &hijack); !errors.Is(err, core.ErrPlaylistNotOwned) {
 		t.Errorf("Update error = %v, want ErrPlaylistNotOwned", err)
 	}
-	if _, err := fx.repo.AddTracks(t.Context(), fx.intruder, fx.pl.ID, fx.mine); !errors.Is(err, domain.ErrPlaylistNotOwned) {
+	if _, err := fx.repo.AddTracks(t.Context(), fx.intruder, fx.pl.ID, fx.mine); !errors.Is(err, core.ErrPlaylistNotOwned) {
 		t.Errorf("AddTracks error = %v, want ErrPlaylistNotOwned", err)
 	}
-	if _, err := fx.repo.RemoveTracks(t.Context(), fx.intruder, fx.pl.ID, fx.tracks[:1]); !errors.Is(err, domain.ErrPlaylistNotOwned) {
+	if _, err := fx.repo.RemoveTracks(t.Context(), fx.intruder, fx.pl.ID, fx.tracks[:1]); !errors.Is(err, core.ErrPlaylistNotOwned) {
 		t.Errorf("RemoveTracks error = %v, want ErrPlaylistNotOwned", err)
 	}
-	plan := []domain.PlaylistTrack{{TrackId: fx.tracks[1], Position: 0}, {TrackId: fx.tracks[0], Position: 1}}
-	if err := fx.repo.ReorderTracks(t.Context(), fx.intruder, fx.pl.ID, plan); !errors.Is(err, domain.ErrPlaylistNotOwned) {
+	plan := []core.PlaylistTrack{{TrackId: fx.tracks[1], Position: 0}, {TrackId: fx.tracks[0], Position: 1}}
+	if err := fx.repo.ReorderTracks(t.Context(), fx.intruder, fx.pl.ID, plan); !errors.Is(err, core.ErrPlaylistNotOwned) {
 		t.Errorf("ReorderTracks error = %v, want ErrPlaylistNotOwned", err)
 	}
 }
@@ -245,11 +245,11 @@ func (s *playlistContractSuite) updateRenamesPlaylist(t *testing.T) {
 func (s *playlistContractSuite) updateRefusesMissingPlaylist(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
-	ghost, err := domain.NewPlaylist(userId, "Ghost", s.now, randomIDs)
+	ghost, err := core.NewPlaylist(userId, "Ghost", s.now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
-	if err := repo.Update(t.Context(), ghost); !errors.Is(err, domain.ErrPlaylistNotOwned) {
+	if err := repo.Update(t.Context(), ghost); !errors.Is(err, core.ErrPlaylistNotOwned) {
 		t.Errorf("Update error = %v, want ErrPlaylistNotOwned", err)
 	}
 }
@@ -260,19 +260,19 @@ func (s *playlistContractSuite) addTracksKeepsRequestOrderAndAppends(t *testing.
 	pl := contractPlaylist(t, repo, userId, s.now)
 	ids := contractSeedTracks(t, repo, userId, 4)
 
-	added, err := repo.AddTracks(t.Context(), userId, pl.ID, []domain.TrackId{ids[2], ids[0]})
+	added, err := repo.AddTracks(t.Context(), userId, pl.ID, []core.TrackId{ids[2], ids[0]})
 	if err != nil {
 		t.Fatalf("AddTracks: %v", err)
 	}
-	contractSameIds(t, "added", added, []domain.TrackId{ids[2], ids[0]})
+	contractSameIds(t, "added", added, []core.TrackId{ids[2], ids[0]})
 
-	added, err = repo.AddTracks(t.Context(), userId, pl.ID, []domain.TrackId{ids[3], ids[1]})
+	added, err = repo.AddTracks(t.Context(), userId, pl.ID, []core.TrackId{ids[3], ids[1]})
 	if err != nil {
 		t.Fatalf("AddTracks second batch: %v", err)
 	}
-	contractSameIds(t, "added second batch", added, []domain.TrackId{ids[3], ids[1]})
+	contractSameIds(t, "added second batch", added, []core.TrackId{ids[3], ids[1]})
 
-	contractSameIds(t, "members", contractMembers(t, repo, pl), []domain.TrackId{ids[2], ids[0], ids[3], ids[1]})
+	contractSameIds(t, "members", contractMembers(t, repo, pl), []core.TrackId{ids[2], ids[0], ids[3], ids[1]})
 	_, summary, err := repo.GetByID(t.Context(), pl.ID, userId)
 	if err != nil || summary.TrackCount != 4 {
 		t.Errorf("TrackCount = %d, %v, want 4", summary.TrackCount, err)
@@ -288,14 +288,14 @@ func (s *playlistContractSuite) holdingReportsCountAndMembers(t *testing.T) {
 		t.Fatalf("AddTracks: %v", err)
 	}
 
-	holding, found, err := repo.Holding(t.Context(), pl.ID, userId, []domain.TrackId{ids[1], ids[2]})
+	holding, found, err := repo.Holding(t.Context(), pl.ID, userId, []core.TrackId{ids[1], ids[2]})
 	if err != nil || !found {
 		t.Fatalf("Holding = %v, %v, want it found", found, err)
 	}
 	if holding.Count() != 2 {
 		t.Errorf("Count = %d, want 2", holding.Count())
 	}
-	if err := holding.Admit(ids[1]); !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+	if err := holding.Admit(ids[1]); !errors.Is(err, core.ErrTrackAlreadyInPlaylist) {
 		t.Errorf("Admit(member) = %v, want ErrTrackAlreadyInPlaylist", err)
 	}
 	if err := holding.Admit(ids[2]); err != nil {
@@ -323,7 +323,7 @@ func (s *playlistContractSuite) addTracksSkipsMembersAndRepeats(t *testing.T) {
 		t.Fatalf("AddTracks: %v", err)
 	}
 
-	added, err := repo.AddTracks(t.Context(), userId, pl.ID, []domain.TrackId{ids[0], ids[1], ids[1], ids[2]})
+	added, err := repo.AddTracks(t.Context(), userId, pl.ID, []core.TrackId{ids[0], ids[1], ids[1], ids[2]})
 	if err != nil {
 		t.Fatalf("AddTracks with duplicates: %v", err)
 	}
@@ -350,18 +350,18 @@ func (s *playlistContractSuite) removeTracksClosesGapAndReportsRemoved(t *testin
 		t.Fatalf("AddTracks: %v", err)
 	}
 
-	removed, err := repo.RemoveTracks(t.Context(), userId, pl.ID, []domain.TrackId{ids[3], stranger, ids[1], ids[3]})
+	removed, err := repo.RemoveTracks(t.Context(), userId, pl.ID, []core.TrackId{ids[3], stranger, ids[1], ids[3]})
 	if err != nil {
 		t.Fatalf("RemoveTracks: %v", err)
 	}
-	contractSameIds(t, "removed", removed, []domain.TrackId{ids[3], ids[1]})
-	contractSameIds(t, "members", contractMembers(t, repo, pl), []domain.TrackId{ids[0], ids[2], ids[4]})
+	contractSameIds(t, "removed", removed, []core.TrackId{ids[3], ids[1]})
+	contractSameIds(t, "members", contractMembers(t, repo, pl), []core.TrackId{ids[0], ids[2], ids[4]})
 	_, summary, err := repo.GetByID(t.Context(), pl.ID, userId)
 	if err != nil || summary.TrackCount != 3 {
 		t.Errorf("TrackCount = %d, %v, want 3", summary.TrackCount, err)
 	}
 
-	removed, err = repo.RemoveTracks(t.Context(), userId, pl.ID, []domain.TrackId{ids[1]})
+	removed, err = repo.RemoveTracks(t.Context(), userId, pl.ID, []core.TrackId{ids[1]})
 	if err != nil || len(removed) != 0 {
 		t.Errorf("RemoveTracks of a non-member = %v, %v, want none, nil", removed, err)
 	}
@@ -376,7 +376,7 @@ func (s *playlistContractSuite) reorderWithPermutationSucceeds(t *testing.T) {
 		t.Fatalf("AddTracks: %v", err)
 	}
 
-	plan := []domain.PlaylistTrack{
+	plan := []core.PlaylistTrack{
 		{TrackId: ids[2], Position: 0},
 		{TrackId: ids[0], Position: 1},
 		{TrackId: ids[1], Position: 2},
@@ -384,7 +384,7 @@ func (s *playlistContractSuite) reorderWithPermutationSucceeds(t *testing.T) {
 	if err := repo.ReorderTracks(t.Context(), userId, pl.ID, plan); err != nil {
 		t.Fatalf("ReorderTracks: %v", err)
 	}
-	contractSameIds(t, "members", contractMembers(t, repo, pl), []domain.TrackId{ids[2], ids[0], ids[1]})
+	contractSameIds(t, "members", contractMembers(t, repo, pl), []core.TrackId{ids[2], ids[0], ids[1]})
 }
 
 func (s *playlistContractSuite) reorderRefusesPlanThatIsNotTheMembers(t *testing.T) {
@@ -397,14 +397,14 @@ func (s *playlistContractSuite) reorderRefusesPlanThatIsNotTheMembers(t *testing
 		t.Fatalf("AddTracks: %v", err)
 	}
 
-	plans := map[string][]domain.PlaylistTrack{
+	plans := map[string][]core.PlaylistTrack{
 		"missing a member":   {{TrackId: ids[1], Position: 0}},
 		"an extra track":     {{TrackId: ids[1], Position: 0}, {TrackId: ids[0], Position: 1}, {TrackId: ids[2], Position: 2}},
 		"a swapped-in track": {{TrackId: ids[1], Position: 0}, {TrackId: outsider, Position: 1}},
 	}
 	for name, plan := range plans {
 		err := repo.ReorderTracks(t.Context(), userId, pl.ID, plan)
-		if !errors.Is(err, domain.ErrPlaylistChangedDuringReorder) {
+		if !errors.Is(err, core.ErrPlaylistChangedDuringReorder) {
 			t.Errorf("%s: error = %v, want ErrPlaylistChangedDuringReorder", name, err)
 		}
 	}
@@ -413,39 +413,39 @@ func (s *playlistContractSuite) reorderRefusesPlanThatIsNotTheMembers(t *testing
 
 func (s *playlistContractSuite) listSortsByNameIgnoringCaseAndPagesInThatOrder(t *testing.T) {
 	names := s.seedFruitPlaylists(t)
-	if got := names(domain.PlaylistSortAlphabetical, "", 10, 0); !slices.Equal(got, []string{"Apple", "banana", "cherry"}) {
+	if got := names(core.PlaylistSortAlphabetical, "", 10, 0); !slices.Equal(got, []string{"Apple", "banana", "cherry"}) {
 		t.Errorf("az order = %v, want Apple banana cherry", got)
 	}
-	if got := names(domain.PlaylistSortAlphabetical, "", 2, 2); !slices.Equal(got, []string{"cherry"}) {
+	if got := names(core.PlaylistSortAlphabetical, "", 2, 2); !slices.Equal(got, []string{"cherry"}) {
 		t.Errorf("az second page = %v, want cherry", got)
 	}
-	if got := names(domain.PlaylistSortRecent, "", 10, 0); !slices.Equal(got, []string{"cherry", "Apple", "banana"}) {
+	if got := names(core.PlaylistSortRecent, "", 10, 0); !slices.Equal(got, []string{"cherry", "Apple", "banana"}) {
 		t.Errorf("recent order = %v, want cherry Apple banana", got)
 	}
 }
 
 func (s *playlistContractSuite) listSearchesNamesIgnoringCaseBeforeTheWindow(t *testing.T) {
 	names := s.seedFruitPlaylists(t)
-	if got := names(domain.PlaylistSortAlphabetical, "AN", 10, 0); !slices.Equal(got, []string{"banana"}) {
+	if got := names(core.PlaylistSortAlphabetical, "AN", 10, 0); !slices.Equal(got, []string{"banana"}) {
 		t.Errorf("search AN = %v, want banana (case-insensitive substring)", got)
 	}
-	if got := names(domain.PlaylistSortAlphabetical, "e", 1, 1); !slices.Equal(got, []string{"cherry"}) {
+	if got := names(core.PlaylistSortAlphabetical, "e", 1, 1); !slices.Equal(got, []string{"cherry"}) {
 		t.Errorf("search e, second row = %v, want cherry (the filter applies before the window)", got)
 	}
-	if got := names(domain.PlaylistSortAlphabetical, "zzz", 10, 0); len(got) != 0 {
+	if got := names(core.PlaylistSortAlphabetical, "zzz", 10, 0); len(got) != 0 {
 		t.Errorf("search zzz = %v, want none", got)
 	}
-	if got := names(domain.PlaylistSortAlphabetical, "%", 10, 0); len(got) != 0 {
+	if got := names(core.PlaylistSortAlphabetical, "%", 10, 0); len(got) != 0 {
 		t.Errorf("search %% = %v, want none (wildcards are literal)", got)
 	}
 }
 
-func (s *playlistContractSuite) seedFruitPlaylists(t *testing.T) func(domain.PlaylistSort, string, int, int) []string {
+func (s *playlistContractSuite) seedFruitPlaylists(t *testing.T) func(core.PlaylistSort, string, int, int) []string {
 	t.Helper()
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	for i, name := range []string{"banana", "Apple", "cherry"} {
-		pl, err := domain.NewPlaylist(userId, name, s.now.Add(time.Duration(i)*time.Minute), randomIDs)
+		pl, err := core.NewPlaylist(userId, name, s.now.Add(time.Duration(i)*time.Minute), randomIDs)
 		if err != nil {
 			t.Fatalf("NewPlaylist %q: %v", name, err)
 		}
@@ -453,7 +453,7 @@ func (s *playlistContractSuite) seedFruitPlaylists(t *testing.T) func(domain.Pla
 			t.Fatalf("Create %q: %v", name, err)
 		}
 	}
-	return func(order domain.PlaylistSort, search string, limit, offset int) []string {
+	return func(order core.PlaylistSort, search string, limit, offset int) []string {
 		rows, err := repo.ListForUser(t.Context(), userId, order, search, limit, offset)
 		if err != nil {
 			t.Fatalf("ListForUser: %v", err)
@@ -470,7 +470,7 @@ func (s *playlistContractSuite) listPagesNewestFirstAndCounts(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	other := randomIDs.NewUserId()
-	var created []*domain.Playlist
+	var created []*core.Playlist
 	for i := range 3 {
 		created = append(created, contractPlaylist(t, repo, userId, s.now.Add(time.Duration(i)*time.Minute)))
 	}
@@ -480,11 +480,11 @@ func (s *playlistContractSuite) listPagesNewestFirstAndCounts(t *testing.T) {
 		t.Fatalf("AddTracks: %v", err)
 	}
 
-	first, err := repo.ListForUser(t.Context(), userId, domain.PlaylistSortRecent, "", 2, 0)
+	first, err := repo.ListForUser(t.Context(), userId, core.PlaylistSortRecent, "", 2, 0)
 	if err != nil {
 		t.Fatalf("ListForUser: %v", err)
 	}
-	second, err := repo.ListForUser(t.Context(), userId, domain.PlaylistSortRecent, "", 2, 2)
+	second, err := repo.ListForUser(t.Context(), userId, core.PlaylistSortRecent, "", 2, 2)
 	if err != nil {
 		t.Fatalf("ListForUser second page: %v", err)
 	}
@@ -494,16 +494,16 @@ func (s *playlistContractSuite) listPagesNewestFirstAndCounts(t *testing.T) {
 	s.assertPagesNewestFirst(t, first, second, created)
 	s.assertPageTrackCounts(t, append(first, second...), created[0].ID)
 
-	beyond, err := repo.ListForUser(t.Context(), userId, domain.PlaylistSortRecent, "", 2, 3)
+	beyond, err := repo.ListForUser(t.Context(), userId, core.PlaylistSortRecent, "", 2, 3)
 	if err != nil || len(beyond) != 0 {
 		t.Errorf("page past the end = %d rows, %v, want none", len(beyond), err)
 	}
 	s.assertCountForUser(t, repo, userId)
 }
 
-func (s *playlistContractSuite) assertPagesNewestFirst(t *testing.T, first, second []domain.PlaylistWithSummary, created []*domain.Playlist) {
-	want := []domain.PlaylistId{created[2].ID, created[1].ID, created[0].ID}
-	got := []domain.PlaylistId{first[0].Playlist.ID, first[1].Playlist.ID, second[0].Playlist.ID}
+func (s *playlistContractSuite) assertPagesNewestFirst(t *testing.T, first, second []core.PlaylistWithSummary, created []*core.Playlist) {
+	want := []core.PlaylistId{created[2].ID, created[1].ID, created[0].ID}
+	got := []core.PlaylistId{first[0].Playlist.ID, first[1].Playlist.ID, second[0].Playlist.ID}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("order[%d] = %v, want %v", i, got[i], want[i])
@@ -511,7 +511,7 @@ func (s *playlistContractSuite) assertPagesNewestFirst(t *testing.T, first, seco
 	}
 }
 
-func (s *playlistContractSuite) assertPageTrackCounts(t *testing.T, rows []domain.PlaylistWithSummary, withTwoTracks domain.PlaylistId) {
+func (s *playlistContractSuite) assertPageTrackCounts(t *testing.T, rows []core.PlaylistWithSummary, withTwoTracks core.PlaylistId) {
 	for _, row := range rows {
 		wantCount := 0
 		if row.Playlist.ID == withTwoTracks {

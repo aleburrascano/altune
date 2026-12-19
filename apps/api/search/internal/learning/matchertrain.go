@@ -3,7 +3,7 @@ package learning
 import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"fmt"
 	"math"
@@ -22,7 +22,7 @@ const musicBrainzPrefix = "musicbrainz:"
 
 type MatcherLive struct {
 	Document matchermodel.Document
-	Matcher  domain.Matcher
+	Matcher  core.Matcher
 	Served   Served
 }
 
@@ -33,7 +33,7 @@ type MatcherOptions struct {
 	Lambdas              []float64
 	Quantiles            []float64
 	UnconfirmedNegatives bool
-	Votes                domain.Votes
+	Votes                core.Votes
 }
 
 type MatcherInputs struct {
@@ -41,7 +41,7 @@ type MatcherInputs struct {
 	Pages   []capture.Page
 	Hash    string
 
-	Recordings domain.RecordingIndex
+	Recordings core.RecordingIndex
 }
 
 type CutoffRow struct {
@@ -137,8 +137,8 @@ func FitMatcher(in MatcherInputs, opt MatcherOptions) (MatcherOutcome, error) {
 	return trainMatcher(in, opt, recordings, b.samples, out)
 }
 
-func recordingsOf(in MatcherInputs) domain.RecordingIndex {
-	index := domain.RecordingIndex{}
+func recordingsOf(in MatcherInputs) core.RecordingIndex {
+	index := core.RecordingIndex{}
 	for isrc, mbids := range in.Recordings {
 		for _, mbid := range mbids {
 			index.Add(isrc, mbid)
@@ -164,15 +164,15 @@ func recordingsOf(in MatcherInputs) domain.RecordingIndex {
 	return index
 }
 
-func trainMatcher(in MatcherInputs, opt MatcherOptions, recordings domain.RecordingIndex, rows []sample, out MatcherOutcome) (MatcherOutcome, error) {
+func trainMatcher(in MatcherInputs, opt MatcherOptions, recordings core.RecordingIndex, rows []sample, out MatcherOutcome) (MatcherOutcome, error) {
 	of := foldGroups(append(groupsOf(rows), replayGroups(in)...), opt.Folds)
 	foldModels, scores, labels, err := outerFolds(rows, of, opt)
 	if err != nil {
 		return out, err
 	}
 	replays := newReplayData(in.Records, in.Pages, of, opt, recordings)
-	out.Baseline = replays.run(func(int) domain.Matcher { return domain.Matcher{} }).replay()
-	live := replays.run(func(int) domain.Matcher { return opt.Live.Matcher })
+	out.Baseline = replays.run(func(int) core.Matcher { return core.Matcher{} }).replay()
+	live := replays.run(func(int) core.Matcher { return opt.Live.Matcher })
 	out.Live = live.replay()
 	out.Held = heldOut{labels: labels, scores: scores}.metrics(opt.Folds)
 	positives := positiveScores(labels, scores)
@@ -274,7 +274,7 @@ func cutoffTable(replays replayData, models []fitted, positives []float64, held 
 			continue
 		}
 		seen[cutoff] = true
-		run := replays.run(func(fold int) domain.Matcher { return matcherOf(models[fold], cutoff) })
+		run := replays.run(func(fold int) core.Matcher { return matcherOf(models[fold], cutoff) })
 		gate, err := Decide(run.measures(g.live), g.hash, g.sizes.live, g.sizes.candidate)
 		if err != nil {
 			return nil, 0, err
@@ -299,9 +299,9 @@ func cheapest(table []CutoffRow) int {
 	return chosen
 }
 
-func matcherOf(m fitted, cutoff float64) domain.Matcher {
-	matcher, err := domain.NewMatcher(domain.MatcherParams{
-		Features: domain.PairFeatureNames(),
+func matcherOf(m fitted, cutoff float64) core.Matcher {
+	matcher, err := core.NewMatcher(core.MatcherParams{
+		Features: core.PairFeatureNames(),
 		Weights:  m.weights[:],
 		Means:    m.mean[:],
 		Scales:   m.scale[:],
@@ -309,7 +309,7 @@ func matcherOf(m fitted, cutoff float64) domain.Matcher {
 		Cutoff:   cutoff,
 	})
 	if err != nil {
-		return domain.Matcher{}
+		return core.Matcher{}
 	}
 	return matcher
 }

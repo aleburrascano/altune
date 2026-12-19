@@ -1,7 +1,7 @@
 package history
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"context"
 	"database/sql"
@@ -176,11 +176,11 @@ func (d *Disk) checkIntegrity(ctx context.Context) error {
 	return nil
 }
 
-func (d *Disk) Record(ctx context.Context, bucket, series string, p domain.Point) {
+func (d *Disk) Record(ctx context.Context, bucket, series string, p core.Point) {
 	d.writeWatch.noteWrite(ctx, bucket, series, d.insert(ctx, bucket, series, p))
 }
 
-func (d *Disk) insert(ctx context.Context, bucket, series string, p domain.Point) error {
+func (d *Disk) insert(ctx context.Context, bucket, series string, p core.Point) error {
 	if math.IsNaN(p.Value) || math.IsInf(p.Value, 0) {
 		return errNonFinite
 	}
@@ -203,39 +203,39 @@ func (d *Disk) insert(ctx context.Context, bucket, series string, p domain.Point
 	return nil
 }
 
-func (d *Disk) Query(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Point, error) {
+func (d *Disk) Query(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Point, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	rows, err := d.db.QueryContext(ctx, querySQL, bucket, series, from.UnixMilli(), to.UnixMilli())
 	if err != nil {
 		return nil, fmt.Errorf("history query: %w", err)
 	}
-	return scanAll(rows, func(rows *sql.Rows) (domain.Point, error) {
+	return scanAll(rows, func(rows *sql.Rows) (core.Point, error) {
 		var atMillis, seq int64
 		var value float64
 		err := rows.Scan(&atMillis, &seq, &value)
 		if err != nil {
-			return domain.Point{}, fmt.Errorf("history query: %w", err)
+			return core.Point{}, fmt.Errorf("history query: %w", err)
 		}
-		return domain.Point{At: time.UnixMilli(atMillis).UTC(), Value: value}, nil
+		return core.Point{At: time.UnixMilli(atMillis).UTC(), Value: value}, nil
 	})
 }
 
-func (d *Disk) Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]domain.Point, error) {
+func (d *Disk) Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]core.Point, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	rows, err := d.db.QueryContext(ctx, tailSQL, bucket, series, from.UnixMilli(), to.UnixMilli(), limit)
 	if err != nil {
 		return nil, fmt.Errorf("history tail: %w", err)
 	}
-	points, err := scanAll(rows, func(rows *sql.Rows) (domain.Point, error) {
+	points, err := scanAll(rows, func(rows *sql.Rows) (core.Point, error) {
 		var atMillis, seq int64
 		var value float64
 		err := rows.Scan(&atMillis, &seq, &value)
 		if err != nil {
-			return domain.Point{}, fmt.Errorf("history tail: %w", err)
+			return core.Point{}, fmt.Errorf("history tail: %w", err)
 		}
-		return domain.Point{At: time.UnixMilli(atMillis).UTC(), Value: value}, nil
+		return core.Point{At: time.UnixMilli(atMillis).UTC(), Value: value}, nil
 	})
 	if err != nil {
 		return nil, err
@@ -244,20 +244,20 @@ func (d *Disk) Tail(ctx context.Context, bucket, series string, from, to time.Ti
 	return points, nil
 }
 
-func (d *Disk) Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Minute, error) {
+func (d *Disk) Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Minute, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	rows, err := d.db.QueryContext(ctx, minutesSQL, bucket, series, from.Truncate(time.Minute).UnixMilli(), to.UnixMilli())
 	if err != nil {
 		return nil, fmt.Errorf("history minutes: %w", err)
 	}
-	return scanAll(rows, func(rows *sql.Rows) (domain.Minute, error) {
+	return scanAll(rows, func(rows *sql.Rows) (core.Minute, error) {
 		var minuteMillis int64
-		var minute domain.Minute
+		var minute core.Minute
 		err := rows.Scan(&minuteMillis, &minute.Min, &minute.Max, &minute.Avg)
 		minute.At = time.UnixMilli(minuteMillis).UTC()
 		if err != nil {
-			return domain.Minute{}, fmt.Errorf("history minutes: %w", err)
+			return core.Minute{}, fmt.Errorf("history minutes: %w", err)
 		}
 		return minute, nil
 	})

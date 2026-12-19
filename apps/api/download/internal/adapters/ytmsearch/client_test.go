@@ -2,7 +2,7 @@ package ytmsearch_test
 
 import (
 	"altune/api/download/internal/adapters/ytmsearch"
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/platform/outbound"
 	"altune/api/platform/outbound/outboundtest"
 	"altune/api/shared/clock"
@@ -26,7 +26,7 @@ import (
 const songsFilter = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
 
 func isSourceUnavailable(err error) bool {
-	var unavailable *domain.SourceUnavailableError
+	var unavailable *core.SourceUnavailableError
 	return errors.As(err, &unavailable)
 }
 
@@ -278,8 +278,8 @@ func TestClient_AnOutageNamesYtmsearchAsTheUnavailableSource(t *testing.T) {
 		_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
 
 		for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
-			var unavailable *domain.SourceUnavailableError
-			if !errors.As(err, &unavailable) || unavailable.Source != domain.SourceName("ytmsearch") {
+			var unavailable *core.SourceUnavailableError
+			if !errors.As(err, &unavailable) || unavailable.Source != core.SourceName("ytmsearch") {
 				t.Errorf("status %d: %s err = %v, want SourceUnavailableError{Source: ytmsearch}", status, name, err)
 			}
 		}

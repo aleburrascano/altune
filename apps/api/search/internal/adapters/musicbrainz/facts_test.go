@@ -2,7 +2,7 @@ package musicbrainz_test
 
 import (
 	"altune/api/search/internal/adapters/musicbrainz"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"net/http"
 	"testing"
@@ -13,8 +13,8 @@ func recordingFacts(t *testing.T, status int) *musicbrainz.MusicBrainzRecordingF
 	return musicbrainz.NewMusicBrainzRecordingFacts(workServer(t, status))
 }
 
-func mbRecording(mbid string) domain.SourceRef {
-	return domain.SourceRef{Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(mbid), Kind: domain.ResultKindTrack}
+func mbRecording(mbid string) core.SourceRef {
+	return core.SourceRef{Provider: core.ProviderMusicBrainz, ExternalID: core.ProviderExternalID(mbid), Kind: core.ResultKindTrack}
 }
 
 func TestMusicBrainzRecordingFacts_ReturnsTheRecordingsIsrcs(t *testing.T) {
@@ -40,11 +40,11 @@ func TestMusicBrainzRecordingFacts_FailsOnAServerError(t *testing.T) {
 }
 
 func TestMusicBrainzRecordingFacts_RefusesAnItemItDoesNotServe(t *testing.T) {
-	other := domain.SourceRef{Provider: domain.ProviderDeezer, ExternalID: "1", Kind: domain.ResultKindTrack}
+	other := core.SourceRef{Provider: core.ProviderDeezer, ExternalID: "1", Kind: core.ResultKindTrack}
 
 	_, err := recordingFacts(t, http.StatusOK).Fetch(t.Context(), other)
 
-	if !errors.Is(err, domain.ErrNoFactFetcher) {
+	if !errors.Is(err, core.ErrNoFactFetcher) {
 		t.Fatalf("Fetch of a deezer track = %v, want ErrNoFactFetcher", err)
 	}
 }

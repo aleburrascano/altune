@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 )
 
 type MatcherReplay struct {
@@ -55,12 +55,12 @@ type replayData struct {
 	records [][]capture.Record
 	pages   [][]capture.Page
 	of      folding
-	votes   domain.Votes
+	votes   core.Votes
 
-	recordings domain.RecordingIndex
+	recordings core.RecordingIndex
 }
 
-func newReplayData(records []capture.Record, pages []capture.Page, of folding, opt MatcherOptions, recordings domain.RecordingIndex) replayData {
+func newReplayData(records []capture.Record, pages []capture.Page, of folding, opt MatcherOptions, recordings core.RecordingIndex) replayData {
 	replays := replayData{
 		records:    make([][]capture.Record, of.k),
 		pages:      make([][]capture.Page, of.k),
@@ -81,7 +81,7 @@ func newReplayData(records []capture.Record, pages []capture.Page, of folding, o
 	return replays
 }
 
-func (d replayData) run(matcherOf func(fold int) domain.Matcher) matcherRun {
+func (d replayData) run(matcherOf func(fold int) core.Matcher) matcherRun {
 	var total matcherRun
 	for fold := range d.of.k {
 		model := matcherOf(fold)

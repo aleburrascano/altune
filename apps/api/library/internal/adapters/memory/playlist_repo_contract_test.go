@@ -3,7 +3,7 @@ package memory_test
 import (
 	"altune/api/library/internal/adapters/memory"
 	"altune/api/library/internal/contracttest"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -19,7 +19,7 @@ type playlistRepoWithTracks struct {
 	tracks *memory.TrackRepo
 }
 
-func (r *playlistRepoWithTracks) SeedTrack(t *testing.T, userId ids.UserId) domain.TrackId {
+func (r *playlistRepoWithTracks) SeedTrack(t *testing.T, userId ids.UserId) core.TrackId {
 	t.Helper()
 	track := librarytest.Track(t, librarytest.WithUser(userId))
 	if _, _, err := r.tracks.Add(t.Context(), track); err != nil {
@@ -37,10 +37,10 @@ func TestPlaylistRepoFake_Contract(t *testing.T) {
 	})
 }
 
-func fullPlaylistRepo(t *testing.T, userId ids.UserId, size int) (*memory.PlaylistRepo, *domain.Playlist) {
+func fullPlaylistRepo(t *testing.T, userId ids.UserId, size int) (*memory.PlaylistRepo, *core.Playlist) {
 	t.Helper()
 	repo := memory.NewPlaylistRepo()
-	pl, err := domain.NewPlaylist(userId, "Full", clock.Now(), ids.Real)
+	pl, err := core.NewPlaylist(userId, "Full", clock.Now(), ids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
@@ -69,13 +69,13 @@ func (s *stoppingTB) Fatalf(format string, args ...any) {
 
 func TestPlaylistRepoFake_SeedWithTracksFailsWhenATrackDoesNotFit(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	repo, pl := fullPlaylistRepo(t, userId, domain.MaxPlaylistTracks)
+	repo, pl := fullPlaylistRepo(t, userId, core.MaxPlaylistTracks)
 	tb := &stoppingTB{}
 	done := make(chan struct{})
 
 	go func() {
 		defer close(done)
-		repo.SeedWithTracks(tb, pl, []*domain.Track{librarytest.RestoreTrack(librarytest.TrackSnapshot{ID: librarytest.NewTrackId()})})
+		repo.SeedWithTracks(tb, pl, []*core.Track{librarytest.RestoreTrack(librarytest.TrackSnapshot{ID: librarytest.NewTrackId()})})
 	}()
 	<-done
 
@@ -86,27 +86,27 @@ func TestPlaylistRepoFake_SeedWithTracksFailsWhenATrackDoesNotFit(t *testing.T) 
 
 func TestPlaylistRepoFake_AddTrackRefusesPastTheCap(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	repo, pl := fullPlaylistRepo(t, userId, domain.MaxPlaylistTracks)
+	repo, pl := fullPlaylistRepo(t, userId, core.MaxPlaylistTracks)
 
 	err := repo.AddTrack(t.Context(), userId, pl.ID, librarytest.NewTrackId())
 
-	if !errors.Is(err, domain.ErrPlaylistFull) {
+	if !errors.Is(err, core.ErrPlaylistFull) {
 		t.Fatalf("AddTrack past the cap: err = %v, want ErrPlaylistFull", err)
 	}
 }
 
 func TestPlaylistRepoFake_AddTracksRefusesTheWholeBatchPastTheCap(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	repo, pl := fullPlaylistRepo(t, userId, domain.MaxPlaylistTracks-1)
-	batch := []domain.TrackId{librarytest.NewTrackId(), librarytest.NewTrackId()}
+	repo, pl := fullPlaylistRepo(t, userId, core.MaxPlaylistTracks-1)
+	batch := []core.TrackId{librarytest.NewTrackId(), librarytest.NewTrackId()}
 
 	added, err := repo.AddTracks(t.Context(), userId, pl.ID, batch)
 
-	if !errors.Is(err, domain.ErrPlaylistFull) {
+	if !errors.Is(err, core.ErrPlaylistFull) {
 		t.Fatalf("AddTracks past the cap: err = %v, want ErrPlaylistFull", err)
 	}
-	if len(added) != 0 || len(pl.Tracks) != domain.MaxPlaylistTracks-1 {
-		t.Errorf("added %v, playlist holds %d, want nothing added and %d held", added, len(pl.Tracks), domain.MaxPlaylistTracks-1)
+	if len(added) != 0 || len(pl.Tracks) != core.MaxPlaylistTracks-1 {
+		t.Errorf("added %v, playlist holds %d, want nothing added and %d held", added, len(pl.Tracks), core.MaxPlaylistTracks-1)
 	}
 	if len(repo.Added) != 0 {
 		t.Errorf("repo.Added = %v, want it rolled back", repo.Added)

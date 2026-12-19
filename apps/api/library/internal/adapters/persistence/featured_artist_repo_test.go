@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -27,9 +27,9 @@ func TestPostgresTrackRepo_FeaturedArtistsRoundTrip(t *testing.T) {
 
 	track := librarytest.Track(t, librarytest.WithUser(userId))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
-		s.FeaturedArtists = []domain.FeaturedArtist{
-			{Name: "Guest One", MBID: "mb-guest-1", Role: domain.RoleFeatured},
-			{Name: "Guest Two", DeezerID: 555, Role: domain.RoleFeatured},
+		s.FeaturedArtists = []core.FeaturedArtist{
+			{Name: "Guest One", MBID: "mb-guest-1", Role: core.RoleFeatured},
+			{Name: "Guest Two", DeezerID: 555, Role: core.RoleFeatured},
 		}
 	})
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -65,14 +65,14 @@ func TestPostgresFeaturedArtistRepo_ReplaceFeaturedArtists_RefusesAnotherUsersTr
 	cleanupFeaturedArtists(t, pool, intruder)
 	track := librarytest.Track(t, librarytest.WithUser(owner))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
-		s.FeaturedArtists = []domain.FeaturedArtist{{Name: "Guest", Role: domain.RoleFeatured}}
+		s.FeaturedArtists = []core.FeaturedArtist{{Name: "Guest", Role: core.RoleFeatured}}
 	})
 	cleanupTrack(t.Context(), t, pool, track.ID(), owner)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
 	}
 
-	err := repo.ReplaceFeaturedArtists(ctx, track.ID(), intruder, []domain.FeaturedArtist{{Name: "Intruder", Role: domain.RoleFeatured}})
+	err := repo.ReplaceFeaturedArtists(ctx, track.ID(), intruder, []core.FeaturedArtist{{Name: "Intruder", Role: core.RoleFeatured}})
 
 	if err == nil {
 		t.Fatal("ReplaceFeaturedArtists() on another user's track succeeded, want an error")
@@ -89,7 +89,7 @@ func TestPostgresFeaturedArtistRepo_ReplaceFeaturedArtists_RefusesAnotherUsersTr
 	}
 }
 
-func addTrackForFeaturing(t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) *domain.Track {
+func addTrackForFeaturing(t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) *core.Track {
 	t.Helper()
 	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -125,8 +125,8 @@ func TestPostgresFeaturedArtistRepo_UnicodeEquivalentNamesShareRow(t *testing.T)
 	first := addTrackForFeaturing(t, pool, userId)
 	second := addTrackForFeaturing(t, pool, userId)
 
-	nfc := []domain.FeaturedArtist{{Name: "Beyoncé", Role: domain.RoleFeatured}}
-	nfd := []domain.FeaturedArtist{{Name: "Beyoncé", Role: domain.RoleFeatured}}
+	nfc := []core.FeaturedArtist{{Name: "Beyoncé", Role: core.RoleFeatured}}
+	nfd := []core.FeaturedArtist{{Name: "Beyoncé", Role: core.RoleFeatured}}
 	if err := repo.ReplaceFeaturedArtists(ctx, first.ID(), userId, nfc); err != nil {
 		t.Fatalf("ReplaceFeaturedArtists(nfc) error = %v", err)
 	}
@@ -156,7 +156,7 @@ func TestPostgresFeaturedArtistRepo_LegacyKeyRowStillMatches(t *testing.T) {
 	newTrack := addTrackForFeaturing(t, pool, userId)
 
 	name := "ＲＯＳＡＬＩＡ"
-	fa := domain.FeaturedArtist{Name: name, Role: domain.RoleFeatured}
+	fa := core.FeaturedArtist{Name: name, Role: core.RoleFeatured}
 	legacyNorm := strings.TrimPrefix(fa.LegacyIdentityKey(), "name:")
 	if legacyNorm == fa.NormalizedName() {
 		t.Fatal("test name must fold differently under NFKC")
@@ -173,7 +173,7 @@ func TestPostgresFeaturedArtistRepo_LegacyKeyRowStillMatches(t *testing.T) {
 		t.Fatalf("link legacy row: %v", err)
 	}
 
-	if err := repo.ReplaceFeaturedArtists(ctx, newTrack.ID(), userId, []domain.FeaturedArtist{fa}); err != nil {
+	if err := repo.ReplaceFeaturedArtists(ctx, newTrack.ID(), userId, []core.FeaturedArtist{fa}); err != nil {
 		t.Fatalf("ReplaceFeaturedArtists() error = %v", err)
 	}
 
@@ -192,7 +192,7 @@ func TestPostgresFeaturedArtistRepo_LegacyKeyRowStillMatches(t *testing.T) {
 const bulkFeaturingSQL = `INSERT INTO track_featured_artists (track_id, featured_artist_id, position)
 	SELECT t.id, $2, 0 FROM unnest($1::uuid[]) AS t(id)`
 
-func seedFeaturedOnAll(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, fa domain.FeaturedArtist, ids []domain.TrackId) {
+func seedFeaturedOnAll(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, fa core.FeaturedArtist, ids []core.TrackId) {
 	t.Helper()
 	var faID uuid.UUID
 	if err := pool.QueryRow(ctx,
@@ -205,12 +205,12 @@ func seedFeaturedOnAll(ctx context.Context, t *testing.T, pool *pgxpool.Pool, us
 	}
 }
 
-func ascendingTrackIds(n int) []domain.TrackId {
-	ids := make([]domain.TrackId, n)
+func ascendingTrackIds(n int) []core.TrackId {
+	ids := make([]core.TrackId, n)
 	for i := range ids {
 		ids[i] = librarytest.NewTrackId()
 	}
-	slices.SortFunc(ids, func(a, b domain.TrackId) int {
+	slices.SortFunc(ids, func(a, b core.TrackId) int {
 		x, y := a.UUID(), b.UUID()
 		return bytes.Compare(x[:], y[:])
 	})
@@ -222,15 +222,15 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_StopsAtTheLibraryPageCap
 	pool := dbtest.Pool(t)
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupFeaturedArtists(t, pool, userId)
-	ids := ascendingTrackIds(domain.MaxLibraryPageSize + 1)
+	ids := ascendingTrackIds(core.MaxLibraryPageSize + 1)
 	insertBulkTracks(ctx, t, pool, userId, ids)
-	fa := domain.FeaturedArtist{Name: "Capped Guest", MBID: "mb-capped-guest", Role: domain.RoleFeatured}
+	fa := core.FeaturedArtist{Name: "Capped Guest", MBID: "mb-capped-guest", Role: core.RoleFeatured}
 	seedFeaturedOnAll(ctx, t, pool, userId, fa, ids)
 
 	got, err := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics()).ListTracksFeaturing(ctx, userId, fa)
 
-	if err != nil || len(got) != domain.MaxLibraryPageSize {
-		t.Fatalf("ListTracksFeaturing = %d tracks, err %v; want the %d cap of %d featuring", len(got), err, domain.MaxLibraryPageSize, len(ids))
+	if err != nil || len(got) != core.MaxLibraryPageSize {
+		t.Fatalf("ListTracksFeaturing = %d tracks, err %v; want the %d cap of %d featuring", len(got), err, core.MaxLibraryPageSize, len(ids))
 	}
 	for i, track := range got {
 		if want := ids[len(ids)-1-i]; track.ID() != want {
@@ -239,7 +239,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_StopsAtTheLibraryPageCap
 	}
 }
 
-func addFeaturedTrackAt(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, id domain.TrackId, addedAt time.Time, fa domain.FeaturedArtist) {
+func addFeaturedTrackAt(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, id core.TrackId, addedAt time.Time, fa core.FeaturedArtist) {
 	t.Helper()
 	track := librarytest.Track(t, librarytest.WithUser(userId))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
@@ -251,13 +251,13 @@ func addFeaturedTrackAt(ctx context.Context, t *testing.T, pool *pgxpool.Pool, u
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
 	}
-	if err := repo.ReplaceFeaturedArtists(ctx, id, userId, []domain.FeaturedArtist{fa}); err != nil {
+	if err := repo.ReplaceFeaturedArtists(ctx, id, userId, []core.FeaturedArtist{fa}); err != nil {
 		t.Fatalf("ReplaceFeaturedArtists() error = %v", err)
 	}
 }
 
-func featuringIds(tracks []*domain.Track) []domain.TrackId {
-	ids := make([]domain.TrackId, len(tracks))
+func featuringIds(tracks []*core.Track) []core.TrackId {
+	ids := make([]core.TrackId, len(tracks))
 	for i, track := range tracks {
 		ids[i] = track.ID()
 	}
@@ -270,7 +270,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_LeavesOutAnotherUsersTra
 	owner, other := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	cleanupFeaturedArtists(t, pool, owner)
 	cleanupFeaturedArtists(t, pool, other)
-	fa := domain.FeaturedArtist{Name: "Shared Guest", MBID: domain.MBID("mb-shared-guest-" + sharedids.Real().String()), Role: domain.RoleFeatured}
+	fa := core.FeaturedArtist{Name: "Shared Guest", MBID: core.MBID("mb-shared-guest-" + sharedids.Real().String()), Role: core.RoleFeatured}
 	ids := ascendingTrackIds(2)
 	addedAt := clock.Now().UTC().Truncate(time.Second)
 	addFeaturedTrackAt(ctx, t, pool, owner, ids[0], addedAt, fa)
@@ -288,7 +288,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_NewestAddedComesFirst(t 
 	pool := dbtest.Pool(t)
 	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupFeaturedArtists(t, pool, userId)
-	fa := domain.FeaturedArtist{Name: "Ordered Guest", MBID: domain.MBID("mb-ordered-guest-" + sharedids.Real().String()), Role: domain.RoleFeatured}
+	fa := core.FeaturedArtist{Name: "Ordered Guest", MBID: core.MBID("mb-ordered-guest-" + sharedids.Real().String()), Role: core.RoleFeatured}
 	ids := ascendingTrackIds(2)
 	addedAt := clock.Now().UTC().Truncate(time.Second)
 	addFeaturedTrackAt(ctx, t, pool, userId, ids[0], addedAt, fa)

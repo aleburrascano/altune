@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/playback/internal/adapters/handler"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"context"
 	"fmt"
 	"net/http"
@@ -12,14 +12,14 @@ import (
 )
 
 func TestValidationErrors_EachKindAnswers400WithItsWireCode(t *testing.T) {
-	kinds := []domain.ValidationKind{
-		domain.KindPositionMsNegative, domain.KindQueueTooLong, domain.KindStringTooLong, domain.KindStringContainsNul,
-		domain.KindCurrentIdxOutOfRange, domain.KindCurrentTrackIdMissing, domain.KindUnknownRepeatMode,
-		domain.KindUnknownSourceKind, domain.KindUnrecognizedSourceId, domain.KindMalformedTrackId, domain.KindNaturalOrderMismatch,
+	kinds := []core.ValidationKind{
+		core.KindPositionMsNegative, core.KindQueueTooLong, core.KindStringTooLong, core.KindStringContainsNul,
+		core.KindCurrentIdxOutOfRange, core.KindCurrentTrackIdMissing, core.KindUnknownRepeatMode,
+		core.KindUnknownSourceKind, core.KindUnrecognizedSourceId, core.KindMalformedTrackId, core.KindNaturalOrderMismatch,
 	}
 	for _, kind := range kinds {
 		t.Run(string(kind), func(t *testing.T) {
-			repo := &recordingRepo{positionErr: fmt.Errorf("wrapped: %w", &domain.ValidationError{Kind: kind})}
+			repo := &recordingRepo{positionErr: fmt.Errorf("wrapped: %w", &core.ValidationError{Kind: kind})}
 			rec := httptest.NewRecorder()
 
 			newHandler(t, repo).Routes().ServeHTTP(rec, positionPut(t, positionBody(t, handler.SaveQueuePositionRequest{CurrentTrackId: "11111111-1111-1111-1111-111111111111", PositionMs: 1})))
@@ -42,9 +42,9 @@ func TestStoreErrors_AnswerTheirStatusCodeAndRetryAfter(t *testing.T) {
 		code       string
 		retryAfter bool
 	}{
-		{"stale write", domain.ErrStaleQueueWrite, http.StatusConflict, "playback.stale_queue_write", false},
-		{"position mismatch", domain.ErrQueuePositionMismatch, http.StatusConflict, "playback.queue_position_mismatch", false},
-		{"unavailable", fmt.Errorf("%w: %w", domain.ErrQueueStateUnavailable, context.DeadlineExceeded), http.StatusServiceUnavailable, "playback.unavailable", true},
+		{"stale write", core.ErrStaleQueueWrite, http.StatusConflict, "playback.stale_queue_write", false},
+		{"position mismatch", core.ErrQueuePositionMismatch, http.StatusConflict, "playback.queue_position_mismatch", false},
+		{"unavailable", fmt.Errorf("%w: %w", core.ErrQueueStateUnavailable, context.DeadlineExceeded), http.StatusServiceUnavailable, "playback.unavailable", true},
 		{"unmapped", fmt.Errorf("disk on fire"), http.StatusInternalServerError, "internal", false},
 	}
 	for _, tc := range cases {

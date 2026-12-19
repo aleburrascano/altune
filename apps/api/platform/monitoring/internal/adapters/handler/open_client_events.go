@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -26,7 +26,7 @@ const (
 var errOpenEventsRateLimited = apierror.NewError(apierror.CodeDiscoveryRateLimited, "too many requests, try again later")
 
 type OpenEventRecorder interface {
-	Record(ctx context.Context, event domain.OpenClientEvent) error
+	Record(ctx context.Context, event core.OpenClientEvent) error
 }
 
 type OpenEventHandler struct {
@@ -35,7 +35,7 @@ type OpenEventHandler struct {
 	globalLimiter func(http.Handler) http.Handler
 }
 
-func NewOpenEventHandler(recorder OpenEventRecorder, limits domain.OpenEventLimits, now clock.Func) *OpenEventHandler {
+func NewOpenEventHandler(recorder OpenEventRecorder, limits core.OpenEventLimits, now clock.Func) *OpenEventHandler {
 	if recorder == nil || now == nil || limits.ClientPerMinute <= 0 || limits.ClientBurst <= 0 ||
 		limits.GlobalPerMinute <= 0 || limits.GlobalBurst <= 0 {
 		panic("handler.NewOpenEventHandler: a recorder, a clock and positive limits are required")
@@ -58,9 +58,9 @@ func (h *OpenEventHandler) handleRecord(w http.ResponseWriter, r *http.Request) 
 	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeDiscoveryInvalidBody) {
 		return
 	}
-	eventType, ok := domain.ParseOpenEventType(string(req.Type))
+	eventType, ok := core.ParseOpenEventType(string(req.Type))
 	if !ok {
-		httpserver.HandleServiceError(w, r, mapOpenEventError(domain.ErrOpenEventNotAccepted))
+		httpserver.HandleServiceError(w, r, mapOpenEventError(core.ErrOpenEventNotAccepted))
 		return
 	}
 	occurredAt, ok := openClientTime(req.ClientOccurredAt)
@@ -69,14 +69,14 @@ func (h *OpenEventHandler) handleRecord(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	client := telemetry.ClientOf(r)
-	event := domain.OpenClientEvent{
+	event := core.OpenClientEvent{
 		Type:             eventType,
 		EventId:          req.EventID,
 		CorrelationId:    req.CorrelationID,
 		ClientOccurredAt: occurredAt,
 		Platform:         client.Platform,
 		AppVersion:       client.AppVersion,
-		Payload:          domain.Payload(req.Payload),
+		Payload:          core.Payload(req.Payload),
 	}
 	if err := h.recorder.Record(r.Context(), event); err != nil {
 		mapped := mapOpenEventError(err)
@@ -87,7 +87,7 @@ func (h *OpenEventHandler) handleRecord(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func logOpenRefusal(ctx context.Context, eventType domain.OpenEventType, err error) {
+func logOpenRefusal(ctx context.Context, eventType core.OpenEventType, err error) {
 	reason := "unavailable"
 	var coded *apierror.CodedError
 	if errors.As(err, &coded) {

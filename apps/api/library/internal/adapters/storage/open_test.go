@@ -2,7 +2,7 @@ package storage_test
 
 import (
 	"altune/api/library/internal/adapters/storage"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
@@ -131,7 +131,7 @@ func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t
 		select {
 		case err := <-errs:
 			switch {
-			case errors.Is(err, domain.ErrStorageStalled):
+			case errors.Is(err, core.ErrStorageStalled):
 				refused++
 			case errors.Is(err, context.DeadlineExceeded):
 				timedOut++
@@ -198,7 +198,7 @@ func TestNewAudioStore_AFullGateRefusesALiveCallWithoutTakingASlot(t *testing.T)
 
 	_, _, err := store.Stream(t.Context(), "stalled.opus")
 
-	if !errors.Is(err, domain.ErrStorageStalled) {
+	if !errors.Is(err, core.ErrStorageStalled) {
 		t.Fatalf("Stream on a full gate = %v, want ErrStorageStalled", err)
 	}
 	if got := metrics.refused.Load(); got != refusedBefore+1 {

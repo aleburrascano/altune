@@ -1,7 +1,7 @@
 package artworkfallback
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"errors"
@@ -31,7 +31,7 @@ func NewChainedArtworkResolverWithin(timeout time.Duration, resolvers ...ports.A
 	return &ChainedArtworkLookup{resolvers: resolvers, timeout: timeout}
 }
 
-func (c *ChainedArtworkLookup) ResolveTagged(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, domain.Provider, error) {
+func (c *ChainedArtworkLookup) ResolveTagged(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, core.Provider, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	var failures error
@@ -56,10 +56,10 @@ func missVerdict(failures error) error {
 	if failures == nil {
 		return nil
 	}
-	return fmt.Errorf("%w: %w", domain.ErrArtworkDegraded, failures)
+	return fmt.Errorf("%w: %w", core.ErrArtworkDegraded, failures)
 }
 
-func (c *ChainedArtworkLookup) ResolveWithIdentityTagged(ctx context.Context, kind domain.ResultKind, title, subtitle string, id ports.ArtworkIdentity) (string, domain.Provider, error) {
+func (c *ChainedArtworkLookup) ResolveWithIdentityTagged(ctx context.Context, kind core.ResultKind, title, subtitle string, id ports.ArtworkIdentity) (string, core.Provider, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	var failures error

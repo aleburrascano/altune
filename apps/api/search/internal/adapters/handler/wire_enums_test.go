@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/search/internal/adapters/handler"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/apierror"
 	"slices"
 	"testing"
@@ -13,7 +13,7 @@ func TestWireEnums_EveryDomainValueHasAWireName(t *testing.T) {
 		string(handler.ResultKindNameUnknown), string(handler.ResultKindNameArtist), string(handler.ResultKindNameAlbum),
 		string(handler.ResultKindNameTrack), string(handler.ResultKindNamePlaylist),
 	}
-	for kind := domain.ResultKindUnknown; kind <= domain.ResultKindPlaylist; kind++ {
+	for kind := core.ResultKindUnknown; kind <= core.ResultKindPlaylist; kind++ {
 		if !slices.Contains(kinds, kind.String()) {
 			t.Errorf("result kind %d writes %q, which no ResultKindName holds", kind, kind.String())
 		}
@@ -22,7 +22,7 @@ func TestWireEnums_EveryDomainValueHasAWireName(t *testing.T) {
 	confidences := []string{
 		string(handler.ConfidenceNameLow), string(handler.ConfidenceNameMedium), string(handler.ConfidenceNameHigh),
 	}
-	for c := domain.ConfidenceLow; c <= domain.ConfidenceHigh; c++ {
+	for c := core.ConfidenceLow; c <= core.ConfidenceHigh; c++ {
 		if !slices.Contains(confidences, c.String()) {
 			t.Errorf("confidence %d writes %q, which no ConfidenceName holds", c, c.String())
 		}
@@ -32,7 +32,7 @@ func TestWireEnums_EveryDomainValueHasAWireName(t *testing.T) {
 		string(handler.ProviderStatusNameOK), string(handler.ProviderStatusNameTimeout), string(handler.ProviderStatusNameError),
 		string(handler.ProviderStatusNameRateLimited), string(handler.ProviderStatusNameCircuitOpen), string(handler.ProviderStatusNamePending),
 	}
-	for s := domain.ProviderStatusOK; s <= domain.ProviderStatusPending; s++ {
+	for s := core.ProviderStatusOK; s <= core.ProviderStatusPending; s++ {
 		if !slices.Contains(statuses, s.String()) {
 			t.Errorf("provider status %d writes %q, which no ProviderStatusName holds", s, s.String())
 		}
@@ -42,7 +42,7 @@ func TestWireEnums_EveryDomainValueHasAWireName(t *testing.T) {
 		string(handler.ResolutionTierNameNone), string(handler.ResolutionTierNameISRC), string(handler.ResolutionTierNameUPC),
 		string(handler.ResolutionTierNameMBID), string(handler.ResolutionTierNameBridge),
 	}
-	for tier := domain.EntityResolutionNone; tier <= domain.EntityResolutionBridge; tier++ {
+	for tier := core.EntityResolutionNone; tier <= core.EntityResolutionBridge; tier++ {
 		if !slices.Contains(tiers, tier.String()) {
 			t.Errorf("resolution tier %d writes %q, which no ResolutionTierName holds", tier, tier.String())
 		}

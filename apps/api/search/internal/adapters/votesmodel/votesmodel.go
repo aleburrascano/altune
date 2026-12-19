@@ -1,7 +1,7 @@
 package votesmodel
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -54,26 +54,26 @@ type Document struct {
 	Gate             Gate      `json:"gate"`
 }
 
-func Parse(raw []byte) (Document, domain.Votes, error) {
+func Parse(raw []byte) (Document, core.Votes, error) {
 	var doc Document
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&doc); err != nil {
-		return Document{}, domain.Votes{}, fmt.Errorf("parse the ranking votes: %w", err)
+		return Document{}, core.Votes{}, fmt.Errorf("parse the ranking votes: %w", err)
 	}
 	if doc.Version != FormatVersion {
-		return Document{}, domain.Votes{}, fmt.Errorf("%w: got %d, want %d", errVersion, doc.Version, FormatVersion)
+		return Document{}, core.Votes{}, fmt.Errorf("%w: got %d, want %d", errVersion, doc.Version, FormatVersion)
 	}
-	votes, err := domain.NewVotes(doc.Features, doc.Weights)
+	votes, err := core.NewVotes(doc.Features, doc.Weights)
 	if err != nil {
-		return Document{}, domain.Votes{}, fmt.Errorf("build the ranking votes: %w", err)
+		return Document{}, core.Votes{}, fmt.Errorf("build the ranking votes: %w", err)
 	}
 	return doc, votes, nil
 }
 
 func Encode(doc Document) ([]byte, error) {
 	doc.Version = FormatVersion
-	doc.Features = domain.VoteFeatureNames()
+	doc.Features = core.VoteFeatureNames()
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode the ranking votes: %w", err)

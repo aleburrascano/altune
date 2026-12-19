@@ -1,7 +1,7 @@
 package previewcheck
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
@@ -31,7 +31,7 @@ const (
 	previewAudioCap   = 4 << 20
 	rawPrintTimeout   = 90 * time.Second
 	rawPrintSeconds   = 1200
-	previewFilePrefix = domain.TempDirPrefix + "preview-"
+	previewFilePrefix = core.TempDirPrefix + "preview-"
 )
 
 var deezerPause = resilience.MustCappedBackoff(deezerBackoff, deezerBackoff<<(deezerAttempts-1), resilience.BackoffSettings{})

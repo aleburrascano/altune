@@ -1,9 +1,9 @@
 package memory
 
-import "altune/api/search/internal/domain"
+import "altune/api/search/internal/core"
 
-func SyntheticVotes() domain.Votes {
-	names := domain.VoteFeatureNames()
+func SyntheticVotes() core.Votes {
+	names := core.VoteFeatureNames()
 	weights := map[string]float64{
 		"rank:deezer":         1,
 		"rank:applemusic":     1,
@@ -19,9 +19,9 @@ func SyntheticVotes() domain.Votes {
 	for i, name := range names {
 		w[i] = weights[name]
 	}
-	votes, err := domain.NewVotes(names, w)
+	votes, err := core.NewVotes(names, w)
 	if err != nil {
-		return domain.Votes{}
+		return core.Votes{}
 	}
 	return votes
 }

@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
@@ -25,7 +25,7 @@ func unreleasedSearchToDTO(hits []ports.UnreleasedHit) UnreleasedSearchResponseD
 	for i, hit := range hits {
 		items[i] = UnreleasedSearchItemDTO{
 			UnreleasedItemDTO: unreleasedSongToDTO(hit.Song, hit.ArtistName),
-			Artist:            UnreleasedArtistDTO{Provider: hit.Artist.Provider, ExternalID: domain.ProviderExternalID(hit.Artist.ExternalID), Name: hit.ArtistName},
+			Artist:            UnreleasedArtistDTO{Provider: hit.Artist.Provider, ExternalID: core.ProviderExternalID(hit.Artist.ExternalID), Name: hit.ArtistName},
 		}
 	}
 	return UnreleasedSearchResponseDTO{Items: items}
@@ -54,7 +54,7 @@ func searchOwnableItems(items []UnreleasedSearchItemDTO) []ownable {
 	return out
 }
 
-func unreleasedToDTO(found service.Lookup, artistName string) UnreleasedResponseDTO {
+func unreleasedToDTO(found shell.Lookup, artistName string) UnreleasedResponseDTO {
 	items := make([]UnreleasedItemDTO, len(found.Songs))
 	for i, s := range found.Songs {
 		items[i] = unreleasedSongToDTO(s, artistName)
@@ -62,7 +62,7 @@ func unreleasedToDTO(found service.Lookup, artistName string) UnreleasedResponse
 	return UnreleasedResponseDTO{Items: items, Pending: found.Pending}
 }
 
-func unreleasedSongToDTO(s domain.UnreleasedSong, artistName string) UnreleasedItemDTO {
+func unreleasedSongToDTO(s core.UnreleasedSong, artistName string) UnreleasedItemDTO {
 	return UnreleasedItemDTO{
 		BestVersionTitle: ownedTitle(s),
 		IdentityKey:      music.TrackIdentityKey(ownedTitle(s), artistName),
@@ -84,29 +84,29 @@ func unreleasedSongToDTO(s domain.UnreleasedSong, artistName string) UnreleasedI
 	}
 }
 
-func audioLinkDTOs(links []domain.AudioLink) []AudioLinkDTO {
+func audioLinkDTOs(links []core.AudioLink) []AudioLinkDTO {
 	out := make([]AudioLinkDTO, len(links))
 	for i, l := range links {
-		out[i] = AudioLinkDTO{Provider: domain.Provider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
+		out[i] = AudioLinkDTO{Provider: core.Provider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
 	}
 	return out
 }
 
-func omitEmptyLinks(links []domain.AudioLink) []AudioLinkDTO {
+func omitEmptyLinks(links []core.AudioLink) []AudioLinkDTO {
 	if len(links) == 0 {
 		return nil
 	}
 	return audioLinkDTOs(links)
 }
 
-func ownedTitle(s domain.UnreleasedSong) string {
+func ownedTitle(s core.UnreleasedSong) string {
 	if len(s.Versions) == 0 {
 		return s.Title
 	}
 	return s.BestVersion().Title
 }
 
-func versionDTOs(versions []domain.UnreleasedVersion) []UnreleasedVersionDTO {
+func versionDTOs(versions []core.UnreleasedVersion) []UnreleasedVersionDTO {
 	out := make([]UnreleasedVersionDTO, len(versions))
 	for i, v := range versions {
 		out[i] = UnreleasedVersionDTO{
@@ -131,22 +131,22 @@ func unreleasedOwnableItems(artistName string, items []UnreleasedItemDTO) []owna
 }
 
 func ownableSongItems(artistName string, item *UnreleasedItemDTO) []ownable {
-	track := domain.ResultKindTrack.String()
+	track := core.ResultKindTrack.String()
 	out := []ownable{{
-		item: service.OwnableItem{Kind: track, Title: item.BestVersionTitle, Artist: artistName, Extras: &item.extras},
+		item: shell.OwnableItem{Kind: track, Title: item.BestVersionTitle, Artist: artistName, Extras: &item.extras},
 		seal: func() { item.Extras = extrasToDTO(item.extras) },
 	}}
 	for j := range item.Versions {
 		v := &item.Versions[j]
 		out = append(out, ownable{
-			item: service.OwnableItem{Kind: track, Title: v.Title, Artist: artistName, Extras: &v.extras},
+			item: shell.OwnableItem{Kind: track, Title: v.Title, Artist: artistName, Extras: &v.extras},
 			seal: func() { v.Extras = extrasToDTO(v.extras) },
 		})
 	}
 	return out
 }
 
-func (h *unreleasedHandler) writeUnreleased(w http.ResponseWriter, r *http.Request, artistName string, found service.Lookup) {
+func (h *unreleasedHandler) writeUnreleased(w http.ResponseWriter, r *http.Request, artistName string, found shell.Lookup) {
 	dto := unreleasedToDTO(found, artistName)
 	h.ownership.stampOwnership(r.Context(), requestuser.UserID(r), unreleasedOwnableItems(artistName, dto.Items))
 	httpserver.WriteJSON(w, http.StatusOK, dto)
@@ -168,7 +168,7 @@ func nonEmpty(s string) *string {
 
 func (h *unreleasedHandler) handleArtistUnreleased(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
+		func(ctx context.Context, pn core.Provider, provider, externalID string) {
 			name, ok := textParam(w, r, "name")
 			if !ok {
 				return

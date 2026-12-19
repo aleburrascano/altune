@@ -1,7 +1,7 @@
 package ports
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"context"
@@ -12,11 +12,11 @@ import (
 
 type TrackEvents interface {
 	events.Publisher
-	TrackAdded(ctx context.Context, userId ids.UserId, track *domain.Track)
+	TrackAdded(ctx context.Context, userId ids.UserId, track *core.Track)
 }
 
 type AcquisitionScheduler interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId domain.TrackId) error
+	Schedule(ctx context.Context, userId ids.UserId, trackId core.TrackId) error
 }
 
 type AudioStream interface {
@@ -82,12 +82,12 @@ type DBCallMetrics interface {
 }
 
 type FeaturedArtistResolver interface {
-	Resolve(ctx context.Context, artist, title string) ([]domain.FeaturedArtist, error)
+	Resolve(ctx context.Context, artist, title string) ([]core.FeaturedArtist, error)
 }
 
 type FeaturedArtistRepository interface {
-	ListTracksFeaturing(ctx context.Context, userId ids.UserId, fa domain.FeaturedArtist) ([]*domain.Track, error)
-	ReplaceFeaturedArtists(ctx context.Context, id domain.TrackId, userId ids.UserId, feats []domain.FeaturedArtist) error
+	ListTracksFeaturing(ctx context.Context, userId ids.UserId, fa core.FeaturedArtist) ([]*core.Track, error)
+	ReplaceFeaturedArtists(ctx context.Context, id core.TrackId, userId ids.UserId, feats []core.FeaturedArtist) error
 }
 
 type FeaturedArtistCredit struct {
@@ -108,7 +108,7 @@ type FSCallMetrics interface {
 type OrphanedAudio struct {
 	AudioRef   string
 	UserId     ids.UserId
-	TrackId    domain.TrackId
+	TrackId    core.TrackId
 	RecordedAt time.Time
 	NotBefore  time.Time
 	Attempts   int
@@ -135,41 +135,41 @@ type OrphanedAudioQueue interface {
 }
 
 type PlaylistLifecycleRepository interface {
-	Create(ctx context.Context, playlist *domain.Playlist) error
-	CreateKeyed(ctx context.Context, playlist *domain.Playlist, idempotencyKey string) (stored *domain.Playlist, created bool, err error)
-	GetByIdempotencyKey(ctx context.Context, userId ids.UserId, idempotencyKey string) (*domain.Playlist, bool, error)
-	ListForUser(ctx context.Context, userId ids.UserId, sort domain.PlaylistSort, search string, limit, offset int) ([]domain.PlaylistWithSummary, error)
+	Create(ctx context.Context, playlist *core.Playlist) error
+	CreateKeyed(ctx context.Context, playlist *core.Playlist, idempotencyKey string) (stored *core.Playlist, created bool, err error)
+	GetByIdempotencyKey(ctx context.Context, userId ids.UserId, idempotencyKey string) (*core.Playlist, bool, error)
+	ListForUser(ctx context.Context, userId ids.UserId, sort core.PlaylistSort, search string, limit, offset int) ([]core.PlaylistWithSummary, error)
 	CountForUser(ctx context.Context, userId ids.UserId, atMost int) (int, error)
-	GetByID(ctx context.Context, id domain.PlaylistId, userId ids.UserId) (*domain.Playlist, domain.PlaylistSummary, error)
-	GetWithTracks(ctx context.Context, id domain.PlaylistId, userId ids.UserId) (*domain.Playlist, []*domain.Track, error)
-	Delete(ctx context.Context, id domain.PlaylistId, userId ids.UserId) (deleted bool, err error)
-	Update(ctx context.Context, playlist *domain.Playlist) error
+	GetByID(ctx context.Context, id core.PlaylistId, userId ids.UserId) (*core.Playlist, core.PlaylistSummary, error)
+	GetWithTracks(ctx context.Context, id core.PlaylistId, userId ids.UserId) (*core.Playlist, []*core.Track, error)
+	Delete(ctx context.Context, id core.PlaylistId, userId ids.UserId) (deleted bool, err error)
+	Update(ctx context.Context, playlist *core.Playlist) error
 }
 
 type PlaylistMembershipRepository interface {
-	Exists(ctx context.Context, playlistId domain.PlaylistId, userId ids.UserId) (bool, error)
-	GetTrackOrder(ctx context.Context, playlistId domain.PlaylistId, userId ids.UserId) (trackIds []domain.TrackId, found bool, err error)
-	Holding(ctx context.Context, playlistId domain.PlaylistId, userId ids.UserId, candidates []domain.TrackId) (holding domain.PlaylistHolding, found bool, err error)
-	AddTrack(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error
-	AddTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) (added []domain.TrackId, err error)
-	RemoveTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) (removed []domain.TrackId, err error)
-	ReorderTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, tracks []domain.PlaylistTrack) error
+	Exists(ctx context.Context, playlistId core.PlaylistId, userId ids.UserId) (bool, error)
+	GetTrackOrder(ctx context.Context, playlistId core.PlaylistId, userId ids.UserId) (trackIds []core.TrackId, found bool, err error)
+	Holding(ctx context.Context, playlistId core.PlaylistId, userId ids.UserId, candidates []core.TrackId) (holding core.PlaylistHolding, found bool, err error)
+	AddTrack(ctx context.Context, userId ids.UserId, playlistId core.PlaylistId, trackId core.TrackId) error
+	AddTracks(ctx context.Context, userId ids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) (added []core.TrackId, err error)
+	RemoveTracks(ctx context.Context, userId ids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) (removed []core.TrackId, err error)
+	ReorderTracks(ctx context.Context, userId ids.UserId, playlistId core.PlaylistId, tracks []core.PlaylistTrack) error
 }
 
 type TrackFactsReader interface {
-	LatestAcquisitionFacts(ctx context.Context, trackId domain.TrackId) (facts domain.AcquisitionFacts, found bool, err error)
+	LatestAcquisitionFacts(ctx context.Context, trackId core.TrackId) (facts core.AcquisitionFacts, found bool, err error)
 }
 
 type TrackAdder interface {
-	Add(ctx context.Context, track *domain.Track) (stored *domain.Track, created bool, err error)
+	Add(ctx context.Context, track *core.Track) (stored *core.Track, created bool, err error)
 }
 
 type TrackGetter interface {
-	GetByID(ctx context.Context, id domain.TrackId, userId ids.UserId) (*domain.Track, error)
+	GetByID(ctx context.Context, id core.TrackId, userId ids.UserId) (*core.Track, error)
 }
 
 type TrackBatchGetter interface {
-	ListByIDs(ctx context.Context, userId ids.UserId, ids []domain.TrackId) ([]*domain.Track, error)
+	ListByIDs(ctx context.Context, userId ids.UserId, ids []core.TrackId) ([]*core.Track, error)
 }
 
 type TrackCounter interface {
@@ -177,19 +177,19 @@ type TrackCounter interface {
 }
 
 type TrackLister interface {
-	ListForUser(ctx context.Context, userId ids.UserId, limit, offset int) (tracks []*domain.Track, total int, err error)
+	ListForUser(ctx context.Context, userId ids.UserId, limit, offset int) (tracks []*core.Track, total int, err error)
 }
 
 type TrackUpdater interface {
-	Update(ctx context.Context, track *domain.Track, expectedVersion int) error
+	Update(ctx context.Context, track *core.Track, expectedVersion int) error
 }
 
 type TrackDeleter interface {
-	Delete(ctx context.Context, id domain.TrackId, userId ids.UserId) (deleted bool, audioRef *string, err error)
+	Delete(ctx context.Context, id core.TrackId, userId ids.UserId) (deleted bool, audioRef *string, err error)
 }
 
 type TrackAudioRefLookup interface {
-	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID domain.TrackId) (bool, error)
+	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID core.TrackId) (bool, error)
 }
 
 type InPlaceVerdict struct {
@@ -202,7 +202,7 @@ type InPlaceVerdict struct {
 }
 
 type ReadyAudioTrack struct {
-	Id       domain.TrackId
+	Id       core.TrackId
 	UserId   ids.UserId
 	Title    string
 	Artist   string
@@ -238,7 +238,7 @@ type TrackLookup interface {
 }
 
 type LibraryViewRepository interface {
-	ListFilteredForUser(ctx context.Context, userId ids.UserId, query domain.LibraryQuery) (tracks []*domain.Track, total int, err error)
-	ListAlbumsForUser(ctx context.Context, userId ids.UserId, query domain.LibraryQuery) ([]domain.AlbumGroup, error)
-	ListArtistsForUser(ctx context.Context, userId ids.UserId, query domain.LibraryQuery) ([]domain.ArtistGroup, error)
+	ListFilteredForUser(ctx context.Context, userId ids.UserId, query core.LibraryQuery) (tracks []*core.Track, total int, err error)
+	ListAlbumsForUser(ctx context.Context, userId ids.UserId, query core.LibraryQuery) ([]core.AlbumGroup, error)
+	ListArtistsForUser(ctx context.Context, userId ids.UserId, query core.LibraryQuery) ([]core.ArtistGroup, error)
 }

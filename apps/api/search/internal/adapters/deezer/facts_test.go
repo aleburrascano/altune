@@ -3,7 +3,7 @@ package deezer_test
 import (
 	"altune/api/search/internal/adapters/deezer"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -23,8 +23,8 @@ func albumFactsServer(t *testing.T, upc string) *deezer.DeezerAlbumFacts {
 	return deezer.NewDeezerAlbumFacts(deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)))
 }
 
-func deezerAlbum(id string) domain.SourceRef {
-	return domain.SourceRef{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id), Kind: domain.ResultKindAlbum}
+func deezerAlbum(id string) core.SourceRef {
+	return core.SourceRef{Provider: core.ProviderDeezer, ExternalID: core.ProviderExternalID(id), Kind: core.ResultKindAlbum}
 }
 
 func TestDeezerAlbumFacts_ReturnsTheAlbumsUPC(t *testing.T) {
@@ -50,11 +50,11 @@ func TestDeezerAlbumFacts_FailsWhenTheDetailCallFails(t *testing.T) {
 }
 
 func TestDeezerAlbumFacts_RefusesAnItemItDoesNotServe(t *testing.T) {
-	track := domain.SourceRef{Provider: domain.ProviderDeezer, ExternalID: "99", Kind: domain.ResultKindTrack}
+	track := core.SourceRef{Provider: core.ProviderDeezer, ExternalID: "99", Kind: core.ResultKindTrack}
 
 	_, err := albumFactsServer(t, "012345678905").Fetch(t.Context(), track)
 
-	if !errors.Is(err, domain.ErrNoFactFetcher) {
+	if !errors.Is(err, core.ErrNoFactFetcher) {
 		t.Fatalf("Fetch of a track = %v, want ErrNoFactFetcher", err)
 	}
 }

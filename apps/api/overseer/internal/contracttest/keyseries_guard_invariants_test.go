@@ -1,7 +1,7 @@
 package contracttest_test
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/timingtest"
 	"context"
 	"sync"
@@ -19,13 +19,13 @@ type recordedPoint struct {
 	series string
 }
 
-func (r *recordingSeries) Record(_ context.Context, bucket, series string, _ domain.Point) {
+func (r *recordingSeries) Record(_ context.Context, bucket, series string, _ core.Point) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.points = append(r.points, recordedPoint{bucket: bucket, series: series})
 }
 
-func (r *recordingSeries) Query(context.Context, string, string, time.Time, time.Time) ([]domain.Point, error) {
+func (r *recordingSeries) Query(context.Context, string, string, time.Time, time.Time) ([]core.Point, error) {
 	return nil, nil
 }
 
@@ -41,7 +41,7 @@ func (r *recordingSeries) seriesNames(bucket string) map[string]bool {
 	return names
 }
 
-func runBucketOnce(b domain.Bucket, wrote func() bool) (cleanCollect bool) {
+func runBucketOnce(b core.Bucket, wrote func() bool) (cleanCollect bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	b.Start(ctx)
@@ -62,7 +62,7 @@ var offlineProofByBucket = map[string]string{
 	"backendperf":   "backendperf/backendperf_test.go: TestCollectRecordsEachOverallSeriesOnce",
 	"cost":          "cost/cost_test.go: TestRefreshSpendRecordsOnePointOnANewReading",
 	"domainquality": "domainquality/domainquality_test.go: TestCollectRecordsDiscoSuccessRateSeries",
-	"postgres":      "service/postgres_test.go: TestPostgresCollectRecordsTheWALSizeUnderItsKeySeries",
+	"postgres":      "shell/postgres_test.go: TestPostgresCollectRecordsTheWALSizeUnderItsKeySeries",
 	"usage":         "usage/usage_test.go: TestCollectRecordsRequestsAndUsersOncePerCompletedWindow",
 	"reliability":   "reliability/reliability_test.go: TestAnsweredProbeWritesUnderTheDeclaredKeySeries",
 }
@@ -102,7 +102,7 @@ func TestRealBucketsWriteUnderTheirDeclaredKeySeries(t *testing.T) {
 	}
 }
 
-type keySeriesOptOutBucket struct{ domain.Inert }
+type keySeriesOptOutBucket struct{ core.Inert }
 
 func TestKeySeriesEmptyStringIsARecognisedOptOut(t *testing.T) {
 	if got := (keySeriesOptOutBucket{}).KeySeries(); got != "" {

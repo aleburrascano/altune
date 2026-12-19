@@ -1,7 +1,7 @@
 package storage
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/background"
 	"altune/api/shared/logging"
@@ -273,7 +273,7 @@ func boundedFSCall[T any](ctx context.Context, gate *parallel.Slots, metrics por
 	if !gate.TryAcquire() {
 		metrics.FSCallRefused()
 		slog.WarnContext(ctx, "catalog.storage_stalled", "op", op, "in_flight", MaxInFlightFilesystemCalls)
-		return zero, fmt.Errorf("filesystem %s: %w", op, domain.ErrStorageStalled)
+		return zero, fmt.Errorf("filesystem %s: %w", op, core.ErrStorageStalled)
 	}
 
 	done := make(chan fsCallResult[T], 1)

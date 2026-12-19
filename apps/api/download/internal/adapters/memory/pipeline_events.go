@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"context"
 	"sync"
@@ -11,15 +11,15 @@ var _ ports.PipelineEventRecorder = (*PipelineEvents)(nil)
 
 type PipelineEvents struct {
 	mu     sync.Mutex
-	stored map[string]domain.PipelineEvent
+	stored map[string]core.PipelineEvent
 	order  []string
 }
 
 func NewPipelineEvents() *PipelineEvents {
-	return &PipelineEvents{stored: map[string]domain.PipelineEvent{}}
+	return &PipelineEvents{stored: map[string]core.PipelineEvent{}}
 }
 
-func (p *PipelineEvents) Record(_ context.Context, events ...domain.PipelineEvent) error {
+func (p *PipelineEvents) Record(_ context.Context, events ...core.PipelineEvent) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, event := range events {
@@ -33,10 +33,10 @@ func (p *PipelineEvents) Record(_ context.Context, events ...domain.PipelineEven
 	return nil
 }
 
-func (p *PipelineEvents) Events() []domain.PipelineEvent {
+func (p *PipelineEvents) Events() []core.PipelineEvent {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	out := make([]domain.PipelineEvent, 0, len(p.order))
+	out := make([]core.PipelineEvent, 0, len(p.order))
 	for _, id := range p.order {
 		out = append(out, p.stored[id])
 	}

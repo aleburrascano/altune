@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -34,7 +34,7 @@ func ClientEventRepoContract(t *testing.T, newRepo func(t *testing.T) ClientEven
 	}
 }
 
-func appendOrFail(t *testing.T, r ClientEventRepoUnderTest, event domain.ClientEvent) {
+func appendOrFail(t *testing.T, r ClientEventRepoUnderTest, event core.ClientEvent) {
 	t.Helper()
 	if err := r.Append(t.Context(), event); err != nil {
 		t.Fatalf("Append: %v", err)
@@ -43,7 +43,7 @@ func appendOrFail(t *testing.T, r ClientEventRepoUnderTest, event domain.ClientE
 
 func contractRepeatedEventIDIsStoredOnce(t *testing.T, r ClientEventRepoUnderTest) {
 	user := r.NewUser(t)
-	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(uuid.NewString()), OccurredAt: clock.Now()}
+	event := core.ClientEvent{UserId: user, Type: core.ClientEventClientError, EventId: core.ClientEventID(uuid.NewString()), OccurredAt: clock.Now()}
 
 	for range 2 {
 		appendOrFail(t, r, event)
@@ -56,13 +56,13 @@ func contractRepeatedEventIDIsStoredOnce(t *testing.T, r ClientEventRepoUnderTes
 
 func contractABatchStoresEachEventOnce(t *testing.T, r ClientEventRepoUnderTest) {
 	first, second := r.NewUser(t), r.NewUser(t)
-	event := func(user ids.UserId, id domain.ClientEventID) domain.ClientEvent {
-		return domain.ClientEvent{UserId: user, Type: domain.ClientEventClientError, EventId: id, OccurredAt: clock.Now()}
+	event := func(user ids.UserId, id core.ClientEventID) core.ClientEvent {
+		return core.ClientEvent{UserId: user, Type: core.ClientEventClientError, EventId: id, OccurredAt: clock.Now()}
 	}
-	repeated := event(first, domain.ClientEventID(uuid.NewString()))
+	repeated := event(first, core.ClientEventID(uuid.NewString()))
 	appendOrFail(t, r, repeated)
 
-	if err := r.Append(t.Context(), repeated, event(first, ""), event(second, domain.ClientEventID(uuid.NewString())), event(first, "")); err != nil {
+	if err := r.Append(t.Context(), repeated, event(first, ""), event(second, core.ClientEventID(uuid.NewString())), event(first, "")); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 
@@ -86,7 +86,7 @@ func contractAnEmptyBatchStoresNothing(t *testing.T, r ClientEventRepoUnderTest)
 
 func contractEventsWithoutAnIDAreAllKept(t *testing.T, r ClientEventRepoUnderTest) {
 	user := r.NewUser(t)
-	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()}
+	event := core.ClientEvent{UserId: user, Type: core.ClientEventScreenView, OccurredAt: clock.Now()}
 
 	for range 3 {
 		appendOrFail(t, r, event)
@@ -101,8 +101,8 @@ func contractEventIDIsScopedToTheUser(t *testing.T, r ClientEventRepoUnderTest) 
 	first, second := r.NewUser(t), r.NewUser(t)
 	id := uuid.NewString()
 
-	appendOrFail(t, r, domain.ClientEvent{UserId: first, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: clock.Now()})
-	appendOrFail(t, r, domain.ClientEvent{UserId: second, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: clock.Now()})
+	appendOrFail(t, r, core.ClientEvent{UserId: first, Type: core.ClientEventClientError, EventId: core.ClientEventID(id), OccurredAt: clock.Now()})
+	appendOrFail(t, r, core.ClientEvent{UserId: second, Type: core.ClientEventClientError, EventId: core.ClientEventID(id), OccurredAt: clock.Now()})
 
 	if r.Count(t, first) != 1 || r.Count(t, second) != 1 {
 		t.Fatalf("rows first=%d second=%d, want 1 and 1", r.Count(t, first), r.Count(t, second))
@@ -112,8 +112,8 @@ func contractEventIDIsScopedToTheUser(t *testing.T, r ClientEventRepoUnderTest) 
 func contractPruneKeepsRowsInsideTheRetention(t *testing.T, r ClientEventRepoUnderTest) {
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	stale, fresh := r.NewUser(t), r.NewUser(t)
-	appendOrFail(t, r, domain.ClientEvent{UserId: stale, Type: domain.ClientEventScreenView, OccurredAt: now.Add(-domain.ClientEventRetention - time.Minute)})
-	appendOrFail(t, r, domain.ClientEvent{UserId: fresh, Type: domain.ClientEventScreenView, OccurredAt: now.Add(-domain.ClientEventRetention + time.Minute)})
+	appendOrFail(t, r, core.ClientEvent{UserId: stale, Type: core.ClientEventScreenView, OccurredAt: now.Add(-core.ClientEventRetention - time.Minute)})
+	appendOrFail(t, r, core.ClientEvent{UserId: fresh, Type: core.ClientEventScreenView, OccurredAt: now.Add(-core.ClientEventRetention + time.Minute)})
 
 	pruned, err := r.Prune(t.Context(), now)
 	if err != nil {
@@ -131,7 +131,7 @@ func contractPruneKeepsRowsInsideTheRetention(t *testing.T, r ClientEventRepoUnd
 func contractEraseKeepsTheRowsOfLiveIdentities(t *testing.T, r ClientEventRepoUnderTest) {
 	kept, gone := r.NewUser(t), r.NewUser(t)
 	for _, user := range []ids.UserId{kept, gone} {
-		appendOrFail(t, r, domain.ClientEvent{UserId: user, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()})
+		appendOrFail(t, r, core.ClientEvent{UserId: user, Type: core.ClientEventScreenView, OccurredAt: clock.Now()})
 	}
 	r.RegisterIdentity(t, kept)
 

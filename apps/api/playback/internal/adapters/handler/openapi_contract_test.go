@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/playback/internal/adapters/handler"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/apispec"
 	"altune/api/shared/apispec/apispectest"
@@ -38,11 +38,11 @@ func playbackSpec(t *testing.T) []byte {
 	return spec
 }
 
-func drawStrings(t *rapid.T, label string) []domain.TrackID {
+func drawStrings(t *rapid.T, label string) []core.TrackID {
 	raw := rapid.SliceOf(rapid.String()).Draw(t, label)
-	out := make([]domain.TrackID, len(raw))
+	out := make([]core.TrackID, len(raw))
 	for i, id := range raw {
-		out[i] = domain.TrackID(id)
+		out[i] = core.TrackID(id)
 	}
 	return out
 }
@@ -51,7 +51,7 @@ func drawSource(t *rapid.T) handler.QueueSourceRequest {
 	kinds := []handler.QueueSourceKind{handler.QueueSourceKindLibrary, handler.QueueSourceKindPlaylist, handler.QueueSourceKindSearch}
 	return handler.QueueSourceRequest{
 		Kind:       rapid.SampledFrom(kinds).Draw(t, "kind"),
-		PlaylistId: domain.PlaylistID(rapid.String().Draw(t, "playlist_id")),
+		PlaylistId: core.PlaylistID(rapid.String().Draw(t, "playlist_id")),
 		Name:       rapid.String().Draw(t, "name"),
 		Query:      rapid.String().Draw(t, "query"),
 	}
@@ -64,7 +64,7 @@ func drawSaveRequest(t *rapid.T) handler.SaveQueueRequest {
 		PositionMs:   rapid.Int64().Draw(t, "position_ms"),
 		Shuffled:     rapid.Bool().Draw(t, "shuffled"),
 		RepeatMode:   rapid.String().Draw(t, "repeat_mode"),
-		SourceId:     domain.SourceID(rapid.String().Draw(t, "source_id")),
+		SourceId:     core.SourceID(rapid.String().Draw(t, "source_id")),
 		NaturalOrder: drawStrings(t, "natural_order"),
 	}
 	if rapid.Bool().Draw(t, "has_source") {
@@ -76,7 +76,7 @@ func drawSaveRequest(t *rapid.T) handler.SaveQueueRequest {
 
 func drawCurrentTrack(t *rapid.T) *handler.CurrentTrackResponse {
 	track := handler.CurrentTrackResponse{
-		Id:                domain.TrackID(rapid.String().Draw(t, "id")),
+		Id:                core.TrackID(rapid.String().Draw(t, "id")),
 		Title:             rapid.String().Draw(t, "title"),
 		Artist:            rapid.String().Draw(t, "artist"),
 		AcquisitionStatus: rapid.SampledFrom([]music.AcquisitionStatusName{music.AcquisitionStatusPending, music.AcquisitionStatusReady, music.AcquisitionStatusFailed}).Draw(t, "acquisition_status"),
@@ -93,7 +93,7 @@ func drawCurrentTrack(t *rapid.T) *handler.CurrentTrackResponse {
 }
 
 func drawResponse(t *rapid.T) handler.QueueStateResponse {
-	sourceID := domain.SourceID(rapid.String().Draw(t, "source_id"))
+	sourceID := core.SourceID(rapid.String().Draw(t, "source_id"))
 	resp := handler.QueueStateResponse{
 		TrackIds:                drawStrings(t, "track_ids"),
 		CurrentIdx:              rapid.Int().Draw(t, "current_index"),
@@ -106,8 +106,8 @@ func drawResponse(t *rapid.T) handler.QueueStateResponse {
 	}
 	if rapid.Bool().Draw(t, "has_source") {
 		source := drawSource(t)
-		resp.Source = handler.NewQueueSourceDTO(domain.QueueSource{
-			Kind: domain.SourceKind(source.Kind), PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query,
+		resp.Source = handler.NewQueueSourceDTO(core.QueueSource{
+			Kind: core.SourceKind(source.Kind), PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query,
 		})
 	}
 	if rapid.Bool().Draw(t, "has_track") {
@@ -148,7 +148,7 @@ func TestOpenAPI_RandomPositionRequestsMatchTheSchema(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		body, err := json.Marshal(handler.SaveQueuePositionRequest{
 			CurrentIdx:     rapid.Int().Draw(rt, "current_index"),
-			CurrentTrackId: domain.TrackID(rapid.String().Draw(rt, "current_track_id")),
+			CurrentTrackId: core.TrackID(rapid.String().Draw(rt, "current_track_id")),
 			PositionMs:     rapid.Int64().Draw(rt, "position_ms"),
 		})
 		if err != nil {
@@ -180,7 +180,7 @@ func (r *failureRecorder) Errorf(format string, args ...any) {
 
 func (r *failureRecorder) Fatalf(format string, args ...any) { panic(format) }
 
-func maybeNil(t *rapid.T, label string) []domain.TrackID {
+func maybeNil(t *rapid.T, label string) []core.TrackID {
 	if rapid.Bool().Draw(t, label+"_nil") {
 		return nil
 	}
@@ -193,13 +193,13 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 	sources := []string{"", "library", "search", "search:radiohead", "playlist:5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11:Road+trip", "mixtape:7"}
 
 	rapid.Check(t, func(rt *rapid.T) {
-		repo := &recordingRepo{saved: &domain.QueueState{
+		repo := &recordingRepo{saved: &core.QueueState{
 			TrackIds:     maybeNil(rt, "track_ids"),
 			CurrentIdx:   rapid.IntRange(0, 3).Draw(rt, "current_index"),
 			PositionMs:   rapid.Int64Range(0, 1e9).Draw(rt, "position_ms"),
 			Shuffled:     rapid.Bool().Draw(rt, "shuffled"),
-			RepeatMode:   rapid.SampledFrom([]domain.RepeatMode{domain.RepeatOff, domain.RepeatAll, domain.RepeatOne}).Draw(rt, "repeat"),
-			SourceId:     domain.SourceID(rapid.SampledFrom(sources).Draw(rt, "source_id")),
+			RepeatMode:   rapid.SampledFrom([]core.RepeatMode{core.RepeatOff, core.RepeatAll, core.RepeatOne}).Draw(rt, "repeat"),
+			SourceId:     core.SourceID(rapid.SampledFrom(sources).Draw(rt, "source_id")),
 			NaturalOrder: maybeNil(rt, "natural_order"),
 		}}
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
@@ -231,7 +231,7 @@ func TestOpenAPI_TheSourceKindEnumIsTheConstBlockAlone(t *testing.T) {
 
 	got := doc.Components.Schemas["QueueSourceKind"].Enum
 
-	want := []string{string(domain.SourceKindLibrary), string(domain.SourceKindPlaylist), string(domain.SourceKindSearch)}
+	want := []string{string(core.SourceKindLibrary), string(core.SourceKindPlaylist), string(core.SourceKindSearch)}
 	if !slices.Equal(got, want) {
 		t.Errorf("QueueSourceKind enum = %v, want %v", got, want)
 	}

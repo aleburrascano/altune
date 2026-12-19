@@ -2,9 +2,9 @@ package searchtest
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"context"
@@ -21,13 +21,13 @@ type StubFactFetcher struct {
 	Calls []string
 }
 
-func (s *StubFactFetcher) Fetch(_ context.Context, ref domain.SourceRef) (domain.ItemFacts, error) {
+func (s *StubFactFetcher) Fetch(_ context.Context, ref core.SourceRef) (core.ItemFacts, error) {
 	key := string(ref.Provider) + ":" + string(ref.ExternalID)
 	s.Calls = append(s.Calls, key)
 	if err := s.Fail[key]; err != nil {
-		return domain.ItemFacts{}, err
+		return core.ItemFacts{}, err
 	}
-	var facts domain.ItemFacts
+	var facts core.ItemFacts
 	if isrc := s.ISRC[key]; isrc != "" {
 		facts.ISRCs = []string{isrc}
 	}
@@ -37,33 +37,33 @@ func (s *StubFactFetcher) Fetch(_ context.Context, ref domain.SourceRef) (domain
 	return facts, nil
 }
 
-func NewFacts(t memory.TB, bg *background.Tracker, breaker *service.CircuitBreaker, facts *memory.FakeFacts, timeout time.Duration) *service.Facts {
+func NewFacts(t memory.TB, bg *background.Tracker, breaker *shell.CircuitBreaker, facts *memory.FakeFacts, timeout time.Duration) *shell.Facts {
 	t.Helper()
 	return NewFactsFetching(t, bg, breaker, facts, timeout, &memory.FakeFetcher{})
 }
 
-func NewFactsFetching(t memory.TB, bg *background.Tracker, breaker *service.CircuitBreaker, facts *memory.FakeFacts, timeout time.Duration, fetcher ports.FactFetcher) *service.Facts {
+func NewFactsFetching(t memory.TB, bg *background.Tracker, breaker *shell.CircuitBreaker, facts *memory.FakeFacts, timeout time.Duration, fetcher ports.FactFetcher) *shell.Facts {
 	t.Helper()
-	settings := service.FactsSettings{Timeout: timeout, WriteTimeout: time.Second, QueueSize: factsQueueSize, FetchBudget: time.Second}
-	svc, err := service.NewFacts(factsDeps(bg, breaker, facts, fetcher, settings))
+	settings := shell.FactsSettings{Timeout: timeout, WriteTimeout: time.Second, QueueSize: factsQueueSize, FetchBudget: time.Second}
+	svc, err := shell.NewFacts(factsDeps(bg, breaker, facts, fetcher, settings))
 	if err != nil {
-		t.Fatalf("service.NewFacts: %v", err)
+		t.Fatalf("shell.NewFacts: %v", err)
 	}
 	return svc
 }
 
-func FactsDepsWith(t memory.TB, settings service.FactsSettings) service.FactsDeps {
+func FactsDepsWith(t memory.TB, settings shell.FactsSettings) shell.FactsDeps {
 	t.Helper()
-	return factsDeps(memory.NewTracker(t), service.NewCircuitBreaker(clock.Now), &memory.FakeFacts{}, &memory.FakeFetcher{}, settings)
+	return factsDeps(memory.NewTracker(t), shell.NewCircuitBreaker(clock.Now), &memory.FakeFacts{}, &memory.FakeFetcher{}, settings)
 }
 
-func factsDeps(bg *background.Tracker, breaker *service.CircuitBreaker, facts *memory.FakeFacts, fetcher ports.FactFetcher, settings service.FactsSettings) service.FactsDeps {
-	return service.FactsDeps{
+func factsDeps(bg *background.Tracker, breaker *shell.CircuitBreaker, facts *memory.FakeFacts, fetcher ports.FactFetcher, settings shell.FactsSettings) shell.FactsDeps {
+	return shell.FactsDeps{
 		Reader: facts,
 		Writer: facts,
-		Fetchers: service.NewFactFetchers(map[service.FetchKey]ports.FactFetcher{
-			{Provider: domain.ProviderDeezer, Kind: domain.ResultKindAlbum}: fetcher,
-			{Provider: domain.ProviderDeezer, Kind: domain.ResultKindTrack}: fetcher,
+		Fetchers: shell.NewFactFetchers(map[shell.FetchKey]ports.FactFetcher{
+			{Provider: core.ProviderDeezer, Kind: core.ResultKindAlbum}: fetcher,
+			{Provider: core.ProviderDeezer, Kind: core.ResultKindTrack}: fetcher,
 		}),
 		Lane:     memory.FakeLane{},
 		Breaker:  breaker,

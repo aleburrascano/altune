@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/persistence"
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -54,13 +54,13 @@ func seedCoverageRows(t *testing.T, pool *pgxpool.Pool, user ids.UserId, now tim
 		($2, 'client_events', 'web', 'rate_limited', 100)`, now.Add(-2*time.Hour).Truncate(time.Hour), now.Add(-72*time.Hour).Truncate(time.Hour))
 }
 
-func platformOf(report domain.CoverageReport, p domain.RefusalPlatform) domain.CoveragePlatform {
+func platformOf(report core.CoverageReport, p core.RefusalPlatform) core.CoveragePlatform {
 	for _, got := range report.Platforms {
 		if got.Platform == p {
 			return got
 		}
 	}
-	return domain.CoveragePlatform{}
+	return core.CoveragePlatform{}
 }
 
 func TestCoverageReader_CountsEventsPerPlatformAndChannelInsideTheWindowAndSkipsCopiedProdRows(t *testing.T) {
@@ -75,23 +75,23 @@ func TestCoverageReader_CountsEventsPerPlatformAndChannelInsideTheWindowAndSkips
 		t.Fatalf("Coverage: %v", err)
 	}
 
-	web := platformOf(report, domain.RefusalPlatformWeb)
-	if web.Channels[0].Channel != domain.RefusalChannelClient || web.Channels[0].Events != 3 || web.Channels[0].EventTypes != 2 {
+	web := platformOf(report, core.RefusalPlatformWeb)
+	if web.Channels[0].Channel != core.RefusalChannelClient || web.Channels[0].Events != 3 || web.Channels[0].EventTypes != 2 {
 		t.Errorf("web client channel = %+v, want 3 events of 2 types", web.Channels[0])
 	}
-	if open := web.Channels[2]; open.Channel != domain.RefusalChannelOpen || open.Events != 1 {
+	if open := web.Channels[2]; open.Channel != core.RefusalChannelOpen || open.Events != 1 {
 		t.Errorf("web open channel = %+v, want 1 event", open)
 	}
-	if ios := platformOf(report, domain.RefusalPlatformIOS); ios.Channels[1].Channel != domain.RefusalChannelSearch || ios.Channels[1].Events != 1 || ios.Channels[0].Events != 1 {
+	if ios := platformOf(report, core.RefusalPlatformIOS); ios.Channels[1].Channel != core.RefusalChannelSearch || ios.Channels[1].Events != 1 || ios.Channels[0].Events != 1 {
 		t.Errorf("ios channels = %+v, want 1 search and 1 client event, the copied prod row left out", ios.Channels)
 	}
-	if synthetic := platformOf(report, domain.RefusalPlatformSynthetic); synthetic.EventsTotal != 1 {
+	if synthetic := platformOf(report, core.RefusalPlatformSynthetic); synthetic.EventsTotal != 1 {
 		t.Errorf("synthetic total = %d, want 1", synthetic.EventsTotal)
 	}
-	if server := platformOf(report, domain.CoveragePlatformServer); server.EventsTotal != 2 || server.Channels[0].EventTypes != 2 {
+	if server := platformOf(report, core.CoveragePlatformServer); server.EventsTotal != 2 || server.Channels[0].EventTypes != 2 {
 		t.Errorf("server = %+v, want 2 client events of 2 types", server)
 	}
-	if other := platformOf(report, domain.RefusalPlatformOther); other.EventsTotal != 2 {
+	if other := platformOf(report, core.RefusalPlatformOther); other.EventsTotal != 2 {
 		t.Errorf("other total = %d, want the unknown platform and the missing one", other.EventsTotal)
 	}
 }
@@ -108,11 +108,11 @@ func TestCoverageReader_SumsRefusalsOfTheWindowByPlatformAndReason(t *testing.T)
 		t.Fatalf("Coverage: %v", err)
 	}
 
-	web := platformOf(report, domain.RefusalPlatformWeb)
-	if web.Refusals[domain.RefusalRateLimited] != 9 || web.RefusalsTotal != 9 {
+	web := platformOf(report, core.RefusalPlatformWeb)
+	if web.Refusals[core.RefusalRateLimited] != 9 || web.RefusalsTotal != 9 {
 		t.Errorf("web refusals = %v (total %d), want 9 rate_limited and the 72 hour old row left out", web.Refusals, web.RefusalsTotal)
 	}
-	if ios := platformOf(report, domain.RefusalPlatformIOS); ios.Refusals[domain.RefusalInvalid] != 4 {
+	if ios := platformOf(report, core.RefusalPlatformIOS); ios.Refusals[core.RefusalInvalid] != 4 {
 		t.Errorf("ios refusals = %v, want 4 invalid", ios.Refusals)
 	}
 }

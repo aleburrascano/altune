@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
@@ -141,16 +141,16 @@ func (s *YouTubeAudioSearcher) Available() bool {
 }
 
 func (s *YouTubeAudioSearcher) classifiedError(err error, stderr string, parent, run context.Context) error {
-	if s.Available() && !domain.RunTimedOut(parent, run) && !outbound.YtdlpOutputShowsSourceUnavailable(stderr) {
+	if s.Available() && !core.RunTimedOut(parent, run) && !outbound.YtdlpOutputShowsSourceUnavailable(stderr) {
 		return err
 	}
-	return &domain.SourceUnavailableError{Source: SourceName, Err: err}
+	return &core.SourceUnavailableError{Source: SourceName, Err: err}
 }
 
 var errSearchPanicked = errors.New("yt-dlp search panicked")
 
 type pairOutcome struct {
-	candidates []domain.AudioCandidate
+	candidates []core.AudioCandidate
 	err        error
 }
 
@@ -175,7 +175,7 @@ func (s *YouTubeAudioSearcher) runSearchPairs(ctx context.Context, queries []str
 	return outcomes
 }
 
-func logDroppedCandidates(ctx context.Context, candidates []domain.AudioCandidate) {
+func logDroppedCandidates(ctx context.Context, candidates []core.AudioCandidate) {
 	for _, c := range candidates {
 		if !c.HasSourceKey() {
 			slog.WarnContext(ctx, "acquisition.candidate_dropped_no_source_key", logging.KeyURL, c.URL, logging.KeySource, c.Source)
@@ -183,13 +183,13 @@ func logDroppedCandidates(ctx context.Context, candidates []domain.AudioCandidat
 	}
 }
 
-func (s *YouTubeAudioSearcher) foldEngineOutcomes(ctx context.Context, query string, outcomes []pairOutcome) ([]domain.AudioCandidate, error) {
-	candidates, err := domain.CollectCandidates(
+func (s *YouTubeAudioSearcher) foldEngineOutcomes(ctx context.Context, query string, outcomes []pairOutcome) ([]core.AudioCandidate, error) {
+	candidates, err := core.CollectCandidates(
 		len(outcomes),
-		func(ei int) ([]domain.AudioCandidate, error) {
+		func(ei int) ([]core.AudioCandidate, error) {
 			return outcomes[ei].candidates, outcomes[ei].err
 		},
-		func(ei int, candidates []domain.AudioCandidate) {
+		func(ei int, candidates []core.AudioCandidate) {
 			slog.InfoContext(ctx, "acquisition.engine_search_results",
 				"spec", searchEngines[ei]+query, "candidates", len(candidates))
 			logDroppedCandidates(ctx, candidates)
@@ -208,15 +208,15 @@ func (s *YouTubeAudioSearcher) foldEngineOutcomes(ctx context.Context, query str
 	return candidates, nil
 }
 
-func (s *YouTubeAudioSearcher) SearchQueries(ctx context.Context, queries []string) ([]domain.AudioCandidate, error) {
+func (s *YouTubeAudioSearcher) SearchQueries(ctx context.Context, queries []string) ([]core.AudioCandidate, error) {
 	outcomes := s.runSearchPairs(ctx, queries)
 
-	candidates, err := domain.CollectCandidates(
+	candidates, err := core.CollectCandidates(
 		len(queries),
-		func(qi int) ([]domain.AudioCandidate, error) {
+		func(qi int) ([]core.AudioCandidate, error) {
 			return s.foldEngineOutcomes(ctx, queries[qi], outcomes[qi])
 		},
-		func(qi int, candidates []domain.AudioCandidate) {
+		func(qi int, candidates []core.AudioCandidate) {
 			slog.InfoContext(ctx, "acquisition.search_query_results",
 				"query", queries[qi], "candidates", len(candidates))
 		},
@@ -232,7 +232,7 @@ func (s *YouTubeAudioSearcher) SearchQueries(ctx context.Context, queries []stri
 	return candidates, nil
 }
 
-func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec string) ([]domain.AudioCandidate, error) {
+func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec string) ([]core.AudioCandidate, error) {
 	searchCtx, cancel := context.WithTimeout(ctx, s.searchTimeout)
 	defer cancel()
 
@@ -268,7 +268,7 @@ func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec st
 	return candidates, nil
 }
 
-func candidatesFromEntryLines(lines [][]byte) (candidates []domain.AudioCandidate, skipped int) {
+func candidatesFromEntryLines(lines [][]byte) (candidates []core.AudioCandidate, skipped int) {
 	for _, line := range lines {
 		var entry Entry
 		if err := json.Unmarshal(line, &entry); err != nil || entry.WebpageURL == "" {
@@ -280,7 +280,7 @@ func candidatesFromEntryLines(lines [][]byte) (candidates []domain.AudioCandidat
 	return candidates, skipped
 }
 
-func (s *YouTubeAudioSearcher) Download(ctx context.Context, url, outDir string) (domain.FetchedAudio, error) {
+func (s *YouTubeAudioSearcher) Download(ctx context.Context, url, outDir string) (core.FetchedAudio, error) {
 	return s.fetchAudio(ctx, "download", url, outDir, nil, s.downloadTimeout)
 }
 
@@ -297,7 +297,7 @@ const (
 	sourceFormatFields = 3
 )
 
-func parseSourceFormat(stdout string) domain.SourceFormat {
+func parseSourceFormat(stdout string) core.SourceFormat {
 	for line := range strings.Lines(stdout) {
 		fields, ok := strings.CutPrefix(strings.TrimSpace(line), sourceFormatPrefix)
 		if !ok {
@@ -305,15 +305,15 @@ func parseSourceFormat(stdout string) domain.SourceFormat {
 		}
 		parts := strings.Split(fields, "|")
 		if len(parts) != sourceFormatFields {
-			return domain.SourceFormat{}
+			return core.SourceFormat{}
 		}
-		format := domain.SourceFormat{ID: domain.SourceFormatID(parts[0]), Codec: parts[1]}
+		format := core.SourceFormat{ID: core.SourceFormatID(parts[0]), Codec: parts[1]}
 		if kbps, err := strconv.ParseFloat(parts[2], 64); err == nil {
 			format.Kbps = int(math.Round(kbps))
 		}
 		return format
 	}
-	return domain.SourceFormat{}
+	return core.SourceFormat{}
 }
 
 func (s *YouTubeAudioSearcher) fetchAudio(
@@ -321,7 +321,7 @@ func (s *YouTubeAudioSearcher) fetchAudio(
 	run, url, outDir string,
 	sectionArgs []string,
 	timeout time.Duration,
-) (domain.FetchedAudio, error) {
+) (core.FetchedAudio, error) {
 	outTemplate := filepath.Join(outDir, "%(title)s.%(ext)s")
 	args := []string{
 		"-f", audioFormatSelector,
@@ -342,7 +342,7 @@ func (s *YouTubeAudioSearcher) fetchAudio(
 	}
 	cookies, err := s.leaseCookieJar(ctx, run, url)
 	if err != nil {
-		return domain.FetchedAudio{}, fmt.Errorf("yt-dlp download: copy cookie jar: %w", err)
+		return core.FetchedAudio{}, fmt.Errorf("yt-dlp download: copy cookie jar: %w", err)
 	}
 	defer cookies.cleanup()
 	args = s.authFlags(args, cookies.path)
@@ -352,14 +352,14 @@ func (s *YouTubeAudioSearcher) fetchAudio(
 	stdout, stderr, err := childprocess.Run(runCtx, s.binary, args...)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
-		return domain.FetchedAudio{}, s.classifiedError(fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, runCtx)
+		return core.FetchedAudio{}, s.classifiedError(fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, runCtx)
 	}
 
 	path, err := validatedOutputPath(outDir, parseOutputPath(stdout))
 	if err != nil {
-		return domain.FetchedAudio{}, err
+		return core.FetchedAudio{}, err
 	}
-	return domain.FetchedAudio{Path: path, Format: parseSourceFormat(stdout)}, nil
+	return core.FetchedAudio{Path: path, Format: parseSourceFormat(stdout)}, nil
 }
 
 func parseOutputPath(stdout string) string {
@@ -402,14 +402,14 @@ type Entry struct {
 	ViewCount  int64             `json:"view_count"`
 }
 
-func CandidateFromEntry(e Entry) domain.AudioCandidate {
-	return domain.AudioCandidate{
+func CandidateFromEntry(e Entry) core.AudioCandidate {
+	return core.AudioCandidate{
 		Title:      e.Title,
 		Duration:   e.Duration,
 		URL:        e.WebpageURL,
 		Channel:    e.Channel,
 		Categories: e.Categories,
 		ViewCount:  e.ViewCount,
-		Kind:       domain.KindUpload,
+		Kind:       core.KindUpload,
 	}
 }

@@ -1,7 +1,7 @@
 package notifier
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/outbound"
 	"bytes"
 	"context"
@@ -18,7 +18,7 @@ type SilentNotifier struct{}
 
 func (SilentNotifier) Silent() bool { return true }
 
-func (SilentNotifier) Notify(ctx context.Context, a domain.Alert) error {
+func (SilentNotifier) Notify(ctx context.Context, a core.Alert) error {
 	slog.ErrorContext(ctx, "alert.signal", "title", a.Title, "message", a.Message)
 	return nil
 }
@@ -40,7 +40,7 @@ type webhookPayload struct {
 	Severity int    `json:"severity"`
 }
 
-func (n *WebhookNotifier) buildRequest(ctx context.Context, a domain.Alert) (*http.Request, error) {
+func (n *WebhookNotifier) buildRequest(ctx context.Context, a core.Alert) (*http.Request, error) {
 	body, err := json.Marshal(webhookPayload{Title: a.Title, Message: a.Message, Severity: int(a.Severity)})
 	if err != nil {
 		return nil, fmt.Errorf("encode alert: %w", err)
@@ -55,7 +55,7 @@ func (n *WebhookNotifier) buildRequest(ctx context.Context, a domain.Alert) (*ht
 
 func (n *WebhookNotifier) Silent() bool { return false }
 
-func (n *WebhookNotifier) Notify(ctx context.Context, a domain.Alert) error {
+func (n *WebhookNotifier) Notify(ctx context.Context, a core.Alert) error {
 	req, err := n.buildRequest(ctx, a)
 	if err != nil {
 		return err

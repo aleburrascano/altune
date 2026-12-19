@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/database"
 	"context"
@@ -64,28 +64,28 @@ const pointModelSQL = `
 const unpinModelSQL = `
 	UPDATE search_model_live SET pinned = false, moved_at = now(), reason = $2 WHERE kind = $1`
 
-func (r *PostgresModelRegistry) Live(ctx context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error) {
+func (r *PostgresModelRegistry) Live(ctx context.Context, kind core.ModelKind) (core.ModelVersion, bool, error) {
 	if !kind.Valid() {
-		return domain.ModelVersion{}, false, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return core.ModelVersion{}, false, fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
-	var version domain.ModelVersion
+	var version core.ModelVersion
 	var document string
 	err := r.pool.QueryRow(ctx, liveModelSQL, string(kind)).Scan(&version.ID, &document, &version.Pinned)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.ModelVersion{}, false, nil
+		return core.ModelVersion{}, false, nil
 	}
 	if err != nil {
-		return domain.ModelVersion{}, false, fmt.Errorf("read the live %s model: %w", kind, err)
+		return core.ModelVersion{}, false, fmt.Errorf("read the live %s model: %w", kind, err)
 	}
 	version.Document = []byte(document)
 	return version, true, nil
 }
 
-func (r *PostgresModelRegistry) Publish(ctx context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error) {
-	if err := domain.ValidateModelPublication(kind, document, hash, createdBy, reason); err != nil {
+func (r *PostgresModelRegistry) Publish(ctx context.Context, kind core.ModelKind, document []byte, hash, createdBy, reason string) (core.ModelID, error) {
+	if err := core.ValidateModelPublication(kind, document, hash, createdBy, reason); err != nil {
 		return 0, err
 	}
-	var id domain.ModelID
+	var id core.ModelID
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, insertModelSQL, string(kind), string(document), hash, createdBy, reason).Scan(&id); err != nil {
 			return fmt.Errorf("insert the %s model: %w", kind, err)
@@ -95,7 +95,7 @@ func (r *PostgresModelRegistry) Publish(ctx context.Context, kind domain.ModelKi
 			return fmt.Errorf("point %s at the new model: %w", kind, err)
 		}
 		if tag.RowsAffected() == 0 {
-			return fmt.Errorf("%w: %s", domain.ErrModelPinned, kind)
+			return fmt.Errorf("%w: %s", core.ErrModelPinned, kind)
 		}
 		return nil
 	})
@@ -105,19 +105,19 @@ func (r *PostgresModelRegistry) Publish(ctx context.Context, kind domain.ModelKi
 	return id, nil
 }
 
-func (r *PostgresModelRegistry) List(ctx context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error) {
+func (r *PostgresModelRegistry) List(ctx context.Context, kind core.ModelKind, limit int) ([]core.ModelListing, error) {
 	if !kind.Valid() {
-		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return nil, fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
-	if err := domain.ValidateListingLimit(limit); err != nil {
+	if err := core.ValidateListingLimit(limit); err != nil {
 		return nil, fmt.Errorf("list %s models: %w", kind, err)
 	}
 	rows, err := r.pool.Query(ctx, listModelsSQL, string(kind), limit)
 	if err != nil {
 		return nil, fmt.Errorf("list %s models: %w", kind, err)
 	}
-	listing, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ModelListing, error) {
-		var m domain.ModelListing
+	listing, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.ModelListing, error) {
+		var m core.ModelListing
 		if err := row.Scan(&m.ID, &m.CreatedAt, &m.CreatedBy, &m.Reason, &m.TrainingDataHash, &m.Live, &m.Pinned); err != nil {
 			return m, fmt.Errorf("scan a %s model: %w", kind, err)
 		}
@@ -129,29 +129,29 @@ func (r *PostgresModelRegistry) List(ctx context.Context, kind domain.ModelKind,
 	return listing, nil
 }
 
-func (r *PostgresModelRegistry) Point(ctx context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error {
+func (r *PostgresModelRegistry) Point(ctx context.Context, kind core.ModelKind, id core.ModelID, reason string) error {
 	if !kind.Valid() {
-		return fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	if reason == "" {
-		return domain.ErrModelInvalid
+		return core.ErrModelInvalid
 	}
 	tag, err := r.pool.Exec(ctx, pointModelSQL, string(kind), id, reason)
 	if err != nil {
 		return fmt.Errorf("point %s at model %d: %w", kind, id, err)
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("%w: %s %d", domain.ErrModelNotFound, kind, id)
+		return fmt.Errorf("%w: %s %d", core.ErrModelNotFound, kind, id)
 	}
 	return nil
 }
 
-func (r *PostgresModelRegistry) Unpin(ctx context.Context, kind domain.ModelKind, reason string) error {
+func (r *PostgresModelRegistry) Unpin(ctx context.Context, kind core.ModelKind, reason string) error {
 	if !kind.Valid() {
-		return fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	if reason == "" {
-		return domain.ErrModelInvalid
+		return core.ErrModelInvalid
 	}
 	if _, err := r.pool.Exec(ctx, unpinModelSQL, string(kind), reason); err != nil {
 		return fmt.Errorf("unpin %s: %w", kind, err)
@@ -159,17 +159,17 @@ func (r *PostgresModelRegistry) Unpin(ctx context.Context, kind domain.ModelKind
 	return nil
 }
 
-func (r *PostgresModelRegistry) Versions(ctx context.Context, kind domain.ModelKind) ([]domain.ModelVersion, error) {
+func (r *PostgresModelRegistry) Versions(ctx context.Context, kind core.ModelKind) ([]core.ModelVersion, error) {
 	if !kind.Valid() {
-		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return nil, fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	rows, err := r.pool.Query(ctx, versionsModelsSQL, string(kind))
 	if err != nil {
 		return nil, fmt.Errorf("read the %s models: %w", kind, err)
 	}
-	versions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ModelVersion, error) {
+	versions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.ModelVersion, error) {
 		var (
-			v        domain.ModelVersion
+			v        core.ModelVersion
 			document string
 		)
 		if err := row.Scan(&v.ID, &document); err != nil {

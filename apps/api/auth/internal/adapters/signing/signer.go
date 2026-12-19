@@ -1,7 +1,7 @@
 package signing
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/rsa"
@@ -172,7 +172,7 @@ func (c wireClaims) GetAudience() (jwt.ClaimStrings, error) {
 	return jwt.ClaimStrings{string(c.Audience)}, nil
 }
 
-func object(m domain.Metadata) json.RawMessage {
+func object(m core.Metadata) json.RawMessage {
 	if m == nil {
 		return json.RawMessage("{}")
 	}
@@ -183,7 +183,7 @@ func object(m domain.Metadata) json.RawMessage {
 	return encoded
 }
 
-func (s *Signer) Sign(c domain.AccessClaims) (string, error) {
+func (s *Signer) Sign(c core.AccessClaims) (string, error) {
 	methods := make([]methodEntry, 0, len(c.Methods))
 	for _, m := range c.Methods {
 		methods = append(methods, methodEntry{Method: string(m.Method), Timestamp: m.UpdatedAt.Unix()})
@@ -217,7 +217,7 @@ func (s *Signer) keyFor(token *jwt.Token) (any, error) {
 	return nil, errors.New("unrecognized key id")
 }
 
-func (s *Signer) Verify(raw string, now time.Time) (domain.AccessClaims, error) {
+func (s *Signer) Verify(raw string, now time.Time) (core.AccessClaims, error) {
 	var claims wireClaims
 	parser := jwt.NewParser(
 		jwt.WithValidMethods([]string{"ES256", "RS256", "HS256"}),
@@ -225,16 +225,16 @@ func (s *Signer) Verify(raw string, now time.Time) (domain.AccessClaims, error) 
 		jwt.WithExpirationRequired(), jwt.WithIssuer(s.issuer),
 	)
 	if _, err := parser.ParseWithClaims(raw, &claims, s.keyFor); err != nil {
-		return domain.AccessClaims{}, fmt.Errorf("token is not valid: %w", err)
+		return core.AccessClaims{}, fmt.Errorf("token is not valid: %w", err)
 	}
-	var app, user domain.Metadata
+	var app, user core.Metadata
 	_ = json.Unmarshal(claims.AppMeta, &app)
 	_ = json.Unmarshal(claims.UserMeta, &user)
-	return domain.AccessClaims{
-		Subject: domain.UserID(claims.Subject), Audience: domain.Audience(claims.Audience), Issuer: claims.Issuer,
-		IssuedAt: time.Unix(claims.IssuedAt, 0), ExpiresAt: time.Unix(claims.Expires, 0), Email: domain.Email(claims.Email),
-		Phone: claims.Phone, AppMeta: app, UserMeta: user, Role: domain.Role(claims.Role), AAL: domain.AssuranceLevel(claims.AAL),
-		SessionID: domain.SessionID(claims.SessionID), Anonymous: claims.Anonymous,
+	return core.AccessClaims{
+		Subject: core.UserID(claims.Subject), Audience: core.Audience(claims.Audience), Issuer: claims.Issuer,
+		IssuedAt: time.Unix(claims.IssuedAt, 0), ExpiresAt: time.Unix(claims.Expires, 0), Email: core.Email(claims.Email),
+		Phone: claims.Phone, AppMeta: app, UserMeta: user, Role: core.Role(claims.Role), AAL: core.AssuranceLevel(claims.AAL),
+		SessionID: core.SessionID(claims.SessionID), Anonymous: claims.Anonymous,
 	}, nil
 }
 

@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"errors"
 	"maps"
@@ -119,8 +119,8 @@ func TestRank_UnknownGroupByIsRefused(t *testing.T) {
 		dc("b", 10, 8),
 	}
 	got, err := persistence.Rank(cases, ports.DiscographyGroupBy("bogus"))
-	if !errors.Is(err, domain.ErrUnknownDiscographyGroupBy) || got != nil {
-		t.Fatalf("Rank(bogus) = (%v, %v), want (nil, %v)", got, err, domain.ErrUnknownDiscographyGroupBy)
+	if !errors.Is(err, core.ErrUnknownDiscographyGroupBy) || got != nil {
+		t.Fatalf("Rank(bogus) = (%v, %v), want (nil, %v)", got, err, core.ErrUnknownDiscographyGroupBy)
 	}
 }
 

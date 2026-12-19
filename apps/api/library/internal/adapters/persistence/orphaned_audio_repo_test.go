@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/library/librarytest"
 	"altune/api/shared/dbtest"
@@ -27,7 +27,7 @@ func cleanupOrphan(ctx context.Context, t *testing.T, pool *pgxpool.Pool, audioR
 	})
 }
 
-func markStoredAt(t *testing.T, track *domain.Track, audioRef string) {
+func markStoredAt(t *testing.T, track *core.Track, audioRef string) {
 	t.Helper()
 	if err := track.MarkReady(audioRef, ids.Real); err != nil {
 		t.Fatal(err)
@@ -200,7 +200,7 @@ func TestPostgresOrphanedAudioRepo_MissingTableIsUnavailable(t *testing.T) {
 		"resolve": repo.ResolveOrphanedAudio(ctx, orphan.AudioRef),
 		"mark":    repo.MarkOrphanedAudioAttempt(ctx, orphan.AudioRef, "x"),
 	} {
-		if !errors.Is(err, domain.ErrOrphanedAudioQueueUnavailable) {
+		if !errors.Is(err, core.ErrOrphanedAudioQueueUnavailable) {
 			t.Errorf("%s err = %v, want ErrOrphanedAudioQueueUnavailable", name, err)
 		}
 	}

@@ -26,11 +26,11 @@ type NeverSent struct{}
 
 func (NeverSent) EventType() EventType { return typeNeverSent }
 `,
-		"library/service/delete.go": `package service
+		"library/shell/delete.go": `package shell
 
 func f() { s.events.Publish(ctx, user, events.TrackDeleted{TrackID: "x"}) }
 `,
-		"search/service/delete.go": `package service
+		"search/shell/delete.go": `package shell
 
 func f() { bus.Publish(ctx, user, events.TrackDeleted{}) }
 func g() { forward.Publish(ctx, user, payload) }
@@ -45,7 +45,7 @@ func g() { forward.Publish(ctx, user, payload) }
 	if got[0].Type != "never_sent" || len(got[0].Publishers) != 0 {
 		t.Errorf("first = %+v, want never_sent with no publisher", got[0])
 	}
-	if got[1].Type != "track_deleted" || got[1].Payload != "TrackDeleted" || !slices.Equal(got[1].Publishers, []string{"library/service", "search/service"}) {
-		t.Errorf("second = %+v, want track_deleted published by library/service and search/service", got[1])
+	if got[1].Type != "track_deleted" || got[1].Payload != "TrackDeleted" || !slices.Equal(got[1].Publishers, []string{"library/shell", "search/shell"}) {
+		t.Errorf("second = %+v, want track_deleted published by library/shell and search/shell", got[1])
 	}
 }

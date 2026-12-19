@@ -1,9 +1,9 @@
 package leader
 
 import (
-	"altune/api/platform/leader/internal/domain"
+	"altune/api/platform/leader/internal/core"
 	"altune/api/platform/leader/internal/ports"
-	"altune/api/platform/leader/internal/service"
+	"altune/api/platform/leader/internal/shell"
 	"altune/api/shared/clock"
 	"context"
 	"fmt"
@@ -11,8 +11,8 @@ import (
 )
 
 type (
-	Counters  = domain.Counters
-	Election  = service.Election
+	Counters  = core.Counters
+	Election  = shell.Election
 	LockStore = ports.LockStore
 )
 
@@ -26,7 +26,7 @@ type Deps struct {
 }
 
 func New(d Deps) (*Election, error) {
-	election, err := service.NewElection(d.Locks, d.Key, d.Interval, d.Now, d.NewTimer, d.NewTicker)
+	election, err := shell.NewElection(d.Locks, d.Key, d.Interval, d.Now, d.NewTimer, d.NewTicker)
 	if err != nil {
 		return nil, fmt.Errorf("leader: %w", err)
 	}
@@ -34,5 +34,5 @@ func New(d Deps) (*Election, error) {
 }
 
 func AdaptLocks[S ports.LockSession](acquire func(context.Context) (S, error)) LockStore {
-	return service.AdaptLocks(acquire)
+	return shell.AdaptLocks(acquire)
 }

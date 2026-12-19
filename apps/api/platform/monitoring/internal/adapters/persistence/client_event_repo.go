@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
@@ -46,10 +46,10 @@ type clientEventColumns struct {
 	appVersions       []*string
 }
 
-func (c *clientEventColumns) add(event domain.ClientEvent) error {
+func (c *clientEventColumns) add(event core.ClientEvent) error {
 	payload := event.Payload
 	if payload == nil {
-		payload = domain.Payload{}
+		payload = core.Payload{}
 	}
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
@@ -81,7 +81,7 @@ func (c *clientEventColumns) add(event domain.ClientEvent) error {
 	return nil
 }
 
-func (s *PostgresClientEventStore) Append(ctx context.Context, events ...domain.ClientEvent) error {
+func (s *PostgresClientEventStore) Append(ctx context.Context, events ...core.ClientEvent) error {
 	if len(events) == 0 {
 		return nil
 	}
@@ -95,7 +95,7 @@ func (s *PostgresClientEventStore) Append(ctx context.Context, events ...domain.
 		cols.userIDs, cols.types, cols.eventIDs, cols.correlationIDs, cols.clientOccurredAts, cols.payloads, cols.occurredAts,
 		cols.platforms, cols.appVersions,
 	); err != nil {
-		return database.WrapUnreadable("append client events", domain.ErrClientEventsUnavailable, err)
+		return database.WrapUnreadable("append client events", core.ErrClientEventsUnavailable, err)
 	}
 	return nil
 }
@@ -110,9 +110,9 @@ func nullIfEmpty(s string) *string {
 const pruneClientEventsSQL = `DELETE FROM client_events WHERE occurred_at < $1`
 
 func (s *PostgresClientEventStore) Prune(ctx context.Context, now time.Time) (int64, error) {
-	tag, err := s.pool.Exec(ctx, pruneClientEventsSQL, now.UTC().Add(-domain.ClientEventRetention))
+	tag, err := s.pool.Exec(ctx, pruneClientEventsSQL, now.UTC().Add(-core.ClientEventRetention))
 	if err != nil {
-		return 0, database.WrapUnreadable("prune client events", domain.ErrClientEventsUnavailable, err)
+		return 0, database.WrapUnreadable("prune client events", core.ErrClientEventsUnavailable, err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -126,7 +126,7 @@ const eraseClientEventsOfDeletedIdentitiesSQL = `
 func (s *PostgresClientEventStore) EraseRowsOfDeletedIdentities(ctx context.Context) (int64, error) {
 	tag, err := s.pool.Exec(ctx, eraseClientEventsOfDeletedIdentitiesSQL, ids.SystemUserId().UUID())
 	if err != nil {
-		return 0, database.WrapUnreadable("erase client events of deleted identities", domain.ErrClientEventsUnavailable, err)
+		return 0, database.WrapUnreadable("erase client events of deleted identities", core.ErrClientEventsUnavailable, err)
 	}
 	return tag.RowsAffected(), nil
 }

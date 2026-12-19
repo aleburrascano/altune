@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -14,13 +14,13 @@ import (
 type UpgradeStateRepoUnderTest interface {
 	ports.UpgradeState
 	ports.InPlaceState
-	NoteAttempt(ctx context.Context, trackID ids.TrackId, attempt domain.UpgradeAttempt) (int, error)
+	NoteAttempt(ctx context.Context, trackID ids.TrackId, attempt core.UpgradeAttempt) (int, error)
 	GiveUp(ctx context.Context, trackID ids.TrackId, generation int, reason string) error
 	AddTrack(t *testing.T) ids.TrackId
 	SeedEvidence(t *testing.T, trackID ids.TrackId, evidence json.RawMessage)
 }
 
-func upgradeStateOf(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId) domain.UpgradeStateSnapshot {
+func upgradeStateOf(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId) core.UpgradeStateSnapshot {
 	t.Helper()
 	got, err := repo.State(context.Background(), trackID)
 	if err != nil {
@@ -29,14 +29,14 @@ func upgradeStateOf(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.Tr
 	return got
 }
 
-func settleUpgrade(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId, keys []string, fate domain.EvidenceFate) {
+func settleUpgrade(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId, keys []string, fate core.EvidenceFate) {
 	t.Helper()
 	if err := repo.SettleAcquisition(context.Background(), trackID, 0, keys, fate); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
 	}
 }
 
-func upgradeEvidenceKeys(t *testing.T, snapshot domain.UpgradeStateSnapshot) map[string]json.RawMessage {
+func upgradeEvidenceKeys(t *testing.T, snapshot core.UpgradeStateSnapshot) map[string]json.RawMessage {
 	t.Helper()
 	keys := map[string]json.RawMessage{}
 	if len(snapshot.Evidence) == 0 {
@@ -48,7 +48,7 @@ func upgradeEvidenceKeys(t *testing.T, snapshot domain.UpgradeStateSnapshot) map
 	return keys
 }
 
-func noteAttempt(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId, attempt domain.UpgradeAttempt) int {
+func noteAttempt(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId, attempt core.UpgradeAttempt) int {
 	t.Helper()
 	tries, err := repo.NoteAttempt(context.Background(), trackID, attempt)
 	if err != nil {
@@ -109,8 +109,8 @@ func contractAnUnsettledTrackHasNoState(t *testing.T, repo UpgradeStateRepoUnder
 func contractSettlingKeepsRejectedKeysInOrderWithoutEmptiesOrRepeats(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	trackID := repo.AddTrack(t)
 
-	settleUpgrade(t, repo, trackID, []string{"yt:a", "", "yt:b", "yt:a"}, domain.KeepEvidence)
-	settleUpgrade(t, repo, trackID, []string{"yt:c", "yt:b"}, domain.KeepEvidence)
+	settleUpgrade(t, repo, trackID, []string{"yt:a", "", "yt:b", "yt:a"}, core.KeepEvidence)
+	settleUpgrade(t, repo, trackID, []string{"yt:c", "yt:b"}, core.KeepEvidence)
 
 	if got, want := upgradeStateOf(t, repo, trackID).RejectedSourceKeys, []string{"yt:a", "yt:b", "yt:c"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("RejectedSourceKeys = %v, want %v", got, want)
@@ -120,14 +120,14 @@ func contractSettlingKeepsRejectedKeysInOrderWithoutEmptiesOrRepeats(t *testing.
 func contractSettlingKeepsOnlyTheNewestRejectedKeys(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	trackID := repo.AddTrack(t)
 	var keys []string
-	for i := range domain.MaxRejectedSourceKeys + 5 {
+	for i := range core.MaxRejectedSourceKeys + 5 {
 		keys = append(keys, fmt.Sprintf("yt:%02d", i))
 	}
 
-	settleUpgrade(t, repo, trackID, keys, domain.KeepEvidence)
+	settleUpgrade(t, repo, trackID, keys, core.KeepEvidence)
 
 	if got, want := upgradeStateOf(t, repo, trackID).RejectedSourceKeys, keys[5:]; !reflect.DeepEqual(got, want) {
-		t.Errorf("RejectedSourceKeys = %v, want the newest %d: %v", got, domain.MaxRejectedSourceKeys, want)
+		t.Errorf("RejectedSourceKeys = %v, want the newest %d: %v", got, core.MaxRejectedSourceKeys, want)
 	}
 }
 
@@ -135,7 +135,7 @@ func contractSettlingWithEvidenceKeptLeavesItAlone(t *testing.T, repo UpgradeSta
 	trackID := repo.AddTrack(t)
 	repo.SeedEvidence(t, trackID, json.RawMessage(`{"upgrade_tries":2}`))
 
-	settleUpgrade(t, repo, trackID, []string{"yt:a"}, domain.KeepEvidence)
+	settleUpgrade(t, repo, trackID, []string{"yt:a"}, core.KeepEvidence)
 
 	if keys := upgradeEvidenceKeys(t, upgradeStateOf(t, repo, trackID)); string(keys["upgrade_tries"]) != "2" {
 		t.Errorf("evidence = %v, want upgrade_tries kept at 2", keys)
@@ -146,7 +146,7 @@ func contractSettlingWithEvidenceResetEmptiesItAndKeepsRejectedKeys(t *testing.T
 	trackID := repo.AddTrack(t)
 	repo.SeedEvidence(t, trackID, json.RawMessage(`{"upgrade_tries":2}`))
 
-	settleUpgrade(t, repo, trackID, []string{"yt:a"}, domain.ResetEvidence)
+	settleUpgrade(t, repo, trackID, []string{"yt:a"}, core.ResetEvidence)
 
 	got := upgradeStateOf(t, repo, trackID)
 	if len(upgradeEvidenceKeys(t, got)) != 0 || !reflect.DeepEqual(got.RejectedSourceKeys, []string{"yt:a"}) {
@@ -157,9 +157,9 @@ func contractSettlingWithEvidenceResetEmptiesItAndKeepsRejectedKeys(t *testing.T
 func contractAnAttemptThatCountsRaisesTheTries(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	trackID := repo.AddTrack(t)
 
-	first := noteAttempt(t, repo, trackID, domain.UpgradeAttempt{CountsAsTry: true})
-	uncounted := noteAttempt(t, repo, trackID, domain.UpgradeAttempt{})
-	second := noteAttempt(t, repo, trackID, domain.UpgradeAttempt{CountsAsTry: true})
+	first := noteAttempt(t, repo, trackID, core.UpgradeAttempt{CountsAsTry: true})
+	uncounted := noteAttempt(t, repo, trackID, core.UpgradeAttempt{})
+	second := noteAttempt(t, repo, trackID, core.UpgradeAttempt{CountsAsTry: true})
 
 	if first != 1 || uncounted != 1 || second != 2 {
 		t.Errorf("tries = %d, %d, %d, want 1, 1, 2: only an attempt that counts raises them", first, uncounted, second)
@@ -174,7 +174,7 @@ func contractAnAttemptRemembersTheRejectedSourceOnce(t *testing.T, repo UpgradeS
 	trackID := repo.AddTrack(t)
 
 	for _, key := range []string{"yt:a", "", "yt:a", "yt:b"} {
-		noteAttempt(t, repo, trackID, domain.UpgradeAttempt{RejectedSourceKey: key})
+		noteAttempt(t, repo, trackID, core.UpgradeAttempt{RejectedSourceKey: key})
 	}
 
 	if got, want := upgradeStateOf(t, repo, trackID).RejectedSourceKeys, []string{"yt:a", "yt:b"}; !reflect.DeepEqual(got, want) {
@@ -184,7 +184,7 @@ func contractAnAttemptRemembersTheRejectedSourceOnce(t *testing.T, repo UpgradeS
 
 func contractGivingUpWritesGenerationAndReasonAndResetsTries(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	trackID := repo.AddTrack(t)
-	noteAttempt(t, repo, trackID, domain.UpgradeAttempt{CountsAsTry: true})
+	noteAttempt(t, repo, trackID, core.UpgradeAttempt{CountsAsTry: true})
 
 	if err := repo.GiveUp(context.Background(), trackID, 3, "no source graded above D after 3 tries"); err != nil {
 		t.Fatalf("GiveUp: %v", err)
@@ -244,7 +244,7 @@ func contractInPlaceErrorsAreCountedAndStamped(t *testing.T, repo UpgradeStateRe
 func contractUpgradeStateBelongsToItsOwnTrack(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	mine, other := repo.AddTrack(t), repo.AddTrack(t)
 
-	settleUpgrade(t, repo, other, []string{"yt:a"}, domain.KeepEvidence)
+	settleUpgrade(t, repo, other, []string{"yt:a"}, core.KeepEvidence)
 
 	if got := upgradeStateOf(t, repo, mine); len(got.RejectedSourceKeys) != 0 {
 		t.Errorf("State for another track = %+v, want none", got)

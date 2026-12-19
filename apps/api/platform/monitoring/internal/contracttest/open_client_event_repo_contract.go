@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/clock"
 	"testing"
@@ -26,14 +26,14 @@ func OpenClientEventRepoContract(t *testing.T, newRepo func(t *testing.T) OpenCl
 	}
 }
 
-func openEvent(at time.Time) domain.OpenClientEvent {
-	return domain.OpenClientEvent{
-		Type:       domain.OpenEventSigninSubmitted,
-		EventId:    domain.ClientEventID(uuid.NewString()),
+func openEvent(at time.Time) core.OpenClientEvent {
+	return core.OpenClientEvent{
+		Type:       core.OpenEventSigninSubmitted,
+		EventId:    core.ClientEventID(uuid.NewString()),
 		OccurredAt: at,
 		Platform:   "web",
 		AppVersion: "1.2.3",
-		Payload:    domain.Payload{},
+		Payload:    core.Payload{},
 	}
 }
 
@@ -51,7 +51,7 @@ func contractOpenRepeatedEventIDIsStoredOnce(t *testing.T, r OpenClientEventRepo
 
 func contractOpenPruneKeepsRowsInsideTheRetention(t *testing.T, r OpenClientEventRepoUnderTest) {
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
-	for _, at := range []time.Time{now.Add(-domain.OpenEventRetention - time.Minute), now.Add(-domain.OpenEventRetention + time.Minute)} {
+	for _, at := range []time.Time{now.Add(-core.OpenEventRetention - time.Minute), now.Add(-core.OpenEventRetention + time.Minute)} {
 		if err := r.Append(t.Context(), openEvent(at)); err != nil {
 			t.Fatalf("Append: %v", err)
 		}

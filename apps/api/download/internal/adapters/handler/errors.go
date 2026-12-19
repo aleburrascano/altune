@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/download/internal/domain"
+	"altune/api/download/internal/core"
 	"altune/api/shared/apierror"
 	"errors"
 	"time"
@@ -15,13 +15,13 @@ var wireErrors = []struct {
 	domain error
 	wire   *apierror.CodedError
 }{
-	{domain.ErrRetryNotFailed, apierror.NewError(apierror.CodeAcquisitionRetryNotFailed, domain.ErrRetryNotFailed.Error())},
-	{domain.ErrCooldownActive, apierror.NewError(apierror.CodeAcquisitionCooldownActive, domain.ErrCooldownActive.Error())},
-	{domain.ErrReacquireNotReady, apierror.NewError(apierror.CodeAcquisitionReacquireNotReady, domain.ErrReacquireNotReady.Error())},
-	{domain.ErrTrackJobInFlight, apierror.NewError(apierror.CodeAcquisitionJobInFlight, domain.ErrTrackJobInFlight.Error())},
-	{domain.ErrSchedulerShutdown, apierror.NewError(apierror.CodeAcquisitionShuttingDown, domain.ErrSchedulerShutdown.Error())},
-	{domain.ErrAcquisitionPaused, apierror.NewError(apierror.CodeAcquisitionPaused, domain.ErrAcquisitionPaused.Error())},
-	{domain.ErrTrackNotFound, apierror.NewError(apierror.CodeCatalogTrackNotFound, "track not found")},
+	{core.ErrRetryNotFailed, apierror.NewError(apierror.CodeAcquisitionRetryNotFailed, core.ErrRetryNotFailed.Error())},
+	{core.ErrCooldownActive, apierror.NewError(apierror.CodeAcquisitionCooldownActive, core.ErrCooldownActive.Error())},
+	{core.ErrReacquireNotReady, apierror.NewError(apierror.CodeAcquisitionReacquireNotReady, core.ErrReacquireNotReady.Error())},
+	{core.ErrTrackJobInFlight, apierror.NewError(apierror.CodeAcquisitionJobInFlight, core.ErrTrackJobInFlight.Error())},
+	{core.ErrSchedulerShutdown, apierror.NewError(apierror.CodeAcquisitionShuttingDown, core.ErrSchedulerShutdown.Error())},
+	{core.ErrAcquisitionPaused, apierror.NewError(apierror.CodeAcquisitionPaused, core.ErrAcquisitionPaused.Error())},
+	{core.ErrTrackNotFound, apierror.NewError(apierror.CodeCatalogTrackNotFound, "track not found")},
 }
 
 var errInvalidTrackID = apierror.NewError(apierror.CodeCatalogInvalidTrackID, "invalid track ID")
@@ -41,7 +41,7 @@ func MapError(err error) error {
 		}
 		return row.wire
 	}
-	if kind, ok := domain.KindOf(err); ok && kind == domain.KindUnavailable {
+	if kind, ok := core.KindOf(err); ok && kind == core.KindUnavailable {
 		return errUnavailable
 	}
 	return err

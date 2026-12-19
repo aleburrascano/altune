@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/auth/internal/domain"
-	"altune/api/auth/internal/service"
+	"altune/api/auth/internal/core"
+	"altune/api/auth/internal/shell"
 	"errors"
 	"fmt"
 	"net/http"
@@ -42,7 +42,7 @@ func clearedRefreshCookie() *http.Cookie {
 	}
 }
 
-func (c sessionCookies) writeGrant(w http.ResponseWriter, r *http.Request, grant service.TokenGrant) {
+func (c sessionCookies) writeGrant(w http.ResponseWriter, r *http.Request, grant shell.TokenGrant) {
 	body := toTokenBody(grant)
 	if wantsCookie(r) {
 		w.Header().Add("Vary", SessionModeHeader)
@@ -64,7 +64,7 @@ func refreshTokenOf(r *http.Request, fromBody string) (string, error) {
 		return "", fmt.Errorf("read the refresh cookie: %w", err)
 	}
 	if !wantsCookie(r) {
-		return "", domain.Reject(domain.KindValidation, "A refresh that relies on a cookie needs the "+SessionModeHeader+" header")
+		return "", core.Reject(core.KindValidation, "A refresh that relies on a cookie needs the "+SessionModeHeader+" header")
 	}
 	if err := requireOwnOrigin(r); err != nil {
 		return "", err
@@ -72,14 +72,14 @@ func refreshTokenOf(r *http.Request, fromBody string) (string, error) {
 	return cookie.Value, nil
 }
 
-func clearRefreshCookieFor(w http.ResponseWriter, r *http.Request, scope service.LogoutScope) error {
+func clearRefreshCookieFor(w http.ResponseWriter, r *http.Request, scope shell.LogoutScope) error {
 	if !wantsCookie(r) {
 		return nil
 	}
 	if err := requireOwnOrigin(r); err != nil {
 		return err
 	}
-	if scope != service.ScopeOthers {
+	if scope != shell.ScopeOthers {
 		http.SetCookie(w, clearedRefreshCookie())
 	}
 	return nil
@@ -92,7 +92,7 @@ func requireOwnOrigin(r *http.Request) error {
 	}
 	parsed, err := url.Parse(origin)
 	if err != nil || parsed.Host == "" || !strings.EqualFold(parsed.Host, r.Host) {
-		return domain.Reject(domain.KindValidation, "The request comes from another origin")
+		return core.Reject(core.KindValidation, "The request comes from another origin")
 	}
 	return nil
 }

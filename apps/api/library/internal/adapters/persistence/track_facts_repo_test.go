@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -47,7 +47,7 @@ func TestPostgresTrackFactsRepo_ReadsTheLatestSucceededOutcome(t *testing.T) {
 	if facts.ElapsedMs != 9000 || facts.SourceCodec != "opus" || facts.SourceKbps != 160 || facts.TargetSeconds != 215 || facts.MeasuredSeconds != 214.5 || facts.StoredBytes != 5000000 {
 		t.Errorf("facts = %+v, want the 9000 ms opus outcome", facts)
 	}
-	if queue, ok := facts.Stage(domain.StageQueue); !ok || queue != 120 {
+	if queue, ok := facts.Stage(core.StageQueue); !ok || queue != 120 {
 		t.Errorf("queue stage = (%d, %v), want 120", queue, ok)
 	}
 }
