@@ -10,7 +10,7 @@ import (
 type RankTrack struct {
 	Title           string
 	Artist          string
-	ExpectedLength  float64
+	ExpectedSeconds float64
 	CatalogExplicit *bool
 }
 

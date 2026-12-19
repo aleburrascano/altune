@@ -50,7 +50,7 @@ func TestCompare_AnAbstainingJudgeIsNotADisagreement(t *testing.T) {
 }
 
 func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
-	target := matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", Length: 300}
+	target := matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", LengthSeconds: 300}
 	kept := finesseCandidate("kept", core.KindArtTrack, 0)
 	other := finesseCandidate("other", core.KindArtTrack, 0)
 

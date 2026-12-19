@@ -152,7 +152,7 @@ func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloa
 }
 
 func comparisonTarget(t TrackRef) matching.TitleTarget {
-	return matching.TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration.Seconds(), Explicit: t.CatalogExplicit}
+	return matching.TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, LengthSeconds: t.CatalogDuration.Seconds(), Explicit: t.CatalogExplicit}
 }
 
 func keepFirstTierOutage(fallbackErr, firstTierErr error) error {

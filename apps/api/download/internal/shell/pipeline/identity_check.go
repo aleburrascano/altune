@@ -216,13 +216,13 @@ func sourceOf(t trial) judgedSource {
 }
 
 func (s *identityCheck) classifyMatch(ctx context.Context, t trial, match core.RecordingMatch, probedSeconds float64) matching.AudioVerdict {
-	input := judgeInput(t.ac, matching.AudioEvidence{AcoustID: match.Results, Length: probedSeconds}, sourceOf(t))
+	input := judgeInput(t.ac, matching.AudioEvidence{AcoustID: match.Results, LengthSeconds: probedSeconds}, sourceOf(t))
 	input.Audio.RecordingFacts = versionFactsOf(ctx, s.factsCache, s.recordingLookup, input)
 	return matching.AudioVerdictOf(matching.Judge(input, s.cuts), match.Results)
 }
 
 func (s *identityCheck) judgeUnfingerprinted(t trial, probedSeconds float64) matching.Verdict {
-	return matching.Judge(judgeInput(t.ac, matching.AudioEvidence{Length: probedSeconds}, sourceOf(t)), s.cuts)
+	return matching.Judge(judgeInput(t.ac, matching.AudioEvidence{LengthSeconds: probedSeconds}, sourceOf(t)), s.cuts)
 }
 
 func judgeInput(ac *AcquisitionContext, audio matching.AudioEvidence, source judgedSource) matching.VerdictInput {
@@ -242,7 +242,7 @@ func judgeIdentity(ac *AcquisitionContext) matching.IdentityEvidence {
 		MBID:           ac.Identity.MBID,
 		MergedMBIDs:    ac.Identity.MBIDs,
 		Doubted:        ac.Identity.ReferenceDoubted,
-		CatalogLengths: map[string]float64{"catalog": ac.Track.CatalogDuration.Seconds(), "recording": ac.lengths().Resolved().Seconds()},
+		CatalogSeconds: map[string]float64{"catalog": ac.Track.CatalogDuration.Seconds(), "recording": ac.lengths().Resolved().Seconds()},
 		Title:          ac.Track.Title,
 		Artist:         ac.Track.Artist,
 	}

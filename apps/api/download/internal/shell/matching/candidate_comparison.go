@@ -63,13 +63,13 @@ func observed(candidates []core.AudioCandidate, keptURL string, keptProbedSecond
 			length = keptProbedSeconds
 		}
 		out = append(out, TitleCandidate{
-			URL:      c.URL,
-			Kind:     kindOf(c.Kind),
-			Title:    c.Title,
-			Artists:  c.Artists,
-			Album:    c.Album,
-			Length:   length,
-			Explicit: c.Explicit,
+			URL:           c.URL,
+			Kind:          kindOf(c.Kind),
+			Title:         c.Title,
+			Artists:       c.Artists,
+			Album:         c.Album,
+			LengthSeconds: length,
+			Explicit:      c.Explicit,
 		})
 	}
 	return out

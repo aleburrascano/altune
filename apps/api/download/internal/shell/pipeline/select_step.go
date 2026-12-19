@@ -59,7 +59,7 @@ func rankAndCollect(ctx context.Context, track TrackRef, expectedLength music.Tr
 	ranked, refused, evaluated := matching.Rank(matching.RankTrack{
 		Title:           track.Title,
 		Artist:          track.Artist,
-		ExpectedLength:  expectedLength.Seconds(),
+		ExpectedSeconds: expectedLength.Seconds(),
 		CatalogExplicit: track.CatalogExplicit,
 	}, candidates)
 	for _, ev := range evaluated {

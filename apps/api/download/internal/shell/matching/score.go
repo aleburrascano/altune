@@ -43,14 +43,14 @@ func score(track RankTrack, c core.AudioCandidate, maxViews int64) entry {
 	channelClass := ChannelClassOf(track.Artist, c)
 	signals := metadataSignals{
 		channel:  channelScore(channelClass, c.Channel),
-		length:   durationScore(track.ExpectedLength, c.Duration.Seconds()),
+		length:   durationScore(track.ExpectedSeconds, c.Duration.Seconds()),
 		category: categoryScore(c.Categories),
 		views:    viewScore(c.ViewCount, maxViews),
 	}
 	return entry{
 		identityScore: identityScore(track.Title, track.Artist, c.Title),
 		metadataRank:  signals.rank(),
-		durationDelta: durationDelta(track.ExpectedLength, c.Duration.Seconds()),
+		durationDelta: durationDelta(track.ExpectedSeconds, c.Duration.Seconds()),
 		qualDistance:  qualifierDistance(track.Title, c.Title),
 		artistMatch:   artistMatchesCandidate(track.Artist, c),
 		channelClass:  channelClass,

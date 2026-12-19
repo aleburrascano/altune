@@ -17,21 +17,21 @@ const (
 )
 
 type TitleTarget struct {
-	Title    string
-	Artist   string
-	Album    string
-	Length   float64
-	Explicit *bool
+	Title         string
+	Artist        string
+	Album         string
+	LengthSeconds float64
+	Explicit      *bool
 }
 
 type TitleCandidate struct {
-	URL      string
-	Kind     TitleKind
-	Title    string
-	Artists  []string
-	Album    string
-	Length   float64
-	Explicit bool
+	URL           string
+	Kind          TitleKind
+	Title         string
+	Artists       []string
+	Album         string
+	LengthSeconds float64
+	Explicit      bool
 }
 
 type TitleOutcome string
@@ -61,11 +61,11 @@ func EvaluateTitle(t TitleTarget, c TitleCandidate) TitleDecision {
 		return TitleDecision{TitleVerify, "upload: needs a fingerprint match against the official track"}
 	}
 	switch {
-	case t.Length > 0 && c.Length > 0 && !lengthsAgree(t.Length, c.Length):
+	case t.LengthSeconds > 0 && c.LengthSeconds > 0 && !lengthsAgree(t.LengthSeconds, c.LengthSeconds):
 		return TitleDecision{TitleReject, "length disagrees with the catalog length"}
-	case t.Length <= 0 && albumKnown(t) && music.NormalizeForMatch(c.Album) == "":
+	case t.LengthSeconds <= 0 && albumKnown(t) && music.NormalizeForMatch(c.Album) == "":
 		return TitleDecision{TitleVerify, "no catalog length and unknown album: cannot confirm the cut"}
-	case t.Length <= 0 && albumKnown(t) && !sameAlbum(t.Album, c.Album):
+	case t.LengthSeconds <= 0 && albumKnown(t) && !sameAlbum(t.Album, c.Album):
 		return TitleDecision{TitleReject, "no catalog length and another album: cannot confirm the cut"}
 	default:
 		return TitleDecision{TitleAccept, "official, same title, artist and version"}
@@ -99,8 +99,8 @@ func preferred(t TitleTarget, a, b TitleCandidate) bool {
 	if a.Explicit != b.Explicit {
 		return a.Explicit == (t.Explicit == nil || *t.Explicit)
 	}
-	if t.Length > 0 {
-		return math.Abs(a.Length-t.Length) < math.Abs(b.Length-t.Length)
+	if t.LengthSeconds > 0 {
+		return math.Abs(a.LengthSeconds-t.LengthSeconds) < math.Abs(b.LengthSeconds-t.LengthSeconds)
 	}
 	return false
 }
