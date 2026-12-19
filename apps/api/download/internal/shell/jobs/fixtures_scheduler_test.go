@@ -117,7 +117,7 @@ func testSchedulerPorts() jobs.SchedulerPorts {
 
 func newTestScheduler(t *testing.T, acquirer jobRunner, opts ...any) *jobs.BackgroundAcquisitionScheduler {
 	wiring := testSchedulerPorts()
-	var settings jobs.SchedulerSettings
+	settings := jobs.SchedulerSettings{Workers: 1}
 	for _, opt := range opts {
 		switch opt := opt.(type) {
 		case schedulerPortsOption:

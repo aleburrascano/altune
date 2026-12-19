@@ -3456,10 +3456,23 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingClock(t *testing.T) {
 	withoutClock := testSchedulerPorts()
 	withoutClock.Now = nil
 
-	_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, withoutClock, jobs.SchedulerSettings{})
+	_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, withoutClock, jobs.SchedulerSettings{Workers: 1})
 
 	if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), "clock") {
 		t.Errorf("error = %v, want ErrMissingCollaborator naming the clock", err)
+	}
+}
+
+func TestNewBackgroundAcquisitionScheduler_RefusesSettingsWithoutAWorker(t *testing.T) {
+	for _, workers := range []int{0, -1} {
+		scheduler, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, testSchedulerPorts(), jobs.SchedulerSettings{Workers: workers})
+
+		if scheduler != nil {
+			scheduler.Shutdown(timingtest.CleanupContext(t))
+		}
+		if !errors.Is(err, jobs.ErrWorkersBelowOne) {
+			t.Errorf("workers %d: error = %v, want ErrWorkersBelowOne", workers, err)
+		}
 	}
 }
 
@@ -3501,7 +3514,7 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingPort(t *testing.T) {
 			wiring := testSchedulerPorts()
 			drop(&wiring)
 
-			_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, wiring, jobs.SchedulerSettings{})
+			_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, wiring, jobs.SchedulerSettings{Workers: 1})
 
 			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)

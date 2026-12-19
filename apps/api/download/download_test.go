@@ -22,6 +22,7 @@ import (
 	"altune/api/shared/random"
 	"altune/api/shared/requestuser"
 	"altune/api/shared/timingtest"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,6 +64,8 @@ func newClient(_ string, policy outbound.Policy, transport http.RoundTripper) *h
 }
 
 func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) download.Deps {
+	cfg.AcquisitionConcurrency = cmp.Or(cfg.AcquisitionConcurrency, 1)
+	cfg.AcquisitionUpgradeRetryAfter = cmp.Or(cfg.AcquisitionUpgradeRetryAfter, time.Hour)
 	cfg.AcquisitionDeezerPreviewTimeout = time.Second
 	return download.Deps{
 		Settings:          cfg,
@@ -137,6 +140,31 @@ func TestNew_RefusesAMissingCollaboratorInsteadOfPanickingLater(t *testing.T) {
 
 			if module, err := download.New(t.Context(), deps); err == nil || module != nil {
 				t.Errorf("New = %v, %v, want a refusal", module, err)
+			}
+		})
+	}
+}
+
+func TestNew_RefusesASettingThatWouldStopWorkSilently(t *testing.T) {
+	cases := map[string]struct {
+		unset func(*download.Settings)
+		want  string
+	}{
+		"download workers":        {func(s *download.Settings) { s.AcquisitionConcurrency = 0 }, "at least one worker"},
+		"wait before a new retry": {func(s *download.Settings) { s.AcquisitionUpgradeRetryAfter = 0 }, "positive wait"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 1}, fixtureTiers())
+			tc.unset(&deps.Settings)
+
+			module, err := download.New(t.Context(), deps)
+
+			if module != nil {
+				module.Shutdown(timingtest.CleanupContext(t))
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("New = %v, want a refusal that says %q", err, tc.want)
 			}
 		})
 	}
@@ -1345,7 +1373,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 }
 
 func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {
-	module := newOfflineModule(t, download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
+	module := newOfflineModule(t, download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 1}, fixtureTiers())
 
 	plan, every := module.PlanUpgrades()
 

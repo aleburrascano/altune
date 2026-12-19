@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -29,8 +30,26 @@ type PlannerSettings struct {
 	LowBitrateFloorKbps int
 }
 
-func NewReplacementPlanner(store ports.UpgradeStore, scheduler UpgradeScheduler, settings PlannerSettings) *ReplacementPlanner {
-	return &ReplacementPlanner{store: store, scheduler: scheduler, settings: settings}
+var (
+	ErrMaxQueuedBelowOne     = errors.New("an upgrade planner needs room for at least one queued job")
+	ErrRetryAfterNotPositive = errors.New("an upgrade planner needs a positive wait before it tries a track again")
+)
+
+func (s PlannerSettings) validate() error {
+	if s.MaxQueued < 1 {
+		return fmt.Errorf("%w: got %d", ErrMaxQueuedBelowOne, s.MaxQueued)
+	}
+	if s.RetryAfter <= 0 {
+		return fmt.Errorf("%w: got %s", ErrRetryAfterNotPositive, s.RetryAfter)
+	}
+	return nil
+}
+
+func NewReplacementPlanner(store ports.UpgradeStore, scheduler UpgradeScheduler, settings PlannerSettings) (*ReplacementPlanner, error) {
+	if err := settings.validate(); err != nil {
+		return nil, fmt.Errorf("NewReplacementPlanner: %w", err)
+	}
+	return &ReplacementPlanner{store: store, scheduler: scheduler, settings: settings}, nil
 }
 
 func (p *ReplacementPlanner) UpgradingFrom(rules ports.StatusRules) *ReplacementPlanner {

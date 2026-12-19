@@ -121,7 +121,8 @@ func (p SchedulerPorts) validate(owner string) error {
 }
 
 func NewBackgroundAcquisitionScheduler(parent context.Context, svc acquirer, given SchedulerPorts, settings SchedulerSettings) (*BackgroundAcquisitionScheduler, error) {
-	if err := given.validate("NewBackgroundAcquisitionScheduler"); err != nil {
+	const owner = "NewBackgroundAcquisitionScheduler"
+	if err := errors.Join(given.validate(owner), settings.validate(owner)); err != nil {
 		return nil, err
 	}
 	ctx, cancel := background.DetachCancelable(parent)

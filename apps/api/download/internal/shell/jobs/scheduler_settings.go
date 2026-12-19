@@ -3,6 +3,8 @@ package jobs
 import (
 	"altune/api/download/internal/core"
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
@@ -17,9 +19,18 @@ type SchedulerSettings struct {
 	PollInterval      time.Duration
 }
 
+var ErrWorkersBelowOne = errors.New("a scheduler needs at least one worker")
+
+func (s SchedulerSettings) validate(owner string) error {
+	if s.Workers < 1 {
+		return fmt.Errorf("%s: %w: got %d", owner, ErrWorkersBelowOne, s.Workers)
+	}
+	return nil
+}
+
 func (s SchedulerSettings) withDefaults() SchedulerSettings {
 	return SchedulerSettings{
-		Workers:           max(s.Workers, 1),
+		Workers:           s.Workers,
 		Paused:            s.Paused,
 		DrainBudget:       positiveOr(s.DrainBudget, defaultDrainBudget),
 		LeaseDuration:     positiveOr(s.LeaseDuration, defaultLeaseDuration),

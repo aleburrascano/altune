@@ -439,7 +439,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	if err != nil {
 		return nil, err
 	}
-	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc},
+	scheduler, err := jobs.NewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc},
 		schedulerPorts(d, ledger, lane, skips, health, tools),
 		jobs.SchedulerSettings{
 			Workers:     cfg.AcquisitionConcurrency,
@@ -447,6 +447,9 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 			DrainBudget: time.Duration(cfg.AcquisitionDrainBudgetSeconds) * time.Second,
 		},
 	)
+	if err != nil {
+		return nil, fmt.Errorf("build the download scheduler: %w", err)
+	}
 	m.downloads = scheduler
 	m.requeue = jobs.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
 	m.routes = handler.NewRoutes(
@@ -454,14 +457,29 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		d.Now,
 	)
-	m.plan = jobs.NewReplacementPlanner(upgrades, scheduler, jobs.PlannerSettings{
+	if err := m.planUpgradesWith(d, upgrades, scheduler); err != nil {
+		scheduler.Shutdown(ctx)
+		return nil, err
+	}
+	return m, nil
+}
+
+func (m *Module) planUpgradesWith(d Deps, store ports.UpgradeStore, scheduler jobs.UpgradeScheduler) error {
+	cfg := d.Settings
+	if cfg.AcquisitionUpgradeConcurrency < 1 {
+		return nil
+	}
+	planner, err := jobs.NewReplacementPlanner(store, scheduler, jobs.PlannerSettings{
 		MaxQueued:           cfg.AcquisitionUpgradeConcurrency,
 		RetryAfter:          cfg.AcquisitionUpgradeRetryAfter,
 		CheckUploads:        fingerprintingOn(cfg),
 		LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,
-	}).UpgradingFrom(d.Library).PlanNext
-	m.planEvery = jobs.PlanInterval(cfg.AcquisitionUpgradePerHour)
-	return m, nil
+	})
+	if err != nil {
+		return fmt.Errorf("build the upgrade planner: %w", err)
+	}
+	m.plan, m.planEvery = planner.UpgradingFrom(d.Library).PlanNext, jobs.PlanInterval(cfg.AcquisitionUpgradePerHour)
+	return nil
 }
 
 func fingerprinting(ctx context.Context, d Deps, tools *core.Verification) (*matching.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
