@@ -67,5 +67,9 @@ struct ShellRuleMovesMoreTests {
         #expect(FavoriteShown.keys(nil, showing: first, isOn: true) == [first])
         #expect(FavoriteShown.keys([first, second], showing: first, isOn: false) == [second])
         #expect(FavoriteShown.keys(nil, showing: first, isOn: false) == [])
+        #expect(FavoriteShown.isOn(first, in: [first]))
+        #expect(!FavoriteShown.isOn(second, in: [first]))
+        #expect(!FavoriteShown.isOn(nil, in: [first]))
+        #expect(!FavoriteShown.isOn(first, in: nil))
     }
 }

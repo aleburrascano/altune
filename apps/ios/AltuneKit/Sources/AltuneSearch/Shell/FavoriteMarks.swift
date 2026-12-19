@@ -20,8 +20,7 @@ final class FavoriteMarks {
     }
 
     func isOn(_ key: FavoriteKey?) -> Bool {
-        guard let key, let keys else { return false }
-        return keys.contains(key)
+        FavoriteShown.isOn(key, in: keys)
     }
 
     var isLoaded: Bool {
