@@ -116,28 +116,28 @@ func canaryWith(t *testing.T, jar string) error {
 
 func canaryIn(t *testing.T, environment, jar string) error {
 	t.Helper()
-	return errtest.Surface(ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t), Environment: environment}).Canary(t.Context(), ytdlp.YouTubeCanary))
+	return errtest.Surface(ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t), Environment: environment}, clock.Now, clock.Sleep).Canary(t.Context(), ytdlp.YouTubeCanary))
 }
 
 type runKind struct {
 	name string
-	run  func(t *testing.T, s *ytdlp.YouTubeAudioSearcher)
+	run  func(t *testing.T, s *ytdlp.Client)
 }
 
 var everyRunKind = []runKind{
-	{"search", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"search", func(t *testing.T, s *ytdlp.Client) {
 		_, _ = s.SearchQueries(t.Context(), []string{"artist song"})
 	}},
-	{"download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"download", func(t *testing.T, s *ytdlp.Client) {
 		_, _ = s.Download(t.Context(), youTubeWatchURL, t.TempDir())
 	}},
-	{"preview", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"preview", func(t *testing.T, s *ytdlp.Client) {
 		_, _ = s.DownloadPreview(t.Context(), youTubeWatchURL, t.TempDir(), 30)
 	}},
-	{"inspect", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"inspect", func(t *testing.T, s *ytdlp.Client) {
 		s.MarkUnplayable(t.Context(), []core.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
 	}},
-	{"canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"canary", func(t *testing.T, s *ytdlp.Client) {
 		_ = s.Canary(t.Context(), ytdlp.YouTubeCanary)
 	}},
 }
@@ -149,7 +149,7 @@ func TestCookieJar_EveryKindOfRunKeepsTheCookiesYtDlpRenewed(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpRenewing(t, signedInJar("new"), "exit 0")
 
-			kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
 
 			if got := jarContents(t, jar); got != signedInJar("new") {
 				t.Errorf("live jar after a successful %s = %q, want the renewed cookies", kind.name, got)
@@ -165,7 +165,7 @@ func TestCookieJar_EveryKindOfRunRecordsItsFirstSignInFailure(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpFailing(t, botCheck)
 
-			kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
 
 			records := firstSignInErrors(t, logs)
 			if len(records) != 1 || records[0]["run"] != kind.name {
@@ -651,7 +651,7 @@ func TestCookieJar_TheCopyYtDlpGetsLivesWhereTheTempSweeperReapsIt(t *testing.T)
 
 func signedOutSince(t *testing.T, jar string) (time.Time, bool) {
 	t.Helper()
-	return ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}).SignedOutSince(t.Context())
+	return ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).SignedOutSince(t.Context())
 }
 
 func signedOutJar(t *testing.T) (jar string, since time.Time) {
@@ -674,7 +674,7 @@ func TestCookieJar_EveryKindOfRunThatHitsTheBotCheckMarksTheJarSignedOutFromThat
 			ytDlpFailing(t, botCheck)
 			before := clock.Now()
 
-			kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
+			kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
 
 			since, signedOut := signedOutSince(t, jar)
 			if !signedOut || since.Before(before) || since.After(clock.Now()) {
@@ -708,22 +708,22 @@ func TestCookieJar_LaterBotChecksKeepTheMomentTheJarWasFirstSignedOut(t *testing
 }
 
 var youTubeRunKinds = []runKind{
-	{"youtube canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"youtube canary", func(t *testing.T, s *ytdlp.Client) {
 		_ = s.Canary(t.Context(), ytdlp.YouTubeCanary)
 	}},
-	{"ytmusic canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"ytmusic canary", func(t *testing.T, s *ytdlp.Client) {
 		_ = s.Canary(t.Context(), ytdlp.YTMusicCanary)
 	}},
-	{"youtube download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"youtube download", func(t *testing.T, s *ytdlp.Client) {
 		_, _ = s.Download(t.Context(), youTubeWatchURL, t.TempDir())
 	}},
-	{"mixed-case host download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"mixed-case host download", func(t *testing.T, s *ytdlp.Client) {
 		_, _ = s.Download(t.Context(), "https://WWW.YouTube.com/watch?v=jNQXAC9IVRw", t.TempDir())
 	}},
-	{"youtu.be download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"youtu.be download", func(t *testing.T, s *ytdlp.Client) {
 		_, _ = s.Download(t.Context(), "https://youtu.be/jNQXAC9IVRw", t.TempDir())
 	}},
-	{"search", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+	{"search", func(t *testing.T, s *ytdlp.Client) {
 		_, _ = s.SearchQueries(t.Context(), []string{"artist song"})
 	}},
 }
@@ -739,7 +739,7 @@ func TestCookieJar_AYouTubeRunThatSucceedsSignsTheJarBackIn(t *testing.T) {
 				jar, _ := signedOutJar(t)
 				succeed(t)
 
-				kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
+				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
 
 				if since, signedOut := signedOutSince(t, jar); signedOut {
 					t.Errorf("still signed out since %v after a %s that succeeded", since, kind.name)
@@ -752,16 +752,16 @@ func TestCookieJar_AYouTubeRunThatSucceedsSignsTheJarBackIn(t *testing.T) {
 func TestCookieJar_ARunThatSucceedsOffYouTubeLeavesTheJarSignedOut(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []runKind{
-		{"soundcloud canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+		{"soundcloud canary", func(t *testing.T, s *ytdlp.Client) {
 			_ = s.Canary(t.Context(), ytdlp.SoundCloudCanary)
 		}},
-		{"soundcloud download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+		{"soundcloud download", func(t *testing.T, s *ytdlp.Client) {
 			_, _ = s.Download(t.Context(), "https://soundcloud.com/artist/track", t.TempDir())
 		}},
-		{"soundcloud inspect", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+		{"soundcloud inspect", func(t *testing.T, s *ytdlp.Client) {
 			s.MarkUnplayable(t.Context(), []core.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
 		}},
-		{"lookalike host", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
+		{"lookalike host", func(t *testing.T, s *ytdlp.Client) {
 			_, _ = s.Download(t.Context(), "https://notyoutube.com/watch?v=jNQXAC9IVRw", t.TempDir())
 		}},
 	} {
@@ -773,7 +773,7 @@ func TestCookieJar_ARunThatSucceedsOffYouTubeLeavesTheJarSignedOut(t *testing.T)
 				jar, first := signedOutJar(t)
 				succeed(t)
 
-				kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
+				kind.run(t, ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
 
 				if since, signedOut := signedOutSince(t, jar); !signedOut || !since.Equal(first) {
 					t.Errorf("signed out since %v (%v) after a %s, want still signed out since %v", since, signedOut, kind.name, first)

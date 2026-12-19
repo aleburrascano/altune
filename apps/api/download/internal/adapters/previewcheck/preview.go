@@ -120,18 +120,26 @@ var (
 	ErrClockRequired   = errors.New("previewcheck: the Deezer client needs a clock")
 )
 
-func New(client *http.Client, baseURL string, printer RawFingerprint, sleep clock.Sleeper, now clock.Func) (*Previews, error) {
-	if sleep == nil {
-		return nil, fmt.Errorf("NewDeezerPreview: %w", ErrSleeperRequired)
-	}
-	if now == nil {
-		return nil, fmt.Errorf("NewDeezerPreview: %w", ErrClockRequired)
-	}
-	return &Previews{client: client, baseURL: baseURL, backoff: deezerPause, printer: printer, sleep: sleep, now: now, pause: cooldown{now: now}}, nil
+type Deps struct {
+	Client  *http.Client
+	BaseURL string
+	Printer RawFingerprint
+	Sleep   clock.Sleeper
+	Now     clock.Func
 }
 
-func MustNew(client *http.Client, baseURL string, printer RawFingerprint, sleep clock.Sleeper, now clock.Func) *Previews {
-	previews, err := New(client, baseURL, printer, sleep, now)
+func New(d Deps) (*Previews, error) {
+	if d.Sleep == nil {
+		return nil, fmt.Errorf("previewcheck.New: %w", ErrSleeperRequired)
+	}
+	if d.Now == nil {
+		return nil, fmt.Errorf("previewcheck.New: %w", ErrClockRequired)
+	}
+	return &Previews{client: d.Client, baseURL: d.BaseURL, backoff: deezerPause, printer: d.Printer, sleep: d.Sleep, now: d.Now, pause: cooldown{now: d.Now}}, nil
+}
+
+func MustNew(d Deps) *Previews {
+	previews, err := New(d)
 	if err != nil {
 		panic(err)
 	}

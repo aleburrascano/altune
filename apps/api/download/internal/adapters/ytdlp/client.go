@@ -42,7 +42,7 @@ const maxConcurrentSearches = 4
 
 const defaultYtDlpBinary = "yt-dlp"
 
-type YouTubeAudioSearcher struct {
+type Client struct {
 	ytDlpAuth
 	canaryProbe
 	inspector
@@ -52,8 +52,11 @@ type YouTubeAudioSearcher struct {
 	previewTimeout  time.Duration
 }
 
-type SearcherSettings struct {
+type ClientSettings struct {
 	Binary           string
+	FFmpegLocation   string
+	CookieFile       string
+	JSRuntime        string
 	RemoteComponents string
 	POTokenURL       string
 	Environment      string
@@ -62,18 +65,18 @@ type SearcherSettings struct {
 }
 
 var (
-	ErrSearcherClockRequired   = errors.New("the yt-dlp searcher needs a clock")
-	ErrSearcherSleeperRequired = errors.New("the yt-dlp searcher needs a sleeper")
+	ErrClockRequired   = errors.New("the yt-dlp client needs a clock")
+	ErrSleeperRequired = errors.New("the yt-dlp client needs a sleeper")
 )
 
-func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clock.Func, sleep clock.Sleeper, settings SearcherSettings) (*YouTubeAudioSearcher, error) {
+func NewClient(settings ClientSettings, now clock.Func, sleep clock.Sleeper) (*Client, error) {
 	if err := requirePorts(now, sleep); err != nil {
 		return nil, err
 	}
 	auth := ytDlpAuth{
 		binary:           defaultYtDlpBinary,
-		cookieFile:       cookieFile,
-		jsRuntime:        jsRuntime,
+		cookieFile:       settings.CookieFile,
+		jsRuntime:        settings.JSRuntime,
 		environment:      settings.Environment,
 		remoteComponents: settings.RemoteComponents,
 		potURL:           settings.POTokenURL,
@@ -83,11 +86,11 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 	if settings.Binary != "" {
 		auth.binary = settings.Binary
 	}
-	s := &YouTubeAudioSearcher{
+	s := &Client{
 		ytDlpAuth:       auth,
 		canaryProbe:     canaryProbe{auth: auth, canaryTimeout: canaryTimeout},
 		inspector:       inspector{auth: auth, inspections: expiringcache.New[string, inspection]("ytdlp-inspections", inspectCacheTTL, inspectCacheMax, now)},
-		ffmpegLocation:  ffmpegLocation,
+		ffmpegLocation:  settings.FFmpegLocation,
 		searchTimeout:   searchTimeout,
 		downloadTimeout: downloadTimeout,
 		previewTimeout:  previewTimeout,
@@ -101,8 +104,8 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 	return s, nil
 }
 
-func MustNewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clock.Func, sleep clock.Sleeper, settings SearcherSettings) *YouTubeAudioSearcher {
-	s, err := NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime, now, sleep, settings)
+func MustNewClient(settings ClientSettings, now clock.Func, sleep clock.Sleeper) *Client {
+	s, err := NewClient(settings, now, sleep)
 	if err != nil {
 		panic(err)
 	}
@@ -112,10 +115,10 @@ func MustNewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now
 func requirePorts(now clock.Func, sleep clock.Sleeper) error {
 	var missing []error
 	if now == nil {
-		missing = append(missing, fmt.Errorf("NewYtDlpAudioSearcher: %w", ErrSearcherClockRequired))
+		missing = append(missing, fmt.Errorf("ytdlp.NewClient: %w", ErrClockRequired))
 	}
 	if sleep == nil {
-		missing = append(missing, fmt.Errorf("NewYtDlpAudioSearcher: %w", ErrSearcherSleeperRequired))
+		missing = append(missing, fmt.Errorf("ytdlp.NewClient: %w", ErrSleeperRequired))
 	}
 	return errors.Join(missing...)
 }
@@ -136,14 +139,15 @@ func embeddedStderr(stderr string) string {
 	return text[:cut] + stderrTruncatedSuffix
 }
 
-func (s *YouTubeAudioSearcher) Available() bool {
+func (s *Client) Available() bool {
 	return childprocess.BinaryRunnable(s.binary)
 }
 
-func (s *YouTubeAudioSearcher) classifiedError(err error, stderr string, parent, run context.Context) error {
-	if s.Available() && !core.RunTimedOut(parent, run) && !outbound.YtdlpOutputShowsSourceUnavailable(stderr) {
-		return err
-	}
+func (s *Client) showsSourceUnavailable(stderr string) bool {
+	return !s.Available() || outbound.YtdlpOutputShowsSourceUnavailable(stderr)
+}
+
+func sourceUnavailable(err error) error {
 	return &core.SourceUnavailableError{Source: SourceName, Err: err}
 }
 
@@ -154,7 +158,7 @@ type pairOutcome struct {
 	err        error
 }
 
-func (s *YouTubeAudioSearcher) runSearchPairs(ctx context.Context, queries []string) [][]pairOutcome {
+func (s *Client) runSearchPairs(ctx context.Context, queries []string) [][]pairOutcome {
 	outcomes := make([][]pairOutcome, len(queries))
 	for qi := range queries {
 		outcomes[qi] = make([]pairOutcome, len(searchEngines))
@@ -183,7 +187,7 @@ func logDroppedCandidates(ctx context.Context, candidates []core.AudioCandidate)
 	}
 }
 
-func (s *YouTubeAudioSearcher) foldEngineOutcomes(ctx context.Context, query string, outcomes []pairOutcome) ([]core.AudioCandidate, error) {
+func (s *Client) foldEngineOutcomes(ctx context.Context, query string, outcomes []pairOutcome) ([]core.AudioCandidate, error) {
 	candidates, err := core.CollectCandidates(
 		len(outcomes),
 		func(ei int) ([]core.AudioCandidate, error) {
@@ -208,7 +212,7 @@ func (s *YouTubeAudioSearcher) foldEngineOutcomes(ctx context.Context, query str
 	return candidates, nil
 }
 
-func (s *YouTubeAudioSearcher) SearchQueries(ctx context.Context, queries []string) ([]core.AudioCandidate, error) {
+func (s *Client) SearchQueries(ctx context.Context, queries []string) ([]core.AudioCandidate, error) {
 	outcomes := s.runSearchPairs(ctx, queries)
 
 	candidates, err := core.CollectCandidates(
@@ -232,7 +236,7 @@ func (s *YouTubeAudioSearcher) SearchQueries(ctx context.Context, queries []stri
 	return candidates, nil
 }
 
-func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec string) ([]core.AudioCandidate, error) {
+func (s *Client) runYtDlpSearch(ctx context.Context, searchSpec string) ([]core.AudioCandidate, error) {
 	searchCtx, cancel := context.WithTimeout(ctx, s.searchTimeout)
 	defer cancel()
 
@@ -253,7 +257,11 @@ func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec st
 	lines, stderr, err := outbound.YtdlpDumpJSONFrom(searchCtx, s.binary, args)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
-		return nil, s.classifiedError(fmt.Errorf("yt-dlp search: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, searchCtx)
+		searchErr := fmt.Errorf("yt-dlp search: %w (stderr: %s)", err, embeddedStderr(stderr))
+		if core.RunTimedOut(ctx, searchCtx) || s.showsSourceUnavailable(stderr) {
+			return nil, sourceUnavailable(searchErr)
+		}
+		return nil, searchErr
 	}
 
 	candidates, skipped := candidatesFromEntryLines(lines)
@@ -280,13 +288,13 @@ func candidatesFromEntryLines(lines [][]byte) (candidates []core.AudioCandidate,
 	return candidates, skipped
 }
 
-func (s *YouTubeAudioSearcher) Download(ctx context.Context, url, outDir string) (core.FetchedAudio, error) {
-	return s.fetchAudio(ctx, "download", url, outDir, nil, s.downloadTimeout)
+func (s *Client) Download(ctx context.Context, url, outDir string) (core.FetchedAudio, error) {
+	return s.fetchAudio(ctx, fetchRun{name: "download", timeout: s.downloadTimeout}, url, outDir)
 }
 
-func (s *YouTubeAudioSearcher) DownloadPreview(ctx context.Context, url, outDir string, seconds int) (string, error) {
-	section := []string{"--download-sections", fmt.Sprintf("*0-%d", seconds)}
-	fetched, err := s.fetchAudio(ctx, "preview", url, outDir, section, s.previewTimeout)
+func (s *Client) DownloadPreview(ctx context.Context, url, outDir string, seconds int) (string, error) {
+	firstSeconds := []string{"--download-sections", fmt.Sprintf("*0-%d", seconds)}
+	fetched, err := s.fetchAudio(ctx, fetchRun{name: "preview", sectionArgs: firstSeconds, timeout: s.previewTimeout}, url, outDir)
 	return fetched.Path, err
 }
 
@@ -316,12 +324,13 @@ func parseSourceFormat(stdout string) core.SourceFormat {
 	return core.SourceFormat{}
 }
 
-func (s *YouTubeAudioSearcher) fetchAudio(
-	ctx context.Context,
-	run, url, outDir string,
-	sectionArgs []string,
-	timeout time.Duration,
-) (core.FetchedAudio, error) {
+type fetchRun struct {
+	name        string
+	sectionArgs []string
+	timeout     time.Duration
+}
+
+func (s *Client) fetchAudio(ctx context.Context, run fetchRun, url, outDir string) (core.FetchedAudio, error) {
 	outTemplate := filepath.Join(outDir, "%(title)s.%(ext)s")
 	args := []string{
 		"-f", audioFormatSelector,
@@ -334,25 +343,29 @@ func (s *YouTubeAudioSearcher) fetchAudio(
 		"--print", "after_move:" + outputPathPrefix + "%(filepath)s",
 		"-o", outTemplate,
 	}
-	args = append(args, sectionArgs...)
+	args = append(args, run.sectionArgs...)
 	args = append(args, "--", ytDlpURL(url))
 
 	if s.ffmpegLocation != "" {
 		args = append([]string{"--ffmpeg-location", s.ffmpegLocation}, args...)
 	}
-	cookies, err := s.leaseCookieJar(ctx, run, url)
+	cookies, err := s.leaseCookieJar(ctx, run.name, url)
 	if err != nil {
 		return core.FetchedAudio{}, fmt.Errorf("yt-dlp download: copy cookie jar: %w", err)
 	}
 	defer cookies.cleanup()
 	args = s.authFlags(args, cookies.path)
 
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	runCtx, cancel := context.WithTimeout(ctx, run.timeout)
 	defer cancel()
 	stdout, stderr, err := childprocess.Run(runCtx, s.binary, args...)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {
-		return core.FetchedAudio{}, s.classifiedError(fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr)), stderr, ctx, runCtx)
+		fetchErr := fmt.Errorf("yt-dlp download: %w (stderr: %s)", err, embeddedStderr(stderr))
+		if core.RunTimedOut(ctx, runCtx) || s.showsSourceUnavailable(stderr) {
+			return core.FetchedAudio{}, sourceUnavailable(fetchErr)
+		}
+		return core.FetchedAudio{}, fetchErr
 	}
 
 	path, err := validatedOutputPath(outDir, parseOutputPath(stdout))

@@ -153,7 +153,7 @@ func fakeYtDlpPrinting(t *testing.T, entry map[string]any) {
 func prodUpload(t *testing.T, req core.FindRequest, entry map[string]any) core.AudioCandidate {
 	t.Helper()
 	fakeYtDlpPrinting(t, entry)
-	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
+	source := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{}, clock.Now, clock.Sleep))
 	found, err := source.Find(t.Context(), req)
 	if err != nil || len(found) == 0 {
 		t.Fatalf("yt-dlp source found %v err %v, want a candidate", found, err)

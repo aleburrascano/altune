@@ -15,29 +15,38 @@ const (
 	versionFlagsSize = 4
 )
 
+type span struct{ start, end int }
+
 type box struct {
-	start, end int
-	kind       string
+	span
+	kind string
 }
 
-func childBoxes(mp4 []byte, from, to int) ([]box, error) {
+func (b box) content() span { return span{start: b.start + boxHeaderSize, end: b.end} }
+
+type insertion struct {
+	at   int
+	size uint32
+}
+
+func childBoxes(mp4 []byte, within span) ([]box, error) {
 	var boxes []box
-	for pos := from; pos < to; {
-		if to-pos < boxHeaderSize {
+	for pos := within.start; pos < within.end; {
+		if within.end-pos < boxHeaderSize {
 			return nil, errors.New("truncated box header")
 		}
 		size := int(binary.BigEndian.Uint32(mp4[pos:]))
-		if size < 8 || pos+size > to {
+		if size < 8 || pos+size > within.end {
 			return nil, fmt.Errorf("unsupported box size %d at %d", size, pos)
 		}
-		boxes = append(boxes, box{start: pos, end: pos + size, kind: string(mp4[pos+4 : pos+8])})
+		boxes = append(boxes, box{span: span{start: pos, end: pos + size}, kind: string(mp4[pos+4 : pos+8])})
 		pos += size
 	}
 	return boxes, nil
 }
 
-func findBox(mp4 []byte, from, to int, kind string) (box, error) {
-	boxes, err := childBoxes(mp4, from, to)
+func findBox(mp4 []byte, within span, kind string) (box, error) {
+	boxes, err := childBoxes(mp4, within)
 	if err != nil {
 		return box{}, err
 	}
@@ -65,13 +74,13 @@ func freeformAtom(name, value string) []byte {
 func chunkTables(mp4 []byte, trak box) ([]box, error) {
 	node := trak
 	for _, kind := range []string{"mdia", "minf", "stbl"} {
-		next, err := findBox(mp4, node.start+boxHeaderSize, node.end, kind)
+		next, err := findBox(mp4, node.content(), kind)
 		if err != nil {
 			return nil, err
 		}
 		node = next
 	}
-	boxes, err := childBoxes(mp4, node.start+boxHeaderSize, node.end)
+	boxes, err := childBoxes(mp4, node.content())
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +93,7 @@ func chunkTables(mp4 []byte, trak box) ([]box, error) {
 	return tables, nil
 }
 
-func shiftTable(mp4 []byte, table box, at int, delta uint32) error {
+func shiftTable(mp4 []byte, table box, inserted insertion) error {
 	width := stcoEntryWidth
 	if table.kind == "co64" {
 		width = co64EntryWidth
@@ -98,12 +107,12 @@ func shiftTable(mp4 []byte, table box, at int, delta uint32) error {
 		entry := mp4[first+i*width:]
 		switch width {
 		case stcoEntryWidth:
-			if offset := binary.BigEndian.Uint32(entry); int(offset) >= at {
-				binary.BigEndian.PutUint32(entry, offset+delta)
+			if offset := binary.BigEndian.Uint32(entry); int(offset) >= inserted.at {
+				binary.BigEndian.PutUint32(entry, offset+inserted.size)
 			}
 		default:
-			if offset := binary.BigEndian.Uint64(entry); int(offset) >= at {
-				binary.BigEndian.PutUint64(entry, offset+uint64(delta))
+			if offset := binary.BigEndian.Uint64(entry); int(offset) >= inserted.at {
+				binary.BigEndian.PutUint64(entry, offset+uint64(inserted.size))
 			}
 		}
 	}
@@ -111,7 +120,7 @@ func shiftTable(mp4 []byte, table box, at int, delta uint32) error {
 }
 
 func moovBox(mp4 []byte) (box, error) {
-	return findBox(mp4, 0, len(mp4), "moov")
+	return findBox(mp4, span{end: len(mp4)}, "moov")
 }
 
 func ilstChain(mp4 []byte) ([]box, error) {
@@ -122,11 +131,11 @@ func ilstChain(mp4 []byte) ([]box, error) {
 	chain := []box{moov}
 	for _, kind := range []string{"udta", "meta", "ilst"} {
 		parent := chain[len(chain)-1]
-		from := parent.start + boxHeaderSize
+		within := parent.content()
 		if parent.kind == "meta" {
-			from += 4
+			within.start += versionFlagsSize
 		}
-		next, err := findBox(mp4, from, parent.end, kind)
+		next, err := findBox(mp4, within, kind)
 		if err != nil {
 			return nil, err
 		}
@@ -135,8 +144,8 @@ func ilstChain(mp4 []byte) ([]box, error) {
 	return chain, nil
 }
 
-func shiftAllChunkOffsets(mp4 []byte, moov box, at int, delta uint32) error {
-	children, err := childBoxes(mp4, moov.start+boxHeaderSize, moov.end)
+func shiftAllChunkOffsets(mp4 []byte, moov box, inserted insertion) error {
+	children, err := childBoxes(mp4, moov.content())
 	if err != nil {
 		return err
 	}
@@ -149,7 +158,7 @@ func shiftAllChunkOffsets(mp4 []byte, moov box, at int, delta uint32) error {
 			return err
 		}
 		for _, table := range tables {
-			if err := shiftTable(mp4, table, at, delta); err != nil {
+			if err := shiftTable(mp4, table, inserted); err != nil {
 				return err
 			}
 		}
@@ -178,14 +187,14 @@ func embedISRC(path, isrc string) error {
 	}
 	ilst := chain[len(chain)-1]
 	atom := freeformAtom("ISRC", isrc)
-	delta := uint32(len(atom))
-	if err := shiftAllChunkOffsets(mp4, chain[0], ilst.end, delta); err != nil {
+	inserted := insertion{at: ilst.end, size: uint32(len(atom))}
+	if err := shiftAllChunkOffsets(mp4, chain[0], inserted); err != nil {
 		return err
 	}
 	for _, b := range chain {
-		binary.BigEndian.PutUint32(mp4[b.start:], uint32(b.end-b.start)+delta)
+		binary.BigEndian.PutUint32(mp4[b.start:], uint32(b.end-b.start)+inserted.size)
 	}
-	if err := os.WriteFile(path, insertAt(mp4, ilst.end, atom), 0o600); err != nil {
+	if err := os.WriteFile(path, insertAt(mp4, inserted.at, atom), 0o600); err != nil {
 		return fmt.Errorf("write the tagged file: %w", err)
 	}
 	return nil

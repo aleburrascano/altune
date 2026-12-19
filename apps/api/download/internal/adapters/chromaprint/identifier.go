@@ -45,14 +45,16 @@ type Identifier struct {
 }
 
 type Settings struct {
+	BinDir   string
+	APIKey   string
 	Endpoint string
 }
 
-func NewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Client, settings Settings) (*Identifier, error) {
+func NewIdentifier(ctx context.Context, client *http.Client, settings Settings) (*Identifier, error) {
 	if client == nil {
 		return nil, ErrClientRequired
 	}
-	key := strings.TrimSpace(apiKey)
+	key := strings.TrimSpace(settings.APIKey)
 	if key == "" {
 		slog.WarnContext(ctx, "chromaprint: AcoustID API key is empty or blank; "+
 			"audio fingerprint identification is disabled and every lookup will fail")
@@ -60,7 +62,7 @@ func NewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Clie
 	bounded := *client
 	bounded.Timeout = lookupTimeout
 	id := &Identifier{
-		fpcalc:   childprocess.ResolveBinary("fpcalc", binDir),
+		fpcalc:   childprocess.ResolveBinary("fpcalc", settings.BinDir),
 		apiKey:   key,
 		endpoint: defaultEndpoint,
 		client:   &bounded,
@@ -71,8 +73,8 @@ func NewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Clie
 	return id, nil
 }
 
-func MustNewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Client, settings Settings) *Identifier {
-	i, err := NewIdentifier(ctx, binDir, apiKey, client, settings)
+func MustNewIdentifier(ctx context.Context, client *http.Client, settings Settings) *Identifier {
+	i, err := NewIdentifier(ctx, client, settings)
 	if err != nil {
 		panic(err)
 	}

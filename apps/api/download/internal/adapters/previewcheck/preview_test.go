@@ -97,24 +97,24 @@ type previewSource interface {
 }
 
 func (s *deezerStub) serve() previewSource {
-	return previewcheck.MustNew(&http.Client{Transport: s}, deezer, fixedPrinter{print: []uint32{7, 8, 9}}, clock.Sleep, clock.Now)
+	return previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: s}, BaseURL: deezer, Printer: fixedPrinter{print: []uint32{7, 8, 9}}, Sleep: clock.Sleep, Now: clock.Now})
 }
 
-func TestNewDeezerPreview_RefusesAMissingClock(t *testing.T) {
-	previews, err := previewcheck.New(&http.Client{}, deezer, fixedPrinter{}, clock.Sleep, nil)
+func TestNew_RefusesAMissingClock(t *testing.T) {
+	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Sleep: clock.Sleep})
 
-	if previews != nil || !errors.Is(err, previewcheck.ErrClockRequired) || !strings.Contains(err.Error(), "NewDeezerPreview") {
-		t.Fatalf("got (%v, %v), want a nil client and an error naming NewDeezerPreview wrapping ErrDeezerClockRequired", previews, err)
+	if previews != nil || !errors.Is(err, previewcheck.ErrClockRequired) || !strings.Contains(err.Error(), "previewcheck.New") {
+		t.Fatalf("got (%v, %v), want a nil client and an error naming previewcheck.New wrapping ErrClockRequired", previews, err)
 	}
 }
 
 const trackJSON = `{"id":132201194,"title":"outside","isrc":"USSM11607554","preview":"` + deezer + `/preview.mp3"}`
 
-func TestNewDeezerPreview_RefusesAMissingSleeper(t *testing.T) {
-	previews, err := previewcheck.New(&http.Client{}, deezer, fixedPrinter{}, nil, clock.Now)
+func TestNew_RefusesAMissingSleeper(t *testing.T) {
+	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Now: clock.Now})
 
-	if previews != nil || !errors.Is(err, previewcheck.ErrSleeperRequired) || !strings.Contains(err.Error(), "NewDeezerPreview") {
-		t.Fatalf("got (%v, %v), want a nil client and an error naming NewDeezerPreview wrapping ErrDeezerSleeperRequired", previews, err)
+	if previews != nil || !errors.Is(err, previewcheck.ErrSleeperRequired) || !strings.Contains(err.Error(), "previewcheck.New") {
+		t.Fatalf("got (%v, %v), want a nil client and an error naming previewcheck.New wrapping ErrSleeperRequired", previews, err)
 	}
 }
 
@@ -154,7 +154,7 @@ func TestDeezerPreviews_FingerprintsTheStartOfAPreviewLongerThanTheAudioCap(t *t
 	start := "ID3 start of the preview"
 	stub := &deezerStub{trackBody: func(int) string { return trackJSON }, preview: start + strings.Repeat("x", audioCap)}
 	printer := &audioPrinter{}
-	previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, printer, clock.Sleep, clock.Now)
+	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: printer, Sleep: clock.Sleep, Now: clock.Now})
 
 	if _, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"}); err != nil {
 		t.Fatalf("Clip: %v, want the first %d bytes fingerprinted", err, audioCap)
@@ -246,7 +246,7 @@ func TestDeezerPreviews_GivesUpAfterFiveAttemptsWhenQuotaNeverLifts(t *testing.T
 func TestDeezerPreviews_AnHTTP429EndsTheCallAtOnceAndHoldsTheNextCallerToTheCooldown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stub := &throttlingOnce{deezerStub: deezerStub{trackBody: func(int) string { return noPreview }}}
-		previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, fixedPrinter{}, clock.Sleep, clock.Now)
+		previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: fixedPrinter{}, Sleep: clock.Sleep, Now: clock.Now})
 		started := clock.Now()
 
 		_, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
@@ -345,7 +345,7 @@ func (f folderPrinter) Print(_ context.Context, audioPath string) ([]uint32, err
 func TestDeezerPreviews_WritesThePreviewInAFolderTheStartupSweepOwns(t *testing.T) {
 	folders := make(chan string, 1)
 	stub := &deezerStub{trackBody: func(int) string { return trackJSON }}
-	previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, folderPrinter{folders: folders}, clock.Sleep, clock.Now)
+	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: folderPrinter{folders: folders}, Sleep: clock.Sleep, Now: clock.Now})
 
 	if _, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"}); err != nil {
 		t.Fatalf("Clip: %v", err)

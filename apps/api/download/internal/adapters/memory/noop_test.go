@@ -47,7 +47,7 @@ func TestNoopRecordingResolver_ResolvesASongNobodyKnowsToNothingLikeTheRealResol
 
 func realMatcherWithNoLookupKey() ports.PreviewMatcher {
 	printer := previewcheck.NewFpcalcPrinter("fpcalc")
-	previews := previewcheck.MustNew(&http.Client{}, previewcheck.BaseURL, printer, clock.Sleep, clock.Now)
+	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{}, BaseURL: previewcheck.BaseURL, Printer: printer, Sleep: clock.Sleep, Now: clock.Now})
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 

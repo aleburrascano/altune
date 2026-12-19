@@ -25,7 +25,7 @@ func fakeYtDlpLoggingArgs(t *testing.T) string {
 func searchedQueries(t *testing.T, req core.FindRequest) []string {
 	t.Helper()
 	log := fakeYtDlpLoggingArgs(t)
-	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Binary: fakeYtDlp(t)}))
+	source := ytdlp.NewSource(ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep))
 	if _, err := source.Find(t.Context(), req); err != nil {
 		t.Fatalf("Find: %v", err)
 	}

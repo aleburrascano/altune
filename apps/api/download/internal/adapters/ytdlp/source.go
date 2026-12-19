@@ -14,10 +14,10 @@ var (
 )
 
 type Source struct {
-	searcher *YouTubeAudioSearcher
+	searcher *Client
 }
 
-func NewSource(searcher *YouTubeAudioSearcher) *Source {
+func NewSource(searcher *Client) *Source {
 	return &Source{searcher: searcher}
 }
 
