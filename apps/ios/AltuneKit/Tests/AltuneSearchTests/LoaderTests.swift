@@ -6,15 +6,15 @@ import Testing
 private actor Reads {
     let calls = CallLog<Int>()
     private let gates: [Gate?]
-    private let answers: [String]
+    private let answers: [Result<String, RequestFailure>]
     private var made = 0
 
-    init(gates: [Gate?], answers: [String]) {
+    init(gates: [Gate?], answers: [Result<String, RequestFailure>]) {
         self.gates = gates
         self.answers = answers
     }
 
-    func next() async -> String {
+    func next() async -> Result<String, RequestFailure> {
         let index = made
         made += 1
         await calls.record(index)
@@ -26,16 +26,21 @@ private actor Reads {
 @MainActor
 @Suite("A loader read again while a read runs ends on the newest answer", .timeLimit(.minutes(1)))
 struct LoaderTests {
+    private func loader(_ reads: Reads) -> Loader<String> {
+        Loader<String>(signals: SearchSignals(), work: .refreshArtistUnreleased, about: nil) {
+            () async throws(RequestFailure) -> String in
+            try await reads.next().get()
+        }
+    }
+
     @Test("a second read again while the first runs waits, so an older answer never lands last")
     func overlappingReadsEndOnTheNewest() async throws {
         let first = Gate()
         let second = Gate()
-        let reads = Reads(gates: [nil, first, second], answers: ["loaded", "old", "new"])
-        let loader = Loader<String>(
-            signals: SearchSignals(), work: .refreshArtistUnreleased, about: nil
-        ) {
-            await reads.next()
-        }
+        let reads = Reads(
+            gates: [nil, first, second],
+            answers: [.success("loaded"), .success("old"), .success("new")])
+        let loader = loader(reads)
         await loader.load()
 
         let older = Task { await loader.refresh() }
@@ -47,5 +52,24 @@ struct LoaderTests {
 
         #expect(loader.value == "new")
         #expect(failures == [nil, nil])
+    }
+
+    @Test(
+        "a read again while the first load runs waits for it, even when that load answers or fails last",
+        arguments: [Result<String, RequestFailure>.success("old"), .failure(.timedOut)])
+    func readAgainDuringTheFirstLoad(first answer: Result<String, RequestFailure>) async throws {
+        let first = Gate()
+        let reads = Reads(gates: [first], answers: [answer, .success("new")])
+        let loader = loader(reads)
+
+        let loading = Task { await loader.load() }
+        try await reads.calls.waitForCalls(1)
+        let again = Task { await loader.refresh() }
+        await first.open()
+        await loading.value
+        let failure = await again.value
+
+        #expect(loader.state == .loaded("new"))
+        #expect(failure == nil)
     }
 }

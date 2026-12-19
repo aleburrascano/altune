@@ -12,7 +12,7 @@ public final class UnreleasedListModel {
     public private(set) var query = ""
     public private(set) var list: UnreleasedList?
     public private(set) var failure: String?
-    private var asking = false
+    private var reading = 0
     private var askedByPerson = false
     private var listQuery: String?
 
@@ -24,6 +24,7 @@ public final class UnreleasedListModel {
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var latestRead = 0
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
@@ -45,6 +46,10 @@ public final class UnreleasedListModel {
 
     public var rows: [UnreleasedRowValue] {
         (list?.items ?? []).map(actions.unreleasedRow)
+    }
+
+    private var asking: Bool {
+        reading > 0
     }
 
     public var isLoading: Bool {
@@ -142,22 +147,24 @@ public final class UnreleasedListModel {
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
         let asked = query
-        asking = true
-        defer { fetchEnded() }
+        latestRead += 1
+        let ticket = latestRead
+        reading += 1
+        defer {
+            reading -= 1
+            fetchEnded()
+        }
         do throws(RequestFailure) {
             let found = try await detail.artistUnreleased(
                 of: source, artistName: hit.title, matching: asked)
-            guard asked == query else { return nil }
+            guard ticket == latestRead, asked == query else { return nil }
             list = found
             listQuery = asked
             failure = found.isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
-            asking = false
             followPending()
             return nil
         } catch {
-            guard asked == query else { return nil }
-            asking = false
-            guard error != .cancelled else { return nil }
+            guard ticket == latestRead, asked == query, error != .cancelled else { return nil }
             failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
             return error
         }

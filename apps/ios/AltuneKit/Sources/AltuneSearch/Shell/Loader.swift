@@ -37,16 +37,15 @@ public final class Loader<Value: Sendable> {
 
     public func load() async {
         state = .loading
-        await fetchIntoState()
+        _ = await read()
     }
 
     @discardableResult
     public func refresh() async -> RequestFailure? {
-        guard state.value != nil else {
-            await load()
-            guard case .failed(let failure) = state else { return nil }
-            return failure
-        }
+        await read()
+    }
+
+    private func read() async -> RequestFailure? {
         guard !isRefreshing else {
             readAgain = true
             return await withCheckedContinuation { waiting.append($0) }
@@ -65,22 +64,20 @@ public final class Loader<Value: Sendable> {
     }
 
     private func readOnce() async -> RequestFailure? {
+        let shown = state.value != nil
         do throws(RequestFailure) {
             state = .loaded(try await fetch())
             return nil
-        } catch {
-            signals.report(work, about: about, error)
-            return error == .cancelled ? nil : error
-        }
-    }
-
-    private func fetchIntoState() async {
-        do throws(RequestFailure) {
-            state = .loaded(try await fetch())
         } catch .cancelled {
-            state = .loading
+            if !shown { state = .loading }
+            return nil
         } catch {
-            state = .failed(error)
+            if shown {
+                signals.report(work, about: about, error)
+            } else {
+                state = .failed(error)
+            }
+            return error
         }
     }
 }
