@@ -3,37 +3,36 @@ package handler_test
 import (
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/core"
-	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
-func TestMapError_EachSentinelsWireCodeHasTheSentinelsKind(t *testing.T) {
-	wireKind := map[core.ErrorKind]apierror.Kind{
-		core.KindNotFound:    apierror.KindNotFound,
-		core.KindConflict:    apierror.KindConflict,
-		core.KindUnavailable: apierror.KindUnavailable,
-		core.KindRateLimited: apierror.KindRateLimited,
-	}
-	for _, sentinel := range []error{
-		core.ErrRetryNotFailed, core.ErrCooldownActive, core.ErrReacquireNotReady, core.ErrTrackJobInFlight,
-		core.ErrSchedulerShutdown, core.ErrAcquisitionPaused, core.ErrTrackNotFound, core.ErrStoreUnavailable,
+func everyRefusal() map[core.AdmissionOutcome]core.Admission {
+	refusals := map[core.AdmissionOutcome]core.Admission{}
+	for _, outcome := range []core.AdmissionOutcome{
+		core.AdmissionTrackNotFailed, core.AdmissionTrackHasNoAudio, core.AdmissionCoolingDown,
+		core.AdmissionJobInFlight, core.AdmissionShuttingDown, core.AdmissionPaused, core.AdmissionTrackMissing,
 	} {
-		kind, _ := core.KindOf(sentinel)
-		var coded *apierror.CodedError
-		if !errors.As(handler.MapError(sentinel), &coded) {
-			t.Errorf("MapError(%q) has no wire code", sentinel)
-			continue
-		}
-		if coded.Code().Kind() != wireKind[kind] {
-			t.Errorf("MapError(%q) = %s of kind %s, want a code of kind %s", sentinel, coded.Code(), coded.Code().Kind(), wireKind[kind])
-		}
+		refusals[outcome] = core.Admission{Outcome: outcome}
+	}
+	return refusals
+}
+
+func TestRefusalOf_AGrantedAdmissionIsNoRefusal(t *testing.T) {
+	if err := handler.RefusalOf(core.Admission{Outcome: core.AdmissionGranted}); err != nil {
+		t.Errorf("RefusalOf(granted) = %v, want nil", err)
+	}
+}
+
+func TestRefusalOf_AnOutcomeNobodyListedIsAServerError(t *testing.T) {
+	if rec := answer(t, handler.RefusalOf(core.Admission{})); rec.Code != http.StatusInternalServerError {
+		t.Errorf("answer = %d, want 500 for an outcome with no answer", rec.Code)
 	}
 }
 
@@ -52,24 +51,28 @@ func answer(t *testing.T, err error) *httptest.ResponseRecorder {
 	return rec
 }
 
-func TestAdmissionSentinels(t *testing.T) {
-	cases := []struct {
-		name   string
-		err    error
-		status int
-		code   string
-		msg    string
+func TestRefusalOf_EachRefusalHasItsStatusCodeTextAndRetryAfter(t *testing.T) {
+	cases := map[core.AdmissionOutcome]struct {
+		status     int
+		code       string
+		msg        string
+		retryAfter string
 	}{
-		{"ErrRetryNotFailed", core.ErrRetryNotFailed, 409, "acquisition.retry_not_failed", "track is not in failed state"},
-		{"ErrCooldownActive", core.ErrCooldownActive, 429, "acquisition.cooldown_active", "cooldown active, try again later"},
-		{"ErrReacquireNotReady", core.ErrReacquireNotReady, 409, "acquisition.reacquire_not_ready", "track has no audio to replace"},
-		{"ErrTrackJobInFlight", core.ErrTrackJobInFlight, 409, "acquisition.job_in_flight", "another acquisition for this track is already running, try again later"},
-		{"ErrSchedulerShutdown", core.ErrSchedulerShutdown, 503, "acquisition.shutting_down", "acquisition is shutting down, try again later"},
-		{"ErrAcquisitionPaused", core.ErrAcquisitionPaused, 503, "acquisition.paused", "acquisition is paused, try again later"},
+		core.AdmissionTrackNotFailed:  {409, "acquisition.retry_not_failed", "track is not in failed state", ""},
+		core.AdmissionTrackHasNoAudio: {409, "acquisition.reacquire_not_ready", "track has no audio to replace", ""},
+		core.AdmissionCoolingDown:     {429, "acquisition.cooldown_active", "cooldown active, try again later", "15"},
+		core.AdmissionJobInFlight:     {409, "acquisition.job_in_flight", "another acquisition for this track is already running, try again later", ""},
+		core.AdmissionShuttingDown:    {503, "acquisition.shutting_down", "acquisition is shutting down, try again later", ""},
+		core.AdmissionPaused:          {503, "acquisition.paused", "acquisition is paused, try again later", ""},
+		core.AdmissionTrackMissing:    {404, "catalog.track_not_found", "track not found", ""},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := answer(t, tc.err)
+	for outcome, refusal := range everyRefusal() {
+		want := cases[outcome]
+		t.Run(want.code, func(t *testing.T) {
+			if outcome == core.AdmissionCoolingDown {
+				refusal.RetryAfter = 15 * time.Second
+			}
+			rec := answer(t, handler.RefusalOf(refusal))
 			var body struct {
 				Detail string `json:"detail"`
 				Code   string `json:"code"`
@@ -77,18 +80,9 @@ func TestAdmissionSentinels(t *testing.T) {
 			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 				t.Fatalf("decode %s: %v", rec.Body.String(), err)
 			}
-			if rec.Code != tc.status || body.Code != tc.code || body.Detail != tc.msg {
-				t.Errorf("answer = %d %q %q, want %d %q %q", rec.Code, body.Code, body.Detail, tc.status, tc.code, tc.msg)
+			if rec.Code != want.status || body.Code != want.code || body.Detail != want.msg || rec.Header().Get("Retry-After") != want.retryAfter {
+				t.Errorf("answer = %d %q %q after %q, want %+v", rec.Code, body.Code, body.Detail, rec.Header().Get("Retry-After"), want)
 			}
 		})
-	}
-}
-
-func TestAdmissionSentinelIdentity(t *testing.T) {
-	if errors.Is(errors.New("track is not in failed state"), core.ErrRetryNotFailed) {
-		t.Error("look-alike error with the same text must not match ErrRetryNotFailed")
-	}
-	if !errors.Is(fmt.Errorf("x: %w", core.ErrCooldownActive), core.ErrCooldownActive) {
-		t.Error("wrapped ErrCooldownActive must match ErrCooldownActive")
 	}
 }

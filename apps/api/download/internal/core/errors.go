@@ -13,7 +13,6 @@ const (
 	KindConflict
 	KindInvalid
 	KindUnavailable
-	KindRateLimited
 )
 
 type KindedError struct {
@@ -42,15 +41,6 @@ func KindOf(err error) (ErrorKind, bool) {
 	}
 	return 0, false
 }
-
-var (
-	ErrRetryNotFailed    = newKindedError(KindConflict, "track is not in failed state")
-	ErrCooldownActive    = newKindedError(KindRateLimited, "cooldown active, try again later")
-	ErrReacquireNotReady = newKindedError(KindConflict, "track has no audio to replace")
-	ErrTrackJobInFlight  = newKindedError(KindConflict, "another acquisition for this track is already running, try again later")
-	ErrSchedulerShutdown = newKindedError(KindUnavailable, "acquisition is shutting down, try again later")
-	ErrAcquisitionPaused = newKindedError(KindUnavailable, "acquisition is paused, try again later")
-)
 
 var (
 	ErrLeaseLost        = newKindedError(KindConflict, "acquisition lease lost")

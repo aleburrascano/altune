@@ -7,7 +7,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
@@ -49,21 +48,27 @@ type finishedJob struct {
 
 func scheduleAndFinish(t *testing.T, source ports.AudioSource) finishedJob {
 	t.Helper()
-	return scheduleAndFinishWith(t, source, downloadtest.VerificationPorts(), downloadtest.StagePorts())
+	return acquireSetup{source: source, verification: downloadtest.VerificationPorts(), stages: downloadtest.StagePorts()}.finishedJob(t)
 }
 
-func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, verification pipeline.VerificationPorts, stages pipeline.StagePorts) finishedJob {
+type acquireSetup struct {
+	source       ports.AudioSource
+	verification pipeline.VerificationPorts
+	stages       pipeline.StagePorts
+}
+
+func (a acquireSetup) finishedJob(t *testing.T) finishedJob {
 	t.Helper()
 	var job finishedJob
 	synctest.Test(t, func(t *testing.T) {
 		track := pendingBlindingLightsOfKnownLength()
 		ledger := memory.NewLedger(track)
-		svc := downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: memory.NewAudioStore(), Workspace: scratchfiles.New(), Verification: verification, Stages: stages}, pipeline.DefaultAcquireSettings())
+		svc := downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(a.source), AudioStore: memory.NewAudioStore(), Workspace: scratchfiles.New(), Verification: a.verification, Stages: a.stages}, pipeline.DefaultAcquireSettings())
 		progress := &progressStages{}
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(progress))
+		scheduler := newTestScheduler(t, svc, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(t.Context())
-		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
-			t.Fatalf("Schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 
 		time.Sleep(10 * time.Second)
@@ -144,7 +149,7 @@ func TestStatus_AJobSumsTheTimeOfEveryFetchAndReportsTheFormatAndFileItStored(t 
 	stages.Now = manual.Now
 	stages.DownloadLimit = pipeline.MustLimitedTo(1)
 
-	job := scheduleAndFinishWith(t, source, downloadtest.VerificationPorts(), stages)
+	job := acquireSetup{source: source, verification: downloadtest.VerificationPorts(), stages: stages}.finishedJob(t)
 
 	if got := job.record.StageMs["download.full"]; got != 150 {
 		t.Errorf("download.full = %dms, want 150, summed across both candidates' fetches", got)
@@ -175,7 +180,7 @@ func TestStatus_AJobReportsTheStoredCandidateAsItsSource(t *testing.T) {
 	verification := downloadtest.VerificationPorts()
 	verification.Recordings, verification.Identifier = resolvedBlindingLights{}, matchlessIdentifier{}
 
-	job := scheduleAndFinishWith(t, source, verification, downloadtest.StagePorts())
+	job := acquireSetup{source: source, verification: verification, stages: downloadtest.StagePorts()}.finishedJob(t)
 
 	if job.record.State != core.JobSucceeded || job.record.ResolvedSource != storedRank2URL {
 		t.Errorf("job = %v from %q, want succeeded from the stored rank-2 candidate %q", job.record.State, job.record.ResolvedSource, storedRank2URL)

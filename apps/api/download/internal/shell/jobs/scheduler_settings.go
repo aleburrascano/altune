@@ -3,12 +3,15 @@ package jobs
 import (
 	"altune/api/download/internal/core"
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
 )
 
 type SchedulerSettings struct {
+	Workers           int
 	Paused            bool
 	DrainBudget       time.Duration
 	LeaseDuration     time.Duration
@@ -16,19 +19,23 @@ type SchedulerSettings struct {
 	PollInterval      time.Duration
 }
 
-type schedulerTimings struct {
-	drainBudget       time.Duration
-	leaseDuration     time.Duration
-	heartbeatInterval time.Duration
-	pollInterval      time.Duration
+var ErrWorkersBelowOne = errors.New("a scheduler needs at least one worker")
+
+func (s SchedulerSettings) validate(owner string) error {
+	if s.Workers < 1 {
+		return fmt.Errorf("%s: %w: got %d", owner, ErrWorkersBelowOne, s.Workers)
+	}
+	return nil
 }
 
-func schedulerTimingsOf(settings SchedulerSettings) schedulerTimings {
-	return schedulerTimings{
-		drainBudget:       positiveOr(settings.DrainBudget, defaultDrainBudget),
-		leaseDuration:     positiveOr(settings.LeaseDuration, defaultLeaseDuration),
-		heartbeatInterval: positiveOr(settings.HeartbeatInterval, defaultHeartbeatInterval),
-		pollInterval:      positiveOr(settings.PollInterval, defaultPollInterval),
+func (s SchedulerSettings) withDefaults() SchedulerSettings {
+	return SchedulerSettings{
+		Workers:           s.Workers,
+		Paused:            s.Paused,
+		DrainBudget:       positiveOr(s.DrainBudget, defaultDrainBudget),
+		LeaseDuration:     positiveOr(s.LeaseDuration, defaultLeaseDuration),
+		HeartbeatInterval: positiveOr(s.HeartbeatInterval, defaultHeartbeatInterval),
+		PollInterval:      positiveOr(s.PollInterval, defaultPollInterval),
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/platform/outbound/outboundtest"
 	"altune/api/shared/clock"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -21,6 +22,7 @@ import (
 	"altune/api/shared/random"
 	"altune/api/shared/requestuser"
 	"altune/api/shared/timingtest"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -62,6 +64,8 @@ func newClient(_ string, policy outbound.Policy, transport http.RoundTripper) *h
 }
 
 func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) download.Deps {
+	cfg.AcquisitionConcurrency = cmp.Or(cfg.AcquisitionConcurrency, 1)
+	cfg.AcquisitionUpgradeRetryAfter = cmp.Or(cfg.AcquisitionUpgradeRetryAfter, time.Hour)
 	cfg.AcquisitionDeezerPreviewTimeout = time.Second
 	return download.Deps{
 		Settings:          cfg,
@@ -141,6 +145,31 @@ func TestNew_RefusesAMissingCollaboratorInsteadOfPanickingLater(t *testing.T) {
 	}
 }
 
+func TestNew_RefusesASettingThatWouldStopWorkSilently(t *testing.T) {
+	cases := map[string]struct {
+		unset func(*download.Settings)
+		want  string
+	}{
+		"download workers":        {func(s *download.Settings) { s.AcquisitionConcurrency = 0 }, "at least one worker"},
+		"wait before a new retry": {func(s *download.Settings) { s.AcquisitionUpgradeRetryAfter = 0 }, "positive wait"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 1}, fixtureTiers())
+			tc.unset(&deps.Settings)
+
+			module, err := download.New(t.Context(), deps)
+
+			if module != nil {
+				module.Shutdown(timingtest.CleanupContext(t))
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("New = %v, want a refusal that says %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestNew_RefusesAMissingDatabaseOrVerdictsAndNamesIt(t *testing.T) {
 	cases := map[string]struct {
 		drop func(*download.Deps)
@@ -173,8 +202,8 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	if err := module.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Errorf("Schedule = %v with acquisition off, want nil so the track waits for a module that downloads", err)
+	if outcome, err := module.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+		t.Errorf("Schedule = %v, %v with acquisition off, want ScheduleAccepted so the track waits for a module that downloads", outcome, err)
 	}
 	if status := module.Status(t.Context()); !reflect.DeepEqual(status, download.Status{}) {
 		t.Errorf("Status = %+v, want the zero status with acquisition off", status)
@@ -200,8 +229,8 @@ func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 	userA := ids.NewUserId(ids.Real())
 	const pastOldGlobalDepth = concurrency*4 + 5
 	for i := 0; i < pastOldGlobalDepth; i++ {
-		if err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule %d of %d for one user: err = %v, want nil (the queue has no depth limit)", i+1, pastOldGlobalDepth, err)
+		if outcome, err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("schedule %d of %d for one user: err = %v, %v, want ScheduleAccepted (the queue has no depth limit)", i+1, pastOldGlobalDepth, outcome, err)
 		}
 	}
 }
@@ -213,12 +242,12 @@ func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 
 	userA := ids.NewUserId(ids.Real())
 	for i := 0; i < principalCap+2; i++ {
-		if err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule %d past userA's old share: err = %v, want nil (the cap no longer refuses)", i+1, err)
+		if outcome, err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("schedule %d past userA's old share: err = %v, %v, want ScheduleAccepted (the cap no longer refuses)", i+1, outcome, err)
 		}
 	}
-	if err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule for second principal: err = %v, want nil", err)
+	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("schedule for second principal: err = %v, %v, want ScheduleAccepted", outcome, err)
 	}
 }
 
@@ -714,13 +743,18 @@ func newJourneyOn(t *testing.T, db ports.Database, cfg download.Settings) *journ
 	j := &journey{library: memory.NewLibrary(), audio: memory.NewAudioStore(), user: ids.NewUserId(ids.Real())}
 	deps := offlineDeps(cfg, fixtureTiers())
 	deps.Library, deps.AudioStore, deps.Database = j.library, j.audio, db
+	j.start(t, deps)
+	return j
+}
+
+func (j *journey) start(t *testing.T, deps download.Deps) {
+	t.Helper()
 	module, err := download.New(t.Context(), deps)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
 	j.module = module
-	return j
 }
 
 func (j *journey) seed(status core.TrackStatus) ids.TrackId {
@@ -746,8 +780,8 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 	j := newJourney(t, download.Settings{Env: "test"})
 	id := j.seed(core.TrackPending)
 
-	if err := j.module.Schedule(t.Context(), j.user, id); err != nil {
-		t.Fatalf("Schedule: %v", err)
+	if outcome, err := j.module.Schedule(t.Context(), j.user, id); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("Schedule: %v, %v", outcome, err)
 	}
 
 	got := j.awaitReady(t, id, "the saved track to become ready")
@@ -764,6 +798,11 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 
 func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
 	t.Helper()
+	return j.answer(t, id, action).Code
+}
+
+func (j *journey) answer(t *testing.T, id ids.TrackId, action string) *httptest.ResponseRecorder {
+	t.Helper()
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -773,7 +812,7 @@ func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
 	j.module.MountRoutes(router)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks/"+id.UUID().String()+"/"+action, nil))
-	return rec.Code
+	return rec
 }
 
 func TestJourney_AFailedTrackRetriedOverHTTPRunsAgainAndBecomesReady(t *testing.T) {
@@ -894,6 +933,268 @@ func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInP
 	if err != nil || !stored.Grade.Beats(core.GradeF) {
 		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
 	}
+}
+
+type libraryHoldingItsCommit struct {
+	*memory.Library
+	reached chan string
+}
+
+func (l libraryHoldingItsCommit) Complete(ctx context.Context, _ core.TrackClaim, c core.Completion) error {
+	l.reached <- c.AudioRef
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+type orphanQueue struct{ recorded chan core.OrphanedAudio }
+
+func (q orphanQueue) RecordOrphanedAudio(_ context.Context, orphan core.OrphanedAudio) error {
+	q.recorded <- orphan
+	return nil
+}
+
+type databaseLosingTracks struct {
+	*memory.Database
+	queue *memory.Queue
+}
+
+func (db *databaseLosingTracks) DeleteBeforeTheCooldown(id ids.TrackId) {
+	db.Cooldowns().(*memory.CooldownStore).DeleteTrack(id)
+}
+
+func (db *databaseLosingTracks) DeleteBeforeTheJob(id ids.TrackId) { db.queue.DeleteTrack(id) }
+
+func (db *databaseLosingTracks) JobQueue(rules ports.RequeueRules) ports.QueueFactory {
+	queueOf := db.Database.JobQueue(rules)
+	return func(wake chan<- struct{}, now clock.Func) ports.DownloadQueue {
+		db.queue = queueOf(wake, now).(*memory.Queue)
+		return db.queue
+	}
+}
+
+type heldJourney struct {
+	*journey
+	db      *databaseLosingTracks
+	commits chan string
+	sweep   orphanQueue
+	clock   *clocktest.Manual
+}
+
+func newHeldJourney(t *testing.T) *heldJourney {
+	t.Helper()
+	h := &heldJourney{
+		journey: &journey{library: memory.NewLibrary(), audio: memory.NewAudioStore(), user: ids.NewUserId(ids.Real())},
+		commits: make(chan string, 1),
+		sweep:   orphanQueue{recorded: make(chan core.OrphanedAudio, 2)},
+		clock:   clocktest.NewManual(clock.Now()),
+	}
+	h.db = &databaseLosingTracks{Database: memory.NewDatabase(h.clock.Func())}
+	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionDrainBudgetSeconds: 1}, fixtureTiers())
+	deps.Library, deps.AudioStore, deps.Orphans = libraryHoldingItsCommit{Library: h.library, reached: h.commits}, h.audio, h.sweep
+	deps.Database, deps.Now, deps.NewTimer, deps.NewTicker = h.db, h.clock.Func(), h.clock.Timer(), h.clock.Ticker()
+	h.start(t, deps)
+	return h
+}
+
+func (h *heldJourney) holdAtCommit(t *testing.T, id ids.TrackId, action string) (storedRef string) {
+	t.Helper()
+	if code := h.post(t, id, action); code != http.StatusAccepted {
+		t.Fatalf("POST %s = %d, want %d", action, code, http.StatusAccepted)
+	}
+	select {
+	case storedRef = <-h.commits:
+		return storedRef
+	case <-timingtest.After(20 * time.Second):
+		t.Fatal("the job never reached its commit within 20s")
+		return ""
+	}
+}
+
+const pastAnyLease = time.Hour
+
+func (h *heldJourney) loseTheLease(t *testing.T) {
+	t.Helper()
+	h.clock.Advance(pastAnyLease)
+	timingtest.Until(t, 10*time.Second, "the failed heartbeat to end the job", func() bool { return h.module.Status(t.Context()).InFlight == 0 })
+	if recent := h.module.Status(t.Context()).Recent; len(recent) != 1 || recent[0].State != core.JobCancelled || recent[0].Reason != "lease_lost" {
+		t.Errorf("ended jobs = %+v, want one cancelled as lease_lost", recent)
+	}
+}
+
+func (h *heldJourney) assertKeptForTheSweep(t *testing.T, id ids.TrackId, storedRef string) {
+	t.Helper()
+	if kept, err := h.audio.Exists(t.Context(), storedRef); err != nil || !kept {
+		t.Errorf("audio store has %s = %v, %v, want it kept: the new lease owner may be serving it", storedRef, kept, err)
+	}
+	if len(h.sweep.recorded) != 1 {
+		t.Fatalf("queued %d orphans, want the stored audio queued once for the sweep", len(h.sweep.recorded))
+	}
+	want := core.OrphanedAudio{AudioRef: storedRef, UserId: h.user, TrackId: id}
+	if got := <-h.sweep.recorded; got != want {
+		t.Errorf("queued %+v, want %+v", got, want)
+	}
+}
+
+func TestJourney_AJobWhoseLeaseRunsOutStopsAtItsCommitAndQueuesItsStoredAudioForTheSweep(t *testing.T) {
+	for name, job := range map[string]struct {
+		seed   func(t *testing.T, j *journey) ids.TrackId
+		action string
+	}{
+		"acquire": {func(_ *testing.T, j *journey) ids.TrackId { return j.seed(core.TrackFailed) }, "retry"},
+		"replace": {func(t *testing.T, j *journey) ids.TrackId { return j.seedReady(t, core.GradeF) }, "reacquire"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHeldJourney(t)
+			id := job.seed(t, h.journey)
+			storedRef := h.holdAtCommit(t, id, job.action)
+			before, _ := h.library.Track(id)
+
+			h.loseTheLease(t)
+
+			h.assertKeptForTheSweep(t, id, storedRef)
+			if after, _ := h.library.Track(id); !reflect.DeepEqual(after, before) {
+				t.Errorf("track = %+v, want it left as it was for the new owner: %+v", after, before)
+			}
+		})
+	}
+}
+
+type refusal struct {
+	status     int
+	code       string
+	detail     string
+	retryAfter string
+}
+
+func refusalIn(t *testing.T, rec *httptest.ResponseRecorder) refusal {
+	t.Helper()
+	var body struct {
+		Code   string `json:"code"`
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode the refusal %q: %v", rec.Body, err)
+	}
+	return refusal{status: rec.Code, code: body.Code, detail: body.Detail, retryAfter: rec.Header().Get("Retry-After")}
+}
+
+type refusedRequest struct {
+	refuse func(t *testing.T, h *heldJourney) (ids.TrackId, string)
+	want   refusal
+}
+
+func retryHeldAtItsCommit(t *testing.T, h *heldJourney) ids.TrackId {
+	t.Helper()
+	id := h.seed(core.TrackFailed)
+	h.holdAtCommit(t, id, "retry")
+	return id
+}
+
+func reacquireHeldAtItsCommit(t *testing.T, h *heldJourney) ids.TrackId {
+	t.Helper()
+	id := h.seedReady(t, core.GradeF)
+	h.holdAtCommit(t, id, "reacquire")
+	return id
+}
+
+func (j *journey) settleAs(id ids.TrackId, status core.TrackStatus) {
+	track, _ := j.library.Track(id)
+	track.Status, track.Streamable = status, status == core.TrackReady
+	j.library.Seed(track)
+}
+
+func refusedRequests() map[string]refusedRequest {
+	inFlight := refusal{status: http.StatusConflict, code: "acquisition.job_in_flight", detail: "another acquisition for this track is already running, try again later"}
+	coolingDown := refusal{status: http.StatusTooManyRequests, code: "acquisition.cooldown_active", detail: "cooldown active, try again later", retryAfter: "60"}
+	notFound := refusal{status: http.StatusNotFound, code: "catalog.track_not_found", detail: "track not found"}
+	return map[string]refusedRequest{
+		"retry of a track that has not failed": {
+			func(_ *testing.T, h *heldJourney) (ids.TrackId, string) { return h.seed(core.TrackPending), "retry" },
+			refusal{status: http.StatusConflict, code: "acquisition.retry_not_failed", detail: "track is not in failed state"},
+		},
+		"reacquire of a track with no audio": {
+			func(_ *testing.T, h *heldJourney) (ids.TrackId, string) {
+				return h.seed(core.TrackPending), "reacquire"
+			},
+			refusal{status: http.StatusConflict, code: "acquisition.reacquire_not_ready", detail: "track has no audio to replace"},
+		},
+		"retry of a missing track":     {func(*testing.T, *heldJourney) (ids.TrackId, string) { return ids.NewTrackId(), "retry" }, notFound},
+		"reacquire of a missing track": {func(*testing.T, *heldJourney) (ids.TrackId, string) { return ids.NewTrackId(), "reacquire" }, notFound},
+		"retry of a track deleted before its cooldown is written": {func(_ *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := h.seed(core.TrackFailed)
+			h.db.DeleteBeforeTheCooldown(id)
+			return id, "retry"
+		}, notFound},
+		"reacquire of a track deleted before its cooldown is written": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := h.seedReady(t, core.GradeF)
+			h.db.DeleteBeforeTheCooldown(id)
+			return id, "reacquire"
+		}, notFound},
+		"retry of a track deleted before its job is written": {func(_ *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := h.seed(core.TrackFailed)
+			h.db.DeleteBeforeTheJob(id)
+			return id, "retry"
+		}, notFound},
+		"reacquire of a track deleted before its job is written": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := h.seedReady(t, core.GradeF)
+			h.db.DeleteBeforeTheJob(id)
+			return id, "reacquire"
+		}, notFound},
+		"second retry inside the cooldown": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := retryHeldAtItsCommit(t, h)
+			h.settleAs(id, core.TrackFailed)
+			return id, "retry"
+		}, coolingDown},
+		"second reacquire inside the cooldown": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			return reacquireHeldAtItsCommit(t, h), "reacquire"
+		}, coolingDown},
+		"reacquire while a retry runs": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := retryHeldAtItsCommit(t, h)
+			h.settleAs(id, core.TrackReady)
+			return id, "reacquire"
+		}, inFlight},
+		"retry while a reacquire runs": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := reacquireHeldAtItsCommit(t, h)
+			h.settleAs(id, core.TrackFailed)
+			return id, "retry"
+		}, inFlight},
+	}
+}
+
+func TestJourney_EachRefusedRequestKeepsItsStatusCodeTextAndRetryAfter(t *testing.T) {
+	for name, request := range refusedRequests() {
+		t.Run(name, func(t *testing.T) {
+			h := newHeldJourney(t)
+			id, action := request.refuse(t, h)
+
+			if got := refusalIn(t, h.answer(t, id, action)); got != request.want {
+				t.Errorf("POST %s = %+v, want %+v", action, got, request.want)
+			}
+		})
+	}
+}
+
+func assertBothRequestsRefusedTwice(t *testing.T, j *journey, want refusal) {
+	t.Helper()
+	for action, id := range map[string]ids.TrackId{"retry": j.seed(core.TrackFailed), "reacquire": j.seedReady(t, core.GradeF)} {
+		first, second := refusalIn(t, j.answer(t, id, action)), refusalIn(t, j.answer(t, id, action))
+		if first != want || second != want {
+			t.Errorf("POST %s twice = %+v then %+v, want %+v both times: a refused request gives its cooldown back", action, first, second, want)
+		}
+	}
+}
+
+func TestJourney_APausedModuleRefusesWithItsOwnCodeAndKeepsTheCooldown(t *testing.T) {
+	j := newJourney(t, download.Settings{Env: "test", AcquisitionPaused: true})
+
+	assertBothRequestsRefusedTwice(t, j, refusal{status: http.StatusServiceUnavailable, code: "acquisition.paused", detail: "acquisition is paused, try again later"})
+}
+
+func TestJourney_AStoppingModuleRefusesWithItsOwnCodeAndKeepsTheCooldown(t *testing.T) {
+	j := newJourney(t, download.Settings{Env: "test"})
+	j.module.Shutdown(t.Context())
+
+	assertBothRequestsRefusedTwice(t, j, refusal{status: http.StatusServiceUnavailable, code: "acquisition.shutting_down", detail: "acquisition is shutting down, try again later"})
 }
 
 type observedDatabase struct {
@@ -1054,8 +1355,8 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 	}
 	user, track := ids.NewUserId(ids.Real()), ids.NewTrackId()
 	library.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: core.TrackPending}})
-	if err := module.Schedule(t.Context(), user, track); err != nil {
-		t.Fatalf("Schedule: %v", err)
+	if outcome, err := module.Schedule(t.Context(), user, track); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("Schedule: %v, %v", outcome, err)
 	}
 	select {
 	case <-hang.started:
@@ -1072,7 +1373,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 }
 
 func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {
-	module := newOfflineModule(t, download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
+	module := newOfflineModule(t, download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 1}, fixtureTiers())
 
 	plan, every := module.PlanUpgrades()
 

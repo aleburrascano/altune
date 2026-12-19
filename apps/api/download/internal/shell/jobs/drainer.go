@@ -10,7 +10,7 @@ import (
 
 type drainerDeps struct {
 	Cancel      context.CancelFunc
-	Gate        *admission
+	Gate        *intakeGate
 	Claimer     *claimer
 	Finisher    *jobFinisher
 	Runners     *background.Tracker
@@ -20,7 +20,7 @@ type drainerDeps struct {
 
 type drainer struct {
 	cancel   context.CancelFunc
-	gate     *admission
+	gate     *intakeGate
 	claimer  *claimer
 	finisher *jobFinisher
 	runners  *background.Tracker

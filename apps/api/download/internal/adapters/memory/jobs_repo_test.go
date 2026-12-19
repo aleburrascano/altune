@@ -543,6 +543,8 @@ func (q contractQueue) AddTrack(_ *testing.T, userID ids.UserId) ids.TrackId {
 	return trackID
 }
 
+func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.Queue.DeleteTrack(trackID) }
+
 func (q contractQueue) ExpireLease(*testing.T, ids.TrackId) {
 	q.clock.now = q.clock.now.Add(2 * time.Hour)
 }

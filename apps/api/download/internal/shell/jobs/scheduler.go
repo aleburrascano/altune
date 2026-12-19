@@ -38,7 +38,7 @@ type BackgroundAcquisitionScheduler struct {
 	*drainer
 
 	queue    ports.DownloadQueue
-	gate     *admission
+	gate     *intakeGate
 	wake     chan struct{}
 	runners  *background.Tracker
 	claimer  *claimer
@@ -61,8 +61,8 @@ type UpgradeLane struct {
 var ErrUpgradeWorkersBelowOne = errors.New("an upgrade lane needs at least one worker")
 
 func UpgradeLaneOf(runner upgradeRunner, workers int) (UpgradeLane, error) {
-	if err := errors.Join(pipeline.MissingPort("UpgradeLaneOf", "runner", runner)); err != nil {
-		return UpgradeLane{}, err
+	if runner == nil {
+		return UpgradeLane{}, fmt.Errorf("UpgradeLaneOf: runner: %w; pass an explicit adapter when the wiring has none", pipeline.ErrMissingCollaborator)
 	}
 	if workers < 1 {
 		return UpgradeLane{}, fmt.Errorf("UpgradeLaneOf: %w: got %d", ErrUpgradeWorkersBelowOne, workers)
@@ -88,6 +88,7 @@ func (l UpgradeLane) require(owner string) error {
 func NoUpgradeLane() UpgradeLane { return UpgradeLane{declared: true, none: true} }
 
 type SchedulerPorts struct {
+	Now                 clock.Func
 	Queue               QueueFactory
 	Upgrades            UpgradeLane
 	Notifier            ports.JobNotifier
@@ -104,6 +105,7 @@ type SchedulerPorts struct {
 
 func (p SchedulerPorts) validate(owner string) error {
 	return errors.Join(
+		pipeline.MissingPort(owner, "clock", p.Now),
 		pipeline.MissingPort(owner, "Queue", p.Queue),
 		p.Upgrades.require(owner),
 		pipeline.MissingPort(owner, "Notifier", p.Notifier),
@@ -118,27 +120,19 @@ func (p SchedulerPorts) validate(owner string) error {
 	)
 }
 
-func NewBackgroundAcquisitionScheduler(
-	parent context.Context,
-	svc acquirer,
-	workers int,
-	now clock.Func,
-	wiring SchedulerPorts,
-	settings SchedulerSettings,
-) (*BackgroundAcquisitionScheduler, error) {
+func NewBackgroundAcquisitionScheduler(parent context.Context, svc acquirer, given SchedulerPorts, settings SchedulerSettings) (*BackgroundAcquisitionScheduler, error) {
 	const owner = "NewBackgroundAcquisitionScheduler"
-	if err := errors.Join(pipeline.MissingPort(owner, "clock", now), wiring.validate(owner)); err != nil {
+	if err := errors.Join(given.validate(owner), settings.validate(owner)); err != nil {
 		return nil, err
 	}
 	ctx, cancel := background.DetachCancelable(parent)
-	timings := schedulerTimingsOf(settings)
-	workers = max(workers, 1)
-	logVerification(ctx, wiring.Verification)
-	parts := newSchedulerParts(svc, now, wiring, timings, settings.Paused)
-	parts.runners.Track(func() { wiring.Notifier.Listen(ctx, parts.wake) })
+	settings = settings.withDefaults()
+	logVerification(ctx, given.Verification)
+	parts := newSchedulerParts(svc, given, settings)
+	parts.runners.Track(func() { given.Notifier.Listen(ctx, parts.wake) })
 	parts.runners.Track(parts.claimer.fanOutWakes)
-	s := parts.scheduler(wiring, workers, cancel, timings.drainBudget)
-	for range workers {
+	s := parts.scheduler(given, settings, cancel)
+	for range settings.Workers {
 		parts.runners.Track(func() { parts.claimer.runWorker(ctx, parts.claimer.claimJob, parts.claimer.lanes.acquire) })
 	}
 	s.startUpgradeWorkers(ctx)
@@ -146,7 +140,7 @@ func NewBackgroundAcquisitionScheduler(
 }
 
 type schedulerParts struct {
-	gate     *admission
+	gate     *intakeGate
 	wake     chan struct{}
 	log      *jobLog
 	pending  *pendingTracker
@@ -157,29 +151,29 @@ type schedulerParts struct {
 	runners  *background.Tracker
 }
 
-func newSchedulerParts(svc acquirer, now clock.Func, wiring SchedulerPorts, timings schedulerTimings, paused bool) schedulerParts {
+func newSchedulerParts(svc acquirer, given SchedulerPorts, settings SchedulerSettings) schedulerParts {
 	p := schedulerParts{
-		gate:    newAdmission(),
+		gate:    newIntakeGate(),
 		wake:    make(chan struct{}, 1),
-		log:     newJobLog(now),
+		log:     newJobLog(given.Now),
 		pending: newPendingTracker(),
 		runners: &background.Tracker{},
 	}
-	p.gate.paused.Store(paused)
-	p.queue = wiring.Queue(p.wake, now)
-	p.finisher = newJobFinisher(p.queue, p.pending, p.log, svc, wiring.Outcomes, wiring.Unit, wiring.Timeout)
+	p.gate.paused.Store(settings.Paused)
+	p.queue = given.Queue(p.wake, given.Now)
+	p.finisher = &jobFinisher{queue: p.queue, pending: p.pending, log: p.log, refuser: svc, outcomes: given.Outcomes, unit: given.Unit, timeout: given.Timeout}
 	p.runner = &jobRunner{
 		svc:               svc,
-		events:            wiring.Events,
+		events:            given.Events,
 		queue:             p.queue,
 		log:               p.log,
 		finisher:          p.finisher,
-		upgrades:          wiring.Upgrades,
-		ticker:            wiring.Ticker,
-		timeout:           wiring.Timeout,
-		now:               now,
-		heartbeatInterval: timings.heartbeatInterval,
-		leaseDuration:     timings.leaseDuration,
+		upgrades:          given.Upgrades,
+		ticker:            given.Ticker,
+		timeout:           given.Timeout,
+		now:               given.Now,
+		heartbeatInterval: settings.HeartbeatInterval,
+		leaseDuration:     settings.LeaseDuration,
 	}
 	p.claimer = &claimer{
 		gate:          p.gate,
@@ -187,14 +181,14 @@ func newSchedulerParts(svc acquirer, now clock.Func, wiring SchedulerPorts, timi
 		runner:        p.runner,
 		wake:          p.wake,
 		lanes:         newLaneWakes(),
-		timer:         wiring.Timer,
-		pollInterval:  timings.pollInterval,
-		leaseDuration: timings.leaseDuration,
+		timer:         given.Timer,
+		pollInterval:  settings.PollInterval,
+		leaseDuration: settings.LeaseDuration,
 	}
 	return p
 }
 
-func (p schedulerParts) scheduler(wiring SchedulerPorts, workers int, cancel context.CancelFunc, drainBudget time.Duration) *BackgroundAcquisitionScheduler {
+func (p schedulerParts) scheduler(given SchedulerPorts, settings SchedulerSettings, cancel context.CancelFunc) *BackgroundAcquisitionScheduler {
 	in := newIntake(intakeDeps{Queue: p.queue, Gate: p.gate, Pending: p.pending})
 	return &BackgroundAcquisitionScheduler{
 		intake: in,
@@ -205,10 +199,10 @@ func (p schedulerParts) scheduler(wiring SchedulerPorts, workers int, cancel con
 			Runner:              p.runner,
 			Queue:               p.queue,
 			Intake:              in,
-			Verification:        wiring.Verification,
-			SkipCount:           wiring.VerifySkips,
-			FingerprintVerified: wiring.FingerprintVerified,
-			Workers:             workers,
+			Verification:        given.Verification,
+			VerifySkips:         given.VerifySkips,
+			FingerprintVerified: given.FingerprintVerified,
+			Workers:             settings.Workers,
 		}),
 		drainer: newDrainer(drainerDeps{
 			Cancel:      cancel,
@@ -216,27 +210,20 @@ func (p schedulerParts) scheduler(wiring SchedulerPorts, workers int, cancel con
 			Claimer:     p.claimer,
 			Finisher:    p.finisher,
 			Runners:     p.runners,
-			DrainBudget: drainBudget,
-			Timeout:     wiring.Timeout,
+			DrainBudget: settings.DrainBudget,
+			Timeout:     given.Timeout,
 		}),
 		queue:    p.queue,
 		gate:     p.gate,
 		wake:     p.wake,
 		runners:  p.runners,
 		claimer:  p.claimer,
-		upgrades: wiring.Upgrades,
+		upgrades: given.Upgrades,
 	}
 }
 
-func MustNewBackgroundAcquisitionScheduler(
-	parent context.Context,
-	svc acquirer,
-	workers int,
-	now clock.Func,
-	wiring SchedulerPorts,
-	settings SchedulerSettings,
-) *BackgroundAcquisitionScheduler {
-	s, err := NewBackgroundAcquisitionScheduler(parent, svc, workers, now, wiring, settings)
+func MustNewBackgroundAcquisitionScheduler(parent context.Context, svc acquirer, given SchedulerPorts, settings SchedulerSettings) *BackgroundAcquisitionScheduler {
+	s, err := NewBackgroundAcquisitionScheduler(parent, svc, given, settings)
 	if err != nil {
 		panic(err)
 	}

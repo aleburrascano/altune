@@ -118,13 +118,11 @@ func acquireThroughPostgres(t *testing.T) (library.Track, string, download.Verif
 	musicDir := t.TempDir()
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	userID, track := insertPendingTrack(t, pool, repo, "Fixture Song", 212)
-	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: musicDir}
+	cfg := &config.Config{Env: "test", AcquisitionConcurrency: 1, AcquisitionUpgradeRetryAfter: time.Hour, AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: musicDir}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers())
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 	return awaitReady(t, repo, track, userID), musicDir, scheduler.Status(t.Context()).Verification
 }
 
@@ -153,11 +151,21 @@ func assertReadyWithAudio(t *testing.T, track library.Track, musicDir string) {
 	}
 }
 
+func mustSchedule(t *testing.T) func(download.ScheduleOutcome, error) {
+	t.Helper()
+	return func(outcome download.ScheduleOutcome, err error) {
+		t.Helper()
+		if err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
+		}
+	}
+}
+
 func TestCatalogAcquisition_ZeroUpgradeWorkersBuildsNoUpgradeLaneInsteadOfPanicking(t *testing.T) {
 	pool := unreachablePool(t)
 	musicDir := t.TempDir()
 
-	module := downloadOnPostgres(t, &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, MusicDir: musicDir},
+	module := downloadOnPostgres(t, &config.Config{Env: "test", AcquisitionConcurrency: 1, AcquisitionUpgradeRetryAfter: time.Hour, AcquisitionDownloadConcurrency: 1, MusicDir: musicDir},
 		pool, library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), fixtureTiers())
 	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
 
@@ -204,13 +212,11 @@ func TestCatalogAcquisition_RecordsTheOutcomeThroughThePostgresStore(t *testing.
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	userID, track := insertPendingTrack(t, pool, repo, "Song", 0)
-	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
+	cfg := &config.Config{Env: "test", AcquisitionConcurrency: 1, AcquisitionUpgradeRetryAfter: time.Hour, AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers())
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 
 	timingtest.Until(t, 5*time.Second, fmt.Sprintf("a download_outcomes row for track %s (download.New must record outcomes in the Postgres store)", track.ID()), func() bool {
 		return countAcquisitionOutcomeRows(t, pool, track.ID().String()) == 1
@@ -259,14 +265,12 @@ func TestCatalogAcquisition_StoresTheServerPipelineEventsOfARealAcquisition(t *t
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM client_events WHERE user_id = $1`, userID.UUID())
 	})
-	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
+	cfg := &config.Config{Env: "test", AcquisitionConcurrency: 1, AcquisitionUpgradeRetryAfter: time.Hour, AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
 	module := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers())
 	scheduler := module
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 	awaitReady(t, repo, track, userID)
 	relay, _ := module.RelayPipelineEvents()
 	timingtest.Until(t, 5*time.Second, "the relayed server pipeline events in client_events", func() bool {
@@ -361,7 +365,7 @@ func TestCatalogAcquisition_AnUpgradeWorkerClaimsAndSettlesAnEnqueuedUpgrade(t *
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	_, trackID := insertReadyTrackGradedC(t, pool, repo)
-	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, MusicDir: t.TempDir(), AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3}
+	cfg := &config.Config{Env: "test", AcquisitionConcurrency: 1, AcquisitionUpgradeRetryAfter: time.Hour, AcquisitionDownloadConcurrency: 1, MusicDir: t.TempDir(), AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, downloadtest.SourceOrder{First: []downloadtest.AudioSource{sourceWithNothing{}}})
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
@@ -406,13 +410,11 @@ func TestCatalogAcquisition_ShutdownCancelsAJobThatOutlivesTheConfiguredDrainBud
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	userID, track := insertPendingTrack(t, pool, repo, "Hanging Song", 0)
 	hang := sourceThatHangs{started: make(chan struct{}, 1)}
-	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir(), AcquisitionDrainBudgetSeconds: 1}
+	cfg := &config.Config{Env: "test", AcquisitionConcurrency: 1, AcquisitionUpgradeRetryAfter: time.Hour, AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir(), AcquisitionDrainBudgetSeconds: 1}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, downloadtest.SourceOrder{First: []downloadtest.AudioSource{hang}})
 	var shutdown sync.Once
 	t.Cleanup(func() { shutdown.Do(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) }) })
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 	select {
 	case <-hang.started:
 	case <-timingtest.After(10 * time.Second):

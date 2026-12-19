@@ -134,14 +134,16 @@ func (d Deps) validate() error {
 }
 
 type downloads interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
+	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error)
 	Status(ctx context.Context) core.SchedulerStatus
 	Shutdown(ctx context.Context)
 }
 
 type downloadsOff struct{}
 
-func (downloadsOff) Schedule(context.Context, ids.UserId, ids.TrackId) error { return nil }
+func (downloadsOff) Schedule(context.Context, ids.UserId, ids.TrackId) (core.ScheduleOutcome, error) {
+	return core.ScheduleAccepted, nil
+}
 
 func (downloadsOff) Status(context.Context) core.SchedulerStatus { return core.SchedulerStatus{} }
 
@@ -181,11 +183,12 @@ func (m *Module) RequeueUnqueued() (run func(context.Context) error, every time.
 
 func (m *Module) MountRoutes(r chi.Router) { m.routes.Bounded(r) }
 
-func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
-	if err := m.downloads.Schedule(ctx, userId, trackId); err != nil {
-		return fmt.Errorf("schedule the download of track %s: %w", trackId, err)
+func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
+	outcome, err := m.downloads.Schedule(ctx, userId, trackId)
+	if err != nil {
+		return 0, fmt.Errorf("schedule the download of track %s: %w", trackId, err)
 	}
-	return nil
+	return outcome, nil
 }
 
 func (m *Module) Status(ctx context.Context) core.SchedulerStatus {
@@ -212,7 +215,7 @@ func (m *Module) CheckSources(ctx context.Context) error {
 }
 
 func (m *Module) PruneAcquisitionRows(ctx context.Context) error {
-	return jobs.PruneAcquisitionRows(m.outcomes, m.rejections, m.sentEvents, m.now)(ctx)
+	return jobs.PruneAcquisitionRows(jobs.AcquisitionRows{Outcomes: m.outcomes, Rejections: m.rejections, SentEvents: m.sentEvents}, m.now)(ctx)
 }
 
 func New(ctx context.Context, d Deps) (*Module, error) {
@@ -436,13 +439,17 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	if err != nil {
 		return nil, err
 	}
-	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, d.Now,
+	scheduler, err := jobs.NewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc},
 		schedulerPorts(d, ledger, lane, skips, health, tools),
 		jobs.SchedulerSettings{
+			Workers:     cfg.AcquisitionConcurrency,
 			Paused:      cfg.AcquisitionPaused,
 			DrainBudget: time.Duration(cfg.AcquisitionDrainBudgetSeconds) * time.Second,
 		},
 	)
+	if err != nil {
+		return nil, fmt.Errorf("build the download scheduler: %w", err)
+	}
 	m.downloads = scheduler
 	m.requeue = jobs.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
 	m.routes = handler.NewRoutes(
@@ -450,13 +457,29 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		d.Now,
 	)
-	planner := jobs.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
-	if fingerprintingOn(cfg) {
-		planner = planner.CheckingUploads()
+	if err := m.planUpgradesWith(d, upgrades, scheduler); err != nil {
+		scheduler.Shutdown(ctx)
+		return nil, err
 	}
-	m.plan = planner.UpgradingFrom(d.Library).RescuingLowBitrate(cfg.AcquisitionLowBitrateFloorKbps).PlanNext
-	m.planEvery = jobs.PlanInterval(cfg.AcquisitionUpgradePerHour)
 	return m, nil
+}
+
+func (m *Module) planUpgradesWith(d Deps, store ports.UpgradeStore, scheduler jobs.UpgradeScheduler) error {
+	cfg := d.Settings
+	if cfg.AcquisitionUpgradeConcurrency < 1 {
+		return nil
+	}
+	planner, err := jobs.NewReplacementPlanner(store, scheduler, jobs.PlannerSettings{
+		MaxQueued:           cfg.AcquisitionUpgradeConcurrency,
+		RetryAfter:          cfg.AcquisitionUpgradeRetryAfter,
+		CheckUploads:        fingerprintingOn(cfg),
+		LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,
+	})
+	if err != nil {
+		return fmt.Errorf("build the upgrade planner: %w", err)
+	}
+	m.plan, m.planEvery = planner.UpgradingFrom(d.Library).PlanNext, jobs.PlanInterval(cfg.AcquisitionUpgradePerHour)
+	return nil
 }
 
 func fingerprinting(ctx context.Context, d Deps, tools *core.Verification) (*matching.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
@@ -523,6 +546,7 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 
 func schedulerPorts(d Deps, ledger ports.RequeueRules, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools core.Verification) jobs.SchedulerPorts {
 	return jobs.SchedulerPorts{
+		Now:                 d.Now,
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,
 		Notifier:            d.Database.JobNotifier(d.Sleep),

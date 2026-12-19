@@ -8,18 +8,24 @@ import (
 	"log/slog"
 )
 
-func PruneAcquisitionRows(outcomes, rejections, sentEvents ports.RetentionPruner, clk clock.Func) func(context.Context) error {
+type AcquisitionRows struct {
+	Outcomes   ports.RetentionPruner
+	Rejections ports.RetentionPruner
+	SentEvents ports.RetentionPruner
+}
+
+func PruneAcquisitionRows(rows AcquisitionRows, now clock.Func) func(context.Context) error {
 	return func(ctx context.Context) error {
-		now := clk.UTC()
-		outcomesPruned, err := outcomes.Prune(ctx, now)
+		at := now.UTC()
+		outcomesPruned, err := rows.Outcomes.Prune(ctx, at)
 		if err != nil {
 			return fmt.Errorf("prune acquisition outcomes: %w", err)
 		}
-		rejectionsPruned, err := rejections.Prune(ctx, now)
+		rejectionsPruned, err := rows.Rejections.Prune(ctx, at)
 		if err != nil {
 			return fmt.Errorf("prune acquisition rejections: %w", err)
 		}
-		eventsPruned, err := sentEvents.Prune(ctx, now)
+		eventsPruned, err := rows.SentEvents.Prune(ctx, at)
 		if err != nil {
 			return fmt.Errorf("prune sent pipeline events: %w", err)
 		}

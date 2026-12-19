@@ -21,6 +21,7 @@ func NewQueueFactory() ports.QueueFactory {
 type Queue struct {
 	mu           sync.Mutex
 	jobs         map[ids.TrackId]*job
+	deleted      map[ids.TrackId]bool
 	pendingUsers map[ids.TrackId]ids.UserId
 	wake         chan<- struct{}
 	now          clock.Func
@@ -48,6 +49,7 @@ var (
 func NewQueue(wake chan<- struct{}, now clock.Func) *Queue {
 	return &Queue{
 		jobs:         make(map[ids.TrackId]*job),
+		deleted:      make(map[ids.TrackId]bool),
 		pendingUsers: make(map[ids.TrackId]ids.UserId),
 		wake:         wake,
 		now:          now,
@@ -64,8 +66,19 @@ func (q *Queue) RememberUser(trackID ids.TrackId, userID ids.UserId) {
 	q.pendingUsers[trackID] = userID
 }
 
+func (q *Queue) DeleteTrack(trackID ids.TrackId) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.deleted[trackID] = true
+	delete(q.jobs, trackID)
+}
+
 func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error {
 	q.mu.Lock()
+	if q.deleted[trackID] {
+		q.mu.Unlock()
+		return fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, core.ErrTrackMissing)
+	}
 	if existing, queued := q.jobs[trackID]; queued && kind == core.JobKindUpgrade && existing.kind != core.JobKindUpgrade {
 		q.mu.Unlock()
 		return core.ErrJobKindConflict

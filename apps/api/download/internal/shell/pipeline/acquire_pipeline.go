@@ -106,7 +106,10 @@ func reportDecision(ac *AcquisitionContext) {
 	if ac.Selected != nil {
 		key = sourceKey(ac.Selected.URL)
 	}
-	ac.Job.Progress().Decided(ac.Confidence, key, ac.ExpectedLength().Seconds(), ac.StoredLength().Seconds())
+	ac.Job.Progress().Decided(core.SourceDecision{
+		Confidence: ac.Confidence, SourceKey: key,
+		TargetSeconds: ac.ExpectedLength().Seconds(), MeasuredSeconds: ac.StoredLength().Seconds(),
+	})
 }
 
 func deref[T any](p *T) T {

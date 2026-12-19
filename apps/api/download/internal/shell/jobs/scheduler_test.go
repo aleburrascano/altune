@@ -71,13 +71,13 @@ func TestBackgroundScheduler_Schedule(t *testing.T) {
 		store := memory.NewAudioStore()
 
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
-		scheduler := newTestScheduler(t, svc, 2, clock.Now)
+		scheduler := newTestScheduler(t, svc, withTestWorkers(2))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		userId := ids.NewUserId(ids.Real())
 		trackId := ids.NewTrackId()
 
-		mustSchedule(t, scheduler.Schedule(t.Context(), userId, trackId))
+		mustSchedule(t)(scheduler.Schedule(t.Context(), userId, trackId))
 
 		awaitIdle(t, scheduler, time.Sleep)
 		if inFlight := scheduler.Status(t.Context()).InFlight; inFlight != 0 {
@@ -93,7 +93,7 @@ func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
 		store := memory.NewAudioStore()
 
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
-		scheduler := newTestScheduler(t, svc, 1, clock.Now)
+		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		userId := ids.NewUserId(ids.Real())
@@ -103,7 +103,7 @@ func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
 
 		for i := 0; i < numSchedules; i++ {
 			trackId := ids.NewTrackId()
-			mustSchedule(t, scheduler.Schedule(t.Context(), userId, trackId))
+			mustSchedule(t)(scheduler.Schedule(t.Context(), userId, trackId))
 		}
 
 		awaitIdle(t, scheduler, time.Sleep)
@@ -124,9 +124,9 @@ func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t 
 	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
 	const drainBudget = time.Minute
 	manual := clocktest.NewManual(clock.Now())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(drainBudget), withTestTimeout(manual.Timeout()))
-	if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-		t.Fatalf("schedule: %v", err)
+	scheduler := newTestScheduler(t, svc, withTestDrainBudget(drainBudget), withTestTimeout(manual.Timeout()))
+	if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 	<-source.Searching
 
@@ -158,9 +158,9 @@ func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheReplaceJobForAnotherWo
 	ledger.Seed(track)
 	source := downloadtest.NewBlockingSource()
 	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(10*time.Millisecond))
-	if err := scheduler.ScheduleReplace(t.Context(), userId, track.ID); err != nil {
-		t.Fatalf("schedule replace: %v", err)
+	scheduler := newTestScheduler(t, svc, withTestDrainBudget(10*time.Millisecond))
+	if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule replace: %v, %v", outcome, err)
 	}
 	<-source.Searching
 
@@ -189,11 +189,11 @@ func TestBackgroundScheduler_FailedJob_KeepsTheCookiePathOutOfTheReasonAndTheLog
 		ledger.Seed(track)
 		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now)
+		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		awaitIdle(t, scheduler, time.Sleep)
 
@@ -238,7 +238,7 @@ func scheduleWhileShuttingDown(t *testing.T) (accepted []string, settled map[str
 	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	var queueAhead atomic.Int64
 	queue := memory.NewQueue(make(chan struct{}, 1), func() time.Time { return clock.Now().Add(time.Duration(queueAhead.Load())) })
-	scheduler := newTestScheduler(t, svc, 4, clock.Now,
+	scheduler := newTestScheduler(t, svc, withTestWorkers(4),
 		withTestQueue(queue), withTestPollInterval(time.Millisecond))
 
 	userId := ids.NewUserId(ids.Real())
@@ -250,7 +250,7 @@ func scheduleWhileShuttingDown(t *testing.T) (accepted []string, settled map[str
 		trackId := ids.NewTrackId()
 		callers.Go(t.Context(), func() {
 			<-start
-			if err := scheduler.Schedule(t.Context(), userId, trackId); err == nil {
+			if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err == nil && outcome == core.ScheduleAccepted {
 				mu.Lock()
 				accepted = append(accepted, trackId.String())
 				mu.Unlock()
@@ -305,17 +305,17 @@ func (a *startedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
 func TestBackgroundScheduler_QueuedJobWaitsForAWorkerSlotAndRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, 1, clock.Now)
+		scheduler := newTestScheduler(t, acq)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		userId := ids.NewUserId(ids.Real())
-		if err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-			t.Fatalf("first Schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("first Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		<-acq.started
 		queued := ids.NewTrackId()
 
-		if err := scheduler.Schedule(t.Context(), userId, queued); err != nil {
-			t.Fatalf("second Schedule = %v, want nil (enqueued, waiting for a worker)", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, queued); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("second Schedule = %v, %v, want ScheduleAccepted (enqueued, waiting for a worker)", outcome, err)
 		}
 
 		if _, settled := settledJob(t, scheduler, queued.String()); settled {
@@ -355,11 +355,11 @@ func settledJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, trackID st
 	return core.JobRecord{}, false
 }
 
-func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*jobs.BackgroundAcquisitionScheduler) error) (*jobs.BackgroundAcquisitionScheduler, func()) {
+func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*jobs.BackgroundAcquisitionScheduler) (core.ScheduleOutcome, error)) (*jobs.BackgroundAcquisitionScheduler, func()) {
 	t.Helper()
 	ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
 	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 2, clock.Now)
+	scheduler := newTestScheduler(t, svc, withTestWorkers(2))
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
@@ -369,9 +369,7 @@ func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*jobs.B
 		awaitIdle(t, scheduler, advance)
 	}
 	t.Cleanup(drain)
-	if err := hold(scheduler); err != nil {
-		t.Fatalf("holding schedule = %v, want nil", err)
-	}
+	mustSchedule(t)(hold(scheduler))
 	<-ledger.started
 	return scheduler, drain
 }
@@ -379,17 +377,17 @@ func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*jobs.B
 func TestBackgroundScheduler_AReplaceWaitsOutAPlainJobOnTheSameTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
-		scheduler, drain := trackHeldByJob(t, time.Sleep, func(s *jobs.BackgroundAcquisitionScheduler) error {
+		scheduler, drain := trackHeldByJob(t, time.Sleep, func(s *jobs.BackgroundAcquisitionScheduler) (core.ScheduleOutcome, error) {
 			return s.Schedule(t.Context(), userId, trackId)
 		})
 
-		if err := scheduler.ScheduleReplace(t.Context(), userId, trackId); !errors.Is(err, core.ErrTrackJobInFlight) {
-			t.Fatalf("replace while a plain job runs = %v, want ErrTrackJobInFlight", err)
+		if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleJobInFlight {
+			t.Fatalf("replace while a plain job runs = %v, %v, want ScheduleJobInFlight", outcome, err)
 		}
 		drain()
 
-		if err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil {
-			t.Errorf("replace after the plain job settled = %v, want nil", err)
+		if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Errorf("replace after the plain job settled = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 	})
 }
@@ -397,17 +395,17 @@ func TestBackgroundScheduler_AReplaceWaitsOutAPlainJobOnTheSameTrack(t *testing.
 func TestBackgroundScheduler_ARetryWaitsOutAReplaceOnTheSameTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
-		scheduler, drain := trackHeldByJob(t, time.Sleep, func(s *jobs.BackgroundAcquisitionScheduler) error {
+		scheduler, drain := trackHeldByJob(t, time.Sleep, func(s *jobs.BackgroundAcquisitionScheduler) (core.ScheduleOutcome, error) {
 			return s.ScheduleReplace(t.Context(), userId, trackId)
 		})
 
-		if err := scheduler.Schedule(t.Context(), userId, trackId); !errors.Is(err, core.ErrTrackJobInFlight) {
-			t.Fatalf("retry while a replace runs = %v, want ErrTrackJobInFlight", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleJobInFlight {
+			t.Fatalf("retry while a replace runs = %v, %v, want ScheduleJobInFlight", outcome, err)
 		}
 		drain()
 
-		if err := scheduler.Schedule(t.Context(), userId, trackId); err != nil {
-			t.Errorf("retry after the replace settled = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Errorf("retry after the replace settled = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 	})
 }
@@ -418,7 +416,7 @@ func TestNewBackgroundAcquisitionScheduler_ReturnsNonNil(t *testing.T) {
 	store := memory.NewAudioStore()
 	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
 
-	scheduler := newTestScheduler(t, svc, 1, clock.Now)
+	scheduler := newTestScheduler(t, svc)
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
@@ -458,17 +456,17 @@ func (s *stubAcquirer) entryPointsRun() []string {
 
 func TestBackgroundScheduler_RunsTheStubbedAcquirerEntryPoint(t *testing.T) {
 	cases := map[string]struct {
-		schedule func(*jobs.BackgroundAcquisitionScheduler, ids.UserId, ids.TrackId) error
+		schedule func(*jobs.BackgroundAcquisitionScheduler, ids.UserId, ids.TrackId) (core.ScheduleOutcome, error)
 		want     string
 	}{
 		"Schedule runs Execute": {
-			schedule: func(s *jobs.BackgroundAcquisitionScheduler, userId ids.UserId, trackId ids.TrackId) error {
+			schedule: func(s *jobs.BackgroundAcquisitionScheduler, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 				return s.Schedule(t.Context(), userId, trackId)
 			},
 			want: "Execute",
 		},
 		"ScheduleReplace runs ExecuteReplace": {
-			schedule: func(s *jobs.BackgroundAcquisitionScheduler, userId ids.UserId, trackId ids.TrackId) error {
+			schedule: func(s *jobs.BackgroundAcquisitionScheduler, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 				return s.ScheduleReplace(t.Context(), userId, trackId)
 			},
 			want: "ExecuteReplace",
@@ -478,12 +476,10 @@ func TestBackgroundScheduler_RunsTheStubbedAcquirerEntryPoint(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				acq := &stubAcquirer{}
-				scheduler := newTestScheduler(t, acq, 1, clock.Now)
+				scheduler := newTestScheduler(t, acq)
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-				if err := tc.schedule(scheduler, ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-					t.Fatalf("schedule: %v", err)
-				}
+				mustSchedule(t)(tc.schedule(scheduler, ids.NewUserId(ids.Real()), ids.NewTrackId()))
 				awaitIdle(t, scheduler, time.Sleep)
 
 				got := acq.entryPointsRun()
@@ -534,13 +530,13 @@ func TestBackgroundScheduler_BoundsQueueDepthUnderBurst(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		const workers = 1
-		scheduler := newTestScheduler(t, svc, workers, clock.Now)
+		scheduler := newTestScheduler(t, svc, withTestWorkers(workers))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		userId := ids.NewUserId(ids.Real())
 		const burst = 60
 		for i := 0; i < burst; i++ {
-			_ = scheduler.Schedule(t.Context(), userId, ids.NewTrackId())
+			_, _ = scheduler.Schedule(t.Context(), userId, ids.NewTrackId())
 		}
 
 		<-ledger.started
@@ -563,11 +559,11 @@ func TestBackgroundScheduler_StatusQueueDrainsAndCountsShutdownRejections(t *tes
 		close(ledger.release)
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		const workers = 1
-		scheduler := newTestScheduler(t, svc, workers, clock.Now)
+		scheduler := newTestScheduler(t, svc, withTestWorkers(workers))
 
 		userId := ids.NewUserId(ids.Real())
-		if err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		awaitIdle(t, scheduler, time.Sleep)
 
@@ -580,9 +576,9 @@ func TestBackgroundScheduler_StatusQueueDrainsAndCountsShutdownRejections(t *tes
 		}
 
 		scheduler.Shutdown(timingtest.CleanupContext(t))
-		err := scheduler.ScheduleReplace(t.Context(), userId, ids.NewTrackId())
-		if !errors.Is(err, core.ErrSchedulerShutdown) {
-			t.Fatalf("schedule after shutdown err = %v, want ErrSchedulerShutdown", err)
+		outcome, err := scheduler.ScheduleReplace(t.Context(), userId, ids.NewTrackId())
+		if err != nil || outcome != core.ScheduleShuttingDown {
+			t.Fatalf("schedule after shutdown = %v, %v, want ScheduleShuttingDown", outcome, err)
 		}
 		if got := scheduler.Status(t.Context()).Rejected; got != 1 {
 			t.Errorf("rejected after shutdown refusal = %d, want 1", got)
@@ -609,12 +605,12 @@ func TestBackgroundScheduler_ThreadsCorrelationIDIntoJobContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now)
+		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		const wantCorrID = "corr-xyz-345"
 		ctx := logging.ContextWithCorrelationID(t.Context(), wantCorrID)
-		mustSchedule(t, scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId()))
+		mustSchedule(t)(scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId()))
 
 		awaitIdle(t, scheduler, time.Sleep)
 
@@ -653,13 +649,13 @@ func TestBackgroundScheduler_DispatchesToTheMatchingServiceEntryPoint(t *testing
 				store := storeHolding(t, "u/a/b/c.mp3")
 				searcher := &downloadtest.FakeAudioSearcher{}
 				svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
-				scheduler := newTestScheduler(t, svc, 1, clock.Now)
+				scheduler := newTestScheduler(t, svc)
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
 				switch {
 				case tc.wantSearch:
-					mustSchedule(t, scheduler.ScheduleReplace(t.Context(), userId, track.ID))
+					mustSchedule(t)(scheduler.ScheduleReplace(t.Context(), userId, track.ID))
 				default:
-					mustSchedule(t, scheduler.Schedule(t.Context(), userId, track.ID))
+					mustSchedule(t)(scheduler.Schedule(t.Context(), userId, track.ID))
 				}
 				awaitIdle(t, scheduler, time.Sleep)
 
@@ -709,15 +705,15 @@ func TestBackgroundScheduler_Schedule_DedupsConcurrentRun_ButReplaysAfterSettle(
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 4, clock.Now)
+		scheduler := newTestScheduler(t, svc, withTestWorkers(4))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		userId := ids.NewUserId(ids.Real())
 		trackId := ids.NewTrackId()
 
-		mustSchedule(t, scheduler.Schedule(t.Context(), userId, trackId))
+		mustSchedule(t)(scheduler.Schedule(t.Context(), userId, trackId))
 		<-ledger.started
-		_ = scheduler.Schedule(t.Context(), userId, trackId)
+		_, _ = scheduler.Schedule(t.Context(), userId, trackId)
 
 		if got := ledger.calls.Load(); got != 1 {
 			t.Fatalf("GetByID calls while the first run is still in flight = %d, want 1 (no concurrent second run)", got)
@@ -765,12 +761,12 @@ func (r *countingLedger) RevertAt(ctx context.Context, track core.TrackSnapshot)
 
 func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	scheduler := newTestScheduler(t, outcomeAcquirer{}, 1, clock.Now)
+	scheduler := newTestScheduler(t, outcomeAcquirer{})
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 	userId := ids.NewUserId(ids.Real())
 
-	if err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
 	attrs := downloadtest.FindLogRecord(t, logs, "acquisition.scheduling")
@@ -783,13 +779,13 @@ func TestBackgroundScheduler_Schedule_AfterShutdown_NoOp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &countingLedger{}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now)
+		scheduler := newTestScheduler(t, svc)
 
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		scheduler.Shutdown(ctx)
 
-		_ = scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId())
+		_, _ = scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId())
 		awaitIdle(t, scheduler, time.Sleep)
 
 		if got := ledger.calls.Load(); got != 0 {
@@ -827,10 +823,10 @@ func (r *panicLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) er
 func TestBackgroundScheduler_Schedule_RecoversFromPanic(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		svc := newTestAcquirer(&panicLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now)
+		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		mustSchedule(t, scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()))
+		mustSchedule(t)(scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()))
 		awaitIdle(t, scheduler, time.Sleep)
 	})
 }
@@ -942,7 +938,7 @@ func (panicsAfterClaim) ExecuteReplace(context.Context, core.AcquisitionJob) err
 func panicOnClaim(t *testing.T, acq jobRunner, job core.Job) *scriptedClaimQueue {
 	t.Helper()
 	queue := newScriptedClaimQueue(job)
-	scheduler := newTestScheduler(t, panicsAfterClaim{jobRunner: acq}, 1, clock.Now,
+	scheduler := newTestScheduler(t, panicsAfterClaim{jobRunner: acq},
 		withTestQueue(queue),
 		withTestPollInterval(time.Millisecond),
 		withTestUpgrades(panickingUpgrader{}, 1))
@@ -954,8 +950,8 @@ func panicOnClaim(t *testing.T, acq jobRunner, job core.Job) *scriptedClaimQueue
 
 type settleKeepsPendingQueue struct{ *memJobQueue }
 
-func (q settleKeepsPendingQueue) Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
-	return errtest.Surface(q.Release(ctx, trackID, fence, 0))
+func (q settleKeepsPendingQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
+	return errtest.Surface(q.Release(ctx, trackID, claimNumber, 0))
 }
 
 func TestBackgroundScheduler_Schedule_PanickingJobIsNotReclaimedWithinAPoll(t *testing.T) {
@@ -963,13 +959,13 @@ func TestBackgroundScheduler_Schedule_PanickingJobIsNotReclaimedWithinAPoll(t *t
 		acq := &panickingAcquirer{}
 		wake := make(chan struct{}, 1)
 		queue := settleKeepsPendingQueue{newMemJobQueue(wake)}
-		scheduler := newTestScheduler(t, acq, 1, clock.Now,
+		scheduler := newTestScheduler(t, acq,
 			withTestQueue(queue), withTestPollInterval(5*time.Millisecond))
 
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		time.Sleep(300 * time.Millisecond)
 
@@ -1016,7 +1012,7 @@ func TestBackgroundScheduler_OnePrincipalCannotStarveAnother(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now)
+		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		userA := ids.NewUserId(ids.Real())
@@ -1024,15 +1020,15 @@ func TestBackgroundScheduler_OnePrincipalCannotStarveAnother(t *testing.T) {
 
 		const flood = 10
 		for i := 0; i < flood; i++ {
-			if err := scheduler.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil {
-				t.Fatalf("user A schedule #%d = %v, want nil (the queue is unbounded)", i+1, err)
+			if outcome, err := scheduler.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+				t.Fatalf("user A schedule #%d = %v, %v, want ScheduleAccepted (the queue is unbounded)", i+1, outcome, err)
 			}
 		}
 
 		<-ledger.started
 
-		if err := scheduler.Schedule(t.Context(), userB, ids.NewTrackId()); err != nil {
-			t.Fatalf("user B schedule while A floods = %v, want nil (A must not starve B)", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userB, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("user B schedule while A floods = %v, %v, want ScheduleAccepted (A must not starve B)", outcome, err)
 		}
 
 		close(ledger.release)
@@ -1043,64 +1039,71 @@ func TestBackgroundScheduler_OnePrincipalCannotStarveAnother(t *testing.T) {
 func TestBackgroundScheduler_RuntimeKillSwitchTogglesAdmission(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, 1, clock.Now, withTestPollInterval(10*time.Millisecond))
+		scheduler := newTestScheduler(t, acq, withTestPollInterval(10*time.Millisecond))
 		t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
 		user := ids.NewUserId(ids.Real())
 
-		runOneJobWhileEnabled(t, time.Sleep, scheduler, acq, user)
+		toggled := killSwitchRun{scheduler: scheduler, acquirer: acq, user: user}
+		toggled.runOneJobWhileEnabled(t)
+		awaitIdle(t, scheduler, time.Sleep)
 		scheduler.Pause()
-		paused := requireAdmissionRefusedWhilePaused(t, scheduler, acq, user)
+		paused := toggled.requireAdmissionRefused(t)
 		scheduler.Resume()
-		requireAdmissionRestoredAfterResume(t, scheduler, user, paused)
+		toggled.requireAdmissionRestored(t, paused)
 	})
 }
 
-func runOneJobWhileEnabled(t *testing.T, sleep func(time.Duration), scheduler *jobs.BackgroundAcquisitionScheduler, acq *startedAcquirer, user ids.UserId) {
-	t.Helper()
-	if err := scheduler.Schedule(t.Context(), user, ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule while enabled = %v, want nil", err)
-	}
-	<-acq.started
-	if scheduler.Status(t.Context()).Paused {
-		t.Fatal("Status().Paused = true before any Pause, want false")
-	}
-	close(acq.release)
-	awaitIdle(t, scheduler, sleep)
+type killSwitchRun struct {
+	scheduler *jobs.BackgroundAcquisitionScheduler
+	acquirer  *startedAcquirer
+	user      ids.UserId
 }
 
-func requireAdmissionRefusedWhilePaused(t *testing.T, scheduler *jobs.BackgroundAcquisitionScheduler, acq *startedAcquirer, user ids.UserId) ids.TrackId {
+func (k killSwitchRun) runOneJobWhileEnabled(t *testing.T) {
 	t.Helper()
-	if !scheduler.Status(t.Context()).Paused {
+	if outcome, err := k.scheduler.Schedule(t.Context(), k.user, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule while enabled = %v, %v, want ScheduleAccepted", outcome, err)
+	}
+	<-k.acquirer.started
+	if k.scheduler.Status(t.Context()).Paused {
+		t.Fatal("Status().Paused = true before any Pause, want false")
+	}
+	close(k.acquirer.release)
+}
+
+func (k killSwitchRun) requireAdmissionRefused(t *testing.T) ids.TrackId {
+	t.Helper()
+	if !k.scheduler.Status(t.Context()).Paused {
 		t.Fatal("Status().Paused = false after Pause, want true")
 	}
 	paused := ids.NewTrackId()
-	if err := scheduler.Schedule(t.Context(), user, paused); !errors.Is(err, core.ErrAcquisitionPaused) {
-		t.Fatalf("schedule while paused = %v, want ErrAcquisitionPaused", err)
+	if outcome, err := k.scheduler.Schedule(t.Context(), k.user, paused); err != nil || outcome != core.SchedulePaused {
+		t.Fatalf("schedule while paused = %v, %v, want SchedulePaused", outcome, err)
 	}
-	if err := scheduler.ScheduleReplace(t.Context(), user, ids.NewTrackId()); !errors.Is(err, core.ErrAcquisitionPaused) {
-		t.Fatalf("replace while paused = %v, want ErrAcquisitionPaused", err)
+	if outcome, err := k.scheduler.ScheduleReplace(t.Context(), k.user, ids.NewTrackId()); err != nil || outcome != core.SchedulePaused {
+		t.Fatalf("replace while paused = %v, %v, want SchedulePaused", outcome, err)
 	}
 
 	synctest.Wait()
-	if _, settled := settledJob(t, scheduler, paused.String()); settled {
+	if _, settled := settledJob(t, k.scheduler, paused.String()); settled {
 		t.Fatal("refused job settled while paused, want it never admitted")
 	}
-	if got := acq.calls.Load(); got != 1 {
+	if got := k.acquirer.calls.Load(); got != 1 {
 		t.Fatalf("acquirer executions while paused = %d, want 1 (only the earlier, already-finished job)", got)
 	}
 	return paused
 }
 
-func requireAdmissionRestoredAfterResume(t *testing.T, scheduler *jobs.BackgroundAcquisitionScheduler, user ids.UserId, track ids.TrackId) {
+func (k killSwitchRun) requireAdmissionRestored(t *testing.T, track ids.TrackId) {
 	t.Helper()
-	if scheduler.Status(t.Context()).Paused {
+	if k.scheduler.Status(t.Context()).Paused {
 		t.Fatal("Status().Paused = true after Resume, want false")
 	}
-	if err := scheduler.Schedule(t.Context(), user, track); err != nil {
-		t.Fatalf("schedule after Resume = %v, want nil", err)
+	if outcome, err := k.scheduler.Schedule(t.Context(), k.user, track); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule after Resume = %v, %v, want ScheduleAccepted", outcome, err)
 	}
-	settled := awaitSettledJob(t, scheduler, track.String())
+	settled := awaitSettledJob(t, k.scheduler, track.String())
 	if settled.State != core.JobSucceeded {
 		t.Errorf("resumed job state = %q, want %q (kill switch must be reversible)", settled.State, core.JobSucceeded)
 	}
@@ -1109,14 +1112,14 @@ func requireAdmissionRestoredAfterResume(t *testing.T, scheduler *jobs.Backgroun
 func TestBackgroundScheduler_ResumeClaimsWithoutWaitingAPollInterval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acq := &startedAcquirer{started: make(chan struct{}, 1), release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, 1, clock.Now, withTestPollInterval(10*time.Second))
+		scheduler := newTestScheduler(t, acq, withTestPollInterval(10*time.Second))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		defer close(acq.release)
 
 		scheduler.Pause()
 		user := ids.NewUserId(ids.Real())
-		if err := scheduler.Schedule(t.Context(), user, ids.NewTrackId()); !errors.Is(err, core.ErrAcquisitionPaused) {
-			t.Fatalf("schedule while paused = %v, want ErrAcquisitionPaused", err)
+		if outcome, err := scheduler.Schedule(t.Context(), user, ids.NewTrackId()); err != nil || outcome != core.SchedulePaused {
+			t.Fatalf("schedule while paused = %v, %v, want SchedulePaused", outcome, err)
 		}
 		time.Sleep(50 * time.Millisecond)
 		select {
@@ -1126,8 +1129,8 @@ func TestBackgroundScheduler_ResumeClaimsWithoutWaitingAPollInterval(t *testing.
 		}
 
 		scheduler.Resume()
-		if err := scheduler.Schedule(t.Context(), user, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule after Resume = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), user, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule after Resume = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		select {
 		case <-acq.started:
@@ -1141,20 +1144,20 @@ func TestBackgroundScheduler_PauseLeavesInflightRunning(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestPollInterval(10*time.Millisecond))
+		scheduler := newTestScheduler(t, svc, withTestPollInterval(10*time.Millisecond))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		user := ids.NewUserId(ids.Real())
 		running := ids.NewTrackId()
-		if err := scheduler.Schedule(t.Context(), user, running); err != nil {
-			t.Fatalf("schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), user, running); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		<-ledger.started
 
 		scheduler.Pause()
 		queued := ids.NewTrackId()
-		if err := scheduler.Schedule(t.Context(), user, queued); !errors.Is(err, core.ErrAcquisitionPaused) {
-			t.Fatalf("schedule while paused = %v, want ErrAcquisitionPaused", err)
+		if outcome, err := scheduler.Schedule(t.Context(), user, queued); err != nil || outcome != core.SchedulePaused {
+			t.Fatalf("schedule while paused = %v, %v, want SchedulePaused", outcome, err)
 		}
 
 		close(ledger.release)
@@ -1165,8 +1168,8 @@ func TestBackgroundScheduler_PauseLeavesInflightRunning(t *testing.T) {
 		}
 
 		scheduler.Resume()
-		if err := scheduler.Schedule(t.Context(), user, queued); err != nil {
-			t.Fatalf("schedule after Resume = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), user, queued); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule after Resume = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		settled := awaitSettledJob(t, scheduler, queued.String())
 		if settled.State != core.JobSucceeded {
@@ -1182,10 +1185,10 @@ func TestSchedulerJobReporter_AStageIsRecordedOnTheJobWhenNoEventIsPublished(t *
 		ledger := memory.NewLedger()
 		track := newPendingTrack(t, userId, ledger)
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), memory.NewAudioStore())
-		s := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(events.NoopPublisher()))
+		s := newTestScheduler(t, svc, withTestSchedulerEvents(events.NoopPublisher()))
 		defer s.Shutdown(timingtest.CleanupContext(t))
-		if err := s.Schedule(t.Context(), userId, track.ID); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := s.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 
 		recent := awaitRecent(t, s)
@@ -1224,13 +1227,13 @@ func replaceThroughTheScheduler(t *testing.T, pub *downloadtest.RecordingPublish
 		track := readyBlindingLights(ids.NewUserId(ids.Real()), originalRef)
 		ledger, store := memory.NewLedger(track), storeHolding(t, originalRef)
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store, publishingTo(pub))
-		scheduler := newTestScheduler(t, svc, 1, clock.Now,
+		scheduler := newTestScheduler(t, svc,
 			withTestPollInterval(5*time.Millisecond), withTestSchedulerEvents(pub))
 
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.ScheduleReplace(t.Context(), track.UserId, track.ID); err != nil {
-			t.Fatalf("ScheduleReplace: %v", err)
+		if outcome, err := scheduler.ScheduleReplace(t.Context(), track.UserId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("ScheduleReplace: %v, %v", outcome, err)
 		}
 
 		awaitRecent(t, scheduler)
@@ -1273,7 +1276,7 @@ func TestBackgroundScheduler_PrincipalDefault_AdmitsOneUserUpToGlobalDepth(t *te
 	synctest.Test(t, func(t *testing.T) {
 		const concurrency = 2
 		acq := &blockingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, concurrency, clock.Now)
+		scheduler := newTestScheduler(t, acq, withTestWorkers(concurrency))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		defer func() {
 			close(acq.release)
@@ -1283,8 +1286,8 @@ func TestBackgroundScheduler_PrincipalDefault_AdmitsOneUserUpToGlobalDepth(t *te
 		userId := ids.NewUserId(ids.Real())
 		const burst = concurrency*4 + 5
 		for i := 0; i < burst; i++ {
-			if err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-				t.Fatalf("schedule %d of %d for one user = %v, want nil (the queue is unbounded)", i+1, burst, err)
+			if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+				t.Fatalf("schedule %d of %d for one user = %v, %v, want ScheduleAccepted (the queue is unbounded)", i+1, burst, outcome, err)
 			}
 		}
 	})
@@ -1336,19 +1339,19 @@ func TestBackgroundScheduler_ShutdownCancellation_LeavesTheQueuedJobUnclaimed(t 
 		pub := downloadtest.NewRecordingPublisher()
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
 		queue := newMemJobQueue(make(chan struct{}, 1))
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestQueue(queue), withTestDrainBudget(10*time.Millisecond))
+		scheduler := newTestScheduler(t, svc, withTestQueue(queue), withTestDrainBudget(10*time.Millisecond))
 		t.Cleanup(func() {
 			close(ledger.release)
 			scheduler.Shutdown(timingtest.CleanupContext(t))
 		})
 
-		if err := scheduler.Schedule(t.Context(), userId, running.ID); err != nil {
-			t.Fatalf("first Schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, running.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("first Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		<-ledger.holding
 
-		if err := scheduler.Schedule(t.Context(), userId, queued.ID); err != nil {
-			t.Fatalf("second Schedule = %v, want nil (admitted, waiting for a slot)", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, queued.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("second Schedule = %v, %v, want ScheduleAccepted (admitted, waiting for a slot)", outcome, err)
 		}
 
 		shutdownCtx, shutdownCancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
@@ -1383,14 +1386,14 @@ func TestBackgroundScheduler_ScheduleDuringShutdown_Refuses(t *testing.T) {
 		ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
 		pub := downloadtest.NewRecordingPublisher()
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestDrainBudget(time.Hour))
+		scheduler := newTestScheduler(t, svc, withTestDrainBudget(time.Hour))
 		t.Cleanup(func() {
 			close(ledger.release)
 			scheduler.Shutdown(timingtest.CleanupContext(t))
 		})
 
-		if err := scheduler.Schedule(t.Context(), userId, running.ID); err != nil {
-			t.Fatalf("first Schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, running.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("first Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		<-ledger.holding
 
@@ -1403,8 +1406,8 @@ func TestBackgroundScheduler_ScheduleDuringShutdown_Refuses(t *testing.T) {
 		}()
 		synctest.Wait()
 
-		if err := scheduler.Schedule(t.Context(), userId, queued.ID); !errors.Is(err, core.ErrSchedulerShutdown) {
-			t.Errorf("Schedule once admission is closed = %v, want ErrSchedulerShutdown", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, queued.ID); err != nil || outcome != core.ScheduleShuttingDown {
+			t.Errorf("Schedule once admission is closed = %v, %v, want ScheduleShuttingDown", outcome, err)
 		}
 
 		<-shutdownDone
@@ -1423,16 +1426,16 @@ func TestBackgroundScheduler_InflightDedupIsNotARefusal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now)
+		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
 
-		if err := scheduler.Schedule(t.Context(), userId, trackId); err != nil {
-			t.Fatalf("first Schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("first Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		<-ledger.started
-		if err := scheduler.Schedule(t.Context(), userId, trackId); err != nil {
-			t.Errorf("duplicate Schedule while in flight = %v, want nil (a job is already running)", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Errorf("duplicate Schedule while in flight = %v, %v, want ScheduleAccepted (a job is already running)", outcome, err)
 		}
 		close(ledger.release)
 		awaitIdle(t, scheduler, time.Sleep)
@@ -1441,11 +1444,11 @@ func TestBackgroundScheduler_InflightDedupIsNotARefusal(t *testing.T) {
 
 func TestBackgroundScheduler_AfterShutdownRefuses(t *testing.T) {
 	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now)
+	scheduler := newTestScheduler(t, svc)
 	scheduler.Shutdown(timingtest.CleanupContext(t))
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); !errors.Is(err, core.ErrSchedulerShutdown) {
-		t.Errorf("Schedule after shutdown = %v, want ErrSchedulerShutdown", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleShuttingDown {
+		t.Errorf("Schedule after shutdown = %v, %v, want ScheduleShuttingDown", outcome, err)
 	}
 }
 
@@ -1459,20 +1462,17 @@ func (a outcomeAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) er
 
 func (outcomeAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
 
-func finishJobs(t *testing.T, advance func(time.Duration), s *jobs.BackgroundAcquisitionScheduler, count int) {
+func finishOneJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, sleep func(time.Duration)) {
 	t.Helper()
-	userId := ids.NewUserId(ids.Real())
-	for range count {
-		if err := s.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
-		}
-		awaitIdle(t, s, advance)
+	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
+	awaitIdle(t, s, sleep)
 }
 
 func newOutcomeScheduler(t *testing.T, err error) *jobs.BackgroundAcquisitionScheduler {
 	t.Helper()
-	s := newTestScheduler(t, outcomeAcquirer{err: err}, 1, clock.Now)
+	s := newTestScheduler(t, outcomeAcquirer{err: err})
 	t.Cleanup(func() { s.Shutdown(timingtest.CleanupContext(t)) })
 	return s
 }
@@ -1480,9 +1480,11 @@ func newOutcomeScheduler(t *testing.T, err error) *jobs.BackgroundAcquisitionSch
 func TestAcquisitionStatus_Counts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		succeeding := newOutcomeScheduler(t, nil)
-		finishJobs(t, time.Sleep, succeeding, 5)
+		for range 5 {
+			finishOneJob(t, succeeding, time.Sleep)
+		}
 		failing := newOutcomeScheduler(t, errors.New("yt-dlp exited 1"))
-		finishJobs(t, time.Sleep, failing, 1)
+		finishOneJob(t, failing, time.Sleep)
 
 		if got := succeeding.Status(t.Context()); got.Succeeded != 5 || got.Failed != 0 || len(got.Recent) != 5 {
 			t.Errorf("succeeding scheduler status = succeeded %d, failed %d, recent %d, want 5, 0, 5", got.Succeeded, got.Failed, len(got.Recent))
@@ -1500,7 +1502,9 @@ func TestAcquisitionStatus_Counts(t *testing.T) {
 func TestAcquisitionStatus_RecentBounded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newOutcomeScheduler(t, errors.New("boom"))
-		finishJobs(t, time.Sleep, s, jobs.RecentJobCap+10)
+		for range jobs.RecentJobCap + 10 {
+			finishOneJob(t, s, time.Sleep)
+		}
 
 		if got := len(s.Status(t.Context()).Recent); got != jobs.RecentJobCap {
 			t.Errorf("recent = %d, want capped at %d", got, jobs.RecentJobCap)
@@ -1511,7 +1515,7 @@ func TestAcquisitionStatus_RecentBounded(t *testing.T) {
 func TestAcquisitionStatus_SnapshotIsACopy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newOutcomeScheduler(t, errors.New("boom"))
-		finishJobs(t, time.Sleep, s, 1)
+		finishOneJob(t, s, time.Sleep)
 		snap := s.Status(t.Context())
 		reason := snap.Recent[0].Reason
 		snap.Recent[0].Reason = "mutated"
@@ -1562,12 +1566,12 @@ func TestBackgroundScheduler_RecordsOutcome_OnJobCompletion(t *testing.T) {
 func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
@@ -1591,11 +1595,11 @@ func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 	ledger.Seed(track)
 	leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}
 	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-	if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
@@ -1617,12 +1621,12 @@ func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	svc := newTestAcquirer(&panicLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
@@ -1641,18 +1645,18 @@ func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 func recordsTheQueuedJobsOwnOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-	scheduler := newTestScheduler(t, acq, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, acq, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	userId := ids.NewUserId(ids.Real())
 	running := ids.NewTrackId()
-	if err := scheduler.Schedule(t.Context(), userId, running); err != nil {
-		t.Fatalf("first schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, running); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("first schedule: %v, %v", outcome, err)
 	}
 	<-acq.started
 	queued := ids.NewTrackId()
 
-	if err := scheduler.Schedule(t.Context(), userId, queued); err != nil {
-		t.Fatalf("second schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, queued); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("second schedule: %v, %v", outcome, err)
 	}
 
 	if got := len(recorder.Calls()); got != 0 {
@@ -1700,12 +1704,12 @@ func anErroringRecorderLeavesTheJobSucceeded(t *testing.T, sleep func(time.Durat
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("outcome store unavailable"))
 	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 	awaitOutcome(t, recorder.Calls())
 	awaitIdle(t, scheduler, sleep)
@@ -1721,20 +1725,20 @@ func aHangingRecorderDoesNotDelayTheNextJob(t *testing.T, sleep func(time.Durati
 	hang := jobs.OutcomeRecordTimeout * 3
 	recorder.HangFor(hang, timingtest.After)
 	acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-	scheduler := newTestScheduler(t, acq, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, acq, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	userId := ids.NewUserId(ids.Real())
 
-	if err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-		t.Fatalf("first schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("first schedule: %v, %v", outcome, err)
 	}
 	<-acq.started
 	close(acq.release)
 	awaitIdle(t, scheduler, sleep)
 
 	start := clock.Now()
-	if err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-		t.Fatalf("second schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("second schedule: %v, %v", outcome, err)
 	}
 	awaitIdle(t, scheduler, sleep)
 	if elapsed := clock.Now().Sub(start); elapsed > 500*time.Millisecond {
@@ -1761,11 +1765,11 @@ func TestBackgroundScheduler_RecordOutcome_GivesTheRecorderAWorkingMargin(t *tes
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
@@ -1783,7 +1787,7 @@ func TestBackgroundScheduler_RecordOutcome_GivesTheRecorderAWorkingMargin(t *tes
 
 func startVerifiedScheduler(t *testing.T, v core.Verification) {
 	t.Helper()
-	scheduler := newTestScheduler(t, outcomeAcquirer{}, 1, clock.Now, withTestToolsPresent(v))
+	scheduler := newTestScheduler(t, outcomeAcquirer{}, withTestToolsPresent(v))
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 }
 
@@ -1840,11 +1844,11 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 			recorder := memory.NewOutcomeRepo(clock.Now)
 			recorder.FailWith(errors.New("outcome store unavailable"))
 			svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-			scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+			scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 			defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-			if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-				t.Fatalf("schedule: %v", err)
+			if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+				t.Fatalf("schedule: %v, %v", outcome, err)
 			}
 			assertExactlyOneOutcome(t, recorder.Calls())
 			awaitIdle(t, scheduler, time.Sleep)
@@ -1861,11 +1865,11 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
 			recorder := memory.NewOutcomeRepo(clock.Now)
 			svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-			scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+			scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 			defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-			if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-				t.Fatalf("schedule: %v", err)
+			if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+				t.Fatalf("schedule: %v, %v", outcome, err)
 			}
 			assertExactlyOneOutcome(t, recorder.Calls())
 			awaitIdle(t, scheduler, time.Sleep)
@@ -1887,9 +1891,9 @@ func TestBackgroundScheduler_ShutdownMidRun_RecordsTheOutcomeOnALiveContext(t *t
 		source := downloadtest.NewBlockingSource()
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
-		if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-			t.Fatalf("schedule: %v", err)
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
+		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		<-source.Searching
 
@@ -1924,7 +1928,7 @@ func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T, sleep func(time.Dur
 	ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
 	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 	recorder := memory.NewOutcomeRepo(clock.Now)
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
+	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
 	var released sync.Once
 	release := func() {
 		released.Do(func() { close(ledger.release) })
@@ -1938,12 +1942,12 @@ func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T, sleep func(time.Dur
 	}
 	t.Cleanup(release)
 
-	if err := scheduler.Schedule(t.Context(), userId, running.ID); err != nil {
-		t.Fatalf("first schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, running.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("first schedule: %v, %v", outcome, err)
 	}
 	<-ledger.holding
-	if err := scheduler.Schedule(t.Context(), userId, queued.ID); err != nil {
-		t.Fatalf("second schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, queued.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("second schedule: %v, %v", outcome, err)
 	}
 	shutdownCtx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
@@ -1977,11 +1981,11 @@ func TestBackgroundScheduler_Shutdown_WaitsForTheInFlightOutcomeWrite(t *testing
 		hang := 300 * time.Millisecond
 		recorder.HangFor(hang, timingtest.After)
 		svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 
 		start := clock.Now()
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		awaitIdle(t, scheduler, time.Sleep)
 
@@ -1999,11 +2003,11 @@ func TestBackgroundScheduler_RecordedOutcome_MatchesWhatTheJobLogShows(t *testin
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, acq, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		trackId := ids.NewTrackId()
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		<-acq.started
 		time.Sleep(30 * time.Millisecond)
@@ -2037,11 +2041,11 @@ func TestBackgroundScheduler_RecordedFailureReason_KeepsTheCookiePathOut(t *test
 		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking), memory.NewAudioStore())
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		outcome := assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
@@ -2063,11 +2067,11 @@ func logsOneWarnWithoutTheCookiePath(t *testing.T, sleep func(time.Duration)) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("pg write: --cookies " + cookieJarPath + ": permission denied"))
-	scheduler := newTestScheduler(t, &stubAcquirer{}, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, &stubAcquirer{}, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 	assertExactlyOneOutcome(t, recorder.Calls())
 	awaitIdle(t, scheduler, sleep)
@@ -2090,7 +2094,7 @@ func logsOneWarnWithoutTheCookiePath(t *testing.T, sleep func(time.Duration)) {
 		t.Fatalf("acquisition.outcome_record_failed lines = %d, want exactly 1:\n%s", len(warnLines), logs.String())
 	}
 	if !strings.Contains(warnLines[0], `"level":"WARN"`) {
-		t.Errorf("outcome write failure logged as %s, want level WARN", warnLines[0])
+		t.Errorf("outcome write error logged as %s, want level WARN", warnLines[0])
 	}
 	if strings.Contains(logs.String(), cookieJarPath) {
 		t.Errorf("log names the cookie file %q from the Record error:\n%s", cookieJarPath, logs.String())
@@ -2100,11 +2104,11 @@ func logsOneWarnWithoutTheCookiePath(t *testing.T, sleep func(time.Duration)) {
 func TestBackgroundScheduler_RecordOutcome_BoundsTheWriteToTwoSeconds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		scheduler := newTestScheduler(t, &stubAcquirer{}, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, &stubAcquirer{}, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
@@ -2123,12 +2127,12 @@ func TestBackgroundScheduler_RecordOutcome_BoundsTheWriteToTwoSeconds(t *testing
 func TestBackgroundScheduler_ReplaceJob_RecordsItsOutcome(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		scheduler := newTestScheduler(t, &stubAcquirer{}, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, &stubAcquirer{}, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		trackId := ids.NewTrackId()
 
-		if err := scheduler.ScheduleReplace(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil {
-			t.Fatalf("schedule replace: %v", err)
+		if outcome, err := scheduler.ScheduleReplace(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule replace: %v, %v", outcome, err)
 		}
 		outcome := assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
@@ -2142,17 +2146,17 @@ func TestBackgroundScheduler_DedupedSchedule_ReplaysAndRecordsBothOutcomes(t *te
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, 2, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, acq, withTestWorkers(2), withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		userId := ids.NewUserId(ids.Real())
 		trackId := ids.NewTrackId()
-		if err := scheduler.Schedule(t.Context(), userId, trackId); err != nil {
-			t.Fatalf("first schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("first schedule: %v, %v", outcome, err)
 		}
 		<-acq.started
 
-		if err := scheduler.Schedule(t.Context(), userId, trackId); err != nil {
-			t.Fatalf("duplicate schedule = %v, want nil (already in flight)", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("duplicate schedule = %v, %v, want ScheduleAccepted (already in flight)", outcome, err)
 		}
 		close(acq.release)
 
@@ -2170,11 +2174,11 @@ func TestBackgroundScheduler_DedupedSchedule_ReplaysAndRecordsBothOutcomes(t *te
 
 func TestBackgroundScheduler_WithoutAnOutcomeRecorder_LeavesTheJobUntouched(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		scheduler := newTestScheduler(t, &stubAcquirer{}, 1, clock.Now)
+		scheduler := newTestScheduler(t, &stubAcquirer{})
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 		awaitIdle(t, scheduler, time.Sleep)
 
@@ -2221,7 +2225,7 @@ func TestBackgroundScheduler_HeartbeatFailuresOutlastingTheLease_CancelsTheJob(t
 	acq := &ctxCapturingAcquirer{started: make(chan struct{}), release: make(chan struct{})}
 	wake := make(chan struct{}, 1)
 	queue := &flakyHeartbeatQueue{memJobQueue: newMemJobQueue(wake), heartbeatErr: errors.New("db blip")}
-	scheduler := newTestScheduler(t, acq, 1, clock.Now,
+	scheduler := newTestScheduler(t, acq,
 		withTestQueue(queue),
 		withTestHeartbeatInterval(5*time.Millisecond),
 		withTestLeaseDuration(20*time.Millisecond))
@@ -2231,8 +2235,8 @@ func TestBackgroundScheduler_HeartbeatFailuresOutlastingTheLease_CancelsTheJob(t
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 	<-acq.started
 
@@ -2244,7 +2248,7 @@ func TestBackgroundScheduler_HeartbeatFailuresOutlastingTheLease_CancelsTheJob(t
 	select {
 	case <-jobCtx.Done():
 	case <-timingtest.After(2 * time.Second):
-		t.Fatal("job context was never cancelled once heartbeat failures outlasted the lease duration")
+		t.Fatal("job context was never cancelled once heartbeat errors outlasted the lease duration")
 	}
 }
 
@@ -2266,7 +2270,7 @@ func TestBackgroundScheduler_TheHeartbeatBeatsOnTheInjectedTicker(t *testing.T) 
 	queue := &beatingQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), beats: make(chan struct{}, 1)}
 	manual := clocktest.NewManual(time.Unix(0, 0))
 	useManualTicker := schedulerPortsOption(func(p *jobs.SchedulerPorts) { p.Ticker = manual.Ticker() })
-	scheduler := newTestScheduler(t, acq, 1, clock.Now,
+	scheduler := newTestScheduler(t, acq,
 		withTestQueue(queue),
 		useManualTicker,
 		withTestHeartbeatInterval(time.Hour))
@@ -2276,8 +2280,8 @@ func TestBackgroundScheduler_TheHeartbeatBeatsOnTheInjectedTicker(t *testing.T) 
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 	<-acq.started
 
@@ -2293,7 +2297,7 @@ func TestBackgroundScheduler_TheHeartbeatBeatsOnTheInjectedTicker(t *testing.T) 
 func TestAcquisitionStatus_ReportsVerifySkipsAndFingerprintVerification(t *testing.T) {
 	skips := &jobs.VerifySkipCounter{}
 	fingerprinted := false
-	s := newTestScheduler(t, outcomeAcquirer{}, 1, clock.Now, withTestVerification(skips.Count, func() bool { return fingerprinted }))
+	s := newTestScheduler(t, outcomeAcquirer{}, withTestVerification(skips.Count, func() bool { return fingerprinted }))
 	t.Cleanup(func() { s.Shutdown(timingtest.CleanupContext(t)) })
 
 	before := s.Status(t.Context())
@@ -2311,8 +2315,8 @@ func TestAcquisitionStatus_ReportsVerifySkipsAndFingerprintVerification(t *testi
 }
 
 type releaseRecord struct {
-	fence core.ClaimNumber
-	delay time.Duration
+	claimNumber core.ClaimNumber
+	delay       time.Duration
 }
 
 type releaseRecordingQueue struct {
@@ -2320,9 +2324,9 @@ type releaseRecordingQueue struct {
 	releases chan releaseRecord
 }
 
-func (q *releaseRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
-	q.releases <- releaseRecord{fence: fence, delay: delay}
-	return errtest.Surface(q.memJobQueue.Release(ctx, trackID, fence, delay))
+func (q *releaseRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+	q.releases <- releaseRecord{claimNumber: claimNumber, delay: delay}
+	return errtest.Surface(q.memJobQueue.Release(ctx, trackID, claimNumber, delay))
 }
 
 func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsTheTrackPending(t *testing.T) {
@@ -2335,13 +2339,13 @@ func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsT
 	wake := make(chan struct{}, 1)
 	queue := &releaseRecordingQueue{memJobQueue: newMemJobQueue(wake), releases: make(chan releaseRecord, 1)}
 	queue.RememberUser(track.ID, userId)
-	scheduler := newTestScheduler(t, svc, 1, clock.Now,
+	scheduler := newTestScheduler(t, svc,
 		withTestQueue(queue), withTestPollInterval(5*time.Millisecond))
 
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
 	var released releaseRecord
@@ -2350,8 +2354,8 @@ func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsT
 	case <-timingtest.After(5 * time.Second):
 		t.Fatal("job was never released for retry")
 	}
-	if released.fence != 1 {
-		t.Errorf("released fence = %d, want 1", released.fence)
+	if released.claimNumber != 1 {
+		t.Errorf("released claim number = %d, want 1", released.claimNumber)
 	}
 	if released.delay != 30*time.Second {
 		t.Errorf("released delay = %v, want %v", released.delay, 30*time.Second)
@@ -2369,18 +2373,18 @@ func TestBackgroundScheduler_PauseRefusesAdmissionUntilResume(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acq := &startedAcquirer{started: make(chan struct{}, 2), release: make(chan struct{})}
 		close(acq.release)
-		scheduler := newTestScheduler(t, acq, 1, clock.Now, withTestPollInterval(10*time.Millisecond))
+		scheduler := newTestScheduler(t, acq, withTestPollInterval(10*time.Millisecond))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		user := ids.NewUserId(ids.Real())
 		scheduler.Pause()
 
 		refused := ids.NewTrackId()
-		if err := scheduler.Schedule(t.Context(), user, refused); !errors.Is(err, core.ErrAcquisitionPaused) {
-			t.Fatalf("schedule while paused = %v, want ErrAcquisitionPaused", err)
+		if outcome, err := scheduler.Schedule(t.Context(), user, refused); err != nil || outcome != core.SchedulePaused {
+			t.Fatalf("schedule while paused = %v, %v, want SchedulePaused", outcome, err)
 		}
-		if err := scheduler.ScheduleReplace(t.Context(), user, ids.NewTrackId()); !errors.Is(err, core.ErrAcquisitionPaused) {
-			t.Fatalf("replace while paused = %v, want ErrAcquisitionPaused", err)
+		if outcome, err := scheduler.ScheduleReplace(t.Context(), user, ids.NewTrackId()); err != nil || outcome != core.SchedulePaused {
+			t.Fatalf("replace while paused = %v, %v, want SchedulePaused", outcome, err)
 		}
 		if _, queued := settledJob(t, scheduler, refused.String()); queued {
 			t.Fatal("refused job settled, want it never enqueued")
@@ -2388,8 +2392,8 @@ func TestBackgroundScheduler_PauseRefusesAdmissionUntilResume(t *testing.T) {
 
 		scheduler.Resume()
 		accepted := ids.NewTrackId()
-		if err := scheduler.Schedule(t.Context(), user, accepted); err != nil {
-			t.Fatalf("schedule after Resume = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), user, accepted); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule after Resume = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		if settled := awaitSettledJob(t, scheduler, accepted.String()); settled.State != core.JobSucceeded {
 			t.Errorf("post-resume job state = %q, want %q", settled.State, core.JobSucceeded)
@@ -2427,13 +2431,13 @@ func (gatedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
 func TestSchedulerStatus_QueueDepthIsThePendingBacklogNotInFlight(t *testing.T) {
 	queue := backlogQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), pending: 5, oldestAge: 90 * time.Second}
 	acq := gatedAcquirer{running: make(chan struct{}, 2), release: make(chan struct{})}
-	s := newTestScheduler(t, acq, 2, clock.Now, withTestQueue(queue), withTestPollInterval(time.Millisecond))
+	s := newTestScheduler(t, acq, withTestWorkers(2), withTestQueue(queue), withTestPollInterval(time.Millisecond))
 	t.Cleanup(func() { s.Shutdown(timingtest.CleanupContext(t)) })
 	t.Cleanup(func() { close(acq.release) })
 	userId := ids.NewUserId(ids.Real())
 	for range 2 {
-		if err := s.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := s.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 	}
 	for range 2 {
@@ -2459,7 +2463,7 @@ func (failingDepthQueue) PendingDepth(context.Context) (int, time.Duration, erro
 }
 
 func TestSchedulerStatus_QueueDepthKnownFalseWhenDepthReadFails(t *testing.T) {
-	s := newTestScheduler(t, nil, 2, clock.Now, withTestQueue(failingDepthQueue{newMemJobQueue(nil)}))
+	s := newTestScheduler(t, nil, withTestWorkers(2), withTestQueue(failingDepthQueue{newMemJobQueue(nil)}))
 	t.Cleanup(func() { s.Shutdown(timingtest.CleanupContext(t)) })
 
 	if got := s.Status(t.Context()); got.QueueDepthKnown {
@@ -2469,7 +2473,7 @@ func TestSchedulerStatus_QueueDepthKnownFalseWhenDepthReadFails(t *testing.T) {
 
 func TestSchedulerStatus_QueueDepthKnownTrueWhenDepthReadSucceeds(t *testing.T) {
 	queue := backlogQueue{memJobQueue: newMemJobQueue(nil)}
-	s := newTestScheduler(t, nil, 2, clock.Now, withTestQueue(queue))
+	s := newTestScheduler(t, nil, withTestWorkers(2), withTestQueue(queue))
 	t.Cleanup(func() { s.Shutdown(timingtest.CleanupContext(t)) })
 
 	if got := s.Status(t.Context()); !got.QueueDepthKnown {
@@ -2521,7 +2525,7 @@ func (brokenBatchQueue) EnqueueAll(context.Context, []ids.TrackId, core.JobKind)
 func startedBatchScheduler(t *testing.T, opts ...any) *jobs.BackgroundAcquisitionScheduler {
 	t.Helper()
 	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
-	return newTestScheduler(t, svc, 1, clock.Now, opts...)
+	return newTestScheduler(t, svc, opts...)
 }
 
 func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFlight(t *testing.T) {
@@ -2531,16 +2535,79 @@ func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFli
 		scheduler := startedBatchScheduler(t, withTestQueue(queue), withTestPollInterval(5*time.Millisecond))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		refused, err := scheduler.ScheduleAll(t.Context(), []core.UnqueuedTrack{accepted, inFlight})
+		batch, err := scheduler.ScheduleAll(t.Context(), []core.UnqueuedTrack{accepted, inFlight})
 
-		if err != nil || len(refused) != 1 || !errors.Is(refused[inFlight.TrackID], core.ErrTrackJobInFlight) {
-			t.Errorf("ScheduleAll = %v, %v, want only %s refused as in flight", refused, err, inFlight.TrackID)
+		if err != nil || batch.Outcome != core.ScheduleAccepted || len(batch.Failed) != 0 || len(batch.Refused) != 1 || batch.Refused[inFlight.TrackID] != core.ScheduleJobInFlight {
+			t.Errorf("ScheduleAll = %+v, %v, want only %s refused as in flight", batch, err, inFlight.TrackID)
 		}
 		if got := scheduler.Status(t.Context()).Pending; got != 1 {
 			t.Errorf("pending = %d, want the one accepted track", got)
 		}
 		close(queue.gate)
 		awaitIdle(t, scheduler, time.Sleep)
+	})
+}
+
+func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesNothingPending(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := memory.NewQueue(make(chan struct{}, 1), clock.Now)
+		scheduler := startedBatchScheduler(t, withTestQueue(queue))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+		for kind, schedule := range map[core.JobKind]func(context.Context, ids.UserId, ids.TrackId) (core.ScheduleOutcome, error){
+			core.JobKindAcquire: scheduler.Schedule,
+			core.JobKindReplace: scheduler.ScheduleReplace,
+			core.JobKindUpgrade: scheduler.ScheduleUpgrade,
+		} {
+			gone := unqueuedTrack()
+			queue.DeleteTrack(gone.TrackID)
+
+			if outcome, err := schedule(t.Context(), gone.UserID, gone.TrackID); err != nil || outcome != core.ScheduleTrackMissing {
+				t.Errorf("%s of a deleted track = %v, %v, want ScheduleTrackMissing", kind, outcome, err)
+			}
+		}
+		if got := scheduler.Status(t.Context()); got.Pending != 0 || got.Rejected != 0 {
+			t.Errorf("status = %d pending, %d rejected, want 0 and 0: nobody was refused", got.Pending, got.Rejected)
+		}
+	})
+}
+
+func TestBackgroundScheduler_ScheduleAll_NamesTheDeletedTrackAndSchedulesTheRest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gone, kept := unqueuedTrack(), unqueuedTrack()
+		queue := memory.NewQueue(make(chan struct{}, 1), clock.Now)
+		queue.DeleteTrack(gone.TrackID)
+		scheduler := startedBatchScheduler(t, withTestQueue(queue))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+
+		batch, err := scheduler.ScheduleAll(t.Context(), []core.UnqueuedTrack{gone, kept})
+
+		if err != nil || len(batch.Failed) != 0 || len(batch.Refused) != 1 || batch.Refused[gone.TrackID] != core.ScheduleTrackMissing {
+			t.Errorf("ScheduleAll = %+v, %v, want only %s named, as missing", batch, err, gone.TrackID)
+		}
+		awaitIdle(t, scheduler, time.Sleep)
+	})
+}
+
+type queueLosingOneTrack struct {
+	*memJobQueue
+	lost ids.TrackId
+}
+
+func (q queueLosingOneTrack) EnqueueAll(context.Context, []ids.TrackId, core.JobKind) (map[ids.TrackId]error, error) {
+	return map[ids.TrackId]error{q.lost: errBatchDown}, nil
+}
+
+func TestBackgroundScheduler_ScheduleAll_NamesTheTrackWhoseOwnEnqueueFailedWithItsCause(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		accepted, lost := unqueuedTrack(), unqueuedTrack()
+		scheduler := startedBatchScheduler(t, withTestQueue(queueLosingOneTrack{newMemJobQueue(make(chan struct{}, 1)), lost.TrackID}))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+
+		batch, err := scheduler.ScheduleAll(t.Context(), []core.UnqueuedTrack{accepted, lost})
+
+		if err != nil || len(batch.Refused) != 0 || len(batch.Failed) != 1 || !errors.Is(batch.Failed[lost.TrackID], errBatchDown) {
+			t.Errorf("ScheduleAll = %+v, %v, want only %s failed with the queue's error", batch, err, lost.TrackID)
+		}
 	})
 }
 
@@ -2566,12 +2633,12 @@ func TestBackgroundScheduler_ScheduleAll_IsRefusedWhilePausedAndAfterShutdown(t 
 		batch := []core.UnqueuedTrack{unqueuedTrack()}
 
 		scheduler.Pause()
-		if _, err := scheduler.ScheduleAll(t.Context(), batch); !errors.Is(err, core.ErrAcquisitionPaused) {
-			t.Errorf("ScheduleAll while paused = %v, want ErrAcquisitionPaused", err)
+		if batch, err := scheduler.ScheduleAll(t.Context(), batch); err != nil || batch.Outcome != core.SchedulePaused {
+			t.Errorf("ScheduleAll while paused = %v, %v, want SchedulePaused", batch.Outcome, err)
 		}
 		scheduler.Shutdown(timingtest.CleanupContext(t))
-		if _, err := scheduler.ScheduleAll(t.Context(), batch); !errors.Is(err, core.ErrSchedulerShutdown) {
-			t.Errorf("ScheduleAll after shutdown = %v, want ErrSchedulerShutdown", err)
+		if batch, err := scheduler.ScheduleAll(t.Context(), batch); err != nil || batch.Outcome != core.ScheduleShuttingDown {
+			t.Errorf("ScheduleAll after shutdown = %v, %v, want ScheduleShuttingDown", batch.Outcome, err)
 		}
 	})
 }
@@ -2581,7 +2648,7 @@ func TestBackgroundScheduler_Schedule_RejectedSecondRequestKeepsTheQueuedJobsCor
 		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
 		queue := &conflictingQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), gate: make(chan struct{})}
-		scheduler := newTestScheduler(t, svc, 1, clock.Now,
+		scheduler := newTestScheduler(t, svc,
 			withTestQueue(queue), withTestPollInterval(5*time.Millisecond))
 
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -2590,11 +2657,11 @@ func TestBackgroundScheduler_Schedule_RejectedSecondRequestKeepsTheQueuedJobsCor
 		trackId := ids.NewTrackId()
 		first := logging.ContextWithCorrelationID(t.Context(), "corr-first")
 		second := logging.ContextWithCorrelationID(t.Context(), "corr-second")
-		if err := scheduler.Schedule(first, userId, trackId); err != nil {
-			t.Fatalf("first schedule: %v", err)
+		if outcome, err := scheduler.Schedule(first, userId, trackId); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("first schedule: %v, %v", outcome, err)
 		}
-		if err := scheduler.Schedule(second, userId, trackId); !errors.Is(err, core.ErrTrackJobInFlight) {
-			t.Fatalf("second schedule = %v, want ErrTrackJobInFlight", err)
+		if outcome, err := scheduler.Schedule(second, userId, trackId); err != nil || outcome != core.ScheduleJobInFlight {
+			t.Fatalf("second schedule = %v, %v, want ScheduleJobInFlight", outcome, err)
 		}
 		close(queue.gate)
 		awaitIdle(t, scheduler, time.Sleep)
@@ -2615,15 +2682,15 @@ func TestBackgroundScheduler_Schedule_RunsTheJobWhenTheSchedulerClockIsAnHourAhe
 	synctest.Test(t, func(t *testing.T) {
 		acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
 		close(acq.release)
-		scheduler := newTestScheduler(t, acq, 1, func() time.Time { return clock.Now().Add(time.Hour) },
+		scheduler := newTestScheduler(t, acq, withTestNow(func() time.Time { return clock.Now().Add(time.Hour) }),
 			withTestQueue(newMemJobQueue(make(chan struct{}, 1))),
 			withTestPollInterval(time.Millisecond))
 
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		trackID := ids.NewTrackId()
 
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackID); err != nil {
-			t.Fatalf("Schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		time.Sleep(time.Second)
 
@@ -2686,7 +2753,7 @@ func TestBackgroundScheduler_StartedPausedNeverClaimsASeededJobUntilResume(t *te
 	queue := seededPendingQueue(t)
 	probe := newWakeProbe()
 	acq := &stubAcquirer{}
-	scheduler := newTestScheduler(t, acq, 1, clock.Now,
+	scheduler := newTestScheduler(t, acq,
 		withTestQueue(queue),
 		withTestPollInterval(time.Hour),
 		withTestNotifier(probe),
@@ -2723,7 +2790,7 @@ func TestBackgroundScheduler_AClaimedJobRecordsItsQueueWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Waited: 3 * time.Second}
 		queue := newScriptedClaimQueue(job)
-		scheduler := newTestScheduler(t, outcomeAcquirer{}, 1, clock.Now,
+		scheduler := newTestScheduler(t, outcomeAcquirer{},
 			withTestQueue(queue), withTestPollInterval(time.Millisecond))
 
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -2742,10 +2809,10 @@ func scheduledOutcome(t *testing.T, source ports.AudioSource) core.AcquisitionOu
 	track := pendingBlindingLightsOfKnownLength()
 	ledger := memory.NewLedger(track)
 	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
-	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
-	if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 	return assertExactlyOneOutcome(t, recorder.Calls())
 }
@@ -2805,7 +2872,7 @@ func (a *orderedAcquirer) ExecuteUpgrade(context.Context, core.AcquisitionJob) e
 func TestBackgroundScheduler_UpgradeJobsRunOnTheUpgradeLaneAfterEveryWaitingUserAdd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acq := &orderedAcquirer{releaseFirst: make(chan struct{}), firstStarted: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, 1, clock.Now,
+		scheduler := newTestScheduler(t, acq,
 			withTestPollInterval(5*time.Millisecond),
 			withTestUpgrades(acq, 1))
 
@@ -2818,15 +2885,15 @@ func TestBackgroundScheduler_UpgradeJobsRunOnTheUpgradeLaneAfterEveryWaitingUser
 		ctx := t.Context()
 		user := ids.NewUserId(ids.Real())
 
-		if err := scheduler.Schedule(ctx, user, ids.NewTrackId()); err != nil {
-			t.Fatalf("Schedule: %v", err)
+		if outcome, err := scheduler.Schedule(ctx, user, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("Schedule: %v, %v", outcome, err)
 		}
 		<-acq.firstStarted
-		if err := scheduler.Schedule(ctx, user, ids.NewTrackId()); err != nil {
-			t.Fatalf("Schedule: %v", err)
+		if outcome, err := scheduler.Schedule(ctx, user, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("Schedule: %v, %v", outcome, err)
 		}
-		if err := scheduler.ScheduleUpgrade(ctx, user, ids.NewTrackId()); err != nil {
-			t.Fatalf("ScheduleUpgrade: %v", err)
+		if outcome, err := scheduler.ScheduleUpgrade(ctx, user, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("ScheduleUpgrade: %v, %v", outcome, err)
 		}
 		synctest.Wait()
 		if ran := acq.entryPointsRun(); len(ran) != 0 {
@@ -2853,15 +2920,15 @@ func TestBackgroundScheduler_AKeptUpgradeIsRecordedAsKeptNotAsSuccessOrFailure(t
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		acq := &keptUpgrader{}
-		scheduler := newTestScheduler(t, acq, 1, clock.Now,
+		scheduler := newTestScheduler(t, acq,
 			withTestPollInterval(5*time.Millisecond),
 			withTestOutcomes(recorder),
 			withTestUpgrades(acq, 1))
 
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.ScheduleUpgrade(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-			t.Fatalf("ScheduleUpgrade: %v", err)
+		if outcome, err := scheduler.ScheduleUpgrade(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("ScheduleUpgrade: %v, %v", outcome, err)
 		}
 		awaitIdle(t, scheduler, time.Sleep)
 
@@ -2903,19 +2970,19 @@ func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverC
 		proceed:   make(chan struct{}),
 		commitErr: make(chan error, 1),
 	}
-	scheduler := newTestScheduler(t, acq, 2, clock.Now,
+	scheduler := newTestScheduler(t, acq, withTestWorkers(2),
 		withTestPollInterval(5*time.Millisecond),
 		withTestUpgrades(acq, 1))
 
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 	ctx := t.Context()
-	if err := scheduler.ScheduleUpgrade(ctx, userId, track.ID); err != nil {
-		t.Fatalf("ScheduleUpgrade: %v", err)
+	if outcome, err := scheduler.ScheduleUpgrade(ctx, userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("ScheduleUpgrade: %v, %v", outcome, err)
 	}
 	<-acq.started
 
-	if err := scheduler.ScheduleReplace(ctx, userId, track.ID); err != nil {
-		t.Fatalf("ScheduleReplace over a running upgrade: %v", err)
+	if outcome, err := scheduler.ScheduleReplace(ctx, userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("ScheduleReplace over a running upgrade: %v, %v", outcome, err)
 	}
 	close(acq.proceed)
 
@@ -3038,7 +3105,7 @@ func TestBackgroundScheduler_APanickedJobsRetryDelayIsSpreadByTheInjectedUnit(t 
 		t.Run(tc.name, func(t *testing.T) {
 			job := core.Job{Kind: core.JobKindAcquire, Run: 1, TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real())}
 			queue := newScriptedClaimQueue(job)
-			scheduler := newTestScheduler(t, panicsAfterClaim{jobRunner: &panickingAcquirer{}}, 1, clock.Now,
+			scheduler := newTestScheduler(t, panicsAfterClaim{jobRunner: &panickingAcquirer{}},
 				withTestQueue(queue),
 				withTestPollInterval(time.Millisecond),
 				withTestUpgrades(panickingUpgrader{}, 1),
@@ -3056,11 +3123,11 @@ func TestBackgroundScheduler_APanickedJobsRetryDelayIsSpreadByTheInjectedUnit(t 
 func TestBackgroundScheduler_ARetryableJobIsRetryingNotFailed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		scheduler := newTestScheduler(t, retryingAcquirer{}, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, retryingAcquirer{}, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 
 		synctest.Wait()
@@ -3083,7 +3150,7 @@ func TestBackgroundScheduler_ALeaseLostJobRecordsCancelled(t *testing.T) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	acq := &ctxCapturingAcquirer{started: make(chan struct{}), release: make(chan struct{})}
 	queue := &flakyHeartbeatQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), heartbeatErr: core.ErrLeaseLost}
-	scheduler := newTestScheduler(t, acq, 1, clock.Now,
+	scheduler := newTestScheduler(t, acq,
 		withTestQueue(queue),
 		withTestHeartbeatInterval(5*time.Millisecond),
 		withTestPollInterval(5*time.Millisecond),
@@ -3094,8 +3161,8 @@ func TestBackgroundScheduler_ALeaseLostJobRecordsCancelled(t *testing.T) {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
 
-	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule: %v", err)
+	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
 	outcome := awaitOutcome(t, recorder.Calls())
@@ -3112,7 +3179,7 @@ func TestScheduler_OutcomeCarriesJobKindAndRun(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Kind: core.JobKindReplace, Run: 2}
 		queue := newScriptedClaimQueue(job)
-		scheduler := newTestScheduler(t, outcomeAcquirer{}, 1, clock.Now,
+		scheduler := newTestScheduler(t, outcomeAcquirer{},
 			withTestQueue(queue), withTestPollInterval(time.Millisecond), withTestOutcomes(recorder))
 
 		t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
@@ -3134,17 +3201,17 @@ func TestBackgroundScheduler_AJobWhoseLeaseWasReclaimedLeavesTheTrackPending(t *
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 
 		assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
 		if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != core.TrackPending {
-			t.Errorf("status = %v, want pending: the job ran on a fence the track no longer carries", got)
+			t.Errorf("status = %v, want pending: the job ran on a claim number the track no longer carries", got)
 		}
 		if got := downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason; got != "" {
 			t.Errorf("failure_reason = %q, want none", got)
@@ -3161,11 +3228,11 @@ func TestBackgroundScheduler_ALedgerRefusalForAStaleFenceRecordsCancelledNotFail
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}), memory.NewAudioStore())
-		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-			t.Fatalf("schedule: %v", err)
+		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
 		}
 
 		outcome := assertExactlyOneOutcome(t, recorder.Calls())
@@ -3220,11 +3287,11 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 				svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(tc.searcher), memory.NewAudioStore(), func(stages *pipeline.StagePorts) {
 					stages.Prober = fixedLengthProber{AudioProber: stages.Prober, seconds: tc.measured}
 				})
-				scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
+				scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-				if err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil {
-					t.Fatalf("schedule: %v", err)
+				if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+					t.Fatalf("schedule: %v, %v", outcome, err)
 				}
 
 				got := assertExactlyOneOutcome(t, recorder.Calls())
@@ -3237,12 +3304,12 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 	}
 }
 
-func fencedPendingTrack(t *testing.T, fence int) (*memory.Ledger, memory.LedgerTrack) {
+func claimedPendingTrack(t *testing.T, claimNumber int) (*memory.Ledger, memory.LedgerTrack) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
-	track.ClaimNumber = core.ClaimNumber(fence)
+	track.ClaimNumber = core.ClaimNumber(claimNumber)
 	ledger.Seed(track)
 	return ledger, track
 }
@@ -3255,7 +3322,7 @@ func panicThroughTheLedger(t *testing.T, store ports.LibraryTracks, job core.Job
 }
 
 func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsTheTrack(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 7)
+	ledger, track := claimedPendingTrack(t, 7)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts}
 
 	_, pub := panicThroughTheLedger(t, ledger, job)
@@ -3269,14 +3336,14 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsT
 }
 
 func TestBackgroundScheduler_APanickedJobOneFenceBehindDoesNotFailTheTrackOrAnnounceIt(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 7)
+	ledger, track := claimedPendingTrack(t, 7)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 6, Run: pipeline.MaxAcquisitionAttempts}
 
 	_, pub := panicThroughTheLedger(t, ledger, job)
 
 	stored := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if stored.Status != core.TrackPending {
-		t.Errorf("status = %v, want pending: a fence one behind has lost the lease", stored.Status)
+		t.Errorf("status = %v, want pending: a claim number one behind has lost the lease", stored.Status)
 	}
 	if stored.FailureReason != "" {
 		t.Errorf("failure_reason = %q, want none", stored.FailureReason)
@@ -3287,7 +3354,7 @@ func TestBackgroundScheduler_APanickedJobOneFenceBehindDoesNotFailTheTrackOrAnno
 }
 
 func TestBackgroundScheduler_APanickedJobBelowTheRunCapLeavesTheTrackPendingForItsRetry(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 7)
+	ledger, track := claimedPendingTrack(t, 7)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts - 1}
 
 	queue, _ := panicThroughTheLedger(t, ledger, job)
@@ -3304,7 +3371,7 @@ func TestBackgroundScheduler_APanickedJobBelowTheRunCapLeavesTheTrackPendingForI
 }
 
 func TestBackgroundScheduler_AnUnfencedPanickedJobAtTheRunCapStillFailsTheTrack(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 1000)
+	ledger, track := claimedPendingTrack(t, 1000)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 0, Run: pipeline.MaxAcquisitionAttempts}
 
 	panicThroughTheLedger(t, ledger, job)
@@ -3335,7 +3402,7 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapSurvivesARefusalThatPanicsAn
 func TestBackgroundScheduler_APanickedReplaceOrUpgradeThatLostItsLeaseLeavesTheTrackPending(t *testing.T) {
 	for _, kind := range []core.JobKind{core.JobKindReplace, core.JobKindUpgrade} {
 		t.Run(string(kind), func(t *testing.T) {
-			ledger, track := fencedPendingTrack(t, 1000)
+			ledger, track := claimedPendingTrack(t, 1000)
 			job := core.Job{TrackID: track.ID, UserID: track.UserId, Kind: kind, ClaimNumber: 1, Run: pipeline.MaxAcquisitionAttempts}
 
 			panicThroughTheLedger(t, ledger, job)
@@ -3363,10 +3430,13 @@ func TestBackgroundScheduler_APanickedUpgradeAtTheRunCapThatHoldsItsLeaseLeavesA
 	}
 }
 
-func mustSchedule(t *testing.T, err error) {
+func mustSchedule(t *testing.T) func(core.ScheduleOutcome, error) {
 	t.Helper()
-	if err != nil {
-		t.Fatalf("schedule: %v", err)
+	return func(outcome core.ScheduleOutcome, err error) {
+		t.Helper()
+		if err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
+		}
 	}
 }
 
@@ -3384,18 +3454,35 @@ func awaitIdle(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance fun
 }
 
 func TestNewBackgroundAcquisitionScheduler_RefusesAMissingClock(t *testing.T) {
-	_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, 1, nil, testSchedulerPorts(), jobs.SchedulerSettings{})
+	withoutClock := testSchedulerPorts()
+	withoutClock.Now = nil
+
+	_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, withoutClock, jobs.SchedulerSettings{Workers: 1})
 
 	if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), "clock") {
 		t.Errorf("error = %v, want ErrMissingCollaborator naming the clock", err)
 	}
 }
 
+func TestNewBackgroundAcquisitionScheduler_RefusesSettingsWithoutAWorker(t *testing.T) {
+	for _, workers := range []int{0, -1} {
+		scheduler, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, testSchedulerPorts(), jobs.SchedulerSettings{Workers: workers})
+
+		if scheduler != nil {
+			scheduler.Shutdown(timingtest.CleanupContext(t))
+		}
+		if !errors.Is(err, jobs.ErrWorkersBelowOne) {
+			t.Errorf("workers %d: error = %v, want ErrWorkersBelowOne", workers, err)
+		}
+	}
+}
+
 func TestUpgradeLaneOf_RefusesAMissingRunner(t *testing.T) {
 	_, err := jobs.UpgradeLaneOf(nil, 2)
 
-	if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), "runner") {
-		t.Errorf("error = %v, want ErrMissingCollaborator naming the runner", err)
+	const want = "UpgradeLaneOf: runner: a required collaborator is missing; pass an explicit adapter when the wiring has none"
+	if !errors.Is(err, pipeline.ErrMissingCollaborator) || err.Error() != want {
+		t.Errorf("error = %v, want ErrMissingCollaborator reading %q", err, want)
 	}
 }
 
@@ -3428,7 +3515,7 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingPort(t *testing.T) {
 			wiring := testSchedulerPorts()
 			drop(&wiring)
 
-			_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, 1, clock.Now, wiring, jobs.SchedulerSettings{})
+			_, err := jobs.NewBackgroundAcquisitionScheduler(t.Context(), outcomeAcquirer{}, wiring, jobs.SchedulerSettings{Workers: 1})
 
 			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)
@@ -3495,7 +3582,7 @@ func TestScheduledRun_TellsTheClientWhenItReachesTheUpdateTrackStage(t *testing.
 	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), memory.NewAudioStore())
 	progress := &progressStages{}
 
-	outcome := scheduleOnce(t, svc, track, nil, withTestSchedulerEvents(progress))
+	outcome := oneJob{acquirer: svc, track: track, opts: []any{withTestSchedulerEvents(progress)}}.outcome(t)
 
 	if !outcome.settled {
 		t.Fatalf("job outcome = %+v, want the run settled", outcome)

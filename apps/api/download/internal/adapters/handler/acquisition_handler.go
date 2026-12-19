@@ -13,58 +13,55 @@ import (
 )
 
 type trackAdmission interface {
-	Admit(ctx context.Context, track *core.TrackSnapshot, schedule func() error) error
+	Admit(ctx context.Context, track *core.TrackSnapshot, schedule func() (core.ScheduleOutcome, error)) (core.Admission, error)
 }
 
 type acquisitionCommand struct {
 	trackRepo ports.LibraryTracks
 	admission trackAdmission
-	schedule  func(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
+	schedule  func(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error)
 }
 
 func (c acquisitionCommand) serve(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-
-	trackId, track, ok := c.resolveTrack(w, r, userId)
-	if !ok {
+	track, err := c.requestedTrack(r, userId)
+	if err != nil {
+		httpserver.HandleServiceError(w, r, err)
 		return
 	}
 
 	ctx := r.Context()
-	schedule := func() error { return c.schedule(ctx, userId, trackId) }
-	if err := c.admission.Admit(ctx, track, schedule); err != nil {
+	schedule := func() (core.ScheduleOutcome, error) { return c.schedule(ctx, userId, track.ID) }
+	admission, err := c.admission.Admit(ctx, track, schedule)
+	if err != nil {
 		httpserver.HandleServiceError(w, r, MapError(err))
+		return
+	}
+	if refusal := RefusalOf(admission); refusal != nil {
+		httpserver.HandleServiceError(w, r, refusal)
 		return
 	}
 
 	w.WriteHeader(http.StatusAccepted)
 }
 
-func (c acquisitionCommand) resolveTrack(w http.ResponseWriter, r *http.Request, userId ids.UserId) (ids.TrackId, *core.TrackSnapshot, bool) {
+func (c acquisitionCommand) requestedTrack(r *http.Request, userId ids.UserId) (*core.TrackSnapshot, error) {
 	trackId, err := ids.ParseTrackId(httpserver.URLParam(r, "trackId"))
 	if err != nil {
-		httpserver.HandleServiceError(w, r, errInvalidTrackID)
-		return trackId, nil, false
+		return nil, errInvalidTrackID
 	}
-	track, ok := c.loadTrack(w, r, userId, trackId)
-	return trackId, track, ok
-}
-
-func (c acquisitionCommand) loadTrack(w http.ResponseWriter, r *http.Request, userId ids.UserId, trackId ids.TrackId) (*core.TrackSnapshot, bool) {
 	track, err := c.trackRepo.Get(r.Context(), trackId, userId)
 	if errors.Is(err, core.ErrTrackNotFound) {
-		httpserver.HandleServiceError(w, r, MapError(err))
-		return nil, false
+		return nil, MapError(err)
 	}
 	if err != nil {
-		httpserver.HandleServiceError(w, r, fmt.Errorf("get track %s: %w", trackId, err))
-		return nil, false
+		return nil, fmt.Errorf("get track %s: %w", trackId, err)
 	}
-	return track, true
+	return track, nil
 }
 
 type replaceScheduler interface {
-	ScheduleReplace(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
+	ScheduleReplace(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error)
 }
 
 type ReacquireHandler struct {
@@ -85,14 +82,14 @@ func (h *ReacquireHandler) HandleReacquire(w http.ResponseWriter, r *http.Reques
 	acquisitionCommand{
 		trackRepo: h.trackRepo,
 		admission: h.admission,
-		schedule: func(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+		schedule: func(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 			return h.scheduler.ScheduleReplace(ctx, userId, trackId)
 		},
 	}.serve(w, r)
 }
 
 type acquisitionScheduler interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
+	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error)
 }
 
 type RetryHandler struct {
@@ -117,7 +114,7 @@ func (h *RetryHandler) HandleRetryAcquisition(w http.ResponseWriter, r *http.Req
 	acquisitionCommand{
 		trackRepo: h.trackRepo,
 		admission: h.admission,
-		schedule: func(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+		schedule: func(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 			return h.scheduler.Schedule(ctx, userId, trackId)
 		},
 	}.serve(w, r)

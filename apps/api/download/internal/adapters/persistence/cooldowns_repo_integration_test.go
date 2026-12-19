@@ -9,7 +9,6 @@ import (
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
-	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -35,7 +34,7 @@ func insertFailedTrack(t *testing.T, pool *pgxpool.Pool) *core.TrackSnapshot {
 	return track
 }
 
-func queued() error { return nil }
+func queued() (core.ScheduleOutcome, error) { return core.ScheduleAccepted, nil }
 
 type contractPgxCooldowns struct {
 	*persistence.PostgresCooldownStore
@@ -48,7 +47,12 @@ func (c contractPgxCooldowns) AddTrack(t *testing.T) ids.TrackId {
 
 func (c contractPgxCooldowns) DeleteTrack(t *testing.T, id ids.TrackId) {
 	t.Helper()
-	if _, err := c.pool.Exec(t.Context(), `DELETE FROM tracks WHERE id = $1`, id.UUID()); err != nil {
+	deleteTrack(t, c.pool, id)
+}
+
+func deleteTrack(t *testing.T, pool *pgxpool.Pool, id ids.TrackId) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), `DELETE FROM tracks WHERE id = $1`, id.UUID()); err != nil {
 		t.Fatalf("delete track %s: %v", id, err)
 	}
 }
@@ -82,12 +86,12 @@ func TestPostgresCooldownStore_SurvivesRestart(t *testing.T) {
 	track := insertFailedTrack(t, first)
 	ctx := t.Context()
 
-	if err := jobs.NewRetryAdmission(persistence.NewPostgresCooldownStore(first), clock.NewTimeout).Admit(ctx, track, queued); err != nil {
-		t.Fatalf("first Admit = %v, want nil", err)
+	if got, err := jobs.NewRetryAdmission(persistence.NewPostgresCooldownStore(first), clock.NewTimeout).Admit(ctx, track, queued); err != nil || got.Outcome != core.AdmissionGranted {
+		t.Fatalf("first Admit = %+v, %v, want it granted", got, err)
 	}
-	err := jobs.NewRetryAdmission(persistence.NewPostgresCooldownStore(second), clock.NewTimeout).Admit(ctx, track, queued)
-	if !errors.Is(err, core.ErrCooldownActive) {
-		t.Errorf("Admit from restarted process = %v, want ErrCooldownActive", err)
+	got, err := jobs.NewRetryAdmission(persistence.NewPostgresCooldownStore(second), clock.NewTimeout).Admit(ctx, track, queued)
+	if err != nil || got.Outcome != core.AdmissionCoolingDown {
+		t.Errorf("Admit from restarted process = %+v, %v, want AdmissionCoolingDown", got, err)
 	}
 }
 

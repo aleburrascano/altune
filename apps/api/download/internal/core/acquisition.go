@@ -53,7 +53,14 @@ type JobReporter interface {
 	Timing(stage string, d time.Duration)
 	Fetched(format SourceFormat)
 	Stored(file StoredFile)
-	Decided(confidence float64, sourceKey string, target, measured float64)
+	Decided(decision SourceDecision)
+}
+
+type SourceDecision struct {
+	Confidence      float64
+	SourceKey       string
+	TargetSeconds   float64
+	MeasuredSeconds float64
 }
 
 type AcquisitionJob struct {
@@ -84,7 +91,7 @@ func (quietReporter) Fetched(_ SourceFormat) {}
 
 func (quietReporter) Stored(_ StoredFile) {}
 
-func (quietReporter) Decided(_ float64, _ string, _, _ float64) {}
+func (quietReporter) Decided(SourceDecision) {}
 
 func (j AcquisitionJob) Progress() JobReporter {
 	if j.Reporter == nil {

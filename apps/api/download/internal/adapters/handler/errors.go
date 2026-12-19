@@ -4,25 +4,18 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/shared/apierror"
 	"errors"
-	"time"
+	"fmt"
 )
 
-type retryAfterer interface {
-	RetryAfter() time.Duration
-}
-
-var wireErrors = []struct {
-	domain error
-	wire   *apierror.CodedError
-}{
-	{core.ErrRetryNotFailed, apierror.NewError(apierror.CodeAcquisitionRetryNotFailed, core.ErrRetryNotFailed.Error())},
-	{core.ErrCooldownActive, apierror.NewError(apierror.CodeAcquisitionCooldownActive, core.ErrCooldownActive.Error())},
-	{core.ErrReacquireNotReady, apierror.NewError(apierror.CodeAcquisitionReacquireNotReady, core.ErrReacquireNotReady.Error())},
-	{core.ErrTrackJobInFlight, apierror.NewError(apierror.CodeAcquisitionJobInFlight, core.ErrTrackJobInFlight.Error())},
-	{core.ErrSchedulerShutdown, apierror.NewError(apierror.CodeAcquisitionShuttingDown, core.ErrSchedulerShutdown.Error())},
-	{core.ErrAcquisitionPaused, apierror.NewError(apierror.CodeAcquisitionPaused, core.ErrAcquisitionPaused.Error())},
-	{core.ErrTrackNotFound, apierror.NewError(apierror.CodeCatalogTrackNotFound, "track not found")},
-}
+var (
+	errTrackNotFound  = apierror.NewError(apierror.CodeCatalogTrackNotFound, "track not found")
+	errTrackNotFailed = apierror.NewError(apierror.CodeAcquisitionRetryNotFailed, "track is not in failed state")
+	errTrackNoAudio   = apierror.NewError(apierror.CodeAcquisitionReacquireNotReady, "track has no audio to replace")
+	errCoolingDown    = apierror.NewError(apierror.CodeAcquisitionCooldownActive, "cooldown active, try again later")
+	errJobInFlight    = apierror.NewError(apierror.CodeAcquisitionJobInFlight, core.ScheduleJobInFlight.String())
+	errShuttingDown   = apierror.NewError(apierror.CodeAcquisitionShuttingDown, core.ScheduleShuttingDown.String())
+	errPaused         = apierror.NewError(apierror.CodeAcquisitionPaused, core.SchedulePaused.String())
+)
 
 var errInvalidTrackID = apierror.NewError(apierror.CodeCatalogInvalidTrackID, "invalid track ID")
 
@@ -30,16 +23,31 @@ var errWriteRateLimited = apierror.NewError(apierror.CodeAcquisitionRateLimited,
 
 var errUnavailable = apierror.NewError(apierror.CodeServiceUnavailable, "")
 
+func RefusalOf(admission core.Admission) error {
+	switch admission.Outcome {
+	case core.AdmissionGranted:
+		return nil
+	case core.AdmissionTrackNotFailed:
+		return errTrackNotFailed
+	case core.AdmissionTrackHasNoAudio:
+		return errTrackNoAudio
+	case core.AdmissionCoolingDown:
+		return errCoolingDown.WithRetryAfter(admission.RetryAfter)
+	case core.AdmissionJobInFlight:
+		return errJobInFlight
+	case core.AdmissionShuttingDown:
+		return errShuttingDown
+	case core.AdmissionPaused:
+		return errPaused
+	case core.AdmissionTrackMissing:
+		return errTrackNotFound
+	}
+	return fmt.Errorf("unknown admission outcome %d", admission.Outcome)
+}
+
 func MapError(err error) error {
-	for _, row := range wireErrors {
-		if !errors.Is(err, row.domain) {
-			continue
-		}
-		var retryable retryAfterer
-		if errors.As(err, &retryable) {
-			return row.wire.WithRetryAfter(retryable.RetryAfter())
-		}
-		return row.wire
+	if errors.Is(err, core.ErrTrackNotFound) {
+		return errTrackNotFound
 	}
 	if kind, ok := core.KindOf(err); ok && kind == core.KindUnavailable {
 		return errUnavailable

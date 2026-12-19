@@ -45,10 +45,6 @@ type jobFinisher struct {
 	outcomeRecords background.Tracker
 }
 
-func newJobFinisher(queue ports.DownloadQueue, pending *pendingTracker, log *jobLog, refuser queueRefuser, outcomes ports.OutcomeRecorder, unit random.Unit, timeout clock.TimeoutFunc) *jobFinisher {
-	return &jobFinisher{queue: queue, pending: pending, log: log, refuser: refuser, outcomes: outcomes, unit: unit, timeout: timeout}
-}
-
 func (f *jobFinisher) releaseWithin(ctx context.Context, job core.Job, delay time.Duration) error {
 	queueCtx, cancel := background.DetachWith(ctx, f.timeout, queueCallBudget)
 	defer cancel()
@@ -123,9 +119,9 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record core.JobRecord) 
 		sourceHost = hostOf(record.ResolvedSource)
 	}
 	f.outcomeRecords.Track(func() {
-		recCtx, cancel := background.DetachWith(ctx, f.timeout, OutcomeRecordTimeout)
+		recordCtx, cancel := background.DetachWith(ctx, f.timeout, OutcomeRecordTimeout)
 		defer cancel()
-		err := f.outcomes.Record(recCtx, core.AcquisitionOutcome{
+		err := f.outcomes.Record(recordCtx, core.AcquisitionOutcome{
 			TrackID:    record.TrackID,
 			Outcome:    record.State,
 			Reason:     record.Reason,

@@ -230,6 +230,8 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 		MusicDir:                       t.TempDir(),
 		AcquisitionDownloadConcurrency: 1,
 		AcquisitionUpgradeConcurrency:  1,
+		AcquisitionUpgradeRetryAfter:   time.Hour,
+		AcquisitionConcurrency:         1,
 		AuthJWKSURL:                    srv.URL,
 		AuthURL:                        "https://p.auth.test",
 		AuthJWTAud:                     "authenticated",

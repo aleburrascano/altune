@@ -14,13 +14,13 @@ import (
 
 type intakeDeps struct {
 	Queue   ports.DownloadQueue
-	Gate    *admission
+	Gate    *intakeGate
 	Pending *pendingTracker
 }
 
 type intake struct {
 	queue    ports.DownloadQueue
-	gate     *admission
+	gate     *intakeGate
 	pending  *pendingTracker
 	rejected atomic.Uint64
 }
@@ -31,21 +31,21 @@ func newIntake(deps intakeDeps) *intake {
 
 func (s *intake) rejections() uint64 { return s.rejected.Load() }
 
-func (s *intake) ScheduleReplace(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+func (s *intake) ScheduleReplace(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 	return s.enqueue(ctx, userId, trackId, core.JobKindReplace)
 }
 
-func (s *intake) ScheduleUpgrade(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+func (s *intake) ScheduleUpgrade(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 	return s.enqueue(ctx, userId, trackId, core.JobKindUpgrade)
 }
 
-func (s *intake) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+func (s *intake) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 	return s.enqueue(ctx, userId, trackId, core.JobKindAcquire)
 }
 
-func (s *intake) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (map[ids.TrackId]error, error) {
-	if err := s.admit(ctx); err != nil {
-		return nil, err
+func (s *intake) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (core.BatchSchedule, error) {
+	if outcome := s.admit(ctx); outcome != core.ScheduleAccepted {
+		return core.BatchSchedule{Outcome: outcome}, nil
 	}
 	fresh := make([]ids.TrackId, 0, len(tracks))
 	trackIDs := make([]ids.TrackId, len(tracks))
@@ -54,23 +54,25 @@ func (s *intake) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (
 		if !s.pending.track(track.TrackID.String()) {
 			fresh = append(fresh, track.TrackID)
 		}
-		s.primeEnqueue(track.TrackID, track.UserID)
+		s.rememberUser(track.TrackID, track.UserID)
 	}
 	refused, err := s.queue.EnqueueAll(ctx, trackIDs, core.JobKindAcquire)
 	s.untrackUnqueued(fresh, refused, err)
 	if err != nil {
-		return nil, fmt.Errorf("enqueue %d tracks: %w", len(tracks), err)
+		return core.BatchSchedule{}, fmt.Errorf("enqueue %d tracks: %w", len(tracks), err)
 	}
-	outcomes := make(map[ids.TrackId]error, len(refused))
+	batch := core.BatchSchedule{Outcome: core.ScheduleAccepted, Refused: map[ids.TrackId]core.ScheduleOutcome{}, Failed: map[ids.TrackId]error{}}
 	for _, track := range tracks {
 		trackCtx := logging.ContextWithSubjectUser(ctx, track.UserID.String())
-		if refusal := refused[track.TrackID]; refusal != nil {
-			outcomes[track.TrackID] = s.refuseEnqueue(trackCtx, track.TrackID, core.JobKindAcquire, refusal)
-			continue
+		outcome, err := s.concludeEnqueue(trackCtx, track.TrackID, core.JobKindAcquire, refused[track.TrackID])
+		switch {
+		case err != nil:
+			batch.Failed[track.TrackID] = err
+		case outcome != core.ScheduleAccepted:
+			batch.Refused[track.TrackID] = outcome
 		}
-		s.finishEnqueue(trackCtx, track.TrackID, core.JobKindAcquire)
 	}
-	return outcomes, nil
+	return batch, nil
 }
 
 func (s *intake) untrackUnqueued(fresh []ids.TrackId, refused map[ids.TrackId]error, err error) {
@@ -81,46 +83,42 @@ func (s *intake) untrackUnqueued(fresh []ids.TrackId, refused map[ids.TrackId]er
 	}
 }
 
-func (s *intake) admit(ctx context.Context, attrs ...any) error {
+func (s *intake) admit(ctx context.Context, attrs ...any) core.ScheduleOutcome {
 	if s.gate.closed.Load() {
 		s.rejected.Add(1)
 		slog.WarnContext(ctx, "schedule_after_shutdown", attrs...)
-		return core.ErrSchedulerShutdown
+		return core.ScheduleShuttingDown
 	}
 	if s.gate.paused.Load() {
 		s.rejected.Add(1)
 		slog.WarnContext(ctx, "acquisition.schedule_while_paused", attrs...)
-		return core.ErrAcquisitionPaused
+		return core.SchedulePaused
 	}
-	return nil
+	return core.ScheduleAccepted
 }
 
-func (s *intake) enqueue(ctx context.Context, userId ids.UserId, trackId ids.TrackId, kind core.JobKind) error {
+func (s *intake) enqueue(ctx context.Context, userId ids.UserId, trackId ids.TrackId, kind core.JobKind) (core.ScheduleOutcome, error) {
 	ctx = logging.ContextWithSubjectUser(ctx, userId.String())
-	if err := s.admit(ctx, logging.KeyTrackID, trackId.String()); err != nil {
-		return err
+	if outcome := s.admit(ctx, logging.KeyTrackID, trackId.String()); outcome != core.ScheduleAccepted {
+		return outcome, nil
 	}
 
 	key := trackId.String()
 	alreadyTracked := s.pending.track(key)
-	s.primeEnqueue(trackId, userId)
+	s.rememberUser(trackId, userId)
 
 	err := s.queue.Enqueue(ctx, trackId, kind, 0)
 	if err != nil && !alreadyTracked {
 		s.pending.untrack(key)
 	}
-	if err != nil {
-		return s.refuseEnqueue(ctx, trackId, kind, err)
-	}
-	s.finishEnqueue(ctx, trackId, kind)
-	return nil
+	return s.concludeEnqueue(ctx, trackId, kind, err)
 }
 
 type userRememberer interface {
 	RememberUser(trackId ids.TrackId, userId ids.UserId)
 }
 
-func (s *intake) primeEnqueue(trackId ids.TrackId, userId ids.UserId) {
+func (s *intake) rememberUser(trackId ids.TrackId, userId ids.UserId) {
 	if r, ok := s.queue.(userRememberer); ok {
 		r.RememberUser(trackId, userId)
 	}
@@ -133,12 +131,21 @@ func (s *intake) finishEnqueue(ctx context.Context, trackId ids.TrackId, kind co
 	slog.InfoContext(ctx, "acquisition.scheduling", logging.KeyTrackID, trackId.String(), "kind", string(kind))
 }
 
-func (s *intake) refuseEnqueue(ctx context.Context, trackId ids.TrackId, kind core.JobKind, err error) error {
+func (s *intake) concludeEnqueue(ctx context.Context, trackId ids.TrackId, kind core.JobKind, err error) (core.ScheduleOutcome, error) {
+	if err == nil {
+		s.finishEnqueue(ctx, trackId, kind)
+		return core.ScheduleAccepted, nil
+	}
 	if errors.Is(err, core.ErrJobKindConflict) {
 		s.rejected.Add(1)
 		slog.WarnContext(ctx, "acquisition.job_in_flight",
 			logging.KeyTrackID, trackId.String(), "requested_kind", string(kind))
-		return core.ErrTrackJobInFlight
+		return core.ScheduleJobInFlight, nil
 	}
-	return err
+	if errors.Is(err, core.ErrTrackMissing) {
+		slog.InfoContext(ctx, "acquisition.track_missing",
+			logging.KeyTrackID, trackId.String(), "requested_kind", string(kind))
+		return core.ScheduleTrackMissing, nil
+	}
+	return 0, err
 }
