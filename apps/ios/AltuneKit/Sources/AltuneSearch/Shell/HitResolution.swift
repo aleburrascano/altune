@@ -27,6 +27,12 @@ public final class HitResolution {
         signals = feature.signals
     }
 
+    @ObservationIgnored private let reads = ReadQueue()
+
+    package var waitingReads: Int {
+        reads.waiting
+    }
+
     public var hit: Hit? {
         guard case .ready(let hit) = phase else { return nil }
         return hit
@@ -44,6 +50,10 @@ public final class HitResolution {
 
     @discardableResult
     public func load() async -> RequestFailure? {
+        await reads.run { await lookUp() }
+    }
+
+    private func lookUp() async -> RequestFailure? {
         guard target.isResolvable else {
             phase = .missing
             return nil

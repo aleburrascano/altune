@@ -16,6 +16,11 @@ public final class RecentSearchesModel {
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let reads = ReadQueue()
+
+    package var waitingReads: Int {
+        reads.waiting
+    }
 
     init(search: any SearchServer, signals: SearchSignals = .silent) {
         self.search = search
@@ -23,6 +28,10 @@ public final class RecentSearchesModel {
     }
 
     public func load() async {
+        await reads.run { await read() }
+    }
+
+    private func read() async {
         do throws(RequestFailure) {
             entries = .loaded(try await search.history())
             refreshFailure = nil
@@ -53,6 +62,11 @@ public final class RecentSearchesModel {
     }
 
     public func clear() async {
+        guard !isClearing else { return }
+        await reads.run { await clearThenRead() }
+    }
+
+    private func clearThenRead() async {
         guard !isClearing, let before = entries.value else { return }
         isClearing = true
         clearFailure = nil
@@ -66,7 +80,7 @@ public final class RecentSearchesModel {
             clearFailure = FailureMessage.text(error, Strings.Search.Recent.Clear.failed(reason:))
         }
         isClearing = false
-        await load()
+        await read()
         if cleared { signals.historyRead(entries.value?.count ?? 0, true) }
     }
 }

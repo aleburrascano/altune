@@ -5,15 +5,13 @@ import Observation
 @Observable
 public final class Loader<Value: Sendable> {
     public private(set) var state: Load<Value> = .loading
-    package private(set) var waitingReads = 0
     @ObservationIgnored package var onRead: (@MainActor (Value) -> Void)?
 
     @ObservationIgnored private let fetch: @Sendable () async throws(RequestFailure) -> Value
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let work: SearchWork
     @ObservationIgnored private let about: String?
-    @ObservationIgnored private var isReading = false
-    @ObservationIgnored private var turns: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private let reads = ReadQueue()
 
     package init(
         signals: SearchSignals,
@@ -25,6 +23,10 @@ public final class Loader<Value: Sendable> {
         self.work = work
         self.about = about
         self.fetch = fetch
+    }
+
+    package var waitingReads: Int {
+        reads.waiting
     }
 
     public var value: Value? {
@@ -47,19 +49,7 @@ public final class Loader<Value: Sendable> {
     }
 
     private func read() async -> RequestFailure? {
-        if isReading {
-            waitingReads += 1
-            await withCheckedContinuation { turns.append($0) }
-            waitingReads -= 1
-        }
-        isReading = true
-        let failure = await readOnce()
-        if turns.isEmpty {
-            isReading = false
-        } else {
-            turns.removeFirst().resume()
-        }
-        return failure
+        await reads.run { await readOnce() }
     }
 
     private func readOnce() async -> RequestFailure? {

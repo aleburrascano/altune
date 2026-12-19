@@ -1,0 +1,191 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import AltuneTestSupport
+import Observation
+import Testing
+
+private actor Counter {
+    private var made = 0
+
+    func next() -> Int {
+        made += 1
+        return made
+    }
+}
+
+@MainActor
+@Observable
+private final class Done {
+    var isSet = false
+}
+
+private func leak(_ id: String) -> UnreleasedHit {
+    UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)")
+}
+
+@MainActor
+@Suite("Reads of one list land in the order they were asked", .timeLimit(.minutes(1)))
+struct ListReadOrderTests {
+    let rig = Rig()
+
+    private func target(_ hit: Hit) throws -> DetailTarget {
+        try #require(DetailTarget(hit: hit))
+    }
+
+    @Test("save all stays saving until the album is read again, so a second press sends nothing")
+    func saveAllWaitsForTheRead() async throws {
+        let album = Fixture.album("a1")
+        let tracks = [Fixture.track("t1"), Fixture.track("t2")]
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        let model = rig.feature.makeAlbumDetail(try target(album))
+        await model.load()
+        model.stopPolling()
+        let gate = Gate()
+        await rig.detail.holdAlbumTracks(behind: gate)
+
+        let first = Task { await model.saveAll() }
+        try await rig.library.log.waitForCalls(2)
+        try await eventually { model.rows.isSaving(tracks[0]) || !model.saver.isSaving }
+        let second = Task { await model.saveAll() }
+        await gate.open()
+        await first.value
+        await second.value
+        model.stopPolling()
+
+        #expect(await rig.library.log.calls.count == 2)
+    }
+
+    @Test("tracks save all added are not offered again when the album could not be read again")
+    func saveAllGuardsWhenTheReadFails() async throws {
+        let album = Fixture.album("a1")
+        let tracks = [Fixture.track("t1"), Fixture.track("t2")]
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        let model = rig.feature.makeAlbumDetail(try target(album))
+        await model.load()
+        model.stopPolling()
+        await rig.detail.set(albumTracks: .failure(.refused(.server)))
+
+        await model.saveAll()
+        await model.saveAll()
+        model.stopPolling()
+
+        #expect(await rig.library.log.calls.count == 2)
+        #expect(!model.rows.canSave(tracks[0]))
+    }
+
+    @Test("a track page's older read that lands last does not undo a newer one")
+    func resolutionReadsInOrder() async throws {
+        let track = Fixture.track("t1")
+        let owned = Fixture.track("t1", owned: Fixture.owned(.pending))
+        await rig.search.onSearch { _ in Fixture.page([track]) }
+        let model = rig.feature.makeTrackDetail(try target(track))
+        await model.load()
+        model.stopPolling()
+        let gate = Gate()
+        let counter = Counter()
+        await rig.search.onSearch { _ in
+            if await counter.next() == 1 {
+                await gate.pass()
+                return Fixture.page([track])
+            }
+            return Fixture.page([owned])
+        }
+
+        let pulling = Task { _ = await model.refresh() }
+        try await rig.search.log.waitForCalls(
+            2,
+            matching: {
+                if case .search = $0 { return true }
+                return false
+            })
+        let done = Done()
+        let saving = Task {
+            await model.rows.save(track)
+            done.isSet = true
+        }
+        try await eventually { model.resolution.waitingReads == 1 || done.isSet }
+        await gate.open()
+        await pulling.value
+        await saving.value
+        model.stopPolling()
+
+        #expect(model.resolution.hit == owned)
+        #expect(!model.rows.canSave(owned))
+    }
+
+    @Test("a read of recent searches started before a clear does not bring the history back")
+    func recentReadsInOrder() async throws {
+        let entry = HistoryEntry(query: "daft")
+        await rig.search.onHistory { [entry] }
+        let model = rig.searchModel()
+        await model.refresh()
+        let gate = Gate()
+        let counter = Counter()
+        await rig.search.onHistory {
+            if await counter.next() == 1 {
+                await gate.pass()
+                return [entry]
+            }
+            return []
+        }
+
+        let reading = Task { await model.recent.load() }
+        try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
+        let done = Done()
+        let clearing = Task {
+            await model.recent.clear()
+            done.isSet = true
+        }
+        try await eventually { model.recent.waitingReads == 1 || done.isSet }
+        await gate.open()
+        await reading.value
+        await clearing.value
+
+        #expect(model.recent.entries == .loaded([]))
+    }
+
+    @Test("an unreleased list left before its new text was read reads it on return")
+    func unreleasedReadsTheTextOnReturn() async throws {
+        let artist = Fixture.artist("r1")
+        await rig.search.onSearch { _ in Fixture.page([artist]) }
+        await rig.detail.onUnreleased { query in
+            .success(UnreleasedList(items: [leak(query.isEmpty ? "all" : "match")]))
+        }
+        let model = rig.feature.makeUnreleasedList(try target(artist))
+        await model.load()
+
+        model.edit("x")
+        try await rig.clock.waitForSleepers(1)
+        model.stop()
+        await model.load()
+        await model.settled()
+        model.stop()
+
+        #expect(model.query == "x")
+        #expect(model.view.rows.map(\.id) == ["match"])
+    }
+
+    @Test("a pending unreleased list left and returned to is followed again")
+    func unreleasedPollsOnReturn() async throws {
+        let artist = Fixture.artist("r1")
+        await rig.search.onSearch { _ in Fixture.page([artist]) }
+        await rig.detail.set(
+            unreleased: .success(UnreleasedList(items: [leak("a")], isPending: true)))
+        let model = rig.feature.makeUnreleasedList(try target(artist))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+
+        model.stop()
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a"), leak("b")])))
+        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+        try await eventually { model.view.rows.count == 2 }
+        model.stop()
+
+        #expect(!model.view.isStillFinding)
+    }
+}

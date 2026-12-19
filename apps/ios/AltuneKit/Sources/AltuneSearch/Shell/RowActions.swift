@@ -174,6 +174,11 @@ public final class RowActions {
         SaveGuard.canSave(hit, isSaving: isSaving(hit))
     }
 
+    package func guardAdded(_ hits: [Hit]) {
+        guard showsList() else { return }
+        for hit in hits { unreadSaves.insert(hit.saveKey) }
+    }
+
     package func rowsRead(_ hits: [Hit]) {
         for hit in hits where unreadSaves.remove(hit.saveKey) != nil {
             errors.set(.save(hit.saveKey), nil)

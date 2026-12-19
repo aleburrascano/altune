@@ -30,10 +30,11 @@ public final class AlbumDetailModel {
             return await refresh()
         }
         saver.onFinished = { [weak self] in await self?.refresh() }
+        saver.onAdded = { [rows] hits in rows.guardAdded(hits) }
     }
 
     public var unsavedTracks: [Hit] {
-        SaveAll.unsaved(tracks?.value?.items ?? [])
+        SaveAll.unsaved(tracks?.value?.items ?? []).filter { !rows.isSaving($0) }
     }
 
     public func saveAll() async {

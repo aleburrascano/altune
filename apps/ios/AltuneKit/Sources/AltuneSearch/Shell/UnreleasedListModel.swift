@@ -76,8 +76,14 @@ public final class UnreleasedListModel {
 
     public func load() async {
         await resolution.loadIfNeeded()
-        guard resolution.hit != nil, list == nil else { return }
-        await fetch()
+        guard resolution.hit != nil else { return }
+        guard list != nil else {
+            await fetch()
+            return
+        }
+        commit(UnreleasedQuery.normalized(text))
+        if fetchTask == nil, listQuery != query { await fetch() }
+        if pollTask == nil { followPending() }
     }
 
     public func edit(_ newText: String) {
