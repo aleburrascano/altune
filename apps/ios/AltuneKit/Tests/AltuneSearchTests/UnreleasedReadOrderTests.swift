@@ -75,7 +75,7 @@ struct UnreleasedReadOrderTests {
         model.stop()
 
         #expect(await unreleasedCalls() == 3)
-        #expect(model.list == newest)
+        #expect(model.view.rows == newest.items.map(model.actions.unreleasedRow))
         #expect(model.view.failure == nil)
     }
 
@@ -109,7 +109,7 @@ struct UnreleasedReadOrderTests {
         await model.readsEnded()
         model.stop()
 
-        #expect(model.list?.items == [owned])
+        #expect(model.view.rows == [model.actions.unreleasedRow(owned)])
         #expect(model.view.failure == nil)
     }
 }

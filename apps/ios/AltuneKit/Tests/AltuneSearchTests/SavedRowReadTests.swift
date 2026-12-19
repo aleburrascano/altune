@@ -251,7 +251,7 @@ struct SavedRowReadTests {
         await saving.value
         model.stop()
 
-        #expect(model.list?.items == [owned])
+        #expect(model.view.rows == [model.actions.unreleasedRow(owned)])
         #expect(model.view.rows.first?.card == .saving)
     }
 }

@@ -10,7 +10,7 @@ public final class UnreleasedListModel {
     public let actions: RowActions
     public private(set) var text = ""
     public private(set) var query = ""
-    public private(set) var list: UnreleasedList?
+    private var list: UnreleasedList?
     private var failure: String?
     private var reading = 0
     package private(set) var pendingPolls = 0

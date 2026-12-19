@@ -287,7 +287,8 @@ struct UnreleasedListModelTests {
         await model.load()
         let text = "Couldn't load unreleased songs. The server took too long to answer. Try again."
         #expect(model.view.failure == text)
-        #expect(model.list == nil)
+        #expect(model.view.rows.isEmpty)
+        #expect(model.view.count == nil)
 
         await rig.detail.set(unreleased: .success(found([leak("a")])))
         await model.retry()
