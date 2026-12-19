@@ -6,6 +6,10 @@ import Observation
 @Observable
 public final class RecentSearchesModel {
     public private(set) var entries: Load<[HistoryEntry]> = .loading
+
+    public var list: RecentList {
+        RecentList(entries)
+    }
     public private(set) var isClearing = false
     public private(set) var clearFailure: String?
 

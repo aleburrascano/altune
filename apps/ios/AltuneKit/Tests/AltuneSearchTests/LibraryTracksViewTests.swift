@@ -1,0 +1,29 @@
+import AltuneSearch
+import AltuneShared
+import AltuneStrings
+import Testing
+
+@Suite("The library section says it is loading, failed or empty, or counts its tracks")
+struct LibraryTracksViewTests {
+    @Test("loading and a failure are worded")
+    func loadingAndFailure() {
+        #expect(LibraryTracksView(.loading) == .loading(Strings.Library.Loading.status))
+        #expect(
+            LibraryTracksView(.failed(.offline))
+                == .failed(Strings.Search.Load.failed(reason: RequestFailure.offline.reason)))
+    }
+
+    @Test("an empty page says so, and a page with tracks counts the whole library")
+    func emptyAndCount() {
+        let track = LibraryTrack(
+            id: "u1", title: "Song", artist: "Daft Punk", album: "Discovery",
+            durationSeconds: 65, status: .failed)
+
+        #expect(
+            LibraryTracksView(.loaded(LibraryTrackPage(items: [], total: 0)))
+                == .empty(Strings.Search.Library.empty))
+        #expect(
+            LibraryTracksView(.loaded(LibraryTrackPage(items: [track], total: 9)))
+                == .rows(count: Strings.Search.Library.count(count: 9), [LibraryRowValue(track)]))
+    }
+}

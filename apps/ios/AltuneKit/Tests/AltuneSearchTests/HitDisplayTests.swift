@@ -37,7 +37,7 @@ struct HitDisplayTests {
         #expect(HitKind.track.singularTitle == "Song")
         #expect(HitKind.track.pluralTitle == "Songs")
         #expect(HitKind.track.seeAllLabel == "See all songs")
-        #expect(HitKind.other.seeAllLabel == nil)
+        #expect(HitKind.other.seeAllLabel == "See all")
         #expect(HitKind.album.noneFoundText == "No albums found.")
         #expect(HitKind.other.noneFoundText == nil)
     }

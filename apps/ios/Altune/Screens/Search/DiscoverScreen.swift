@@ -68,18 +68,21 @@ struct DiscoverScreen: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !model.suggestions.isEmpty {
+        switch model.pane {
+        case .suggestions:
             SuggestionsList(suggestions: model.suggestions) { index, text in
                 model.suggestionPicked(at: index)
                 submit(text)
             }
-        } else if let results = model.results {
-            ResultsView(
-                model: results,
-                actions: model.rows,
-                onSearchInstead: { query in Task { await model.searchInstead(for: query) } }
-            )
-        } else {
+        case .results:
+            if let results = model.results {
+                ResultsView(
+                    model: results,
+                    actions: model.rows,
+                    onSearchInstead: { query in Task { await model.searchInstead(for: query) } }
+                )
+            }
+        case .recent:
             RecentSearchesView(model: model.recent) { query in
                 submit(query)
             }

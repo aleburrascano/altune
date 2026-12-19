@@ -97,3 +97,9 @@ extension Loader where Value == LibraryTrackPage {
         }
     }
 }
+
+extension Loader where Value == LibraryTrackPage {
+    public var view: LibraryTracksView {
+        LibraryTracksView(state)
+    }
+}

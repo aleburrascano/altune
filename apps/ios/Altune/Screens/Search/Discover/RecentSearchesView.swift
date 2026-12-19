@@ -12,25 +12,23 @@ struct RecentSearchesView: View {
     @State private var confirmingClear = false
 
     var body: some View {
-        switch model.entries {
-        case .loading:
-            LoadingRow(label: Strings.Search.Recent.Loading.status)
-        case .failed(let failure):
+        switch model.list {
+        case .loading(let label):
+            LoadingRow(label: label)
+        case .failed(let message):
             ErrorNotice(
-                message: Strings.Search.Recent.Load.failed(reason: failure.reason),
+                message: message,
                 onRetry: { Task { await model.reload() } },
                 retryAction: .discoverRecentRetry
             )
-        case .loaded(let entries):
-            if entries.isEmpty {
-                EmptyStateView(
-                    icon: Icon.search,
-                    title: Strings.Search.Recent.Start.title,
-                    message: Strings.Search.Recent.Start.body
-                )
-            } else {
-                list(entries)
-            }
+        case .start:
+            EmptyStateView(
+                icon: Icon.search,
+                title: Strings.Search.Recent.Start.title,
+                message: Strings.Search.Recent.Start.body
+            )
+        case .entries(let entries):
+            list(entries)
         }
     }
 

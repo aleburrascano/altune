@@ -88,8 +88,7 @@ struct ResultsModelTests {
 
         let model = await results()
 
-        #expect(model?.view == .error(failure))
-        #expect(Strings.Search.Results.Search.failed(reason: failure.reason) == text)
+        #expect(model?.view == .error(text))
     }
 
     @Test("a failed search is tried again from the error")
@@ -234,7 +233,7 @@ extension ResultsModelTests {
         arguments: [
             (SearchView.idle, 0, "" as String),
             (.loading, 0, ""),
-            (.error(.offline), 0, "Search failed"),
+            (.error("Couldn't search."), 0, "Search failed"),
             (.empty, 0, "No matches"),
             (.results, 0, "0 results"),
             (.results, 1, "1 result"),

@@ -11,33 +11,31 @@ struct LibraryTracksSection: View {
         if let loader {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 SectionTitle(Strings.Search.Library.title)
-                switch loader.state {
-                case .loading:
-                    LoadingRow(label: Strings.Library.Loading.status)
-                case .failed(let failure):
+                switch loader.view {
+                case .loading(let label):
+                    LoadingRow(label: label)
+                case .failed(let message):
                     ErrorNotice(
-                        message: Strings.Search.Load.failed(reason: failure.reason),
+                        message: message,
                         onRetry: { Task { await loader.load() } },
                         retryAction: .discoverLibraryRetry
                     )
-                case .loaded(let page):
-                    loaded(page)
+                case .empty(let text):
+                    MutedText(text)
+                case .rows(let count, let rows):
+                    loaded(count: count, rows: rows)
                 }
             }
         }
     }
 
-    @ViewBuilder private func loaded(_ page: LibraryTrackPage) -> some View {
-        if page.items.isEmpty {
-            MutedText(Strings.Search.Library.empty)
-        } else {
-            Text(Strings.Search.Library.count(count: page.total))
-                .textStyle(.label)
-                .foregroundStyle(palette.textSecondary)
-            LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-                ForEach(page.items.map(LibraryRowValue.init)) { row in
-                    libraryRow(row)
-                }
+    @ViewBuilder private func loaded(count: String, rows: [LibraryRowValue]) -> some View {
+        Text(count)
+            .textStyle(.label)
+            .foregroundStyle(palette.textSecondary)
+        LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            ForEach(rows) { row in
+                libraryRow(row)
             }
         }
     }

@@ -40,12 +40,9 @@ public final class AlbumDetailModel {
         await saver.saveAll(notInFlight, from: album)
     }
 
-    public var playTitle: String {
-        SaveAll.playTitle(playable: playable.count)
-    }
-
-    public var saveAllTitle: String {
-        SaveAll.saveAllTitle(isSaving: saver.isSaving, unsaved: unsavedTracks.count)
+    public var buttons: AlbumButtons {
+        AlbumButtons(
+            playable: playable.count, unsaved: unsavedTracks.count, isSaving: saver.isSaving)
     }
 
     public var playable: [PlayTrack] {

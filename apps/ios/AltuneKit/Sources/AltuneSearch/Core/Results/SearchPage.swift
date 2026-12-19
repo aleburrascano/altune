@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public struct SearchPage: Equatable, Sendable {
     public let query: String
     public let offset: Int
@@ -36,6 +38,10 @@ public struct SearchPage: Equatable, Sendable {
 }
 
 extension SearchPage {
+    public var partialNotice: String? {
+        isPartial ? Strings.Search.Results.Partial.failed : nil
+    }
+
     package var plainResults: [Hit] {
         sections.isEmpty && topResult == nil ? results : []
     }

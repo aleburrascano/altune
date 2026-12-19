@@ -4,7 +4,7 @@ import AltuneStrings
 public enum SearchView: Equatable, Sendable {
     case idle
     case loading
-    case error(RequestFailure)
+    case error(String)
     case empty
     case results
 
@@ -17,7 +17,7 @@ public enum SearchView: Equatable, Sendable {
         case .loading:
             self = .loading
         case .failed(let failure):
-            self = .error(failure)
+            self = .error(Strings.Search.Results.Search.failed(reason: failure.reason))
         case .loaded(let pages):
             self = pages.contains { !$0.results.isEmpty } ? .results : .empty
         }

@@ -31,7 +31,7 @@ extension HitKind {
         }
     }
 
-    public var seeAllLabel: String? {
+    public var seeAllLabel: String {
         switch self {
         case .track:
             return Strings.Search.Results.Tracks.SeeAll.label
@@ -40,7 +40,7 @@ extension HitKind {
         case .artist:
             return Strings.Search.Results.Artists.SeeAll.label
         case .playlist, .other:
-            return nil
+            return Strings.Search.SeeAll.action
         }
     }
 

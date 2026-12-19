@@ -47,9 +47,7 @@ private struct SectionBlock: View {
                     .textStyle(.bodyStrong)
                     .foregroundStyle(palette.accentText)
                     .frame(minHeight: Tokens.Size.touchTarget)
-                    .accessibilityLabel(
-                        section.kind.seeAllLabel ?? Strings.Search.SeeAll.action
-                    )
+                    .accessibilityLabel(section.kind.seeAllLabel)
                     .accessibilityIdentifier("see-all-\(section.kind)")
                 }
             }

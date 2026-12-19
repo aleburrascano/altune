@@ -49,6 +49,10 @@ public final class SearchModel {
         SearchQuery.isSearchable(typed) && typed != committed ? fetchedSuggestions : []
     }
 
+    public var pane: DiscoverPane {
+        DiscoverPane(hasSuggestions: !suggestions.isEmpty, hasResults: results != nil)
+    }
+
     public func refresh() async {
         guard let results else { return await recent.load() }
         await results.refresh()

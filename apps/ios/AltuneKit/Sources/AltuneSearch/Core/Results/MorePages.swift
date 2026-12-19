@@ -5,6 +5,15 @@ public enum MorePages: Equatable, Sendable {
     case loading
     case failed(String)
 
+    public var failure: String? {
+        guard case .failed(let message) = self else { return nil }
+        return message
+    }
+
+    public var canLoad: Bool {
+        self != .loading
+    }
+
     public var title: String {
         switch self {
         case .loading: Strings.Search.LoadMore.Loading.status

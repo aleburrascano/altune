@@ -20,9 +20,9 @@ struct ResultsView: View {
                 EmptyView()
             case .loading:
                 LoadingRow(label: Strings.Search.Results.Loading.status)
-            case .error(let failure):
+            case .error(let message):
                 ErrorNotice(
-                    message: Strings.Search.Results.Search.failed(reason: failure.reason),
+                    message: message,
                     onRetry: { Task { await model.reload() } },
                     retryAction: .discoverRetry
                 )
@@ -56,8 +56,8 @@ struct ResultsView: View {
     private var loaded: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
             correction
-            if model.firstPage?.isPartial == true {
-                MutedText(Strings.Search.Results.Partial.failed)
+            if let partial = model.firstPage?.partialNotice {
+                MutedText(partial)
             }
             FilterChips(
                 filters: model.chips, selected: model.filter, onSelect: { model.select($0) })
@@ -68,7 +68,7 @@ struct ResultsView: View {
             case .unreleased:
                 UnreleasedResultsView(model: model, actions: actions, isPreview: false)
             case .track, .album, .artist:
-                KindResultsView(model: model, actions: actions, filter: model.filter)
+                KindResultsView(model: model, actions: actions)
             }
         }
     }

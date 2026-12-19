@@ -69,6 +69,10 @@ public final class ResultsModel {
         ResultsFilter.chips(hasUnreleased: unreleased.value?.isEmpty == false, selected: filter)
     }
 
+    public var noneFoundText: String? {
+        filteredHits.isEmpty ? filter.kind?.noneFoundText : nil
+    }
+
     public var filteredHits: [Hit] {
         filter.kind.map(hits.ofKind) ?? []
     }
@@ -85,12 +89,8 @@ public final class ResultsModel {
         morePages.title
     }
 
-    public var unreleasedPreview: [UnreleasedHit] {
-        ResultsFilter.unreleasedPreview(of: unreleased.value ?? [])
-    }
-
-    public var hasMoreUnreleased: Bool {
-        ResultsFilter.hasMoreUnreleased(than: unreleased.value ?? [])
+    public func unreleasedView(isPreview: Bool) -> UnreleasedResultsContent {
+        UnreleasedResultsContent(unreleased.state, isPreview: isPreview)
     }
 
     public func pick(_ hit: Hit) -> ResultPick {

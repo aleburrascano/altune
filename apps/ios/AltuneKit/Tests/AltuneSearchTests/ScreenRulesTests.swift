@@ -46,6 +46,15 @@ struct ScreenRulesTests {
         #expect(model.filteredHits == [Fixture.album("a1")])
     }
 
+    @Test("a kind filter with nothing of its kind says none was found, and one with hits does not")
+    func noneFound() async throws {
+        let model = try #require(await results(Fixture.page([Fixture.track("t1")])))
+        model.select(.album)
+        #expect(model.noneFoundText == "No albums found.")
+        model.select(.track)
+        #expect(model.noneFoundText == nil)
+    }
+
     @Test("results with no sections and no top result are shown as a plain list")
     func plainResults() async throws {
         let plain = try #require(await results(Fixture.page([Fixture.track("t1")])))
@@ -71,12 +80,13 @@ struct ScreenRulesTests {
     @Test("the unreleased preview holds three songs and says when there are more")
     func unreleasedPreview() async throws {
         let three = try #require(await results(Fixture.page([]), unreleased: leaks(3)))
-        #expect(three.unreleasedPreview.count == 3)
-        #expect(!three.hasMoreUnreleased)
+        #expect(three.unreleasedView(isPreview: true) == .preview(leaks(3), hasMore: false))
 
         let four = try #require(await results(Fixture.page([]), unreleased: leaks(4)))
-        #expect(four.unreleasedPreview == Array(leaks(4).prefix(3)))
-        #expect(four.hasMoreUnreleased)
+        #expect(
+            four.unreleasedView(isPreview: true)
+                == .preview(Array(leaks(4).prefix(3)), hasMore: true))
+        #expect(four.unreleasedView(isPreview: false) == .rows(leaks(4)))
     }
 
     @Test("load more shows while a next page exists, and its words follow the page load")
@@ -167,8 +177,8 @@ struct ScreenRulesTests {
         await model.load()
         model.stopPolling()
 
-        #expect(model.playTitle == Strings.Search.Album.PlayAll.action(count: 1))
-        #expect(model.saveAllTitle == Strings.Search.Album.SaveAll.action(count: 1))
+        #expect(model.buttons.playTitle == Strings.Search.Album.PlayAll.action(count: 1))
+        #expect(model.buttons.saveAllTitle == Strings.Search.Album.SaveAll.action(count: 1))
     }
 
     @Test("a favourite added on a detail page shows on the search rows at once")

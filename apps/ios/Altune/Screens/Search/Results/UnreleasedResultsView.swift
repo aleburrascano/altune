@@ -11,35 +11,31 @@ struct UnreleasedResultsView: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        switch model.unreleased.state {
-        case .loading:
-            LoadingRow(label: Strings.Search.Unreleased.Looking.status)
-        case .failed:
+        switch model.unreleasedView(isPreview: isPreview) {
+        case .nothing:
+            EmptyView()
+        case .loading(let label):
+            LoadingRow(label: label)
+        case .failed(let message):
             ErrorNotice(
-                message: Strings.Search.Unreleased.Unavailable.failed,
+                message: message,
                 onRetry: { Task { await model.unreleased.load() } },
                 retryAction: .discoverRetry)
-        case .loaded(let hits):
-            loaded(hits)
-        }
-    }
-
-    @ViewBuilder private func loaded(_ hits: [UnreleasedHit]) -> some View {
-        if hits.isEmpty {
-            if !isPreview { MutedText(Strings.Search.Unreleased.empty) }
-        } else if isPreview {
-            preview
-        } else {
+        case .empty(let text):
+            MutedText(text)
+        case .preview(let hits, let hasMore):
+            preview(hits, hasMore: hasMore)
+        case .rows(let hits):
             rows(hits)
         }
     }
 
-    private var preview: some View {
+    private func preview(_ hits: [UnreleasedHit], hasMore: Bool) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             HStack {
                 SectionTitle(Strings.Search.Unreleased.title)
                 Spacer()
-                if model.hasMoreUnreleased {
+                if hasMore {
                     ActionButton(Strings.Search.SeeAll.action, action: .discoverSeeAllOpen) {
                         model.select(.unreleased)
                     }
@@ -50,7 +46,7 @@ struct UnreleasedResultsView: View {
                     .accessibilityIdentifier("see-all-unreleased")
                 }
             }
-            rows(model.unreleasedPreview)
+            rows(hits)
         }
     }
 

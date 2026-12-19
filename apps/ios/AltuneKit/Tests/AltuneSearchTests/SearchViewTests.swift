@@ -11,7 +11,9 @@ struct SearchViewTests {
 
         #expect(SearchView(query: "d", pages: .loading) == .idle)
         #expect(SearchView(query: "da", pages: .loading) == .loading)
-        #expect(SearchView(query: "da", pages: .failed(.offline)) == .error(.offline))
+        #expect(
+            SearchView(query: "da", pages: .failed(.offline))
+                == .error("Couldn't search. You seem to be offline. Try again."))
         #expect(SearchView(query: "da", pages: .loaded([none])) == .empty)
         #expect(SearchView(query: "da", pages: .loaded([none, results])) == .results)
     }
