@@ -20,6 +20,7 @@ public final class SearchModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var commitTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTask: Task<Void, Never>?
+    @ObservationIgnored private var suggestionTickets = ReadTickets()
     @ObservationIgnored private var resultsTask: Task<Void, Never>?
     private var fetchedSuggestions: [Suggestion] = []
 
@@ -160,13 +161,17 @@ public final class SearchModel {
             fetchedSuggestions = []
             return
         }
-        suggestionTask = Task { [weak self, search, clock, signals] in
-            guard await clock.pause(seconds: Self.suggestionDebounceSeconds) else { return }
-            signals.suggestRequested()
-            let found = (try? await search.suggest(query)) ?? []
-            guard !Task.isCancelled else { return }
-            self?.fetchedSuggestions = found
-            if !found.isEmpty { signals.suggestionsShown() }
-        }
+        suggestionTask = Task { [weak self] in await self?.suggest(query) }
+    }
+
+    private func suggest(_ query: String) async {
+        guard await clock.pause(seconds: Self.suggestionDebounceSeconds) else { return }
+        signals.suggestRequested()
+        let ticket = suggestionTickets.issue(for: query)
+        let found = (try? await search.suggest(query)) ?? []
+        suggestionTickets.end(ticket)
+        guard suggestionTickets.isNewest(ticket, query: typed), !Task.isCancelled else { return }
+        fetchedSuggestions = found
+        if !found.isEmpty { signals.suggestionsShown() }
     }
 }

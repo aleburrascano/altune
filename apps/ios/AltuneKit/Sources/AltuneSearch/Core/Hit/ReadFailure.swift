@@ -13,3 +13,13 @@ package enum ReadFailure: Equatable, Sendable {
         }
     }
 }
+
+extension Load {
+    package func reports(_ failure: RequestFailure) -> Bool {
+        ReadFailure(failure, isShowingValue: value != nil) == .reported
+    }
+
+    package func after(_ failure: RequestFailure) -> Load<Value> {
+        ReadFailure(failure, isShowingValue: value != nil) == .shown ? .failed(failure) : self
+    }
+}

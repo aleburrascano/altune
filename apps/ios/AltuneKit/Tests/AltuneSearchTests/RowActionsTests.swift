@@ -325,7 +325,7 @@ extension RowActionsTests {
         #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
     }
 
-    @Test("an older favourites answer that arrives last does not undo a newer favourite")
+    @Test("favourites reads land in the order asked, so an older answer never undoes a newer one")
     func favouriteReloadsDoNotRace() async throws {
         let rows = rig.rowActions()
         let first = Fixture.track("t1")
@@ -339,11 +339,16 @@ extension RowActionsTests {
         let firstToggle = Task { await rows.toggleFavorite(first) }
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
         let secondToggle = Task { await rows.toggleFavorite(second) }
-        try await rig.favorites.log.waitForCalls(3, matching: { $0 == .list })
-        await newer.open()
-        await secondToggle.finished()
+        try await rig.favorites.log.waitForCalls(
+            2,
+            matching: {
+                if case .add = $0 { return true }
+                return false
+            })
         await older.open()
+        await newer.open()
         await firstToggle.finished()
+        await secondToggle.finished()
 
         #expect(rows.isFavorite(first))
         #expect(rows.isFavorite(second))

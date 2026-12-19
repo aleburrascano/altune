@@ -1,3 +1,4 @@
+import AltuneShared
 import AltuneStrings
 
 public enum MorePages: Equatable, Sendable {
@@ -12,6 +13,11 @@ public enum MorePages: Equatable, Sendable {
 
     package func showsButton(hasMorePages: Bool) -> Bool {
         hasMorePages || self != .idle
+    }
+
+    package func after(_ failure: RequestFailure) -> MorePages {
+        failure == .cancelled
+            ? .idle : .failed(Strings.Search.LoadMore.failed(reason: failure.reason))
     }
 
     public var canLoad: Bool {

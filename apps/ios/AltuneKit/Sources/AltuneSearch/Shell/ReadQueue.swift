@@ -8,7 +8,7 @@ package final class ReadQueue {
     @ObservationIgnored private var isReading = false
     @ObservationIgnored private var turns: [CheckedContinuation<Void, Never>] = []
 
-    package init() {}
+    package nonisolated init() {}
 
     package func run<Result>(_ read: () async -> Result) async -> Result {
         if isReading {

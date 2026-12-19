@@ -9,6 +9,7 @@ public final class EnrichmentModel {
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var loadedFor: EnrichmentLookup?
+    @ObservationIgnored private let reads = ReadQueue()
 
     init(detail: any DetailServer, signals: SearchSignals) {
         self.detail = detail
@@ -16,39 +17,41 @@ public final class EnrichmentModel {
     }
 
     public func load(for hit: Hit) async {
-        guard let lookup = EnrichmentLookup(hit: hit), lookup != loadedFor else { return }
-        loadedFor = lookup
-        async let year = detail.yearOutcome(of: lookup)
-        async let guests = detail.guestsOutcome(of: lookup)
+        guard let lookup = EnrichmentLookup(hit: hit) else { return }
+        await reads.run { await read(lookup, about: hit.sources.first?.reference) }
+    }
+
+    private func read(_ lookup: EnrichmentLookup, about: String?) async {
+        guard lookup.needsRead(after: loadedFor) else { return }
+        async let year = yearOutcome(of: lookup)
+        async let guests = guestsOutcome(of: lookup)
         let (yearRead, guestsRead) = await (year, guests)
-        let about = hit.sources.first?.reference
         if case .failure(let failure) = yearRead {
             signals.report(.readYear, about: about, failure)
         }
         if case .failure(let failure) = guestsRead {
             signals.report(.readGuests, about: about, failure)
         }
-        enrichment = Enrichment(
-            releaseYear: try? yearRead.get(), lookedUpGuests: (try? guestsRead.get()) ?? [])
+        guard let read = Enrichment.read(year: yearRead, guests: guestsRead) else { return }
+        enrichment = read
+        loadedFor = lookup
     }
-}
 
-extension DetailServer {
-    fileprivate func yearOutcome(
+    nonisolated private func yearOutcome(
         of lookup: EnrichmentLookup
     ) async -> Result<Int?, RequestFailure> {
         do throws(RequestFailure) {
-            return .success(try await releaseYear(of: lookup))
+            return .success(try await detail.releaseYear(of: lookup))
         } catch {
             return .failure(error)
         }
     }
 
-    fileprivate func guestsOutcome(
+    nonisolated private func guestsOutcome(
         of lookup: EnrichmentLookup
     ) async -> Result<[String], RequestFailure> {
         do throws(RequestFailure) {
-            return .success(try await guestArtists(of: lookup))
+            return .success(try await detail.guestArtists(of: lookup))
         } catch {
             return .failure(error)
         }

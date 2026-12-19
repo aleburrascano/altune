@@ -19,10 +19,9 @@ public final class ResultsModel {
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private var isRefreshing = false
     @ObservationIgnored private var isLookingAgain = false
-    @ObservationIgnored private var queued: [QueuedRead] = []
-    @ObservationIgnored private var idle: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private let reads = ReadQueue()
+    @ObservationIgnored private let pageReads = ReadQueue()
     @ObservationIgnored private var shownFor: SearchID?
 
     init(
@@ -35,10 +34,10 @@ public final class ResultsModel {
         self.search = search
         self.poll = poll
         self.signals = signals
-        let fetch: @Sendable () async throws(RequestFailure) -> [UnreleasedHit] = {
+        unreleased = Loader(signals: signals, work: .refreshResultsUnreleased, about: nil) {
+            () async throws(RequestFailure) -> [UnreleasedHit] in
             try await search.unreleased(matching: query)
         }
-        unreleased = Loader(signals: signals, work: .refreshResultsUnreleased, about: nil, fetch)
     }
 
     public var view: SearchView {
@@ -117,8 +116,16 @@ public final class ResultsModel {
     }
 
     public func loadMore() async {
-        guard morePages != .loading, let next = NextPage.after(loadedPages) else { return }
+        guard morePages.canLoad, NextPage.after(loadedPages) != nil else { return }
         morePages = .loading
+        await pageReads.run { await readNextPage() }
+    }
+
+    private func readNextPage() async {
+        guard let next = NextPage.after(loadedPages) else {
+            morePages = .idle
+            return
+        }
         let finish = signals.pageRequested(firstPage?.searchID)
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
@@ -127,10 +134,8 @@ public final class ResultsModel {
             listLoaded()
             morePages = .idle
             finish()
-        } catch .cancelled {
-            morePages = .idle
         } catch {
-            morePages = .failed(Strings.Search.LoadMore.failed(reason: error.reason))
+            morePages = morePages.after(error)
         }
     }
 
@@ -138,30 +143,27 @@ public final class ResultsModel {
         guard !isLookingAgain else { return }
         isLookingAgain = true
         defer { isLookingAgain = false }
-        while isRefreshing { await withCheckedContinuation { idle.append($0) } }
-        guard case .loaded(let current) = pages else { return await reload() }
-        isRefreshing = true
         async let released = unreleased.refresh()
-        let pagesFailure = await lookAgain(at: current)
+        let pagesFailure = await reads.run { await lookAgain() }
         let failure = FailureMessage.chosen([pagesFailure, await released])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
-        isRefreshing = false
-        await runQueued()
-        settle()
     }
 
-    private func lookAgain(at current: [SearchPage]) async -> RequestFailure? {
+    private func lookAgain() async -> RequestFailure? {
+        guard case .loaded(let current) = pages else {
+            show(.loading)
+            return await readFirstPage()
+        }
         var fresh: [SearchPage] = []
-        var request = NextPage.firstRequest(query: query)
-        while fresh.count < current.count {
+        for index in current.indices {
+            guard let request = NextPage.request(forPageAt: index, of: fresh, query: query)
+            else { break }
             do throws(RequestFailure) {
                 fresh.append(try await search.search(request))
             } catch {
                 signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
                 return error
             }
-            guard let next = NextPage.after(fresh) else { break }
-            request = next.request(query: query)
         }
         show(.loaded(loadedPages.refreshed(with: fresh, asked: current.count)))
         onRowsRead?(fresh.flatMap(\.shownHits))
@@ -202,16 +204,24 @@ public final class ResultsModel {
     }
 
     private func loadFirstPage() async {
+        _ = await reads.run { await readFirstPage() }
+    }
+
+    @discardableResult
+    private func readFirstPage() async -> RequestFailure? {
         do throws(RequestFailure) {
             let page = try await search.search(NextPage.firstRequest(query: query))
             show(.loaded([page]))
             onRowsRead?(page.shownHits)
             listLoaded()
             followAcquisitions()
-        } catch .cancelled {
-            show(.loading)
+            return nil
         } catch {
-            show(.failed(error))
+            if pages.reports(error) {
+                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+            }
+            show(pages.after(error))
+            return error
         }
     }
 
@@ -243,34 +253,15 @@ public final class ResultsModel {
 
 extension ResultsModel {
     @discardableResult
-    private func refreshPages(
-        where wanted: @escaping @MainActor (SearchPage) -> Bool
-    ) async -> RequestFailure? {
-        await withCheckedContinuation { done in
-            queued.append(QueuedRead(wanted: wanted, done: done))
-            guard !isRefreshing else { return }
-            Task { await runQueued() }
-        }
+    private func refreshPages(where wanted: (SearchPage) -> Bool) async -> RequestFailure? {
+        await reads.run { await readPages(where: wanted) }
     }
 
-    private func runQueued() async {
-        guard !isRefreshing, !queued.isEmpty else { return settle() }
-        isRefreshing = true
-        while !queued.isEmpty {
-            let batch = queued
-            queued = []
-            let failure = await read(batch)
-            for read in batch { read.done.resume(returning: failure) }
-        }
-        isRefreshing = false
-        settle()
-    }
-
-    private func read(_ batch: [QueuedRead]) async -> RequestFailure? {
+    private func readPages(where wanted: (SearchPage) -> Bool) async -> RequestFailure? {
         guard case .loaded(let current) = pages else { return nil }
         var updated = current
         var read: [Hit] = []
-        for index in current.indices where batch.contains(where: { $0.wanted(current[index]) }) {
+        for index in current.indices where wanted(current[index]) {
             guard let request = NextPage.request(forPageAt: index, of: current, query: query)
             else { continue }
             do throws(RequestFailure) {
@@ -286,16 +277,4 @@ extension ResultsModel {
         listLoaded()
         return nil
     }
-
-    private func settle() {
-        guard !isRefreshing else { return }
-        let waiting = idle
-        idle = []
-        for waiter in waiting { waiter.resume() }
-    }
-}
-
-private struct QueuedRead {
-    let wanted: @MainActor (SearchPage) -> Bool
-    let done: CheckedContinuation<RequestFailure?, Never>
 }

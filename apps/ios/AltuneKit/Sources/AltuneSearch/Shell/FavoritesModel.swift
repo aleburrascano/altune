@@ -26,6 +26,10 @@ public final class FavoritesModel {
         await fetch()
     }
 
+    package var waitingReads: Int {
+        marks.waitingReads
+    }
+
     public func isRemoving(_ entry: FavoriteEntry) -> Bool {
         marks.isBusy(entry.key)
     }
@@ -46,14 +50,15 @@ public final class FavoritesModel {
     }
 
     private func fetch() async {
+        await marks.read { answer in show(answer) }
+    }
+
+    private func show(_ answer: Result<FavoriteList, RequestFailure>) {
         do throws(RequestFailure) {
-            state = .loaded(FavoritesView(list: try await marks.list()))
+            state = .loaded(FavoritesView(list: try answer.get()))
         } catch {
-            switch ReadFailure(error, isShowingValue: state.value != nil) {
-            case .cancelled: if state.value == nil { state = .loading }
-            case .reported: signals.report(.readFavorites, error)
-            case .shown: state = .failed(error)
-            }
+            if state.reports(error) { signals.report(.readFavorites, error) }
+            state = state.after(error)
         }
     }
 }

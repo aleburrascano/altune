@@ -5,12 +5,22 @@ package struct ReadTicket: Equatable, Sendable {
 
 package struct ReadTickets: Equatable, Sendable {
     private var latest = 0
+    private var running = 0
 
     package init() {}
 
+    package var isReading: Bool {
+        running > 0
+    }
+
     package mutating func issue(for query: String) -> ReadTicket {
         latest += 1
+        running += 1
         return ReadTicket(number: latest, query: query)
+    }
+
+    package mutating func end(_ ticket: ReadTicket) {
+        running -= 1
     }
 
     package func isNewest(_ ticket: ReadTicket, query: String) -> Bool {

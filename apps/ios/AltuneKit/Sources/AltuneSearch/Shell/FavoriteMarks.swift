@@ -8,11 +8,11 @@ final class FavoriteMarks {
     private(set) var busy: Set<FavoriteKey> = []
 
     @ObservationIgnored let favorites: any FavoritesServer
-    @ObservationIgnored private var listsAsked = 0
-    @ObservationIgnored private var listShown = 0
+    @ObservationIgnored private let reads: ReadQueue
 
     nonisolated init(favorites: any FavoritesServer) {
         self.favorites = favorites
+        reads = ReadQueue()
     }
 
     func isOn(_ key: FavoriteKey?) -> Bool {
@@ -44,23 +44,32 @@ final class FavoriteMarks {
         keys = (keys ?? []).subtracting([key])
     }
 
-    func list() async throws(RequestFailure) -> FavoriteList {
-        listsAsked += 1
-        let asked = listsAsked
-        let list = try await favorites.list()
-        if asked > listShown {
-            listShown = asked
-            keys = Set(list.entries.map(\.key))
+    var waitingReads: Int {
+        reads.waiting
+    }
+
+    func read<Outcome>(
+        _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
+    ) async -> Outcome {
+        await reads.run {
+            let answer = await listOnce()
+            if case .success(let list) = answer { keys = Set(list.entries.map(\.key)) }
+            return use(answer)
         }
-        return list
     }
 
     func fetch() async -> RequestFailure? {
+        await read { answer in
+            guard case .failure(let failure) = answer else { return nil }
+            return failure
+        }
+    }
+
+    private func listOnce() async -> Result<FavoriteList, RequestFailure> {
         do throws(RequestFailure) {
-            _ = try await list()
-            return nil
+            return .success(try await favorites.list())
         } catch {
-            return error
+            return .failure(error)
         }
     }
 }

@@ -53,18 +53,14 @@ public final class Loader<Value: Sendable> {
     }
 
     private func readOnce() async -> RequestFailure? {
-        let shown = state.value != nil
         do throws(RequestFailure) {
             let value = try await fetch()
             state = .loaded(value)
             onRead?(value)
             return nil
         } catch {
-            switch ReadFailure(error, isShowingValue: shown) {
-            case .cancelled: if !shown { state = .loading }
-            case .reported: signals.report(work, about: about, error)
-            case .shown: state = .failed(error)
-            }
+            if state.reports(error) { signals.report(work, about: about, error) }
+            state = state.after(error)
             return error
         }
     }

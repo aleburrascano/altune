@@ -57,7 +57,7 @@ public final class HitResolution {
             if let found { onFound?(found) }
             return nil
         } catch {
-            if ReadFailure(error, isShowingValue: hit != nil) == .reported {
+            if phase.reports(error) {
                 signals.report(.refreshHit, about: target.source.reference, error)
             }
             phase = phase.after(error)

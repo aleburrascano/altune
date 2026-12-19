@@ -17,6 +17,10 @@ public enum ResolutionPhase: Equatable, Sendable {
         return hit == nil ? .missing : self
     }
 
+    package func reports(_ failure: RequestFailure) -> Bool {
+        ReadFailure(failure, isShowingValue: hit != nil) == .reported
+    }
+
     package func after(_ failure: RequestFailure) -> ResolutionPhase {
         guard hit == nil, failure != .cancelled else { return self }
         return .failed(Strings.Search.Load.failed(reason: failure.reason))

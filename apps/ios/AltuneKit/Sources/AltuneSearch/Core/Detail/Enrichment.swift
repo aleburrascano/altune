@@ -1,3 +1,4 @@
+import AltuneShared
 import AltuneStrings
 
 public struct EnrichmentLookup: Equatable, Sendable {
@@ -11,6 +12,10 @@ public struct EnrichmentLookup: Equatable, Sendable {
         self.title = title
         self.subtitle = subtitle
         self.mbid = mbid
+    }
+
+    package func needsRead(after loaded: EnrichmentLookup?) -> Bool {
+        self != loaded
     }
 
     package init?(hit: Hit) {
@@ -30,6 +35,18 @@ public struct Enrichment: Equatable, Sendable {
     package init(releaseYear: Int?, lookedUpGuests: [String]) {
         self.releaseYear = releaseYear
         self.lookedUpGuests = lookedUpGuests
+    }
+
+    package static func read(
+        year: Result<Int?, RequestFailure>, guests: Result<[String], RequestFailure>
+    ) -> Enrichment? {
+        guard !isCancelled(year), !isCancelled(guests) else { return nil }
+        return Enrichment(releaseYear: try? year.get(), lookedUpGuests: (try? guests.get()) ?? [])
+    }
+
+    private static func isCancelled<Value>(_ read: Result<Value, RequestFailure>) -> Bool {
+        guard case .failure(let failure) = read else { return false }
+        return failure == .cancelled
     }
 
     public func year(of hit: Hit) -> Int? {
