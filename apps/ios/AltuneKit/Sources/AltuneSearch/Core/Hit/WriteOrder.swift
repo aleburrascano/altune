@@ -1,14 +1,6 @@
-package struct ReadAsked: Equatable, Sendable {
-    let number: Int
-
-    package init(number: Int) {
-        self.number = number
-    }
-}
-
 package struct WriteOrder<Key: Hashable & Sendable>: Equatable, Sendable {
     private var writing: Set<Key> = []
-    private var landed: [Key: Int] = [:]
+    private var landed: [Key: ReadAsked] = [:]
 
     package init() {}
 
@@ -16,15 +8,15 @@ package struct WriteOrder<Key: Hashable & Sendable>: Equatable, Sendable {
         writing.insert(key)
     }
 
-    package mutating func land(_ key: Key, at tick: Int) {
+    package mutating func land(_ key: Key, at landing: ReadAsked) {
         writing.remove(key)
-        landed[key] = tick
+        landed[key] = landing
     }
 
     package func answers(_ read: ReadAsked, for key: Key) -> Bool {
         guard !writing.contains(key) else { return false }
         guard let write = landed[key] else { return true }
-        return write < read.number
+        return write.number < read.number
     }
 
     package func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {
