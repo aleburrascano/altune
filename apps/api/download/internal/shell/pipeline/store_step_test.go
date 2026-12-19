@@ -660,7 +660,7 @@ func TestStoreRollback_KeepsAudioAnotherTrackStartedServingMeanwhile(t *testing.
 	}
 }
 
-func TestStoreRollback_KeepsAudioWhenTheReferenceCheckFails(t *testing.T) {
+func TestStoreRollback_KeepsAudioOfUnknownUsageAndQueuesItForTheSweep(t *testing.T) {
 	track := pending("Song", "Artist", "Album")
 	ledger := &refUsageLedger{Ledger: memory.NewLedger(track), usage: func(call int) (bool, error) {
 		if call > 1 {
@@ -668,15 +668,19 @@ func TestStoreRollback_KeepsAudioWhenTheReferenceCheckFails(t *testing.T) {
 		}
 		return false, nil
 	}}
-	store := newRecordingStore()
+	store, orphans := newRecordingStore(), &orphanLog{}
 	ledger.FailWrites(errors.New("database unavailable"))
 
-	if err := (storing{t, ledger, store, track}).execute(); err == nil {
+	if err := (storing{t, ledger, store, track}).executeStaged(noStages(orphaningInto(orphans))); err == nil {
 		t.Fatal("Execute succeeded, want the failed commit")
 	}
 
 	if !store.holds(refOf(track, "")) {
 		t.Error("rollback deleted audio it could not tell whether a track still serves")
+	}
+	want := core.OrphanedAudio{AudioRef: refOf(track, ""), UserId: track.UserId, TrackId: track.ID}
+	if len(orphans.recorded) != 1 || orphans.recorded[0] != want {
+		t.Errorf("recorded = %+v, want exactly %+v: the sweep checks the usage again before it deletes", orphans.recorded, want)
 	}
 }
 

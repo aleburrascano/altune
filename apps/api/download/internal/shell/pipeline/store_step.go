@@ -113,7 +113,7 @@ func (s *StoreStep) refFor(ctx context.Context, ac *AcquisitionContext) string {
 	if ac.Replace.PreservedRef != "" {
 		return core.StagedReplace(audioRef, s.attemptID())
 	}
-	if s.sharedWithAnotherTrack(ctx, audioRef) {
+	if s.usageByOthers(ctx, audioRef) != refUnused {
 		return core.TrackScoped(audioRef, s.ownTrackID)
 	}
 	return audioRef
@@ -132,8 +132,15 @@ func (s *StoreStep) Rollback(ctx context.Context, ac *AcquisitionContext) error 
 		s.queueOrphan(ctx, ac.AudioRef)
 		return nil
 	}
-	if s.stillServesATrack(ctx, ac) {
+	switch s.usageByOthers(ctx, ac.AudioRef) {
+	case refUsageUnknown:
+		s.queueOrphan(ctx, ac.AudioRef)
 		return nil
+	case refServed:
+		slog.WarnContext(ctx, "acquisition.rollback_kept_shared_audio",
+			"audio_ref", ac.AudioRef, logging.KeyTrackID, ac.Track.ID.String())
+		return nil
+	case refUnused:
 	}
 	err := s.deleteWithRetry(ctx, ac.AudioRef)
 	if err != nil {
@@ -146,23 +153,25 @@ func (s *StoreStep) queueOrphan(ctx context.Context, audioRef string) {
 	s.orphans.add(ctx, core.OrphanedAudio{AudioRef: audioRef, UserId: s.userID, TrackId: s.ownTrackID})
 }
 
-func (s *StoreStep) stillServesATrack(ctx context.Context, ac *AcquisitionContext) bool {
-	if !s.sharedWithAnotherTrack(ctx, ac.AudioRef) {
-		return false
-	}
-	slog.WarnContext(ctx, "acquisition.rollback_kept_shared_audio",
-		"audio_ref", ac.AudioRef, logging.KeyTrackID, ac.Track.ID.String())
-	return true
-}
+type refUsage int
 
-func (s *StoreStep) sharedWithAnotherTrack(ctx context.Context, audioRef string) bool {
+const (
+	refUnused refUsage = iota + 1
+	refServed
+	refUsageUnknown
+)
+
+func (s *StoreStep) usageByOthers(ctx context.Context, audioRef string) refUsage {
 	inUse, err := s.trackRefs.AudioRefInUse(ctx, audioRef, s.ownTrackID)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.audio_usage_unknown",
 			"audio_ref", audioRef, logging.KeyError, redact.LogError(err))
-		return true
+		return refUsageUnknown
 	}
-	return inUse
+	if inUse {
+		return refServed
+	}
+	return refUnused
 }
 
 func (s *StoreStep) deleteWithRetry(ctx context.Context, audioRef string) error {
