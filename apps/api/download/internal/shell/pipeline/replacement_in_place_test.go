@@ -14,8 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
+	"time"
 )
 
 const verifyPerHour = 3600
@@ -437,4 +439,45 @@ func TestRunner_ATrackDeletedBeforeItsFailedCheckIsNotedEndsAsALostLeaseAndPubli
 		t.Errorf("ExecuteUpgrade = %v after %d searches, %d verdicts and %d events, want ErrLeaseLost and nothing done for a deleted track", err, w.source.finds, len(recorder.records), published.published)
 	}
 	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
+}
+
+func TestRunner_InPlaceChecksAreSpreadEvenlyOverTheHour(t *testing.T) {
+	now := downloadtest.FixedNow()
+	var waits []time.Duration
+	w, checker := seed(t, core.GradeC), &fixedChecker{finding: replaceHardMatch}
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
+	runner := w.pacedRunner(events.NoopPublisher(), 60, pipeline.InPlacePorts{
+		Checker: checker, Recorder: &recordingInPlaceStore{}, Now: func() time.Time { return now },
+		Sleep: func(_ context.Context, wait time.Duration) error { waits = append(waits, wait); return nil },
+	})
+	upgrade := func() {
+		if err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+			t.Fatalf("ExecuteUpgrade: %v", err)
+		}
+	}
+
+	upgrade()
+	upgrade()
+	upgrade()
+	now = now.Add(10 * time.Minute)
+	upgrade()
+
+	if want := []time.Duration{0, time.Minute, 2 * time.Minute, 0}; !slices.Equal(waits, want) || checker.calls != len(want) {
+		t.Errorf("waits = %v before %d checks, want %v: 60 an hour is one a minute, and a slot long past is free", waits, checker.calls, want)
+	}
+}
+
+func TestRunner_ACheckWhoseWaitForASlotIsCancelledNeverRuns(t *testing.T) {
+	w, checker := seed(t, core.GradeC), &fixedChecker{finding: replaceHardMatch}
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
+	runner := w.pacedRunner(events.NoopPublisher(), 60, pipeline.InPlacePorts{
+		Checker: checker, Recorder: &recordingInPlaceStore{},
+		Sleep: func(context.Context, time.Duration) error { return context.Canceled },
+	})
+
+	err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+	if !errors.Is(err, context.Canceled) || checker.calls != 0 || w.source.finds != 0 {
+		t.Errorf("ExecuteUpgrade = %v after %d checks and %d searches, want the cancel and neither", err, checker.calls, w.source.finds)
+	}
 }
