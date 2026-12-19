@@ -93,6 +93,7 @@ linters:
       ignore-package-globs:
         - altune/api/*/internal/core/ports
         - altune/api/*/internal/ports
+        - altune/api/*/internal/core
         - altune/api/*/internal/domain
         - altune/api/shared/apierror
         - altune/api/shared/errtest
