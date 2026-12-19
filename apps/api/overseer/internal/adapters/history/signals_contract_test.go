@@ -1,7 +1,7 @@
 package history_test
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"database/sql"
 	"path/filepath"
 	"strconv"
@@ -10,19 +10,19 @@ import (
 	"time"
 )
 
-func tick(i int) domain.Signal {
-	return domain.Signal{At: sQLiteBase.Add(time.Duration(i) * time.Second), Kind: "tick", Text: "tick-" + strconv.Itoa(i)}
+func tick(i int) core.Signal {
+	return core.Signal{At: sQLiteBase.Add(time.Duration(i) * time.Second), Kind: "tick", Text: "tick-" + strconv.Itoa(i)}
 }
 
-func ticks(from, to int) []domain.Signal {
-	signals := make([]domain.Signal, 0, to-from)
+func ticks(from, to int) []core.Signal {
+	signals := make([]core.Signal, 0, to-from)
 	for i := from; i < to; i++ {
 		signals = append(signals, tick(i))
 	}
 	return signals
 }
 
-func loadAll(t *testing.T, d *store, bucket domain.BucketID, ring string) []domain.Signal {
+func loadAll(t *testing.T, d *store, bucket core.BucketID, ring string) []core.Signal {
 	t.Helper()
 	signals, err := d.LoadSignals(t.Context(), bucket, ring, 1_000_000)
 	if err != nil {
@@ -40,7 +40,7 @@ func countSignalRows(t *testing.T, d *store, bucket, ring string) int {
 	return n
 }
 
-func sameSignals(t *testing.T, label string, got, want []domain.Signal) {
+func sameSignals(t *testing.T, label string, got, want []core.Signal) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("%s: %d signals %+v, want %d %+v", label, len(got), got, len(want), want)
@@ -56,7 +56,7 @@ func sameSignals(t *testing.T, label string, got, want []domain.Signal) {
 func TestAppendedSignalsLoadBackExactlyOldestFirst(t *testing.T) {
 	d, _ := openTemp(t)
 	zone := time.FixedZone("CEST", 2*60*60)
-	written := []domain.Signal{
+	written := []core.Signal{
 		{At: sQLiteBase.Add(1500 * time.Microsecond).In(zone), Kind: "health", Text: "db=up redis=up", CorrID: "req-1"},
 		{At: sQLiteBase.Add(-time.Hour), Kind: "poll", Text: "down"},
 		{},

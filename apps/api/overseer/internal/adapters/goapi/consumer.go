@@ -1,7 +1,7 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/platform/outbound"
 	"context"
 	"errors"
@@ -22,12 +22,12 @@ const connectTimeout = 10 * time.Second
 type Consumer struct {
 	base    *url.URL
 	path    string
-	tokens  domain.TokenSource
+	tokens  core.TokenSource
 	http    *http.Client
 	backoff Backoff
 	clk     Clock
 	bufSize int
-	events  *DropOldestQueue[domain.Event]
+	events  *DropOldestQueue[core.Event]
 
 	started atomic.Bool
 	health  healthCell
@@ -39,7 +39,7 @@ type StreamSettings struct {
 	StreamPath string
 }
 
-func NewConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff Backoff, settings StreamSettings) (*Consumer, error) {
+func NewConsumer(baseURL string, tokens core.TokenSource, clk Clock, backoff Backoff, settings StreamSettings) (*Consumer, error) {
 	if tokens == nil {
 		return nil, errors.New("goapi: nil TokenSource")
 	}
@@ -63,7 +63,7 @@ func NewConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff B
 	if strings.TrimSpace(settings.StreamPath) != "" {
 		c.path = settings.StreamPath
 	}
-	c.events = NewDropOldestQueue[domain.Event](c.bufSize)
+	c.events = NewDropOldestQueue[core.Event](c.bufSize)
 	return c, nil
 }
 
@@ -80,15 +80,15 @@ func defaultSSEClient() *http.Client {
 	return client
 }
 
-func (c *Consumer) Events() <-chan domain.Event { return c.events.pending }
+func (c *Consumer) Events() <-chan core.Event { return c.events.pending }
 
-func (c *Consumer) Status() domain.Status { return c.health.load().status }
+func (c *Consumer) Status() core.Status { return c.health.load().status }
 
 func (c *Consumer) LastError() error {
 	return c.health.load().err
 }
 
-func (c *Consumer) Health() (domain.Status, error) {
+func (c *Consumer) Health() (core.Status, error) {
 	current := c.health.load()
 	return current.status, current.err
 }
@@ -132,7 +132,7 @@ func (c *Consumer) pump(ctx context.Context, body io.ReadCloser) {
 	for {
 		ev, err := dec.next()
 		if err != nil && ctx.Err() == nil {
-			c.markDropped(&domain.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
+			c.markDropped(&core.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
 		}
 		if err != nil {
 			return
@@ -143,14 +143,14 @@ func (c *Consumer) pump(ctx context.Context, body io.ReadCloser) {
 	}
 }
 
-func (c *Consumer) emit(ctx context.Context, ev domain.Event) bool {
+func (c *Consumer) emit(ctx context.Context, ev core.Event) bool {
 	c.events.Push(ev)
 	return ctx.Err() == nil
 }
 
 func (c *Consumer) Dropped() int { return c.events.Dropped() }
 
-func (c *Consumer) Drain() []domain.Event { return c.events.Drain() }
+func (c *Consumer) Drain() []core.Event { return c.events.Drain() }
 
 func (c *Consumer) connect(ctx context.Context) (*http.Response, error) {
 	reqURL := c.base.JoinPath(c.path).String()
@@ -160,10 +160,10 @@ func (c *Consumer) connect(ctx context.Context) (*http.Response, error) {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, &domain.SourceDownError{Op: c.op(), Err: err}
+		return nil, &core.SourceDownError{Op: c.op(), Err: err}
 	}
 	if resp == nil {
-		return nil, &domain.SourceDownError{Op: c.op(), Err: errors.New("nil response")}
+		return nil, &core.SourceDownError{Op: c.op(), Err: errors.New("nil response")}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, c.rejectStatus(resp, presentedToken(req))
@@ -175,7 +175,7 @@ func (c *Consumer) rejectStatus(resp *http.Response, presented string) error {
 	defer func() { _ = resp.Body.Close() }()
 	invalidateOn401(c.tokens, resp.StatusCode, presented)
 	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
-	return &domain.APIError{Op: c.op(), StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(snippet))}
+	return &core.APIError{Op: c.op(), StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(snippet))}
 }
 
 func (c *Consumer) wait(ctx context.Context, attempt int) error {
@@ -194,5 +194,5 @@ func (c *Consumer) markDropped(err error) {
 
 func (c *Consumer) markUp() {
 	c.outage.connected()
-	c.health.publish(domain.StatusUp, nil)
+	c.health.publish(core.StatusUp, nil)
 }

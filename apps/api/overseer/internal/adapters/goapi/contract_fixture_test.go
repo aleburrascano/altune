@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/timingtest"
 	"bytes"
 	"context"
@@ -71,7 +71,7 @@ func fixtureClient(t *testing.T, name string) *goapi.Client {
 		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken), goapi.ClientSettings{})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(testToken), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -133,13 +133,13 @@ func TestContract_PostgresHealthFixtureDecodes(t *testing.T) {
 		t.Fatalf("AdminPgHealth: %v", err)
 	}
 
-	want := domain.PostgresHealth{
+	want := core.PostgresHealth{
 		Enabled:         true,
 		CheckedAt:       time.UnixMilli(1796205600000).UTC(),
 		WALBytes:        637534208,
 		ArchiveReady:    5,
 		ArchiverFailing: true,
-		Limits:          domain.PostgresLimits{WALBytes: 536870912, ArchiveReady: 3},
+		Limits:          core.PostgresLimits{WALBytes: 536870912, ArchiveReady: 3},
 		Breaches:        []string{"wal_size", "archive_backlog", "archiver_failing"},
 	}
 	if got.Enabled != want.Enabled || !got.CheckedAt.Equal(want.CheckedAt) || got.WALBytes != want.WALBytes || got.ArchiveReady != want.ArchiveReady ||
@@ -157,7 +157,7 @@ func TestContract_SLOsFixtureDecodesAndTheRequestHitsTheObserveRoute(t *testing.
 		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken), goapi.ClientSettings{})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(testToken), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -205,7 +205,7 @@ func TestContract_EventFrameFixtureDecodes(t *testing.T) {
 	assertEventFields(t, viaSSE)
 }
 
-func assertEventFields(t *testing.T, ev domain.Event) {
+func assertEventFields(t *testing.T, ev core.Event) {
 	t.Helper()
 	if ev.Type == "" {
 		t.Error("Type is empty")
@@ -218,7 +218,7 @@ func assertEventFields(t *testing.T, ev domain.Event) {
 	}
 }
 
-func assertLogFields(t *testing.T, rec domain.LogRecord) {
+func assertLogFields(t *testing.T, rec core.LogRecord) {
 	t.Helper()
 	if rec.Level != "INFO" {
 		t.Errorf("Level = %q, want INFO", rec.Level)
@@ -236,7 +236,7 @@ func TestContract_LogFrameFixtureDecodes(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
-	var viaSSE domain.LogRecord
+	var viaSSE core.LogRecord
 	select {
 	case viaSSE = <-c.Records():
 	case <-timingtest.After(2 * time.Second):

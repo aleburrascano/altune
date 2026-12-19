@@ -3,7 +3,7 @@ package contracttest_test
 import (
 	"altune/api/overseer/internal/adapters/env"
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"strings"
 	"testing"
@@ -12,10 +12,10 @@ import (
 func noEnv(string) string { return "" }
 
 func TestEveryBucketGradesItsOwnSnapshot(t *testing.T) {
-	graded := map[domain.Severity]bool{
-		domain.SeverityOK:       true,
-		domain.SeverityWarn:     true,
-		domain.SeverityCritical: true,
+	graded := map[core.Severity]bool{
+		core.SeverityOK:       true,
+		core.SeverityWarn:     true,
+		core.SeverityCritical: true,
 	}
 	for _, b := range realBuckets(t) {
 		id := b.Meta().ID
@@ -29,7 +29,7 @@ func TestEveryBucketGradesItsOwnSnapshot(t *testing.T) {
 	}
 }
 
-func realBuckets(t *testing.T) []domain.Bucket {
+func realBuckets(t *testing.T) []core.Bucket {
 	t.Helper()
 	tokens := goapi.SelectTokenSource(t.Context(), noEnv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer}).Source
 	return env.Buckets(t.Context(), &env.Config{}, noEnv, tokens, env.Clock{Now: clock.Now, NewTicker: clock.NewTicker, NewTimer: clock.NewTimer})

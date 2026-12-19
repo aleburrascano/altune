@@ -2,7 +2,7 @@ package history_test
 
 import (
 	"altune/api/overseer/internal/adapters/history"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
@@ -106,7 +106,7 @@ func TestWritingPastTheCapLeavesExactlyTheCapNewestPoints(t *testing.T) {
 	d, _ := openTempWith(t, history.Settings{Cap: rowCap})
 
 	for i := range rowCap + extra {
-		d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: float64(i)})
+		d.Record(t.Context(), "reliability", "up", core.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: float64(i)})
 	}
 
 	if got := countRows(t, d, "reliability", "up"); got != rowCap {
@@ -127,9 +127,9 @@ func TestWritingPastTheCapLeavesExactlyTheCapNewestPoints(t *testing.T) {
 func TestCapIsPerSeries(t *testing.T) {
 	d, _ := openTempWith(t, history.Settings{Cap: 5})
 	for i := range 8 {
-		d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
+		d.Record(t.Context(), "reliability", "up", core.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
 	}
-	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 12})
+	d.Record(t.Context(), "reliability", "latency_ms", core.Point{At: sQLiteBase, Value: 12})
 
 	if got := countRows(t, d, "reliability", "latency_ms"); got != 1 {
 		t.Fatalf("latency_ms rows = %d, want 1: one series filling its cap must not evict another", got)
@@ -139,8 +139,8 @@ func TestCapIsPerSeries(t *testing.T) {
 func TestPruneDropsPointsOlderThanRetention(t *testing.T) {
 	now := sQLiteBase.Add(30 * 24 * time.Hour)
 	d, _ := openTempAt(t, func() time.Time { return now })
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: now.Add(-history.DefaultRetention - time.Minute), Value: 1})
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: now.Add(-history.DefaultRetention + time.Minute), Value: 2})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: now.Add(-history.DefaultRetention - time.Minute), Value: 1})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: now.Add(-history.DefaultRetention + time.Minute), Value: 2})
 
 	if err := d.Prune(t.Context()); err != nil {
 		t.Fatalf("prune: %v", err)
@@ -162,7 +162,7 @@ func TestPruneTrimsASeriesLeftOverALoweredCap(t *testing.T) {
 		t.Fatalf("sqlite.Open: %v", err)
 	}
 	for i := range 20 {
-		wide.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
+		wide.Record(t.Context(), "reliability", "up", core.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
 	}
 	if err := wide.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -180,7 +180,7 @@ func TestPruneTrimsASeriesLeftOverALoweredCap(t *testing.T) {
 func TestQueryReturnsOnlyTheWindowOldestFirst(t *testing.T) {
 	d, _ := openTemp(t)
 	for i := range 5 {
-		d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(4-i) * time.Minute), Value: float64(4 - i)})
+		d.Record(t.Context(), "reliability", "up", core.Point{At: sQLiteBase.Add(time.Duration(4-i) * time.Minute), Value: float64(4 - i)})
 	}
 
 	points, err := d.Query(t.Context(), "reliability", "up", sQLiteBase.Add(time.Minute), sQLiteBase.Add(3*time.Minute))
@@ -198,9 +198,9 @@ func TestQueryReturnsOnlyTheWindowOldestFirst(t *testing.T) {
 
 func TestNamesListsOnlyTheBucketsOwnSeries(t *testing.T) {
 	d, _ := openTemp(t)
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase, Value: 1})
-	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 9})
-	d.Record(t.Context(), "cost", "spend", domain.Point{At: sQLiteBase, Value: 3})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: sQLiteBase, Value: 1})
+	d.Record(t.Context(), "reliability", "latency_ms", core.Point{At: sQLiteBase, Value: 9})
+	d.Record(t.Context(), "cost", "spend", core.Point{At: sQLiteBase, Value: 3})
 
 	names, err := d.Names(t.Context(), "reliability")
 	if err != nil {
@@ -215,8 +215,8 @@ func TestNonFiniteValueIsRefusedAndLoggedOnce(t *testing.T) {
 	d, _ := openTemp(t)
 	logs := sQLiteCaptureLog(t)
 
-	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: math.NaN()})
-	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: math.Inf(1)})
+	d.Record(t.Context(), "reliability", "latency_ms", core.Point{At: sQLiteBase, Value: math.NaN()})
+	d.Record(t.Context(), "reliability", "latency_ms", core.Point{At: sQLiteBase, Value: math.Inf(1)})
 
 	if got := countRows(t, d, "reliability", "latency_ms"); got != 0 {
 		t.Fatalf("stored %d non-finite points, want 0", got)

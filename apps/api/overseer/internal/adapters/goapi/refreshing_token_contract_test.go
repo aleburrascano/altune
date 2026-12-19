@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
@@ -268,7 +268,7 @@ func TestRefreshingSingleFlightUnderConcurrency(t *testing.T) {
 	}
 }
 
-func rejectToken(t *testing.T, src domain.TokenSource, rejected string) {
+func rejectToken(t *testing.T, src core.TokenSource, rejected string) {
 	t.Helper()
 	var rejections atomic.Int64
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -929,8 +929,8 @@ func TestThrottled429TakesNoRetryAndClassifiesThrottled(t *testing.T) {
 
 	_, err = client.AdminHealth(t.Context())
 
-	if reason := domain.Classify(err); reason != domain.ReasonThrottled {
-		t.Fatalf("goapi.Classify(%v) = %q, want %q", err, reason, domain.ReasonThrottled)
+	if reason := core.Classify(err); reason != core.ReasonThrottled {
+		t.Fatalf("goapi.Classify(%v) = %q, want %q", err, reason, core.ReasonThrottled)
 	}
 	if got := apiCalls.Load(); got != 1 {
 		t.Fatalf("go-api calls = %d, want 1 (a 429 is never retried)", got)
@@ -1005,11 +1005,11 @@ func TestStreamConnect401DiscardsThePresentedToken(t *testing.T) {
 	always401 := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 	})
-	consumers := map[string]func(base string, tokens domain.TokenSource) (streamConsumer, error){
-		"events": func(base string, tokens domain.TokenSource) (streamConsumer, error) {
+	consumers := map[string]func(base string, tokens core.TokenSource) (streamConsumer, error){
+		"events": func(base string, tokens core.TokenSource) (streamConsumer, error) {
 			return goapi.NewConsumer(base, tokens, testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 		},
-		"logs": func(base string, tokens domain.TokenSource) (streamConsumer, error) {
+		"logs": func(base string, tokens core.TokenSource) (streamConsumer, error) {
 			return goapi.NewLogsConsumer(base, tokens, testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 		},
 	}
@@ -1029,7 +1029,7 @@ func TestStreamConnect401DiscardsThePresentedToken(t *testing.T) {
 			waitUntil(t, func() bool { return consumer.LastError() != nil }, "the first connect to fail")
 			stop()
 
-			if err := consumer.LastError(); domain.Classify(err) != domain.ReasonAuth {
+			if err := consumer.LastError(); core.Classify(err) != core.ReasonAuth {
 				t.Fatalf("connect err = %v, want an auth rejection", err)
 			}
 			next, _ := src.Token(t.Context())

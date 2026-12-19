@@ -181,7 +181,7 @@ SWIFT
   printf 'func c(a: Components.Schemas.AlbumDTO) -> String { a.checksum }\n' >"$dir/apps/ios/AltuneKit/Tests/CardTests.swift"
 
   local goapi=$dir/apps/api/overseer/internal/adapters/goapi
-  mkdir -p "$goapi" "$dir/apps/api/overseer/internal/service"
+  mkdir -p "$goapi" "$dir/apps/api/overseer/internal/shell"
   cat >"$goapi/wire.generated.go" <<'GO'
 package goapi
 
@@ -190,14 +190,14 @@ type HealthDTO struct {
 	Uptime int64  `json:"uptime,omitempty"`
 }
 GO
-  cat >"$dir/apps/api/overseer/internal/service/health.go" <<'GO'
-package service
+  cat >"$dir/apps/api/overseer/internal/shell/health.go" <<'GO'
+package shell
 
 func healthy(h goapi.HealthDTO) bool { return h.Status == "ok" && h.Uptime > 0 }
 GO
   mkdir -p "$dir/scripts/ops"
   printf '#!/usr/bin/env bash\ncurl -s "%s/observe/health" | jq -r ".status"\n' "\$base" >"$dir/scripts/ops/check.sh"
-  printf 'package service\n\nfunc seen(h goapi.HealthDTO) string { return h.Status }\n' >"$dir/apps/api/overseer/internal/service/health_test.go"
+  printf 'package shell\n\nfunc seen(h goapi.HealthDTO) string { return h.Status }\n' >"$dir/apps/api/overseer/internal/shell/health_test.go"
 }
 
 build "$work/base"
@@ -326,7 +326,7 @@ feature "$t" keys 'delete data.absent.web'
 feature "$t" keys 'data.code.web = ["apps/web/src/features/album"]'
 start route-gets-web "$t"
 t=$(tree overseer-unread)
-printf 'package service\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/service/health.go"
+printf 'package shell\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/shell/health.go"
 start overseer-unread "$t"
 t=$(tree overseer-stale)
 catalog "$t" 'data["HealthDTO.status"] = {absent: {overseer: "the overseer ignores the status string"}}'
@@ -355,11 +355,11 @@ t=$(tree error-code-unread)
 printf "import type { ApiFailure } from '../core/failure';\n\nexport const show = (failure: ApiFailure): string => failure.message;\n" >"$t/$web/view/Failure.ts"
 start error-code-unread "$t"
 t=$(tree script-saves-field)
-printf 'package service\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/service/health.go"
+printf 'package shell\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/shell/health.go"
 catalog "$t" 'data["HealthDTO.status"] = {absent: {overseer: "the overseer shows no health status yet"}}; data["HealthDTO.uptime"] = {absent: {overseer: "the overseer shows no uptime yet"}}'
 start script-saves-field "$t"
 t=$(tree script-only-in-tests)
-printf 'package service\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/service/health.go"
+printf 'package shell\n\nfunc healthy(h goapi.HealthDTO) bool { return true }\n' >"$t/apps/api/overseer/internal/shell/health.go"
 catalog "$t" 'data["HealthDTO.status"] = {absent: {overseer: "the overseer shows no health status yet"}}'
 mkdir -p "$t/scripts/ops/__tests__"; mv "$t/scripts/ops/check.sh" "$t/scripts/ops/__tests__/check.sh"
 start script-only-in-tests "$t"

@@ -1,20 +1,20 @@
 package contracttest_test
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"testing"
 )
 
 func TestSourceDownSnapshotsCarryAClassifiedReason(t *testing.T) {
 	valid := map[string]bool{
-		domain.ReasonAuth:      true,
-		domain.ReasonThrottled: true,
-		domain.ReasonDegraded:  true,
-		domain.ReasonDown:      true,
+		core.ReasonAuth:      true,
+		core.ReasonThrottled: true,
+		core.ReasonDegraded:  true,
+		core.ReasonDown:      true,
 	}
 	for _, b := range realBuckets(t) {
 		snap := b.Snapshot()
-		if snap.State != domain.StateSourceDown {
+		if snap.State != core.StateSourceDown {
 			continue
 		}
 		if !valid[snap.Reason] {

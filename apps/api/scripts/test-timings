@@ -18,7 +18,7 @@
 ./shared/collabcheck 9
 ./download/internal/adapters/ytdlp 8
 ./overseer/internal/adapters/goapi 7
-./overseer/internal/service 7
+./overseer/internal/shell 7
 ./platform/monitoring/internal/adapters/persistence 7
 ./playback/internal/adapters/persistence 7
 ./search/internal/adapters/cache 7

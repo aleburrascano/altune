@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"context"
@@ -17,8 +17,8 @@ import (
 )
 
 type Registry interface {
-	Buckets() []domain.Bucket
-	Get(id domain.BucketID) (domain.Bucket, bool)
+	Buckets() []core.Bucket
+	Get(id core.BucketID) (core.Bucket, bool)
 }
 
 type ClientConfig struct {
@@ -32,8 +32,8 @@ type Deps struct {
 	Static           fs.FS
 	ClientConfig     ClientConfig
 	StreamInterval   time.Duration
-	CollectStatus    func() domain.CollectStatus
-	CredentialHealth func() (domain.CredentialHealth, bool)
+	CollectStatus    func() core.CollectStatus
+	CredentialHealth func() (core.CredentialHealth, bool)
 	History          History
 	Now              clock.Func
 	NewTicker        clock.TickerFunc
@@ -140,9 +140,9 @@ func (h *Handler) emitAll(ctx context.Context, w http.ResponseWriter, flusher ht
 	return true
 }
 
-func (h *Handler) snapshots(ctx context.Context) []domain.Snapshot {
+func (h *Handler) snapshots(ctx context.Context) []core.Snapshot {
 	buckets := h.deps.Registry.Buckets()
-	out := make([]domain.Snapshot, 0, len(buckets))
+	out := make([]core.Snapshot, 0, len(buckets))
 	for _, b := range buckets {
 		snap := safeSnapshot(ctx, b)
 		snap.Spark = h.sparkSource.spark(ctx, b, snap.ID)
@@ -151,9 +151,9 @@ func (h *Handler) snapshots(ctx context.Context) []domain.Snapshot {
 	return out
 }
 
-func safeSnapshot(ctx context.Context, b domain.Bucket) domain.Snapshot {
+func safeSnapshot(ctx context.Context, b core.Bucket) core.Snapshot {
 	meta := b.Meta()
-	var snap domain.Snapshot
+	var snap core.Snapshot
 	panicked := true
 	_ = background.SafeRun(ctx, "overseer.shell.snapshot_panic", func() {
 		snap = b.Snapshot()
@@ -162,14 +162,14 @@ func safeSnapshot(ctx context.Context, b domain.Bucket) domain.Snapshot {
 	if !panicked {
 		return snap
 	}
-	return domain.Snapshot{
+	return core.Snapshot{
 		ID:       meta.ID,
 		Title:    meta.Title,
-		State:    domain.StateSourceDown,
-		Reason:   domain.ReasonDown,
-		Severity: domain.SeverityCritical,
-		Headline: service.PanelUnavailable,
-		Data:     service.UnavailableData{},
+		State:    core.StateSourceDown,
+		Reason:   core.ReasonDown,
+		Severity: core.SeverityCritical,
+		Headline: shell.PanelUnavailable,
+		Data:     shell.UnavailableData{},
 	}
 }
 

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
@@ -33,9 +33,9 @@ var seriesRanges = map[string]seriesRange{
 
 type History interface {
 	Names(ctx context.Context, bucket string) ([]string, error)
-	Query(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Point, error)
-	Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Minute, error)
-	Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]domain.Point, error)
+	Query(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Point, error)
+	Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]core.Minute, error)
+	Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]core.Point, error)
 }
 
 type seriesEndpoint struct {
@@ -45,7 +45,7 @@ type seriesEndpoint struct {
 }
 
 func (h *seriesEndpoint) handleSeries(w http.ResponseWriter, r *http.Request) {
-	id := domain.BucketID(httpserver.URLParam(r, "id"))
+	id := core.BucketID(httpserver.URLParam(r, "id"))
 	if _, ok := h.registry.Get(id); !ok {
 		writeError(w, http.StatusNotFound, "unknown bucket")
 		return

@@ -5,8 +5,8 @@ import (
 	"altune/api/overseer/internal/adapters/oci"
 	"altune/api/overseer/internal/adapters/probe"
 	"altune/api/overseer/internal/adapters/vmfacts"
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"context"
@@ -21,13 +21,13 @@ type Clock struct {
 	NewTimer  clock.TimerFunc
 }
 
-func Buckets(ctx context.Context, cfg *Config, getenv func(string) string, tokens domain.TokenSource, clk Clock) []domain.Bucket {
+func Buckets(ctx context.Context, cfg *Config, getenv func(string) string, tokens core.TokenSource, clk Clock) []core.Bucket {
 	api := goAPI{base: strings.TrimSpace(getenv("OVERSEER_GOAPI_URL")), tokens: tokens, clk: goapi.Clock{Now: clk.Now, NewTimer: clk.NewTimer}}
-	return []domain.Bucket{
-		service.NewHeartbeatBucket(service.HeartbeatDeps{Now: clk.Now}),
-		service.NewLiveActivityBucket(service.LiveActivityDeps{Source: api.eventStream(ctx, "liveactivity")}),
-		service.NewLogsBucket(service.LogsDeps{Source: api.logStream(ctx), MinLevel: getenv("OVERSEER_LOGS_MIN_LEVEL")}),
-		service.NewUsageBucket(service.UsageDeps{Source: api.eventStream(ctx, "usage"), Now: clk.Now}),
+	return []core.Bucket{
+		shell.NewHeartbeatBucket(shell.HeartbeatDeps{Now: clk.Now}),
+		shell.NewLiveActivityBucket(shell.LiveActivityDeps{Source: api.eventStream(ctx, "liveactivity")}),
+		shell.NewLogsBucket(shell.LogsDeps{Source: api.logStream(ctx), MinLevel: getenv("OVERSEER_LOGS_MIN_LEVEL")}),
+		shell.NewUsageBucket(shell.UsageDeps{Source: api.eventStream(ctx, "usage"), Now: clk.Now}),
 		backendPerf(ctx, api, clk),
 		domainQuality(ctx, api, clk),
 		postgresBucket(ctx, api, clk),
@@ -40,16 +40,16 @@ func Buckets(ctx context.Context, cfg *Config, getenv func(string) string, token
 
 type goAPI struct {
 	base   string
-	tokens domain.TokenSource
+	tokens core.TokenSource
 	clk    goapi.Clock
 }
 
 type eventStream interface {
 	Run(ctx context.Context) error
-	Events() <-chan domain.Event
-	Status() domain.Status
-	Health() (domain.Status, error)
-	Drain() []domain.Event
+	Events() <-chan core.Event
+	Status() core.Status
+	Health() (core.Status, error)
+	Drain() []core.Event
 	Dropped() int
 }
 
@@ -67,10 +67,10 @@ func (a goAPI) eventStream(ctx context.Context, bucket string) eventStream {
 
 type logStream interface {
 	Run(ctx context.Context) error
-	Records() <-chan domain.LogRecord
-	Status() domain.Status
-	Health() (domain.Status, error)
-	Drain() []domain.LogRecord
+	Records() <-chan core.LogRecord
+	Status() core.Status
+	Health() (core.Status, error)
+	Drain() []core.LogRecord
 	Dropped() int
 }
 
@@ -98,51 +98,51 @@ func (a goAPI) client(ctx context.Context, warning string) *goapi.Client {
 	return c
 }
 
-func backendPerf(ctx context.Context, api goAPI, clk Clock) *service.BackendPerfBucket {
-	deps := service.BackendPerfDeps{Now: clk.Now}
+func backendPerf(ctx context.Context, api goAPI, clk Clock) *shell.BackendPerfBucket {
+	deps := shell.BackendPerfDeps{Now: clk.Now}
 	if c := api.client(ctx, "backendperf: invalid OVERSEER_GOAPI_URL, degrading to source-down"); c != nil {
 		deps.Reader = c
 	}
-	return service.NewBackendPerfBucket(deps)
+	return shell.NewBackendPerfBucket(deps)
 }
 
-func domainQuality(ctx context.Context, api goAPI, clk Clock) *service.DomainQualityBucket {
-	deps := service.DomainQualityDeps{Now: clk.Now}
+func domainQuality(ctx context.Context, api goAPI, clk Clock) *shell.DomainQualityBucket {
+	deps := shell.DomainQualityDeps{Now: clk.Now}
 	if c := api.client(ctx, "domainquality: invalid OVERSEER_GOAPI_URL, degrading to source-down"); c != nil {
 		deps.Reader = c
 		deps.SLOs = c
 	}
-	return service.NewDomainQualityBucket(deps)
+	return shell.NewDomainQualityBucket(deps)
 }
 
-func postgresBucket(ctx context.Context, api goAPI, clk Clock) *service.PostgresBucket {
-	deps := service.PostgresDeps{Now: clk.Now}
+func postgresBucket(ctx context.Context, api goAPI, clk Clock) *shell.PostgresBucket {
+	deps := shell.PostgresDeps{Now: clk.Now}
 	if c := api.client(ctx, "postgres: invalid OVERSEER_GOAPI_URL, degrading to source-down"); c != nil {
 		deps.Reader = c
 	}
-	return service.NewPostgresBucket(deps)
+	return shell.NewPostgresBucket(deps)
 }
 
-func vmStorageBucket(ctx context.Context, getenv func(string) string, clk Clock) *service.VMStorageBucket {
-	deps := service.VMStorageDeps{Now: clk.Now, MaxFactsAge: intervalEnv(ctx, getenv, "vmstorage", "OVERSEER_VM_FACTS_MAX_AGE")}
+func vmStorageBucket(ctx context.Context, getenv func(string) string, clk Clock) *shell.VMStorageBucket {
+	deps := shell.VMStorageDeps{Now: clk.Now, MaxFactsAge: intervalEnv(ctx, getenv, "vmstorage", "OVERSEER_VM_FACTS_MAX_AGE")}
 	if path := strings.TrimSpace(getenv("OVERSEER_VM_FACTS_FILE")); path != "" {
 		deps.Reader = vmfacts.NewReader(path)
 	}
-	return service.NewVMStorageBucket(deps)
+	return shell.NewVMStorageBucket(deps)
 }
 
-func securityBucket(ctx context.Context, api goAPI, getenv func(string) string, clk Clock) *service.SecurityBucket {
-	sec := service.SecurityDeps{Interval: intervalEnv(ctx, getenv, "security", "OVERSEER_SECURITY_INTERVAL"), Now: clk.Now, NewTicker: clk.NewTicker}
+func securityBucket(ctx context.Context, api goAPI, getenv func(string) string, clk Clock) *shell.SecurityBucket {
+	sec := shell.SecurityDeps{Interval: intervalEnv(ctx, getenv, "security", "OVERSEER_SECURITY_INTERVAL"), Now: clk.Now, NewTicker: clk.NewTicker}
 	if api.base == "" {
-		return service.NewSecurityBucket(sec)
+		return shell.NewSecurityBucket(sec)
 	}
 	c, err := probe.New(api.base, securityAllowlist(api.base, getenv))
 	if err != nil {
 		slog.WarnContext(ctx, "security: cannot build fenced client, degrading to source-down", logging.KeyError, err)
-		return service.NewSecurityBucket(sec)
+		return shell.NewSecurityBucket(sec)
 	}
 	sec.Prober = c
-	return service.NewSecurityBucket(sec)
+	return shell.NewSecurityBucket(sec)
 }
 
 func securityAllowlist(base string, getenv func(string) string) []string {
@@ -153,25 +153,25 @@ func securityAllowlist(base string, getenv func(string) string) []string {
 	return strings.Split(raw, ",")
 }
 
-func costBucket(ctx context.Context, cfg *Config, api goAPI, clk Clock) *service.CostBucket {
-	deps := service.CostDeps{SpendInterval: cfg.CostSpendInterval, Now: clk.Now, NewTicker: clk.NewTicker}
+func costBucket(ctx context.Context, cfg *Config, api goAPI, clk Clock) *shell.CostBucket {
+	deps := shell.CostDeps{SpendInterval: cfg.CostSpendInterval, Now: clk.Now, NewTicker: clk.NewTicker}
 	if cfg.OCIEnabled {
-		deps.ConnectSpend = func() (service.SpendReader, error) { return oci.NewFromInstancePrincipal(clk.Now) }
+		deps.ConnectSpend = func() (shell.SpendReader, error) { return oci.NewFromInstancePrincipal(clk.Now) }
 	}
 	if c := api.client(ctx, "cost: invalid OVERSEER_GOAPI_URL, degrading provider-usage to source-down"); c != nil {
 		deps.Usage = c
 	}
-	return service.NewCostBucket(deps)
+	return shell.NewCostBucket(deps)
 }
 
-func reliabilityBucket(ctx context.Context, api goAPI, getenv func(string) string, clk Clock) *service.ReliabilityBucket {
-	rel := service.ReliabilityDeps{Now: clk.Now, NewTicker: clk.NewTicker}
+func reliabilityBucket(ctx context.Context, api goAPI, getenv func(string) string, clk Clock) *shell.ReliabilityBucket {
+	rel := shell.ReliabilityDeps{Now: clk.Now, NewTicker: clk.NewTicker}
 	if c := api.client(ctx, "reliability: invalid OVERSEER_GOAPI_URL, degrading to source-down"); c != nil {
 		rel.Reader = c
 		rel.Checker = c
 	}
 	rel.Interval = intervalEnv(ctx, getenv, "reliability", "OVERSEER_RELIABILITY_POLL_INTERVAL")
-	return service.NewReliabilityBucket(rel)
+	return shell.NewReliabilityBucket(rel)
 }
 
 func intervalEnv(ctx context.Context, getenv func(string) string, bucket, key string) time.Duration {

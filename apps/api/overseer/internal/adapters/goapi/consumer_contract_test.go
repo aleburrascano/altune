@@ -1,7 +1,7 @@
 package goapi_test
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"errors"
 	"testing"
 	"time"
@@ -9,15 +9,15 @@ import (
 
 func TestPanelReasonNeverPairsLiveWithAFailure(t *testing.T) {
 	cases := []struct {
-		status        domain.Status
+		status        core.Status
 		failureReason string
 		want          string
 	}{
-		{domain.StatusUp, domain.ReasonDown, ""},
-		{domain.StatusConnecting, domain.ReasonDown, "connecting"},
-		{domain.StatusConnecting, "", "connecting"},
-		{domain.StatusDown, domain.ReasonAuth, domain.ReasonAuth},
-		{domain.StatusDown, domain.ReasonDown, domain.ReasonDown},
+		{core.StatusUp, core.ReasonDown, ""},
+		{core.StatusConnecting, core.ReasonDown, "connecting"},
+		{core.StatusConnecting, "", "connecting"},
+		{core.StatusDown, core.ReasonAuth, core.ReasonAuth},
+		{core.StatusDown, core.ReasonDown, core.ReasonDown},
 	}
 	for _, tc := range cases {
 		if got := tc.status.PanelReason(tc.failureReason); got != tc.want {
@@ -28,14 +28,14 @@ func TestPanelReasonNeverPairsLiveWithAFailure(t *testing.T) {
 
 func TestStatusNamesItsStateAndPanel(t *testing.T) {
 	cases := []struct {
-		status domain.Status
+		status core.Status
 		name   string
 		panel  string
 	}{
-		{domain.StatusUp, "up", "live"},
-		{domain.StatusDown, "down", "source_down"},
-		{domain.StatusConnecting, "connecting", "stale"},
-		{domain.Status(99), "unknown", "stale"},
+		{core.StatusUp, "up", "live"},
+		{core.StatusDown, "down", "source_down"},
+		{core.StatusConnecting, "connecting", "stale"},
+		{core.Status(99), "unknown", "stale"},
 	}
 	for _, tc := range cases {
 		if got := tc.status.String(); got != tc.name {
@@ -51,13 +51,13 @@ func TestCredentialHealthIsOKOnlyAfterARefreshWithNoFailureSince(t *testing.T) {
 	refreshed := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name   string
-		health domain.CredentialHealth
+		health core.CredentialHealth
 		want   bool
 	}{
-		{"never refreshed", domain.CredentialHealth{}, false},
-		{"never refreshed, failing", domain.CredentialHealth{ConsecutiveFailures: 1}, false},
-		{"refreshed", domain.CredentialHealth{LastRefresh: refreshed}, true},
-		{"refreshed, failing since", domain.CredentialHealth{LastRefresh: refreshed, ConsecutiveFailures: 1}, false},
+		{"never refreshed", core.CredentialHealth{}, false},
+		{"never refreshed, failing", core.CredentialHealth{ConsecutiveFailures: 1}, false},
+		{"refreshed", core.CredentialHealth{LastRefresh: refreshed}, true},
+		{"refreshed, failing since", core.CredentialHealth{LastRefresh: refreshed, ConsecutiveFailures: 1}, false},
 	}
 	for _, tc := range cases {
 		if got := tc.health.OK(); got != tc.want {
@@ -67,7 +67,7 @@ func TestCredentialHealthIsOKOnlyAfterARefreshWithNoFailureSince(t *testing.T) {
 }
 
 func TestStaticTokenSourceReturnsToken(t *testing.T) {
-	got, err := domain.StaticTokenSource("op-token").Token(t.Context())
+	got, err := core.StaticTokenSource("op-token").Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
@@ -77,8 +77,8 @@ func TestStaticTokenSourceReturnsToken(t *testing.T) {
 }
 
 func TestStaticTokenSourceEmptyFailsClosed(t *testing.T) {
-	_, err := domain.StaticTokenSource("").Token(t.Context())
-	if !errors.Is(err, domain.ErrNoToken) {
+	_, err := core.StaticTokenSource("").Token(t.Context())
+	if !errors.Is(err, core.ErrNoToken) {
 		t.Fatalf("empty token error = %v, want ErrNoToken", err)
 	}
 }

@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/errtest"
@@ -78,10 +78,10 @@ func TestUnreachableYieldsSourceDown(t *testing.T) {
 	if err == nil {
 		t.Fatal("Health against a closed server returned nil error")
 	}
-	if !domain.IsSourceDown(err) {
+	if !core.IsSourceDown(err) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
 	}
-	var sd *domain.SourceDownError
+	var sd *core.SourceDownError
 	if !errors.As(err, &sd) || sd.Err == nil {
 		t.Fatalf("SourceDownError did not wrap the transport error: %+v", sd)
 	}
@@ -119,7 +119,7 @@ func TestAPIErrorRecordsEchoedCorrelationID(t *testing.T) {
 	defer srv.Close()
 
 	_, err := newClient(t, srv.URL).Health(t.Context())
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("error %v (%T) is not an APIError", err, err)
 	}
@@ -134,7 +134,7 @@ func TestSourceDownRecordsOutboundCorrelationID(t *testing.T) {
 	srv.Close()
 
 	_, err := newClient(t, url).Health(t.Context())
-	var sd *domain.SourceDownError
+	var sd *core.SourceDownError
 	if !errors.As(err, &sd) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
 	}
@@ -151,11 +151,11 @@ func TestTimeoutIsSourceDown(t *testing.T) {
 	defer srv.Close()
 	defer close(block)
 
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken), goapi.ClientSettings{Timeout: 50 * time.Millisecond})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(testToken), goapi.ClientSettings{Timeout: 50 * time.Millisecond})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	if _, err := c.Health(t.Context()); !domain.IsSourceDown(err) {
+	if _, err := c.Health(t.Context()); !core.IsSourceDown(err) {
 		t.Fatalf("timeout error = %v, want source-down", err)
 	}
 }
@@ -168,10 +168,10 @@ func TestNon2xxYieldsAPIError(t *testing.T) {
 	defer srv.Close()
 
 	_, err := newClient(t, srv.URL).Health(t.Context())
-	if domain.IsSourceDown(err) {
+	if core.IsSourceDown(err) {
 		t.Fatalf("401 misclassified as source-down: %v", err)
 	}
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("error %v (%T) is not an APIError", err, err)
 	}
@@ -211,7 +211,7 @@ func TestTokenSourceErrorFailsClosed(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(""), goapi.ClientSettings{})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(""), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -227,12 +227,12 @@ func TestNewValidatesConfig(t *testing.T) {
 	cases := []struct {
 		name    string
 		baseURL string
-		tokens  domain.TokenSource
+		tokens  core.TokenSource
 	}{
-		{"empty base url", "", domain.StaticTokenSource(testToken)},
-		{"no scheme", "api.altune.app", domain.StaticTokenSource(testToken)},
-		{"unsupported scheme", "ftp://api.altune.app", domain.StaticTokenSource(testToken)},
-		{"missing host", "https://", domain.StaticTokenSource(testToken)},
+		{"empty base url", "", core.StaticTokenSource(testToken)},
+		{"no scheme", "api.altune.app", core.StaticTokenSource(testToken)},
+		{"unsupported scheme", "ftp://api.altune.app", core.StaticTokenSource(testToken)},
+		{"missing host", "https://", core.StaticTokenSource(testToken)},
 		{"nil token source", "https://api.altune.app", nil},
 	}
 	for _, tc := range cases {
@@ -246,7 +246,7 @@ func TestNewValidatesConfig(t *testing.T) {
 
 func newClient(t *testing.T, baseURL string) *goapi.Client {
 	t.Helper()
-	c, err := goapi.New(baseURL, domain.StaticTokenSource(testToken), goapi.ClientSettings{})
+	c, err := goapi.New(baseURL, core.StaticTokenSource(testToken), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New(%q): %v", baseURL, err)
 	}
@@ -295,7 +295,7 @@ type stubSSE struct {
 	down     bool
 	conns    int
 	holdOpen bool
-	events   []domain.Event
+	events   []core.Event
 }
 
 func (s *stubSSE) setDown(down bool) {
@@ -304,10 +304,10 @@ func (s *stubSSE) setDown(down bool) {
 	s.mu.Unlock()
 }
 
-func (s *stubSSE) snapshot() (down bool, evs []domain.Event, hold bool) {
+func (s *stubSSE) snapshot() (down bool, evs []core.Event, hold bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.down, append([]domain.Event(nil), s.events...), s.holdOpen
+	return s.down, append([]core.Event(nil), s.events...), s.holdOpen
 }
 
 func (s *stubSSE) connections() int {
@@ -354,7 +354,7 @@ func hijackClose(w http.ResponseWriter) {
 	_ = conn.Close()
 }
 
-func writeEvent(w io.Writer, ev domain.Event) {
+func writeEvent(w io.Writer, ev core.Event) {
 	wire := map[string]any{"type": ev.Type, "timestamp": ev.Timestamp}
 	if ev.User != "" {
 		wire["user"] = ev.User
@@ -380,14 +380,14 @@ func newConsumer(t *testing.T, baseURL string) (*goapi.Consumer, *fastBackoff) {
 func newConsumerOn(t *testing.T, baseURL string, clk goapi.Clock) (*goapi.Consumer, *fastBackoff) {
 	t.Helper()
 	bo := &fastBackoff{wait: time.Millisecond}
-	c, err := goapi.NewConsumer(baseURL, domain.StaticTokenSource(testToken), clk, bo, goapi.StreamSettings{})
+	c, err := goapi.NewConsumer(baseURL, core.StaticTokenSource(testToken), clk, bo, goapi.StreamSettings{})
 	if err != nil {
 		t.Fatalf("NewConsumer(%q): %v", baseURL, err)
 	}
 	return c, bo
 }
 
-func recv(t *testing.T, ch <-chan domain.Event) domain.Event {
+func recv(t *testing.T, ch <-chan core.Event) core.Event {
 	t.Helper()
 	select {
 	case ev, ok := <-ch:
@@ -397,7 +397,7 @@ func recv(t *testing.T, ch <-chan domain.Event) domain.Event {
 		return ev
 	case <-timingtest.After(2 * time.Second):
 		t.Fatal("timed out waiting for an event")
-		return domain.Event{}
+		return core.Event{}
 	}
 }
 
@@ -415,7 +415,7 @@ func TestConsumerReceivesDecodedEvents(t *testing.T) {
 	when := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	stub := &stubSSE{
 		holdOpen: true,
-		events: []domain.Event{
+		events: []core.Event{
 			{Type: "track.played", Timestamp: when, User: "u1", Subject: "song a"},
 			{Type: "search.performed", Timestamp: when, Subject: "jazz"},
 		},
@@ -438,12 +438,12 @@ func TestConsumerReceivesDecodedEvents(t *testing.T) {
 	if got2 := recv(t, c.Events()); got2.Type != "search.performed" || got2.Subject != "jazz" {
 		t.Fatalf("event 2 = %+v, want search.performed/jazz", got2)
 	}
-	eventually(t, "status up while streaming", func() bool { return c.Status() == domain.StatusUp })
+	eventually(t, "status up while streaming", func() bool { return c.Status() == core.StatusUp })
 }
 
 func TestConsumerReconnectsWithBackoff(t *testing.T) {
 	when := clock.Now().UTC()
-	stub := &stubSSE{events: []domain.Event{{Type: "heartbeat", Timestamp: when}}}
+	stub := &stubSSE{events: []core.Event{{Type: "heartbeat", Timestamp: when}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -465,7 +465,7 @@ func TestConsumerReconnectsWithBackoff(t *testing.T) {
 
 func TestConsumerReportsSourceDownAndRecovers(t *testing.T) {
 	when := clock.Now().UTC()
-	stub := &stubSSE{holdOpen: true, events: []domain.Event{{Type: "alive", Timestamp: when}}}
+	stub := &stubSSE{holdOpen: true, events: []core.Event{{Type: "alive", Timestamp: when}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -478,20 +478,20 @@ func TestConsumerReportsSourceDownAndRecovers(t *testing.T) {
 	if ev := recv(t, c.Events()); ev.Type != "alive" {
 		t.Fatalf("first event = %+v, want alive", ev)
 	}
-	eventually(t, "status up before the drop", func() bool { return c.Status() == domain.StatusUp })
+	eventually(t, "status up before the drop", func() bool { return c.Status() == core.StatusUp })
 
 	stub.setDown(true)
 	srv.CloseClientConnections()
-	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == domain.StatusConnecting })
+	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == core.StatusConnecting })
 	eventuallyAdvancing(t, m, "status down once reconnects fail past the 10s grace", func() bool {
-		return c.Status() == domain.StatusDown
+		return c.Status() == core.StatusDown
 	})
-	if err := c.LastError(); !domain.IsSourceDown(err) {
+	if err := c.LastError(); !core.IsSourceDown(err) {
 		t.Fatalf("LastError = %v (%T), want a source-down error while down", err, err)
 	}
 
 	stub.setDown(false)
-	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == domain.StatusUp })
+	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == core.StatusUp })
 	if ev := recv(t, c.Events()); ev.Type != "alive" {
 		t.Fatalf("post-recovery event = %+v, want alive", ev)
 	}
@@ -509,10 +509,10 @@ func serverAnswering(t *testing.T, status int, body string) *httptest.Server {
 
 func requireAPIErrorNotSourceDown(t *testing.T, err error, status int) {
 	t.Helper()
-	if domain.IsSourceDown(err) {
+	if core.IsSourceDown(err) {
 		t.Fatalf("%d misclassified as source-down: %v", status, err)
 	}
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != status {
 		t.Fatalf("LastError = %v (%T), want APIError %d", err, err, status)
 	}
@@ -526,7 +526,7 @@ func TestConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
-	eventually(t, "status down on 502", func() bool { return c.Status() == domain.StatusDown })
+	eventually(t, "status down on 502", func() bool { return c.Status() == core.StatusDown })
 	requireAPIErrorNotSourceDown(t, c.LastError(), http.StatusBadGateway)
 }
 
@@ -543,7 +543,7 @@ func TestConsumerHungConnectIsSourceDown(t *testing.T) {
 
 	hc := &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 50 * time.Millisecond}}
 	bo := &fastBackoff{wait: time.Millisecond}
-	c, err := goapi.NewConsumer(srv.URL, domain.StaticTokenSource(testToken), testClock(), bo, goapi.StreamSettings{HTTPClient: hc})
+	c, err := goapi.NewConsumer(srv.URL, core.StaticTokenSource(testToken), testClock(), bo, goapi.StreamSettings{HTTPClient: hc})
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
@@ -552,7 +552,7 @@ func TestConsumerHungConnectIsSourceDown(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "hung connect reported source-down", func() bool {
-		return c.Status() == domain.StatusDown && domain.IsSourceDown(c.LastError())
+		return c.Status() == core.StatusDown && core.IsSourceDown(c.LastError())
 	})
 }
 
@@ -565,14 +565,14 @@ func TestConsumerRunOnce(t *testing.T) {
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
-	eventually(t, "first Run took the started guard", func() bool { return c.Status() != domain.StatusConnecting })
+	eventually(t, "first Run took the started guard", func() bool { return c.Status() != core.StatusConnecting })
 	if err := c.Run(t.Context()); err == nil {
 		t.Fatal("second Run returned nil; expected an already-running error")
 	}
 }
 
 func TestConsumerShutdownClosesEventsNoLeak(t *testing.T) {
-	stub := &stubSSE{events: []domain.Event{{Type: "tick", Timestamp: clock.Now().UTC()}}}
+	stub := &stubSSE{events: []core.Event{{Type: "tick", Timestamp: clock.Now().UTC()}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -604,10 +604,10 @@ func TestNewConsumerValidatesConfig(t *testing.T) {
 	cases := []struct {
 		name    string
 		baseURL string
-		tokens  domain.TokenSource
+		tokens  core.TokenSource
 	}{
-		{"empty base url", "", domain.StaticTokenSource(testToken)},
-		{"no scheme", "api.altune.app", domain.StaticTokenSource(testToken)},
+		{"empty base url", "", core.StaticTokenSource(testToken)},
+		{"no scheme", "api.altune.app", core.StaticTokenSource(testToken)},
 		{"nil token source", "https://api.altune.app", nil},
 	}
 	for _, tc := range cases {
@@ -629,7 +629,7 @@ func runConsumer(t *testing.T, c *goapi.Consumer, ctx context.Context) <-chan st
 	return done
 }
 
-func drainUntilClosed(t *testing.T, ch <-chan domain.Event) {
+func drainUntilClosed(t *testing.T, ch <-chan core.Event) {
 	t.Helper()
 	timeout := timingtest.After(2 * time.Second)
 	for {
@@ -645,7 +645,7 @@ func drainUntilClosed(t *testing.T, ch <-chan domain.Event) {
 }
 
 func TestConsumerLastErrorClearsOnRecovery(t *testing.T) {
-	stub := &stubSSE{holdOpen: true, events: []domain.Event{{Type: "alive", Timestamp: clock.Now().UTC()}}}
+	stub := &stubSSE{holdOpen: true, events: []core.Event{{Type: "alive", Timestamp: clock.Now().UTC()}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -656,20 +656,20 @@ func TestConsumerLastErrorClearsOnRecovery(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	recv(t, c.Events())
-	eventually(t, "status up before the drop", func() bool { return c.Status() == domain.StatusUp })
+	eventually(t, "status up before the drop", func() bool { return c.Status() == core.StatusUp })
 
 	stub.setDown(true)
 	srv.CloseClientConnections()
-	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == domain.StatusConnecting })
+	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == core.StatusConnecting })
 	eventuallyAdvancing(t, m, "status down once reconnects fail past the 10s grace", func() bool {
-		return c.Status() == domain.StatusDown
+		return c.Status() == core.StatusDown
 	})
 	if c.LastError() == nil {
 		t.Fatal("LastError = nil while down, want the drop's error")
 	}
 
 	stub.setDown(false)
-	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == domain.StatusUp })
+	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == core.StatusUp })
 	recv(t, c.Events())
 	if err := c.LastError(); err != nil {
 		t.Fatalf("LastError after recovery = %v, want nil", err)
@@ -743,10 +743,10 @@ func TestAdminProviderUsageUnreachableYieldsSourceDown(t *testing.T) {
 	srv.Close()
 
 	_, err := newClient(t, url).AdminProviderUsage(t.Context())
-	if !domain.IsSourceDown(err) {
+	if !core.IsSourceDown(err) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
 	}
-	var sd *domain.SourceDownError
+	var sd *core.SourceDownError
 	if !errors.As(err, &sd) || sd.Err == nil {
 		t.Fatalf("SourceDownError did not wrap the transport error: %+v", sd)
 	}
@@ -760,10 +760,10 @@ func TestAdminProviderUsageForbiddenYieldsAPIError(t *testing.T) {
 	defer srv.Close()
 
 	_, err := newClient(t, srv.URL).AdminProviderUsage(t.Context())
-	if domain.IsSourceDown(err) {
+	if core.IsSourceDown(err) {
 		t.Fatalf("403 misclassified as source-down: %v", err)
 	}
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("error %v (%T) is not an APIError", err, err)
 	}
@@ -775,14 +775,14 @@ func TestAdminProviderUsageForbiddenYieldsAPIError(t *testing.T) {
 func TestProviderOutcomesTotalSaturatesOnOverflow(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		o    domain.ProviderOutcomes
+		o    core.ProviderOutcomes
 		want int64
 	}{
-		{"benign sum", domain.ProviderOutcomes{OK: 120, Quota: 4, Error: 2}, 126},
-		{"all zero stays zero", domain.ProviderOutcomes{}, 0},
-		{"two at ceiling saturate", domain.ProviderOutcomes{OK: math.MaxInt64, Quota: math.MaxInt64}, math.MaxInt64},
-		{"all three at ceiling saturate", domain.ProviderOutcomes{OK: math.MaxInt64, Quota: math.MaxInt64, Error: math.MaxInt64}, math.MaxInt64},
-		{"ceiling plus one saturates", domain.ProviderOutcomes{OK: math.MaxInt64, Error: 1}, math.MaxInt64},
+		{"benign sum", core.ProviderOutcomes{OK: 120, Quota: 4, Error: 2}, 126},
+		{"all zero stays zero", core.ProviderOutcomes{}, 0},
+		{"two at ceiling saturate", core.ProviderOutcomes{OK: math.MaxInt64, Quota: math.MaxInt64}, math.MaxInt64},
+		{"all three at ceiling saturate", core.ProviderOutcomes{OK: math.MaxInt64, Quota: math.MaxInt64, Error: math.MaxInt64}, math.MaxInt64},
+		{"ceiling plus one saturates", core.ProviderOutcomes{OK: math.MaxInt64, Error: 1}, math.MaxInt64},
 	} {
 		if got := tc.o.Total(); got != tc.want {
 			t.Errorf("%s: Total() = %d, want %d", tc.name, got, tc.want)
@@ -885,15 +885,15 @@ func TestAdminAcquisitionDecodesStubbedResponse(t *testing.T) {
 	if got.InFlight != 2 || got.QueueDepth != 4 || got.QueueCapacity != 64 {
 		t.Fatalf("gauges = %+v, want in_flight=2 depth=4 cap=64", got)
 	}
-	rate, ok := got.SuccessRateSince(domain.AcquisitionStatus{})
+	rate, ok := got.SuccessRateSince(core.AcquisitionStatus{})
 	if !ok || rate != 19.0/20.0 {
 		t.Fatalf("SuccessRateSince(zero) = %v (ok=%v), want 0.95", rate, ok)
 	}
 }
 
 func TestAcquisitionWindowedRateSeesRecentSpike(t *testing.T) {
-	base := domain.AcquisitionStatus{Succeeded: 990, Failed: 10}
-	now := domain.AcquisitionStatus{Succeeded: 990, Failed: 110}
+	base := core.AcquisitionStatus{Succeeded: 990, Failed: 10}
+	now := core.AcquisitionStatus{Succeeded: 990, Failed: 110}
 
 	rate, ok := now.SuccessRateSince(base)
 	if !ok {
@@ -905,15 +905,15 @@ func TestAcquisitionWindowedRateSeesRecentSpike(t *testing.T) {
 }
 
 func TestAcquisitionWindowedRateUndefinedWithNoRecentCompletions(t *testing.T) {
-	base := domain.AcquisitionStatus{Succeeded: 42, Failed: 7}
+	base := core.AcquisitionStatus{Succeeded: 42, Failed: 7}
 	if rate, ok := base.SuccessRateSince(base); ok || rate != 0 {
 		t.Fatalf("windowed rate over an idle window = %v (ok=%v), want 0 undefined", rate, ok)
 	}
 }
 
 func TestAcquisitionWindowedRateUndefinedAcrossCounterReset(t *testing.T) {
-	base := domain.AcquisitionStatus{Succeeded: 990, Failed: 10}
-	afterRestart := domain.AcquisitionStatus{Succeeded: 3, Failed: 1}
+	base := core.AcquisitionStatus{Succeeded: 990, Failed: 10}
+	afterRestart := core.AcquisitionStatus{Succeeded: 3, Failed: 1}
 	if rate, ok := afterRestart.SuccessRateSince(base); ok || rate != 0 {
 		t.Fatalf("windowed rate across a reset = %v (ok=%v), want 0 undefined", rate, ok)
 	}
@@ -931,8 +931,8 @@ func TestAcquisitionWindowedRateSurvivesCounterOverflow(t *testing.T) {
 		{"partial wrap", maxU64, 5, true, float64(maxU64) / (float64(maxU64) + 5)},
 		{"both at ceiling", maxU64, maxU64, true, 0.5},
 	} {
-		a := domain.AcquisitionStatus{Succeeded: tc.succeeded, Failed: tc.faild}
-		rate, ok := a.SuccessRateSince(domain.AcquisitionStatus{})
+		a := core.AcquisitionStatus{Succeeded: tc.succeeded, Failed: tc.faild}
+		rate, ok := a.SuccessRateSince(core.AcquisitionStatus{})
 		if ok != tc.wantOK {
 			t.Fatalf("%s: ok = %v, want %v", tc.name, ok, tc.wantOK)
 		}
@@ -948,7 +948,7 @@ func TestAcquisitionWindowedRateSurvivesCounterOverflow(t *testing.T) {
 func TestEvalAgeReportsElapsedSinceLastRun(t *testing.T) {
 	ran := time.Date(2026, 9, 18, 6, 0, 0, 0, time.UTC)
 	now := ran.Add(3 * time.Hour)
-	e := domain.EvalStatus{LastRun: &ran}
+	e := core.EvalStatus{LastRun: &ran}
 
 	age, known := e.Age(now)
 	if !known {
@@ -960,7 +960,7 @@ func TestEvalAgeReportsElapsedSinceLastRun(t *testing.T) {
 }
 
 func TestEvalAgeUnknownWhenNeverRun(t *testing.T) {
-	if _, known := (domain.EvalStatus{}).Age(clock.Now()); known {
+	if _, known := (core.EvalStatus{}).Age(clock.Now()); known {
 		t.Fatal("Age reported known for a meter that never ran")
 	}
 }
@@ -968,7 +968,7 @@ func TestEvalAgeUnknownWhenNeverRun(t *testing.T) {
 func TestEvalStaleByAgePastThreshold(t *testing.T) {
 	ran := time.Date(2026, 9, 13, 6, 0, 0, 0, time.UTC)
 	now := ran.Add(5 * 24 * time.Hour)
-	e := domain.EvalStatus{LastRun: &ran}
+	e := core.EvalStatus{LastRun: &ran}
 
 	if !e.StaleByAge(now, 12*time.Hour) {
 		t.Fatal("a 5-day-old score was not flagged stale past a 12h threshold")
@@ -978,7 +978,7 @@ func TestEvalStaleByAgePastThreshold(t *testing.T) {
 func TestEvalFreshWithinThresholdNotStale(t *testing.T) {
 	ran := time.Date(2026, 9, 18, 6, 0, 0, 0, time.UTC)
 	now := ran.Add(2 * time.Hour)
-	e := domain.EvalStatus{LastRun: &ran}
+	e := core.EvalStatus{LastRun: &ran}
 
 	if e.StaleByAge(now, 12*time.Hour) {
 		t.Fatal("a 2h-old score was wrongly flagged stale past a 12h threshold")
@@ -986,7 +986,7 @@ func TestEvalFreshWithinThresholdNotStale(t *testing.T) {
 }
 
 func TestEvalNeverRunIsNotStale(t *testing.T) {
-	if (domain.EvalStatus{}).StaleByAge(clock.Now(), 12*time.Hour) {
+	if (core.EvalStatus{}).StaleByAge(clock.Now(), 12*time.Hour) {
 		t.Fatal("a never-run meter was wrongly flagged stale by age")
 	}
 }
@@ -996,10 +996,10 @@ func TestAdminEvalUnreachableYieldsSourceDown(t *testing.T) {
 	url := srv.URL
 	srv.Close()
 
-	if _, err := newClient(t, url).AdminEval(t.Context()); !domain.IsSourceDown(err) {
+	if _, err := newClient(t, url).AdminEval(t.Context()); !core.IsSourceDown(err) {
 		t.Fatalf("AdminEval against a closed server: err = %v, want source-down", err)
 	}
-	if _, err := newClient(t, url).AdminAcquisition(t.Context()); !domain.IsSourceDown(err) {
+	if _, err := newClient(t, url).AdminAcquisition(t.Context()); !core.IsSourceDown(err) {
 		t.Fatalf("AdminAcquisition against a closed server: err = %v, want source-down", err)
 	}
 }
@@ -1012,10 +1012,10 @@ func TestAdminEvalForbiddenYieldsAPIError(t *testing.T) {
 	defer srv.Close()
 
 	_, err := newClient(t, srv.URL).AdminEval(t.Context())
-	if domain.IsSourceDown(err) {
+	if core.IsSourceDown(err) {
 		t.Fatalf("403 misclassified as source-down: %v", err)
 	}
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusForbidden {
 		t.Fatalf("error %v (%T) is not a 403 APIError", err, err)
 	}
@@ -1073,7 +1073,7 @@ func TestHealthProbesPublicEvenWhenTokenSourceAlwaysErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(""), goapi.ClientSettings{})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(""), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -1099,7 +1099,7 @@ func TestHealthDegradedBodyIsReadableNotAnAPIError(t *testing.T) {
 
 	c := newClient(t, srv.URL)
 	got, err := c.Health(t.Context())
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if errors.As(err, &apiErr) {
 		t.Fatalf("Health: %v, want the 503 degraded body decoded, not an APIError", err)
 	}
@@ -1207,10 +1207,10 @@ func TestAdminHealthUnreachableYieldsSourceDown(t *testing.T) {
 	if err == nil {
 		t.Fatal("AdminHealth against a closed server returned nil error")
 	}
-	if !domain.IsSourceDown(err) {
+	if !core.IsSourceDown(err) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
 	}
-	var sd *domain.SourceDownError
+	var sd *core.SourceDownError
 	if !errors.As(err, &sd) || sd.Err == nil {
 		t.Fatalf("SourceDownError did not wrap the transport error: %+v", sd)
 	}
@@ -1225,10 +1225,10 @@ func TestAdminHealthForbiddenYieldsAPIError(t *testing.T) {
 
 		_, err := newClient(t, srv.URL).AdminHealth(t.Context())
 		srv.Close()
-		if domain.IsSourceDown(err) {
+		if core.IsSourceDown(err) {
 			t.Fatalf("status %d misclassified as source-down: %v", status, err)
 		}
-		var apiErr *domain.APIError
+		var apiErr *core.APIError
 		if !errors.As(err, &apiErr) {
 			t.Fatalf("error %v (%T) is not an APIError", err, err)
 		}
@@ -1246,11 +1246,11 @@ func TestAdminHealthTimeoutIsSourceDown(t *testing.T) {
 	defer srv.Close()
 	defer close(block)
 
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken), goapi.ClientSettings{Timeout: 50 * time.Millisecond})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(testToken), goapi.ClientSettings{Timeout: 50 * time.Millisecond})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	if _, err := c.AdminHealth(t.Context()); !domain.IsSourceDown(err) {
+	if _, err := c.AdminHealth(t.Context()); !core.IsSourceDown(err) {
 		t.Fatalf("timeout error = %v, want source-down", err)
 	}
 }
@@ -1286,7 +1286,7 @@ func TestAdminHealthTokenSourceErrorFailsClosed(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(""), goapi.ClientSettings{})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(""), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -1331,14 +1331,14 @@ func TestAdminHealthNon503NonOKStillAPIError(t *testing.T) {
 		_, err := newClient(t, srv.URL).AdminHealth(t.Context())
 		srv.Close()
 
-		var apiErr *domain.APIError
+		var apiErr *core.APIError
 		if !errors.As(err, &apiErr) {
 			t.Fatalf("status %d: error %v (%T) is not an APIError", status, err, err)
 		}
 		if apiErr.StatusCode != status {
 			t.Fatalf("APIError.StatusCode = %d, want %d", apiErr.StatusCode, status)
 		}
-		if domain.Classify(err) == domain.ReasonDegraded {
+		if core.Classify(err) == core.ReasonDegraded {
 			t.Fatalf("status %d misclassified as degraded", status)
 		}
 	}
@@ -1349,7 +1349,7 @@ type stubLogSSE struct {
 	down     bool
 	conns    int
 	holdOpen bool
-	records  []domain.LogRecord
+	records  []core.LogRecord
 	rawBody  string
 }
 
@@ -1359,10 +1359,10 @@ func (s *stubLogSSE) setDown(down bool) {
 	s.mu.Unlock()
 }
 
-func (s *stubLogSSE) snapshot() (down bool, recs []domain.LogRecord, hold bool, raw string) {
+func (s *stubLogSSE) snapshot() (down bool, recs []core.LogRecord, hold bool, raw string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.down, append([]domain.LogRecord(nil), s.records...), s.holdOpen, s.rawBody
+	return s.down, append([]core.LogRecord(nil), s.records...), s.holdOpen, s.rawBody
 }
 
 func (s *stubLogSSE) connections() int {
@@ -1401,7 +1401,7 @@ func (s *stubLogSSE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func writeLogRecord(w io.Writer, rec domain.LogRecord) {
+func writeLogRecord(w io.Writer, rec core.LogRecord) {
 	wire := map[string]any{"time": rec.Time, "level": rec.Level, "msg": rec.Message}
 	if len(rec.Fields) > 0 {
 		wire["attrs"] = rec.Fields
@@ -1421,14 +1421,14 @@ func newLogsConsumer(t *testing.T, baseURL string) (*goapi.LogsConsumer, *fastBa
 func newLogsConsumerOn(t *testing.T, baseURL string, clk goapi.Clock) (*goapi.LogsConsumer, *fastBackoff) {
 	t.Helper()
 	bo := &fastBackoff{wait: time.Millisecond}
-	c, err := goapi.NewLogsConsumer(baseURL, domain.StaticTokenSource(testToken), clk, bo, goapi.StreamSettings{})
+	c, err := goapi.NewLogsConsumer(baseURL, core.StaticTokenSource(testToken), clk, bo, goapi.StreamSettings{})
 	if err != nil {
 		t.Fatalf("NewLogsConsumer(%q): %v", baseURL, err)
 	}
 	return c, bo
 }
 
-func recvLog(t *testing.T, ch <-chan domain.LogRecord) domain.LogRecord {
+func recvLog(t *testing.T, ch <-chan core.LogRecord) core.LogRecord {
 	t.Helper()
 	select {
 	case rec, ok := <-ch:
@@ -1438,7 +1438,7 @@ func recvLog(t *testing.T, ch <-chan domain.LogRecord) domain.LogRecord {
 		return rec
 	case <-timingtest.After(2 * time.Second):
 		t.Fatal("timed out waiting for a log record")
-		return domain.LogRecord{}
+		return core.LogRecord{}
 	}
 }
 
@@ -1456,7 +1456,7 @@ func TestLogsConsumerDecodesRecords(t *testing.T) {
 	when := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	stub := &stubLogSSE{
 		holdOpen: true,
-		records: []domain.LogRecord{
+		records: []core.LogRecord{
 			{Time: when, Level: "INFO", Message: "queue resumed", Fields: map[string]string{"queue": "q1"}},
 			{Time: when, Level: "ERROR", Message: "lookup failed", Fields: map[string]string{"err": "boom", "user": "u1"}},
 		},
@@ -1480,12 +1480,12 @@ func TestLogsConsumerDecodesRecords(t *testing.T) {
 	if got2.Level != "ERROR" || got2.Message != "lookup failed" || got2.Fields["err"] != "boom" || got2.Fields["user"] != "u1" {
 		t.Fatalf("record 2 = %+v, want ERROR/lookup failed/err=boom user=u1", got2)
 	}
-	eventually(t, "status up while streaming", func() bool { return c.Status() == domain.StatusUp })
+	eventually(t, "status up while streaming", func() bool { return c.Status() == core.StatusUp })
 }
 
 func TestLogsConsumerReconnectsWithBackoff(t *testing.T) {
 	when := clock.Now().UTC()
-	stub := &stubLogSSE{records: []domain.LogRecord{{Time: when, Level: "INFO", Message: "tick"}}}
+	stub := &stubLogSSE{records: []core.LogRecord{{Time: when, Level: "INFO", Message: "tick"}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -1507,7 +1507,7 @@ func TestLogsConsumerReconnectsWithBackoff(t *testing.T) {
 
 func TestLogsConsumerReportsSourceDownAndRecovers(t *testing.T) {
 	when := clock.Now().UTC()
-	stub := &stubLogSSE{holdOpen: true, records: []domain.LogRecord{{Time: when, Level: "INFO", Message: "alive"}}}
+	stub := &stubLogSSE{holdOpen: true, records: []core.LogRecord{{Time: when, Level: "INFO", Message: "alive"}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -1520,20 +1520,20 @@ func TestLogsConsumerReportsSourceDownAndRecovers(t *testing.T) {
 	if rec := recvLog(t, c.Records()); rec.Message != "alive" {
 		t.Fatalf("first record = %+v, want alive", rec)
 	}
-	eventually(t, "status up before the drop", func() bool { return c.Status() == domain.StatusUp })
+	eventually(t, "status up before the drop", func() bool { return c.Status() == core.StatusUp })
 
 	stub.setDown(true)
 	srv.CloseClientConnections()
-	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == domain.StatusConnecting })
+	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == core.StatusConnecting })
 	eventuallyAdvancing(t, m, "status down once reconnects fail past the 10s grace", func() bool {
-		return c.Status() == domain.StatusDown
+		return c.Status() == core.StatusDown
 	})
-	if err := c.LastError(); !domain.IsSourceDown(err) {
+	if err := c.LastError(); !core.IsSourceDown(err) {
 		t.Fatalf("LastError = %v (%T), want a source-down error while down", err, err)
 	}
 
 	stub.setDown(false)
-	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == domain.StatusUp })
+	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == core.StatusUp })
 	if rec := recvLog(t, c.Records()); rec.Message != "alive" {
 		t.Fatalf("post-recovery record = %+v, want alive", rec)
 	}
@@ -1547,7 +1547,7 @@ func TestLogsConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
-	eventually(t, "status down on 401", func() bool { return c.Status() == domain.StatusDown })
+	eventually(t, "status down on 401", func() bool { return c.Status() == core.StatusDown })
 	requireAPIErrorNotSourceDown(t, c.LastError(), http.StatusUnauthorized)
 }
 
@@ -1556,7 +1556,7 @@ func TestLogsConsumerSkipsMalformedFrameKeepsStream(t *testing.T) {
 	stub := &stubLogSSE{
 		holdOpen: true,
 		rawBody:  "data: {not valid json}\n\n",
-		records:  []domain.LogRecord{{Time: when, Level: "WARN", Message: "after garbage"}},
+		records:  []core.LogRecord{{Time: when, Level: "WARN", Message: "after garbage"}},
 	}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
@@ -1584,10 +1584,10 @@ func TestLogsConsumerOversizedFrameReconnects(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "oversized frame reports connecting while retrying", func() bool {
-		return c.Status() == domain.StatusConnecting
+		return c.Status() == core.StatusConnecting
 	})
 	eventuallyAdvancing(t, m, "oversized frame surfaces source-down once retries fail past the 10s grace", func() bool {
-		return c.Status() == domain.StatusDown && domain.IsSourceDown(c.LastError())
+		return c.Status() == core.StatusDown && core.IsSourceDown(c.LastError())
 	})
 }
 
@@ -1600,14 +1600,14 @@ func TestLogsConsumerRunOnce(t *testing.T) {
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
-	eventually(t, "first Run took the started guard", func() bool { return c.Status() != domain.StatusConnecting })
+	eventually(t, "first Run took the started guard", func() bool { return c.Status() != core.StatusConnecting })
 	if err := c.Run(t.Context()); err == nil {
 		t.Fatal("second Run returned nil; expected an already-running error")
 	}
 }
 
 func TestLogsConsumerShutdownClosesRecordsNoLeak(t *testing.T) {
-	stub := &stubLogSSE{records: []domain.LogRecord{{Time: clock.Now().UTC(), Level: "INFO", Message: "tick"}}}
+	stub := &stubLogSSE{records: []core.LogRecord{{Time: clock.Now().UTC(), Level: "INFO", Message: "tick"}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -1639,10 +1639,10 @@ func TestNewLogsConsumerValidatesConfig(t *testing.T) {
 	cases := []struct {
 		name    string
 		baseURL string
-		tokens  domain.TokenSource
+		tokens  core.TokenSource
 	}{
-		{"empty base url", "", domain.StaticTokenSource(testToken)},
-		{"no scheme", "api.altune.app", domain.StaticTokenSource(testToken)},
+		{"empty base url", "", core.StaticTokenSource(testToken)},
+		{"no scheme", "api.altune.app", core.StaticTokenSource(testToken)},
 		{"nil token source", "https://api.altune.app", nil},
 	}
 	for _, tc := range cases {
@@ -1654,7 +1654,7 @@ func TestNewLogsConsumerValidatesConfig(t *testing.T) {
 	}
 }
 
-func drainLogsUntilClosed(t *testing.T, ch <-chan domain.LogRecord) {
+func drainLogsUntilClosed(t *testing.T, ch <-chan core.LogRecord) {
 	t.Helper()
 	timeout := timingtest.After(2 * time.Second)
 	for {
@@ -1670,7 +1670,7 @@ func drainLogsUntilClosed(t *testing.T, ch <-chan domain.LogRecord) {
 }
 
 func TestLogsConsumerLastErrorClearsOnRecovery(t *testing.T) {
-	stub := &stubLogSSE{holdOpen: true, records: []domain.LogRecord{{Time: clock.Now().UTC(), Level: "INFO", Message: "alive"}}}
+	stub := &stubLogSSE{holdOpen: true, records: []core.LogRecord{{Time: clock.Now().UTC(), Level: "INFO", Message: "alive"}}}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 
@@ -1681,20 +1681,20 @@ func TestLogsConsumerLastErrorClearsOnRecovery(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	recvLog(t, c.Records())
-	eventually(t, "status up before the drop", func() bool { return c.Status() == domain.StatusUp })
+	eventually(t, "status up before the drop", func() bool { return c.Status() == core.StatusUp })
 
 	stub.setDown(true)
 	srv.CloseClientConnections()
-	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == domain.StatusConnecting })
+	eventually(t, "status connecting right after the drop", func() bool { return c.Status() == core.StatusConnecting })
 	eventuallyAdvancing(t, m, "status down once reconnects fail past the 10s grace", func() bool {
-		return c.Status() == domain.StatusDown
+		return c.Status() == core.StatusDown
 	})
 	if c.LastError() == nil {
 		t.Fatal("LastError = nil while down, want the drop's error")
 	}
 
 	stub.setDown(false)
-	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == domain.StatusUp })
+	eventuallyAdvancing(t, m, "status up after recovery", func() bool { return c.Status() == core.StatusUp })
 	recvLog(t, c.Records())
 	if err := c.LastError(); err != nil {
 		t.Fatalf("LastError after recovery = %v, want nil", err)
@@ -1796,10 +1796,10 @@ func TestAdminMetricsLiveUnreachableYieldsSourceDown(t *testing.T) {
 	srv.Close()
 
 	_, err := newClient(t, url).AdminMetricsLive(t.Context())
-	if !domain.IsSourceDown(err) {
+	if !core.IsSourceDown(err) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
 	}
-	var sd *domain.SourceDownError
+	var sd *core.SourceDownError
 	if !errors.As(err, &sd) || sd.Err == nil {
 		t.Fatalf("SourceDownError did not wrap the transport error: %+v", sd)
 	}
@@ -1813,10 +1813,10 @@ func TestAdminMetricsLiveForbiddenYieldsAPIError(t *testing.T) {
 	defer srv.Close()
 
 	_, err := newClient(t, srv.URL).AdminMetricsLive(t.Context())
-	if domain.IsSourceDown(err) {
+	if core.IsSourceDown(err) {
 		t.Fatalf("403 misclassified as source-down: %v", err)
 	}
-	var apiErr *domain.APIError
+	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("error %v (%T) is not an APIError", err, err)
 	}
@@ -1918,7 +1918,7 @@ func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
 	}
 }
 
-func requireDiscographyCase(t *testing.T, c domain.DiscographyCase) {
+func requireDiscographyCase(t *testing.T, c core.DiscographyCase) {
 	t.Helper()
 	if c.Artist != "Radiohead" || c.ArtistRef != "spotify:4Z8W4fKeB5YxbusRsdQVPb" {
 		t.Errorf("artist = %q ref = %q", c.Artist, c.ArtistRef)

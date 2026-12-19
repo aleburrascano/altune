@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/overseer/internal/adapters/handler"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/timingtest"
 	"sync/atomic"
 	"testing"
@@ -13,9 +13,9 @@ func TestSparkCacheReadsTheStoreAtMostOncePerMinute(t *testing.T) {
 	var reads atomic.Int64
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	c := handler.NewSparkCache(func() time.Time { return now })
-	read := func() ([]domain.SparkPoint, error) {
+	read := func() ([]core.SparkPoint, error) {
 		reads.Add(1)
-		return []domain.SparkPoint{{At: now, V: 1}}, nil
+		return []core.SparkPoint{{At: now, V: 1}}, nil
 	}
 
 	const callers = 50
@@ -45,12 +45,12 @@ func TestSparkCacheReadsTheStoreAtMostOncePerMinute(t *testing.T) {
 func TestSparkCacheServesLastGoodSparkOnAFailedRead(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	c := handler.NewSparkCache(func() time.Time { return now })
-	good := []domain.SparkPoint{{At: now, V: 42}}
-	c.Load(t.Context(), "cost", func() ([]domain.SparkPoint, error) { return good, nil })
+	good := []core.SparkPoint{{At: now, V: 42}}
+	c.Load(t.Context(), "cost", func() ([]core.SparkPoint, error) { return good, nil })
 
 	now = now.Add(time.Minute)
 	var failReads int
-	failing := func() ([]domain.SparkPoint, error) {
+	failing := func() ([]core.SparkPoint, error) {
 		failReads++
 		return nil, errBoom
 	}

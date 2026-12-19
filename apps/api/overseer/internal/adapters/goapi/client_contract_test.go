@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,10 +33,10 @@ func TestStreamPathCannotChangeHost(t *testing.T) {
 	}
 	builds := map[string]func(path string) (streamConsumer, error){
 		"events": func(path string) (streamConsumer, error) {
-			return goapi.NewConsumer(good.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{StreamPath: path})
+			return goapi.NewConsumer(good.URL, core.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{StreamPath: path})
 		},
 		"logs": func(path string) (streamConsumer, error) {
-			return goapi.NewLogsConsumer(good.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{StreamPath: path})
+			return goapi.NewLogsConsumer(good.URL, core.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{StreamPath: path})
 		},
 	}
 	for name, build := range builds {
@@ -80,7 +80,7 @@ func TestClientDoesNotFollowRedirectLeakingBearer(t *testing.T) {
 	}))
 	t.Cleanup(api.Close)
 
-	client, err := goapi.New(api.URL, domain.StaticTokenSource("operator-bearer-SECRET"), goapi.ClientSettings{})
+	client, err := goapi.New(api.URL, core.StaticTokenSource("operator-bearer-SECRET"), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}

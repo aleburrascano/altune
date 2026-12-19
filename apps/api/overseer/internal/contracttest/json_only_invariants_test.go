@@ -4,8 +4,8 @@ import "testing"
 
 func TestNoHTMLTemplateInDomainOrService(t *testing.T) {
 	pkgs := []string{
-		"altune/api/overseer/internal/domain",
-		"altune/api/overseer/internal/service",
+		"altune/api/overseer/internal/core",
+		"altune/api/overseer/internal/shell",
 	}
 
 	for _, pkg := range pkgs {

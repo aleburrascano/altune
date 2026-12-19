@@ -1,12 +1,12 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"time"
 )
 
-func fromHealthResponse(d HealthResponse) domain.OperatorHealth {
-	return domain.OperatorHealth{
+func fromHealthResponse(d HealthResponse) core.OperatorHealth {
+	return core.OperatorHealth{
 		DB:         d.DB,
 		Redis:      d.Redis,
 		Auth:       d.Auth,
@@ -16,8 +16,8 @@ func fromHealthResponse(d HealthResponse) domain.OperatorHealth {
 	}
 }
 
-func fromDependencyDetail(d DependencyDetailDTO) domain.HealthDetail {
-	return domain.HealthDetail{
+func fromDependencyDetail(d DependencyDetailDTO) core.HealthDetail {
+	return core.HealthDetail{
 		DBLatencyMs:    d.DBLatencyMs,
 		DBError:        d.DBError,
 		RedisLatencyMs: d.RedisLatencyMs,
@@ -28,31 +28,31 @@ func fromDependencyDetail(d DependencyDetailDTO) domain.HealthDetail {
 	}
 }
 
-func fromLiveMetrics(d LiveMetricsResponse) domain.LiveMetrics {
-	return domain.LiveMetrics{
-		Latency: domain.LatencyMetrics{Routes: mapMap(d.Latency.Routes, fromRouteLatency)},
+func fromLiveMetrics(d LiveMetricsResponse) core.LiveMetrics {
+	return core.LiveMetrics{
+		Latency: core.LatencyMetrics{Routes: mapMap(d.Latency.Routes, fromRouteLatency)},
 	}
 }
 
-func fromRouteLatency(d RouteLatencyStats) domain.RouteLatency {
-	return domain.RouteLatency{
+func fromRouteLatency(d RouteLatencyStats) core.RouteLatency {
+	return core.RouteLatency{
 		Count:   d.Count,
 		SumMs:   d.SumMs,
 		Buckets: mapSlice(d.Buckets, fromBucket),
-		Status:  domain.StatusClasses{Count2xx: d.Status.X2xx, Count4xx: d.Status.X4xx, Count5xx: d.Status.X5xx},
+		Status:  core.StatusClasses{Count2xx: d.Status.X2xx, Count4xx: d.Status.X4xx, Count5xx: d.Status.X5xx},
 	}
 }
 
-func fromBucket(d BucketCountStats) domain.LatencyBucket {
-	return domain.LatencyBucket{LeMs: d.LeMs, Count: d.Count}
+func fromBucket(d BucketCountStats) core.LatencyBucket {
+	return core.LatencyBucket{LeMs: d.LeMs, Count: d.Count}
 }
 
-func fromProviderOutcomes(d ProviderOutcomesDTO) domain.ProviderOutcomes {
-	return domain.ProviderOutcomes{OK: d.Ok, Quota: d.Quota, Error: d.Error}
+func fromProviderOutcomes(d ProviderOutcomesDTO) core.ProviderOutcomes {
+	return core.ProviderOutcomes{OK: d.Ok, Quota: d.Quota, Error: d.Error}
 }
 
-func fromEvalStatus(d EvalStatusDTO) domain.EvalStatus {
-	return domain.EvalStatus{
+func fromEvalStatus(d EvalStatusDTO) core.EvalStatus {
+	return core.EvalStatus{
 		Enabled:  d.Enabled,
 		Paused:   d.Paused,
 		State:    d.State,
@@ -65,12 +65,12 @@ func fromEvalStatus(d EvalStatusDTO) domain.EvalStatus {
 	}
 }
 
-func fromEvalQuery(d EvalQueryDTO) domain.EvalQuery {
-	return domain.EvalQuery{Query: d.Query, Expect: d.Expect, Passed: d.Passed, Position: int(d.Position)}
+func fromEvalQuery(d EvalQueryDTO) core.EvalQuery {
+	return core.EvalQuery{Query: d.Query, Expect: d.Expect, Passed: d.Passed, Position: int(d.Position)}
 }
 
-func fromAcquisitionStatus(d AcquisitionStatusDTO) domain.AcquisitionStatus {
-	return domain.AcquisitionStatus{
+func fromAcquisitionStatus(d AcquisitionStatusDTO) core.AcquisitionStatus {
+	return core.AcquisitionStatus{
 		InFlight:      int(d.InFlight),
 		Succeeded:     d.Succeeded,
 		Failed:        d.Failed,
@@ -82,7 +82,7 @@ func fromAcquisitionStatus(d AcquisitionStatusDTO) domain.AcquisitionStatus {
 		OldestPendingAge: time.Duration(d.OldestPendingAgeMs) * time.Millisecond,
 		Jobs:             mapSlice(d.Jobs, fromAcquisitionJob),
 		Recent:           mapSlice(d.Recent, fromAcquisitionJob),
-		Tools: domain.AcquisitionTools{
+		Tools: core.AcquisitionTools{
 			YtDlp:   d.Verification.YtDlp,
 			Ffmpeg:  d.Verification.Ffmpeg,
 			Ffprobe: d.Verification.Ffprobe,
@@ -91,9 +91,9 @@ func fromAcquisitionStatus(d AcquisitionStatusDTO) domain.AcquisitionStatus {
 	}
 }
 
-func fromAcquisitionJob(d AcquisitionJobDTO) domain.AcquisitionJob {
-	return domain.AcquisitionJob{
-		Track:       domain.TrackID(d.TrackID),
+func fromAcquisitionJob(d AcquisitionJobDTO) core.AcquisitionJob {
+	return core.AcquisitionJob{
+		Track:       core.TrackID(d.TrackID),
 		Title:       d.Title,
 		Artist:      d.Artist,
 		Album:       d.Album,
@@ -108,10 +108,10 @@ func fromAcquisitionJob(d AcquisitionJobDTO) domain.AcquisitionJob {
 	}
 }
 
-func fromSLOs(d SlosResponse) domain.SLOReport {
-	return domain.SLOReport{
+func fromSLOs(d SlosResponse) core.SLOReport {
+	return core.SLOReport{
 		Evaluating: d.Evaluating,
-		Cadence: domain.SLOCadence{
+		Cadence: core.SLOCadence{
 			LastLive:         instantFromMs(d.LastLiveMs),
 			LastRollup:       instantFromMs(d.LastRollupMs),
 			Lowered:          d.LiveCadenceLowered,
@@ -130,11 +130,11 @@ func instantFromMs(ms int64) time.Time {
 	return time.UnixMilli(ms).UTC()
 }
 
-func fromSLOStatus(d SloStatusDTO) domain.SLOStatus {
-	return domain.SLOStatus{
-		Name:            domain.SLOName(d.Name),
-		Feature:         domain.SLOFeature(d.Feature),
-		Tier:            domain.SLOTier(d.Tier),
+func fromSLOStatus(d SloStatusDTO) core.SLOStatus {
+	return core.SLOStatus{
+		Name:            core.SLOName(d.Name),
+		Feature:         core.SLOFeature(d.Feature),
+		Tier:            core.SLOTier(d.Tier),
 		Target:          d.Target,
 		WindowDays:      int(d.WindowDays),
 		Good:            d.Good,
@@ -143,25 +143,25 @@ func fromSLOStatus(d SloStatusDTO) domain.SLOStatus {
 		BudgetRemaining: d.BudgetRemaining,
 		Burn1h:          d.Burn1h,
 		Burn24h:         d.Burn24h,
-		State:           domain.SLOState(d.Status),
+		State:           core.SLOState(d.Status),
 		EvaluatedAt:     instantFromMs(d.EvaluatedAtMs),
 	}
 }
 
-func fromPostgresHealth(d PostgresHealthResponse) domain.PostgresHealth {
-	return domain.PostgresHealth{
+func fromPostgresHealth(d PostgresHealthResponse) core.PostgresHealth {
+	return core.PostgresHealth{
 		Enabled:         d.Enabled,
 		CheckedAt:       time.UnixMilli(d.CheckedAtMs).UTC(),
 		WALBytes:        d.WalBytes,
 		ArchiveReady:    int(d.ArchiveReady),
 		ArchiverFailing: d.ArchiverFailing,
-		Limits:          domain.PostgresLimits{WALBytes: d.Limits.WalBytes, ArchiveReady: int(d.Limits.ArchiveReady)},
+		Limits:          core.PostgresLimits{WALBytes: d.Limits.WalBytes, ArchiveReady: int(d.Limits.ArchiveReady)},
 		Breaches:        d.Breaches,
 	}
 }
 
-func fromDiscographyQuality(d DiscographyQualityResponse) domain.DiscographyQuality {
-	return domain.DiscographyQuality{
+func fromDiscographyQuality(d DiscographyQualityResponse) core.DiscographyQuality {
+	return core.DiscographyQuality{
 		WindowDays:   int(d.WindowDays),
 		GroupBy:      d.GroupBy,
 		Cases:        mapSlice(d.Cases, fromDiscographyCase),
@@ -170,8 +170,8 @@ func fromDiscographyQuality(d DiscographyQualityResponse) domain.DiscographyQual
 	}
 }
 
-func fromDiscographyCase(d DiscographyCaseDTO) domain.DiscographyCase {
-	return domain.DiscographyCase{
+func fromDiscographyCase(d DiscographyCaseDTO) core.DiscographyCase {
+	return core.DiscographyCase{
 		Artist:                     d.Artist,
 		ArtistRef:                  d.ArtistRef,
 		Releases:                   int(d.Releases),
@@ -182,12 +182,12 @@ func fromDiscographyCase(d DiscographyCaseDTO) domain.DiscographyCase {
 	}
 }
 
-func fromTapEvent(d TapEventDTO) domain.Event {
-	return domain.Event{Type: d.Type, Timestamp: d.Timestamp, User: d.User, Subject: d.Subject, CorrID: domain.CorrelationID(d.CorrID)}
+func fromTapEvent(d TapEventDTO) core.Event {
+	return core.Event{Type: d.Type, Timestamp: d.Timestamp, User: d.User, Subject: d.Subject, CorrID: core.CorrelationID(d.CorrID)}
 }
 
-func fromCapturedRecord(d CapturedRecord) domain.LogRecord {
-	return domain.LogRecord{Time: d.Time, Level: d.Level, Message: d.Msg, Fields: d.Attrs}
+func fromCapturedRecord(d CapturedRecord) core.LogRecord {
+	return core.LogRecord{Time: d.Time, Level: d.Level, Message: d.Msg, Fields: d.Attrs}
 }
 
 func mapSlice[T, U any](in []T, f func(T) U) []U {

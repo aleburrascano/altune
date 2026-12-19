@@ -2,7 +2,7 @@ package history_test
 
 import (
 	"altune/api/overseer/internal/adapters/history"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"bytes"
 	"os"
@@ -16,7 +16,7 @@ func TestSlowIntegrityCheckKeepsHistoryOnDisk(t *testing.T) {
 	logs := sQLiteCaptureLog(t)
 
 	d, _ := openTempWith(t, history.Settings{CheckTimeout: time.Nanosecond})
-	d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase, Value: 1})
+	d.Record(t.Context(), "reliability", "up", core.Point{At: sQLiteBase, Value: 1})
 
 	if got := countRows(t, d, "reliability", "up"); got != 1 {
 		t.Fatalf("rows after a timed-out integrity check = %d, want 1", got)

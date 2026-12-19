@@ -1,7 +1,7 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -596,7 +596,7 @@ func accessTokenExpiry(token string) (time.Time, error) {
 	return time.Unix(claims.Exp, 0).UTC(), nil
 }
 
-func invalidateOn401(tokens domain.TokenSource, status int, rejected string) {
+func invalidateOn401(tokens core.TokenSource, status int, rejected string) {
 	if status != http.StatusUnauthorized {
 		return
 	}
@@ -605,10 +605,10 @@ func invalidateOn401(tokens domain.TokenSource, status int, rejected string) {
 
 func (s *RefreshingTokenSource) Refreshes() bool { return true }
 
-func (s *RefreshingTokenSource) Health() domain.CredentialHealth {
+func (s *RefreshingTokenSource) Health() core.CredentialHealth {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return domain.CredentialHealth{
+	return core.CredentialHealth{
 		LastRefresh:         s.refreshedAt,
 		ConsecutiveFailures: s.failCount,
 		PersistFailed:       s.persistFailed,

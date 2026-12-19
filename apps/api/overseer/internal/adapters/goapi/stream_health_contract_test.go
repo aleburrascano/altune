@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"context"
 	"errors"
 	"net/http"
@@ -50,7 +50,7 @@ func (f *goAPIFlappingTransport) RoundTrip(req *http.Request) (*http.Response, e
 func TestLogsStreamStatusNeverPairsAStatusWithTheWrongReason(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		transport := goAPINewFlappingTransport()
-		c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), transport.backoff, goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
+		c, err := goapi.NewLogsConsumer("https://api.altune.test", core.StaticTokenSource("op-token"), testClock(), transport.backoff, goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
 		if err != nil {
 			t.Fatalf("NewLogsConsumer: %v", err)
 		}

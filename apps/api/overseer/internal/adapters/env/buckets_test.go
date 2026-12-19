@@ -3,8 +3,8 @@ package env_test
 import (
 	"altune/api/overseer/internal/adapters/env"
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
@@ -51,12 +51,12 @@ func (l *tickerLog) requested(d time.Duration) bool {
 	return slices.Contains(l.intervals, d)
 }
 
-func built(t *testing.T, getenv func(string) string, id domain.BucketID) domain.Bucket {
+func built(t *testing.T, getenv func(string) string, id core.BucketID) core.Bucket {
 	t.Helper()
 	return builtTicking(t, getenv, id, clock.NewTicker)
 }
 
-func builtTicking(t *testing.T, getenv func(string) string, id domain.BucketID, newTicker clock.TickerFunc) domain.Bucket {
+func builtTicking(t *testing.T, getenv func(string) string, id core.BucketID, newTicker clock.TickerFunc) core.Bucket {
 	t.Helper()
 	for _, b := range buildBucketsTicking(t, getenv, newTicker) {
 		if b.Meta().ID == id {
@@ -68,13 +68,13 @@ func builtTicking(t *testing.T, getenv func(string) string, id domain.BucketID, 
 }
 
 func TestTheOverseerBuildsExactlyItsElevenBuckets(t *testing.T) {
-	var ids []domain.BucketID
+	var ids []core.BucketID
 	for _, b := range buildBuckets(t, noEnv) {
 		ids = append(ids, b.Meta().ID)
 	}
 	slices.Sort(ids)
 
-	want := []domain.BucketID{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "postgres", "reliability", "security", "usage", "vmstorage"}
+	want := []core.BucketID{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "postgres", "reliability", "security", "usage", "vmstorage"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("app.Buckets() = %v, want exactly %v", ids, want)
 	}
@@ -96,7 +96,7 @@ func TestTheVMFactsFileReachesTheVMStorageBucket(t *testing.T) {
 	}
 
 	snap := b.Snapshot()
-	if snap.State != domain.StateLive || snap.Severity != domain.SeverityOK {
+	if snap.State != core.StateLive || snap.Severity != core.SeverityOK {
 		t.Errorf("state = %q severity = %q, want live and ok from the facts file", snap.State, snap.Severity)
 	}
 }
@@ -109,7 +109,7 @@ func TestAMissingVMFactsFileIsCriticalNotOff(t *testing.T) {
 		t.Fatal("Collect succeeded without a facts file")
 	}
 
-	if got := b.Snapshot().Severity; got != domain.SeverityCritical {
+	if got := b.Snapshot().Severity; got != core.SeverityCritical {
 		t.Errorf("severity = %q, want critical for a configured but missing file", got)
 	}
 }
@@ -121,7 +121,7 @@ func TestWithoutAVMFactsFileTheVMStorageMonitorIsOff(t *testing.T) {
 	}
 
 	snap := b.Snapshot()
-	if snap.State != domain.StateLive || snap.Severity != domain.SeverityOK || !strings.Contains(snap.Headline, "monitor off") {
+	if snap.State != core.StateLive || snap.Severity != core.SeverityOK || !strings.Contains(snap.Headline, "monitor off") {
 		t.Errorf("state = %q severity = %q headline = %q, want live, ok and monitor off", snap.State, snap.Severity, snap.Headline)
 	}
 }
@@ -141,26 +141,26 @@ func TestTheVMFactsMaxAgeReachesTheVMStorageBucket(t *testing.T) {
 		t.Fatalf("Collect: %v", err)
 	}
 
-	if got := b.Snapshot().Severity; got != domain.SeverityCritical {
+	if got := b.Snapshot().Severity; got != core.SeverityCritical {
 		t.Errorf("severity = %q, want critical: 10 minute old facts against a 5 minute budget", got)
 	}
 }
 
 func TestTheGoAPIURLReachesTheEventStreams(t *testing.T) {
-	for _, id := range []domain.BucketID{"liveactivity", "usage"} {
+	for _, id := range []core.BucketID{"liveactivity", "usage"} {
 		t.Run(string(id), func(t *testing.T) {
 			configured := built(t, envWith(map[string]string{"OVERSEER_GOAPI_URL": " http://127.0.0.1:1 "}), id)
-			if state := configured.Snapshot().State; state == domain.StateSourceDown {
+			if state := configured.Snapshot().State; state == core.StateSourceDown {
 				t.Fatalf("%s with OVERSEER_GOAPI_URL set is %q, want a stream that is connecting", id, state)
 			}
 
 			unconfigured := built(t, noEnv, id)
-			if state := unconfigured.Snapshot().State; state != domain.StateSourceDown {
+			if state := unconfigured.Snapshot().State; state != core.StateSourceDown {
 				t.Fatalf("%s with no OVERSEER_GOAPI_URL is %q, want source_down", id, state)
 			}
 
 			invalid := built(t, envWith(map[string]string{"OVERSEER_GOAPI_URL": "://not a url"}), id)
-			if state := invalid.Snapshot().State; state != domain.StateSourceDown {
+			if state := invalid.Snapshot().State; state != core.StateSourceDown {
 				t.Fatalf("%s with an invalid OVERSEER_GOAPI_URL is %q, want source_down", id, state)
 			}
 		})
@@ -170,7 +170,7 @@ func TestTheGoAPIURLReachesTheEventStreams(t *testing.T) {
 func TestTheLogsMinimumLevelReachesTheLogsBucket(t *testing.T) {
 	b := built(t, envWith(map[string]string{"OVERSEER_LOGS_MIN_LEVEL": "WARN"}), "logs")
 
-	var data service.LogsData
+	var data shell.LogsData
 	if err := assignData(b.Snapshot().Data, &data); err != nil {
 		t.Fatalf("decode logs snapshot: %v", err)
 	}
@@ -181,15 +181,15 @@ func TestTheLogsMinimumLevelReachesTheLogsBucket(t *testing.T) {
 
 func TestTheGoAPIURLReachesTheLogsStream(t *testing.T) {
 	configured := built(t, envWith(map[string]string{"OVERSEER_GOAPI_URL": "http://127.0.0.1:1"}), "logs")
-	if state := configured.Snapshot().State; state == domain.StateSourceDown {
+	if state := configured.Snapshot().State; state == core.StateSourceDown {
 		t.Fatalf("logs with OVERSEER_GOAPI_URL set is %q, want a stream that is connecting", state)
 	}
-	if state := built(t, noEnv, "logs").Snapshot().State; state != domain.StateSourceDown {
+	if state := built(t, noEnv, "logs").Snapshot().State; state != core.StateSourceDown {
 		t.Fatalf("logs with no OVERSEER_GOAPI_URL is %q, want source_down", state)
 	}
 }
 
-func collectErr(t *testing.T, b domain.Bucket) error {
+func collectErr(t *testing.T, b core.Bucket) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -198,7 +198,7 @@ func collectErr(t *testing.T, b domain.Bucket) error {
 }
 
 func TestTheGoAPIURLReachesTheClients(t *testing.T) {
-	for _, id := range []domain.BucketID{"backendperf", "cost", "domainquality", "postgres", "reliability"} {
+	for _, id := range []core.BucketID{"backendperf", "cost", "domainquality", "postgres", "reliability"} {
 		t.Run(string(id), func(t *testing.T) {
 			configured := built(t, envWith(map[string]string{"OVERSEER_GOAPI_URL": " http://127.0.0.1:1 "}), id)
 			if err := collectErr(t, configured); err != nil && strings.Contains(err.Error(), "not configured") {
@@ -240,7 +240,7 @@ func newHealthServer(t *testing.T) *healthServer {
 	return s
 }
 
-func started(t *testing.T, b domain.Bucket) {
+func started(t *testing.T, b core.Bucket) {
 	t.Helper()
 	runner, ok := b.(interface {
 		Start(ctx context.Context)
@@ -262,9 +262,9 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	timingtest.Until(t, 5*time.Second, what, cond)
 }
 
-func reachability(t *testing.T, b domain.Bucket) string {
+func reachability(t *testing.T, b core.Bucket) string {
 	t.Helper()
-	var data service.ReliabilityData
+	var data shell.ReliabilityData
 	if err := assignData(b.Snapshot().Data, &data); err != nil {
 		t.Fatalf("decode reliability snapshot: %v", err)
 	}
@@ -366,7 +366,7 @@ func warnedValue(t *testing.T, logs *bytes.Buffer, msg string) (string, bool) {
 	return "", false
 }
 
-type selfTest = service.SecurityData
+type selfTest = shell.SecurityData
 
 func rejectingGoAPI(t *testing.T) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
@@ -388,12 +388,12 @@ func hostOf(t *testing.T, raw string) string {
 	return u.Host
 }
 
-func startSecurity(t *testing.T, getenv func(string) string) domain.Bucket {
+func startSecurity(t *testing.T, getenv func(string) string) core.Bucket {
 	t.Helper()
 	return startSecurityTicking(t, getenv, clock.NewTicker)
 }
 
-func startSecurityTicking(t *testing.T, getenv func(string) string, newTicker clock.TickerFunc) domain.Bucket {
+func startSecurityTicking(t *testing.T, getenv func(string) string, newTicker clock.TickerFunc) core.Bucket {
 	t.Helper()
 	b := builtTicking(t, getenv, "security", newTicker)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -402,7 +402,7 @@ func startSecurityTicking(t *testing.T, getenv func(string) string, newTicker cl
 	return b
 }
 
-func selfTestOf(t *testing.T, b domain.Bucket) selfTest {
+func selfTestOf(t *testing.T, b core.Bucket) selfTest {
 	t.Helper()
 	var d selfTest
 	if err := assignData(b.Snapshot().Data, &d); err != nil {
@@ -411,15 +411,15 @@ func selfTestOf(t *testing.T, b domain.Bucket) selfTest {
 	return d
 }
 
-func waitForSelfTestPass(t *testing.T, b domain.Bucket) {
+func waitForSelfTestPass(t *testing.T, b core.Bucket) {
 	t.Helper()
 	waitFor(t, "a self-test run that reached go-api and passed 4/4", func() bool { d := selfTestOf(t, b); return d.HasRun && d.Passed == 4 })
 }
 
-func waitForSourceDown(t *testing.T, b domain.Bucket) {
+func waitForSourceDown(t *testing.T, b core.Bucket) {
 	t.Helper()
-	waitFor(t, "the self-test to degrade to source-down", func() bool { return b.Snapshot().Reason == domain.ReasonDown })
-	if snap := b.Snapshot(); snap.State != domain.StateSourceDown || selfTestOf(t, b).HasRun {
+	waitFor(t, "the self-test to degrade to source-down", func() bool { return b.Snapshot().Reason == core.ReasonDown })
+	if snap := b.Snapshot(); snap.State != core.StateSourceDown || selfTestOf(t, b).HasRun {
 		t.Fatalf("security state %q, want source_down with no reachable run", snap.State)
 	}
 }
@@ -550,12 +550,12 @@ func TestAnUnsetSecurityIntervalIsSilent(t *testing.T) {
 	}
 }
 
-func buildBuckets(t *testing.T, getenv func(string) string) []domain.Bucket {
+func buildBuckets(t *testing.T, getenv func(string) string) []core.Bucket {
 	t.Helper()
 	return buildBucketsTicking(t, getenv, clock.NewTicker)
 }
 
-func buildBucketsTicking(t *testing.T, getenv func(string) string, newTicker clock.TickerFunc) []domain.Bucket {
+func buildBucketsTicking(t *testing.T, getenv func(string) string, newTicker clock.TickerFunc) []core.Bucket {
 	t.Helper()
 	tokens := goapi.SelectTokenSource(t.Context(), getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer}).Source
 	return env.Buckets(t.Context(), &env.Config{}, getenv, tokens, env.Clock{Now: clock.Now, NewTicker: newTicker, NewTimer: clock.NewTimer})

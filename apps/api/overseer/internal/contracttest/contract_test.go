@@ -3,8 +3,8 @@ package contracttest_test
 import (
 	"altune/api/overseer/internal/adapters/handler"
 	"altune/api/overseer/internal/adapters/tokenverify"
-	"altune/api/overseer/internal/domain"
-	"altune/api/overseer/internal/service"
+	"altune/api/overseer/internal/core"
+	"altune/api/overseer/internal/shell"
 	"altune/api/shared/clock"
 	"bytes"
 	"context"
@@ -37,31 +37,31 @@ func (contractVerifier) Verify(_ context.Context, token string) (tokenverify.Cla
 	return tokenverify.Claims{Subject: contractOwnerID}, nil
 }
 
-type contractBucket struct{ domain.Inert }
+type contractBucket struct{ core.Inert }
 
-func (contractBucket) Meta() domain.Meta                                { return domain.Meta{ID: "reliability", Title: "Reliability"} }
-func (contractBucket) Collect(context.Context) ([]domain.Signal, error) { return nil, nil }
-func (contractBucket) Store(context.Context, []domain.Signal)           {}
-func (contractBucket) KeySeries() string                                { return "latency_ms" }
+func (contractBucket) Meta() core.Meta                                { return core.Meta{ID: "reliability", Title: "Reliability"} }
+func (contractBucket) Collect(context.Context) ([]core.Signal, error) { return nil, nil }
+func (contractBucket) Store(context.Context, []core.Signal)           {}
+func (contractBucket) KeySeries() string                              { return "latency_ms" }
 
-func (contractBucket) Snapshot() domain.Snapshot {
-	return domain.Snapshot{
+func (contractBucket) Snapshot() core.Snapshot {
+	return core.Snapshot{
 		ID:        "reliability",
 		Title:     "Reliability",
-		State:     domain.StateSourceDown,
-		Severity:  domain.SeverityWarn,
+		State:     core.StateSourceDown,
+		Severity:  core.SeverityWarn,
 		Headline:  "p95 latency 240ms",
-		Reason:    domain.ReasonDegraded,
+		Reason:    core.ReasonDegraded,
 		UpdatedAt: contractTime,
-		Data:      service.ReliabilityData{Reachability: "reachable"},
+		Data:      shell.ReliabilityData{Reachability: "reachable"},
 	}
 }
 
-type contractRegistry struct{ bucket domain.Bucket }
+type contractRegistry struct{ bucket core.Bucket }
 
-func (r contractRegistry) Buckets() []domain.Bucket { return []domain.Bucket{r.bucket} }
+func (r contractRegistry) Buckets() []core.Bucket { return []core.Bucket{r.bucket} }
 
-func (r contractRegistry) Get(id domain.BucketID) (domain.Bucket, bool) {
+func (r contractRegistry) Get(id core.BucketID) (core.Bucket, bool) {
 	if id == r.bucket.Meta().ID {
 		return r.bucket, true
 	}
@@ -74,12 +74,12 @@ func (contractSeries) Names(context.Context, string) ([]string, error) {
 	return []string{"latency_ms"}, nil
 }
 
-func (contractSeries) Query(_ context.Context, _, _ string, _, _ time.Time) ([]domain.Point, error) {
-	return []domain.Point{{At: contractTime, Value: 240}}, nil
+func (contractSeries) Query(_ context.Context, _, _ string, _, _ time.Time) ([]core.Point, error) {
+	return []core.Point{{At: contractTime, Value: 240}}, nil
 }
 
-func (contractSeries) Minutes(_ context.Context, _, _ string, _, _ time.Time) ([]domain.Minute, error) {
-	return []domain.Minute{{At: contractTime, Min: 80, Max: 410, Avg: 240}}, nil
+func (contractSeries) Minutes(_ context.Context, _, _ string, _, _ time.Time) ([]core.Minute, error) {
+	return []core.Minute{{At: contractTime, Min: 80, Max: 410, Avg: 240}}, nil
 }
 
 func contractServer() http.Handler {
@@ -92,11 +92,11 @@ func contractServer() http.Handler {
 		History:        contractSeries{},
 		Now:            clock.Now,
 		NewTicker:      clock.NewTicker,
-		CollectStatus: func() domain.CollectStatus {
-			return domain.CollectStatus{Healthy: true, LastCycle: contractTime, OK: 8, Failed: 1}
+		CollectStatus: func() core.CollectStatus {
+			return core.CollectStatus{Healthy: true, LastCycle: contractTime, OK: 8, Failed: 1}
 		},
-		CredentialHealth: func() (domain.CredentialHealth, bool) {
-			return domain.CredentialHealth{
+		CredentialHealth: func() (core.CredentialHealth, bool) {
+			return core.CredentialHealth{
 				LastRefresh:         contractTime,
 				ConsecutiveFailures: 0,
 				PersistFailed:       false,
@@ -184,6 +184,6 @@ func TestContractHealthFixtureMatchesTheHealthWireJSON(t *testing.T) {
 	pinFixture(t, "health.json", body)
 }
 
-func (contractSeries) Tail(_ context.Context, _, _ string, _, _ time.Time, _ int) ([]domain.Point, error) {
-	return []domain.Point{{At: contractTime, Value: 240}}, nil
+func (contractSeries) Tail(_ context.Context, _, _ string, _, _ time.Time, _ int) ([]core.Point, error) {
+	return []core.Point{{At: contractTime, Value: 240}}, nil
 }

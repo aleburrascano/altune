@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"errors"
 	"path/filepath"
@@ -20,14 +20,14 @@ const (
 	envLegacyOperatorToken        = "OVERSEER_GOAPI_TOKEN"
 )
 
-func isNullSource(t *testing.T, src domain.TokenSource) bool {
+func isNullSource(t *testing.T, src core.TokenSource) bool {
 	t.Helper()
 	switch src.(type) {
-	case *goapi.RefreshingTokenSource, domain.StaticTokenSource:
+	case *goapi.RefreshingTokenSource, core.StaticTokenSource:
 		return false
 	}
 	_, err := src.Token(t.Context())
-	return errors.Is(err, domain.ErrNoToken)
+	return errors.Is(err, core.ErrNoToken)
 }
 
 func TestSelectTokenSource(t *testing.T) {
@@ -54,7 +54,7 @@ func TestSelectTokenSource(t *testing.T) {
 		}
 		return ""
 	}
-	if got, ok := selectSource(t, staticEnv).(domain.StaticTokenSource); !ok || string(got) != "static-readonly-token" {
+	if got, ok := selectSource(t, staticEnv).(core.StaticTokenSource); !ok || string(got) != "static-readonly-token" {
 		t.Fatalf("only static token set should select StaticTokenSource, got %T", selectSource(t, staticEnv))
 	}
 
@@ -114,7 +114,7 @@ func TestRefreshTokenPathIsPrincipalScoped(t *testing.T) {
 
 func TestNullTokenSourceFailsClosed(t *testing.T) {
 	_, err := selectSource(t, func(string) string { return "" }).Token(t.Context())
-	if !errors.Is(err, domain.ErrNoToken) {
+	if !errors.Is(err, core.ErrNoToken) {
 		t.Fatalf("null source error = %v, want ErrNoToken", err)
 	}
 }
@@ -154,7 +154,7 @@ func TestSelectTokenSourceRefreshesWithCredentialsAndNoSeed(t *testing.T) {
 	}
 }
 
-func selectSource(t *testing.T, getenv func(string) string) domain.TokenSource {
+func selectSource(t *testing.T, getenv func(string) string) core.TokenSource {
 	t.Helper()
 	return goapi.SelectTokenSource(t.Context(), getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer}).Source
 }

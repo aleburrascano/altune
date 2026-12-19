@@ -1,7 +1,7 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"bufio"
 	"context"
 	"encoding/json"
@@ -27,7 +27,7 @@ func newLogSSEDecoder(r io.Reader) *logSSEDecoder {
 	return &logSSEDecoder{sc: sc}
 }
 
-func (d *logSSEDecoder) next() (domain.LogRecord, error) {
+func (d *logSSEDecoder) next() (core.LogRecord, error) {
 	for d.sc.Scan() {
 		line := d.sc.Text()
 		var accumulateErr error
@@ -35,7 +35,7 @@ func (d *logSSEDecoder) next() (domain.LogRecord, error) {
 			accumulateErr = d.accumulate(line)
 		}
 		if accumulateErr != nil {
-			return domain.LogRecord{}, accumulateErr
+			return core.LogRecord{}, accumulateErr
 		}
 		if line != "" {
 			continue
@@ -45,9 +45,9 @@ func (d *logSSEDecoder) next() (domain.LogRecord, error) {
 		}
 	}
 	if err := d.sc.Err(); err != nil {
-		return domain.LogRecord{}, fmt.Errorf("goapi next: %w", err)
+		return core.LogRecord{}, fmt.Errorf("goapi next: %w", err)
 	}
-	return domain.LogRecord{}, io.EOF
+	return core.LogRecord{}, io.EOF
 }
 
 func (d *logSSEDecoder) accumulate(line string) error {
@@ -69,15 +69,15 @@ func (d *logSSEDecoder) accumulate(line string) error {
 	return nil
 }
 
-func (d *logSSEDecoder) flush() (domain.LogRecord, bool) {
+func (d *logSSEDecoder) flush() (core.LogRecord, bool) {
 	raw := d.data.String()
 	d.data.Reset()
 	if raw == "" {
-		return domain.LogRecord{}, false
+		return core.LogRecord{}, false
 	}
 	var wire CapturedRecord
 	if err := json.Unmarshal([]byte(raw), &wire); err != nil {
-		return domain.LogRecord{}, false
+		return core.LogRecord{}, false
 	}
 	return fromCapturedRecord(wire), true
 }
@@ -85,19 +85,19 @@ func (d *logSSEDecoder) flush() (domain.LogRecord, bool) {
 type LogsConsumer struct {
 	base    *url.URL
 	path    string
-	tokens  domain.TokenSource
+	tokens  core.TokenSource
 	http    *http.Client
 	backoff Backoff
 	clk     Clock
 	bufSize int
-	records *DropOldestQueue[domain.LogRecord]
+	records *DropOldestQueue[core.LogRecord]
 
 	started atomic.Bool
 	health  healthCell
 	outage  outage
 }
 
-func NewLogsConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff Backoff, settings StreamSettings) (*LogsConsumer, error) {
+func NewLogsConsumer(baseURL string, tokens core.TokenSource, clk Clock, backoff Backoff, settings StreamSettings) (*LogsConsumer, error) {
 	if tokens == nil {
 		return nil, errors.New("goapi: nil TokenSource")
 	}
@@ -121,19 +121,19 @@ func NewLogsConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backo
 	if strings.TrimSpace(settings.StreamPath) != "" {
 		c.path = settings.StreamPath
 	}
-	c.records = NewDropOldestQueue[domain.LogRecord](c.bufSize)
+	c.records = NewDropOldestQueue[core.LogRecord](c.bufSize)
 	return c, nil
 }
 
-func (c *LogsConsumer) Records() <-chan domain.LogRecord { return c.records.pending }
+func (c *LogsConsumer) Records() <-chan core.LogRecord { return c.records.pending }
 
-func (c *LogsConsumer) Status() domain.Status { return c.health.load().status }
+func (c *LogsConsumer) Status() core.Status { return c.health.load().status }
 
 func (c *LogsConsumer) LastError() error {
 	return c.health.load().err
 }
 
-func (c *LogsConsumer) Health() (domain.Status, error) {
+func (c *LogsConsumer) Health() (core.Status, error) {
 	current := c.health.load()
 	return current.status, current.err
 }
@@ -177,7 +177,7 @@ func (c *LogsConsumer) pump(ctx context.Context, body io.ReadCloser) {
 	for {
 		rec, err := dec.next()
 		if err != nil && ctx.Err() == nil {
-			c.markDropped(&domain.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
+			c.markDropped(&core.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
 		}
 		if err != nil {
 			return
@@ -188,14 +188,14 @@ func (c *LogsConsumer) pump(ctx context.Context, body io.ReadCloser) {
 	}
 }
 
-func (c *LogsConsumer) emit(ctx context.Context, rec domain.LogRecord) bool {
+func (c *LogsConsumer) emit(ctx context.Context, rec core.LogRecord) bool {
 	c.records.Push(rec)
 	return ctx.Err() == nil
 }
 
 func (c *LogsConsumer) Dropped() int { return c.records.Dropped() }
 
-func (c *LogsConsumer) Drain() []domain.LogRecord { return c.records.Drain() }
+func (c *LogsConsumer) Drain() []core.LogRecord { return c.records.Drain() }
 
 func (c *LogsConsumer) connect(ctx context.Context) (*http.Response, error) {
 	reqURL := c.base.JoinPath(c.path).String()
@@ -205,10 +205,10 @@ func (c *LogsConsumer) connect(ctx context.Context) (*http.Response, error) {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, &domain.SourceDownError{Op: c.op(), Err: err}
+		return nil, &core.SourceDownError{Op: c.op(), Err: err}
 	}
 	if resp == nil {
-		return nil, &domain.SourceDownError{Op: c.op(), Err: errors.New("nil response")}
+		return nil, &core.SourceDownError{Op: c.op(), Err: errors.New("nil response")}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, c.rejectStatus(resp, presentedToken(req))
@@ -220,7 +220,7 @@ func (c *LogsConsumer) rejectStatus(resp *http.Response, presented string) error
 	defer func() { _ = resp.Body.Close() }()
 	invalidateOn401(c.tokens, resp.StatusCode, presented)
 	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
-	return &domain.APIError{Op: c.op(), StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(snippet))}
+	return &core.APIError{Op: c.op(), StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(snippet))}
 }
 
 func (c *LogsConsumer) wait(ctx context.Context, attempt int) error {
@@ -239,5 +239,5 @@ func (c *LogsConsumer) markDropped(err error) {
 
 func (c *LogsConsumer) markUp() {
 	c.outage.connected()
-	c.health.publish(domain.StatusUp, nil)
+	c.health.publish(core.StatusUp, nil)
 }

@@ -1,7 +1,7 @@
 package oci
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/clock"
 	"context"
 	"errors"
@@ -46,7 +46,7 @@ func New(api API, tenancy string, now clock.Func) *Client {
 	return &Client{api: api, tenancy: tenancy, now: now}
 }
 
-func (c *Client) CurrentPeriodSpend(ctx context.Context) (domain.Spend, error) {
+func (c *Client) CurrentPeriodSpend(ctx context.Context) (core.Spend, error) {
 	start, end := monthToDate(c.now().UTC())
 	req := usageapi.RequestSummarizedUsagesRequest{
 		RequestSummarizedUsagesDetails: usageapi.RequestSummarizedUsagesDetails{
@@ -61,7 +61,7 @@ func (c *Client) CurrentPeriodSpend(ctx context.Context) (domain.Spend, error) {
 	}
 	resp, err := c.api.RequestSummarizedUsages(ctx, req)
 	if err != nil {
-		return domain.Spend{}, &domain.SpendSourceDownError{Err: sanitize(err)}
+		return core.Spend{}, &core.SpendSourceDownError{Err: sanitize(err)}
 	}
 	return summarize(resp.UsageAggregation, start, end), nil
 }
@@ -110,7 +110,7 @@ func monthToDate(now time.Time) (start, end time.Time) {
 	return start, end
 }
 
-func summarize(agg usageapi.UsageAggregation, start, end time.Time) domain.Spend {
+func summarize(agg usageapi.UsageAggregation, start, end time.Time) core.Spend {
 	perService := map[string]float64{}
 	var total float64
 	var currency string
@@ -122,9 +122,9 @@ func summarize(agg usageapi.UsageAggregation, start, end time.Time) domain.Spend
 			currency = deref(it.Currency)
 		}
 	}
-	lines := make([]domain.SpendLine, 0, len(perService))
+	lines := make([]core.SpendLine, 0, len(perService))
 	for svc, amt := range perService {
-		lines = append(lines, domain.SpendLine{Service: svc, Amount: amt})
+		lines = append(lines, core.SpendLine{Service: svc, Amount: amt})
 	}
 	sort.Slice(lines, func(i, j int) bool {
 		if lines[i].Amount != lines[j].Amount {
@@ -132,7 +132,7 @@ func summarize(agg usageapi.UsageAggregation, start, end time.Time) domain.Spend
 		}
 		return lines[i].Service < lines[j].Service
 	})
-	return domain.Spend{Amount: total, Currency: currency, PeriodStart: start, PeriodEnd: end, Lines: lines}
+	return core.Spend{Amount: total, Currency: currency, PeriodStart: start, PeriodEnd: end, Lines: lines}
 }
 
 func serviceName(s *string) string {

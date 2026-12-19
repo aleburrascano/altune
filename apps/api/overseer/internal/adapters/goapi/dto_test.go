@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/api/overseer/internal/adapters/goapi"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,7 +22,7 @@ func recordedClient(t *testing.T, name string) *goapi.Client {
 		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken), goapi.ClientSettings{})
+	c, err := goapi.New(srv.URL, core.StaticTokenSource(testToken), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -38,14 +38,14 @@ func TestRecordedAcquisitionKeepsQueueJobsAndTools(t *testing.T) {
 	if !got.QueueDepthKnown || got.OldestPendingAge != 4*time.Minute {
 		t.Errorf("queue known = %v, oldest pending = %v, want true and 4m", got.QueueDepthKnown, got.OldestPendingAge)
 	}
-	if want := (domain.AcquisitionTools{YtDlp: true, Ffmpeg: true, Ffprobe: true, Fpcalc: false}); got.Tools != want {
+	if want := (core.AcquisitionTools{YtDlp: true, Ffmpeg: true, Ffprobe: true, Fpcalc: false}); got.Tools != want {
 		t.Errorf("tools = %+v, want %+v", got.Tools, want)
 	}
 	if len(got.Jobs) != 2 || len(got.Recent) != 1 {
 		t.Fatalf("jobs = %d, recent = %d, want 2 and 1", len(got.Jobs), len(got.Recent))
 	}
 	running := got.Jobs[0]
-	want := domain.AcquisitionJob{
+	want := core.AcquisitionJob{
 		Track: "trk_001", Title: "Teardrop", Artist: "Massive Attack", Album: "Mezzanine",
 		Source: "youtube", SourceURL: "https://www.youtube.com/watch?v=abc123", Provenance: "user-request",
 		Stage: "download", State: "running",
@@ -75,7 +75,7 @@ func TestRecordedSLOsKeepCadenceAndEvaluationTimes(t *testing.T) {
 		t.Fatalf("AdminSLOs: %v", err)
 	}
 
-	want := domain.SLOCadence{
+	want := core.SLOCadence{
 		LastLive:         time.UnixMilli(1796205600000).UTC(),
 		Lowered:          true,
 		LiveInterval:     5 * time.Minute,

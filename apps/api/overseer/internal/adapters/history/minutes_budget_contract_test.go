@@ -2,7 +2,7 @@ package history_test
 
 import (
 	"altune/api/overseer/internal/adapters/history"
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"testing"
 	"time"
 )
@@ -18,9 +18,9 @@ func openFullStore(t testing.TB) *store {
 	rawStep := history.RawRetention / history.DefaultCap
 	rollupMinutes := int((history.DefaultRetention - history.RawRetention) / time.Minute)
 	for _, series := range fullStoreSeries {
-		raw := make([]domain.Point, 0, history.DefaultCap)
+		raw := make([]core.Point, 0, history.DefaultCap)
 		for i := range history.DefaultCap {
-			raw = append(raw, domain.Point{At: rollupNow.Add(-history.RawRetention + time.Duration(i)*rawStep), Value: float64(i % 97)})
+			raw = append(raw, core.Point{At: rollupNow.Add(-history.RawRetention + time.Duration(i)*rawStep), Value: float64(i % 97)})
 		}
 		seedPoints(t, d, series, raw)
 		seedRollups(t, d, series, rollupNow.Add(-history.DefaultRetention), rollupMinutes)
@@ -45,7 +45,7 @@ func seedRollups(t testing.TB, d *store, series string, from time.Time, minutes 
 	}
 }
 
-func sevenDayMinutes(t testing.TB, d *store) []domain.Minute {
+func sevenDayMinutes(t testing.TB, d *store) []core.Minute {
 	t.Helper()
 	minutes, err := d.Minutes(t.Context(), "reliability", "latency_ms", rollupNow.Add(-history.DefaultRetention), rollupNow)
 	if err != nil {
@@ -56,7 +56,7 @@ func sevenDayMinutes(t testing.TB, d *store) []domain.Minute {
 
 func BenchmarkSevenDayMinutesOnAFullStoreStayUnderBudget(b *testing.B) {
 	d := openFullStore(b)
-	var minutes []domain.Minute
+	var minutes []core.Minute
 	for b.Loop() {
 		minutes = sevenDayMinutes(b, d)
 	}

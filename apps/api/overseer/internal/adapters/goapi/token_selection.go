@@ -1,7 +1,7 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
+	"altune/api/overseer/internal/core"
 	"altune/api/shared/logging"
 	"context"
 	"log/slog"
@@ -10,18 +10,18 @@ import (
 
 type nullTokenSource struct{}
 
-func (nullTokenSource) Token(context.Context) (string, error) { return "", domain.ErrNoToken }
+func (nullTokenSource) Token(context.Context) (string, error) { return "", core.ErrNoToken }
 
 func (nullTokenSource) Invalidate(string) {}
 
 func (nullTokenSource) Refreshes() bool { return false }
 
 type Credentials struct {
-	Source domain.TokenSource
-	Health func() (domain.CredentialHealth, bool)
+	Source core.TokenSource
+	Health func() (core.CredentialHealth, bool)
 }
 
-func noHealth() (domain.CredentialHealth, bool) { return domain.CredentialHealth{}, false }
+func noHealth() (core.CredentialHealth, bool) { return core.CredentialHealth{}, false }
 
 func SelectTokenSource(ctx context.Context, getenv func(string) string, clk Clock) Credentials {
 	warnLegacyOperatorCredentials(ctx, getenv)
@@ -40,13 +40,13 @@ func SelectTokenSource(ctx context.Context, getenv func(string) string, clk Cloc
 		return Credentials{Source: nullTokenSource{}, Health: noHealth}
 	}
 	slog.InfoContext(ctx, logRefreshSource, "mode", "refreshing", "persist_path", store.Path, "password_grant", hasSignIn)
-	return Credentials{Source: src, Health: func() (domain.CredentialHealth, bool) { return src.Health(), true }}
+	return Credentials{Source: src, Health: func() (core.CredentialHealth, bool) { return src.Health(), true }}
 }
 
 func staticOrNullCredentials(ctx context.Context, getenv func(string) string) Credentials {
 	if token := strings.TrimSpace(getenv(envReadOnlyToken)); token != "" {
 		slog.InfoContext(ctx, logRefreshSource, "mode", "static")
-		return Credentials{Source: domain.StaticTokenSource(token), Health: noHealth}
+		return Credentials{Source: core.StaticTokenSource(token), Health: noHealth}
 	}
 
 	slog.WarnContext(ctx, logRefreshSource, "mode", "null", logging.KeyStatus, "no read-only credentials configured, buckets degrade to source-down")
