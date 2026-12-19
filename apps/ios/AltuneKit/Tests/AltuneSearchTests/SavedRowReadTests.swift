@@ -2,7 +2,21 @@ import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
 import AltuneTestSupport
+import Foundation
 import Testing
+
+private final class Answers: @unchecked Sendable {
+    private let lock = NSLock()
+    private var answers: [UnreleasedList]
+
+    init(_ answers: [UnreleasedList]) {
+        self.answers = answers
+    }
+
+    func next() -> UnreleasedList {
+        lock.withLock { answers.count > 1 ? answers.removeFirst() : answers[0] }
+    }
+}
 
 private actor Replies {
     private var answers: [Result<SearchPage, RequestFailure>]
@@ -132,5 +146,46 @@ struct SavedRowReadTests {
         results.stopPolling()
 
         #expect(results.hits == [ready])
+    }
+
+    @Test("a save while an artist's unreleased list is read waits for that read, then reads again")
+    func saveWhileTheListIsRead() async throws {
+        let plain = UnreleasedHit(
+            identityKey: "leak", title: "Leak", artistName: "Artist r1",
+            audioLinks: [Fixture.source("leak")])
+        let owned = UnreleasedHit(
+            identityKey: "leak", title: "Leak", artistName: "Artist r1",
+            audioLinks: [Fixture.source("leak")], ownership: Fixture.owned(.pending))
+        let artist = Fixture.artist("r1")
+        await rig.search.onSearch { _ in Fixture.page([artist]) }
+        let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: [plain], isPending: false)))
+        await model.load()
+        let answers = Answers([
+            UnreleasedList(items: [plain], isPending: false),
+            UnreleasedList(items: [owned], isPending: false),
+        ])
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+        await rig.detail.onUnreleased { _ in .success(answers.next()) }
+
+        let checking = Task { await model.checkAgain() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isArtistUnreleased })
+        let saving = Task { await model.actions.save(model.actions.unreleasedRow(plain).saveHit) }
+        try await rig.library.log.waitForCalls(1)
+        await gate.open()
+        await checking.value
+        await saving.value
+        model.stop()
+
+        #expect(model.list?.items == [owned])
+        #expect(model.rows.first?.card == .saving)
+    }
+}
+
+extension FakeDetailServer.Call {
+    fileprivate var isArtistUnreleased: Bool {
+        if case .artistUnreleased = self { return true }
+        return false
     }
 }

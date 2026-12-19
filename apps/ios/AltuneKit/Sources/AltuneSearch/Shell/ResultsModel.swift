@@ -143,14 +143,16 @@ public final class ResultsModel {
         }
     }
 
-    package func refresh() async {
+    public func refresh() async {
         guard !isLookingAgain else { return }
         isLookingAgain = true
         defer { isLookingAgain = false }
         while isRefreshing { await withCheckedContinuation { idle.append($0) } }
         guard case .loaded(let current) = pages else { return }
         isRefreshing = true
+        async let released = unreleased.refresh()
         await lookAgain(at: current)
+        _ = await released
         isRefreshing = false
         await runQueued()
         settle()

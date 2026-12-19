@@ -20,6 +20,7 @@ struct UnreleasedScreen: View {
             }
         }
         .task { await model.load() }
+        .refreshable { await model.refresh() }
         .onDisappear { model.stop() }
     }
 

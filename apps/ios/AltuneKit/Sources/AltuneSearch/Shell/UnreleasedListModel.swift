@@ -23,6 +23,7 @@ public final class UnreleasedListModel {
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
@@ -31,8 +32,8 @@ public final class UnreleasedListModel {
         actions = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
         actions.onLibraryChange = { [weak self] _ in
-            await self?.lookAgain()
-            return nil
+            guard let self else { return nil }
+            return await lookAgain()
         }
     }
 
@@ -92,9 +93,14 @@ public final class UnreleasedListModel {
         await fetchForPerson()
     }
 
-    private func lookAgain() async {
-        guard !asking else { return }
-        await fetch()
+    public func refresh() async {
+        await lookAgain()
+    }
+
+    @discardableResult
+    private func lookAgain() async -> RequestFailure? {
+        while asking { await withCheckedContinuation { fetchWaiters.append($0) } }
+        return await fetch()
     }
 
     private func fetchForPerson() async {
@@ -126,26 +132,35 @@ public final class UnreleasedListModel {
         fetchTask = Task { [weak self] in await self?.fetch() }
     }
 
-    private func fetch() async {
-        guard let hit = resolution.hit else { return }
+    @discardableResult
+    private func fetch() async -> RequestFailure? {
+        guard let hit = resolution.hit else { return nil }
         let asked = query
         asking = true
+        defer { fetchEnded() }
         do throws(RequestFailure) {
             let found = try await detail.artistUnreleased(
                 of: source, artistName: hit.title, matching: asked)
-            guard asked == query else { return }
+            guard asked == query else { return nil }
             list = found
             listQuery = asked
             failure = found.isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
             asking = false
             followPending()
+            return nil
         } catch {
-            guard asked == query else { return }
+            guard asked == query else { return nil }
             asking = false
-            if error != .cancelled {
-                failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
-            }
+            guard error != .cancelled else { return nil }
+            failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
+            return error
         }
+    }
+
+    private func fetchEnded() {
+        let done = fetchWaiters
+        fetchWaiters = []
+        for waiter in done { waiter.resume() }
     }
 
     private func followPending() {

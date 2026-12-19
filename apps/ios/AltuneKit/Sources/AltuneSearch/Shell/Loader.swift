@@ -10,8 +10,11 @@ public final class Loader<Value: Sendable> {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let work: SearchWork
     @ObservationIgnored private let about: String?
+    @ObservationIgnored private var isRefreshing = false
+    @ObservationIgnored private var readAgain = false
+    @ObservationIgnored private var waiting: [CheckedContinuation<RequestFailure?, Never>] = []
 
-    init(
+    package init(
         signals: SearchSignals,
         work: SearchWork,
         about: String?,
@@ -44,6 +47,24 @@ public final class Loader<Value: Sendable> {
             guard case .failed(let failure) = state else { return nil }
             return failure
         }
+        guard !isRefreshing else {
+            readAgain = true
+            return await withCheckedContinuation { waiting.append($0) }
+        }
+        isRefreshing = true
+        var failure: RequestFailure?
+        repeat {
+            readAgain = false
+            failure = await readOnce()
+        } while readAgain
+        isRefreshing = false
+        let done = waiting
+        waiting = []
+        for waiter in done { waiter.resume(returning: failure) }
+        return failure
+    }
+
+    private func readOnce() async -> RequestFailure? {
         do throws(RequestFailure) {
             state = .loaded(try await fetch())
             return nil
