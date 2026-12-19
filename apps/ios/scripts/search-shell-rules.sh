@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty, count or a first or last nil test in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce, drop, prefix, split, partition or removeAll with a closure, or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a list of cases written out, an if whose body only returns, a property set in a one-line if (other than when !Task.isCancelled), a comparison other than against nil, true or false, or a string literal other than \"\"; a guard is judged as one statement however its condition and else are laid out. Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty, count or a first or last nil test in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce, drop, prefix, split, partition or removeAll with a closure, or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a list of cases written out, an if whose body only returns, a property set in a one-line if (other than when !Task.isCancelled), a mutating call in a one-line if on a negation or a nil test, a property set or mutated in a multi-line if on a negation, firstIndex, lastIndex, min() or max(), a comparison other than against nil, true or false, or a string literal other than \"\"; a guard is judged as one statement however its condition and else are laid out. Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -47,7 +47,7 @@ function judge(line, here,    kind, plain, cmp, math, coalesce, exits, bound, at
   else if (line ~ /[.]isEmpty([^A-Za-z0-9_]|$)/) kind = "a collection test"
   else if (line ~ /[.](first|last)[ ]*(==|!=)[ ]*nil([^A-Za-z0-9_]|$)/) kind = "a collection test"
   else if (line ~ /^[ \t]*(\}[ \t]*)?(for|catch|case|while)([ \t]|$)/ && line ~ /[ \t]where[ \t]/) kind = "where clause"
-  else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.]contains[(]|[.](drop|prefix)[(]while|[.](drop|prefix|split|partition|removeAll|trimmingPrefix)[ ]*[{]|[.](removeAll|split|trimmingPrefix)[(]where|[.](min|max)[(]by/) kind = "a selection over a collection"
+  else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.]contains[(]|[.](firstIndex|lastIndex)[(]|[.](min|max)[(][)]|[.](drop|prefix)[(]while|[.](drop|prefix|split|partition|removeAll|trimmingPrefix)[ ]*[{]|[.](removeAll|split|trimmingPrefix)[(]where|[.](min|max)[(]by/) kind = "a selection over a collection"
   else if (line ~ /[.](map|compactMap|flatMap|forEach)[ ]*[{]/) kind = "a closure over a collection"
   else if (bound != "") kind = "precedence by if let"
   else if (checkGuard && (exits || (line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+let[ \t]+self[ \t]/))) kind = "a start decision split across guards"
@@ -55,6 +55,7 @@ function judge(line, here,    kind, plain, cmp, math, coalesce, exits, bound, at
   else if (line ~ /[[][ \t]*[.][a-z][A-Za-z0-9_]*[ \t]*[],]/) kind = "a rule as a list of cases"
   else if (line ~ /^[ \t]*if[ \t]/ && line !~ /^[ \t]*if[ \t]+(let|var|case)[ \t]/ && line ~ /[{][ \t]*return([ \t][^}]*)?[}][ \t]*$/ && line !~ /return[ \t]+(true|false)[ \t]*[}]/) kind = "an early exit written as an if"
   else if (line ~ /^[ \t]*if[ \t]/ && line !~ /^[ \t]*if[ \t]+(let|var|case)[ \t]/ && line !~ /^[ \t]*if[ \t]+![ \t]*Task[.]isCancelled[ \t]*[{]/ && line ~ /[{][^}]*[^=!<>]=[^=][^}]*[}]/) kind = "state set by an if"
+  else if (line ~ /^[ \t]*if[ \t]+(![ \t]*[A-Za-z_(]|[^{]*(==|!=)[ \t]*nil)/ && line !~ /^[ \t]*if[ \t]+(let|var|case)[ \t]/ && line !~ /Task[.]isCancelled/ && line ~ /[{][^}]*[.](set|insert|remove|removeAll|append|formUnion|subtract|removeValue|updateValue)[(][^}]*[}]/) kind = "state set by an if"
   at = here
   if (kind == "a start decision split across guards") at = guardLine
   if (kind != "") printf "%d: %s: %s\n", at, kind, line
@@ -83,6 +84,16 @@ function braces(text,    o, c) {
     guardText = $0
     joined = ""
     next
+  }
+  if (negIf) {
+    if (!negFlagged && ($0 ~ /(^|[^=!<>])=([^=]|$)/ || $0 ~ /[.](set|insert|remove|removeAll|append|formUnion|subtract|removeValue|updateValue)[(]/)) {
+      printf "%d: state set by an if: %s\n", negStart, negText
+      negFlagged = 1
+    }
+    negDepth += braces($0)
+    if (negDepth <= 0) negIf = 0
+  } else if ($0 ~ /^[ \t]*if[ \t]+![ \t]*[A-Za-z_(]/ && $0 !~ /Task[.]isCancelled/ && $0 !~ /(let|var|case)[ \t]/ && braces($0) > 0) {
+    negIf = 1; negFlagged = 0; negStart = FNR; negText = $0; negDepth = braces($0)
   }
   judge($0, FNR)
 }

@@ -121,6 +121,26 @@ block '    package static let kinds: [HitKind] = [.artist, .track]' "a list of c
 block '        if !sent.wrote { return }' "an early exit written as an if fails" "an early exit written as an if"
 block '        if !cleared { entries = .loaded(before) }' "state restored by a negated if fails" "state set by an if"
 block '        if isStale { failure = nil }' "state set by a one-line if fails" "state set by an if"
+block '        let rowUnread = Array(awaitingRead).firstIndex(of: key) != nil' "a firstIndex search fails" "a selection over a collection"
+block '        lastIndex = hits.indices.max()' "a max with no closure fails" "a selection over a collection"
+block '        if failure != nil { removeFailures.set(.favoriteList, nil) }' "a mutating call in a one-line if on a nil test fails" "state set by an if"
+block "$(printf '%s\n' '        if !cleared {' '            entries = .loaded(before)' '        }')" "state restored in a multi-line negated if fails" "state set by an if"
+block "$(printf '%s\n' '        if !cleared {' '            pending.insert(key)' '        }')" "a mutating call in a multi-line negated if fails" "state set by an if"
+
+cat >"$DIR/Wiring.swift" <<'SWIFT'
+final class Wiring {
+    func saved() {
+        if sent.wrote { awaitingRead.insert(key) }
+        if tracks == nil {
+            let loader = Loader.tracks(of: source)
+            tracks = loader
+        }
+    }
+}
+SWIFT
+run
+expect 0 "a Bool fact gating a mark, and a lazy build on a nil test, pass"
+rm "$DIR/Wiring.swift"
 block '        let added = min(added.count, batch.count)' "min fails" "arithmetic"
 block '        return !hits.isEmpty' "an isEmpty test outside a condition fails" "a collection test"
 block '        keys = shown.union(busy)' "a set union fails" "set algebra"
